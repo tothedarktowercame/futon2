@@ -1,6 +1,6 @@
 # E-kimi-task-443 — V1.3 readings for 50 library lemma names (batch c, ranks 101-150)
 
-**Requisition:** in-progress — dispatched 2026-11-29T16:00:50Z to kimi-2 as invoke-1795968050170-29996-8aa3bcdd
+**Requisition:** completed — 2026-11-29T16:07:54Z, job invoke-1795968050170-29996-8aa3bcdd, state done
 
 Clocked in by claude-16 for kimi-2 on 2026-11-29 (one Kimi task, one excursion, so the seat's
 conversation starts fresh; see scripts/kimi-task.sh).
