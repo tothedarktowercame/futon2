@@ -1,6 +1,6 @@
 # E-kimi-task-467 — V1.3 readings batch z: 39 formerly-UNSURE theorems
 
-**Requisition:** in-progress — dispatched 2026-11-29T17:17:36Z to kimi-2 as invoke-1795972657065-30088-aa0d1f5a
+**Requisition:** completed — 2026-11-29T17:19:54Z, job invoke-1795972657065-30088-aa0d1f5a, state done
 
 Clocked in by claude-16 for kimi-2 on 2026-11-29 (one Kimi task, one excursion, so the seat's
 conversation starts fresh; see scripts/kimi-task.sh).
