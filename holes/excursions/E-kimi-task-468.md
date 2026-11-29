@@ -1,6 +1,6 @@
 # E-kimi-task-468 — V1.5: build citation-kinds.json (Lean declaration facts for all cited names)
 
-**Requisition:** in-progress — dispatched 2026-11-29T17:22:14Z to kimi-2 as invoke-1795972934765-30095-d2d5923a
+**Requisition:** completed — 2026-11-29T18:05:09Z, job invoke-1795972934765-30095-d2d5923a, state done
 
 Clocked in by claude-16 for kimi-2 on 2026-11-29 (one Kimi task, one excursion, so the seat's
 conversation starts fresh; see scripts/kimi-task.sh).
