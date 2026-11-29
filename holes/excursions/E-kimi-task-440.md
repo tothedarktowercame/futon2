@@ -1,6 +1,6 @@
 # E-kimi-task-440 — classify 50 B1.1 lambda/no-step flags (paperprinter wave 5)
 
-**Requisition:** in-progress — dispatched 2026-11-29T15:40:07Z to kimi-1 as invoke-1795966807199-29967-aaf6c28e
+**Requisition:** completed — 2026-11-29T15:50:04Z, job invoke-1795966807199-29967-aaf6c28e, state done
 
 Clocked in by claude-16 for kimi-1 on 2026-11-29 (one Kimi task, one excursion, so the seat's
 conversation starts fresh; see scripts/kimi-task.sh).
