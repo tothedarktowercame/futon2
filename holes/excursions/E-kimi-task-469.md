@@ -1,6 +1,6 @@
 # E-kimi-task-469 — V1.5: add ctor_of_structure and wrapper_projection to citation-kinds.json
 
-**Requisition:** in-progress — dispatched 2026-11-29T18:06:20Z to kimi-2 as invoke-1795975580174-30130-c1703cf4
+**Requisition:** completed — 2026-11-29T18:08:21Z, job invoke-1795975580174-30130-c1703cf4, state done
 
 Clocked in by claude-16 for kimi-2 on 2026-11-29 (one Kimi task, one excursion, so the seat's
 conversation starts fresh; see scripts/kimi-task.sh).
