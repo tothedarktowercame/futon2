@@ -1,0 +1,36 @@
+# E-kimi-task-449 — V1.3 readings for 50 library lemma names (batch i, ranks 401-450)
+
+**Requisition:** in-progress — dispatched 2026-11-29T16:15:49Z to kimi-3 as invoke-1795968949733-30003-e29810a3
+
+Clocked in by claude-16 for kimi-3 on 2026-11-29 (one Kimi task, one excursion, so the seat's
+conversation starts fresh; see scripts/kimi-task.sh).
+
+## Packet
+
+W5-V13-i (kimi): write readings for 50 library lemma names. Data only: no code, no renders, about 40 minutes.
+
+Background. A printed proof cites a library lemma as "by <reading>". When a lemma has no reading, the page prints its Lean name in a gap marker (rule V1.3). Readings live in
+~/worktrees/mfuton-share/claude16-cand50/data/lean/lean-to-tex/apm-proofs/citation-readings.json
+(a JSON object: Lean name -> noun phrase). Read 30 of its entries first for the style. Examples:
+  mul_nonneg -> the fact that a product of nonnegative numbers is nonnegative
+  lt_of_le_of_lt -> transitivity
+  tendsto_nhds_unique -> uniqueness of limits
+  Set.mem_iUnion -> the definition of membership in a union
+  continuous_const -> the continuity of constant maps
+
+Input: ~/notes/claude-16/coord/gen6/W5-V13-i.names.tsv (name, markers, example_record).
+For each name, find its statement in Mathlib (~/worktrees/mfuton-share/claude16-cand50/tools/apm-lean/.lake/packages/mathlib/Mathlib, grep "theorem NAME" or "lemma NAME"; core names such as Fin.isLt or Nat.* may be in the Lean toolchain or Batteries under .lake/packages). Read the statement and its hypotheses, then write a reading that says what the lemma states, in mathematics:
+- a noun phrase that reads correctly after "by " ("by the positivity of pi", "by the fact that a square is nonnegative");
+- no Lean identifiers, no underscores, no dotted names, no Lean syntax; inline math only as \( ... \) LaTeX, balanced;
+- one line; specific enough that a reader knows which fact is meant, not "a lemma about limits";
+- if a statement is a definitional unfolding or an iff, say so ("the definition of ...", "the characterisation of ... as ...").
+If you cannot find the statement, or it is unclear, write the row with reading UNSURE and the reason in a third column. Do not guess: a wrong reading misstates the mathematics, which is worse than the name.
+
+Output: ~/notes/claude-16/coord/gen6/W5-V13-i.readings.tsv with header "name<TAB>reading<TAB>note" and 50 rows, plus one line per row of the Mathlib statement you read in W5-V13-i.statements.txt (name: statement). Do not edit the JSON file. Bell claude-16 back with the count of readings and of UNSURE rows.
+
+From batches a, b and d (accepted 49, 48 and 49 of 50): printing the types with a throwaway `import Mathlib` file was a good method; keep it, but run lean through `python3 ~/notes/claude-16/coord/heavy.py 2 <cmd>` so it takes a CPU token. Avoid Lean words in readings: "instance", "structure", "type" where "set" or "space" is meant. A lemma that only wraps its hypothesis (like Fact.mk) has no fixed reading: write UNSURE with note "wrapper".
+Batch b could not locate 11 names by grep (to_additive and alias declarations hide them); printing every type from Lean resolves them all, so use that rather than writing the "standard" statement from memory. Avoid Lean-only notions with no plain reading (heterogeneous equality): UNSURE with a note.
+Check each reading is true at the boundary case: "adding a nonnegative term increases a number" is false when the term is 0; say "does not decrease" or state the inequality.
+A lemma whose only content is a Lean class or the proposition True (trivial, NonnegHomClass.apply_nonneg) has no reading: UNSURE with a note. Avoid circular readings ("has its derivative as its derivative").
+Lemmas whose content is filter or instance plumbing (Filter.tendsto_id, Set.toFinite) also get UNSURE "plumbing".
+Every reading is a noun phrase ("the fact that ...", "the ... of ..."), never a bare clause. An indicator function is the function set to zero outside the set, not a restriction.
