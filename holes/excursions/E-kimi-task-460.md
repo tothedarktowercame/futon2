@@ -1,6 +1,6 @@
 # E-kimi-task-460 — W5-V13-t: readings for V1.3 library lemmas ranks 951-1000
 
-**Requisition:** in-progress — dispatched 2026-11-29T16:40:19Z to kimi-2 as invoke-1795970419136-30027-09bb654d
+**Requisition:** completed — 2026-11-29T16:47:59Z, job invoke-1795970419136-30027-09bb654d, state done
 
 Clocked in by claude-16 for kimi-2 on 2026-11-29 (one Kimi task, one excursion, so the seat's
 conversation starts fresh; see scripts/kimi-task.sh).
