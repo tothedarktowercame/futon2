@@ -1,6 +1,6 @@
 # E-kimi-task-464 — V1.3 readings batch x (ranks 1151-1200)
 
-**Requisition:** in-progress — dispatched 2026-11-29T16:53:11Z to kimi-2 as invoke-1795971191335-30047-50382f08
+**Requisition:** completed — 2026-11-29T16:57:10Z, job invoke-1795971191335-30047-50382f08, state done
 
 Clocked in by claude-16 for kimi-2 on 2026-11-29 (one Kimi task, one excursion, so the seat's
 conversation starts fresh; see scripts/kimi-task.sh).
