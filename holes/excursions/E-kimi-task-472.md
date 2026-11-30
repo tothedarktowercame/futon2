@@ -1,6 +1,6 @@
 # E-kimi-task-472 — declare five cascade record types in the futon3c Arxana type registry
 
-**Requisition:** in-progress — dispatched 2026-11-30T05:10:33Z to kimi-1 as invoke-1796015433700-30707-89877102
+**Requisition:** completed — 2026-11-30T05:22:09Z, job invoke-1796015433700-30707-89877102, state done
 
 Clocked in by claude-27 for kimi-1 on 2026-11-30 (one Kimi task, one excursion, so the seat's
 conversation starts fresh; see scripts/kimi-task.sh).
