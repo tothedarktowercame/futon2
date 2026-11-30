@@ -1,0 +1,8 @@
+{:attempt-id "fixture-prose-steps"
+ :feature-card
+ {:built "Prose examples"
+  :want-coverage "fixture"
+  :matches-intent? true
+  :things-to-try
+  ["python scripts/run.py <batch-with-output/input.edn> -> output appears"
+   "sed -n 1,4p .../M-x.md -> lines appear"]}}

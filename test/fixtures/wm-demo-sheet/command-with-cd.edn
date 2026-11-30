@@ -1,0 +1,16 @@
+{:attempt-id "fixture-command-with-cd"
+ :click-id "click-cd"
+ :run-id "run-cd"
+ :commit "abcdef123456"
+ :selected-target "M-demo"
+ :selected-wants [:hole/h123]
+ :selection-review
+ {:selected-action
+  {:mission-want-source {:repo "futon2" :path "holes/M-demo.md" :sha256 "digest-1"}
+   :observation-locators
+   {["M-demo" :hole/h123] {:decl "- [ ] The demo works."}}}}
+ :feature-card
+ {:built "A demo"
+  :want-coverage "one want"
+  :matches-intent? true
+  :things-to-try ["cd /abs/path && bb demo.bb -> demo appears"]}}

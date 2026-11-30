@@ -1,0 +1,9 @@
+{:attempt-id "fixture-relative-command"
+ :click-id ""
+ :run-id nil
+ :commit nil
+ :feature-card
+ {:built "Relative demo"
+  :want-coverage "not recorded"
+  :matches-intent? true
+  :things-to-try ["bb scripts/demo.bb -> first -> second"]}}
