@@ -74,6 +74,7 @@
             [futon2.aif.accepted-increment :as accepted-increment]
             [futon2.aif.observation-label-wire :as observation-label-wire]
             [futon2.aif.d-predecessor-task-authority :as d-task]
+            [futon2.aif.full-loop-enactment :as full-loop-enactment]
             [futon2.aif.mission-observation :as mission-observation]
             [futon2.aif.selected-mission-contract :as mission-contract]
             [futon2.aif.ticket-readiness :as ticket-readiness]
@@ -1806,6 +1807,11 @@
                      (assoc :grounded-commit grounded-commit)
                      true
                      (terminal-receipt/attach (:outcome result)))
+            enactment-record (full-loop-enactment/publish!
+                              {:record-dir (:full-loop-enactment-record-dir raw-opts)
+                               :publish-fn (:full-loop-enactment-publish-fn raw-opts)}
+                              record)
+            record (assoc record :enactment-record enactment-record)
             satisfaction (policy-satisfaction/retain!
                           (:policy-satisfaction-root raw-opts)
                           {:run-record record
