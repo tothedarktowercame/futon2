@@ -1,6 +1,6 @@
 # E-kimi-task-473 — write the cascade capability loader in futon3c (dry-run by default, no live writes)
 
-**Requisition:** in-progress — dispatched 2026-11-30T05:34:56Z to kimi-2 as invoke-1796016896127-30741-266fcfb5
+**Requisition:** completed — 2026-11-30T05:46:42Z, job invoke-1796016896127-30741-266fcfb5, state done
 
 Clocked in by claude-27 for kimi-2 on 2026-11-30 (one Kimi task, one excursion, so the seat's
 conversation starts fresh; see scripts/kimi-task.sh).
