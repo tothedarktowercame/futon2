@@ -1,6 +1,6 @@
 # E-kimi-task-474 — futon1b: page list queries past 200 records with an :after cursor
 
-**Requisition:** in-progress — dispatched 2026-11-30T17:27:04Z to kimi-3 as invoke-1796059624243-31103-ab798aff
+**Requisition:** completed — 2026-11-30T17:38:17Z, job invoke-1796059624243-31103-ab798aff, state done
 
 Clocked in by claude-27 for kimi-3 on 2026-11-30 (one Kimi task, one excursion, so the seat's
 conversation starts fresh; see scripts/kimi-task.sh).
