@@ -1,6 +1,6 @@
 # E-kimi-task-470 — cascade-live reads live from the store: discovery packet 1
 
-**Requisition:** in-progress — dispatched 2026-11-30T02:31:02Z to kimi-1 as invoke-1796005862725-30585-a35add3d
+**Requisition:** completed — 2026-11-30T02:37:25Z, job invoke-1796005862725-30585-a35add3d, state done
 
 Clocked in by claude-27 for kimi-1 on 2026-11-30 (one Kimi task, one excursion, so the seat's
 conversation starts fresh; see scripts/kimi-task.sh).
