@@ -58,6 +58,20 @@
     (is (nil? (:path receipt)))
     (is (= {:outcome :completed} outcome))))
 
+;; Review addition (claude-27, 2026-11-30). The test above injects a publisher that throws, so it
+;; exercises the catch and not a publisher. Here the real publisher is asked to write beneath a
+;; regular file, which no filesystem allows.
+(deftest real-publisher-that-cannot-write-gives-a-typed-absence
+  (let [root (temp-dir)
+        {:keys [run]} (fixture root)
+        blocker (io/file root "not-a-directory")
+        _ (spit blocker "a file where the record directory should be")
+        receipt (subject/publish! {:record-dir (io/file blocker "records")} run)]
+    (is (= :absent (:status receipt)))
+    (is (= :enactment-publication-failed (:reason receipt)))
+    (is (nil? (:path receipt)) "a failed write must not report a path")
+    (is (not (.isDirectory blocker)))))
+
 (deftest same-click-twice-does-not-write-two
   (let [root (temp-dir)
         records (io/file root "records")
