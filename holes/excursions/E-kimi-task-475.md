@@ -1,6 +1,6 @@
 # E-kimi-task-475 — discovery: what the War Machine reads as R1 and where the store's cascade records could reach it
 
-**Requisition:** in-progress — dispatched 2026-11-30T17:27:04Z to kimi-4 as invoke-1796059624864-31104-bf610f77
+**Requisition:** completed — 2026-11-30T17:32:35Z, job invoke-1796059624864-31104-bf610f77, state done
 
 Clocked in by claude-27 for kimi-4 on 2026-11-30 (one Kimi task, one excursion, so the seat's
 conversation starts fresh; see scripts/kimi-task.sh).
