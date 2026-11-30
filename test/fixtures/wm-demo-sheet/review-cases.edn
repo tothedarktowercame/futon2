@@ -1,0 +1,9 @@
+{:attempt-id "review-cases"
+ :feature-card
+ {:built "Cases from the review of 4dadd7409"
+  :want-coverage "fixture"
+  :matches-intent? true
+  :things-to-try
+  ["just look at it"
+   "rm -rf /tmp/nothing-here -> gone"
+   "lake env lean on the render (in mathlib4) -> exit 0"]}}

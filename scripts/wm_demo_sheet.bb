@@ -33,21 +33,26 @@
       [step (absent :step-names-no-expectation)])))
 
 (defn step-where [action]
-  (if-let [[_ path] (re-find #"^\s*cd\s+(\S+?)(?:\s*&&|\s*$)" action)]
+  ;; Only a leading `cd` says where to run.  An absolute path among the
+  ;; arguments is a file the step reads, not the directory to run it in
+  ;; (review of 4dadd7409: `rm -rf /tmp/x` read as "Where: /tmp/x").
+  (if-let [[_ path] (re-find #"^\s*cd\s+(\S+?)(?:\s*&&|\s*;|\s*$)" action)]
     path
-    (if-let [[_ path] (re-find #"(?:^|\s)(/(?:[^\s;|'\"]+/)*[^\s;|'\"]+)" action)]
-      (let [clean (str/replace path #"[),]+$" "")]
-        (if (re-find #"/[^/]+\.[A-Za-z0-9_-]+$" clean)
-          (str (fs/parent clean))
-          clean))
-      (absent :step-names-no-directory))))
+    (absent :step-names-no-directory)))
 
 (defn step-kind [action]
-  (let [command (str/replace action #"^\s*cd\s+/\S+\s*&&\s*" "")]
+  ;; The first word must be a program on PATH or a path to one; `fs/which`
+  ;; looks the name up and runs nothing.  A parenthetical remark in words,
+  ;; such as "(in mathlib4)", marks a sentence, not a command.
+  (let [command (str/replace action #"^\s*cd\s+\S+\s*(?:&&|;)\s*" "")
+        command (str/replace command #"^(?:[A-Z_][A-Z0-9_]*=\S+\s+)+" "")
+        word (first (str/split (str/trim command) #"\s+"))]
     (if (or (str/includes? action "<")
             (str/includes? action ">")
             (str/includes? action "...")
-            (not (re-find #"^[A-Za-z0-9._/-]+\s+\S+" command)))
+            (re-find #"\((?:in|on|at|see|from)\s[^)]*\)" action)
+            (not (re-find #"^[A-Za-z0-9._/-]+\s+\S+" command))
+            (not (or (str/includes? word "/") (fs/which word))))
       :prose
       :command)))
 
@@ -122,11 +127,15 @@
        (display (:built packet)) "\n"
        "Want coverage: " (display (:want-coverage packet)) "\n\n"
        "THINGS TO TRY\n"
+       (when (empty? (:steps packet))
+         "The card lists no steps, so there is nothing to try.\n\n")
        (apply str
               (for [{:keys [n kind] action :do expectation :expect location :where
                      question :question} (:steps packet)]
                 (str n ". " action "\n"
-                     "   Kind: " (name kind) "\n"
+                     "   Kind: " (if (= kind :prose)
+                                   "a description, not a command you can paste"
+                                   "command") "\n"
                      "   Where: " (if (and (map? location) (:absent location))
                                     "the step does not say where to run this"
                                     location) "\n"

@@ -56,5 +56,26 @@
     (is (str/includes? (:err result) "no-card: no feature card"))
     (is (not (fs/exists? out)))))
 
+
+;; Review of 4dadd7409 (claude-27): a sentence is not a command, an absolute
+;; path argument is not the directory to run in, and a card with no steps says so.
+(deftest review-cases
+  (let [out (fs/create-temp-dir {:prefix "wm-demo-review-"})
+        result (run-sheet "review-cases" out)
+        data (packet out)]
+    (is (zero? (:exit result)))
+    (is (= :prose (get-in data [:steps 0 :kind])))
+    (is (= {:absent :step-names-no-expectation} (get-in data [:steps 0 :expect])))
+    (is (= :command (get-in data [:steps 1 :kind])))
+    (is (= {:absent :step-names-no-directory} (get-in data [:steps 1 :where])))
+    (is (= :prose (get-in data [:steps 2 :kind])))))
+
+(deftest card-with-no-steps
+  (let [out (fs/create-temp-dir {:prefix "wm-demo-empty-"})
+        result (run-sheet "no-steps" out)]
+    (is (zero? (:exit result)))
+    (is (str/includes? (slurp (str (fs/path out "demo-sheet.txt")))
+                       "The card lists no steps"))))
+
 (let [{:keys [fail error]} (run-tests 'wm-demo-sheet-test)]
   (System/exit (if (zero? (+ fail error)) 0 1)))

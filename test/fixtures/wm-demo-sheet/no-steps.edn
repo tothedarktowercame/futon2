@@ -1,0 +1,2 @@
+{:attempt-id "no-steps"
+ :feature-card {:built "b" :want-coverage "w" :matches-intent? true :things-to-try []}}
