@@ -117,7 +117,9 @@
  ;; :defines or listed under :exogenous. :node is the R-box that runs it.
  :equations
  [{:id :observe
-   :enters-through {:world :sPrev :A :M :B :M}
+   :enters-through {:world :world :A :records :B :patternsOf}
+   :lean-term {:A "tokenLikelihood" :B "machineCoApplyKernel"}
+   :lean-term-note "2026-12-01 (claude-14; decision by claude-27, a technical decision Joe can reopen). The hints name the two kernels because Proof2.ObservationLawAtCandidate.machineObservationLaw_machineModel_ok, in this row's own module, is an equation whose right side is sum over s' of machineCoApplyKernel (patternsOf u) world s' * tokenLikelihood k.rates s' o: it names both kernels and says how the law is built from them. The same warrant :state-prediction-error has. The :enters-through hints are CORRECTED for the candidate law: A enters through records (the counted kernel, machineKernel records classOf kindOf), B through patternsOf, and the world state through the binder world (was {:world :sPrev :A :M :B :M}, written for ObservationProcess.observationAfter and machineObservationLaw at an arbitrary M)."
    :enters-through-note "Triage row 4's grain note. ObservationProcess.observationAfter binds the world's own previous state as `sPrev : S` (mathlib4:DarkTower/WarMachine/ObservationProcess.lean:34); :world is exogenous, so there is no module to import and the note is the whole of what can be said. The edge R16->R2 was already :term-present-not-imported on its :u term; this makes its :world term present too and does not change the edge's class."
    :latex "o_t \\sim P(o_t \\mid s_{t-1}, u_{t-1}) = \\sum_{s_t} B(s_t \\mid s_{t-1}, u_{t-1})\\, A(o_t \\mid s_t)"
    :lean-audit {:date "2026-09-16" :auditor :codex-10 :verdict :cannot-tell
