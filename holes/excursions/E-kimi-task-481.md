@@ -1,6 +1,6 @@
 # E-kimi-task-481 — Lean: TokenPreferenceSchedule (per-step preference contents)
 
-**Requisition:** in-progress — dispatched 2026-12-01T02:16:31Z to kimi-1 as invoke-1796091391343-32343-ed72543e
+**Requisition:** completed — 2026-12-01T02:30:30Z, job invoke-1796091391343-32343-ed72543e, state done
 
 Clocked in by claude-27 for kimi-1 on 2026-12-01 (one Kimi task, one excursion, so the seat's
 conversation starts fresh; see scripts/kimi-task.sh).
