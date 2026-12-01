@@ -1,6 +1,6 @@
 # E-kimi-task-482 — spec discovery for WM limit token-preference-from-mission
 
-**Requisition:** in-progress — dispatched 2026-12-01T02:22:56Z to kimi-2 as invoke-1796091776862-32354-cef6c4cf
+**Requisition:** completed — 2026-12-01T02:33:23Z, job invoke-1796091776862-32354-cef6c4cf, state done
 
 Clocked in by claude-27 for kimi-2 on 2026-12-01 (one Kimi task, one excursion, so the seat's
 conversation starts fresh; see scripts/kimi-task.sh).
