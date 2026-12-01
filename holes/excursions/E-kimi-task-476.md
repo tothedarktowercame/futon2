@@ -1,6 +1,6 @@
 # E-kimi-task-476 — Lean: the structure-learning trial built from the machine's observations and candidate-model beliefs (TrialAtCandidate.lean)
 
-**Requisition:** in-progress — dispatched 2026-11-30T23:43:28Z to kimi-1 as invoke-1796082208537-31912-95b12eb8
+**Requisition:** completed — 2026-12-01T00:00:16Z, job invoke-1796082208537-31912-95b12eb8, state done
 
 Clocked in by claude-27 for kimi-1 on 2026-11-30 (one Kimi task, one excursion, so the seat's
 conversation starts fresh; see scripts/kimi-task.sh).
