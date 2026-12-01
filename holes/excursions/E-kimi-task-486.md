@@ -1,6 +1,6 @@
 # E-kimi-task-486 — Lean: horizon EFE at the token preference schedule (HorizonEFEAtTokenSchedule.lean)
 
-**Requisition:** in-progress — dispatched 2026-12-01T03:09:28Z to kimi-1 as invoke-1796094568282-32445-c470f621
+**Requisition:** completed — 2026-12-01T03:18:55Z, job invoke-1796094568282-32445-c470f621, state done
 
 Clocked in by claude-27 for kimi-1 on 2026-12-01 (one Kimi task, one excursion, so the seat's
 conversation starts fresh; see scripts/kimi-task.sh).
