@@ -1,6 +1,6 @@
 # E-kimi-task-478 — Lean: the candidate belief step minimises one-step variational free energy (two theorems in BeliefStepAtCandidate.lean)
 
-**Requisition:** in-progress — dispatched 2026-11-30T23:59:24Z to kimi-3 as invoke-1796083164126-31963-5cadfb3e
+**Requisition:** completed — 2026-12-01T00:04:20Z, job invoke-1796083164126-31963-5cadfb3e, state done
 
 Clocked in by claude-27 for kimi-3 on 2026-11-30 (one Kimi task, one excursion, so the seat's
 conversation starts fresh; see scripts/kimi-task.sh).
