@@ -1,6 +1,6 @@
 # E-kimi-task-477 — Lean: want free energy with its starting belief, transition and likelihood all supplied by the machine (WantFreeEnergyAtCandidate.lean)
 
-**Requisition:** in-progress — dispatched 2026-11-30T23:53:31Z to kimi-2 as invoke-1796082811173-31948-0c099cd4
+**Requisition:** completed — 2026-12-01T00:10:05Z, job invoke-1796082811173-31948-0c099cd4, state done
 
 Clocked in by claude-27 for kimi-2 on 2026-11-30 (one Kimi task, one excursion, so the seat's
 conversation starts fresh; see scripts/kimi-task.sh).
