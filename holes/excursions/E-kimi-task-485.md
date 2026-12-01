@@ -1,6 +1,6 @@
 # E-kimi-task-485 — Lean: token preference read from the mission record (Proof2/TokenPreferenceAtMission.lean)
 
-**Requisition:** in-progress — dispatched 2026-12-01T02:44:17Z to kimi-2 as invoke-1796093057279-32412-3b9ecbf3
+**Requisition:** completed — 2026-12-01T03:01:52Z, job invoke-1796093057279-32412-3b9ecbf3, state done
 
 Clocked in by claude-27 for kimi-2 on 2026-12-01 (one Kimi task, one excursion, so the seat's
 conversation starts fresh; see scripts/kimi-task.sh).
