@@ -1,6 +1,6 @@
 # E-kimi-task-483 — Lean: 13 proof-argument replacements for the v4.29 printer export (claude-29 request 1)
 
-**Requisition:** in-progress — dispatched 2026-12-01T02:37:57Z to kimi-3 as invoke-1796092677143-32400-827af5b8
+**Requisition:** completed — 2026-12-01T02:42:07Z, job invoke-1796092677143-32400-827af5b8, state done
 
 Clocked in by claude-27 for kimi-3 on 2026-12-01 (one Kimi task, one excursion, so the seat's
 conversation starts fresh; see scripts/kimi-task.sh).
