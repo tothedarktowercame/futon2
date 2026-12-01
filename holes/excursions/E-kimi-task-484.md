@@ -1,6 +1,6 @@
 # E-kimi-task-484 — Lean: outcome risk at the token preference schedule (Proof2/CostAtTokenSchedule.lean)
 
-**Requisition:** in-progress — dispatched 2026-12-01T02:43:22Z to kimi-1 as invoke-1796093002846-32411-6ce4b30c
+**Requisition:** completed — 2026-12-01T02:53:25Z, job invoke-1796093002846-32411-6ce4b30c, state done
 
 Clocked in by claude-27 for kimi-1 on 2026-12-01 (one Kimi task, one excursion, so the seat's
 conversation starts fresh; see scripts/kimi-task.sh).
