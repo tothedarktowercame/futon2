@@ -1,6 +1,6 @@
 # E-kimi-task-487 — Lean: outcome risk at the preference read from the mission record (Proof2/CostAtMissionTokenSchedule.lean)
 
-**Requisition:** in-progress — dispatched 2026-12-01T03:12:32Z to kimi-2 as invoke-1796094752116-32448-4fdb6801
+**Requisition:** completed — 2026-12-01T03:17:40Z, job invoke-1796094752116-32448-4fdb6801, state done
 
 Clocked in by claude-27 for kimi-2 on 2026-12-01 (one Kimi task, one excursion, so the seat's
 conversation starts fresh; see scripts/kimi-task.sh).
