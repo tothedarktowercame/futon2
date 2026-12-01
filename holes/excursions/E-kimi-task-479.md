@@ -1,6 +1,6 @@
 # E-kimi-task-479 — ScanPredictiveAtCandidate.lean: the scan predictive at the machine's learned Dirichlet counts
 
-**Requisition:** in-progress — dispatched 2026-12-01T00:40:53Z to kimi-1 as invoke-1796085653346-32067-c93ce64a
+**Requisition:** completed — 2026-12-01T00:49:39Z, job invoke-1796085653346-32067-c93ce64a, state done
 
 Clocked in by claude-27 for kimi-1 on 2026-12-01 (one Kimi task, one excursion, so the seat's
 conversation starts fresh; see scripts/kimi-task.sh).
