@@ -1,6 +1,6 @@
 # E-kimi-task-480 — spec discovery for WM limit per-step-preference-contents
 
-**Requisition:** in-progress — dispatched 2026-12-01T02:11:07Z to kimi-1 as invoke-1796091067385-32325-717b4a6d
+**Requisition:** completed — 2026-12-01T02:14:26Z, job invoke-1796091067385-32325-717b4a6d, state done
 
 Clocked in by claude-27 for kimi-1 on 2026-12-01 (one Kimi task, one excursion, so the seat's
 conversation starts fresh; see scripts/kimi-task.sh).
