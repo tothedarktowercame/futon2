@@ -1,0 +1,800 @@
+{
+ "reader": "zai-3",
+ "graphs": {
+  "M-typed-memories": {
+   "objection": {
+    "first-choice": "capability:K10",
+    "text": "The HEAD's plan is storage-shaped — one store, one pipeline — which reads as capability:K7 (one connected store with stable IDs); the store redesign could be the mission's reason rather than its means.",
+    "cite": [
+     100,
+     104
+    ],
+    "quote": "a memory should be a typed\n   hyperedge whose endpoints reach the evidence it distills, the patterns it\n   is about, the subject artifacts, the session, the mission — so retrieval is\n   one XTQL pipeline, not app-level joins.",
+    "kept": true
+   },
+   "mints": [
+    {
+     "id": "mint:memory-facet-split",
+     "name": "facet split of a memory as a graph operation",
+     "cite": [
+      88,
+      88
+     ],
+     "quote": "P3 performs a facet split as a graph operation without rewriting any memory.",
+     "links": [
+      {
+       "type": "part-of",
+       "to": "thing:futon1b"
+      }
+     ]
+    }
+   ],
+   "statements": [
+    {
+     "type": "serves",
+     "object": "capability:K10",
+     "cite": [
+      109,
+      112
+     ],
+     "quote": "valid-time/system-time split makes belief-state-as-of-T, belief diffs"
+    },
+    {
+     "type": "also-serves",
+     "object": "capability:K7",
+     "cite": [
+      100,
+      104
+     ],
+     "quote": "hypergraph live in the same XTDB 2 store"
+    },
+    {
+     "type": "about",
+     "object": "thing:futon1b",
+     "cite": [
+      100,
+      104
+     ],
+     "quote": "hypergraph live in the same XTDB 2 store"
+    },
+    {
+     "type": "about",
+     "object": "thing:psr-pur-par",
+     "cite": [
+      10,
+      12
+     ],
+     "quote": "pattern-conditioned recall via"
+    },
+    {
+     "type": "lacks",
+     "object": "mint:memory-facet-split",
+     "cite": [
+      88,
+      88
+     ],
+     "quote": "P3 performs a facet split as a graph operation without rewriting any memory."
+    },
+    {
+     "type": "wants",
+     "object": "row:84",
+     "cite": [
+      84,
+      84
+     ],
+     "quote": "P0 records typed memories from a real Zai session and retrieves them through the memory substrate."
+    }
+   ]
+  },
+  "M-run-produces-its-own-brief": {
+   "objection": {
+    "first-choice": "capability:K9",
+    "text": "The mission's own prerequisite section argues the durable record is the reason: decisions must be recorded as data when they arise, and today's most-valued artifact cannot be regenerated because its source was a transcript — capability:K5, not a surface.",
+    "cite": [
+     73,
+     74
+    ],
+    "quote": "A decision list can only be emitted if decisions are recorded as data at the\nmoment they arise, rather than narrated in prose and mined afterwards.",
+    "kept": true
+   },
+   "mints": [
+    {
+     "id": "mint:run-decision-report",
+     "name": "the run's own operator-level decision list and qualified build-state report",
+     "cite": [
+      62,
+      64
+     ],
+     "quote": "The decisions half has no producer at all.",
+     "links": [
+      {
+       "type": "replaces",
+       "to": "thing:morning-brief"
+      }
+     ]
+    }
+   ],
+   "statements": [
+    {
+     "type": "serves",
+     "object": "capability:K9",
+     "cite": [
+      22,
+      25
+     ],
+     "quote": "predefined or agreed reporting mechanism whereby there's some oversight of any"
+    },
+    {
+     "type": "about",
+     "object": "mint:run-decision-report",
+     "cite": [
+      62,
+      64
+     ],
+     "quote": "The decisions half has no producer at all."
+    },
+    {
+     "type": "lacks",
+     "object": "mint:run-decision-report",
+     "cite": [
+      62,
+      64
+     ],
+     "quote": "The decisions half has no producer at all."
+    },
+    {
+     "type": "wants",
+     "object": "row:11",
+     "cite": [
+      11,
+      11
+     ],
+     "quote": "A named operator command or surface presents the generated decisions and qualified build state together."
+    }
+   ]
+  },
+  "M-single-entry-point": {
+   "objection": {
+    "first-choice": "capability:K1b",
+    "text": "(dev/status) and HUD registration read as capability:K9 (operator-facing surfaces), but the mission's claim is ownership and clean teardown of dev processes; the status listing is one acceptance line, not the reason.",
+    "cite": [
+     9,
+     9
+    ],
+    "quote": "`(dev/status)` lists every managed subsystem and its current state.",
+    "kept": true
+   },
+   "mints": [
+    {
+     "id": "mint:dev-stack-process-ownership",
+     "name": "the dev-laptop-env launcher owning every long-running dev process",
+     "cite": [
+      36,
+      36
+     ],
+     "quote": "The local dev stack accumulates orphaned long-running JVMs.",
+     "links": [
+      {
+       "type": "needs",
+       "to": "thing:stack-hud"
+      }
+     ]
+    }
+   ],
+   "statements": [
+    {
+     "type": "serves",
+     "object": "capability:K1b",
+     "cite": [
+      50,
+      50
+     ],
+     "quote": "A single invocation of `./scripts/dev-laptop-env` should be the sole launcher of every long-running dev process related to the futon stack."
+    },
+    {
+     "type": "about",
+     "object": "mint:dev-stack-process-ownership",
+     "cite": [
+      36,
+      36
+     ],
+     "quote": "The local dev stack accumulates orphaned long-running JVMs."
+    },
+    {
+     "type": "about",
+     "object": "thing:stack-hud",
+     "cite": [
+      60,
+      60
+     ],
+     "quote": "Cyder registration for each subsystem so it appears in `(dev/status)` and the HUD"
+    },
+    {
+     "type": "lacks",
+     "object": "mint:dev-stack-process-ownership",
+     "cite": [
+      36,
+      36
+     ],
+     "quote": "The local dev stack accumulates orphaned long-running JVMs."
+    },
+    {
+     "type": "wants",
+     "object": "row:7",
+     "cite": [
+      7,
+      7
+     ],
+     "quote": "After a fresh boot, the webarxana Ring server, war-machine hot reload, and webarxana hot reload are all reachable when started through `scripts/dev-laptop-env`."
+    }
+   ]
+  },
+  "M-lab-standard": {
+   "objection": {
+    "first-choice": "benefit:B10",
+    "text": "The genre contract's rule 8 publishes rendered notebooks to the public site while the series runs, which is benefit:B16 (the public can read the work) as the reason, not just a disclosure rule.",
+    "cite": [
+     46,
+     48
+    ],
+    "quote": "rendered notebooks are published to the public site:",
+    "kept": true
+   },
+   "mints": [
+    {
+     "id": "mint:scirepro-lab",
+     "name": "the standardized pheno-geno-exo-xeno reproduction lab (genre contract, layer stack, runstore)",
+     "cite": [
+      13,
+      13
+     ],
+     "quote": "Joe ratifies the lab genre, layer-stack, stochasticity, dispatch, and long-run contracts recorded here.",
+     "links": [
+      {
+       "type": "needs",
+       "to": "capability:K5"
+      }
+     ]
+    },
+    {
+     "id": "mint:metameso-remote-lab-runners",
+     "name": "disposable zai lab runners registered through Agency on metameso (linode-chicago)",
+     "cite": [
+      103,
+      105
+     ],
+     "quote": "how a zai runner on metameso registers with the",
+     "links": [
+      {
+       "type": "needs",
+       "to": "thing:agency"
+      }
+     ]
+    }
+   ],
+   "statements": [
+    {
+     "type": "serves",
+     "object": "benefit:B10",
+     "cite": [
+      44,
+      45
+     ],
+     "quote": "ledger pointer. Rendered HTML committed; browser-viewable with no toolchain."
+    },
+    {
+     "type": "also-serves",
+     "object": "benefit:B16",
+     "cite": [
+      46,
+      48
+     ],
+     "quote": "rendered notebooks are published to the public site:"
+    },
+    {
+     "type": "about",
+     "object": "mint:scirepro-lab",
+     "cite": [
+      13,
+      13
+     ],
+     "quote": "Joe ratifies the lab genre, layer-stack, stochasticity, dispatch, and long-run contracts recorded here."
+    },
+    {
+     "type": "lacks",
+     "object": "mint:metameso-remote-lab-runners",
+     "cite": [
+      103,
+      105
+     ],
+     "quote": "how a zai runner on metameso registers with the"
+    },
+    {
+     "type": "wants",
+     "object": "row:13",
+     "cite": [
+      13,
+      13
+     ],
+     "quote": "Joe ratifies the lab genre, layer-stack, stochasticity, dispatch, and long-run contracts recorded here."
+    }
+   ]
+  },
+  "M-shared-memory-control-build-test": {
+   "objection": {
+    "first-choice": "capability:K10",
+    "text": "Standing invariant 1 is literally one shared store and one record shape across domains — capability:K7 — and the mission's own title says 'shared memory'; the store unification could be the reason rather than the vehicle.",
+    "cite": [
+     41,
+     43
+    ],
+    "quote": "One substrate, explicit domains.",
+    "kept": true
+   },
+   "mints": [
+    {
+     "id": "mint:bounded-autonomy-canary-click",
+     "name": "a machine-authorized bounded-autonomy canary click passing all 13 tripwires and gates",
+     "cite": [
+      10,
+      10
+     ],
+     "quote": "A canary click is machine-authorized only after all 13 tripwires, query, cache, witness, provenance, and explanation gates pass.",
+     "links": [
+      {
+       "type": "part-of",
+       "to": "thing:war-machine"
+      }
+     ]
+    }
+   ],
+   "statements": [
+    {
+     "type": "serves",
+     "object": "capability:K10",
+     "cite": [
+      315,
+      316
+     ],
+     "quote": "A failed recalled strategy records an outcome and challenge; it does not"
+    },
+    {
+     "type": "also-serves",
+     "object": "capability:K7",
+     "cite": [
+      41,
+      43
+     ],
+     "quote": "One substrate, explicit domains."
+    },
+    {
+     "type": "about",
+     "object": "thing:war-machine",
+     "cite": [
+      13,
+      13
+     ],
+     "quote": "The first bounded-autonomy click completes with an explicit rollback boundary"
+    },
+    {
+     "type": "about",
+     "object": "thing:psr-pur-par",
+     "cite": [
+      182,
+      184
+     ],
+     "quote": "now enriches each bounded pattern candidate with compact hooks"
+    },
+    {
+     "type": "lacks",
+     "object": "mint:bounded-autonomy-canary-click",
+     "cite": [
+      10,
+      10
+     ],
+     "quote": "A canary click is machine-authorized only after all 13 tripwires, query, cache, witness, provenance, and explanation gates pass."
+    },
+    {
+     "type": "wants",
+     "object": "row:10",
+     "cite": [
+      10,
+      10
+     ],
+     "quote": "A canary click is machine-authorized only after all 13 tripwires, query, cache, witness, provenance, and explanation gates pass."
+    }
+   ]
+  },
+  "M-composition-aware-reward": {
+   "objection": {
+    "first-choice": "capability:K10",
+    "text": "The recorded outcome says the reward's values await labels and the 0.034 gap is closed by fold outcomes, not features — benefit:B03 (marks become labelled data) is what completion actually hinges on, which could make it the reason rather than a blocker.",
+    "cite": [
+     127,
+     128
+    ],
+    "quote": "its VALUES await labels.",
+    "kept": true
+   },
+   "mints": [
+    {
+     "id": "mint:proposal-reward",
+     "name": "the learned proposal reward R̂ (reward_v0/v1) scoring pattern-set proposals",
+     "cite": [
+      10,
+      12
+     ],
+     "quote": "The learned proposal reward R̂ (reward_v0) is compositionally blind: it scores",
+     "links": [
+      {
+       "type": "needs",
+       "to": "thing:the-pattern-library"
+      }
+     ]
+    },
+    {
+     "id": "mint:fold-composition-labels",
+     "name": "composition-evidence labels minted from fold outcomes (wireability ground truth)",
+     "cite": [
+      118,
+      118
+     ],
+     "quote": "label poverty in final form",
+     "links": [
+      {
+       "type": "needs",
+       "to": "thing:the-fold"
+      }
+     ]
+    }
+   ],
+   "statements": [
+    {
+     "type": "serves",
+     "object": "capability:K10",
+     "cite": [
+      35,
+      36
+     ],
+     "quote": "Wiring corpus exists: 132 realized edges over 118 distinct pattern-pairs in"
+    },
+    {
+     "type": "about",
+     "object": "mint:proposal-reward",
+     "cite": [
+      10,
+      12
+     ],
+     "quote": "The learned proposal reward R̂ (reward_v0) is compositionally blind: it scores"
+    },
+    {
+     "type": "about",
+     "object": "thing:cascade-of-patterns",
+     "cite": [
+      19,
+      19
+     ],
+     "quote": "Composition is what a cascade IS."
+    },
+    {
+     "type": "lacks",
+     "object": "mint:fold-composition-labels",
+     "cite": [
+      118,
+      118
+     ],
+     "quote": "label poverty in final form"
+    },
+    {
+     "type": "wants",
+     "object": "row:134",
+     "cite": [
+      134,
+      134
+     ],
+     "quote": "The greedy reward-v1 canary returns an argmax larger than one and within ±2 of obligation count for each of the three named batch-4 missions with at least two obligations."
+    }
+   ]
+  },
+  "M-aif-policy-conditioned-eig": {
+   "objection": {
+    "first-choice": "capability:K6",
+    "text": "The second warrant — the simulated update must match the update later performed on real observations — is capability:K10 (learning from past attempts) stated as a correctness condition, which could make K10 the reason rather than the effect.",
+    "cite": [
+     48,
+     50
+    ],
+    "quote": "the simulated update matches the update later performed on",
+    "kept": true
+   },
+   "mints": [
+    {
+     "id": "mint:policy-experiment-model",
+     "name": "the versioned generative experiment model Q(o|π,θ) with a complete evidence alphabet",
+     "cite": [
+      179,
+      180
+     ],
+     "quote": "The mathematical kernel exists. The generative experiment model does not.",
+     "links": [
+      {
+       "type": "needs",
+       "to": "thing:a4a-structure-learning-node"
+      }
+     ]
+    }
+   ],
+   "statements": [
+    {
+     "type": "serves",
+     "object": "capability:K6",
+     "cite": [
+      161,
+      163
+     ],
+     "quote": "winner/abstain changes, correlation"
+    },
+    {
+     "type": "about",
+     "object": "thing:a4a-structure-learning-node",
+     "cite": [
+      27,
+      29
+     ],
+     "quote": "the A4a Dirichlet reliability/constellation"
+    },
+    {
+     "type": "about",
+     "object": "mint:policy-experiment-model",
+     "cite": [
+      179,
+      180
+     ],
+     "quote": "The mathematical kernel exists. The generative experiment model does not."
+    },
+    {
+     "type": "lacks",
+     "object": "mint:policy-experiment-model",
+     "cite": [
+      179,
+      180
+     ],
+     "quote": "The mathematical kernel exists. The generative experiment model does not."
+    },
+    {
+     "type": "wants",
+     "object": "row:279",
+     "cite": [
+      279,
+      279
+     ],
+     "quote": "The first versioned θ domain and policy family declare a complete evidence alphabet and normalized `Q(o|π,θ)` including failure, timeout, conflict, and missing evidence."
+    }
+   ]
+  },
+  "M-signal-roll-up": {
+   "objection": {
+    "first-choice": "gap:G2",
+    "text": "The deliverable is a single queryable view answering the operator's own question — capability:K9 (operator-facing surfaces) — and the trigger is about being able to query, not about value being realised.",
+    "cite": [
+     20,
+     20
+    ],
+    "quote": "roll-up surface** that joins them — a single queryable view",
+    "kept": true
+   },
+   "mints": [
+    {
+     "id": "mint:signal-roll-up",
+     "name": "the cheap-CRM signal roll-up: one typed, queryable pipeline over the six value-signal bearers",
+     "cite": [
+      20,
+      20
+     ],
+     "quote": "which have likely buyers, which are stale, which are advancing?",
+     "links": [
+      {
+       "type": "needs",
+       "to": "thing:daily-scan"
+      },
+      {
+       "type": "needs",
+       "to": "thing:expressions-of-interest-eoi"
+      }
+     ]
+    }
+   ],
+   "statements": [
+    {
+     "type": "serves",
+     "object": "gap:G2",
+     "cite": [
+      5,
+      5
+     ],
+     "quote": "making something a bit like a cheap CRM"
+    },
+    {
+     "type": "about",
+     "object": "mint:signal-roll-up",
+     "cite": [
+      20,
+      20
+     ],
+     "quote": "which have likely buyers, which are stale, which are advancing?"
+    },
+    {
+     "type": "lacks",
+     "object": "mint:signal-roll-up",
+     "cite": [
+      20,
+      20
+     ],
+     "quote": "These 6 bearers don't talk to each other yet."
+    },
+    {
+     "type": "wants",
+     "object": "row:183",
+     "cite": [
+      183,
+      183
+     ],
+     "quote": "The five primitive queries include the headline count of value-generating signals and likely buyers."
+    }
+   ]
+  },
+  "M-latex-wysiwyg": {
+   "objection": {
+    "first-choice": "benefit:B09",
+    "text": "The HEAD instruction is to design the browser frontend while keeping a viable Emacs backend — capability:K9 (an operator-facing surface) — so the surface, not the authoring experience, could be the reason.",
+    "cite": [
+     19,
+     19
+    ],
+    "quote": "Design the WYSIWYG features. Invertibility could be handled via overlays.",
+    "kept": true
+   },
+   "mints": [
+    {
+     "id": "mint:browser-latex-wysiwyg",
+     "name": "the browser WYSIWYG editing surface over a live Emacs LaTeX backend",
+     "cite": [
+      1,
+      1
+     ],
+     "quote": "browser WYSIWYG over a live Emacs LaTeX backend",
+     "links": [
+      {
+       "type": "needs",
+       "to": "thing:arxana-essays"
+      }
+     ]
+    }
+   ],
+   "statements": [
+    {
+     "type": "serves",
+     "object": "benefit:B09",
+     "cite": [
+      78,
+      78
+     ],
+     "quote": "the *better* affordance, not the fallback."
+    },
+    {
+     "type": "about",
+     "object": "thing:arxana-essays",
+     "cite": [
+      21,
+      22
+     ],
+     "quote": "We already have a nice overlay system in the Arxana Essays"
+    },
+    {
+     "type": "about",
+     "object": "mint:browser-latex-wysiwyg",
+     "cite": [
+      1,
+      1
+     ],
+     "quote": "browser WYSIWYG over a live Emacs LaTeX backend"
+    },
+    {
+     "type": "lacks",
+     "object": "mint:browser-latex-wysiwyg",
+     "cite": [
+      4,
+      4
+     ],
+     "quote": "nothing built yet"
+    },
+    {
+     "type": "wants",
+     "object": "row:9",
+     "cite": [
+      9,
+      9
+     ],
+     "quote": "An S2 Class-A browser edit performs a quote-verified one-paragraph splice with one undo boundary, and the rebuilt PDF remains 61 pages with zero TeX errors."
+    }
+   ]
+  },
+  "M-arxana-together": {
+   "objection": {
+    "first-choice": "benefit:B12",
+    "text": "The occasion is Joe and Murch co-editing the Mozilla incubator form — an aligned collaborator around paid work, benefit:B08 — so the collaborator outcome could be the reason rather than the per-word-authorship mechanism.",
+    "cite": [
+     17,
+     18
+    ],
+    "quote": "after his third editorial pass on the Mozilla incubator form with",
+    "kept": true
+   },
+   "mints": [
+    {
+     "id": "mint:two-editor-live-session",
+     "name": "two editors in Emacs and a browser typing at once on a real form answer, each in their colour",
+     "cite": [
+      31,
+      34
+     ],
+     "quote": "not yet on an answer of the form.",
+     "links": [
+      {
+       "type": "needs",
+       "to": "thing:jvm-arxana"
+      }
+     ]
+    }
+   ],
+   "statements": [
+    {
+     "type": "serves",
+     "object": "benefit:B12",
+     "cite": [
+      57,
+      58
+     ],
+     "quote": "Word-level provenance on every revision: kept, typed, moved, accepted, dropped, and"
+    },
+    {
+     "type": "about",
+     "object": "thing:jvm-arxana",
+     "cite": [
+      84,
+      86
+     ],
+     "quote": "The hub is jvm-arxana, and it holds the record."
+    },
+    {
+     "type": "about",
+     "object": "thing:arxana",
+     "cite": [
+      86,
+      88
+     ],
+     "quote": "Live text is checkpointed"
+    },
+    {
+     "type": "lacks",
+     "object": "mint:two-editor-live-session",
+     "cite": [
+      31,
+      34
+     ],
+     "quote": "not yet on an answer of the form."
+    },
+    {
+     "type": "wants",
+     "object": "row:31",
+     "cite": [
+      31,
+      32
+     ],
+     "quote": "Two editors, one in Emacs and one in a browser, type in the same answer at once"
+    }
+   ]
+  }
+ },
+ "notes": "Earlier this session, for other work (the Stop-1 concern-record packets), I opened two files under /home/joe/code/futon2/holes/labs/E-interpret-at-the-click/: design-stop-1-concern-record.md and stop-1a-concern-M-typed-memories.edn (the sealed concern for M-typed-memories). I did not open anything under readers/, readers-v1/, readers-v2/ (other seats' files), readers-x/, mint-round/, mint-round-2/, serves-round/, nor link-decisions.json or link-reasons.json, and I asked no other agent. The sealed file necessarily shaped my M-typed-memories reading (its wants and concern were already in view), and my earlier checkbox-rows work pinned that mission's checklist lines. Judgement notes: for greenfield missions (M-single-entry-point, M-run-produces-its-own-brief, M-signal-roll-up, M-latex-wysiwyg, M-aif-policy-conditioned-eig) the minted artefact is both what is missing (lacks) and the thing whose state the mission would change (about) — I kept both statements rather than force a distinction the texts do not make. M-run-produces-its-own-brief has no also-serves: its K5 reading is recorded as the objection, not a second service. Every quote, cite range, card id, link target and wants row was checked programmatically against the pinned files and pack-v2.json before writing this file once."
+}

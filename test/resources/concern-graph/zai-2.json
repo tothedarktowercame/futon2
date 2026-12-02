@@ -1,0 +1,912 @@
+{
+ "reader": "zai-2",
+ "graphs": {
+  "M-typed-memories": {
+   "objection": {
+    "first-choice": "capability:K10",
+    "text": "The mission presents itself as substrate infrastructure repair — the write side of the memory store does not exist — so it could be read as serving K7 (one connected store with stable IDs) rather than learning from past attempts; the infrastructure framing is at least as prominent as the learning framing.",
+    "cite": [
+     96,
+     97
+    ],
+    "quote": "the write side does not exist.",
+    "kept": true
+   },
+   "mints": [
+    {
+     "id": "mint:deliberate-memory-write",
+     "name": "agent-initiated typed memory write tool (memory_record over the futon1b hypergraph)",
+     "cite": [
+      96,
+      99
+     ],
+     "quote": "is captured only as `:turn-round` self-talk — raw material, not memory.",
+     "links": [
+      {
+       "type": "part-of",
+       "to": "thing:the-evidence-store"
+      },
+      {
+       "type": "needs",
+       "to": "thing:futon1b"
+      }
+     ]
+    }
+   ],
+   "statements": [
+    {
+     "type": "serves",
+     "object": "capability:K10",
+     "cite": [
+      96,
+      99
+     ],
+     "quote": "is captured only as `:turn-round` self-talk — raw material, not memory."
+    },
+    {
+     "type": "also-serves",
+     "object": "capability:K7",
+     "cite": [
+      100,
+      104
+     ],
+     "quote": "hypergraph live in the same XTDB 2 store"
+    },
+    {
+     "type": "about",
+     "object": "thing:the-evidence-store",
+     "cite": [
+      100,
+      104
+     ],
+     "quote": "hypergraph live in the same XTDB 2 store"
+    },
+    {
+     "type": "about",
+     "object": "thing:psr-pur-par",
+     "cite": [
+      11,
+      12
+     ],
+     "quote": "`psr_search`/`psr_select`; see §Retrieval gap and strategy."
+    },
+    {
+     "type": "lacks",
+     "object": "mint:deliberate-memory-write",
+     "cite": [
+      96,
+      99
+     ],
+     "quote": "is captured only as `:turn-round` self-talk — raw material, not memory."
+    },
+    {
+     "type": "wants",
+     "object": "row:89",
+     "cite": [
+      89,
+      89
+     ],
+     "quote": "- [ ] P4 records a real declare → record → attach → fill → promote arc and its measured time-to-fill."
+    }
+   ]
+  },
+  "M-single-entry-point": {
+   "objection": {
+    "first-choice": "capability:K1b",
+    "text": "The audited orphan JVMs had no active connections and were merely wasting ~1.5 GB; the mission's own diagnosis is that process state is invisible to the substrate's invariants, which is a drift/visibility problem (K8/K9) rather than a jammed-plumbing problem (K1b).",
+    "cite": [
+     44,
+     46
+    ],
+    "quote": "dev infrastructure that operates outside the substrate's awareness can drift indefinitely",
+    "kept": true
+   },
+   "mints": [
+    {
+     "id": "mint:dev-laptop-env-launcher",
+     "name": "dev-laptop-env: the one launcher that owns every long-running dev process and tears them down on SIGINT",
+     "cite": [
+      50,
+      50
+     ],
+     "quote": "A single invocation of `./scripts/dev-laptop-env` should be the sole launcher of every long-running dev process related to the futon stack.",
+     "links": [
+      {
+       "type": "part-of",
+       "to": "thing:the-core-install"
+      }
+     ]
+    }
+   ],
+   "statements": [
+    {
+     "type": "serves",
+     "object": "capability:K1b",
+     "cite": [
+      50,
+      52
+     ],
+     "quote": "SIGINT to that launcher should stop everything cleanly. No orphan dev JVMs across restarts."
+    },
+    {
+     "type": "also-serves",
+     "object": "capability:K9",
+     "cite": [
+      9,
+      9
+     ],
+     "quote": "`(dev/status)` lists every managed subsystem and its current state."
+    },
+    {
+     "type": "about",
+     "object": "thing:webarxana",
+     "cite": [
+      56,
+      56
+     ],
+     "quote": "`webarxana.server.core` (Ring server on :3100)"
+    },
+    {
+     "type": "about",
+     "object": "thing:war-machine",
+     "cite": [
+      57,
+      57
+     ],
+     "quote": "`shadow-cljs watch app` for war-machine UI (`/home/joe/code/futon2/web/war-machine`)"
+    },
+    {
+     "type": "lacks",
+     "object": "mint:dev-laptop-env-launcher",
+     "cite": [
+      50,
+      50
+     ],
+     "quote": "A single invocation of `./scripts/dev-laptop-env` should be the sole launcher of every long-running dev process related to the futon stack."
+    },
+    {
+     "type": "wants",
+     "object": "row:8",
+     "cite": [
+      8,
+      8
+     ],
+     "quote": "- [ ] After `SIGINT` to `scripts/dev-laptop-env`, no child Java process remains reparented to PID 1."
+    }
+   ]
+  },
+  "M-lab-standard": {
+   "objection": {
+    "first-choice": "benefit:B13",
+    "text": "The genre contract's centre of gravity is evidential discipline — nulls, executable ground truth, machine-checked claims, 'the code wins' — which is K4 (proof before credit), not the group-work benefit of audited/shared/repeated work; on that reading the mission serves the trustworthiness of experiments, and sharing is a side effect.",
+    "cite": [
+     24,
+     26
+    ],
+    "quote": "A result without a null is an anecdote.",
+    "kept": true
+   },
+   "mints": [
+    {
+     "id": "mint:scirepro-lab-notebook",
+     "name": "scirepro lab notebook satisfying the genre contract (claims table, nulls, explicit state, ground-truth cross-check, findings ledger)",
+     "cite": [
+      20,
+      20
+     ],
+     "quote": "The genre contract (extracted from nb01/nb02 — every lab notebook satisfies it)",
+     "links": [
+      {
+       "type": "part-of",
+       "to": "thing:open-lab-notebooks"
+      }
+     ]
+    },
+    {
+     "id": "mint:metameso-remote-runners",
+     "name": "zai runner lane on metameso (linode-chicago) registered through Agency for remote experiment slices",
+     "cite": [
+      16,
+      16
+     ],
+     "quote": "- [ ] A disposable metameso runner registers through Agency and completes a trivial parked bell before a real remote slice is dispatched.",
+     "links": [
+      {
+       "type": "needs",
+       "to": "thing:agency"
+      }
+     ]
+    }
+   ],
+   "statements": [
+    {
+     "type": "serves",
+     "object": "benefit:B13",
+     "cite": [
+      46,
+      47
+     ],
+     "quote": "rendered notebooks are published to the public site:"
+    },
+    {
+     "type": "also-serves",
+     "object": "capability:K4",
+     "cite": [
+      24,
+      26
+     ],
+     "quote": "A result without a null is an anecdote."
+    },
+    {
+     "type": "also-serves",
+     "object": "benefit:B16",
+     "cite": [
+      46,
+      47
+     ],
+     "quote": "rendered notebooks are published to the public site:"
+    },
+    {
+     "type": "about",
+     "object": "mint:scirepro-lab-notebook",
+     "cite": [
+      20,
+      20
+     ],
+     "quote": "The genre contract (extracted from nb01/nb02 — every lab notebook satisfies it)"
+    },
+    {
+     "type": "lacks",
+     "object": "mint:metameso-remote-runners",
+     "cite": [
+      16,
+      16
+     ],
+     "quote": "- [ ] A disposable metameso runner registers through Agency and completes a trivial parked bell before a real remote slice is dispatched."
+    },
+    {
+     "type": "wants",
+     "object": "row:13",
+     "cite": [
+      13,
+      13
+     ],
+     "quote": "- [ ] Joe ratifies the lab genre, layer-stack, stochasticity, dispatch, and long-run contracts recorded here."
+    }
+   ]
+  },
+  "M-shared-memory-control-build-test": {
+   "objection": {
+    "first-choice": "capability:K3b",
+    "text": "The mission's standing invariants are mostly evidential (no self-certification, proposal is not evidence, unknown is not zero), and its promotion gates exist to stop anything counting without witnessed evidence — that is K4 (proof before credit); the bounded-autonomy endpoint could be read as the thing being gated rather than the thing served.",
+    "cite": [
+     51,
+     52
+    ],
+    "quote": "independently observed result determines outcome evidence.",
+    "kept": true
+   },
+   "mints": [
+    {
+     "id": "mint:bounded-live-wm-click",
+     "name": "the first machine-authorized bounded-autonomy War Machine click, gated by tripwires/witness/provenance with an explicit rollback boundary",
+     "cite": [
+      13,
+      13
+     ],
+     "quote": "The first bounded-autonomy click completes with an explicit rollback boundary to `e74c7e7` and no silent additive-controller substitution.",
+     "links": [
+      {
+       "type": "needs",
+       "to": "thing:war-machine"
+      }
+     ]
+    }
+   ],
+   "statements": [
+    {
+     "type": "serves",
+     "object": "capability:K3b",
+     "cite": [
+      13,
+      13
+     ],
+     "quote": "The first bounded-autonomy click completes with an explicit rollback boundary to `e74c7e7` and no silent additive-controller substitution."
+    },
+    {
+     "type": "also-serves",
+     "object": "capability:K4",
+     "cite": [
+      51,
+      52
+     ],
+     "quote": "independently observed result determines outcome evidence."
+    },
+    {
+     "type": "also-serves",
+     "object": "capability:K10",
+     "cite": [
+      22,
+      23
+     ],
+     "quote": "Build one typed, bitemporal, hypergraphical memory-and-control substrate and"
+    },
+    {
+     "type": "about",
+     "object": "thing:war-machine",
+     "cite": [
+      13,
+      13
+     ],
+     "quote": "The first bounded-autonomy click completes with an explicit rollback boundary to `e74c7e7` and no silent additive-controller substitution."
+    },
+    {
+     "type": "about",
+     "object": "thing:the-evidence-store",
+     "cite": [
+      22,
+      23
+     ],
+     "quote": "Build one typed, bitemporal, hypergraphical memory-and-control substrate and"
+    },
+    {
+     "type": "lacks",
+     "object": "mint:bounded-live-wm-click",
+     "cite": [
+      13,
+      13
+     ],
+     "quote": "The first bounded-autonomy click completes with an explicit rollback boundary to `e74c7e7` and no silent additive-controller substitution."
+    },
+    {
+     "type": "wants",
+     "object": "row:13",
+     "cite": [
+      13,
+      13
+     ],
+     "quote": "- [ ] The first bounded-autonomy click completes with an explicit rollback boundary to `e74c7e7` and no silent additive-controller substitution."
+    }
+   ]
+  },
+  "M-run-produces-its-own-brief": {
+   "objection": {
+    "first-choice": "capability:K9",
+    "text": "Half the mission is not the surface at all but the durable record: decisions must be recorded as data at the moment they arise, and today they are durable nowhere — that is K5 (a durable record of requests and outcomes), and the mission itself says the surface cannot exist without it.",
+    "cite": [
+     73,
+     76
+    ],
+    "quote": "moment they arise, rather than narrated in prose and mined afterwards.",
+    "kept": true
+   },
+   "mints": [
+    {
+     "id": "mint:occasion-milestone-record",
+     "name": "typed occasion/milestone record that decisions attach to so a run can report 'since the last run'",
+     "cite": [
+      78,
+      81
+     ],
+     "quote": "no milestone,\nno epoch, no run-as-a-recordable-thing.",
+     "links": [
+      {
+       "type": "part-of",
+       "to": "thing:run-record"
+      },
+      {
+       "type": "needs",
+       "to": "thing:the-evidence-store"
+      }
+     ]
+    }
+   ],
+   "statements": [
+    {
+     "type": "serves",
+     "object": "capability:K9",
+     "cite": [
+      15,
+      19
+     ],
+     "quote": "capable of producing something like what we're doing right now as a list of"
+    },
+    {
+     "type": "also-serves",
+     "object": "capability:K5",
+     "cite": [
+      73,
+      76
+     ],
+     "quote": "moment they arise, rather than narrated in prose and mined afterwards."
+    },
+    {
+     "type": "about",
+     "object": "thing:morning-brief",
+     "cite": [
+      96,
+      100
+     ],
+     "quote": "the operator-facing aspects of\nthe war machine need a fairly comprehensive rethink."
+    },
+    {
+     "type": "about",
+     "object": "thing:run-record",
+     "cite": [
+      29,
+      36
+     ],
+     "quote": "A run is complete when it has emitted, without a person assembling it:"
+    },
+    {
+     "type": "lacks",
+     "object": "mint:occasion-milestone-record",
+     "cite": [
+      78,
+      81
+     ],
+     "quote": "no milestone,\nno epoch, no run-as-a-recordable-thing."
+    },
+    {
+     "type": "wants",
+     "object": "row:8",
+     "cite": [
+      8,
+      8
+     ],
+     "quote": "- [x] A run emits its own operator-level decision list without reconstructing it from a conversation buffer."
+    }
+   ]
+  },
+  "M-composition-aware-reward": {
+   "objection": {
+    "first-choice": "capability:K6",
+    "text": "The mission's WANT is drawn from the fold corpus — realized past wirings and named non-contributions as negative evidence — so it can be read as serving K10 (learning from past attempts) more than the choosing capability; the reward is a means of getting history into selection.",
+    "cite": [
+     21,
+     22
+    ],
+    "quote": "wireability signal from the fold corpus",
+    "kept": true
+   },
+   "mints": [
+    {
+     "id": "mint:composition-aware-reward",
+     "name": "reward_v1: proposal reward whose argmax is an honest multi-pattern composition",
+     "cite": [
+      21,
+      26
+     ],
+     "quote": "WANT: a reward whose argmax is an honest composition",
+     "links": [
+      {
+       "type": "needs",
+       "to": "thing:the-fold"
+      }
+     ]
+    },
+    {
+     "id": "mint:wireability-prior",
+     "name": "wireability prior parsed from the fold corpus (per-pair wiring counts plus negative evidence)",
+     "cite": [
+      45,
+      45
+     ],
+     "quote": "### Slice R1 — wireability prior from the fold corpus",
+     "links": [
+      {
+       "type": "needs",
+       "to": "thing:the-fold"
+      }
+     ]
+    }
+   ],
+   "statements": [
+    {
+     "type": "serves",
+     "object": "capability:K6",
+     "cite": [
+      13,
+      19
+     ],
+     "quote": "single-pattern argmax at R̂ 2.77–2.82"
+    },
+    {
+     "type": "also-serves",
+     "object": "capability:K4",
+     "cite": [
+      66,
+      67
+     ],
+     "quote": "a NEW hard anti-gaming check: single-pattern argmax on a multi-obligation"
+    },
+    {
+     "type": "about",
+     "object": "mint:composition-aware-reward",
+     "cite": [
+      21,
+      26
+     ],
+     "quote": "WANT: a reward whose argmax is an honest composition"
+    },
+    {
+     "type": "lacks",
+     "object": "mint:wireability-prior",
+     "cite": [
+      45,
+      45
+     ],
+     "quote": "### Slice R1 — wireability prior from the fold corpus"
+    },
+    {
+     "type": "wants",
+     "object": "row:134",
+     "cite": [
+      134,
+      134
+     ],
+     "quote": "- [ ] The greedy reward-v1 canary returns an argmax larger than one and within ±2 of obligation count for each of the three named batch-4 missions with at least two obligations."
+    }
+   ]
+  },
+  "M-aif-policy-conditioned-eig": {
+   "objection": {
+    "first-choice": "capability:K6",
+    "text": "The mission's two-warrant structure (formal/model-relative and empirical/world-relative) is proof-before-credit discipline — K4 — and the text explicitly says neither warrant is supplied by a winner-changing ablation; on that reading it is an evidence-honesty mission, with better selection as a downstream effect.",
+    "cite": [
+     44,
+     53
+    ],
+    "quote": "Neither is supplied by a\nwinner-changing ablation alone.",
+    "kept": true
+   },
+   "mints": [
+    {
+     "id": "mint:generative-experiment-model",
+     "name": "versioned generative experiment model: a policy's Q(o|π,θ) plus simulated shared posterior update",
+     "cite": [
+      119,
+      129
+     ],
+     "quote": "The missing object is not another entropy helper. It is a versioned experiment",
+     "links": [
+      {
+       "type": "needs",
+       "to": "thing:war-machine"
+      }
+     ]
+    }
+   ],
+   "statements": [
+    {
+     "type": "serves",
+     "object": "capability:K6",
+     "cite": [
+      14,
+      18
+     ],
+     "quote": "it does not answer the policy\nquestion"
+    },
+    {
+     "type": "also-serves",
+     "object": "capability:K4",
+     "cite": [
+      44,
+      53
+     ],
+     "quote": "Neither is supplied by a\nwinner-changing ablation alone."
+    },
+    {
+     "type": "about",
+     "object": "thing:war-machine",
+     "cite": [
+      99,
+      101
+     ],
+     "quote": "`model-uncertainty-bonus` is not removed\n  until placeholder/cascade selection invariants remain green"
+    },
+    {
+     "type": "about",
+     "object": "mint:generative-experiment-model",
+     "cite": [
+      177,
+      180
+     ],
+     "quote": "The mathematical kernel exists. The generative experiment model does not."
+    },
+    {
+     "type": "lacks",
+     "object": "mint:generative-experiment-model",
+     "cite": [
+      177,
+      180
+     ],
+     "quote": "The mathematical kernel exists. The generative experiment model does not."
+    },
+    {
+     "type": "wants",
+     "object": "row:279",
+     "cite": [
+      279,
+      279
+     ],
+     "quote": "- [ ] The first versioned θ domain and policy family declare a complete evidence alphabet and normalized `Q(o|π,θ)` including failure, timeout, conflict, and missing evidence."
+    }
+   ]
+  },
+  "M-signal-roll-up": {
+   "objection": {
+    "first-choice": "gap:G2",
+    "text": "The mission is explicitly a view, not a store, and does no valuation or payout — it only lets Joe ask quantified questions across supply and demand; on its own text it is an operator-facing query surface (K9), and only the downstream act on the answers would turn the record into value.",
+    "cite": [
+     153,
+     155
+    ],
+    "quote": "A **lightweight typed-opportunity-pipeline** that lets Joe ask quantified questions across the stack's supply-demand structure.",
+    "kept": true
+   },
+   "mints": [
+    {
+     "id": "mint:signal-roll-up-view",
+     "name": "signals.edn: the flat typed roll-up of all supply-demand signal bearers with the likely-buyer predicate",
+     "cite": [
+      20,
+      20
+     ],
+     "quote": "The cheap-CRM is the **roll-up surface** that joins them",
+     "links": [
+      {
+       "type": "needs",
+       "to": "thing:daily-scan"
+      },
+      {
+       "type": "part-of",
+       "to": "thing:futon7-as-markov-blanket"
+      }
+     ]
+    }
+   ],
+   "statements": [
+    {
+     "type": "serves",
+     "object": "gap:G2",
+     "cite": [
+      26,
+      26
+     ],
+     "quote": "> *\"100 value-generating signals, 3 of which have likely buyers\"*"
+    },
+    {
+     "type": "also-serves",
+     "object": "capability:K9",
+     "cite": [
+      153,
+      155
+     ],
+     "quote": "A **lightweight typed-opportunity-pipeline** that lets Joe ask quantified questions across the stack's supply-demand structure."
+    },
+    {
+     "type": "about",
+     "object": "mint:signal-roll-up-view",
+     "cite": [
+      20,
+      20
+     ],
+     "quote": "The cheap-CRM is the **roll-up surface** that joins them"
+    },
+    {
+     "type": "lacks",
+     "object": "mint:signal-roll-up-view",
+     "cite": [
+      20,
+      20
+     ],
+     "quote": "**These 6 bearers don't talk to each other yet.**"
+    },
+    {
+     "type": "wants",
+     "object": "row:182",
+     "cite": [
+      182,
+      182
+     ],
+     "quote": "- [ ] Phase 1 produces `signals.edn` from all six canonical typed bearers without replacing them as sources of truth."
+    }
+   ]
+  },
+  "M-latex-wysiwyg": {
+   "objection": {
+    "first-choice": "capability:K9",
+    "text": "The mission's own claim to value is the honest-refusal guarantee — it can always detect when it cannot invert and refuses — which is K1a (failures that say why) more than an operator-facing report surface; the editing affordance rides on the refusal discipline.",
+    "cite": [
+     80,
+     81
+    ],
+    "quote": "We are not claiming \"we can always\ninvert.\" We are claiming: **we can always detect when we cannot, and refuse.**",
+    "kept": true
+   },
+   "mints": [
+    {
+     "id": "mint:latex-scope",
+     "name": "browser↔Emacs LaTeX editing scope (marker pair + quote, class A/B/C, scope-id)",
+     "cite": [
+      89,
+      92
+     ],
+     "quote": "So **the browser never holds offsets.**",
+     "links": [
+      {
+       "type": "needs",
+       "to": "thing:mission-scope-hyperedges"
+      },
+      {
+       "type": "part-of",
+       "to": "thing:arxana-essays"
+      }
+     ]
+    }
+   ],
+   "statements": [
+    {
+     "type": "serves",
+     "object": "capability:K9",
+     "cite": [
+      17,
+      25
+     ],
+     "quote": "Design the WYSIWYG features."
+    },
+    {
+     "type": "also-serves",
+     "object": "capability:K1a",
+     "cite": [
+      80,
+      81
+     ],
+     "quote": "We are not claiming \"we can always\ninvert.\" We are claiming: **we can always detect when we cannot, and refuse.**"
+    },
+    {
+     "type": "about",
+     "object": "mint:latex-scope",
+     "cite": [
+      89,
+      92
+     ],
+     "quote": "So **the browser never holds offsets.**"
+    },
+    {
+     "type": "about",
+     "object": "thing:arxana-essays",
+     "cite": [
+      129,
+      138
+     ],
+     "quote": "- **Essays = persistence layer.**"
+    },
+    {
+     "type": "lacks",
+     "object": "mint:latex-scope",
+     "cite": [
+      4,
+      4
+     ],
+     "quote": "ground measured on draft8, slices cut, nothing built yet."
+    },
+    {
+     "type": "wants",
+     "object": "row:9",
+     "cite": [
+      9,
+      9
+     ],
+     "quote": "- [ ] An S2 Class-A browser edit performs a quote-verified one-paragraph splice with one undo boundary, and the rebuilt PDF remains 61 pages with zero TeX errors."
+    }
+   ]
+  },
+  "M-arxana-together": {
+   "objection": {
+    "first-choice": "benefit:B12",
+    "text": "The immediate driver is the Mozilla incubator form edited side by side with Murch's revision — the felt benefit is that this particular multi-person collaboration works and feels good (B09); word-level authorship is the mechanism the mission builds, not the reason it was chartered.",
+    "cite": [
+     17,
+     19
+    ],
+    "quote": "after his third editorial pass on the Mozilla incubator form with\nMurch's revision side by side",
+    "kept": true
+   },
+   "mints": [
+    {
+     "id": "mint:arxana-together-hub",
+     "name": "the server-centred together hub: one merge engine holding the ordered act log, on the futon3c JVM",
+     "cite": [
+      84,
+      87
+     ],
+     "quote": "**The hub is jvm-arxana, and it holds the record.**",
+     "links": [
+      {
+       "type": "part-of",
+       "to": "thing:jvm-arxana"
+      },
+      {
+       "type": "needs",
+       "to": "thing:arxana"
+      }
+     ]
+    },
+    {
+     "id": "mint:concurrent-multi-surface-editing",
+     "name": "two or more people editing the same Arxana document at once, from Emacs and from a browser, with the same provenance",
+     "cite": [
+      67,
+      68
+     ],
+     "quote": "The open problem: two or more people editing at once, from Emacs and from a browser,\nwith the same provenance, layers and forks.",
+     "links": [
+      {
+       "type": "needs",
+       "to": "thing:jvm-arxana"
+      }
+     ]
+    }
+   ],
+   "statements": [
+    {
+     "type": "serves",
+     "object": "benefit:B12",
+     "cite": [
+      54,
+      58
+     ],
+     "quote": "Word-level provenance on every revision: kept, typed, moved, accepted, dropped, and"
+    },
+    {
+     "type": "also-serves",
+     "object": "benefit:B09",
+     "cite": [
+      17,
+      19
+     ],
+     "quote": "after his third editorial pass on the Mozilla incubator form with\nMurch's revision side by side"
+    },
+    {
+     "type": "about",
+     "object": "mint:arxana-together-hub",
+     "cite": [
+      84,
+      87
+     ],
+     "quote": "**The hub is jvm-arxana, and it holds the record.**"
+    },
+    {
+     "type": "about",
+     "object": "thing:arxana",
+     "cite": [
+      87,
+      87
+     ],
+     "quote": "into Arxana as attributed acts, as `C-c C-s` does in the form today."
+    },
+    {
+     "type": "lacks",
+     "object": "mint:concurrent-multi-surface-editing",
+     "cite": [
+      67,
+      68
+     ],
+     "quote": "The open problem: two or more people editing at once, from Emacs and from a browser,\nwith the same provenance, layers and forks."
+    },
+    {
+     "type": "wants",
+     "object": "row:31",
+     "cite": [
+      31,
+      32
+     ],
+     "quote": "- [ ] Two editors, one in Emacs and one in a browser, type in the same answer at once\n      and both see the same text, each run in its author's colour."
+    }
+   ]
+  }
+ },
+ "notes": "Forbidden files: none opened this session (read only pack-v2.json, the ten pinned mission files, and pins.json's directory listing). Build-missions (signal-roll-up, latex-wysiwyg, aif-policy-conditioned-eig) reuse their mint in both about and lacks where the mint is both the thing created and the thing missing; for M-composition-aware-reward and M-lab-standard the lacks mint is deliberately distinct from the about object. wants for M-signal-roll-up and M-latex-wysiwyg taken from the 2026-09-30 acceptance checklists (M-signal-roll-up does have one, §Acceptance checklist at lines 180-185, despite the PLAN-era body). No statement omitted for any mission except also-serves where one card sufficed."
+}
