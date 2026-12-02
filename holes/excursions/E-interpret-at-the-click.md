@@ -244,3 +244,34 @@ an example in a conversation about something else.
 3. Rests-on: the machine's own focus is unknown (inputs frozen in September);
    the focus that put this mission first is 猴's, which the machine does not read.
 4. The check for a want is a ticked box.
+
+### Correction to "Machine focus" above (2026-12-02, later the same day)
+
+I called `focus-receipt/discover` directly with no previous focus, which is not
+what a click does, and reported the result as the machine's focus. Three
+corrections:
+
+1. On the decision path the old receipt is not blank. `focus-receipt/decision-focus`
+   at 2026-12-02T17:00Z gives `{:focus "WM" :status :retained
+   :focus-origin :retained-unfinished-focus :retained-evidence-as-of
+   "2026-09-22T17:31:44Z"}`: the focus of the last window (158 of 166 commits
+   credited to WM), carried forward and labelled as retained. It classifies
+   M-typed-memories as `:unknown` (`:relation-not-declared`).
+2. That receipt is the older of two mechanisms and is the fallback. Since
+   FOCUS-2a/2b/2c (merged; `src/futon2/aif/area_focus.clj`,
+   `holes/labs/wm-contract/NOTE-focus-for-plop-revision.md`, Joe 2026-11-04) a
+   click acquires the operator's focus by a vote of the seats Joe spoke to most
+   recently (a clock half-vote and a text half-vote per seat, the text half by a
+   Zai reader), pins it as a manifest under `data/wm-runs/`, and classifies each
+   target by its row in `resources/wm/focus/task-areas-v1.json`.
+3. The newest retained manifest (`operator-focus-c042237f…edn`, as-of
+   2026-11-25T22:34:42Z) has focus `#{"futonzero"}` on a total of one half-vote;
+   the other halves abstained (`:reader-handoff-refused`, `:clock-target-unmapped`).
+   M-typed-memories' task-area row is `memory` (cited at line 10 of its file).
+
+So there are three readings of focus: the commit-path receipt (September,
+retained, fallback), the machine's operator-focus vote (per click, last taken
+2026-11-25), and 猴's (six-hour window, feeds Giraffe's priority list). None of
+the three reads another. Difference 3 in the list above should read: the
+machine's own operator-focus reading has not been taken since 2026-11-25 and
+then rested on half a vote; whether it would name `memory` today is not known.
