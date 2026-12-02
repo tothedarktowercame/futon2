@@ -80,3 +80,42 @@ figures above are unchanged. Final reader files (sha256, first 16):
 zai-1 `da60355740d42f9e`, zai-21 `db072b2257641b12`, zai-22 `fc29c769a455f4f3`.
 For later runs: check only after every job has closed, and record the hashes
 checked.
+
+## Mint round (same three readers, separately; checked after all three jobs closed)
+
+Files `~/storage/cascade-live/concern-graphs/mint-round/` (sha256, first 16):
+zai-1 `802769047cc22f42`, zai-21 `bcdad1c47d11fdf7`, zai-22 `95121b9992a4ceba`.
+Material: nine mints, anonymised and shuffled (`mints.json`). Rules added from
+the snatch library (`futon3/library/snatch/`): a "same" verdict needs the
+reader's own cite and quote; abstaining is allowed.
+
+- **Mechanical check:** 56 quotes and link targets, none failed.
+- **Pair verdicts:** ten pairs, thirty verdicts, all unanimous. Seven pairs
+  "different", three groups "same": the memory write tool (three mints), the
+  `dev-laptop-env` launcher (two), the `scirepro` run store (two). No reader
+  abstained and none withdrew a mint in favour of an existing token.
+- **Result:** nine mints become five things, the same five I had merged by hand.
+  Statement agreement with the settled mints is therefore the hand-merged
+  figure, 0.50 (from 0.42).
+- **Links, settled when two of three give the same type and target:**
+
+| Thing | Settled | Not settled |
+|---|---|---|
+| memory write tool | needs substrate-2; part-of futon1b; needs the evidence store (each given by two) | |
+| dev-laptop-env | needs webarxana; part-of `thing:m-the-futon-stack` | needs stack-hud (one reader) |
+| scirepro run store | needs MMCA; part-of `mission:M-sci-reproduction` | open lab notebooks: one reader says part-of, one says needs |
+| scirepro lab engine | needs MMCA (all three); part-of `mission:M-sci-reproduction` | |
+| metameso runner | needs Agency (all three) | |
+
+- **A defect in the vocabulary file:** the futon stack is in it twice, as
+  `mission:M-the-futon-stack` and as `thing:m-the-futon-stack`. Two readers
+  linked to one and one to the other for the same relation.
+
+### What this round did and did not test
+
+It shows readers who found the same gap can agree that it is one thing, agree a
+name within a few words, and agree most of its links. It was an easy case: the
+merged mints already had nearly the same names, every reader could recognise its
+own, and all three are the same model family. Nobody abstained, so the abstain
+rule was not exercised. Link *type* is where they differ (part-of against needs
+for one target).
