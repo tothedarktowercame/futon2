@@ -155,3 +155,47 @@ would have to be true, and whether it is today.
 
 **Held until:** step 1's exit. That is Joe's condition: "once we have the data
 structures right".
+
+## For real, slowly: M-typed-memories as the acceptance test (Joe, 2026-12-02)
+
+Joe, after the walk above was written: "Giraffe should have a single top-rated
+mission you can pick, and we could use it, not 'as if' but 'for real', just
+super slow to thread through the WM, if we're willing to rebuild it as it
+runs". And: "M-typed-memories can be used an an acceptance test; what you could
+do is something like Stop1a which would create a 'sealed' concern, b/c I think
+the WM should be able to do the real Stop 1 when it next clicks; then we work
+via E-interpret-at-the-click to make that possible".
+
+So each of the nine steps is a stop. For each: a sealed record written by hand
+first (stop Na), then the machine is rebuilt until its own click produces a
+record that agrees with it (stop N).
+
+### Stop 1a: the sealed concern
+
+`holes/labs/E-interpret-at-the-click/stop-1a-concern-M-typed-memories.edn`,
+sha256 `e6a479732661e57fc9cfa7df6cbf2187ad435e602a1d93dc53d74f6b3a9b458e`
+(sidecar `.sha256` beside it). Written by claude-27 from futon3c
+`holes/missions/M-typed-memories.md` at the commit named in the file, and
+from Giraffe run `20261202T020302.602Z-ccbb06a1`, where `priority.edn` lists
+M-typed-memories first, in the focus band. It holds: the concern in Joe's words
+with its source lines; what the concern rests on (the operator-focus entry and
+Joe's instruction); the six wants of the acceptance checklist verbatim with
+their checkbox states; what was left out; and the fields on which the machine's
+own record must agree, may differ if it records the difference, and must
+contain. It is not edited after sealing; a correction is a new file.
+
+### Stop 1: what the machine has today
+
+- A focus receipt (`src/futon2/aif/focus_receipt.clj`): "Record-only focus
+  discovery from frozen inputs. Never supplies scoring C."
+- A mission contract (`src/futon2/aif/selected_mission_contract.clj`): "The
+  source-derived mission contract carried from selection to observation", built
+  from the mission's wants.
+- No record of the concern's statement, and nothing that joins the focus
+  receipt to the wants as one concern.
+
+To be established before any click: what the machine's contract for
+M-typed-memories contains (its wants against the six sealed ones), and whether
+the focus receipt names this mission. Note the first line above: on Joe's
+account the concern is where preferences come from, and the focus receipt is
+barred from supplying them.
