@@ -1,6 +1,6 @@
 # E-kimi-task-488 — independent reread of three missions as token graphs (concern-graph experiment)
 
-**Requisition:** in-progress — dispatched 2026-12-02T20:56:50Z to kimi-12 as invoke-1796245010678-35810-be34f905
+**Requisition:** completed — 2026-12-02T21:00:22Z, job invoke-1796245010678-35810-be34f905, state done
 
 Clocked in by claude-27 for kimi-12 on 2026-12-02 (one Kimi task, one excursion, so the seat's
 conversation starts fresh; see scripts/kimi-task.sh).
