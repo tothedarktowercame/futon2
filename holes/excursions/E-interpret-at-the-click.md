@@ -304,3 +304,60 @@ M-formal-patterns-redux and E-interpret-at-the-click have none.
 
 This vote is already an interpretation formed at the click: a reader's
 judgement (META) whose product is a pinned, replayable record (CTRL).
+
+## The concern as a small graph of tokens (Joe, 2026-12-02)
+
+Asked how strictly the machine's statement must agree with the sealed lines,
+Joe set the question aside: "Markup is irrelevant; the exact lines might be
+irrelevant, but if we could model the concern as a succinct graph or such of
+tokens, then I think we could reach agreement in separate analysis." He asked
+that it be grounded in Giraffe's work connecting items to a benefit ("'a
+concern' and 'a benefit' are pretty closely related"), in the earlier wants,
+and in the lexicon behind Cascade Live's "things"; that it be "repeatable in
+some experiments"; and suggested adapting "the AIF² argumentation approach …
+into a kind of 'dialogue game' where agents converge on an understanding of
+what a mission is about". "Ideally all statements about benefits, concerns,
+wants, etc., could be realised in a straightforward unified 'language'", and
+that language of data has to be related to "the pattern-theoretic analysis that
+makes it actionable".
+
+### Four separate readings of M-typed-memories already exist
+
+| Reading | Made by | Line it cites | What it says |
+|---|---|---|---|
+| The seal's statement | claude-27, 2026-12-02 | 93-94 | an agent cannot deliberately write a memory; fix: hypergraph-native, typed, bitemporal |
+| Benefit link (`~/storage/cascade-live/link-decisions.json`) | batch 10, 2026-10-31 | 1 (title) | target `capability:K5`; gain "A durable record of requests and outcomes"; quote "memories as typed dialogue acts over the futon1b hypergraph" |
+| Task area (`resources/wm/focus/task-areas-v1.json`) | zai-1, A7 ant | 10 | area `memory`; quote "Retrieval strategy added 2026-07-23 — pattern-conditioned recall via" |
+| 猴's focus | header and mission tag | none | the item id only |
+
+No two cite the same line, so any rule about lines fails all of them against
+each other. In words they overlap: memory in three; typed and hypergraph in
+two. The benefit reading chose the title, which I had listed to Joe as a wrong
+reading (topic, not concern) an hour earlier.
+
+### What exists to build the language from
+
+- Benefit records: typed 'clusions in the Arxana store, `:workplan/serves`
+  (item to benefit line) and `:workplan/names` (item to named entity), read by
+  `futon3c/src/futon3c/arxana/benefit_filings.clj`; nine trunks (clients and
+  income, community and governance, collaborators, learning, newcomers and
+  users, patterns, commons, and two unlabelled) in
+  `~/storage/benefit-progress-2026-11-14/`. L-7 in M-giraffe: a benefit names
+  its beneficiary.
+- The lexicon: 255 named things (`~/notes/cascade-live-outline/lexicon/merge/all.json`),
+  each with name, aliases, what, where, evidence, relations. 27 mention memory,
+  among them "facts with two times" and "memory entities". M-typed-memories is
+  not itself an entry.
+- Wants: the six checklist rows (`mission-hole-wants/checkbox-rows`).
+- The AIF² contest: two argument graphs (claims, frames, falsifiabilities,
+  conflicts) engaged in rounds to a fixed point; runner
+  `futon5a/scripts/run_aif2_contest.clj`, method `futon5/README-aif+.md`, one
+  recorded contest (futon3c `holes/missions/M-pilot-appearance.md` §8.4.4).
+  Not read beyond that section.
+
+### What changes in the Stop 1 design
+
+The record's `:statement` slot (verbatim lines) is no longer the thing compared.
+The reader packet for it is not sent. Producers 1 (rows) and 3 (join) stand;
+the join's statement slot will hold a concern graph when its shape is settled.
+Nothing has been built for this.
