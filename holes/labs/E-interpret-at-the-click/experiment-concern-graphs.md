@@ -130,3 +130,34 @@ naming one card for every mission would score 2 of 10.
 2. Should boxes of the Hazel layer be tokens in the pack as well as the named
    things?
 3. May a reader open files the mission cites, or only the mission file?
+
+## Written down, not started: an embedding space over benefits (Joe, 2026-12-02)
+
+Joe, after reading 3: "another idea that occurred to me is that we could use an
+embedding space to constrain options. I'm not saying that we should do that
+just b/c we can, but e.g., we use patterns via an embedding space so it's not
+impossible that we could think about *benefits* in much the same way as we do
+patterns and missions. E.g. K5 could become a 'sector' of Futon City. This
+seems pretty cool but we don't necessarily need to do it right away, we could
+write-it-down."
+
+What it would mean for this experiment (claude-27's reading, not Joe's words):
+
+- Today a reader chooses `serves` from every benefit, capability and gap card in
+  the pack, about forty of them. With benefit cards embedded in the same space
+  as patterns and missions, the mission's nearest cards could be offered as a
+  short list, and the reader would choose among those (or say none fits).
+- A card would then be a region, not only a label: missions and patterns that
+  sit near K5 are in "the K5 sector". Two readers who pick neighbouring cards
+  (K10 and K7 for the memory missions; B08 and G2 for the signal roll-up) would
+  be close instead of simply different, which is the relation the scoring rule
+  "a benefit and the gap it lists count as one answer" now states by hand.
+- What the readings so far can test it against, with no new reading: for each
+  of the ten missions, are the tokens the readers chose (primary and secondary,
+  three readings, eight readers) among the nearest cards to the mission text?
+  And is the spread on M-shared-memory-control-build-test (K3b, K4, K5, K6, K7,
+  K10) a spread inside one neighbourhood or across several?
+- Open: which text represents a card (its one-line name and note are short);
+  whether the existing pattern embedding is the space to reuse; how this relates
+  to the Hazel layer, which Joe has said is a separate layer and a possible
+  source of tokens, not the tokens.
