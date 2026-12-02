@@ -119,3 +119,47 @@ merged mints already had nearly the same names, every reader could recognise its
 own, and all three are the same model family. Nobody abstained, so the abstain
 rule was not exercised. Link *type* is where they differ (part-of against needs
 for one target).
+
+## Reading 2: seven more missions, tightened shape (checked after all three jobs closed)
+
+Shape: at most six statements; one `serves`; at most two `about`, defined as
+things whose state the mission would change; at most two `lacks`; one `wants`.
+Vocabulary `pack-v1.json` (sha256 `a8bc9de2db873c72…`; one duplicate merged).
+Reader files `readers-v1/` (sha256, first 16): zai-1 `8e28f1f6a24effed`,
+zai-21 `321a35b6cf25b340`, zai-22 `390e4885a759c63b`.
+
+- **Mechanical check:** 95 statements, none dropped.
+- **Serves:**
+
+| Mission | zai-1 | zai-21 | zai-22 | Held-out |
+|---|---|---|---|---|
+| M-shared-memory-control-build-test | K4 | K10 | K10 | K5 |
+| M-run-produces-its-own-brief | K9 | K9 | K9 | K9 |
+| M-composition-aware-reward | K6 | K10 | K10 | K6 |
+| M-aif-policy-conditioned-eig | K6 | K6 | K6 | K6 |
+| M-signal-roll-up | B08 | G2 | G2 | B08 |
+| M-latex-wysiwyg | none given | K9 | K9 | B08 |
+| M-arxana-together | B12 | B12 | B12 | B12 |
+
+  Unanimous on three of seven, and those three match the held-out link. Two of
+  three on the other four; the majority differs from the held-out link on all
+  four. With the pilot: over ten missions the readers' majority equals the
+  held-out link on five. Both memory missions get K10 from the readers and K5
+  from the earlier link. For M-signal-roll-up the two answers are related: the
+  B08 card lists G2 among what it is missing.
+- **Statement agreement between readers:** 0.25 as checked; 0.40 counting only
+  statements whose object is an existing token. Not comparable with the pilot's
+  0.42: the shape changed, and 26 mints were made (the pilot had 9), nearly all
+  of them for `lacks`, each counted as a different token until reconciled.
+- **Mints by eye:** in six of seven missions all three readers' `lacks` mint
+  names the same missing thing (canary click; occasion record; two-editor
+  session; signal roll-up; browser WYSIWYG surface; fold labels in two of three).
+- **Different existing tokens:** M-composition-aware-reward `about` (three
+  readers, three different answers); M-latex-wysiwyg `about`.
+- **Wants:** readers often chose adjacent checklist rows (279/280, 8/9, 182/183,
+  8/11, 10/13).
+- **Left out with a reason:** zai-1 gave no `serves` for M-latex-wysiwyg ("names
+  no beneficiary"); zai-22 gave no `about` for M-signal-roll-up ("a view, not a
+  store").
+
+Mint round 2 dispatched on the 26 mints (37 pairs).
