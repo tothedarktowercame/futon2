@@ -1,0 +1,84 @@
+# What a pushout square formally is (draft for Joe, 2026-12-02)
+
+Source: `mathlib4/DarkTower/WarMachine/ThreeHalvesBlend.lean` (definitions at
+lines 18-66, 229-256, 405-427, 583-608, 654-711). Nothing below is new
+mathematics; it is that file read out, with the lunch example beside it.
+
+## The parts
+
+- **Theory.** A finite set of elements and a finite set of axioms, each axiom
+  a triple of elements (`Theory`, line 18). Read: the things a description
+  mentions, and the relations it asserts among them.
+- **Partial map.** A finite relation between the elements of two theories that
+  is functional and stays inside them (`PMap`, `wellFormed`, line 26-40). It
+  may leave elements unmapped. Maps are ordered by inclusion (`le`): one map is
+  below another when it says less.
+- **Span.** A ground `G`, two inputs `I₁` and `I₂`, and maps `a₁ : G → I₁`,
+  `a₂ : G → I₂` (line 229). The ground is what the two inputs are both about:
+  each ground element is sent to its counterpart in each input.
+- **Cone over a span.** A blend `B` with maps `b₁ : I₁ → B`, `b₂ : I₂ → B`
+  (line 237).
+- **Square.** A span together with a cone over it: four theories, four maps
+  (line 660). IF and HOWEVER are `I₁` and `I₂`; THEN is `B`; the ground is `G`.
+
+## The three properties
+
+1. **Consistent** (line 254). Going from the ground to the blend by way of
+   `I₁` and by way of `I₂` never sends one ground element to two different
+   blend elements. Read: the two inputs' accounts of the shared things do not
+   contradict each other inside the blend.
+2. **Pushout, in the 3/2 sense** (line 413). The cone is consistent, and for
+   every other consistent cone `C` over the same span there is a largest map
+   `B → C` that agrees with it. Read: the blend commits to nothing beyond what
+   the inputs and the ground force; any other way of combining them can be
+   reached from it.
+   Proved equivalent (line 427) to a checkable condition, **coverage** (line
+   405): consistent, and every element of `B` is the image of something in
+   `I₁` or `I₂`. Read: nothing in THEN comes from nowhere.
+3. **Quality order between two cones over one span** (line 602). Fewer
+   identifications (distinct things merged) first; at equal counts, more axioms
+   carried and more of each input mapped. A partial order, so two blends may be
+   incomparable.
+
+Squares paste: if a second square takes the first's `I₁` as its ground, pasting
+two pushouts gives a pushout (Proposition 8, line 711). This is how one step's
+result becomes part of the next step's ground or input.
+
+## What the square does not contain
+
+- **The situation.** Which facts hold now. That is a model of `G` (an
+  assignment of the ground's elements to things observed), not `G` itself.
+- **The warrant.** The written BECAUSE: why this blend is the one to act on in
+  this situation.
+- **The choice.** Among several consistent, covering cones over one span, which
+  to act on. The square says which are admissible and how they compare in
+  structure; it does not rank them by expected outcome.
+
+## The same thing on the lunch example
+
+- `G`: {me, food, a place to eat, the time of day}.
+- `I₁` (IF): hungry: {me, food, the time}; axiom: me needs food at this time.
+- `I₂` (HOWEVER): no food at home: {food, home}; axiom: food is absent from home.
+- `a₁`, `a₂`: me ↦ me, food ↦ food, time ↦ time; place ↦ home.
+- `B` (THEN): go out for lunch: {me, food, the restaurant, the time}; axiom:
+  me gets food at the restaurant at this time.
+- `b₁`: me, food, time carried across. `b₂`: food carried; home is NOT mapped
+  to the restaurant (a partial map: the blend drops home).
+- Consistent: food reaches the same blend element by both routes. Covering:
+  the restaurant is in `B` and is the image of nothing in `I₁` or `I₂`, so this
+  cone is NOT a pushout as written. Either the restaurant enters through the
+  ground (a place to eat ↦ the restaurant, with home as one such place and the
+  restaurant another), or it is an element a third input supplies ("there is a
+  restaurant nearby"). That is the formal trace of "the nearness of the
+  restaurant is then assimilated to the picture".
+
+## What this asks of the machine (step 4 of the excursion)
+
+An interpretation of a pattern at a click is a square whose elements are
+recruited tokens: `G`, `I₁`, `I₂`, `B` are sets of tokens from the concern
+graph and the target's read statements; the four maps say which token is which
+across them. The machine checks consistent and covering
+(`src/futon2/aif/three_halves_square.clj` does this already). The transition it
+scores is read off the same square: what must hold before is `I₁ ∪ I₂`; what
+should hold after is `B`. The situation, the warrant and the choice are three
+further fields beside the square, not inside it.
