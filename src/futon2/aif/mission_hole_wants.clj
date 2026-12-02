@@ -124,6 +124,32 @@
              :kind :unchecked-task :line (inc i) :text line}))
         (str/split-lines text))))
 
+(defn checkbox-rows
+  "Every checkbox line in TEXT, ticked and unticked, in document order. Each
+   row carries {:id :line :stated :text :line-sha256}; :stated is :ticked or
+   :open, :text and :line-sha256 cover the WHOLE line untrimmed (UTF-8, no
+   trailing newline), and :id is computed exactly as `current-checkboxes`
+   computes it, so an open row's :id equals today's hole id.
+
+   Pure and side-effect-free; unlike `current-checkboxes`, ticked rows are
+   reported too, with :stated :ticked. A TICKED row must never become a want
+   token: it is a stated observation of completion, not an open want, and this
+   function deliberately mints no token for it."
+  [target text]
+  (vec
+   (keep-indexed
+    (fn [i line]
+      (when-let [stated (cond
+                          (re-find #"^[-*]\s+\[\s\]\s+\S" line) :open
+                          (re-find #"^[-*]\s+\[[xX]\]\s+\S" line) :ticked)]
+        {:id (str target "#" (subs (load-identity/sha256
+                                    (.getBytes (str/trim line) "UTF-8")) 0 12))
+         :line (inc i)
+         :stated stated
+         :text line
+         :line-sha256 (load-identity/sha256 (.getBytes line "UTF-8"))}))
+    (str/split-lines text))))
+
 (defn mission-source
   "One target's worth of sources, or nil when the mission states no observable
    want. Shape matches `cascade-problems/assemble`'s `:sources`."
