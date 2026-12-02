@@ -248,3 +248,46 @@ kimi-12 0.16. The mission that was unanimous stays unanimous across families;
 the one that split two ways splits the same two ways; the memory mission has
 five readers, four answers, and none equals the held-out link. All five name
 the War Machine as a thing the memory mission changes.
+
+## Reading 3 (2026-12-02): primary and secondary serves, objection step, fresh readers
+
+Changes (Joe: "Please do these changes and rerun"): `pack-v2.json`
+(129d7cf111b6f2c0; tokens as v1, adds `also-serves`, at most two); each reader
+writes an objection to its first `serves` choice before settling; for scoring a
+benefit and a gap card it lists as `missing` count as one answer. Readers
+zai-2, zai-3, zai-17, none of whom took part before; all ten missions. Files
+`readers-v2/zai-{2,3,17}.json` (44b420bef348410d, e4a32d7e2fe5949b,
+c78da820158e946e). Script `reading_3_check.py`. Checked after all three closed.
+
+Checker: 165 statements kept (59, 50, 56), none dropped. All 30 objection
+quotes found on their cited lines. zai-3 declared that in earlier Stop 1 work
+it had opened `design-stop-1-concern-record.md` and the sealed concern for
+M-typed-memories; its reading of that one mission is not independent.
+
+| Mission | zai-2 | zai-3 | zai-17 | held-out |
+|---|---|---|---|---|
+| M-typed-memories | K10 +K7 | K10 +K7 | K10 +K3a,K7 | K5 (seal K10) |
+| M-single-entry-point | K1b +K9 | K1b | K1b +K9 | K1b |
+| M-lab-standard | B13 +B16,K4 | B10 +B16 | B13 +B16 | B16 |
+| M-shared-memory-control-build-test | K3b +K10,K4 | K10 +K7 | K6 +K10,K5 | K5 |
+| M-run-produces-its-own-brief | K9 +K5 | K9 | K9 +K12,K5 | K9 |
+| M-composition-aware-reward | K6 +K4 | K10 | K6 | K6 |
+| M-aif-policy-conditioned-eig | K6 +K4 | K6 | K6 | K6 |
+| M-signal-roll-up | G2 +K9 | G2 | G2 +K9 | B08 (lists G2) |
+| M-latex-wysiwyg | K9 +K1a | B09 | K9 | B08 |
+| M-arxana-together | B12 +B09 | B12 | B12 | B12 |
+
+- Primary unanimous on 6 of 10 (earlier readings: 5 of 10). Two of three agree
+  on 9 of 10; the exception is M-shared-memory-control-build-test.
+- One token in all three readers' serves sets (primary or secondary) on 8 of
+  10, including K10 for the shared-memory mission and B16 for the lab standard.
+  The two without are M-composition-aware-reward (K6, K6, K10) and
+  M-latex-wysiwyg (K9, K9, B09).
+- The readers' majority primary equals or is related to the held-out link on 6
+  of 10; the held-out token is in every reader's set on 6 of 10 and in at least
+  one on 8 of 10 (not M-typed-memories, not M-latex-wysiwyg).
+- Objections: 30 written, 30 kept. The step changed no choice in this reading.
+- Agreement, existing tokens only: serves (primary) 0.70, wants 0.67, about
+  0.24; overall 0.46 without `also-serves`, 0.42 with it as its own type.
+  Every `lacks` object is a mint, so `lacks` cannot be scored without a mint
+  round; none was run for this reading.
