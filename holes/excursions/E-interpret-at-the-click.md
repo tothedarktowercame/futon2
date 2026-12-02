@@ -275,3 +275,32 @@ retained, fallback), the machine's operator-focus vote (per click, last taken
 the three reads another. Difference 3 in the list above should read: the
 machine's own operator-focus reading has not been taken since 2026-11-25 and
 then rested on half a vote; whether it would name `memory` today is not known.
+
+### Trace: how the machine forms its operator-focus vote (read 2026-12-02; no vote taken)
+
+From `src/futon2/aif/operator_focus.clj` (`read-focus!`, `focus-vote`) and the
+retained manifest `data/wm-runs/operator-focus-c042237f…edn` (as-of
+2026-11-25T22:34:42Z).
+
+1. Read the operator's turns of the last 7 days from the evidence landscape.
+2. Take the 10 seats most recently addressed, and up to 10 turns for each.
+3. Clock half, per seat: the task the seat was clocked on at its most recent
+   turn, mapped to one of 13 areas by `resources/wm/focus/task-areas-v1.json`
+   (556 rows). A task with no row is sent to the reader with its file.
+4. Text half, per seat: one Zai reader call reads all the selected turns and
+   names one area per seat, citing turn ids.
+5. Each half is half a vote. Areas are ranked by votes; the focus is the ranked
+   set. Everything read and the reader's raw reply are pinned in the manifest,
+   and replay reads only the manifest.
+
+On 2026-11-25: the reader handoff was refused, so all ten text halves abstained
+and the five clock tasks without a row (M-live-efe-map, M-cascade-live-causal,
+E-paperprinter-cleanup, E-gcc-schema, M-reader-clear) could not be mapped
+either; three seats had no clock. One half-vote remained: codex-18's clock on
+M-futonzero-prelim-practice, which has a row. Hence focus "futonzero" on 1/2.
+
+Today, by the same table: M-typed-memories has a row (`memory`);
+M-formal-patterns-redux and E-interpret-at-the-click have none.
+
+This vote is already an interpretation formed at the click: a reader's
+judgement (META) whose product is a pinned, replayable record (CTRL).
