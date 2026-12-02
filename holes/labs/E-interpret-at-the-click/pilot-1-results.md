@@ -163,3 +163,39 @@ zai-21 `321a35b6cf25b340`, zai-22 `390e4885a759c63b`.
   store").
 
 Mint round 2 dispatched on the 26 mints (37 pairs).
+
+## Mint round 2 (2026-12-02, checked after all three jobs closed)
+
+Readers zai-1, zai-21, zai-22 judged 37 pairs among the 26 mints of reading 2.
+Files `~/storage/cascade-live/concern-graphs/mint-round-2/<seat>.json`, sha256
+prefixes ff8797ca510594f7, 882561c2608ee3a3, af2958798f560814. Script:
+`mint_round_2_check.py` in this directory.
+
+- 111 verdicts, all 37 pairs covered by all three readers. No abstentions, no
+  withdrawals. Every quote is found on its cited lines; 13 of zai-21's cites
+  are two separate line numbers rather than a range, and pass when read so.
+  All 64 link targets on the merged things are tokens of pack-v1, and their
+  quotes are found.
+- 32 of 37 pairs unanimous. The five split pairs are all in M-latex-wysiwyg:
+  frontend (m3) versus whole surface (m1, m2) is "same" for two readers and
+  "part of" for one; the essay-edit channel (m4) is "part of" for two readers
+  and "different" for one.
+- "Part of", unanimous: wireability prior is part of reward_v1
+  (M-composition-aware-reward m3 in m2/m5).
+- With a merge standing on two "same" verdicts of three, 26 mints become 12
+  things (10 if "part of" also merged).
+
+Agreement on reading 2 (mean pairwise Jaccard on (type, object), seven
+missions), recomputed by the script:
+
+| mints treated as | agreement |
+|---|---|
+| keyed by their links (before the round; the checker printed 0.25) | 0.28 |
+| left out (existing tokens only) | 0.40 |
+| merged by this round | 0.45 |
+| merged, "part of" also merged | 0.46 |
+
+By statement type after the merge: lacks 0.81 (same thing named by all three
+on five of seven missions), serves 0.62, wants 0.52, about 0.35. The mint
+round removes the naming difference in "lacks"; what remains is mostly which
+existing things a mission is "about", and which benefit it serves.
