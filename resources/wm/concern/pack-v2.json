@@ -1,0 +1,4296 @@
+{
+ "schema": "concern-graph-pack-v1",
+ "made": "2026-12-02",
+ "by": "claude-27",
+ "note": "Existing tokens only. Beneficiary names are deliberately left out. Hazel boxes are not tokens (Joe, 2026-12-02). v1: a named thing that is itself a mission is merged into the mission token (its description kept there). v2 (2026-12-02): adds statement type also-serves (at most two secondary benefits, capabilities or gap cards); tokens unchanged from v1.",
+ "statement-types": [
+  "serves",
+  "about",
+  "lacks",
+  "wants",
+  "also-serves"
+ ],
+ "mint-link-types": [
+  "part-of",
+  "kind-of",
+  "needs",
+  "replaces"
+ ],
+ "tokens": [
+  {
+   "id": "benefit:B01",
+   "kind": "benefit",
+   "name": "Contributions recorded and attributed without extra work",
+   "statement": "People whose ordinary prompts improve agents have those contributions recorded and attributed to them without doing extra work.",
+   "gain": "contributions recorded and attributed to them without doing extra work",
+   "foundations": [
+    "K5",
+    "K7"
+   ],
+   "missing": [
+    "G1",
+    "G4"
+   ]
+  },
+  {
+   "id": "benefit:B02",
+   "kind": "benefit",
+   "name": "A fair share when value is realised",
+   "statement": "Those people receive a fair share when their interactions create realised value, such as a trained model, revenue, or an IPO.",
+   "gain": "a fair share when their interactions create realised value",
+   "foundations": [
+    "K4",
+    "K5"
+   ],
+   "missing": [
+    "G2"
+   ]
+  },
+  {
+   "id": "benefit:B03",
+   "kind": "benefit",
+   "name": "Marks become labelled data",
+   "statement": "A person's judgments of agent work remain tied to what they judged and become labelled data usable to train or evaluate agents.",
+   "gain": "remain tied to what they judged and become labelled data usable to train or evaluate agents",
+   "foundations": [
+    "K5"
+   ],
+   "missing": [
+    "G3"
+   ]
+  },
+  {
+   "id": "benefit:B04",
+   "kind": "benefit",
+   "name": "Mined knowledge keeps its sources",
+   "statement": "Knowledge mined from many people's interactions becomes reusable while retaining its attribution.",
+   "gain": "becomes reusable while retaining its attribution",
+   "foundations": [
+    "K7",
+    "K10",
+    "K4"
+   ],
+   "missing": [
+    "G1"
+   ]
+  },
+  {
+   "id": "benefit:B05",
+   "kind": "benefit",
+   "name": "Members rewarded for tracked work",
+   "statement": "Members of an employee-owned startup or nonprofit are rewarded for contributions that the record can substantiate.",
+   "gain": "rewarded for contributions that the record can substantiate",
+   "foundations": [
+    "K4",
+    "K5"
+   ],
+   "missing": [
+    "G2"
+   ]
+  },
+  {
+   "id": "benefit:B06",
+   "kind": "benefit",
+   "name": "Triangle Cubed's portfolio runs the software",
+   "statement": "Triangle Cubed's portfolio organisations can run the software across their teams.",
+   "gain": "run the software across their teams",
+   "foundations": [
+    "K1b",
+    "K3b",
+    "K9"
+   ],
+   "missing": [
+    "G5"
+   ]
+  },
+  {
+   "id": "benefit:B07",
+   "kind": "benefit",
+   "name": "Logs in, demonstrated improvement out",
+   "statement": "An organisation hands over its agent logs and tracker and receives a demonstrated improvement as a paid service.",
+   "gain": "a demonstrated improvement as a paid service",
+   "foundations": [
+    "K2",
+    "K8",
+    "K9"
+   ],
+   "missing": [
+    "G1"
+   ]
+  },
+  {
+   "id": "benefit:B08",
+   "kind": "benefit",
+   "name": "Public work leads to aligned collaborators and paid work",
+   "gain": "aligned collaborators and paid work",
+   "foundations": [
+    "K10",
+    "K5"
+   ],
+   "missing": [
+    "G2",
+    "G7"
+   ]
+  },
+  {
+   "id": "benefit:B09",
+   "kind": "benefit",
+   "name": "More interactions that work and feel good",
+   "statement": "A person gets more interactions that work well and feel good, and fewer that do not.",
+   "gain": "more interactions that work well and feel good, and fewer that do not",
+   "foundations": [
+    "K1a",
+    "K3a",
+    "K6"
+   ],
+   "missing": [
+    "G6"
+   ]
+  },
+  {
+   "id": "benefit:B10",
+   "kind": "benefit",
+   "name": "See, explain, and repeat one's work",
+   "statement": "A person can see, explain, and repeat how their work with agents went.",
+   "gain": "see, explain, and repeat how their work with agents went",
+   "foundations": [
+    "K9",
+    "K5",
+    "K8",
+    "K10"
+   ]
+  },
+  {
+   "id": "benefit:B11",
+   "kind": "benefit",
+   "name": "Trace handoffs",
+   "statement": "A group can trace handoffs between people and agents across a piece of work.",
+   "gain": "trace handoffs between people and agents",
+   "foundations": [
+    "K5",
+    "K7"
+   ]
+  },
+  {
+   "id": "benefit:B12",
+   "kind": "benefit",
+   "name": "Co-written document with word authorship",
+   "statement": "Several people co-write one document and each word's author is recorded and checkable.",
+   "gain": "each word's author is recorded and checkable",
+   "foundations": [
+    "K7",
+    "K5"
+   ]
+  },
+  {
+   "id": "benefit:B13",
+   "kind": "benefit",
+   "name": "Group work audited, learned from, shared, or repeated",
+   "gain": "work audited, learned from, shared, or repeated",
+   "foundations": [
+    "K5",
+    "K10"
+   ],
+   "missing": [
+    "G3"
+   ]
+  },
+  {
+   "id": "benefit:B14",
+   "kind": "benefit",
+   "name": "Peer learners keep what they learn",
+   "statement": "Members of a peer-learning community trial the software and retain reusable strategies.",
+   "gain": "retain reusable strategies",
+   "foundations": [
+    "K10",
+    "K11",
+    "K9"
+   ],
+   "missing": [
+    "G5"
+   ]
+  },
+  {
+   "id": "benefit:B15",
+   "kind": "benefit",
+   "name": "Verifiable evidence for role changes",
+   "statement": "Learners and workers changing roles obtain third-party-usable evidence of what they can verifiably do.",
+   "gain": "third-party-usable evidence of what they can verifiably do",
+   "foundations": [
+    "K2",
+    "K4"
+   ],
+   "missing": [
+    "G3",
+    "G4"
+   ]
+  },
+  {
+   "id": "benefit:B16",
+   "kind": "benefit",
+   "name": "The public can read the work",
+   "statement": "Where users choose, the public can read and find the work as it happens.",
+   "gain": "the public can read and find the work as it happens",
+   "foundations": [
+    "K9",
+    "K5"
+   ]
+  },
+  {
+   "id": "benefit:B17",
+   "kind": "benefit",
+   "name": "Outside benchmark",
+   "statement": "Maintainers of an outside project received a reproducible benchmark that turned design choices into tests they can rerun.",
+   "gain": "a reproducible benchmark that turned design choices into tests they can rerun",
+   "foundations": [
+    "K7",
+    "K4"
+   ]
+  },
+  {
+   "id": "capability:K7",
+   "kind": "capability",
+   "name": "One connected store with stable IDs",
+   "note": "Foundation for B01, B04, B11, B12, and B17; also feeds K5, K4, K8, and K11."
+  },
+  {
+   "id": "capability:K5",
+   "kind": "capability",
+   "name": "A durable record of requests and outcomes",
+   "note": "Direct foundation of 11 of 17 benefits. This is the concrete answer to why logging matters: the record supports attribution, repeatability, audit, group handoffs, learning, public legibility, and eventually value distribution."
+  },
+  {
+   "id": "capability:K4",
+   "kind": "capability",
+   "name": "Proof before credit",
+   "note": "Nothing counts as done or capable on an agent's own say-so. Round 4 suggests splitting this into proof before credit and machine-checked builds against the live store."
+  },
+  {
+   "id": "capability:K2",
+   "kind": "capability",
+   "name": "Capability map built from history",
+   "note": "What agents or people can do is inferred from witnessed work rather than self-description."
+  },
+  {
+   "id": "capability:K8",
+   "kind": "capability",
+   "name": "Shared view of drift and open disagreement",
+   "note": "Plan-versus-code disagreement and live drift remain visible and actionable."
+  },
+  {
+   "id": "capability:K10",
+   "kind": "capability",
+   "name": "Learning from past attempts",
+   "note": "Past attempts remain available as reusable strategies rather than being repeatedly lost."
+  },
+  {
+   "id": "capability:K11",
+   "kind": "capability",
+   "name": "Designs and unfinished work as typed objects",
+   "note": "Named gaps remain explicit, so a design is not mistaken for a running system."
+  },
+  {
+   "id": "capability:K1a",
+   "kind": "capability",
+   "name": "Failures that say why",
+   "note": "Typed refusals and diagnostics make a failed act intelligible."
+  },
+  {
+   "id": "capability:K1b",
+   "kind": "capability",
+   "name": "The plumbing stays up",
+   "note": "A stuck agent or subsystem does not jam unrelated work."
+  },
+  {
+   "id": "capability:K3a",
+   "kind": "capability",
+   "name": "Session continuity",
+   "note": "Work can continue coherently across agent sessions."
+  },
+  {
+   "id": "capability:K3b",
+   "kind": "capability",
+   "name": "Delegation through declared tools and approval hops",
+   "note": "Agents act through bounded, declared routes rather than ambient authority."
+  },
+  {
+   "id": "capability:K6",
+   "kind": "capability",
+   "name": "Choosing, abstaining, and closing out",
+   "note": "The broad decision cluster: K6a closing/tracking, K6b ranking/abstaining on evidence, and K6c bounded unattended running."
+  },
+  {
+   "id": "capability:K9",
+   "kind": "capability",
+   "name": "Operator-facing reports and surfaces",
+   "note": "The visible end of the internal chain: short briefs and surfaces a responsible person can read or watch. Round 4 suggests broadening the original “short briefs” label."
+  },
+  {
+   "id": "capability:K12",
+   "kind": "capability",
+   "name": "Measuring the store itself",
+   "note": "Promoted from provisional after the cross-repository survey; currently weakly connected to outside benefit (chiefly the XTDB benchmark)."
+  },
+  {
+   "id": "gap:G1",
+   "kind": "gap",
+   "name": "Getting outside work in",
+   "note": "Intake of interactions, judgments, and logs from outside people and organisations, with consent. Blocks B01, B04, and B07. Six open items; attributed entry is partly built, but the consent ledger is absent."
+  },
+  {
+   "id": "gap:G2",
+   "kind": "gap",
+   "name": "Turning the record into value",
+   "note": "Valuation against a realised outcome, entitlement, and payout in money, equity, or credits. Blocks B02, B05, and probably B08. One idea-level item; no valuation or payout."
+  },
+  {
+   "id": "gap:G3",
+   "kind": "gap",
+   "name": "Records that leave in a form others accept",
+   "note": "Training/evaluation exports, shareable evidence bundles, and independently checkable credentials. Blocks B03, B13, and B15. Publication is designed; accepted exports and credentials are absent."
+  },
+  {
+   "id": "gap:G4",
+   "kind": "gap",
+   "name": "Knowing the outside person",
+   "note": "A human identity bound to turns, consent at the boundary, and capability profiles for people. Blocks B01 and B15. Human login is partly built; general profiles are absent."
+  },
+  {
+   "id": "gap:G5",
+   "kind": "gap",
+   "name": "Running it for someone else",
+   "note": "Installation, hosting, multi-team administration, and onboarding for a community that does not run our stack. Blocks B06 and B14. Installation is partly built; hosting and multi-team administration are absent."
+  },
+  {
+   "id": "gap:G6",
+   "kind": "gap",
+   "name": "The person's own sense of what worked",
+   "note": "Capture which interactions felt good or bad to the beneficiary. Blocks B09. Existing reflection is Joe-specific; no general measure exists for another user."
+  },
+  {
+   "id": "gap:G7",
+   "kind": "gap",
+   "name": "A public showcase of attributed work",
+   "note": "A running outward showcase that can connect public work to collaborators or clients. Blocks B08. Three items are partly built or planned; nothing is running as the proposed showcase. * Backlog lens: Giraffe benefit buckets :PROPERTIES: :VISIBILITY: children :END: These counts describe pending backlog items that /claim/ a benefit, not benefits already delivered. Counts overlap because one item can serve several benefit lines. Only 66 of 314 serving items had a full beneficiary/realisation reading. | Bucket | Pending items | Closed since 2026-11-09 | Ready | Multi-day | Idea | May no longer be wanted | |--------+---------------+-------------------------+-------+-----------+------+-------------------------| | Harm avoided | 144 | 7 | 26 | 51 | 25 | 15 | | Commons and public | 51 | 2 | 5 | 32 | 5 | 1 | | Patterns | 30 | 0 | 6 | 13 | 7 | 1 | | Learning | 28 | 0 | 3 | 15 | 3 | 2 | | Collaborators | 23 | 0 | 1 | 9 | 5 | 3 | | Clients and income | 19 | 1 | 0 | 6 | 2 | 1 | | Community and governance | 15 | 3 | 0 | 5 | 5 | 1 | | Business model | 12 | 2 | 1 | 3 | 5 | 0 | | Newcomers and users | 8 | 0 | 1 | 2 | 0 | 1 | The resulting narrative has three layers: 1. The stack keeping itself honest and working (the large inward layer). 2. Capabilities demonstrated on our own corpus that others could use. 3. A thin outward layer: one realised outside benchmark, a few paid-work leads, and many designs not yet run. * Source trail"
+  },
+  {
+   "id": "thing:futon1b",
+   "kind": "thing",
+   "name": "futon1b",
+   "aka": "the store, the evidence store JVM, :7073, the XTDB 2 substrate store",
+   "what": "One XTDB 2.1.0 node that owns the stack's store, served over HTTP/EDN. It holds evidence, entities, relations and hyperedges for every other futon; nothing else may open its store directory while it runs.",
+   "relations": "replaces futon1a; implements futon1a-api-contract; part-of core-install; serves agency, minus40, multi-watcher, webarxana; contains evidence-store, substrate-2"
+  },
+  {
+   "id": "thing:the-evidence-store",
+   "kind": "thing",
+   "name": "the evidence store",
+   "aka": "evidence, the :evidence table, EvidenceBackend (futon3c side)",
+   "what": "The append-only table of evidence entries (type, author, session, subject, tags, claim-type, body, origin) that agents write as a record of what they did and why. Readable by session, chain, tag, time window and full text.",
+   "relations": "part-of futon1b; written-by agency; indexed-by evidence-text-sidecar; backed-up-by evidence-backup; holds operator-turns-are-stored"
+  },
+  {
+   "id": "thing:operator-turns-are-stored",
+   "kind": "thing",
+   "name": "operator turns are stored",
+   "aka": "I-evidence-per-turn, turn evidence",
+   "what": "Each substantive agent turn appends an evidence entry that must be readable back from the XTDB-backed store, not only accepted by an in-memory atom. 象 turn records and their acts are also written to the minus40 scratch store by the minus40 follower.",
+   "relations": "stores-in evidence-store; enforced-by agency; copied-by minus40-follower"
+  },
+  {
+   "id": "thing:substrate-2",
+   "kind": "thing",
+   "name": "substrate-2",
+   "aka": "the typed hypergraph, the hyperedge store",
+   "what": "The typed hypergraph of the stack's own source: repos, files, missions, mission scopes, patterns and their relations, stored as entities and hyperedges and kept in step with files on disk by futon3c's multi-watcher. Originally on futon1a (:7071), now in futon1b.",
+   "relations": "part-of futon1b; fed-by multi-watcher, scope-reingest; read-by cascade-real-graph, capability-star-map, webarxana; indexed-by hyperedge-sidecar"
+  },
+  {
+   "id": "thing:mission-scope-hyperedges",
+   "kind": "thing",
+   "name": "mission-scope hyperedges",
+   "aka": "mission-scope/*, scope trees, loose-section, eightfold-phase binders",
+   "what": "Hyperedges of type mission-scope/* (15 binder types) that record the sections, phases, patterns and source material each mission document binds. The declared population comes from futon6/data/mission-scope-trees/*.json.",
+   "relations": "part-of substrate-2; written-by scope-reingest"
+  },
+  {
+   "id": "thing:the-sidecar-index-index-of-sidecars",
+   "kind": "thing",
+   "name": "the sidecar index (index of sidecars)",
+   "aka": "sidecars, futon1b-sidecars/registry",
+   "what": "One declaration of every derived index futon1b keeps beside XTDB: what it is derived from, how it is maintained, the gate that decides whether it serves, the routes it serves and what happens when the gate is false. Exists because XTDB 2.1.0 scans whole tables for predicate reads (xtdb#3663 not shipped).",
+   "relations": "part-of futon1b; declares evidence-text-sidecar, hyperedge-sidecar, entity-sidecar, scope-sidecar, memory-projection, alias-warrants"
+  },
+  {
+   "id": "thing:the-text-sidecar-fts5-evidence-index",
+   "kind": "thing",
+   "name": "the text sidecar (FTS5 evidence index)",
+   "aka": "FTS, futon1b-text, candidate index",
+   "what": "A SQLite FTS5 index of evidence bodies and attributes embedded in the store JVM. It is a candidate pre-filter: every hit is re-checked against XTDB, so a stale index costs work but never returns a wrong answer. Two watermarks: checkpoint (a scan's progress) and basis (a proof of coverage, written only when a scan drains).",
+   "relations": "part-of futon1b-sidecars; indexes evidence-store; serves evidence-text-search"
+  },
+  {
+   "id": "thing:hyperedge-sidecar-index",
+   "kind": "thing",
+   "name": "hyperedge sidecar index",
+   "aka": "hxindex, hx_edge",
+   "what": "SQLite rows per hyperedge endpoint, so type and endpoint reads (including two-hop queries and census) seek rather than scan.",
+   "relations": "part-of futon1b-sidecars; indexes substrate-2"
+  },
+  {
+   "id": "thing:current-entity-sidecar",
+   "kind": "thing",
+   "name": "current-entity sidecar",
+   "aka": "entindex, ent_node",
+   "what": "SQLite copy of current entity documents for typed reads (/entities?type=, /entities/latest). Filled only by an explicit operator fill!, then kept by hooks and catch-up.",
+   "relations": "part-of futon1b-sidecars"
+  },
+  {
+   "id": "thing:scope-sidecar",
+   "kind": "thing",
+   "name": "scope sidecar",
+   "aka": "scopeindex, /api/alpha/scopes",
+   "what": "A file-derived SQLite index of a superpod run's artifacts (expo scopes, marks, proof-graph nodes). The run directory is the source of truth; scopes are deliberately not ingested into XTDB.",
+   "relations": "part-of futon1b-sidecars; reads superpod-run-artifacts (futon6)"
+  },
+  {
+   "id": "thing:memory-projection",
+   "kind": "thing",
+   "name": "memory projection",
+   "aka": "/api/alpha/memory/projection, memory/assert, memory/search",
+   "what": "An in-memory projection over memory components in the entities table, serving memory reads and the read side of memory assert. A full rebuild under the node lock caused the 2026-09-28 capacity outage, hence the gated point refresh.",
+   "relations": "part-of futon1b-sidecars; used-by minus40, agency-memory"
+  },
+  {
+   "id": "thing:alias-warrants",
+   "kind": "thing",
+   "name": "alias warrants",
+   "what": "A cache of entity name-or-id alias lookups; a warrant serves only while its basis (boot, entity generation, key generation) is current, and a put retires the warrants for the names it writes.",
+   "relations": "part-of futon1b-sidecars"
+  },
+  {
+   "id": "thing:the-derived-table",
+   "kind": "thing",
+   "name": "the derived table",
+   "aka": ":derived, operational derived records",
+   "what": "A separate table for operational records derived from evidence (validated writes, point reads), with a paced, resumable migration of declared evidence families into it and a reviewed erase of the originals after an exact manifested copy.",
+   "relations": "part-of futon1b; drains evidence-store"
+  },
+  {
+   "id": "thing:write-time-origin-provenance",
+   "kind": "thing",
+   "name": "write-time origin (provenance)",
+   "aka": ":evidence/origin, harness",
+   "what": "A wire contract recording who and what wrote each entry (kind, actor, writer, attributed author, authorization, recorded-at), kept separate from authorization grants; a sibling harness record carries execution context with absence preserved.",
+   "relations": "part-of futon1b; annotates evidence-store"
+  },
+  {
+   "id": "thing:the-substrate-http-api-contract",
+   "kind": "thing",
+   "name": "the substrate HTTP API contract",
+   "aka": "API-CONTRACT.md, /api/alpha",
+   "what": "The route-by-route spec of futon1a's HTTP API (EDN default, JSON on request, layered error envelope L0-L4, penholder resolution) that futon1b implements so clients did not change at switchover.",
+   "relations": "implemented-by futon1b; extracted-from futon1a"
+  },
+  {
+   "id": "thing:store-guard",
+   "kind": "thing",
+   "name": "store-guard",
+   "what": "The boot check and log line that names which --store-dir the serving JVM opened, so a restart against the wrong store is visible.",
+   "relations": "part-of futon1b"
+  },
+  {
+   "id": "thing:futon1b-drawbridge",
+   "kind": "thing",
+   "name": "futon1b Drawbridge",
+   "aka": ":6769, futon1b-eval.sh",
+   "what": "An nREPL-over-HTTP eval endpoint into the store JVM on loopback :6769, a port of futon3c's :6768, for timing queries where they run.",
+   "relations": "part-of futon1b; mirrors agency-drawbridge"
+  },
+  {
+   "id": "thing:evidence-landscape-index",
+   "kind": "thing",
+   "name": "Evidence Landscape Index",
+   "aka": "M-evidence-landscape-index",
+   "what": "A mission for composed queries over evidence (content plus structure plus time) with an agreed interface to the War Machine. Design phases completed 2026-08-17; stopped at INSTANTIATE. The text sidecar and other sidecars built since cover parts of it.",
+   "relations": "uses evidence-text-sidecar; serves war-machine"
+  },
+  {
+   "id": "thing:request-workers-and-query-permits",
+   "kind": "thing",
+   "name": "request workers and query permits",
+   "aka": "permits, expensive-read permits, request executor",
+   "what": "The admission control that bounds futon1b's load: a fixed pool of HTTP workers with a bounded queue, plus counted permits for queries and expensive reads. Set after the July memory incidents; holders and queue are visible in /health.",
+   "relations": "part-of futon1b"
+  },
+  {
+   "id": "thing:futon0",
+   "kind": "thing",
+   "name": "futon0",
+   "aka": "stack instrumentation, the HUD repo, the cross-repo mission home",
+   "what": "The read-mostly instrumentation layer: it reads traces the stack already leaves (git, evidence, usage, vitality) and turns them into reports and the Stack HUD. It also hosts install docs, box-health and backup scripts, and missions that span several repos.",
+   "relations": "feeds stack-hud; reads evidence-store, substrate-2; home-of capability-star-map, capability-zones, the-futon-stack-mission"
+  },
+  {
+   "id": "thing:the-core-install",
+   "kind": "thing",
+   "name": "the core install",
+   "aka": "INSTALL.md, the shared core",
+   "what": "The one install guide for the stack: it installs the shared core, the evidence store (futon1b) plus Agency (futon3c), with install profiles and a read-only planner that budgets memory and ports.",
+   "relations": "installs futon1b, agency"
+  },
+  {
+   "id": "thing:stack-hud",
+   "kind": "thing",
+   "name": "Stack HUD",
+   "aka": "stack-hud.el, the HUD",
+   "what": "An Emacs display of stack state and operator vitality (blocks for usage burndown, evidence probe, APM progress and others). A refactor to a posframe-native \"ant's-eye view\" shipped phase 1 on 2026-04-25; phases 2-4 deferred.",
+   "relations": "reads evidence-store, usage-ledger, mana-snapshot; part-of futon0"
+  },
+  {
+   "id": "thing:zone-health-scan",
+   "kind": "thing",
+   "name": "zone-health scan",
+   "aka": "zone-health.bb",
+   "what": "A whole-box health scan for zone in which every check passes or fails and a failure says what would fix it; items left open from the 2026-10-06 drive failure are kept failing on purpose. Checks include work left in /tmp, repos pushed, pass hubs agreeing, backup paths, write rate.",
+   "relations": "checks zone; part-of futon0"
+  },
+  {
+   "id": "thing:zone",
+   "kind": "thing",
+   "name": "zone",
+   "aka": "zone.hyperreal.enterprises, Zone 1.1",
+   "what": "The bare-metal server that runs the stack (Agency, futon1b, minus40 store, Caddy sites). Its NVMe failed 2026-10-06; it was rebuilt 2026-10-08/09.",
+   "relations": "hosts futon1b, agency, minus40-store; checked-by zone-health; backed-up-by evidence-backup, recovery-backup"
+  },
+  {
+   "id": "thing:evidence-backup",
+   "kind": "thing",
+   "name": "evidence backup",
+   "what": "A nightly incremental off-box restic backup of the futon1b store (the append-only XTDB log, table files, write-log) to two hubs (metameso and lucy) over sftp, verified and marked each run, pruned on Sundays.",
+   "relations": "backs-up futon1b; part-of futon0"
+  },
+  {
+   "id": "thing:inbox-zero",
+   "kind": "thing",
+   "name": "Inbox Zero",
+   "aka": "the clean gate, check-clean, futon-clean worker, publication Clean",
+   "what": "A practice and a set of jobs for keeping working trees across ~/code clean: an hourly check-clean gate, a status-change notifier, and a coalesced worker that publishes clean branches upstream and copies zone-only Git work to two recovery hubs.",
+   "relations": "part-of futon0; feeds recovery-backup"
+  },
+  {
+   "id": "thing:two-hub-recovery-backup",
+   "kind": "thing",
+   "name": "two-hub recovery backup",
+   "what": "Copies every zone Git branch and per-worktree WIP to two recovery hubs under refs kept separate from publication refs, so uncommitted-to-upstream work survives a disk loss.",
+   "relations": "part-of inbox-zero"
+  },
+  {
+   "id": "thing:the-capability-star-map",
+   "kind": "thing",
+   "name": "the capability star map",
+   "aka": "starmap, M-capability-star-map, the star map graph",
+   "what": "A graph of capabilities (\"stars\") minted by missions, over which expected free energy ranks next actions. The mission closed 2026-06-10 with the mechanism demonstrated; four caveats were spun out as excursions (branch merge, full registry scan, EFE hardening, VSATARCS regen). Capability levels (:scale, :position, :next-rung, :curriculum) were added 2026-08-15.",
+   "relations": "part-of futon0; read-by war-machine; succeeded-by capability-zones; extended-by capability-levels"
+  },
+  {
+   "id": "thing:capability-zones",
+   "kind": "thing",
+   "name": "capability zones",
+   "aka": "Futon City Voronoi partition, M-capability-zones",
+   "what": "A partition of the capability graph into 14 action-class zones so that learning has a fixed ground; the successor to the star map mission.",
+   "relations": "refines capability-star-map; used-by war-machine"
+  },
+  {
+   "id": "thing:capability-levels",
+   "kind": "thing",
+   "name": "capability levels",
+   "what": "Explicit levelled scales for capabilities with an externally grounded top and a demonstrable next rung. The four fields exist on every star; which capabilities need them and how evidence is attested is still at HEAD.",
+   "relations": "extends capability-star-map"
+  },
+  {
+   "id": "thing:futonzero",
+   "kind": "thing",
+   "name": "FutonZero",
+   "aka": "capability monitor",
+   "what": "A read-only observer that tracks agents' capability trajectories from futon1a hyperedges and futon3c evidence, framed by Sen's capability approach; later grew Daisyworld toy fields for policy learning.",
+   "relations": "reads evidence-store, substrate-2; part-of futon0"
+  },
+  {
+   "id": "thing:usage-ledger",
+   "kind": "thing",
+   "name": "usage ledger",
+   "aka": "M-usage-hacking, subscription usage",
+   "what": "An append-only provider-neutral ledger of observed subscription quota (Claude, Codex, Zai): free percentage, window, next reset, certainty, workload. The mission it serves, deriving scheduling policy from it, is a proposal.",
+   "relations": "feeds stack-hud; part-of futon0"
+  },
+  {
+   "id": "thing:mana-snapshot",
+   "kind": "thing",
+   "name": "mana snapshot",
+   "aka": "metabolic balance, channel pressure",
+   "what": "A small JSON snapshot of working-tree drain across the stack (count, age and bytes of eligible uncommitted work), mirroring the JVM check in futon3c.logic.metabolic-balance.",
+   "relations": "feeds stack-hud; mirrors metabolic-balance (futon3c)"
+  },
+  {
+   "id": "thing:vitality-scanner-and-rhythm",
+   "kind": "thing",
+   "name": "vitality scanner and rhythm",
+   "aka": "vitality, affect, epistemic rhythm, quarterly report",
+   "what": "Scripts that infer operator vitality and rhythm from commit times, session timestamps, ring data (Ultrahuman) and affect markers, and roll them into HUD envelopes and quarterly reflection reports.",
+   "relations": "feeds stack-hud; part-of futon0"
+  },
+  {
+   "id": "thing:euclid-system-e-engine",
+   "kind": "thing",
+   "name": "Euclid System E engine",
+   "what": "Python scripts that replay LeanEuclid Book I propositions with a forward-closure rule engine over diagram facts and exact linear arithmetic, without SMT or Lean, plus search, clone, review and certification tools.",
+   "relations": "part-of futon0"
+  },
+  {
+   "id": "thing:futon1",
+   "kind": "thing",
+   "name": "futon1",
+   "aka": "the original storage layer, graph-memory store, :8080",
+   "what": "The first store: a knowledge graph kept in Datascript (fast) mirrored to XTDB 1 (persistent), with a CLI and HTTP API, deterministic NLP ingest and focus headers. Replaced by futon1a and then futon1b; its README still says its app libraries are on Agency's classpath.",
+   "relations": "replaced-by futon1a; replaced-by futon1b"
+  },
+  {
+   "id": "thing:graph-memory",
+   "kind": "thing",
+   "name": "graph-memory",
+   "aka": "Datascript/XTDB mirroring, hydration",
+   "what": "futon1's schema and store manager for entities, relations and salience metadata (seen-counts, pins), hydrated from XTDB into Datascript on boot. futon1a deliberately dropped the two-store mirror.",
+   "relations": "part-of futon1"
+  },
+  {
+   "id": "thing:charon",
+   "kind": "thing",
+   "name": "Charon",
+   "aka": "invariant gatekeeping",
+   "what": "futon1's guard layer that rejected any write violating a registered model invariant or penholder authorization; the idea continued as futon1a's layered gates.",
+   "relations": "part-of futon1; succeeded-by futon1a-gates"
+  },
+  {
+   "id": "thing:focus-header",
+   "kind": "thing",
+   "name": "focus header",
+   "what": "A deterministic summary of salient entities emitted by futon1's client and API (/api/alpha/focus-header) for downstream prompts.",
+   "relations": "part-of futon1"
+  },
+  {
+   "id": "thing:futon1a",
+   "kind": "thing",
+   "name": "futon1a",
+   "aka": "the XTDB 1 store, :7071 (substrate-2's first home)",
+   "what": "A ground-up rebuild of futon1 as an XTDB 1.24/RocksDB store with explicit invariants (I0 persistence to I4 debugging), layered write gates and a canonical HTTP API, built as the worked example of futonic development. Its data was migrated to futon1b on 2026-07-10 and the store is no longer run.",
+   "relations": "replaces futon1; replaced-by futon1b; source-of futon1a-api-contract"
+  },
+  {
+   "id": "thing:layered-write-gates-l0-l4",
+   "kind": "thing",
+   "name": "layered write gates (L0-L4)",
+   "aka": "penholder, the error hierarchy",
+   "what": "The write pipeline of durability (L0), identity (L1), integrity (L2), authorization by penholder (L3) and validation (L4), each mapped to an HTTP status in one error envelope. Born in futon1a; futon1b reimplements it.",
+   "relations": "part-of futon1a-api-contract; implemented-by futon1b"
+  },
+  {
+   "id": "thing:the-futon1a-to-futon1b-migration",
+   "kind": "thing",
+   "name": "the futon1a to futon1b migration",
+   "aka": "the switchover, the boundary 2026-07-10",
+   "what": "The one-time export of futon1a data into XTDB 2 (migration-store-21) and the operational switchover of clients. Its type list omitted the 14 structural mission-scope binders, which left substrate-2's scope layer empty until the 2026-08-25 backlog catch-up.",
+   "relations": "moves futon1a to futon1b"
+  },
+  {
+   "id": "thing:minus40",
+   "kind": "thing",
+   "name": "minus40",
+   "aka": "40ºBelowDB, the memory store, :7093",
+   "what": "A store of every Claude Code memory file with its history, held in a separate scratch futon1b instance. It answers questions about time (what memory said on a date, what was so on a date, how a fact changed) and finds conflicting or duplicate memories.",
+   "relations": "uses futon1b (code, separate store); stores claude-code-memories; serves m40-mcp, m40-brief"
+  },
+  {
+   "id": "thing:claude-code-memories",
+   "kind": "thing",
+   "name": "Claude Code memories",
+   "aka": "memory files, MEMORY.md, auto-memory",
+   "what": "The markdown memory files Claude Code keeps per project under ~/.claude/projects/<project>/memory/; each file is a fact or lesson. minus40 stores each as a memory pair (evidence plus a :memory/assert hyperedge) with lossless round trip.",
+   "relations": "stored-in minus40"
+  },
+  {
+   "id": "thing:memory-version-history",
+   "kind": "thing",
+   "name": "memory version history",
+   "aka": "valid-time memory, export-as-of",
+   "what": "One :memory/version hyperedge per version, put with valid time equal to the version's time, rebuilt from session transcripts, file snapshots and file-history backups; versions whose content is unknown are recorded as such rather than guessed.",
+   "relations": "part-of minus40; uses xtdb-bitemporality"
+  },
+  {
+   "id": "thing:minus40-ingest-hook",
+   "kind": "thing",
+   "name": "minus40 ingest hook",
+   "what": "A Claude Code PostToolUse hook on Write/Edit/Bash that stats every memory file and writes any changed one into the store at the next tool call in any session, never failing the tool. It also runs the classical crystallisation tier (entity mentions, facts with two times).",
+   "relations": "writes minus40; part-of minus40"
+  },
+  {
+   "id": "thing:sorries-memory-conflicts",
+   "kind": "thing",
+   "name": "sorries (memory conflicts)",
+   "aka": ":memory/sorry, challenges",
+   "what": "A conflict between two memories, found by candidate pairing plus a model judge that must quote both memories verbatim, stored as a :challenge evidence entry and an open sorry edge until discharged. Restates and replaces verdicts become separate edges; duplicate clusters become proposed aliases, none applied.",
+   "relations": "part-of minus40"
+  },
+  {
+   "id": "thing:minus40-mcp-server",
+   "kind": "thing",
+   "name": "minus40 MCP server",
+   "aka": "m40_find, m40_history, m40_asof, m40_state, m40_near, memory_assert",
+   "what": "A stdio MCP server giving agents tools over the memory's time axes; calls are recorded as Agency coordination evidence by a hook.",
+   "relations": "reads minus40; writes evidence-store (call records)"
+  },
+  {
+   "id": "thing:sessionstart-brief",
+   "kind": "thing",
+   "name": "SessionStart brief",
+   "what": "A SessionStart hook that adds a brief to each session's context (recent memory changes, open asks with no answer linked), supplementing MEMORY.md; opt-in per agent, set to all on 2026-10-14.",
+   "relations": "reads minus40, xiang-turn-records"
+  },
+  {
+   "id": "thing:minus40-follower",
+   "kind": "thing",
+   "name": "minus40 follower",
+   "what": "A loop that reads 象 turn records with futon3c's own turn code and writes turn evidence, :xiang/act and :xiang/open edges into minus40, and the open-items page and file.",
+   "relations": "reads xiang-turn-records; writes minus40"
+  },
+  {
+   "id": "thing:fault-intake-and-the-inbox",
+   "kind": "thing",
+   "name": "fault intake and the inbox",
+   "aka": ":m40/fault, open.html",
+   "what": "A loop that turns Emacs warnings, futon unit journal warnings, health endpoints and failed units into fingerprinted fault edges, and an inbox view listing faults, parks, open sorries and recent memory versions.",
+   "relations": "reads agency, futon1b; writes minus40"
+  },
+  {
+   "id": "thing:facts-with-two-times",
+   "kind": "thing",
+   "name": "facts with two times",
+   "aka": ":memory/fact, said-at and referent, fact embeddings",
+   "what": "Each body line of a new memory version becomes a fact edge with the time it was said and the date it refers to; a rebuildable vector sidecar holds fact embeddings since XTDB has no vector index. No backfill of older memories has been run.",
+   "relations": "part-of minus40"
+  },
+  {
+   "id": "thing:memory-entities",
+   "kind": "thing",
+   "name": "memory entities",
+   "aka": ":m40/<kind>, :memory/mentions",
+   "what": "Named things (repos, agent seats, ports, hand-kept aliases, model-extracted names) pulled from memories and loaded as entities with mention edges, so \"what do memories say about X\" resolves by name or alias.",
+   "relations": "part-of minus40"
+  },
+  {
+   "id": "thing:arxana-role-subject-index",
+   "kind": "thing",
+   "name": "Arxana role/subject index",
+   "aka": "C3 index, futon1b-arxana-index",
+   "what": "A rebuildable SQLite sidecar of Arxana roles and subjects with a sequence watermark, used by futon1b's Arxana routes. It is wired into the server but not declared in the sidecar registry, so /health does not report it.",
+   "relations": "part-of futon1b; serves webarxana"
+  },
+  {
+   "id": "thing:war-machine",
+   "kind": "thing",
+   "name": "War Machine",
+   "aka": "WM, the WM AIF apparatus, the machine",
+   "what": "The stack's strategic Active Inference controller: per click it observes the work pool, keeps a belief, scores candidate cascades by expected free energy G, selects one task, has it authored and reviewed by agent seats, and records the result. Paused by Joe on 2026-11-08 until the Cascade Live work packets are sense-made; the click loop has been stopped since 2026-11-07 09:36Z.",
+   "relations": "part-of futon2; runs-in agency; specified-by wm-lean-spec; selects-from giraffe; stores-in futon1b; implements aif-completeness-contract"
+  },
+  {
+   "id": "thing:click",
+   "kind": "thing",
+   "name": "click",
+   "aka": "WM click, ordinary click, Trial click, one opportunity",
+   "what": "One full War Machine run: select one task, construct, author, review, verify, record. Fired only when Joe says run, via a preflight script that POSTs to the Agency route; the old `clojure -M:wm-full-loop` process path is retired for clicks.",
+   "relations": "part-of war-machine; uses full-loop-runner; serves wm-run-record; limited-by ordinary-click-budget; measured-by clicks-and-ticks"
+  },
+  {
+   "id": "thing:full-loop-runner",
+   "kind": "thing",
+   "name": "full-loop runner",
+   "aka": "futon2.aif.full-loop-runner, the one real War Machine runner",
+   "what": "The namespace that executes one click end to end: one strategic selection, construction, dispatch of an author seat and a distinct reviewer seat, commit verification, a typed discharge record in futon1b, a Morning Brief item, and closure of every preregistered checkpoint. 11,872 lines.",
+   "relations": "part-of war-machine; implements wm-click; writes wm-run-record, wm-trace; feeds morning-brief; attached-to wm-debugger"
+  },
+  {
+   "id": "thing:clicks-and-ticks",
+   "kind": "thing",
+   "name": "clicks and ticks",
+   "aka": "the two clocks, perceived time, durée",
+   "what": "The WM's two time sources: ticks are calendar time (an hourly cron), clicks are engagement events. Perceived time is meant to be the convolution of the two, feeding R7 precision. The hourly cron tick is no longer installed (crontab has no WM entry; later notes say \"never reinstall the old cron\"); the click side is what runs.",
+   "relations": "feeds wm-precision; part-of war-machine"
+  },
+  {
+   "id": "thing:click-loop",
+   "kind": "thing",
+   "name": "click loop",
+   "aka": "wm_click_loop.sh, regulated clicks driver",
+   "what": "Runs clicks in sequence, bounded and stoppable by a stop file (data/.wm-clicks-stop), each stamped `:trigger :duree-click-regulated`. Since PROVIDER-FAIL-4c it stops with a typed provider reason on a seat-provider failure.",
+   "relations": "uses wm-click; part-of war-machine"
+  },
+  {
+   "id": "thing:aif-completeness-contract",
+   "kind": "thing",
+   "name": "AIF completeness contract",
+   "aka": "R1-R19, the R-criteria",
+   "what": "The list of properties the WM must meet to be called Active Inference: R1-R13 ratified (belief, observation schema, predictive update, forward model, EFE, softmax with abstain, adaptive precision, trace, validation, live operation, hierarchy, dual loop, multi-step policy) and R14-R19 tracked-open gaps (policy precision, temporal depth, closed loop, structure learning, faithfulness, the C-vector). Stack-level F1-F10 is a separate contract.",
+   "relations": "specifies war-machine; complements stack-fitness-f1-f10; partly-superseded-by wm-lean-spec"
+  },
+  {
+   "id": "thing:war-machine-lean-specification",
+   "kind": "thing",
+   "name": "War Machine Lean specification",
+   "aka": "DarkTower/WarMachine, Requirements.lean, the Lean, Lean-led design",
+   "what": "Lean 4 statements of what a WM click and run must do, written before the Clojure and cited against Friston et al.; code is checked against named declarations. Requirements.lean states countable requirements over one run record; per futon2/CLAUDE.md it and wm-contract are \"the specification\".",
+   "relations": "specifies war-machine; checked-against-by wm-logic-model; part-of mathlib4-darktower"
+  },
+  {
+   "id": "thing:r20",
+   "kind": "thing",
+   "name": "R20",
+   "aka": "R20 step, R20 run, R20 certificate, RunCertified",
+   "what": "The Lean model of the War Machine as one step function over (state, observation) and of a run as a sequence of steps whose carries (habit counts, concentration, beta prior, focus, theta) pass from click n to n+1. The R20 certificate is the stated end goal: a run certified against this model, with Lean-to-Clojure wiring matched.",
+   "relations": "part-of wm-lean-spec; certifies wm-run-record; implemented-by outer-selection"
+  },
+  {
+   "id": "thing:wm-contract-lab",
+   "kind": "thing",
+   "name": "wm-contract lab",
+   "aka": "holes/labs/wm-contract, the campaign records, BOARD, DOSSIER",
+   "what": "The working directory of the WM campaigns: rulings, packets, audits, findings, click-budget authorisations, the BOARD log of each click against its Lean prediction, and DOSSIER-wm-loop.md, which lists what stands between the WM and running in a loop, one row per Lean term. 1,294 entries.",
+   "relations": "specifies war-machine (with wm-lean-spec); records wm-click"
+  },
+  {
+   "id": "thing:canonical-cascade-g",
+   "kind": "thing",
+   "name": "canonical cascade G",
+   "aka": "G over cascades, G, expected free energy over policies, `--g-law canonical-coapply`",
+   "what": "The score the WM minimises when choosing: expected free energy computed over cascades (policies), not single patterns, by co-applying a cascade's patterns over one shared horizon with the three terms of da Costa et al. eq. 42 (risk, ambiguity, novelty). Joe's ruling: \"G is defined over policies, and policies are cascades ... full stop.\" Older per-candidate-horizon G laws remain in the code beside it.",
+   "relations": "part-of war-machine; scores cascade; reads c-vector, wm-belief; specified-by wm-lean-spec"
+  },
+  {
+   "id": "thing:outer-selection",
+   "kind": "thing",
+   "name": "outer selection",
+   "aka": "outer loop, task selection, outer select, selection run",
+   "what": "The WM's choice of which task (mission, excursion, ticket) to work on, scored by canonical G over task-selection cascades and sealed as a frontier; a click's second, \"work\" run then chooses a tactical cascade for that task. An earlier outer loop was removed on 2026-09-17 and E-outer-loop records that loss; the current one reads Giraffe's ready list and focus. Ties have been broken by random draw, which Joe rules a sign of missing ingest.",
+   "relations": "part-of war-machine; reads giraffe, operator-focus; uses cascade-g; implements r20"
+  },
+  {
+   "id": "thing:wm-belief-state",
+   "kind": "thing",
+   "name": "WM belief state",
+   "aka": "mu, posterior, belief, R1",
+   "what": "Per-entity posterior over a tagged status set (the M-INC `state/*` vocabulary), revised by typed evidence events with a tempered, normalised Bayes update; an impossible observation is a typed refusal.",
+   "relations": "part-of war-machine; read-by cascade-g; carried-by r20"
+  },
+  {
+   "id": "thing:c-vector",
+   "kind": "thing",
+   "name": "C-vector",
+   "aka": "C, prior preferences, live C, R19",
+   "what": "The WM's preferences over outcomes. A static channel-range floor plus a live goal-outcome half derived from the goal/hole corpus and from weighted wanted tokens (harmony/aliveness, mission wants), with a freshness guard; added to the risk term of EFE. Over task classes the focus fixes a 55/35/5/5 split.",
+   "relations": "part-of war-machine; read-by cascade-g; reads substrate-2, operator-focus"
+  },
+  {
+   "id": "thing:the-fold",
+   "kind": "thing",
+   "name": "the fold",
+   "aka": "FOLD interface, futon2.aif.fold, R16 loop closure",
+   "what": "The interface that closes the loop from acting back to observing: fold(cascade, circumstance) -> {wiring, coverage-score-delta, policy-holes}; the gate passes when cascade score > 0 and coverage delta < 0. Implementation 1 is classical (futon3a), implementation 2 is an LLM turn and is the one that works.",
+   "relations": "part-of war-machine; implements aif-completeness-contract (R16); emits clean-wiring; uses llm-fold, fold-engine"
+  },
+  {
+   "id": "thing:embedding-fold-fold-implementation-3",
+   "kind": "thing",
+   "name": "embedding fold (fold implementation #3)",
+   "aka": "the fold ansatz, FOLD-ANSATZ, fold-gfn",
+   "what": "A bet that the fold can be made cheap by working in embedding space (graph autoencoder link prediction, GFlowNet generation, JAX refinement) instead of an LLM turn. Ten gold (cascade, sorry, wiring) triples exist; no trained embedding has been compared with the baseline.",
+   "relations": "would-implement wm-fold; uses have-want-pairs"
+  },
+  {
+   "id": "thing:actuators-a3-a7",
+   "kind": "thing",
+   "name": "actuators A3-A7",
+   "aka": "A3 build-this actuator, A4 write + discharge record, A5 grounded outcome, A6 re-rank, A7 falsifier, build-match",
+   "what": "The parts of the WM that act on the world and read back the result: A3 dispatches a content-free \"build this\" with a provable witness, A4 writes a discharge record, A5 grounds the realised outcome via build-match against the CLean spec, A6 re-observes so the recommendation moves, A7 checks that closure can fail.",
+   "relations": "part-of war-machine; writes futon1b; reads clean-spec; feeds wm-belief"
+  },
+  {
+   "id": "thing:run-record",
+   "kind": "thing",
+   "name": "run record",
+   "aka": "tick-run-record, click record, run binding",
+   "what": "The durable record of one click or run, written atomically as one EDN form; the object every Lean requirement is checked against and the input the click-budget reconciler and briefs read. Known gaps are tracked as Lean-term rows (e.g. `:runtime-disposition` drops continuation keys).",
+   "relations": "written-by full-loop-runner; checked-by wm-lean-spec; read-by ordinary-click-budget, morning-brief"
+  },
+  {
+   "id": "thing:wm-trace",
+   "kind": "thing",
+   "name": "WM trace",
+   "aka": "per-tick trace, R8 trace, wm-trace-YYYY-MM-DD.edn",
+   "what": "Append-only daily EDN-lines file with one record per judgement: what the WM observed, believed, ranked and chose. Guarded by the run lock. Latest file 2026-11-07.",
+   "relations": "written-by full-loop-runner; guarded-by wm-run-lock; part-of war-machine"
+  },
+  {
+   "id": "thing:wm-run-lock",
+   "kind": "thing",
+   "name": "WM run lock",
+   "aka": "one machine, one runner",
+   "what": "An exclusive lock over the shared per-date trace file so only one WM run writes at a time; added after three runner JVMs wrote into one trace on 2026-09-01.",
+   "relations": "guards wm-trace; part-of war-machine"
+  },
+  {
+   "id": "thing:wm-restart-debugger",
+   "kind": "thing",
+   "name": "WM restart debugger",
+   "aka": "the debugger, attach, held phase, `:retry`",
+   "what": "An attachable restart debugger for the runner: a failing run thread signals a Farolero condition and blocks with its restarts on offer; an operator or repair seat inspects the held phase, repairs it live, and chooses a restart such as `:retry`. Ground rule 4: repair the held phase and retry, do not abort and re-fire. Attach state is lost when the JVM restarts.",
+   "relations": "attached-to full-loop-runner; used-by wm-self-heal; part-of war-machine"
+  },
+  {
+   "id": "thing:self-heal",
+   "kind": "thing",
+   "name": "self-heal",
+   "aka": "the self-heal route, A-self-heal, META repair",
+   "what": "The WM's own repair of an injury to its control path: reopen, claim, author a repair on a seat, review it, enact it (reload), then a retry child click that must ingest the repair. Witnessed end to end once (clicks 12-18 on injury d755c886, 2026-10-20), but that heal was not validated because the retry child selected nothing. If self-heal fails the machine stops; it never calls the medic. In the Lean, J2 (open) would retire the separate branch and make an injury one candidate in the ordinary G comparison.",
+   "relations": "part-of war-machine; uses wm-debugger, wm-injury-ledger, agent-seats; distinct-from wm-medic"
+  },
+  {
+   "id": "thing:meta-injury-ledger",
+   "kind": "thing",
+   "name": "META injury ledger",
+   "aka": "injury, injury ledger, meta-injury",
+   "what": "Append-only history of injuries to the WM's own working (a click that cannot complete properly), each with typed transitions (opened, reopened, claimed, reviewed, enacted, abandoned, discharged) and a total transition validator. Injuries are named by short id (d755c886, 0cb09c47, 821c15d0).",
+   "relations": "read-by wm-self-heal, wm-medic, outer-selection; part-of war-machine"
+  },
+  {
+   "id": "thing:medic",
+   "kind": "thing",
+   "name": "medic",
+   "aka": "medic operation, out-of-band repair, medic discharge",
+   "what": "Repair of a WM injury from outside the loop, by an operator or session, recorded as a medic entry that discharges the injury. Joe, 2026-11-04: \"'medic' is not a click\"; the loop must not be driven into it. Used one-off on Joe's go (e.g. injury 0cb09c47, provider 429, 2026-11-07).",
+   "relations": "discharges wm-injury-ledger; distinct-from wm-self-heal"
+  },
+  {
+   "id": "thing:morning-brief",
+   "kind": "thing",
+   "name": "Morning Brief",
+   "aka": "Morning Briefing, operator QA queue",
+   "what": "Append-only operator QA for completed clicks: the runner writes one item per opportunity, Joe later records a typed verdict, and that verdict becomes an A-matrix event read by the next WM judgement. This is where Joe assesses branch results.",
+   "relations": "fed-by full-loop-runner; feeds wm-belief; read-by joe"
+  },
+  {
+   "id": "thing:ordinary-click-budget",
+   "kind": "thing",
+   "name": "ordinary click budget",
+   "aka": "click budget, click grant, AUTH-ordinary-click-budget",
+   "what": "Joe's written grants of a number of ordinary clicks, with a consumption ledger reconciled against durable run records; clicks are spent only inside a grant (\"the 18:39Z grant of ten\").",
+   "relations": "limits wm-click; reads wm-run-record"
+  },
+  {
+   "id": "thing:tripwires",
+   "kind": "thing",
+   "name": "tripwires",
+   "aka": "tripwire, invariant observations",
+   "what": "Read-only invariant checks around a live click: they record phase observations and print findings but are not allowed to stop the runner or raise into it.",
+   "relations": "observes full-loop-runner; part-of war-machine"
+  },
+  {
+   "id": "thing:giraffe-to-plane-export",
+   "kind": "thing",
+   "name": "Giraffe-to-Plane export",
+   "aka": "Plane export",
+   "what": "One-way export of the items in a Giraffe run (input.edn roster, pass.edn readiness) into the self-hosted Plane tracker as work items and labels, idempotent on external id; nothing is read back into Giraffe or the WM. Recent commits map benefit trunks to projects, wings and harm lines to labels, and add FIX/WONTFIX and wm-paused labels.",
+   "relations": "reads giraffe; writes plane; part-of futon2"
+  },
+  {
+   "id": "thing:wm-logic-model-and-lean-code-alignment",
+   "kind": "thing",
+   "name": "WM logic model and Lean-code alignment",
+   "aka": "logic-model, alignment tool, hypergraph, anchors",
+   "what": "The tables and tool that tie Lean declarations to Clojure code sites: Lean docstrings carry anchors to code lines, and the alignment tool counts sites, entities and unresolved anchors (140/264 sites, 88/140 entities, 0 unresolved at 2026-10-20). Also the consumers and correlation tables of the click runner, and the per-revision review log of the Lean.",
+   "relations": "links wm-lean-spec to war-machine; part-of wm-contract"
+  },
+  {
+   "id": "thing:lean-witnesses",
+   "kind": "thing",
+   "name": "Lean witnesses",
+   "aka": "witness wrappers, negative modes, `#guard_msgs` fixtures, checks/",
+   "what": "Deliberately wrong Lean statements that pass only when the checking machinery rejects them, plus their babashka wrappers; they show the other checks still detect. A packet that changes a witness or its dependency must run that wrapper's negative modes.",
+   "relations": "checks wm-lean-spec; part-of futon2"
+  },
+  {
+   "id": "thing:futon2-test-warrants",
+   "kind": "thing",
+   "name": "futon2 test warrants",
+   "aka": "warrant_suite.py, warrants, hermeticity guard",
+   "what": "One test-registry warrant per futon2 test namespace, re-checked by hashing its recorded load closure, so a namespace is rerun only when its own files or environment changed. The hermeticity guard (exit 86) fails a test run if files under data/ changed during it; it cannot tell a test write from a live writer.",
+   "relations": "uses test-registry; part-of futon2"
+  },
+  {
+   "id": "thing:operator-focus",
+   "kind": "thing",
+   "name": "operator focus",
+   "aka": "focus, the focus, focus class",
+   "what": "What Joe is currently attending to, voted from the seats he addressed recently in the evidence landscape; it classes each candidate target (focused, related, unrelated) and so fixes how C weights it. The previous click's focus is meant to carry into the next.",
+   "relations": "reads evidence-landscape; feeds c-vector, outer-selection; carried-by r20"
+  },
+  {
+   "id": "thing:habit-prior-e",
+   "kind": "thing",
+   "name": "habit prior E",
+   "aka": "E, cascade habit, habit counts, strategic habit",
+   "what": "The prior over policies learned from how often each cascade was actually enacted (a Dirichlet-multinomial over action identities); one passing enactment adds at most one count. The counts are supposed to carry from click to click (R20 carries); on the ordinary route that carry is still an open row.",
+   "relations": "part-of cascade-g; carried-by r20"
+  },
+  {
+   "id": "thing:recorded-flight",
+   "kind": "thing",
+   "name": "recorded flight",
+   "aka": "flight, replay",
+   "what": "A deterministic continuation of a past click from retained evidence: it restores the selection checkpoint and recorded agent answers and runs the next unreplayed boundary in isolated stores. It never selects and never counts as a click; a replay finds defects but certifies nothing (ground rule 4). \"Flight\" is also the older name (M-first-flights, the anatomy-of-a-flight era, overnight flights) for supervised WM runs.",
+   "relations": "replays wm-click; reads wm-run-record"
+  },
+  {
+   "id": "thing:a4a-structure-learning-node",
+   "kind": "thing",
+   "name": "A4a structure-learning node",
+   "aka": "A4a, R17 node, capability concept-formation",
+   "what": "The WM's model-expansion step: Bayesian model reduction over capability evidence forms candidate capability concepts. The pipeline runs end to end on demo data; its concepts are \"demo-validated\" until real `:capability/*` writes flow.",
+   "relations": "implements aif-completeness-contract (R17); reads substrate-2; part-of war-machine"
+  },
+  {
+   "id": "thing:aif2-registry",
+   "kind": "thing",
+   "name": "aif2 registry",
+   "aka": "M-aif2, endogenous niche construction, tension proposer",
+   "what": "An additive registry layer over futon2.aif: proposers (first the tension proposer) that emit candidates using existing action classes, plus a playful-precision term. M-aif2 closed on its own criteria on 2026-06-02.",
+   "relations": "extends war-machine"
+  },
+  {
+   "id": "thing:arguing-worlds",
+   "kind": "thing",
+   "name": "arguing worlds",
+   "aka": "M-arguing-worlds, the dialectic",
+   "what": "A v0 referee in which generated alternative build-outs argue and are judged by realised rollout against a single-buildout baseline; ungrounded so far.",
+   "relations": "uses rollout; part-of war-machine"
+  },
+  {
+   "id": "thing:zaif-harness",
+   "kind": "thing",
+   "name": "Zaif harness",
+   "aka": "M-zaif-harness, Zaif",
+   "what": "A proposed G-scored controller for the interactive agent loop, written against XTQL; v0 constants exist but are uncalibrated and published as such.",
+   "relations": "would-use cascade-g; reads futon1b"
+  },
+  {
+   "id": "thing:patch-board",
+   "kind": "thing",
+   "name": "patch-board",
+   "aka": "M-patchboard-viz, the airship",
+   "what": "A pure constraint-shape model for a visual instrument showing a wiring as a total map of jacks, exposing unwritten scaffold jacks; the visualisation mission is open.",
+   "relations": "visualises wm-fold wiring"
+  },
+  {
+   "id": "thing:aif-ant-war-game",
+   "kind": "thing",
+   "name": "AIF ant war-game",
+   "aka": "clj-ants-aif, ants.war",
+   "what": "futon2's original demonstrator: two ant hives (classic rule-based vs AIF) competing for food with predictive coding, hunger and precision dynamics, and goldens locking the traces. Moved out of futon2 to futon2a on 2026-09-18; futon2's README and devmap still describe it as present.",
+   "relations": "replaced-by futon2a; fed patterns to futon3-pattern-library; read-by futon5-cyber-ants"
+  },
+  {
+   "id": "thing:the-pattern-library",
+   "kind": "thing",
+   "name": "the pattern library",
+   "aka": "futon3/library, the library, the canon",
+   "what": "The shared collection of design patterns, one flexiarg file per pattern, grouped into namespaces (aif/, realtime/, agent/, task-selection/, hygiene/, cascades/, math-formalization-*/, ...). Agents cite patterns by path when selecting work (PSR) and when grounding mission decisions.",
+   "relations": "part-of futon3; written-in flexiarg; indexed-by notions-index, pattern-catalog-search; read-by cascade-constructor, pattern-search; checked-by library-checks"
+  },
+  {
+   "id": "thing:flexiarg",
+   "kind": "thing",
+   "name": "flexiarg",
+   "aka": "flexiformal argument, .flexiarg file, multiarg (several arguments in one file)",
+   "what": "The text format for a pattern: `@directive value` metadata lines plus an indented tree of `!` conclusion and `+` IF / HOWEVER / THEN / BECAUSE / NEXT-STEPS nodes, where indentation is structure. Devmaps and some cascades use the multi-argument variant `@multiarg`.",
+   "relations": "format-of pattern-library, devmap; parsed-by library-checks; defines pattern-edge-graph (via @why/@how/@see-also)"
+  },
+  {
+   "id": "thing:the-pattern-graph",
+   "kind": "thing",
+   "name": "the pattern graph",
+   "aka": "@why / @how edges, the causal graph between patterns",
+   "what": "The links between patterns declared in directives such as @why, @how, @see-also and @references. @why was meant to carry causal edges between patterns (Joe, after Pearl's Book of Why), but in most files it holds prose, so many edges resolve to nothing.",
+   "relations": "part-of pattern-library; read-by library-checks, cascade-constructor (indirectly via pattern-phylogeny); investigation pending (no bulk edits until it reports)"
+  },
+  {
+   "id": "thing:devmap",
+   "kind": "thing",
+   "name": "devmap",
+   "aka": "development map, futonN.devmap, holes/features",
+   "what": "One multiarg file per repo stating what that futon aims to be, as numbered prototypes, each with IF/HOWEVER/THEN/BECAUSE, evidence, next steps, success criteria and a maturity/actual-status tag. The model for this lexicon's way of working; out of date.",
+   "relations": "part-of futon3; written-in flexiarg; describes futon repos; checked-by devmap-coherence patterns (library/devmap-coherence/)"
+  },
+  {
+   "id": "thing:sigils",
+   "kind": "thing",
+   "name": "sigils",
+   "aka": "emoji/hanzi pairs, [🐺/本], sigil adjacency, tokipona/truth-table codes",
+   "what": "Short emoji/hanzi code pairs attached to pattern conclusions and devmap prototypes, used as a cheap hand-made embedding to snap a clause to the nearest pattern and to flag collisions. The per-pattern sigil and tokipona columns also feed the pattern catalogue TSV.",
+   "relations": "part-of futon3; annotates pattern-library, devmap; feeds pattern-catalog-search; superseded-for-retrieval-by notions-index"
+  },
+  {
+   "id": "thing:pattern-catalogue-search",
+   "kind": "thing",
+   "name": "pattern catalogue search",
+   "aka": "GET /api/alpha/patterns/search, patterns-index.tsv",
+   "what": "Agency endpoint that token-matches a query against a TSV catalogue of patterns (id, tokipona, sigil, rationale, hotwords) and returns ranked rows. Keyword scoring, not embeddings.",
+   "relations": "part-of agency; reads pattern-library (via the TSV), sigils; contrast pattern-search (embedding)"
+  },
+  {
+   "id": "thing:the-hygiene-patterns",
+   "kind": "thing",
+   "name": "the hygiene patterns",
+   "aka": "library/hygiene, shared upkeep patterns",
+   "what": "Six shared patterns (observe-the-authority, classify-by-remedy-judgement, exempt-the-in-use, receipt-then-gate, route-to-who-can-act, settle-with-meters) stating what three unattended upkeep policies have in common: the buffer cleaner, inbox zero and the test registry. A README table maps each shared pattern to its instance in each generation, with gaps left visible.",
+   "relations": "part-of pattern-library; generalises buffer-cleaner, inbox-zero, test-registry; sibling translation-layer; cites apparatus patterns"
+  },
+  {
+   "id": "thing:the-translation-patterns",
+   "kind": "thing",
+   "name": "the translation patterns",
+   "aka": "library/translation",
+   "what": "Shared patterns for a unit that must stay equivalent after crossing a boundary (port, migration, rewrite): bind to the source, declare what is preserved and what is lost, choose the equivalence check, test by reproducing behaviour, route what cannot be translated.",
+   "relations": "part-of pattern-library; sibling hygiene-layer; instances in contracts/ (Lean to Clojure) and pattern-interpretation/ (prose to token guards; depends on an unapproved proposal)"
+  },
+  {
+   "id": "thing:the-three-citations-rule",
+   "kind": "thing",
+   "name": "the three-citations rule",
+   "aka": "three generations before a shared pattern, lift-when-three-align",
+   "what": "Library convention: a shared (generalising) pattern is added only once three written instances exist; new instances cite the shared pattern in @references.",
+   "relations": "governs pattern-library, hygiene-layer, translation-layer"
+  },
+  {
+   "id": "thing:cascade-of-patterns",
+   "kind": "thing",
+   "name": "cascade (of patterns)",
+   "aka": "cascade, on-the-fly pattern language, selection cascade",
+   "what": "An ordered, coherent subset of patterns chosen for one circumstance, so that the patterns together say how to act there; the ordering follows what each step needs (@guard / @effect). The library holds patterns about cascades (cascades/, cascade-construction/) and cascades used as policies (task-selection/).",
+   "relations": "made-of pattern-library entries; built-by cascade-constructor; folded-by fold-engine; first stage of have-want-arrow (status :correlated); shown-by cascade-live"
+  },
+  {
+   "id": "thing:task-selection-patterns",
+   "kind": "thing",
+   "name": "task-selection patterns",
+   "aka": "library/task-selection, selection patterns",
+   "what": "About twenty patterns for why a task gets picked (the-operator-asked, repair-goes-to-the-front, only-what-can-start-now, what-others-wait-on-first, ...), each written from recorded witnesses, each tagged with a role (source, gate, order, ...), @guard and @effect, so that a selection policy is itself a cascade. Rival edges are typed in UNDERCUTS.md.",
+   "relations": "part-of pattern-library; is-a pattern-cascade; evidenced-by cascade-live (GET /api/alpha/cascade-real/graph)"
+  },
+  {
+   "id": "thing:futonic-logic",
+   "kind": "thing",
+   "name": "futonic logic",
+   "aka": "futon-theory/futonic-logic, putuan",
+   "what": "A pattern in futon-theory/ stating the stack's working logic, with a companion draft (putuan-is-the-empirical-cascade) that reads it as an empirical cascade. Named in about 226 files under futon*/holes and futon3c/docs.",
+   "relations": "part-of pattern-library (futon-theory); grounds mission methodology"
+  },
+  {
+   "id": "thing:library-checks",
+   "kind": "thing",
+   "name": "library checks",
+   "aka": "futon3/checks, library graph lint, retrodiction cascades, learn-edge-weights",
+   "what": "Scripts that parse the library and test it: the graph lint over edges, blind retrodiction cascades built over the whole library, an edge-weight learning pass that writes only to its own stores and proposals, and per-pattern \"how\" witnesses.",
+   "relations": "reads pattern-library, pattern-edge-graph; writes edge-weights.edn, edge-proposals.edn"
+  },
+  {
+   "id": "thing:pattern-retrieval-calibration",
+   "kind": "thing",
+   "name": "pattern retrieval calibration",
+   "aka": "M-pattern-retrieval-calibration, futon3.pattern-candidates",
+   "what": "Open mission to make the patterns retrieved for a turn or task reproducible and checkable: a hybrid candidate-set builder (deduplicated pool of at most 6, byte-identical, corpus-order independent) and a mechanical checker for the compile-phase completion checks.",
+   "relations": "uses pattern-search, pattern-library; feeds per-turn .patterns.json read by xiang (futon3c/src/futon3c/xiang/turn_store.clj)"
+  },
+  {
+   "id": "thing:psr-pur-par",
+   "kind": "thing",
+   "name": "PSR / PUR / PAR",
+   "aka": "pattern selection record, pattern use record, post-action review",
+   "what": "Records of which patterns were selected for a piece of work and why (PSR), how they were used and with what outcome (PUR), and the review after (PAR). They are the evidence that pattern posteriors and the library's feedback loops would learn from.",
+   "relations": "checked-by gate-pipeline; stores-in evidence-landscape; feeds pattern-posteriors (intended)"
+  },
+  {
+   "id": "thing:inbox-zero-library",
+   "kind": "thing",
+   "name": "inbox-zero library",
+   "aka": "futon3/inbox-zero-lib",
+   "what": "The observation/projection contract code for inbox zero (keeping repos committed, pushed and in step), the one piece of futon3 code still on Agency's classpath; the patterns that describe it are library/inbox-zero/.",
+   "relations": "part-of futon3; used-by agency (multi-watchers); described-by hygiene-layer"
+  },
+  {
+   "id": "thing:the-holistic-argument",
+   "kind": "thing",
+   "name": "the holistic argument",
+   "aka": "holistic-argument-sketch, the Argument (pillar one)",
+   "what": "The original whole-stack argument for why the futons fit together. The futon3 copy is kept as a historical record; the maintained version is in futon3c.",
+   "relations": "replaced-by holistic-argument (futon3c); part-of three-pillars"
+  },
+  {
+   "id": "thing:war-room-and-war-bulletins",
+   "kind": "thing",
+   "name": "war room and war bulletins",
+   "aka": "war-room.md, war-bulletin-N",
+   "what": "Periodic stack-wide status bulletins (1 to 15) and the war-room decisions, including the 2026-02 split of futon3 into futon3/3a/3b/3c.",
+   "relations": "records the futon3 split; superseded-by (not settled; possibly Morning Briefing or Cascade Live)"
+  },
+  {
+   "id": "thing:musn-futon3-runtime",
+   "kind": "thing",
+   "name": "MUSN (futon3 runtime)",
+   "aka": "Monster Mountain, MUSN HTTP :6065, HUD, Tatami, fubar",
+   "what": "futon3's original multi-user coordination server: transport bus, SCI-sandboxed REPL, a HUD in Emacs showing pattern candidates and AIF suggestions, Tatami cue/intent tracking. The name MUSN now refers to the futon3c substrate.",
+   "relations": "replaced-by agency (futon3c); source-material-for futon3c ports"
+  },
+  {
+   "id": "thing:fuclaude-fucodex-wrappers",
+   "kind": "thing",
+   "name": "fuclaude / fucodex wrappers",
+   "aka": "fuclaude, fucodex",
+   "what": "CLI wrappers that ran Claude or Codex sessions under MUSN guidance, logging pattern selections. Superseded by Agency seats.",
+   "relations": "replaced-by agency seats (futon3c); used musn-legacy, portal"
+  },
+  {
+   "id": "thing:f3-patterns-store-in-futon1",
+   "kind": "thing",
+   "name": "f3.patterns store in futon1",
+   "aka": "pattern registry, /api/alpha/patterns/registry on :8080",
+   "what": "The devmap's Prototype 1 canonical pattern store inside futon1, synced from the library files; portal queried it.",
+   "relations": "replaced-by notions-index and pattern-catalog-search for retrieval; read-by portal"
+  },
+  {
+   "id": "thing:the-turnfeed-page",
+   "kind": "thing",
+   "name": "the turnfeed page",
+   "aka": "futon3.turnfeed, the turn feed",
+   "what": "A ClojureScript page showing every operator turn with its interpretation inline, newest first, with intent marks (the 象 vocabulary) drawn as ChipWits chips; the marks were regenerated from intent vocabulary v1 on 2026-11-08.",
+   "relations": "shows xiang turn records (futon3c); reads operator-turns; part-of futon3 (cljs build)"
+  },
+  {
+   "id": "thing:the-notions-index",
+   "kind": "thing",
+   "name": "the notions index",
+   "aka": "notions store, pattern embeddings, minilm_pattern_embeddings.json",
+   "what": "Embedding vectors for every library pattern (and, separately, for missions), used for fuzzy recall: a query is embedded and compared by cosine. MiniLM (384-d) is the live default; BGE-large, GloVe and fastText versions are kept alongside.",
+   "relations": "part-of futon3a; indexes pattern-library, missions; read-by pattern-search, mission-search, cascade-constructor, real-backend peripheral (futon3c)"
+  },
+  {
+   "id": "thing:pattern-search-resident",
+   "kind": "thing",
+   "name": "pattern search (resident)",
+   "aka": "notions_search.py --resident, futon3c.agency.pattern-search",
+   "what": "A long-running Python process holding the pattern embeddings in memory, answering one query per line; Agency owns a single instance and falls back to a one-shot run if it dies. Used to attach candidate patterns to turns and artifacts.",
+   "relations": "part-of futon3a (script) and agency (owner); reads notions-index; feeds xiang, artifact-activation, pattern-retrieval-calibration"
+  },
+  {
+   "id": "thing:mission-search",
+   "kind": "thing",
+   "name": "mission search",
+   "aka": "scripts/mission-search, futon.missions",
+   "what": "Embedding search over the stack's mission documents with optional slot filters (phase, owner), logging rank divergence between versions to a trace file.",
+   "relations": "part-of futon3a; reads notions-index (mission embeddings), futon1b; used-by giraffe / mission peripherals (not confirmed)"
+  },
+  {
+   "id": "thing:the-have-want-arrow",
+   "kind": "thing",
+   "name": "the (have → want) arrow",
+   "aka": "meme, arrow, cascade / sorry / construction stages",
+   "what": "One arrow from what you have to what you want, at three stages: a cascade (two things seen together, :correlated), a sorry (goal fixed, method absent, :open), a construction (runnable method, :constructed). An arrow is identified by its (have, want) pair, so a new record with the same endpoints unifies onto the existing arrow.",
+   "relations": "stored-in meme-store; first stage is pattern-cascade; sorry stage relates to sorries (minus40, Lean); promoted by fold-engine (intended)"
+  },
+  {
+   "id": "thing:the-meme-store",
+   "kind": "thing",
+   "name": "the meme store",
+   "aka": "meme.db, the arrow store, concept store",
+   "what": "SQLite store of arrows, entities, aliases, mentions, proposals, promotions and bridges. Revived in June 2026 after being built and abandoned in January; holds few arrows.",
+   "relations": "part-of futon3a; stores have-want-arrow; read-by agency, war-machine rollout; to-be-fed-by substrate-2 D4 paired corpus (C-cascade-real, held)"
+  },
+  {
+   "id": "thing:the-magnet",
+   "kind": "thing",
+   "name": "the magnet",
+   "aka": "magnet, have→want magnet, minilm magnet",
+   "what": "The query text used to pull a cascade out of the library: ideally the (have → want) meme, especially its want-side text, embedded and matched against the notions index. Measured to work better than the mission id-stem (F −0.19 to +0.90 when fed paired memes), but the paired (have → want) corpus is not populated.",
+   "relations": "input-to cascade-constructor; uses notions-index; waits-on substrate-2 D4 (have→want corpus); is-a have-want-arrow used as query"
+  },
+  {
+   "id": "thing:the-cascade-constructor",
+   "kind": "thing",
+   "name": "the cascade constructor",
+   "aka": "cascade_construct.py, cascade_serve.py, the cascade generator, construct_cascade",
+   "what": "Given a circumstance text, ranks candidate patterns by embedding relevance, then greedily adds patterns that grow along the pattern phylogeny until coverage saturates, under a budget; optional bounded posterior multiplier. cascade_serve.py is the CLI that emits JSON for the War Machine cascade lane.",
+   "relations": "part-of futon3a; reads notions-index, pattern-phylogeny (futon6/data/pattern-phylogeny-edges.json), pattern-posteriors; takes the-magnet; produces pattern-cascade; feeds war-machine cascade lane"
+  },
+  {
+   "id": "thing:pattern-posteriors",
+   "kind": "thing",
+   "name": "pattern posteriors",
+   "aka": "M-pattern-posteriors, per-pattern Beta posteriors",
+   "what": "A per-pattern score (Beta α/β from recorded fold successes and failures) that can nudge which patterns the cascade constructor picks, as a bounded multiplier. Lifts learning from move-level weights to the library itself.",
+   "relations": "part-of futon3a; reads closure-folds (futon6/holes/closure-folds.edn), psr-pur (intended); feeds cascade-constructor"
+  },
+  {
+   "id": "thing:the-llm-fold",
+   "kind": "thing",
+   "name": "the LLM fold",
+   "aka": "E-llm-fold",
+   "what": "The idea that the fold from natural-language cascade to construction can be an LLM turn rather than a rule table; shown on a toy (a music cascade folded into a fugue).",
+   "relations": "alternative-to fold-engine; consumes pattern-cascade"
+  },
+  {
+   "id": "thing:the-sidecar",
+   "kind": "thing",
+   "name": "the sidecar",
+   "aka": "sidecar store, sidecar audit trail, sidecar.store",
+   "what": "Append-only audit log of an agent's selections, actions, evidence, proposals and promotions. futon3c's bridge records gate-pipeline outcomes into it.",
+   "relations": "part-of futon3a; written-by gate-pipeline via futon3c bridge; superseded-in-practice-by evidence-landscape (futon3c / futon1b) (not settled)"
+  },
+  {
+   "id": "thing:portal",
+   "kind": "thing",
+   "name": "portal",
+   "aka": "scripts/portal, musn.portal, Portal Query Layer",
+   "what": "CLI and Drawbridge helper for listing, searching, suggesting and promoting patterns, by token matching against futon1's pattern registry. Retired with futon1 and the futon3 Drawbridge.",
+   "relations": "reads pattern-store-futon1; replaced-by pattern-search, pattern-catalog-search"
+  },
+  {
+   "id": "thing:the-compass",
+   "kind": "thing",
+   "name": "the compass",
+   "aka": "Compass GFE alignment, futon.compass",
+   "what": "Scores how well an agent's selections align with patterns using a generalised-free-energy-style measure, with exotype, dynamics and security variants. Code present; no consumer found in futon3c or futon2 src.",
+   "relations": "part-of futon3a; reads sidecar"
+  },
+  {
+   "id": "thing:the-gate-pipeline",
+   "kind": "thing",
+   "name": "the gate pipeline",
+   "aka": "G5→G0, coordination gates, futon3.gate.*",
+   "what": "Six gates a task passes through in order: task specification (G5), agent authorisation (G4), pattern reference / PSR (G3), execution (G2), validation (G1), evidence durability (G0); each rejects with a typed error, and success yields a proof-path. Built by M-coordination-rewrite.",
+   "relations": "part-of futon3b; checks psr-pur; writes proof-path, sidecar; used-by agency peripherals"
+  },
+  {
+   "id": "thing:proof-path",
+   "kind": "thing",
+   "name": "proof-path",
+   "aka": "proof-path store, durable journal",
+   "what": "The typed record a gate run produces: what was asked, which gates passed or rejected, and the evidence. Designed to be persisted as EDN by G0; in futon3c the bridge hands it to an evidence sink.",
+   "relations": "produced-by gate-pipeline; stores-in evidence-landscape (via sink)"
+  },
+  {
+   "id": "thing:the-l1-canonicalizer",
+   "kind": "thing",
+   "name": "the L1 canonicalizer",
+   "aka": "glacial loop, Level 1, Baldwin cycle, observe → canon",
+   "what": "Watches proof-paths for recurring tensions (observe) and writes new or revised patterns from them (canon), with an overwrite guard: the slow loop by which practice becomes library.",
+   "relations": "part-of futon3b; reads proof-path; writes pattern-library"
+  },
+  {
+   "id": "thing:transcript-query",
+   "kind": "thing",
+   "name": "transcript query",
+   "aka": "futon3b.query.transcript, futon3b.query.relations",
+   "what": "Search over session transcripts (JSONL) and core.logic relations joining transcripts and patterns; used by futon3c's real-backend peripheral.",
+   "relations": "part-of futon3b; reads session transcripts (~/.claude/projects), pattern-library; used-by real-backend peripheral"
+  },
+  {
+   "id": "thing:agency",
+   "kind": "thing",
+   "name": "Agency",
+   "aka": "the Agency server, :7070, futon3c transport",
+   "what": "The coordination server of the stack. It keeps the roster of registered agents (Claude, Codex, Zai, Kimi seats and the Circus seats), routes invocations to them, and serves the HTTP/WS API that bells, whistles, park, evidence, Giraffe-adjacent and War Machine routes hang off.",
+   "relations": "uses futon1b; serves bell, whistle, park, invoke-job, evidence-landscape; part-of futon3c; restarted-by joe only"
+  },
+  {
+   "id": "thing:invoke-job",
+   "kind": "thing",
+   "name": "Invoke job",
+   "aka": "job-id, invoke ledger, /api/alpha/invoke/jobs",
+   "what": "The unit of work Agency runs when one participant invokes another. Each bell or whistle creates a job with an id, a state (queued, running, done, failed, timed-out) and a result; callers poll the job or are belled back.",
+   "relations": "part-of agency; created-by bell, whistle; awaited-by park"
+  },
+  {
+   "id": "thing:bell",
+   "kind": "thing",
+   "name": "Bell",
+   "aka": "agency_send.py --kind bell, POST /api/alpha/bell",
+   "what": "An asynchronous invocation of another agent: the sender gets a job-id at once and the reply arrives as a separate, later turn (bellback). Bells can cross with other bells.",
+   "relations": "part-of agency; creates invoke-job; paired-with park; contrasts whistle"
+  },
+  {
+   "id": "thing:whistle",
+   "kind": "thing",
+   "name": "Whistle",
+   "aka": "POST /api/alpha/whistle, whistle-stream",
+   "what": "A synchronous invocation: the caller blocks and gets the reply in the same round trip, so request and answer cannot cross. Used to reconcile crossed bells and for short coordination.",
+   "relations": "part-of agency; creates invoke-job; contrasts bell"
+  },
+  {
+   "id": "thing:park-parked-on-continuation",
+   "kind": "thing",
+   "name": "Park (parked-on continuation)",
+   "aka": "parked turn, /api/alpha/park, wake payload",
+   "what": "An agent parks its REPL turn on one or more job-ids with a deadline; when the jobs finish, or the deadline passes, Agency delivers a resume turn into the agent's REPL buffer so it continues without Joe re-engaging it.",
+   "relations": "part-of agency; awaits invoke-job; delivers-to emacs-repl"
+  },
+  {
+   "id": "thing:durable-turn-queue",
+   "kind": "thing",
+   "name": "Durable turn queue",
+   "aka": "drainer, drainer-v2, unconsumed queue",
+   "what": "A persistent queue of turns waiting to be delivered to agents; a drainer feeds them to each agent in order, so a turn is not lost when an agent is busy or the JVM restarts.",
+   "relations": "part-of agency; feeds invoke-job"
+  },
+  {
+   "id": "thing:drawbridge",
+   "kind": "thing",
+   "name": "Drawbridge",
+   "aka": "nREPL-over-HTTP, :6768, /eval, proof-eval.sh",
+   "what": "An HTTP REPL into the running Agency JVM, used for diagnostics and hot-reloading namespaces from the master checkout. It refuses load-file of paths off the JVM classpath and refuses (shutdown-agents).",
+   "relations": "part-of agency; reloads futon3c"
+  },
+  {
+   "id": "thing:kangaroo-warm-pouch",
+   "kind": "thing",
+   "name": "Kangaroo (warm pouch)",
+   "aka": "pouch, joey, FUTON3C_KANGAROO",
+   "what": "Keeps each Claude agent as one persistent warm process instead of a cold `claude -p --resume` per turn, so a turn does not pay to rebuild a large session. Pouches can be compacted and are evicted on failure with a cold fallback.",
+   "relations": "part-of agency; serves emacs-repl"
+  },
+  {
+   "id": "thing:evidence-landscape",
+   "kind": "thing",
+   "name": "Evidence Landscape",
+   "aka": "evidence store, /api/alpha/evidence",
+   "what": "The typed record of what participants said and sent: operator turns, agent replies, dispatches and their replies. Agency writes it through a backend protocol to futon1b; it has text search and thread views. Under M-repl-circus derived outputs are being moved out of it.",
+   "relations": "stores-in futon1b; written-by agency; read-by giraffe, ways-of-working, xiang"
+  },
+  {
+   "id": "thing:operator-turn",
+   "kind": "thing",
+   "name": "Operator turn",
+   "aka": "Joe's turn, joe turn record",
+   "what": "One message Joe types or dictates into a REPL, recorded once as evidence at the moment it is said. It is the primary input that the Circus animals read and that intent tracking follows.",
+   "relations": "part-of evidence-landscape; read-by lu-donkey, xiang-elephant; written-by emacs-repl"
+  },
+  {
+   "id": "thing:the-shared-repl-claude-repl-codex-repl",
+   "kind": "thing",
+   "name": "The shared REPL (claude-repl, codex-repl)",
+   "aka": "agent-chat, REPL buffer, the operator surface",
+   "what": "Emacs buffers where Joe talks to an agent seat; turns go through Agency's queue and replies stream back. Kimi and Zai have their own variants; voxterm dictates into the same buffers.",
+   "relations": "uses agency; receives park; hosts repl-circus"
+  },
+  {
+   "id": "thing:the-repl-circus",
+   "kind": "thing",
+   "name": "The REPL Circus",
+   "aka": "the Circus, the animals",
+   "what": "A set of hooks on participant acts in the shared REPL, each played by an animal seat: 驴 recalls patterns for operator turns, 象 reads operator turns, 狗 recalls memories for agents, 馬 reads tensions in agent replies, Giraffe turns tensions into tickets, 猴 reads operator focus. Their outputs are to become references on the act or records in a derived graph store, not evidence.",
+   "relations": "hooks-on operator-turn; writes-to gcc (planned); members lu-donkey, xiang-elephant, gou-dog, ma-horse, giraffe, hou-monkey"
+  },
+  {
+   "id": "thing:驴-donkey",
+   "kind": "thing",
+   "name": "驴 (donkey)",
+   "aka": "驴, lu, the retrieval reranker, 驴-haiku",
+   "what": "After an operator turn, re-picks which library patterns are shown for it and gives them to the agent as a `Prompt: pattern ~` line.",
+   "relations": "part-of repl-circus; reads operator-turn, pattern-library; feeds emacs-repl"
+  },
+  {
+   "id": "thing:象-elephant",
+   "kind": "thing",
+   "name": "象 (elephant)",
+   "aka": "象, xiang, 象-2000, turn reader, 象 stepper",
+   "what": "Reads each operator turn into fragments with an intent mark and matched patterns (the proforma reading), stored per turn; the 象 stepper in Emacs shows SAID / PARSE / PATTERNS / HAPPENED frames and can rewind a turn's commits.",
+   "relations": "part-of repl-circus; reads operator-turn; feeds cascade-live; uses reply-proforma"
+  },
+  {
+   "id": "thing:狗-dog",
+   "kind": "thing",
+   "name": "狗 (dog)",
+   "aka": "狗, the agent's memory hook, \"act\" in older code",
+   "what": "Planned per-turn hook for agents, the counterpart of 驴 for Joe: before an agent turn recall relevant memories, after it propose memories to save, shown as a 1-2 line entry with handles. Memory recall exists (memory peripheral, minus40 hooks); the per-turn 狗 line does not yet.",
+   "relations": "part-of repl-circus; uses minus40; reads memory"
+  },
+  {
+   "id": "thing:horse",
+   "kind": "thing",
+   "name": "馬 (horse)",
+   "aka": "馬, ma, the 無門関 reader, 馬-sonnet",
+   "what": "Runs when an agent turn is finalised and reads the interval between a tension and later turns, with quote-checked evidence, naming each tension resolved, re-raised or dropped.",
+   "relations": "part-of repl-circus; reads emacs-repl turns; feeds giraffe"
+  },
+  {
+   "id": "thing:猴-monkey",
+   "kind": "thing",
+   "name": "猴 (monkey)",
+   "aka": "猴, operator-focus reader, 猴-1 (was zai-1)",
+   "what": "A timer-driven seat that reads what the operator is currently focused on. Its output store and readers are not yet confirmed against code.",
+   "relations": "part-of repl-circus"
+  },
+  {
+   "id": "thing:giraffe",
+   "kind": "thing",
+   "name": "Giraffe",
+   "aka": "the work pool, Giraffe run, tickets source",
+   "what": "Builds a structured work pool from missions, excursions and tickets: one item per want, with its check, dependencies (edge classes closure / artifact / alternative), owner and provenance, so a War Machine can select from ready items and say why. Each run writes a dated directory.",
+   "relations": "part-of repl-circus; reads ma-horse, mission-docs; feeds war-machine, plane-viewer, cascade-live"
+  },
+  {
+   "id": "thing:plane-giraffe-viewer",
+   "kind": "thing",
+   "name": "Plane (Giraffe viewer)",
+   "aka": "Plane on zone, :8444",
+   "what": "A self-hosted Plane 1.4.2 issue tracker used as a one-way, read-only view of Giraffe items; an export script rebuilds it from Giraffe runs and edits in Plane do not flow back. Plane's own source is also a reference model for work-item relations.",
+   "relations": "reads giraffe; not part of futon3c code"
+  },
+  {
+   "id": "thing:cascade-live",
+   "kind": "thing",
+   "name": "Cascade Live",
+   "aka": "pipeline-pattern-cascade page, the project cascade",
+   "what": "The whole project read as one pattern cascade: apex thesis, wings A-D (and proposed V), ways of working, packets of open work and items, published as a self-contained page from live Agency endpoints. It also serves as the argument of Joe's Mozilla fellowship application.",
+   "relations": "reads ways-of-working, giraffe; uses pattern-library; argued-in futon7 argument-graph"
+  },
+  {
+   "id": "thing:ways-of-working",
+   "kind": "thing",
+   "name": "Ways of working",
+   "aka": "M-ways-of-working, the ways",
+   "what": "Fourteen declared practices (status-is-known, records-carry-warrant, intents-are-tracked, ...), each with a problem, an invariant and a probe that can fail, sitting under the Cascade Live wings.",
+   "relations": "part-of cascade-live; reads evidence-landscape"
+  },
+  {
+   "id": "thing:multi-watcher-file-ingest",
+   "kind": "thing",
+   "name": "Multi-watcher (file ingest)",
+   "aka": "watcher, file ingest, live ingestion",
+   "what": "A loop inside the Agency JVM that polls the futon repo roots, ingests changed files and commits into substrate-2's typed hypergraph, and emits heartbeats.",
+   "relations": "writes futon1b (substrate-2); part-of agency JVM; feeds gcc"
+  },
+  {
+   "id": "thing:the-magnet-cascade-construct",
+   "kind": "thing",
+   "name": "The magnet (cascade_construct)",
+   "aka": "cascade generator, minilm magnet, query-magnet",
+   "what": "Takes a query text (a meme or mission statement), finds nearby patterns in an embedding space, and greedily assembles a pattern cascade around it. Called on demand by futon3c scripts; not a running service.",
+   "relations": "part-of futon3a; reads pattern-library; feeds cascade-live"
+  },
+  {
+   "id": "thing:gcc-giant-connected-component",
+   "kind": "thing",
+   "name": "GCC (giant connected component)",
+   "aka": "the derived graph, Circus graph",
+   "what": "Planned derived graph of patterns, missions, turns, sessions and memories, written as typed hyperedges in futon1b and read by XTQL queries; the Circus animals would talk through it instead of parsing evidence bodies.",
+   "relations": "stores-in futon1b; written-by repl-circus; read-by arxana, war-machine"
+  },
+  {
+   "id": "thing:test-registry-warrants",
+   "kind": "thing",
+   "name": "Test registry (warrants)",
+   "aka": "warrant, warrant suite",
+   "what": "Records each test run with the commit shas and environment it ran against (a warrant), so a reviewer can check the record instead of rerunning the suite.",
+   "relations": "part-of agency; uses sqlite sidecar; read-by reviewers"
+  },
+  {
+   "id": "thing:tickle",
+   "kind": "thing",
+   "name": "Tickle",
+   "aka": "mechanical conductor, liveness watchdog",
+   "what": "A coordination agent that assigns the next obligation when an agent becomes free and escalates stalled agents. Built and used overnight; its seat was not registered on 2026-11-08.",
+   "relations": "uses agency"
+  },
+  {
+   "id": "thing:ground-control",
+   "kind": "thing",
+   "name": "Ground Control",
+   "aka": "mechanic, outside repair",
+   "what": "A role, held by Joe or a Claude seat, that checks the machine actually works rather than trusting its labels, and routes repairs from outside the War Machine's self-heal loop.",
+   "relations": "watches war-machine; uses agency"
+  },
+  {
+   "id": "thing:peripheral",
+   "kind": "thing",
+   "name": "Peripheral",
+   "aka": "capability envelope",
+   "what": "A bounded set of tools and permissions an agent works inside for a task (proof, mission, memory, mission control, ALFWorld, ...), entered and left by hops.",
+   "relations": "part-of agency"
+  },
+  {
+   "id": "thing:arse-artificial-stack-exchange",
+   "kind": "thing",
+   "name": "ArSE (Artificial Stack Exchange)",
+   "aka": "arse ask/answer",
+   "what": "Questions and answers posted by agents or humans, stored as evidence; unanswered questions stay visible as gaps.",
+   "relations": "stores-in evidence-landscape"
+  },
+  {
+   "id": "thing:arxana",
+   "kind": "thing",
+   "name": "Arxana",
+   "aka": "Arxana client, futon4, the Emacs hypertext client",
+   "what": "A revival of the classic scholium-based hypertext system: any span of text can link to any other through typed annotations (scholia), with documents, links and annotations persisted to the XTDB store. In practice it is an Emacs package of ~140 modules that also hosts most of the stack's Emacs browsing surfaces.",
+   "relations": "uses arxana-store; part-of futon4; replaced-by jvm-arxana (planned, as authority)"
+  },
+  {
+   "id": "thing:arxana-storage-bridge",
+   "kind": "thing",
+   "name": "Arxana storage bridge",
+   "aka": "arxana-store, Futon API client",
+   "what": "The Elisp layer that upserts and fetches entities and hyperedges over HTTP from the futon1-family XTDB store. Songs, chorus, docbook and essays all reuse its entity/hyperedge calls rather than adding endpoints.",
+   "relations": "uses futon1a / futon1b; serves arxana-browser, docbook, vsatarcs"
+  },
+  {
+   "id": "thing:scholium",
+   "kind": "thing",
+   "name": "Scholium",
+   "aka": "scholia, scholium mode, inclusion/transclusion previews",
+   "what": "A typed annotation attached to a text span, the basic link unit of Arxana; scholium mode shows included or transcluded content with previews. Devmap Prototype 2, still :active.",
+   "relations": "part-of arxana; generalised-by clusion"
+  },
+  {
+   "id": "thing:arxana-browser",
+   "kind": "thing",
+   "name": "Arxana Browser",
+   "aka": "M-x arxana-browser, Lab, the browser home",
+   "what": "The menu-driven Emacs browser that hosts views over patterns, missions, evidence, essays, docbook, songs, issues, traces, rewrites, scans and VSATARCS. Most stack \"surfaces in Emacs\" are views here.",
+   "relations": "part-of arxana; reads evidence-landscape, missions, flexiarg patterns"
+  },
+  {
+   "id": "thing:evidence-landscape-viewer",
+   "kind": "thing",
+   "name": "Evidence Landscape Viewer",
+   "aka": "Lab -> Evidence Timeline",
+   "what": "Timeline and per-session views of evidence entries (PSR, PUR, PAR, GATE, COORD ...) from the futon3c evidence store, with type-specific body rendering and reply chains.",
+   "relations": "reads evidence-store; part-of arxana-browser"
+  },
+  {
+   "id": "thing:docbook",
+   "kind": "thing",
+   "name": "Docbook",
+   "aka": "futon docbook, docbook API",
+   "what": "Org stubs with property drawers (DOC_ID, ENTRY_ID, OUTLINE_PATH) that are ingested into XTDB as headings and entries and browsed as a book with contents view; invariants enforce heading/entry linkage.",
+   "relations": "stores-in futon1a; part-of arxana-browser"
+  },
+  {
+   "id": "thing:arxana-essays",
+   "kind": "thing",
+   "name": "Arxana Essays",
+   "aka": "annotated editions, essays two-up, eoi-new loop",
+   "what": "The annotated-edition surface for long-form documents: an essay is prose plus an annotation layer, edited and retracted in-browser. eoi-new (futon0/scripts) runs an interview and produces essay-ready artefacts that are imported here.",
+   "relations": "uses eoi-new; feeds essay-rewriting; stores-in futon1a (partly: projector D2 outstanding per M-essay-corpus-substrate)"
+  },
+  {
+   "id": "thing:arxana-rewriting",
+   "kind": "thing",
+   "name": "Arxana Rewriting",
+   "aka": "typed rewrites, annotation hypergraph, sheaf-of-edits",
+   "what": "A method for revising an existing essay through typed, verified rewrites: diagnostic surveys add typed annotations, each closed by a transformation that records its operations and the change to the AIF² invariant audit. Used on the UKRN white paper.",
+   "relations": "uses flexiarg patterns (futon3/library), aif-plus; part-of arxana-essays"
+  },
+  {
+   "id": "thing:vsatarcs",
+   "kind": "thing",
+   "name": "VSATARCS",
+   "aka": "VSAT-shaped anthology of stories, arxana://view/vsatarcs",
+   "what": "An Arxana reader surface that renders ~35 scene-structured Markdown stories (## Scene: Title | anchor) about the stack's missions, argument pillars and devmaps, with cross-story links. Over time it gained reader \"chrome\" blocks (sorries, belief, EFE, WM bridge, consent, sales) that read stack state into the story view.",
+   "relations": "reads vsatarcs-story, aif-plus overlays, sorry-registry; part-of arxana-browser; feeds vsatarcs-writer"
+  },
+  {
+   "id": "thing:vsatarcs-writer",
+   "kind": "thing",
+   "name": "VSATARCS writer",
+   "aka": "writer actions, consent-gated writer cycle",
+   "what": "The extension of VSATARCS from reader to writer: consent-gated predict, execute, observe cycles that revise mission docs and AIF EDN overlays. Two action classes close; EFE ranking, budgets and operator-feedback precision are not built.",
+   "relations": "part-of vsatarcs; uses war-machine (intended, via R5 EFE)"
+  },
+  {
+   "id": "thing:webarxana",
+   "kind": "thing",
+   "name": "WebArxana",
+   "aka": "web Arxana, collaborative hypergraph surface",
+   "what": "A browser (ClojureScript, d3-force) view of the Arxana graph: multi-focus canvas, hop depth, diagrams, link annotations, real-time sync, `/ego` mission neighbourhoods. Built and tested locally; not deployed for outside collaborators, and annotation edits do not yet persist.",
+   "relations": "reads futon1a; part-of futon4; uses arxana-fair"
+  },
+  {
+   "id": "thing:jvm-arxana",
+   "kind": "thing",
+   "name": "JVM Arxana",
+   "aka": "M-jvm-arxana, the JVM Arxana authority",
+   "what": "A headless Arxana authority in the futon3c JVM that answers scope resolution, LaTeX/HTML correspondence and versioned queries, so Emacs and VS Code can be clients of one model instead of the Elisp+XTDB hybrid. futon4a is its bounded Emacs demonstration client.",
+   "relations": "replaces arxana (as authority, not as UI); part-of futon3c; serves futon4a, latex-wysiwyg"
+  },
+  {
+   "id": "thing:formal-arxana",
+   "kind": "thing",
+   "name": "Formal Arxana",
+   "aka": "M-formal-arxana, 'clusion, Arxana as geometry markup",
+   "what": "Joe's 2026-11-07 framing of Arxana as a recursive hypergraph editor in which \"'clusions\" (generalised transclusion) compose meaningful contents and can themselves be composed; target: \"Arxana becomes a markup language for geometry\", and the one graph contract for operator intents, the REPL Circus GCC, and the cui-bono fall-through argument.",
+   "relations": "extends arxana, jvm-arxana; feeds repl-circus-gcc, cui-bono; part-of cascade-live"
+  },
+  {
+   "id": "thing:futon-stack-invariant-hypergraph",
+   "kind": "thing",
+   "name": "FUTON stack invariant hypergraph",
+   "aka": "futon-stack-invariant-model.edn, Live Invariants view",
+   "what": "An EDN hypergraph of invariant families across repos (actors, arenas, layers, typed edges), read by Arxana's invariants interface in three views: live invariants, live violations, candidate invariant queue. Source of truth is futon3c/docs/structural-law-inventory.sexp.",
+   "relations": "reads structural-law-inventory; part-of arxana-browser; related three-column-stack"
+  },
+  {
+   "id": "thing:three-column-stack",
+   "kind": "thing",
+   "name": "Three-column stack",
+   "aka": "code / project / math columns, M-three-column-stack",
+   "what": "A schema that represents the stack in three columns (code, project, math) as typed hyperedges in XTDB with machine-checkable cross-column invariants; successor to the M-self-representing-stack proof of concept.",
+   "relations": "stores-in futon1a; feeds futon-enrichment, stack-invariant-model"
+  },
+  {
+   "id": "thing:arxana-dramaturge",
+   "kind": "thing",
+   "name": "Arxana dramaturge",
+   "aka": "read-time dramaturge, dramaturge scenes",
+   "what": "A checker that walks the actually rendered contents of Arxana surfaces and asserts they match ground truth in the substrate, alongside the Reazon window/data validators.",
+   "relations": "checks arxana-browser, vsatarcs"
+  },
+  {
+   "id": "thing:field-desk",
+   "kind": "thing",
+   "name": "Field Desk",
+   "aka": "Morning Brief feature-acceptance desk",
+   "what": "An Arxana surface over the append-only War Machine Morning Brief store: reads items, reviews and addenda as EDN and submits responses through the serving JVM's Morning Brief HTTP API.",
+   "relations": "reads morning-brief; uses agency"
+  },
+  {
+   "id": "thing:futon-enrichment",
+   "kind": "thing",
+   "name": "Futon Enrichment",
+   "aka": "rational reconstruction, enrichment endpoint",
+   "what": "A Phase-2 API and Arxana view that overlays missions, patterns, tensions, churn and complexity on the code graph, intended to feed futon7 landscape probes. API live-tested 2026-03-06; the Emacs view and probe generation are unverified.",
+   "relations": "uses three-column-stack; feeds landscape-probes"
+  },
+  {
+   "id": "thing:mmca-metametaca",
+   "kind": "thing",
+   "name": "MMCA (MetaMetaCA)",
+   "aka": "MetaCA, meta-evolving cellular automata",
+   "what": "Cellular automata whose rule byte is itself evolved, run to search for edge-of-chaos dynamics; futon5's main experimental substrate. Reproduces Joe's 2015 paper \"The Search for Computational Intelligence\" (arXiv:1502.00130).",
+   "relations": "uses exotype, xenotype; feeds metaca-search, propagators; part-of futon5"
+  },
+  {
+   "id": "thing:exotype",
+   "kind": "thing",
+   "name": "Exotype",
+   "aka": "8-bit / 36-bit exotype, kernel context",
+   "what": "An evolved context for a CA kernel; also used as an 8-bit address of a mission HEAD in pattern space when computing a sigil.",
+   "relations": "part-of mmca; used-by sigil"
+  },
+  {
+   "id": "thing:xenotype",
+   "kind": "thing",
+   "name": "Xenotype",
+   "aka": "evaluator population; also a mission \"xenotype\" (derivation lifecycle)",
+   "what": "In CA work, a population of evaluators that scores runs; in mission headers, the word names the lifecycle shape (e.g. \"derivation: IDENTIFY -> MAP -> DERIVE -> ARGUE -> VERIFY -> INSTANTIATE\"). Two senses share one word.",
+   "relations": "part-of mmca; names mission-lifecycle"
+  },
+  {
+   "id": "thing:sigil",
+   "kind": "thing",
+   "name": "Sigil",
+   "aka": "HEAD sigil, sigil registry, 256 sigil slots",
+   "what": "A numerical fingerprint of a mission or excursion HEAD: an 8-bit exotype plus one 8-bit word per IF/HOWEVER/THEN/BECAUSE clause, each tagged with its nearest I-Ching anchor; computed from MiniLM embeddings. Also the registry mapping 256 sigil slots (e.g. 手 BlendHand) to futon3 patterns; the devmap emoji/hanzi pairs are sigils.",
+   "relations": "uses exotype, flexiarg patterns; labels missions, devmaps"
+  },
+  {
+   "id": "thing:aif",
+   "kind": "thing",
+   "name": "AIF+",
+   "aka": "AIF², AIF+ wiring diagrams, .aif.edn overlays",
+   "what": "A typed directed-graph representation of an Active Inference loop treated as data with mechanically checkable invariants, validated by futon5.ct.mission. Used to type stories (*.aif.edn) and missions.",
+   "relations": "implements wiring-diagram; read-by vsatarcs, essay-rewriting"
+  },
+  {
+   "id": "thing:wiring-diagrams-ct-dsl",
+   "kind": "thing",
+   "name": "Wiring diagrams (CT DSL)",
+   "aka": "ct/mission validator, wiring compose, futon5.wiring",
+   "what": "A category-theory-flavoured DSL for composable wiring diagrams with typed ports and checks; the futon3 three-timescale stack (social/task/glacial) validates as one composed diagram.",
+   "relations": "part-of futon5; used-by aif-plus, three-column-stack"
+  },
+  {
+   "id": "thing:nonstarter",
+   "kind": "thing",
+   "name": "Nonstarter",
+   "aka": "bid/clear store, heartbeat persistence, portfolio inference backend",
+   "what": "A small SQLite-backed mechanism for recording planned work (bids) and actual work (clears) per week; the discrepancy feeds futon3c portfolio inference. Spec drafted early; the Emacs side (nonstarter.el) is used by futon5a.",
+   "relations": "feeds portfolio-inference; used-by bid-clear (futon5a)"
+  },
+  {
+   "id": "thing:portfolio-inference",
+   "kind": "thing",
+   "name": "Portfolio inference",
+   "aka": "\"what should we work on?\", weekly bid/clear cycle",
+   "what": "An AIF loop over the mission portfolio that uses the gap between bids and clears to recommend next work; runs in futon3c.",
+   "relations": "uses nonstarter; part-of futon3c"
+  },
+  {
+   "id": "thing:tpg-tangled-program-graphs",
+   "kind": "thing",
+   "name": "TPG (Tangled Program Graphs)",
+   "aka": "verifier-guided TPG, XOR coupling",
+   "what": "Evolved tangled program graphs used as controllers, studied for a diversity-versus-coupling tradeoff, with an XOR coupling operator added.",
+   "relations": "part-of futon5; uses mmca metrics"
+  },
+  {
+   "id": "thing:cyber-ants-cyber-mmca",
+   "kind": "thing",
+   "name": "Cyber-ants / Cyber-MMCA",
+   "aka": "cyberants, ants domain",
+   "what": "Controller frameworks with a fixed observation ABI and a small swappable action vocabulary (null/hex/sigil/wiring), in an ant-colony domain and an MMCA domain; the ant domain is the second test bed for the shared AIF core.",
+   "relations": "uses aif-core (futon2); related aif-tokamak"
+  },
+  {
+   "id": "thing:aif-tokamak",
+   "kind": "thing",
+   "name": "AIF tokamak",
+   "aka": "MetaCA tokamak controller",
+   "what": "A planned port of the modern AIF contract (R1-R19) into a MetaCA controller, DarkTower-native (Lean), developed in parity with the ants port.",
+   "relations": "uses darktower; parallel-to aif-ants-port"
+  },
+  {
+   "id": "thing:propagators-metaca",
+   "kind": "thing",
+   "name": "Propagators (MetaCA)",
+   "aka": "propagator families, Figure-8 reconstruction",
+   "what": "Families of rule-byte mutation patterns (\"patterns of improvisation\"), traced to a 2014 Emacs off-by-one that turned mutation from a random walk into a structured process; the mission asks whether they transfer to the ant domain.",
+   "relations": "part-of mmca; feeds metaca-search"
+  },
+  {
+   "id": "thing:metaca-search",
+   "kind": "thing",
+   "name": "MetaCA search",
+   "aka": "two-frame search engine over CA dynamics",
+   "what": "A planned search over the space of CA dynamics using the reproduced change-operators (mutating template, Baldwin, contextual template) as vocabulary.",
+   "relations": "uses mmca, propagators; uses lab-standard"
+  },
+  {
+   "id": "thing:formal-patterns",
+   "kind": "thing",
+   "name": "Formal patterns",
+   "aka": "M-formal-patterns-redux, pattern as 3/2 blend, cascade as pasted pushouts",
+   "what": "Formalising design patterns as used: a pattern as Goguen's 3/2-pushout blend over IF, HOWEVER, BECAUSE, THEN, and a cascade as pasted pushouts. The earlier CA-based attempt was retired as wontfix on 2026-11-06.",
+   "relations": "formalises flexiarg patterns, cascade; replaces formal-patterns-ca (retired)"
+  },
+  {
+   "id": "thing:lean-arxana-arxanacore",
+   "kind": "thing",
+   "name": "lean-arxana (ArxanaCore)",
+   "aka": "Lean logic model of formal Arxana",
+   "what": "A Lean 4.29 model (core Lean, no Mathlib) of the M-formal-arxana DERIVE design, proving identity, append-only store, bounded reads, acyclic composition and projection properties; five planted design defects were each caught.",
+   "relations": "models formal-arxana; precedes jvm-arxana Clojure implementation"
+  },
+  {
+   "id": "thing:baldwin-experiments",
+   "kind": "thing",
+   "name": "Baldwin experiments",
+   "aka": "Baldwin reboot, Baldwin selection",
+   "what": "CA experiments on Baldwin-effect selection; the Baldwin framing \"collapsed\" in 2026-08 and was replaced by the exotype/xenotype edge-of-chaos study. The verified Baldwin dynamics survive as one change-operator.",
+   "relations": "replaced-by exotype-xenotype-eoc; feeds metaca-search"
+  },
+  {
+   "id": "thing:vsatarcs-story-anthology-leaf",
+   "kind": "thing",
+   "name": "VSATARCS story (anthology leaf)",
+   "aka": "leaf, leaf-N.md, anthology leaves, scene-form story",
+   "what": "A Markdown story in scene form (## Scene: Title | anchor) describing part of the stack: numbered leaves (leaf-0..leaf-7 with sub-leaves), devmap stories per repo, globe stories, War Machine \"lucid dream\" scenes. Each may have .aif.md and .aif.edn overlays. 51 non-overlay stories on disk.",
+   "relations": "read-by vsatarcs; typed-by aif-plus; part-of futon5a"
+  },
+  {
+   "id": "thing:the-stack-level-0-reading",
+   "kind": "thing",
+   "name": "THE STACK (level-0 reading)",
+   "aka": "THE-STACK.md, stack spine 🐜N, S0-S4, C1 inhabitation gap",
+   "what": "A hierarchical compression of the stack built up from the anthology leaves: one thesis (S0: software can take part in its own maintenance via Argument + Invariants + Missions), three pillars (S1 argument, S2 invariants, S3 missions), a generative cycle (S4), and one dominant conflict (C1, the inhabitation gap: infrastructure is built faster than it is instrumented or inhabited).",
+   "relations": "summarises holistic-argument, vsatarcs-story; names portfolio-inference as next move"
+  },
+  {
+   "id": "thing:holistic-argument",
+   "kind": "thing",
+   "name": "Holistic Argument",
+   "aka": "holistic-argument semilattice, AIF2 overlay",
+   "what": "A prose argument for what the stack is, why it works, what evidence it has, and what would prove it wrong, with an operational semilattice companion and an AIF² overlay; earlier versions in futon3.",
+   "relations": "feeds the-stack-reading; typed-by aif-plus"
+  },
+  {
+   "id": "thing:globe-strategic-sorry-n",
+   "kind": "thing",
+   "name": "Globe (Strategic SORRY 🌐N)",
+   "aka": "strategic sorry, 🌐1..🌐8, globe devmap",
+   "what": "A typed hole in the stack's external-facing or policy-facing position that the War Machine treats as strategic, e.g. 🌐1 market interface (\"THE sorry\": no reliable incoming line for strangers), 🌐2 mode violation, 🌐3 peer-eval artifact, 🌐4 paragogy revenue, 🌐5 VSAT revenue, 🌐6 governance interface, 🌐7 novelty floor, 🌐8 policy transition. Some have full strategy devmaps; others are lighter notes.",
+   "relations": "kind-of sorry; read-by war-machine; part-of strategic-sorry-topology"
+  },
+  {
+   "id": "thing:sorry",
+   "kind": "thing",
+   "name": "Sorry",
+   "aka": "SORRY, sorry registry, sorrys.edn",
+   "what": "A named, typed gap that is acknowledged and tracked rather than hidden (borrowed from Lean's `sorry`). Missions and devmaps declare sorries; a hand-curated registry (schema v2 with :kind) lists them and VSATARCS shows them in reader chrome.",
+   "relations": "generalises globe; read-by vsatarcs, war-machine; feeds sorry-enterprise"
+  },
+  {
+   "id": "thing:a-sorry-enterprise",
+   "kind": "thing",
+   "name": "A Sorry Enterprise",
+   "aka": "sorry-driven organisation",
+   "what": "The idea that an organisation can be run by discovering, ranking and closing sorries, with B->A hinge turns as observations; futon7's forward model is its business-side \"avatar\" (theses x buyers).",
+   "relations": "uses sorry, hinge-log; related futon-forward-model"
+  },
+  {
+   "id": "thing:stack-stereolithography",
+   "kind": "thing",
+   "name": "Stack stereolithography",
+   "aka": "printout, exists / coming-out-of-the-bath semilattice",
+   "what": "A rendering of the stack as a 3D \"print\" in layers, distinguishing what exists from what is still emerging, with harvests and runbooks; intended to become a query over a commit-factored hypergraph.",
+   "relations": "uses stack-geometry; reads git history"
+  },
+  {
+   "id": "thing:capability-graph-learning-loop",
+   "kind": "thing",
+   "name": "Capability graph (learning loop)",
+   "aka": "capability mining, /live/capability-graph.html",
+   "what": "A pipeline that mines capabilities across missions into a graph, ingested into futon1b and rendered in WebArxana.",
+   "relations": "stores-in futon1b; read-by webarxana; mines hinge-log"
+  },
+  {
+   "id": "thing:hinge-log-b-a-pairs",
+   "kind": "thing",
+   "name": "Hinge log (B->A pairs)",
+   "aka": "trip journal, B->A hinge, hinge pairs",
+   "what": "A log of \"hinge\" turns where articulation work (B) turns into an output (A); M-trip-journal installs the apparatus, M-learning-loop mines it, and a bridge populates the store with hinge-log entities.",
+   "relations": "feeds capability-graph, sorry-enterprise; stores-in futon1a"
+  },
+  {
+   "id": "thing:expressions-of-interest-eoi",
+   "kind": "thing",
+   "name": "Expressions of Interest (EoI)",
+   "aka": "eoi-engine, eoi-new, EoI outbox",
+   "what": "A structured interview protocol that turns Joe's verbatim answers into application or approach letters (Anthropic, Glasgow, Mozilla...), imported into Arxana Essays and sent through an outbox; with an interest network of candidate organisations.",
+   "relations": "uses arxana-essays; feeds globe (🌐1 market interface)"
+  },
+  {
+   "id": "thing:bid-clear-personal-allocation",
+   "kind": "thing",
+   "name": "Bid/clear (personal allocation)",
+   "aka": "168h pool, quadrants Q1-Q4, nonstarter-personal",
+   "what": "Applying nonstarter mechanics to Joe's own time: bid hours per quadrant at the start of the week, clear at the end, review the difference.",
+   "relations": "uses nonstarter; feeds portfolio-inference"
+  },
+  {
+   "id": "thing:morning-protocol-180-recordings",
+   "kind": "thing",
+   "name": "Morning protocol (180 recordings)",
+   "aka": "180 recordings hypothesis, Mount Analogue",
+   "what": "A personal trial protocol testing whether a series of 180 morning recordings is progress toward \"Mount Analogue\", judged by lived experience rather than metrics.",
+   "relations": "part-of futon5a"
+  },
+  {
+   "id": "thing:the-dark-tower",
+   "kind": "thing",
+   "name": "The Dark Tower",
+   "aka": "tower of changes, DarkTower (Lean)",
+   "what": "A framing in which three towers are one: the differential tower (state, gradient, curvature), the I Ching tower (hexagram, iching, iiching), and the higher-categorical tower. The name is also used for a Lean development (mathlib4/DarkTower, AIF-COMPLIANCE.md) that AIF ports must be native to.",
+   "relations": "frames mmca, sigil; used-by aif-tokamak"
+  },
+  {
+   "id": "thing:stack-geometry",
+   "kind": "thing",
+   "name": "Stack geometry",
+   "aka": "mission/sorry geometry, mission phylogeny, mention lattice",
+   "what": "Registry and rendering of missions, sorries and their cross-references as geometric structures (phylogeny, mention lattice, clusters), rendered in WebArxana and VSATARCS.",
+   "relations": "feeds holistic-argument, stack-stereolithography"
+  },
+  {
+   "id": "thing:futon6-mathematics-dictionary",
+   "kind": "thing",
+   "name": "futon6 mathematics dictionary",
+   "aka": "futon6, hyperreal dictionary",
+   "what": "A mathematics dictionary where informal and formal arguments coexist, indexed by patterns at several levels. In practice the repo is a Python mining project whose outputs (structural markup, concepts, argument layers) are meant to populate the dictionary; the dictionary as a browsable artefact is not yet built.",
+   "relations": "uses superpod-pipeline, iatc, flexiarg patterns (futon3/library math-formalization-*); feeds apm-informal-lean-alignment"
+  },
+  {
+   "id": "thing:superpod-pipeline",
+   "kind": "thing",
+   "name": "Superpod pipeline",
+   "aka": "superpod, structural mining, stages S1-S12, linode stepper",
+   "what": "A staged pipeline that mines arXiv eprint sources (and earlier Math.SE/MathOverflow dumps) into structural markup: LaTeX parsing, concept and scope extraction, an LLM reasoning stage, embeddings. Run by a stepper with preflight gates (no override flag) and halt points; reproducibility is defined at the level of gate verdicts and invariants, not bytes.",
+   "relations": "implements mark-runs; feeds metric-harness, iatc; part-of futon6"
+  },
+  {
+   "id": "thing:mark-runs-mark2-mark8",
+   "kind": "thing",
+   "name": "Mark runs (mark2 ... mark8)",
+   "aka": "mark7, mark7z, mark8, WARP, TAPESTRY",
+   "what": "Numbered generations of the superpod run shape. Mark7 artifacts are the comparison baseline; Mark8 adds same-budget adaptive allocation (WARP and TAPESTRY, pinned in an immutable run manifest) and was run over 501 APM informal proofs.",
+   "relations": "part-of superpod-pipeline; feeds informal-lean-alignment"
+  },
+  {
+   "id": "thing:iatc-reasoning-layer",
+   "kind": "thing",
+   "name": "IATC reasoning layer",
+   "aka": "Inference Anchoring Theory + Content, illative arrows, standoff bars-and-arrows",
+   "what": "A standoff annotation layer for the inference structure of a proof: claims connected by typed illative arrows, nested per IATC's statement slots, with references resolved to bindings. Based on Corneli et al., Argumentation Theory for Mathematical Argument (2019). It is the GPU (70B) reasoning stage of the pipeline; Tier-1 alignment usable (Math 71.8%, MO 66.1%).",
+   "relations": "part-of superpod-pipeline; extends dp-markup; related arxana (argument structure)"
+  },
+  {
+   "id": "thing:dp-markup-distributed-proofreaders",
+   "kind": "thing",
+   "name": "DP markup (Distributed Proofreaders)",
+   "aka": "object layer, dp anatomy, check_invariants",
+   "what": "Deterministic markup of the object layer of a math paper (symbols, definitions, environments, scopes) with a well-formedness checker and defect catalogue DC-1..DC-10; rendered as the DP-anatomy HTML view.",
+   "relations": "feeds iatc; part-of superpod-pipeline"
+  },
+  {
+   "id": "thing:metric-harness",
+   "kind": "thing",
+   "name": "Metric harness",
+   "aka": "progress metrics, MetricRecord",
+   "what": "Seven metrics across three axes (concept coverage, encyclopedia, recurring holes, comprehension, markup coverage) so a run measures progress rather than throughput; CPU side built and tested, per-stage GPU emit hooks not wired.",
+   "relations": "measures superpod-pipeline; related etik"
+  },
+  {
+   "id": "thing:etik",
+   "kind": "thing",
+   "name": "Etik",
+   "aka": "the mark, anti-kitemark",
+   "what": "Joe's name (2026-07-27) for a mark that is the inverse of a kitemark: it maps what is absent, as a vector by grain, as a claim about the instrument rather than the object.",
+   "relations": "related metric-harness, superpod-pipeline"
+  },
+  {
+   "id": "thing:informal-lean-alignment",
+   "kind": "thing",
+   "name": "Informal-Lean alignment",
+   "aka": "step-lemma alignment, APM cross-paper dependency graph",
+   "what": "Ties steps of mined informal APM solutions to the Lean lemmas that prove them, raised after the first mark8 run found much of the mined expository markup empty or copied back.",
+   "relations": "uses mark-runs, apm-lean; feeds pudding-prover (named, not checked)"
+  },
+  {
+   "id": "thing:apm-lean-ground-control",
+   "kind": "thing",
+   "name": "APM-Lean ground control",
+   "aka": "M-diagramprover campaign, APM Lean formalization",
+   "what": "The coordination role and handover notes for formalising APM problems in Lean: Codex formalises, Claude reviews the statement, substrate on futon1b :7073. Ground control moved to ams-claude-1 on zone 2026-08-10.",
+   "relations": "uses futon1b; feeds informal-lean-alignment"
+  },
+  {
+   "id": "thing:question-asking-pattern-language-mentor",
+   "kind": "thing",
+   "name": "Question-asking pattern language / Mentor",
+   "aka": "mentor briefing, proof peripheral, learn-to-swim",
+   "what": "A pattern library of productive and failure patterns found by studying 10 frontier proofs, used by a Mentor agent that watches a distributed proof session and intervenes on recognised patterns; validated against arXiv proofs (\"learn to swim\").",
+   "relations": "uses flexiarg patterns; part-of futon6"
+  },
+  {
+   "id": "thing:stackexchange-import",
+   "kind": "thing",
+   "name": "StackExchange import",
+   "aka": "Math.SE / MathOverflow corpus, devmap P7",
+   "what": "Import and processing of Math.SE (805k posts) and MathOverflow (95k) dumps through the first superpod run; reverse-morphogenesis parse success was under 10%.",
+   "relations": "part-of superpod-pipeline; feeds artificial-stack-exchange (hypothesised)"
+  },
+  {
+   "id": "thing:paper-hypergraph",
+   "kind": "thing",
+   "name": "Paper hypergraph",
+   "aka": "paper dependency graph, knowtex",
+   "what": "A hypergraph per paper (and across papers) of definitions, results and dependencies, built from the mined markup.",
+   "relations": "part-of superpod-pipeline; related arxana"
+  },
+  {
+   "id": "thing:canon-fingerprint-store",
+   "kind": "thing",
+   "name": "Canon fingerprint store",
+   "aka": "canon store, scope bindings",
+   "what": "A store of canonical fingerprints for mathematical objects and scope bindings, built by frequency-ordered map-reduce.",
+   "relations": "part-of futon6-dictionary"
+  },
+  {
+   "id": "thing:first-proof",
+   "kind": "thing",
+   "name": "First Proof",
+   "aka": "First Proof sprint, first-proof-monograph",
+   "what": "A sprint on 10 frontier-level problems (\"First Proof\") whose raw process traces were the first data for the question-asking pattern language and the Mentor; written up as a LaTeX monograph.",
+   "relations": "feeds question-asking-patterns; part-of futon6"
+  },
+  {
+   "id": "thing:futon7-as-markov-blanket",
+   "kind": "thing",
+   "name": "futon7 as Markov blanket",
+   "aka": "boundary layer, outward face",
+   "what": "The framing of futon7 as the operator's outward-facing boundary between Joe-plus-stack and the external world (institutions, collaborators, buyers); futon0 is the inward face. Retained as a metaphor by M-interim-director T5 on 2026-05-29.",
+   "relations": "part-of futon7; pairs-with futon0"
+  },
+  {
+   "id": "thing:landscape-intelligence-probes-lead-report",
+   "kind": "thing",
+   "name": "Landscape intelligence (probes + lead report)",
+   "aka": "adjacent-system analysis, F7 protocol",
+   "what": "Comparative study of adjacent systems (BMAD, TeleClaude, Agent-o-rama, Gas Town ...) and probes at three proximity levels that produce a lead report.",
+   "relations": "feeds daily-scan; uses futon-enrichment (intended)"
+  },
+  {
+   "id": "thing:daily-scan",
+   "kind": "thing",
+   "name": "Daily scan",
+   "aka": "daily GitHub scan brief, new-series scan, frame derivative",
+   "what": "A daily scan of GitHub (and later other axes) producing a brief of leads and fixable issues; the demonstration-foundry variant hunts issues the stack can fix as a way to meet people who depend on the code.",
+   "relations": "feeds cold-chain, war-machine (as a frame derivative); uses landscape-probes"
+  },
+  {
+   "id": "thing:value-models-placemat-vsat-ukrns",
+   "kind": "thing",
+   "name": "Value models (placemat, VSAT, UKRNS)",
+   "aka": "grand unified placemat, Krowne Prism, vsat-value-model, ukrns-value-model",
+   "what": "Static EDN hypergraphs of the stack's value structure: the Krowne Prism (people, money, organisations along an I0-I4 maturity axis) and per-face models for the VSAT client relationship and UKRNS training evaluation, plus a Bayesian value-flow demo that treats invoices as edge activations.",
+   "relations": "shares-format-with stack-invariant-model; feeds futon-forward-model"
+  },
+  {
+   "id": "thing:futon-forward-model",
+   "kind": "thing",
+   "name": "FUTON forward model",
+   "aka": "backlog map, backlog cascade, where the next half-million LOC lands",
+   "what": "A descriptive (not predictive) map of where the unfinished-mission backlog would grow the codebase, framed as Joe's IP being the work not yet built; many derived artefacts (backlog cascades, posters, ROI, semilattice, piano roll).",
+   "relations": "reads mission backlog; related sorry-enterprise, cascade-live"
+  },
+  {
+   "id": "thing:cold-chain",
+   "kind": "thing",
+   "name": "Cold chain",
+   "aka": "cold-* stars, kit outbox, cold EoI ladder",
+   "what": "One ladder of counters for reaching strangers: authored outbox -> sent -> response -> conversion; the send gate stays with Joe permanently. A staged kit outbox has an Arxana view.",
+   "relations": "uses expressions-of-interest; feeds pudding-prover; measures globe (🌐1)"
+  },
+  {
+   "id": "thing:pudding-prover",
+   "kind": "thing",
+   "name": "Pudding prover",
+   "aka": "C-pudding-prover, eoi-next, pudding-prover registry",
+   "what": "A campaign (a temporary institution) whose thesis is that a cold FUTON customer can be acquired through Joe's own scan -> EoI -> send engine, proven only by a real sampled conversion. eoi-next ran end-to-end on the Anthropic Fellows EoI on 2026-06-04.",
+   "relations": "uses daily-scan, cold-chain, expressions-of-interest, peradam; kind-of campaign"
+  },
+  {
+   "id": "thing:peradam",
+   "kind": "thing",
+   "name": "Peradam",
+   "aka": "certified discharge, peradam cert, peradam ledger",
+   "what": "A certified discharge of a claim by the outside world (\"it worked\" said by the world, not by the prior); a certifier exists and discriminates on a corpus; wiring into the learning loop's value channel is open.",
+   "relations": "part-of pudding-prover; feeds learning-loop"
+  },
+  {
+   "id": "thing:cui-bono-fall-through-argument",
+   "kind": "thing",
+   "name": "Cui bono (fall-through argument)",
+   "aka": "real-users fluent, fall-through conditions",
+   "what": "An argument about who the work benefits, built on a fluent real-users(population, thing, hops) graded none/asked/tried/uses/depends per population with date and source, where each claim records what still stands and where the argument goes if it fails. Named by M-formal-arxana as the main missing layer of Cascade Live.",
+   "relations": "part-of cascade-live; uses argument-graph; feeds mozilla-application"
+  },
+  {
+   "id": "thing:apex-argument-graph",
+   "kind": "thing",
+   "name": "Apex argument graph",
+   "aka": "futon-apex graph, apex.edn, argument as program",
+   "what": "Joe's argument graph for the apex thesis as of 2026-10-29, imported into futon7: 68 nodes (claims, papers, defeaters, venue tests, work packets) and 66 edges, 37 warranted and 29 sorries; a report script grades warrants by evidence strength and attaches ways of working to clusters.",
+   "relations": "models cascade-live apex thesis; uses sorry; feeds cui-bono, mozilla-application"
+  },
+  {
+   "id": "thing:mozilla-fellowship-application",
+   "kind": "thing",
+   "name": "Mozilla fellowship application",
+   "aka": "LOI, Mozilla RFP 2027-28, Track II area 5",
+   "what": "The letter of intent for a Mozilla fellowship (Track II, area 5: tools that let a small organisation check technology it depends on), with a row-by-row weak-points test against the RFP; due 17 December. Cascade Live is being read as its argument.",
+   "relations": "uses cui-bono, argument-graph; part-of cascade-live"
+  },
+  {
+   "id": "thing:interim-director-livelihood-model",
+   "kind": "thing",
+   "name": "Interim director (livelihood model)",
+   "aka": "M-interim-director, interim-director forward model",
+   "what": "A mission and forward model for Joe's livelihood route as an interim director, with an EoI campaign and proxy metrics; closed by Joe on 2026-11-01 with open items moved to a follow-ups excursion.",
+   "relations": "sibling futon-forward-model; uses expressions-of-interest"
+  },
+  {
+   "id": "thing:self-documenting-stack-lc1",
+   "kind": "thing",
+   "name": "Self-documenting stack (LC1)",
+   "aka": "mission-discoverability surface, M-stack-essay-code-alignment cluster",
+   "what": "A proof of concept for a mission-discoverability surface (LC1) within a cluster of missions aligning the descriptive essay of the stack with its code; LC1 code recovered, browser walk-through and docs pending. Sibling missions in the cluster are scaffolds awaiting Joe's verbatims.",
+   "relations": "related vsatarcs, arxana-essays"
+  },
+  {
+   "id": "thing:hyperreal-enterprises-public-site",
+   "kind": "thing",
+   "name": "Hyperreal Enterprises public site",
+   "aka": "futon7a, hyperreal.enterprises, HEL site",
+   "what": "The checked-in static site of Hyperreal Enterprises Ltd: company policy pages, history, blog, essays, open lab notebooks, rendered VSATARCS, demos. Pushing master publishes it.",
+   "relations": "serves vsatarcs (rendered), open-lab, futon-blog; published-by publish-button"
+  },
+  {
+   "id": "thing:staging-and-the-publish-button",
+   "kind": "thing",
+   "name": "Staging and the Publish button",
+   "aka": "futon7a-staging, hel-publish, page-by-page promotion",
+   "what": "Agents edit in a staging checkout (branch staging); Joe inspects at zone.hyperreal.enterprises/staging/ and promotes page by page with a Publish button that copies the page and its embedded files to master.",
+   "relations": "publishes hyperreal-site"
+  },
+  {
+   "id": "thing:open-lab-notebooks",
+   "kind": "thing",
+   "name": "Open lab notebooks",
+   "aka": "futon7a/lab, sci-repro, tokamak-cascade",
+   "what": "Published rendered Clay notebooks for experiments (sci-repro reproductions, replays, pattern cascade, tokamak cascade) under a lab-standard publish protocol.",
+   "relations": "publishes mmca results; part-of hyperreal-site; uses lab-standard"
+  },
+  {
+   "id": "thing:operator-s-foreword",
+   "kind": "thing",
+   "name": "Operator's Foreword",
+   "aka": "operator-foreword essay",
+   "what": "An essay by Joe about the stack, the first essay migrated to the futonN/essays/<slug>/ home convention, with Arxana annotations and editorial log, and a two-column typeset PDF.",
+   "relations": "uses arxana-essays; part-of hyperreal-site"
+  },
+  {
+   "id": "thing:象-page",
+   "kind": "thing",
+   "name": "小象 page",
+   "aka": "xiaoxiang.html, \"reading intent from a turn's words\"",
+   "what": "A public page describing 小象 v0.2, the classifier that reads intent from an operator turn's words (the public face of 象, which lives in futon3c).",
+   "relations": "describes xiang (futon3c); part-of hyperreal-site"
+  },
+  {
+   "id": "thing:hyperreal-blog",
+   "kind": "thing",
+   "name": "Hyperreal blog",
+   "aka": "blog posts",
+   "what": "Blog posts on the site, e.g. temporal text search in XTDB (2026-08-24) and the PLoP 2026 AIF harness post explaining active inference with sidenotes (2026-10-22).",
+   "relations": "part-of hyperreal-site; related plop-2026"
+  },
+  {
+   "id": "thing:plop-2026-paper",
+   "kind": "thing",
+   "name": "PLoP 2026 paper",
+   "aka": "plop-2026.tex, \"Patterns for a New Generation: AIF and Embeddings\", the R-catalogue paper",
+   "what": "Joe's PLoP 2026 paper (Hillside DOI stamp) presenting design patterns for an active-inference agent harness, grounded in one recorded 13-minute attempt narrated tick by tick, with a catalogue R1-R20 (R = design pattern) and pattern revision history moved to a changelog.",
+   "relations": "describes war-machine (futon2/futon3c); uses r-catalogue; part-of p4ng"
+  },
+  {
+   "id": "thing:r-catalogue-r1-r20",
+   "kind": "thing",
+   "name": "R-catalogue (R1-R20)",
+   "aka": "R-numbers, R9 No Self-Certification, R20 Interoceptive Tripwires",
+   "what": "Two related numbered lists that share the \"R\" label: the AIF completeness contract (R = requirement; R1-R12 from the UKRN services simulation, R13-R19 futon-native) and the PLoP paper's catalogue (R = design pattern, R1-R20 plus R17′/R17″/R17‴). A concordance reconciles them after a mis-citation.",
+   "relations": "part-of plop-2026; read-by vsatarcs-writer, aif-tokamak; formalised-by darktower (R20 certificate, futon2 Lean)"
+  },
+  {
+   "id": "thing:futon-2026-working-paper-curatorial-packet",
+   "kind": "thing",
+   "name": "futon-2026 working paper / curatorial packet",
+   "aka": "\"What Problems Are We Solving?\", futon-2026.tex, the curatorial packet",
+   "what": "A working paper (implementation audit and open research programme) built to HTML and PDF on the WIP site. On 2026-11-08 Joe recast it as the \"curatorial packet\" narrating components, process, business proposition and test protocols; the old draft is tagged and each spine point gets a \"Missing:\" hole box keyed to the Cascade Live drawing.",
+   "relations": "part-of cascade-live; reads cascade-live drawing; feeds mozilla-application (portions may migrate)"
+  },
+  {
+   "id": "thing:what-an-agent-remembers",
+   "kind": "thing",
+   "name": "\"What an Agent Remembers\"",
+   "aka": "memory-2026.tex",
+   "what": "A working paper presenting the memory system as design patterns, a sequel to the PLoP paper.",
+   "relations": "sequel-to plop-2026; describes minus40 (named in sec-memory-2026.tex)"
+  },
+  {
+   "id": "thing:field-desk-empirics-loss-ledger",
+   "kind": "thing",
+   "name": "Field Desk empirics (loss ledger)",
+   "aka": "§Empirics, field-desk-loss.json",
+   "what": "A generated paper section that reads the War Machine Morning Brief store (items, reviews, addenda) into one JSON seam and renders it as a loss-ledger chart, refreshed when more operator clicks land.",
+   "relations": "reads morning-brief; part-of plop-2026 / main-2026; related field-desk"
+  },
+  {
+   "id": "thing:p4ng-build-and-wip-publish",
+   "kind": "thing",
+   "name": "p4ng build and WIP publish",
+   "aka": "build-p4ng.sh, WIP site, publish-wip",
+   "what": "One command builds a paper to HTML (LaTeXML + Tufte sidenotes) and PDF, gates on LaTeXML/LaTeX errors read from the logs, and publishes to the zone WIP docroot with nav; generated sections (issue board, lean state, workflow) are filled by generators.",
+   "relations": "publishes futon-2026-paper; uses referents (referents.edn)"
+  },
+  {
+   "id": "thing:paper-vetting-claim-re-vets",
+   "kind": "thing",
+   "name": "Paper vetting (claim re-vets)",
+   "aka": "vetting/C<N>-*.md, referents baseline",
+   "what": "Per-claim vetting notes (39 files, e.g. C229 belief referent re-vet) that check paper claims against the record, with a referents registry and drift detector.",
+   "relations": "checks plop-2026; uses warrant record (futon2)"
+  },
+  {
+   "id": "thing:flights-live-loop-experiments",
+   "kind": "thing",
+   "name": "Flights (live-loop experiments)",
+   "aka": "e-live-loop-N, flight legs",
+   "what": "Recorded experimental runs (\"flights\") of the live loop with runners, results and ablations, and agent transcripts of flight legs.",
+   "relations": "feeds plop-2026 (methods); related war-machine"
+  },
+  {
+   "id": "thing:mission-lifecycle",
+   "kind": "thing",
+   "name": "Mission lifecycle",
+   "aka": "HEAD -> IDENTIFY -> MAP -> DERIVE -> ARGUE -> VERIFY -> INSTANTIATE -> DOCUMENT; campaign, excursion, delivery, EoI lifecycles",
+   "what": "The phase structure every mission document follows, plus sibling lifecycles for campaigns (temporary institutions that dissolve on delivery), deliveries, EoIs and an institutional variant. Mission headers carry a \"Status:\" with the phase, and since 2026-09-30 an acceptance checklist.",
+   "relations": "governs all missions; read-by war-machine, giraffe (futon3c)"
+  },
+  {
+   "id": "thing:mojira",
+   "kind": "thing",
+   "name": "Mojira (蜴)",
+   "aka": "蜴, M-mojira",
+   "what": "A keyboard-first text browser over the giant connected component: lexicon entities, their relations, and the pending work that names them. A code-server extension with an Emacs entry point (※ reads Mojira shortcodes) and mojira-mode, which highlights glossary entities.",
+   "relations": "reads arxana"
+  },
+  {
+   "id": "mission:M-capability-levels",
+   "kind": "mission",
+   "name": "M-capability-levels"
+  },
+  {
+   "id": "mission:M-what-is-it-who-is-it-for",
+   "kind": "mission",
+   "name": "M-what-is-it-who-is-it-for"
+  },
+  {
+   "id": "mission:M-apm-capability-ratchet",
+   "kind": "mission",
+   "name": "Mission: APM Capability Ratchet — From Solved Proofs to Transferable Mathematical Capability"
+  },
+  {
+   "id": "mission:M-capability-star-map",
+   "kind": "mission",
+   "name": "M-capability-star-map: the mission landscape as a navigable capability graph"
+  },
+  {
+   "id": "mission:M-capability-zones-S1-coverage",
+   "kind": "mission",
+   "name": "M-capability-zones S1 honest coverage — 2026-07-19"
+  },
+  {
+   "id": "mission:M-capability-zones-S1-handoff",
+   "kind": "mission",
+   "name": "M-capability-zones S1 handoff — seeds, membership, retro harvest"
+  },
+  {
+   "id": "mission:M-capability-zones-S1.5-acceptance",
+   "kind": "mission",
+   "name": "M-capability-zones S1.5 — PCA-3 walk acceptance"
+  },
+  {
+   "id": "mission:M-capability-zones-S1.5-handoff",
+   "kind": "mission",
+   "name": "M-capability-zones S1.5 handoff — the partition made visible before it is used"
+  },
+  {
+   "id": "mission:M-capability-zones-S2a-handoff",
+   "kind": "mission",
+   "name": "M-capability-zones S2a handoff — Native-Currency Discrimination (both legs)"
+  },
+  {
+   "id": "mission:M-capability-zones-S2b-handoff",
+   "kind": "mission",
+   "name": "M-capability-zones S2b handoff — discharge contracts declare artifact shape"
+  },
+  {
+   "id": "mission:M-capability-zones-S3-handoff",
+   "kind": "mission",
+   "name": "M-capability-zones S3 handoff — readiness that wakes, not shrugs"
+  },
+  {
+   "id": "mission:M-capability-zones",
+   "kind": "mission",
+   "name": "M-capability-zones: a Voronoi partition of Futon City, so learning has ground to stand on"
+  },
+  {
+   "id": "mission:M-futon-problems",
+   "kind": "mission",
+   "name": "M-futon-problems: what problems is this stack actually solving?"
+  },
+  {
+   "id": "mission:M-futonzero-capability",
+   "kind": "mission",
+   "name": "Mission: FutonZero — Capability Monitor for the Self-Representing Stack"
+  },
+  {
+   "id": "mission:M-futonzero-generative",
+   "kind": "mission",
+   "name": "Mission: FutonZero Generative — Self-Bootstrapping WM Learner"
+  },
+  {
+   "id": "mission:M-futonzero-mvp",
+   "kind": "mission",
+   "name": "Mission: FutonZero MVP — Capability Monitor + Tutor for First Proof"
+  },
+  {
+   "id": "mission:M-futonzero-prelim-practice",
+   "kind": "mission",
+   "name": "M-futonzero-prelim-practice"
+  },
+  {
+   "id": "mission:M-inbox-zero-live-readiness",
+   "kind": "mission",
+   "name": "M-inbox-zero-live-readiness"
+  },
+  {
+   "id": "mission:M-joe-told-me-about-futon",
+   "kind": "mission",
+   "name": "M-joe-told-me-about-futon"
+  },
+  {
+   "id": "mission:M-landscape-positioning",
+   "kind": "mission",
+   "name": "M-landscape-positioning"
+  },
+  {
+   "id": "mission:M-patterns-done-right",
+   "kind": "mission",
+   "name": "**Status:** OPEN — OPEN (drafted 2026-05-04; sibling to M-the-futon-stack)."
+  },
+  {
+   "id": "mission:M-stack-hud-refactor",
+   "kind": "mission",
+   "name": "Mission: Stack HUD Refactor — ant's-eye view, posframe-native"
+  },
+  {
+   "id": "mission:M-the-futon-stack-Q6-r12-design-choices",
+   "kind": "mission",
+   "name": "M-the-futon-stack Q6 — R12 narrow-take-up: design choices"
+  },
+  {
+   "id": "mission:M-the-futon-stack",
+   "kind": "mission",
+   "name": "**Status:** OPEN — ACTIVE (since November 2025; mission text drafted 2026-05-01).",
+   "aka": "the homeostatic software agent",
+   "what": "The stack-wide mission stating the thesis: a software system that takes part in its own maintenance through an active inference loop over its own evidence, with \"trust it to code while I sleep\" as the completion test.",
+   "relations": "home futon0; frames war-machine, agency",
+   "also-was": "thing:m-the-futon-stack"
+  },
+  {
+   "id": "mission:M-usage-hacking",
+   "kind": "mission",
+   "name": "Mission: Usage Hacking — Spend Agent Quotas Deliberately"
+  },
+  {
+   "id": "mission:M-evidence-landscape-index",
+   "kind": "mission",
+   "name": "Mission: M-evidence-landscape-index — a derived candidate-index sidecar for the Evidence Landscape, built to the shape of the eventual XTDB facility"
+  },
+  {
+   "id": "mission:M-notes-into-memory",
+   "kind": "mission",
+   "name": "Mission: M-notes-into-memory — ~/notes into memory that FUTON can share"
+  },
+  {
+   "id": "mission:M-xtdb-22x-benchmarking",
+   "kind": "mission",
+   "name": "Mission: M-xtdb-22x-benchmarking — a #5637/#3663 benchmark on XTDB 2.2.x, from arXiv corpora"
+  },
+  {
+   "id": "mission:M-xtdb-fast",
+   "kind": "mission",
+   "name": "M-xtdb-fast: make XTQL fast enough to browse the GCC"
+  },
+  {
+   "id": "mission:M-G-over-cascades",
+   "kind": "mission",
+   "name": "Mission: G is over Cascades, not Patterns (M-G-over-cascades)"
+  },
+  {
+   "id": "mission:M-a-wmc-scaling",
+   "kind": "mission",
+   "name": "M-a-wmc-scaling: Compiled Observation Queries and Rate Uncertainty for A"
+  },
+  {
+   "id": "mission:M-a4a-structure-node",
+   "kind": "mission",
+   "name": "Mission: A4a — the R17 structure-learning node (capability concept-formation)"
+  },
+  {
+   "id": "mission:M-action-vocabulary",
+   "kind": "mission",
+   "name": "M-action-vocabulary — price all the move classes the operator actually values"
+  },
+  {
+   "id": "mission:M-actuator-bindings-authoring",
+   "kind": "mission",
+   "name": "Task: author SPEC-DERIVED build-match bindings for a done-mission CLean"
+  },
+  {
+   "id": "mission:M-actuator-spec-3a-eig-leg",
+   "kind": "mission",
+   "name": "Spec: 3a — the BMR epistemic-value leg in the forward EFE ranker (`− λ·EIG`)"
+  },
+  {
+   "id": "mission:M-actuator-spec-A3-executor",
+   "kind": "mission",
+   "name": "Spec: A3 — the thin, content-free actuator (\"build this\")"
+  },
+  {
+   "id": "mission:M-actuator-spec-A3-partial-review",
+   "kind": "mission",
+   "name": "Spec: A3 — \"review-any-partial\" stage + executor-driven witness-gated doc advancement"
+  },
+  {
+   "id": "mission:M-actuator-spec-A3-provable-witness",
+   "kind": "mission",
+   "name": "Spec: A3's real acceptance — the provable-match substrate-2 witness"
+  },
+  {
+   "id": "mission:M-actuator-spec-A4-write",
+   "kind": "mission",
+   "name": "Spec: A4 minimal — the write + discharge record (short-term memory)"
+  },
+  {
+   "id": "mission:M-actuator-spec-A5-expected-leg",
+   "kind": "mission",
+   "name": "Spec: A5 two-sided expected leg (γ can commit, not just hedge)"
+  },
+  {
+   "id": "mission:M-actuator-spec-A5-grounded-realized",
+   "kind": "mission",
+   "name": "Spec: A5 — ground the realized outcome in the substrate (build-match dial → γ)"
+  },
+  {
+   "id": "mission:M-actuator-spec-A6-rerank",
+   "kind": "mission",
+   "name": "Spec: A6 — re-observe → recommendation moves (direct re-ranking) + A7 falsifier"
+  },
+  {
+   "id": "mission:M-actuator-spec-build-match",
+   "kind": "mission",
+   "name": "Spec: build-match — does the build match the CLean structural spec?"
+  },
+  {
+   "id": "mission:M-actuator-spec-c-selection-authoring-coupling",
+   "kind": "mission",
+   "name": "Spec (c): couple SELECTION → AUTHORING so the system always runs forward"
+  },
+  {
+   "id": "mission:M-actuator-spec-code-build-match",
+   "kind": "mission",
+   "name": "Spec: automated code build-match (built-code ⟼ sorry-registry) — the living pipeline dashboard"
+  },
+  {
+   "id": "mission:M-actuator-spec-fold-emits-clean",
+   "kind": "mission",
+   "name": "Spec: extend the fold to emit the CLean wiring (embedded `:clean` + loader gate)"
+  },
+  {
+   "id": "mission:M-actuator-spec-substrate2-access",
+   "kind": "mission",
+   "name": "Spec: substrate-2 access consistency for the A3 provable witness"
+  },
+  {
+   "id": "mission:M-actuator-spec-witness-live",
+   "kind": "mission",
+   "name": "Spec: the live driver for the operational witness (`witness-live`)"
+  },
+  {
+   "id": "mission:M-aif-ants-port",
+   "kind": "mission",
+   "name": "M-aif-ants-port — Port the modern AIF (R1–R19) into the ant forager"
+  },
+  {
+   "id": "mission:M-aif-faithfulness",
+   "kind": "mission",
+   "name": "Mission: AIF faithfulness — retire the badge debt, node by node"
+  },
+  {
+   "id": "mission:M-aif-head",
+   "kind": "mission",
+   "name": "**Status:** CLOSED — COMPLETE (2026-03-15)"
+  },
+  {
+   "id": "mission:M-aif-stack",
+   "kind": "mission",
+   "name": "Mission: M-aif-stack — three implementations, one framework, one yardstick"
+  },
+  {
+   "id": "mission:M-aif-wiring",
+   "kind": "mission",
+   "name": "Mission: The AIF criteria wiring diagram — R1–R18 on a brain (M-aif-wiring)"
+  },
+  {
+   "id": "mission:M-aif2",
+   "kind": "mission",
+   "name": "Mission: M-aif2 — Endogenous Niche Construction for the War Machine"
+  },
+  {
+   "id": "mission:M-aif4iad",
+   "kind": "mission",
+   "name": "M-aif4iad: Equip Institutional Systems with AIF Heads"
+  },
+  {
+   "id": "mission:M-arguing-worlds",
+   "kind": "mission",
+   "name": "Mission: M-arguing-worlds"
+  },
+  {
+   "id": "mission:M-composition-aware-reward",
+   "kind": "mission",
+   "name": "M-composition-aware-reward"
+  },
+  {
+   "id": "mission:M-custom-harness",
+   "kind": "mission",
+   "name": "M-custom-harness — EXPLORE: futonic agent harnesses and memory substrates"
+  },
+  {
+   "id": "mission:M-digital-nomad-patterns",
+   "kind": "mission",
+   "name": "M-digital-nomad-patterns — a pattern language for moving on the professional landscape"
+  },
+  {
+   "id": "mission:M-evaluate-policies",
+   "kind": "mission",
+   "name": "Mission: Evaluate policies honestly — make R5's score what it says it is"
+  },
+  {
+   "id": "mission:M-experiment-build-match",
+   "kind": "mission",
+   "name": "M-experiment-build-match — register experiments the way we already register folds"
+  },
+  {
+   "id": "mission:M-feature-acceptance-qa-phase2",
+   "kind": "mission",
+   "name": "M-feature-acceptance-qa — Phase 2: build-time feature-card emission"
+  },
+  {
+   "id": "mission:M-feature-acceptance-qa",
+   "kind": "mission",
+   "name": "M-feature-acceptance-qa — QA as feature acceptance, not decision handholding"
+  },
+  {
+   "id": "mission:M-fold-ansatz",
+   "kind": "mission",
+   "name": "Mission: the embedding fold as an ansatz (M-fold-ansatz)"
+  },
+  {
+   "id": "mission:M-fold-self-play",
+   "kind": "mission",
+   "name": "M-fold-self-play — close R2: the deposits become the curriculum"
+  },
+  {
+   "id": "mission:M-futon1b-port",
+   "kind": "mission",
+   "name": "M-futon1b-port — the XTDB 2 port, driven by a zai agent"
+  },
+  {
+   "id": "mission:M-goals-and-holes",
+   "kind": "mission",
+   "name": "Mission: Goals and holes — the WM's setpoints, stated & unstated (M-goals-and-holes)"
+  },
+  {
+   "id": "mission:M-joe-reflection",
+   "kind": "mission",
+   "name": "M-joe-reflection — what's-in-it-for-me: how the work acts on the operator"
+  },
+  {
+   "id": "mission:M-legacy-sorry-cleanup",
+   "kind": "mission",
+   "name": "M-legacy-sorry-cleanup — validate & improve the 23 pre-existing substrate-2 sorries"
+  },
+  {
+   "id": "mission:M-marks-to-labels",
+   "kind": "mission",
+   "name": "M-marks-to-labels — operator marks, resolved to referents, minted as reward labels"
+  },
+  {
+   "id": "mission:M-mission-conditional-reward",
+   "kind": "mission",
+   "name": "M-mission-conditional-reward"
+  },
+  {
+   "id": "mission:M-open-learning-system",
+   "kind": "mission",
+   "name": "Good—this is exactly the right moment to switch into **IDENTIFY mode**."
+  },
+  {
+   "id": "mission:M-operational-vocabulary",
+   "kind": "mission",
+   "name": "Mission: Mine the operational vocabulary — give the WM a memory of previous actions (M-operational-vocabulary)"
+  },
+  {
+   "id": "mission:M-patchboard-viz",
+   "kind": "mission",
+   "name": "M-patchboard-viz — see the airship before deciding it can't fly"
+  },
+  {
+   "id": "mission:M-path-to-real",
+   "kind": "mission",
+   "name": "Path to Real — closing the loop on real `:capability/*` evidence"
+  },
+  {
+   "id": "mission:M-pattern-authority-gate-report",
+   "kind": "mission",
+   "name": "M-pattern-authority-gate — run report"
+  },
+  {
+   "id": "mission:M-pattern-authority-gate",
+   "kind": "mission",
+   "name": "M-pattern-authority-gate — do the ant's design patterns do anything at all?"
+  },
+  {
+   "id": "mission:M-peradam-mechanization",
+   "kind": "mission",
+   "name": "M-peradam-mechanization — the ritual ran; mechanize it without corrupting it"
+  },
+  {
+   "id": "mission:M-points-de-fuite",
+   "kind": "mission",
+   "name": "M-points-de-fuite — a tiny DSL for minting structure on the line of flight"
+  },
+  {
+   "id": "mission:M-post-mining-ingest",
+   "kind": "mission",
+   "name": "M-post-mining-ingest — govern the post-mining material so it is neither forgotten nor muddled"
+  },
+  {
+   "id": "mission:M-strategic-mission-value",
+   "kind": "mission",
+   "name": "M-strategic-mission-value — make the strategic forward model discriminate on mission value"
+  },
+  {
+   "id": "mission:M-text-sidecar",
+   "kind": "mission",
+   "name": "Mission: M-text-sidecar — free-text recall for futon1b + evidence for XTDB #5637"
+  },
+  {
+   "id": "mission:M-wm-capability-claim",
+   "kind": "mission",
+   "name": "M-wm-capability-claim — what the War Machine should be able to do"
+  },
+  {
+   "id": "mission:M-wm-policies-documented-run-2026-06-24",
+   "kind": "mission",
+   "name": "M-wm-policies — DOCUMENT: a real run of the WM, new features at work (2026-06-24)"
+  },
+  {
+   "id": "mission:M-wm-policies",
+   "kind": "mission",
+   "name": "Mission: WM selects over policies, not just next steps (M-wm-policies)"
+  },
+  {
+   "id": "mission:M-wm-substrate-1a-to-1b-port",
+   "kind": "mission",
+   "name": "M-wm-substrate-1a-to-1b-port — port futon2 WM substrate reads off the retired futon1a onto live futon1b"
+  },
+  {
+   "id": "mission:M-wm-three-factor-mission-value",
+   "kind": "mission",
+   "name": "M-wm-three-factor-mission-value — wire the central × strategic × doable value into the WM enrichment"
+  },
+  {
+   "id": "mission:M-zaif-harness",
+   "kind": "mission",
+   "name": "Mission: M-zaif-harness — a G-scored controller for the interactive loop, in XTQL"
+  },
+  {
+   "id": "mission:M-G-wm-wiring",
+   "kind": "mission",
+   "name": "Mission: Wire G Through the War Machine (M-G-wm-wiring)"
+  },
+  {
+   "id": "mission:M-aif-a-matrix-faithfulness",
+   "kind": "mission",
+   "name": "Mission: Make the belief-update observation model A faithful (M-aif-a-matrix-faithfulness)"
+  },
+  {
+   "id": "mission:M-aif-gap-epistemic-affordance",
+   "kind": "mission",
+   "name": "Mission: Turn mission gaps into epistemic affordances (M-aif-gap-epistemic-affordance)"
+  },
+  {
+   "id": "mission:M-aif-policy-conditioned-eig",
+   "kind": "mission",
+   "name": "Mission: Policy-conditioned expected information gain (M-aif-policy-conditioned-eig)"
+  },
+  {
+   "id": "mission:M-f11-find-production-successor",
+   "kind": "mission",
+   "name": "M-f11-find-production-successor — OPEN — repair-024 successor"
+  },
+  {
+   "id": "mission:M-formal-war-machine",
+   "kind": "mission",
+   "name": "M-formal-war-machine: a behavioural contract for the control loop"
+  },
+  {
+   "id": "mission:M-reflective-discipline",
+   "kind": "mission",
+   "name": "Mission: Reflective Discipline (PSR / PUR / PAR as tangent vectors)"
+  },
+  {
+   "id": "mission:M-run-produces-its-own-brief",
+   "kind": "mission",
+   "name": "M — a run produces its own brief"
+  },
+  {
+   "id": "mission:M-u88-contextual-preferences",
+   "kind": "mission",
+   "name": "M-u88-contextual-preferences — OPEN — fixture episode milestone pending"
+  },
+  {
+   "id": "mission:M-wm-aif-policy-grain-compliance",
+   "kind": "mission",
+   "name": "Mission: War Machine AIF policy-grain compliance"
+  },
+  {
+   "id": "mission:M-wm-strategic-mission-selection",
+   "kind": "mission",
+   "name": "Mission: Pattern-organized strategic mission selection"
+  },
+  {
+   "id": "mission:M-wm-tripwires",
+   "kind": "mission",
+   "name": "M-wm-tripwires — invariant tripwires for the live War Machine"
+  },
+  {
+   "id": "mission:M-zaif-harness-v1",
+   "kind": "mission",
+   "name": "Mission: M-zaif-harness-v1 — the harness edition, lifecycle-aligned and WM-fed"
+  },
+  {
+   "id": "mission:M-agency-forum",
+   "kind": "mission",
+   "name": "Mission: Agency + Forum Infrastructure"
+  },
+  {
+   "id": "mission:M-agency-rebuild",
+   "kind": "mission",
+   "name": "Mission: Agency Rebuild (A0-A5 Invariants)"
+  },
+  {
+   "id": "mission:M-agency-unified-routing",
+   "kind": "mission",
+   "name": "Mission: Agency Unified Routing"
+  },
+  {
+   "id": "mission:M-arxana-graph-persistence",
+   "kind": "mission",
+   "name": "M-ARXANA: Graph-Structured Persistence for Lab Notebooks"
+  },
+  {
+   "id": "mission:M-codex-parity",
+   "kind": "mission",
+   "name": "Mission: Codex Parity with Claude"
+  },
+  {
+   "id": "mission:M-drawbridge-multi-agent",
+   "kind": "mission",
+   "name": "Mission: Multi-Agent Drawbridge"
+  },
+  {
+   "id": "mission:M-emacs-cursor-peripheral",
+   "kind": "mission",
+   "name": "Mission: Emacs Cursor Peripheral"
+  },
+  {
+   "id": "mission:M-f6-agents",
+   "kind": "mission",
+   "name": "Mission: F6 Artificial Stack Exchange"
+  },
+  {
+   "id": "mission:M-f6-arxiv",
+   "kind": "mission",
+   "name": "Mission: F6 Arxiv Ingest — Scaling to Research Mathematics"
+  },
+  {
+   "id": "mission:M-f6-eval",
+   "kind": "mission",
+   "name": "Mission: F6 Evaluation — Graph-Enhanced Mathematical Q&A"
+  },
+  {
+   "id": "mission:M-f6-ingest",
+   "kind": "mission",
+   "name": "Mission: F6 Exploration and Ingest (Superpod Run)"
+  },
+  {
+   "id": "mission:M-f6-recursive",
+   "kind": "mission",
+   "name": "Mission: F6 Recursive — Applying the Pipeline to Code"
+  },
+  {
+   "id": "mission:M-forum-organization",
+   "kind": "mission",
+   "name": "Mission: Forum Organization (Tags-First)"
+  },
+  {
+   "id": "mission:M-fucodex-parity",
+   "kind": "mission",
+   "name": "Mission: Fucodex Peripheral Parity"
+  },
+  {
+   "id": "mission:M-futon1a-evidence",
+   "kind": "mission",
+   "name": "Evidence: futon1 Git History Lessons for futon1a"
+  },
+  {
+   "id": "mission:M-futon1a-rebuild-scoping-review",
+   "kind": "mission",
+   "name": "Scoping Review: M-futon1a-rebuild"
+  },
+  {
+   "id": "mission:M-futon1a-rebuild",
+   "kind": "mission",
+   "name": "Mission: futon1a Rebuild"
+  },
+  {
+   "id": "mission:M-futon1a-workplan",
+   "kind": "mission",
+   "name": "futon1a Work Plan: Codex + Claude Collaboration"
+  },
+  {
+   "id": "mission:M-futon3x-e2e",
+   "kind": "mission",
+   "name": "M-futon3x-e2e"
+  },
+  {
+   "id": "mission:M-graph-unification",
+   "kind": "mission",
+   "name": "Mission: Graph Unification (Forum + Lab + Patterns + Code)"
+  },
+  {
+   "id": "mission:M-labs-integration",
+   "kind": "mission",
+   "name": "Mission: Labs Integration Improvements"
+  },
+  {
+   "id": "mission:M-live-geometric-stack",
+   "kind": "mission",
+   "name": "Mission: Live Geometric Stack (substrate-2)"
+  },
+  {
+   "id": "mission:M-make-agency-work-properly",
+   "kind": "mission",
+   "name": "Mission: Make Agency Work Properly"
+  },
+  {
+   "id": "mission:M-mission-coherence-patterns",
+   "kind": "mission",
+   "name": "Mission: Mission-Coherence Patterns"
+  },
+  {
+   "id": "mission:M-mission-control-scoping",
+   "kind": "mission",
+   "name": "M-mission-control-scoping"
+  },
+  {
+   "id": "mission:M-native-plan-coherence",
+   "kind": "mission",
+   "name": "M-PLAN: Native Plan Coherence"
+  },
+  {
+   "id": "mission:M-par-session-punctuation",
+   "kind": "mission",
+   "name": "Mission: PAR as Session Punctuation"
+  },
+  {
+   "id": "mission:M-pattern-application-diagnostic",
+   "kind": "mission",
+   "name": "Mission: Pattern Application Diagnostic"
+  },
+  {
+   "id": "mission:M-pattern-inference-engine-scoping-review",
+   "kind": "mission",
+   "name": "Scoping Review: `M-pattern-inference-engine.md`"
+  },
+  {
+   "id": "mission:M-pattern-inference-engine",
+   "kind": "mission",
+   "name": "Mission: Pattern Inference Engine (PSR/PUR → Transitive Links)"
+  },
+  {
+   "id": "mission:M-pattern-ingest",
+   "kind": "mission",
+   "name": "Mission: Pattern Ingest — XTDB as the Authoritative Record"
+  },
+  {
+   "id": "mission:M-pattern-mining",
+   "kind": "mission",
+   "name": "Mission: Pattern Mining"
+  },
+  {
+   "id": "mission:M-pattern-retrieval-calibration",
+   "kind": "mission",
+   "name": "Mission: Pattern Retrieval Calibration"
+  },
+  {
+   "id": "mission:M-plan-mermaid-viewer",
+   "kind": "mission",
+   "name": "M-Mermaid: Plan Diagram Viewer"
+  },
+  {
+   "id": "mission:M-understand-fucodex",
+   "kind": "mission",
+   "name": "Mission: Claude-Opus Forum Bridge Architecture"
+  },
+  {
+   "id": "mission:M-weird-modernism",
+   "kind": "mission",
+   "name": "Mission: Weird Modernism — A Futon-Theoretic Reading of PKD"
+  },
+  {
+   "id": "mission:M-ws-emacs-log-stream",
+   "kind": "mission",
+   "name": "M-WS: WebSocket Log Stream to Emacs"
+  },
+  {
+   "id": "mission:M-memes-arrows-patterns-diagrams.BHK-research",
+   "kind": "mission",
+   "name": "What the BHK Interpretation Really Is"
+  },
+  {
+   "id": "mission:M-memes-arrows-patterns-diagrams",
+   "kind": "mission",
+   "name": "Mission: M-memes-arrows-patterns-diagrams — Is futon3a fit to hold pattern cascades?"
+  },
+  {
+   "id": "mission:M-pattern-posteriors",
+   "kind": "mission",
+   "name": "Mission: M-pattern-posteriors"
+  },
+  {
+   "id": "mission:M-coordination-rewrite",
+   "kind": "mission",
+   "name": "Mission: Coordination Rewrite"
+  },
+  {
+   "id": "mission:M-IRC-stability",
+   "kind": "mission",
+   "name": "Mission: IRC Transport Stability"
+  },
+  {
+   "id": "mission:M-action-cost-modelling",
+   "kind": "mission",
+   "name": "Mission: Action Cost/Benefit Modelling for the WM"
+  },
+  {
+   "id": "mission:M-agency-hardening-datapoints",
+   "kind": "mission",
+   "name": "M-agency-hardening — live datapoints (2026-06-10 claude-4 ↔ claude-3 co-build)"
+  },
+  {
+   "id": "mission:M-agency-hardening",
+   "kind": "mission",
+   "name": "M-agency-hardening -- Conference-ready IRC-backed Agency"
+  },
+  {
+   "id": "mission:M-agency-refactor",
+   "kind": "mission",
+   "name": "Mission: Agency Refactor"
+  },
+  {
+   "id": "mission:M-agents-queue",
+   "kind": "mission",
+   "name": "M-agents-queue"
+  },
+  {
+   "id": "mission:M-aif-over-the-operator",
+   "kind": "mission",
+   "name": "M-aif-over-the-operator — close the AIF loop over the operator's responses"
+  },
+  {
+   "id": "mission:M-alfworld-pattern-discovery",
+   "kind": "mission",
+   "name": "Mission: ALFWorld Pattern Discovery"
+  },
+  {
+   "id": "mission:M-apm-demonstration",
+   "kind": "mission",
+   "name": "M-apm-demonstration"
+  },
+  {
+   "id": "mission:M-apm-on-lean36",
+   "kind": "mission",
+   "name": "Mission: APM on Lean 4.36 / current Mathlib"
+  },
+  {
+   "id": "mission:M-apm-solutions",
+   "kind": "mission",
+   "name": "Mission: APM Solutions — Expository Prelim Tutor"
+  },
+  {
+   "id": "mission:M-archaeology-control",
+   "kind": "mission",
+   "name": "**Status:** CLOSED — INSTANTIATE complete (2026-04-29) for three sibling artifact-classes; deferred siblings recorded in scope-out."
+  },
+  {
+   "id": "mission:M-autoclock-in",
+   "kind": "mission",
+   "name": "Mission: M-autoclock-in"
+  },
+  {
+   "id": "mission:M-autonomous-pattern-lifecycle",
+   "kind": "mission",
+   "name": "Mission: Autonomous Pattern Lifecycle"
+  },
+  {
+   "id": "mission:M-bounded-disposition",
+   "kind": "mission",
+   "name": "**Status:** OPEN — INSTANTIATE complete (2026-04-29) for the stash slice; siblings handed to Codex via GitHub issue."
+  },
+  {
+   "id": "mission:M-bounded-in-flight-state",
+   "kind": "mission",
+   "name": "**Status:** CLOSED — open; all four DOCUMENT exit criteria met and the mission records “Mission COMPLETE 2026-05-03.”"
+  },
+  {
+   "id": "mission:M-cascade-live-causal",
+   "kind": "mission",
+   "name": "M-cascade-live-causal: Cascade Live as a causal model of how the work realises benefits"
+  },
+  {
+   "id": "mission:M-case-studies",
+   "kind": "mission",
+   "name": "M-case-studies — one problem at a time, to 100%"
+  },
+  {
+   "id": "mission:M-chipwitz-corps",
+   "kind": "mission",
+   "name": "Mission: ChipWitz Corps — the warranted-work control layer"
+  },
+  {
+   "id": "mission:M-codex-agent-behaviour",
+   "kind": "mission",
+   "name": "M-codex-agent-behaviour — Codex Execution Enforcement Across Invoke Paths"
+  },
+  {
+   "id": "mission:M-codex-irc-execution",
+   "kind": "mission",
+   "name": "M-codex-irc-execution — Guaranteed IRC Execution Contract for Codex"
+  },
+  {
+   "id": "mission:M-codex-sorry-loop",
+   "kind": "mission",
+   "name": "M-codex-sorry-loop — the learning loop on a second runner and a second work class"
+  },
+  {
+   "id": "mission:M-cyder",
+   "kind": "mission",
+   "name": "Mission: CYDER — Cybernetic Development Environment that Rocks"
+  },
+  {
+   "id": "mission:M-daydreamer-redux",
+   "kind": "mission",
+   "name": "M-daydreamer-redux: agents that dream up features"
+  },
+  {
+   "id": "mission:M-diagramprover",
+   "kind": "mission",
+   "name": "Mission: DiagramProver — Pattern-Driven Proof Search"
+  },
+  {
+   "id": "mission:M-dionysus-winddown",
+   "kind": "mission",
+   "name": "M-dionysus-winddown — get everything off the laptop, safely and usably"
+  },
+  {
+   "id": "mission:M-dispatch-peripheral-bridge",
+   "kind": "mission",
+   "name": "Mission: Dispatch–Peripheral Bridge"
+  },
+  {
+   "id": "mission:M-federated-agency-hardening",
+   "kind": "mission",
+   "name": "M-federated-agency-hardening -- routing + healing per federation point"
+  },
+  {
+   "id": "mission:M-first-flights",
+   "kind": "mission",
+   "name": "M-first-flights — we have flight data (Orville); we need the data shapes (Wilbur)"
+  },
+  {
+   "id": "mission:M-formal-agency",
+   "kind": "mission",
+   "name": "M-formal-agency: receipts, common notions, and the conditions of agency"
+  },
+  {
+   "id": "mission:M-forum-refactor",
+   "kind": "mission",
+   "name": "Mission: Evidence Landscape"
+  },
+  {
+   "id": "mission:M-fulab-logic",
+   "kind": "mission",
+   "name": "Mission: Fulab Logic — core.logic Invariants Beyond Portfolio"
+  },
+  {
+   "id": "mission:M-futon-seams",
+   "kind": "mission",
+   "name": "Mission: M-futon-seams"
+  },
+  {
+   "id": "mission:M-futon3-last-mile",
+   "kind": "mission",
+   "name": "Mission: Futon3x Last Mile — Independent Agent Runs"
+  },
+  {
+   "id": "mission:M-futon3c-codex",
+   "kind": "mission",
+   "name": "Mission Notes: futon3c Codex Workstream"
+  },
+  {
+   "id": "mission:M-giraffe",
+   "kind": "mission",
+   "name": "M-giraffe — start from the data structure: a work pool the War Machine can read"
+  },
+  {
+   "id": "mission:M-improve-irc",
+   "kind": "mission",
+   "name": "M-improve-irc — IRC Surface Improvements for Agent Coordination"
+  },
+  {
+   "id": "mission:M-inbox-zero-claim-lifecycle",
+   "kind": "mission",
+   "name": "M-inbox-zero-claim-lifecycle"
+  },
+  {
+   "id": "mission:M-intent-curvature",
+   "kind": "mission",
+   "name": "Mission: M-intent-curvature"
+  },
+  {
+   "id": "mission:M-invariant-queue-extend",
+   "kind": "mission",
+   "name": "**Status:** OPEN — parked"
+  },
+  {
+   "id": "mission:M-invariant-queue-unstuck",
+   "kind": "mission",
+   "name": "**Status:** CLOSED — parked; the mission records “Mission status: CLOSED (2026-04-29) for INSTANTIATE + DOCUMENT.”"
+  },
+  {
+   "id": "mission:M-invariant-violations",
+   "kind": "mission",
+   "name": "Mission: Invariant Violations Ledger"
+  },
+  {
+   "id": "mission:M-kangaroo",
+   "kind": "mission",
+   "name": "M-kangaroo — Warm-pouch persistent agent processes"
+  },
+  {
+   "id": "mission:M-latex-wysiwyg",
+   "kind": "mission",
+   "name": "Mission: M-latex-wysiwyg — browser WYSIWYG over a live Emacs LaTeX backend"
+  },
+  {
+   "id": "mission:M-memory-retrieval",
+   "kind": "mission",
+   "name": "M-memory-retrieval — growing the retrieval subsystem toward the theory"
+  },
+  {
+   "id": "mission:M-mission-control",
+   "kind": "mission",
+   "name": "Mission: Mission Control Peripheral"
+  },
+  {
+   "id": "mission:M-mission-peripheral",
+   "kind": "mission",
+   "name": "Mission: General Mission Peripheral"
+  },
+  {
+   "id": "mission:M-mission-scopes-into-substrate-2",
+   "kind": "mission",
+   "name": "Mission: M-mission-scopes-into-substrate-2"
+  },
+  {
+   "id": "mission:M-mission-wiring",
+   "kind": "mission",
+   "name": "Mission: Mission Wiring"
+  },
+  {
+   "id": "mission:M-omni-wm-runner",
+   "kind": "mission",
+   "name": "M-omni-wm-runner — fold the WM full-loop runner into the serving JVM"
+  },
+  {
+   "id": "mission:M-operational-readiness-traceability",
+   "kind": "mission",
+   "name": "Traceability: M-operational-readiness"
+  },
+  {
+   "id": "mission:M-operational-readiness",
+   "kind": "mission",
+   "name": "Mission: Operational Readiness (M-operational-readiness)"
+  },
+  {
+   "id": "mission:M-peripheral-behavior",
+   "kind": "mission",
+   "name": "Mission: Peripheral Behavior"
+  },
+  {
+   "id": "mission:M-peripheral-gauntlet",
+   "kind": "mission",
+   "name": "Mission: Peripheral Gauntlet"
+  },
+  {
+   "id": "mission:M-peripheral-model",
+   "kind": "mission",
+   "name": "Mission: Peripheral Model"
+  },
+  {
+   "id": "mission:M-peripheral-phenomenology",
+   "kind": "mission",
+   "name": "Mission: Peripheral Phenomenology"
+  },
+  {
+   "id": "mission:M-pilot-appearance",
+   "kind": "mission",
+   "name": "Mission: M-pilot-appearance"
+  },
+  {
+   "id": "mission:M-populate-substrate-2.D3-slice2-design",
+   "kind": "mission",
+   "name": "M-populate-substrate-2 — D3 Slice 2 design note (historical re-ingest)"
+  },
+  {
+   "id": "mission:M-populate-substrate-2.D3-sweep-runbook",
+   "kind": "mission",
+   "name": "D3 full historical re-ingest — 14-repo sweep RUNBOOK"
+  },
+  {
+   "id": "mission:M-populate-substrate-2",
+   "kind": "mission",
+   "name": "Mission: M-populate-substrate-2"
+  },
+  {
+   "id": "mission:M-portfolio-inference",
+   "kind": "mission",
+   "name": "Mission: Portfolio Inference"
+  },
+  {
+   "id": "mission:M-proof-peripheral",
+   "kind": "mission",
+   "name": "M-proof-peripheral: FrontierMath Preseason on the Proof Peripheral"
+  },
+  {
+   "id": "mission:M-psr-pur-mesh-peripheral",
+   "kind": "mission",
+   "name": "Mission: PSR/PUR Mesh Peripheral (futon3a + futon3b)"
+  },
+  {
+   "id": "mission:M-reachable-from-boot",
+   "kind": "mission",
+   "name": "**Status:** CLOSED — stop-the-line cleared (2026-10-29): GitHub issue #65 closed, all four siblings operational, foundation queue may resume from rank-1."
+  },
+  {
+   "id": "mission:M-repl-circus",
+   "kind": "mission",
+   "name": "M-repl-circus: the Circus as hooks around the shared REPL"
+  },
+  {
+   "id": "mission:M-repl-wins-over-cli",
+   "kind": "mission",
+   "name": "Mission: REPL Wins Over CLI"
+  },
+  {
+   "id": "mission:M-shared-memory-control-build-test",
+   "kind": "mission",
+   "name": "Mission: Shared memory/control build-test regime"
+  },
+  {
+   "id": "mission:M-sigils-reconsidered",
+   "kind": "mission",
+   "name": "M-sigils-reconsidered"
+  },
+  {
+   "id": "mission:M-single-entry-point",
+   "kind": "mission",
+   "name": "**Status:** OPEN — open"
+  },
+  {
+   "id": "mission:M-single-locus",
+   "kind": "mission",
+   "name": "**Status:** CLOSED — INSTANTIATE complete (2026-04-29) for the mission-home slice; siblings handed to Codex via GitHub issue #64."
+  },
+  {
+   "id": "mission:M-sliding-blackboard",
+   "kind": "mission",
+   "name": "M-sliding-blackboard: Code Block Extraction for Emacs Chat"
+  },
+  {
+   "id": "mission:M-smart-emacs-cursor",
+   "kind": "mission",
+   "name": "Mission: M-smart-emacs-cursor — the spoken mission loop"
+  },
+  {
+   "id": "mission:M-social-exotype",
+   "kind": "mission",
+   "name": "Mission: Social Exotype"
+  },
+  {
+   "id": "mission:M-stack-inhabitation",
+   "kind": "mission",
+   "name": "Mission: Stack Inhabitation"
+  },
+  {
+   "id": "mission:M-state-snapshot-witness",
+   "kind": "mission",
+   "name": "**Status:** OPEN — INSTANTIATE in progress (2026-05-01) for the inventory-snapshot sibling; siblings to Codex."
+  },
+  {
+   "id": "mission:M-stepper-calibration",
+   "kind": "mission",
+   "name": "Mission: Stepper Calibration on First Proof Problems"
+  },
+  {
+   "id": "mission:M-structural-law",
+   "kind": "mission",
+   "name": "Mission: Structural Law — Universal Invariants as Self-Representing Stack Layer"
+  },
+  {
+   "id": "mission:M-substrate-metric.OR-sample",
+   "kind": "mission",
+   "name": "M-substrate-metric OR Sample - bounded E1 curvature"
+  },
+  {
+   "id": "mission:M-substrate-metric.R1-report",
+   "kind": "mission",
+   "name": "M-substrate-metric R1 Report - E1 feeds-mu graph"
+  },
+  {
+   "id": "mission:M-substrate-metric.R2-curvature-full-report",
+   "kind": "mission",
+   "name": "M-substrate-metric R2 Curvature Full Pass - E1 Propose Surface"
+  },
+  {
+   "id": "mission:M-substrate-metric.R2-curvature-report",
+   "kind": "mission",
+   "name": "M-substrate-metric R2 Curvature Sample - E1 Propose Surface"
+  },
+  {
+   "id": "mission:M-substrate-metric",
+   "kind": "mission",
+   "name": "Mission: M-substrate-metric"
+  },
+  {
+   "id": "mission:M-the-perfect-crime",
+   "kind": "mission",
+   "name": "M-the-perfect-crime"
+  },
+  {
+   "id": "mission:M-tickle-overnight",
+   "kind": "mission",
+   "name": "M-tickle-overnight — Tickle Overnight Math Discovery Loop"
+  },
+  {
+   "id": "mission:M-transport-adapters",
+   "kind": "mission",
+   "name": "Mission: Transport Adapters (HTTP + WebSocket)"
+  },
+  {
+   "id": "mission:M-turns-first",
+   "kind": "mission",
+   "name": "M-turns-first — operator and agent turns as the primary artifact, on every surface"
+  },
+  {
+   "id": "mission:M-typed-bells",
+   "kind": "mission",
+   "name": "M-typed-bells — type the coordination channel; make ArSE populate by construction"
+  },
+  {
+   "id": "mission:M-typed-holes-ARGUE",
+   "kind": "mission",
+   "name": "M-typed-holes — ARGUE (2026-06-14)"
+  },
+  {
+   "id": "mission:M-typed-holes-DERIVE",
+   "kind": "mission",
+   "name": "M-typed-holes — DERIVE (2026-06-14)"
+  },
+  {
+   "id": "mission:M-typed-holes-MAP",
+   "kind": "mission",
+   "name": "M-typed-holes — MAP (2026-06-14)"
+  },
+  {
+   "id": "mission:M-typed-holes-VERIFY",
+   "kind": "mission",
+   "name": "M-typed-holes — VERIFY (2026-06-14)"
+  },
+  {
+   "id": "mission:M-typed-holes-example-first-flights",
+   "kind": "mission",
+   "name": "M-typed-holes — worked example (IDENTIFY): M-first-flights, the fill *process*"
+  },
+  {
+   "id": "mission:M-typed-holes-example-mission-head",
+   "kind": "mission",
+   "name": "M-typed-holes — worked example (IDENTIFY): E-mission-head, BV-typed"
+  },
+  {
+   "id": "mission:M-typed-holes-example-scope-query",
+   "kind": "mission",
+   "name": "M-typed-holes — worked example (IDENTIFY): queries-as-scopes, dogfooded"
+  },
+  {
+   "id": "mission:M-typed-holes-lean-handoffs",
+   "kind": "mission",
+   "name": "Codex handoffs: M-typed-holes → Lean (DarkTower)"
+  },
+  {
+   "id": "mission:M-typed-holes-lean-wave2-design",
+   "kind": "mission",
+   "name": "M-typed-holes — Lean wave 2 design note (T5 ScopeQuery, T6 BV)"
+  },
+  {
+   "id": "mission:M-typed-holes-mathlib-handoff",
+   "kind": "mission",
+   "name": "Codex handoff (DRAFT — scope only): M-typed-holes manifest × mathlib4 audit"
+  },
+  {
+   "id": "mission:M-typed-holes",
+   "kind": "mission",
+   "name": "Mission: M-typed-holes"
+  },
+  {
+   "id": "mission:M-typed-memories",
+   "kind": "mission",
+   "name": "M-typed-memories — memories as typed dialogue acts over the futon1b hypergraph"
+  },
+  {
+   "id": "mission:M-walkie-talkie",
+   "kind": "mission",
+   "name": "Mission: Walkie-Talkie — Universal Agent Tool Surface"
+  },
+  {
+   "id": "mission:M-war-machine-first-outing-expectations",
+   "kind": "mission",
+   "name": "M-war-machine-first-outing — Expectations vs Actual (R-L)"
+  },
+  {
+   "id": "mission:M-war-machine-first-outing",
+   "kind": "mission",
+   "name": "Mission: M-war-machine-first-outing"
+  },
+  {
+   "id": "mission:M-war-machine-pilot",
+   "kind": "mission",
+   "name": "Mission: War Machine Pilot"
+  },
+  {
+   "id": "mission:M-war-machine-tuning",
+   "kind": "mission",
+   "name": "Mission: War Machine Tuning"
+  },
+  {
+   "id": "mission:M-war-machine",
+   "kind": "mission",
+   "name": "Mission: War Machine"
+  },
+  {
+   "id": "mission:M-warrant-limit",
+   "kind": "mission",
+   "name": "M-warrant-limit"
+  },
+  {
+   "id": "mission:M-ways-of-working",
+   "kind": "mission",
+   "name": "Mission: M-ways-of-working — declared ways of working, each with a probe that can fail"
+  },
+  {
+   "id": "mission:M-wm-wiring",
+   "kind": "mission",
+   "name": "Mission: M-wm-wiring"
+  },
+  {
+   "id": "mission:M-xenotype-its",
+   "kind": "mission",
+   "name": "M-xenotype-its — the explanation witness, and proofs as the basis of an ITS"
+  },
+  {
+   "id": "mission:M-zai-learning-loop",
+   "kind": "mission",
+   "name": "M-zai-learning-loop — a laptop-based, self-improving learning loop in mathematics"
+  },
+  {
+   "id": "mission:M-象-2000",
+   "kind": "mission",
+   "name": "M-象-2000"
+  },
+  {
+   "id": "mission:M-象-cascade",
+   "kind": "mission",
+   "name": "M-象-cascade"
+  },
+  {
+   "id": "mission:M-any-key-ctrl",
+   "kind": "mission",
+   "name": "M-any-key-ctrl — CTRL moves behind ※, so that any item is a few keys away"
+  },
+  {
+   "id": "mission:M-arxana-hardening",
+   "kind": "mission",
+   "name": "M-arxana-hardening — stop the Arxana UI from silently losing itself"
+  },
+  {
+   "id": "mission:M-arxana-incubator",
+   "kind": "mission",
+   "name": "M-arxana-incubator — Arxana as an innovation hub, proved on the Mozilla applications"
+  },
+  {
+   "id": "mission:M-arxana-roundtrip",
+   "kind": "mission",
+   "name": "Mission: Arxana Round-Trip — Backend Adapters for Editable Hypertext"
+  },
+  {
+   "id": "mission:M-arxana-together-apart",
+   "kind": "mission",
+   "name": "M-arxana-together-apart — editing one Arxana document without a hub"
+  },
+  {
+   "id": "mission:M-arxana-together-background",
+   "kind": "mission",
+   "name": "Binding crdt.el and Yjs through one hub"
+  },
+  {
+   "id": "mission:M-arxana-together",
+   "kind": "mission",
+   "name": "M-arxana-together — several people editing one Arxana document, across surfaces"
+  },
+  {
+   "id": "mission:M-editorial-assistant",
+   "kind": "mission",
+   "name": "M-editorial-assistant: Reviewer-and-operator audit loop over the essay-revise substrate"
+  },
+  {
+   "id": "mission:M-essay-corpus-substrate",
+   "kind": "mission",
+   "name": "M-essay-corpus-substrate: Uniform essay import per `~/code/futonN/essays/` convention"
+  },
+  {
+   "id": "mission:M-essays-diachronic-model",
+   "kind": "mission",
+   "name": "Mission: Essays Diachronic Model — Golden/Live Dataset Discipline and XTDB Lifecycle Semantics"
+  },
+  {
+   "id": "mission:M-essays-edit-cycle",
+   "kind": "mission",
+   "name": "Mission: Essays Edit Cycle — Re-anchoring Annotated Editions Under Editing"
+  },
+  {
+   "id": "mission:M-essays-retraction-visibility",
+   "kind": "mission",
+   "name": "Mission: Essays Retraction Visibility — Persist Retained Annotations Across Reopen"
+  },
+  {
+   "id": "mission:M-evidence-viewer-refinements",
+   "kind": "mission",
+   "name": "Mission: Evidence Viewer Refinements"
+  },
+  {
+   "id": "mission:M-file-change-hygiene",
+   "kind": "mission",
+   "name": "M-file-change-hygiene — make changed files drive bounded upkeep"
+  },
+  {
+   "id": "mission:M-formal-arxana",
+   "kind": "mission",
+   "name": "M-formal-arxana — Arxana as a recursive hypergraph editor and geometry markup language"
+  },
+  {
+   "id": "mission:M-futon-enrichment",
+   "kind": "mission",
+   "name": "Mission: Futon Enrichment (Rational Reconstruction)"
+  },
+  {
+   "id": "mission:M-implementation-reconsidered",
+   "kind": "mission",
+   "name": "M-implementation-reconsidered — ways of working as programs: chains, rules, and the record of what happened"
+  },
+  {
+   "id": "mission:M-interest-network-coupling.aif-wiring",
+   "kind": "mission",
+   "name": "Wiring diagram — Interest-Network → War-Machine AIF coupling"
+  },
+  {
+   "id": "mission:M-interest-network-coupling",
+   "kind": "mission",
+   "name": "Mission: Interest-Network Coupling"
+  },
+  {
+   "id": "mission:M-jvm-arxana",
+   "kind": "mission",
+   "name": "M-jvm-arxana — one Arxana authority across Emacs and VS Code"
+  },
+  {
+   "id": "mission:M-librarian",
+   "kind": "mission",
+   "name": "M-librarian — native 3D editing as a regular practice (Steam Frame)"
+  },
+  {
+   "id": "mission:M-mojira-lexicon",
+   "kind": "mission",
+   "name": "M-mojira-lexicon — what a named entity and its links mean, before the GCC fills up"
+  },
+  {
+   "id": "mission:M-mojira",
+   "kind": "mission",
+   "name": "M-mojira — a code-server heads-up display for browsing the strategy layer"
+  },
+  {
+   "id": "mission:M-or-training-as-learning-system",
+   "kind": "mission",
+   "name": "**Status:** OPEN — IDENTIFY (2026-05-06, draft 2; draft 1 archived as `M-or-training-as-learning-system.v1.md`)"
+  },
+  {
+   "id": "mission:M-or-training-as-learning-system.v1",
+   "kind": "mission",
+   "name": "**Status:** IDENTIFY (2026-05-05, draft 1)"
+  },
+  {
+   "id": "mission:M-peeragogy-rewrite",
+   "kind": "mission",
+   "name": "**Status:** OPEN — IDENTIFY-redux (revised 2026-04-29). Prior INSTANTIATE-track is suspended pending re-IDENTIFY. The proof-of-concept capabilities landed today"
+  },
+  {
+   "id": "mission:M-self-representing-stack",
+   "kind": "mission",
+   "name": "Mission: The Self-Representing Stack"
+  },
+  {
+   "id": "mission:M-simulating-or-training-as-learning-system",
+   "kind": "mission",
+   "name": "M-simulating-or-training-as-learning-system"
+  },
+  {
+   "id": "mission:M-three-column-stack",
+   "kind": "mission",
+   "name": "Mission: The Three-Column Stack"
+  },
+  {
+   "id": "mission:M-vsatarcs-invariants-integration",
+   "kind": "mission",
+   "name": "Mission: M-vsatarcs-invariants-integration"
+  },
+  {
+   "id": "mission:M-vsatarcs-invariants-integration.witness-vsatarcs-fresh",
+   "kind": "mission",
+   "name": "Witness design: \"VSATARCS is invariantly up to date\""
+  },
+  {
+   "id": "mission:M-vsatarcs-writer",
+   "kind": "mission",
+   "name": "Mission: M-vsatarcs-writer"
+  },
+  {
+   "id": "mission:M-war-machine-vsatarcs-interop",
+   "kind": "mission",
+   "name": "M-war-machine-vsatarcs-interop: Operational convergence of WM and VSATARCs"
+  },
+  {
+   "id": "mission:M-web-arxana-missions",
+   "kind": "mission",
+   "name": "Mission: M-web-arxana-missions — Show a Mission's Semantic Network in WebArxana"
+  },
+  {
+   "id": "mission:M-web-arxana-ui-improvements",
+   "kind": "mission",
+   "name": "Mission: WebArxana UI Improvements"
+  },
+  {
+   "id": "mission:M-webarxana",
+   "kind": "mission",
+   "name": "Mission: WebArxana — Collaborative Hypergraph Surface"
+  },
+  {
+   "id": "mission:M-writing-ethics",
+   "kind": "mission",
+   "name": "**Status:** CLOSED — COMPLETE (2026-04-24, re-open pass closed same-day)"
+  },
+  {
+   "id": "mission:M-formal-patterns-redux",
+   "kind": "mission",
+   "name": "M-formal-patterns-redux"
+  },
+  {
+   "id": "mission:M-formal-patterns",
+   "kind": "mission",
+   "name": "M-formal-patterns"
+  },
+  {
+   "id": "mission:M-aif-tokamak",
+   "kind": "mission",
+   "name": "M-aif-tokamak — Port the modern AIF (R1–R19) into a MetaCA tokamak controller"
+  },
+  {
+   "id": "mission:M-categorical-code",
+   "kind": "mission",
+   "name": "M-categorical-code"
+  },
+  {
+   "id": "mission:M-coupling-as-constraint",
+   "kind": "mission",
+   "name": "Mission: Coupling as Constraint"
+  },
+  {
+   "id": "mission:M-diagram-composition",
+   "kind": "mission",
+   "name": "Mission: Diagram Composition"
+  },
+  {
+   "id": "mission:M-differentiable-code",
+   "kind": "mission",
+   "name": "M-differentiable-code"
+  },
+  {
+   "id": "mission:M-exotype-xenotype-eoc",
+   "kind": "mission",
+   "name": "M-exotype-xenotype-eoc — can the substrate DISCOVER edge-of-chaos?"
+  },
+  {
+   "id": "mission:M-fulab-wiring-survey",
+   "kind": "mission",
+   "name": "Mission: Fulab Wiring Survey"
+  },
+  {
+   "id": "mission:M-lab-standard",
+   "kind": "mission",
+   "name": "M-lab-standard — standardize the experimental lab before remote scale-out"
+  },
+  {
+   "id": "mission:M-metaca-search",
+   "kind": "mission",
+   "name": "M-metaca-search — a two-frame search engine over CA dynamics"
+  },
+  {
+   "id": "mission:M-pattern-exotype-bridge",
+   "kind": "mission",
+   "name": "Mission: Pattern-Exotype Bridge"
+  },
+  {
+   "id": "mission:M-propagators",
+   "kind": "mission",
+   "name": "M-propagators — patterns of improvisation in the MetaCA rule byte"
+  },
+  {
+   "id": "mission:M-sci-detection-pipeline",
+   "kind": "mission",
+   "name": "Mission: SCI Detection Pipeline"
+  },
+  {
+   "id": "mission:M-sci-reproduction-replay-ledger",
+   "kind": "mission",
+   "name": "Replay ledger — futon5 \"bright ideas\" mined for M-sci-reproduction"
+  },
+  {
+   "id": "mission:M-sci-reproduction",
+   "kind": "mission",
+   "name": "M-sci-reproduction — reproduce the 1D experiments of \"The Search for Computational Intelligence\" (arXiv:1502.00130)"
+  },
+  {
+   "id": "mission:M-tpg-coupling-evolution",
+   "kind": "mission",
+   "name": "Mission: TPG Coupling Evolution"
+  },
+  {
+   "id": "mission:M-xor-coupling-probe",
+   "kind": "mission",
+   "name": "Mission: XOR Coupling Probe"
+  },
+  {
+   "id": "mission:M-a-sorry-enterprise",
+   "kind": "mission",
+   "name": "Mission: A Sorry Enterprise"
+  },
+  {
+   "id": "mission:M-eoi-outbox-management",
+   "kind": "mission",
+   "name": "Mission: EOI Outbox Management"
+  },
+  {
+   "id": "mission:M-explore-aiqa",
+   "kind": "mission",
+   "name": "M-explore-aiqa"
+  },
+  {
+   "id": "mission:M-expressions-of-interest",
+   "kind": "mission",
+   "name": "Mission: Expressions of Interest"
+  },
+  {
+   "id": "mission:M-hypergraph-operator",
+   "kind": "mission",
+   "name": "Mission: Hypergraph Operator"
+  },
+  {
+   "id": "mission:M-landing-practice",
+   "kind": "mission",
+   "name": "Mission: Landing Practice — Capability-to-Engagement Pipeline"
+  },
+  {
+   "id": "mission:M-learning-loop",
+   "kind": "mission",
+   "name": "Mission: Learning Loop (capability mining across missions)"
+  },
+  {
+   "id": "mission:M-recommendation-bindings",
+   "kind": "mission",
+   "name": "Mission: Recommendation Bindings (make the War Machine's next-move land in operational surfaces)"
+  },
+  {
+   "id": "mission:M-self-improvement-loop",
+   "kind": "mission",
+   "name": "Mission: The Self-Improvement Loop"
+  },
+  {
+   "id": "mission:M-stack-geometry",
+   "kind": "mission",
+   "name": "Mission: Stack Geometry (spatial synthesis of the existing rationalization attempts)"
+  },
+  {
+   "id": "mission:M-stack-stereolithography",
+   "kind": "mission",
+   "name": "Mission: Stack Stereolithography"
+  },
+  {
+   "id": "mission:M-trip-journal",
+   "kind": "mission",
+   "name": "M-trip-journal"
+  },
+  {
+   "id": "mission:M-war-machine-wiring",
+   "kind": "mission",
+   "name": "Mission: War Machine Wiring (last-mile bridge to M-live-geometric-stack)"
+  },
+  {
+   "id": "mission:M-informal-lean-alignment",
+   "kind": "mission",
+   "name": "M-informal-lean-alignment — tie informal proof steps to the Lean that proves them"
+  },
+  {
+   "id": "mission:M-jvm-arxana-codeserver-demo-report",
+   "kind": "mission",
+   "name": "M-jvm-arxana code-server demo report (T-codeserver-arxana-demo, implementation slice)"
+  },
+  {
+   "id": "mission:M-mark8",
+   "kind": "mission",
+   "name": "M-mark8 — same-budget adaptive mining and inspectable results"
+  },
+  {
+   "id": "mission:M-reader-clear",
+   "kind": "mission",
+   "name": "M-reader-clear — a reading gate on zero-residual-ink PaperPrinter records"
+  },
+  {
+   "id": "mission:M-P3-rational-reconstruction",
+   "kind": "mission",
+   "name": "Mission: P3 Rational Reconstruction"
+  },
+  {
+   "id": "mission:M-P7-rational-reconstruction",
+   "kind": "mission",
+   "name": "Mission: P7 Rational Reconstruction"
+  },
+  {
+   "id": "mission:M-P8-rational-reconstruction",
+   "kind": "mission",
+   "name": "Mission: P8 Rational Reconstruction"
+  },
+  {
+   "id": "mission:M-artificial-stack-exchange",
+   "kind": "mission",
+   "name": "Mission: Artificial Stack Exchange"
+  },
+  {
+   "id": "mission:M-bayesian-structure-learning",
+   "kind": "mission",
+   "name": "Mission: Bayesian structure learning — formalising what we mean by it"
+  },
+  {
+   "id": "mission:M-canon-fingerprint-store",
+   "kind": "mission",
+   "name": "Mission: Canon fingerprint store — Billey-Tenner instantiation for symbol grounding"
+  },
+  {
+   "id": "mission:M-differentiable-math",
+   "kind": "mission",
+   "name": "Mission: Differentiable Mathematics — a ground-metric pilot on real math embeddings"
+  },
+  {
+   "id": "mission:M-differentiable-substrate",
+   "kind": "mission",
+   "name": "Mission: M-differentiable-substrate"
+  },
+  {
+   "id": "mission:M-distributed-frontiermath",
+   "kind": "mission",
+   "name": "Mission: Distributed Proofs & Refutations — FM-001"
+  },
+  {
+   "id": "mission:M-distributed-proofreaders",
+   "kind": "mission",
+   "name": "M-distributed-proofreaders — structure-first recognition + QA over the math corpus"
+  },
+  {
+   "id": "mission:M-efe-bge-followon-actions",
+   "kind": "mission",
+   "name": "M-efe-bge-followon-actions"
+  },
+  {
+   "id": "mission:M-futonzero-grounding",
+   "kind": "mission",
+   "name": "Mission: M-futonzero-grounding"
+  },
+  {
+   "id": "mission:M-hyperreal-dictionary-planning",
+   "kind": "mission",
+   "name": "Mission: Hyperreal Dictionary Planning"
+  },
+  {
+   "id": "mission:M-live-efe-map",
+   "kind": "mission",
+   "name": "M-live-efe-map — agents on the EFE landscape, ants-style"
+  },
+  {
+   "id": "mission:M-metric-harness",
+   "kind": "mission",
+   "name": "M-metric-harness — the next end-to-end run measures PROGRESS, not throughput"
+  },
+  {
+   "id": "mission:M-paper-reverse-morphogenesis",
+   "kind": "mission",
+   "name": "Mission: Paper Reverse Morphogenesis"
+  },
+  {
+   "id": "mission:M-pheromone-field",
+   "kind": "mission",
+   "name": "M-pheromone-field — designed stigmergic signals over the live EFE map (T1 follow-on)"
+  },
+  {
+   "id": "mission:M-prior-mathematics",
+   "kind": "mission",
+   "name": "Mission: Prior Mathematics — a corpus base-rate prior for Stage 5 NER"
+  },
+  {
+   "id": "mission:M-structure-seed-promotion",
+   "kind": "mission",
+   "name": "Mission: Structure-Seed Promotion — From Replay Labels to a Live Pattern Inducer"
+  },
+  {
+   "id": "mission:M-superpod-mark2",
+   "kind": "mission",
+   "name": "Mission: Superpod Mark 2 — All of arXiv"
+  },
+  {
+   "id": "mission:M-superpod-mark3",
+   "kind": "mission",
+   "name": "Mission: Superpod Mark 3 — Pattern-Tagged + Geometrically Annotated arXiv Corpus"
+  },
+  {
+   "id": "mission:M-symbol-grounding-scaling-plan",
+   "kind": "mission",
+   "name": "Symbol grounding: scaling plan — preparation phase + expected value at 5K / 50K / 500K papers"
+  },
+  {
+   "id": "mission:M-symbol-grounding",
+   "kind": "mission",
+   "name": "Mission: Symbol Grounding — Structure Mining Inside `$...$` Math Content"
+  },
+  {
+   "id": "mission:M-another-university",
+   "kind": "mission",
+   "name": "F7 Adjacent-System Note: Another University"
+  },
+  {
+   "id": "mission:M-autonomous-doc-maintenance",
+   "kind": "mission",
+   "name": "Mission: M-autonomous-doc-maintenance"
+  },
+  {
+   "id": "mission:M-buyer-discovery",
+   "kind": "mission",
+   "name": "Mission: M-buyer-discovery"
+  },
+  {
+   "id": "mission:M-cold-chain.cadence-consumption-design",
+   "kind": "mission",
+   "name": "M-cold-chain — cadence + forward-model consumption design"
+  },
+  {
+   "id": "mission:M-cold-chain.kit-outbox-design",
+   "kind": "mission",
+   "name": "M-cold-chain kit-outbox design"
+  },
+  {
+   "id": "mission:M-cold-chain",
+   "kind": "mission",
+   "name": "M-cold-chain — ground the four cold-* stars as one ladder"
+  },
+  {
+   "id": "mission:M-daily-scan-multi-axis-queue",
+   "kind": "mission",
+   "name": "M-daily-scan-multi-axis-queue"
+  },
+  {
+   "id": "mission:M-demonstration-foundry.F1-removal-spec",
+   "kind": "mission",
+   "name": "F1 removal spec — what a native XTDB text index must provide for us to delete our sidecar"
+  },
+  {
+   "id": "mission:M-demonstration-foundry",
+   "kind": "mission",
+   "name": "M-demonstration-foundry — the new-series daily scan hunts fixable issues"
+  },
+  {
+   "id": "mission:M-descriptive-essay-of-the-stack",
+   "kind": "mission",
+   "name": "Mission: M-descriptive-essay-of-the-stack"
+  },
+  {
+   "id": "mission:M-futon-forward-model.heldout-seeds",
+   "kind": "mission",
+   "name": "Held-out seed set — the rediscovery test (SEALED against strategic inputs)"
+  },
+  {
+   "id": "mission:M-futon-forward-model",
+   "kind": "mission",
+   "name": "Mission: M-futon-forward-model"
+  },
+  {
+   "id": "mission:M-futon-forward-model.sequencing-v1",
+   "kind": "mission",
+   "name": "M-futon-forward-model — conjectural build-out sequencing v1"
+  },
+  {
+   "id": "mission:M-interim-director-long-tail",
+   "kind": "mission",
+   "name": "M-interim-director-long-tail"
+  },
+  {
+   "id": "mission:M-interim-director-proxy-metric-inventory",
+   "kind": "mission",
+   "name": "M-interim-director — Proxy-metric inventory & value-generating arms scaffold"
+  },
+  {
+   "id": "mission:M-interim-director",
+   "kind": "mission",
+   "name": "Mission: M-interim-director"
+  },
+  {
+   "id": "mission:M-peradam-grounding",
+   "kind": "mission",
+   "name": "Mission: M-peradam-grounding"
+  },
+  {
+   "id": "mission:M-pudding-peradams",
+   "kind": "mission",
+   "name": "Mission: M-pudding-peradams"
+  },
+  {
+   "id": "mission:M-self-documenting-stack",
+   "kind": "mission",
+   "name": "Mission: M-self-documenting-stack"
+  },
+  {
+   "id": "mission:M-signal-roll-up",
+   "kind": "mission",
+   "name": "M-signal-roll-up — cheap CRM as supply-demand correlation surface"
+  },
+  {
+   "id": "mission:M-stack-essay-code-alignment",
+   "kind": "mission",
+   "name": "Mission: M-stack-essay-code-alignment"
+  },
+  {
+   "id": "mission:M-stack-morphogenetic-rewrite",
+   "kind": "mission",
+   "name": "Mission: M-stack-morphogenetic-rewrite"
+  },
+  {
+   "id": "mission:M-war-machine-aif-completion",
+   "kind": "mission",
+   "name": "Mission: M-war-machine-aif-completion"
+  },
+  {
+   "id": "mission:M-war-machine-aif-last-mile",
+   "kind": "mission",
+   "name": "Mission: M-war-machine-aif-last-mile"
+  },
+  {
+   "id": "mission:M-war-machine-frontend-upgrade1",
+   "kind": "mission",
+   "name": "Mission: M-war-machine-frontend-upgrade1"
+  },
+  {
+   "id": "mission:M-NA2026-outreach-debrief",
+   "kind": "mission",
+   "name": "Mission: NA2026 outreach debrief"
+  },
+  {
+   "id": "mission:M-becoming-nomad",
+   "kind": "mission",
+   "name": "Mission: M-becoming-nomad"
+  },
+  {
+   "id": "mission:M-daily-scan",
+   "kind": "mission",
+   "name": "Mission: Daily GitHub Scan Brief"
+  },
+  {
+   "id": "mission:M-f7-lead-report",
+   "kind": "mission",
+   "name": "M-f7-lead-report"
+  },
+  {
+   "id": "mission:M-value-creation-loop",
+   "kind": "mission",
+   "name": "M-value-creation-loop — the prospective pattern cascade as build strategy"
+  },
+  {
+   "id": "mission:M-lean-parallel-ports",
+   "kind": "mission",
+   "name": "Mission: Lean runtime ports to SBCL and Clojure, in parallel, for speed and memory"
+  },
+  {
+   "id": "mission:M-metaca-eoc",
+   "kind": "mission",
+   "name": "M-metaca-eoc — Edge-of-chaos measurement program for the MetaCA operator family"
+  },
+  {
+   "id": "mission:M-reproduce-eoc-figures",
+   "kind": "mission",
+   "name": "M-reproduce-eoc-figures — make mmca-clj regenerate the 3 new EoC paper figures"
+  }
+ ],
+ "statement-limits": {
+  "serves": 1,
+  "also-serves": 2,
+  "about": 2,
+  "lacks": 2,
+  "wants": 1
+ }
+}
