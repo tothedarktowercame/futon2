@@ -69,3 +69,14 @@ for M-typed-memories (substrate-2, PSR/PUR/PAR and the War Machine by two each).
 ## Not yet done
 
 The game round; the other seven missions; the reread by fresh seats.
+
+## Correction (same day): no statement was dropped
+
+I ran the checker when the first reader's bell arrived, while the other two jobs
+were still running. zai-21 corrected three cite ranges after that and before
+finishing (its file's time is 20:25:14, eighteen seconds after my run). On the
+final files all 71 statements are kept and none is dropped; the agreement
+figures above are unchanged. Final reader files (sha256, first 16):
+zai-1 `da60355740d42f9e`, zai-21 `db072b2257641b12`, zai-22 `fc29c769a455f4f3`.
+For later runs: check only after every job has closed, and record the hashes
+checked.
