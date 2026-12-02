@@ -133,7 +133,8 @@
         record-wants (into #{} (comp (filter #(= :open (:stated %))) (map :line)) (:wants record))
         sealed-wants (into #{} (keep (comp row-number :object))
                            (sealed-statements sealed-graph "wants"))
-        serves-agrees? (= record-serves sealed-serves)
+        ;; an absent serves on both sides is not agreement
+        serves-agrees? (and (some? record-serves) (= record-serves sealed-serves))
         wants-agrees? (= record-wants sealed-wants)]
     {:agrees? (and serves-agrees? wants-agrees?)
      :serves {:record record-serves :sealed sealed-serves :agrees? serves-agrees?}

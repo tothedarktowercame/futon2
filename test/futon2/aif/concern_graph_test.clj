@@ -98,3 +98,10 @@
     (is (false? (:agrees? agreement)))
     (is (false? (get-in agreement [:serves :agrees?])))
     (is (true? (get-in agreement [:wants :agrees?])))))
+
+(deftest an-absent-serves-never-agrees
+  (let [record (concern-record/build
+                {:target mission-id
+                 :checkbox-rows (mhw/checkbox-rows mission-id mission-text)})]
+    (is (false? (:agrees? (concern-graph/agrees-with-seal? record {:statements []}))))
+    (is (false? (:agrees? (concern-graph/agrees-with-seal? record seal))))))
