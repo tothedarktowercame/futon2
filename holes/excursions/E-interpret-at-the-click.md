@@ -199,3 +199,48 @@ M-typed-memories contains (its wants against the six sealed ones), and whether
 the focus receipt names this mission. Note the first line above: on Joe's
 account the concern is where preferences come from, and the focus receipt is
 barred from supplying them.
+
+### Stop 1: the machine against the sealed concern (measured 2026-12-02, no click)
+
+Run in separate processes; nothing selected, nothing written to a store.
+
+**Wants.** `selected-mission-contract/source-contract` on the mission file
+(sha256 `13398bac…`, the sealed version) gives three wants: `:hole/h4c0da9d5dca9`
+(P1b), `:hole/h502c4971a438` (P3), `:hole/hc32323ac62d1` (P4). These are the
+three open criteria; the three ticked ones are not wants. Each has one check:
+class C4, "a line of the file at HEAD starts with `- [x] P…`". So the
+machine's observation that a want is met is that its box has been ticked.
+
+**Machine focus.** `focus-receipt/discover` at 2026-12-02T16:00Z gives
+`{:focus nil :status :unknown :reason :discovery-window-unavailable}`. Its
+input (`resources/wm/focus/commit-facets-v1.json`) has two windows, both in
+2026-09-20..22. It credits task areas by the paths of commits; it does not read
+the operator's turns.
+
+**猴's focus** (`futon3c.circus.operator-focus`, six-hour window over operator
+turns, read-only):
+- at 2026-12-02T02:03:02Z (the Giraffe run): `M-formal-patterns-redux` (5
+  turns, seat codex-13) and `M-typed-memories` (2 turns, seat claude-27, most
+  recent 01:59:33Z); associated `M-shared-memory-control-build-test`. 234
+  operator turns in the window, of which 214 were pending (reply not landed), 1
+  headered, 6 by mission tag.
+- at 2026-12-02T16:33Z: focus empty; 23 turns, 0 headered, 3 pending, 20 with
+  no mission.
+
+Giraffe's `priority.edn` takes its focus band from 猴 (`:focus/version
+{:schema [:hou/focus 1]}`), not from the machine's focus receipt.
+
+**Where M-typed-memories' place came from.** The two claude-27 turns before
+01:59Z are from the R1 sitting, in which "M-typed-memories: this hole is open"
+was my example of a fact token (taken from a record zai-3 had quoted) and Joe
+answered it. I have not opened the two turn records to confirm which turns they
+are. If so, the mission is first on the priority list because it was named as
+an example in a conversation about something else.
+
+**Differences from the sealed concern.**
+1. No concern statement in any machine record.
+2. Wants: the machine has the three open criteria; the seal has six with their
+   states. Agreement on wording for the three it has.
+3. Rests-on: the machine's own focus is unknown (inputs frozen in September);
+   the focus that put this mission first is 猴's, which the machine does not read.
+4. The check for a want is a ticked box.
