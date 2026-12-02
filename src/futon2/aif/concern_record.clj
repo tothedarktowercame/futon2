@@ -65,32 +65,32 @@
      :status :absent :reason :no-giraffe-entry}))
 
 (defn- label
-  "The checklist item's leading label token (\"P0\", \"P1b\"), or the row's
-   content-addressed id when the line carries no label. The sealed concern
-   record identifies wants by label; checkbox-rows identifies them by hash.
-   Both are stable for the same line."
+  "The first word after the checkbox, kept only as a reading aid (\"P0\",
+   \"P1b\" in a mission that numbers its criteria). It is NOT an identifier:
+   in most missions it is an ordinary word and several rows share it."
   [row]
-  (if-let [[_ tok] (re-find #"^[-*]\s+\[[xX\s]\]\s+(\S+)" (str (:text row)))]
-    tok
-    (str (:id row))))
+  (second (re-find #"^[-*]\s+\[[xX\s]\]\s+(\S+)" (str (:text row)))))
 
 (defn- want-row
-  "One checklist row in the concern record's want shape. The id is the
-   label the mission itself uses; criterion and stated-evidence split the
-   remainder of the line at its trailing \"(evidence: …)\" clause, when
-   there is one. Only an :open row carries a :token -- a ticked row is a
-   stated observation of completion and must never become a want token.
-   The locator comes from the source contract, not from this pure join."
+  "One checklist row in the concern record's want shape. :id is the row's
+   content-addressed id from checkbox-rows, so two rows never share one;
+   :label is the line's first word (see `label`). :criterion is the line
+   after its checkbox marker, without a trailing \"(evidence: …)\" clause,
+   which goes to :stated-evidence. Only an :open row carries a :token -- a
+   ticked row is a stated observation of completion and must never become a
+   want token. The locator comes from the source contract, not from this
+   pure join."
   [row]
-  (let [text (str/trim (:text row))
-        evidence (re-find #"\(evidence:.*\)\s*$" text)
-        criterion (str/trim (str/replace text #"\(evidence:.*\)\s*$" ""))
-        criterion (if (seq criterion) criterion nil)]
-    (cond-> {:id (label row)
+  (let [body (str/trim (str/replace (str (:text row)) #"^[-*]\s+\[[xX\s]\]\s+" ""))
+        evidence (re-find #"\(evidence:.*\)\s*$" body)
+        criterion (str/trim (str/replace body #"\(evidence:.*\)\s*$" ""))
+        lbl (label row)]
+    (cond-> {:id (str (:id row))
              :line (:line row)
              :stated (:stated row)
              :line-sha256 (:line-sha256 row)}
-      criterion (assoc :criterion criterion)
+      lbl (assoc :label lbl)
+      (seq criterion) (assoc :criterion criterion)
       evidence (assoc :stated-evidence evidence)
       (= :open (:stated row)) (assoc :token (mhw/want-token row)))))
 

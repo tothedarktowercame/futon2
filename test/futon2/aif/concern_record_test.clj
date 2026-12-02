@@ -1,6 +1,7 @@
 (ns futon2.aif.concern-record-test
   "Stop 1 of E-interpret-at-the-click, producer 3: the join, record-only."
   (:require [clojure.edn :as edn]
+            [clojure.string :as str]
             [clojure.test :refer [deftest is]]
             [clojure.walk :as walk]
             [futon2.aif.area-focus :as area-focus]
@@ -60,17 +61,35 @@
   (is (= mission-sha256 (sha256 (slurp mission-fixture)))))
 
 (deftest wants-equal-the-seal
+  ;; The seal names wants by the mission's own labels (P0…P4) and gives the
+  ;; criterion without the label. The machine's :id is content-addressed (a
+  ;; label is not an identifier in general), so the seal's :id is compared
+  ;; with the machine's :label, and the seal's :criterion with the machine's
+  ;; :criterion less that label.
   (let [built (concern-record/build (parts))
-        keys [:id :line :stated :line-sha256]]
+        keys [:line :stated :line-sha256]
+        strip (fn [w] (str/replace-first (:criterion w) (str (:label w) " ") ""))]
     (is (vector? (:wants built)))
     (is (= (mapv #(select-keys % keys) (:wants sealed-concern))
            (mapv #(select-keys % keys) (:wants built)))
-        "ids, lines, states and line hashes equal the sealed wants")
-    (is (= ["P0" "P1" "P1b" "P2" "P3" "P4"] (mapv :id (:wants built))))
+        "lines, states and line hashes equal the sealed wants")
+    (is (= (mapv :id (:wants sealed-concern)) (mapv :label (:wants built))))
+    (is (= (mapv :criterion (:wants sealed-concern)) (mapv strip (:wants built)))
+        "the seal's must-agree wording")
+    (is (= 6 (count (distinct (map :id (:wants built))))))
     (is (every? #(contains? % :token) (filter #(= :open (:stated %)) (:wants built)))
         "only the open rows carry a want token")
     (is (not-any? #(contains? % :token) (filter #(= :ticked (:stated %)) (:wants built)))
         "a ticked row is never a want token")))
+
+(deftest rows-that-start-with-the-same-word-keep-distinct-ids
+  ;; Review addition (claude-27): the bad case for using the first word as
+  ;; an identifier. Most missions do not number their criteria.
+  (let [rows (mhw/checkbox-rows "M-x" "- [ ] Add the reader\n- [ ] Add the writer\n")
+        wants (:wants (concern-record/build (assoc (parts) :checkbox-rows rows)))]
+    (is (= ["Add" "Add"] (mapv :label wants)))
+    (is (= 2 (count (distinct (map :id wants)))))
+    (is (= ["Add the reader" "Add the writer"] (mapv :criterion wants)))))
 
 (deftest the-thin-vote-reads-as-thin
   (let [vote (first (:rests-on (concern-record/build (parts))))]
