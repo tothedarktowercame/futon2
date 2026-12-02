@@ -199,3 +199,52 @@ By statement type after the merge: lacks 0.81 (same thing named by all three
 on five of seven missions), serves 0.62, wants 0.52, about 0.35. The mint
 round removes the naming difference in "lacks"; what remains is mostly which
 existing things a mission is "about", and which benefit it serves.
+
+## Serves round and cross-family reread (2026-12-02, checked after all five jobs closed)
+
+Files under `~/storage/cascade-live/concern-graphs/`: `serves-round/choices.json`
+(8f38721e56df270f), `serves-round/zai-{1,21,22}.json` (c0136b83b4ba22dd,
+9de5788f33508430, 891d6893a2a0c96f), `readers-x/codex-29.json`
+(5c07561bc9f468d1), `readers-x/kimi-12.json` (12b1b6112593398b). Script:
+`serves_round_check.py`.
+
+### Serves round
+
+Each Zai reader revisited the four missions on which reading 2 gave different
+`serves` tokens: keep, move (only with a new quote of its own), or abstain.
+Plain rule on two missions; challenge rule (write the strongest objection to
+your own choice first) on two. All twelve decisions cite a pack token, every
+quote and every objection quote is found on its cited lines, and each of the
+three moves carries a quote not among those offered.
+
+| Mission | Rule | zai-1 | zai-21 | zai-22 | held-out |
+|---|---|---|---|---|---|
+| M-latex-wysiwyg | challenge | none -> K9 | K9 | K9 | B08 |
+| M-composition-aware-reward | challenge | K6 | K10 -> K6 | K10 | K6 |
+| M-shared-memory-control-build-test | plain | K4 | K10 | K10 | K5 |
+| M-signal-roll-up | plain | B08 | G2 | G2 -> K9 | B08 |
+
+Nine keeps, three moves, no abstentions. Challenge: two moves, both to a token
+another reader held; one mission became unanimous, on the other the majority
+changed and now equals the held-out link. Plain: one move, to a token nobody
+held. Two missions per rule, and the missions differ, so the difference
+between rules is a hint only.
+
+### Reread by another model family
+
+codex-29 and kimi-12 read three missions with the reading-2 packet. codex-29
+keyed its graphs `mission:M-…`; with that prefix removed the checker keeps all
+29 statements (15 and 14), none dropped.
+
+| Mission | zai-1 | zai-21 | zai-22 | codex-29 | kimi-12 | held-out |
+|---|---|---|---|---|---|---|
+| M-aif-policy-conditioned-eig | K6 | K6 | K6 | K6 | K6 | K6 |
+| M-signal-roll-up | B08 | G2 | G2 | G2 | B08 | B08 |
+| M-shared-memory-control-build-test | K4 | K10 | K10 | K6 | K7 | K5 |
+
+Mean pairwise agreement on these three missions, existing tokens only: within
+the Zai readers 0.38; Zai reader with other-family reader 0.38; codex-29 with
+kimi-12 0.16. The mission that was unanimous stays unanimous across families;
+the one that split two ways splits the same two ways; the memory mission has
+five readers, four answers, and none equals the held-out link. All five name
+the War Machine as a thing the memory mission changes.
