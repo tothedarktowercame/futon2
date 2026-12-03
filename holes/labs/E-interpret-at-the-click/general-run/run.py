@@ -24,6 +24,13 @@ def answers_prompt(reply, prompt_path):
     norm = lambda t: " ".join(t.split())
     text = norm(re.sub(r"(?m)^\d+: ?", "", open(prompt_path).read()))  # the prompt numbers the mission's lines
     return sum(norm(q) in text for q in quotes) * 2 >= len(quotes)
+def has_tests(text):
+    try:
+        v = json.loads(text[text.index("{"):text.rindex("}") + 1])
+        return isinstance(v, dict) and isinstance(v.get("tests"), list)
+    except ValueError:
+        return False
+
 def chunk_paths(target, n):
     """Numbered prompts in numeric order; empty means the legacy single prompt."""
     paths = glob.glob(f"{WORK}/{target}/prompt{n}-*.md")
@@ -83,8 +90,15 @@ def send(target, n, k=None):
     try:
         for attempt in range(RETRIES + 1):
             if attempt: time.sleep(90 * attempt)
+            body = open(prompt).read()
+            answer = f"{d}/answer{n}{suffix}.json"
+            if n == 3:
+                # Work-mode seats have answered by belling the owner and leaving a prose
+                # summary as the job result, so the answer is asked for as a file.
+                body += (f"\n\nDELIVERY: write the JSON object, and nothing else, to the file {answer} . "
+                         "Do not bell or whistle anyone with it. Your reply to this job can be one line saying the file is written.\n")
             out = subprocess.run(["python3", "scripts/agency_send.py", "--from", SENDER, "--to", seat, "--kind", "bell", "--mode", MODE],
-                                 stdin=open(prompt), capture_output=True, text=True, cwd=os.path.expanduser("~/code/futon3c"))
+                                 input=body, capture_output=True, text=True, cwd=os.path.expanduser("~/code/futon3c"))
             line = [l for l in out.stdout.splitlines() if '"job-id"' in l]
             if not line:
                 json.dump({"seat": seat, "error": (out.stdout + out.stderr)[-400:]}, open(f"{d}/fail{n}{suffix}.json", "w")); return target, "send-failed"
@@ -99,6 +113,11 @@ def send(target, n, k=None):
                         if n == 1 and not answers_prompt(j["result"], prompt):
                             # A seat can answer an earlier prompt left in its session by a failed job.
                             open(f"{d}/raw{n}{suffix}-mismatch-{attempt}.txt", "w").write(j["result"]); last = "reply-for-another-prompt"; break
+                        if n == 3:
+                            text = open(answer).read() if os.path.exists(answer) else j["result"]
+                            if not has_tests(text):
+                                open(f"{d}/raw{n}{suffix}-noparse-{attempt}.txt", "w").write(j["result"]); last = "no-parseable-answer"; break
+                            open(raw, "w").write(text); return target, "done"
                         open(raw, "w").write(j["result"]); return target, "done"
                     last = "job-" + str(j.get("state")); break
             else:
