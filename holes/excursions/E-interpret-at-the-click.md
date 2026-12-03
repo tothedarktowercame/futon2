@@ -668,3 +668,17 @@ lookup by name still answers, with a different entity: a section of
 `E-kimi-task-167` whose name is the pattern id, type `scope/loose-section`. I
 first read that as the pattern surviving and called `retract-pattern-id!` on
 both by hand; it was not needed, and the section entities are untouched.)
+
+### History that bears on the fix (2026-12-03)
+
+`~/storage/cascade-live/wm-conformance/history-interpreted-route-2026-12-03.md`.
+The machine did once score patterns as transitions over target facts (the
+"interpreted route"). Joe had it retired after the 2026-09-30 incident because
+interpretation had become a precondition of selection and the menu shrank to
+one policy: "Go ahead and interpret a pattern, after you select it. Don't gate
+selection on there already being an interpretation" (Lean `Requirements.Q5`).
+Any fix to "which patterns" and "what is scored" has to keep that: G defined
+for every cascade of complete library patterns before any target-specific
+fit. Joe (2026-12-03) on target selection: the special-purpose code should be
+gone, the task-selection regime still runs as a pattern cascade; the code
+agrees in outline, with the residue listed in the note above.
