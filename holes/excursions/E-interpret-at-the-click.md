@@ -1228,3 +1228,31 @@ Rulings and findings, 2026-12-03 22:25Z:
   when the only free seat was the first reader's; it now waits. Running on the 20 pilot
   missions in `/tmp/c27/general/pilot2`, first statements reading reused, drafts kept out
   of the proposal pool.
+
+### D2 trial: a class per recruit, scored under character preferences (2026-12-03)
+
+Joe: "OK to the trial". Script `general-run/class_trial.clj` (`WORK=<run dir> bb
+class_trial.clj`), over saved records only; it changes no scorer. On the 20 pilot
+missions, 107 cascades, 443 nodes:
+
+- Class of a recruit (my rule, for the trial): relation "bears against the plan" is
+  stop-the-line; otherwise a regularity recruited for two or more rows of the mission,
+  or in two or more missions, is related; otherwise focused. Result: 234 focused, 152
+  related, 57 stop-the-line. (Recruits judged weak: 7 of 443, so "unrelated" was not
+  used.)
+- A cascade's predicted class mix is the share of its recruits in each class; its want
+  term is -log(sum of share x preference), the `WantFreeEnergy.chance` form. The mix is
+  a share, so this is normalised by cascade size by construction.
+- Preferences (illustrative numbers, mine): constant 55/35/5/5; Merlin 70/20/5/5; Thor
+  35/55/5/5; Thyra 40/20/5/35 (focused/related/unrelated/stop-the-line).
+- 33 distinct class mixes; 29 cascades are all focused.
+- Within a mission (369 cascade pairs), pairs ordered differently from the constant
+  preference: Merlin 28, Thyra 62, Thor 160. So the choice of character changes which
+  cascade of a mission is preferred, most for Thor.
+- Size: of 247 within-mission pairs of different size, the larger cascade has the
+  better want term in 73 under the constant, 65 Merlin, 50 Thyra, 148 Thor. Against
+  100% for the present score. Thor's 60% is because repetition was read as "related"
+  and larger cascades repeat more.
+- Limits: the class rule and the preference numbers are invented for the trial; novelty
+  and test history are left out; Questor is not represented (his want reads as a
+  horizon, not a class).
