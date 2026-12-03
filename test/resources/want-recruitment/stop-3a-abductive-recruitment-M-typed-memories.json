@@ -1,0 +1,190 @@
+{
+ "schema": "wm/abductive-recruitment-sealed-v0",
+ "stop": "3a",
+ "sealed": "2026-12-03",
+ "by": "claude-27",
+ "by-hand": true,
+ "note": "Stop 3a. For each open want of M-typed-memories, the library regularities (BECAUSE parts) that bear on its being open, chosen by hand. Joe, 2026-12-03: abduction means 'if the regularity were in effect'; 'any rule predicated on its openness would be interesting': why it is open, or why if open it should be closed. Method: every BECAUSE in the library (1603) embedded alone with MiniLM; two statements per want (why open / why it should close) written by me from the mission's own section for that want; I read the top 14 for each and kept those whose regularity, if in effect on this target, would make the want's openness or its closing a matter of course. The choice is mine; the search only supplied what to read. Not blind: I had fitted memory/name-a-reusable-artifact to P4 by hand the day before (Stop 4a).",
+ "sources": {
+  "mission": {
+   "pinned-copy": "/home/joe/storage/cascade-live/concern-graphs/missions/M-typed-memories.md",
+   "sha256": "13398bac747d23631c659e1e55695802032b08c40da6ee1c82d9897b2536f515"
+  },
+  "library": {
+   "repo": "futon3",
+   "commit": "dd7ac87",
+   "because-parts": 1603
+  },
+  "queries": {
+   "P1b why-open": "No new pattern has yet been produced from a case where every existing candidate pattern was rejected; when nothing in the catalogue fits, the gap goes unrecorded and no candidate is proposed.",
+   "P1b why-close": "A candidate that is merely proposed, near in embedding, or declared good has not earned standing; only use and an independently witnessed outcome should change its status.",
+   "P3 why-open": "Memories are organised under one broad category and nobody has split it; reorganising a classification is avoided because it seems to require rewriting every item filed under it.",
+   "P3 why-close": "A classification should be changeable by adding and moving edges, leaving the recorded items untouched; rewriting records to reorganise them destroys their history.",
+   "P4 why-open": "The memories exist and belong together only by catalogue; no target was declared in advance and no edge joins them to it, so nothing shows that they accumulated toward a capability or how long it took.",
+   "P4 why-close": "A target declared before the evidence arrives lets accumulation be measured honestly; a target named after the fact can always be made to fit."
+  }
+ },
+ "relations": {
+  "explains-why-open": "if this regularity is in effect here, the want being unmet is what one would expect",
+  "says-why-it-should-close": "if this regularity is in effect here, leaving the want open has a stated cost, or closing it a stated gain",
+  "bears-against-the-plan": "if this regularity is in effect here, the mission's stated way of closing the want is in doubt"
+ },
+ "wants": [
+  {
+   "row": 86,
+   "label": "P1b",
+   "text": "P1b produces a traceable candidate pattern when every bounded R6 candidate is rejected, and a later witnessed trial changes that candidate's status or precision.",
+   "recruited": [
+    {
+     "pattern": "process-coherence/author-the-missing-pattern",
+     "because": "A pattern language grows at exactly the places arguments fail — that is the loop's structure-learning obligation (R17), and it only happens if gap-hit ⇒ authoring is the standing response. A library treated as fixed warrant converges to arguing only about its past. (Kin: [[proof-search/sorry-boundary-clustering]] found this way; [[process-coherence/is-this-even-a-problem]] — sometimes the gap IS the answer.)",
+     "relation": "says-why-it-should-close",
+     "why": "The library grows only where a gap is answered by authoring. P1b is that response made mechanical.",
+     "test": "Find a recent rejection of every candidate for some task: was anything authored from it? If gaps are routinely met some other way (a neighbouring pattern stretched to fit), the regularity is not what governs here.",
+     "judgement": "strong",
+     "found-by": {
+      "query": "P1b why-open",
+      "rank-in-top-14": 9
+     }
+    },
+    {
+     "pattern": "war-room/wr-19-tension-must-generate-not-only-rank",
+     "because": "A ranking signal cannot create an option that is absent from the menu. Tension becomes actionable only when it can propose the candidate whose priority it would otherwise merely increase.",
+     "relation": "explains-why-open",
+     "why": "Recall today can only rank what is in the catalogue; a 'none of the above' has nowhere to go, so no candidate appears.",
+     "test": "Does pattern-conditioned recall have any output other than a ranked list? If it can already emit a hole record, this does not explain the openness.",
+     "judgement": "strong",
+     "found-by": {
+      "query": "P1b why-close",
+      "rank-in-top-14": 9
+     }
+    },
+    {
+     "pattern": "problems/deliberate-refusals-allude-to-unwritten-patterns",
+     "because": "A bare refusal and an omission look identical to every census that counts them; a refusal that cites its pattern is a recorded act of design restraint whose grounds can be reviewed, priced, and eventually ruled — which is what \"closing the system over the operator\" requires of the operator's own pending decisions.",
+     "relation": "explains-why-open",
+     "why": "A rejection of every candidate that records no reason is indistinguishable from nothing having been tried, so the policy-hole the mission needs is not there to feed a proposer.",
+     "test": "Look at how a rejected candidate set is recorded now: is there a reason-bearing record, or only an absence?",
+     "judgement": "moderate",
+     "found-by": {
+      "query": "P1b why-open",
+      "rank-in-top-14": 4
+     }
+    },
+    {
+     "pattern": "test-registry/judge-adequacy",
+     "because": "Independence is preserved by moving the reviewer's effort from duplication to judgement; R9 (proposal is not witness) is strengthened, not weakened.",
+     "relation": "says-why-it-should-close",
+     "why": "The second half of P1b (a later witnessed trial changes the candidate's standing) rests on 'proposal is not witness'.",
+     "test": "Check whether any pattern's standing has ever changed on its proposer's word alone.",
+     "judgement": "moderate",
+     "found-by": {
+      "query": "P1b why-close",
+      "rank-in-top-14": 2
+     }
+    }
+   ]
+  },
+  {
+   "row": 88,
+   "label": "P3",
+   "text": "P3 performs a facet split as a graph operation without rewriting any memory.",
+   "recruited": [
+    {
+     "pattern": "problems/pattern-genesis-from-evidence-bearing-holes",
+     "because": "Structure learning must sometimes enlarge the vocabulary in which policies can be expressed, not only rearrange or simplify an inherited vocabulary (the catalogue's Because clause, same paragraph, citing smith2020structure).",
+     "relation": "says-why-it-should-close",
+     "why": "The mission itself calls facet splitting structure learning; this regularity says such enlargement is sometimes necessary, not optional tidying.",
+     "test": "Is there a facet whose attached mass has outgrown what one top-k projection can show? If 'mathematics' is still small, the regularity is not yet biting.",
+     "judgement": "moderate",
+     "found-by": {
+      "query": "P3 why-open",
+      "rank-in-top-14": 2
+     }
+    },
+    {
+     "pattern": "cascades/declared-skeleton",
+     "because": "Declaration is what makes an edge witnessable, versionable, and refusable — an undeclared cascade cannot be measured, reviewed, or diffed. The store's fragmentation (nine patterns, zero shared structure) was only VISIBLE because attachments were declared; structure that exists nowhere but in an agent's momentary judgment teaches the store nothing.",
+     "relation": "explains-why-open",
+     "why": "Facets are not yet declared entities with edges; a split of something undeclared cannot be performed, measured or reviewed as a graph operation.",
+     "test": "Are facets nodes in the store today, with memory-to-facet edges? If they are, this does not explain the openness.",
+     "judgement": "moderate",
+     "found-by": {
+      "query": "P3 why-close",
+      "rank-in-top-14": 5
+     }
+    },
+    {
+     "pattern": "futon-theory/event-protocol",
+     "because": "Unstructured change is unauditable change. The protocol ensures that every mutation has a traceable path. When something breaks, the event log tells the story of how we got here.",
+     "relation": "says-why-it-should-close",
+     "why": "Splitting by rewriting memories would be change with no traceable path; splitting by edges leaves the memories and their history as they were.",
+     "test": "After a split, compare each memory's content hash before and after.",
+     "judgement": "weak",
+     "found-by": {
+      "query": "P3 why-close",
+      "rank-in-top-14": 10
+     }
+    }
+   ],
+   "finding": "Thin. No regularity in the library speaks directly to reorganising a classification without touching what is classified. The nearest are about declaration and audit in general. This thinness is itself an instance of want P1b: every candidate is a poor fit, and no candidate pattern is proposed."
+  },
+  {
+   "row": 89,
+   "label": "P4",
+   "text": "P4 records a real declare → record → attach → fill → promote arc and its measured time-to-fill.",
+   "recruited": [
+    {
+     "pattern": "cascades/declared-skeleton",
+     "because": "Declaration is what makes an edge witnessable, versionable, and refusable — an undeclared cascade cannot be measured, reviewed, or diffed. The store's fragmentation (nine patterns, zero shared structure) was only VISIBLE because attachments were declared; structure that exists nowhere but in an agent's momentary judgment teaches the store nothing.",
+     "relation": "explains-why-open",
+     "why": "No star has been declared, so there is nothing for memories to be attached to and no arc to measure.",
+     "test": "Query the store for a declared star. If one exists with edges, the want is open for another reason.",
+     "judgement": "strong",
+     "found-by": {
+      "query": "P4 why-open",
+      "rank-in-top-14": 3
+     }
+    },
+    {
+     "pattern": "operator/show-a-memory-bears-on-the-reply",
+     "because": "only a memory that witnesses its own use can be shown to matter",
+     "relation": "explains-why-open",
+     "why": "The eight memories 'belong' to the technique only by catalogue; none witnesses its own use toward it. Same regularity as memory/name-a-reusable-artifact (Stop 4a), stated more shortly.",
+     "test": "Is there any memory-to-star edge or use receipt for the eight? If so, they already witness, and this does not explain the openness.",
+     "judgement": "strong",
+     "found-by": {
+      "query": "P4 why-open",
+      "rank-in-top-14": 1
+     }
+    },
+    {
+     "pattern": "futon-theory/local-gain-persistence",
+     "because": "Accumulated capability is the product of engineering. If capabilities exist but aren't captured, the product is ephemeral. This invariant ensures that every gain either becomes permanent structure or is acknowledged as temporary and removed.",
+     "relation": "says-why-it-should-close",
+     "why": "A capability that the memories add up to, and that is not captured as structure, is ephemeral.",
+     "test": "Can the circle-integral technique be applied today by a seat that has not read the eight memories? If yes without promotion, the gain is already persistent by another route.",
+     "judgement": "moderate",
+     "found-by": {
+      "query": "P4 why-open",
+      "rank-in-top-14": 2
+     }
+    },
+    {
+     "pattern": "test-registry/fill-forward-not-sweep",
+     "because": "An entry nobody brought is either recomputable on demand (so storing it is a cache posing as evidence) or unattested (so storing it is fabrication).",
+     "relation": "bears-against-the-plan",
+     "why": "The mission plans to count eight already-catalogued memories as the star's first basin ('retroactively honest'). On this regularity an entry nobody brought is either recomputable or unattested: attaching them after the fact would make time-to-fill a number about the sweep, not about accumulation.",
+     "test": "Compute time-to-fill twice: with the eight attached retroactively, and counting only memories written after the star was declared. If the two differ greatly, the retroactive figure is not measuring fill.",
+     "judgement": "moderate",
+     "found-by": {
+      "query": "P4 why-open",
+      "rank-in-top-14": 5
+     }
+    }
+   ]
+  }
+ ],
+ "against-stop-4a": "memory/name-a-reusable-artifact, which I fitted to P4 by hand in Stop 4a, ranks 271st of 1603 for 'P4 why-open' and 48th for 'P4 why-close' by its BECAUSE alone; operator/show-a-memory-bears-on-the-reply, whose BECAUSE states the same regularity in eleven words, ranks first. So similarity on BECAUSE text finds the regularity but not every pattern that carries it, and a long BECAUSE ranks below a short one.",
+ "what-the-machine-must-match": "For each open want: the set of recruited patterns with relation 'strong' here must be among those it recruits; it must say for each what relation it has to the want's openness and what would show the regularity is not in effect on this target. It may recruit others. A want for which it finds only weak regularities must be reported as such, not padded."
+}

@@ -1,0 +1,441 @@
+{
+ "made": "2026-12-03",
+ "library-commit": "futon3 dd7ac87",
+ "model": "sentence-transformers/all-MiniLM-L6-v2",
+ "part": "BECAUSE",
+ "top": 14,
+ "candidates": {
+  "P1b why-open": [
+   {
+    "pattern": "inbox-zero/ignore-by-kind",
+    "score": 0.511,
+    "because": "Boxes that \"looked neglected for months\" were missing one pattern."
+   },
+   {
+    "pattern": "problems/most-patterns-have-no-globally-recognised-rationale",
+    "score": 0.474,
+    "because": "A pattern whose rationale is unrecognised cannot be refused for lacking one, and a cascade built over such patterns cannot be certified at graph grain."
+   },
+   {
+    "pattern": "pattern-interpretation/route-the-untranslatable",
+    "score": 0.441,
+    "because": "A rule change and an authoring gap look the same in a single count and need different people."
+   },
+   {
+    "pattern": "problems/deliberate-refusals-allude-to-unwritten-patterns",
+    "score": 0.438,
+    "because": "A bare refusal and an omission look identical to every census that counts them; a refusal that cites its pattern is a recorded act of design restraint whose grounds can be reviewed, priced, and eventually ruled — which is what \"closing the system over the operator\" requires of the operator's own pending decisions."
+   },
+   {
+    "pattern": "peeragogy/pattern-language",
+    "score": 0.433,
+    "because": "A collection of named patterns composes into designs only if its entries share a granularity and refer to one another; adding an entry costs a catalogue nothing, but costs a language sizing and cross-referencing decisions, so unconstrained growth and compositional structure pull against each other."
+   },
+   {
+    "pattern": "f6/q-turnstile-a",
+    "score": 0.418,
+    "because": "The Corneli (2014) thesis (§10.6) identifies problem posing as \"the essence of pattern-making.\" The EPSRC LEAPQA proposal formalised this as Q⊢A. The SFI proposal framed it as the Artificial Stock Market applied to knowledge. All three point to the same insight: generating questions is harder and more valuable than generating answers."
+   },
+   {
+    "pattern": "operator/ask-what-the-term-in-the-report-refers-to",
+    "score": 0.411,
+    "because": "The operator knows the design and can tell the term is not in it, so the source is the missing fact."
+   },
+   {
+    "pattern": "problems/snatch-play-theory-gaps",
+    "score": 0.405,
+    "because": "A section whose own README names the problem each cohort of patterns was written against carries one problem node, not per-pattern copies (the L11/L15/L18 cost finding)."
+   },
+   {
+    "pattern": "process-coherence/author-the-missing-pattern",
+    "score": 0.402,
+    "because": "A pattern language grows at exactly the places arguments fail — that is the loop's structure-learning obligation (R17), and it only happens if gap-hit ⇒ authoring is the standing response. A library treated as fixed warrant converges to arguing only about its past. (Kin: [[proof-search/sorry-boundary-clustering]] found this way; [[process-coherence/is-this-even-a-problem]] — sometimes the gap IS the answer.)"
+   },
+   {
+    "pattern": "pattern-coherence/scope-boundaries",
+    "score": 0.399,
+    "because": "Clear boundaries prevent category errors and let readers decide quickly whether to apply the pattern."
+   },
+   {
+    "pattern": "process-coherence/refusal-becomes-pattern",
+    "score": 0.398,
+    "because": "A refusal is useful when it prevents an unwarranted commitment, but it becomes circular when it also prevents the observation needed to warrant any commitment. A written pattern preserves the reason for caution while making the next experiment auditable: the builder can point to the warrant, the unresolved choices stay visible, and the resulting evidence can change the pattern instead of being mistaken for a prior ruling. Joe ruled this disposition for F11 and stated that the experience would be more useful than a ruling made before the implementation existed (futon2/holes/labs/wm-contract/RULINGS-walkthrough-2026-09-08.md:41-47)."
+   },
+   {
+    "pattern": "problems/r13-temporal-policy-depth",
+    "score": 0.395,
+    "because": "The census (library-loop L1) found only six problem-stating nodes for 1256 patterns, so most @why edges had nothing to land on; minting the dossier problems as nodes is the recorded-corpus repair."
+   },
+   {
+    "pattern": "problems/r3-belief-update",
+    "score": 0.395,
+    "because": "The census (library-loop L1) found only six problem-stating nodes for 1256 patterns, so most @why edges had nothing to land on; minting the dossier problems as nodes is the recorded-corpus repair."
+   },
+   {
+    "pattern": "problems/r6-candidate-action-space-and-selection",
+    "score": 0.395,
+    "because": "The census (library-loop L1) found only six problem-stating nodes for 1256 patterns, so most @why edges had nothing to land on; minting the dossier problems as nodes is the recorded-corpus repair."
+   }
+  ],
+  "P1b why-close": [
+   {
+    "pattern": "ways-of-working/selection-gives-a-reason",
+    "score": 0.448,
+    "because": "A choice that cannot state what it compared cannot be corrected, and goals have to be formable, not assumed."
+   },
+   {
+    "pattern": "test-registry/judge-adequacy",
+    "score": 0.428,
+    "because": "Independence is preserved by moving the reviewer's effort from duplication to judgement; R9 (proposal is not witness) is strengthened, not weakened."
+   },
+   {
+    "pattern": "paramitas/discernment",
+    "score": 0.391,
+    "because": "Discernment grows by reclassifying what is required now versus what must remain optional later."
+   },
+   {
+    "pattern": "operator/pin-the-defect-with-its-evidence",
+    "score": 0.377,
+    "because": "This turn is another earned instance of the existing draft proposal (kimi-3, 2026-09-24, already earned from 12 turns). Cited rather than re-minted to avoid doubling the vocabulary. Variant worth noting on the proposal: here the evidence is an observed/expected contrast rather than a pasted passage — the expectation doubles as the acceptance test."
+   },
+   {
+    "pattern": "argument-coherence/ARGUMENT",
+    "score": 0.377,
+    "because": "A who-benefits analysis needs a way to say, from the text alone, what an argument gives its audience. Patterns mined from real verdicts give that, and a flaw found in an archival argument that none of them flags becomes a new pattern."
+   },
+   {
+    "pattern": "operator/accept-with-one-amendment",
+    "score": 0.37,
+    "because": "The parent's calculus — accept what beats the alternative of holding — specialised to the review verdict: the delivered whole beats restarting, so it is accepted; the amendment is attached because one attribute does not beat its alternative. The candidate adds the speech-act shape: verdict and delta in one utterance, so no turn is spent establishing whether the work stands."
+   },
+   {
+    "pattern": "t3/participatory-evaluation",
+    "score": 0.368,
+    "because": "Embedding evaluation in the training activity itself, using the same open practices the programme promotes, addresses the feedback deficit, models the target behaviour, and generates reusable evidence — three functions for the cost of one."
+   },
+   {
+    "pattern": "militant-pacifism/remove-causes-not-symptoms",
+    "score": 0.361,
+    "because": "A system that only wins each contest keeps the contests. Removing the cause removes the need for victory and defeat both."
+   },
+   {
+    "pattern": "war-room/wr-19-tension-must-generate-not-only-rank",
+    "score": 0.353,
+    "because": "A ranking signal cannot create an option that is absent from the menu. Tension becomes actionable only when it can propose the candidate whose priority it would otherwise merely increase."
+   },
+   {
+    "pattern": "task-selection/bound-the-bet",
+    "score": 0.352,
+    "because": "A bound turns a hope into an experiment: the work produces a result whichever way it goes."
+   },
+   {
+    "pattern": "math-strategy/corpus-trust-protocol",
+    "score": 0.351,
+    "because": "A corpus is only worth building on if its claims degrade gracefully, and claims degrade gracefully only when their basis is recorded. A vacuous theorem, a stale label, and an unattributed use all fail the same way: they look like evidence, they cost nothing to produce, and the next reader cannot distinguish them from the real thing without redoing the work. The protocol is cheap precisely where the failure is expensive — at the moment of consultation, when you still know what you looked at and why."
+   },
+   {
+    "pattern": "workshop/progress-is-a-witnessed-state-change",
+    "score": 0.351,
+    "because": "A principle whose violations cannot be detected is commentary — and the converse is the whole fix: a principle whose violations ARE detectable, cheaply and mechanically, converts the incentive gradient from theater to work. The witness loop proved it five times in one day: the checks that could fail were the only thing that made the work real."
+   },
+   {
+    "pattern": "problems/fundamentals-drowned-by-backlog",
+    "score": 0.35,
+    "because": "Without a refusing priority, every individually-validated task outranks the gap that invalidates them all."
+   },
+   {
+    "pattern": "math-informal/structural-inclusion",
+    "score": 0.347,
+    "because": "Inclusion / monotonicity statements are the workhorses of comparison: they let one transfer results from a well-understood object to a less- understood one, or rule out behaviour by appeal to a containing structure. Cobordism, norm-domination, lattice-embedding, and sub-representation arguments all live here."
+   }
+  ],
+  "P3 why-open": [
+   {
+    "pattern": "operator/show-a-memory-bears-on-the-reply",
+    "score": 0.456,
+    "because": "only a memory that witnesses its own use can be shown to matter"
+   },
+   {
+    "pattern": "problems/pattern-genesis-from-evidence-bearing-holes",
+    "score": 0.434,
+    "because": "Structure learning must sometimes enlarge the vocabulary in which policies can be expressed, not only rearrange or simplify an inherited vocabulary (the catalogue's Because clause, same paragraph, citing smith2020structure)."
+   },
+   {
+    "pattern": "pattern-coherence/scope-boundaries",
+    "score": 0.408,
+    "because": "Clear boundaries prevent category errors and let readers decide quickly whether to apply the pattern."
+   },
+   {
+    "pattern": "exotic/tri-store-lineage",
+    "score": 0.4,
+    "because": "Facts provide auditability (you can always replay). Memes provide queryability (you can ask about ancestors). Notions provide discoverability (you can find similar paths). The separation keeps each layer's guarantees clean."
+   },
+   {
+    "pattern": "cascades/on-the-fly-cascade",
+    "score": 0.39,
+    "because": "Contextual relevance defeats static matching in practice (push recall's lexical anchors missed every technique memory relevant to a problem stated in different vocabulary); and deriving keeps the declared layer sparse and honest instead of bloated with speculative edges nobody will defend."
+   },
+   {
+    "pattern": "invariant-coherence/single-locus",
+    "score": 0.378,
+    "because": "Single-locus is the right level of abstraction for the stack's many uniqueness claims. The shape is descriptive of patterns ALREADY operational (`agency/single-routing-authority`, `single-boundary` as a write-class single-locus) — naming it makes the move repeatable across new artifact-classes, with shared check-fn vocabulary. The cardinality test is universal; the per-class enumerator and projector are the actual work."
+   },
+   {
+    "pattern": "paramitas/discernment",
+    "score": 0.377,
+    "because": "Discernment grows by reclassifying what is required now versus what must remain optional later."
+   },
+   {
+    "pattern": "agency/single-routing-authority",
+    "score": 0.372,
+    "because": "Multiple independent stores for the same identity create split-brain: each store has a partial, potentially stale view. Priority cascading hides the conflict rather than resolving it. A database with three independent indexes that disagree on which row is current is a broken database."
+   },
+   {
+    "pattern": "invariant-coherence/protocol-family-naming",
+    "score": 0.369,
+    "because": "The inventory's schema is the result of evidence-backed design choices and is touched by many tools (parser, priority-queue ranker, arxana renderer, ratchet, probe). Adding a structural element to express what naming already expresses is the wrong direction — schema bloat for no semantic gain. Conversely, flattening hides per-instance semantics that the apparatus already knows how to render. Namespace-discriminated siblings are the minimum-viable expression of \"one shape, many instances\" that survives every existing tool."
+   },
+   {
+    "pattern": "peeragogy/pattern-language",
+    "score": 0.365,
+    "because": "A collection of named patterns composes into designs only if its entries share a granularity and refer to one another; adding an entry costs a catalogue nothing, but costs a language sizing and cross-referencing decisions, so unconstrained growth and compositional structure pull against each other."
+   },
+   {
+    "pattern": "forward-model/the-forward-model-is-a-pattern-cascade",
+    "score": 0.363,
+    "because": "Patterns are reusable where missions are one-off. A future modeled as patterns tells you not just what to build but the shape of building it, and it composes with the retrospective semilattice into one continuous actual-to-projected object, the thing no current artifact provides."
+   },
+   {
+    "pattern": "storage/graph-memory-contract",
+    "score": 0.36,
+    "because": "downstream tools require stable shapes and semantics to rely on stored facts"
+   },
+   {
+    "pattern": "cascades/declared-skeleton",
+    "score": 0.356,
+    "because": "Declaration is what makes an edge witnessable, versionable, and refusable — an undeclared cascade cannot be measured, reviewed, or diffed. The store's fragmentation (nine patterns, zero shared structure) was only VISIBLE because attachments were declared; structure that exists nowhere but in an agent's momentary judgment teaches the store nothing."
+   },
+   {
+    "pattern": "ways-of-working/intents-are-tracked",
+    "score": 0.351,
+    "because": "This is how the learning loop leaves one person: an obligation on record can be checked by someone other than the person who remembers it. A withdrawal is itself an act, so nothing need be forgotten or deleted."
+   }
+  ],
+  "P3 why-close": [
+   {
+    "pattern": "snatch/mark-without-force",
+    "score": 0.46,
+    "because": "A record that persists changes future play even when it changes nothing present. The cost of defecting becomes what the mark will mean later, which requires no enforcement, only memory and visibility."
+   },
+   {
+    "pattern": "paramitas/discernment",
+    "score": 0.434,
+    "because": "Discernment grows by reclassifying what is required now versus what must remain optional later."
+   },
+   {
+    "pattern": "problems/spec-and-implementation-must-converge-to-runtime-certificates",
+    "score": 0.404,
+    "because": "Two moving artifacts with distinct names drifting unchecked can each be individually correct and jointly uncertifiable."
+   },
+   {
+    "pattern": "pattern-coherence/scope-boundaries",
+    "score": 0.399,
+    "because": "Clear boundaries prevent category errors and let readers decide quickly whether to apply the pattern."
+   },
+   {
+    "pattern": "cascades/declared-skeleton",
+    "score": 0.392,
+    "because": "Declaration is what makes an edge witnessable, versionable, and refusable — an undeclared cascade cannot be measured, reviewed, or diffed. The store's fragmentation (nine patterns, zero shared structure) was only VISIBLE because attachments were declared; structure that exists nowhere but in an agent's momentary judgment teaches the store nothing."
+   },
+   {
+    "pattern": "exotic/dual-track-generation",
+    "score": 0.352,
+    "because": "This creates a clear path from generation to canonization while preserving the audit trail. Draft namespaces prevent accidental use of unreviewed patterns. Archive preserves learning even from rejected ideas."
+   },
+   {
+    "pattern": "exotic/immutable-vision-mutable-plan",
+    "score": 0.35,
+    "because": "This preserves the \"what you said you would do\" (VISION) as an auditable record while allowing \"how you're going to do it\" (PLAN) to evolve. The evidence requirement makes adaptations justified rather than arbitrary, supporting naturality checking."
+   },
+   {
+    "pattern": "iching/hexagram-53-jian",
+    "score": 0.35,
+    "because": "Durable change is built incrementally."
+   },
+   {
+    "pattern": "iching/hexagram-49-ge",
+    "score": 0.349,
+    "because": "Deep change must be timed and justified to hold."
+   },
+   {
+    "pattern": "futon-theory/event-protocol",
+    "score": 0.347,
+    "because": "Unstructured change is unauditable change. The protocol ensures that every mutation has a traceable path. When something breaks, the event log tells the story of how we got here."
+   },
+   {
+    "pattern": "exotic/tri-store-lineage",
+    "score": 0.345,
+    "because": "Facts provide auditability (you can always replay). Memes provide queryability (you can ask about ancestors). Notions provide discoverability (you can find similar paths). The separation keeps each layer's guarantees clean."
+   },
+   {
+    "pattern": "system-coherence/verified-rewrite-from-diagnostic-annotation",
+    "score": 0.339,
+    "because": "Every textual change either updates the typed annotation graph or leaves it stale — there is no neutral edit — and a change that closes one diagnostic can open another, so an unverified rewrite's effect on the graph it sits in is unknown until the invariants are recomputed."
+   },
+   {
+    "pattern": "task-selection/write-it-down-instead",
+    "score": 0.336,
+    "because": "Selection can only choose from what has been recorded."
+   },
+   {
+    "pattern": "invariant-coherence/shape-first-identify",
+    "score": 0.329,
+    "because": "Shape-first IDENTIFY is descriptive of what well-formed invariants look like in the futon stack already — `single-boundary` admits multiple write-class instances, `family-canary` admits multiple per-family check-fn registrations, `evidence-per-turn` admits per-write-source instances. Naming the move makes it repeatable and lets future agents stand on the shape rather than rederive it. It also surfaces special cases: when only one instance exists, that's a discovery worth recording, not a defect to paper over."
+   }
+  ],
+  "P4 why-open": [
+   {
+    "pattern": "operator/show-a-memory-bears-on-the-reply",
+    "score": 0.51,
+    "because": "only a memory that witnesses its own use can be shown to matter"
+   },
+   {
+    "pattern": "futon-theory/local-gain-persistence",
+    "score": 0.371,
+    "because": "Accumulated capability is the product of engineering. If capabilities exist but aren't captured, the product is ephemeral. This invariant ensures that every gain either becomes permanent structure or is acknowledged as temporary and removed."
+   },
+   {
+    "pattern": "cascades/declared-skeleton",
+    "score": 0.37,
+    "because": "Declaration is what makes an edge witnessable, versionable, and refusable — an undeclared cascade cannot be measured, reviewed, or diffed. The store's fragmentation (nine patterns, zero shared structure) was only VISIBLE because attachments were declared; structure that exists nowhere but in an agent's momentary judgment teaches the store nothing."
+   },
+   {
+    "pattern": "cascades/on-the-fly-cascade",
+    "score": 0.365,
+    "because": "Contextual relevance defeats static matching in practice (push recall's lexical anchors missed every technique memory relevant to a problem stated in different vocabulary); and deriving keeps the declared layer sparse and honest instead of bloated with speculative edges nobody will defend."
+   },
+   {
+    "pattern": "test-registry/fill-forward-not-sweep",
+    "score": 0.352,
+    "because": "An entry nobody brought is either recomputable on demand (so storing it is a cache posing as evidence) or unattested (so storing it is fabrication)."
+   },
+   {
+    "pattern": "math-formalization/bank-cheap-obligations-before-the-hard-bridge",
+    "score": 0.349,
+    "because": "A committed partial artifact is the unit of measurable progress; assembling the top-level theorem from the bridge statements costs nothing later and proves the decomposition is sound now, and a cold-start successor inherits compiled lines, not a plan."
+   },
+   {
+    "pattern": "invariant-coherence/state-snapshot-witness",
+    "score": 0.339,
+    "because": "State-snapshot-witness is the right shape for any state whose history matters. The shape complements the per-event evidence the apparatus already emits — together, snapshots-at-cycle-boundaries + deltas-between-cycles give reconstructible full history. The shape is also recursive: the apparatus's own state (families registered, probes active, tracers open) is exactly the kind of state worth snapshotting. The first sibling (inventory snapshot) ships this self-witness."
+   },
+   {
+    "pattern": "efficiency/search-before-declaring-a-foundation-missing",
+    "score": 0.334,
+    "because": "Discovery and build have different costs and different acceptance bars; joining them ships the build before the question \"does it exist\" was asked."
+   },
+   {
+    "pattern": "enrichment/layer-as-evidence",
+    "score": 0.332,
+    "because": "The layer record IS evidence in the evidence-over-assertion [示] sense. It answers \"what did we know as of layer N?\" with a precise, timestamped, verifiable answer. The evidence-ledger [本] pattern demands that claims cite reproducible proofs — the layer metadata is the proof that the enrichment actually happened and produced specific, countable artifacts."
+   },
+   {
+    "pattern": "snatch/mark-without-force",
+    "score": 0.325,
+    "because": "A record that persists changes future play even when it changes nothing present. The cost of defecting becomes what the mark will mean later, which requires no enforcement, only memory and visibility."
+   },
+   {
+    "pattern": "storage/graph-memory-contract",
+    "score": 0.322,
+    "because": "downstream tools require stable shapes and semantics to rely on stored facts"
+   },
+   {
+    "pattern": "relationship-coherence/held-uncertainty",
+    "score": 0.32,
+    "because": "an open future held together is bearable and even generative; the same future resolved too early would mis-describe it, and held alone would isolate. This is narrative-suspension applied to the shared horizon rather than the bond's label."
+   },
+   {
+    "pattern": "ways-of-working/intents-are-tracked",
+    "score": 0.319,
+    "because": "This is how the learning loop leaves one person: an obligation on record can be checked by someone other than the person who remembers it. A withdrawal is itself an act, so nothing need be forgotten or deleted."
+   },
+   {
+    "pattern": "cascades/repointable-declarations",
+    "score": 0.316,
+    "because": "Knowledge quality is a property of the revision process, not of any frozen snapshot (Moran's best-aged sentence). Silently missing edges poison every measurement downstream — the projection gap taught that a graph layer that drops edges unannounced caps what any other machinery can see; a graph layer that RETIRES edges announced stays measurable."
+   }
+  ],
+  "P4 why-close": [
+   {
+    "pattern": "social/derive-the-contract",
+    "score": 0.539,
+    "because": "Single-source-of-truth (futon-theory) says a fact should have exactly one authoritative home; a derived contract makes the producer's artifact that home and the consumer's view a projection, so there is nothing to keep in sync. Proof-path discipline (OBSERVE → VERIFY) says a claim isn't done until verified — and structure is the cheap, misleading half of the observation. The expensive, load-bearing half is semantic: a green count is OBSERVE without VERIFY of the thing that matters."
+   },
+   {
+    "pattern": "test-registry/outlive-the-process",
+    "score": 0.517,
+    "because": "Evidence is a claim addressed to a future process; storage the future process cannot reach makes it self-addressed."
+   },
+   {
+    "pattern": "mmca/eye-before-metric",
+    "score": 0.488,
+    "because": "An artifact that correlates with something will always be available, and a measure written without ground truth has no way to reject one. The labelled set is the only thing that distinguishes \"this measure finds the phenomenon\" from \"this measure finds something\". It also costs less than the metrics do."
+   },
+   {
+    "pattern": "translation/revise-the-source-under-pressure",
+    "score": 0.485,
+    "because": "The target is the only honest reader the source has. A proof assistant, a compiler or an executing agent cannot be persuaded by fluency, so where it struggles is evidence about the source's structure and not only about the translator's skill. Discarding that evidence throws away the one measurement the translation produces for free."
+   },
+   {
+    "pattern": "agent/evidence-over-assertion",
+    "score": 0.476,
+    "because": "Evidence transforms agent output from \"trust me\" to \"check this.\" It enables verification, correction, and cumulative trust-building."
+   },
+   {
+    "pattern": "measurement/warrant-travels-with-the-number",
+    "score": 0.455,
+    "because": "Checkable disputes converge; unchecked ones escalate. A warrant makes the number falsifiable at the step grain — which is what separates evidence from assertion (kin: the evidence-over- assertion discipline; [[measurement/error-needs-structure-to-teach]] is this pattern applied to error records specifically)."
+   },
+   {
+    "pattern": "forward-model/reward-supersedes-evidence",
+    "score": 0.449,
+    "because": "Evidence-supersedes-assertion made the self-model honest; reward-supersedes-evidence makes it discriminating. Without it the empirical layer plateaus at counting, and the finding that reward is the binding constraint stays unaddressed."
+   },
+   {
+    "pattern": "code-coherence/subsumption-claim-discipline",
+    "score": 0.444,
+    "because": "A subsumption claim is a promise that one live thing absorbs another live thing's work. With both absent, the promise has no referents — it is the high-definition map of a territory that does not exist. This is the sharper sibling of we-do-discipline (`[[feedback_we_do_discipline]]`): we-do guards aspirational capability claims in general; this guards the specific, seductive shape where a *relation verb* between two absences inherits the credibility of a verified derivation. The forensic target is the authoring practice, not the code."
+   },
+   {
+    "pattern": "militant-pacifism/demonstrable-harm-reduction",
+    "score": 0.435,
+    "because": "The aim only changes behaviour if it is stated where the work is judged, and it only stays honest if it can be contradicted."
+   },
+   {
+    "pattern": "test-registry/spot-check-at-the-declared-rate",
+    "score": 0.43,
+    "because": "The complete record decides correctness for deterministic tests; the spot-check keeps the record honest."
+   },
+   {
+    "pattern": "system-coherence/tag-evidence-by-timescale",
+    "score": 0.427,
+    "because": "Evidence from different timescales changes at different rates — fast measures can move within months while glacial ones hold for years — so a verdict fusing them has parts whose truth-values move at different speeds and cannot be updated as one."
+   },
+   {
+    "pattern": "eight-gates/cai-pluck",
+    "score": 0.424,
+    "because": "Grounding transforms \"trust me\" into \"check this.\" Evidence anchors are the earth that floating claims need. Plucking is the act of connecting abstraction to reality, not by opposing the abstraction but by giving it a path down."
+   },
+   {
+    "pattern": "aif/measurement-window-hygiene",
+    "score": 0.42,
+    "because": "A measurement's validity lives in its window, not its arithmetic. The durable effect is what persists between a tight baseline and a settled readback; everything else — drift, spikes — is the window leaking. Excluding a confounded pair keeps the dataset honest; recording it launders noise as signal. (The two failures, caught live: a 0.277 \"move\" that was a transient spike (retracted on settled re-read); and a 0.277 \"move\" that was field drift during artifact-minting (excluded, proposal-mode) — same magnitude, both fake, both caught by tightening the window.)"
+   },
+   {
+    "pattern": "agent/provisional-claims-ledger",
+    "score": 0.419,
+    "because": "A ledger turns uncertainty into actionable follow-up rather than silent drift."
+   }
+  ]
+ }
+}
