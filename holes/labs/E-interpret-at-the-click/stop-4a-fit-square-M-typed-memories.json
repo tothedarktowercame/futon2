@@ -1,0 +1,178 @@
+{
+ "schema": "wm/fit-square-sealed-v0",
+ "stop": "4a",
+ "sealed": "2026-12-03",
+ "by": "claude-27",
+ "by-hand": true,
+ "note": "Stop 4a. One pattern fitted to one open want of M-typed-memories, written by hand before any machine does it. Shape follows square-formal-meaning.md: ground = regularity over roles; IF and HOWEVER = conditions; fit = which particular fills which role; THEN = what the regularity yields here, with checks. Not blind: I chose the pattern from the twelve the retained October reading cites for this mission.",
+ "sources": {
+  "mission": {
+   "path": "futon3c/holes/missions/M-typed-memories.md",
+   "pinned-copy": "/home/joe/storage/cascade-live/concern-graphs/missions/M-typed-memories.md",
+   "sha256": "13398bac747d23631c659e1e55695802032b08c40da6ee1c82d9897b2536f515"
+  },
+  "pattern": {
+   "id": "memory/name-a-reusable-artifact",
+   "path": "futon3/library/memory/name-a-reusable-artifact.flexiarg",
+   "sha256": "f79c20b788cddf9f8adbe5753e925a8bd0909d8e009abbb530cdde4d3d3d677a"
+  }
+ },
+ "concern": {
+  "target": "M-typed-memories",
+  "serves": "capability:K10",
+  "record": "~/storage/cascade-live/concern-graphs/stop-1/ (reader 猴-1, job invoke-1796265564075-36375-4b0a5c97)",
+  "want": {
+   "row": 89,
+   "file": "mission",
+   "cite": [
+    89,
+    89
+   ],
+   "quote": "- [ ] P4 records a real declare → record → attach → fill → promote arc and its measured time-to-fill."
+  }
+ },
+ "ground": {
+  "roles": [
+   "a memory",
+   "a reusable artifact with a stable name",
+   "a use of the artifact downstream",
+   "a trace of that use that a machine can check"
+  ],
+  "regularity": {
+   "text": "When a memory names a reusable artifact by a stable name, using the artifact leaves a checkable dependency on it; when a memory only gives advice, following it leaves nothing to check.",
+   "file": "pattern",
+   "cite": [
+    10,
+    10
+   ],
+   "quote": "A memory that NAMES a reusable artifact converts, at the moment of use, into a mechanical dependency"
+  },
+  "where-written": "the pattern's conclusion line; the pattern has no BECAUSE part"
+ },
+ "conditions": {
+  "IF": {
+   "pattern": {
+    "file": "pattern",
+    "cite": [
+     15,
+     15
+    ],
+    "quote": "A scribe is distilling a completed session, and the lesson could be recorded either as a named artifact or as guidance."
+   },
+   "here": {
+    "text": "P4 has to RECORD an arc from real session material: memories about one technique, gathered and promoted.",
+    "file": "mission",
+    "cite": [
+     897,
+     899
+    ],
+    "quote": "declare → record → attach → fill → promote arc runs end-to-end on real"
+   }
+  },
+  "HOWEVER": {
+   "pattern": {
+    "file": "pattern",
+    "cite": [
+     18,
+     18
+    ],
+    "quote": "But the guidance leaves no trace when followed."
+   },
+   "here": {
+    "text": "The eight memories belong to the technique's basin only by catalogue today. No star is declared and no edge joins them to it, so nothing downstream can show they contributed.",
+    "file": "mission",
+    "cite": [
+     893,
+     895
+    ],
+    "quote": "8 catalogued memories already belong to its basin"
+   }
+  }
+ },
+ "fit": [
+  {
+   "role": "a memory",
+   "particular": "each of the eight catalogued memories about the circle-integral technique",
+   "file": "mission",
+   "cite": [
+    893,
+    895
+   ],
+   "quote": "8 catalogued memories already belong to its basin"
+  },
+  {
+   "role": "a reusable artifact with a stable name",
+   "particular": "the star: one declared standing query for \"circle-integral proof technique in Mathlib\", with an id",
+   "file": "mission",
+   "cite": [
+    893,
+    894
+   ],
+   "quote": "One empty star declared (candidate: \"circle-integral proof technique in"
+  },
+  {
+   "role": "a use of the artifact downstream",
+   "particular": "promotion of the filled star to capability-packet distillation in M-apm-capability-ratchet",
+   "file": "mission",
+   "cite": [
+    564,
+    566
+   ],
+   "quote": "promotion to capability-packet distillation"
+  },
+  {
+   "role": "a trace of that use that a machine can check",
+   "particular": "memory→star edges, and the two times designated-at and filled-at",
+   "file": "mission",
+   "cite": [
+    561,
+    561
+   ],
+   "quote": "hits add memory→star edges"
+  }
+ ],
+ "THEN": {
+  "pattern": {
+   "file": "pattern",
+   "cite": [
+    26,
+    27
+   ],
+   "quote": "State the memory's subject as a stable identifier"
+  },
+  "here": "Declare the star with an id; attach the eight memories to it as edges, not by rewriting them; when the basin crosses its bar, hand the star to the ratchet by that id.",
+  "predicts": "After this the arc can be read back from the store alone: the star, its edges, a promotion that names the star's id, and a time-to-fill computed from two recorded times.",
+  "checks": [
+   {
+    "id": "c1",
+    "text": "a query on the store returns one star record with an id and a designated-at time",
+    "kind": "store query"
+   },
+   {
+    "id": "c2",
+    "text": "at least the fill bar's number of memory→star edges exist, and no memory's body changed (its content hash before equals after)",
+    "kind": "store query"
+   },
+   {
+    "id": "c3",
+    "text": "a promotion record exists that names the star's id, with a filled-at time later than designated-at",
+    "kind": "store query"
+   },
+   {
+    "id": "c4",
+    "text": "the P4 line of the mission's checklist is ticked with evidence naming the star's id",
+    "kind": "file line (class C4 of the observation contract)"
+   }
+  ]
+ },
+ "could-fail": [
+  "The handoff to the ratchet is by prose or by copying memory text, not by the star's id: then use leaves no dependency and the regularity is not in effect here.",
+  "The bar is never crossed by real session material: the conditions were misread (the eight memories do not in fact belong to one basin)."
+ ],
+ "coverage": "Every particular in THEN (star, memories, edges, promotion, the two times) comes from the mission text, on the data side of the fit. The pattern supplies no particular; it supplies the roles and the regularity.",
+ "against-the-machine-today": [
+  "occurrence-square-authoring marks this pattern void for M-typed-memories: missing part BECAUSE (wm-occurrence-squares, analysis 8374b72f…). The regularity is in its conclusion line.",
+  "A machine square has one element per corner and no roles or axioms; its four maps are fixed singletons, so consistency and coverage hold for any answer.",
+  "The retained reading cites this pattern at a sentence about the existing hyperedge query, describing what the text already says; it is not recruited by an open want and predicts nothing."
+ ]
+}
