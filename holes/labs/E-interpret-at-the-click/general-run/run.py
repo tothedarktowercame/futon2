@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Drive the recruiting step over a sample of missions. Stages are resumable:
 a target whose raw reply is on disk is not sent again.
-  run.py WORK statements|search|judgement   (prompts and final are general.clj phases)"""
+  run.py WORK statements|search|judgement|tests   (prompts and final are general.clj phases)"""
 import json, os, subprocess, sys, time, urllib.request, concurrent.futures as cf, queue, glob, re
 WORK = STAGE = None
 SEATS = os.environ.get("SEATS", "zai-1,zai-2,zai-3,zai-17,zai-21,zai-22").split(",")
@@ -12,6 +12,7 @@ SENDER = os.environ.get("SENDER", "claude-27-general-run")
 MAXP = int(os.environ.get("MAX_PROMPT_BYTES", "400000"))
 sample = []
 RETRIES = int(os.environ.get("RETRIES", "3"))
+MODE = "brief"
 seats = queue.Queue(); [seats.put(s) for s in SEATS]
 def job(jid):
     return json.load(urllib.request.urlopen(f"http://localhost:7070/api/alpha/invoke/jobs/{jid}", timeout=30))["job"]
@@ -82,7 +83,7 @@ def send(target, n, k=None):
     try:
         for attempt in range(RETRIES + 1):
             if attempt: time.sleep(90 * attempt)
-            out = subprocess.run(["python3", "scripts/agency_send.py", "--from", SENDER, "--to", seat, "--kind", "bell", "--mode", "brief"],
+            out = subprocess.run(["python3", "scripts/agency_send.py", "--from", SENDER, "--to", seat, "--kind", "bell", "--mode", MODE],
                                  stdin=open(prompt), capture_output=True, text=True, cwd=os.path.expanduser("~/code/futon3c"))
             line = [l for l in out.stdout.splitlines() if '"job-id"' in l]
             if not line:
@@ -109,8 +110,10 @@ def main():
  global WORK, STAGE, sample
  WORK, STAGE = sys.argv[1], sys.argv[2]
  sample = json.load(open(f"{WORK}/sample.json"))
- if STAGE in ("statements", "judgement"):
-    n = 1 if STAGE == "statements" else 2
+ if STAGE in ("statements", "judgement", "tests"):
+    global MODE
+    n = {"statements": 1, "judgement": 2, "tests": 3}[STAGE]
+    if n == 3: MODE = "work"   # the test reader has to open files in the repositories
     tasks = []
     for m in sample:
         prompts = chunk_paths(m["target"], n)
@@ -121,7 +124,8 @@ def main():
     with cf.ThreadPoolExecutor(len(SEATS)) as ex:
         res = list(ex.map(lambda args: send(*args), tasks))
     for m in sample:
-        if chunk_paths(m["target"], n) and not merge_chunk_replies(WORK, m["target"], n):
+        # test replies are checked one cascade at a time; there is nothing to merge
+        if n != 3 and chunk_paths(m["target"], n) and not merge_chunk_replies(WORK, m["target"], n):
             res.append((m["target"], "merge-failed"))
     from collections import Counter; print(STAGE, dict(Counter(r for _, r in res)))
  elif STAGE == "search":
