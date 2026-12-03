@@ -633,3 +633,17 @@ specifications; the gate packet implements that).
 
 Confirmed: the watcher does retract a deleted pattern and its clauses from the
 store (seen for ukrns and plos-npt patterns deleted in futon3 dd7ac87).
+
+### Check of the machine against its description (2026-12-03)
+
+Joe: "we are... pretty much ready to check whether the War Machine actually
+matches this description, i.e., it selects patterns from the database, forms
+them in cascades, and uses them as policies to select its actions." Read-only
+trace, no click:
+`~/storage/cascade-live/wm-conformance/check-against-description-2026-12-03.md`.
+Selects from the database: does not hold (an author seat cites pattern files
+line by line through the mission text; no store is read). Forms cascades: in
+part (order is text order; joins record nothing shared; squares are
+placeholders). Uses them as policies: in form only (scores step-done tokens,
+no target observation; pattern learning keyed so it never reaches the scorer).
+An outer target-selection step is live on main.
