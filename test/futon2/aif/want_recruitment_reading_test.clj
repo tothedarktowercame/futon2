@@ -1,0 +1,125 @@
+(ns futon2.aif.want-recruitment-reading-test
+  (:require [cheshire.core :as json]
+            [clojure.string :as str]
+            [clojure.test :refer [deftest is testing]]
+            [futon2.aif.want-recruitment :as recruitment]
+            [futon2.aif.want-recruitment-reading :as reading]))
+
+(def ^:private mission-text (slurp "test/resources/concern-graph/M-typed-memories.md"))
+(def ^:private sealed (json/parse-string
+                       (slurp "test/resources/want-recruitment/stop-3a-abductive-recruitment-M-typed-memories.json") true))
+(def ^:private candidate-fixture (json/parse-string
+                                  (slurp "test/resources/want-recruitment/stop-3a-candidates.json") true))
+
+(def ^:private statements-reply
+  {:wants
+   (mapv (fn [[row label]]
+           {:row row
+            :why-open {:text (str label " why-open") :cite [row row]
+                       :quote (nth (str/split-lines mission-text) (dec row))}
+            :why-close {:text (str label " why-close") :cite [row row]
+                        :quote (nth (str/split-lines mission-text) (dec row))}})
+         [[86 "P1b"] [88 "P3"] [89 "P4"]])})
+
+(defn- temp-dir []
+  (str (java.nio.file.Files/createTempDirectory
+        "want-recruitment-reading" (make-array java.nio.file.attribute.FileAttribute 0))))
+
+(defn- sha256 [^String value]
+  (let [digest (java.security.MessageDigest/getInstance "SHA-256")]
+    (apply str (map #(format "%02x" %) (.digest digest (.getBytes value "UTF-8"))))))
+
+(defn- search-stub [calls]
+  (fn [text top]
+    (swap! calls conj [text top])
+    (get-in candidate-fixture [:candidates (keyword text)])))
+
+(defn- opts [search-calls]
+  {:target "M-typed-memories" :mission-text mission-text
+   :source {:repo "futon3c" :path "holes/missions/M-typed-memories.md"
+            :sha256 (sha256 mission-text)}
+   :library-commit (:library-commit candidate-fixture)
+   :reader-seat "猴-1" :search-fn (search-stub search-calls)
+   :manifest-dir (temp-dir) :as-of "2026-12-03T00:00:00Z"})
+
+(deftest two-contact-stages-pin-an-agreeing-replay
+  (let [contacts (atom []) search-calls (atom [])
+        replies [(json/generate-string statements-reply) (json/generate-string {:wants (:wants sealed)})]
+        contact (fn [request]
+                  (swap! contacts conj request)
+                  {:seat "猴-1" :job-id (str "job-" (count @contacts)) :state "done"
+                   :text (nth replies (dec (count @contacts)))})
+        result (reading/read-recruitment! (assoc (opts search-calls) :reader-contact contact))
+        record (get-in result [:manifest :record])
+        contact-count (count @contacts) search-count (count @search-calls)]
+    (is (:agrees? (recruitment/agrees-with-seal? record sealed)))
+    (is (= 2 contact-count))
+    (is (= 6 search-count))
+    (is (= record (reading/replay (:path result))))
+    (is (= contact-count (count @contacts)))
+    (is (= search-count (count @search-calls)))
+    (is (every? #(str/starts-with? (:prompt %) "Requisition: M-typed-memories") @contacts))))
+
+(deftest raw-replies-use-the-same-route
+  (let [search-calls (atom [])
+        result (reading/read-recruitment!
+                (assoc (opts search-calls)
+                       :statements-raw-reply (json/generate-string statements-reply)
+                       :judgement-raw-reply (json/generate-string {:wants (:wants sealed)})))
+        record (get-in result [:manifest :record])]
+    (is (:agrees? (recruitment/agrees-with-seal? record sealed)))
+    (is (= 6 (count @search-calls)))
+    (is (= record (reading/replay (:path result))))))
+
+(deftest reader-and-search-failures-pin-partial-evidence
+  (testing "no contact stops before search and judgement"
+    (let [search-calls (atom []) result (reading/read-recruitment! (opts search-calls))]
+      (is (= :not-contacted (get-in result [:manifest :statements :reason])))
+      (is (empty? @search-calls))
+      (is (false? (:agrees? (recruitment/agrees-with-seal?
+                             (get-in result [:manifest :record]) sealed))))))
+  (testing "missing search retains statements and skips judgement"
+    (let [contacts (atom 0)
+          contact (fn [_] (swap! contacts inc)
+                    {:seat "猴-1" :job-id "statements" :state "done"
+                     :text (json/generate-string statements-reply)})
+          result (reading/read-recruitment!
+                  (assoc (opts (atom [])) :reader-contact contact :search-fn nil))]
+      (is (= 1 @contacts))
+      (is (= :search-unavailable (get-in result [:manifest :candidates :reason])))
+      (is (= 3 (count (get-in result [:manifest :statements :kept]))))))
+  (testing "prose judgement retains statements and candidates"
+    (let [contacts (atom 0) search-calls (atom [])
+          contact (fn [_]
+                    (swap! contacts inc)
+                    {:seat "猴-1" :job-id (str @contacts) :state "done"
+                     :text (if (= 1 @contacts) (json/generate-string statements-reply) "prose")})
+          result (reading/read-recruitment! (assoc (opts search-calls) :reader-contact contact))]
+      (is (= :reply-unparseable (get-in result [:manifest :judgement :reason])))
+      (is (= 3 (count (get-in result [:manifest :statements :kept]))))
+      (is (map? (get-in result [:manifest :candidates]))))))
+
+(deftest bad-statement-is-dropped-but-its-sibling-still-searches
+  (let [bad (assoc-in statements-reply [:wants 1 :why-open :quote] "one changed word")
+        search-calls (atom [])
+        result (reading/read-recruitment!
+                (assoc (opts search-calls)
+                       :statements-raw-reply (json/generate-string bad)
+                       :judgement-raw-reply (json/generate-string {:wants []})))]
+    (is (= 1 (count (get-in result [:manifest :statements :dropped]))))
+    (is (= 5 (count @search-calls)))
+    (is (some #(= "P3 why-close" (first %)) @search-calls))))
+
+(deftest judgement-prompt-inlines-the-row-statements-and-regularity
+  (let [rows [{:line 89 :text (nth (str/split-lines mission-text) 88)}]
+        candidates {89 (get-in candidate-fixture [:candidates (keyword "P4 why-open")])}
+        prompt (reading/judgement-prompt "M-typed-memories" rows
+                                         (filterv #(= 89 (:row %)) (:wants statements-reply))
+                                         candidates)
+        prompt-1 (reading/statements-prompt "M-typed-memories" mission-text rows)]
+    (is (str/starts-with? prompt "Requisition: M-typed-memories"))
+    (is (str/starts-with? prompt-1 "Requisition: M-typed-memories"))
+    (is (str/includes? prompt "P4 records a real declare"))
+    (is (str/includes? prompt "P4 why-open"))
+    (is (str/includes? prompt "P4 why-close"))
+    (is (str/includes? prompt "Declaration is what makes an edge witnessable"))))
