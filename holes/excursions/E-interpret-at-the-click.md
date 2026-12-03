@@ -1278,3 +1278,25 @@ Rulings, 2026-12-03 (later):
   without limit. Under this model no cascade is ever dilutive, at any size. "Any one
   stands" was not ruled by anyone; it came with the adapter (all units co-applied at
   H = 1, acceptance on the union of their tokens).
+
+### D15 inventory: what can be attested about a pattern being used (codex-29, 2026-12-03)
+
+Report: `~/storage/cascade-live/pattern-use-attestation-survey-2026-12-03.md`. For a
+pattern and a mission row that later closed:
+- (a) recruited before the work: attested directly by the recruitment manifests.
+- (b) applied during the work: no live record. The PSR/PUR gate records (futon3b) and
+  象's `pattern-outcome` (`applied`, `adapted`, `rejected`, `obvious`, each with a
+  witness) are schemas that could say it; the survey found 0 stored records of either.
+- (c) the row closed: git history shows the checkbox change; what observed the closure
+  is usually not recorded.
+- (d) application tied to closure: nothing. The causal model (DiagramProver) has no
+  model or data connecting a pattern application to a row closing.
+So today the honest statement is "recruited for this row before work, and git later
+shows the row ticked": two attestations with no recorded middle. Spot-checked: the
+`pattern-outcome` docstring and the PSR exemplar sentence the report quotes are in the
+files it names; there is no `data/proof-paths` under futon3b.
+The survey's cheapest additions: a stable row id carried from recruitment to closure;
+one application event at action time (reusing the PSR/PUR or 象 outcome vocabulary) that
+names mission, row, pattern and recruitment manifest; one closure observation when a
+box is ticked; a link named `used-toward`, not `caused`; and unjoined events left
+visible.
