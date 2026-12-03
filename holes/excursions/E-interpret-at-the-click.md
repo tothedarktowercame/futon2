@@ -1223,3 +1223,8 @@ Rulings and findings, 2026-12-03 22:25Z:
   target class is :focused, so the class channel is the same for every cascade and
   decides nothing. `compare-at-horizon` requires one shared preference per comparison
   (`:class-preference-not-shared`) and accepts an `:authorized-class-preference`.
+- D8, D9 built: two-reader mode behind `READINGS=2` (codex-29 `8dcd124fb`, review fixes
+  `e0033386d`, merged `abdf11a63`). Review found that the second reading failed outright
+  when the only free seat was the first reader's; it now waits. Running on the 20 pilot
+  missions in `/tmp/c27/general/pilot2`, first statements reading reused, drafts kept out
+  of the proposal pool.
