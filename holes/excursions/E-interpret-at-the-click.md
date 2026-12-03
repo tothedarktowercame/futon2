@@ -1395,3 +1395,41 @@ agreement-summary.edn`.
   unscored (7 of them), 732 were scored and took 14 distinct values, one per size.
 - Judgement entries dropped by the check: 13 BECAUSE mismatch, 3 pattern not a
   candidate, 3 undeclared relation or judgement.
+
+## General run over 171 missions: totals (2026-12-03)
+
+Four work directories under `/tmp/c27/general`: `full` (142 missions with results),
+`reask` (26 of the 27 re-asked), `reask2` (`M-pattern-inference-engine`) and `large`
+(2 oversized). Combined with `/tmp/c27/tot2.clj`, one row per mission, the later
+directory standing for a mission asked twice. One reading per row, six Zai seats.
+
+- Missions 171, every one with wants. Open rows 1,120; wants 1,085. Statements 1,101
+  kept, 286 dropped.
+- Recruited 3,056: 1,343 explain why the row is open, 1,284 say why it should close,
+  429 bear against the plan. 1,080 strong.
+- Thin rows 217, of which 215 drafted. 31 wants unserved. The drafts come from single
+  readings; the two-reader pilot confirmed about a third of thin calls.
+- Cascades 864, of which 101 serve more than one want. Sizes: 42 of one regularity,
+  243 of two, 333 of three, 130 of four, 40 of five, 27 of six, a tail to 15, and nine
+  over the scoring cap of 16 (17, 19, 20, 22, 24, 27, 27, 40, 76).
+- Scored 855. They take 14 distinct values of G, and 14 sizes are present among them:
+  over 171 missions the score still separates cascades by size and by nothing else (D1).
+- Format correction in the re-ask: six statements replies did not decode at first; the
+  one correction round recovered four. Of the other two, one seat belled its answer and
+  left prose as the job result both times (installed by hand), and one reply was valid
+  JSON that the decoder refused (D20).
+
+### D20: the click's reply decoder reads fence marks inside a quoted string as a fence
+
+`futon2.aif.handoff-contract/response-json-object` applies its fence rule before trying
+the reply as a whole. `M-pattern-inference-engine`'s statements reply was one valid JSON
+object whose quotes of mission text held two Markdown fence marks; the decoder took the
+span between them as the one fence, found no object in it, and refused the reply, on
+the first answer and on the corrected one. A click reply that quotes fenced code would
+be refused the same way. The lab driver now accepts a reply that is one JSON object
+from first character to last (`a89637733`), but the stages that read the saved reply
+through the adapter still use the decoder, so the reply was re-saved on one line (the
+fence rule needs a line break after the opening mark). Not changed:
+`handoff_contract.clj`, which is on the click path. Proposed change there: when the
+whole trimmed reply parses as a JSON object, take it, and only otherwise look for a
+fence.
