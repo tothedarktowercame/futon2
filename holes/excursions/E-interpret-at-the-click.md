@@ -1019,3 +1019,16 @@ Faults found in the driver and fixed:
 Not yet fixed: three replies outgrew the seat's output limit (missions with 22
 and 27 open rows) and came back as a file path or as a second bell. Large
 missions need their rows split across prompts before the 171-mission run.
+
+Second pass (readers zai-1, 17, 21) recovered the four missing missions; all
+20 are pinned. Totals over 20 missions and 150 open rows: 25 statements dropped
+by the quote check; 366 recruited (185 says-why-it-should-close, 149
+explains-why-open, 32 bears-against-the-plan); 135 strong; 141 from a proposed
+pool; 33 thin wants, 31 drafted and written as proposals; 3 wants with nothing;
+122 cascades, 18 joining two or more wants. The 122 scores take 13 values, one
+per regularity count (1 → 0.954 ... 13 → −2.652), as in the first pass.
+
+`M-apm-capability-ratchet` (27 open rows) came back with exactly one recruit
+per row, all 27 judged strong. That uniformity looks like the reader fitting
+its answer under the output limit, not like judgement; treat that mission's
+record as weak until its rows are split across prompts and reread.
