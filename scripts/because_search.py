@@ -9,7 +9,12 @@ Run with the pattern-search service's Python (it has sentence-transformers):
     ~/code/futon3a/.venv/bin/python3 scripts/because_search.py \
         --library ~/code/futon3/library --cache ~/storage/wm-because-index < request.json
 request:  {"queries": ["…", …], "top": 14}
-response: {"library-sha256": …, "patterns": N, "results": [[{"pattern","score","because"}, …], …]}
+response: {"library-sha256": …, "patterns": N, "pools": {…},
+           "results": [[{"pattern","score","because","pool"}, …], …]}
+
+With --proposals DIR (象's turn records, ~/.emacs-graph/session-turn-analysis)
+a second pool is searched too: patterns 象 proposed while marking up operator
+turns that are not in the library. They are tagged "pool": "proposed".
 
 A pattern is indexed only if it has all four parts and none is a scaffold
 placeholder (the admission rule of the watcher's ingest). Embeddings are cached
@@ -57,14 +62,43 @@ def index(library):
     rows.sort()
     return rows
 
+def proposals(turn_dir, library):
+    """象's per-turn pattern proposals that are not in the library: the most
+    recent complete wording per id, with how many turn records proposed it.
+    Same reading of the files as futon3c/scripts/onboard_proposed_patterns.py."""
+    import glob
+    by = {}
+    for path in glob.glob(os.path.join(turn_dir, "turn-*.candidates.json")):
+        try:
+            data = json.load(open(path, encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        items = data if isinstance(data, list) else data.get("candidates", [])
+        for q in items if isinstance(items, list) else []:
+            if not (isinstance(q, dict) and isinstance(q.get("id"), str)):
+                continue
+            if not all((q.get(k) or "").strip() for k in ("if", "however", "then", "because")):
+                continue
+            if os.path.exists(os.path.join(library, q["id"] + ".flexiarg")):
+                continue
+            e = by.setdefault(q["id"], {"records": set(), "mtime": 0, "because": ""})
+            e["records"].add(os.path.basename(path)); m = os.path.getmtime(path)
+            if m >= e["mtime"]:
+                e["mtime"] = m; e["because"] = norm(q["because"])
+    return sorted((i, e["because"], len(e["records"])) for i, e in by.items())
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--library", required=True)
     ap.add_argument("--cache", required=True)
+    ap.add_argument("--proposals", help="directory of 象 turn records; adds a second pool, 'proposed'")
     ap.add_argument("--model", default="sentence-transformers/all-MiniLM-L6-v2")
     a = ap.parse_args()
     req = json.load(sys.stdin)
-    rows = index(os.path.expanduser(a.library))
+    library = os.path.expanduser(a.library)
+    rows = [(i, b, "library", None) for i, b in index(library)]
+    if a.proposals:
+        rows += [(i, b, "proposed", n) for i, b, n in proposals(os.path.expanduser(a.proposals), library)]
     sha = hashlib.sha256(json.dumps(rows, ensure_ascii=False).encode()).hexdigest()
     import numpy as np
     from sentence_transformers import SentenceTransformer
@@ -74,14 +108,17 @@ def main():
     if os.path.exists(f):
         E = np.load(f)
     else:
-        E = model.encode([b for _, b in rows], normalize_embeddings=True, batch_size=64, show_progress_bar=False)
+        E = model.encode([r[1] for r in rows], normalize_embeddings=True, batch_size=64, show_progress_bar=False)
         np.save(f, E)
     top = int(req.get("top", 14)); results = []
     for q in req["queries"]:
         s = E @ model.encode([q], normalize_embeddings=True)[0]
-        results.append([{"pattern": rows[i][0], "score": round(float(s[i]), 4), "because": rows[i][1]}
+        results.append([dict({"pattern": rows[i][0], "score": round(float(s[i]), 4), "because": rows[i][1],
+                              "pool": rows[i][2]}, **({"proposed-in-turns": rows[i][3]} if rows[i][3] else {}))
                         for i in np.argsort(-s)[:top]])
-    json.dump({"library-sha256": sha, "patterns": len(rows), "model": a.model, "results": results},
+    json.dump({"library-sha256": sha, "patterns": len(rows),
+               "pools": {"library": sum(1 for r in rows if r[2] == "library"),
+                         "proposed": sum(1 for r in rows if r[2] == "proposed")}, "model": a.model, "results": results},
               sys.stdout, ensure_ascii=False)
 
 if __name__ == "__main__":
