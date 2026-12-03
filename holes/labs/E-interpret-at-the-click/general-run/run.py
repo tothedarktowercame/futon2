@@ -36,6 +36,16 @@ def wm_decode(text, key):
     The decoding is futon2.aif.handoff-contract/response-json-object, the rule the War Machine
     click uses for every seat reply, run through babashka; the error is what the one
     format-correction round quotes back to the seat."""
+    # A reply that is one JSON object from first character to last is taken as it stands.
+    # The War Machine's rule looks for Markdown fences first, and a quote of mission text that
+    # itself holds two fence marks is read as a fence (M-pattern-inference-engine, 2026-12-03:
+    # a valid object was refused twice, "Expected exactly one JSON object").
+    try:
+        whole = json.loads(text.strip())
+        if isinstance(whole, dict):
+            if not isinstance(whole.get(key), list): return None, f'the JSON object has no "{key}" array'
+            return whole, None
+    except ValueError: pass
     here = os.path.dirname(os.path.abspath(__file__))
     out = subprocess.run(["bb", "-cp", os.path.expanduser("~/code/futon2/src"), os.path.join(here, "decode.clj")],
                          input=text, capture_output=True, text=True)
