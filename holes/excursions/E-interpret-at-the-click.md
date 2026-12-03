@@ -977,3 +977,45 @@ having more regularities per cascade, and recruiting more would raise a
 cascade's standing without any test being run; and the terminal class
 preference is still the ruled 55/35/5/5 with every cascade's target class set
 to focused, so nothing about what the target serves (Stop 1) enters yet.
+
+## General run, pilot over 20 missions (2026-12-03)
+
+Joe: "to avoid façades or whitelists etc. we should open it up to a more
+(fully) general dataset and score it on that level". Census: 171 mission files
+with open acceptance rows, 1,120 open rows. Pilot: 20 missions drawn with seed
+20261203, readers zai-1, 2, 3, 17, 21, 22. Driver: `holes/labs/E-interpret-at-the-click/general-run/`.
+
+First pass, 16 of 20 missions pinned (manifests under
+`~/storage/cascade-live/concern-graphs/general-run/`):
+
+| measure | count |
+|---|---|
+| open rows read | 111 |
+| statements dropped by the quote check | 22 |
+| regularities recruited | 291 (says-why-it-should-close 150, explains-why-open 116, bears-against-the-plan 25) |
+| judged strong | 95 |
+| recruited from a proposed pool | 117 |
+| thin wants | 30, of which 28 got a drafted flexiarg, written as 28 proposal records |
+| wants with nothing recruited or drafted | 2 |
+| cascades | 91: 79 hold one want, 12 join two or more (largest 7 wants, 13 regularities) |
+
+Scoring all 91 cascades in one comparison gives 11 distinct scores, and the
+score is a function of the number of regularities in the cascade and nothing
+else: 1 regularity 0.954, 2 → 0.356, 3 → −0.032, ... 13 → −2.652 (lower is
+better). No regularity has a test history, so every unit sits at the bare
+prior [1 1]; each adds 1/4 novelty and raises the chance term. Across a
+general dataset the present score therefore ranks cascades by how many
+candidates the reader accepted. It carries no information about the missions
+until tests supply counts.
+
+Faults found in the driver and fixed:
+- a failed seat job was not retried (`f295a488c`);
+- a seat whose previous job failed on a rate limit answered that earlier prompt
+  in its next job, and the reply was filed under the wrong mission; the driver
+  now checks a reply's quotes against the prompt sent (`dda0d6848`);
+- a mission the search stage had not covered got a judgement prompt with empty
+  candidate lists, read by the seat as 27 thin wants (`ffc4d3a46`).
+
+Not yet fixed: three replies outgrew the seat's output limit (missions with 22
+and 27 open rows) and came back as a file path or as a second bell. Large
+missions need their rows split across prompts before the 171-mission run.
