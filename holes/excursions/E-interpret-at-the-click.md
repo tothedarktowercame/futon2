@@ -663,7 +663,8 @@ no refusal.
 Store checked the same hour: all 64 BECAUSE clauses and all 34 second-pass IF
 and HOWEVER clauses are present; the two specifications and the eight argument
 files were re-ingested by the watcher's own function and carry their new
-types; 28 of the 30 deleted patterns had been retracted by the watcher, and the
-other two (plos-npt-with-small-n/barrier-enabler-strategy-display and
-quote-table-not-quote-flood) I retracted by calling its `retract-pattern-id!`.
-Why the watcher left those two is not known.
+types; all 30 deleted patterns and their clauses are gone. (For two of them a
+lookup by name still answers, with a different entity: a section of
+`E-kimi-task-167` whose name is the pattern id, type `scope/loose-section`. I
+first read that as the pattern surviving and called `retract-pattern-id!` on
+both by hand; it was not needed, and the section entities are untouched.)
