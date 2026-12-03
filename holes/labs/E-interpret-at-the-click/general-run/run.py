@@ -2,15 +2,15 @@
 """Drive the recruiting step over a sample of missions. Stages are resumable:
 a target whose raw reply is on disk is not sent again.
   run.py WORK statements|search|judgement   (prompts and final are general.clj phases)"""
-import json, os, subprocess, sys, time, urllib.request, concurrent.futures as cf, threading, queue
-WORK, STAGE = sys.argv[1], sys.argv[2]
+import json, os, subprocess, sys, time, urllib.request, concurrent.futures as cf, queue, glob, re
+WORK = STAGE = None
 SEATS = os.environ.get("SEATS", "zai-1,zai-2,zai-3,zai-17,zai-21,zai-22").split(",")
 # The driver polls each job itself. Sending as the owner's own id makes Agency
 # bell the owner back once per job (hundreds of turns on a full run), so the
 # default sender is a caller id that is not on the roster.
 SENDER = os.environ.get("SENDER", "claude-27-general-run")
 MAXP = int(os.environ.get("MAX_PROMPT_BYTES", "400000"))
-sample = json.load(open(f"{WORK}/sample.json"))
+sample = []
 RETRIES = int(os.environ.get("RETRIES", "3"))
 seats = queue.Queue(); [seats.put(s) for s in SEATS]
 def job(jid):
@@ -23,13 +23,61 @@ def answers_prompt(reply, prompt_path):
     norm = lambda t: " ".join(t.split())
     text = norm(re.sub(r"(?m)^\d+: ?", "", open(prompt_path).read()))  # the prompt numbers the mission's lines
     return sum(norm(q) in text for q in quotes) * 2 >= len(quotes)
-def send(target, n):
-    d = f"{WORK}/{target}"; prompt, raw, meta = f"{d}/prompt{n}.md", f"{d}/raw{n}.txt", f"{d}/job{n}.json"
+def chunk_paths(target, n):
+    """Numbered prompts in numeric order; empty means the legacy single prompt."""
+    paths = glob.glob(f"{WORK}/{target}/prompt{n}-*.md")
+    return sorted(paths, key=lambda p: int(re.search(r"-(\d+)\.md$", p).group(1)))
+
+def parse_reply(path):
+    text = open(path).read()
+    try:
+        value = json.loads(text)
+    except json.JSONDecodeError:
+        value = json.loads(text[text.index("{"):text.rindex("}") + 1])
+    if not isinstance(value, dict) or not isinstance(value.get("wants"), list):
+        raise ValueError("reply lacks wants")
+    return value
+
+def merge_chunk_replies(work, target, n):
+    """All-or-nothing merge for one numbered prompt family; never sends jobs."""
+    global WORK
+    old_work, WORK = WORK, work
+    try:
+        prompts = chunk_paths(target, n)
+        if not prompts:
+            return True
+        d = f"{work}/{target}"
+        missing, bad, wants = [], [], []
+        for prompt in prompts:
+            k = int(re.search(r"-(\d+)\.md$", prompt).group(1))
+            raw = f"{d}/raw{n}-{k}.txt"
+            if not os.path.exists(raw):
+                missing.append(k); continue
+            try: wants.extend(parse_reply(raw)["wants"])
+            except (ValueError, json.JSONDecodeError) as e:
+                bad.append({"chunk": k, "error": str(e)})
+        merged, fail = f"{d}/raw{n}.txt", f"{d}/fail{n}.json"
+        if missing or bad:
+            if os.path.exists(merged): os.unlink(merged)
+            json.dump({"reason": "chunk-merge-incomplete", "missing-chunks": missing,
+                       "unparseable-chunks": bad}, open(fail, "w"))
+            return False
+        wants.sort(key=lambda want: want.get("row", -1))
+        json.dump({"wants": wants}, open(merged, "w"), ensure_ascii=False)
+        if os.path.exists(fail): os.unlink(fail)
+        return True
+    finally:
+        WORK = old_work
+
+def send(target, n, k=None):
+    d = f"{WORK}/{target}"; suffix = f"-{k}" if k is not None else ""
+    prompt, raw, meta = (f"{d}/prompt{n}{suffix}.md", f"{d}/raw{n}{suffix}.txt",
+                         f"{d}/job{n}{suffix}.json")
     if os.path.exists(raw): return target, "have"
     if not os.path.exists(prompt): return target, "no-prompt"
     size = os.path.getsize(prompt)
     if size > MAXP:
-        json.dump({"skipped": "prompt-too-large", "bytes": size}, open(f"{d}/skip{n}.json", "w")); return target, "too-large"
+        json.dump({"skipped": "prompt-too-large", "bytes": size}, open(f"{d}/skip{n}{suffix}.json", "w")); return target, "too-large"
     seat = seats.get()
     try:
         for attempt in range(RETRIES + 1):
@@ -38,7 +86,7 @@ def send(target, n):
                                  stdin=open(prompt), capture_output=True, text=True, cwd=os.path.expanduser("~/code/futon3c"))
             line = [l for l in out.stdout.splitlines() if '"job-id"' in l]
             if not line:
-                json.dump({"seat": seat, "error": (out.stdout + out.stderr)[-400:]}, open(f"{d}/fail{n}.json", "w")); return target, "send-failed"
+                json.dump({"seat": seat, "error": (out.stdout + out.stderr)[-400:]}, open(f"{d}/fail{n}{suffix}.json", "w")); return target, "send-failed"
             jid = json.loads(line[-1])["job-id"]; t0 = time.time()
             while time.time() - t0 < 1500:
                 time.sleep(15)
@@ -49,7 +97,7 @@ def send(target, n):
                     if j.get("state") == "done" and isinstance(j.get("result"), str):
                         if n == 1 and not answers_prompt(j["result"], prompt):
                             # A seat can answer an earlier prompt left in its session by a failed job.
-                            open(f"{d}/raw{n}-mismatch-{attempt}.txt", "w").write(j["result"]); last = "reply-for-another-prompt"; break
+                            open(f"{d}/raw{n}{suffix}-mismatch-{attempt}.txt", "w").write(j["result"]); last = "reply-for-another-prompt"; break
                         open(raw, "w").write(j["result"]); return target, "done"
                     last = "job-" + str(j.get("state")); break
             else:
@@ -57,12 +105,26 @@ def send(target, n):
         return target, last
     finally:
         seats.put(seat)
-if STAGE in ("statements", "judgement"):
+def main():
+ global WORK, STAGE, sample
+ WORK, STAGE = sys.argv[1], sys.argv[2]
+ sample = json.load(open(f"{WORK}/sample.json"))
+ if STAGE in ("statements", "judgement"):
     n = 1 if STAGE == "statements" else 2
+    tasks = []
+    for m in sample:
+        prompts = chunk_paths(m["target"], n)
+        if prompts:
+            tasks.extend((m["target"], n, int(re.search(r"-(\d+)\.md$", p).group(1)))
+                         for p in prompts)
+        else: tasks.append((m["target"], n, None))
     with cf.ThreadPoolExecutor(len(SEATS)) as ex:
-        res = list(ex.map(lambda m: send(m["target"], n), sample))
+        res = list(ex.map(lambda args: send(*args), tasks))
+    for m in sample:
+        if chunk_paths(m["target"], n) and not merge_chunk_replies(WORK, m["target"], n):
+            res.append((m["target"], "merge-failed"))
     from collections import Counter; print(STAGE, dict(Counter(r for _, r in res)))
-elif STAGE == "search":
+ elif STAGE == "search":
     top = int(os.environ.get("TOP", "5")); allq = []; per = {}
     for m in sample:
         p = f"{WORK}/{m['target']}/raw1.txt"
@@ -87,3 +149,6 @@ elif STAGE == "search":
         json.dump({"queries": qs}, open(f"{WORK}/{t}/req.json", "w"), ensure_ascii=False)
         json.dump({"results": [by[q] for q in qs]}, open(f"{WORK}/{t}/res.json", "w"), ensure_ascii=False)
     print("search", len(per), "missions", len(allq), "queries", r["pools"])
+
+if __name__ == "__main__":
+    main()
