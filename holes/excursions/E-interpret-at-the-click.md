@@ -1207,3 +1207,19 @@ Rulings and findings, 2026-12-03 22:25Z:
     more rows of the same mission; highest `M-arxana-roundtrip` 46%,
     `M-apm-capability-ratchet` 29%. Across the 20 missions the most recruited are
     `agent/evidence-over-assertion` (6 missions) and `workshop/records-carry-warrant` (5).
+- D3 checked, agrees. Lean `PatternTheta.thetaOf r xs` is
+  (priorS + successes) / (priorS + successes + priorF + failures) with both priors at
+  least 1, and `PatternThetaNovelty.novelty_eq` is 1/(2(a+b)). The adapter's a/(a+b) on
+  counts [1+stood, 1+refuted] is `thetaOf` with priorS = priorF = 1. Two notes: Lean's
+  `ThetaReading` carries a `readingAttestation` for the prior and ours is a bare [1 1]
+  with none; and a prior set from the recruitment's judged strength (D1) would be a
+  `ThetaReading` with other priors, which the Lean structure already allows.
+- D2 (Joe): "'focus', 'adjacent' 'other' and 'stop-the-line' should all be stratified
+  in some way, so that the 'concerns' are indeed listened to"; could the preferences of
+  Thor, Merlin, Thyra and Questor (M-giraffe, "The strategy cascade at the level of
+  wants") "be adapted into an adapter from concerns *into* WM classes?" What the code
+  does now: `cascade_shape_g/terminal-class-preference` is the constant
+  {:focused 55 :related 35 :unrelated 5 :stop-the-line 5}/100, and every want cascade's
+  target class is :focused, so the class channel is the same for every cascade and
+  decides nothing. `compare-at-horizon` requires one shared preference per comparison
+  (`:class-preference-not-shared`) and accepts an `:authorized-class-preference`.
