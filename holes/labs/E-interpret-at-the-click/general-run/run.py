@@ -158,6 +158,12 @@ def send(target, n, k=None, reading=""):
                                 open(f"{d}/raw{stem}{suffix}-noparse-{attempt}.txt", "w").write(j["result"]); last = "no-parseable-answer"; break
                             open(raw, "w").write(text); return target, "done"
                         result = open(answer).read() if by_file and os.path.exists(answer) else j["result"]
+                        if n in (1, 2) and '"wants"' not in result:
+                            # A seat whose reply was too long for the job result has saved the JSON
+                            # to a file and named it in the reply; read that file.
+                            for named in re.findall(r"(/[\w./-]+\.json)", result):
+                                if os.path.exists(named) and '"wants"' in open(named).read():
+                                    result = open(named).read(); break
                         if n in (1, 2):
                             # Seats have also belled the JSON to the owner and left prose as the job result.
                             try:
