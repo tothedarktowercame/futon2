@@ -8,7 +8,7 @@ against each pattern's regularity, not against its whole text.
 Run with the pattern-search service's Python (it has sentence-transformers):
     ~/code/futon3a/.venv/bin/python3 scripts/because_search.py \
         --library ~/code/futon3/library --cache ~/storage/wm-because-index < request.json
-request:  {"queries": ["…", …], "top": 14}
+request:  {"queries": ["…", …], "top": 14, "per-pool": true}   (per-pool: `top` from each pool)
 response: {"library-sha256": …, "patterns": N, "pools": {…},
            "results": [[{"pattern","score","because","pool"}, …], …]}
 
@@ -113,9 +113,19 @@ def main():
     top = int(req.get("top", 14)); results = []
     for q in req["queries"]:
         s = E @ model.encode([q], normalize_embeddings=True)[0]
+        order = np.argsort(-s)
+        if req.get("per-pool"):
+            # the proposed pool is four times the library's size and would
+            # crowd it out of one shared list: take `top` from each pool
+            picked = []
+            for pool in ("library", "proposed"):
+                picked += [i for i in order if rows[i][2] == pool][:top]
+            picked.sort(key=lambda i: -s[i])
+        else:
+            picked = order[:top]
         results.append([dict({"pattern": rows[i][0], "score": round(float(s[i]), 4), "because": rows[i][1],
                               "pool": rows[i][2]}, **({"proposed-in-turns": rows[i][3]} if rows[i][3] else {}))
-                        for i in np.argsort(-s)[:top]])
+                        for i in picked])
     json.dump({"library-sha256": sha, "patterns": len(rows),
                "pools": {"library": sum(1 for r in rows if r[2] == "library"),
                          "proposed": sum(1 for r in rows if r[2] == "proposed")}, "model": a.model, "results": results},

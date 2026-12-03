@@ -15,5 +15,15 @@ matching `@flexiarg <id>`, `@title`, `! conclusion:`, and non-placeholder
 `+ IF:`, `+ HOWEVER:`, `+ THEN:`, and `+ BECAUSE:` parts. IF and HOWEVER state
 the tension, BECAUSE a regularity that could fail, and THEN what to do.
 
-Reply with exactly one JSON object in the shape requested. This is brief mode:
+Reply with exactly one JSON object of this shape, with these key names (the
+list of kept candidates is called `recruited`):
+
+```json
+{"wants":[{"row":86,
+           "recruited":[{"pattern":"<id>","because":"<verbatim>","relation":"explains-why-open",
+                         "why":"...","test":"...","judgement":"strong"}],
+           "thin":false,
+           "drafted":null}]}
+```
+ This is brief mode:
 reply only, use no tools, and deliver nowhere else.

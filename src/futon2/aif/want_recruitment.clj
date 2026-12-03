@@ -86,10 +86,18 @@
   equality witness after whitespace normalization; it is never paraphrased."
   [{:keys [open-rows candidates]} reply]
   (reduce (fn [result want]
-            (if (contains? open-rows (:row want))
-              (update result :wants conj (check-want candidates want))
-              (update result :dropped-wants conj
-                      {:want want :why :row-not-open})))
+            (cond
+              (not (contains? open-rows (:row want)))
+              (update result :dropped-wants conj {:want want :why :row-not-open})
+
+              ;; A want with no `recruited` list is a malformed answer, not an
+              ;; answer that recruits nothing (2026-12-03: a reader named the
+              ;; list `kept` and its four regularities read as none).
+              (not (sequential? (:recruited want)))
+              (update result :dropped-wants conj {:want want :why :recruited-absent})
+
+              :else
+              (update result :wants conj (check-want candidates want))))
           {:wants [] :dropped-wants []}
           (:wants reply)))
 

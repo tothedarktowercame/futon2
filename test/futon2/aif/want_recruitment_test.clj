@@ -134,3 +134,9 @@
         result (recruitment/agrees-with-seal? without-88 sealed)]
     (is (false? (:agrees? result)))
     (is (false? (:agrees? (first (filter #(= 88 (:row %)) (:by-want result))))))))
+
+(deftest a-want-with-no-recruited-list-is-malformed-not-empty
+  (let [reply {:wants [{:row 89 :kept [{:pattern "cascades/declared-skeleton"}] :thin false}]}
+        result (checked reply)]
+    (is (= [] (:wants result)))
+    (is (= [:recruited-absent] (mapv :why (:dropped-wants result))))))
