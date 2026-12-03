@@ -1032,3 +1032,22 @@ per regularity count (1 → 0.954 ... 13 → −2.652), as in the first pass.
 per row, all 27 judged strong. That uniformity looks like the reader fitting
 its answer under the output limit, not like judgement; treat that mission's
 record as weak until its rows are split across prompts and reread.
+
+### Chunked reread and the test step (2026-12-03, later)
+
+Row split merged (`da98e0890`): a mission with more than 8 open rows is read in
+several prompts and the replies merged all-or-nothing. Reread of the pilot with
+the split: 150 rows, 40 statements dropped, 443 recruited (239
+says-why-it-should-close, 147 explains-why-open, 57 bears-against-the-plan),
+129 strong, 192 from a proposed pool, 45 thin (43 drafted), 6 with nothing,
+107 cascades (20 joining two or more wants), 15 distinct scores.
+`M-apm-capability-ratchet` went from 27 recruits, all strong, to 77 recruits,
+23 strong, 7 thin wants: the earlier uniform record was the output limit.
+The other three chunked missions also moved between readings (for example
+`M-implementation-reconsidered`: thin wants 1 → 8), so a single reading of a
+mission is not stable; the same was seen on the one-mission example.
+
+Test step: `futon2.aif.want-cascade-testing` (`2c057e5d9`) and driver stage
+`general-run/tests.sh` (`0275bef84`). An outcome of stood or refuted counts
+only when it quotes a file under `~/code` that is not the mission file, links
+followed, and whose quote does not also occur in the mission text.
