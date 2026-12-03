@@ -614,3 +614,22 @@ problems/satisfied-rungs-are-counted-and-surfaced), and reverse-morphogenesis
 by one; deleting them leaves those citations pointing at nothing.
 
 Census: 1609 pattern files; 2 without the four parts (the two held).
+
+### The admission gate (Joe, 2026-12-03)
+
+Joe: "Yes please change the ingest to admit only complete patterns... I thought
+that feature had been on!" Packet with codex-29 (futon3c branch
+`pattern-admission-gate`): a complete pattern is admitted; a file declaring
+`@style specification` is admitted as a specification and never as a pattern;
+any other incomplete pattern is refused with a log line and, if already in the
+store, retracted. The `pattern/missing-parts` label is dropped.
+
+Joe on what stays on disk: "incomplete patterns will be saved in the file
+system, though, even if they are not ingested into the database... Maybe we
+just ignore them for now, knowing we should plan a clean-up later via cron or
+something." Not planned yet. Today the library has none except the two
+specifications, which Joe has not ruled on (I recommended keeping them as
+specifications; the gate packet implements that).
+
+Confirmed: the watcher does retract a deleted pattern and its clauses from the
+store (seen for ukrns and plos-npt patterns deleted in futon3 dd7ac87).
