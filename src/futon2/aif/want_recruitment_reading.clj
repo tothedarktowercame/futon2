@@ -1,0 +1,249 @@
+(ns futon2.aif.want-recruitment-reading
+  "Two-stage, record-only reader boundary for abductive want recruitment."
+  (:require [cheshire.core :as json]
+            [clojure.edn :as edn]
+            [clojure.java.io :as io]
+            [clojure.string :as str]
+            [futon2.aif.action-identity :as identity]
+            [futon2.aif.handoff-contract :as handoff]
+            [futon2.aif.mission-hole-wants :as mhw]
+            [futon2.aif.want-recruitment :as recruitment])
+  (:import [java.time Instant]))
+
+(def ^:private statements-resource "wm/recruitment/statements-reader-v1.md")
+(def ^:private judgement-resource "wm/recruitment/judgement-reader-v1.md")
+
+(def statements-contract
+  (handoff/contract
+   {:id :wm/want-recruitment-statements :version 1
+    :response {:wants []}
+    :validator {:id :want-recruitment/check-statements :version 1}}))
+
+(def judgement-contract
+  (handoff/contract
+   {:id :wm/want-recruitment-judgement :version 1
+    :response {:wants []}
+    :validator {:id :want-recruitment/check :version 1}}))
+
+(defn- numbered-text [mission-text]
+  (->> (str/split-lines (str mission-text))
+       (map-indexed #(str (inc %1) ": " %2))
+       (str/join "\n")))
+
+(defn statements-prompt
+  [target mission-text open-rows]
+  (str "Requisition: " target " — War Machine recruitment statements\n\n"
+       (slurp (io/resource statements-resource))
+       "\n\nOPEN ACCEPTANCE ROWS (JSON):\n"
+       (json/generate-string open-rows {:pretty true})
+       "\n\nMISSION TEXT (1-BASED LINES):\n" (numbered-text mission-text)
+       "\n\n" (handoff/prompt-block statements-contract)))
+
+(defn judgement-prompt
+  [target rows statements candidates]
+  (str "Requisition: " target " — War Machine recruitment judgement\n\n"
+       (slurp (io/resource judgement-resource))
+       "\n\nRECRUITMENT INPUTS (JSON):\n"
+       (json/generate-string
+        {:wants (mapv (fn [row]
+                        {:row (:line row) :text (:text row)
+                         :statements (first (filter #(= (:line row) (:row %)) statements))
+                         :candidates (get candidates (:line row))})
+                      rows)}
+        {:pretty true})
+       "\n\n" (handoff/prompt-block judgement-contract)))
+
+(defn- response-shape? [value]
+  (and (map? value) (vector? (:wants value))))
+
+(defn- dispatch!
+  [contact seat prompt kind contract]
+  (let [request {:kind kind :target (name kind) :prompt prompt}
+        formatted (when (fn? contact)
+                    (handoff/contact-with-format-correction
+                     {:contact contact :request request :decode handoff/response-map}))
+        exchange (handoff/exchange
+                  {:contact (when formatted (constantly (:response formatted)))
+                   :request request :decode handoff/response-json-object
+                   :validate (fn [value]
+                               (when-not (response-shape? value)
+                                 (throw (ex-info "reply lacks wants" {:reply value})))
+                               value)})
+        raw (some-> formatted :response handoff/response-payload)]
+    {:seat seat :job-id (:job-id exchange) :exchange exchange
+     :raw-reply (when (string? raw) raw) :contract (:id contract)}))
+
+(defn- injected [raw seat job-id]
+  (let [value (handoff/response-json-object raw)]
+    {:seat seat :job-id job-id :raw-reply raw
+     :exchange (if (response-shape? value)
+                 {:status :validated :value value}
+                 {:status :refused :reason :response-invalid})}))
+
+(defn- failure-reason [exchange]
+  (cond
+    (= :not-contacted (:status exchange)) :not-contacted
+    (= :response-invalid (:reason exchange)) :reply-unparseable
+    :else :reader-handoff-refused))
+
+(defn- normalise-space [value]
+  (str/trim (str/replace (str value) #"\s+" " ")))
+
+(defn- quote-valid? [lines statement]
+  (let [cite (:cite statement) quote (:quote statement)]
+    (and (vector? cite) (= 2 (count cite)) (every? integer? cite)
+         (let [[a b] cite]
+           (and (<= 1 a b (count lines))
+                (not (str/blank? (str quote)))
+                (str/includes? (normalise-space (str/join "\n" (subvec lines (dec a) b)))
+                               (normalise-space quote)))))))
+
+(defn- check-statements [mission-text open-lines reply]
+  (let [lines (vec (str/split-lines (str mission-text)))]
+    (reduce
+     (fn [result want]
+       (if-not (contains? open-lines (:row want))
+         (update result :dropped conj {:want want :why :row-not-open})
+         (let [checked (reduce
+                        (fn [row kind]
+                          (if-let [statement (get want kind)]
+                            (if (quote-valid? lines statement)
+                              (assoc row kind statement)
+                              (update row :drops conj
+                                      {:row (:row want) :kind kind
+                                       :statement statement :why :quote-not-at-lines}))
+                            row))
+                        {:row (:row want) :drops []}
+                        [:why-open :why-close])]
+           (-> result
+               (update :kept conj (dissoc checked :drops))
+               (update :dropped into (:drops checked))))))
+     {:kept [] :dropped []}
+     (:wants reply))))
+
+(defn- candidate-union [rows]
+  (->> rows
+       (sort-by :score >)
+       (reduce (fn [{:keys [seen] :as result} candidate]
+                 (if (contains? seen (:pattern candidate))
+                   result
+                   (-> result
+                       (update :items conj candidate)
+                       (update :seen conj (:pattern candidate)))))
+               {:items [] :seen #{}})
+       :items))
+
+(defn- search-statements [search-fn top statements]
+  (if-not (fn? search-fn)
+    {:status :absent :reason :search-unavailable}
+    (try
+      (into {}
+            (map (fn [want]
+                   (let [texts (keep (comp :text #(get want %)) [:why-open :why-close])]
+                     [(:row want)
+                      (if (seq texts)
+                        (candidate-union (mapcat #(or (search-fn % top) []) texts))
+                        {:row (:row want) :status :absent :reason :no-statement})])))
+            statements)
+      (catch Throwable _
+        {:status :absent :reason :search-unavailable}))))
+
+(defn- candidate-map [candidates]
+  (if (= :absent (:status candidates))
+    {}
+    (into {}
+          (map (juxt :pattern :because))
+          (mapcat #(if (vector? %) % []) (vals candidates)))))
+
+(defn- candidate-manifest [candidates]
+  (if (= :absent (:status candidates))
+    candidates
+    (into {}
+          (map (fn [[row rows]]
+                 [row (if (vector? rows)
+                        (mapv #(-> (select-keys % [:pattern :score])
+                                   (assoc :because-sha256 (identity/sha256 (str (:because %))))) rows)
+                        rows)]))
+          candidates)))
+
+(defn- write-manifest! [dir manifest]
+  (let [content (str (pr-str manifest) "\n") sha (identity/sha256 content)
+        file (io/file dir (str "recruitment-" sha ".edn"))]
+    (.mkdirs (.getParentFile file))
+    (spit file content)
+    {:status :ok :path (.getCanonicalPath file) :sha256 sha :manifest manifest}))
+
+(defn read-recruitment!
+  [{:keys [target mission-text source library-commit reader-contact reader-seat
+           search-fn top manifest-dir as-of statements-raw-reply judgement-raw-reply
+           statements-job-id judgement-job-id]
+    :or {reader-seat "猴-1" top 14}}]
+  (let [checkboxes (mhw/checkbox-rows target mission-text)
+        open-rows (filterv #(= :open (:stated %)) checkboxes)
+        open-lines (set (map :line open-rows))
+        prompt-1 (statements-prompt target mission-text
+                                    (mapv #(select-keys % [:line :text]) open-rows))
+        stage-1 (if (some? statements-raw-reply)
+                  (injected statements-raw-reply reader-seat statements-job-id)
+                  (dispatch! reader-contact reader-seat prompt-1
+                             :want-recruitment-statements statements-contract))
+        statements-ok? (= :validated (get-in stage-1 [:exchange :status]))
+        statements-checked (when statements-ok?
+                             (check-statements mission-text open-lines
+                                               (get-in stage-1 [:exchange :value])))
+        statements-part (if statements-ok?
+                          {:kept (:kept statements-checked)
+                           :dropped (:dropped statements-checked)}
+                          {:status :absent :reason (failure-reason (:exchange stage-1))
+                           :kept [] :dropped []})
+        candidates (if statements-ok?
+                     (search-statements search-fn top (:kept statements-checked))
+                     {:status :absent :reason :no-statement})
+        searchable? (and (not= :absent (:status candidates))
+                         (some vector? (vals candidates)))
+        prompt-2 (when searchable?
+                   (judgement-prompt target open-rows (:kept statements-checked) candidates))
+        stage-2 (when searchable?
+                  (if (some? judgement-raw-reply)
+                    (injected judgement-raw-reply reader-seat judgement-job-id)
+                    (dispatch! reader-contact reader-seat prompt-2
+                               :want-recruitment-judgement judgement-contract)))
+        judgement-ok? (= :validated (get-in stage-2 [:exchange :status]))
+        judgement-part (cond
+                         judgement-ok?
+                         {:raw-reply (:raw-reply stage-2)
+                          :raw-reply-sha256 (identity/sha256 (str (:raw-reply stage-2)))}
+                         stage-2
+                         {:status :absent :reason (failure-reason (:exchange stage-2))}
+                         :else
+                         {:status :absent :reason (or (:reason candidates) :no-candidates)})
+        checked (recruitment/check {:open-rows open-lines
+                                    :candidates (candidate-map candidates)}
+                                   (if judgement-ok? (get-in stage-2 [:exchange :value]) {:wants []}))
+        record (recruitment/record {:target target :reader reader-seat
+                                    :library-commit library-commit
+                                    :mission-sha256 (:sha256 source) :checked checked})
+        raw-1 (:raw-reply stage-1)
+        manifest {:schema :wm/want-recruitment-manifest-v1
+                  :as-of (or as-of (str (Instant/now)))
+                  :record record
+                  :statements (merge statements-part
+                                     {:raw-reply raw-1
+                                      :raw-reply-sha256 (when raw-1 (identity/sha256 raw-1))})
+                  :candidates (candidate-manifest candidates)
+                  :judgement (merge judgement-part
+                                    {:raw-reply (:raw-reply stage-2)
+                                     :raw-reply-sha256
+                                     (when-let [raw (:raw-reply stage-2)]
+                                       (identity/sha256 raw))}
+                                    (when judgement-ok?
+                                      {:dropped (vec (concat (:dropped-wants checked)
+                                                             (mapcat :dropped (:wants checked))))}))
+                  :reader {:seat reader-seat
+                           :job-ids (vec (keep :job-id [stage-1 stage-2]))
+                           :prompt-sha256s (cond-> {:statements (identity/sha256 prompt-1)}
+                                             prompt-2 (assoc :judgement (identity/sha256 prompt-2)))}}]
+    (write-manifest! manifest-dir manifest)))
+
+(defn replay [path]
+  (:record (edn/read-string (slurp path))))
