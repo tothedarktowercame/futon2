@@ -682,3 +682,38 @@ for every cascade of complete library patterns before any target-specific
 fit. Joe (2026-12-03) on target selection: the special-purpose code should be
 gone, the task-selection regime still runs as a pattern cascade; the code
 agrees in outline, with the residue listed in the note above.
+
+### Reading a pattern from its BECAUSE: abduction (Joe, 2026-12-03)
+
+Joe, on my three options for scoring before interpretation (word tokens,
+closeness per part, a reader asking whether one THEN supplies another IF):
+"Your proposal seems quite good but we still are not using the BECAUSE that we
+dwelt on considerably in earlier parts of this session. It sort of seems to me
+that reasoning from the because is abductive reasoning and if the system ever
+wanted to reason that way it might want to read the patterns that way."
+
+claude-27's reconstruction, offered to Joe and not yet accepted:
+
+- A pattern can be read in two directions. Forward, for acting: the conditions
+  (IF, HOWEVER) hold, the regularity (BECAUSE) is in effect, so THEN yields its
+  result. Backward, for recruiting: something is observed that calls for an
+  explanation (a want that is still open, a tension in the target); if this
+  pattern's regularity were in effect here, that observation would be a matter
+  of course; so there is reason to take the pattern up and test it. The second
+  is abduction, and it starts from the BECAUSE.
+- So recruitment by a want is not only "whose THEN looks like the want". It is
+  "whose BECAUSE explains why the want is still open". For P4 of
+  M-typed-memories: the arc is unrecorded although the memories exist; the
+  regularity "advice leaves no trace when followed, a named artifact leaves a
+  checkable dependency" explains that; hence that pattern.
+- An abduced regularity is a hypothesis about the target and brings its own
+  tests: what one would see if it were not in effect here. The seats wrote such
+  a line ("If it did not hold: …") for each of the BECAUSE drafts of
+  2026-12-03; they are kept with the drafts under
+  `~/storage/cascade-live/pattern-repair/`.
+- This gives the score something to be about before any target-specific fit:
+  how well a cascade's regularities explain the open wants, how uncertain it is
+  that each is in effect here, and how cheaply that can be found out. It is
+  defined for any cascade of complete patterns, which Q5 requires.
+- In the square: forward reading constructs the blend from the span; abductive
+  reading is given the tension (and the want) and looks for the ground.
