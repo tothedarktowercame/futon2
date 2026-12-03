@@ -82,3 +82,45 @@ across them. The machine checks consistent and covering
 scores is read off the same square: what must hold before is `I₁ ∪ I₂`; what
 should hold after is `B`. The situation, the warrant and the choice are three
 further fields beside the square, not inside it.
+
+## Joe's correction (2026-12-02, evening): the ground is the engine
+
+> I think the "written BECAUSE" is something of a red herring in my view. I'm
+> suggesting that the common ground is the causal engine that produces the
+> THEN. To make the whole system work in reality we maybe need a "double
+> square" to fit the pattern-form to the reality-data. So what you are calling
+> "written BECAUSE" may be just the written representation of causal
+> information that is already in effect in reality that the design pattern then
+> assimilates. Let's consider that IF and HOWEVER only trace a *tension* whereas
+> the BECAUSE gives a way to resolve it. Possibly it's useful to think of Aaron
+> Sloman's take on "information" as that which gives form.
+
+This withdraws the section "What the square does not contain" as far as the
+warrant goes: the causal content is inside the square, as the ground's axioms.
+claude-27's reconstruction, offered to Joe and not yet accepted:
+
+- **Ground = regularities.** In the Lean carrier a theory has axioms as well as
+  elements. The ground's axioms are relations among the shared things that hold
+  whatever the inputs say: "a person gets food at a place that serves food".
+  That is the engine. The written BECAUSE is that axiom in words.
+- **Inputs = conditions.** IF fixes a demand on the engine (me, food, now).
+  HOWEVER removes one way the engine could meet it (the place "home" has no
+  food). Neither says what to do. Together they are a tension: a demand, and
+  the default way of meeting it closed off.
+- **Blend = what the engine yields under those conditions.** The THEN is the
+  ground's axiom, carried into the blend along both routes, at the arguments
+  the inputs leave open. Nothing in THEN is new except the choice of instance.
+- **Double square.** The pattern's square is over roles (a person, a need, a
+  usual means, another means). The situation's square is over particulars (me,
+  lunch, my fridge, the restaurant down the road). Fitting is a first square
+  whose inputs are the pattern-form and the reality-data and whose ground is
+  the reading (which particular fills which role); its blend is the pattern as
+  it stands here. The restaurant enters there, from the data side, filling the
+  role "another means". Acting is the second square, pasted on the first.
+  `pastedDiamond` and `prop8` (lines 689-711) are this construction: two pasted
+  pushouts are a pushout.
+- **Not in the carrier today.** Axioms in `ThreeHalvesBlend` are triples with
+  no direction; "produces" is not expressed. To say the ground is a *causal*
+  engine formally, the ground must be an open causal model (mechanisms with
+  inputs and outputs), with IF as a required output, HOWEVER as a mechanism
+  switched off, and THEN as what the remaining mechanisms give.
