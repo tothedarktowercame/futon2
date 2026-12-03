@@ -1351,3 +1351,25 @@ dropped (35 quote not found, 14 outside roots).
   which is the application record D15 found missing.
 - Size still decides the ranking with this history: the larger cascade is preferred in
   4,443 of 4,565 pairs (first derivation).
+
+### D8, D9 result: two readers on the pilot (2026-12-03)
+
+19 of 20 missions (one lost its second statements reading to a failed job). Both judges
+were given the same pooled candidates for each row. `/tmp/c27/general/pilot2/
+agreement-summary.edn`.
+
+- Recruits: 555 (row, regularity) pairs were recruited by at least one judge; 206 (37%)
+  by both, 194 by the first only, 155 by the second only.
+- Where both recruited (206): same strength in 150 (73%); strong/strong 92,
+  moderate/moderate 58, strong against moderate 56.
+- Strong: 219 pairs were strong for at least one judge, 92 (42%) for both. Of the first
+  judge's 155 strong recruits, the second also had 92 strong (59%), 29 moderate, and did
+  not recruit 34 (22%).
+- Thin rows: 145 rows; both not thin 110, both thin 12, one only 23. Of 35 rows thin
+  for either judge, 12 (34%) were thin for both.
+- Per seat (unchunked missions only), share of recruits judged strong: zai-17 30%,
+  zai-1 39%, zai-2 39%, zai-3 39%, zai-22 48%, zai-21 53% (and no thin row in 17). No
+  seat answered uniformly in this stage.
+- Reading: on the same prompt two seats agree on which regularities bear on a row a
+  little over a third of the time. A single judgement is a weak sample; "strong for
+  both" (92) is the part that is stable.
