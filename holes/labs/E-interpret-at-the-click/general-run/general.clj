@@ -11,9 +11,14 @@
 (defn lookup [t]
   (let [req (some-> (slurp? (str (dir t) "/req.json")) (json/parse-string true))
         res (some-> (slurp? (str (dir t) "/res.json")) (json/parse-string true))]
-    (if (and req res) (zipmap (:queries req) (:results res)) {})))
+    ;; A mission the search stage did not cover has no candidates to judge. Building
+    ;; its judgement prompt anyway shows the reader empty lists, which reads as every
+    ;; want being thin and gets a flexiarg drafted for each.
+    (when-not (and req res)
+      (throw (ex-info "no search results for this mission" {:target t :reason :search-not-run})))
+    (zipmap (:queries req) (:results res))))
 (defn opts [{:keys [target path]} text]
-  (let [found (lookup target) meta1 (some-> (slurp? (str (dir target) "/job1.json")) (json/parse-string true))]
+  (let [found (when (not= phase "prompts1") (lookup target)) meta1 (some-> (slurp? (str (dir target) "/job1.json")) (json/parse-string true))]
     {:target target :mission-text text
      :source {:path path :sha256 (identity/sha256 text)}
      :library-commit (System/getenv "LIBRARY_COMMIT")
