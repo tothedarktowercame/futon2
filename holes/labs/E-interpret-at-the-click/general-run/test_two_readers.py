@@ -78,9 +78,15 @@ def main():
 
     import queue
     q = queue.Queue(); q.put("X"); q.put("Y")
-    chosen = driver.choose_seat(q, "X"); assert chosen == "Y"; q.put(chosen)
-    one = queue.Queue(); one.put("X"); assert driver.choose_seat(one, "X") is None
-    print("seat choice: excludes X, chooses Y; one-seat case refuses")
+    chosen = driver.choose_seat(q, "X", ["X", "Y"]); assert chosen == "Y"; q.put(chosen)
+    one = queue.Queue(); one.put("X"); assert driver.choose_seat(one, "X", ["X"]) is None
+    # Y is busy when the second reading asks and comes free a moment later: wait, do not fail.
+    import threading
+    busy = queue.Queue(); busy.put("X")
+    threading.Timer(0.3, lambda: busy.put("Y")).start()
+    assert driver.choose_seat(busy, "X", ["X", "Y"], wait=0.1) == "Y"
+    assert busy.get_nowait() == "X"
+    print("seat choice: excludes X, chooses Y; waits for a busy Y; one-seat case refuses")
 
     # READINGS=1 executes the original branch only: no agreement artifacts are produced.
     one_work = Path(tmp) / "one"; shutil.copytree(PILOT, one_work)

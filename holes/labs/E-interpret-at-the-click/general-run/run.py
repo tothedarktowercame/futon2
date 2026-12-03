@@ -56,14 +56,19 @@ def parse_reply(path):
 def stage_stem(n, reading=""):
     return f"{n}{reading}"
 
-def choose_seat(seat_queue, excluded=None):
-    """Take a seat other than EXCLUDED, or return None without losing seats."""
-    for _ in range(seat_queue.qsize()):
+def choose_seat(seat_queue, excluded=None, configured=None, wait=5):
+    """Take a seat other than EXCLUDED, waiting for one to come free. None only when no
+    configured seat differs from EXCLUDED. A first version looked once at the seats free at
+    that moment, so a second reading failed whenever the only free seat was the first
+    reader's and the others were busy."""
+    configured = SEATS if configured is None else configured
+    if excluded is not None and not any(s != excluded for s in configured):
+        return None
+    while True:
         seat = seat_queue.get()
         if seat != excluded:
             return seat
-        seat_queue.put(seat)
-    return None
+        seat_queue.put(seat); time.sleep(wait)
 
 def merge_chunk_replies(work, target, n, reading=""):
     """All-or-nothing merge for one numbered prompt family; never sends jobs."""

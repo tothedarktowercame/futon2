@@ -79,10 +79,19 @@
                       "Line numbers in `cite` are its 1-based line numbers (`cat -n` shows them), "
                       "and every quote must be verbatim from it."))
     (rr/statements-prompt target text rows)))
-(defn job-seat [target stage side]
-  (some-> (or (slurp? (str (dir target) "/job" stage side ".json"))
-              (slurp? (str (dir target) "/job" stage side "-1.json")))
-          (json/parse-string true) :seat))
+(defn job-seat
+  "The one seat that read TARGET at STAGE on SIDE, or :several when a chunked
+   mission's chunks went to different seats (the per-seat table then leaves
+   that mission out, since its counts cannot be given to one seat)."
+  [target stage side]
+  (let [one (some-> (slurp? (str (dir target) "/job" stage side ".json")) (json/parse-string true) :seat)
+        chunked (->> (.listFiles (io/file (dir target)))
+                     (keep #(when (re-matches (re-pattern (str "job" stage side "-\\d+\\.json")) (.getName %))
+                              (:seat (json/parse-string (slurp %) true))))
+                     distinct vec)]
+    (cond one one
+          (= 1 (count chunked)) (first chunked)
+          (seq chunked) :several)))
 (defn agreement [target record-a record-b]
   (let [recruits (fn [record]
                    (into {} (for [w (:wants record) r (:recruited w)]
@@ -214,7 +223,7 @@
                                                :novelty (get-in % [:certificate :g-terms :expected-information-gain]))) scored)
                              scored)}))))
 (when (and (= phase "final") (= 2 readings))
-  (let [agreements (mapv #(read-string (slurp (str (dir (:target %)) "/agreement.edn"))) sample)
+  (let [agreements (vec (keep #(some-> (slurp? (str (dir (:target %)) "/agreement.edn")) read-string) sample))
         recruits (mapcat :recruits agreements)
         rows (mapcat :rows agreements)
         seat-table
@@ -222,7 +231,7 @@
          (fn [table agreement]
            (reduce
             (fn [t [side suffix]]
-              (if-let [seat (get-in agreement [:seats :judgement suffix])]
+              (if-let [seat (let [x (get-in agreement [:seats :judgement suffix])] (when (string? x) x))]
                 (let [rs (keep side (:recruits agreement)) ws (:rows agreement)]
                   (-> t
                       (update-in [seat :judged] (fnil + 0) (count rs))
@@ -238,5 +247,7 @@
           (pr-str {:recruits (frequencies (map #(vector (get-in % [:a :strength])
                                                           (get-in % [:b :strength])) recruits))
                    :rows (frequencies (map #(vector (:thin-a %) (:thin-b %)) rows))
+                   :missions (count agreements)
+                   :missions-without-agreement (- (count sample) (count agreements))
                    :per-seat seat-table}))))
 (shutdown-agents)
