@@ -945,3 +945,35 @@ different for row 88 (no strong explainer, one doubt). G will not separate the
 wants of one mission until tests have been run, or until cascades from
 different missions are compared, where the number of wants a cascade covers
 and the test history of its regularities differ.
+
+Second join built (codex-29 `e1c8a8299`, job
+`invoke-1796318184153-37873-940364d1`; my review fix `f17eb9524`; on main):
+`futon2.aif.want-cascade-scoring/compare-cascades` runs want cascades through
+`compare-at-horizon` unchanged, H = 1. The scorer accepted the mapping; nothing
+in it was altered.
+
+Review finding, fixed: the adapter left each unit's chance of standing at the
+scorer's documented default of 1, so test history moved only the novelty term
+and a regularity refuted five times promised as much as one that stood five
+times. The chance is now the mean of the unit's counts, a/(a+b), exact. This
+tie between the chance and the counts is my choice; I have not checked it
+against the Lean.
+
+Real run on the pooled record, no history: the three cascades tie, G = 0.356
+each (want term 0.856, novelty 1/2), as predicted.
+
+Toy run, one want each unless said:
+
+| cascade | G | want term | novelty |
+|---|---|---|---|
+| two wants, one shared regularity, untested | 0.356 | 0.856 | 1/2 |
+| stood 5 of 5 | 0.666 | 0.737 | 1/14 |
+| untested | 0.954 | 1.204 | 1/4 |
+| refuted 5 of 5 | 2.037 | 2.108 | 1/14 |
+
+Lower is better. Two things to weigh: an untested cascade with two units beats
+a one-unit cascade whose regularity has stood five times, so the score rewards
+having more regularities per cascade, and recruiting more would raise a
+cascade's standing without any test being run; and the terminal class
+preference is still the ruled 55/35/5/5 with every cascade's target class set
+to focused, so nothing about what the target serves (Stop 1) enters yet.
