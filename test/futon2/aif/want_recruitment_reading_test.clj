@@ -1,5 +1,6 @@
 (ns futon2.aif.want-recruitment-reading-test
   (:require [cheshire.core :as json]
+            [clojure.java.io :as io]
             [clojure.string :as str]
             [clojure.test :refer [deftest is testing]]
             [futon2.aif.want-recruitment :as recruitment]
@@ -154,6 +155,18 @@
       (is (= "Facet refinement moves edges" (:title candidate)))
       (is (= "membership in revisable edges leaves bodies immutable" (:because candidate)))
       (is (every? #(not (str/blank? (get candidate %))) [:if :however :then :because])))
+    (testing "reading the same replies again later writes no second copy"
+      (let [again (reading/read-recruitment!
+                   (assoc (opts (atom [])) :proposals-dir proposals-dir
+                          :as-of "2026-12-04T09:00:00Z"
+                          :statements-raw-reply (json/generate-string statements)
+                          :judgement-raw-reply (json/generate-string judgement)))]
+        (is (= (mapv :path written)
+               (mapv :path (get-in again [:manifest :proposals-written]))))
+        (is (= 1 (count (.listFiles (io/file proposals-dir)))))
+        (is (= "2026-12-03T00:00:00Z"
+               (:at (json/parse-string (slurp (:path (first written))) true)))
+            "the first writing stands")))
     (testing "without a proposals directory nothing is written"
       (is (= [] (get-in (reading/read-recruitment!
                          (assoc (opts (atom []))

@@ -130,8 +130,12 @@ def main():
     E = V[[at[k] for k in tk]]
     embedded = len(new)
     top = int(req.get("top", 14)); results = []
-    for q in req["queries"]:
-        s = E @ model.encode([q], normalize_embeddings=True)[0]
+    # all queries in one batched call: one call per query took over an hour for
+    # the 4,076 queries of the 171-mission run on a loaded machine (2026-12-03)
+    Q = (model.encode(list(req["queries"]), normalize_embeddings=True, batch_size=64, show_progress_bar=False)
+         if req["queries"] else [])
+    for q, qv in zip(req["queries"], Q):
+        s = E @ qv
         order = np.argsort(-s)
         if req.get("per-pool"):
             # the proposed pool is four times the library's size and would

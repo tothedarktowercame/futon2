@@ -1159,3 +1159,21 @@ deficiencies now"):
 - D1 note: `cascade_coapply_g/compare-at-horizon` states "Raw epoch sums only, never
   length normalization", so ranking by unit count follows from the scoring law as
   written. Changing it is a question about that law, for the R1 sitting, not a patch.
+- D13 built (`209c7a2fa`): a mission over 300 kB is named by path in the statements
+  prompt, sent in work mode, and the answer asked for as a file. Being run on the two
+  skipped missions (`/tmp/c27/general/large`). Open until that result is read.
+- D14 fixed: the "near-duplicates" were the same draft written again by each rerun of
+  a final phase, because the file name hashed the record with its `:at`. 61 of 69
+  same-row pairs had the same id and BECAUSE. Files are now named by row, reader, id
+  and text, and the first writing stands. The existing 103 files were collapsed to 58
+  distinct drafts over 53 rows; the 45 copies were moved to
+  `~/storage/wm-proposals-superseded`. Five rows keep more than one distinct draft,
+  which are different readings and stay.
+- D17 fixed (futon3): `coordination/ARGUMENT` lacked the `@style argument` line the
+  other eight set arguments carry. Library index is 1,595 patterns.
+- D19 (new, fixed): the search encoded one query per model call; the 4,076 queries of
+  the 171-mission run took over an hour on a loaded machine. Now one batched call, same
+  picks and scores on a five-query comparison.
+- Caution for reruns: the search stage recomputes every mission in its work directory,
+  so re-asking a few missions in the directory of a finished run would rewrite the
+  candidates under judgements already made. Re-asks go in their own directory.

@@ -210,13 +210,27 @@
                          :flexiarg text}]})))))
         checked-wants))
 
+(defn proposal-file-name
+  "The file a proposal record is kept in: named by what was drafted, for which
+  row and by whom, and not by when. The name used to hash the whole record
+  with its :at, so every rerun of a final phase over the same reading wrote
+  another copy (103 files for 53 rows on 2026-12-03), and the search counted
+  each copy as another record proposing the draft."
+  [record]
+  (let [candidate (first (:candidates record))]
+    (str "turn-wm-"
+         (subs (identity/sha256 (str/join "\n" [(:for record) (:by record)
+                                                (:id candidate) (:flexiarg candidate)]))
+               0 12)
+         ".candidates.json")))
+
 (defn- write-proposals! [dir records]
   (mapv (fn [record]
-          (let [content (str (json/generate-string record {:pretty true}) "\n")
-                file (io/file dir (str "turn-wm-" (subs (identity/sha256 content) 0 12)
-                                       ".candidates.json"))]
+          (let [file (io/file dir (proposal-file-name record))]
             (.mkdirs (.getParentFile file))
-            (spit file content)
+            ;; the first writing stands, with its :at
+            (when-not (.exists file)
+              (spit file (str (json/generate-string record {:pretty true}) "\n")))
             {:path (.getCanonicalPath file) :id (get-in record [:candidates 0 :id])}))
         records))
 
