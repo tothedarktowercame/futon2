@@ -12,6 +12,7 @@ SENDER = os.environ.get("SENDER", "claude-27-general-run")
 MAXP = int(os.environ.get("MAX_PROMPT_BYTES", "400000"))
 sample = []
 RETRIES = int(os.environ.get("RETRIES", "3"))
+READINGS = int(os.environ.get("READINGS", "1"))
 MODE = "brief"
 seats = queue.Queue(); [seats.put(s) for s in SEATS]
 def job(jid):
@@ -52,7 +53,19 @@ def parse_reply(path):
         raise ValueError("reply lacks wants")
     return value
 
-def merge_chunk_replies(work, target, n):
+def stage_stem(n, reading=""):
+    return f"{n}{reading}"
+
+def choose_seat(seat_queue, excluded=None):
+    """Take a seat other than EXCLUDED, or return None without losing seats."""
+    for _ in range(seat_queue.qsize()):
+        seat = seat_queue.get()
+        if seat != excluded:
+            return seat
+        seat_queue.put(seat)
+    return None
+
+def merge_chunk_replies(work, target, n, reading=""):
     """All-or-nothing merge for one numbered prompt family; never sends jobs."""
     global WORK
     old_work, WORK = WORK, work
@@ -64,13 +77,14 @@ def merge_chunk_replies(work, target, n):
         missing, bad, wants = [], [], []
         for prompt in prompts:
             k = int(re.search(r"-(\d+)\.md$", prompt).group(1))
-            raw = f"{d}/raw{n}-{k}.txt"
+            raw = f"{d}/raw{stage_stem(n, reading)}-{k}.txt"
             if not os.path.exists(raw):
                 missing.append(k); continue
             try: wants.extend(parse_reply(raw)["wants"])
             except (ValueError, json.JSONDecodeError) as e:
                 bad.append({"chunk": k, "error": str(e)})
-        merged, fail = f"{d}/raw{n}.txt", f"{d}/fail{n}.json"
+        stem = stage_stem(n, reading)
+        merged, fail = f"{d}/raw{stem}.txt", f"{d}/fail{stem}.json"
         if missing or bad:
             if os.path.exists(merged): os.unlink(merged)
             json.dump({"reason": "chunk-merge-incomplete", "missing-chunks": missing,
@@ -83,21 +97,30 @@ def merge_chunk_replies(work, target, n):
     finally:
         WORK = old_work
 
-def send(target, n, k=None):
+def send(target, n, k=None, reading=""):
     d = f"{WORK}/{target}"; suffix = f"-{k}" if k is not None else ""
-    prompt, raw, meta = (f"{d}/prompt{n}{suffix}.md", f"{d}/raw{n}{suffix}.txt",
-                         f"{d}/job{n}{suffix}.json")
+    stem = stage_stem(n, reading)
+    prompt, raw, meta = (f"{d}/prompt{n}{suffix}.md", f"{d}/raw{stem}{suffix}.txt",
+                         f"{d}/job{stem}{suffix}.json")
     if os.path.exists(raw): return target, "have"
     if not os.path.exists(prompt): return target, "no-prompt"
     size = os.path.getsize(prompt)
     if size > MAXP:
-        json.dump({"skipped": "prompt-too-large", "bytes": size}, open(f"{d}/skip{n}{suffix}.json", "w")); return target, "too-large"
-    seat = seats.get()
+        json.dump({"skipped": "prompt-too-large", "bytes": size}, open(f"{d}/skip{stem}{suffix}.json", "w")); return target, "too-large"
+    first_meta = f"{d}/job{n}{suffix}.json"
+    excluded = None
+    if reading == "b" and os.path.exists(first_meta):
+        excluded = json.load(open(first_meta)).get("seat")
+    seat = choose_seat(seats, excluded)
+    if seat is None:
+        json.dump({"reason": "no-distinct-reader", "first-seat": excluded},
+                  open(f"{d}/fail{stem}{suffix}.json", "w"))
+        return target, "no-distinct-reader"
     try:
         for attempt in range(RETRIES + 1):
             if attempt: time.sleep(90 * attempt)
             body = open(prompt).read()
-            answer = f"{d}/answer{n}{suffix}.json"
+            answer = f"{d}/answer{stem}{suffix}.json"
             by_file = "\nMISSION FILE (READ IT YOURSELF): " in body
             mode = "work" if by_file else MODE
             if by_file:
@@ -112,7 +135,7 @@ def send(target, n, k=None):
                                  input=body, capture_output=True, text=True, cwd=os.path.expanduser("~/code/futon3c"))
             line = [l for l in out.stdout.splitlines() if '"job-id"' in l]
             if not line:
-                json.dump({"seat": seat, "error": (out.stdout + out.stderr)[-400:]}, open(f"{d}/fail{n}{suffix}.json", "w")); return target, "send-failed"
+                json.dump({"seat": seat, "error": (out.stdout + out.stderr)[-400:]}, open(f"{d}/fail{stem}{suffix}.json", "w")); return target, "send-failed"
             jid = json.loads(line[-1])["job-id"]; t0 = time.time()
             while time.time() - t0 < 1500:
                 time.sleep(15)
@@ -123,17 +146,17 @@ def send(target, n, k=None):
                     if j.get("state") == "done" and isinstance(j.get("result"), str):
                         if n == 1 and not answers_prompt(open(answer).read() if by_file and os.path.exists(answer) else j["result"], prompt):
                             # A seat can answer an earlier prompt left in its session by a failed job.
-                            open(f"{d}/raw{n}{suffix}-mismatch-{attempt}.txt", "w").write(j["result"]); last = "reply-for-another-prompt"; break
+                            open(f"{d}/raw{stem}{suffix}-mismatch-{attempt}.txt", "w").write(j["result"]); last = "reply-for-another-prompt"; break
                         if n == 3:
                             text = open(answer).read() if os.path.exists(answer) else j["result"]
                             if not has_tests(text):
-                                open(f"{d}/raw{n}{suffix}-noparse-{attempt}.txt", "w").write(j["result"]); last = "no-parseable-answer"; break
+                                open(f"{d}/raw{stem}{suffix}-noparse-{attempt}.txt", "w").write(j["result"]); last = "no-parseable-answer"; break
                             open(raw, "w").write(text); return target, "done"
                         result = open(answer).read() if by_file and os.path.exists(answer) else j["result"]
                         if n in (1, 2):
                             # Seats have also belled the JSON to the owner and left prose as the job result.
                             try:
-                                tmp = f"{d}/raw{n}{suffix}-noparse-{attempt}.txt"; open(tmp, "w").write(result); parse_reply(tmp); os.remove(tmp)
+                                tmp = f"{d}/raw{stem}{suffix}-noparse-{attempt}.txt"; open(tmp, "w").write(result); parse_reply(tmp); os.remove(tmp)
                             except Exception:
                                 last = "no-parseable-answer"; break
                         open(raw, "w").write(result); return target, "done"
@@ -160,25 +183,35 @@ def main():
         else: tasks.append((m["target"], n, None))
     with cf.ThreadPoolExecutor(len(SEATS)) as ex:
         res = list(ex.map(lambda args: send(*args), tasks))
+    if READINGS == 2 and n in (1, 2):
+        with cf.ThreadPoolExecutor(len(SEATS)) as ex:
+            res.extend(ex.map(lambda args: send(*args, reading="b"), tasks))
     for m in sample:
         # test replies are checked one cascade at a time; there is nothing to merge
-        if n != 3 and chunk_paths(m["target"], n) and not merge_chunk_replies(WORK, m["target"], n):
-            res.append((m["target"], "merge-failed"))
+        if n != 3 and chunk_paths(m["target"], n):
+            if not merge_chunk_replies(WORK, m["target"], n):
+                res.append((m["target"], "merge-failed"))
+            if READINGS == 2 and not merge_chunk_replies(WORK, m["target"], n, "b"):
+                res.append((m["target"], "merge-b-failed"))
     from collections import Counter; print(STAGE, dict(Counter(r for _, r in res)))
  elif STAGE == "search":
     top = int(os.environ.get("TOP", "5")); allq = []; per = {}
     for m in sample:
-        p = f"{WORK}/{m['target']}/raw1.txt"
-        if not os.path.exists(p): continue
-        s = open(p).read()
-        try: d = json.loads(s[s.index("{"): s.rindex("}") + 1])
+        paths = [f"{WORK}/{m['target']}/raw1.txt"]
+        if READINGS == 2: paths.append(f"{WORK}/{m['target']}/raw1b.txt")
+        if not all(os.path.exists(p) for p in paths): continue
+        readings = []
+        try:
+            for p in paths:
+                s = open(p).read(); readings.append(json.loads(s[s.index("{"): s.rindex("}") + 1]))
         except Exception: continue
         qs = []
-        for w in d.get("wants", []) if isinstance(d, dict) else []:
-            for k in ("why-open", "why-close"):
-                st = w.get(k) if isinstance(w, dict) else None
-                if isinstance(st, dict):
-                    qs += [st[f] for f in ("text", "general") if isinstance(st.get(f), str) and st[f].strip()]
+        for d in readings:
+            for w in d.get("wants", []) if isinstance(d, dict) else []:
+                for k in ("why-open", "why-close"):
+                    st = w.get(k) if isinstance(w, dict) else None
+                    if isinstance(st, dict):
+                        qs += [st[f] for f in ("text", "general") if isinstance(st.get(f), str) and st[f].strip()]
         per[m["target"]] = list(dict.fromkeys(qs)); allq += per[m["target"]]
     allq = list(dict.fromkeys(allq))
     out = subprocess.run([os.path.expanduser("~/code/futon3a/.venv/bin/python3"), "scripts/because_search.py", "--library", os.path.expanduser("~/code/futon3/library"),

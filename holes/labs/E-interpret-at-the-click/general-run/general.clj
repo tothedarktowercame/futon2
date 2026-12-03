@@ -7,6 +7,7 @@
 (def work (System/getenv "WORK"))
 (def phase (System/getenv "PHASE"))
 (def chunk-size (Integer/parseInt (or (System/getenv "CHUNK") "8")))
+(def readings (Integer/parseInt (or (System/getenv "READINGS") "1")))
 (def sample (json/parse-string (slurp (str work "/sample.json")) true))
 (defn dir [t] (str work "/" t))
 (defn slurp? [p] (let [f (io/file p)] (when (.exists f) (slurp f))))
@@ -20,19 +21,32 @@
       (throw (ex-info "no search results for this mission" {:target t :reason :search-not-run})))
     (zipmap (:queries req) (:results res))))
 (defn opts
-  ([m text] (opts m text (slurp? (str (dir (:target m)) "/raw1.txt"))
-                       (or (slurp? (str (dir (:target m)) "/job1.json"))
-                           (slurp? (str (dir (:target m)) "/job1-1.json")))))
+  ([m text]
+   (let [target (:target m) raw-a (slurp? (str (dir target) "/raw1.txt"))
+         raw-b (when (= 2 readings) (slurp? (str (dir target) "/raw1b.txt")))
+         meta-a (or (slurp? (str (dir target) "/job1.json"))
+                    (slurp? (str (dir target) "/job1-1.json")))
+         meta-b (when (= 2 readings)
+                  (or (slurp? (str (dir target) "/job1b.json"))
+                      (slurp? (str (dir target) "/job1b-1.json"))))]
+     (when (and (= 2 readings) (not raw-b))
+       (throw (ex-info "second statements reading missing"
+                       {:target target :reason :second-statements-missing})))
+     (opts m text (cond-> [raw-a] (= 2 readings) (conj raw-b))
+           (cond-> [meta-a] (= 2 readings) (conj meta-b)))))
   ([{:keys [target path]} text raw1 meta1-text]
   (let [found (when (not= phase "prompts1") (lookup target))
-        meta1 (some-> meta1-text (json/parse-string true))]
+        raws (if (vector? raw1) raw1 [raw1])
+        meta-texts (if (vector? meta1-text) meta1-text [meta1-text])
+        metas (mapv #(some-> % (json/parse-string true)) meta-texts)
+        meta1 (first metas)]
     {:target target :mission-text text
      :source {:path path :sha256 (identity/sha256 text)}
      :library-commit (System/getenv "LIBRARY_COMMIT")
      :reader-seat (or (:seat meta1) "unknown")
      :search-fn (fn [q _] (mapv #(select-keys % [:pattern :because :score :pool]) (get found q [])))
-     :statements-raw-replies [(or raw1 "")]
-     :statements-job-ids [(:job-id meta1)]})))
+     :statements-raw-replies (mapv #(or % "") raws)
+     :statements-job-ids (mapv :job-id metas)})))
 (defn open-rows [target text]
   (filterv #(= :open (:stated %)) (mhw/checkbox-rows target text)))
 (defn chunks [rows] (mapv vec (partition-all chunk-size rows)))
@@ -65,6 +79,28 @@
                       "Line numbers in `cite` are its 1-based line numbers (`cat -n` shows them), "
                       "and every quote must be verbatim from it."))
     (rr/statements-prompt target text rows)))
+(defn job-seat [target stage side]
+  (some-> (or (slurp? (str (dir target) "/job" stage side ".json"))
+              (slurp? (str (dir target) "/job" stage side "-1.json")))
+          (json/parse-string true) :seat))
+(defn agreement [target record-a record-b]
+  (let [recruits (fn [record]
+                   (into {} (for [w (:wants record) r (:recruited w)]
+                              [[(:row w) (:pattern r)]
+                               {:relation (:relation r) :strength (:judgement r)}])))
+        a (recruits record-a) b (recruits record-b)
+        recruit-keys (sort (into (set (keys a)) (keys b)))
+        thin-a (into {} (map (juxt :row #(boolean (:thin %))) (:wants record-a)))
+        thin-b (into {} (map (juxt :row #(boolean (:thin %))) (:wants record-b)))
+        rows (sort (into (set (keys thin-a)) (keys thin-b)))]
+    {:target target
+     :seats {:statements [(job-seat target 1 "") (job-seat target 1 "b")]
+             :judgement [(job-seat target 2 "") (job-seat target 2 "b")]}
+     :recruits (mapv (fn [[row pattern]] {:row row :pattern pattern
+                                          :a (a [row pattern]) :b (b [row pattern])})
+                     recruit-keys)
+     :rows (mapv (fn [row] {:row row :thin-a (get thin-a row false)
+                            :thin-b (get thin-b row false)}) rows)}))
 (doseq [{:keys [target path] :as m} sample]
   (try
     (let [text (slurp path)]
@@ -90,11 +126,18 @@
                 (doseq [[i part] (map-indexed vector parts)
                         :let [k (inc i) p (str (dir target) "/prompt2-" k ".md")
                               raw (slurp? (str (dir target) "/raw1-" k ".txt"))
-                              meta (slurp? (str (dir target) "/job1-" k ".json"))]
+                              raw-b (when (= 2 readings) (slurp? (str (dir target) "/raw1b-" k ".txt")))
+                              meta (slurp? (str (dir target) "/job1-" k ".json"))
+                              meta-b (when (= 2 readings) (slurp? (str (dir target) "/job1b-" k ".json")))]
                         :when raw]
+                  (when (and (= 2 readings) (not raw-b))
+                    (throw (ex-info "second chunk statements reading missing"
+                                    {:target target :chunk k :reason :second-statements-missing})))
                   (io/delete-file p true)
                   (rr/read-recruitment!
-                   (assoc (opts m (chunk-view text part) raw meta)
+                   (assoc (opts m (chunk-view text part)
+                                (cond-> [raw] (= 2 readings) (conj raw-b))
+                                (cond-> [meta] (= 2 readings) (conj meta-b)))
                           :manifest-dir (str (dir target) "/tmp-" k)
                           :reader-contact (fn [req]
                                             (spit p (:prompt req))
@@ -111,12 +154,27 @@
                                 (slurp? (str (dir target) "/job2-1.json")))
                             (json/parse-string true))
               raw2 (slurp? (str (dir target) "/raw2.txt"))
+              raw2b (when (= 2 readings) (slurp? (str (dir target) "/raw2b.txt")))
               pin (rr/read-recruitment!
                    (cond-> (assoc (opts m text) :manifest-dir (System/getenv "MANIFEST_DIR")
                                   :proposals-dir (System/getenv "PROPOSALS_DIR"))
                      raw2 (assoc :judgement-raw-reply raw2 :judgement-job-id (:job-id meta2))
                      (not raw2) (assoc :reader-contact (fn [_] {:state :not-contacted}))))]
-          (spit (str (dir target) "/pin.edn") (pr-str (select-keys pin [:path :sha256]))))))
+          (spit (str (dir target) "/pin.edn") (pr-str (select-keys pin [:path :sha256])))
+          (when (= 2 readings)
+            (when-not raw2b
+              (throw (ex-info "second judgement reading missing"
+                              {:target target :reason :second-judgement-missing})))
+            (let [meta2b (some-> (or (slurp? (str (dir target) "/job2b.json"))
+                                     (slurp? (str (dir target) "/job2b-1.json")))
+                                 (json/parse-string true))
+                  pin-b (rr/read-recruitment!
+                         (assoc (opts m text) :manifest-dir (str (dir target) "/tmp-b")
+                                :judgement-raw-reply raw2b
+                                :judgement-job-id (:job-id meta2b)))
+                  result (agreement target (get-in pin [:manifest :record])
+                                    (get-in pin-b [:manifest :record]))]
+              (spit (str (dir target) "/agreement.edn") (pr-str result)))))))
     (catch Throwable e
       (spit (str (dir target) "/error-" phase ".txt") (str (.getMessage e) "\n" (pr-str (ex-data e)))))))
 (when (= phase "final")
@@ -155,4 +213,30 @@
                                         (assoc :want-term (get-in % [:certificate :steps 0 :want-term])
                                                :novelty (get-in % [:certificate :g-terms :expected-information-gain]))) scored)
                              scored)}))))
+(when (and (= phase "final") (= 2 readings))
+  (let [agreements (mapv #(read-string (slurp (str (dir (:target %)) "/agreement.edn"))) sample)
+        recruits (mapcat :recruits agreements)
+        rows (mapcat :rows agreements)
+        seat-table
+        (reduce
+         (fn [table agreement]
+           (reduce
+            (fn [t [side suffix]]
+              (if-let [seat (get-in agreement [:seats :judgement suffix])]
+                (let [rs (keep side (:recruits agreement)) ws (:rows agreement)]
+                  (-> t
+                      (update-in [seat :judged] (fnil + 0) (count rs))
+                      (update-in [seat :strong] (fnil + 0)
+                                 (count (filter #(= "strong" (:strength %)) rs)))
+                      (update-in [seat :thin-rows] (fnil + 0)
+                                 (count (filter #(get % (if (= side :a) :thin-a :thin-b)) ws)))
+                      (update-in [seat :rows] (fnil + 0) (count ws))))
+                t))
+            table [[:a 0] [:b 1]]))
+         {} agreements)]
+    (spit (str work "/agreement-summary.edn")
+          (pr-str {:recruits (frequencies (map #(vector (get-in % [:a :strength])
+                                                          (get-in % [:b :strength])) recruits))
+                   :rows (frequencies (map #(vector (:thin-a %) (:thin-b %)) rows))
+                   :per-seat seat-table}))))
 (shutdown-agents)
