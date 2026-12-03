@@ -562,3 +562,33 @@ typed edges between patterns (descent, co-application) for 551 of them; the
 - Census now: 87 of 1635 patterns incomplete: BECAUSE only 28 (the candidates
   above), IF only 24, IF and HOWEVER 19, HOWEVER only 7, other 9. The 59 that
   lack IF or HOWEVER still wait for a decision by set.
+
+### Pattern repair programme, state at the end of 2026-12-03
+
+Census by the machine's parser (case-insensitive, scaffold placeholders counted
+as absent): 32 of 1635 patterns incomplete, from 156 at the start of the day
+(and more once placeholders were counted).
+
+- Repaired today, 131 patterns in futon3 `library/`: BECAUSE added to 69
+  (memory 5, writing-coherence 25, system-coherence 16, peeragogy 16,
+  collaboration-coherence 7); other parts added to 21 (math sets 11,
+  capability 3, repository-transition 3, agency, career-coherence, p4ng,
+  data-mining re-indent); real IF and HOWEVER written in place of missing or
+  placeholder parts in 41 (futon-theory 25, structure 8, math-strategy 3,
+  repository-transition 5). Drafts by Zai seats from each pattern's own text,
+  read by claude-27; Joe reviewed the BECAUSE sets and then said "just fix the
+  patterns if you know the fix".
+- Found on the way: a generated scaffold left stock sentences as IF (9
+  patterns) and HOWEVER (23); the machine's parser (futon2 538470529) and the
+  watcher's ingest (futon3c 81b88aac7) now treat them as absent. The ingest
+  also records each pattern's `@style` and does not log a `specification` as an
+  incomplete pattern.
+- Left as they are: plos-npt-with-small-n 22 and ukrns 6 (compaction
+  candidates, drafts kept); futon-theory/futonic-logic and
+  reverse-morphogenesis (`@style specification`, essays by Joe's reading);
+  war-room wr-12 and wr-17 (marked incomplete on purpose; each names the
+  evidence an honest HOWEVER needs).
+- Not done: the ingest never retracts a clause a file has dropped; existing
+  store entities gain `pattern/missing-parts` and `pattern/style` only when
+  their file is next ingested (no backfill run); the scaffold THEN sentence
+  remains in 98 patterns, with real content in sub-blocks under it.
