@@ -25,17 +25,34 @@
     (is (= #{[[1 "p/a"]] [[2 "p/b"]]}
            (set (map :bare-prior-units result))))))
 
-(deftest stood-history-reduces-novelty-and-makes-g-higher
+(defn- terms [entry]
+  {:g (:G-efe entry)
+   :novelty (get-in entry [:certificate :g-terms :expected-information-gain])
+   :want (get-in entry [:certificate :steps 0 :want-term])})
+
+(deftest test-history-moves-both-the-chance-and-the-novelty
   (let [result (scoring/compare-cascades
-                (envelope (cascade "tested" [(node 1 "p/tested")])
-                          (cascade "bare" [(node 2 "p/bare")]))
-                {"p/tested" {:stood 5 :refuted 0}} {})
-        entries (by-id result)]
-    (is (< (get-in entries ["tested" :certificate :g-terms :expected-information-gain])
-           (get-in entries ["bare" :certificate :g-terms :expected-information-gain])))
-    (is (> (get-in entries ["tested" :G-efe]) (get-in entries ["bare" :G-efe])))
-    (is (= 1 (get-in entries ["bare" :rank])))
-    (is (empty? (get-in entries ["tested" :bare-prior-units])))))
+                (envelope (cascade "stood" [(node 1 "p/stood")])
+                          (cascade "bare" [(node 2 "p/bare")])
+                          (cascade "refuted" [(node 3 "p/refuted")]))
+                {"p/stood" {:stood 5 :refuted 0} "p/refuted" {:stood 0 :refuted 5}} {})
+        entries (by-id result)
+        stood (terms (entries "stood")) bare (terms (entries "bare")) refuted (terms (entries "refuted"))]
+    (is (vector? result) (pr-str result))
+    (is (every? number? (mapcat vals [stood bare refuted])) (pr-str [stood bare refuted]))
+    (is (< (:novelty stood) (:novelty bare)) "a tested regularity has less left to learn")
+    (is (= (:novelty stood) (:novelty refuted)) "novelty counts tests, whichever way they went")
+    (is (< (:want stood) (:want bare) (:want refuted))
+        "the want term follows the chance the regularity stands")
+    (is (< (:g stood) (:g refuted)) "a regularity that kept failing does not score like one that kept standing")
+    (is (empty? (get-in entries ["stood" :bare-prior-units])))))
+
+(deftest reader-judgement-does-not-enter-the-score
+  (let [run (fn [judgement]
+              (-> (scoring/compare-cascades
+                   (envelope (cascade "a" [(assoc (node 1 "p/a") :judgement judgement)])) {} {})
+                  first :G-efe))]
+    (is (= (run "strong") (run "weak")))))
 
 (deftest shared-regularity-covering-two-wants-scores-differently
   (let [result (scoring/compare-cascades

@@ -17,8 +17,15 @@
   [target :regularity-stands row pattern])
 
 (defn candidate
-  "Turn one want cascade (including :target) into a scorer candidate."
-  [cascade]
+  "Turn one want cascade (including :target) into a scorer candidate.
+
+  COUNTS is unit -> [a b]. The chance a unit's test leaves the regularity
+  standing is the mean of those counts, a/(a+b), as an exact ratio: 1/2 for a
+  regularity never tested, lower for one that has been refuted. Without this
+  the scorer takes its documented default of 1, and a regularity refuted five
+  times would promise as much as one that stood five times."
+  ([cascade] (candidate cascade nil))
+  ([cascade counts]
   (let [target (:target cascade)
         units (mapv unit-id (:nodes cascade))
         patterns
@@ -35,6 +42,9 @@
                                                  :present #{}
                                                  :absent #{}}]}
                               :produces produces
+                              :theta (let [[a b] (get counts unit [1 1])] (/ a (+ a b)))
+                              :theta-source (if (contains? counts unit)
+                                              :test-history-mean :bare-prior-mean)
                               :transition {:status :interpreted
                                            :operator :union
                                            :produces produces
@@ -45,7 +55,7 @@
      :target target
      :precedence {:co-apply {:units units
                              :descent []
-                             :patterns patterns}}}))
+                             :patterns patterns}}})))
 
 (defn pattern-counts
   "Build candidate/unit Beta counts. Metadata names units using the bare prior."
@@ -79,8 +89,8 @@
   [want-cascades test-history opts]
   (let [target (:target want-cascades)
         cascades (mapv #(assoc % :target target) (:cascades want-cascades))
-        candidates (mapv candidate cascades)
         counts (pattern-counts cascades test-history)
+        candidates (mapv #(candidate % (get counts (:id %))) cascades)
         bare (:bare-prior-units (meta counts))
         universe (into #{} (mapcat candidate-tokens) candidates)
         models (into {}
