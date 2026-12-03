@@ -1256,3 +1256,25 @@ missions, 107 cascades, 443 nodes:
 - Limits: the class rule and the preference numbers are invented for the trial; novelty
   and test history are left out; Questor is not represented (his want reads as a
   horizon, not a class).
+
+Rulings, 2026-12-03 (later):
+- D16 ruled (Joe): leave the three `ukrns/` proposals; "if the patterns actually prove
+  useful, they could be un-retired". Closed as not a fault.
+- D18 ruled (Joe): wire to the click "when we have the cleanups solidified".
+- D15 (Joe): both 象 and the War Machine "should get their patterns promoted as needed";
+  for the War Machine "if the pattern ends up being 'used' to complete a mission, then
+  it can be promoted", with the caution that "we can attest to gaps at the cascade
+  time, but unless we have sorted out the details of our causal model we may not yet be
+  able to attribute patterns (whether new or vintage) any causal connection to closed
+  wants." Inventory of what can be attested dispatched to codex-29 (discovery only),
+  report at `~/storage/cascade-live/pattern-use-attestation-survey-2026-12-03.md`.
+- D1, Joe retracts size normalisation: "maybe bigger is just better b/c it is more
+  articulate... but yes, that would be 'up to a point' b/c eventually a cascade that is
+  too big should be provably dillutive". What the present adapter does, read off the
+  pilot scores: the want term for sizes 1 to 4 is -log of 0.300, 0.425, 0.4875, 0.519,
+  which is exactly 0.05 + 0.5(1 - 2^-n). So a cascade is counted as accepted when ANY
+  one of its regularities stands, each at 1/2: more regularities are more chances, the
+  chance rises toward 0.55 and never falls. Novelty then adds 1/4 per untested unit
+  without limit. Under this model no cascade is ever dilutive, at any size. "Any one
+  stands" was not ruled by anyone; it came with the adapter (all units co-applied at
+  H = 1, acceptance on the union of their tokens).
