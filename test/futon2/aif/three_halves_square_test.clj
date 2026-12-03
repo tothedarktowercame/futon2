@@ -180,3 +180,16 @@
            (sut/pattern-parts lower)))
     (is (= #{"IF" "HOWEVER" "THEN" "BECAUSE"} (set (keys (sut/pattern-parts mixed)))))
     (is (= "a regularity" (get (sut/pattern-parts mixed) "BECAUSE")))))
+
+(deftest scaffold-placeholders-count-as-absent-parts
+  (is (sut/blank-part? "  The structural tension above manifests in the following\n concrete shapes (see substructure)."))
+  (is (sut/blank-part? "The applicability scope of the pattern (see substructure)"))
+  (is (sut/blank-part? "  "))
+  (is (not (sut/blank-part? "\n    + COMPOSITIONS:\n      (1) a real move")))
+  (is (not (sut/blank-part? "Reviewers lose the map; see substructure for the cases.")))
+  (is (not (sut/blank-part? "Operate an explicit move on the named axis (see substructure below); steward the pattern against the declared discipline.")))
+  (let [text (str "@flexiarg x/y\n  + IF:\n    a need\n  + HOWEVER: The structural tension above manifests in the following concrete shapes (see substructure).\n"
+                  "    + FAILURE-MODES:\n      - one\n  + THEN:\n    a step\n  + BECAUSE:\n    a regularity\n")]
+    (is (= {:status :refused :kind :situation-maps-incomplete :roles [:I2]}
+           (sut/build-from-situation-maps "x/y" text {:path "p" :sha256 "s"}
+                                          (zipmap [:G :I1 :I2 :B] (repeat {:element "e" :source "s"})))))))

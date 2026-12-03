@@ -108,7 +108,7 @@
                                  (let [text (resolver pattern)
                                        parts (square/pattern-parts text)
                                        missing (vec (for [part ["IF" "HOWEVER" "BECAUSE" "THEN"]
-                                                          :when (str/blank? (get parts part))]
+                                                          :when (square/blank-part? (get parts part))]
                                                       (keyword part)))]
                                    (assoc occurrence :pattern-parts parts
                                           :pattern-source-available? (string? text)

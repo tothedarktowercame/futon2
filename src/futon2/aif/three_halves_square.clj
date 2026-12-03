@@ -11,6 +11,27 @@
 (defn- normalise-space [s]
   (str/join " " (str/split (str/trim (str s)) #"\s+")))
 
+(def ^:private placeholder-parts
+  "Generated scaffold sentences that stand where an IF or HOWEVER should be and
+   say nothing (futon3 library census, 2026-12-03: 23 HOWEVER, 9 IF). A part
+   equal to one of these is treated as absent. The THEN scaffold sentence is
+   not listed: real content follows it in sub-blocks."
+  #{"The structural tension above manifests in the following concrete shapes (see substructure)"
+    "The applicability scope of the pattern (see substructure)"})
+
+(defn blank-part?
+  "True when a part's text is blank or is exactly a scaffold placeholder
+   (after whitespace normalisation, ignoring one final period). Nested
+   sub-blocks under the placeholder do not make it a stated part."
+  [text]
+  (let [;; the part's own text: what precedes its first nested `+ NAME:` block
+        own (first (str/split (str text) #"(?m)^\s*\+\s" 2))
+        t (normalise-space own)
+        t (if (str/ends-with? t ".") (subs t 0 (dec (count t))) t)]
+    ;; blank means the WHOLE part is blank: a header followed only by nested
+    ;; sub-blocks is a stated part.
+    (or (str/blank? (str text)) (contains? placeholder-parts t))))
+
 (defn pattern-parts
   "Parse PATTERN-TEXT into its written parts, keyed by header name. A part runs
    from its `+ NAME:` header line (text after the colon included) to the next
@@ -62,7 +83,7 @@
                            :let [{:keys [element source]} (get author-maps role)]
                            :when (or (str/blank? (str element))
                                      (str/blank? (str source))
-                                     (str/blank? (get parts (part-for-role role))))]
+                                     (blank-part? (get parts (part-for-role role))))]
                        role))]
     (if (seq missing)
       {:status :refused :kind :situation-maps-incomplete :roles missing}
@@ -94,7 +115,7 @@
   (let [square (or (:blend-square receipt) receipt)
         parts (pattern-parts pattern-text)
         missing (vec (for [part ["IF" "HOWEVER" "BECAUSE" "THEN"]
-                           :when (str/blank? (normalise-space (get parts part)))]
+                           :when (blank-part? (get parts part))]
                        (keyword part)))]
     (if (seq missing)
       {:status :refused :kind :pattern-part-missing :parts missing}
