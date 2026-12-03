@@ -523,3 +523,42 @@ re-ingested with the clause present and `missing-parts []`; the other 92 are
 out for drafting in five batches by set, drafts under
 `~/storage/cascade-live/pattern-repair/`. 4: the 59 lacking IF or HOWEVER wait
 for a decision by set. Census files: `~/storage/cascade-live/pattern-census/`.
+
+### Direction of travel: compaction, the library as one cascade (Joe, 2026-12-03)
+
+Joe, on the BECAUSE drafts I judged weak: "the 'weaker' ones would be
+candidates for compaction, which is an operation we haven't really discussed,
+but basically, we have a big library of patterns and to date we just keep
+adding to it but when we have the War Machine & Giraffe & GCC etc. all working
+well, we should be able to manage the whole pattern structure as one big
+cascade and keep it nice and orderly. We don't have to sort this out
+immediately but we can add it to E-interpret-at-the-click as the direction of
+travel."
+
+Not designed. What is already at hand for it (claude-27's list): the ingest
+now records which parts a pattern lacks; a pattern whose regularity cannot be
+stated apart from its own advice is a sign that it has no ground of its own,
+and may be an instance, a part, or a restatement of another pattern; the fit
+square says what it is for one pattern to stand under another (the first's
+blend entering the second's ground or input); the dormant futon3a lab has
+typed edges between patterns (descent, co-application) for 551 of them; the
+2026-10-17 retirement convention retires a pattern in place.
+
+### Pattern repair programme, progress (2026-12-03, later)
+
+- 64 more BECAUSE parts accepted by Joe and inserted (futon3 commit named in
+  the log as "Add the missing BECAUSE to 64 patterns in four sets"):
+  writing-coherence 25, system-coherence 16, peeragogy 16,
+  collaboration-coherence 7 (first sentence of each draft). Two drafts reworded
+  to drop "load-bearing"; `writing-coherence/plain-language-thesis` takes the
+  BECAUSE the store already held.
+- 28 not inserted, on my judgement as Joe asked: ukrns 6 and
+  plos-npt-with-small-n 22. Their drafts mostly reword the pattern's conclusion
+  or restate its advice as an "only when". A weak BECAUSE would make them read
+  as complete and hide that; left as they are, the ingest keeps reporting them
+  incomplete. Listed as compaction candidates in
+  `~/storage/cascade-live/pattern-repair/compaction-candidates-2026-12-03.json`,
+  drafts kept beside it.
+- Census now: 87 of 1635 patterns incomplete: BECAUSE only 28 (the candidates
+  above), IF only 24, IF and HOWEVER 19, HOWEVER only 7, other 9. The 59 that
+  lack IF or HOWEVER still wait for a decision by set.
