@@ -1300,3 +1300,19 @@ one application event at action time (reusing the PSR/PUR or 象 outcome vocabul
 names mission, row, pattern and recruitment manifest; one closure observation when a
 box is ticked; a link named `used-toward`, not `caused`; and unjoined events left
 visible.
+- D10, D11 revised (Joe: "the WM has a standard 'bad-JSON-repair' step ... presumably
+  we could reuse that exactly here"). The click's rule is
+  `handoff/response-json-object` (one fenced or one balanced JSON object, prose allowed
+  around it, nothing wider) and `handoff/contact-with-format-correction` (a completed
+  reply that does not decode gets one correction round, sent with the parser error;
+  transport failures do not use that budget). The driver now uses both (`d22a81fa1`):
+  it calls the decoder through babashka (`decode.clj`) and sends the same seat one
+  "FORMAT CORRECTION (one round only)" with the error, in place of its own
+  first-brace-to-last-brace parse and three blind retries.
+- Found by running that decoder over the 171 run's saved replies: 17 of 361 replies the
+  driver had accepted do not decode. 11 are malformed JSON and were silently skipped by
+  the search stage (which is why it covered 153 missions); 6 were accepted by the
+  driver's looser parse but will be refused by the final phase, which already uses the
+  click's decoder. With the 4 set-aside chunk replies and `M-peeragogy-rewrite`, about
+  22 missions need re-asking, in their own directory, after the run ends. List:
+  `/tmp/c27/general/full-malformed.json`.
