@@ -25,7 +25,10 @@ def answers_prompt(reply, prompt_path):
     quotes = [json.loads('"' + q + '"') for q in re.findall(r'"quote"\s*:\s*"((?:[^"\\]|\\.)*)"', reply)]
     if not quotes: return True
     norm = lambda t: " ".join(t.split())
-    text = norm(re.sub(r"(?m)^\d+: ?", "", open(prompt_path).read()))  # the prompt numbers the mission's lines
+    prompt = open(prompt_path).read()
+    by_file = re.search(r"(?m)^MISSION FILE \(READ IT YOURSELF\): (.+)$", prompt)
+    if by_file: prompt = open(by_file.group(1).strip()).read()   # the seat read the mission from disk
+    text = norm(re.sub(r"(?m)^\d+: ?", "", prompt))  # the prompt numbers the mission's lines
     return any(norm(q) in text for q in quotes)
 def has_tests(text):
     try:
@@ -95,12 +98,17 @@ def send(target, n, k=None):
             if attempt: time.sleep(90 * attempt)
             body = open(prompt).read()
             answer = f"{d}/answer{n}{suffix}.json"
+            by_file = "\nMISSION FILE (READ IT YOURSELF): " in body
+            mode = "work" if by_file else MODE
+            if by_file:
+                body += (f"\n\nDELIVERY: write the JSON object, and nothing else, to the file {answer} . "
+                         "Do not bell or whistle anyone with it. Your reply to this job can be one line saying the file is written.\n")
             if n == 3:
                 # Work-mode seats have answered by belling the owner and leaving a prose
                 # summary as the job result, so the answer is asked for as a file.
                 body += (f"\n\nDELIVERY: write the JSON object, and nothing else, to the file {answer} . "
                          "Do not bell or whistle anyone with it. Your reply to this job can be one line saying the file is written.\n")
-            out = subprocess.run(["python3", "scripts/agency_send.py", "--from", SENDER, "--to", seat, "--kind", "bell", "--mode", MODE],
+            out = subprocess.run(["python3", "scripts/agency_send.py", "--from", SENDER, "--to", seat, "--kind", "bell", "--mode", mode],
                                  input=body, capture_output=True, text=True, cwd=os.path.expanduser("~/code/futon3c"))
             line = [l for l in out.stdout.splitlines() if '"job-id"' in l]
             if not line:
@@ -113,7 +121,7 @@ def send(target, n, k=None):
                 if j.get("state") in ("done", "failed", "error", "cancelled"):
                     json.dump({"seat": seat, "job-id": jid, "state": j.get("state"), "seconds": round(time.time() - t0)}, open(meta, "w"))
                     if j.get("state") == "done" and isinstance(j.get("result"), str):
-                        if n == 1 and not answers_prompt(j["result"], prompt):
+                        if n == 1 and not answers_prompt(open(answer).read() if by_file and os.path.exists(answer) else j["result"], prompt):
                             # A seat can answer an earlier prompt left in its session by a failed job.
                             open(f"{d}/raw{n}{suffix}-mismatch-{attempt}.txt", "w").write(j["result"]); last = "reply-for-another-prompt"; break
                         if n == 3:
@@ -121,13 +129,14 @@ def send(target, n, k=None):
                             if not has_tests(text):
                                 open(f"{d}/raw{n}{suffix}-noparse-{attempt}.txt", "w").write(j["result"]); last = "no-parseable-answer"; break
                             open(raw, "w").write(text); return target, "done"
+                        result = open(answer).read() if by_file and os.path.exists(answer) else j["result"]
                         if n in (1, 2):
                             # Seats have also belled the JSON to the owner and left prose as the job result.
                             try:
-                                tmp = f"{d}/raw{n}{suffix}-noparse-{attempt}.txt"; open(tmp, "w").write(j["result"]); parse_reply(tmp); os.remove(tmp)
+                                tmp = f"{d}/raw{n}{suffix}-noparse-{attempt}.txt"; open(tmp, "w").write(result); parse_reply(tmp); os.remove(tmp)
                             except Exception:
                                 last = "no-parseable-answer"; break
-                        open(raw, "w").write(j["result"]); return target, "done"
+                        open(raw, "w").write(result); return target, "done"
                     last = "job-" + str(j.get("state")); break
             else:
                 json.dump({"seat": seat, "job-id": jid, "state": "timeout"}, open(meta, "w")); return target, "timeout"

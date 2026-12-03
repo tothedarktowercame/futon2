@@ -52,6 +52,19 @@
                         (if (and (re-find #"^[-*]\s+\[\s\]\s+\S" line) (not (keep (inc i))))
                           (str/replace-first line #"^([-*]\s+)\[\s\]" "$1[x]") line)))
          (str/join "\n"))))
+;; D13: a mission too large to put in a prompt is read from disk by a work-mode
+;; seat. The prompt names the file instead of carrying its text; run.py sees the
+;; marker line, sends in work mode and asks for the answer as a file.
+(def large-bytes (parse-long (or (System/getenv "LARGE_MISSION_BYTES") "300000")))
+(defn statements-prompt* [target path text rows]
+  (if (> (count (.getBytes ^String text "UTF-8")) large-bytes)
+    (str/replace (rr/statements-prompt target "" rows)
+                 "MISSION TEXT (1-BASED LINES):\n1: "
+                 (str "MISSION FILE (READ IT YOURSELF): " path "\n"
+                      "The mission is too large to include here. Open that file read-only. "
+                      "Line numbers in `cite` are its 1-based line numbers (`cat -n` shows them), "
+                      "and every quote must be verbatim from it."))
+    (rr/statements-prompt target text rows)))
 (doseq [{:keys [target path] :as m} sample]
   (try
     (let [text (slurp path)]
@@ -64,10 +77,10 @@
             (do (io/delete-file (str (dir target) "/prompt1.md") true)
                 (doseq [[i part] (map-indexed vector parts)]
                   (spit (str (dir target) "/prompt1-" (inc i) ".md")
-                        (rr/statements-prompt target text
+                        (statements-prompt* target path text
                                               (mapv #(select-keys % [:line :text]) part)))))
             (spit (str (dir target) "/prompt1.md")
-                  (rr/statements-prompt target text
+                  (statements-prompt* target path text
                                         (mapv #(select-keys % [:line :text]) rows)))))
         "prompts2"
         (let [rows (open-rows target text) parts (chunks rows)]
