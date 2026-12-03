@@ -901,3 +901,47 @@ Still unstable between runs: which regularities are strong for a row. Four
 runs, four different strong sets. The stable part is the mechanical check and
 the tests each recruit carries; running those tests is the step that would
 settle which suppositions stand.
+
+### The second join: a want cascade under the shared scorer (2026-12-03, read not run)
+
+Read: `cascade_coapply_g.clj` (`compare-at-horizon`), `cascade_model_manifest.clj`
+(`guard-holds?`, `enabled-frontier`, `co-apply-kernel`), `observation_model.clj`
+(`want-chance`). Not read closely: how acceptance tokens become the class
+emission (`cascade_shape_g/class-emission-model`).
+
+What the scorer needs per candidate: units, a descent order, and for each unit
+a pattern with an interpreted guard (tokens present/absent) and an interpreted
+`:produces` token set; a Beta count `[a b]` per unit; a state (token set) with
+a belief; a class observation model with a shared preference. G is the want
+term (-log of the chance the wants are met) plus ambiguity, minus the Beta
+novelty of the units on the enabled frontier.
+
+Finding: a unit whose guard is not `:interpreted` never reaches the frontier,
+so the shared scorer cannot score a pattern that has no interpretation. The
+old reading route got past that by producing `[target :pattern-done pattern]`
+tokens, which say only that a step was taken. Q5 says selection is not gated on
+interpreting the pattern.
+
+Mapping proposed (keeps Q5; the interpreted thing is the recruitment, which is
+already a checked record, not the pattern's THEN):
+
+- unit = one recruited regularity for one row;
+- act = run that node's test on the target;
+- produces = `[target :regularity-stands row pattern]`: a claim about the
+  target, in place of "step done";
+- guard = no precondition; the scorer already skips a unit whose token is in
+  the state, so a regularity that has stood is not tested twice;
+- descent = none inside a want (regularities for one row co-apply);
+- counts = `[stood refuted]` for that pattern id over past tests on any target,
+  plus a declared uniform prior `[1 1]`. Keyed by the pattern id string, which
+  is the key the outcome ledger writes (the old scorer looked up a keyword and
+  never matched);
+- the reader's strong/moderate/weak does not enter the counts.
+
+Predicted comparison on the pooled record, H = 1, no test yet run: every unit
+is `[1 1]`, novelty 1/4 each, two units per cascade, so the three cascades tie
+on novelty (1/2 each) and differ only if the class model reads something
+different for row 88 (no strong explainer, one doubt). G will not separate the
+wants of one mission until tests have been run, or until cascades from
+different missions are compared, where the number of wants a cascade covers
+and the test history of its regularities differ.
