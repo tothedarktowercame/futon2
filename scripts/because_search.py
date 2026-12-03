@@ -18,8 +18,8 @@ turns that are not in the library. They are tagged "pool": "proposed".
 
 A pattern is indexed only if it has all four parts and none is a scaffold
 placeholder (the admission rule of the watcher's ingest). Embeddings are cached
-under --cache, keyed by the sha256 of the indexed (id, BECAUSE) pairs, so a
-library change rebuilds them and an unchanged library costs one model load.
+under --cache one vector per distinct BECAUSE text, so a changed pool embeds
+only the texts it has not seen and an unchanged one costs one model load.
 """
 import argparse, hashlib, json, os, re, sys
 
@@ -62,13 +62,13 @@ def index(library):
     rows.sort()
     return rows
 
-def proposals(turn_dir, library):
+def proposals(turn_dirs, library):
     """象's per-turn pattern proposals that are not in the library: the most
     recent complete wording per id, with how many turn records proposed it.
     Same reading of the files as futon3c/scripts/onboard_proposed_patterns.py."""
     import glob
     by = {}
-    for path in glob.glob(os.path.join(turn_dir, "turn-*.candidates.json")):
+    for path in [p for d in turn_dirs for p in glob.glob(os.path.join(d, "turn-*.candidates.json"))]:
         try:
             data = json.load(open(path, encoding="utf-8"))
         except (OSError, ValueError):
@@ -91,25 +91,44 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--library", required=True)
     ap.add_argument("--cache", required=True)
-    ap.add_argument("--proposals", help="directory of 象 turn records; adds a second pool, 'proposed'")
+    ap.add_argument("--proposals", action="append", default=[],
+                    help="directory of proposal records (象's turn records, the War Machine's drafts); "
+                         "repeatable; together they are the second pool, 'proposed'")
     ap.add_argument("--model", default="sentence-transformers/all-MiniLM-L6-v2")
     a = ap.parse_args()
     req = json.load(sys.stdin)
     library = os.path.expanduser(a.library)
     rows = [(i, b, "library", None) for i, b in index(library)]
     if a.proposals:
-        rows += [(i, b, "proposed", n) for i, b, n in proposals(os.path.expanduser(a.proposals), library)]
+        rows += [(i, b, "proposed", n) for i, b, n in proposals([os.path.expanduser(d) for d in a.proposals], library)]
     sha = hashlib.sha256(json.dumps(rows, ensure_ascii=False).encode()).hexdigest()
     import numpy as np
     from sentence_transformers import SentenceTransformer
     model = SentenceTransformer(a.model)
     cache = os.path.expanduser(a.cache); os.makedirs(cache, exist_ok=True)
-    f = os.path.join(cache, sha + ".npy")
-    if os.path.exists(f):
-        E = np.load(f)
-    else:
-        E = model.encode([r[1] for r in rows], normalize_embeddings=True, batch_size=64, show_progress_bar=False)
-        np.save(f, E)
+    # one vector per distinct text, kept across runs: a changed pool embeds
+    # only the texts it has not seen (the two pools together are ~8,000 texts)
+    slug = re.sub(r"[^A-Za-z0-9]+", "-", a.model)
+    kf, vf = os.path.join(cache, f"texts-{slug}.json"), os.path.join(cache, f"texts-{slug}.npy")
+    keys, V = [], None
+    if os.path.exists(kf) and os.path.exists(vf):
+        keys, V = json.load(open(kf)), np.load(vf)
+        if len(keys) != len(V):
+            keys, V = [], None
+    at = {k: n for n, k in enumerate(keys)}
+    tk = [hashlib.sha256(r[1].encode()).hexdigest() for r in rows]
+    new = {}
+    for k, r in zip(tk, rows):
+        if k not in at:
+            new.setdefault(k, r[1])
+    if new:
+        N = model.encode(list(new.values()), normalize_embeddings=True, batch_size=64, show_progress_bar=False)
+        V = N if V is None else np.vstack([V, N])
+        keys += list(new); at = {k: n for n, k in enumerate(keys)}
+        np.save(vf + ".tmp.npy", V); os.replace(vf + ".tmp.npy", vf)
+        json.dump(keys, open(kf + ".tmp", "w")); os.replace(kf + ".tmp", kf)
+    E = V[[at[k] for k in tk]]
+    embedded = len(new)
     top = int(req.get("top", 14)); results = []
     for q in req["queries"]:
         s = E @ model.encode([q], normalize_embeddings=True)[0]
@@ -128,7 +147,7 @@ def main():
                         for i in picked])
     json.dump({"library-sha256": sha, "patterns": len(rows),
                "pools": {"library": sum(1 for r in rows if r[2] == "library"),
-                         "proposed": sum(1 for r in rows if r[2] == "proposed")}, "model": a.model, "results": results},
+                         "proposed": sum(1 for r in rows if r[2] == "proposed")}, "model": a.model, "embedded-this-run": embedded, "results": results},
               sys.stdout, ensure_ascii=False)
 
 if __name__ == "__main__":

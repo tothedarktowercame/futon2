@@ -9,12 +9,14 @@ write two short statements in your own words:
 - `why-close`: what the mission says is lost while it stays open, or gained
   when it closes.
 
-Each statement has `text` (one or two sentences), `cite` as consecutive
+Each statement has `text` (one or two sentences), `general` (the same claim
+as one sentence about any system of this kind: the rule this would be a case
+of, with none of this mission's names in it), `cite` as consecutive
 1-based mission lines `[first,last]`, and a verbatim `quote` from those lines.
 Use only the supplied mission. Reply with exactly one JSON object:
 
 ```json
-{"wants":[{"row":86,"why-open":{"text":"...","cite":[1,2],"quote":"..."},"why-close":{"text":"...","cite":[3,4],"quote":"..."}}]}
+{"wants":[{"row":86,"why-open":{"text":"...","general":"...","cite":[1,2],"quote":"..."},"why-close":{"text":"...","general":"...","cite":[3,4],"quote":"..."}}]}
 ```
 
 This is brief mode: reply only, use no tools, and deliver nowhere else.

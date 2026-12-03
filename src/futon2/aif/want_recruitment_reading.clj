@@ -7,6 +7,7 @@
             [futon2.aif.action-identity :as identity]
             [futon2.aif.handoff-contract :as handoff]
             [futon2.aif.mission-hole-wants :as mhw]
+            [futon2.aif.three-halves-square :as square]
             [futon2.aif.want-recruitment :as recruitment])
   (:import [java.time Instant]))
 
@@ -139,7 +140,13 @@
     (try
       (into {}
             (map (fn [want]
-                   (let [texts (keep (comp :text #(get want %)) [:why-open :why-close])]
+                   ;; each statement is searched twice: as said of this
+                   ;; mission, and as the general rule it would be a case of
+                   (let [texts (->> [:why-open :why-close]
+                                    (keep #(get want %))
+                                    (mapcat (juxt :text :general))
+                                    (remove #(str/blank? (str %)))
+                                    distinct)]
                      [(:row want)
                       (if (seq texts)
                         (candidate-union (mapcat #(or (search-fn % top) []) texts))
@@ -161,7 +168,7 @@
     (into {}
           (map (fn [[row rows]]
                  [row (if (vector? rows)
-                        (mapv #(-> (select-keys % [:pattern :score])
+                        (mapv #(-> (select-keys % [:pattern :score :pool])
                                    (assoc :because-sha256 (identity/sha256 (str (:because %))))) rows)
                         rows)]))
           candidates)))
@@ -173,10 +180,46 @@
     (spit file content)
     {:status :ok :path (.getCanonicalPath file) :sha256 sha :manifest manifest}))
 
+(defn proposal-records
+  "The flexiargs the reader drafted for thin wants, as proposal records in the
+  shape 象 writes for operator turns (id, title, context, if, however, then,
+  because), so one search and one ladder serve both generators."
+  [{:keys [target reader as-of]} checked-wants]
+  (into []
+        (keep (fn [want]
+                (let [drafted (:drafted want)]
+                  (when (and (:thin want) (map? drafted) (string? (:text drafted))
+                             (not (:status drafted)))
+                    (let [text (:text drafted) parts (square/pattern-parts text)
+                          line (fn [re] (some-> (re-find re text) second str/trim))]
+                      {:for (str target "#row-" (:row want))
+                       :by (str "war-machine/" reader)
+                       :at as-of
+                       :candidates
+                       [{:id (:id drafted)
+                         :title (line #"(?m)^@title[ \t]+(.*)$")
+                         :context (str "Drafted while recruiting for " target " acceptance row "
+                                       (:row want) ": no library or proposed regularity was strong.")
+                         :if (get parts "IF") :however (get parts "HOWEVER")
+                         :then (get parts "THEN") :because (get parts "BECAUSE")
+                         :conclusion (line #"(?mi)^!\s+conclusion:\s*(.*)$")
+                         :flexiarg text}]})))))
+        checked-wants))
+
+(defn- write-proposals! [dir records]
+  (mapv (fn [record]
+          (let [content (str (json/generate-string record {:pretty true}) "\n")
+                file (io/file dir (str "turn-wm-" (subs (identity/sha256 content) 0 12)
+                                       ".candidates.json"))]
+            (.mkdirs (.getParentFile file))
+            (spit file content)
+            {:path (.getCanonicalPath file) :id (get-in record [:candidates 0 :id])}))
+        records))
+
 (defn read-recruitment!
   [{:keys [target mission-text source library-commit reader-contact reader-seat
-           search-fn top manifest-dir as-of statements-raw-reply judgement-raw-reply
-           statements-job-id judgement-job-id]
+           search-fn top manifest-dir proposals-dir as-of statements-raw-reply
+           judgement-raw-reply statements-job-id judgement-job-id]
     :or {reader-seat "猴-1" top 14}}]
   (let [checkboxes (mhw/checkbox-rows target mission-text)
         open-rows (filterv #(= :open (:stated %)) checkboxes)
@@ -224,8 +267,15 @@
                                     :library-commit library-commit
                                     :mission-sha256 (:sha256 source) :checked checked})
         raw-1 (:raw-reply stage-1)
+        as-of (or as-of (str (Instant/now)))
+        proposed (when proposals-dir
+                   (write-proposals! proposals-dir
+                                     (proposal-records {:target target :reader reader-seat
+                                                        :as-of as-of}
+                                                       (:wants record))))
         manifest {:schema :wm/want-recruitment-manifest-v1
-                  :as-of (or as-of (str (Instant/now)))
+                  :as-of as-of
+                  :proposals-written (or proposed [])
                   :record record
                   :statements (merge statements-part
                                      {:raw-reply raw-1

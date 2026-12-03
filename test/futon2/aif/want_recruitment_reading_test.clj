@@ -123,3 +123,40 @@
     (is (str/includes? prompt "P4 why-open"))
     (is (str/includes? prompt "P4 why-close"))
     (is (str/includes? prompt "Declaration is what makes an edge witnessable"))))
+
+(deftest general-phrasing-is-searched-and-a-thin-draft-becomes-a-proposal-record
+  (let [search-calls (atom []) proposals-dir (temp-dir)
+        statements (update-in statements-reply [:wants 0 :why-open] assoc :general "P1b as a general rule")
+        draft-text (str "@flexiarg m-typed-memories/facet-split-moves-edges\n"
+                        "@title Facet refinement moves edges\n"
+                        "+ IF: the corpus is append-only\n"
+                        "+ HOWEVER: a split by editing bodies destroys provenance\n"
+                        "+ THEN: split as a graph operation\n"
+                        "+ BECAUSE: membership in revisable edges leaves bodies immutable\n"
+                        "! conclusion: keep the row open until a split rewrites no memory\n")
+        judgement {:wants [{:row 88 :recruited [] :thin true
+                            :drafted {:id "m-typed-memories/facet-split-moves-edges" :text draft-text}}
+                           {:row 86 :recruited [] :thin true :drafted {:id "x/y" :text "@flexiarg x/y\n+ IF: only this"}}]}
+        result (reading/read-recruitment!
+                (assoc (opts search-calls) :proposals-dir proposals-dir
+                       :statements-raw-reply (json/generate-string statements)
+                       :judgement-raw-reply (json/generate-string judgement)))
+        written (get-in result [:manifest :proposals-written])
+        record (json/parse-string (slurp (:path (first written))) true)
+        candidate (first (:candidates record))]
+    (testing "the general wording of a statement is searched beside its own wording"
+      (is (= 7 (count @search-calls)))
+      (is (some #(= "P1b as a general rule" (first %)) @search-calls)))
+    (testing "only the complete draft is written, in the shape of a turn proposal"
+      (is (= ["m-typed-memories/facet-split-moves-edges"] (mapv :id written)))
+      (is (= "M-typed-memories#row-88" (:for record)))
+      (is (= "war-machine/猴-1" (:by record)))
+      (is (= "Facet refinement moves edges" (:title candidate)))
+      (is (= "membership in revisable edges leaves bodies immutable" (:because candidate)))
+      (is (every? #(not (str/blank? (get candidate %))) [:if :however :then :because])))
+    (testing "without a proposals directory nothing is written"
+      (is (= [] (get-in (reading/read-recruitment!
+                         (assoc (opts (atom []))
+                                :statements-raw-reply (json/generate-string statements)
+                                :judgement-raw-reply (json/generate-string judgement)))
+                        [:manifest :proposals-written]))))))
