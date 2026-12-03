@@ -47,8 +47,10 @@
   (let [keep (set (map :line rows))]
     (->> (str/split-lines text)
          (map-indexed (fn [i line]
-                        (if (and (re-find #"^- \[ \]" line) (not (keep (inc i))))
-                          (str/replace-first line #"^- \[ \]" "- [x]") line)))
+                        ;; Same pattern as mhw/checkbox-rows, so a row written "* [ ]"
+                        ;; or with two spaces is hidden too.
+                        (if (and (re-find #"^[-*]\s+\[\s\]\s+\S" line) (not (keep (inc i))))
+                          (str/replace-first line #"^([-*]\s+)\[\s\]" "$1[x]") line)))
          (str/join "\n"))))
 (doseq [{:keys [target path] :as m} sample]
   (try
