@@ -158,6 +158,7 @@
                       :reader-contact (fn [req]
                                         (spit p (:prompt req))
                                         {:state :not-contacted}))))))
+        "summary" nil
         "final"
         (let [meta2 (some-> (or (slurp? (str (dir target) "/job2.json"))
                                 (slurp? (str (dir target) "/job2-1.json")))
@@ -186,7 +187,9 @@
               (spit (str (dir target) "/agreement.edn") (pr-str result)))))))
     (catch Throwable e
       (spit (str (dir target) "/error-" phase ".txt") (str (.getMessage e) "\n" (pr-str (ex-data e)))))))
-(when (= phase "final")
+(def score-max-nodes (parse-long (or (System/getenv "SCORE_MAX_NODES") "16")))
+;; PHASE=summary rebuilds summary.edn from the pins without reading any reply again.
+(when (#{"final" "summary"} phase)
   (let [per (for [{:keys [target]} sample
                   :let [pin (some-> (slurp? (str (dir target) "/pin.edn")) read-string)
                         m (when pin (read-string (slurp (:path pin))))
@@ -210,13 +213,21 @@
                :cascades cs})
         all (vec (mapcat (fn [p] (map #(assoc % :target (:target p) :id (:id %)) (get-in p [:cascades :cascades]))) per))
         ;; one comparison over every cascade of every mission: tokens carry their own target
-        scored (when (seq all)
-                 (ws/compare-cascades {:target "general-run" :mission-sha256 "general-run" :cascades all} {} {}))]
+        ;; The scorer enumerates every subset of a cascade's units, so its cost
+        ;; doubles with each unit: the 171-mission run died of heap exhaustion in
+        ;; cascade-model-manifest/powerset (2026-12-03). Cascades over
+        ;; SCORE_MAX_NODES are listed unscored instead.
+        too-large (filterv #(> (count (:nodes %)) score-max-nodes) all)
+        scorable (filterv #(<= (count (:nodes %)) score-max-nodes) all)
+        scored (when (seq scorable)
+                 (ws/compare-cascades {:target "general-run" :mission-sha256 "general-run" :cascades scorable} {} {}))]
     (spit (str work "/summary.edn")
           (pr-str {:per (mapv #(-> % (assoc :cascade-count (count (get-in % [:cascades :cascades]))
                                            :cascade-sizes (mapv (fn [c] [(count (:wants c)) (count (:nodes c))]) (get-in % [:cascades :cascades]))
                                            :unserved (count (get-in % [:cascades :unserved])))
                                      (dissoc :cascades)) per)
+                   :score-max-nodes score-max-nodes
+                   :unscored-too-large (mapv (fn [c] {:cascade-id (:id c) :target (:target c) :nodes (count (:nodes c))}) too-large)
                    :scored (if (vector? scored)
                              (mapv #(-> (select-keys % [:cascade-id :G-efe :rank])
                                         (assoc :want-term (get-in % [:certificate :steps 0 :want-term])
