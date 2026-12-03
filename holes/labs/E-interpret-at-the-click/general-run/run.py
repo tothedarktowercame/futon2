@@ -15,6 +15,14 @@ RETRIES = int(os.environ.get("RETRIES", "3"))
 seats = queue.Queue(); [seats.put(s) for s in SEATS]
 def job(jid):
     return json.load(urllib.request.urlopen(f"http://localhost:7070/api/alpha/invoke/jobs/{jid}", timeout=30))["job"]
+def answers_prompt(reply, prompt_path):
+    """True unless the reply's quotes are mostly absent from the prompt it was sent for."""
+    import re
+    quotes = [json.loads('"' + q + '"') for q in re.findall(r'"quote"\s*:\s*"((?:[^"\\]|\\.)*)"', reply)]
+    if not quotes: return True
+    norm = lambda t: " ".join(t.split())
+    text = norm(re.sub(r"(?m)^\d+: ?", "", open(prompt_path).read()))  # the prompt numbers the mission's lines
+    return sum(norm(q) in text for q in quotes) * 2 >= len(quotes)
 def send(target, n):
     d = f"{WORK}/{target}"; prompt, raw, meta = f"{d}/prompt{n}.md", f"{d}/raw{n}.txt", f"{d}/job{n}.json"
     if os.path.exists(raw): return target, "have"
@@ -39,6 +47,9 @@ def send(target, n):
                 if j.get("state") in ("done", "failed", "error", "cancelled"):
                     json.dump({"seat": seat, "job-id": jid, "state": j.get("state"), "seconds": round(time.time() - t0)}, open(meta, "w"))
                     if j.get("state") == "done" and isinstance(j.get("result"), str):
+                        if n == 1 and not answers_prompt(j["result"], prompt):
+                            # A seat can answer an earlier prompt left in its session by a failed job.
+                            open(f"{d}/raw{n}-mismatch-{attempt}.txt", "w").write(j["result"]); last = "reply-for-another-prompt"; break
                         open(raw, "w").write(j["result"]); return target, "done"
                     last = "job-" + str(j.get("state")); break
             else:
