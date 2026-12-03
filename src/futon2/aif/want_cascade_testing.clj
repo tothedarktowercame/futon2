@@ -18,7 +18,14 @@
     not in effect, predicted seen      stood    (absent, and the trouble is there)
     in effect,     predicted not seen  stood    (present, and the trouble is not)
     in effect,     predicted seen      refuted  (present, and the trouble remains)
-    not in effect, predicted not seen  refuted  (absent, and nothing goes wrong)
+    not in effect, predicted not seen  not-testable
+
+  The last line first read 'refuted (absent, and nothing goes wrong)'. In the
+  re-asked pilot 64 entries fell there, and of six read by hand four or five
+  said the thing is not built so the situation has not arisen ('no dispatch
+  has fired at all', 'cannot be seen'): no occasion, which is no evidence
+  either way. So only a regularity that is in effect with its predicted trouble
+  still seen is refuted.
 
   Before this the reader chose stood or refuted itself, and chose refuted when
   the regularity was simply not built yet (48 of 49 refutations in the pilot,
@@ -29,7 +36,8 @@
              (contains? #{"seen" "not-seen" "unknown"} predicted))
     (cond
       (or (= "unknown" in-effect) (= "unknown" predicted)) "not-testable"
-      (= (= "yes" in-effect) (= "seen" predicted)) "refuted"
+      (and (= "no" in-effect) (= "not-seen" predicted)) "not-testable"
+      (and (= "yes" in-effect) (= "seen" predicted)) "refuted"
       :else "stood")))
 
 (defn test-prompt
@@ -45,7 +53,9 @@
        "- predicted: is what the test sentence describes seen there now? \"seen\", "
        "\"not-seen\", or \"unknown\".\n"
        "Do not decide whether the test passed; the two observations are combined afterwards. "
-       "Something not built yet is in-effect \"no\", which is an ordinary answer.\n"
+       "Something not built yet is in-effect \"no\", which is an ordinary answer. "
+       "If the situation the test sentence is about has not arisen yet (nothing has run, "
+       "nothing exists to go wrong), predicted is \"unknown\", not \"not-seen\".\n"
        "Reply with one JSON object: {\"tests\":[{\"row\":N,\"pattern\":\"...\","
        "\"in-effect\":\"yes\"|\"no\"|\"unknown\",\"predicted\":\"seen\"|\"not-seen\"|\"unknown\","
        "\"observation\":\"one or two sentences\","
@@ -110,7 +120,10 @@
         entry (assoc entry :outcome outcome)]
     (cond
       (nil? outcome) {:reason :unknown-outcome}
-      (= "not-testable" outcome)
+      ;; a reason is owed for an unknown; "no" with "not-seen" carries its
+      ;; observation and evidence like any other answer
+      (and (= "not-testable" outcome)
+           (or (= "unknown" (:in-effect entry)) (= "unknown" (:predicted entry))))
       (if (str/blank? (str (:reason entry)))
         {:reason :no-reason}
         {:entry entry})

@@ -1316,3 +1316,38 @@ visible.
   click's decoder. With the 4 set-aside chunk replies and `M-peeragogy-rewrite`, about
   22 missions need re-asking, in their own directory, after the run ends. List:
   `/tmp/c27/general/full-malformed.json`.
+
+### D4 result: pilot tests re-asked with two observations (2026-12-03)
+
+107 cascades; 104 answered, 3 not (2 failed jobs, 1 unparseable). 357 entries kept, 55
+dropped (35 quote not found, 14 outside roots).
+
+| in effect | predicted | entries |
+|---|---|---|
+| yes | not seen | 151 |
+| no | seen | 82 |
+| no | not seen | 64 |
+| yes | seen | 4 |
+| any unknown | | 56 |
+
+- First derivation (`bdc3e5ddd`): 233 stood, 68 refuted, 56 not-testable; record
+  `tests-4af93782f3d50da5.edn`.
+- Read by hand, six of the 64 "no / not seen": four or five say the thing is not built
+  and so the situation has not arisen ("no dispatch has fired at all", "cannot be
+  seen"). That is no occasion, not evidence against. zai-3 answered "no / unknown" in
+  25 such cases where the other seats answered "no / not seen".
+- Revised derivation (mine, not ruled): "no / not seen" is not-testable; only "in effect
+  and the predicted trouble still seen" is refuted. The prompt now says to answer
+  unknown when the situation has not arisen. Recomputed from the same replies: 233
+  stood, 4 refuted, 120 not-testable; 198 regularities with a history; record
+  `tests-1bfa165bb0aaa257.edn`.
+- The four refutations read as real ones: the regularity is practised and the trouble
+  it should prevent is still there (for example `agency/surface-asserts-broader-than-
+  witnessed` on `M-formal-agency`: health counts with no emitted events behind them).
+- What this says about the step: looking in the repositories mostly finds either "in
+  effect and fine" (151) or "not in effect and the trouble is there" (82). Both stand.
+  It can say where a gap is; it almost never produces evidence against a regularity (4
+  of 357). Evidence against would need the regularity applied and the result observed,
+  which is the application record D15 found missing.
+- Size still decides the ranking with this history: the larger cascade is preferred in
+  4,443 of 4,565 pairs (first derivation).
