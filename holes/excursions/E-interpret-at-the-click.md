@@ -758,3 +758,47 @@ concern reader, record-only until wired):
    candidates; relation declared; test present; a drafted flexiarg complete),
    pinned, and compared with the Stop 3a seal: every regularity marked strong
    there must be among those recruited.
+
+### Stop 3, first real runs off the click path (2026-12-03)
+
+Code on main: `futon2.aif.want-recruitment` (check, record, seal comparison),
+`futon2.aif.want-recruitment-reading` (two reader calls, injected search, pinned
+manifest, replay), `scripts/because_search.py` (BECAUSE-only search; optional
+second pool of 象's proposals). Nothing in the click path calls them. Three
+records pinned under `~/storage/cascade-live/concern-graphs/stop-3/`; reader
+猴-1, brief mode; the last is `recruitment-fb25d620….edn` (statements job
+invoke-1796315889940-37775-c680d5f2, judgement job
+invoke-1796316035445-37788-b110dda8, library pool only).
+
+Against the Stop 3a seal the last run does not agree: P3 agrees (reported thin,
+a flexiarg drafted); P1b and P4 each lack one regularity the seal marks strong
+(`war-room/wr-19-tension-must-generate-not-only-rank`,
+`cascades/declared-skeleton`). Neither was among the fourteen candidates the
+search returned for the reader's statements, so the reader never saw them: the
+miss is in the search, not in the judgement. The reader recruited
+`process-coherence/author-the-missing-pattern` (strong) for P1b and
+`operator/show-a-memory-bears-on-the-reply` for P4 as the seal does, added two
+the seal lacks (`apparatus/open-conditions-live-in-a-ledger`,
+`futon-theory/baldwin-cycle`), judged P4 as having nothing strong, and drafted
+`m-typed-memories/facet-split-moves-edges-not-bodies` (P3) and
+`m-typed-memories/stars-fill-on-witnessed-evidence-not-mass` (P4), both with
+all four parts.
+
+Two defects found by running it, both fixed (2e5b4f672 and the commit after):
+the reader named its list `kept` where the check reads `recruited`, and four
+regularities read as none (the instructions now show the reply shape, and a
+want with no `recruited` list is malformed, not empty); and the reader's first
+"why open" statements gave the plan's order ("a later rung") in place of the
+state of the system (the instructions now ask for what exists and what does
+not).
+
+象's proposals (Joe, 2026-12-03: "that candidate pool should ideally be
+available / searched"): 6,582 proposal ids in
+`~/.emacs-graph/session-turn-analysis`, 6,551 with all four parts, 81 in the
+library (onboarded on recurrence), 6,468 proposed once and nowhere searchable.
+With them as a second pool my hand query for P3 "why close" returns
+`arxana/updates-over-immutable-base` first ("updates become new objects, so
+history and editability coexist"), a regularity the library lacks. In the one
+machine run that searched both pools the reader recruited none of them. The
+search cache is keyed by the whole pool, so one new proposal re-embeds all
+8,000 texts (about twenty minutes); it needs a cache per text.
