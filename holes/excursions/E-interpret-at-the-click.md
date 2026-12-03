@@ -391,3 +391,29 @@ concern reader's prompt now starts with one. The operator-focus reader's prompt
 
 Not done: the call from the click. The square (step 4) is written down in
 `holes/labs/E-interpret-at-the-click/square-formal-meaning.md`.
+
+### Pattern census after Stop 4a (2026-12-03)
+
+Stop 4a (`holes/labs/E-interpret-at-the-click/stop-4a-fit-square-M-typed-memories.json`)
+took the conclusion line of `memory/name-a-reusable-artifact` as its ground
+because the pattern has no BECAUSE part. Joe: "the pattern itself is flawed in
+this case, the patterns are all supposed to have the IF/HOWEVER/BECAUSE/THEN
+headers... The machine's rejection may be a 'canary in the coal mine'... we
+should check how many other patterns are incompleted and decide whether to
+repair or retire them."
+
+Census with the machine's own parser (`three-halves-square/pattern-parts`) over
+`futon3/library`, 1639 `.flexiarg` files; rows in
+`~/storage/cascade-live/pattern-census/census-2026-12-03.json`:
+
+- 1452 have all four parts; 187 do not, in 28 of 126 sets.
+- Missing: BECAUSE only 97 (all 97 have a conclusion line); all four 35; IF
+  only 24; IF and HOWEVER 11; IF, HOWEVER, BECAUSE 9; HOWEVER only 7; other 4.
+- Why: 28 have the header but the parser does not see it (lower case
+  `+ because:`, or empty); 4 are `ARGUMENT.flexiarg` files, not patterns; 155
+  lack the part.
+- Sets most affected: writing-coherence 25 of 28, plos-npt-with-small-n 22 of
+  22, futon-theory 20 of 38, system-coherence 16 of 16, peeragogy 16 of 18,
+  t3 12 of 12, software-design 9 of 9, structure 8 of 11,
+  repository-transition 8 of 8, collaboration-coherence 7 of 8, corps 6 of 6,
+  memory 5 of 5.
