@@ -647,3 +647,20 @@ part (order is text order; joins record nothing shared; squares are
 placeholders). Uses them as policies: in form only (scores step-done tokens,
 no target observation; pattern learning keyed so it never reaches the scorer).
 An outer target-selection step is live on main.
+
+### The admission gate is on (2026-12-03)
+
+futon3c master e758c99cc (codex-29's 90491ab90 plus my follow-up), loaded in
+the running server. A complete pattern is admitted; an incomplete one is
+refused with `FLEXIARG PATTERN REFUSED …` and, if already in the store,
+retracted; a file whose `@style` is `specification` or `argument` is admitted
+as a document (`pattern/specification`, `pattern/argument`) and never as a
+pattern. My follow-up added `argument`: run over the whole library, the gate as
+first written refused four `ARGUMENT.flexiarg` files that the patterns of their
+sets cite. With it, the library has 1624 files, 1759 admitted declarations, and
+no refusal.
+
+Store checked the same hour: all 64 BECAUSE clauses and all 34 second-pass IF
+and HOWEVER clauses are present; the two specifications and the eight argument
+files were re-ingested by the watcher's own function and carry their new
+types; the deleted patterns are gone.
