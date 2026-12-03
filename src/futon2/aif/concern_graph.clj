@@ -124,20 +124,28 @@
   (some->> (re-matches #"row:(\d+)" (str object)) second parse-long))
 
 (defn agrees-with-seal?
-  "Compare must-agree serves and open checklist rows with SEALED-GRAPH.
+  "Compare serves (the seal's card among the record's primary or secondary
+  cards) and open checklist rows with SEALED-GRAPH.
 
   Lacks is returned side by side for inspection but never affects :agrees?."
   [record sealed-graph]
   (let [record-serves (get-in record [:statement :serves :token])
+        record-also (into #{} (keep :token) (get-in record [:statement :also-serves]))
+        record-cards (cond-> record-also record-serves (conj record-serves))
         sealed-serves (:object (first (sealed-statements sealed-graph "serves")))
         record-wants (into #{} (comp (filter #(= :open (:stated %))) (map :line)) (:wants record))
         sealed-wants (into #{} (keep (comp row-number :object))
                            (sealed-statements sealed-graph "wants"))
-        ;; an absent serves on both sides is not agreement
-        serves-agrees? (and (some? record-serves) (= record-serves sealed-serves))
+        ;; Joe, 2026-12-02: the seal's card must be among the record's primary
+        ;; or secondary cards; which of them is primary is recorded, not required.
+        ;; An absent serves on either side is never agreement.
+        serves-agrees? (and (some? record-serves) (some? sealed-serves)
+                            (contains? record-cards sealed-serves))
         wants-agrees? (= record-wants sealed-wants)]
     {:agrees? (and serves-agrees? wants-agrees?)
-     :serves {:record record-serves :sealed sealed-serves :agrees? serves-agrees?}
+     :serves {:record record-serves :also (vec (sort record-also)) :sealed sealed-serves
+              :agrees? serves-agrees?
+              :sealed-is-primary? (and (some? record-serves) (= record-serves sealed-serves))}
      :wants {:record record-wants :sealed sealed-wants :agrees? wants-agrees?}
      :lacks {:record (get-in record [:statement :lacks])
              :sealed (mapv :object (sealed-statements sealed-graph "lacks"))}}))

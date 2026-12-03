@@ -105,3 +105,14 @@
                  :checkbox-rows (mhw/checkbox-rows mission-id mission-text)})]
     (is (false? (:agrees? (concern-graph/agrees-with-seal? record {:statements []}))))
     (is (false? (:agrees? (concern-graph/agrees-with-seal? record seal))))))
+
+(deftest the-seals-card-as-a-secondary-agrees-and-says-it-is-not-primary
+  (let [part (-> (statement-part (reader "zai-2"))
+                 (assoc-in [:serves :token] "capability:K5")
+                 (assoc :also-serves [{:token "capability:K7"} {:token "capability:K10"}]))
+        record (concern-record/build
+                {:target mission-id :statement part
+                 :checkbox-rows (mhw/checkbox-rows mission-id mission-text)})
+        agreement (concern-graph/agrees-with-seal? record seal)]
+    (is (true? (:agrees? agreement)))
+    (is (false? (get-in agreement [:serves :sealed-is-primary?])))))

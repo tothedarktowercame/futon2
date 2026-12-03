@@ -114,7 +114,11 @@
     :as _opts}]
   (let [{:keys [pack-text pack instructions]} (load-inputs)
         inputs (prompt-inputs pack mission-text)
-        prompt (str instructions "\n\n" inputs "\n\n"
+        ;; Kimi seats refuse a call with no requisition line (the designated
+        ;; reader 猴-1 is a Kimi seat since 2026-12-03); the target is the mission.
+        prompt (str (when-not (str/blank? (str target))
+                      (str "Requisition: " target " — War Machine concern reading\n\n"))
+                    instructions "\n\n" inputs "\n\n"
                     (handoff/prompt-block reader-contract))
         prompt-sha (identity/sha256 prompt)
         pack-sha (identity/sha256 pack-text)
