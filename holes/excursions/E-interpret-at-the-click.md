@@ -361,3 +361,33 @@ The record's `:statement` slot (verbatim lines) is no longer the thing compared.
 The reader packet for it is not sent. Producers 1 (rows) and 3 (join) stand;
 the join's statement slot will hold a concern graph when its shape is settled.
 Nothing has been built for this.
+
+### Stop 1 reached off the click path (2026-12-03T02:40Z)
+
+The concern record is now: `serves` (one primary card, up to two secondary) and
+`lacks`, formed by a reader with a quote for each and checked against the pack
+and the mission text; `wants`, the checklist rows read mechanically. Code:
+`futon2.aif.concern-graph`, `futon2.aif.concern-reading`,
+`futon2.aif.concern-record` (merged to main at 9a57e02c3; nothing in the click
+path calls them). Agreement with the seal (Joe, 2026-12-02): the seal's card is
+among the record's primary or secondary cards, and the open rows are the same.
+
+Two real readings of M-typed-memories with the machine's own prompt, brief
+mode, put through `read-concern!`; records pinned under
+`~/storage/cascade-live/concern-graphs/stop-1/`:
+
+| Reader | serves | also | open wants | agrees with seal (K10; 86, 88, 89) |
+|---|---|---|---|---|
+| zai-4, job invoke-1796254385519-36072-880678c8 | K5 | K7, K10 | 86, 88, 89 | yes, K10 as secondary |
+| 猴-1, job invoke-1796265564075-36375-4b0a5c97 | K10 | K5, B10 | 86, 88, 89 | yes, K10 as primary |
+
+Found on the way: 猴-1, the machine's designated reader, was not on the Agency
+roster, so every reader handoff since at least 2026-11-25 was refused. Joe:
+"猴-1 can be created as a kimi agent". Registered through
+`POST /api/alpha/agents/restore` (the plain registration route makes a seat
+with no runtime). A Kimi seat refuses a call with no `Requisition:` line; the
+concern reader's prompt now starts with one. The operator-focus reader's prompt
+(`operator_focus.clj`) does not, and has no M/E/T target to name: open.
+
+Not done: the call from the click. The square (step 4) is written down in
+`holes/labs/E-interpret-at-the-click/square-formal-meaning.md`.
