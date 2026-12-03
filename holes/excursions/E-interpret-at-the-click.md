@@ -1181,3 +1181,29 @@ deficiencies now"):
   were kept (0 dropped by the verbatim-quote check), each seat took about 2.5 minutes;
   `M-apm-demonstration` 6 rows, 21 recruited, 7 strong; `M-象-2000` 2 rows, 12
   recruited, 5 strong; no thin rows. Closed.
+
+Rulings and findings, 2026-12-03 22:25Z:
+- D5 ruled (Joe): keep the evidence roots at `~/code` only.
+- D8, D9 (Joe: "OK to try"): two-reader mode dispatched to codex-29, measuring agreement
+  only: statements read twice and pooled, the pooled judgement prompt judged by two
+  different seats, per-recruit and per-row agreement and a per-seat table recorded.
+- D1 (Joe): "I am not sure that more recruited regularities is more reason, it could
+  just be a sign of stasis like stripes in a MetaCA spacetime diagram"; possibly
+  "normalise any measurements by cascade size". Tried on the pilot record
+  (`tests-f9d301ce3c75d76c.edn`, 107 cascades):
+  - G divided by node count, no history: 0.954, 0.178, -0.011, -0.086, -0.125 for
+    sizes 1 to 5, levelling toward about -0.21 at 16. Still one value per size and still
+    monotone: the larger cascade has the better per-unit value in 100% of pairs without
+    history and 96.5% with it (raw G: 100% and 97.7%).
+  - Why: an untested unit contributes the same novelty, 1/4, whatever it is, and the
+    want term is shared. Per unit that is a constant, so dividing by size flattens the
+    large cascades toward one value and leaves nothing to tell them apart. The score
+    has no input that differs between units except test history.
+  - What recruitment already knows and the scorer does not read: each recruit's
+    relation (explains why open, says why it should close, bears against the plan) and
+    strength (strong, or from the proposed pool). A cascade of three strong recruits and
+    one of three weak ones score the same.
+  - Repetition ("stripes"): 76 of 443 nodes (17%) are a regularity recruited for two or
+    more rows of the same mission; highest `M-arxana-roundtrip` 46%,
+    `M-apm-capability-ratchet` 29%. Across the 20 missions the most recruited are
+    `agent/evidence-over-assertion` (6 missions) and `workshop/records-carry-warrant` (5).
