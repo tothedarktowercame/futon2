@@ -8,21 +8,53 @@
 
 (def outcomes #{"stood" "refuted" "not-testable"})
 
+(defn outcome-of
+  "The outcome the two observations of ENTRY give, or nil when either is not one
+  of its allowed values. A test sentence says what would be observed if the
+  regularity were not in effect. The reader reports two things separately:
+  whether the regularity is in effect at the place the row points to, and
+  whether what the sentence predicts is seen there.
+
+    not in effect, predicted seen      stood    (absent, and the trouble is there)
+    in effect,     predicted not seen  stood    (present, and the trouble is not)
+    in effect,     predicted seen      refuted  (present, and the trouble remains)
+    not in effect, predicted not seen  refuted  (absent, and nothing goes wrong)
+
+  Before this the reader chose stood or refuted itself, and chose refuted when
+  the regularity was simply not built yet (48 of 49 refutations in the pilot,
+  2026-12-03), which counted against a regularity in the missions that
+  recruited it because they lack it."
+  [{:keys [in-effect predicted]}]
+  (when (and (contains? #{"yes" "no" "unknown"} in-effect)
+             (contains? #{"seen" "not-seen" "unknown"} predicted))
+    (cond
+      (or (= "unknown" in-effect) (= "unknown" predicted)) "not-testable"
+      (= (= "yes" in-effect) (= "seen" predicted)) "refuted"
+      :else "stood")))
+
 (defn test-prompt
   "Ask for observations of every recruited regularity in CASCADE."
   ([target cascade] (test-prompt target cascade nil))
   ([target cascade mission-path]
   (str "Requisition: " target " — War Machine test recruited regularities\n\n"
-       "For each recruited regularity below, go and look in the repositories under "
-       "/home/joe/code (read-only) for what its test sentence says would be observed.\n"
+       "Each recruited regularity below has a test sentence saying what would be observed "
+       "if the regularity were NOT in effect. Go and look in the repositories under "
+       "/home/joe/code (read-only), at the place the row is about, and report two things "
+       "separately for each:\n"
+       "- in-effect: is the regularity practised there now? \"yes\", \"no\", or \"unknown\".\n"
+       "- predicted: is what the test sentence describes seen there now? \"seen\", "
+       "\"not-seen\", or \"unknown\".\n"
+       "Do not decide whether the test passed; the two observations are combined afterwards. "
+       "Something not built yet is in-effect \"no\", which is an ordinary answer.\n"
        "Reply with one JSON object: {\"tests\":[{\"row\":N,\"pattern\":\"...\","
-       "\"outcome\":\"stood\"|\"refuted\"|\"not-testable\",\"observation\":\"one or two sentences\","
+       "\"in-effect\":\"yes\"|\"no\"|\"unknown\",\"predicted\":\"seen\"|\"not-seen\"|\"unknown\","
+       "\"observation\":\"one or two sentences\","
        "\"evidence\":[{\"path\":\"/absolute/path\",\"quote\":\"verbatim text from that file\"}],"
-       "\"reason\":\"required only for not-testable\"}]}\n\n"
+       "\"reason\":\"required when either answer is unknown\"}]}\n\n"
        "Evidence must come from files other than the mission file, and a quote that also appears "
-       "in the mission file does not count. Both stood and refuted "
-       "need at least one evidence item. Use absolute paths and verbatim quotes. "
-       "not-testable is an acceptable answer and is preferred to a guess.\n\n"
+       "in the mission file does not count. An entry with no unknown "
+       "needs at least one evidence item. Use absolute paths and verbatim quotes. "
+       "unknown is an acceptable answer and is preferred to a guess.\n\n"
        "TEST INPUTS (JSON):\n"
        (json/generate-string
         (cond-> {:target target
@@ -73,9 +105,11 @@
         (catch Throwable _ {:reason :file-unreadable})))))
 
 (defn- check-entry [entry mission-path mission-text allowed-roots read-file]
-  (let [outcome (:outcome entry)]
+  (let [outcome (outcome-of entry)
+        ;; the outcome is derived here; one the reader wrote is not used
+        entry (assoc entry :outcome outcome)]
     (cond
-      (not (contains? outcomes outcome)) {:reason :unknown-outcome}
+      (nil? outcome) {:reason :unknown-outcome}
       (= "not-testable" outcome)
       (if (str/blank? (str (:reason entry)))
         {:reason :no-reason}

@@ -45,7 +45,7 @@
                         (if (vector? r)
                           (mapv #(select-keys % [:cascade-id :G-efe :rank]) r)
                           {:refused (select-keys r [:status :reason])})))
-        out {:schema :wm/cascade-tests-v1 :mode :record-only :evidence-roots roots
+        out {:schema :wm/cascade-tests-v2 :outcome-rule :derived-from-in-effect-and-predicted :mode :record-only :evidence-roots roots
              :tests checked :history history
              :scored-without-history (score {}) :scored-with-history (score history)}
         dest (str (or (System/getenv "MANIFEST_DIR") work) "/tests-" (subs (identity/sha256 (pr-str checked)) 0, 16) ".edn")]
@@ -56,4 +56,5 @@
       (println "tests:" (count checked) "cascades," (count (filter #(= :no-reply (:status %)) checked)) "no reply,"
                (count (filter #(= :unparseable (:status %)) checked)) "unparseable")
       (println "kept" (frequencies (map :outcome kept)) "dropped" (frequencies (map :reason dropped)))
+      (println "observations" (frequencies (map (juxt :in-effect :predicted) kept)))
       (println "patterns with history" (count history) "record" dest))))

@@ -26,8 +26,13 @@
 (defn raw [& entries]
   (json/generate-string {:tests entries}))
 
-(defn entry [row pattern outcome path quote]
-  {:row row :pattern pattern :outcome outcome :observation "Observed it."
+(defn entry
+  "A reply entry whose two observations give OUTCOME: stood as in effect with
+   the predicted trouble not seen, refuted as in effect with it seen."
+  [row pattern outcome path quote]
+  {:row row :pattern pattern
+   :in-effect "yes" :predicted ({"stood" "not-seen" "refuted" "seen"} outcome)
+   :observation "Observed it."
    :evidence (if path [{:path path :quote quote}] [])})
 
 (defn reasons [checked]
@@ -37,7 +42,8 @@
   (let [prompt (testing-step/test-prompt "M" cascade)]
     (is (str/includes? prompt "/home/joe/code"))
     (is (str/includes? prompt "other than the mission file"))
-    (is (str/includes? prompt "not-testable is an acceptable answer"))
+    (is (str/includes? prompt "unknown is an acceptable answer"))
+    (is (str/includes? prompt "Do not decide whether the test passed"))
     (is (str/includes? prompt "p/stood"))))
 
 (deftest evidence-failures-have-distinct-reasons
@@ -74,13 +80,13 @@
     (is (= [:duplicate]
            (reasons (testing-step/check-test-reply cascade (raw base base) opts))))
     (doseq [[entry reason]
-            [[(assoc base :row 2 :pattern "p/refuted" :outcome "maybe") :unknown-outcome]
+            [[(assoc base :row 2 :pattern "p/refuted" :in-effect "maybe") :unknown-outcome]
              [(assoc base :row 3 :pattern "p/unknown"
                      :evidence [{:path "/repo/short.clj" :quote "tiny quote"}]) :quote-too-short]
              [(assoc base :row 2 :pattern "p/refuted"
                      :evidence [{:path "/repo/missing.clj"
                                  :quote "A quotation that is sufficiently long."}]) :file-unreadable]
-             [{:row 3 :pattern "p/unknown" :outcome "not-testable" :reason " "} :no-reason]]]
+             [{:row 3 :pattern "p/unknown" :in-effect "unknown" :predicted "seen" :reason " "} :no-reason]]]
       (is (= [reason]
              (reasons (testing-step/check-test-reply cascade (raw entry) opts))))))
   (is (= {:kept [] :dropped [] :status :unparseable}
@@ -89,7 +95,7 @@
 (deftest valid-outcomes-and-history
   (let [stood (entry 1 "p/stood" "stood" "/repo/stood.clj" (files "/repo/stood.clj"))
         refuted (entry 2 "p/refuted" "refuted" "/repo/refuted.clj" (files "/repo/refuted.clj"))
-        unknown {:row 3 :pattern "p/unknown" :outcome "not-testable"
+        unknown {:row 3 :pattern "p/unknown" :in-effect "no" :predicted "unknown"
                  :observation "No observation can settle it." :evidence []
                  :reason "The proposed condition has no repository trace."}
         checked (testing-step/check-test-reply cascade (raw stood refuted unknown) opts)
@@ -167,3 +173,25 @@
                             (entry 2 "p/refuted" "refuted" (str link2)
                                    "A file outside the root that says something long enough."))
                        {:mission-path (str mission) :allowed-roots [(str dir)]})))))))
+
+(deftest outcome-is-derived-from-the-two-observations
+  ;; The pilot fault: a regularity not built yet, with the trouble its test
+  ;; sentence predicts present, was recorded as refuted. It stands.
+  (is (= "stood" (testing-step/outcome-of {:in-effect "no" :predicted "seen"})))
+  (is (= "stood" (testing-step/outcome-of {:in-effect "yes" :predicted "not-seen"})))
+  (is (= "refuted" (testing-step/outcome-of {:in-effect "yes" :predicted "seen"})))
+  (is (= "refuted" (testing-step/outcome-of {:in-effect "no" :predicted "not-seen"})))
+  (is (= "not-testable" (testing-step/outcome-of {:in-effect "unknown" :predicted "seen"})))
+  (is (= "not-testable" (testing-step/outcome-of {:in-effect "no" :predicted "unknown"})))
+  (is (nil? (testing-step/outcome-of {:in-effect "no"})))
+  (is (nil? (testing-step/outcome-of {:outcome "stood"}))))
+
+(deftest a-reader-written-outcome-is-not-used
+  (let [not-built (assoc (entry 1 "p/stood" "stood" "/repo/stood.clj" (files "/repo/stood.clj"))
+                         :in-effect "no" :predicted "seen" :outcome "refuted")
+        old-style {:row 2 :pattern "p/refuted" :outcome "refuted" :observation "x"
+                   :evidence [{:path "/repo/refuted.clj" :quote (files "/repo/refuted.clj")}]}
+        checked (testing-step/check-test-reply cascade (raw not-built old-style) opts)]
+    (is (= ["stood"] (mapv :outcome (:kept checked))))
+    (is (= [:unknown-outcome] (reasons checked)))
+    (is (= {"p/stood" {:stood 1 :refuted 0}} (testing-step/test-history [checked])))))
