@@ -417,3 +417,96 @@ Census with the machine's own parser (`three-halves-square/pattern-parts`) over
   t3 12 of 12, software-design 9 of 9, structure 8 of 11,
   repository-transition 8 of 8, collaboration-coherence 7 of 8, corps 6 of 6,
   memory 5 of 5.
+
+## HELD (Joe, 2026-12-03)
+
+Joe: "Let's hold anything else related to E-interpret-at-the-click as notes in
+that mission until such time as the patterns are repaired and we have explored
+the futon3a background IP." Nothing below is to be built or dispatched until
+he lifts this. Two things come first: a repair programme for incomplete
+patterns, and reading futon3a (the "magnet").
+
+### Held: changes to the square-authoring step (proposed by claude-27, Joe: "your proposals sound good, but that doesn't obviate preparing the patterns")
+
+1. Recruit by want: the request names one open want and the patterns in play,
+   not every sentence of the mission text.
+2. Ask for the fit: the regularity (quoted from the pattern's BECAUSE), the
+   roles, which particular fills each role with a quote, the prediction and its
+   checks; replacing the four one-sentence corners of
+   `occurrence_square_authoring.clj`.
+3. Make the check able to fail: refuse a fit with an unfilled role, a quote not
+   on its lines, a particular in THEN from neither data nor pattern, or no check.
+Acceptance test for 2 when it is taken up: the sealed Stop 4a file. Its ground
+was taken from the pattern's conclusion line; Joe's ruling is that such a
+pattern is flawed and is to be repaired, so the machine keeps refusing a
+pattern with no BECAUSE.
+
+Also held: the call to `read-concern!` from the click; a requisition target for
+the operator-focus reader's prompt (猴-1 refuses it without one); "about"
+statements; an embedding space over benefits.
+
+### Found: what the store does with an incomplete pattern (2026-12-03; discovery by a read-only subagent, two points re-checked by claude-27)
+
+- Nothing blocks an incomplete pattern. All 187 census rows are in futon1b as
+  `pattern/library` entities. Each part present on disk is a separate
+  `pattern/clause` entity joined by a `:pattern/has-<part>` relation; an absent
+  part is an absent clause (re-checked: `…/entity/memory%2Fname-a-reusable-artifact%2Fbecause`
+  is 404, `…%2Fif` is 200). Ingest: futon3c multi-watcher
+  (`watcher/multi.clj`, `watcher/file_ingest.clj` `ingest-flexiarg!`,
+  `projections/flexiarg.clj`); parser `futon3a/src/futon/flexiarg/projection.clj`.
+- The gate that exists is on directives (the whitelist in
+  `futon3/README-flexiarg.md`), not on the parts. The same README says "A
+  pattern missing one of the five is incomplete. An importer meeting one should
+  report it as a finding"; the importer reports nothing.
+  `has-toulmin-slots?` computes completeness and its result is not used.
+- The README also says labels are case-insensitive (re-checked, line 84). The
+  War Machine's parser (`three_halves_square.clj`) is upper-case only, and the
+  census used it. So 28 of the 187 are complete by the format's own rule and
+  void only to the machine: the defect there is the machine's parser. By the
+  subagent's count 157 patterns lack a required part in the store; missing on
+  disk, case-insensitively: BECAUSE 109, IF 54, HOWEVER 36, THEN 11.
+- Two patterns (`writing-coherence/plain-language-thesis`,
+  `…/meet-the-reader-where-they-are`) have a BECAUSE clause in the store and
+  none on disk: ingest never retracts a clause a file has dropped.
+- The War Machine reads patterns from disk, not from the store.
+
+### Found: the magnet (futon3a) and its relation to "recruit by want"
+
+Joe's statements, from the operator-turn archive via the subagent (not
+re-read by claude-27): 2026-06-16, a cascade "assembled *around* a new typed
+sorry as a kind of magnet that we query with"; 2026-06-27, "*assemble* cascades
+on demand using a have-want meme as a magnet relative to the existing embedding
+of patterns"; 2026-11-08, "if 'the magnet' is part of how flights are run but
+flights are not run, then it's not live at the moment, even if it exists."
+
+- The magnet: state the gap as a (have → want) pair, embed its text, pull a
+  group of library patterns toward it. Same direction as recruit by want: the
+  pull starts from the want, at the moment of need.
+- Live in futon3a: the pattern index (`scripts/pattern_index.py`, SQLite at
+  `~/storage/futon3a/pattern-index.sqlite`, each part a field, one MiniLM
+  vector per pattern, rebuilt by futon3c when the library changes) and the
+  search process behind the "pattern ~x (retrieved, score …)" turn header.
+  Dormant since July: the magnet and cascade lab
+  (`holes/labs/M-memes-arrows/`), the meme arrow store, the older portal layer.
+- Measured then (`futon2/holes/E-have-want-pairs.Q-B-scorecard.md`): have+want
+  text as magnet reaches F>0 on about 30% of 319 items; it works when the want
+  has real words and adds nothing when the want is only an id.
+- Ideas there that bear on a pattern index or sidecar:
+  `cascade_rollout.py` gives each pattern a "move interface" (IF+HOWEVER words
+  = what it consumes, THEN words = what it produces) and scores how much of the
+  want the chosen THENs cover; `rollout_execute.py` drops words present in over
+  20% of patterns; `cascade_construct.py` grows a set along typed edges
+  (descent, co-application; edges exist for 551 patterns only);
+  `offramp_cascade.py` abstains on a weak magnet. The index has per-part fields
+  but no per-part vectors: THEN cannot yet be searched on its own.
+
+### Thought, not a plan: one sidecar from the ingest
+
+The watcher already parses every pattern into per-part clauses for the store,
+and the futon3a index separately parses the same files into per-part fields.
+One ingest could feed both and add what recruiting by a want needs: a
+completeness finding per pattern (the report the README asks for); a vector per
+part, so a want is matched against THEN and BECAUSE and not against the whole
+text; and the typed neighbour edges. The War Machine would then read the same
+record the store has, instead of re-parsing the file with its own stricter
+parser.
