@@ -20,7 +20,9 @@
    with newlines. Agrees with the 象 emitter's read_pattern in
    futon3c/scripts/occurrence_square.py."
   [pattern-text]
-  (let [part-header #"^(\s*)\+\s+(IF|HOWEVER|THEN|BECAUSE):(?:\s*(.*))?$"
+  (let [;; Labels are case-insensitive (futon3/README-flexiarg.md: "`+ IF:` and
+        ;; `+ if:` are the same relation"); parts are keyed in upper case.
+        part-header #"^(\s*)\+\s+((?i:IF|HOWEVER|THEN|BECAUSE)):(?:\s*(.*))?$"
         any-header #"^(\s*)\+\s+[^:]+:.*$"
         indent-of (fn [line] (count (re-find #"^\s*" line)))
         finish (fn [{:keys [active lines] :as state}]
@@ -41,7 +43,7 @@
                       state (if closes? (finish state) state)]
                   (cond
                     (and part (nil? (:active state)))
-                    (assoc state :active part :indent (count spaces)
+                    (assoc state :active (str/upper-case part) :indent (count spaces)
                            :lines (if (str/blank? first-line) [] [first-line]))
                     (:active state) (update state :lines conj line)
                     :else state)))

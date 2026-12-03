@@ -170,3 +170,13 @@
     (is (= :refused (:status result)))
     (is (some #{:noncommutation} (:missing-evidence result)))
     (is (not (some #{:inconsistency} (:missing-evidence result))))))
+
+(deftest part-labels-are-case-insensitive
+  ;; futon3/README-flexiarg.md: labels are case-insensitive. 28 library
+  ;; patterns write `+ if:` and were void to the machine (census 2026-12-03).
+  (let [lower "@flexiarg x/y\n  + if:\n    a need\n  + however:\n    a block\n  + then:\n    a step\n  + because:\n    a regularity\n"
+        mixed "@flexiarg x/y\n  + IF: a need\n  + However: a block\n  + THEN: a step\n  + because: a regularity\n"]
+    (is (= {"IF" "    a need" "HOWEVER" "    a block" "THEN" "    a step" "BECAUSE" "    a regularity"}
+           (sut/pattern-parts lower)))
+    (is (= #{"IF" "HOWEVER" "THEN" "BECAUSE"} (set (keys (sut/pattern-parts mixed)))))
+    (is (= "a regularity" (get (sut/pattern-parts mixed) "BECAUSE")))))
