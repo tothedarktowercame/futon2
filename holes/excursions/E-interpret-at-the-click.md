@@ -830,3 +830,33 @@ Three changes, futon2 `fca4b4597`:
 Seen in the hand queries: 象's pool still holds proposals under `ukrns/`, a set
 deleted from the library today; and `coordination/ARGUMENT` is indexed as a
 library pattern (it has four parts and no `@style argument`).
+
+Rerun with both pools and both wordings (statements job
+`invoke-1796316692843-37816-fcd0b686`, judgement job
+`invoke-1796316925778-37820-e66498c4`, 猴-1; about 100 candidates per row,
+half from each pool; record pinned under
+`~/storage/cascade-live/concern-graphs/stop-3/`):
+
+- P1b (row 86): `war-room/wr-19-tension-must-generate-not-only-rank` strong,
+  explains-why-open. It was returned only for the general wording of the
+  "why open" statement (library rank 7). `author-the-missing-pattern`, which
+  the previous run recruited, was not among the candidates this time.
+- P3 (row 88): `process/merge-preserves-the-split` strong, from 象's pool
+  (proposed in one turn): "if the originals survive the merge as addressable
+  entries, the merged view and the split view are both projections". This is
+  the first regularity the machine has recruited from the proposed pool. The
+  seal says nothing in the library is strong for P3 and expects a draft; the
+  seal was made over the library alone, so on this row the seal is the thing
+  out of date. No flexiarg was drafted, and none was needed.
+- P4 (row 89): `system-coherence/bind-open-questions-to-closure-mechanisms`
+  strong, explains-why-open (not in the seal; reads as a fair recruit).
+  `cascades/declared-skeleton` and `operator/show-a-memory-bears-on-the-reply`
+  were not recruited; the first was not among the candidates for this row.
+
+Every entry passed the mechanical check (candidate, verbatim BECAUSE, relation,
+why, test). Agreement with the seal is false on all three rows. Over three
+runs the strong recruits differ each time, because the candidates follow the
+reader's wording of its statements. Two readings of that: the seal should be
+the union of regularities that survive their tests, not one hand list; and one
+reading per want is too few, so the recruiting step should take the union over
+a few readings before judging.
