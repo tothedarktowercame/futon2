@@ -1177,3 +1177,7 @@ deficiencies now"):
 - Caution for reruns: the search stage recomputes every mission in its work directory,
   so re-asking a few missions in the directory of a finished run would rewrite the
   candidates under judgements already made. Re-asks go in their own directory.
+- D13 result: both oversized missions went through read from disk. All 8 statements
+  were kept (0 dropped by the verbatim-quote check), each seat took about 2.5 minutes;
+  `M-apm-demonstration` 6 rows, 21 recruited, 7 strong; `M-象-2000` 2 rows, 12
+  recruited, 5 strong; no thin rows. Closed.
