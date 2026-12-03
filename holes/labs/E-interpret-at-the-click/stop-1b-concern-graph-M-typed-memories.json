@@ -1,0 +1,105 @@
+{
+ "reader": "claude-27-sealed",
+ "sealed": "2026-12-02",
+ "by-hand": true,
+ "note": "Stop 1b. Written before any reader ran. NOT blind on :serves: I had seen the held-out link (capability:K5) and the task-area row (memory) earlier the same day; I chose K10 as my own reading.",
+ "graphs": {
+  "M-typed-memories": {
+   "mints": [
+    {
+     "id": "mint:deliberate-memory-write",
+     "name": "an agent's deliberate write of a typed memory",
+     "cite": [
+      93,
+      94
+     ],
+     "quote": "**An agent cannot deliberately write a memory — and the fix should be\nhypergraph-native, typed, and bitemporal.**",
+     "links": [
+      {
+       "type": "needs",
+       "to": "thing:futon1b"
+      },
+      {
+       "type": "kind-of",
+       "to": "thing:memory-entities"
+      }
+     ]
+    }
+   ],
+   "statements": [
+    {
+     "type": "serves",
+     "object": "capability:K10",
+     "cite": [
+      109,
+      109
+     ],
+     "quote": "Bitemporality as a way to look at learning-over-time."
+    },
+    {
+     "type": "lacks",
+     "object": "mint:deliberate-memory-write",
+     "cite": [
+      93,
+      94
+     ],
+     "quote": "**An agent cannot deliberately write a memory — and the fix should be\nhypergraph-native, typed, and bitemporal.**"
+    },
+    {
+     "type": "about",
+     "object": "thing:futon1b",
+     "cite": [
+      1,
+      1
+     ],
+     "quote": "memories as typed dialogue acts over the futon1b hypergraph"
+    },
+    {
+     "type": "about",
+     "object": "thing:facts-with-two-times",
+     "cite": [
+      109,
+      109
+     ],
+     "quote": "Bitemporality as a way to look at learning-over-time."
+    },
+    {
+     "type": "about",
+     "object": "thing:arse-artificial-stack-exchange",
+     "cite": [
+      105,
+      105
+     ],
+     "quote": "ArSE / M-typed-bells was already a prototype of this kind of thing."
+    },
+    {
+     "type": "wants",
+     "object": "row:86",
+     "cite": [
+      86,
+      86
+     ],
+     "quote": "- [ ] P1b produces a traceable candidate pattern when every bounded R6 candidate is rejected, and a later witnessed trial changes that candidate's status or precision."
+    },
+    {
+     "type": "wants",
+     "object": "row:88",
+     "cite": [
+      88,
+      88
+     ],
+     "quote": "- [ ] P3 performs a facet split as a graph operation without rewriting any memory."
+    },
+    {
+     "type": "wants",
+     "object": "row:89",
+     "cite": [
+      89,
+      89
+     ],
+     "quote": "- [ ] P4 records a real declare → record → attach → fill → promote arc and its measured time-to-fill."
+    }
+   ]
+  }
+ }
+}
