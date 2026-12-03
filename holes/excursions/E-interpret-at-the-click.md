@@ -1373,3 +1373,25 @@ agreement-summary.edn`.
 - Reading: on the same prompt two seats agree on which regularities bear on a row a
   little over a third of the time. A single judgement is a weak sample; "strong for
   both" (92) is the part that is stable.
+
+## General run over 171 missions: first result (2026-12-03)
+
+`/tmp/c27/general/full/summary.edn`; manifests under
+`~/storage/cascade-live/concern-graphs/general-run/`. One reading per row, six Zai seats.
+
+- Missions: 171 sampled; 153 pinned, of which 142 have wants and 11 are empty (their
+  statements reply did not decode). 16 unpinned for want of search results, and 2
+  oversized, done separately (`/tmp/c27/general/large`). 27 are being re-asked in
+  `/tmp/c27/general/reask` with the corrected driver.
+- In the 142: 1,019 open rows, 931 wants; statements 951 kept, 287 dropped.
+- Recruited 2,640: 1,139 explain why the row is open, 1,119 say why it should close,
+  382 bear against the plan. 921 strong. 1,218 cascade nodes come from the proposed pool.
+- Thin rows 190, of which 189 drafted and written as proposals. 28 wants unserved.
+- Cascades 739, of which 85 serve more than one want. Sizes: 38 of one regularity, 197
+  of two, 281 of three, 124 of four, then a tail to 15, and seven larger (19, 20, 22,
+  24, 27, 40 and 76 regularities).
+- Scoring: the first attempt ran out of heap in `cascade-model-manifest/powerset`; the
+  scorer enumerates every subset of a cascade's units. With cascades over 16 units left
+  unscored (7 of them), 732 were scored and took 14 distinct values, one per size.
+- Judgement entries dropped by the check: 13 BECAUSE mismatch, 3 pattern not a
+  candidate, 3 undeclared relation or judgement.
