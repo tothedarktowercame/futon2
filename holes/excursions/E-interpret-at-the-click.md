@@ -663,4 +663,7 @@ no refusal.
 Store checked the same hour: all 64 BECAUSE clauses and all 34 second-pass IF
 and HOWEVER clauses are present; the two specifications and the eight argument
 files were re-ingested by the watcher's own function and carry their new
-types; the deleted patterns are gone.
+types; 28 of the 30 deleted patterns had been retracted by the watcher, and the
+other two (plos-npt-with-small-n/barrier-enabler-strategy-display and
+quote-table-not-quote-flood) I retracted by calling its `retract-pattern-id!`.
+Why the watcher left those two is not known.
