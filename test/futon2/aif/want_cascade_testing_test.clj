@@ -15,7 +15,8 @@
   {"/repo/stood.clj" "The implemented adapter is present and exercised by an integration test."
    "/repo/refuted.clj" "The required boundary remains explicitly absent from this implementation."
    "/repo/short.clj" "tiny quote and surrounding material"
-   "/repo/mission.md" "The mission itself claims that the adapter is complete."})
+   "/repo/mission.md" "The mission itself claims that the adapter is complete."
+   "/repo/copy-of-mission.md" "A note. The mission itself claims that the adapter is complete. End."})
 
 (def opts
   {:mission-path "/repo/mission.md"
@@ -126,3 +127,43 @@
         "stood history makes the regularity more likely to produce acceptance")
     (is (> (get-in after ["refuted" :G-efe]) (get-in before ["refuted" :G-efe]))
         "refuted history makes acceptance less likely")))
+
+(deftest evidence-that-is-the-mission-by-another-route-is-refused
+  (testing "a different file repeating the mission's wording"
+    (is (= [:quote-is-in-the-mission]
+           (reasons (testing-step/check-test-reply
+                     cascade
+                     (raw (entry 1 "p/stood" "stood" "/repo/copy-of-mission.md"
+                                 "The mission itself claims that the adapter is complete."))
+                     opts)))))
+  (testing "a path that leaves the allowed root with .."
+    (is (= [:path-outside-roots]
+           (reasons (testing-step/check-test-reply
+                     cascade
+                     (raw (entry 1 "p/stood" "stood" "/repo/../etc/stood.clj"
+                                 "A quotation that is sufficiently long.")) opts)))))
+  (testing "the mission path written with .. is still the mission"
+    (is (= [:evidence-is-the-mission]
+           (reasons (testing-step/check-test-reply
+                     cascade
+                     (raw (entry 1 "p/stood" "stood" "/repo/sub/../mission.md"
+                                 "The mission itself claims that the adapter is complete."))
+                     opts)))))
+  (testing "a symbolic link under the root that points at the mission file, on real files"
+    (let [dir (java.nio.file.Files/createTempDirectory "wct" (make-array java.nio.file.attribute.FileAttribute 0))
+          mission (.resolve dir "mission.md")
+          link (.resolve dir "evidence.md")
+          outside (java.nio.file.Files/createTempFile "wct-outside" ".md" (make-array java.nio.file.attribute.FileAttribute 0))
+          link2 (.resolve dir "elsewhere.md")]
+      (spit (str mission) "The mission text says the adapter is finished and tested.")
+      (spit (str outside) "A file outside the root that says something long enough.")
+      (java.nio.file.Files/createSymbolicLink link mission (make-array java.nio.file.attribute.FileAttribute 0))
+      (java.nio.file.Files/createSymbolicLink link2 outside (make-array java.nio.file.attribute.FileAttribute 0))
+      (is (= [:evidence-is-the-mission :path-outside-roots]
+             (reasons (testing-step/check-test-reply
+                       cascade
+                       (raw (entry 1 "p/stood" "stood" (str link)
+                                   "The mission text says the adapter is finished and tested.")
+                            (entry 2 "p/refuted" "refuted" (str link2)
+                                   "A file outside the root that says something long enough."))
+                       {:mission-path (str mission) :allowed-roots [(str dir)]})))))))
