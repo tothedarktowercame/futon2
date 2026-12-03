@@ -860,3 +860,44 @@ reader's wording of its statements. Two readings of that: the seal should be
 the union of regularities that survive their tests, not one hand list; and one
 reading per want is too few, so the recruiting step should take the union over
 a few readings before judging.
+
+### Pooled readings, seal coverage, and the first join (2026-12-03, Joe: "let's roll those in")
+
+Code: `8bf038b3a` (several statements readings pooled before one judgement;
+`want-recruitment/seal-coverage`), `48a020ea0` (`futon2.aif.want-cascade`).
+
+Repeating one seat gives no variety: 猴-1's third statements reading
+(`invoke-1796317635514-37844-ea9e2001`) was identical to its second, cites
+included. A second model does: zai-21 (`invoke-1796317731607-37846-66b543bb`)
+worded every statement differently (one of its six dropped by the quote check).
+
+Pooled run (three readings; top 8 per pool per statement; 117/87/87 candidates;
+judgement `invoke-1796317877464-37856-82d9933f`, 猴-1; pinned
+`stop-3/recruitment-def95fce….edn`):
+
+- Coverage of the seal: three of its four strong regularities were shown
+  (both for row 86; `show-a-memory-bears-on-the-reply` for row 89;
+  `cascades/declared-skeleton` still not shown for row 89). Of the three shown
+  the reader recruited one (`wr-19`). So what remains between this run and the
+  seal is a difference of judgement, not a search miss.
+- Row 86: `wr-19` strong (explains-why-open);
+  `math-strategy/missing-dependency-protocol` strong (says-why-it-should-close).
+- Row 88: thin. `facet-before-aggregating` moderate;
+  `cascades/on-the-fly-cascade` moderate, bears-against-the-plan (the first
+  recruit under that relation: deriving at need against a facet layer declared
+  ahead of use). `process/merge-preserves-the-split`, strong in the previous
+  run, was not among the candidates this time (top 8, not 14). The reader
+  drafted `m-typed-memories/facet-split-moves-edges-not-bodies` again, and it
+  is now written as the first machine proposal record,
+  `~/storage/wm-proposals/turn-wm-f86aa290fec3.candidates.json`.
+- Row 89: `war-machine/log-the-wants-with-the-run` strong, from 象's pool;
+  `bind-open-questions-to-closure-mechanisms` strong. Both explain-why-open.
+
+The join gives three cascades, one per row (no regularity is shared between
+rows). Scoring inputs: #86 explains 1, doubts 0; #88 explains 0, doubts 1;
+#89 explains 1, doubts 0, one node from the proposed pool; every node untested.
+
+Still unstable between runs: which regularities are strong for a row. Four
+runs, four different strong sets. The stable part is the mechanical check and
+the tests each recruit carries; running those tests is the step that would
+settle which suppositions stand.
