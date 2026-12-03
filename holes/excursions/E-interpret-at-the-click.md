@@ -592,3 +592,25 @@ as absent): 32 of 1635 patterns incomplete, from 156 at the start of the day
   store entities gain `pattern/missing-parts` and `pattern/style` only when
   their file is next ingested (no backfill run); the scaffold THEN sentence
   remains in 98 patterns, with real content in sub-blocks under it.
+
+### Deletion (Joe, 2026-12-03, superseding "left as they are" above)
+
+Joe: "what I thought we were doing was getting rid of any patterns that can't
+be moved into the right shape... I just want it to be complete and coherent",
+then: "rather than hang on to the 33, let's just delete them from the git
+repo, and we can get on with our lives, the watcher can take them away."
+
+Deleted from futon3 `library/` (commit "Delete 30 patterns that lack a
+required part"; files remain in history at 0c21fd5): plos-npt-with-small-n 22
+(every pattern of the set; its README and receipts stay), ukrns 6, war-room
+wr-12 and wr-17. None was cited by a surviving pattern file or by code. List:
+`~/storage/cascade-live/pattern-repair/deleted-2026-12-03.json`.
+
+Held, for Joe's word: `futon-theory/futonic-logic` and
+`futon-theory/reverse-morphogenesis` (the two specifications). futonic-logic is
+cited by eight surviving patterns, two of them by `@why`
+(problems/commitment-temperature-is-instrumented-as-gain,
+problems/satisfied-rungs-are-counted-and-surfaced), and reverse-morphogenesis
+by one; deleting them leaves those citations pointing at nothing.
+
+Census: 1609 pattern files; 2 without the four parts (the two held).
