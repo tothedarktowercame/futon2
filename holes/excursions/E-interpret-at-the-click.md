@@ -1142,3 +1142,20 @@ Wiring
 - D18. None of this is on the click path. The general run and the test stage are
   scripts under `holes/labs/E-interpret-at-the-click/general-run/`; the War Machine
   click does not call them. No click has been run with them.
+
+Status of the list, 2026-12-03 22:15Z (Joe: "tempting actually to work through the
+deficiencies now"):
+- D4 built (`bdc3e5ddd`): the reader reports `in-effect` (yes/no/unknown) and
+  `predicted` (seen/not-seen/unknown); `outcome-of` derives the outcome and ignores one
+  the reader writes. Refuted is "in effect and the predicted trouble seen" or "not in
+  effect and nothing predicted seen". The pilot's 107 cascades are being re-asked under
+  this wording; the first answers are kept beside them under `tests-v1/`. Open until
+  that result is read.
+- D7 fixed (`5b698e33b`): an evidence item outside the roots is not counted; the entry
+  is kept if another item holds. A quote the file does not contain still drops the entry.
+- D10, D11 covered for later stages by the retry on an unparseable reply (`bbf46dfb2`).
+- D12 fixed (`5b698e33b`): the wrong-prompt check rejects only a reply none of whose
+  quotes is in the prompt.
+- D1 note: `cascade_coapply_g/compare-at-horizon` states "Raw epoch sums only, never
+  length normalization", so ranking by unit count follows from the scoring law as
+  written. Changing it is a question about that law, for the R1 sitting, not a patch.
