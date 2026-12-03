@@ -132,10 +132,12 @@
                       recruited (into #{} (map :pattern) (:recruited record-want))
                       recruited-strong (strong-patterns record-want)
                       missing (set/difference sealed-strong recruited)
-                      agrees? (if (seq sealed-strong)
-                                (empty? missing)
-                                (or (true? (:thin record-want))
-                                    (empty? recruited-strong)))]
+                      ;; a want the record does not mention never agrees
+                      agrees? (and (some? record-want)
+                                   (if (seq sealed-strong)
+                                     (empty? missing)
+                                     (or (true? (:thin record-want))
+                                         (empty? recruited-strong))))]
                   {:row row
                    :sealed-strong sealed-strong
                    :recruited recruited

@@ -127,3 +127,10 @@
           result (checked reply)]
       (is (true? (get-in result [:wants 1 :thin-contradicted])))
       (is (true? (get-in (recorded reply) [:wants 1 :thin-contradicted]))))))
+
+(deftest a-want-the-record-omits-never-agrees
+  (let [full (recorded (sealed-reply))
+        without-88 (update full :wants (fn [ws] (vec (remove #(= 88 (:row %)) ws))))
+        result (recruitment/agrees-with-seal? without-88 sealed)]
+    (is (false? (:agrees? result)))
+    (is (false? (:agrees? (first (filter #(= 88 (:row %)) (:by-want result))))))))
