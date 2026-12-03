@@ -118,6 +118,12 @@ def send(target, n, k=None):
                             if not has_tests(text):
                                 open(f"{d}/raw{n}{suffix}-noparse-{attempt}.txt", "w").write(j["result"]); last = "no-parseable-answer"; break
                             open(raw, "w").write(text); return target, "done"
+                        if n in (1, 2):
+                            # Seats have also belled the JSON to the owner and left prose as the job result.
+                            try:
+                                tmp = f"{d}/raw{n}{suffix}-noparse-{attempt}.txt"; open(tmp, "w").write(j["result"]); parse_reply(tmp); os.remove(tmp)
+                            except Exception:
+                                last = "no-parseable-answer"; break
                         open(raw, "w").write(j["result"]); return target, "done"
                     last = "job-" + str(j.get("state")); break
             else:
