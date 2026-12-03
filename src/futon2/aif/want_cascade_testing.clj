@@ -116,11 +116,21 @@
         {:entry entry})
       (empty? (:evidence entry)) {:reason :no-evidence}
       :else
+      ;; A path outside the allowed roots is evidence that cannot be checked
+      ;; here, so that item is not counted; the entry stays if another item
+      ;; holds. Any other failure, such as a quote the file does not contain,
+      ;; drops the whole entry.
       (let [results (mapv #(evidence-result % mission-path mission-text allowed-roots read-file)
-                          (:evidence entry))]
-        (if-let [bad (first (filter :reason results))]
+                          (:evidence entry))
+            outside? #(= :path-outside-roots (:reason %))
+            good (filterv :evidence results)]
+        (if-let [bad (first (filter #(and (:reason %) (not (outside? %))) results))]
           bad
-          {:entry (assoc entry :evidence (mapv :evidence results))})))))
+          (if (empty? good)
+            {:reason :path-outside-roots}
+            {:entry (cond-> (assoc entry :evidence (mapv :evidence good))
+                      (some outside? results)
+                      (assoc :evidence-not-counted (count (filter outside? results))))}))))))
 
 (defn check-test-reply
   "Validate RAW-REPLY against CASCADE and evidence-access options."

@@ -17,13 +17,16 @@ seats = queue.Queue(); [seats.put(s) for s in SEATS]
 def job(jid):
     return json.load(urllib.request.urlopen(f"http://localhost:7070/api/alpha/invoke/jobs/{jid}", timeout=30))["job"]
 def answers_prompt(reply, prompt_path):
-    """True unless the reply's quotes are mostly absent from the prompt it was sent for."""
+    """True unless none of the reply's quotes is in the prompt it was sent for. A reply for
+    another mission matches none; a reply for this one with careless quoting matches some
+    (M-peeragogy-rewrite, 5 of 12, was refused four times under the earlier half-way bar),
+    and the statement check drops its non-verbatim statements later."""
     import re
     quotes = [json.loads('"' + q + '"') for q in re.findall(r'"quote"\s*:\s*"((?:[^"\\]|\\.)*)"', reply)]
     if not quotes: return True
     norm = lambda t: " ".join(t.split())
     text = norm(re.sub(r"(?m)^\d+: ?", "", open(prompt_path).read()))  # the prompt numbers the mission's lines
-    return sum(norm(q) in text for q in quotes) * 2 >= len(quotes)
+    return any(norm(q) in text for q in quotes)
 def has_tests(text):
     try:
         v = json.loads(text[text.index("{"):text.rindex("}") + 1])

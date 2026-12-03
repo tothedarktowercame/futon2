@@ -195,3 +195,16 @@
     (is (= ["stood"] (mapv :outcome (:kept checked))))
     (is (= [:unknown-outcome] (reasons checked)))
     (is (= {"p/stood" {:stood 1 :refuted 0}} (testing-step/test-history [checked])))))
+
+(deftest an-outside-path-is-not-counted-but-a-missing-quote-drops-the-entry
+  (let [good {:path "/repo/stood.clj" :quote (files "/repo/stood.clj")}
+        outside {:path "/elsewhere/notes.md" :quote "A quotation that is sufficiently long."}
+        missing {:path "/repo/stood.clj" :quote "This sentence is not in the file at all."}
+        base (entry 1 "p/stood" "stood" nil nil)
+        kept (testing-step/check-test-reply cascade (raw (assoc base :evidence [good outside])) opts)]
+    (is (= [1] (mapv :evidence-not-counted (:kept kept))))
+    (is (= ["/repo/stood.clj"] (mapv :path (:evidence (first (:kept kept))))))
+    (is (= [:path-outside-roots]
+           (reasons (testing-step/check-test-reply cascade (raw (assoc base :evidence [outside])) opts))))
+    (is (= [:quote-not-found]
+           (reasons (testing-step/check-test-reply cascade (raw (assoc base :evidence [good missing])) opts))))))
