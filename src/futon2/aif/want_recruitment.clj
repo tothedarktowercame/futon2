@@ -154,3 +154,26 @@
               (:wants sealed))]
     {:agrees? (every? :agrees? by-want)
      :by-want by-want}))
+
+(defn seal-coverage
+  "What a run was shown of a hand seal, apart from what it judged. A seal lists
+  regularities one reader found by hand; a run can only recruit what the search
+  put in front of it. Per sealed want: the sealed strong regularities, which of
+  them were among the row's candidates (:shown), which were not (:not-shown),
+  and which of the shown ones the run recruited. CANDIDATES is the manifest's
+  map of row to candidate entries."
+  [candidates record sealed]
+  (let [by-row (into {} (map (juxt :row identity)) (:wants record))]
+    (mapv (fn [sealed-want]
+            (let [row (:row sealed-want)
+                  strong (strong-patterns sealed-want)
+                  listed (get candidates row)
+                  among (into #{} (map :pattern) (when (sequential? listed) listed))
+                  shown (into #{} (filter among) strong)
+                  recruited (into #{} (map :pattern) (:recruited (get by-row row)))]
+              {:row row
+               :sealed-strong strong
+               :shown shown
+               :not-shown (into #{} (remove among) strong)
+               :recruited-of-shown (into #{} (filter recruited) shown)}))
+          (:wants sealed))))

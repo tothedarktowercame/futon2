@@ -160,3 +160,26 @@
                                 :statements-raw-reply (json/generate-string statements)
                                 :judgement-raw-reply (json/generate-string judgement)))
                         [:manifest :proposals-written]))))))
+
+(deftest several-statement-readings-pool-their-candidates
+  (let [search-calls (atom [])
+        second-reading (update statements-reply :wants
+                               (fn [wants] (mapv #(assoc-in % [:why-open :text] (str "second " (:row %))) wants)))
+        result (reading/read-recruitment!
+                (assoc (opts search-calls)
+                       :statements-raw-replies [(json/generate-string statements-reply)
+                                                (json/generate-string second-reading)
+                                                "not json"]
+                       :statements-job-ids ["job-a" "job-b" "job-c"]
+                       :judgement-raw-reply (json/generate-string {:wants (:wants sealed)})))
+        manifest (:manifest result)]
+    (is (= 9 (count @search-calls)) "six statements from the first reading, three new wordings from the second")
+    (is (= 6 (count (get-in manifest [:statements :kept]))))
+    (is (= [nil nil :absent] (mapv :status (get-in manifest [:statements :readings]))))
+    (is (= ["job-a" "job-b" "job-c"] (get-in manifest [:reader :job-ids])))
+    (is (:agrees? (recruitment/agrees-with-seal? (:record manifest) sealed)))
+    (testing "coverage separates what the run was shown from what it recruited"
+      (let [coverage (recruitment/seal-coverage (:candidates manifest) (:record manifest) sealed)
+            hidden (recruitment/seal-coverage {86 [] 88 [] 89 []} (:record manifest) sealed)]
+        (is (every? #(= (:sealed-strong %) (:shown %) (:recruited-of-shown %)) coverage))
+        (is (every? #(and (empty? (:shown %)) (= (:sealed-strong %) (:not-shown %))) hidden))))))

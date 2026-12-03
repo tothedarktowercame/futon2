@@ -48,7 +48,8 @@
        (json/generate-string
         {:wants (mapv (fn [row]
                         {:row (:line row) :text (:text row)
-                         :statements (first (filter #(= (:line row) (:row %)) statements))
+                         ;; one entry per statements reading of this row
+                         :statements (filterv #(= (:line row) (:row %)) statements)
                          :candidates (get candidates (:line row))})
                       rows)}
         {:pretty true})
@@ -134,24 +135,27 @@
                {:items [] :seen #{}})
        :items))
 
-(defn- search-statements [search-fn top statements]
+(defn- search-statements
+  "Candidates per row: the union over every statements reading of the row, each
+  statement searched as said of this mission and as the general rule it would
+  be a case of. One reading words its statements one way, and the candidates
+  follow the wording (three runs on 2026-12-03 gave three different lists)."
+  [search-fn top statements]
   (if-not (fn? search-fn)
     {:status :absent :reason :search-unavailable}
     (try
       (into {}
-            (map (fn [want]
-                   ;; each statement is searched twice: as said of this
-                   ;; mission, and as the general rule it would be a case of
-                   (let [texts (->> [:why-open :why-close]
-                                    (keep #(get want %))
+            (map (fn [[row wants]]
+                   (let [texts (->> wants
+                                    (mapcat (fn [want] (keep #(get want %) [:why-open :why-close])))
                                     (mapcat (juxt :text :general))
                                     (remove #(str/blank? (str %)))
                                     distinct)]
-                     [(:row want)
+                     [row
                       (if (seq texts)
                         (candidate-union (mapcat #(or (search-fn % top) []) texts))
-                        {:row (:row want) :status :absent :reason :no-statement})])))
-            statements)
+                        {:row row :status :absent :reason :no-statement})])))
+            (group-by :row statements))
       (catch Throwable _
         {:status :absent :reason :search-unavailable}))))
 
@@ -219,26 +223,48 @@
 (defn read-recruitment!
   [{:keys [target mission-text source library-commit reader-contact reader-seat
            search-fn top manifest-dir proposals-dir as-of statements-raw-reply
-           judgement-raw-reply statements-job-id judgement-job-id]
-    :or {reader-seat "猴-1" top 14}}]
+           judgement-raw-reply statements-job-id judgement-job-id
+           readings statements-raw-replies statements-job-ids]
+    :or {reader-seat "猴-1" top 14 readings 1}}]
   (let [checkboxes (mhw/checkbox-rows target mission-text)
         open-rows (filterv #(= :open (:stated %)) checkboxes)
         open-lines (set (map :line open-rows))
         prompt-1 (statements-prompt target mission-text
                                     (mapv #(select-keys % [:line :text]) open-rows))
-        stage-1 (if (some? statements-raw-reply)
-                  (injected statements-raw-reply reader-seat statements-job-id)
-                  (dispatch! reader-contact reader-seat prompt-1
-                             :want-recruitment-statements statements-contract))
-        statements-ok? (= :validated (get-in stage-1 [:exchange :status]))
-        statements-checked (when statements-ok?
-                             (check-statements mission-text open-lines
-                                               (get-in stage-1 [:exchange :value])))
-        statements-part (if statements-ok?
-                          {:kept (:kept statements-checked)
-                           :dropped (:dropped statements-checked)}
-                          {:status :absent :reason (failure-reason (:exchange stage-1))
-                           :kept [] :dropped []})
+        ;; several statements readings of the same prompt; their candidates
+        ;; are pooled before the one judgement
+        raw-replies (or statements-raw-replies
+                        (when (some? statements-raw-reply) [statements-raw-reply]))
+        job-ids (vec (or statements-job-ids (when statements-job-id [statements-job-id])))
+        stages (if raw-replies
+                 (vec (map-indexed #(injected %2 reader-seat (get job-ids %1)) raw-replies))
+                 (mapv (fn [_] (dispatch! reader-contact reader-seat prompt-1
+                                          :want-recruitment-statements statements-contract))
+                       (range (max 1 readings))))
+        stage-1 (first stages)
+        reads (mapv (fn [stage]
+                      (let [ok? (= :validated (get-in stage [:exchange :status]))]
+                        {:stage stage :ok? ok?
+                         :checked (when ok?
+                                    (check-statements mission-text open-lines
+                                                      (get-in stage [:exchange :value])))}))
+                    stages)
+        statements-ok? (boolean (some :ok? reads))
+        statements-checked {:kept (vec (mapcat (comp :kept :checked) reads))
+                            :dropped (vec (mapcat (comp :dropped :checked) reads))}
+        statements-part (merge
+                         (if statements-ok?
+                           statements-checked
+                           {:status :absent :reason (failure-reason (:exchange stage-1))
+                            :kept [] :dropped []})
+                         {:readings (mapv (fn [{:keys [stage ok?]}]
+                                            (cond-> {:job-id (:job-id stage)
+                                                     :raw-reply-sha256
+                                                     (when-let [raw (:raw-reply stage)]
+                                                       (identity/sha256 raw))}
+                                              (not ok?) (assoc :status :absent
+                                                               :reason (failure-reason (:exchange stage)))))
+                                          reads)})
         candidates (if statements-ok?
                      (search-statements search-fn top (:kept statements-checked))
                      {:status :absent :reason :no-statement})
@@ -290,7 +316,7 @@
                                       {:dropped (vec (concat (:dropped-wants checked)
                                                              (mapcat :dropped (:wants checked))))}))
                   :reader {:seat reader-seat
-                           :job-ids (vec (keep :job-id [stage-1 stage-2]))
+                           :job-ids (vec (keep :job-id (conj stages stage-2)))
                            :prompt-sha256s (cond-> {:statements (identity/sha256 prompt-1)}
                                              prompt-2 (assoc :judgement (identity/sha256 prompt-2)))}}]
     (write-manifest! manifest-dir manifest)))
