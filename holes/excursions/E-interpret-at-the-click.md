@@ -510,3 +510,16 @@ part, so a want is matched against THEN and BECAUSE and not against the whole
 text; and the typed neighbour edges. The War Machine would then read the same
 record the store has, instead of re-parsing the file with its own stricter
 parser.
+
+### Pattern repair programme, progress (2026-12-03; runs while this excursion is held)
+
+Joe approved four steps. 1: the machine's part parser is case-insensitive
+(futon2 10432aa91); the census is then 156 incomplete of 1639. 2: the ingest
+records `pattern/missing-parts` on each pattern entity, empty when complete,
+and logs incomplete ones (futon3c 1adedbeec, loaded). 3: BECAUSE drafts by
+seat for the 97 patterns lacking only that: the five memory patterns were
+drafted by zai-2, accepted by Joe as drafted, committed (futon3 8377424), and
+re-ingested with the clause present and `missing-parts []`; the other 92 are
+out for drafting in five batches by set, drafts under
+`~/storage/cascade-live/pattern-repair/`. 4: the 59 lacking IF or HOWEVER wait
+for a decision by set. Census files: `~/storage/cascade-live/pattern-census/`.
