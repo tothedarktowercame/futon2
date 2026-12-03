@@ -31,12 +31,23 @@ def answers_prompt(reply, prompt_path):
     if by_file: prompt = open(by_file.group(1).strip()).read()   # the seat read the mission from disk
     text = norm(re.sub(r"(?m)^\d+: ?", "", prompt))  # the prompt numbers the mission's lines
     return any(norm(q) in text for q in quotes)
+def wm_decode(text, key):
+    """(object, None) when TEXT holds one JSON object with a list under KEY, else (None, error).
+    The decoding is futon2.aif.handoff-contract/response-json-object, the rule the War Machine
+    click uses for every seat reply, run through babashka; the error is what the one
+    format-correction round quotes back to the seat."""
+    here = os.path.dirname(os.path.abspath(__file__))
+    out = subprocess.run(["bb", "-cp", os.path.expanduser("~/code/futon2/src"), os.path.join(here, "decode.clj")],
+                         input=text, capture_output=True, text=True)
+    try: r = json.loads(out.stdout)
+    except ValueError: return None, "decoder did not run: " + (out.stderr or out.stdout)[-200:]
+    if not r.get("ok"): return None, r.get("error") or "not one JSON object"
+    v = r["object"]
+    if not isinstance(v.get(key), list): return None, f'the JSON object has no "{key}" array'
+    return v, None
+
 def has_tests(text):
-    try:
-        v = json.loads(text[text.index("{"):text.rindex("}") + 1])
-        return isinstance(v, dict) and isinstance(v.get("tests"), list)
-    except ValueError:
-        return False
+    return wm_decode(text, "tests")[0] is not None
 
 def chunk_paths(target, n):
     """Numbered prompts in numeric order; empty means the legacy single prompt."""
@@ -44,13 +55,9 @@ def chunk_paths(target, n):
     return sorted(paths, key=lambda p: int(re.search(r"-(\d+)\.md$", p).group(1)))
 
 def parse_reply(path):
-    text = open(path).read()
-    try:
-        value = json.loads(text)
-    except json.JSONDecodeError:
-        value = json.loads(text[text.index("{"):text.rindex("}") + 1])
-    if not isinstance(value, dict) or not isinstance(value.get("wants"), list):
-        raise ValueError("reply lacks wants")
+    value, error = wm_decode(open(path).read(), "wants")
+    if value is None:
+        raise ValueError(error)
     return value
 
 def stage_stem(n, reading=""):
@@ -122,9 +129,19 @@ def send(target, n, k=None, reading=""):
                   open(f"{d}/fail{stem}{suffix}.json", "w"))
         return target, "no-distinct-reader"
     try:
-        for attempt in range(RETRIES + 1):
-            if attempt: time.sleep(90 * attempt)
+        # Two budgets, as in handoff/contact-with-format-correction: a reply that completes
+        # but does not decode gets ONE format correction, sent to the same seat with the parser
+        # error; transport failures (rate limit, failed job) have their own retries.
+        attempt, pending, corrected, last = -1, None, False, "no-attempt"
+        while True:
+            if pending is None: attempt += 1
+            if attempt > RETRIES: break
+            fix, pending = pending, None
+            if attempt and fix is None: time.sleep(90 * attempt)
             body = open(prompt).read()
+            if fix is not None:
+                body += ("\n\nFORMAT CORRECTION (one round only): the previous response did not parse: "
+                         + fix + ". Return one valid JSON object with the same content, as the whole of your reply.\n")
             answer = f"{d}/answer{stem}{suffix}.json"
             by_file = "\nMISSION FILE (READ IT YOURSELF): " in body
             mode = "work" if by_file else MODE
@@ -154,8 +171,11 @@ def send(target, n, k=None, reading=""):
                             open(f"{d}/raw{stem}{suffix}-mismatch-{attempt}.txt", "w").write(j["result"]); last = "reply-for-another-prompt"; break
                         if n == 3:
                             text = open(answer).read() if os.path.exists(answer) else j["result"]
-                            if not has_tests(text):
-                                open(f"{d}/raw{stem}{suffix}-noparse-{attempt}.txt", "w").write(j["result"]); last = "no-parseable-answer"; break
+                            error = wm_decode(text, "tests")[1]
+                            if error:
+                                open(f"{d}/raw{stem}{suffix}-noparse-{attempt}{'c' if fix is not None else ''}.txt", "w").write(j["result"])
+                                if corrected: return target, "no-parseable-answer"
+                                pending, corrected, last = error, True, "no-parseable-answer"; break
                             open(raw, "w").write(text); return target, "done"
                         result = open(answer).read() if by_file and os.path.exists(answer) else j["result"]
                         if n in (1, 2) and '"wants"' not in result:
@@ -166,10 +186,11 @@ def send(target, n, k=None, reading=""):
                                     result = open(named).read(); break
                         if n in (1, 2):
                             # Seats have also belled the JSON to the owner and left prose as the job result.
-                            try:
-                                tmp = f"{d}/raw{stem}{suffix}-noparse-{attempt}.txt"; open(tmp, "w").write(result); parse_reply(tmp); os.remove(tmp)
-                            except Exception:
-                                last = "no-parseable-answer"; break
+                            error = wm_decode(result, "wants")[1]
+                            if error:
+                                open(f"{d}/raw{stem}{suffix}-noparse-{attempt}{'c' if fix is not None else ''}.txt", "w").write(result)
+                                if corrected: return target, "no-parseable-answer"
+                                pending, corrected, last = error, True, "no-parseable-answer"; break
                         open(raw, "w").write(result); return target, "done"
                     last = "job-" + str(j.get("state")); break
             else:
