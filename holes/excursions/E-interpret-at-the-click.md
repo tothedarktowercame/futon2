@@ -1080,3 +1080,65 @@ recruited it because they need it.
 Not fixed yet. The 171-mission recruit run (statements, search, judgement) does not
 depend on it and was started (`/tmp/c27/general/full`). Its test stage waits for a
 ruling on what a test outcome should record.
+
+## Known deficiencies, to fix as they bite (Joe, 2026-12-03)
+
+Joe: finish the 171-mission run, then work on R1, and come back to these "as we see
+deficiencies in practice"; all of them are noted here "since we do need to fix them
+eventually". Each line says what is wrong and where it was seen. None is fixed unless
+it says so.
+
+Scoring
+- D1. The score ranks cascades almost entirely by how many regularities they hold: 15
+  distinct scores without history, one per node count; with history, 97.7% of pairs
+  with different node counts are still ordered by node count (pilot, 107 cascades).
+  Whether more units should buy a better score is not ruled.
+- D2. The Stop 1 concern record does not enter the class preference the scorer uses.
+- D3. theta is taken as the mean of the counts; not checked against the Lean statement.
+
+Test step
+- D4. Outcomes mean the wrong thing. Test sentences read "If not in effect, X would be
+  observed"; the prompt does not define stood or refuted; readers marked "refuted" when
+  the regularity was not yet built (48 of 49). Proposed: record separately whether the
+  regularity is in effect and whether what the sentence predicts is seen; count as
+  refuted only "in effect, predicted trouble still there". Not ruled, not built. No
+  test stage runs on the 171 missions until it is.
+- D5. The evidence bar (a quote of 20+ characters from a file under `~/code` other than
+  the mission file, not also in the mission text) is mine and not ruled.
+- D6. Some evidence is from other missions' files and only loosely bears on the row.
+  Seen by hand in one of eleven entries read; not measured.
+- D7. An entry is dropped whole if any one of its evidence paths is outside `~/code`
+  (19 drops), including paths under `~/storage` and `~/notes`.
+
+Readers
+- D8. One reading is one sample. The same mission read twice gave different results
+  (`M-implementation-reconsidered`: 1 thin row, then 8). Pooling readings across seats
+  is approved but the general run takes one reading per row.
+- D9. Uniform readers. zai-3 returned 49 stood, 0 refuted in the test stage; an earlier
+  reading marked 27 of 27 recruits strong. Row splitting (8 rows per prompt) reduced the
+  second; nothing detects or discounts a uniform reader.
+- D10. Delivery. Seats sometimes bell the JSON to the owner and leave prose as the job
+  result (11 of 215 statements jobs in the 171 run, 2 of the first 7 test jobs). The
+  test stage asks for a file; statements and judgement now retry an unparseable reply
+  (`bbf46dfb2`), which was not in force for the 171 run's statements stage; those 11
+  were installed by hand from the bells.
+- D11. Malformed JSON from seats (4 chunk replies in the 171 run; one bell one brace
+  short). Set aside and re-asked; no repair step.
+- D12. The wrong-prompt check rejects a right-mission reply when fewer than half its
+  quotes are verbatim (`M-peeragogy-rewrite`, 5 of 12, refused four times; installed by
+  hand).
+- D13. Missions whose prompt exceeds 400 kB are skipped (`M-apm-demonstration`,
+  `M-象-2000`). The row split divides rows, not the mission text.
+
+Library and proposals
+- D14. `~/storage/wm-proposals` holds near-duplicate drafts from rereads of the same
+  thin row; nothing merges them.
+- D15. `onboard_proposed_patterns.py` does not read machine proposals, so a draft that
+  meets the bar "recruited and survives its stated test" has no path into the library.
+- D16. 象's pool still holds proposals under `ukrns/`, a set that was deleted.
+- D17. `coordination/ARGUMENT` is indexed as a pattern.
+
+Wiring
+- D18. None of this is on the click path. The general run and the test stage are
+  scripts under `holes/labs/E-interpret-at-the-click/general-run/`; the War Machine
+  click does not call them. No click has been run with them.
