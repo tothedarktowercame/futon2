@@ -11,6 +11,7 @@ SEATS = os.environ.get("SEATS", "zai-1,zai-2,zai-3,zai-17,zai-21,zai-22").split(
 SENDER = os.environ.get("SENDER", "claude-27-general-run")
 MAXP = int(os.environ.get("MAX_PROMPT_BYTES", "400000"))
 sample = json.load(open(f"{WORK}/sample.json"))
+RETRIES = int(os.environ.get("RETRIES", "3"))
 seats = queue.Queue(); [seats.put(s) for s in SEATS]
 def job(jid):
     return json.load(urllib.request.urlopen(f"http://localhost:7070/api/alpha/invoke/jobs/{jid}", timeout=30))["job"]
@@ -23,22 +24,26 @@ def send(target, n):
         json.dump({"skipped": "prompt-too-large", "bytes": size}, open(f"{d}/skip{n}.json", "w")); return target, "too-large"
     seat = seats.get()
     try:
-        out = subprocess.run(["python3", "scripts/agency_send.py", "--from", SENDER, "--to", seat, "--kind", "bell", "--mode", "brief"],
-                             stdin=open(prompt), capture_output=True, text=True, cwd=os.path.expanduser("~/code/futon3c"))
-        line = [l for l in out.stdout.splitlines() if '"job-id"' in l]
-        if not line:
-            json.dump({"seat": seat, "error": (out.stdout + out.stderr)[-400:]}, open(f"{d}/fail{n}.json", "w")); return target, "send-failed"
-        jid = json.loads(line[-1])["job-id"]; t0 = time.time()
-        while time.time() - t0 < 1500:
-            time.sleep(15)
-            try: j = job(jid)
-            except Exception: continue
-            if j.get("state") in ("done", "failed", "error", "cancelled"):
-                json.dump({"seat": seat, "job-id": jid, "state": j.get("state"), "seconds": round(time.time() - t0)}, open(meta, "w"))
-                if j.get("state") == "done" and isinstance(j.get("result"), str):
-                    open(raw, "w").write(j["result"]); return target, "done"
-                return target, "job-" + str(j.get("state"))
-        json.dump({"seat": seat, "job-id": jid, "state": "timeout"}, open(meta, "w")); return target, "timeout"
+        for attempt in range(RETRIES + 1):
+            if attempt: time.sleep(90 * attempt)
+            out = subprocess.run(["python3", "scripts/agency_send.py", "--from", SENDER, "--to", seat, "--kind", "bell", "--mode", "brief"],
+                                 stdin=open(prompt), capture_output=True, text=True, cwd=os.path.expanduser("~/code/futon3c"))
+            line = [l for l in out.stdout.splitlines() if '"job-id"' in l]
+            if not line:
+                json.dump({"seat": seat, "error": (out.stdout + out.stderr)[-400:]}, open(f"{d}/fail{n}.json", "w")); return target, "send-failed"
+            jid = json.loads(line[-1])["job-id"]; t0 = time.time()
+            while time.time() - t0 < 1500:
+                time.sleep(15)
+                try: j = job(jid)
+                except Exception: continue
+                if j.get("state") in ("done", "failed", "error", "cancelled"):
+                    json.dump({"seat": seat, "job-id": jid, "state": j.get("state"), "seconds": round(time.time() - t0)}, open(meta, "w"))
+                    if j.get("state") == "done" and isinstance(j.get("result"), str):
+                        open(raw, "w").write(j["result"]); return target, "done"
+                    last = "job-" + str(j.get("state")); break
+            else:
+                json.dump({"seat": seat, "job-id": jid, "state": "timeout"}, open(meta, "w")); return target, "timeout"
+        return target, last
     finally:
         seats.put(seat)
 if STAGE in ("statements", "judgement"):
