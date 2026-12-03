@@ -802,3 +802,31 @@ history and editability coexist"), a regularity the library lacks. In the one
 machine run that searched both pools the reader recruited none of them. The
 search cache is keyed by the whole pool, so one new proposal re-embeds all
 8,000 texts (about twenty minutes); it needs a cache per text.
+
+### Recruiting, second pass (2026-12-03, Joe: "fine with me to run these")
+
+Three changes, futon2 `fca4b4597`:
+
+1. Search recall. `because_search.py` keeps one vector per distinct BECAUSE
+   text (first build over both pools: 8,070 texts, 4m40s; an unchanged pool
+   now answers in 17s). Each statement also carries `general`: the same claim
+   as a rule about any system of the kind, with none of the mission's names.
+   Both wordings are searched. A BECAUSE is written in general terms, so a
+   statement full of the mission's names sits far from it.
+2. Drafts as proposals. A complete flexiarg drafted for a thin want is written
+   as a proposal record in the shape 象 writes for operator turns (`for`, `by`,
+   `candidates[{id,title,context,if,however,then,because}]`), under
+   `~/storage/wm-proposals/`. `because_search.py --proposals` is repeatable, so
+   象's records and the machine's are searched as one "proposed" pool.
+   `futon3c/scripts/onboard_proposed_patterns.py` does not read the machine's
+   directory yet.
+3. Bar for entering the library with no operator present (Joe: "item 3
+   proposes a good bar for non-interactive use"): a proposal the machine
+   recruits for a want and then fails to refute counts towards entry, beside
+   "recurrence suffices". The test step is not built, so nothing enters this
+   way yet; the manifest now records each candidate's pool so the count can be
+   taken later.
+
+Seen in the hand queries: 象's pool still holds proposals under `ukrns/`, a set
+deleted from the library today; and `coordination/ARGUMENT` is indexed as a
+library pattern (it has four parts and no `@style argument`).
