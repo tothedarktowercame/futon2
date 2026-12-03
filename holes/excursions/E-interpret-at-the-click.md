@@ -1051,3 +1051,32 @@ Test step: `futon2.aif.want-cascade-testing` (`2c057e5d9`) and driver stage
 `general-run/tests.sh` (`0275bef84`). An outcome of stood or refuted counts
 only when it quotes a file under `~/code` that is not the mission file, links
 followed, and whose quote does not also occur in the mission text.
+
+## Pilot test stage: result (2026-12-03, claude-27)
+
+Record: `~/storage/cascade-live/concern-graphs/general-run/tests-f9d301ce3c75d76c.edn`
+(107 cascades, 443 nodes, readers zai-1, 2, 3, 17, 21, 22 in work mode, answers delivered as files).
+
+- Replies: 107 of 107 parsed; 0 no reply.
+- Kept: 285 stood, 49 refuted, 57 not-testable. Dropped: 26 quote not found, 19 path
+  outside `~/code`, 7 quote too short. 5 cascades kept nothing.
+- 263 regularities gained a history; 52 were tested more than once; 45 have a refutation.
+- Scores: 15 distinct values without history (one per node count), 68 with history.
+  Node count still decides almost every comparison: of 4565 cascade pairs with different
+  node counts, 4462 (97.7%) are ordered the same way as their node counts.
+- zai-3 returned 49 stood, 0 refuted, 1 not-testable; the other five seats returned
+  9-21% refuted.
+
+Fault found by reading entries by hand. The test sentences have the form "If not in
+effect, X would be observed". The prompt does not say what stood and refuted mean, and
+readers took "refuted" to mean "X was observed", that is, the regularity is not yet
+practised in the code. 48 of the 49 refuted observations report something absent or
+unbuilt. In the same way "stood" mostly means "the code already does this". So the
+history as recorded measures whether a regularity is already in effect where the mission
+points, not whether its BECAUSE holds for the row. Counted as it is, it lowers the mean
+of a regularity in the missions that have not built it yet, which are the ones that
+recruited it because they need it.
+
+Not fixed yet. The 171-mission recruit run (statements, search, judgement) does not
+depend on it and was started (`/tmp/c27/general/full`). Its test stage waits for a
+ruling on what a test outcome should record.
