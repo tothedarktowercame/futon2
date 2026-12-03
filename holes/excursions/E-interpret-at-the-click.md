@@ -717,3 +717,44 @@ claude-27's reconstruction, offered to Joe and not yet accepted:
   defined for any cascade of complete patterns, which Q5 requires.
 - In the square: forward reading constructs the blend from the span; abductive
   reading is given the tension (and the want) and looks for the ground.
+
+### Stop 3a and the generative step (Joe, 2026-12-03)
+
+Stop 3a is sealed:
+`holes/labs/E-interpret-at-the-click/stop-3a-abductive-recruitment-M-typed-memories.json`
+(eleven regularities over the three open wants; three relations: explains why
+open, says why it should close, bears against the plan). Joe: "this sounds
+pretty amazing to me", and two remarks that go beyond the record:
+
+> it has always been my view that the library should be a guide, but new
+> flexiargs should be created on the fly when we get to thin patches, so the
+> planning phase is really "generative". Your P3 example is a good example
+> where that could apply.
+
+> It may also bear on "puts the mission's stated way of closing the want in
+> doubt". I.e. the stated way is a prior but now we are adjusting the plan in
+> light of a new wider evidence base.
+
+So the recruiting step has three outcomes per want, not two: regularities
+recruited from the library; where the library is thin, a new flexiarg drafted
+on the spot (complete, so it passes the admission gate, and entering at an
+unearned prior as the mission's own P1b section describes); and where a
+recruited regularity bears against the mission's stated way of closing the
+want, a recorded revision of that plan, the stated way being the prior.
+
+Design of the recruiting step (claude-27; build in the same form as the Stop 1
+concern reader, record-only until wired):
+1. For each open want, a reader writes two statements from the mission's own
+   text: why it is open, why it should close.
+2. Each statement is searched against the BECAUSE part alone of every complete
+   pattern; the top results are a reading list, not a choice.
+3. A reader judges each candidate: if this regularity were in effect on this
+   target, would the openness (or the closing, or a doubt about the plan)
+   follow? It keeps those that would, with the relation, the reason, and the
+   observation that would show the regularity is not in effect here.
+4. A want with nothing strong is reported thin, and the reader drafts a
+   flexiarg for it with all four parts, marked as a candidate.
+5. The record is checked mechanically (pattern ids and BECAUSE text against the
+   candidates; relation declared; test present; a drafted flexiarg complete),
+   pinned, and compared with the Stop 3a seal: every regularity marked strong
+   there must be among those recruited.
