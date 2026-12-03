@@ -1,7 +1,11 @@
 Read the supplied mission and its open acceptance rows. For each open row,
 write two short statements in your own words:
 
-- `why-open`: what about the present state explains why the row is not met.
+- `why-open`: what about the present state of the system explains why the row
+  is not met: what exists, what does not, what can only be done one way. Do
+  NOT answer from the plan's order ("it is a later rung", "not yet scheduled",
+  "depends on an earlier phase"): say what is true of the world now that
+  leaves it unmet.
 - `why-close`: what the mission says is lost while it stays open, or gained
   when it closes.
 
