@@ -604,3 +604,28 @@ Decisions:
   (existing refusal `:pattern-not-in-library`). Build: PC-C1f (zai-3).
 - Still to cut: the recruitment manifest records the proposal directories it searched (an
   edit to `want_recruitment_reading.clj`, an existing file; goes after PC-C1f returns).
+
+### PC-C1f returned and merged (21:13Z, 2026-12-04)
+
+zai-3, branch commit `746098cb4`; on main as `bbd76c999`, review fix `80e978435`.
+New namespace `futon2.aif.proposed-pattern-resolver`:
+
+- `(resolver library-root proposal-dirs)` gives pattern id -> text or nil.
+  The library is asked first through `registry/library-resolver` itself;
+  otherwise the text is the `flexiarg` field of the winning candidate in
+  the `turn-*.candidates.json` files, chosen by the rule of
+  `scripts/because_search.py:65-85` (complete IF/HOWEVER/THEN/BECAUSE, no
+  library file, greatest file mtime, ties to the later file).
+- `(source [library-root proposal-dirs] id)` gives
+  `{:pool :library|:proposed :path :sha256}` of the returned text.
+
+Review: read the whole diff against the Python rule. One difference fixed
+by me: a `candidates` value that is not a list (a number) would have
+thrown; it now reads as empty, with a test. I did not watch that test fail
+before the fix. Known and left: file order within a directory is by name
+(Python uses glob order), which matters only at equal mtimes; when the
+newest complete candidate has a blank `flexiarg`, the id resolves to nil
+even if an older candidate has text. 8 tests / 16 assertions pass on main.
+
+Not wired: nothing calls this resolver yet. PC-R1 passes it to
+`:occurrence-square-authoring`.
