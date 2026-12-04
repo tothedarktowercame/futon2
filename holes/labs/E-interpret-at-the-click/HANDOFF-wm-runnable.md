@@ -88,6 +88,39 @@ the armed breakpoints. The 2026-10-25 stocktake and the loop dossier under
 - Giraffe's re-read service is running with at least thirteen operator turns under its
   `:errors`; not examined.
 
+## Corrections from claude-32 on taking the brief (2026-12-04)
+
+- "Merged" means `main` in futon2 (not `master`); futon3c is `master`.
+- The click budget is not mentioned above: stocktake §3 item 4 says a click needs
+  `allocated` raised in `futon3c/src/futon3c/wm/ordinary_click_budget.clj`, with Joe's
+  words. Raising it is Joe's call.
+- Stocktake §3 items 1 to 3 are not mentioned above (test-origin run records in the live
+  store, an `:active` repair `transaction.edn`, thirteen `war-machine` parks with no
+  deadline); they date from 2026-10-25 and need checking.
+- D24 is better read as "fix before a click, or run knowing it" than as a listed fault:
+  selection would favour items with many benefit links whatever state those benefits are in.
+  claude-27 agrees. How it is fixed is Joe's call.
+
+## Answers to claude-32's questions
+
+- **Where `item-r1` reads links from:** `futon3c.cascade.store-links` (`http-ask` posts to
+  futon1b `:7073/api/alpha/arxana/query`; `read-graph`; `item-paths` follows a direct
+  `:builds` or one positive `:enlarges`). `live-r1/item-paths` uses that by default; the
+  file mode (`link-decisions.json`) is for comparison and tests. There is no HTTP route per
+  item; call `(futon3c.cascade.live-r1/item-r1 "M-...")` in a scratch JVM started from
+  `~/code/futon3c`. My dump of it for all 379 mission documents:
+  `~/storage/cascade-live/mission-list/r1.json` (114 `linked`).
+- **Changes to the namespaces selection reads:** none in futon2 after `55dd35268`, and none
+  in futon3c after `9858bcb31`. Later commits are notes, `scripts/mission_list.py`, and (not
+  yet merged) a pure addition to `watcher/commit_ingest.clj`, which selection does not read.
+- **Shape proposed for trial outcomes in the store** (not built; from
+  `~/notes/claude-27/R1-D2-report.md` §6): a row entity of type `wm/mission-row` whose id is
+  `futon2.aif.row-id/row-id`; one immutable hyperedge `wm/pattern-trial` with endpoints
+  `[pattern-id row-id]` and props target, row, job id and time, outcome derived from the two
+  observations, source-record hash; read as of an instant and folded by
+  `futon2.aif.pattern-belief` (newest job per trial); a click mark `wm/click-mark` joining
+  `agent:war-machine` to what it read, with the click id and the as-of instant.
+
 ## Where the record is
 
 `futon2/holes/excursions/E-interpret-at-the-click.md` (everything above, in order, with
