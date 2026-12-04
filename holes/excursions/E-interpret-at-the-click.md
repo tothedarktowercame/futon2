@@ -2485,3 +2485,28 @@ Under way:
 Consequence noted, not built: a closed mission tied to a benefit is a record that the
 benefit became available or was witnessed. The benefit belief has evidence of reach for one
 benefit of forty-one today; the closed missions are where the rest of that evidence is.
+
+### What the mission list is for (Joe, 2026-12-04)
+
+"The benefit of this is that [we] should be able to adjust our Hazel specification so that
+it is 'complete' in two ways: as to a model of what exists, and also as to a model of what
+is desired. Similarly, when it comes time to feed work to the war machine, we will only
+feed it things that have some known benefit, are actually desired, and also (this is a
+further step) that we are reasonably confident that it could also realise. But this is
+where the historical corpus is particularly important: it should give a solid view on what
+*can* be realised, even if I did a lot of hands-on help, we should be able to figure out
+what patterns and processes were involved with that and get the War Machine to emulate
+those on most cases. But we won't be able to do any of this if we don't maintain one clear
+and up to date model of what's in there."
+
+Three conditions on work fed to the machine, and where each stands:
+
+| condition | what supplies it | state |
+|---|---|---|
+| has a known benefit | the mission list's benefit column | being completed today |
+| is actually desired | Joe's acceptance of a proposed benefit into the queue | his decision, per mission; not started |
+| can be realised | the closed missions: what was shipped (substrate-2) and which patterns and processes were involved | discovery ML-S1 running for the first half; the second half is the pattern belief's missing history |
+
+Not yet true of the list: "maintained" and "up to date". It is a script run by hand over
+files and one scratch-JVM call. It has no trigger, and nothing regenerates it when a
+mission changes status or gains a link.
