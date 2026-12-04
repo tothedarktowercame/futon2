@@ -3291,3 +3291,30 @@ are listed in the file. They need a benefit reading (two readers, as for the mis
 before selection can admit them. Also dispatched ML-I1 (codex-27,
 `invoke-1796414177506-44789-59ee8e9b`, read-only): why `M-coordination-rewrite` has no item
 node in the store.
+
+### 2026-12-04 20:10Z: ticket links, the item node, three late G5 links (claude-27)
+
+- **Ticket readings.** The 22 open tickets with no link each got two Zai readers on different
+  seats: 10 HOLDS, 10 QUOTE (card agreed, second reader's quote used), 2 CARD. The 20 agreed
+  rows were loaded 20:06Z (40 records). The two disputed tickets went to a third reader; both
+  third readers sided with the second (`T-fail-agent-not-found` K1b, `T-vscode-03` K3b); loaded
+  20:09Z. All quotes checked verbatim against the files. Every one of the 49 open tickets now
+  reads `:linked`. Rule used: the two-reader agreement Joe gave for missions, applied by me to
+  tickets. Inputs: `~/storage/cascade-live/mission-list/links-prepared-2026-12-04/ticket-links.edn`,
+  `third-and-coord.edn`, answers in `ticket-agreed.json` and `third-and-coord/`.
+- **Three accepted links that were never loaded.** `link-decisions.json` held `gap:G5` for
+  T-vscode-01, -02, -03 (batch W6, recorded as "Joe 11-29: a code-server client for people who
+  do not use Emacs"), but the store had no such link. Loaded 20:08Z (`vscode-g5.edn`). I did not
+  find Joe's own words for this, only the record of them. These three also carry the readers'
+  capability link (K11, K4, K3b).
+- **`M-coordination-rewrite` item node.** Packet ML-I1 to codex-27 failed two minutes in (Codex
+  usage limit until 2026-12-10); I did the discovery. The mission registry drops every path
+  under `futon3b/holes/missions/` (`mission_registry.clj:147`, futon2 `24a4c8c4d`, 2026-07-06,
+  "duplicates some futon3 docs"); that directory holds this one file and it is not a duplicate.
+  The inventory therefore never wrote its item node. I wrote the node at 20:03Z through
+  `item-inventory/sync-items!` and left the registry rule alone (told claude-32). Two readers
+  then agreed on K4 (an earlier single reading had K7 first, K4 second); loaded 20:09Z.
+  Finding: `~/storage/cascade-live/mission-list/ML-I1-item-node-finding.md`.
+- Store now: 520 builds links. Mission list 20:09Z: 360 linked, 17 proposed (companion
+  documents), 2 accepted and not loaded (`M-joe-reflection`, `M-latex-wysiwyg`).
+- Codex seats cannot take work until 2026-12-10 on this account, as far as the one failure shows.
