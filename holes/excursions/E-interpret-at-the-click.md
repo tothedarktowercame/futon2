@@ -2783,3 +2783,21 @@ From its reply to my relay (job `invoke-1796406421742-43100-f0781c2e`); its list
 
 Joe also asked that an item "for my review" come with a specific question. Questions put to
 him for M-landscape-positioning and M-apm-demonstration in the reply of this turn.
+
+### 2026-12-04: three answers from Joe; the acceptance page withdrawn
+
+- **Stopping after selection.** Joe: "my vision here is that it should stop after selection,
+  this can be done with the debugger." Relayed to claude-32 verbatim
+  (`invoke-1796406954455-43186-1a0c9f9f`), as how it is to be done, not as the word to run.
+- **Commit-to-mission ties.** Joe: "yes those 2923 ties should be written to the store."
+  Writer dispatched as ML-C3b (codex-31, `invoke-1796406987643-43191-980236b0`): edge-only,
+  dry run by default, skips a mission that is not in the store; the seat does not write;
+  I run the write after review.
+- **The review asks were unclear.** Joe: "I am not sure what you are asking me about the 2
+  missions for review, nor what 'six lines' you want me to comment on." The six-line draft
+  acceptance page (`~/notes/claude-27/batch-concern/ACCEPT-batch-14.md`) is withdrawn as an
+  ask: it asked him to accept links in bulk, and he has said that whether a proposed benefit
+  is accepted into the work queue is a separate decision. The proposals stay on the mission
+  list as proposals. What is put to him instead is one design question (does a benefit link
+  alone make a mission selectable, as today, or is a separate mark that he wants it also
+  needed) and one plain question per review mission.
