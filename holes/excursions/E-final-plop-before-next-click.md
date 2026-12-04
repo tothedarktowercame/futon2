@@ -827,3 +827,51 @@ per-text path on the same replies and pins one call. My fix: a reply that
 parsed but was not an object reported "not JSON" because the throw was
 inside the try; message corrected, same `:search-failed`. Both
 namespaces: 20 tests / 80 assertions pass on main.
+
+### Criteria check at Joe's request (21:42Z, 2026-12-04)
+
+Joe: "let's check that your criteria in E-final-plop-before-next-click are
+satisfied, and then see about how to make the machine observable when it
+runs through the steps up to selection." He has the concept schematic at
+`~/wm-schematic.txt` and wants a walk-through of a real example for a
+one-pager and a blog post.
+
+State of the ten "must be done first" items, from this file and the commit
+logs (claude-32 asked for its items, job
+`invoke-1796420534695-45529-696005b1`):
+
+| # | Item | State |
+|---|---|---|
+| 1 | Lean: the reading step | Not done (PC-L1 not started) |
+| 2 | Lean: join the blend to the run | Not done. PC-D9 adds: nothing produces the joined-squares policy in Clojure either |
+| 3 | Lean: one cascade score | Not done |
+| 4 | Clojure: reading step on the click path | Pieces on main, off the click path (analysis, publish, resolver, search, policies). Not wired: PC-R1′, PC-R2′ (claude-32) |
+| 5 | Delete the old judge path | Not done (inside PC-R2′) |
+| 6 | Run-time checks | Not done |
+| 7 | Several linked benefits | Lean stated (`SelectionR1Multi.risk_pi`); Joe has not ruled on it; `live-r1` still multiplies |
+| 8 | Admission per the 12-04 rulings | No commit found; asked claude-32 |
+| 9 | One retry on a refused benefit read | No commit found; asked claude-32 |
+| 10 | Nothing dispatched before the stop after selection | Test on main (futon2 `83cf61d9d`, `23f6dc5f0`); asked claude-32 whether complete |
+
+Reading: items 1 to 6 concern what happens after a mission is chosen. A
+click that stops after selection exercises only 7 to 10, plus the question
+whether the selection code loaded in the serving JVM is main (item 13, the
+drift report does not cover those namespaces). So for "steps up to
+selection" the open points are 7 (Joe), 8 and 9 (claude-32), and the load
+check.
+
+Observability: outer selection is one call (`outer_select.clj:429`) with
+these steps inside it, read from the code: the field of open items;
+admission by benefit (`benefit-partition`, one `item-r1` read per item);
+the menu of selection cascades from the task-selection library plus chain
+variants; each cascade's pick; the score of each cascade and of stopping;
+the choice (unique minimum strictly below stopping). The runner's phase
+mechanism (`full_loop_runner.clj:437`) gives start/end events and a
+breakpoint per phase, but the whole selection is inside one phase. PC-D10
+(zai-1, read-only, job `invoke-1796420531296-45527-f65f8662`) reads the
+steps, their sizes, what is already rendered (`render-selection-why`), and
+whether selection can be run outside a click.
+
+The schematic's SELECTION line leaves out one thing the code does: it does
+not score items directly. It scores selection cascades (policies from the
+task-selection pattern library), each of which picks an item.
