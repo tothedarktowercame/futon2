@@ -1539,3 +1539,20 @@ accepts on any one acceptance token) and off the click path. Trial script
   the stop-the-line 0.05). That statement is provable in the form Joe asked for ("a
   cascade that is too big should be provably dilutive"), and H is the quantity D2's
   note calls Questor's. Not built: it adds "one test per step", which nobody has ruled.
+
+## D15 build, first two records (2026-12-04)
+
+- `futon2.aif.row-id` (mine, `9d985f1b0`): a row is named by mission and the hash of its
+  text without list mark and checkbox, so the name survives a tick and a move.
+- `futon2.aif.pattern-application` (codex-29, merged `95c66473a`): an event that a
+  recruited pattern was applied, adapted, rejected or found obvious (象's four words) for
+  a row, with a witness; refused unless the manifest recruited that pattern for that row;
+  first writing stands.
+- Found in building it: recruitment manifests held only a row's line number, so none of
+  the 171-run manifests can be joined by row name. The record now carries `:text` and
+  `:row-id` per want (`6f15165f6`); earlier manifests are refused, not guessed at.
+- `futon2.aif.row-closure` (codex-31, merged `798217aa7`): which commit ticked a row,
+  read from git without a checkout; rows matched by text, not line; duplicate row text
+  is reported as ambiguous. Run on a real commit it found the row ticked by
+  `c74324efea2f`.
+- Next: the `used-toward` join (codex-31, dispatched), then onboarding of machine drafts.
