@@ -364,15 +364,20 @@ the WM version of the design pattern. Once that is in place I can adjust mine to
   machine left to that would do more and more of what is easy to complete; the third is
   what lets the score ask what the finishing is for.[^r1-wm-1]
 
-[^r1-wm-1]: Where "what the work is for" sits is not settled in the literature. The
-formulations of the planning objective give different answers. In generalised free energy
-(Parr & Friston 2019) what is wanted is a prior inside the model, so beliefs about future
-outcomes lean toward it. In the free energy of the expected future (Millidge, Tschantz &
-Buckley 2021) the desired future is a separate target that the predicted future is compared
-with, and the beliefs stay an account of what is so. This version follows the second
-reading without having settled the choice. Detail to follow; of the second paper only the
-abstract has been read (2026-12-04; Joe: "this is already enough info to put a footnote
-into your version ... we can follow up on further detail later").
+[^r1-wm-1]: Where "what the work is for" sits is not settled in the literature; two
+formulations of the planning objective place it differently. In generalised free energy
+(Parr & Friston 2019) preferred outcomes are a prior inside the generative model ("priors
+over outcomes become an explicit component of the generative model", abstract), and the
+authors say this bends beliefs about the future toward what is wanted ("hidden state
+beliefs in the future are biased towards these preferred outcomes"). In the free energy of
+the expected future (Millidge, Tschantz & Buckley 2021, p. 10) the objective is "the KL
+divergence between the agent's veridicial generative model of what is likely to happen, and
+a biased generative model of what it desires to happen", kept as two models so that
+prediction is "not biased towards the agent's desires" (p. 11, n. 10). This version of the
+pattern follows the second placement: the three beliefs are the unbiased account, and what
+is wanted is held apart from them. The choice is not settled, and neither paper speaks of
+track records or of whether a benefit has reached anyone. Both papers read in full,
+2026-12-04: `~/storage/cascade-live/literature/aif/R1-L1-reading.md`.
 
 Method note (Joe, same message): "the 20 short design patterns you've written act as a
 preregistration of what is in the system before we give it a detailed look. My reading of
@@ -448,17 +453,27 @@ Left open, so not to be over-specified: which states a model has. Seven lifecycl
 or fifteen benefit states, are design choices; the Lean should not be made to assert them
 as theory. (`R1ThreeAxes` already says its three axes are Joe's ruling.)
 
-FEEF and GFE (*checked only in part*). The Lean's `WantFreeEnergy` cites Parr & Friston 2019
-(generalised free energy: preferences as the prior over future outcomes) and Millidge,
-Tschantz & Buckley 2021. Of the latter I read today only the abstract: FEEF is "the
-divergence between predicted and desired futures" and keeps "the epistemic component of the
-EFE". From that and from memory, not from the full texts: neither changes the division
-above; they differ in where what is wanted sits. In GFE the preference is a prior inside
-the model, so beliefs about future outcomes lean toward what is wanted. In FEEF the desired
-future is a separate target that the predicted future is compared with. That bears on
-"doable" against "worth doing": on the FEEF reading the beliefs stay a plain account of
-what is so (including whether a benefit has reached anyone), and worth lives in the target.
-Both full papers need reading before any Lean cites them for this.
+FEEF and GFE (read in full 2026-12-04 by codex-28; eight quotations verified against the
+local texts by claude-27; report `~/storage/cascade-live/literature/aif/R1-L1-reading.md`).
+
+- Neither paper gives a division of beliefs into our three subjects. Both work with beliefs
+  about states, policies and (in GFE) future outcomes. Neither includes beliefs about
+  parameters in its objective; the novelty term's warrant is Da Costa et al. 2020, as
+  `PatternThetaNovelty` already cites. The states / parameters / structure division comes
+  from the wider literature (the 2022 book, chapter 7), not from these two.
+- They differ on where what is wanted sits. GFE: a prior over outcomes inside the model,
+  which the authors say distorts expected trajectories "towards preferences in an
+  optimistic way". FEEF: a divergence between a veridical model of what is likely and a
+  biased model of what is desired. My earlier wording, that in FEEF "the beliefs stay an
+  account of what is so", was too strong: FEEF keeps an unbiased predictive model apart,
+  and also keeps a biased one.
+- On "doable" against "worth doing": nothing in either paper. Their distinction is between
+  epistemic and extrinsic value. Joe's distinction is his own and is not over-specified by
+  citing these.
+- The Lean header of `WantFreeEnergy` attributes correctly to both, but neither paper
+  states the want term's formula (minus the log of the summed chance); the module's
+  agreement theorem at a point mass is a bridge in a special case. The header does not say
+  which placement of preferences the want term follows.
 
 ## Still needed from Joe
 
