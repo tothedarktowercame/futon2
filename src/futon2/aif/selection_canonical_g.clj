@@ -218,7 +218,7 @@
              linked)
      :r1 (into {} (map (fn [[p r]]
                          [p (select-keys r [:status :benefits :below :log-hash
-                                            :calibration :via :why])]))
+                                            :calibration :via :why :benefit-notes])]))
                r1-by-pick)}))
 
 (defn score

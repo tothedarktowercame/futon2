@@ -121,6 +121,33 @@
         (is (= :no-benefit-path (get-in r [:outer-score/excluded 0 :reason])))
         (is (= {:status :chosen} (:outcome r)))))))
 
+(deftest selection-receipt-carries-chosen-benefit-notes-inertly
+  (testing "only the chosen target carries notes, without changing its choice or scores"
+    (let [base-r1 (fn [pick]
+                    (if (= "M-ready" pick)
+                      {:status :linked :below 3/4 :benefits ["B17"]
+                       :log-hash "abc" :calibration #{:placeholder}}
+                      {:status :unlinked}))
+          notes [{:benefit "B17"
+                  :avail {:capability 2/3}
+                  :reach {:none 1/3 :witness 1/3 :realised 1/3}
+                  :missing ["G2"]}]
+          with-notes (fn [pick]
+                       (cond-> (base-r1 pick)
+                         (= "M-ready" pick) (assoc :benefit-notes notes)))
+          without (binding [outer-select/*r1-of* base-r1]
+                    (outer-select/select outer-select-test/base-makeup
+                                         outer-select-test/base-state
+                                         outer-select-test/base-observation))
+          with (binding [outer-select/*r1-of* with-notes]
+                 (outer-select/select outer-select-test/base-makeup
+                                      outer-select-test/base-state
+                                      outer-select-test/base-observation))]
+      (is (= notes (get-in with [:r1 "M-ready" :benefit-notes])))
+      (is (= (:selection without) (:selection with)))
+      (is (= (:cascade-scores without) (:cascade-scores with)))
+      (is (= (:outcome without) (:outcome with))))))
+
 (deftest unavailable-without-explicit-r1-of
   (testing "with no :r1-of anywhere and futon3c off the classpath (futon2's
   own tests) the selection refuses typed :r1-unavailable -- never a silent
