@@ -238,7 +238,7 @@
   [{:keys [target mission-text source library-commit reader-contact reader-seat
            search-fn top manifest-dir proposals-dir as-of statements-raw-reply
            judgement-raw-reply statements-job-id judgement-job-id
-           readings statements-raw-replies statements-job-ids]
+           readings statements-raw-replies statements-job-ids searched]
     :or {reader-seat "猴-1" top 14 readings 1}}]
   (let [checkboxes (mhw/checkbox-rows target mission-text)
         open-rows (filterv #(= :open (:stated %)) checkboxes)
@@ -317,6 +317,9 @@
         manifest {:schema :wm/want-recruitment-manifest-v1
                   :as-of as-of
                   :proposals-written (or proposed [])
+                  ;; what SEARCH-FN searched, as its builder describes it
+                  ;; (want-recruitment-search/searched)
+                  :searched (or searched {:status :absent :reason :not-described})
                   :record record
                   :statements (merge statements-part
                                      {:raw-reply raw-1

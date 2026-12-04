@@ -1,5 +1,6 @@
 (ns futon2.aif.want-recruitment-reading-test
   (:require [cheshire.core :as json]
+            [clojure.edn]
             [clojure.java.io :as io]
             [clojure.string :as str]
             [clojure.test :refer [deftest is testing]]
@@ -196,3 +197,23 @@
             hidden (recruitment/seal-coverage {86 [] 88 [] 89 []} (:record manifest) sealed)]
         (is (every? #(= (:sealed-strong %) (:shown %) (:recruited-of-shown %)) coverage))
         (is (every? #(and (empty? (:shown %)) (= (:sealed-strong %) (:not-shown %))) hidden))))))
+
+(deftest manifest-records-what-was-searched
+  (let [replies [(json/generate-string statements-reply)
+                 (json/generate-string {:wants (:wants sealed)})]
+        run (fn [extra]
+              (let [n (atom 0)
+                    contact (fn [_] (swap! n inc)
+                              {:seat "猴-1" :job-id (str "job-" @n) :state "done"
+                               :text (nth replies (dec @n))})]
+                (reading/read-recruitment! (merge (opts (atom [])) {:reader-contact contact} extra))))
+        described {:schema :wm/want-recruitment-searched-v1
+                   :script-sha256 (sha256 "script") :library-root "/lib"
+                   :proposal-dirs ["/p1" "/p2"]}
+        with (run {:searched described})
+        without (run {})]
+    (is (= described (get-in with [:manifest :searched])))
+    (is (= described (:searched (clojure.edn/read-string (slurp (:path with)))))
+        "the description is in the file on disk")
+    (is (= {:status :absent :reason :not-described}
+           (get-in without [:manifest :searched])))))

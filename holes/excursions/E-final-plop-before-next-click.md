@@ -718,3 +718,30 @@ occurrence, and nothing on the click path joins them at corners. PC-D9
 properly: what reads an authored square, whether any gluing producer
 exists, what `analysis->cascades` consults, what `validate` requires of
 an author, what execution carries from one occurrence to the next.
+
+### PC-C1g returned and merged; manifest records what was searched (21:25Z, 2026-12-04)
+
+zai-3, branch commit `9bbabc7ce`; on main as `248335f14`. New namespace
+`futon2.aif.want-recruitment-search`:
+
+- `(search-fn {:python :script :library-root :proposal-dirs :cache :run})`
+  gives the `(fn [text top])` that `read-recruitment!` calls: one
+  `because_search.py` process per statement, result maps
+  `{:pattern :score :pool :because}`. A failed process or a bad reply
+  throws `:search-failed`.
+- `(searched {:script :library-root :proposal-dirs})` describes the
+  search: script sha, library root, proposal directories in order.
+
+Review: read the diff; the test pins the argv and the stdin JSON; failure
+cases throw. 7 tests / 17 assertions pass on main. No fix needed.
+
+Manifest edit (mine, same commit as this record): `read-recruitment!`
+takes an optional `:searched` and writes it in the manifest; without it the
+manifest says `{:status :absent :reason :not-described}`. Test
+`manifest-records-what-was-searched`; the reading namespace passes with
+8 tests / 50 assertions.
+
+**Timing.** One real call took 9.5 s (model load each time). A mission has
+some tens of statements, so one process per statement is several minutes
+per click. The script already takes many queries in one request. Cut as
+PC-C1h: one batched call per recruitment.
