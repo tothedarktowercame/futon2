@@ -2012,3 +2012,14 @@ Ruling applied (mine, from the standing rule that a regularity is not tested twi
 same row): the unit is one trial, `[target row pattern]`; an entry counts only with both
 observations; the newest job's entry for a trial stands; a record already consumed adds
 nothing. Sent to codex-29 as R1-B1b, job `invoke-1796357051698-40789-9fab0e4d`.
+
+### What triggers a Giraffe run (read-only check, 2026-12-04, for Joe)
+
+Joe: "my view was that Giraffe was always self updating and didn't have 'runs'". Found: it
+is self-updating. `futon3c.giraffe.reread-service` runs inside the futon3c JVM (started by
+`dev/futon3c/dev/bootstrap.clj`; `:status :running`, last refresh conformance 19 PASS, asked
+through Drawbridge). It acts when a mission or excursion file changes, when an operator
+turn settles, and on a periodic backstop. Each time it mints a sealed snapshot directory
+under `~/storage/giraffe/`; the page calls these runs. The disabled
+`giraffe-reread.timer` is an uninstalled alternative, not what is running. Not traced: where
+the focus relation is set. Detail in the R1 draft, "Live, not picked from files".

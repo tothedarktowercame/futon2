@@ -164,9 +164,16 @@ rule from recorded events.
   previous tick and adds every recorded trial it has not yet consumed; a record counted
   once is never counted again; a trial read again replaces its earlier reading. The lab
   scripts that read one file, or all files, are not the count (D23).
-  The same holds for the operator's focus: "read from Giraffe's newest run" is a pick from
-  files too, and is live only if Giraffe's run is itself triggered by the changes it
-  reads. That is not established here.
+  The operator's focus: checked 2026-12-04 (read-only). Giraffe is kept current by a
+  service inside the futon3c JVM (`futon3c.giraffe.reread-service`, started by
+  `dev/futon3c/dev/bootstrap.clj`; status `:running` when asked). It re-reads and mints on
+  three occasions: a mission or excursion file changes (`watcher/file_ingest` calls
+  `notify-doc-changed!`), an operator turn settles (`listen-for-turns!`), and a periodic
+  backstop. Each mint writes a sealed directory under `~/storage/giraffe/`; those are the
+  "runs" (645 so far; 25 in the last three hours, at the times this excursion was edited).
+  So the newest directory is the current state as long as the service is running. The
+  systemd timer `giraffe-reread.timer` is a separate, uninstalled alternative. Not traced:
+  where the focus relation itself is set.
 - **What it does not yet do:** nothing lowers a count in practice (tests rarely refute);
   uses and closures are recorded but not counted; the two kinds of subject do not inform
   each other; the starting count has no source.
