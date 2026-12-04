@@ -3135,3 +3135,24 @@ it with `git commit -a`, and it also took in claude-32's uncommitted edits to
 test files (part of its change to keep a hash and step count per cascade prediction; its
 `f01e82f7d` completes that change). The other thirteen record commits of this afternoon
 touched only this file. From here I commit by path.
+
+### Alignment audit A3: the blending step (2026-12-04, 19:33Z)
+
+Report: `~/storage/cascade-live/wm-conformance/alignment-audit-2026-12-04/A3-blend.md`
+(codex-29, reading only). I checked three of its claims against the source: `R20Step`
+imports `R20Run`, `CascadeEFE`, `PatternThetaNovelty` and `R20Run` imports
+`R20FocusedSelection`, `PatternTheta`, none of the blend modules; `ThreeHalvesBlend` is
+imported only by its bridge, its runtime certificate and `ExecutableCascadeRefinement`;
+`wm.cascade-decision` calls `three-halves-square/validate`.
+
+Findings. (1) Lean for the blend exists (six modules, October) and is not connected by any
+import to the run certificate family `R20Run`/`R20Step`. (2) The December reading step of
+this excursion (a concern recruits patterns per want) has no Lean statement: the Lean takes
+interpreted patterns as given. (3) Six Clojure generations coexist; four are reached by the
+click (September declared files; October square and policy validators, which do name the
+Lean; November occurrence-square authoring; October/November interpretation and
+construction), and the two December ones are reached only by lab scripts, a CLI and tests.
+(4) Why the click did not run the December approach: D18 deferred its wiring. Joe's own
+words in this file (2026-12-02): "The 'all interpretations in advance' must be discarded
+along with the 'outer loop' as another bad idea"; the September declared files are exactly
+interpretations in advance, and the click still loads them.
