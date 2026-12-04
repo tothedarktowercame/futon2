@@ -3156,3 +3156,27 @@ construction), and the two December ones are reached only by lab scripts, a CLI 
 words in this file (2026-12-02): "The 'all interpretations in advance' must be discarded
 along with the 'outer loop' as another bad idea"; the September declared files are exactly
 interpretations in advance, and the click still loads them.
+
+### Alignment audit A2: the Clojure side (2026-12-04, 19:33Z)
+
+Report: `~/storage/cascade-live/wm-conformance/alignment-audit-2026-12-04/A2-clojure.md`
+(zai-21, reading only, by text search). 48 namespaces name a Lean module; 12 or 13 of them
+are on the click path; 19 Lean modules are named by two or more namespaces (not all of
+those are second ports; some only consume).
+
+Sets of namespaces computing the same kind of thing, and what the click calls:
+- Score of a cascade: 13 namespaces. The click calls two routes. Outer selection calls
+  `selection-canonical-g` and `cascade-coapply-g`, which name Lean. The old judge's
+  `wm.cascade-decision` scores with `cascade-shape-g`, which names none, and `efe`.
+- Belief: `belief` (no Lean named) is called by the old judge; `r1-three-axes` and futon3c
+  `live-r1` name Lean. The report says the Lean-named ones are off the click path. That is
+  wrong, and I corrected it from the source: `outer_select.clj` and
+  `selection_canonical_g.clj` call `item-r1`. So both are live, one on each route.
+- Selection: `outer-select` and `selection-cascade` name Lean; `wm.cascade-decision` and
+  the judge name none; all four are on the path.
+- Preferences: `preferences` (September, no Lean) and `reading-policy-preference` (names
+  `Requirements`) are both on the path.
+Also wrong in the report: `want-free-energy` is listed as having no consumer;
+`want-cascade-acceptance`, `cascade-observation-scoring` and `cascade-coapply-g` reference
+it. Right in the report, against WM-O1: `wm/cascade_decision.clj` was last changed
+2026-11-12, not 12-04.
