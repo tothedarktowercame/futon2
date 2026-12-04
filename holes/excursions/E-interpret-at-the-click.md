@@ -1844,3 +1844,21 @@ Read:
   one row matters more than another. With no test history, G cannot say more than that.
 - What would change this: outcomes of tests and uses (the pattern-use command exists, no
   agent uses it yet), a tie rule, and the operator's focus as a record for Merlin.
+
+### Rulings 2026-12-04 (third set): Merlin's focus and Thor's set (03:10Z)
+
+Joe agreed to both ("ok") after "I agree with getting the focus record shared" and "I don't
+know what a good default is for the Thor set size".
+
+- **The focus record is Giraffe's** `~/storage/giraffe/<newest run>/priority.edn`. Run
+  03:08Z: 3 targets in focus (E-paperprinter-cleanup, M-apm-capability-ratchet,
+  E-interpret-at-the-click), 4 associated, 422 of 429 with no band
+  (`:focus-relation-missing`).
+- **Merlin.** Focus cards are the cards the focus targets serve, by their concern records.
+  A mission is focused if its primary card is one of them; related if a secondary card is,
+  or if it serves a card of an associated target; otherwise unrelated.
+- **Thor.** No fixed number: every card that at least half as many benefits rest on as the
+  top card. Today K5 (10), K7, K4, K10, K9 (5 each); the next has 3. The half is a setting
+  to adjust against outcomes, not a ruling.
+
+Concern reads for the three targets with no record: `bg-1796353797091-73`.
