@@ -2165,3 +2165,19 @@ port, then the lab scorer), and three tests record the known departures (shared 
 no ambiguity term, a re-read trial) so that removing a departure fails a test. A later step,
 not dispatched: have `want-cascade-acceptance` call the ports and drop its own arithmetic.
 Job `invoke-1796365388680-41057-704bd6a4` on codex-29, tests only.
+
+### R1-M1 reviewed and merged: conformance is now measured for four rows (2026-12-04)
+
+codex-29 `8ef44431d`, one new test file, merged; review fix by claude-27. 7 tests, 137
+assertions (rerun once after the fix). Rows 1, 4, 5 (independent rows) and 7 (one step, no
+ambiguity) are measured; three departures are recorded as tests that fail when the departure
+is removed. Table in `~/storage/cascade-live/wm-conformance/r1-2026-12-04.md`.
+
+Review: the mean was checked against `pattern-reliability/theta`, a second Clojure function
+with the same formula and no tie to the Lean (the packet had named a port that does not
+exist). Fixed by transcribing `PatternTheta.theta_closed_form` at the control reading and
+the numerals of `PatternThetaNovelty.balanced_fires_example`. Bad case tried: with a
+different focused weight the scorer's chance (1/4... see log) no longer equals the port's,
+so check 2 would catch a changed weight. The independent-rows check compares the scorer with
+itself, not with the port; it shows inclusion and exclusion reduces to a product on disjoint
+rows, no more.

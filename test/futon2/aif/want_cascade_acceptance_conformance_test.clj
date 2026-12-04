@@ -28,6 +28,15 @@
            {[:R pattern] {:realised stood :not-realised refuted :unobserved 0}}
            :R pattern)))
 
+(defn- lean-theta-closed-form
+  "PatternTheta.theta_closed_form transcribed at PatternTheta.controlReading
+  (priorS = 1, priorF = 1): thetaOf r xs = (priorS + k) / (priorS + priorF + n),
+  k successes in n outcomes. Review fix (claude-27): the comparison below with
+  pattern-reliability/theta is a second Clojure function with the same formula,
+  not a port of the Lean, so the Lean's own closed form is the reference."
+  [stood refuted]
+  (/ (+ 1 stood) (+ 1 1 stood refuted)))
+
 (deftest pattern-mean-conforms-at-control-reading
   (testing "PatternTheta.theta_closed_form at the control reading"
     (doseq [stood (range 7)
@@ -36,8 +45,17 @@
             scored (acceptance/score (cascade [1 pattern])
                                      (history pattern stood refuted))]
         ;; For one row and one pattern, acceptance chance is exactly theta.
+        (is (= (lean-theta-closed-form stood refuted)
+               (:acceptance-chance scored)))
         (is (= (ported-control-mean pattern stood refuted)
                (:acceptance-chance scored))))))
+  (testing "PatternThetaNovelty.balanced_fires_example: one success and one
+            failure keep the mean at 1/2; novelty goes from 1/4 to 1/8"
+    (let [fresh (acceptance/score (cascade [1 "p"]) {})
+          tried (acceptance/score (cascade [1 "p"]) (history "p" 1 1))]
+      (is (= (:acceptance-chance fresh) (:acceptance-chance tried)))
+      (is (= 1/4 (:novelty fresh)))
+      (is (= 1/8 (:novelty tried)))))
   (testing "PatternTheta.theta_nil: controlReading has mean 1/2"
     (is (= 1/2 (:acceptance-chance
                 (acceptance/score (cascade [1 "p"]) {}))))))
