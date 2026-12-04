@@ -2101,3 +2101,17 @@ already writes `clock/clocked-on`; tests, uses and closures are files with no in
 reads as of an instant exist. Design written into the R1 draft under "Beginning state
 (revised)": a trial is an edge, the belief is a reading, the click leaves a trail of small
 edges, the Morning Brief item lists them. Not ruled. `2d47f4db3` stays unmerged.
+
+### 2026-12-04: beginning state accepted; the paper's shape (Joe)
+
+- **Beginning state:** "sounds OK, we can certainly give it a try this way when we are ready
+  to run it again, which will presumably be soon." Accepted as written in the R1 draft
+  (state in the hypergraph, trial as an edge, trail, Morning Brief links). Not built; the
+  build waits for the next running period.
+- **The paper:** Joe proposes an ontogenetic approach: "try to generate Active Inference
+  from a core set of design patterns ... in the style of Spinoza's Ethica ... so that the
+  really important things are stated up front, and the derived stuff follows later", so a
+  12-page paper can "unfold from the 2*2*3 factors in whatever way feels natural". And a
+  caution: plan how the paper as a whole will look, "so that we don't end up reporting the
+  details of a massive deep dive". So this excursion's detail is source material, not the
+  paper's content.
