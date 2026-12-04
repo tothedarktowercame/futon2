@@ -2703,3 +2703,13 @@ budget; three stocktake items; D24 as a blocker to weigh), all accepted and writ
 the brief with my answers (futon2 `7845f2c9f`). It asked for the shape of the
 trial-outcome edges before they are built; sent, and the build packet is held until it says
 the shape suits the reader. Answers belled: `invoke-1796406053421-43020-9ac1925d`.
+
+### Trial-edge shape agreed with claude-32 (2026-12-04)
+
+claude-32 checked the proposed shape against `pattern_belief.clj` and asked for: both
+observations on each edge (the fold derives the outcome); the full job id string; one edge
+per kept entry with its record's hash from the fold's own `record-id`; a fixed order for
+as-of reads; and the click mark to carry the hashes it folded. All accepted and written
+into the brief (`HANDOFF-wm-runnable.md`, "The trial-edge shape as agreed"). The edge build
+packet is no longer held on the shape. It still writes to the shared store, so it is to be
+proved against fixtures first and brought to Joe before any live write.

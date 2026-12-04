@@ -121,6 +121,28 @@ the armed breakpoints. The 2026-10-25 stocktake and the loop dossier under
   `futon2.aif.pattern-belief` (newest job per trial); a click mark `wm/click-mark` joining
   `agent:war-machine` to what it read, with the click id and the as-of instant.
 
+## The trial-edge shape as agreed with claude-32 (2026-12-04)
+
+claude-32 checked the proposed shape against `futon2/src/futon2/aif/pattern_belief.clj` and
+asked for four changes and one addition; all accepted. The build packet follows this.
+
+1. **Each edge carries both observations** (`:in-effect`, `:predicted`), not only an
+   outcome. The fold works the outcome out itself (`testing/outcome-of`); an outcome
+   computed by the writer would put the rule in two places and stop old trials being
+   re-folded if the rule changes. A derived outcome may be stored for display; the reader
+   ignores it.
+2. **Each edge carries the full job id string** (`invoke-<ms>-…`), which is what the fold
+   parses; a separate time is optional and unread.
+3. **One edge per kept entry, each with its record's hash**, the same hash on every edge of
+   one record, computed by the fold's own `record-id` (sha256 over `identity/printed` of
+   `identity/canonical`), not by a new function. The reader groups edges by that hash to
+   rebuild a record before calling `advance`.
+4. **An as-of read returns edges in a fixed order**, by job time then source hash, since
+   with equal job times the first seen wins. The reader also sorts.
+5. **The click mark** carries, besides the click id and the as-of instant, the set of source
+   hashes the click folded (or a hash of that set), so what a click read can be checked
+   without re-running the query.
+
 ## Where the record is
 
 `futon2/holes/excursions/E-interpret-at-the-click.md` (everything above, in order, with
