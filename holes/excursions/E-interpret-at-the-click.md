@@ -2380,3 +2380,34 @@ before it is tied to a benefit. A fresh reading of what an old mission was for i
 sign. Admissible today: the 6 passing rows, and M-categorical-code (changed 2026-10-15) if
 a shorter verbatim part of its quote is allowed. The other 77 are a list for the question
 "is this still wanted?", not for linking.
+
+### Correction 2026-12-04: the 60-day rule is not Joe's, and the readings did not tie every mission to a benefit
+
+Joe, on my report of R1-P1: "this rule about old missions contradicts what I said, which is
+that all missions should be tied to a benefit, and moreover I thought that the Giraffe
+readings had achieved that. If not, we can revisit the rule, but it seems weird to
+introduce a rule I never asked for on top of work that was already carried out."
+
+Checked.
+- **Where the rule comes from.** claude-5's reader packet of 2026-11-24
+  (`~/notes/claude-5/packets/link-proposals-batch.md`): "An item whose date ... is more than
+  60 days before today cannot be linked", with the reason type `stale`. claude-5's own
+  falsification note for batch 05 flagged it: "Reason share 0.60: FLAGGED for Joe's look.
+  The cause is the stale rule." It reached the record on 2026-11-27 as line D2 of
+  `ACCEPT.md` ("292 typed reasons ... stale 172"), ticked by claude-14 on Joe's instruction
+  to "apply the checkmarks on my behalf IF they get us unstuck". No statement by Joe asking
+  for the rule was found.
+- **What it did.** 172 items were given the reason `stale` and no benefit.
+- **The 88 missions selection cannot read today** (`link-decisions.json`,
+  `link-reasons.json`): 48 are in neither file, so no accepted reading exists for them; 26
+  are `stale`; 3 exploratory; 3 ambiguous or shadow; 2 parked by Joe; 2 gated on Joe; 1
+  delivered; 1 outside FUTON; 1 infrastructure; and 1 (M-latex-wysiwyg, to B08, batch W6)
+  has an accepted link in the decision file that is not in the store.
+
+My error: I reported the rule as "the existing rule working" and recommended leaving 77
+missions unlinked. That defended a rule Joe had not asked for, against his stated position,
+without checking where it came from.
+
+Action: batch 14's 75 proposals go to a second reader for falsification with the age of a
+document recorded but not a bar (R1-P2, codex-27, `invoke-1796401692803-42339-75b8f306`).
+Nothing is written to the decision file or the store without Joe's acceptance.
