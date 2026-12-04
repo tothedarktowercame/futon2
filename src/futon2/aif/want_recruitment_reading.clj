@@ -135,29 +135,46 @@
                {:items [] :seen #{}})
        :items))
 
+(defn- row-texts
+  "The statement texts of one row's wants, as searched today: every
+  :why-open/:why-close reading's :text and :general, blanks removed,
+  distinct."
+  [wants]
+  (->> wants
+       (mapcat (fn [want] (keep #(get want %) [:why-open :why-close])))
+       (mapcat (juxt :text :general))
+       (remove #(str/blank? (str %)))
+       distinct))
+
 (defn- search-statements
   "Candidates per row: the union over every statements reading of the row, each
   statement searched as said of this mission and as the general rule it would
   be a case of. One reading words its statements one way, and the candidates
-  follow the wording (three runs on 2026-12-03 gave three different lists)."
-  [search-fn top statements]
-  (if-not (fn? search-fn)
+  follow the wording (three runs on 2026-12-03 gave three different lists).
+  SEARCH-ALL-FN (PC-C1h), when given, batches every distinct text into ONE
+  call and the rows are built from the returned map text -> results; the
+  per-text SEARCH-FN path and the extraction of the texts are unchanged."
+  ([search-fn top statements] (search-statements search-fn nil top statements))
+  ([search-fn search-all-fn top statements]
+  (if-not (or (fn? search-all-fn) (fn? search-fn))
     {:status :absent :reason :search-unavailable}
     (try
-      (into {}
-            (map (fn [[row wants]]
-                   (let [texts (->> wants
-                                    (mapcat (fn [want] (keep #(get want %) [:why-open :why-close])))
-                                    (mapcat (juxt :text :general))
-                                    (remove #(str/blank? (str %)))
-                                    distinct)]
-                     [row
-                      (if (seq texts)
-                        (candidate-union (mapcat #(or (search-fn % top) []) texts))
-                        {:row row :status :absent :reason :no-statement})])))
-            (group-by :row statements))
+      (let [texts-by-row (into {}
+                               (map (fn [[row wants]] [row (vec (row-texts wants))]))
+                               (group-by :row statements))
+            all-texts (vec (distinct (mapcat val texts-by-row)))
+            by-text (if (fn? search-all-fn)
+                      (or (search-all-fn all-texts top) {})
+                      (into {} (map (fn [text] [text (or (search-fn text top) [])]))
+                            all-texts))]
+        (into {}
+              (map (fn [[row texts]]
+                     [row (if (seq texts)
+                            (candidate-union (mapcat #(or (by-text %) []) texts))
+                            {:row row :status :absent :reason :no-statement})]))
+              texts-by-row))
       (catch Throwable _
-        {:status :absent :reason :search-unavailable}))))
+        {:status :absent :reason :search-unavailable})))))
 
 (defn- candidate-map [candidates]
   (if (= :absent (:status candidates))
@@ -236,7 +253,7 @@
 
 (defn read-recruitment!
   [{:keys [target mission-text source library-commit reader-contact reader-seat
-           search-fn top manifest-dir proposals-dir as-of statements-raw-reply
+           search-fn search-all-fn top manifest-dir proposals-dir as-of statements-raw-reply
            judgement-raw-reply statements-job-id judgement-job-id
            readings statements-raw-replies statements-job-ids searched]
     :or {reader-seat "猴-1" top 14 readings 1}}]
@@ -280,7 +297,7 @@
                                                                :reason (failure-reason (:exchange stage)))))
                                           reads)})
         candidates (if statements-ok?
-                     (search-statements search-fn top (:kept statements-checked))
+                     (search-statements search-fn search-all-fn top (:kept statements-checked))
                      {:status :absent :reason :no-statement})
         searchable? (and (not= :absent (:status candidates))
                          (some vector? (vals candidates)))

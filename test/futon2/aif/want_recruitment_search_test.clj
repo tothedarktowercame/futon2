@@ -130,3 +130,41 @@
                (:script-sha256 (search/searched {:script script :library-root lib
                                                  :proposal-dirs dirs}))
            "changing one byte of the script changes the sha")))))
+
+;;; ------------------------------------------------------------------
+;;; search-all-fn (PC-C1h): one batched process call per recruitment.
+
+(deftest search-all-batches-distinct-texts-in-one-call
+  ;; (a): three texts, one duplicated: ONE process call, stdin queries
+  ;; carries the two distinct texts, the map has both keys with their
+  ;; own results in query order.
+  (let [{:keys [run calls]} (stub-runner
+                             {:reply {:results
+                                      [[{:pattern "task/a" :score 0.9 :because "ba" :pool "library"}]
+                                       [{:pattern "task/b" :score 0.8 :because "bb" :pool "proposed"
+                                         :proposed-in-turns 2}]]}})
+        f (search/search-all-fn (assoc base-opts :run run))
+        result (f ["text one" "text two" "text one"] 5)]
+    (is (= 1 (count @calls)) "one process call for all texts")
+    (is (= {"queries" ["text one" "text two"] "top" 5 "per-pool" true}
+           (json/parse-string (:stdin (first @calls))))
+        "duplicate texts are sent once")
+    (is (= {"text one" [{:pattern "task/a" :score 0.9 :because "ba" :pool "library"}]
+            "text two" [{:pattern "task/b" :score 0.8 :because "bb" :pool "proposed"
+                         :proposed-in-turns 2}]}
+           result))))
+
+(deftest search-all-result-count-mismatch-throws
+  ;; (b): a reply with fewer results than queries refuses.
+  (let [{:keys [run]} (stub-runner {:reply {:results [[{:pattern "task/a" :score 0.9
+                                                        :because "ba" :pool "library"}]]}})
+        f (search/search-all-fn (assoc base-opts :run run))
+        e (try (f ["one" "two"] 5) (catch clojure.lang.ExceptionInfo e e))]
+    (is (= :search-failed (:reason (ex-data e))))))
+
+(deftest search-all-empty-texts-make-no-call
+  ;; (c)
+  (let [{:keys [run calls]} (stub-runner {:reply {:results []}})
+        f (search/search-all-fn (assoc base-opts :run run))]
+    (is (= {} (f [] 5)))
+    (is (empty? @calls) "no process call for no texts")))

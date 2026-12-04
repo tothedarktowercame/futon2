@@ -36,6 +36,15 @@
     (swap! calls conj [text top])
     (get-in candidate-fixture [:candidates (keyword text)])))
 
+(defn- search-all-stub
+  "A :search-all-fn over the same fixture data as search-stub: one
+   batched call, the same results per text."
+  [calls]
+  (fn [texts top]
+    (swap! calls conj [(vec texts) top])
+    (into {} (map (fn [text] [text (get-in candidate-fixture [:candidates (keyword text)])]))
+          texts)))
+
 (defn- opts [search-calls]
   {:target "M-typed-memories" :mission-text mission-text
    :source {:repo "futon3c" :path "holes/missions/M-typed-memories.md"
@@ -217,3 +226,45 @@
         "the description is in the file on disk")
     (is (= {:status :absent :reason :not-described}
            (get-in without [:manifest :searched])))))
+
+;;; ------------------------------------------------------------------
+;;; PC-C1h: the optional :search-all-fn batches one search call per
+;;; recruitment without changing what the manifest records.
+
+(deftest search-all-fn-one-call-same-record-and-candidates
+  ;; (d): with a :search-all-fn over the same fixture data, the
+  ;; manifest's :record and :candidates equal the per-text path's on
+  ;; the same replies, and the all-fn was called exactly once.
+  (let [per-text-calls (atom [])
+        per-text (reading/read-recruitment!
+                  (assoc (opts per-text-calls)
+                         :statements-raw-reply (json/generate-string statements-reply)
+                         :judgement-raw-reply (json/generate-string {:wants (:wants sealed)})))
+        per-text-stub-calls (atom [])
+        all-calls (atom [])
+        batched (reading/read-recruitment!
+                 (assoc (opts per-text-stub-calls)
+                        :statements-raw-reply (json/generate-string statements-reply)
+                        :judgement-raw-reply (json/generate-string {:wants (:wants sealed)})
+                        :search-all-fn (search-all-stub all-calls)))]
+    (is (= (get-in per-text [:manifest :record])
+           (get-in batched [:manifest :record])))
+    (is (= (get-in per-text [:manifest :candidates])
+           (get-in batched [:manifest :candidates])))
+    (is (= 1 (count @all-calls)) "one batched call for the whole recruitment")
+    (is (= 6 (count (first (first @all-calls))))
+        "the six distinct statement texts travelled in that one call")
+    (is (empty? @per-text-stub-calls)
+        "when both are given, :search-all-fn is used and :search-fn is not called")))
+
+(deftest search-all-fn-throw-pins-search-unavailable
+  ;; (e)
+  (let [result (reading/read-recruitment!
+                (assoc (opts (atom []))
+                       :statements-raw-reply (json/generate-string statements-reply)
+                       :judgement-raw-reply (json/generate-string {:wants (:wants sealed)})
+                       :search-all-fn (fn [_ _] (throw (ex-info "search down"
+                                                                {:reason :search-failed})))))]
+    (is (= :search-unavailable (get-in result [:manifest :candidates :reason])))
+    (is (= 3 (count (get-in result [:manifest :statements :kept])))
+        "statements are retained, as on the per-text failure path")))

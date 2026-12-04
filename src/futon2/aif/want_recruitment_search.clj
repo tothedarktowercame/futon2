@@ -2,9 +2,11 @@
   "The recruitment search function, in Clojure source.
 
   want-recruitment-reading/read-recruitment! takes a :search-fn called
-  as (search-fn text top) (search-statements, want_recruitment_reading.clj
-  136-160); until now no function in src/ built one — the only caller of
-  scripts/because_search.py was a lab script. This namespace builds it.
+  as (search-fn text top) (search-statements, want_recruitment_reading.clj)
+  and, since PC-C1h, an optional :search-all-fn called as
+  (search-all-fn texts top): ONE because_search.py subprocess for a
+  whole recruitment (the script batches every query in one model call —
+  one process per statement cost ~9.5 s each, measured PC-C1g).
 
   The script is sent {\"queries\" [text] \"top\" top \"per-pool\" true} on
   stdin, with --library, --cache and one --proposals per directory, and
@@ -17,9 +19,11 @@
   it is kept as :proposed-in-turns and ignored by those consumers.
 
   Failures are NOT swallowed here: a non-zero exit, unparseable output
-  or a reply without :results throws ex-info {:reason :search-failed
-  :exit ... :stderr (first 500 chars)} — search-statements turns a
-  throw into {:status :absent :reason :search-unavailable}.
+  or a reply without :results (search-all-fn also refuses a results
+  count that differs from the query count) throws ex-info
+  {:reason :search-failed :exit ... :stderr (first 500 chars)} —
+  search-statements turns a throw into {:status :absent :reason
+  :search-unavailable}.
 
   No defaults for the directories: the caller names them."
   (:require [cheshire.core :as json]
@@ -53,6 +57,33 @@
   ([message exit err]
    (throw (ex-info message {:reason :search-failed :exit exit :stderr (clip err)}))))
 
+(defn- script-argv
+  [{:keys [python script library-root proposal-dirs cache]}]
+  (vec (concat [python script
+                "--library" (str library-root)
+                "--cache" (str cache)]
+               (mapcat (fn [dir] ["--proposals" (str dir)])
+                       (or proposal-dirs [])))))
+
+(defn- request
+  "OPTS -> (fn [stdin]) -> the parsed reply map, throwing
+   :search-failed on a non-zero exit or unparseable output. Shared by
+   search-fn and search-all-fn; nothing is copied."
+  [opts]
+  (let [argv (script-argv opts)
+        run (or (:run opts) default-run)]
+    (fn [stdin]
+      (let [{:keys [exit out err]} (run argv stdin)]
+        (when-not (zero? exit)
+          (failed "because_search.py failed" exit err))
+        (try
+          (let [reply (json/parse-string out true)]
+            (if (map? reply)
+              reply
+              (failed "because_search.py reply is not an object" exit err)))
+          (catch Exception _
+            (failed "because_search.py reply is not JSON" exit err)))))))
+
 (defn search-fn
   "Return the (fn [text top]) that search-statements calls: one
   because_search.py subprocess per statement, its reply's results[0] as
@@ -68,24 +99,40 @@
   A non-zero exit, unparseable output, or a reply without :results
   throws ex-info with :reason :search-failed, :exit, and :stderr
   truncated to 500 characters."
-  [{:keys [python script library-root proposal-dirs cache run]}]
-  (let [argv (vec (concat [python script
-                           "--library" (str library-root)
-                           "--cache" (str cache)]
-                          (mapcat (fn [dir] ["--proposals" (str dir)])
-                                  (or proposal-dirs []))))
-        run (or run default-run)]
+  [opts]
+  (let [send (request opts)]
     (fn [text top]
-      (let [stdin (json/generate-string {:queries [text] :top top :per-pool true})
-            {:keys [exit out err]} (run argv stdin)]
-        (when-not (zero? exit)
-          (failed "because_search.py failed" exit err))
-        (let [reply (try (json/parse-string out true)
-                         (catch Exception _
-                           (failed "because_search.py reply is not JSON" exit err)))]
-          (if-not (vector? (:results reply))
-            (failed "because_search.py reply has no results" exit err)
-            (vec (or (first (:results reply)) []))))))))
+      (let [reply (send (json/generate-string
+                         {:queries [text] :top top :per-pool true}))]
+        (if-not (vector? (:results reply))
+          (failed "because_search.py reply has no results" nil nil)
+          (vec (or (first (:results reply)) [])))))))
+
+(defn search-all-fn
+  "Return the (fn [texts top]) that batched recruitment search calls:
+  ONE because_search.py subprocess for all TEXTS (duplicates sent
+  once), the reply's results[i] — in query order — as a vector of
+  {:pattern :score :pool :because} maps, and the map
+  text -> that vector. Same opts as search-fn, same failure rule
+  (:search-failed with :exit and 500-char :stderr); additionally a
+  reply whose :results count differs from the number of distinct
+  queries throws :search-failed. An empty TEXTS makes no process call
+  and returns {}."
+  [opts]
+  (let [send (request opts)]
+    (fn [texts top]
+      (let [queries (vec (distinct texts))]
+        (if (empty? queries)
+          {}
+          (let [reply (send (json/generate-string
+                             {:queries queries :top top :per-pool true}))]
+            (if-not (vector? (:results reply))
+              (failed "because_search.py reply has no results" nil nil)
+              (let [results (:results reply)]
+                (when-not (= (count queries) (count results))
+                  (failed "because_search.py reply results count differs from the query count"
+                          nil nil))
+                (zipmap queries (map vec results))))))))))
 
 (defn searched
   "What the recruitment manifest will record about the search: the
