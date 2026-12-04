@@ -2259,3 +2259,32 @@ kinds beyond states, policies and outcomes, neither includes parameters in its o
 neither bears on doable against worth doing. Footnote in the R1 role draft corrected (my
 claim about FEEF was too strong). Three places where the `WantFreeEnergy` header could say
 more are listed in the report; no Lean edited.
+
+### R1-A5a returned: the concern records against the benefit links selection reads (codex-29, read-only; 2026-12-04)
+
+Report and per-mission table: `~/notes/claude-27/R1-A5a-report.md`, `R1-A5a-table.edn`.
+Method: `item-r1` called for each of the 171 missions in a scratch JVM (there is no HTTP
+route per item). Spot-checked by me the same way for three missions; all three match the
+table. No repository or store changed.
+
+| | missions |
+|---|---|
+| linked to a named benefit today (admitted to selection) | 83 |
+| not linked (`:no-row`: no reader has looked) | 88 |
+| refused | 0 |
+
+Of the 83 linked: the concern record's primary card is on the stored path for 43, is a
+different card for 31, and cannot be compared for 9. Of the 88 not linked: 84 have a
+concern record naming a benefit or capability card and could be put forward as proposals.
+The card foundations in the concern pack and in the seed the benefit belief uses are
+identical for all 17 benefits.
+
+How a link becomes live today: a reader's proposal (`link-proposals/batch-NN.proposals.tsv`),
+a check and a falsification sample, Joe's acceptance on `ACCEPT.md`, the decision file
+`link-decisions.json`, then a separate compile and load into the store, which is what
+selection reads. No single function joins acceptance to the store.
+
+Observation (mine): `item-r1` gives M-typed-memories, linked to eight benefits, a "below"
+of 1194119/1194375. The rule is one minus the product over linked benefits of the chance
+each is at capability, so an item linked to many benefits is close to 1 whatever their
+states. That favours widely linked items; not examined further here.
