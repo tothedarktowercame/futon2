@@ -112,6 +112,7 @@
     (is (str/includes? prompt "86: - [ ] P1b"))))
 
 (deftest public-concern-prompt-is-byte-identical-to-the-original-prompt
-  ;; Captured before concern-prompt was extracted from read-concern!.
-  (is (= "a3554c5ecc87a7f44d31c443ba7ffd6c45af60d0bb8fb1ce165fcd337710d736"
+  ;; Captured before concern-prompt was extracted from read-concern!; re-pinned
+  ;; when B18 was added by Joe's 2026-12-04 ruling.
+  (is (= "59e9796f3404d06a2c78bd74ee112e7df373851f12ade95b960b3550c86061fd"
          (sha256 (concern-reading/concern-prompt mission-id mission-text)))))

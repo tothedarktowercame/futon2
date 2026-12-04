@@ -248,6 +248,19 @@
    ]
   },
   {
+   "id": "benefit:B18",
+   "kind": "benefit",
+   "name": "Knowing where FUTON stands among other tools",
+   "statement": "The people building FUTON and their collaborators understand the landscape of other tools and how FUTON relates to it, so that they reuse others' materials where they can and contribute usefully where there are gaps.",
+   "gain": "avoid duplicating effort where others' materials can be reused, and contribute usefully where there are gaps",
+   "foundations": [
+    "K10",
+    "K8",
+    "K11"
+   ],
+   "missing": []
+  },
+  {
    "id": "capability:K7",
    "kind": "capability",
    "name": "One connected store with stable IDs",
