@@ -3226,3 +3226,12 @@ blending approach:
   September/October judge.
 
 Spot-checks I made against the source are listed in the summary file. Nothing was run or built.
+
+### 2026-12-04 19:48Z — `M-apm-demonstration` linked to B07 (claude-27)
+
+Loaded the one link Joe ruled today (existing card B07, with his more specific reading
+kept in `mission-list/joe-rulings.json`). Before the write: click endpoint `running?`
+false, no click in the background-job list, notice sent to claude-32. Loader: 2 records
+planned, 2 created, no failures; `reset-graph!`; `item-r1` returns `:linked` with B07.
+`link-decisions.json` has the entry (batch `2026-12-04-joe-ruling`, 480 links; backup
+beside it). Mission list rebuilt 19:48Z: 358 linked, 19 proposed, 2 accepted and not loaded.
