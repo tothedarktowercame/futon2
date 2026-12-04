@@ -1433,3 +1433,60 @@ fence rule needs a line break after the opening mark). Not changed:
 `handoff_contract.clj`, which is on the click path. Proposed change there: when the
 whole trimmed reply parses as a JSON object, take it, and only otherwise look for a
 fence.
+
+## R1 as this arc now has it, for the R1 sitting (2026-12-04, draft by claude-27)
+
+The contract (`docs/futon-aif-completeness.md`): "The implementation maintains a belief
+distribution over hidden state, carried across ticks, with mean *and* precision
+(variance) both explicitly represented." Check: find the persistent structure, see mean
+and variance per dimension, see it updated tick over tick and not recomputed.
+
+What the recruit → cascade → score → test path holds, off the click path:
+
+- **What the belief is about.** One quantity per pattern id: the chance that the
+  regularity stands when tested on a target. Stored as counts `[1 + stood, 1 + refuted]`
+  over every test of that pattern on any target.
+- **Mean and precision.** Mean a/(a+b), which is Lean `PatternTheta.thetaOf` with both
+  priors 1 (D3, checked). Precision is the total a+b; the scorer reads it as novelty
+  1/(2(a+b)), Lean `PatternThetaNovelty.novelty_eq`.
+- **Carried.** The test records are files under
+  `~/storage/cascade-live/concern-graphs/general-run/tests-*.edn`. After the pilot's
+  second test stage 198 patterns have a history (233 stood, 4 refuted, 120 not testable).
+- **Per target.** A token `[target :regularity-stands row pattern]` enters the scorer's
+  state when a test has stood, so a regularity is not tested twice on the same row.
+
+Open against the contract, to decide or bring to the sitting:
+
+1. **Step 6 of the walk asks for more than this.** "The belief is over the recruited
+   elements: how probable it is that each holds." We hold a belief about patterns, pooled
+   over targets. The statements recruited for a row (why it is open, why it should close)
+   have no probability of their own; they pass a quote check or are dropped.
+2. **Recomputed, not updated.** The counts are rebuilt from the test records at each
+   scoring. The records only grow, so the result equals an incremental update, but the
+   contract's check as worded would fail. Either keep a carried count with the records as
+   its audit, or argue the equivalence in the paper.
+3. **Almost nothing can lower the mean.** Tests read the repository, and 4 of 357
+   observations were evidence against. So the belief can only drift toward "stands" and
+   its variance shrinks without having been challenged. This needs a record of a pattern
+   being applied and what followed (D15), which does not exist yet.
+4. **The prior has no source.** `[1 1]` is declared in the adapter. Lean's `ThetaReading`
+   carries a `readingAttestation` for the prior; ours has none. A prior set from the
+   reader's judged strength would fit the Lean structure, but two readers agree on
+   strength for 150 of the 206 recruits they share, out of 555 recruited by either.
+5. **One number per pattern, whatever it was applied over.** Step 8 says what is learned
+   about a pattern should depend on the ground it was applied over. Pooling over targets
+   does the opposite.
+6. **Two beliefs exist.** `futon2.aif.belief` still carries the earlier belief over a
+   target's facts, which the contract marks satisfied and which nothing on this path
+   reads. The paper has to say which one R1 names, or how they relate.
+7. **What the belief feeds is not settled.** The score built on it separates cascades by
+   size only (14 values for 14 sizes over 171 missions, D1), and every cascade's class is
+   fixed to focused (D2). R1 can be stated without these, but R4 and R5 cannot.
+8. **Not on the click path** (D18, deferred until the cleanups are settled).
+
+A candidate wording for the paper, if items 1, 5 and 6 are accepted as stated limits:
+"The machine keeps, for each pattern, a count of the tests in which the regularity it
+names stood and the tests in which it was refuted, starting from a declared prior. The
+mean of the count is the chance the scorer uses; the size of the count sets how much a
+further test is worth. The count is carried in the test records and grows with each
+test." Items 2, 3 and 4 would then be the listed gaps.
