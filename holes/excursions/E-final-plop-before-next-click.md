@@ -579,3 +579,28 @@ Report: `~/storage/cascade-live/wm-conformance/pre-click-packets/PC-C1d.md`. Not
 Not decided yet; PC-D8 (zai-1, read-only) establishes which of the validator's fields any
 downstream Clojure reader uses, whether a reading can be published without the Python
 validator, and where proposed patterns' text lives.
+
+### PC-D8 returned (zai-1, 2026-12-04 21:09Z read): what downstream reads, and proposed patterns
+Report: `~/storage/cascade-live/wm-conformance/pre-click-packets/PC-D8.md`.
+- No Clojure reader uses `labeller`, `display_cues` or `no_surface_cue`. `intent`, `target`,
+  `rationale` and `relations` are copied into the square-authoring request
+  (`occurrence_square_authoring.clj:21-22`, a `select-keys`) and onto nodes as `:roles`; no
+  reader requires them.
+- `target-reading-registry/publish!` (`target_reading_registry.clj:179`) writes a reading given
+  an analysis; its own gate is `analysis->cascades` in `:overlap` mode. The Python validator
+  is not required by it.
+- Proposed patterns: text lives in `turn-*.candidates.json` files in proposal directories,
+  read only by `scripts/because_search.py --proposals`. No resolver the click uses finds them.
+  For one cited pattern (`task-selection/name-the-last-step-as-done-criterion`) the text was
+  found nowhere; only the reader's BECAUSE survives. The recruitment manifest does not record
+  which proposal directories were searched.
+Decisions:
+- The recruitment-derived reading is published through `publish!` with
+  `:validator-version "want-recruitment-analysis/v1"`, so the record says which builder made
+  it. The Python validator is not on the new path, and none of its six content fields is
+  filled. Build: PC-C1e (zai-2).
+- A proposed pattern is resolved from the proposal files by the same rule the search used;
+  where no text exists, it stays unresolved and the cascade citing it is refused by name
+  (existing refusal `:pattern-not-in-library`). Build: PC-C1f (zai-3).
+- Still to cut: the recruitment manifest records the proposal directories it searched (an
+  edit to `want_recruitment_reading.clj`, an existing file; goes after PC-C1f returns).
