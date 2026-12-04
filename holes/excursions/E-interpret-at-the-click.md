@@ -1614,3 +1614,36 @@ least-tested rows is taken; a row with no tested regularity cannot be served. Ov
   and puts "one row with many recruits wins" in its place, while nothing is tested.
 - With H = 1 only two values of G occur. A short horizon cannot separate candidates
   until test histories differ.
+
+## Comparison case: a proof read as a target (2026-12-04)
+
+Joe: "logic has inference rules, informal logic has design patterns. Might be an
+interesting thing to look at just as a comparison case relative to our coding work";
+"It might be useful to have at least enough of a worked example that we can convince
+ourselves this is a thing." APM problem a97J06 (a contour integral), its informal
+solution set out as nine obligations in `~/storage/cascade-live/proof-example/P-a97J06.md`,
+run through the mission reading unchanged with two readers (zai-1, zai-2). Page
+`wip/proof-pattern-example.html`, generator `general-run/proof_example.py`; replies kept
+under `~/storage/cascade-live/proof-example/run/`; manifests and drafts in their own
+directories, apart from the mission pools.
+
+- 17 recruitments by either reader, 8 by both. Families: math-formalization (three
+  sets) 9, math-informal 3, and five from sets written for software work.
+- Thin: 6 of 9 obligations for the first reader, 3 of 9 for the second (missions: 217
+  of 1,085). Nine patterns drafted.
+- For three obligations both readers drafted, independently, the same missing pattern:
+  convergence is shown before an infinite integral is manipulated; which pole a contour
+  encloses is decided by where the integrand decays, not chosen; the arc bound is what
+  carries the closed-contour identity to the line.
+- Each draft ends by naming the circumstance in which the regularity would not hold
+  (a finite range; an integrand decaying in both half-planes; an integral already in a
+  table). That is the form of test the mission path asks for.
+- `math-informal/exploit-symmetry` serves two obligations for both readers (the
+  half-line doubling and the reduction to t >= 0): the shared regularity of the proof.
+- The independent check (O9) drew `mission-coherence/planted-bugs-prove-the-model-has-teeth`
+  and `social/derive-the-contract` from both readers, and nothing from the mathematics
+  sets.
+- Driver fault met on the way: the quote check crashed on a LaTeX backslash in a reply
+  (`460b18920`).
+- Limits: one proof, one reading per reader, obligations divided by hand, no draft
+  tested or looked for in a second proof.
