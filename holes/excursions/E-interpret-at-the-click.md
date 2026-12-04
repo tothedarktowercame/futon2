@@ -1709,7 +1709,7 @@ Run: work dir `/tmp/c27/concern`, records under
   lacks the PUR's "prediction errors" field, which is the part that says what the pattern
   got wrong and so is the part a learner can use.
 
-### PUR-1 reviewed and merged: a command to record a pattern use (2026-12-04 02:3xZ)
+### PUR-1 reviewed and merged: a command to record a pattern use (2026-12-04 02:25Z)
 
 codex-29 `225de7c8a`, merged to main. `clojure -M scripts/pattern_use.clj --manifest PATH
 --row TEXT --pattern ID --outcome applied|adapted|rejected|obvious --witness TEXT --by ID
