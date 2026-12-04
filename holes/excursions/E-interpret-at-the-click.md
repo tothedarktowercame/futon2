@@ -2910,3 +2910,18 @@ benefit with no records starts from `uniform-belief`.
   seed file; then the pack (with its tests re-pinned); then, with Joe's word, the store:
   node and population edge first, check the starting belief appears, and only then the
   mission's link; then the catalogue and the page. Two steps write to the shared store.
+
+### 2026-12-04: the edge write started; the B18 card going in by the agreed order
+
+- **Commit-to-mission edges.** ML-C3b (codex-29, futon3c `e6323b99b`) reviewed and merged:
+  an edge-only writer, dry run by default, with a launcher that does not start the server.
+  The seat wrote nothing (store count 0 on return). My dry run: 2,924 ties (95 trailer,
+  2,829 subject), 212 missions, no mission absent from the store. The real write is running
+  as `bg-1796408570530-103`; the store's count before it: 0.
+- **The landscape benefit.** Joe: "it's OK to follow the 'order of steps' listed that are
+  needed to bring the landscape-positioning mission into explicit alignment with benefits".
+  ML-B2 (codex-27, `invoke-1796408623218-43517-06dbf849`): B18 into the seed file (with a
+  backup copy first) and the concern pack (tests re-pinned), and the two loader inputs for
+  the store prepared and checked but not written. Values taken where Joe did not change the
+  proposal: id B18, the drafted title and gain, foundations K10, K8, K11, missing none. The
+  two store writes are mine to run in order, after telling claude-32.
