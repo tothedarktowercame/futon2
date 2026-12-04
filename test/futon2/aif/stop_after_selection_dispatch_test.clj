@@ -17,7 +17,8 @@
   this test's. The bad case therefore shows the click runs past :selection
   to that pre-dispatch refusal, so the zero in the first test is the
   breakpoint's doing, not a fixture that stops for another reason."
-  (:require [clojure.test :refer [deftest is use-fixtures]]
+  (:require [clojure.string :as str]
+            [clojure.test :refer [deftest is use-fixtures]]
             [futon2.aif.full-loop-runtime]
             [futon2.aif.full-loop-runner :as runner]
             [futon2.aif.hermetic-repair-fixture :as hermetic]
@@ -143,8 +144,11 @@
                         :dispatch-fn dispatch-fn}))]
     (is (zero? (count @calls))
         "no dispatch: the click was refused before the dispatch call")
-    (is (= :pre-author-baseline-unavailable
-           (get-in result [:data :failure-kind]))
+    ;; Which baseline refusal depends on the test environment (unavailable,
+    ;; or durability-disabled under deps.edn's tmpdir); either is the gate
+    ;; just before author dispatch, which is what this test needs.
+    (is (some-> (get-in result [:data :failure-kind]) name
+                (str/starts-with? "pre-author-baseline-"))
         "the click died at the pre-author baseline gate, past :selection")
     (is (not= :selection (get-in result [:data :failure-stage]))
         "the refusal is past :selection, on the way to the author dispatch"))
