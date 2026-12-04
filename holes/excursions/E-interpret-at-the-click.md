@@ -2359,3 +2359,24 @@ others accept) and G4 (knowing the outside person).
 
 Not live: the serving futon3c JVM has not been reloaded. One cost noted: `item-r1` now reads
 the seed file once per linked item it answers.
+
+### R1-P1 returned: the 84 unlinked missions are mostly old, and the existing rule keeps them out (codex-28; 2026-12-04)
+
+Files kept at `~/notes/claude-27/batch-concern/` (nothing written to the proposals
+directory, the decision file or the store). The seat built batch 14 in the existing format
+and ran claude-5's checker unchanged: 6 rows pass, 78 do not.
+
+- 69 rows fail the checker's freshness rule: a link on an item with no real change in over
+  60 days needs a recent dated sentence from the item itself (`check_link_proposals.py`
+  `dated_problem`; the README explains why bulk stamps do not count). A concern reading made
+  on 2026-12-04 is not such a sentence. The seat did not bypass the rule.
+- 9 rows have a quote over the format's 200-character limit and were left out.
+- Checked by me: the five sampled quotes are in their mission texts; of the 84 missions, 77
+  have had no real change in over 60 days and 50 in over 180; the median is 195 days.
+
+Read: "88 of 171 missions cannot be selected" (R1-A5a) is mostly the existing rule working.
+These are old missions, and the rule asks for a sign that the mission is still wanted
+before it is tied to a benefit. A fresh reading of what an old mission was for is not that
+sign. Admissible today: the 6 passing rows, and M-categorical-code (changed 2026-10-15) if
+a shorter verbatim part of its quote is allowed. The other 77 are a list for the question
+"is this still wanted?", not for linking.
