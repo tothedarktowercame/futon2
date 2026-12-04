@@ -745,3 +745,45 @@ manifest says `{:status :absent :reason :not-described}`. Test
 some tens of statements, so one process per statement is several minutes
 per click. The script already takes many queries in one request. Cut as
 PC-C1h: one batched call per recruitment.
+
+### PC-D9 returned: how the click's cascades use the squares (21:26Z, 2026-12-04)
+
+zai-1, read-only; report kept at
+`~/storage/cascade-live/wm-conformance/pre-click-packets/PC-D9.md`. I
+checked three of its line claims against the code
+(`cascade_enactment_compiler.clj:140-145`,
+`executable_cascade.clj:337-342`, `analysis_cascade.clj:67-77`); all hold.
+
+1. **What reads an authored square in the click.** After authoring, the
+   selection is run again with squares required. The square is then
+   checked for presence and validity at four places (family selection,
+   attachment to the policy family, cascade admission, executable-cascade
+   nodes). The only use of its content is
+   `cascade_enactment_compiler.clj:142-145`: the elements of corner B
+   (THEN) are the completion check for that occurrence. The four texts are
+   read once, when the registry validates the square.
+2. **Gluings.** No code outside tests produces `:gluings` or a
+   `:wm/three-halves-policy-v1` record.
+3. **What joins occurrences into a cascade.** `analysis->cascades
+   :overlap`: patterns cited on the same fragment are joined pairwise by
+   position; edges between fragments come from the fragment's role words
+   (rationale, contrast, dependency, condition, context, goal;
+   `analysis_cascade.clj:67-77`), otherwise plain "precedes". No part of
+   any square is consulted; squares are attached afterwards. Note for the
+   new path: `want-recruitment-analysis` writes `:relations []`, so a
+   recruitment-built cascade has only same-row joins and "precedes".
+4. **What an author of gluings would write** (from
+   `three_halves_policy.clj:136-208`): per gluing, the two ends (square and
+   corner), a one-to-one map between the elements of the two corners with
+   its inverse, the axioms carried each way, and a source pin; plus a
+   cycle obligation for every gluing implied by the others.
+5. **What passes between occurrences at execution.** Nothing.
+   Executable nodes keep identity and provenance only
+   (`executable_cascade.clj:339-342`); each node is dispatched on its own
+   and there is no channel for one node's result to reach the next.
+
+Reading: a cascade on the click path is a set of occurrences with an order.
+Each has its own square, used as a gate and for one completion check. The
+squares are not joined, and no occurrence's THEN feeds another's IF or
+HOWEVER. The Lean `ThreeHalvesBlend.Policy` (squares, gluings, order) has
+a Clojure checker and no producer.
