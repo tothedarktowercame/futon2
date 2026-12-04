@@ -3136,7 +3136,7 @@ test files (part of its change to keep a hash and step count per cascade predict
 `f01e82f7d` completes that change). The other thirteen record commits of this afternoon
 touched only this file. From here I commit by path.
 
-### Alignment audit A3: the blending step (2026-12-04, 19:33Z)
+### Alignment audit A3: the blending step (2026-12-04, 19:30Z)
 
 Report: `~/storage/cascade-live/wm-conformance/alignment-audit-2026-12-04/A3-blend.md`
 (codex-29, reading only). I checked three of its claims against the source: `R20Step`
