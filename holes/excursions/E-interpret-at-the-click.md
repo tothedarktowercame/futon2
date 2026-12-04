@@ -3157,7 +3157,7 @@ words in this file (2026-12-02): "The 'all interpretations in advance' must be d
 along with the 'outer loop' as another bad idea"; the September declared files are exactly
 interpretations in advance, and the click still loads them.
 
-### Alignment audit A2: the Clojure side (2026-12-04, 19:33Z)
+### Alignment audit A2: the Clojure side (2026-12-04, 19:31Z)
 
 Report: `~/storage/cascade-live/wm-conformance/alignment-audit-2026-12-04/A2-clojure.md`
 (zai-21, reading only, by text search). 48 namespaces name a Lean module; 12 or 13 of them
