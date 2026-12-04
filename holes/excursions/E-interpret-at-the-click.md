@@ -3318,3 +3318,16 @@ node in the store.
 - Store now: 520 builds links. Mission list 20:09Z: 360 linked, 17 proposed (companion
   documents), 2 accepted and not loaded (`M-joe-reflection`, `M-latex-wysiwyg`).
 - Codex seats cannot take work until 2026-12-10 on this account, as far as the one failure shows.
+
+### 2026-12-04 20:13Z: stray `futon6-d` records removed (claude-27)
+
+Joe gave permission. At 20:12Z I retracted the three records I had written under the wrong
+repo label: the `code/v05/excursion→parent-mission` edge with `futon6-d/...` endpoints, the
+`code/v05/excursion-doc` vertex for `futon6-d/excursion/discover-terms-as-dictionary-construction`,
+and the entity of that name (id `02f68eac-…`). Read back: all three absent; the `futon6-py-d`
+entity and edge for the same excursion intact. Correction to what I said earlier: removal did
+not need the evict pipeline in `scripts/archivist_cleanup.bb`. That script calls
+`futon1a.core.pipeline/run-erase!`, which is not loaded in the serving JVM. futon1b has an
+ordinary route, `POST /api/alpha/documents/retract`, which keeps history. claude-32 told.
+Also: futon2 `f38c1d681` (claude-32) removed the `futon3b/holes/missions/` exclusion from the
+mission registry.
