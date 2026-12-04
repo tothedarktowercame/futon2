@@ -688,3 +688,33 @@ classify the parts and to check the square, so it must hash to the
 request: `resolver-text-hashes-to-the-source-sha-in-both-pools` (sha of
 the resolver's text equals `(:sha256 (source ...))` for a library pattern
 and a proposed one, non-ASCII text). 9 tests / 18 assertions pass.
+
+### Joe's concern: cascades that use the squares (21:21Z, 2026-12-04)
+
+Joe: "we've done square authoring but maybe not enough work on *cascades*
+that use the squares ... not necessarily one that aligns with the particular
+conception of patterns as blends."
+
+What I read before answering:
+
+- Lean has the blend conception of a cascade: `ThreeHalvesBlend.Policy`
+  (`ThreeHalvesBlend.lean:821`) is squares, gluings (a role of one square
+  identified with a role of another, line 813) and an application order;
+  `prop8` (line 711) is the pasting of two squares;
+  `ThreeHalvesCascadeBridge` projects such a policy to a
+  `CascadeEFE.Policy` and lists what is not derivable.
+- Clojure has a checker for that policy
+  (`three_halves_policy.clj` `validate`), called outside tests only from
+  `wm/cascade_decision.clj:828` `controlled-three-halves-admission`,
+  whose docstring says the production pipeline does not call it.
+- `grep :gluings` over futon2 `src` finds one reader
+  (`application_order_certificate.clj:28`) and no writer.
+- The cascade a click runs is built by `analysis->cascades :overlap` from
+  reading fragments, before any square is authored.
+
+So the concern holds on what I have read: squares are authored one per
+occurrence, and nothing on the click path joins them at corners. PC-D9
+(zai-1, read-only, job `invoke-1796419286797-45437-d9ef0a2d`) checks this
+properly: what reads an authored square, whether any gluing producer
+exists, what `analysis->cascades` consults, what `validate` requires of
+an author, what execution carries from one occurrence to the next.
