@@ -369,6 +369,37 @@ preregistration of what is in the system before we give it a detailed look. My r
 them constitutes an informal check, is this how it really works for me? So I notice if the
 statement is missing something that seems important. At least, that worked this time."
 
+## Retraction: the benefit belief IS read by the click (2026-12-04, after R1-D3)
+
+The section "Correction: the belief about benefit was left out" says the click does not
+read the benefit belief. That is wrong. I took it from the docstrings of the two ports
+("no wiring into the click") and from row 9 of the conformance report, and did not look at
+the selection code. Checked now against source (R1-D3 by codex-29, then by me):
+
+- `futon2.aif.outer-select/selection-r1-of` resolves `futon3c.cascade.live-r1/item-r1`, and
+  `outer-select/select` is called from `full_loop_runtime.clj` (two sites). In place since
+  2026-11-25 (`2c7b1a672`) and 2026-11-27 (`8cedc8ab7`, `414dee67c`, M-cascade-live-causal).
+- What selection takes from it: for the benefits an item is linked to, the chance that at
+  least one is below CAPABILITY on the availability axis (Lean `SelectionR1.belowMass`). It
+  enters the starting belief of the selection score and so the want side of G. An item
+  linked to no named benefit is not admitted.
+- What selection does not take: the reach axis. Whether a benefit has been witnessed or
+  realised (has reached anyone) is computed and shown on Cascade Live, and is not read.
+- The link it uses comes from graph links in the store and the cards' foundations, not from
+  the concern records of 2026-12-04.
+
+Corrected table:
+
+| subject | question | Lean | on the click |
+|---|---|---|---|
+| an item of work | where is it in its lifecycle? | none for the seven statuses | yes |
+| a pattern | does this way of working hold? | `PatternTheta` | no |
+| a benefit | available? in use? reached anyone? | `R1ThreeAxes`, `SelectionR1` | availability yes; reach no |
+
+So the answer to Joe's question is narrower than I gave it: the machine does take up "what
+the work is for", as "the capability this work serves is not yet available". It does not
+take up "has the work benefited anyone".
+
 ## Still needed from Joe
 
 1. Paragraphs 3 and 5 are still mostly my wording.

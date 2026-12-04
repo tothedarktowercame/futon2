@@ -2192,3 +2192,15 @@ Cascade Live. The click reads only the seven-status lifecycle belief. My wrap-up
 ("R1 wrap-up: inputs and wiring") named two subjects and filed benefits under preferences;
 both were wrong. Three subjects: item of work (lifecycle), pattern (does it hold), benefit
 (has it reached anyone). Detail in the R1 role draft, "Correction".
+
+### Retraction 2026-12-04: the click does read the benefit belief (availability, not reach)
+
+The correction above is wrong on one point. R1-D3 (codex-29, read-only;
+`~/notes/claude-27/R1-D3-report.md`), verified by me in `outer_select.clj` and
+`futon3c/src/futon3c/cascade/live_r1.clj`: since 2026-11-25 selection reads
+`live-r1/item-r1`, the chance that a benefit the item serves is below CAPABILITY, and admits
+only items linked to a named benefit. The reach axis (witnessed, realised) is not read.
+Other findings: no Lean declaration holds the three subjects together; the running
+seven-status belief has no Lean; the concern records are not the link `item-r1` uses. The
+same wrong statement is in row 9 of `wm-conformance/r1-2026-12-04.md` ("selection still does
+not read the benefit marginal"), noted there.
