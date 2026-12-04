@@ -14,23 +14,27 @@
 
 (defn event
   "Construct a non-causal application event for one stable mission row."
-  [{:keys [mission row-text pattern manifest-sha outcome witness by at]}]
-  (let [outcome (some-> outcome name keyword)]
+  [{:keys [mission row-text pattern manifest-sha outcome witness by at prediction-errors]}]
+  (let [outcome (some-> outcome name keyword)
+        prediction-errors (vec (or prediction-errors []))]
     (when (str/blank? (str mission)) (refuse! :mission-missing))
     (when (str/blank? (row-id/normal-text row-text)) (refuse! :row-text-missing))
     (when (str/blank? (str pattern)) (refuse! :pattern-missing))
     (when-not (contains? outcomes outcome) (refuse! :unknown-outcome))
     (when (str/blank? (str witness)) (refuse! :witness-missing))
-    {:schema :wm/pattern-application-v1
-     :mission mission
-     :row-id (row-id/row-id mission row-text)
-     :row-text row-text
-     :pattern pattern
-     :manifest-sha manifest-sha
-     :outcome outcome
-     :witness witness
-     :by by
-     :at at}))
+    (when (some #(str/blank? (str %)) prediction-errors)
+      (refuse! :prediction-error-blank))
+    (cond-> {:schema :wm/pattern-application-v1
+             :mission mission
+             :row-id (row-id/row-id mission row-text)
+             :row-text row-text
+             :pattern pattern
+             :manifest-sha manifest-sha
+             :outcome outcome
+             :witness witness
+             :by by
+             :at at}
+      (seq prediction-errors) (assoc :prediction-errors prediction-errors))))
 
 (defn- manifest-row-id [mission want]
   (or (:row-id want)

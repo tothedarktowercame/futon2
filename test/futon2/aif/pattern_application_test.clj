@@ -3,7 +3,8 @@
             [clojure.java.io :as io]
             [clojure.test :refer [deftest is]]
             [futon2.aif.pattern-application :as sut]
-            [futon2.aif.row-id :as row-id])
+            [futon2.aif.row-id :as row-id]
+            [pattern-use :as pattern-use])
   (:import [java.nio.file Files]
            [java.nio.file.attribute FileAttribute]))
 
@@ -36,6 +37,45 @@
   (is (= :unknown-outcome
          (refusal #(application {:outcome :caused}))))
   (is (= :wm/pattern-application-v1 (:schema (application)))))
+
+(deftest prediction-errors-are-optional-validated-and-identity-bearing
+  (let [without (application)
+        with-errors (application {:prediction-errors ["The adapter needed an extra guard."]})]
+    (is (not (contains? without :prediction-errors)))
+    (is (= ["The adapter needed an extra guard."] (:prediction-errors with-errors)))
+    (is (= :prediction-error-blank
+           (refusal #(application {:prediction-errors ["okay" " "]}))))
+    ;; Basename captured on main before prediction-errors was added.
+    (let [dir (.toFile (Files/createTempDirectory "pattern-application-identity"
+                                                   (make-array FileAttribute 0)))
+          result (sut/record! dir manifest without)]
+      (try
+        (is (= "pattern-application-5ee8441e28712527494a5ce1ec36c5af08b3e6e6f468c5aa5f6f859c880ad3b2.edn"
+               (.getName (io/file (:path result)))))
+        (finally
+          (doseq [f (reverse (file-seq dir))] (io/delete-file f true)))))))
+
+(deftest command-records-repeats-and-explains-not-recruited
+  (let [dir (.toFile (Files/createTempDirectory "pattern-use-command"
+                                                 (make-array FileAttribute 0)))
+        manifest-file (io/file dir "manifest.edn")
+        args ["--manifest" (.getPath manifest-file) "--row" open-row
+              "--pattern" "operator/checked-adapter" "--outcome" "adapted"
+              "--witness" "src/adapter.clj:20" "--by" "codex-29"
+              "--prediction-error" "The guard was not predicted." "--dir" (.getPath dir)]]
+    (try
+      (spit manifest-file (pr-str manifest))
+      (let [first-result (pattern-use/command args (constantly "2026-12-04T02:00:00Z"))
+            second-result (pattern-use/command args (constantly "2026-12-04T03:00:00Z"))
+            refused (pattern-use/command (assoc (vec args) 5 "operator/not-recruited")
+                                          (constantly "2026-12-04T04:00:00Z"))]
+        (is (= :recorded (get-in first-result [:result :status])))
+        (is (= :already-recorded (get-in second-result [:result :status])))
+        (is (= :not-recruited (get-in refused [:result :refusal])))
+        (is (= ["operator/checked-adapter"]
+               (get-in refused [:result :recruited-for-row]))))
+      (finally
+        (doseq [f (reverse (file-seq dir))] (io/delete-file f true))))))
 
 (deftest recruitment-join-is-row-specific-and-survives-tick
   (is (sut/recruited? manifest (application)))
