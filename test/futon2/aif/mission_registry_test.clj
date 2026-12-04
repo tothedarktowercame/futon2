@@ -457,22 +457,24 @@
           (is (= [primary-path] @parsed-paths)
               "the real parser never sees the worktree; dedupe cannot hide it"))))))
 
-(deftest structural-fence-excludes-plain-directories-and-cross-repo-duplicates
+(deftest structural-fence-excludes-plain-directories-but-admits-futon3b
   ;; Real-data census: plain directories add only duplicates, no unique IDs.
   ;; Their exclusion is a measured contract change, not an incidental tightening.
   (let [plain-path (write-mission! "plain/holes/missions/M-plain.md"
                                     "# Plain directory\nStatus: OPEN\n")
         primary-path (write-mission! "futon3/holes/missions/M-primary.md"
-                                      "# Primary\nStatus: OPEN\n")]
-    (write-mission! "futon3b/holes/missions/M-cross-repo-only.md"
-                    "# Cross-repo exclusion\nStatus: OPEN\n")
+                                      "# Primary\nStatus: OPEN\n")
+        ;; futon3b's missions directory holds its own missions now
+        ;; (M-coordination-rewrite, 2026-12-04); duplicate ids are left to dedupe.
+        futon3b-path (write-mission! "futon3b/holes/missions/M-cross-repo-only.md"
+                                      "# Cross-repo mission\nStatus: OPEN\n")]
     (.mkdirs (io/file *tmpdir* "futon3" ".git"))
     (.mkdirs (io/file *tmpdir* "futon3b" ".git"))
     (is (not (.exists (io/file *tmpdir* "plain" ".git"))))
     (is (.isDirectory (io/file *tmpdir* "futon3b" ".git"))
-        "a real primary checkout must still obey the separate cross-repo fence")
+        "futon3b is a primary checkout and is admitted like any other")
     (is (.isFile (io/file plain-path)))
-    (is (= {"M-primary" primary-path}
+    (is (= {"M-primary" primary-path "M-cross-repo-only" futon3b-path}
            (into {} (map (juxt :id :path))
                  (:missions (mr/load-missions-from-files *tmpdir*)))))
     (is (false? (#'mr/primary-checkout? (io/file *tmpdir* "plain")))

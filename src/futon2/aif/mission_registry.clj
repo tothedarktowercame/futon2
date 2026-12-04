@@ -136,15 +136,13 @@
      - /.worktrees/    — the standard git worktree location
      - -health-main    — futon5's health-check worktree
      - -index-check    — futon3c's index-check directory copy
-     - futon3b/        — futon3b is a separate repo that duplicates some futon3 docs
 
    Adding a new drift source = adding a pattern here with its source name.
    The census script (scripts/mission_scan_census.bb) reports which patterns fire
    so future drift has a one-line explanation."
   [[#"/\.worktrees/" "git-worktree"]
    [#"-health-main/" "health-main-worktree"]
-   [#"-index-check/" "index-check-copy"]
-   [#"futon3b/holes/missions/" "futon3b-cross-repo"]])
+   [#"-index-check/" "index-check-copy"]])
 
 (defn- non-primary-path?
   "True when PATH matches a known worktree, directory-copy, or cross-repo

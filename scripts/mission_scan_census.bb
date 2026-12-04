@@ -25,8 +25,7 @@
 (def non-primary-patterns
   [[#"/\.worktrees/" "git-worktree"]
    [#"-health-main/" "health-main-worktree"]
-   [#"-index-check/" "index-check-copy"]
-   [#"futon3b/holes/missions/" "futon3b-cross-repo"]])
+   [#"-index-check/" "index-check-copy"]])
 
 (defn non-primary-source [path]
   (some (fn [[pattern source]] (when (re-find pattern path) source))
