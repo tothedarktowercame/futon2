@@ -3052,7 +3052,7 @@ should be running out-of-date code." Started: WM-O1, a read-only inventory (code
 namespaces a click reaches from admission to the end of `:selection`, each classed against
 the Lean. Deletion is claude-32's side; it has Joe's words.
 
-### Joe: no ruling needed where the principle decides (2026-12-04, 19:16Z)
+### Joe: no ruling needed where the principle decides (2026-12-04, 19:14Z)
 
 I asked Joe whether the click should stop after selection until the revised reading step is
 wired. Joe: "I am genuinely not sure at this point why you are asking me. I have said, the
