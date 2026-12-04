@@ -3028,3 +3028,14 @@ sha, the mission entity, the rule (`ml-c3-2026-12-04`), whether the tie came fro
 or subject, and the sampled accuracy note (18 of 20 for subject ties). The mission list has
 not been rebuilt since: a rebuild calls the selection reader, and claude-32's click was
 still running at 18:46Z.
+
+### Joe's ruling on loading the proposed links (2026-12-04, 18:52Z)
+
+Joe: "you can queue a second reading and then admit them once there is agreement." So a
+link is loaded only when a second reader agrees with its card. 51 of the 243 prepared rows
+already have that (the two earlier samples, after repairs). The other 192 are being read
+now, one job per row on six Zai seats (background job `second-reading-links`; driver saved
+beside the prepared files). The reader tries to show the proposal wrong and answers HOLDS,
+QUOTE (card right, better verbatim quote given, checked by the driver against the file),
+CARD (names a better card) or UNCLEAR. HOLDS and QUOTE count as agreement; CARD and UNCLEAR
+rows are not loaded and get a further look. A three-row trial gave 2 HOLDS and 1 QUOTE.
