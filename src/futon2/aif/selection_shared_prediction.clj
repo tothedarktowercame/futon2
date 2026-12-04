@@ -70,6 +70,21 @@
     (when (= :ok (:status sp))
       (identity/digest (:trajectory sp)))))
 
+(defn prediction-summary
+  "What a selection record keeps of an entry's shared prediction: its
+  canonical digest and step count, not the trajectory itself. The trajectory
+  of one cascade over the live field is about 12 MB (9 steps of beliefs over
+  every admitted item); keeping all of them made the 2026-12-04 selection
+  record 332 MB and hashing them again took most of the 19-minute selection.
+  A refused entry keeps its typed absence."
+  [entry]
+  (let [sp (shared-prediction entry)]
+    (if (= :ok (:status sp))
+      {:status :ok
+       :digest (identity/digest (:trajectory sp))
+       :steps (count (:trajectory sp))}
+      sp)))
+
 (defn canonical-prediction-classes
   "The same shape as outer-select/prediction-classes but keyed on
   [shared-prediction digest, g-units, parameters-digest]: the prediction is
@@ -85,16 +100,23 @@
   (:no-shared-prediction typed when a member entry is refused)."
   [cascades canonical-by-id g-units-fn parameters-digest-fn]
   (let [key-of (fn [c]
-                 (let [entry (get canonical-by-id (:id c))
-                       sp (shared-prediction entry)]
+                 ;; A cascade that already carries its prediction summary
+                 ;; (outer-select) is keyed on that digest; otherwise the
+                 ;; trajectory is read from the canonical entry and hashed.
+                 (let [summary (get-in c [:prediction :trajectory])
+                       sp (if (contains? summary :digest)
+                            summary
+                            (prediction-summary (get canonical-by-id (:id c))))]
                    (if (= :ok (:status sp))
-                     [(identity/digest (:trajectory sp))
+                     [(:digest sp)
                       (g-units-fn (:G c))
                       (parameters-digest-fn c)]
                      [(:reason sp)
                       (g-units-fn (:G c))
                       (parameters-digest-fn c)])))
-        groups (group-by key-of cascades)]
+        ;; Each key once: the digest is the expensive part.
+        keyed (mapv (fn [c] [(key-of c) c]) cascades)
+        groups (reduce (fn [m [k c]] (update m k (fnil conj []) c)) {} keyed)]
     (mapv (fn [k]
             (let [members (get groups k) representative (first members)
                   refused? (not (string? (first k)))]
@@ -107,4 +129,4 @@
                        :pick (:pick representative)}
                 (not refused?) (assoc :shared-prediction-digest (first k))
                 refused? (assoc :no-shared-prediction {:reason (first k)}))))
-          (distinct (map key-of cascades)))))
+          (distinct (map first keyed)))))

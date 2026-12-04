@@ -533,7 +533,7 @@
                             (-> (canonical-g % (get-in canonical [:by-id (:id %)]))
                                 (assoc :fired-patterns fired)
                                 (assoc :prediction
-                                       {:trajectory (shared-prediction/shared-prediction
+                                       {:trajectory (shared-prediction/prediction-summary
                                                      (get-in canonical [:by-id (:id %)]))
                                         :parameters (selection-g/predicted-parameters
                                                      (map first (get-in canonical [:fired-units (:id %)])))})))
@@ -543,7 +543,7 @@
                             ;; Retained for the why renderer's altitude pin
                             ;; (the resource, not the outer-score model).
                             :altitude-source (selection-cascade/abstention-altitude)
-                            :prediction {:trajectory (shared-prediction/shared-prediction
+                            :prediction {:trajectory (shared-prediction/prediction-summary
                                                       (:stopping canonical))
                                          :parameters {}})
           legacy-relations (mapv (fn [c] {:target (:pick c) :relation (get-in c [:relation :class])
@@ -606,7 +606,7 @@
                                            (assoc :prediction-digest (:shared-prediction-digest c))
                                            (dissoc :shared-prediction-digest))))
                               raw-classes)
-            stop-digest (shared-prediction/shared-prediction-digest (:stopping canonical))
+            stop-digest (get-in abstention [:prediction :trajectory :digest])
             stopping (filterv #(= stop-digest (:prediction-digest %)) all-classes)
             classes (filterv #(not= stop-digest (:prediction-digest %)) all-classes)
             class-of (into {} (for [c all-classes member (:members c)] [member (:id c)]))

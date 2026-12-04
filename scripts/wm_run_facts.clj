@@ -1091,8 +1091,13 @@
                              (if (contains? prediction :trajectory)
                                (get-in prediction [:trajectory :trajectory])
                                (:outcomes prediction)))
+        ;; Records from 2026-12-04 keep only the trajectory's digest
+        ;; (selection-shared-prediction/prediction-summary); use it as is.
+        prediction-digest (fn [prediction]
+                            (or (get-in prediction [:trajectory :digest])
+                                (action-identity/digest (if classes (prediction-content prediction) prediction))))
         prediction-rows (mapv #(when (seq (:prediction %))
-                                {"policy" (policy-id %) "digest" (action-identity/digest (if classes (prediction-content (:prediction %)) (:prediction %)))}) scored)
+                                {"policy" (policy-id %) "digest" (prediction-digest (:prediction %))}) scored)
         rows-or-nr (fn [rows why] (if (every? some? rows)
                                    (vec (sort-by #(get % "policy") rows))
                                    (not-recomputable why)))]

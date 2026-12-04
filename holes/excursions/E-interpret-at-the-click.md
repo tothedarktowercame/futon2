@@ -3088,3 +3088,11 @@ M-action-vocabulary K10 to K1a, M-arguing-worlds K6 to K1a, M-explore-aiqa K12 t
 M-learning-loop K10 to K2, M-strategic-mission-value K4 to K12, M-tickle-overnight K6 to
 K1b, M-tpg-coupling-evolution K12 to K10, M-typed-holes-MAP K7 to K2. Left out:
 `M-understand-fucodex` (unclear). Nothing loaded; the click was still running.
+
+### Joe's ruling on M-understand-fucodex (2026-12-04, 19:19Z)
+
+Joe: "M-understand-fucodex could be listed as having a benefit 'understand the software we
+use' or something like that." Recorded in `joe-rulings.json` as a new benefit with proposed
+id B19; the title is his, the beneficiary, gain and statement are my draft. The card is not
+yet in the seed, the pack or the store: those follow the steps used for B18, after the hold
+on store writes lifts.

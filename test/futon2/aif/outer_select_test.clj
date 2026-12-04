@@ -335,7 +335,10 @@
       (let [{:keys [risk ambiguity novelty altitude]} (:terms c)]
         (is (< (Math/abs (- (:G c) (+ (- (+ risk ambiguity) novelty) (or altitude 0)))) 1.0e-9)))
       (is (= :ok (get-in c [:prediction :trajectory :status])))
-      (is (seq (get-in c [:prediction :trajectory :trajectory])))
+      (is (string? (get-in c [:prediction :trajectory :digest])))
+      (is (pos? (get-in c [:prediction :trajectory :steps])))
+      (is (not (contains? (get-in c [:prediction :trajectory]) :trajectory))
+          "the record keeps the digest, not the 12 MB trajectory")
       (is (= :default-reach (get-in c [:reach :source])))
       (is (re-matches #"[0-9a-f]{64}" (:digest c))))
     (is (= (:cascade-scores r) (mapv :G (:cascades r))))
@@ -438,8 +441,8 @@
     (is (= ["M-unknown"] (mapv :target (:outer-score/excluded r))))
     (is (= 2 (count (:cascades r))))
     (is (< (get-in r [:classes 0 :G]) (get-in r [:abstention :G])))
-    (is (every? #(not= (get-in % [:prediction :trajectory :trajectory])
-                       (get-in r [:abstention :prediction :trajectory :trajectory])) (:classes r)))))
+    (is (every? #(not= (get-in % [:prediction :trajectory :digest])
+                       (get-in r [:abstention :prediction :trajectory :digest])) (:classes r)))))
 
 
 (deftest comparison-projects-progressing-policy-and-altitude
@@ -458,7 +461,7 @@
            (get-in f ["targetConstruction" 0 "policies"])))
     (is (= 1 (count (f "policyG")) (count (f "policyPrediction"))))
     (is (every? #(not= (get % "digest") (f "abstentionPrediction")) (f "policyPrediction")))
-    (is (= (identity/digest (get-in r [:abstention :prediction :trajectory :trajectory])) (f "abstentionPrediction")))
+    (is (= (get-in r [:abstention :prediction :trajectory :digest]) (f "abstentionPrediction")))
     (is (= (:stopping-equivalent r) (get-in export [:diagnostics :stoppingEquivalent])))
     (is (= (get-in r [:abstention :terms]) (get-in export [:diagnostics :abstentionTerms :terms])))
     (is (.startsWith (checker/evidence f :q11) ".known"))
