@@ -1,0 +1,126 @@
+(ns futon2.aif.proposed-pattern-resolver-test
+  "PC-C1f: the pattern-text resolver over the library pool and the
+  proposed pool (turn-*.candidates.json). All fixtures are temp dirs; no
+  real library or proposal storage is read."
+  (:require [cheshire.core :as json]
+            [clojure.java.io :as io]
+            [clojure.test :refer [deftest is]]
+            [futon2.aif.proposed-pattern-resolver :as resolver])
+  (:import [java.nio.file Files]))
+
+(defn- temp-dir []
+  (doto (.toFile (Files/createTempDirectory "pc-c1f" (make-array java.nio.file.attribute.FileAttribute 0)))
+    (.deleteOnExit)))
+
+(defn- spit-file!
+  ([dir name content] (spit-file! dir name content nil))
+  ([dir name content {:keys [mtime]}]
+   (let [f (io/file dir name)]
+     (spit f content :encoding "UTF-8")
+     (when mtime (.setLastModified f mtime))
+     f)))
+
+(defn- candidate
+  [id flexiarg & {:as overrides}]
+  (merge {:id id :title (str "title of " id)
+          :context "ctx" :if "IF text" :however "HOWEVER text"
+          :then "THEN text" :because "BECAUSE text" :flexiarg flexiarg}
+         overrides))
+
+(defn- proposal-file! [dir name mtime & candidates]
+  (spit-file! dir name (json/generate-string
+                         {:for "M-test" :by "test" :at "2026-12-04T00:00:00Z"
+                          :candidates (vec candidates)})
+              {:mtime mtime}))
+
+(defn- sha-of [text]
+  (let [d (.digest (java.security.MessageDigest/getInstance "SHA-256")
+                   (.getBytes ^String text "UTF-8"))]
+    (apply str (map #(format "%02x" %) d))))
+
+(def library-text "library flexiarg of has-one\n")
+(def lib-dir (doto (temp-dir) (.mkdirs)))
+(def _lib-file (do (io/make-parents (io/file lib-dir "task/has-one.flexiarg"))
+                   (spit-file! lib-dir "task/has-one.flexiarg" library-text)))
+
+(deftest library-wins-over-a-same-id-proposal
+  ;; (a): the library file resolves even when a proposal proposes the
+  ;; same id with a different flexiarg.
+  (let [pdir (temp-dir)
+        _ (proposal-file! pdir "turn-1.candidates.json" 1000
+                          (candidate "task/has-one" "proposed flexiarg of has-one"))
+        resolve (resolver/resolver lib-dir [pdir])]
+    (is (= library-text (resolve "task/has-one")))
+    (is (= library-text (resolve :task/has-one)) "keywords read like library-resolver")
+    (is (= {:pool :library
+            :path (io/file lib-dir "task/has-one.flexiarg")
+            :sha256 (sha-of library-text)}
+           (resolver/source [lib-dir [pdir]] "task/has-one")))))
+
+(deftest proposed-only-pattern-resolves-with-pool-and-sha
+  ;; (b): an id only in the proposals resolves to its flexiarg text;
+  ;; source reports :pool :proposed and the sha of the RETURNED text.
+  (let [pdir (temp-dir)
+        file (proposal-file! pdir "turn-1.candidates.json" 1000
+                             (candidate "task/only-proposed" "proposed flexiarg text"))
+        resolve (resolver/resolver lib-dir [pdir])]
+    (is (= "proposed flexiarg text" (resolve "task/only-proposed")))
+    (let [src (resolver/source [lib-dir [pdir]] "task/only-proposed")]
+      (is (= {:pool :proposed :path file :sha256 (sha-of "proposed flexiarg text")}
+             src)))))
+
+(deftest most-recent-wording-wins
+  ;; (c): two proposals of one id; because_search.py's rule (greatest
+  ;; file mtime) picks the newer one's flexiarg. Built so the other
+  ;; order (older first, or name order) would return a different text.
+  (let [pdir (temp-dir)
+        older (proposal-file! pdir "turn-a.candidates.json" 1000
+                              (candidate "task/two-wordings" "OLDER wording"))
+        newer (proposal-file! pdir "turn-z.candidates.json" 2000
+                              (candidate "task/two-wordings" "NEWER wording"))
+        resolve (resolver/resolver lib-dir [pdir])]
+    (is (not= older newer))
+    (is (= "NEWER wording" (resolve "task/two-wordings")))
+    (is (= newer (:path (resolver/source [lib-dir [pdir]] "task/two-wordings"))))))
+
+(deftest most-recent-tie-breaks-by-later-file-in-traversal
+  ;; Same mtime, two files (name order a-then-z): the later file in
+  ;; traversal wins, as `>=` does in because_search.py's proposals().
+  (let [pdir (temp-dir)
+        _ (proposal-file! pdir "turn-a.candidates.json" 1000
+                          (candidate "task/tied" "FIRST file wording"))
+        _ (proposal-file! pdir "turn-z.candidates.json" 1000
+                          (candidate "task/tied" "SECOND file wording"))
+        resolve (resolver/resolver lib-dir [pdir])]
+    (is (= "SECOND file wording" (resolve "task/tied")))))
+
+(deftest proposal-missing-because-is-not-returned
+  ;; (d): a candidate with an empty BECAUSE is incomplete for
+  ;; because_search.py, so the id does not resolve.
+  (let [pdir (temp-dir)
+        _ (proposal-file! pdir "turn-1.candidates.json" 1000
+                          (candidate "task/no-because" "flexiarg of the incomplete one"
+                                     :because "  "))
+        resolve (resolver/resolver lib-dir [pdir])]
+    (is (nil? (resolve "task/no-because")))
+    (is (nil? (resolver/source [lib-dir [pdir]] "task/no-because")))))
+
+(deftest id-found-nowhere-gives-nil
+  ;; (e)
+  (let [pdir (temp-dir)
+        _ (proposal-file! pdir "turn-1.candidates.json" 1000
+                          (candidate "task/somewhere-else" "x"))
+        resolve (resolver/resolver lib-dir [pdir])]
+    (is (nil? (resolve "task/nowhere")))
+    (is (nil? (resolver/source [lib-dir [pdir]] "task/nowhere")))))
+
+(deftest malformed-json-does-not-throw-and-does-not-hide
+  ;; (f): a malformed turn-*.candidates.json file is skipped (never
+  ;; thrown), and a good file beside it still resolves.
+  (let [pdir (temp-dir)
+        _ (spit-file! pdir "turn-bad.candidates.json" "{not json at all" {:mtime 5000})
+        _ (proposal-file! pdir "turn-good.candidates.json" 1000
+                          (candidate "task/next-to-bad" "flexiarg beside the bad file"))
+        resolve (resolver/resolver lib-dir [pdir])]
+    (is (= "flexiarg beside the bad file" (resolve "task/next-to-bad")))
+    (is (nil? (resolve "task/only-in-bad-file")))))
