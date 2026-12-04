@@ -3064,7 +3064,7 @@ the code's own extension of `SelectionR1.belowMass` and is to be brought to what
 states, not put to Joe. The WM-O1 inventory (0 of 37 grouped rows tied to the Lean by a
 test) is the list of what that rule has to be applied to.
 
-### Second reading of the proposed links: result (2026-12-04, 19:18Z)
+### Second reading of the proposed links: result (2026-12-04, 19:15Z)
 
 192 rows read on Zai seats, every row answered: 88 hold, 94 card right with a better quote
 (each checked verbatim against the document by the driver), 9 another card fits better,
