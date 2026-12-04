@@ -400,6 +400,56 @@ So the answer to Joe's question is narrower than I gave it: the machine does tak
 the work is for", as "the capability this work serves is not yet available". It does not
 take up "has the work benefited anyone".
 
+## What the literature fixes about "system beliefs", and what it leaves open (2026-12-04)
+
+Joe: "I'm OK with changing the Lean, but only if we can support the changes with references
+to the literature, not just a better model of our code ... If the question of 'system
+beliefs' is left open in the literature, then we are open to interpret it and don't need to
+over-specify it in Lean. Otherwise, if what we are doing is rediscovering a standard 3-part
+or multi-part division, then we should trace that in the Lean. I am wondering if the FEEF
+model says something different from GFE in this regard."
+
+Read today in Parr, Pezzulo & Friston 2022, chapter 7 (Joe's PDF; passages located by text
+search, quoted from the extraction):
+
+- States and parameters are both objects of belief. "we have described inference in terms
+  of an update of beliefs about states of the generative model. In much the same way, we
+  can describe learning as an update of beliefs about parameters of the generative model."
+  And: learning "may operate on a slower timescale".
+- A third level: "it is possible to go (at least) one step further and think about
+  structure learning: the process of not just optimizing the parameters in the model but
+  selecting between different models".
+- States themselves come at more than one timescale in a hierarchical model (figure 7.13:
+  "a slow timescale ... and a fast timescale").
+- What the states ARE is the modeller's choice: the chapter covers "models that are
+  completely designed by hand".
+
+So the division is standard, and our three subjects fall inside it:
+
+| our subject | in the literature's division | Lean today |
+|---|---|---|
+| a pattern (does it hold) | belief about parameters; learning | `PatternTheta`, cites Friston 2017 and Da Costa 2020 |
+| a benefit (available, used, reached) | belief about slow states in a hierarchical model | `R1DeepTemporal`, `R1ThreeAxes`, cite Da Costa 2020 and this chapter |
+| an item of work (lifecycle) | belief about fast states | none for the seven statuses; `ExactBeliefTrajectory` over tokens |
+
+Fixed by the literature, so to be traced in the Lean: that beliefs are held over states (at
+more than one timescale) and over parameters, each updated by its own rule at its own pace.
+Left open, so not to be over-specified: which states a model has. Seven lifecycle statuses,
+or fifteen benefit states, are design choices; the Lean should not be made to assert them
+as theory. (`R1ThreeAxes` already says its three axes are Joe's ruling.)
+
+FEEF and GFE (*checked only in part*). The Lean's `WantFreeEnergy` cites Parr & Friston 2019
+(generalised free energy: preferences as the prior over future outcomes) and Millidge,
+Tschantz & Buckley 2021. Of the latter I read today only the abstract: FEEF is "the
+divergence between predicted and desired futures" and keeps "the epistemic component of the
+EFE". From that and from memory, not from the full texts: neither changes the division
+above; they differ in where what is wanted sits. In GFE the preference is a prior inside
+the model, so beliefs about future outcomes lean toward what is wanted. In FEEF the desired
+future is a separate target that the predicted future is compared with. That bears on
+"doable" against "worth doing": on the FEEF reading the beliefs stay a plain account of
+what is so (including whether a benefit has reached anyone), and worth lives in the target.
+Both full papers need reading before any Lean cites them for this.
+
 ## Still needed from Joe
 
 1. Paragraphs 3 and 5 are still mostly my wording.
