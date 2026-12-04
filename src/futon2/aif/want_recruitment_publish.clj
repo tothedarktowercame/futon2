@@ -24,14 +24,10 @@
   ^String [^String mission-text]
   (identity/sha256 (.getBytes mission-text "UTF-8")))
 
-(defn- source-file-digest
-  "SHA-256 of the source file's bytes when PATH names a readable file;
-   otherwise the digest of the mission text itself, so the record still pins
-   the bytes the analysis was built from."
-  [^String source-path mission-text]
-  (if (.isFile (io/file source-path))
-    (readings/source-file-digest source-path)
-    (excerpt-digest mission-text)))
+(defn- source-file?
+  "True when PATH is a string naming a readable file."
+  [source-path]
+  (and (string? source-path) (.isFile (io/file source-path))))
 
 (defn- request
   "The map the registry's publish! checks: a map whose [:task :excerpt_sha256]
@@ -52,15 +48,24 @@
    Returns the registry's result — the published :wm/target-reading-v1
    record, or its typed refusal — or, when the analysis builder refuses
    (:mission-text-changed, :row-not-in-text, :pattern-not-in-library),
-   that refusal unchanged, with nothing written under ROOT."
+   that refusal unchanged, with nothing written under ROOT. When SOURCE-PATH
+   does not name a readable file: {:refusal :source-file-absent}, nothing
+   written."
   [root {:keys [record mission-text source-path pattern-sha256]}]
   (let [built (analysis/analysis {:record record
                                   :mission-text mission-text
                                   :pattern-sha256 pattern-sha256})]
-    (if (:refusal built)
-      built
+    (cond
+      (:refusal built) built
+
+      ;; the record pins the file's bytes; with no file there is nothing to
+      ;; pin, and the text digest is not a file digest
+      (not (source-file? source-path))
+      {:refusal :source-file-absent :source-path source-path}
+
+      :else
       (let [excerpt (excerpt-digest mission-text)
-            file-digest (source-file-digest source-path mission-text)]
+            file-digest (readings/source-file-digest source-path)]
         (readings/publish! root
                            {:target-id (:target record)
                             :source-path source-path

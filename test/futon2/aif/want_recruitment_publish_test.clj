@@ -138,3 +138,12 @@ Some prose before the first row.
         "the old record stays filed under its own digest")
     (is (= [(excerpt-digest-of mission-text)] (:found-digests current))
         "current-reading reports the old digest as found, not current")))
+
+(deftest absent-source-file-refuses-and-writes-nothing
+  (doseq [path [nil (str *mission-file* ".gone")]]
+    (let [result (sut/publish! *root* {:record record
+                                       :mission-text mission-text
+                                       :source-path path
+                                       :pattern-sha256 (sha-fn)})]
+      (is (= {:refusal :source-file-absent :source-path path} result))
+      (is (not (.exists *root*))))))
