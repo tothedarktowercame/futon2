@@ -3126,3 +3126,12 @@ Three packets out, copies in `~/storage/cascade-live/wm-conformance/alignment-au
 A1 the Lean side (duplicate statements, what `R20Step` rests on); A2 the Clojure side
 (which namespace names which Lean, which member of each duplicate set the click calls);
 A3 the blending step end to end.
+
+### A commit of mine took in claude-32's edits (2026-12-04)
+
+`7fddf40b1` was meant to record Joe's ruling on M-understand-fucodex in this file. I made
+it with `git commit -a`, and it also took in claude-32's uncommitted edits to
+`outer_select.clj`, `selection_shared_prediction.clj`, `scripts/wm_run_facts.clj` and two
+test files (part of its change to keep a hash and step count per cascade prediction; its
+`f01e82f7d` completes that change). The other thirteen record commits of this afternoon
+touched only this file. From here I commit by path.
