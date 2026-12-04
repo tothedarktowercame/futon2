@@ -1647,3 +1647,27 @@ directories, apart from the mission pools.
   (`460b18920`).
 - Limits: one proof, one reading per reader, obligations divided by hand, no draft
   tested or looked for in a second proof.
+
+## D2: design and first packet (2026-12-04)
+
+What exists: the concern record (`serves` one card, up to two `also-serves`, `lacks`)
+for one mission; the card pack (17 benefits, 15 capabilities, 7 gaps, with which
+capabilities each benefit rests on); the ruled class preference 55/35/5/5; a scorer that
+requires one shared preference per comparison. What does not: a concern record for the
+171 missions, and any rule from a concern record to a class.
+
+Design proposed (claude-27, not ruled):
+- A mission's class comes from its concern record and a set of cards "in focus":
+  focused when its primary card is in focus; related when a secondary card is, or its
+  primary card rests on or supports a card in focus (the pack's foundations); unrelated
+  otherwise. Stop-the-line stays as ruled (nothing reached).
+- The class weights stay the ruled constant, shared by every candidate, as the scorer
+  requires. A party character does not change the weights; it changes which cards are
+  in focus. Merlin: the operator's focus band. Thor: the cards the most other cards
+  rest on (unblocking). Thyra: the cards on a harm line. Questor: not a set of cards
+  but the horizon H of D1.
+- So "an adapter from concerns into WM classes" is: character -> cards in focus ->
+  class of each mission, with no invented numbers.
+
+First packet (codex-29, dispatched): a `concern` stage for the general run, proved on two
+missions. Then the stage is run over the 171 so the rule above can be tried on data.
