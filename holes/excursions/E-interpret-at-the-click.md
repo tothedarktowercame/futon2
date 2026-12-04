@@ -2510,3 +2510,20 @@ Three conditions on work fed to the machine, and where each stands:
 Not yet true of the list: "maintained" and "up to date". It is a script run by hand over
 files and one scratch-JVM call. It has no trigger, and nothing regenerates it when a
 mission changes status or gains a link.
+
+### Order of work approved; the list must be complete and always current (Joe, 2026-12-04)
+
+Joe: "I approve the order of work but yes, this must be made into [a] complete and always
+up to date model or it is really useless to me (moreover the amount of 'rereadings' that
+were queued for Giraffe was immense, time consuming and costly)."
+
+Rule for keeping it current without that cost (mine, to build at step 3): a reader is
+called for a mission only when the mission's text has changed, which the concern manifest
+already detects (it is pinned by the sha of the mission text). Status, link state and what
+was shipped are read from the documents and the store and need no reader. So a change to
+one mission costs at most one reading, and a change that does not touch a mission's text
+costs none.
+
+Seen while checking Giraffe's service today (read-only): status running, nothing pending,
+80 snapshot directories written on 2026-12-03 and 12-04, and at least thirteen operator
+turns recorded under `:errors`. Not examined.
