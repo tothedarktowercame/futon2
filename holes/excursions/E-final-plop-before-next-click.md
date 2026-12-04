@@ -288,6 +288,7 @@ row as ruled 12-04) → the best cascade is executed → evidence.
 | PC-C2 | `live-r1`: one belief per linked benefit, no product | an item with five links and an item with one link, same per-benefit belief, read the same per-benefit value | PC-L3 |
 | PC-C3 | One retry when the benefit read is `refused` on a passing store-read failure | injected first-call failure → answer; injected two failures → refusal names the item | none |
 | PC-C4 | Admission checks: no closed item in the field; every open excursion admitted; an excursion with a parent edge reports its parent | a field fixture with one closed item is refused by name | none |
+| PC-C5 | The two want-term ports (`want-free-energy/want-term` and the inline one in `cascade-observation-scoring`) agree | one test over shared fixtures; a difference is recorded with its case | none |
 
 ### Stage 3: Clojure, on the click path (claude-32 owns and reviews; one packet at a time)
 
@@ -346,3 +347,26 @@ Spot-checked: `outer-select/select` at `full_loop_runtime.clj:1906`; `selection-
   `execute-selected-cascade!` an entry of the shape it binds. What that shape requires is
   PC-D5 (dispatched to zai-1, read-only).
 - Two UNKNOWNs in the report: whether `:selected-reading` and `:cascade-resume` contact a seat.
+
+### PC-D3 returned (zai-3, 2026-12-04 21:1xZ)
+Report: `~/storage/cascade-live/wm-conformance/pre-click-packets/PC-D3.md`. Spot-checked four
+of its file:line mentions (`live_r1.clj:552`, `cascade_coapply_g.clj:2` and `:113`,
+`cascade_observation_scoring.clj:317`, `want_free_energy.clj:3`).
+- Of fifteen Lean modules in the execution and want family, five have Clojure that names
+  them: `WantFreeEnergy` (two ports: `want_free_energy.clj`, and inline in the shared scorer
+  `cascade_observation_scoring.clj:317`), `WantFreeEnergyBenefit` (`mix-kernel`),
+  `GOverCascades` and `CascadeCoApplyGNovelty` (`cascade_coapply_g.clj`), `SelectionR1`
+  (`live_r1.clj` `item-r1`, read by selection).
+- The direct `WantFreeEnergy` port is not reachable from the runner (only
+  `want-cascade-acceptance` requires it); the click's want term is the inline one.
+- No Clojure names `ExecutionWantModality`, `SelectionGainModality`, `PreferenceSurprise`,
+  `PreferenceSurpriseJoin`, `OutcomeModalities`, `TokenPreferenceSchedule`,
+  `Proof2/TokenPreferenceAtMission`, `Proof2/WantFreeEnergyAtCandidate`, `BenefitFactoredG`,
+  `BenefitFactoredMulti`. (The report did not judge whether unnamed code computes the same
+  thing; `wm/cascade_decision.clj:118` has a `token-preference-schedule` that cites R5, not
+  the Lean.)
+- For the packets: PC-C1a's scorer (`want-cascade-acceptance`) is the route by which the
+  direct `WantFreeEnergy` port reaches the click. PC-R2 must name `ExecutionWantModality` as
+  its Lean, and PC-R4's check "score = port of the one Lean score" has two want-term ports
+  to reconcile (direct and inline): new packet PC-C5, a conformance test that the two give
+  the same want term on shared fixtures, or a recorded difference.
