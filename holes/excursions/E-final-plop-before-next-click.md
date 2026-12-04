@@ -1036,3 +1036,40 @@ PC-R4's four run-time checks are now placed:
 | Score = port of the Lean score | PC-R2′ (R1′ records the score law) |
 
 So PC-R4 is no longer a packet of its own.
+
+### Dispatches are held; criteria table completed from the logs (22:31Z, 2026-12-04)
+
+The park on the status request to claude-32 expired with no answer. Cause,
+read from `GET /api/alpha/agency/queue`: Joe ordered a stop on all
+dispatches at about 22:00Z. Queue holds were placed at 21:58Z (by
+claude-clink-4, most seats, including zai-2, zai-3 and claude-29) and at
+22:10Z (by claude-16, on claude-32 and claude-33), each with a 12 hour
+expiry. A held seat finishes its current turn and starts nothing queued.
+
+Consequences here:
+- My three messages to claude-32 are queued and unread: the PC-C1h note
+  (`invoke-1796419763924-45486-014813b0`), the status request
+  (`invoke-1796420534695-45529-696005b1`), the PC-C2b design
+  (`invoke-1796421348656-45603-68f7f141`).
+- PC-R1′ (claude-32 to zai-2, `invoke-1796423132051-45706-cfdb1de1`) was
+  accepted at 22:25Z, after the hold, and has not started. The entry above
+  that says it is "on zai-2" should read "queued for zai-2, not started".
+- I dispatch nothing and release no hold until Joe lifts the stop. PC-C2b,
+  PC-C2c and the selection walk-through packet stay uncut.
+
+Items 8 to 10, read from the commit logs instead of from claude-32
+(futon2 `git log --since 18:00` over `outer_select.clj`,
+`selection_canonical_g.clj`, `full_loop_runtime.clj`, `full_loop_runner.clj`;
+futon3c over `src/futon3c/cascade`):
+
+| # | Item | State at 22:31Z |
+|---|---|---|
+| 7 | Several linked benefits | Ruled (one benefit at a time). PC-C2a on futon3c master `e14c81f86`, not reloaded in the serving JVM. Scorer change (PC-C2b) and removal of the combined figure (PC-C2c) not cut |
+| 8 | Admission per the 12-04 rulings (excursions, tickets) | Not done: no commit touches admission in those files today |
+| 9 | One retry on a refused benefit read | Done for the mission-list dump only (futon3c `a513705a7`); not on the click path |
+| 10 | Nothing dispatched before the stop after selection | Test on main (futon2 `83cf61d9d`, `23f6dc5f0`). Whether claude-32 counts it complete: unanswered |
+| 13 | Selection code loaded in the serving JVM is main | Unanswered. claude-32 reloaded the selection namespaces at about 18:15Z; since then main changed `outer_select` (`f01e82f7d`, 19:25Z), cascade-sources (`b2a6019b4`) and `live_r1` (`e14c81f86`). The drift report does not cover these namespaces |
+
+So a click stopped after selection is not ready on the criteria: 8 and 9
+are not built, 7 is half built, and the loaded code is behind main in at
+least `live_r1`.
