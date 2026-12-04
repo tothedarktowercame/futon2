@@ -231,3 +231,19 @@ c. Joe reviews. Then claude-32 builds items 4 to 6 and 8 to 10.
       pending items).
   7'. Join `SelectionR1` (one benefit, `R1ThreeAxes.BenefitState`) to the product belief of
       `BenefitFactoredMulti`; the event to state is Joe's to confirm.
+- 2026-12-04 21:1xZ: Joe on item 7: "Why would having 'several benefits' be different from
+  having one?" Taken as: no special rule for several; each linked benefit is treated as the
+  one-benefit case. The difference today is an artefact: `SelectionR1` has ONE token
+  (`benefitBelow`) and one number q per pick, so the code had to make one number out of
+  several beliefs and multiplies. Example from the store today: `T-matrix-federation-proof`
+  (one benefit) reads below 3/5; `T-car3-queue-routing-design-note` (several) reads
+  1194119/1194375. `BenefitFactoredMulti` already keeps one belief per benefit with no
+  combining rule. So 7' is: state selection's initial belief with one factor per linked
+  benefit (as `BenefitFactoredMulti` does), and check what that gives G for an item with
+  several; no "at least one" event.
+- Same sitting, Clojure side: `want_cascade_acceptance.clj` carries a ruling of today (D1:
+  "a cascade is accepted when every row it serves is served, and a row is served when any one
+  regularity recruited for it stands"), computes through the ports of `WantFreeEnergy` and
+  `cascade-coapply-g`, records one departure (no ambiguity term), is not on the click path,
+  and requires `cascade-shape-g`. So `cascade_shape_g` has a reader outside the old judge;
+  item 5's deletion list needs that checked (claude-32 to be told).
