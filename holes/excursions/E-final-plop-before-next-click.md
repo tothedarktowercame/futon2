@@ -561,3 +561,21 @@ completed. Accepted. PC-R2's acceptance test must also pin that a row with two r
 patterns runs both as the reading policy arranges them, not one chosen as an alternative.
 PC-R4 now holds four checks: executed cascade = the reading's cascade; score = port of the
 one Lean score; enacted decision carries this click's run id; recruitment after selection.
+
+### PC-C1d returned (zai-2, 2026-12-04 21:03Z read): a real record through the builder and the validator
+Report: `~/storage/cascade-live/wm-conformance/pre-click-packets/PC-C1d.md`. Nothing edited.
+- Record used: the stop-3 recruitment for M-typed-memories (3 served rows, reader 猴-1); the
+  mission file's sha matches the record. The builder returned an analysis;
+  `analysis->cascades` gave `:constructed`, 4 cascades, occurrence ids `[pattern index]`.
+- The Python validator the reading seam uses (`session_turn_analysis.py complete`) refused it:
+  "labeller must be a nonempty string". It also requires one entry per sentence of the
+  section, section-scoped offsets, `intent`, `target`, `rationale`, non-empty structural
+  `relations`, `display_cues`, `no_surface_cue`. A recruitment reading has none of the last
+  six; filling them would be inventing content.
+- Two other stored records were refused by the builder with `:pattern-not-in-library`: they
+  cite patterns that have no file in `futon3/library` (one also absent at the record's own
+  library commit; the other record has about 14 such). Recruitment draws on a "proposed" pool
+  as well as the library, and the library resolver does not find proposed patterns.
+Not decided yet; PC-D8 (zai-1, read-only) establishes which of the validator's fields any
+downstream Clojure reader uses, whether a reading can be published without the Python
+validator, and where proposed patterns' text lives.
