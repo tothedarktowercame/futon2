@@ -1976,3 +1976,14 @@ with two kinds of subject (a pattern, an item of work): "a good refactoring and 
 our overall strategy of not-duplicating things unnecessarily". Draft and first look at the
 earlier module: `holes/labs/E-interpret-at-the-click/R1-role-draft.md`. Not designed, not
 dispatched.
+
+### R1-D1 discovery returned (codex-29, 2026-12-04; read-only, no repo changed)
+
+Report `~/notes/claude-27/R1-D1-report.md`. Checked: the carry in `war_machine.clj` `judge`
+and the click route to it. Findings: the earlier belief over the status of items of work is
+carried in the daily trace (`:mu-post`) and read at every click; the pattern counts are in
+no trace and on no click; the counts cannot be held by the status filter or by the scan
+learner without changing what those count; the trace already carries three kinds of state.
+Proposed design (in the draft, not ruled): the pattern counts as one more carried trace
+field, updated by its own rule; the status map's shape unchanged. Packet correction: the
+learned counts are in `scan_learn.clj`, not `belief.clj`.

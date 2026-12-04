@@ -121,6 +121,38 @@ What the refactoring has to reconcile, from a first look at `src/futon2/aif/beli
   counts (its observation model); whether the pattern counts can live there is the first
   thing to find out.
 
+## What is implemented, from the R1-D1 discovery (codex-29, 2026-12-04; two claims checked by claude-27)
+
+Report kept at `~/notes/claude-27/R1-D1-report.md`. Checked against the code: the carry at
+`scripts/futon2/report/war_machine.clj` (`judge` calls `belief/reconcile-belief-carry` on
+the previous trace record's `:mu-post`), and the click route
+`full-loop-runtime/selection-judge` → `wm/generate-war-machine` → `judge`.
+
+- **The belief about items of work is built and runs at every click.** For each item it is
+  a distribution over seven statuses. `judge` reads the previous tick's value from the
+  daily trace file, keeps the items that still exist, adds new ones at a uniform prior,
+  applies the tick's recorded events, and writes the result back to the trace.
+- **The belief about patterns is staged.** The two counts per pattern are formed by lab
+  code from test records and are not in the trace or read by a click.
+- **The counts cannot go inside the existing machinery.** The status belief asks which
+  status one item is in now. The scan learner beside it counts scan outcomes per status.
+  Neither is a count of occasions on which a pattern held.
+- **The trace already carries more than one kind of state** (`:mu-post`,
+  `:scan-learn-state`, `:precision-state`), each with its own update.
+
+Design, one paragraph (*mine*, for Joe to accept or change): the pattern counts become one
+more carried field of the same trace record, `pattern-id → {stood, refuted}`, read from the
+previous tick and advanced by this tick's recorded tests, uses and closures, the way the
+status belief is read and advanced by this tick's events. The status map keeps its present
+shape, so `judge` and `forward_model/predict`, the two callers that assume it, do not
+change. "One belief, two kinds of subject" then means: one record carried from tick to
+tick, holding a status distribution for each item of work and a count for each pattern,
+each updated by its own rule from recorded events. The alternative, one map with tagged
+subjects, changes both callers and every test fixture for no gain in what is held.
+
+Paragraphs 1, 3 and 5 of the draft text should be reworded to this once accepted: the
+status belief as built and running, the pattern counts as staged.
+
 ## Still needed from Joe
 
 1. Paragraphs 3 and 5 are still mostly my wording.
