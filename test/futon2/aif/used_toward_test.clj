@@ -100,3 +100,16 @@
       (finally
         (doseq [file (reverse (file-seq dir))]
           (io/delete-file file true))))))
+
+(deftest the-commit-date-decides-not-the-observation-date
+  ;; a row closed on the 1st and observed on the 9th; an application on the 5th
+  ;; came after the closure and must not link
+  (let [application {:mission "M-a" :row-id "M-a#aaaaaaaaaaaa" :pattern "p/one"
+                     :outcome :applied :witness "w" :at "2026-12-05T00:00:00Z"}
+        closure {:mission "M-a" :row-id "M-a#aaaaaaaaaaaa" :commit (apply str (repeat 40 "a"))
+                 :committed-at "2026-12-01T10:00:00+01:00" :at "2026-12-09T00:00:00Z"}
+        late (sut/join [application] [closure])
+        early (sut/join [(assoc application :at "2026-11-30T00:00:00Z")] [closure])]
+    (is (empty? (:links late)))
+    (is (= [:after-closure] (mapv :why (:not-counted late))))
+    (is (= ["2026-12-01T10:00:00+01:00"] (mapv :closure-at (:links early))))))

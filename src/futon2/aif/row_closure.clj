@@ -61,10 +61,11 @@
 
 (defn observation
   "Make one closure observation, refusing non-SHA commit identities."
-  [{:keys [mission row-text commit observed-by at repo path]}]
+  [{:keys [mission row-text commit observed-by at repo path committed-at]}]
   (when-not (and (string? commit) (re-matches sha-pattern commit))
     (throw (ex-info "commit must be a 40-hex SHA"
                     {:refusal :commit-not-a-sha :commit commit})))
+  (cond->
   {:schema :wm/row-closure-observation-v1
    :mission mission
    :row-id (row-id/row-id mission row-text)
@@ -73,7 +74,15 @@
    :repo repo
    :path path
    :observed-by observed-by
-   :at at})
+   :at at}
+   committed-at (assoc :committed-at committed-at)))
+
+(defn- commit-date
+  "The commit's own date (ISO 8601), which is when the row closed; :at is when
+  it was observed, and may be much later."
+  [repo-dir commit]
+  (let [{:keys [exit out]} (shell/sh "git" "-C" (str repo-dir) "show" "-s" "--format=%cI" commit)]
+    (when (zero? exit) (not-empty (str/trim out)))))
 
 (defn- git-show
   [repo-dir object]
@@ -96,6 +105,7 @@
                                 :repo (str repo-dir)
                                 :path path
                                 :observed-by observed-by
+                                :committed-at (commit-date repo-dir commit)
                                 :at at}))
                 (:closures (closures before after))))))))
 

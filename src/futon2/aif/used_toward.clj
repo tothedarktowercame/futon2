@@ -26,7 +26,7 @@
    :application-witness (:witness application)
    :application-at (:at application)
    :closure-commit (:commit closure)
-   :closure-at (:at closure)})
+   :closure-at (or (:committed-at closure) (:at closure))})
 
 (defn join
   "Join qualifying applications to closures of the same row at or after them.
@@ -37,7 +37,10 @@
   (let [applications (vec applications)
         closures (vec closures)
         closure-entries (mapv (fn [index record]
-                                {:index index :record record :time (instant (:at record))})
+                                {:index index :record record
+                                 ;; when the row closed is the commit's date; :at
+                                 ;; is when it was observed and may be much later
+                                 :time (instant (or (:committed-at record) (:at record)))})
                               (range) closures)
         unreadable-closures (filterv #(nil? (:time %)) closure-entries)
         readable-closures (filterv :time closure-entries)
