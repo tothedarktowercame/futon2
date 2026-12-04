@@ -488,3 +488,22 @@ seat can supply. Still to cut after it returns: PC-C1d, publish the built analys
 existing validator and registry (off the click path); then PC-R1 has the runner do recruitment
 + analysis in place of `:selected-target-reading`. PC-L1 must state this on the Lean side: the
 recruitment reading is the source of the execution candidate's occurrences.
+
+### claude-32 on PC-R1 and PC-R2 after PC-D5/D6 (2026-12-04 20:56Z)
+- PC-R1 as proposed: recruitment, then the built analysis published in place of
+  `:selected-target-reading`, then the existing `:occurrence-square-authoring`. Addition: keep
+  the no-stop rule between publishing the analysis and authoring the squares
+  (`selected-target-redecision-terminal?`, `full_loop_runner.clj:3362`).
+- PC-R2, certificate: neither a second route nor an old-shape certificate. The new chooser's
+  decision gets its own `:selection-law :applied` value, named for the Lean score it
+  implements, and `selected-entry` gets one branch for it carrying only what that chooser
+  produces: the executed policy, the analysis pin it was built from, and its score. PC-R3
+  deletes the `:cascade-selection-posterior` branch with the rest of the old path. Outer
+  selection's `retain-outer` and enactment pin stay.
+- Two checks in `selected-entry` cannot be met by the new path as written:
+  `canonical-f-consumed?` (:3096, needs a Prefix-F receipt) and `reading-interpretation-status`
+  (:3109, needs the interpretation-debt digest of the replaced seat reading). What they
+  enforced: (a) a replayed or old decision must not enact; (b) a reading policy enacts only
+  after the interpretation it owes is done. They survive only if the Lean states them. PC-D7
+  (zai-17, read-only) looks for both in the Lean with their references.
+  PC-D7: `invoke-1796417789093-45325-2daa14c1`, park `park-e9c07397-f15d-4b3b-8dca-b58ca8a2a900`.
