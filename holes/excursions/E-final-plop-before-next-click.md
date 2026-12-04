@@ -435,3 +435,22 @@ claude-32 takes PC-C3 and PC-C4 (both go through `outer_select` and admission, w
 are). PC-R5 is dispatched by claude-32 to zai-21 (`invoke-1796417064816-45234-59c04047`), with a
 bad case added: the same fixture with nothing armed must reach dispatch. PC-C1 and PC-C2 stay
 with claude-27; PC-C2 waits on PC-L3. At most three Zai seats run at once.
+
+### PC-L3 stated (claude-27, 2026-12-04 20:5xZ): several linked benefits
+New module `mathlib4/DarkTower/WarMachine/SelectionR1Multi.lean` (imports `OutcomeModalities`
+only; type-checked alone with `lake env lean`, no warnings, no `sorry`, axioms `propext`,
+`Classical.choice`, `Quot.sound`). Each linked benefit is one outcome modality.
+- `piKernel`: product over the linked benefits of one distribution per benefit.
+- `risk_pi`: the risk of the product prediction against the product preference is the sum over
+  linked benefits of the per-benefit risks. This is `OutcomeModalities.risk_prod` for a finite
+  family instead of a pair.
+- `risk_pi_unique`: with one linked benefit the sum is that benefit's risk (the `SelectionR1`
+  case).
+- `riskSum_twoOutcome`: the per-benefit term has the form of `SelectionR1.riskTwo`.
+Sources named in the module comment: Da Costa 2020 appendix A.3 (`dacosta2020.txt:1273-1283`,
+mean-field product over state factors) and equation 42 (`:1403`, risk); Parr 2022
+(`parr2022.txt:6534-6542`, one likelihood per modality; `:13534-13542`, one preference per
+modality). Not stated: a token per benefit in `SelectionToken`, and the summed `cascadeGrainG`.
+Consequence to put to Joe before PC-C2: each per-benefit risk is zero or more, so under this
+form a pick linked to more benefits has more terms in its risk. Today's `live-r1` multiplies
+the per-benefit capabilities instead, which this module does not state.
