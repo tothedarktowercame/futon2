@@ -2288,3 +2288,28 @@ Observation (mine): `item-r1` gives M-typed-memories, linked to eight benefits, 
 of 1194119/1194375. The rule is one minus the product over linked benefits of the chance
 each is at capability, so an item linked to many benefits is close to 1 whatever their
 states. That favours widely linked items; not examined further here.
+
+### 2026-12-04: the below-capability benefit as a curriculum; D24 (Joe)
+
+- **D24, the many-benefits score.** Joe: "The scoring oddness needs to be sorted out as
+  another variant of a façade." `item-r1`'s "below" is one minus a product over every
+  linked benefit, so an item linked to many benefits is near 1 whatever their states
+  (M-typed-memories, eight benefits: 1194119/1194375). Not fixed here.
+- **The reading is still useful.** Joe: "it could be particularly useful to get a note
+  about what exactly the below-capability benefit is, i.e., this would then suggest a
+  natural curriculum ... indeed this is pretty much the semantics of Excursions ... If I am
+  running a mission and it looks like there is something that might be useful but could be
+  a distraction from the main mission, I propose an excursion. Rob might propose a 'child
+  mission' ... I bet a reasonable amount of them are related to gaining a discrete
+  capability quickly."
+- **What the benefit belief says today** (live endpoint `/api/alpha/cascade-live/r1`, 41
+  subjects). Chance of being at capability, lowest first: B02 and B06 0.15 (mostly
+  "promised"); B05, B10, B13, B14, B15 0.29; twenty at 0.40; thirteen R-K statements at
+  0.67; B17 0.86. Reach: for 40 of the 41 the belief is the starting one, a third each on
+  none, witnessed and realised. Only B17 has evidence of reach (witnessed 0.87). So even if
+  reach were read by selection, it could tell one benefit from the rest and nothing more:
+  the records of anyone being reached are not there.
+- **Proposed, not dispatched:** have `item-r1` return, per linked benefit, its availability
+  and reach and the gap card the benefit is missing, and keep that on the selection receipt
+  as a note: "this work serves B02, which is still promised; it is missing G2". No change
+  to any choice. That note is the curriculum entry, and a candidate reason for an excursion.
