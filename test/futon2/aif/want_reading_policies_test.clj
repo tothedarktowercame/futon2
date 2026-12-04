@@ -1,0 +1,102 @@
+(ns futon2.aif.want-reading-policies-test
+  "PC-C1a: one scored reading policy per want cascade. The record and
+   candidates fixture is copied from want_cascade_test.clj (not edited)."
+  (:require [clojure.test :refer [deftest is]]
+            [futon2.aif.want-cascade :as cascade]
+            [futon2.aif.want-cascade-acceptance :as acceptance]
+            [futon2.aif.want-reading-policies :as sut]))
+
+(defn- entry [pattern relation judgement]
+  {:pattern pattern :relation relation :judgement judgement
+   :because (str pattern " because") :why "w" :test "t"})
+
+(def ^:private record
+  {:schema :wm/want-recruitment-v1 :target "M-x" :mission-sha256 "m" :library-commit "l"
+   :wants [{:row 1 :recruited [(entry "a/one" "explains-why-open" "strong")
+                               (entry "a/shared" "says-why-it-should-close" "moderate")]}
+           {:row 2 :recruited [(entry "a/shared" "bears-against-the-plan" "strong")]}
+           {:row 3 :recruited [(entry "b/alone" "says-why-it-should-close" "strong")]}
+           {:row 4 :recruited [] :thin true :drafted {:id "m-x/drafted" :text "…"}}
+           {:row 5 :recruited [] :thin false :drafted nil}]})
+
+(def ^:private candidates
+  {1 [{:pattern "a/one" :pool "library"} {:pattern "a/shared" :pool "proposed"}]
+   2 [{:pattern "a/shared" :pool "proposed"}]
+   3 [{:pattern "b/alone"}]})
+
+(deftest one-policy-per-cascade-each-scored-by-the-acceptance-scorer
+  (let [envelope (cascade/cascades record candidates)
+        history {"a/one" {:stood 3 :refuted 0}}
+        result (sut/policies {:record record :candidates candidates
+                              :test-history history})]
+    (is (= (mapv :id (:cascades envelope))
+           (mapv :cascade-id (:policies result))))
+    (doseq [[policy cascade'] (map vector (:policies result) (:cascades envelope))]
+      (is (= (:id cascade') (:cascade-id policy)))
+      (is (= (:wants cascade') (:wants policy)))
+      (is (= (:nodes cascade') (:nodes policy)))
+      (is (= (acceptance/score cascade' history) (:score policy))))))
+
+(deftest a-lower-G-comes-first-and-the-order-swaps-with-the-history
+  (let [history-1 {"a/one" {:stood 100 :refuted 0}
+                   "a/shared" {:stood 100 :refuted 0}
+                   "b/alone" {:stood 0 :refuted 100}}
+        history-2 {"a/one" {:stood 0 :refuted 100}
+                   "a/shared" {:stood 0 :refuted 100}
+                   "b/alone" {:stood 100 :refuted 0}}
+        ids (fn [history]
+              (mapv :cascade-id
+                    (:policies (sut/policies {:record record :candidates candidates
+                                              :test-history history}))))]
+    (is (apply < (map (fn [history]
+                        (get-in (first (filter #(= "M-x#1+2" (:cascade-id %))
+                                               (:policies (sut/policies
+                                                           {:record record
+                                                            :candidates candidates
+                                                            :test-history history}))))
+                                          [:score :G]))
+                      [history-1 history-2]))
+        "the joined cascade's G is strictly lower under history-1")
+    (is (= ["M-x#1+2" "M-x#3"] (ids history-1)))
+    (is (= ["M-x#3" "M-x#1+2"] (ids history-2)))))
+
+(deftest unserved-is-carried-through
+  (let [envelope (cascade/cascades record candidates)
+        result (sut/policies {:record record :candidates candidates})]
+    (is (= (:unserved envelope) (:unserved result)))
+    (is (= (:target envelope) (:target result)))
+    (is (= (:mission-sha256 envelope) (:mission-sha256 result)))
+    (is (= (:library-commit envelope) (:library-commit result)))
+    (is (= :wm/want-reading-policies-v1 (:schema result)))))
+
+(deftest a-recruitment-that-serves-no-want-refuses
+  (let [empty-record (assoc record
+                            :wants [{:row 1 :recruited [] :thin true :drafted nil}])
+        result (sut/policies {:record empty-record :candidates candidates})]
+    (is (= :no-want-served (:refusal result)))
+    (is (not (contains? result :policies)))
+    (is (contains? result :unserved))
+    (is (= "M-x" (:target result)))))
+
+(deftest an-over-limit-cascade-is-last-with-its-refusal
+  ;; want-cascade-acceptance/max-rows is 20; one cascade over 21 rows shares one
+  ;; regularity, and a solo row forms a second, small, still-scored cascade.
+  (let [limit-record
+        {:schema :wm/want-recruitment-v1 :target "M-limit"
+         :mission-sha256 "m" :library-commit "l"
+         :wants (vec (concat
+                      (for [r (range 1 22)]
+                        {:row r :recruited [(entry "shared" "explains-why-open" "strong")]})
+                      [{:row 22 :recruited [(entry "solo" "explains-why-open" "strong")]}]))}
+        result (sut/policies {:record limit-record :candidates {}})
+        policies (:policies result)
+        last-policy (peek (vec policies))
+        scored (pop (vec policies))]
+    (is (= :too-many-rows (get-in last-policy [:score :refusal])))
+    (is (= "M-limit#1+2+3+4+5+6+7+8+9+10+11+12+13+14+15+16+17+18+19+20+21"
+           (:cascade-id last-policy))
+        "the 21-row shared cascade is the refused one")
+    (is (= ["M-limit#22"] (mapv :cascade-id scored))
+        "the solo row is still scored")
+    (is (every? #(not (contains? (:score %) :refusal)) scored))
+    (is (number? (get-in (first scored) [:score :G])))))
