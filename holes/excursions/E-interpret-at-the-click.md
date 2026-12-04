@@ -2426,3 +2426,33 @@ lines: accept 73 rows; re-card one; re-quote one; allow a shorter verbatim part 
 over-long quotes; age recorded and not a bar, with the 172 `stale` items to be read; load
 M-latex-wysiwyg's accepted link). Not the live `ACCEPT.md`; nothing written to the decision
 file or the store.
+
+### The one mission list (Joe, 2026-12-04: "a matter of priority")
+
+Joe: "We want one clearly articulated list of missions, where we know what the status is
+(open, done) and each should be linked to a benefit. If they cannot be linked to any benefit
+whatsoever they should be reviewed and presumably discarded unless we realise that they do
+serve some benefit that wasn't on the list. As for whether we actually *accept* these
+proposed benefits into the work queue is another story ... if I don't know what the
+proposed benefit is, I can't decide whether I want the feature or not."
+
+Built: `futon3c/scripts/mission_list.py` (futon3c master), data
+`~/storage/cascade-live/mission-list/missions.tsv` and `.json`, page
+`wip/mission-list.html`. 379 mission documents. Status from each document's own status
+line; the link from what selection reads (`item-r1`, asked for all 379 in a scratch JVM),
+then accepted and proposed readings.
+
+| benefit link | open | done | status unknown | all |
+|---|---|---|---|---|
+| linked in the store | 112 | 0 | 2 | 114 |
+| accepted, not loaded | 2 | 0 | 0 | 2 |
+| proposed (batch 14) | 51 | 23 | 0 | 74 |
+| reason recorded, no benefit | 29 | 0 | 1 | 30 |
+| no reading | 18 | 129 | 12 | 159 |
+| all | 212 | 152 | 15 | 379 |
+
+Read: of 212 open missions, 112 are tied to a benefit the machine can read, 51 have a
+proposal, 29 were given a reason and no benefit (most of them `stale`), 18 have never been
+read, 2 have an accepted link not loaded. No done mission is linked: 129 of the 152 were
+never read and 23 have a proposal because they still carry unticked rows. The 15 with no
+status line are mostly companion documents (reports, runbooks) filed under a mission's name.
