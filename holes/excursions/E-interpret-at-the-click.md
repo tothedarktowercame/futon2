@@ -2177,7 +2177,7 @@ Review: the mean was checked against `pattern-reliability/theta`, a second Cloju
 with the same formula and no tie to the Lean (the packet had named a port that does not
 exist). Fixed by transcribing `PatternTheta.theta_closed_form` at the control reading and
 the numerals of `PatternThetaNovelty.balanced_fires_example`. Bad case tried: with a
-different focused weight the scorer's chance (1/4... see log) no longer equals the port's,
+different focused weight (1/2 for 11/20) the scorer gives chance 11/40 and the port 3/10,
 so check 2 would catch a changed weight. The independent-rows check compares the scorer with
 itself, not with the port; it shows inclusion and exclusion reduces to a product on disjoint
 rows, no more.
