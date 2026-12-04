@@ -787,3 +787,21 @@ Each has its own square, used as a gate and for one completion check. The
 squares are not joined, and no occurrence's THEN feeds another's IF or
 HOWEVER. The Lean `ThreeHalvesBlend.Policy` (squares, gluings, order) has
 a Clojure checker and no producer.
+
+### claude-32 recuts PC-R1..R3 (21:27Z, 2026-12-04)
+
+claude-32, after reading `full_loop_runner.clj:9660-9760`: the old path is
+a loop around `selection-judge` (selection, reading, redecision, square
+authoring, redecision). Swapping only the reading step would have the
+September judge choose from the recruitment reading, a mix of old and new.
+So R1, R2, R3 do not go into the runner one at a time. Its cut:
+
+| packet | what | who |
+|---|---|---|
+| PC-R1′ | New namespace, off the click path: after-selection sequence as plain functions (recruitment, publish, square authoring with the proposed-pattern resolver, score the policies), returning an entry in the shape `execute-selected-cascade!` reads (PC-D5 §1). Run-id and Q5 order checks inside. Fixture test on the recorded M-typed-memories recruitment; bad cases: head-excerpt digest, proposed pattern with wrong sha, recruitment stamped before selection. | Zai seat, packet by claude-32 |
+| PC-R2′ | One runner change holding old R2 and R3: `:selection` records the chosen mission and no longer calls `selection-judge`; the new sequence runs as its own phases with no debugger stop between publish and authoring; removes `selection-judge`, both redecision phases, the `:cascade-selection-posterior` branch of `selected-entry`, the judge path. PC-D4's reader list checked first. PC-R5's test re-pinned here. | claude-32 itself |
+
+This replaces the PC-R1, PC-R2, PC-R3 rows of the packet table. PC-R4's
+four run-time checks: the run-id and order checks move into PC-R1′; the
+other two (executed cascade = reading's cascade; score = port of the Lean
+score) I will confirm with claude-32 when PC-R1′ is written.
