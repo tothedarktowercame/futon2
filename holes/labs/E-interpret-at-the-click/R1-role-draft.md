@@ -362,7 +362,17 @@ the WM version of the design pattern. Once that is in place I can adjust mine to
   mark on what was read.
 - BECAUSE a choice scored only from the first two prefers what can be finished, and a
   machine left to that would do more and more of what is easy to complete; the third is
-  what lets the score ask what the finishing is for.
+  what lets the score ask what the finishing is for.[^r1-wm-1]
+
+[^r1-wm-1]: Where "what the work is for" sits is not settled in the literature. The
+formulations of the planning objective give different answers. In generalised free energy
+(Parr & Friston 2019) what is wanted is a prior inside the model, so beliefs about future
+outcomes lean toward it. In the free energy of the expected future (Millidge, Tschantz &
+Buckley 2021) the desired future is a separate target that the predicted future is compared
+with, and the beliefs stay an account of what is so. This version follows the second
+reading without having settled the choice. Detail to follow; of the second paper only the
+abstract has been read (2026-12-04; Joe: "this is already enough info to put a footnote
+into your version ... we can follow up on further detail later").
 
 Method note (Joe, same message): "the 20 short design patterns you've written act as a
 preregistration of what is in the system before we give it a detailed look. My reading of
