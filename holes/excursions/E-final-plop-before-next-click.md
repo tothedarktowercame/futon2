@@ -531,7 +531,7 @@ Three things it shows, for PC-L1 and the next packets:
 Next cut: PC-C1d, run it on a real stored recruitment record and its mission file, pass the
 result through the Python validator the reading seam uses, and report what is refused.
 
-### PC-D7 returned (zai-17, 2026-12-04 21:0xZ): what the Lean says about the two old entry checks
+### PC-D7 returned (zai-17, 2026-12-04 20:59Z): what the Lean says about the two old entry checks
 Report: `~/storage/cascade-live/wm-conformance/pre-click-packets/PC-D7.md`. Three quoted
 statements spot-checked against the Lean by me; they match.
 - (a) "a replayed or old decision must not enact". The Lean states it at the level of the run:
