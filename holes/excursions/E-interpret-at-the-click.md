@@ -2313,3 +2313,19 @@ states. That favours widely linked items; not examined further here.
   and reach and the gap card the benefit is missing, and keep that on the selection receipt
   as a note: "this work serves B02, which is still promised; it is missing G2". No change
   to any choice. That note is the curriculum entry, and a candidate reason for an excursion.
+
+### 2026-12-04: three go-aheads (Joe: "Yes; you had the valances correct; yes")
+
+- **Link proposals.** R1-P1 on codex-28, job `invoke-1796369603354-41339-3339dd79`: the 84
+  concern records as one batch in claude-5's existing format, checked by the existing
+  checker, written under `/tmp` only. The falsification sample goes to a different seat
+  afterwards; nothing reaches the decision file or the store without Joe's acceptance.
+- **The want over reach.** Realised is wanted more than witnessed, and witnessed more than
+  none. A preference; recorded in the R1 role draft; nothing uses it yet.
+- **Lean header.** `WantFreeEnergy.lean` header comment extended (18 lines, comment only):
+  neither planning paper states the want term's formula; where each places preferences,
+  with quotations; `wantTerm_point_eq_risk` is a bridge in a special case. Build of the
+  module and its three importers running as `bg-1796369575618-78`; the edit is committed in
+  mathlib4 only after a clean build.
+- In flight from before: R1-N1 (benefit notes on the selection receipt), codex-29,
+  `invoke-1796369386968-41332-9d84ad06`.

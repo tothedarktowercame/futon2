@@ -475,6 +475,17 @@ local texts by claude-27; report `~/storage/cascade-live/literature/aif/R1-L1-re
   agreement theorem at a point mass is a bridge in a special case. The header does not say
   which placement of preferences the want term follows.
 
+## Ruling 2026-12-04: the want over reach
+
+Asked: "is 'realised' wanted more than 'witnessed', and 'witnessed' more than 'none',
+whatever the availability? Or does reach count only once the capability exists?" Joe: "you
+had the valances correct". So the order of preference along the reach axis is realised,
+then witnessed, then none. Recorded as a preference (the contract's R19), not a belief. Not
+stated: whether the order holds at every level of availability or only at capability; I am
+taking it to hold throughout until told otherwise. No Lean or code uses it yet: a want
+effect over the fifteen benefit states still has to be written, with this order as its
+constraint on reach.
+
 ## Still needed from Joe
 
 1. Paragraphs 3 and 5 are still mostly my wording.
