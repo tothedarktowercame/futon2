@@ -2960,3 +2960,26 @@ called `live-r1/reset-graph!`. The link reader caches the store graph and re-rea
 census counts change or after ten minutes; its docstring says to reset "after a load". So a
 load must end with that reset, or selection lags by up to ten minutes. Catalogue line for
 B18 added to `link-proposals/catalogue.md`. Mission list rebuilt.
+
+### ML-L2 returned: second reader on the later proposals (codex-29; 2026-12-04)
+
+Files: `~/storage/cascade-live/mission-list/later-proposals.falsification.md` and `.json`.
+34 rows read (every sixth, plus every fifth K4 row).
+
+| verdict | rows |
+|---|---|
+| holds | 27 |
+| card right, quote is background or a fragment | 5 |
+| wrong card | 1 (M-diagram-composition: K4 fits, not K7) |
+| unclear | 1 |
+
+K4 rows: 14 of 17 hold, 2 quote failures, 1 unclear; so K4 is not worse than the rest. Open
+missions 7 of 9, done 20 of 25. The one unclear row (M-actuator-spec-witness-live) is a
+second-pass row whose quote is in `second-pass.json`; the reader looked for it in the
+concern manifest, where there is none. That is the packet's sourcing, not a fault of the row.
+
+Read: the CARD is right in 32 or 33 of 34. The weakness is the quoted sentence: in about
+one row in seven it states the gap the mission started from, or is a fragment, and does not
+say what the mission delivers. The reader's own judgement: keep these as proposals and
+review before accepting; not fit to load unqualified. Joe had said "Yes you can load
+these" before this result; put back to him with the numbers.
