@@ -3180,3 +3180,10 @@ Also wrong in the report: `want-free-energy` is listed as having no consumer;
 `want-cascade-acceptance`, `cascade-observation-scoring` and `cascade-coapply-g` reference
 it. Right in the report, against WM-O1: `wm/cascade_decision.clj` was last changed
 2026-11-12, not 12-04.
+
+### Lean modules by date, counted properly (2026-12-04)
+
+The 352 modules now in `DarkTower/WarMachine`, one git lookup per file. First added:
+August 51, September 161, October 98, November 36, December 6. Last changed: August 6,
+September 196, October 95, November 35, December 20. So 202 of 352 have not been changed
+since September or earlier. This replaces the withdrawn by-month figure above.
