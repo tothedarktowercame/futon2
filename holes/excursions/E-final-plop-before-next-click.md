@@ -206,3 +206,28 @@ c. Joe reviews. Then claude-32 builds items 4 to 6 and 8 to 10.
   `PreferenceSurpriseJoin`, `SelectionGainModality`, `WantFreeEnergy`,
   `Proof2/TokenPreferenceAtMission` beside `concern_reading.clj`, `want_recruitment.clj`,
   `want_recruitment_reading.clj`. Next.
+- 2026-12-04 21:0xZ: `ExecutionWantModality` read in full. `executionCandidate` takes, for one
+  selected mission: each pattern's `consumes`, `produces`, `forbids` token sets and its counts;
+  the initial tokens; the acceptance tokens; the want tokens. `executionG` is the canonical
+  cascade G of that candidate (`execution_same_G`, by `rfl`). So Lean specifies how a reading
+  policy is SCORED once those arguments exist. The December Clojure step (`concern_reading`,
+  `want_recruitment`, `want_recruitment_reading`; record-only, "Nothing here is called by the
+  click path") is what would SUPPLY them: the mission's wants, and which patterns are recruited
+  toward which want, checked against the square (`three_halves_square`).
+  Clojure files that name these Lean modules: `want_free_energy.clj`,
+  `want_cascade_acceptance.clj`, `task_execution_evidence.clj`,
+  `cascade_observation_scoring.clj`, `cascade_coapply_g.clj`, `observation_model.clj`,
+  `full_loop_runner.clj`.
+  Revised shape of my items (to be confirmed by the remaining reading):
+  1'. A Lean "source" statement in the style of `Proof2/TokenPreferenceAtMission` ("the papers
+      fix the FORM of the preference but not its SOURCE ... READS ... and REFUSES, with a named
+      absence"): the reading step supplies `executionCandidate`'s wants and interpreted
+      patterns, or a typed absence; row closure = every want token is produced by a recruited
+      pattern; used-toward = a pattern's `produces` meets the wants.
+  2'. A statement relating a square of `ThreeHalvesBlend` (IF / HOWEVER / THEN / BECAUSE) to
+      an `InterpretedPattern`'s `consumes` / `forbids` / `produces`.
+  3'. No second score to remove in Lean. What remains is the certificate over a click whose
+      selection is `selectionG` and whose work step is `executionG` (the `R20Step` ledger's
+      pending items).
+  7'. Join `SelectionR1` (one benefit, `R1ThreeAxes.BenefitState`) to the product belief of
+      `BenefitFactoredMulti`; the event to state is Joe's to confirm.
