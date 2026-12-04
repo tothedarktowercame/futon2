@@ -606,7 +606,7 @@
                                            (assoc :prediction-digest (:shared-prediction-digest c))
                                            (dissoc :shared-prediction-digest))))
                               raw-classes)
-            stop-digest (get-in abstention [:prediction :trajectory :digest])
+            stop-digest (get-in abstention [:prediction :trajectory :trajectory-digest])
             stopping (filterv #(= stop-digest (:prediction-digest %)) all-classes)
             classes (filterv #(not= stop-digest (:prediction-digest %)) all-classes)
             class-of (into {} (for [c all-classes member (:members c)] [member (:id c)]))

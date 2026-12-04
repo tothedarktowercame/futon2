@@ -859,7 +859,7 @@
     (is (= (set (f "comparedPolicies")) (set (map #(get % "policy") (f "policyG")))))
     (is (= (:chosen-class s) (get-in f ["currentChoice" "cascade"])))
     (is (= (facts/exact-g (get-in s [:abstention :G])) (f "abstentionG")))
-    (is (= (get-in s [:abstention :prediction :trajectory :digest]) (f "abstentionPrediction")))
+    (is (= (get-in s [:abstention :prediction :trajectory :trajectory-digest]) (f "abstentionPrediction")))
     (is (= (:giraffe/input-sha256 obs) (c "graph")))
     (is (false? (get-in (export (assoc-in r [:outer/selection :construction :cascades 0 :units 0 :sha256] "bad"))
                        ["targetConstruction" 0 "sliceFromWholeLibrary"])))

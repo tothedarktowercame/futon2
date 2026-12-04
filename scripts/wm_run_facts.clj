@@ -1094,7 +1094,7 @@
         ;; Records from 2026-12-04 keep only the trajectory's digest
         ;; (selection-shared-prediction/prediction-summary); use it as is.
         prediction-digest (fn [prediction]
-                            (or (get-in prediction [:trajectory :digest])
+                            (or (get-in prediction [:trajectory :trajectory-digest])
                                 (action-identity/digest (if classes (prediction-content prediction) prediction))))
         prediction-rows (mapv #(when (seq (:prediction %))
                                 {"policy" (policy-id %) "digest" (prediction-digest (:prediction %))}) scored)
@@ -1135,7 +1135,7 @@
      "abstentionG" (or (exact-g (get-in selection [:abstention :G]))
                         (not-recomputable "abstention G unavailable"))
      "abstentionPrediction" (if-let [prediction (seq (get-in selection [:abstention :prediction]))]
-                               (action-identity/digest (if classes (prediction-content (into {} prediction)) (into {} prediction)))
+                               (prediction-digest (into {} prediction))
                                (not-recomputable "abstention prediction unavailable"))}))
 
 (defn- selection-decision

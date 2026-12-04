@@ -81,7 +81,7 @@
   (let [sp (shared-prediction entry)]
     (if (= :ok (:status sp))
       {:status :ok
-       :digest (identity/digest (:trajectory sp))
+       :trajectory-digest (identity/digest (:trajectory sp))
        :steps (count (:trajectory sp))}
       sp)))
 
@@ -104,11 +104,11 @@
                  ;; (outer-select) is keyed on that digest; otherwise the
                  ;; trajectory is read from the canonical entry and hashed.
                  (let [summary (get-in c [:prediction :trajectory])
-                       sp (if (contains? summary :digest)
+                       sp (if (contains? summary :trajectory-digest)
                             summary
                             (prediction-summary (get canonical-by-id (:id c))))]
                    (if (= :ok (:status sp))
-                     [(:digest sp)
+                     [(:trajectory-digest sp)
                       (g-units-fn (:G c))
                       (parameters-digest-fn c)]
                      [(:reason sp)

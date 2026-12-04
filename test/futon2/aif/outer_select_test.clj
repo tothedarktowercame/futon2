@@ -276,13 +276,12 @@
   ;; SHARED scorer's prediction -- the per-step belief trajectory from its
   ;; certificate -- with the Q11 parameter posterior, not outer-score's push.
   (let [result (outer-select/select base-makeup base-state base-observation)
-        prediction (:prediction result)
-        trajectory (get-in prediction [:trajectory :trajectory])]
+        prediction (:prediction result)]
+    ;; 2026-12-04: the record keeps the trajectory's digest and step count
+    ;; (prediction-summary); the trajectory itself is the canonical entry's.
     (is (= :ok (get-in prediction [:trajectory :status])))
-    (is (seq trajectory))
-    (is (every? #(contains? % :belief) trajectory))
-    (is (every? #(< (Math/abs (- 1.0 (reduce + (vals (:belief %))))) 1.0e-9)
-                trajectory))
+    (is (string? (get-in prediction [:trajectory :trajectory-digest])))
+    (is (pos? (get-in prediction [:trajectory :steps])))
     (is (contains? prediction :parameters))
     (is (= prediction (:prediction (nth (:cascades result) (:cascade-index result)))))))
 
@@ -335,7 +334,7 @@
       (let [{:keys [risk ambiguity novelty altitude]} (:terms c)]
         (is (< (Math/abs (- (:G c) (+ (- (+ risk ambiguity) novelty) (or altitude 0)))) 1.0e-9)))
       (is (= :ok (get-in c [:prediction :trajectory :status])))
-      (is (string? (get-in c [:prediction :trajectory :digest])))
+      (is (string? (get-in c [:prediction :trajectory :trajectory-digest])))
       (is (pos? (get-in c [:prediction :trajectory :steps])))
       (is (not (contains? (get-in c [:prediction :trajectory]) :trajectory))
           "the record keeps the digest, not the 12 MB trajectory")
@@ -441,8 +440,8 @@
     (is (= ["M-unknown"] (mapv :target (:outer-score/excluded r))))
     (is (= 2 (count (:cascades r))))
     (is (< (get-in r [:classes 0 :G]) (get-in r [:abstention :G])))
-    (is (every? #(not= (get-in % [:prediction :trajectory :digest])
-                       (get-in r [:abstention :prediction :trajectory :digest])) (:classes r)))))
+    (is (every? #(not= (get-in % [:prediction :trajectory :trajectory-digest])
+                       (get-in r [:abstention :prediction :trajectory :trajectory-digest])) (:classes r)))))
 
 
 (deftest comparison-projects-progressing-policy-and-altitude
@@ -461,7 +460,7 @@
            (get-in f ["targetConstruction" 0 "policies"])))
     (is (= 1 (count (f "policyG")) (count (f "policyPrediction"))))
     (is (every? #(not= (get % "digest") (f "abstentionPrediction")) (f "policyPrediction")))
-    (is (= (get-in r [:abstention :prediction :trajectory :digest]) (f "abstentionPrediction")))
+    (is (= (get-in r [:abstention :prediction :trajectory :trajectory-digest]) (f "abstentionPrediction")))
     (is (= (:stopping-equivalent r) (get-in export [:diagnostics :stoppingEquivalent])))
     (is (= (get-in r [:abstention :terms]) (get-in export [:diagnostics :abstentionTerms :terms])))
     (is (.startsWith (checker/evidence f :q11) ".known"))
@@ -560,7 +559,9 @@
     "receipt-digest" "relation-receipt-digest" "stop-digest"
     ;; The shadow's prediction digests (selection-shared-prediction): they
     ;; identify shared-scorer belief trajectories, not cascades.
-    "shared-prediction-digest" "stopping-shared-prediction-digest"})
+    "shared-prediction-digest" "stopping-shared-prediction-digest"
+    ;; 2026-12-04: the record keeps a trajectory's digest, not the trajectory.
+    "trajectory-digest"})
 
 (deftest every-cascade-identity-digest-pin-is-replay-recomputable
   ;; WM hardening package 5 (H-wm-ladder-lucy-handoff-2026-11-13 section 4.5):
