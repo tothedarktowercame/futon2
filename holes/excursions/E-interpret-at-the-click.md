@@ -3063,3 +3063,16 @@ run-time check. D24 falls under the same rule: `item-r1`'s product over several 
 the code's own extension of `SelectionR1.belowMass` and is to be brought to what the Lean
 states, not put to Joe. The WM-O1 inventory (0 of 37 grouped rows tied to the Lean by a
 test) is the list of what that rule has to be applied to.
+
+### Second reading of the proposed links: result (2026-12-04, 19:18Z)
+
+192 rows read on Zai seats, every row answered: 88 hold, 94 card right with a better quote
+(each checked verbatim against the document by the driver), 9 another card fits better,
+1 unclear (`M-understand-fucodex`). With the 51 agreed earlier, 233 of 243 links have two
+readers agreeing on the card: 89 open, 144 done. Loader files for those only:
+`~/storage/cascade-live/mission-list/links-prepared-2026-12-04/agreed-open.edn` and
+`agreed-done.edn`; loader check clean; all 233 quotes verbatim. Answers:
+`second-reading.json` beside them. The first reader's quote was judged background in 94
+of 192 rows (49%); its card was contested in 9 (5%). The 9 contested rows are with a third
+reader, who is given the second reader's card and tries to show it wrong. Nothing loaded:
+the click was still running.
