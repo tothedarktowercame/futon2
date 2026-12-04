@@ -1671,3 +1671,20 @@ Design proposed (claude-27, not ruled):
 
 First packet (codex-29, dispatched): a `concern` stage for the general run, proved on two
 missions. Then the stage is run over the 171 so the rule above can be tried on data.
+
+### D2-1 reviewed and merged; concern run over the 171 launched (2026-12-04 02:1xZ)
+
+codex-29 `a0f9f9533`, merged to main. Checked: the diff; `concern-prompt` is the text
+`read-concern!` already built, moved into a public function, and the test pins its sha as
+captured before the move (7 tests, 24 assertions, rerun once after merge because the test is
+new); `run.py` adds stage `concern` through the existing `send` and `wm_decode` (key
+`statements`), no second sender; the two trial rows.
+
+Found by the trial, not fixed: `concern-graph/check` accepts any known token as `serves`. The
+reader for M-warrant-limit named `thing:test-registry-warrants` as primary, where the
+instructions ask for a benefit, capability or gap card. The summary reports such a token as
+`:primary`. The class rule needs a card, so the 171 run will show how often a reader names a
+thing instead; the rule or the check is decided after that count.
+
+Run: work dir `/tmp/c27/concern`, records under
+`~/storage/cascade-live/concern-graphs/general-run-concern`, one reader per mission.
