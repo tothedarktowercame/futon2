@@ -303,7 +303,7 @@ row as ruled 12-04) → the best cascade is executed → evidence.
 ### Stage 4: one click, stopped after selection, then one through the reading step
 Joe's go, taken by claude-32. Before it: `reset-graph!`, timings measured.
 
-### PC-D2 returned (zai-2, 2026-12-04 20:5xZ)
+### PC-D2 returned (zai-2, 2026-12-04, by 20:42Z)
 Report: `~/storage/cascade-live/wm-conformance/pre-click-packets/PC-D2.md`. Spot-checked:
 `want-cascade/cascades` :60 and `scoring-inputs` :88, `want-cascade-acceptance/score` :63,
 `want-cascade-scoring/compare-cascades` :84; one miss in the report: `pattern_belief.clj`
@@ -324,7 +324,7 @@ does require `want-cascade-testing` (the report said no source caller).
   is a parallel branch (`:wm/concern-v1`) that the recruitment reading does not take as input.
   Open: whether the click needs the concern reading before recruitment.
 
-### PC-D1 returned (zai-1, 2026-12-04 21:0xZ)
+### PC-D1 returned (zai-1, 2026-12-04, by 20:42Z)
 Report: `~/storage/cascade-live/wm-conformance/pre-click-packets/PC-D1.md` (30 ordered steps).
 Spot-checked: `outer-select/select` at `full_loop_runtime.clj:1906`; `selection-judge` :1273;
 `cascade-decision` :1419, `select-and-record-cascade!` :1513, `execute-selected-cascade!`
@@ -348,7 +348,7 @@ Spot-checked: `outer-select/select` at `full_loop_runtime.clj:1906`; `selection-
   PC-D5 (dispatched to zai-1, read-only).
 - Two UNKNOWNs in the report: whether `:selected-reading` and `:cascade-resume` contact a seat.
 
-### PC-D3 returned (zai-3, 2026-12-04 21:1xZ)
+### PC-D3 returned (zai-3, 2026-12-04, by 20:42Z)
 Report: `~/storage/cascade-live/wm-conformance/pre-click-packets/PC-D3.md`. Spot-checked four
 of its file:line mentions (`live_r1.clj:552`, `cascade_coapply_g.clj:2` and `:113`,
 `cascade_observation_scoring.clj:317`, `want_free_energy.clj:3`).
@@ -380,3 +380,58 @@ matches the text file (equation 42: ambiguity, risk, novelty). Every declaration
 reference is given in the source for this declaration"; the only references are the three
 pointers in the module comment. Printer code: mfuton-share `a52de3583` on `claude-29/dt-emit`.
 Next from claude-29: `SelectionR1` (six modules to build under Lean 4.29 first).
+
+### PC-C1a returned and merged (zai-2, 2026-12-04 20:48Z)
+`src/futon2/aif/want_reading_policies.clj` and its test are on main as `e1a45aa5d` (seat commit
+`c4e91ff09` on `zai/pc-c1a`, two new files, no existing file changed). Review: read the diff;
+the function only joins `want-cascade/cascades` with `want-cascade-acceptance/score` and sorts.
+Tests judged adequate for what it claims: each score is compared with a direct scorer call, the
+order is shown to swap when the history swaps (strict inequality on G asserted), a 21-row
+cascade is refused and sorted last while a solo row is still scored, and an empty recruitment
+gives `:no-want-served`. Test namespace run once on main: 5 tests, 26 assertions, 0 failures.
+Not on the click path.
+
+### PC-D5 returned (zai-1, 2026-12-04 20:46Z): a want cascade cannot be executed as it stands
+Report: `~/storage/cascade-live/wm-conformance/pre-click-packets/PC-D5.md`. From a want cascade
+plus mission facts the code can already build the action's `:id`, `:target` and `:precedence`
+(`want-cascade-scoring/candidate`), and `cascade-want-projection/attach` derives the wants.
+What it cannot build: the reading pin, the per-occurrence readings and squares, the canonical
+`:wm/executable-cascade-v1` record and its digest, and the selection-certificate fields.
+`selection-cascade-identity/bind-entry` refuses nodes whose occurrence id is the bare pattern id
+(`:occurrence-identity-absent`), which is what a want-cascade node is. The seat read the
+validators and did not run them.
+
+Consequence for the packets. The winning reading policy has to pass through the reading and
+square-authoring phases that already exist after selection, for its own (row, pattern) pairs,
+before `bind-entry` will accept it. So PC-C1b is not a pure reshaping function, and it cannot
+be written until we know whether those phases can be given a caller-chosen list of pairs or
+only read what the old judge selected. That is PC-D6 (zai-1, dispatched 20:49Z,
+`invoke-1796417331659-45277-e2776710`, park `park-5589c673-65a9-4c43-8705-8cac04ae0764`).
+This is the same gap PC-L1 and PC-L2 name on the Lean side: the source of the execution
+candidate's inputs, and the square as an interpreted pattern.
+
+### PC-D4 returned (zai-17, 2026-12-04 20:45Z): what removal would break
+Report: `~/storage/cascade-live/wm-conformance/pre-click-packets/PC-D4.md`. All five targets are
+on the click path today. Findings that change PC-R3:
+- `futon2.aif.wm.cascade-decision` cannot be removed: it holds `execute-selected-cascade!`,
+  which the new path keeps. Only its choosing part (`cascade-decision`,
+  `select-and-record-cascade!`) is replaced.
+- `futon2.aif.cascade-sources` is read by more than the judge: `candidate-derivations`
+  (`acceptance-of`), `d-predecessor-task-authority` (`observation-schedule`), `click-ask`,
+  `learning-trial`, `kernel-example`, and the runner at five sites. Each needs a replacement
+  source or its own removal before the namespace and the five pinned files go.
+- `futon2.aif.cascade-shape-g`: `class-emission-model` is read by `cascade-coapply-g` (the port
+  of the canonical score) and `terminal-class-preference` by `want-cascade-acceptance`; these
+  two vars stay whatever happens to the rest.
+- `war-machine/judge` is also reached by the futon3c scheduler (`wm/scheduler.clj:308`) and by
+  `GET /api/alpha/war-machine`.
+- More than 30 futon2 test namespaces and four futon3c DiagramProver test files read
+  `cascade-sources`.
+PC-R3 is therefore several packets, one per reader group, and comes after PC-R2 has run once.
+
+### claude-32 on the stage 3 split (2026-12-04 20:4xZ)
+Accepts the cut with one change: the "no closed item admitted" check moves from PC-R4 to PC-C4.
+claude-32 takes PC-C3 and PC-C4 (both go through `outer_select` and admission, where its edits
+are). PC-R5 is dispatched by claude-32 to zai-21 (`invoke-1796417064816-45234-59c04047`), with a
+bad case added: the same fixture with nothing armed must reach dispatch. PC-C1 and PC-C2 stay
+with claude-27; PC-C2 waits on PC-L3. At most three Zai seats run at once.
