@@ -143,3 +143,14 @@ c. Joe reviews. Then claude-32 builds items 4 to 6 and 8 to 10.
   code's rule, one minus the product, is the probability that at least one linked benefit is
   below CAPABILITY if the benefits are independent. That is one reading of Joe's sentence
   ("could make at least one sentence true"). Its consequence: every added link raises q.
+- 2026-12-04 20:3xZ: claude-29's status of the PaperPrinter workflow. It cannot yet print
+  statements with references. Two pages exist, unpublished, proofs included, no references on
+  them (`~/storage/darktower/pages/TrialAtCandidate.html`, `BeliefStepAtCandidate.html`); the
+  emitted corpus has no doc-comment field, so the references in the Lean headers never reach
+  the printer. Of this plan's nine modules, five are in the Lean 4.29 scratch copy
+  (`CascadeCoApplyGNovelty` now being emitted, `CascadeEFE`, `R20Step`, `R20Run`,
+  `SelectionGOverCascades`); `SelectionR1`, `R1ThreeAxes`, `ThreeHalvesBlend`,
+  `ThreeHalvesCascadeBridge` are not. Needed: a statement-only page setting, a module's
+  declarations in source order, a reference block read from the `.lean` doc comments. Its two
+  Codex packets failed on the usage limit (until 12-10). Open for Joe: who writes that printer
+  code; claude-29 recommends itself. No page of the nine exists, so I checked none.
