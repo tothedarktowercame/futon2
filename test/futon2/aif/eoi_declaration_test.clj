@@ -64,7 +64,7 @@
     (try
       (is (not= declaration bad))
       (spit file (pr-str bad))
-      (is (= :interpretation-source-hash-mismatch
-             (try (sources/load-declared (str dir)) nil
-                  (catch clojure.lang.ExceptionInfo e (:reason (ex-data e))))))
+      ;; Joe 2026-12-04: a stale pin refuses its own declared cascade only.
+      (is (= [:interpretation-source-hash-mismatch]
+             (mapv :reason (:refused-sources (sources/load-declared (str dir))))))
       (finally (io/delete-file file true) (io/delete-file dir true)))))

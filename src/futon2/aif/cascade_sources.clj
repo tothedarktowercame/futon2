@@ -253,6 +253,13 @@
      (when (seq files)
        (let [merged (reduce
         (fn [acc f]
+          ;; A stale interpretation pin refuses its OWN declared cascade, not
+          ;; the whole set (Joe, 2026-12-04: "Your proposal 1 sounds good").
+          ;; The pin still never rebinds an old reading to new text; the file
+          ;; is left out and recorded under :refused-sources with the reason,
+          ;; so one pattern edit in futon3 no longer stops every click. Every
+          ;; other refusal (malformed file, bad policy, ...) still throws.
+          (try
           (let [path (.getPath f)
                 snapshot (java.nio.file.Files/readAllBytes (.toPath f))
                 hash (evidence/sha256 snapshot)
@@ -306,7 +313,18 @@
                                   {:source (.getName ^java.io.File f)
                                    :horizon-steps (:horizon-steps d)})
                             ds)))
-                (assoc-in [:observations t] observations))))
+                (assoc-in [:observations t] observations)))
+          (catch clojure.lang.ExceptionInfo e
+            (let [data (ex-data e)]
+              (if (= :interpretation-source-hash-mismatch (:reason data))
+                (update acc :refused-sources (fnil conj [])
+                        {:path (.getPath f)
+                         :sha256 (file-sha f)
+                         :reason (:reason data)
+                         :source-path (:path data)
+                         :declared (:declared data)
+                         :observed (:observed data)})
+                (throw e))))))
                   {} files)]
           ;; Lift the source-declared common horizon into the merged map the
           ;; tick reads (war_machine.clj:6821): the MAXIMUM of the declared

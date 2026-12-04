@@ -112,8 +112,45 @@
         (let [second-receipt (admission dir receipt)]
           (is (= (byte-sha file) (get-in second-receipt [:source :sha256])))
           (is (not= (:source first-receipt) (:source second-receipt))))
-        (is (= :interpretation-source-hash-mismatch
-               (:reason (refusal #(admission dir first-receipt))))))
+        ;; A stale pin refuses its own declared cascade only (Joe, 2026-12-04):
+        ;; the old reading is not rebound, the file is left out and recorded.
+        (is (nil? (admission dir first-receipt)) "the old reading is not rebound")
+        (let [loaded (cs/load-declared (str dir))
+              refused (:refused-sources loaded)]
+          (is (= [:interpretation-source-hash-mismatch] (mapv :reason refused)))
+          (is (= (str file) (:source-path (first refused))))
+          (is (= (get-in first-receipt [:source :sha256]) (:declared (first refused))))
+          (is (empty? (:universes loaded)) "the refused cascade is not admitted")))
+      (finally (doseq [f (reverse (file-seq dir))] (io/delete-file f true))))))
+
+;; The narrowing, end to end: of two declared cascades, the one with a stale pin
+;; is refused and recorded; the other loads. Before 2026-12-04 the first
+;; mismatch threw for the whole set and ended every click (12-04 click
+;; wm-click-bd2442a8, futon3 0c21fd5 edited stop-the-line.flexiarg).
+(deftest a-stale-pin-refuses-only-its-own-cascade
+  (let [dir (tmp-dir)
+        file (io/file dir "pattern.flexiarg")
+        decl (edn/read-string (slurp (io/resource "wm/cascade-sources/M-wm-08-external-f2.edn")))
+        good (assoc decl :facts [] :interpretation-receipts {})
+        stale (assoc decl :facts [] :target "M-stale-pin"
+                     :interpretation-receipts
+                     {pattern-id {:kind :hand-admitted
+                                  :source {:path (str file)
+                                           :sha256 (apply str (repeat 64 "0"))}}})]
+    (try
+      (spit file "edited\n")
+      (spit (io/file dir "a-good.edn") (pr-str good))
+      (spit (io/file dir "b-stale.edn") (pr-str stale))
+      (let [loaded (cs/load-declared (str dir))]
+        (is (contains? (:universes loaded) (:target good)) "the other cascade loads")
+        (is (not (contains? (:universes loaded) "M-stale-pin")))
+        (is (= [{:path (.getPath (io/file dir "b-stale.edn"))
+                 :reason :interpretation-source-hash-mismatch
+                 :source-path (str file)}]
+               (mapv #(select-keys % [:path :reason :source-path]) (:refused-sources loaded)))))
+      ;; Any other refusal still throws for the set.
+      (spit (io/file dir "c-bad.edn") (pr-str (assoc good :target "M-bad" :horizon-steps -1)))
+      (is (thrown? clojure.lang.ExceptionInfo (cs/load-declared (str dir))))
       (finally (doseq [f (reverse (file-seq dir))] (io/delete-file f true))))))
 
 (deftest observation-clock-is-declared-and-independent-of-preferences

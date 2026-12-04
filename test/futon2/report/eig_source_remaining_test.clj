@@ -144,6 +144,9 @@
   (doseq [pattern new-patterns]
     (let [bad (assoc-in (declaration) [:interpretation-receipts pattern :source :sha256]
                         (apply str (repeat 64 "0")))
-          refusal (try (with-declaration bad (fn [_] :unexpected-admission))
-                       (catch clojure.lang.ExceptionInfo e (ex-data e)))]
-      (is (= :interpretation-source-hash-mismatch (:reason refusal))))))
+          ;; Joe 2026-12-04: a stale pin refuses its own declared cascade only;
+          ;; it is recorded and never reaches selection.
+          {:keys [sources]} (with-declaration bad identity)]
+      (is (= [:interpretation-source-hash-mismatch]
+             (mapv :reason (:refused-sources sources))))
+      (is (empty? (:universes sources))))))
