@@ -2603,3 +2603,13 @@ references and source file.
 On the list now (futon3c `82a08c0d0`): a "tied to code" column per mission and a summary.
 Of 151 done missions, 122 name files that are in the store, 140 have at least one of the
 three ties, 11 have none. Of 210 open missions, 173, 204 and 6.
+
+### Commit-to-mission edges: dry run dispatched (Joe: "I'm for it", 2026-12-04)
+
+Joe: commit-to-mission edges are "a good start for figuring out what code each mission
+contributed to ... only a step in the direction of doing the mission-to-namespace
+association that substrate-2 will make possible." ML-C1 on codex-29,
+`invoke-1796405189976-42858-9d7ce8c5`: the edges the existing emitter would write, produced
+as a file with no store write; counts by mission and status; a precision sample of thirty
+(work on the mission, a mention, or a bulk bookkeeping commit); what switching it on live
+does and whether it can be undone. Not switched on.
