@@ -629,3 +629,44 @@ even if an older candidate has text. 8 tests / 16 assertions pass on main.
 
 Not wired: nothing calls this resolver yet. PC-R1 passes it to
 `:occurrence-square-authoring`.
+
+### PC-C1e returned and merged (21:15Z, 2026-12-04)
+
+zai-2, branch commit `67ea8057b`; on main as `1534212ee`, review fix `471b7c787`.
+New namespace `futon2.aif.want-recruitment-publish`, one function:
+`(publish! root {:record :mission-text :source-path :pattern-sha256})`.
+It builds the analysis with `want-recruitment-analysis/analysis` and files
+it through `target-reading-registry/publish!` with validator version
+`"want-recruitment-analysis/v1"`. A builder refusal is returned unchanged
+and nothing is written.
+
+Review: read the diff against `target_reading_registry.clj:179-223`. The
+tests check what the change claims: the published record is served by
+`current-reading`; `occurrence-square-authoring/refs` lists exactly the
+recruited (pattern, row) pairs; a row with two recruited patterns gives two
+refs; changed mission text is not served the old record. One fix by me: with
+no source file the code filed the mission text's digest as the file digest
+(and threw on a nil path); it now returns `{:refusal :source-file-absent}`
+and writes nothing, with a test. 6 tests / 29 assertions pass on main.
+
+Two points for PC-R1 (sent to claude-32):
+
+1. The reading is filed under the digest of the **whole mission text**. The
+   existing reading path files and asks by the digest of the HEAD excerpt.
+   Whoever asks `current-reading` for a recruitment reading must ask with
+   the whole-text digest.
+2. `:pattern-sha256` decides which patterns the analysis accepts. Given a
+   library-only function, a row whose recruited pattern is a proposed one
+   is refused `:pattern-not-in-library`. To admit proposed patterns the
+   caller passes a function built on `proposed-pattern-resolver/source`.
+
+### Gap found while cutting the manifest edit (21:15Z)
+
+No function in `src/` builds the `:search-fn` that
+`read-recruitment!` needs; the only caller of
+`scripts/because_search.py` is the lab script
+`holes/labs/E-interpret-at-the-click/general-run/run.py:264`. Cut as
+PC-C1g (zai-3, job `invoke-1796418883668-45412-1eb2bfd5`): a search
+function in source with a description of what it searched (script sha,
+library root, proposal directories), and one timed real call. The manifest
+key that records that description is a small edit I make after it returns.
