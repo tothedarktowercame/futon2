@@ -3016,3 +3016,15 @@ seat pointed out that a link, once written, cannot be removed and adding the rig
 does not cancel a wrong one; the second reader's sample found about 1 wrong card in 34,
 so about 7 of 243 may be wrong. Joe's "Yes you can load these" came before that result,
 so the question went back to him. `M-apm-demonstration` to B07 is not in these files yet.
+
+### Commit-to-mission ties written to the store (2026-12-04, 18:47Z)
+
+Joe: "those 2923 ties should be written to the store." Written by
+`futon3c/scripts/backfill-commit-mission-edges.sh --write`: edge type
+`code/v05/commit→mission`, count before 0, after 2,924; 32,668 commits read; 95 ties from a
+`Mission:` trailer and 2,829 from a mission id in the subject line; 212 missions; no
+endpoint absent; no failed write. Three edges read back from the store carry the commit
+sha, the mission entity, the rule (`ml-c3-2026-12-04`), whether the tie came from trailer
+or subject, and the sampled accuracy note (18 of 20 for subject ties). The mission list has
+not been rebuilt since: a rebuild calls the selection reader, and claude-32's click was
+still running at 18:46Z.
