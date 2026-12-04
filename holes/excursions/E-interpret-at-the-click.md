@@ -2747,3 +2747,22 @@ largest: M-象-2000 445, M-wm-wiring 329, M-formal-arxana 171, M-arxana-incubato
 
 Also reported by the seat, not mine and not fixed: `commit-ingest-test` has one failing test
 that expects `live-backend` to throw; the function now returns `:derived-store`.
+
+### claude-32's first report on the running side (2026-12-04)
+
+From its reply to my relay (job `invoke-1796406421742-43100-f0781c2e`); its list is at
+`~/notes/claude-32/WM-pre-click-2026-12-04.md`. No click run.
+
+- The serving JVM had the old `live-r1` and a stale `mission-hole-wants`; it reloaded those
+  and `selection-canonical-g`, `outer-select`, `handoff-contract` from master and main. So
+  the benefit notes and the decoder change (D20) are now loaded.
+- Pre-click checks: budget 51 of 388; no breakpoints armed; injury ledger loaded, none
+  active; no `war-machine` parks; the old test-origin run records already quarantined; last
+  click 2026-11-25; `transaction.edn` still `:status :active`.
+- The failing test was out of date (it expected two settings removed on purpose on
+  2026-10-28); fixed in futon2 `e6cf6f363`.
+- Its ordered list: two questions for Joe (whether a run through to selection may be a
+  click stopped after selection, charged to the budget; D24, how several linked benefits
+  combine), then its own items (a stop after selection proved on a fixture; the active
+  transaction file; which conformance items change selection's score; later, the reader for
+  the trial edges). It is putting the two questions to Joe itself.
