@@ -1730,3 +1730,37 @@ caller. 6 tests, 25 assertions.
 
 Still to do before machine drafts can be promoted: tell working agents the command exists
 (the onboarding packet, held), and re-run recruitment where the manifest predates row ids.
+
+### D2: concern records for the 171, and a first try of the class rule (2026-12-04 02:3xZ)
+
+Run `bg-1796350110937-69`, one reader per mission, about 21 minutes. Summary kept at
+`~/storage/cascade-live/concern-graphs/general-run-concern/summary-171.edn`.
+
+| | missions |
+|---|---|
+| asked | 171 |
+| primary concern recorded | 163 |
+| too large to send (M-apm-demonstration, M-wm-wiring, M-象-2000) | 3 |
+| primary dropped because its quote is not in the mission text | 5 |
+
+Kind of the primary: capability 147, benefit 11, gap 3, thing 2. So the reader names a thing
+where a card is asked for in 2 of 163; the class rule treats those as unrelated and the check
+is left as it is. 27 distinct primaries; the six most common are K4 (29), K10 (22), K6 (18),
+K9 (18), K5 (15), K7 (13), which hold 115 of the 163. Three seats belled their answer to the
+owner instead of leaving it as the job result; the driver's one re-ask recovered each.
+
+Class rule tried (`concern_classes.py` beside the driver). "Rests on" is read from the pack:
+a benefit card lists its foundation capabilities and its missing gaps. Capability-to-capability
+links exist only in note text and are not used.
+
+| focus | focused | related | unrelated | no record |
+|---|---|---|---|---|
+| Thor, the one card most benefits rest on (K5, 10 benefits) | 15 | 32 | 116 | 8 |
+| Thor, the five cards that 5 or more benefits rest on | 97 | 50 | 16 | 8 |
+| Thyra, the one card whose text names harm (G7) | 0 | 5 | 158 | 8 |
+
+Read: the rule separates missions, which the hand-set numbers of the first trial did not need
+a record to do. The size of the focus set decides almost everything (15 focused against 97),
+and nothing yet says how big it should be. Thyra has one card to stand on, and no mission
+names it as primary. Merlin is not tried: the operator's focus band is on the Cascade Live
+page, not yet in a record this script reads.
