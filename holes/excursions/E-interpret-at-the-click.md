@@ -2766,3 +2766,20 @@ From its reply to my relay (job `invoke-1796406421742-43100-f0781c2e`); its list
   combine), then its own items (a stop after selection proved on a fixture; the active
   transaction file; which conformance items change selection's score; later, the reader for
   the trial edges). It is putting the two questions to Joe itself.
+
+### Keeping the list current on events: started (Joe: "please focus on" it; 2026-12-04)
+
+- **Out-of-date readings are now detected** (futon3c `0177c8794`): each benefit reading is
+  stored with the sha of the mission text it read; the list compares that with the document
+  today. 345 readings are current, none has gone out of date yet, 34 documents have no
+  stored reading (32 of them linked through the earlier process).
+- **Regeneration on an event**, dispatched as ML-E1 (codex-29,
+  `invoke-1796406896016-43175-58d733ef`): a namespace in the serving JVM that dumps what
+  selection reads for every mission and runs the existing generator, requested by the
+  watcher when a mission document changes; requests are coalesced; no timer; nothing it does
+  can fail or slow the ingest.
+- Not yet covered by an event: a link being accepted or loaded, a new batch of proposals, a
+  new reading. Those are written by batch steps; each will request a refresh when it ends.
+
+Joe also asked that an item "for my review" come with a specific question. Questions put to
+him for M-landscape-positioning and M-apm-demonstration in the reply of this turn.
