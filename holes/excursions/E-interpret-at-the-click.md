@@ -2456,3 +2456,32 @@ proposal, 29 were given a reason and no benefit (most of them `stale`), 18 have 
 read, 2 have an accepted link not loaded. No done mission is linked: 129 of the 152 were
 never read and 23 have a proposal because they still carry unticked rows. The 15 with no
 status line are mostly companion documents (reports, runbooks) filed under a mission's name.
+
+### The mission list is to be complete (Joe, 2026-12-04)
+
+Joe: "It should cover all closed missions, all open missions, each needs one clear status,
+and some benefit or the reading that there is no obvious benefit at all. Keep in mind for
+historical closed missions, those benefits have presumably been realised or at least
+witnessed and they basically define the features of the FUTON system. So, the claims about
+futon [on cascade-live.html#futon] should be grounded in the reality of what actually
+exists. Completed missions is part of that, and finished code marked up and indexed in
+substrate-2 is another part of this. What I don't want are partial lists. If no benefit can
+be ascertained then it comes to me for review please, but only after an attempt to make
+sense of it relative to the cascade-live page", with the twenty patterns as its design
+orientation.
+
+Under way:
+- **Reading.** The 176 missions with no benefit reading (159 never read, the rest given a
+  reason only) are being read by the concern stage: `bg-1796402634228-93`, work directory
+  `/tmp/c27/concern-all`, six Zai seats.
+- **Status.** The generator now takes one status from each document's own status line in
+  any of the three forms found, and marks a file named `M-x.y` as a companion document of
+  mission `M-x`. Result: 362 missions (210 open, 151 done, 1 with no status stated:
+  M-arxana-together-background) and 17 companion documents.
+- **Second pass, on return.** A mission for which the reader names no card is read again
+  against the FUTON rooms of the Cascade Live page and the twenty patterns; only what still
+  has no benefit after that goes to Joe.
+
+Consequence noted, not built: a closed mission tied to a benefit is a record that the
+benefit became available or was witnessed. The benefit belief has evidence of reach for one
+benefit of forty-one today; the closed missions are where the rest of that evidence is.
