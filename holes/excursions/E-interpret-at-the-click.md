@@ -2204,3 +2204,23 @@ Other findings: no Lean declaration holds the three subjects together; the runni
 seven-status belief has no Lean; the concern records are not the link `item-r1` uses. The
 same wrong statement is in row 9 of `wm-conformance/r1-2026-12-04.md` ("selection still does
 not read the benefit marginal"), noted there.
+
+### 2026-12-04: three read-only packets on the alignment (Joe: "fine to work on or dispatch the programmatic changes, then do the reading of the papers")
+
+Joe's rule for the Lean: change it only with support in the literature, not as a better model
+of the code; where the literature leaves "system beliefs" open, do not over-specify; where a
+standard division is being rediscovered, trace it. Read today (Parr, Pezzulo & Friston 2022,
+ch. 7): beliefs over states and over parameters, at different paces, then structure; which
+states a model has is the modeller's choice. Detail and the partly checked FEEF/GFE note are
+in the R1 role draft.
+
+In flight, none changing any file:
+- R1-A5a, codex-29, `invoke-1796368426448-41287-2defb9e3`: the 171 concern records against
+  the benefit links selection already reads, and how to put them into the existing proposal
+  process (`~/storage/cascade-live/link-proposals/`). Found while preparing it: that process
+  exists; the concern records must go through it, not beside it.
+- R1-A6a, codex-27, `invoke-1796368427687-41288-5c34b7c8`: every place the Lean lets the
+  reach of a benefit bear on a score, and the route to selection it already states.
+- R1-L1, codex-28, `invoke-1796368474367-41293-3544f7d0`: reading of Millidge, Tschantz &
+  Buckley 2021 and Parr & Friston 2019, with quotations. Texts kept at
+  `~/storage/cascade-live/literature/aif/`.
