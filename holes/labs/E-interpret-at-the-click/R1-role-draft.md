@@ -342,6 +342,33 @@ people. Whether a given benefit has reached anyone is a belief, updated by recor
 R1. What joins the third subject to the other two already exists as data: the concern
 records of 2026-12-04 name, for 163 missions, the capability or benefit card each serves.
 
+## R1 in War Machine terms, revised to three subjects (2026-12-04, *mine*)
+
+This replaces the four clauses under "R1 in four clauses" as the War Machine's version of
+the pattern. Joe: "we definitely need to fix the alignment, across the Lean, Clojure, and
+the WM version of the design pattern. Once that is in place I can adjust mine to match."
+
+- IF the machine chooses work at each click, and the choice depends on three things it
+  cannot see directly: where each item of work stands, whether a way of working it might
+  apply will hold here, and whether the benefit the work is for has reached anyone.
+- HOWEVER the first two can be learned from a track record of what was done, and the third
+  cannot: finishing work and a pattern holding say only that the work was doable. Whether
+  it was worth doing has to be kept as its own account, of who was to gain and what record
+  shows that they did, and that account arrives as scattered records too.
+- THEN keep three beliefs from click to click, each read from records where they were
+  written: for each item of work, a spread over its states; for each pattern, a count of
+  the trials where it held; for each benefit, a spread over whether it is available, in
+  use, and has reached someone. Tie each item of work to the benefit it serves. Leave a
+  mark on what was read.
+- BECAUSE a choice scored only from the first two prefers what can be finished, and a
+  machine left to that would do more and more of what is easy to complete; the third is
+  what lets the score ask what the finishing is for.
+
+Method note (Joe, same message): "the 20 short design patterns you've written act as a
+preregistration of what is in the system before we give it a detailed look. My reading of
+them constitutes an informal check, is this how it really works for me? So I notice if the
+statement is missing something that seems important. At least, that worked this time."
+
 ## Still needed from Joe
 
 1. Paragraphs 3 and 5 are still mostly my wording.
