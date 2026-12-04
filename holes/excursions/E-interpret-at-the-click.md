@@ -1915,3 +1915,54 @@ Read:
   recruits still decides (D1's remaining bias, now visible in a pick).
 - Two of the three focus targets cannot be picked at all, because excursions were not in the
   recruiting run.
+
+## R1 wrap-up: inputs and wiring (2026-12-04, after Joe: "wrap up the inputs and wiring of R1 quite soon")
+
+Joe: this is more specificity than R1 can use while there is no way to update and maintain
+it, and it is not yet written in a form that runs. This section closes the detail work. It
+lists what R1 holds, where each input comes from and how it stays current, and what is set
+aside.
+
+**What R1 holds.** Two things, both carried in records and read, never recomputed by a model:
+
+1. *About patterns:* for each pattern, a count of the times its regularity stood and the
+   times it was refuted. Mean and precision come from the count.
+2. *About the work:* for each mission, its open rows, the patterns recruited for each row,
+   and its relation to what the operator has in focus. This is the part that is a
+   projection of Cascade Live.
+
+**Inputs.**
+
+| input | record | written by | changes when | read by |
+|---|---|---|---|---|
+| test outcome of a pattern on a row | `tests-*.edn` | the test stage | a test is run | the count |
+| use of a pattern toward a row | `:wm/pattern-application-v1` | a working agent, `scripts/pattern_use.clj` | an agent records a use | the count (not yet read) |
+| a row closing | `:wm/row-closure-observation-v1` | `row_closure/observe-commit` | a commit ticks a row | `used-toward` |
+| open rows and recruits of a mission | recruitment manifest, pinned by the mission text's sha | the recruiting stage | the mission text changes (the sha no longer matches) | cascades |
+| the operator's focus | Giraffe `priority.edn` | Giraffe's run | each Giraffe run | the class |
+| relation of a mission to the focus | computed from mission texts and Giraffe's "associated" | nobody; derived | any of those change | the class |
+
+Every input but the last is a record someone else already writes, with its own trigger. The
+last is derived on reading. So R1 needs no maintenance of its own, provided two triggers are
+honoured: a manifest whose mission sha no longer matches is recruited again, and the class is
+read from Giraffe's newest run.
+
+**Wiring still to do, in order.** None dispatched.
+
+1. The count reads uses and closures as well as tests (so that something can lower a mean).
+2. The click reads the count, the cascades and the class from these records (D18).
+3. Working agents are told the pattern-use command exists.
+
+**Set aside, with what was learned.**
+
+- Concern cards as the carrier of focus: too coarse (D22). The card pack has no update path
+  and is not an R1 input. The 171 concern records are kept as data.
+- Characters (Thor, Thyra, Merlin) and the 55/35/5/5 weights: these are preferences, which
+  the contract tracks as R19, not R1. Merlin by explicit links is the one that carried the
+  focus; the others stay as trials.
+- Harm as disbenefit and held-benefit cards: a preferences question; not started.
+- Whether novelty may outrank class; horizon bias; the tie rule: scoring questions (R4, R5).
+- Drafted patterns not being offered to later readers (D21); the two proof pages: pattern
+  library questions.
+- Recruiting over excursions; old manifests without row ids: done when the recruiting stage
+  next runs, not before.
