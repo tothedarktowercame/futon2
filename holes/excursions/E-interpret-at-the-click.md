@@ -2079,3 +2079,14 @@ Machine Was Here' so that we are not duplicating state but adding to it in a sti
 meaningful way?" So `2d47f4db3` stays unmerged. The pattern belief is to live in the
 shared hypergraph; a click reads it there and leaves a mark. `futon2.aif.pattern-belief`
 stays as the rule for folding trial outcomes into counts. Discovery R1-D2 sent to codex-29.
+
+### Ruling 2026-12-04: the mark is a trail, linked from the Morning Brief
+
+Joe: "I think the trail is definitely a good idea, and we could have links to identifiable
+points/traces from the Morning Brief at the end of each click." So a click marks the
+particular patterns and rows it relied on and chose (not only a read-up-to point), each
+mark is addressable, and the Morning Brief written at the end of a click links to them.
+To add to the design when R1-D2 returns (the packet does not ask it): what the Morning
+Brief is in code today (`war_machine.clj` `apply-morning-brief-events`, trace
+`:morning-brief-events`), where it is written, and what form a link from it to a mark in
+the store would take.
