@@ -3282,3 +3282,12 @@ claude-32, click not running: nodes file 6 records created, link file 2 created,
 failures; `reset-graph!`; `item-r1` returns `:linked`, B19, below 3/5. Catalogue line added;
 decision file 481 links; rulings file updated. Mission list rebuilt 19:55Z: 359 linked,
 18 proposed, 2 accepted and not loaded.
+
+### 2026-12-04 19:56Z — ticket link states filled (claude-27)
+
+`mission-list/tickets.json` now carries, for each of the 49 open tickets, what `item-r1`
+returns on the serving JVM: 27 linked to a benefit, 22 with no reading (`:no-row`). The 22
+are listed in the file. They need a benefit reading (two readers, as for the missions)
+before selection can admit them. Also dispatched ML-I1 (codex-27,
+`invoke-1796414177506-44789-59ee8e9b`, read-only): why `M-coordination-rewrite` has no item
+node in the store.
