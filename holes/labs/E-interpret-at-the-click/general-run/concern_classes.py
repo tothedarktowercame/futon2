@@ -11,3 +11,9 @@ def cls(m,focus):
     return 'unrelated'
 for name,focus in [('Thor, top card (K5)',{'capability:K5'}),('Thor, cards 5+ benefits rest on',{'capability:'+k for k in ['K5','K7','K4','K10','K9']}),('Thyra (G7)',{'gap:G7'})]:
     print(name, dict(collections.Counter(cls(m,focus) for m in per)))
+# mission -> class under each focus, for decision_trial.clj
+json.dump({name: {m['target']: cls(m, focus) for m in per}
+           for name, focus in [('thor-1', {'capability:K5'}),
+                               ('thor-5', {'capability:'+k for k in ['K5','K7','K4','K10','K9']}),
+                               ('thyra', {'gap:G%d' % i for i in range(1, 8)} | {b for b, v in ben.items() if any(x.startswith('gap:') for x in v)})]},
+          open('/tmp/c27/concern/classes.json', 'w'))

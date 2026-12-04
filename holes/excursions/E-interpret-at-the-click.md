@@ -1817,3 +1817,30 @@ Run `bg-1796350556894-70`, two readers. Page `wip/proof-pattern-second.html`, ge
   new name by every target that needs it, and its recurrence is then invisible to the count.
   The same holds for the 215 drafts of the 171-mission run.
 - Limits: the pairing is one reader's; both obligation lists were written by the same hand.
+
+### D2: which cascade would be chosen (2026-12-04; lab trial, no click)
+
+Joe: the proof pages were an experiment in thinking with cascades; the aim is decisions the
+War Machine can use. `general-run/decision_trial.clj` ranks the 826 pinned cascades of the
+163 missions that have a concern record. A mission's class comes from its concern record and
+a focus set; an accepted cascade of a related mission is worth the related weight (0.35)
+where a focused one is worth 0.55. No test history exists, so every regularity is at [1 1].
+
+| focus | H | best cascade | G | tied at best | classes in the best 50 |
+|---|---|---|---|---|---|
+| Thor, K5 only | 3 | one-row cascades with 3 recruits | -0.032 | 12 or more | 50 focused |
+| Thor, five cards | 3 | the same kind | -0.032 | 12 or more | 50 focused |
+| Thyra, gaps and blocked benefits | 3 | the same kind | -0.032 | 12 or more | 50 focused |
+| Thor, K5 only | 8 | M-state-snapshot-witness rows 10+11+12 | -1.140 | 1 | 37 focused, 13 related |
+| Thor, five cards | 8 | M-diagramprover 2073+2080, M-shared-memory-control-build-test 10+13, M-f6-eval 182+248 | -1.317 | 3 | 38 focused, 12 related |
+| Thyra, gaps and blocked benefits | 8 | M-joe-told-me-about-futon row 1945 | -1.145 | 1 | 18 focused, 32 related |
+
+Read:
+- The character changes the pick. That is the first decision in this arc that differs for a
+  reason connected to what the work is for.
+- At H=3 there is no pick: every focused one-row cascade with three recruits scores the same.
+- At H=8 the order among focused cascades is set by how many untried regularities a cascade
+  has (each adds 1/4 of novelty, up to 8) and by its acceptance chance. Nothing in it says
+  one row matters more than another. With no test history, G cannot say more than that.
+- What would change this: outcomes of tests and uses (the pattern-use command exists, no
+  agent uses it yet), a tie rule, and the operator's focus as a record for Merlin.
