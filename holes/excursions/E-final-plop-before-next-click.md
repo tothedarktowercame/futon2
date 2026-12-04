@@ -99,15 +99,20 @@ the files cite, not a judgement of whether the citation supports the statement):
 | `ThreeHalvesBlend` | 0 | Goguen 1999 (once) |
 | `ThreeHalvesCascadeBridge` | 0 | none |
 | `CascadeEFE` (September score) | 0 | none |
-| `CascadeCoApplyGNovelty` (October score) | 3 | Da Costa 2020 |
-| `R20Step` | 0 | Smith, Friston & Whyte 2022; Friston 2017 |
-| `R20Run` | 0 | Friston 2017; pointers to `refs/friston2017.txt`, `refs/hesp2021.txt` without lines |
-| `SelectionGOverCascades` | 0 | none |
-| `SelectionR1` | 0 | none |
-| `R1ThreeAxes` | 0 | none |
+| `CascadeCoApplyG` (October score, risk and ambiguity) | 4 | Da Costa 2020 (line 1403, twice), Parr 2022 (13534), Friston 2017 (323) |
+| `CascadeCoApplyGNovelty` (October score, with novelty) | 3 | Da Costa 2020 (lines 1403, 1555) |
+| `GOverCascades` (names the one score) | 1 | Da Costa 2020 eq. 42 (line 1403) |
+| `R20Step` | 0 | Smith, Friston & Whyte 2022 (eq. 37 once); Friston 2017 (eq. 2) |
+| `R20Run` | 0 | Friston 2017 (eq. 2); `refs/friston2017.txt`, `refs/hesp2021.txt` without lines |
+| `SelectionGOverCascades` | 0 | Da Costa 2020 eq. 42, by name; otherwise Joe's ruling of 11-13 and the task-selection patterns |
+| `SelectionR1` | 0 | none; rests on Joe's words of 11-25 |
+| `R1ThreeAxes` | 0 | none; rests on Joe's ruling of 11-24 |
 
-Reading: the selection, benefit-belief and blend-bridge modules carry no literature reference
-in the file. Under Joe's rule that is a gap in the existing Lean, before any new statement.
+(Corrected 20:3xZ: my first count was case-sensitive and missed "da Costa"; it also left out
+`CascadeCoApplyG` and `GOverCascades`.) The source texts are in `~/storage/refs/`.
+
+Reading: the benefit-belief modules and the blend bridge carry no literature reference; they
+rest on Joe's rulings. The score modules do carry line-located pointers.
 
 ## Order of work
 
@@ -120,3 +125,21 @@ c. Joe reviews. Then claude-32 builds items 4 to 6 and 8 to 10.
 ## Log
 
 - 2026-12-04 20:2xZ: opened; list checked with claude-32 (five corrections applied).
+- 2026-12-04 20:3xZ: Joe: "we can work through E-final-plop-before-next-click even without the
+  paper printer, that would just be nice". Started on my items by reading the Lean.
+- First reading, item 3 (one score). The Lean already names one score: `GOverCascades`
+  (edited 10-22) says the canonical definition is `CascadeCoApplyGNovelty.scoreCascadeCoN`,
+  cites Da Costa 2020 eq. 42, and keeps the September `CascadeEFE.scoreCascade` under the name
+  `cascadeGrainGListKernel` as the chain case. `SelectionGOverCascades.selectionG` is defined
+  as that canonical score. `R20Step` does not use `scoreCascade`; it uses the step-level
+  definitions of `CascadeEFE` (`stepG`, `risk`, `ambiguity`) over its own outer kernels, and
+  its header-level `outerModel` is recorded as retired from the running code (futon2
+  `cbebb69bd`). So item 3 is narrower than written above: what is missing is a statement that
+  the run certificate (`R20Run`, `R20Step`) holds for a run whose selection is `selectionG`.
+  Still to read: what `R20Run`'s certificate theorem states and over what.
+- First reading, item 7 (D24). `SelectionR1` is stated for "the pick's linked benefit", one
+  benefit, with q = 1 - (mass on CAPABILITY). Its basis is Joe, 11-25: "if I'm going to select
+  something, it will be because it could make these sentences true". For several benefits the
+  code's rule, one minus the product, is the probability that at least one linked benefit is
+  below CAPABILITY if the benefits are independent. That is one reading of Joe's sentence
+  ("could make at least one sentence true"). Its consequence: every added link raises q.
