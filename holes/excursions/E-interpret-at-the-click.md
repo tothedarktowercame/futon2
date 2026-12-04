@@ -2411,3 +2411,18 @@ without checking where it came from.
 Action: batch 14's 75 proposals go to a second reader for falsification with the age of a
 document recorded but not a bar (R1-P2, codex-27, `invoke-1796401692803-42339-75b8f306`).
 Nothing is written to the decision file or the store without Joe's acceptance.
+
+### R1-P2 returned: second reader on batch 14; draft acceptance page (2026-12-04)
+
+codex-27 read 18 of the 75 rows (every fifth, and the four naming a benefit) with age
+recorded and not used: 16 hold, 2 fail (M-sliding-blackboard fits K9, not B10;
+M-eoi-outbox-management's quote says what already exists). No cluster on K4 or K5. Its
+judgement: accept in part. I checked both failures and two holds against the mission texts
+and agree. Its summary counts six closed or archived missions among the sample; its table
+shows five.
+
+Draft acceptance page for Joe: `~/notes/claude-27/batch-concern/ACCEPT-batch-14.md` (six
+lines: accept 73 rows; re-card one; re-quote one; allow a shorter verbatim part for nine
+over-long quotes; age recorded and not a bar, with the 172 `stale` items to be read; load
+M-latex-wysiwyg's accepted link). Not the live `ACCEPT.md`; nothing written to the decision
+file or the store.
