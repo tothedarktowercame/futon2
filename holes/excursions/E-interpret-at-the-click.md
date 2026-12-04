@@ -2613,3 +2613,24 @@ association that substrate-2 will make possible." ML-C1 on codex-29,
 as a file with no store write; counts by mission and status; a precision sample of thirty
 (work on the mission, a mention, or a bulk bookkeeping commit); what switching it on live
 does and whether it can be undone. Not switched on.
+
+### ML-C1 returned: the commit-to-mission emitter reaches 102 commits (codex-29, dry run; 2026-12-04)
+
+Report and edges file: `~/storage/cascade-live/mission-list/ML-C1-report.md`,
+`commit-mission-edges.jsonl`. Checked: three edges by hand (each commit carries the
+`Mission:` line); the store still holds 0 such edges.
+
+- The emitter attributes a commit only by an explicit `Mission:` line in its message (or,
+  failing that, by a guess from the live session registry, which cannot be reproduced for
+  history and was left out). Over 32,636 non-merge commits that gives 102 edges, 15
+  identifiers, 13 missions (9 open, 4 done). All written in three months: June, September
+  and October 2026.
+- Precision on a sample of 30: 30 are work on the named mission.
+- It writes the raw id, not the mission's store endpoint, and does not check that the
+  mission exists (two of the fifteen ids match no mission document).
+- Switching the flag on tags only new commits; it does not backfill; it needs the futon3c
+  JVM restarted with the variable set. A backfill of these 102 would be 102 writes.
+
+So as built it is precise and covers three commits in a thousand. Mission ids named
+anywhere in commit messages reach 271 missions; the precision of that wider rule is being
+measured (ML-C2, codex-29), with no store write.
