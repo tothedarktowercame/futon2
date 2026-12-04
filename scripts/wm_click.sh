@@ -232,63 +232,13 @@ giraffe_field_freshness() {
     return 0
   fi
   giraffe_field_id "$newest"
-  # A mint is a real write: no click may be running, and the futon3c checkout
-  # must be clean so the minted run's manifest :git-sha resolves later
-  # (wm_click_prepare.py asserted the same conditions moments ago; a mint
-  # takes minutes, so assert again at the write).
-  running=$(curl -s -m 10 "$BASE/api/alpha/wm/click" | python3 -c '
-import json,sys
-try:
-    print(json.load(sys.stdin).get("running?"))
-except Exception:
-    print("unknown")
-' 2>/dev/null)
-  if [ "$running" != "False" ]; then
-    finding "giraffe field" "a click is running ($running); stale field $newest not refreshed, firing on it"
-    return 0
-  fi
-  if [ -n "$(git -C "$F3C" status --porcelain --untracked-files=no 2>/dev/null)" ]; then
-    finding "giraffe field" "futon3c checkout is dirty, so a minted run's git-sha would not resolve; stale field $newest not refreshed, firing on it"
-    return 0
-  fi
-  say "giraffe field" "stale (newest ${newest:--}) -- minting one run through the supported -main"
-  minted=$( (cd "$F3C" && clojure -M -m futon3c.giraffe.run \
-               --edges "$edges" --source missions-excursions \
-               --readings-root "$readings" --root "$root" \
-               --with-retained-focus) 2>&1)
-  rc=$?
-  if [ "$rc" -ne 0 ]; then
-    finding "giraffe field" "mint failed (exit $rc); firing on the newest verified field $newest: $minted"
-    return 0
-  fi
-  # Fast path, no third JVM: the mint prints the input sha of the run it
-  # wrote.  If it equals the sha the probe computed AND the run id embeds
-  # that sha (the id is minted from the input digest), the write is the
-  # field the probe demanded -- re-probing would spend ~50 s to learn the
-  # same thing.  On any mismatch (the sources moved under the mint, the
-  # writer lied) fall back to the full re-probe below.
-  minted_sha=$(printf '%s\n' "$minted" | sed -n 's/^input-sha256: //p')
-  minted_id=$(printf '%s\n' "$minted" | sed -n 's/^run id: //p')
-  if [ -n "$minted_sha" ] && [ "$minted_sha" = "$adapter_sha" ]; then
-    say "giraffe field" "minted $minted_id (input sha matched the probe; no re-probe)"
-    giraffe_field_id "$minted_id"
-    return 0
-  fi
-  # The minted run must actually BE the newest verified field run; if not,
-  # record what the field actually is and continue on it.
-  probe2=$( (cd "$F3C" && clojure -M -m futon3c.giraffe.run \
-               --edges "$edges" --source missions-excursions \
-               --readings-root "$readings" --root "$root" --check-fresh) 2>&1)
-  rc=$?
-  fresh2=$(printf '%s\n' "$probe2" | sed -n 's/^fresh: //p')
-  newest2=$(printf '%s\n' "$probe2" | sed -n 's/^newest-verified-run-id: //p')
-  if [ "$rc" -ne 0 ] || [ "$fresh2" != "true" ]; then
-    finding "giraffe field" "minted run did not verify as the newest field run; firing on ${newest2:-$newest}: $minted / $probe2"
-    giraffe_field_id "${newest2:-$newest}"
-    return 0
-  fi
-  say "giraffe field" "minted $newest2"
-  giraffe_field_id "$newest2"
+  # The launcher no longer mints a field (WM-S1, 2026-12-04): giraffe's own
+  # service in the serving JVM mints fields as the sources change, and a
+  # second mint from here took ~4 minutes and lost the SQLite write race
+  # (SQLITE_BUSY) before the click fired on the newest verified field anyway.
+  # So fire on that field now, and say it is stale.
+  finding "giraffe field" "stale; firing on the newest verified field ${newest:--} (giraffe's service refreshes it)"
+  return 0
 }
 
 # Source preparation is not an informational tripwire. No campaign/abort loop.
