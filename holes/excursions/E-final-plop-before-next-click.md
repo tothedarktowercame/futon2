@@ -875,3 +875,40 @@ whether selection can be run outside a click.
 The schematic's SELECTION line leaves out one thing the code does: it does
 not score items directly. It scores selection cascades (policies from the
 task-selection pattern library), each of which picks an item.
+
+### PC-D10 returned: the steps up to selection (21:47Z, 2026-12-04)
+
+zai-1, read-only; report kept at
+`~/storage/cascade-live/wm-conformance/pre-click-packets/PC-D10.md`. I
+checked three claims against the code (`full_loop_runner.clj:9667-9670`;
+no `selection-timing` probe call in `src`;
+`full_loop_runtime.clj:1825-1828`); all hold.
+
+1. **Sixteen steps, one phase.** Everything from finding the Giraffe run to
+   writing the selection record runs inside the runner's single
+   `:selection` phase (`full_loop_runner.clj:9668`), which calls
+   `selection-judge`. That one call holds the outer selection and then the
+   old judge. Phases before it: `:ration-admission`,
+   `:substrate-preflight`, `:preference-refresh`,
+   `:ticket-readiness-refresh` (optional), `:stop-line-memory`.
+2. **Sizes at the 2026-12-04 click** (counted from the 332 MB record, not
+   parsed whole): 191 items admitted, 339 set aside (about 246 for no
+   benefit link, 84 for an unrecognised relation); 5 menu cascades plus 8
+   chain variants = 13 scored; 11 prediction classes; chose
+   M-joe-told-me-about-futon at G 0.1386 against stopping at 2.9957.
+3. **What is already rendered.** `render-selection-why` writes one English
+   line per class, one for stopping, one for the decision, kept in the
+   selection record under `:why`. It covers the picks, scores and choice.
+   The earlier steps compute their counts and drop them.
+4. **Timing probes are not installed.** `selection_timing.clj` has
+   `begin!`/`checkpoint!`/`finish!`; nothing in `src` calls them, so
+   the run record's subphase timing is a typed absence.
+5. **A seat is contacted before selection.** Step 2, the operator-focus
+   pin, contacts a reader seat (`full_loop_runtime.clj:1825`). To check
+   against item 10 ("nothing dispatched before the stop"): asked claude-32.
+6. **Selection can run outside a click.** `outer-select/select` is pure; it
+   needs a makeup, an observation built from a verified Giraffe run, and
+   `live-r1/item-r1` (so futon3c on the classpath). Tests call it
+   directly; no script replays it on the newest field.
+7. The report proposes one observer line per step from fields each step
+   already computes (its section 6).
