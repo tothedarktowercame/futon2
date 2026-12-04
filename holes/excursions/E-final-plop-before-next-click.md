@@ -322,3 +322,27 @@ does require `want-cascade-testing` (the report said no source caller).
 - Not needed for the chain: `want-cascade/scoring-inputs` (no consumer); the concern reading
   is a parallel branch (`:wm/concern-v1`) that the recruitment reading does not take as input.
   Open: whether the click needs the concern reading before recruitment.
+
+### PC-D1 returned (zai-1, 2026-12-04 21:0xZ)
+Report: `~/storage/cascade-live/wm-conformance/pre-click-packets/PC-D1.md` (30 ordered steps).
+Spot-checked: `outer-select/select` at `full_loop_runtime.clj:1906`; `selection-judge` :1273;
+`cascade-decision` :1419, `select-and-record-cascade!` :1513, `execute-selected-cascade!`
+:1593 in `wm/cascade_decision.clj`; `cascade-sources/load-declared` in `war_machine.clj`
+(the report's 6085; the 6225 line is a few lines off).
+- Outer selection chooses only the mission. The cascade that is executed, and its first
+  pattern, are chosen inside the runner's `:selection` phase (`full_loop_runner.clj:9667`):
+  `selection-judge` → `wm/generate-war-machine` → `cascade-sources/load-declared` (the
+  hash-pinned files) → `assemble-cascade-problems-with-published` →
+  `cascade-decision` ("one G selection over every target's reading policy family").
+- After that the runner already has phases shaped like the described process, fed by the
+  older sources: `:selected-target-reading` (asks a seat for a reading when the target has
+  none), its redecision, `:occurrence-square-authoring` (squares) and redecision, an
+  interpretation ask, `:selection-world` (the stop point), `:cascade-execution`
+  (`execute-selected-cascade!` binds, persists and compiles the chosen cascade; never
+  re-chooses), `:construction`, `:author-dispatch` (the bell to the author seat,
+  `dispatch!` :2585).
+- Consequence for stage 3: PC-R1/R2 replace what the `:selection` phase's inner judge reads
+  (declared files → the recruitment reading and `want-reading-policies`) and must hand
+  `execute-selected-cascade!` an entry of the shape it binds. What that shape requires is
+  PC-D5 (dispatched to zai-1, read-only).
+- Two UNKNOWNs in the report: whether `:selected-reading` and `:cascade-resume` contact a seat.
