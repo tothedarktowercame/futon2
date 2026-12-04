@@ -2983,3 +2983,20 @@ one row in seven it states the gap the mission started from, or is a fragment, a
 say what the mission delivers. The reader's own judgement: keep these as proposals and
 review before accepting; not fit to load unqualified. Joe had said "Yes you can load
 these" before this result; put back to him with the numbers.
+
+### 2026-12-04 18:3xZ: two things found from stray bellbacks
+
+- **Misattributed batch notices.** Bellbacks for jobs on codex-31 that I did not send kept
+  arriving. Their prompt is the PaperPrinter coordination tool's "batch ... finished,
+  continue your packet" notice, recorded with caller `claude-27`. Four such jobs between
+  18:15Z and 18:31Z; one this morning on codex-28. I dispatched one job to each of those
+  seats earlier in the day, so the tool appears to take the sender from the seat's stale
+  dispatch context. My cancel of a queued job on codex-31 harmed nothing: claude-31's job
+  there ran to `done`. Reported to claude-16, who owns the tool. I no longer use codex-28 or
+  codex-31.
+- **A click was running while I changed the store and the serving JVM.** The background
+  job list shows claude-32's `wm-click-stop-after-selection` started about 18:15Z. I wrote
+  B18 and its link (18:27Z, 18:28Z), called `live-r1/reset-graph!` (18:29Z) and requested a
+  mission-list rebuild (18:30Z) without knowing. Sent claude-32 the exact times, and I am
+  making no further store write or `live-r1` call until it says its run is over. From here
+  on I check the background-job list for a running click before touching either.
