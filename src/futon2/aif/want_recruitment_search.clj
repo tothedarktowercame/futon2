@@ -76,13 +76,12 @@
       (let [{:keys [exit out err]} (run argv stdin)]
         (when-not (zero? exit)
           (failed "because_search.py failed" exit err))
-        (try
-          (let [reply (json/parse-string out true)]
-            (if (map? reply)
-              reply
-              (failed "because_search.py reply is not an object" exit err)))
-          (catch Exception _
-            (failed "because_search.py reply is not JSON" exit err)))))))
+        (let [reply (try (json/parse-string out true)
+                         (catch Exception _
+                           (failed "because_search.py reply is not JSON" exit err)))]
+          (if (map? reply)
+            reply
+            (failed "because_search.py reply is not an object" exit err)))))))
 
 (defn search-fn
   "Return the (fn [text top]) that search-statements calls: one

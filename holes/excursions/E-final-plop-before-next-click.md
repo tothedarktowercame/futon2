@@ -805,3 +805,25 @@ This replaces the PC-R1, PC-R2, PC-R3 rows of the packet table. PC-R4's
 four run-time checks: the run-id and order checks move into PC-R1′; the
 other two (executed cascade = reading's cascade; score = port of the Lean
 score) I will confirm with claude-32 when PC-R1′ is written.
+
+### PC-C1h returned and merged (21:29Z, 2026-12-04)
+
+zai-3, branch commit `8ac657114`; on main as `24e9e2cf8`, plus a small fix
+of mine in the commit that carries this record.
+
+- `want-recruitment-search/search-all-fn`: one `because_search.py`
+  process for all the texts of a recruitment (duplicates sent once);
+  returns text -> results; a reply with a different number of results than
+  queries throws `:search-failed`; empty texts make no call.
+- `read-recruitment!` takes an optional `:search-all-fn`, used in
+  preference to `:search-fn`.
+
+Review: read the diff. The per-text path was restructured, not left
+byte-identical: texts are now collected over all rows first and each
+distinct text is searched once (before, a text shared by two rows was
+searched twice). Results are the same for a deterministic search. Test (d)
+compares the record and the candidates of the batched path with the
+per-text path on the same replies and pins one call. My fix: a reply that
+parsed but was not an object reported "not JSON" because the throw was
+inside the try; message corrected, same `:search-failed`. Both
+namespaces: 20 tests / 80 assertions pass on main.
