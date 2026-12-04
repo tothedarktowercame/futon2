@@ -553,7 +553,11 @@
           ;; work is linked to identified benefits"): a cascade whose pick --
           ;; or any pick of its chain -- item-r1 reports :unlinked is scored
           ;; and retained but never chosen (exactly as a :forbidden pick).
-          r1-map (:r1 canonical)
+          r1-map-full (:r1 canonical)
+          ;; The field receipt remains small. Notes are attached below only
+          ;; for the chosen target; they are inert evidence, never score input.
+          r1-map (into {} (map (fn [[pick r]] [pick (dissoc r :benefit-notes)]))
+                       r1-map-full)
           unlinked? (fn [pick]
                       (and pick (not= :no-pick pick)
                            (= :unlinked (:status (get r1-map pick)))))
@@ -582,7 +586,7 @@
                     :cascade-pick-relations legacy-relations
                     ;; SelectionR1 (E4): what selection read for each pick, so
                     ;; it shows at [:after :selection-world] in the stepper.
-                    :r1 (:r1 canonical)
+                    :r1 r1-map
                     :unlinked-picks unlinked-picks}
                      field-facts (assoc :field-facts field-facts
                                         :giraffe/pass-sha256 (:giraffe/pass-sha256 observation)
@@ -671,9 +675,13 @@
             (refuse! :pick-not-below-abstention {:cascade (:id chosen) :G minimum
                                                :abstention-G (:G abstention)
                                                :selection-evidence evidence}))
-          (let [result (assoc evidence :outcome {:status :chosen} :chosen-class (:id chosen-class) :cascade-index index :cascade-id (:id chosen) :cascade-digest (:digest chosen)
+          (let [chosen-target (:target picked)
+                chosen-notes (get-in r1-map-full [chosen-target :benefit-notes])
+                result (cond-> (assoc evidence :outcome {:status :chosen} :chosen-class (:id chosen-class) :cascade-index index :cascade-id (:id chosen) :cascade-digest (:digest chosen)
                              :selection (when picked {:candidates (:field observation) :selected picked})
                              :prediction (:prediction chosen))
+                         (some? chosen-notes)
+                         (assoc-in [:r1 chosen-target :benefit-notes] chosen-notes))
                 result (attach-enactment-pin result chosen-class construction)]
             (assert (and (= (:cascade-scores result) (mapv :G (:cascades result)))
                          (= (:cascade-picks result) (mapv :pick (:cascades result)))
