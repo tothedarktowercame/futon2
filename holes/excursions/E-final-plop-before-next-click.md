@@ -552,3 +552,12 @@ statements spot-checked against the Lean by me; they match.
   papers; `R20Run`, `ExecutableCascadeRefinement` and `Requirements` rest on Joe's rulings.
 - `ThreeHalvesBlend`'s `Square` is the categorical four-map carrier, not the authored
   IF/HOWEVER/BECAUSE/THEN reading; relating the two is still PC-L2.
+
+### claude-32 on the PC-D7 result (2026-12-04, after 21:00Z)
+Agrees on (a). On (b) agrees the old check goes, and adds a run-time check for `Requirements.Q5`
+to PC-R4 rather than relying on PC-R1's order: the recruitment record carries the selection
+record's id and is stamped after it; bad case, a recruitment record stamped before selection
+completed. Accepted. PC-R2's acceptance test must also pin that a row with two recruited
+patterns runs both as the reading policy arranges them, not one chosen as an alternative.
+PC-R4 now holds four checks: executed cascade = the reading's cascade; score = port of the
+one Lean score; enacted decision carries this click's run id; recruitment after selection.
