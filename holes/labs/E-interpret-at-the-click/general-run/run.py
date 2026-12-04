@@ -23,7 +23,12 @@ def answers_prompt(reply, prompt_path):
     (M-peeragogy-rewrite, 5 of 12, was refused four times under the earlier half-way bar),
     and the statement check drops its non-verbatim statements later."""
     import re
-    quotes = [json.loads('"' + q + '"') for q in re.findall(r'"quote"\s*:\s*"((?:[^"\\]|\\.)*)"', reply)]
+    def unescape(q):
+        # a reply quoting LaTeX may carry a bare backslash (\R, \frac) that is not a JSON
+        # escape; that is the decoder's business to refuse, not a reason to crash here
+        try: return json.loads('"' + q + '"')
+        except ValueError: return q
+    quotes = [unescape(q) for q in re.findall(r'"quote"\s*:\s*"((?:[^"\\]|\\.)*)"', reply)]
     if not quotes: return True
     norm = lambda t: " ".join(t.split())
     prompt = open(prompt_path).read()
