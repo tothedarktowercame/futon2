@@ -2938,3 +2938,25 @@ later batch). Two packets, neither writing to the store:
   decision file drafted. The two repairs from the first sample are applied.
 The write is mine after both return: open missions first (98 become selectable), claude-32
 told beforehand.
+
+### B18 is in the cards and the store; M-landscape-positioning is linked (2026-12-04)
+
+ML-B2 (codex-27): card B18 added to `benefits-v1/seed.edn` (backup of the earlier file
+beside it; the diff is the insertion only) and to the concern pack (futon2 `a73413d13`,
+merged; the prompt pin moved; 13 tests, 49 assertions, run once by me after the merge).
+Card fields chosen by the seat on the model of B03 and B11–B13: evidence "pending mission",
+state PENDING, status "pending", class D.
+
+Store writes, mine, with Joe's word, in order, claude-32 told first:
+1. `b18-nodes.edn`: 6 records created (capability, population, `:of`, three attestations),
+   no failures. Read-only check: B18's belief is the starting one (availability 1/5, 1/5,
+   1/5, 2/5; reach a third each).
+2. `b18-link.edn`: 2 records created (`:builds` and its source attestation), no failures.
+   `item-r1 "M-landscape-positioning"` on the serving JVM: `:linked`, benefit B18, below
+   3/5, with its benefit note.
+
+Seen on the way: after the second write the serving JVM still answered `:unlinked` until I
+called `live-r1/reset-graph!`. The link reader caches the store graph and re-reads when the
+census counts change or after ten minutes; its docstring says to reset "after a load". So a
+load must end with that reset, or selection lags by up to ten minutes. Catalogue line for
+B18 added to `link-proposals/catalogue.md`. Mission list rebuilt.
