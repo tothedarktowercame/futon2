@@ -3118,7 +3118,9 @@ First facts, from my own reading of file names, dates and headers (not yet of bo
   `CascadeCoApplyG`, `GOverCascades`, `SelectionGOverCascades`, `SelectionGOverChains`,
   `HeadCascadeG`, `RepairCascadeG`) and computed in at least six Clojure namespaces; the two
   the old judge calls (`efe`, `cascade-shape-g`) name no Lean module.
-- The Lean directory holds 352 modules: 218 added in September, 111 in October.
+- The Lean directory holds 352 modules. (A by-month count I first wrote here was of add
+  events in the git history, which sum to 460, so it was not a count of these modules;
+  withdrawn. Packet A1 dates each module.)
 
 Three packets out, copies in `~/storage/cascade-live/wm-conformance/alignment-audit-2026-12-04/`:
 A1 the Lean side (duplicate statements, what `R20Step` rests on); A2 the Clojure side
