@@ -1688,3 +1688,23 @@ thing instead; the rule or the check is decided after that count.
 
 Run: work dir `/tmp/c27/concern`, records under
 `~/storage/cascade-live/concern-graphs/general-run-concern`, one reader per mission.
+
+### Rulings 2026-12-04 (second set)
+
+- **D2, character as focus: accepted** (Joe: "I like the character interpretation"). A
+  character changes which cards are in focus; the 55/35/5/5 weights are unchanged.
+- **Second proof: my choice.** Chosen: a92J06 (the integral of 1/(2 + cos theta) over a
+  period). a03J05 is the same argument as a97J06 with 1 in place of 4, so agreement there
+  would show only that the readers repeat themselves. a92J06 is in the same area but closes
+  on the unit circle after a substitution, with no limit and no arc estimate, so a
+  regularity that recurs has to recur across two different arguments. Target file
+  `~/storage/cascade-live/proof-example/P-a92J06.md`, nine obligations, two readers.
+- **Recording a pattern application: adapt the old PSR/PUR pair** (Joe). Reading of the old
+  forms (futon3 `CLAUDE.md`, `holes/labs/*/psr`, `*/pur`): a PSR names the pattern chosen,
+  the candidates considered, the rationale and a confidence; a PUR names the pattern, the
+  actions taken, the outcome and the prediction errors. Mapping, mine and not ruled: the
+  recruitment record is already the PSR, written by the machine (pattern, row, reason,
+  the other recruits as candidates). What a working agent has to add is the PUR, and
+  `:wm/pattern-application-v1` holds its first two fields (pattern and row, outcome). It
+  lacks the PUR's "prediction errors" field, which is the part that says what the pattern
+  got wrong and so is the part a learner can use.
