@@ -2152,3 +2152,16 @@ scorer (whose state is the 2026-12-01 summary: 14 of 48 rows conform).
   `PatternTheta.witnessedOutcomes`.
 - **Measured:** nothing is measured across the two. Rows 1 and 4 have hand-computed numbers
   pinned in Clojure tests. Four cheap measurements are listed in the report.
+
+### R1-M1 dispatched: four conformance checks (Joe: "Yes please", 2026-12-04)
+
+Found while preparing it: futon2 already has Clojure ports of the same Lean, with tests
+transcribed from named Lean witness theorems: `futon2.aif.want-free-energy` (chance, want
+term, product of wants, `score-cascade-co-n'` with ambiguity) and
+`futon2.aif.cascade-coapply-g` (pattern mean, expected novelty). Today's
+`want-cascade-acceptance` computes the chance, the want term and the novelty again by its
+own arithmetic. So the checks measure it against those ports (Lean theorem, then the pinned
+port, then the lab scorer), and three tests record the known departures (shared regularity,
+no ambiguity term, a re-read trial) so that removing a departure fails a test. A later step,
+not dispatched: have `want-cascade-acceptance` call the ports and drop its own arithmetic.
+Job `invoke-1796365388680-41057-704bd6a4` on codex-29, tests only.
