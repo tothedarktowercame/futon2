@@ -2885,3 +2885,28 @@ holds 429 open items: 211 missions, 169 excursions, 49 tickets. The store has
 `excursion→parent-mission` edges. Relayed to claude-32 verbatim, with these facts and with
 the passing `refused` answer seen in the mission-list rebuild, which on the click path would
 end a selection.
+
+### ML-B1 returned: how to add a benefit card without putting a click at risk (codex-27, read-only; 2026-12-04)
+
+Report `~/storage/cascade-live/mission-list/ML-B1-report.md`. Checked in `live_r1.clj`: a
+benefit with no records starts from `uniform-belief`.
+
+- **Correction to what I told Joe.** A benefit with no records is not refused. On a fixture
+  the new card gets the starting belief (availability none 1/5, promised 1/5, pending 1/5,
+  capability 2/5; reach a third each) and a mission linked to it comes back `:linked` with
+  "below" 3/5. The hazard is order: a mission's link published before the benefit is in the
+  store with its population edge gives a path whose benefit has no answer, and that is
+  refused.
+- **Minimum for the store:** the benefit as a capability node; a population and the
+  benefit's edge to it; then the mission's link; the likelihood table readable. No record
+  or invented evidence is needed.
+- **Places a card lives:** the seed file, the store, the catalogue, the concern pack (whose
+  sha is pinned by readings and by a prompt test, so adding a card re-pins it; old readings
+  keep the old sha), the Cascade Live page.
+- **Foundations proposed for Joe:** K10 (past attempts stay reusable), K8 (drift stays
+  visible), K11 (named gaps stay explicit); K9 weaker. No existing gap card fits; leave
+  missing empty unless Joe wants a new gap such as "a maintained landscape of outside tools".
+- **Order:** Joe rules on id, wording, state, foundations and gaps; the card goes into the
+  seed file; then the pack (with its tests re-pinned); then, with Joe's word, the store:
+  node and population edge first, check the starting belief appears, and only then the
+  mission's link; then the catalogue and the page. Two steps write to the shared store.
