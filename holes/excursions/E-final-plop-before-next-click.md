@@ -297,7 +297,7 @@ row as ruled 12-04) → the best cascade is executed → evidence.
 | PC-R1 | After selection the runner calls the reading step for the selected mission (seat handoff) and records its output | fixture click with a stubbed reader reaches the scoring phase with the reading attached | PC-D1, PC-C1 |
 | PC-R2 | The cascade executed is chosen by the execution score over the reading's policies | two reading policies, one serving every row and one not → the first is chosen; the choice names its Lean | PC-R1 |
 | PC-R3 | Remove the old judge path and the hash-pinned cascade files from the click path (with PC-R2, never before) | PC-D4's "would break" list is empty or repointed; click fixture passes | PC-D4, PC-R2 |
-| PC-R4 | Run-time checks: executed cascade = reading's cascade; score = port of the one Lean score | each check fails on its constructed bad case | PC-R2 |
+| PC-R4 | Run-time checks: executed cascade = reading's cascade; score = port of the one Lean score | each check fails on its constructed bad case | PC-R2; adds "enacted decision carries this click's run id" (R20Run.replayedRun_refused) |
 | PC-R5 | Fixture: nothing is dispatched before the stop-after-selection breakpoint | dispatch stub records zero calls at the stop | none; dispatched by claude-32 to zai-21 |
 
 ### Stage 4: one click, stopped after selection, then one through the reading step
@@ -530,3 +530,25 @@ Three things it shows, for PC-L1 and the next packets:
 - Not handled: a mission file with CRLF line ends (offsets would be short by one per line).
 Next cut: PC-C1d, run it on a real stored recruitment record and its mission file, pass the
 result through the Python validator the reading seam uses, and report what is refused.
+
+### PC-D7 returned (zai-17, 2026-12-04 21:0xZ): what the Lean says about the two old entry checks
+Report: `~/storage/cascade-live/wm-conformance/pre-click-packets/PC-D7.md`. Three quoted
+statements spot-checked against the Lean by me; they match.
+- (a) "a replayed or old decision must not enact". The Lean states it at the level of the run:
+  `R20Run.Carries` requires `runAdvances`, and `R20Run.replayedRun_refused` (R20Run.lean:726)
+  shows a click that replays the previous run id is refused. It does not state it through a
+  Prefix-F receipt. Decision: `canonical-f-consumed?` goes with the old branch; PC-R4 gets a
+  run-time check "the decision enacted carries this click's run id", with the replayed
+  decision as its bad case.
+- (b) "enact only after the owed interpretation is done". The Lean states two parts of it:
+  a void or unread citation cannot be an occurrence
+  (`ExecutableCascadeRefinement.void_citation_cannot_become_occurrence`, :252), and
+  interpretation must not come before selection (`Requirements.Q5`, Requirements.lean:428).
+  It does not state the interpretation-debt digest. Decision: `reading-interpretation-status`
+  goes with the old branch. The first part is already enforced by `validate-cascade` inside
+  `execute-selected-cascade!`, which the new path keeps; the second is met by PC-R1's order
+  (recruitment after selection). No new check.
+- Literature: of the modules involved only `R20Step` and `Proof2/TokenPreferenceAtMission` cite
+  papers; `R20Run`, `ExecutableCascadeRefinement` and `Requirements` rest on Joe's rulings.
+- `ThreeHalvesBlend`'s `Square` is the categorical four-map carrier, not the authored
+  IF/HOWEVER/BECAUSE/THEN reading; relating the two is still PC-L2.
