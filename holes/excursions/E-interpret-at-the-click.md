@@ -1793,3 +1793,27 @@ Tried on the 171 concern records with Thyra's focus set from the pack:
 Only 11 missions name a blocked benefit or a gap as their primary concern (B08 four times);
 147 name a capability. Read: the open missions are mostly about building capability, and few
 say whose missing benefit they shorten.
+
+### Second proof (a92J06) and what recurs (2026-12-04 02:4xZ)
+
+Run `bg-1796350556894-70`, two readers. Page `wip/proof-pattern-second.html`, generator
+`general-run/proof_compare.py`.
+
+| | recruitments by either | by both | distinct patterns | drafts |
+|---|---|---|---|---|
+| a97J06 | 17 | 8 | 15 | 9 |
+| a92J06 | 19 | 10 | 15 | 10 |
+
+- **By name, 3 of 15 library patterns recur:** `pointwise-logderiv-bridge-interval-to-contour`
+  (both readers, at the step that rewrites the integral, in both proofs),
+  `entire-and-singularity-api`, and `mission-coherence/planted-bugs-prove-the-model-has-teeth`
+  (both readers, at the independent check, in both proofs).
+- **By content, four drafted patterns recur under different names** (paired by hand, printed
+  in full on the page): the object exists before a method is applied (O1/O1); rewriting the
+  integral is a step with its own proof (O4/O2); which singularities are inside is settled by
+  an argument (O5/O6); the residue is computed separately from locating the pole (O7/O7).
+- **Deficiency (D21).** The readers of the second proof were not shown the first proof's
+  drafts: `PROPOSALS_DIR` is written to and never searched. A draft can be re-drafted under a
+  new name by every target that needs it, and its recurrence is then invisible to the count.
+  The same holds for the 215 drafts of the 171-mission run.
+- Limits: the pairing is one reader's; both obligation lists were written by the same hand.
