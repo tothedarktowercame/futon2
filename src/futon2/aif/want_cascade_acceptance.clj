@@ -8,13 +8,19 @@
   regularities stands, and every further regularity is one more chance. This
   namespace computes the chance of the outcome by the ruled reading and applies
   the same chance = sum over outcomes of q(o) c(o) (Lean
-  `WantFreeEnergy.chance`), with the same terminal class preference. It does
-  not go through the shared scorer and is not on the click path.
+  `WantFreeEnergy.chance`), with the same terminal class preference. The
+  chance, the want term and the novelty credit are computed by the existing
+  ports of the Lean (`futon2.aif.want-free-energy`, `cascade-coapply-g`), not
+  by arithmetic of this namespace's own. It keeps no ambiguity term (a recorded
+  departure: `want_cascade_acceptance_conformance_test`). It does not go
+  through the shared scorer and is not on the click path.
 
   A regularity recruited for several rows is one regularity: it stands or it
   does not, once, for the target, and its novelty is counted once."
   (:require [clojure.set :as set]
-            [futon2.aif.cascade-shape-g :as shape-g]))
+            [futon2.aif.cascade-coapply-g :as coapply-g]
+            [futon2.aif.cascade-shape-g :as shape-g]
+            [futon2.aif.want-free-energy :as wfe]))
 
 (defn- counts-of [test-history pattern]
   (let [h (get test-history pattern)]
@@ -37,6 +43,23 @@
 
 (def max-rows 20)
 
+(defn- want
+  "Chance and want term of acceptance chance Q, by the Lean ports
+  (`want-free-energy/chance`, `want-term`): the prediction has two outcomes,
+  accepted with chance Q and not accepted, and the want effect gives the first
+  the focused weight and the second the stop-the-line weight."
+  [q class-preference]
+  (let [prediction {:accepted q :not-accepted (- 1 q)}
+        effect {:accepted (:focused class-preference)
+                :not-accepted (:stop-the-line class-preference)}]
+    {:chance (wfe/chance prediction effect)
+     :want-term (wfe/want-term prediction effect)}))
+
+(defn- novelty-of
+  "One credit per regularity, by the Lean port (`cascade-coapply-g/beta-novelty`)."
+  [counts]
+  (reduce + (map (fn [[a b]] (coapply-g/beta-novelty [a b])) counts)))
+
 (defn score
   "CASCADE is {:id .. :nodes [{:row .. :pattern ..}]}; TEST-HISTORY is pattern ->
   {:stood n :refuted m}. Returns the terms, or {:refusal :too-many-rows} over
@@ -52,10 +75,8 @@
      (if (< max-rows (count row->patterns))
        {:cascade-id (:id cascade) :refusal :too-many-rows :rows (count row->patterns)}
        (let [q (acceptance-chance row->patterns theta)
-             chance (+ (* q (:focused class-preference))
-                       (* (- 1 q) (:stop-the-line class-preference)))
-             novelty (reduce + (map (fn [[a b]] (/ 1 (* 2 (+ a b)))) (vals counts)))
-             want-term (- (Math/log (double chance)))]
+             {:keys [chance want-term]} (want q class-preference)
+             novelty (novelty-of (vals counts))]
          {:cascade-id (:id cascade)
           :rows (count row->patterns)
           :regularities (count patterns)
@@ -110,9 +131,7 @@
      (if (:refusal full)
        full
        (let [q (if (= all-rows reached) (:acceptance-chance full) 0)
-             chance (+ (* q (:focused class-preference))
-                       (* (- 1 q) (:stop-the-line class-preference)))
-             want-term (- (Math/log (double chance)))]
+             {:keys [chance want-term]} (want q class-preference)]
          (assoc full
                 :horizon h
                 :tested (vec (take h order))
