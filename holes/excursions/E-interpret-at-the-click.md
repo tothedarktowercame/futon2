@@ -3076,3 +3076,15 @@ readers agreeing on the card: 89 open, 144 done. Loader files for those only:
 of 192 rows (49%); its card was contested in 9 (5%). The 9 contested rows are with a third
 reader, who is given the second reader's card and tries to show it wrong. Nothing loaded:
 the click was still running.
+
+### Third reading of the nine contested links (2026-12-04, 19:19Z)
+
+Each of the nine rows where the second reader named another card went to a third reader on
+a different seat, given the second reader's card and asked to show it wrong. All nine held
+(one with a better quote). One row had drawn the same seat as its second reader and was
+read again on another seat. Agreed set is now 242 of 243: 93 open, 149 done, loader check
+clean. Card changes by two later readers against the first: M-a-sorry-enterprise K5 to K6,
+M-action-vocabulary K10 to K1a, M-arguing-worlds K6 to K1a, M-explore-aiqa K12 to B18,
+M-learning-loop K10 to K2, M-strategic-mission-value K4 to K12, M-tickle-overnight K6 to
+K1b, M-tpg-coupling-evolution K12 to K10, M-typed-holes-MAP K7 to K2. Left out:
+`M-understand-fucodex` (unclear). Nothing loaded; the click was still running.
