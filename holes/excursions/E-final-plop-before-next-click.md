@@ -1010,3 +1010,29 @@ key. 20 tests / 98 assertions pass on master.
 
 **Not reloaded** in the serving JVM. It is additive, so nothing reads it
 until PC-C2b; reload goes with PC-C2b, after telling claude-32.
+
+### PC-R1′ dispatched by claude-32 (22:25Z, 2026-12-04)
+
+Packet text: `~/notes/claude-32/packets/PC-R1prime.md` (copy kept in
+`~/storage/cascade-live/wm-conformance/pre-click-packets/PC-R1prime.md`).
+Seat zai-2, job `invoke-1796423132051-45706-cfdb1de1`; claude-32 reviews.
+
+- Scoring: `want-reading-policies/policies`, first policy not refused, or
+  `:no-want-served`. The entry carries the score, the analysis digest and
+  `:score-law`.
+- Two patterns on one row: both occurrences in the entry's cascade nodes as
+  the policy arranges them; no joins other than same-row and "precedes".
+- Takes `:search-all-fn` when given.
+- Bad cases with their own tests: head-excerpt digest refused; proposed
+  pattern whose text changed after its sha was taken refused.
+
+PC-R4's four run-time checks are now placed:
+
+| Check | Where |
+|---|---|
+| Recruitment comes after selection (`Requirements.Q5`) | PC-R1′, typed refusal with bad-case test |
+| Enacted decision carries this click's run id (`R20Run.replayedRun_refused`) | PC-R1′, typed refusal with bad-case test |
+| Executed cascade = the entry's cascade | PC-R2′ (R1′ records the digests it will read) |
+| Score = port of the Lean score | PC-R2′ (R1′ records the score law) |
+
+So PC-R4 is no longer a packet of its own.
