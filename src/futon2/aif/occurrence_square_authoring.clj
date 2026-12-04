@@ -86,7 +86,7 @@
 
 (defn repair!
   [{:keys [answer-fn author target-reading-root occurrence-square-root
-           pattern-library-root]} judgement]
+           pattern-library-root pattern-resolver]} judgement]
   (when-let [{:keys [target excerpt-digest analysis-digest] :as need}
              (selected-need judgement)]
     (let [reading (readings/current-reading
@@ -102,8 +102,12 @@
          :author author :need need}
 
         :else
-        (let [resolver (registry/library-resolver
-                        (or pattern-library-root (registry/default-library-root)))
+        (let [;; PATTERN-RESOLVER (pattern -> text or nil) replaces the library
+              ;; resolver when given, e.g. one that also reads proposed patterns
+              ;; (PC-C1f); the default is the library under PATTERN-LIBRARY-ROOT.
+              resolver (or pattern-resolver
+                           (registry/library-resolver
+                            (or pattern-library-root (registry/default-library-root))))
               classified (mapv (fn [{:keys [pattern] :as occurrence}]
                                  (let [text (resolver pattern)
                                        parts (square/pattern-parts text)

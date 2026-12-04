@@ -397,3 +397,26 @@
                 {:flight {}} authoring-port missing-squares)))
     (is (true? (runner/selected-target-redecision-terminal?
                 {} authoring-port {:decision {:status :selected}})))))
+
+(deftest a-given-pattern-resolver-replaces-the-library-resolver
+  ;; PC-R1: the click passes a resolver that also reads proposed patterns.
+  ;; Bad case: a resolver that knows no pattern refuses the occurrence the
+  ;; library would have resolved, so the option is really used.
+  (let [reading-root (temp-root)
+        reading (reading! reading-root)
+        run (fn [resolver square-root]
+              (sut/repair!
+               (cond-> {:author "wm-author" :target-reading-root reading-root
+                        :occurrence-square-root square-root
+                        :answer-fn (fn [_] (assoc answer :analysis_digest
+                                                  (:analysis-digest reading)))}
+                 resolver (assoc :pattern-resolver resolver))
+               (judgement reading)))
+        asked (atom [])
+        library (squares/library-resolver)
+        via-given (run (fn [p] (swap! asked conj p) (library p)) (temp-root))
+        knows-none (run (constantly nil) (temp-root))]
+    (is (= :published (:status via-given)))
+    (is (some #{pattern} @asked) "the given resolver was consulted")
+    (is (= :error (:status knows-none)))
+    (is (= :occurrence-pattern-source-unavailable (:kind knows-none)))))
