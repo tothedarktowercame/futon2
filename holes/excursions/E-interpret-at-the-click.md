@@ -2115,3 +2115,16 @@ edges, the Morning Brief item lists them. Not ruled. `2d47f4db3` stays unmerged.
   caution: plan how the paper as a whole will look, "so that we don't end up reporting the
   details of a massive deep dive". So this excursion's detail is source material, not the
   paper's content.
+
+### R1 conformance check requested (Joe, 2026-12-04)
+
+"Now that we have made many changes to the way R1 works in practice we should check that
+the Clojure is aligned with the Lean, at least sufficiently ... the Lean nodes should be AIF
+compliant and the Clojure should measurably conform to that." Read-only packet R1-C1 sent to
+codex-29: ten rows (pattern mean, which outcomes count, novelty, chance and want term,
+acceptance over several rows, horizon, G, class from focus, the belief about items of work,
+use and closure), each with what the Lean states and its cited source, what the Clojure
+computes, a verdict, and how conformance is measured today. Earlier check, 2026-12-01:
+`~/storage/cascade-live/wm-conformance/SUMMARY.md` (48 rows: 14 conform, 19 differ, 13 no
+code, 2 cannot tell). Also on record from 2026-11-23: Joe's own R2 pattern, in
+`~/notes/claude-14/plop-patterns-draft.md`, now P1 of the twenty.
