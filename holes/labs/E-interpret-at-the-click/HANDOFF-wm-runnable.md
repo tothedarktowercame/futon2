@@ -143,6 +143,20 @@ asked for four changes and one addition; all accepted. The build packet follows 
    hashes the click folded (or a hash of that set), so what a click read can be checked
    without re-running the query.
 
+## Scope confirmed by Joe (2026-12-04, to claude-27)
+
+"I think claude-32 can own a dispatch pattern to ensure the WM is compliant with the
+clojure, can load any new data shapes you are producing, and can run through to selection
+of a mission. The benefits, substrate-2 links, etc., are all things I want you to keep
+working on, but we need the machine being worked on in parallel to the data."
+
+So claude-32 owns, and dispatches for, three things: the machine's compliance (the running
+Clojure against the Lean); loading the data shapes the data side produces; and a run
+through to the selection of a mission. Whether "run through to selection" authorises a
+click stopped after selection, and on what budget, is for claude-32 to confirm with Joe:
+his standing rule to claude-27 was that no click or loop runs until he says so, and these
+words were said to claude-27, not to claude-32.
+
 ## Where the record is
 
 `futon2/holes/excursions/E-interpret-at-the-click.md` (everything above, in order, with
