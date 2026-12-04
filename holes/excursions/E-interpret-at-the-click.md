@@ -2329,3 +2329,33 @@ states. That favours widely linked items; not examined further here.
   mathlib4 only after a clean build.
 - In flight from before: R1-N1 (benefit notes on the selection receipt), codex-29,
   `invoke-1796369386968-41332-9d84ad06`.
+
+### R1-N1 reviewed and merged: benefit notes on the selection receipt (2026-12-04)
+
+codex-29: futon3c `9858bcb31` (merged to master), futon2 `55dd35268` (merged to main).
+`live-r1/item-r1` returns `:benefit-notes` for a linked item: per benefit, its availability
+and reach marginals from the answers it already holds, and the card's missing gaps (or
+`:card :absent`). `outer-select/select` keeps the notes on the receipt for the chosen
+target only; field entries have them stripped.
+
+Checked: both diffs; `:below`, `:log-hash` and `:calibration` are computed as before; the
+notes pass through `selection-canonical-g` only in its receipt projection, and the starting
+belief is built from `:below` alone; the test `selection-receipt-carries-chosen-benefit-notes-inertly`
+runs the same selection with and without notes and requires equal `:selection`,
+`:cascade-scores` and `:outcome`; a reach note is pinned to
+`R1ThreeAxesWitness.witness_reach_unmoved` (a third each). Author's runs: futon3c
+`live-r1-test` 20 tests / 88 assertions, futon2 `selection-r1-test` 16 / 47; not rerun. No
+War Machine loop was running at merge.
+
+A real note, from a scratch JVM after the merge:
+
+    M-apm-capability-ratchet  :linked  below 5/7
+    {:benefit "B15", :avail {:none 1/7, :promised 3/7, :pending 1/7, :capability 2/7},
+     :reach {:none 1/3, :witness 1/3, :realised 1/3}, :missing ["G3" "G4"]}
+
+Read: this mission serves B15 (verifiable evidence for role changes), most likely still only
+promised; nothing is known of its reach; it is missing G3 (records that leave in a form
+others accept) and G4 (knowing the outside person).
+
+Not live: the serving futon3c JVM has not been reloaded. One cost noted: `item-r1` now reads
+the seed file once per linked item it answers.
