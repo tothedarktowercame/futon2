@@ -7,6 +7,26 @@ source. Where the source is Joe's words they are quoted with the date. Where it 
 Joe has not yet said. Register: `p4ng/PROMPT-plop-2026.md`. Everything described is staged:
 it runs off the click path (`holes/excursions/E-interpret-at-the-click.md`, "R1 wrap-up").
 
+## What R1 is for, in Joe's words (2026-12-04)
+
+"Basically, we want to understand causal trends, in particular, which ones apply; and to
+notice that there are causal trends in the way the system itself develops."
+
+On the several versions of R1: "probably 'both' or some other best-of refactoring would be
+the right way to make sense of the various versions of R1."
+
+How the draft below follows from that (*mine*):
+
+- "Which ones apply" is the record about patterns (paragraphs 2, 3, 6). A pattern states a
+  causal trend; the count says how often it has been found to apply.
+- "Causal trends in the way the system itself develops" is the record about the work
+  (paragraph 4): what is open, what closed, and what was used toward the closing.
+- "Both": the earlier `futon2.aif.belief` already holds a belief over the status of items
+  of work, updated by typed events. That is the mechanism for the second record. The count
+  over patterns is the mechanism for the first. A best-of refactoring would keep one belief
+  with two kinds of subject, a pattern and an item of work, each updated from recorded
+  events. This has not been designed; it is the reading the draft now assumes.
+
 ## Draft text
 
 **1.** The contract asks for a belief the machine keeps from one tick to the next, with
@@ -84,9 +104,7 @@ the same count as any other pattern, starting with no history.
   relate, or which one R1 names.
 - None of this is read by a click.
 
-## What I need from Joe to replace the *mine* paragraphs
+## Still needed from Joe
 
-1. In your words: what the machine believes *about a pattern* (paragraph 2).
-2. In your words: what it means for the machine to "believe what it knows about itself"
-   (paragraph 4), and whether the two records are one belief or two.
-3. Whether R1 in the paper names the new records, the earlier `futon2.aif.belief`, or both.
+1. Whether "one belief with two kinds of subject" is the refactoring meant by "best-of".
+2. Paragraphs 3 and 5 are still mostly my wording.
