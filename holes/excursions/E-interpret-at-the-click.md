@@ -1490,3 +1490,26 @@ names stood and the tests in which it was refuted, starting from a declared prio
 mean of the count is the chance the scorer uses; the size of the count sets how much a
 further test is worth. The count is carried in the test records and grows with each
 test." Items 2, 3 and 4 would then be the listed gaps.
+
+## Rulings, 2026-12-04 (Joe: "those are all greenlit from my side")
+
+- **Two readers as standard.** `all.sh` now defaults to `READINGS=2`. Bars to use:
+  "strong for both" for a strong recruit, "thin for both" before a draft is written.
+- **D1.** A cascade is accepted when every row it serves is served, a row being served
+  by any one of its recruits. To build: acceptance per row in the want term; a repeated
+  regularity counted once; then state in Lean when a larger cascade is dilutive.
+- **D15.** `used-toward` is the promotion bar: recruited, an applied or adapted event,
+  and a closure observation. To build as three small packets: the application event,
+  the closure observation, the onboarding script.
+- **D2.** Class weights come from the concern record; party preferences (Thor, Thyra,
+  Merlin, Questor) are an adapter from concerns into the classes; Questor as a horizon.
+- **D20.** Done: `handoff-contract/response-json-object` takes a reply that is one
+  balanced JSON object from first character to last before applying the fence rule.
+  Test `whole-object-with-fence-marks-in-its-strings-decodes`. The running JVM has not
+  been reloaded with it; reload before any click.
+- **R1.** Joe: his earlier draft had R1 as a projection of Cascade Live (the machine
+  believes what it knows about itself: gaps, open missions, layers); this arc has the
+  machine believing through its patterns. The two have not been unified. Question set:
+  what is a pattern-theoretic description of Cascade Live (its tensions, and the policy
+  it assumes for resolving them); how the War Machine is a coarsening of that; and
+  whether "how to read a situation" can itself be a cascade.

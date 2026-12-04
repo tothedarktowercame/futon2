@@ -185,3 +185,18 @@
     (is (not (str/includes? target "handoff/response-map")))
     (is (not (str/includes? runner "handoff/response-map")))
     (is (not (re-find #"wi/parse-reply(?: schema)? \(:text answer\)" flight)))))
+
+(deftest whole-object-with-fence-marks-in-its-strings-decodes
+  ;; D20, 2026-12-03: M-pattern-inference-engine's statements reply was one
+  ;; valid object whose quotes of mission text held two fence marks, laid out
+  ;; over several lines; the fence rule read the span between the marks as the
+  ;; one fence and refused the reply.
+  (let [reply (str "{\"wants\":[\n"
+                   "{\"row\":1,\"quote\":\"### Chain\\n\\n```\\nGiven:\"},\n"
+                   "{\"row\":2,\"quote\":\"done\\n```\"}]}\n")]
+    (is (= [1 2] (mapv :row (:wants (sut/response-json-object reply)))))
+    ;; prose before the same object: the fence rule still decides, and refuses
+    (is (nil? (sut/response-json-object (str "Here it is:\n" reply))))
+    ;; one real fence around an object is unchanged
+    (is (= {:answer "yes"}
+           (sut/response-json-object "Done.\n```json\n{\"answer\":\"yes\"}\n```\n")))))

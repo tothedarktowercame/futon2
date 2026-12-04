@@ -81,11 +81,21 @@
   (cond
     (map? raw) raw
     (string? raw)
-    (let [fences (re-seq #"(?s)```[^\n]*\n(.*?)```" raw)]
-      (if (seq fences)
+    (let [trimmed (str/trim raw)
+          ;; A reply that is one balanced object from first character to last
+          ;; is taken before the fence rule: fence marks inside its strings
+          ;; are quoted text, not a fence (D20, 2026-12-03: a valid statements
+          ;; reply quoting mission text with two fence marks was refused).
+          whole-object (when (= [trimmed] (balanced-object-spans trimmed))
+                         (parse-map trimmed))
+          fences (re-seq #"(?s)```[^\n]*\n(.*?)```" raw)]
+      (cond
+        whole-object whole-object
+        (seq fences)
         (when (= 1 (count fences))
           (let [candidate (second (first fences))]
             (or (parse-map candidate) (parse-edn-map candidate))))
+        :else
         (let [whole (let [v (try (json/parse-string raw true)
                                  (catch Exception _ ::unparsed))]
                       ;; a whole string that parses to an array is refused
