@@ -507,3 +507,26 @@ recruitment reading is the source of the execution candidate's occurrences.
   after the interpretation it owes is done. They survive only if the Lean states them. PC-D7
   (zai-17, read-only) looks for both in the Lean with their references.
   PC-D7: `invoke-1796417789093-45325-2daa14c1`, park `park-e9c07397-f15d-4b3b-8dca-b58ca8a2a900`.
+
+### PC-C1b returned and merged (zai-2, 2026-12-04 20:5xZ): recruitment record as an analysis
+`src/futon2/aif/want_recruitment_analysis.clj` and its test are on main (seat commit `7c02b1a19`,
+two new files). `(analysis {:record :mission-text :pattern-sha256})` gives one fragment per
+served open row and one pattern ref per recruited pattern, offsets in Unicode codepoints, with
+refusals `:mission-text-changed`, `:row-not-in-text`, `:pattern-not-in-library`. Review: read
+the diff; checked against `want_recruitment_reading.clj:50` that a record's `:row` is the line
+number, which the function assumes. Tests judged adequate: the result is fed to
+`analysis-cascade/analysis->cascades` and yields `[pattern fragment-index]` nodes whose spans
+slice the text back to the row lines, including after a non-BMP character; each refusal is
+built as a bad case. Run once on main: 4 tests, 15 assertions, 0 failures.
+Three things it shows, for PC-L1 and the next packets:
+- The recruitment relations (explains-why-open, says-why-it-should-close,
+  bears-against-the-plan) are not in the analysis's role vocabulary
+  (`analysis_cascade.clj:24-25`), so fragment relations are empty and the relation stays on the
+  recruitment record.
+- `analysis->cascades` treats two patterns on one fragment as alternative readings (two
+  cascades), while `want-cascade/cascades` joins them into one cascade. The executed
+  arrangement must therefore come from the reading policy, with the analysis supplying only
+  occurrence identity and spans.
+- Not handled: a mission file with CRLF line ends (offsets would be short by one per line).
+Next cut: PC-C1d, run it on a real stored recruitment record and its mission file, pass the
+result through the Python validator the reading seam uses, and report what is refused.
