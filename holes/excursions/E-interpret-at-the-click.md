@@ -3096,3 +3096,31 @@ use' or something like that." Recorded in `joe-rulings.json` as a new benefit wi
 id B19; the title is his, the beneficiary, gain and statement are my draft. The card is not
 yet in the seed, the pack or the store: those follow the steps used for B18, after the hold
 on store writes lifts.
+
+### Alignment audit started, reading only (2026-12-04, 19:26Z)
+
+Joe asked why today's click did not use the blending approach: "either the Lean wasn't
+written down, or there were duplicated Lean adapters for different AIF features, or there
+simply wasn't an aligned Clojure codebase written, or, again, there was but there were
+multiple such. Without running anything I think we need some serious scrutiny of these
+alignment matters."
+
+First facts, from my own reading of file names, dates and headers (not yet of bodies):
+- Lean for the blend exists: `ThreeHalvesBlend` (2,954 lines), with `ThreeHalvesCascadeBridge`,
+  `ThreeHalvesRuntimeCertificate`, `ThreeHalvesRuntimeWitness`, all last changed 2026-10-11.
+- Clojure naming it exists: `three-halves-square` (2026-12-03), `three-halves-policy`
+  (2026-10-11). Beside them: `legacy-three-halves-registry`, `occurrence-square-registry`,
+  `occurrence-square-authoring`, `interpretation-construction`, `want-interpretation`
+  (October, November), none naming a Lean module; and this excursion's December
+  namespaces (`concern-reading`, `want-recruitment`, `want-recruitment-reading`), which name
+  no Lean and which the WM-O1 inventory found nothing calls.
+- Scoring of cascades is stated in at least seven Lean modules (`CascadeEFE`,
+  `CascadeCoApplyG`, `GOverCascades`, `SelectionGOverCascades`, `SelectionGOverChains`,
+  `HeadCascadeG`, `RepairCascadeG`) and computed in at least six Clojure namespaces; the two
+  the old judge calls (`efe`, `cascade-shape-g`) name no Lean module.
+- The Lean directory holds 352 modules: 218 added in September, 111 in October.
+
+Three packets out, copies in `~/storage/cascade-live/wm-conformance/alignment-audit-2026-12-04/`:
+A1 the Lean side (duplicate statements, what `R20Step` rests on); A2 the Clojure side
+(which namespace names which Lean, which member of each duplicate set the click calls);
+A3 the blending step end to end.
