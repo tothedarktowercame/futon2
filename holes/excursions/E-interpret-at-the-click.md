@@ -2224,3 +2224,38 @@ In flight, none changing any file:
 - R1-L1, codex-28, `invoke-1796368474367-41293-3544f7d0`: reading of Millidge, Tschantz &
   Buckley 2021 and Parr & Friston 2019, with quotations. Texts kept at
   `~/storage/cascade-live/literature/aif/`.
+
+### R1-A6a returned: where the Lean lets reach bear on the score (codex-27, read-only; 2026-12-04)
+
+Report `~/notes/claude-27/R1-A6a-report.md`. Spot-checked: `WantFreeEnergyBenefit` (`mixK`,
+`climb_raises_chance`, `delivery_lowers_wantTerm`) is typed over the five-rung
+`BenefitBelief.Rung`; `R1ThreeAxes` names no `Rung`. No repository changed.
+
+- Reach bears on a score only in the five-rung model: delivery mixes a "climbed" prediction
+  with the current belief, and a monotone want over rungs makes delivery lower the want
+  term. The click's belief is the fifteen-state three-axis one, and no Lean declaration
+  relates the two or states a want over the three axes.
+- Three inputs that route needs have no recorded source: θ (the reliability of the step
+  that moves a benefit up, which is not a pattern's count), pD (the chance this work
+  delivers), and the want effect over benefit states.
+- `item-r1` returns the availability projection and a digest; the reach marginal is in its
+  cached answer and could be returned without recomputation.
+
+What can be done now without new Lean: return the reach marginal on `item-r1` and keep it
+on the selection receipt, tested against `R1ThreeAxesWitness.witness_reach_unmoved`. It
+changes no choice. What cannot: feeding reach into selection. Note (mine):
+`WantFreeEnergy.WantEffect` and `wantTerm` are already stated for any outcome type, so the
+missing Lean is not new theory. It is (a) a want over the fifteen benefit states, which is
+a preference and so Joe's to state, as the three axes were; (b) what delivering work does to
+a benefit's state, a transition the modeller chooses and the machine learns; (c) how
+several benefits combine. The reading R1-L1 found nothing in the two papers on (a) to (c).
+
+### R1-L1 returned: the two papers read in full (codex-28; 2026-12-04)
+
+`~/storage/cascade-live/literature/aif/R1-L1-reading.md`; eight quotations verified against
+the local texts. GFE places preferences inside the model and says future beliefs are biased
+toward them; FEEF compares a veridical model with a biased one. Neither divides beliefs into
+kinds beyond states, policies and outcomes, neither includes parameters in its objective,
+neither bears on doable against worth doing. Footnote in the R1 role draft corrected (my
+claim about FEEF was too strong). Three places where the `WantFreeEnergy` header could say
+more are listed in the report; no Lean edited.
