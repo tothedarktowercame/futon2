@@ -454,3 +454,37 @@ modality). Not stated: a token per benefit in `SelectionToken`, and the summed `
 Consequence to put to Joe before PC-C2: each per-benefit risk is zero or more, so under this
 form a pick linked to more benefits has more terms in its risk. Today's `live-r1` multiplies
 the per-benefit capabilities instead, which this module does not state.
+
+### PC-C5 returned and merged (zai-3, 2026-12-04 20:5xZ): the two want-term ports agree
+Test `test/futon2/aif/want_term_ports_agree_test.clj` is on main (seat commit `326f68de2`, one new
+file). The scorer's inline want term is computed in `observation_model.clj:282-357`
+(`want-chance`, exact rationals, then `-log`), not in `cascade_observation_scoring.clj`. It is
+driven in the test through the public `rank-cascade-actions` with the options
+`cascade-coapply-g` passes. On a point mass and two mixtures both ports give the same value
+(`-log 11/20`, `-log 1/2`, `-log 7/40`). Recorded difference: when a predicted outcome has zero
+preference mass neither gives a number; the scorer refuses `:inadmissible-risk`, the direct port
+throws `:invalid-want-effect`. Review: read the test; the predictions are taken from the
+scorer's own certificate, so the comparison is on the same input. Run once on main: 4 tests,
+47 assertions, 0 failures. Seat's side note, not acted on: without `:require-finite-risk?` the
+scorer's risk sum throws a `ClassCastException` on `:infinite`; every current caller passes
+the flag.
+
+### PC-D6 returned (zai-1, 2026-12-04 20:52Z): the reading phases cannot be given pairs
+Report: `~/storage/cascade-live/wm-conformance/pre-click-packets/PC-D6.md`. An occurrence the
+click can execute is `[pattern fragment-index]` from a validated target-reading analysis; the
+span, roles, record id and digests come from that analysis, and the square from
+`:occurrence-square-authoring`, which enumerates exactly the analysis's pattern refs. In the
+existing `:selected-target-reading` the seat chooses the patterns. No entry point takes
+caller-chosen (span, pattern) pairs.
+
+Decision for PC-C1b. The recruitment record already says which patterns were read against which
+mission rows. So the machine builds the analysis from it: one fragment per served row (the row
+line, with offsets computed from the text), one pattern ref per recruited pattern (rationale =
+the entry's `:because`). The existing square-authoring phase then enumerates exactly the
+recruited pairs, and no second seat reading of the mission is needed. PC-C1b (zai-2, dispatched
+20:53Z, `invoke-1796417588839-45310-ebe8a9d5`, park `park-625b54b8-96be-41ca-af61-0b1514866840`)
+is that one pure function, with a stop-and-report clause if the analysis needs a field only a
+seat can supply. Still to cut after it returns: PC-C1d, publish the built analysis through the
+existing validator and registry (off the click path); then PC-R1 has the runner do recruitment
++ analysis in place of `:selected-target-reading`. PC-L1 must state this on the Lean side: the
+recruitment reading is the source of the execution candidate's occurrences.
