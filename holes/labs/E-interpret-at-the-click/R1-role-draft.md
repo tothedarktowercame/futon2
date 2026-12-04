@@ -151,36 +151,42 @@ Joe, 2026-12-04, accepting the design below as realistic: "you should note this 
 both of these things down nearby or under one heading so that they don't get too far
 separated."
 
-### Beginning state (accepted; to be built in small packets)
+### Beginning state (revised 2026-12-04 after Joe ruled out writing state into trace records)
 
-One record carried from tick to tick, holding two kinds of subject, each updated by its own
-rule from recorded events.
+Joe: "isn't the state a hypergraph? Wouldn't it be better to put a marker in the hypergraph
+'War Machine Was Here' so that we are not duplicating state but adding to it in a
+stigmergic and meaningful way?"; and: "the trail is definitely a good idea, and we could
+have links to identifiable points/traces from the Morning Brief at the end of each click."
 
-- **Items of work:** as now. A distribution over seven statuses per item, read from the
-  previous tick's trace, advanced by this tick's events. Its shape and its two callers
-  (`judge`, `forward_model/predict`) do not change.
-- **Patterns:** one more carried field, `pattern-id → {stood, refuted}`, read from the
-  previous tick and advanced by this tick's recorded tests. Each pattern starts at the
-  declared count [1 1]. One count per pattern across all missions.
-- **Live, not picked from files.** Joe, 2026-12-04: "'newest file' is indeed problematic
-  b/c we want all of this to be LIVE when the machine actually runs." So no reader of the
-  count chooses a file. At each click the machine takes the count it carried from the
-  previous tick and adds every recorded trial it has not yet consumed; a record counted
-  once is never counted again; a trial read again replaces its earlier reading. The lab
-  scripts that read one file, or all files, are not the count (D23).
-  The operator's focus: checked 2026-12-04 (read-only). Giraffe is kept current by a
-  service inside the futon3c JVM (`futon3c.giraffe.reread-service`, started by
-  `dev/futon3c/dev/bootstrap.clj`; status `:running` when asked). It re-reads and mints on
-  three occasions: a mission or excursion file changes (`watcher/file_ingest` calls
-  `notify-doc-changed!`), an operator turn settles (`listen-for-turns!`), and a periodic
-  backstop. Each mint writes a sealed directory under `~/storage/giraffe/`; those are the
-  "runs" (645 so far; 25 in the last three hours, at the times this excursion was edited).
-  So the newest directory is the current state as long as the service is running. The
-  systemd timer `giraffe-reread.timer` is a separate, uninstalled alternative. Not traced:
-  where the focus relation itself is set.
+From the R1-D2 discovery (codex-29; `~/notes/claude-27/R1-D2-report.md`; two claims checked
+against the live store by claude-27): the shared hypergraph is futon1b's store (HTTP
+:7073), with entities and hyperedges that can be read as of an instant. Patterns (1,826)
+and missions (394) are already entities there. Mission rows are not. The War Machine
+already writes one kind of mark, `clock/clocked-on`, joining it to the mission it is
+working on. Test records, uses and closures are files; nothing puts them in the graph.
+
+Design (*mine*, for Joe to accept or change):
+
+- **Items of work:** unchanged. The status belief stays where it is.
+- **A trial is an edge.** One test outcome is one edge joining a pattern and a mission row,
+  written once by the stage that made the test and never overwritten. A row becomes an
+  entity with the id the row-id rule already gives it. Uses and closures become edges of
+  their own kinds on the same two ends.
+- **The belief about patterns is a reading.** A click reads the trial edges as of one
+  instant and folds them with the existing rule (`futon2.aif.pattern-belief`: newest
+  reading of a trial stands). No count is stored anywhere.
+- **The click leaves a trail.** For each pattern and row it relied on or chose, one small
+  edge from the War Machine to that node, carrying the click's id and the instant it read
+  the graph at. Nothing is copied into the trace record except that instant.
+- **The Morning Brief links to the trail.** The Brief item that a click's run writes
+  (`futon2.aif.morning-brief/queue-item!`) lists the ids of that click's marks, so a
+  reader can go from the Brief to the nodes the machine read and chose.
+- **Live.** There is no file to pick: an edge written is there for the next read.
 - **What it does not yet do:** nothing lowers a count in practice (tests rarely refute);
-  uses and closures are recorded but not counted; the two kinds of subject do not inform
-  each other; the starting count has no source.
+  the two kinds of subject do not inform each other; the starting count has no source; a
+  later click does not yet respond to earlier marks.
+
+Not merged and not to be: `2d47f4db3` (state written into each trace record).
 
 ### Steady state (expected; *mine* except where quoted, and needing Joe's words)
 

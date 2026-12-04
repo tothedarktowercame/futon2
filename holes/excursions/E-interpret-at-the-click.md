@@ -2090,3 +2090,14 @@ To add to the design when R1-D2 returns (the packet does not ask it): what the M
 Brief is in code today (`war_machine.clj` `apply-morning-brief-events`, trace
 `:morning-brief-events`), where it is written, and what form a link from it to a mark in
 the store would take.
+
+### R1-D2 discovery returned: the hypergraph as home of the pattern belief (2026-12-04)
+
+Report `~/notes/claude-27/R1-D2-report.md` (codex-29, read-only, no repo or store changed).
+Checked against the live store: the pattern entity `agency/bounded-lifecycle` exists; a
+`clock/clocked-on` edge reads back; a read with `system-as-of` is accepted. Findings:
+patterns and missions are entities in futon1b; mission rows are not; the War Machine
+already writes `clock/clocked-on`; tests, uses and closures are files with no ingest;
+reads as of an instant exist. Design written into the R1 draft under "Beginning state
+(revised)": a trial is an edge, the belief is a reading, the click leaves a trail of small
+edges, the Morning Brief item lists them. Not ruled. `2d47f4db3` stays unmerged.
