@@ -3201,3 +3201,28 @@ before, 357 after. Open missions linked: 207 of 210. Not linked: 17 companion do
 (Joe's new benefit, card not yet made), `M-apm-demonstration` (ruled B07, not yet loaded),
 `M-joe-reflection` and `M-latex-wysiwyg` (accepted earlier, not loaded). The list's
 "tied to code" column now shows commits for 271 rows.
+
+### 2026-12-04 19:46Z — alignment audit: Lean side returned; per-feature table written (claude-27)
+
+A1 (zai-17, read-only) returned. Stored with A2 and A3 under
+`~/storage/cascade-live/wm-conformance/alignment-audit-2026-12-04/`; the table for Joe is
+`SUMMARY-per-feature.md` there. No source file changed in mathlib4, futon2 or futon3c.
+
+Findings, against Joe's four possibilities for why the click did not use the December
+blending approach:
+
+- Lean not written: the December reading step (concern reading, want recruitment,
+  used-toward, row closure) appears in no Lean module; and no Lean joins the blend family
+  (`ThreeHalvesBlend` and five around it) to `R20Run`/`R20Step`/`SelectionGOverCascades`.
+  `ThreeHalvesCascadeBridge` joins the blend only to the September score `CascadeEFE`.
+- Lean duplicated: the cascade score has two statements each called canonical
+  (`CascadeEFE.scoreCascade`, Sept 15; `CascadeCoApplyGNovelty.scoreCascadeCoN`, Oct 22),
+  proved equal on chains and different on joins. The run certificate rests on the first;
+  selection uses the second. About thirteen other G-shaped modules relate to neither by
+  theorem.
+- Clojure: the December files name no Lean module; nor do the judge's scorer
+  (`cascade_shape_g.clj`, `wm/cascade_decision.clj`) or the declared-cascade loader.
+- Several Clojure versions: yes; the click ran the new selection and then the
+  September/October judge.
+
+Spot-checks I made against the source are listed in the summary file. Nothing was run or built.
