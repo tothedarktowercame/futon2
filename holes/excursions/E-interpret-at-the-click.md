@@ -1513,3 +1513,29 @@ test." Items 2, 3 and 4 would then be the listed gaps.
   what is a pattern-theoretic description of Cascade Live (its tensions, and the policy
   it assumes for resolving them); how the War Machine is a coarsening of that; and
   whether "how to read a situation" can itself be a cascade.
+
+## D1 trial: acceptance per row over the 171-mission cascades (2026-12-04)
+
+`futon2.aif.want-cascade-acceptance` (5 tests, 15 assertions) computes the want term by
+the ruled reading: every row served, a row served by any one of its regularities, a
+regularity recruited for several rows counted once. It applies Lean's chance = sum of
+q(o) c(o) with the same class preference, outside the shared scorer (whose class channel
+accepts on any one acceptance token) and off the click path. Trial script
+`general-run/acceptance_trial.clj`; output `/tmp/c27/general/reask2/acceptance-trial.edn`.
+
+- All 864 cascades scored, including the nine the shared scorer could not (the sum is
+  over sets of rows, not sets of units). The 76-recruit cascade is 58 distinct
+  regularities over 17 rows; 101 cascades have a regularity shared between rows.
+- 50 distinct values of G, against 14 before. Within one size the values now differ:
+  two regularities give 0.356 when they serve one row and 0.704 when they serve two.
+- The largest cascade still scores best by a wide margin: G = -13.0 for the 58, -6.1
+  for one of 30, against 0.95 for a single regularity. Acceptance per row makes extra
+  rows cost something, but every untested regularity still adds 1/4 of novelty without
+  limit, and that sum outweighs the want term at every size seen. So the ruled reading
+  alone does not make a large cascade dilutive.
+- What would: a horizon. If a step is one test and the comparison looks H steps ahead,
+  at most H regularities can be tested, so novelty is at most H/4, and a cascade serving
+  more than H rows cannot be accepted within the horizon at all (its chance falls to
+  the stop-the-line 0.05). That statement is provable in the form Joe asked for ("a
+  cascade that is too big should be provably dilutive"), and H is the quantity D2's
+  note calls Questor's. Not built: it adds "one test per step", which nobody has ruled.
