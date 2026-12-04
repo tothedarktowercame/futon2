@@ -286,8 +286,8 @@ row as ruled 12-04) → the best cascade is executed → evidence.
 | PC-C1b | The winning policy as an action map that `cascade-want-projection/attach` accepts (`:precedence {:co-apply {:patterns …}}`; `want-cascade-scoring/candidate` already emits that shape) | the fixture's first policy goes through `attach` and gets its `:want` vectors | PC-C1a |
 | PC-C1c | Seat dispatcher for `want-cascade-testing/test-prompt`, feeding `test-history` (may follow the click) | stubbed seat reply → history counts | none |
 | PC-C2 | `live-r1`: one belief per linked benefit, no product | an item with five links and an item with one link, same per-benefit belief, read the same per-benefit value | PC-L3 |
-| PC-C3 | One retry when the benefit read is `refused` on a passing store-read failure | injected first-call failure → answer; injected two failures → refusal names the item | none |
-| PC-C4 | Admission checks: no closed item in the field; every open excursion admitted; an excursion with a parent edge reports its parent | a field fixture with one closed item is refused by name | none |
+| PC-C3 | One retry when the benefit read is `refused` on a passing store-read failure | injected first-call failure → answer; injected two failures → refusal names the item | none; claude-32 dispatches |
+| PC-C4 | Admission checks: no closed item in the field; every open excursion admitted; an excursion with a parent edge reports its parent | a field fixture with one closed item is refused by name | none; claude-32 dispatches; holds the "no closed item admitted" check |
 | PC-C5 | The two want-term ports (`want-free-energy/want-term` and the inline one in `cascade-observation-scoring`) agree | one test over shared fixtures; a difference is recorded with its case | none |
 
 ### Stage 3: Clojure, on the click path (claude-32 owns and reviews; one packet at a time)
@@ -297,8 +297,8 @@ row as ruled 12-04) → the best cascade is executed → evidence.
 | PC-R1 | After selection the runner calls the reading step for the selected mission (seat handoff) and records its output | fixture click with a stubbed reader reaches the scoring phase with the reading attached | PC-D1, PC-C1 |
 | PC-R2 | The cascade executed is chosen by the execution score over the reading's policies | two reading policies, one serving every row and one not → the first is chosen; the choice names its Lean | PC-R1 |
 | PC-R3 | Remove the old judge path and the hash-pinned cascade files from the click path (with PC-R2, never before) | PC-D4's "would break" list is empty or repointed; click fixture passes | PC-D4, PC-R2 |
-| PC-R4 | Run-time checks: executed cascade = reading's cascade; score = port of the one Lean score; no closed item admitted | each check fails on its constructed bad case | PC-R2 |
-| PC-R5 | Fixture: nothing is dispatched before the stop-after-selection breakpoint | dispatch stub records zero calls at the stop | none |
+| PC-R4 | Run-time checks: executed cascade = reading's cascade; score = port of the one Lean score | each check fails on its constructed bad case | PC-R2 |
+| PC-R5 | Fixture: nothing is dispatched before the stop-after-selection breakpoint | dispatch stub records zero calls at the stop | none; dispatched by claude-32 to zai-21 |
 
 ### Stage 4: one click, stopped after selection, then one through the reading step
 Joe's go, taken by claude-32. Before it: `reset-graph!`, timings measured.
