@@ -228,6 +228,62 @@ Read against the beginning state, that would mean:
 Items 1 and 2 finish the beginning state. Items 3 and 4 are the steady state and are not
 planned.
 
+## R1 in four clauses: notes to compare (2026-12-04)
+
+Joe: "if we compare notes on the IF / HOWEVER / etc. behind R1, I could see it in the WM
+terms and translate it into the general language like R2 is written in, while maintaining
+some connection to the way the WM does things."
+
+**In War Machine terms** (*mine*; each clause names what it refers to in the machine):
+
+- IF the machine chooses work at each click, and the two things the choice depends on are
+  out of its sight between clicks: the state of each item of work, and whether a pattern it
+  might apply will hold here.
+- HOWEVER what it learns about either arrives as separate records, written by different
+  parties at different times and of different reliability (a test of a pattern on a row, a
+  reported use, a commit that closes a row, a reader's judgement), and a click that began
+  from nothing would decide everything again from scratch.
+- THEN keep two things from click to click. For each item of work, a spread over its
+  possible states, moved by each record as it arrives. For each pattern, a count of the
+  trials in which it held and did not. Read both from the records where they were written,
+  and leave a mark on what was read.
+- BECAUSE the next choice is scored from them: the count gives the chance that a recruited
+  pattern will stand and how much there is still to learn by trying it; and a belief that
+  is a reading of records can be corrected when a record is replaced.
+
+**What each clause is in the machine today.**
+
+| clause | in the machine | state |
+|---|---|---|
+| IF: state of each item | `futon2.aif.belief`, seven statuses per item | runs at every click |
+| IF: whether a pattern holds | `futon2.aif.pattern-belief`, one outcome per trial | built, not on a click |
+| HOWEVER: separate records | test records, `:wm/pattern-application-v1`, `:wm/row-closure-observation-v1` | written by lab stages and commands |
+| THEN: carried spread | `:mu-post` on the trace, `reconcile-belief-carry` | runs |
+| THEN: count read from records, a mark left | trial edges and a trail in the hypergraph | designed, accepted, not built |
+| BECAUSE: scored from them | `want-cascade-acceptance` (chance, novelty), measured against the Lean | lab code |
+
+**Earlier versions, for comparison.**
+
+- The paper's long form (`futon3/library/aif/belief-state-operational-hypotheses`): IF you
+  want decisions to depend on tractable hypotheses and not on raw conversation history;
+  HOWEVER a belief that is just the conversation cannot be updated, compared or falsified;
+  THEN keep a map of operational hypotheses updated at each step; BECAUSE a compact belief
+  makes predict, observe, update implementable and testable.
+- claude-14's general draft of 2026-11-25, for Joe to rework
+  (`~/notes/claude-14/plop-patterns-draft.md`): IF one acts in a world that keeps changing
+  while one is not looking; HOWEVER what one learns of it arrives in scattered, dated
+  pieces of uneven reliability; THEN keep a standing belief about how things stand, held
+  with its uncertainty, and revise it from each new piece; BECAUSE a belief carried forward
+  lets each piece count once, lets one act before everything is known, and can be
+  corrected when a ground is withdrawn.
+
+**What has changed since those two.** Both are about *how things stand*. Since then Joe
+has said the belief is also about *what tends to happen*: "we want to understand causal
+trends, in particular, which ones apply; and to notice that there are causal trends in the
+way the system itself develops." A general version in the manner of his R2 would need to
+hold both: a standing view of how things are, and a standing view of which regularities
+can be relied on, each revised by what is observed.
+
 ## Still needed from Joe
 
 1. Paragraphs 3 and 5 are still mostly my wording.
