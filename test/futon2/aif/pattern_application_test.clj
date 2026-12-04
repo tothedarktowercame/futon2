@@ -4,7 +4,7 @@
             [clojure.test :refer [deftest is]]
             [futon2.aif.pattern-application :as sut]
             [futon2.aif.row-id :as row-id]
-            [pattern-use :as pattern-use])
+            [futon2.aif.pattern-use :as pattern-use])
   (:import [java.nio.file Files]
            [java.nio.file.attribute FileAttribute]))
 

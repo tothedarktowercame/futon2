@@ -1708,3 +1708,25 @@ Run: work dir `/tmp/c27/concern`, records under
   `:wm/pattern-application-v1` holds its first two fields (pattern and row, outcome). It
   lacks the PUR's "prediction errors" field, which is the part that says what the pattern
   got wrong and so is the part a learner can use.
+
+### PUR-1 reviewed and merged: a command to record a pattern use (2026-12-04 02:3xZ)
+
+codex-29 `225de7c8a`, merged to main. `clojure -M scripts/pattern_use.clj --manifest PATH
+--row TEXT --pattern ID --outcome applied|adapted|rejected|obvious --witness TEXT --by ID
+[--prediction-error TEXT]... [--dir DIR]`; default dir
+`~/storage/cascade-live/pattern-applications`. The event gains an optional
+`:prediction-errors` vector (the old PUR's field); events without it keep their identity,
+pinned by a filename captured before the edit.
+
+Checked: the diff; the identity pin; by hand against the a97J06 manifest, a pattern not
+recruited for row O2 is refused and the reply lists `math-informal/exploit-symmetry`, and
+an unknown row is refused with an empty list; nothing was written in either case.
+
+Review fix (mine): as delivered, `scripts/pattern_use.clj` was a namespace on the classpath
+that ran the command and called `System/exit` when loaded, unless the test alias's system
+property was set. A `require` of it in a serving JVM would have stopped that JVM. The logic
+is now `futon2.aif.pattern-use` (loading it runs nothing) and the script is a six-line
+caller. 6 tests, 25 assertions.
+
+Still to do before machine drafts can be promoted: tell working agents the command exists
+(the onboarding packet, held), and re-run recruitment where the manifest predates row ids.
