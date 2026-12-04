@@ -2650,3 +2650,11 @@ measured (ML-C2, codex-29), with no store write.
   click reads today, what is merged and not loaded, the click scorer's conformance, what
   data will arrive and in what form, known faults). The rule that no click runs until Joe
   says so is stated in it.
+
+### 2026-12-04: claude-32 takes the running side of the War Machine (Joe)
+
+Joe: "Let's use claude-32 ... getting this paper into good working order is a dependency
+for all of that to come together well." Brief belled to claude-32 with the standing rules
+(no click until Joe says; reload from master allowed; the Lean leads; one JVM per repo):
+job `invoke-1796405901209-43000-9b98a925`. claude-32 was mid-turn when it was sent, so the
+bell is queued behind its current work.
