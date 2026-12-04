@@ -3235,3 +3235,28 @@ false, no click in the background-job list, notice sent to claude-32. Loader: 2 
 planned, 2 created, no failures; `reset-graph!`; `item-r1` returns `:linked` with B07.
 `link-decisions.json` has the entry (batch `2026-12-04-joe-ruling`, 480 links; backup
 beside it). Mission list rebuilt 19:48Z: 358 linked, 19 proposed, 2 accepted and not loaded.
+
+### 2026-12-04 19:53Z — excursion parent parser fixed; eleven open excursions now have a parent edge (claude-27)
+
+futon3c `76370d9f6`, `3a65d443f`: `parse-excursion-md` reads the parent mission under
+"Parent", "Part of" and "Parent / relates" as well as "Parent mission"; accepts a mission
+kept directly under `<repo>/holes/`; takes the first mission named on the line; reads a
+repo given in parentheses after the id. One new test with seven cases. The second commit
+came from resolving the 12 affected files and checking that each mission file exists: the
+first version read `M-giraffe (closing check). Gauntlet: M-peripheral-gauntlet.md` as the
+gauntlet, and put `M-G-over-cascades (futon2)` in futon3c.
+
+Reloaded on the serving JVM after a notice to claude-32, then `ingest-excursion-doc!` on
+eleven files: eleven edges emitted, none failed. Open excursions with a parent edge: 2
+before, 11 now, of 169; all eleven parents are linked to a benefit. The twelfth
+(`E-possible-world-regulator`) names an excursion as its parent, which is a different
+relation and is not read.
+
+A mistake of mine in the write: I built the repo label as `<repo>-d`, but the watcher's
+label for futon6 is `futon6-py-d` (`watcher/roots.clj`). So
+`E-discover-terms-as-dictionary-construction` got a second vertex, entity and edge under
+`futon6-d` beside its existing correct ones. The other ten labels match the watcher's.
+The stray records are still in futon1b.
+
+Not from this change: `futon3c.peripheral.mission-control-test` has 11 failing tests
+(tension export, devmap state, turn-count limit) in code I did not touch.
