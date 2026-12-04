@@ -1588,3 +1588,29 @@ What working it by hand showed:
   fixes the order.
 - At H = 2 the mission's one-row cascades (0.356) score better than its two-row
   cascades (0.704): a first case of a larger cascade losing to a smaller one.
+
+## D1: horizon with "more rows first" (2026-12-04)
+
+Joe: "'regularities that serve more rows first' that seems like a good bet."
+`want-cascade-acceptance/test-order` and `score-at-horizon` (8 tests, 25 assertions in the
+namespace): one step is one test; at each step the regularity serving the most of the
+least-tested rows is taken; a row with no tested regularity cannot be served. Over the
+864 cascades of the 171-mission run, nothing tested yet:
+
+| H | distinct G | cascades that cannot be accepted within H | rows among the best 20 | rank of the 17-row cascade |
+|---|---|---|---|---|
+| 1 | 2 | 26 | 18 of one row, 2 of two | 857 |
+| 2 | 5 | 11 | all one row | 861 |
+| 3 | 11 | 5 | all one row | 862 |
+| 5 | 29 | 1 | all one row | 864 |
+| 8 | 47 | 1 | 3 one, 8 two, 8 three, 1 four | 864 |
+| 13 | 50 | 0 | one to ten rows | 208 |
+
+- A cascade serving more rows than the horizon can reach is last, as intended; the
+  17-row cascade is last until H is large enough to reach every row.
+- At short horizons the best 20 are all one-row cascades that hold at least H
+  regularities: among cascades that can fill the horizon, fewer rows means a higher
+  chance, and every filled step is worth 1/4. So the horizon removes "biggest wins"
+  and puts "one row with many recruits wins" in its place, while nothing is tested.
+- With H = 1 only two values of G occur. A short horizon cannot separate candidates
+  until test histories differ.

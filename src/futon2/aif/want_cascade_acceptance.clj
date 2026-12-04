@@ -65,3 +65,60 @@
           :want-term want-term
           :novelty novelty
           :G (- want-term (double novelty))})))))
+
+(defn test-order
+  "The order in which a cascade's regularities are tested (Joe, 2026-12-04:
+  \"regularities that serve more rows first\"). At each step take the
+  regularity that serves the most of the rows that so far have the fewest
+  tested regularities; ties go to the one serving more rows overall, then to
+  the one recruited first. So a regularity shared by every row comes first,
+  and after it each row gets one more before any row gets two."
+  [cascade]
+  (let [nodes (:nodes cascade)
+        patterns (vec (distinct (map :pattern nodes)))
+        first-seen (zipmap patterns (range))
+        rows-of (reduce (fn [m {:keys [row pattern]}] (update m pattern (fnil conj #{}) row))
+                        {} nodes)
+        rows (set (map :row nodes))]
+    (loop [order [] depth (zipmap rows (repeat 0)) remaining (set patterns)]
+      (if (empty? remaining)
+        order
+        (let [least (apply min (vals depth))
+              least-rows (set (keep (fn [[r d]] (when (= d least) r)) depth))
+              pick (first (sort-by (fn [p] [(- (count (filter least-rows (rows-of p))))
+                                            (- (count (rows-of p)))
+                                            (first-seen p)])
+                                   remaining))]
+          (recur (conj order pick)
+                 (reduce #(update %1 %2 inc) depth (rows-of pick))
+                 (disj remaining pick)))))))
+
+(defn score-at-horizon
+  "The terms when only the first H regularities of `test-order` can be tested:
+  one step is one test. A row none of whose regularities is among those tested
+  cannot be served, so a cascade whose rows cannot all be reached in H tests
+  has acceptance chance 0; novelty is counted for the tested regularities only
+  and is at most H times the largest single credit."
+  ([cascade test-history h] (score-at-horizon cascade test-history h shape-g/terminal-class-preference))
+  ([cascade test-history h class-preference]
+   (let [order (test-order cascade)
+         tested (set (take h order))
+         kept (filterv #(tested (:pattern %)) (:nodes cascade))
+         all-rows (set (map :row (:nodes cascade)))
+         reached (set (map :row kept))
+         full (score (assoc cascade :nodes kept) test-history class-preference)]
+     (if (:refusal full)
+       full
+       (let [q (if (= all-rows reached) (:acceptance-chance full) 0)
+             chance (+ (* q (:focused class-preference))
+                       (* (- 1 q) (:stop-the-line class-preference)))
+             want-term (- (Math/log (double chance)))]
+         (assoc full
+                :horizon h
+                :tested (vec (take h order))
+                :rows (count all-rows)
+                :rows-reached (count reached)
+                :acceptance-chance q
+                :chance chance
+                :want-term want-term
+                :G (- want-term (double (:novelty full)))))))))

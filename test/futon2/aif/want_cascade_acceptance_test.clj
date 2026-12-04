@@ -40,3 +40,31 @@
 (deftest too-many-rows-is-refused-not-guessed
   (is (= :too-many-rows
          (:refusal (sut/score (apply cascade (map #(vector % (str "p" %)) (range 21))) {})))))
+
+(def ^:private warrant-limit-11+46
+  ;; the cascade worked through on wip/cascade-worked-example.html
+  (cascade [11 "pin"] [11 "standing"] [11 "verify"] [46 "standing"] [46 "idempotent"]))
+
+(deftest more-rows-first-then-one-more-per-row
+  (is (= ["standing" "pin" "idempotent" "verify"] (sut/test-order warrant-limit-11+46)))
+  ;; no shared regularity: one per row before a second for any row
+  (is (= ["a" "c" "b"] (sut/test-order (cascade [1 "a"] [1 "b"] [2 "c"])))))
+
+(deftest the-worked-example-at-each-horizon
+  (is (= [1/2 1/2 5/8 11/16]
+         (mapv #(:acceptance-chance (sut/score-at-horizon warrant-limit-11+46 {} %)) [1 2 3 4])))
+  (is (= [1/4 1/2 3/4 1]
+         (mapv #(:novelty (sut/score-at-horizon warrant-limit-11+46 {} %)) [1 2 3 4])))
+  ;; a longer horizon than the cascade changes nothing
+  (is (= (:G (sut/score warrant-limit-11+46 {}))
+         (:G (sut/score-at-horizon warrant-limit-11+46 {} 9)))))
+
+(deftest more-rows-than-the-horizon-cannot-be-accepted
+  (let [three (cascade [1 "a"] [2 "b"] [3 "c"])
+        at-2 (sut/score-at-horizon three {} 2)]
+    (is (= 0 (:acceptance-chance at-2)))
+    (is (= 2 (:rows-reached at-2)))
+    (is (= 1/20 (:chance at-2)))
+    ;; and it scores worse than a one-row cascade at the same horizon
+    (is (> (:G at-2) (:G (sut/score-at-horizon (cascade [1 "a"] [1 "b"]) {} 2))))
+    (is (= 1/8 (:acceptance-chance (sut/score-at-horizon three {} 3))))))

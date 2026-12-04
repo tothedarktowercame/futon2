@@ -21,4 +21,13 @@
             :shared-regularities (count (filter #(< (:regularities %) (:recruits %)) ok))})
   (println "by rows" (by :rows))
   (println "by regularities" (by :regularities))
+  ;; the same cascades at a horizon of H tests, tested in acc/test-order
+  (doseq [h [1 2 3 5 8 13]]
+    (let [at (sort-by :G (mapv #(acc/score-at-horizon % {} h) cascades))
+          top (take 20 at)]
+      (println "H" h {:distinct-G (count (distinct (map :G at)))
+                      :unreachable (count (filter #(< (:rows-reached %) (:rows %)) at))
+                      :best (select-keys (first at) [:cascade-id :rows :regularities :G])
+                      :top20-rows (frequencies (map :rows top))
+                      :largest-rank (inc (count (take-while #(not= 17 (:rows %)) at)))})))
   (spit (str (last dirs) "/acceptance-trial.edn") (pr-str scored)))
