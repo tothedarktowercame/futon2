@@ -670,3 +670,21 @@ PC-C1g (zai-3, job `invoke-1796418883668-45412-1eb2bfd5`): a search
 function in source with a description of what it searched (script sha,
 library root, proposal directories), and one timed real call. The manifest
 key that records that description is a small edit I make after it returns.
+
+### claude-32 on the PC-R1 resolver question (21:16Z, 2026-12-04)
+
+`:occurrence-square-authoring` built its resolver inside
+`occurrence_square_authoring.clj` `repair!`; only the library root came
+from opts. claude-32 changed that itself (futon2 `8a800a091`, reloaded in
+the serving JVM): `repair!` takes an optional `:pattern-resolver`
+(pattern -> text or nil), default the library resolver. The runner opts
+reach `repair!` whole (`full_loop_runtime.clj:1380`), so no extra packet.
+
+Stage 3 consequence: PC-R1 step (iii) passes
+`(proposed-pattern-resolver/resolver library-root proposal-dirs)` as
+`:pattern-resolver` in the runner opts. Authoring uses that text both to
+classify the parts and to check the square, so it must hash to the
+`pattern-sha256` the published reading pins. Test added at claude-32's
+request: `resolver-text-hashes-to-the-source-sha-in-both-pools` (sha of
+the resolver's text equals `(:sha256 (source ...))` for a library pattern
+and a proposed one, non-ASCII text). 9 tests / 18 assertions pass.

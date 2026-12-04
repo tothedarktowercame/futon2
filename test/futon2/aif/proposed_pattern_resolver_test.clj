@@ -134,3 +134,18 @@
                           (candidate "task/next-to-number" "flexiarg beside the number file"))
         resolve (resolver/resolver lib-dir [pdir])]
     (is (= "flexiarg beside the number file" (resolve "task/next-to-number")))))
+
+(deftest resolver-text-hashes-to-the-source-sha-in-both-pools
+  ;; The published reading pins (:sha256 (source ...)) and authoring reads
+  ;; (resolver id); the two must be the same text. Non-ASCII on purpose.
+  (let [pdir (temp-dir)
+        ldir (temp-dir)
+        _ (io/make-parents (io/file ldir "task/lib-one.flexiarg"))
+        _ (spit-file! ldir "task/lib-one.flexiarg" "library text — 象\n")
+        _ (proposal-file! pdir "turn-1.candidates.json" 1000
+                          (candidate "task/prop-one" "proposed text — 象\n"))
+        resolve (resolver/resolver ldir [pdir])]
+    (doseq [id ["task/lib-one" "task/prop-one"]]
+      (is (= (sha-of (resolve id))
+             (:sha256 (resolver/source [ldir [pdir]] id)))
+          id))))
