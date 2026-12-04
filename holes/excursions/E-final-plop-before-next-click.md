@@ -181,3 +181,28 @@ c. Joe reviews. Then claude-32 builds items 4 to 6 and 8 to 10.
   Consequence: items 1, 3 and 7 above are each narrower than written, and the audit's
   "no Lean for the reading step" holds only for the forming of the reading. Before writing any
   statement I will read every module added since 11-13 by its header and revise the list.
+- 2026-12-04 20:5xZ: headers of the 21 non-`Proof2` selection, preference and want modules
+  added since 11-13 read (first ten lines each). There is a referenced family the audit table
+  did not show (mathlib4 `DarkTower/WarMachine`):
+  - selection in two modalities through the one cascade G: `SelectionGainModality`,
+    `RiskSeparationCheck`, `SelectionGOverChains`, `RankedCostBySelection`;
+  - execution after selection: `ExecutionWantModality` (reading policies for one selected
+    mission, scored by the same G, second outcome = completion of the mission's wants);
+  - wants: `WantFreeEnergy`, `WantFreeEnergyBenefit`, `Proof2/WantFreeEnergyAtCandidate`,
+    `PreferenceSurprise` (Tull et al. 2023 Cor. 38), `PreferenceSurpriseJoin` (co-applied
+    patterns in one click, each establishing its own clause of the want),
+    `PreferenceSurpriseUncertain`;
+  - where preferences come from: `Proof2/TokenPreferenceAtMission` (read from the mission's
+    record, typed absence otherwise), `TokenPreferenceSchedule`, `Proof2/CostAtMission`;
+  - modalities: `OutcomeModalities`, `ClassModality`, `ScanKeysHeterogeneous` (Parr 2022,
+    Da Costa 2020 by line);
+  - R1: `R1DeepTemporal` (Parr 2022 ch. 7), `R1ArguedRecords` (Jacobs 2019), `R1Records`.
+  The audit's cell "Reading a pattern against a mission at the click: Lean not written" was
+  produced by a text search for the December step's own words and is too strong. Revised
+  question for items 1 and 2: which of the December step's parts (concern reading, want
+  recruitment, used-toward, row closure) are an instance of what these modules already state
+  (wants read at click time; patterns co-applied, each establishing a clause of the want),
+  and which part has no statement. That needs a full reading of `ExecutionWantModality`,
+  `PreferenceSurpriseJoin`, `SelectionGainModality`, `WantFreeEnergy`,
+  `Proof2/TokenPreferenceAtMission` beside `concern_reading.clj`, `want_recruitment.clj`,
+  `want_recruitment_reading.clj`. Next.
