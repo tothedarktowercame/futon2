@@ -158,6 +158,15 @@ rule from recorded events.
 - **Patterns:** one more carried field, `pattern-id → {stood, refuted}`, read from the
   previous tick and advanced by this tick's recorded tests. Each pattern starts at the
   declared count [1 1]. One count per pattern across all missions.
+- **Live, not picked from files.** Joe, 2026-12-04: "'newest file' is indeed problematic
+  b/c we want all of this to be LIVE when the machine actually runs." So no reader of the
+  count chooses a file. At each click the machine takes the count it carried from the
+  previous tick and adds every recorded trial it has not yet consumed; a record counted
+  once is never counted again; a trial read again replaces its earlier reading. The lab
+  scripts that read one file, or all files, are not the count (D23).
+  The same holds for the operator's focus: "read from Giraffe's newest run" is a pick from
+  files too, and is live only if Giraffe's run is itself triggered by the changes it
+  reads. That is not established here.
 - **What it does not yet do:** nothing lowers a count in practice (tests rarely refute);
   uses and closures are recorded but not counted; the two kinds of subject do not inform
   each other; the starting count has no source.
