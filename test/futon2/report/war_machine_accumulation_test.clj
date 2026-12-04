@@ -194,17 +194,17 @@
                    {:trace-dir (str *dir*) :run-id "flight" :flight {:target "m"}})) 3)
       (is (= 3 (first @captured)))
       (let [forwarded (second @captured)]
+        ;; futon2 a04b157d2 (2026-10-28) removed the outer selection options
+        ;; from the judge; selection now runs in full-loop-runtime through
+        ;; outer-select/select, so the judge forwards neither of them.
         (is (= {:accumulation-entity-id entity :accumulation-initialization init
                 :trace-dir (str *dir*) :run-id "flight" :flight {:target "m"}
-                :trace? false :include-advisory-lanes? false :defer-render? true
-                :outer-task-policy :meta}
+                :trace? false :include-advisory-lanes? false :defer-render? true}
                (select-keys forwarded
                             [:accumulation-entity-id :accumulation-initialization
                              :trace-dir :run-id :flight :trace?
                              :include-advisory-lanes? :defer-render?
-                             :outer-task-policy])))
-        (is (ifn? (:outer-task-selection-fn forwarded))
-            "the production default forwards the commissioned META selector")))))
+                             :outer-task-policy :outer-task-selection-fn])))))))
 
 (deftest unreadable-configuration-is-a-recorded-absence
   (with-redefs-fn {#'wm/accumulation-config-path (str (io/file *dir* "no-config.edn"))}
