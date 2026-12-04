@@ -3260,3 +3260,25 @@ The stray records are still in futon1b.
 
 Not from this change: `futon3c.peripheral.mission-control-test` has 11 failing tests
 (tension export, devmap state, turn-count limit) in code I did not touch.
+
+### 2026-12-04 19:55Z — B19 "Understanding the software we use" made; `M-understand-fucodex` linked (claude-27)
+
+Joe's ruling: the mission "could be listed as having a benefit 'understand the software we
+use' or something like that." ML-B3 (codex-27, `invoke-1796413773383-44742-05d24013`) added
+card B19 to `benefits-v1/seed.edn` (backup beside it; diff is the insertion only) and to
+the concern pack and its test copy (futon2 `bca21a82b` on main, picked from the seat's
+`8e6d5988a`; pack sha256 now `27013060…`; reader prompt pin `59e9796f…` to `f518a61f…`;
+seat ran 13 tests, 49 assertions, once). No file under `resources/wm/cascade-sources/`
+refers to the pack, so no declared cascade pin moves (claude-32 asked).
+
+Fields that are not Joe's: beneficiary, gain, statement, foundations K10 and K11 (mine);
+state CAPABILITY, evidence "completed mission", status "capability on our own work",
+class D, and a new population `futon-builders-and-agents` (the seat's, on the model of B11,
+because the mission is complete and the existing population does not include agents).
+
+Before writing I changed the seat's loader input where it said "card approved by Joe": the
+record now says the title is his and the rest was drafted. Store writes after a notice to
+claude-32, click not running: nodes file 6 records created, link file 2 created, no
+failures; `reset-graph!`; `item-r1` returns `:linked`, B19, below 3/5. Catalogue line added;
+decision file 481 links; rulings file updated. Mission list rebuilt 19:55Z: 359 linked,
+18 proposed, 2 accepted and not loaded.
