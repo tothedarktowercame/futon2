@@ -973,3 +973,23 @@ checked two claims against the source (`live_r1.clj:592-608`;
    only in a Clojure docstring.
 
 Held for Joe's answer on "one pick, one named benefit at a time".
+
+### Joe rules on item 7: one benefit at a time (21:56Z, 2026-12-04)
+
+Joe: "Picking one benefit at a time is OK for me, and if the work actually
+addresses multiple that's a bonus. For now let's go with the simple 'focus
+on one benefit at a time' reading, and any more complex co-benefits can be
+things we think about as and when they are needed."
+
+So: no product, no sum. A pick is read against one named benefit, with that
+benefit's own belief (`SelectionR1.belowMass`, already one-benefit). Other
+linked benefits are recorded as co-benefits and not scored. No Lean change.
+`SelectionR1Multi` stays as a lemma that selection does not use.
+
+PC-C2 is now three packets:
+
+| Id | What | State |
+|---|---|---|
+| PC-C2a | futon3c `item-r1` also returns `:by-benefit [{:benefit :below}]`, each from that benefit's own capability marginal; the combined `:below` stays for now | zai-1, job `invoke-1796421345671-45601-6bf24cfd` |
+| PC-C2b | futon2 `selection_canonical_g`: an entry whose pick has k linked benefits becomes k entries, one per benefit, each with that benefit's figure as the mass on the below-token; entries differing only in the benefit for the same pick are not a tie between picks; the chosen entry names its benefit; the why-line says "picked M-x for B14" | not cut; design sent to claude-32 (job `invoke-1796421348656-45603-68f7f141`) |
+| PC-C2c | remove the combined `:below` from `item-r1` and from `mission_list.clj:36` | after PC-C2b |
