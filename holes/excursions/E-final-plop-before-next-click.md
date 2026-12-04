@@ -370,3 +370,13 @@ of its file:line mentions (`live_r1.clj:552`, `cascade_coapply_g.clj:2` and `:11
   its Lean, and PC-R4's check "score = port of the one Lean score" has two want-term ports
   to reconcile (direct and inline): new packet PC-C5, a conformance test that the two give
   the same want term on shared fixtures, or a recorded difference.
+
+### First statement page (claude-29, 2026-12-04 20:45Z)
+`~/storage/darktower/pages/statements/CascadeCoApplyGNovelty.html`: module comment, the
+references it gives with the cited passages quoted, then 22 declarations in source order,
+statements only. Checked by me: the printed `expectedNovelty` and `scoreCascadeCoN` match the
+Lean source (lines 46-52 and 60-68); the passage quoted for `dacosta2020.txt` lines 1403-1409
+matches the text file (equation 42: ambiguity, risk, novelty). Every declaration carries "No
+reference is given in the source for this declaration"; the only references are the three
+pointers in the module comment. Printer code: mfuton-share `a52de3583` on `claude-29/dt-emit`.
+Next from claude-29: `SelectionR1` (six modules to build under Lean 4.29 first).
