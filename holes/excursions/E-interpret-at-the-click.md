@@ -1862,3 +1862,30 @@ know what a good default is for the Thor set size".
   to adjust against outcomes, not a ruling.
 
 Concern reads for the three targets with no record: `bg-1796353797091-73`.
+
+### Merlin tried (2026-12-04 03:1xZ; lab trial, no click)
+
+Concern records of the seven targets (three read now, `bg-1796353797091-73`):
+
+| target | band | primary | secondary |
+|---|---|---|---|
+| E-paperprinter-cleanup | focus | K7 | K9 |
+| M-apm-capability-ratchet | focus | K4 | K2, K10 |
+| E-interpret-at-the-click | focus | K6 | K4 |
+| M-typed-memories | associated | K10 | B04 |
+| M-futonzero-prelim-practice | associated | K10 | K4, B10 |
+| M-reader-clear | associated | K4 | K1a, K5 |
+| M-apm-solutions | associated | K4 | K10, K1a |
+
+Focus cards K7, K4, K6 (primaries of the focus targets); associated cards K10, K4. Classes
+over the 171: focused 60, related 60, unrelated 43, no record 8. Pick at H=8: the same three
+tied cascades as Thor with five cards (M-diagramprover, M-shared-memory-control-build-test,
+M-f6-eval); the best 12 include M-the-perfect-crime and M-becoming-nomad.
+
+Read: the cards are too coarse to carry the operator's focus. There are 14 capability cards
+for 163 missions; K4 alone is the primary of 29. Three focus targets make 60 missions
+"focused", and nothing in that set separates work on the APM ratchet from any other mission
+that names K4. A finer relation was looked for in the named things a mission lacks: only 6
+missions share one with a focus target, so that is too sparse. D22: the class from cards
+separates four characters from each other, but does not yet tell a focus target's near
+neighbours from the rest of its card.
