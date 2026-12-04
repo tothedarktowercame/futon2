@@ -1935,6 +1935,34 @@
           (work-order-options opts)
           [:author-session :reviewer-session :repair-reviewer-session]))
 
+(defonce ^:private !validated-ledger-cache
+  ;; One entry: [ledger path, ledger bytes sha256, standing identity] ->
+  ;; the :loaded durable result. WM-S1 (2026-12-04): validating the 344 KB
+  ;; ledger against its authority receipts took 31-42 s and ran on every
+  ;; click admission, for bytes unchanged since October.
+  (atom nil))
+
+(defn- load-durable-cached
+  "load-durable, reused while the ledger bytes and the standing authority
+  identity are unchanged. Only the standing verifier is cached (an explicit
+  :meta-medic-authority-verifier always validates afresh), and only a
+  :loaded result is kept, so a refusal is recomputed every time."
+  [ledger-path opts authority-verifier]
+  (let [standing (when-not (:meta-medic-authority-verifier opts)
+                   (standing/standing-resolution))
+        identity-key (when (= :ready (:status standing)) (:identity standing))
+        key (when identity-key
+              [ledger-path
+               (load-identity/sha256 (Files/readAllBytes (.toPath (io/file ledger-path))))
+               identity-key])
+        cached @!validated-ledger-cache]
+    (if (and key (= key (:key cached)))
+      (:value cached)
+      (let [value (load-durable ledger-path authority-verifier)]
+        (when (and key (= :loaded (:status value)))
+          (reset! !validated-ledger-cache {:key key :value value}))
+        value))))
+
 (defn diagnosis-context
   "Read the durable injury state once for runtime diagnosis preparation.  The
   context is evidence, not readiness: an unreadable ledger remains available
@@ -1943,7 +1971,7 @@
   (let [ledger-path (or (:meta-injury-ledger-path opts) default-ledger-path)
         authority-verifier (medic-authority-verifier opts)
         durable (when (.isFile (io/file ledger-path))
-                  (load-durable ledger-path authority-verifier))
+                  (load-durable-cached ledger-path opts authority-verifier))
         active (when (= :loaded (:status durable))
                  (effective-active durable authority-verifier))]
     {:meta-injury-ledger-path ledger-path
