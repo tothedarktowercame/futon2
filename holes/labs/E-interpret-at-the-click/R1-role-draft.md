@@ -132,8 +132,12 @@ the previous trace record's `:mu-post`), and the click route
   a distribution over seven statuses. `judge` reads the previous tick's value from the
   daily trace file, keeps the items that still exist, adds new ones at a uniform prior,
   applies the tick's recorded events, and writes the result back to the trace.
-- **The belief about patterns is staged.** The two counts per pattern are formed by lab
-  code from test records and are not in the trace or read by a click.
+- **The belief about patterns is staged.** As a value it is built: `futon2.aif.pattern-belief`
+  (futon2 `89f5bf4d9`, merged) holds one outcome per trial `[target row pattern]`, takes
+  the newest reading of a trial, counts a record once, and refuses a malformed previous
+  state. Over the pilot's test records it holds 357 trials: 233 stood, 4 refuted, 120 not
+  testable, across 198 patterns (pinned in its test; computed independently by claude-27).
+  It is not yet in the trace or read by a click.
 - **The counts cannot go inside the existing machinery.** The status belief asks which
   status one item is in now. The scan learner beside it counts scan outcomes per status.
   Neither is a count of occasions on which a pattern held.

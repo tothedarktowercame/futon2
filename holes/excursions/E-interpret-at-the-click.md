@@ -2023,3 +2023,21 @@ turn settles, and on a periodic backstop. Each time it mints a sealed snapshot d
 under `~/storage/giraffe/`; the page calls these runs. The disabled
 `giraffe-reread.timer` is an uninstalled alternative, not what is running. Not traced: where
 the focus relation is set. Detail in the R1 draft, "Live, not picked from files".
+
+### R1-B1b reviewed and merged: the carried count as a value (2026-12-04)
+
+codex-29 `89f5bf4d9`, two new files, merged to main. `futon2.aif.pattern-belief`:
+`empty-state`, `advance`, `history`, `carry`. Checked: the diff; an independent count from
+the three files under the ruling gives the pinned figures (357 trials, 198 patterns with a
+count, 233 stood, 4 refuted); the tests cover replay, order, a withdrawn-run entry, a newer
+reading, a record without a job time, and a malformed previous state. 9 tests, 22
+assertions (author's run; not rerun).
+
+Two things the review turned up, both part of D23:
+- The outcome stored in the older v2 file was written under the first reading of the
+  outcome rule (64 entries "refuted" that the corrected rule calls not testable). The new
+  code derives the outcome from the two observations with `outcome-of`, so it is not
+  affected; `test-history`, which reads the stored outcome, is. With stored outcomes my
+  first independent count gave 68 refuted.
+- Packet error: equal job times do occur across distinct records (143 cases). None
+  conflicts.
