@@ -124,3 +124,13 @@
         resolve (resolver/resolver lib-dir [pdir])]
     (is (= "flexiarg beside the bad file" (resolve "task/next-to-bad")))
     (is (nil? (resolve "task/only-in-bad-file")))))
+
+(deftest non-list-candidates-value-is-read-as-empty
+  ;; because_search.py reads a `candidates` value that is not a list as
+  ;; no candidates; a number there must not throw.
+  (let [pdir (temp-dir)
+        _ (spit-file! pdir "turn-num.candidates.json" "{\"candidates\": 7}" {:mtime 5000})
+        _ (proposal-file! pdir "turn-good.candidates.json" 1000
+                          (candidate "task/next-to-number" "flexiarg beside the number file"))
+        resolve (resolver/resolver lib-dir [pdir])]
+    (is (= "flexiarg beside the number file" (resolve "task/next-to-number")))))

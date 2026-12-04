@@ -80,9 +80,8 @@
   [^java.io.File file]
   (try
     (let [data (json/parse-string (slurp file :encoding "UTF-8") true)]
-      (cond (map? data) (get data :candidates)
-            (sequential? data) data
-            :else []))
+      (let [items (if (map? data) (get data :candidates) data)]
+        (if (sequential? items) items [])))
     (catch Exception _ [])))
 
 (defn- scan-proposals
