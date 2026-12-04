@@ -66,7 +66,8 @@
 (defn- statement-part [reader-value]
   (concern-graph/statement-part
    {:reader (:reader reader-value)
-    ;; This computed authority pin moves when B18 is added by Joe's 2026-12-04 ruling.
+    ;; This computed authority pin moved again when B19 was added by Joe's
+    ;; 2026-12-04 ruling.
     :pack-sha256 (sha256 (slurp (str fixture-dir "/pack-v2.json")))
     :mission-sha256 (sha256 mission-text)
     :checked (checked reader-value)}))

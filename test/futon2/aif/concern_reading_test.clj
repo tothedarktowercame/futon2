@@ -113,6 +113,6 @@
 
 (deftest public-concern-prompt-is-byte-identical-to-the-original-prompt
   ;; Captured before concern-prompt was extracted from read-concern!; re-pinned
-  ;; when B18 was added by Joe's 2026-12-04 ruling.
-  (is (= "59e9796f3404d06a2c78bd74ee112e7df373851f12ade95b960b3550c86061fd"
+  ;; when B18, then B19, were added by Joe's 2026-12-04 rulings.
+  (is (= "f518a61f5f34f4d1257bfc1b3fbc9ba6a21b9a35a131310e8e25a1b27201a7a0"
          (sha256 (concern-reading/concern-prompt mission-id mission-text)))))

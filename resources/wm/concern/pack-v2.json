@@ -261,6 +261,18 @@
    "missing": []
   },
   {
+   "id": "benefit:B19",
+   "kind": "benefit",
+   "name": "Understanding the software we use",
+   "statement": "The people building FUTON and the agents working in it understand the outside software the stack depends on well enough to choose how to use it.",
+   "gain": "know how the outside software the stack depends on behaves, so that design choices about it rest on a reading and not a guess",
+   "foundations": [
+    "K10",
+    "K11"
+   ],
+   "missing": []
+  },
+  {
    "id": "capability:K7",
    "kind": "capability",
    "name": "One connected store with stable IDs",
