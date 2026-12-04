@@ -2658,3 +2658,34 @@ for all of that to come together well." Brief belled to claude-32 with the stand
 (no click until Joe says; reload from master allowed; the Lean leads; one JVM per repo):
 job `invoke-1796405901209-43000-9b98a925`. claude-32 was mid-turn when it was sent, so the
 bell is queued behind its current work.
+
+### ML-C2 returned: precision of "mission named in the commit message" (codex-29, read-only; 2026-12-04)
+
+Report and candidates: `~/storage/cascade-live/mission-list/ML-C2-report.md`,
+`commit-mission-named.jsonl`. Checked: five of the sixty classifications by hand; the store
+still holds 0 commit-to-mission edges.
+
+Candidates: 3,941 edges from 3,484 commits, 291 missions (186 open, 105 done). Sample of 60:
+43 work on the mission, 10 mentions, 7 bulk bookkeeping.
+
+| signal | sampled | work on the mission |
+|---|---|---|
+| explicit `Mission:` line | 10 | 10 |
+| id in the subject | 21 | 18 |
+| id only in the body | 39 | 25 |
+| commit touches only `holes/` documents | 39 | 30 |
+| commit touches source | 21 | 13 |
+| several missions named | 24 | 15 |
+| known bulk subject | 4 | 0 |
+
+Rule the numbers support: id in the subject, not a known bulk family, at most five mission
+documents changed: 18 of 20, keeping 2,852 edges across 211 missions. Twenty is a small
+sample; the true rate could plausibly lie anywhere from about seven in ten to nearly all.
+
+On the commit hook adding `Mission:` from the agent's clock: possible; it must never block
+or slow a commit, so it should read a validated mission cached in the agent's job context,
+not the store; clocks can be stale or shared across work, as Joe expects.
+
+Next, dispatched: ML-C3a, a pure attribution function (trailer or subject rule, mission
+resolved to its store identity, unknown ids dropped) with a dry-run file; no store write and
+no change to the live watcher.
