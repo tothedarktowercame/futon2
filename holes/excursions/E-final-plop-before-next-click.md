@@ -158,3 +158,4 @@ c. Joe reviews. Then claude-32 builds items 4 to 6 and 8 to 10.
   before writing anything; the emitter accepts only modules on a project list of eight, and
   none of this plan's nine is on it. Accurate line: printed pages exist for two modules; no
   references on pages; none of the nine modules is printable yet.
+- 2026-12-04 20:3xZ: Joe: "claude-29 can write it directly, yes." Relayed; claude-29 writes the statement-only pages and the reference block.
