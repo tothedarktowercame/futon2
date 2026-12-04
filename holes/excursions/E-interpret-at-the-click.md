@@ -2801,3 +2801,26 @@ him for M-landscape-positioning and M-apm-demonstration in the reply of this tur
   list as proposals. What is put to him instead is one design question (does a benefit link
   alone make a mission selectable, as today, or is a separate mark that he wants it also
   needed) and one plain question per review mission.
+
+### ML-E1 merged, loaded and run: the mission list rebuilds in the serving JVM (2026-12-04)
+
+codex-29 `d06a0656f`, merged to futon3c master; claude-32 told before the reload and had no
+objection. Reloaded `futon3c.cascade.mission-list` and `futon3c.watcher.file-ingest` from
+master through Drawbridge; Giraffe's service still running afterwards.
+
+Log, `~/storage/cascade-live/mission-list/refresh-log.edn`:
+
+    {:at "2026-12-04T17:59:59Z", :cause "first, by claude-27 after reload", :missions 379, :seconds 78.17, :exit 0}
+    {:at "2026-12-04T18:02:16Z", :cause "after review fix (refusal reason, second ask)", :missions 379, :seconds 2.17, :exit 0}
+
+Found on the first live run and fixed (futon3c `a513705a7`, mine): one mission of 379
+(M-G-over-cascades) came back `refused` during the dump and `linked` when asked again a
+minute later, so a passing failure of a store read had been published as that mission's
+state; the dump had also dropped the refusal's reason, and the page filed the row under
+"accepted, not loaded". Now the dump keeps the reason, asks once more for any refused or
+errored id, and the page shows a link that could not be read under its own heading. Second
+run: 114 linked, as before, in 2.2 seconds (the first took 78 because nothing was cached).
+
+Not yet seen: a rebuild caused by a real mission-document edit. The hook is loaded
+(`request-mission-list-refresh!` resolves in `file-ingest`); the first such edit will add a
+log line with the mission's id as its cause.
