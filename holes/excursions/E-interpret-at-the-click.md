@@ -3077,7 +3077,7 @@ of 192 rows (49%); its card was contested in 9 (5%). The 9 contested rows are wi
 reader, who is given the second reader's card and tries to show it wrong. Nothing loaded:
 the click was still running.
 
-### Third reading of the nine contested links (2026-12-04, 19:19Z)
+### Third reading of the nine contested links (2026-12-04, 19:17Z)
 
 Each of the nine rows where the second reader named another card went to a third reader on
 a different seat, given the second reader's card and asked to show it wrong. All nine held
