@@ -1764,3 +1764,32 @@ a record to do. The size of the focus set decides almost everything (15 focused 
 and nothing yet says how big it should be. Thyra has one card to stand on, and no mission
 names it as primary. Merlin is not tried: the operator's focus band is on the Cascade Live
 page, not yet in a record this script reads.
+
+### Is harm a disbenefit? (Joe's question, 2026-12-04; a reading, not ruled)
+
+Joe: harm may be "harms not ameliorated", "benefits not yet gained", read off the benefits the
+missions link to. Checked against the pack (17 benefit cards, 7 gap cards):
+
+- **Not yet gained.** 12 of the 17 benefits list a gap that blocks them; 5 list none (B10,
+  B11, B12, B16, B17). Each gap card already says which benefits it blocks. So "benefit not
+  yet gained" is in the pack now, and Thyra's focus can be read from it with no new card.
+- **Gained and then lost.** A benefit that held and stops holding (a public page goes stale,
+  an attribution is wrong). The same cards serve, but a state per benefit is needed
+  (not gained / gained / lost) and nothing records it.
+- **Held all along, never listed.** Every card in the pack is a gain. None names something a
+  person has by default and can lose: a name kept private, a file not edited by others, a
+  running service left running. These are the cases the word "harm" most plainly covers, and
+  they are the standing constraints agents already work under. As a disbenefit they need
+  their own cards (a benefit that is held, whose loss is the harm). The shared scorer already
+  has a class for it, `stop-the-line`, which nothing fills.
+
+Tried on the 171 concern records with Thyra's focus set from the pack:
+
+| focus | focused | related | unrelated | no record |
+|---|---|---|---|---|
+| the 7 gap cards | 3 | 12 | 148 | 8 |
+| the 7 gaps and the 12 benefits a gap blocks | 11 | 140 | 12 | 8 |
+
+Only 11 missions name a blocked benefit or a gap as their primary concern (B08 four times);
+147 name a capability. Read: the open missions are mostly about building capability, and few
+say whose missing benefit they shorten.
