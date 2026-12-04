@@ -3187,3 +3187,17 @@ The 352 modules now in `DarkTower/WarMachine`, one git lookup per file. First ad
 August 51, September 161, October 98, November 36, December 6. Last changed: August 6,
 September 196, October 95, November 35, December 20. So 202 of 352 have not been changed
 since September or earlier. This replaces the withdrawn by-month figure above.
+
+### The agreed benefit links are loaded (2026-12-04, 19:44Z)
+
+claude-32 reported its click closed at 19:38Z. Checked `GET /api/alpha/wm/click` (not
+running) and the background-job list (no click). Wrote `agreed-open.edn` (93 links, 19:40Z)
+then `agreed-done.edn` (149 links, 19:42Z) through the cascade loader: 484 records planned,
+484 created, no problems, no failures. Then `reset-graph!`, and `item-r1` on seven missions:
+all `:linked`. Decision file updated (242 entries, batch `2026-12-04-agreed`; backup
+`link-decisions.json.before-2026-12-04-load`). Mission list rebuilt at 19:43Z: linked 115
+before, 357 after. Open missions linked: 207 of 210. Not linked: 17 companion documents
+(proposed), `M-coordination-rewrite` (no item node in the store), `M-understand-fucodex`
+(Joe's new benefit, card not yet made), `M-apm-demonstration` (ruled B07, not yet loaded),
+`M-joe-reflection` and `M-latex-wysiwyg` (accepted earlier, not loaded). The list's
+"tied to code" column now shows commits for 271 rows.
