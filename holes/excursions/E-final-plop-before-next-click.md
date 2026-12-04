@@ -1073,3 +1073,14 @@ futon3c over `src/futon3c/cascade`):
 So a click stopped after selection is not ready on the criteria: 8 and 9
 are not built, 7 is half built, and the loaded code is behind main in at
 least `live_r1`.
+
+### PC-C2b: discovery packet written, not dispatched (22:42Z, 2026-12-04)
+
+The park on the PC-C2b design message to claude-32 expired; the message is
+still queued under the dispatch hold (46 queues held at 22:41Z). I wrote
+the discovery half of PC-C2b
+(`~/storage/cascade-live/wm-conformance/pre-click-packets/PC-C2b-discovery.md`):
+where an entry could become one entry per benefit, how many entries that
+gives on the last click's record, chain variants, tie reading, readers of
+the chosen entry, cost per entry. It is not dispatched. claude-32's answers
+on design, order relative to PC-R2′ and who reviews are still owed.
