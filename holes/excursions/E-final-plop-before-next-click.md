@@ -247,3 +247,55 @@ c. Joe reviews. Then claude-32 builds items 4 to 6 and 8 to 10.
   `cascade-coapply-g`, records one departure (no ambiguity term), is not on the click path,
   and requires `cascade-shape-g`. So `cascade_shape_g` has a reader outside the old judge;
   item 5's deletion list needs that checked (claude-32 to be told).
+
+## Packets (Joe, 2026-12-04: "get it to move into a set of clearly delineated packets. Zai is still available for clojure work even though Codex is out.")
+
+One behaviour and one acceptance test per packet. Discovery is separate from building. Zai
+seats build Clojure; the owner named reviews (reads the diff, judges whether the tests pin
+the behaviour). Lean packets are mine. Packet texts: `/tmp/c27/packets/`, copied with their
+outputs to `~/storage/cascade-live/wm-conformance/pre-click-packets/`.
+
+The click this aims at: selection (`selectionG` with R1) → stop point → the reading step
+supplies the selected mission's wants and the patterns recruited toward them → those reading
+policies are scored by the execution score (`executionG` / `WantFreeEnergy`, acceptance per
+row as ruled 12-04) → the best cascade is executed → evidence.
+
+### Stage 0: discovery (read-only, dispatched 2026-12-04 20:4xZ)
+
+| Id | Question | Seat | Job |
+|---|---|---|---|
+| PC-D1 | What the click runs between the end of selection and dispatch, in order; where the executed cascade and its first pattern are chosen | zai-1 | `invoke-1796416796574-45198-b3894959` |
+| PC-D2 | The December want chain as data shapes, from a selected mission to a scored set of cascades; every missing adapter | zai-2 | `invoke-1796416798253-45199-ccee5b80` |
+| PC-D3 | Which Clojure names which Lean in the execution and want family; conformance test; reachable from the runner | zai-3 | `invoke-1796416801138-45201-db452a52` |
+| PC-D4 | Every reader of the code proposed for removal (`cascade-sources`, `cascade-shape-g`, `wm.cascade-decision`, `selection-judge`, `judge`) | zai-17 | `invoke-1796416803939-45202-9a9a08d4` |
+
+### Stage 1: Lean (claude-27; each goes to Joe with its passages before anything is built on it)
+
+| Id | Statement | Rests on | Needs |
+|---|---|---|---|
+| PC-L1 | Source of the execution candidate: the reading step supplies wants and interpreted patterns, or a typed absence; row closure; used-toward | `ExecutionWantModality`, style of `Proof2/TokenPreferenceAtMission` | PC-D2 |
+| PC-L2 | A square of `ThreeHalvesBlend` (IF, HOWEVER, THEN, BECAUSE) as an interpreted pattern (`consumes`, `forbids`, `produces`) | `ThreeHalvesBlend`, Goguen 1999 / 2006 | reading of `ThreeHalvesBlend` |
+| PC-L3 | Selection's starting belief with one factor per linked benefit (no combining rule) | `SelectionR1`, `BenefitFactoredMulti`, `R1ThreeAxes` | none |
+| PC-L4 | The click certificate over `selectionG` then `executionG` (the pending items of `R20Step`'s ledger that the click needs) | `R20Step`, `R20Run` | PC-L1 |
+
+### Stage 2: Clojure, pure and off the click path (Zai builds; sizes fixed after stage 0)
+
+| Id | Behaviour | Acceptance test | Needs |
+|---|---|---|---|
+| PC-C1 | Adapter(s) PC-D2 finds missing: reading record → execution candidate arguments | fixture from the M-typed-memories walk goes through unchanged; a record with an unserved row is a typed refusal | PC-D2, PC-L1 |
+| PC-C2 | `live-r1`: one belief per linked benefit, no product | an item with five links and an item with one link, same per-benefit belief, read the same per-benefit value | PC-L3 |
+| PC-C3 | One retry when the benefit read is `refused` on a passing store-read failure | injected first-call failure → answer; injected two failures → refusal names the item | none |
+| PC-C4 | Admission checks: no closed item in the field; every open excursion admitted; an excursion with a parent edge reports its parent | a field fixture with one closed item is refused by name | none |
+
+### Stage 3: Clojure, on the click path (claude-32 owns and reviews; one packet at a time)
+
+| Id | Behaviour | Acceptance test | Needs |
+|---|---|---|---|
+| PC-R1 | After selection the runner calls the reading step for the selected mission (seat handoff) and records its output | fixture click with a stubbed reader reaches the scoring phase with the reading attached | PC-D1, PC-C1 |
+| PC-R2 | The cascade executed is chosen by the execution score over the reading's policies | two reading policies, one serving every row and one not → the first is chosen; the choice names its Lean | PC-R1 |
+| PC-R3 | Remove the old judge path and the hash-pinned cascade files from the click path (with PC-R2, never before) | PC-D4's "would break" list is empty or repointed; click fixture passes | PC-D4, PC-R2 |
+| PC-R4 | Run-time checks: executed cascade = reading's cascade; score = port of the one Lean score; no closed item admitted | each check fails on its constructed bad case | PC-R2 |
+| PC-R5 | Fixture: nothing is dispatched before the stop-after-selection breakpoint | dispatch stub records zero calls at the stop | none |
+
+### Stage 4: one click, stopped after selection, then one through the reading step
+Joe's go, taken by claude-32. Before it: `reset-graph!`, timings measured.
