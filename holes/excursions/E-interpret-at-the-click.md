@@ -3188,7 +3188,7 @@ August 51, September 161, October 98, November 36, December 6. Last changed: Aug
 September 196, October 95, November 35, December 20. So 202 of 352 have not been changed
 since September or earlier. This replaces the withdrawn by-month figure above.
 
-### The agreed benefit links are loaded (2026-12-04, 19:44Z)
+### The agreed benefit links are loaded (2026-12-04, 19:43Z)
 
 claude-32 reported its click closed at 19:38Z. Checked `GET /api/alpha/wm/click` (not
 running) and the background-job list (no click). Wrote `agreed-open.edn` (93 links, 19:40Z)
