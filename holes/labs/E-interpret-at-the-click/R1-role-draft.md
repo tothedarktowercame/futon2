@@ -284,6 +284,24 @@ way the system itself develops." A general version in the manner of his R2 would
 hold both: a standing view of how things are, and a standing view of which regularities
 can be relied on, each revised by what is observed.
 
+## R1 in Joe's words (2026-12-04)
+
+- IF your system needs to select work based on what is completed and what known policies,
+  ways of working, or solutions might apply to it
+- HOWEVER you can only infer what work is actually relevant since you do not know it
+  directly
+- THEN maintain an awareness of how likely things are to finish, and how likely your ways
+  of working are to work in practice not just in principle: the track record can help
+  understand which pending work to select.
+- BECAUSE learning from concrete successes and failures, and what makes them successes or
+  failures, provides a strong method for learning just about anything.
+
+"Something like that, it is subject to correction. In FUTON terms, we do maintain an
+awareness of capabilities, for example, so it is validated at that level." Now B1 of
+`futon3/library/cascade-live/twenty-by-three.md`. This replaces the *mine* paragraphs 2 and
+4 of the draft text above as the statement of what R1 is; they remain as the War Machine
+reading under it.
+
 ## Still needed from Joe
 
 1. Paragraphs 3 and 5 are still mostly my wording.
