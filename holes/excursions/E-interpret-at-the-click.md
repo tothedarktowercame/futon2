@@ -2070,3 +2070,12 @@ Two things to know before it is switched on:
   alone: a tick that refuses leaves no state, and the next tick rebuilds the same count from
   empty. So nothing is lost by a refusal, and equally the carry adds nothing the records do
   not already give, until records stop being reread in full.
+
+### Ruling 2026-12-04: the state is not written into trace records
+
+Joe, on R1-B2: "writing a massive amount of info every record is simply not on ... isn't
+the state a hypergraph? Wouldn't it be better to put a marker in the hypergraph 'War
+Machine Was Here' so that we are not duplicating state but adding to it in a stigmergic and
+meaningful way?" So `2d47f4db3` stays unmerged. The pattern belief is to live in the
+shared hypergraph; a click reads it there and leaves a mark. `futon2.aif.pattern-belief`
+stays as the rule for folding trial outcomes into counts. Discovery R1-D2 sent to codex-29.
