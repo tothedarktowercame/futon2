@@ -159,3 +159,25 @@ c. Joe reviews. Then claude-32 builds items 4 to 6 and 8 to 10.
   none of this plan's nine is on it. Accurate line: printed pages exist for two modules; no
   references on pages; none of the nine modules is printable yet.
 - 2026-12-04 20:3xZ: Joe: "claude-29 can write it directly, yes." Relayed; claude-29 writes the statement-only pages and the reference block.
+- 2026-12-04 20:4xZ: second reading, and a correction to the audit. Reading module headers
+  (not a term search) shows Lean the audit table missed:
+  - `ExecutionWantModality` (11-24): "The work run compares reading policies (cascades of
+    patterns) for one selected mission. It scores them with the same canonical cascade G as
+    selection"; the second outcome is completion of the mission's wants, "read from the
+    mission's own text at click time (R19)". So scoring of reading policies after selection IS
+    stated in Lean. What I have not found stated is how the reading is formed (concern reading,
+    want recruitment, used-toward, row closure).
+  - `WantFreeEnergy` (edited 12-04): the pragmatic term as the chance the wants are met, with
+    Tull et al. 2023, Parr & Friston 2019 and Millidge et al. 2021 discussed in the header.
+  - `BenefitFactoredG`, `BenefitFactoredMulti` (11-29): the belief over several benefits is the
+    product of the per-benefit beliefs (mean-field), with each benefit's marginal equal to R1's
+    belief about it. This bears on item 7: under that product belief, "some linked benefit is
+    below CAPABILITY" has mass one minus the product, which is the code's rule. But these
+    modules use `BenefitBelief.Rung`, and `SelectionR1` uses `R1ThreeAxes.BenefitState` and
+    states one benefit only; no theorem joins them.
+  - `R20Step`'s header has a feature ledger (11-25) saying which parts of the step are
+    hot-swapped and which are PENDING-IMPROVEMENT (7 marks), and that `step` "is no longer the
+    War Machine's selection".
+  Consequence: items 1, 3 and 7 above are each narrower than written, and the audit's
+  "no Lean for the reading step" holds only for the forming of the reading. Before writing any
+  statement I will read every module added since 11-13 by its header and revise the list.
