@@ -942,3 +942,34 @@ the click says which benefit the chosen pick is for. No combining rule.
 PC-C2 is held until he answers. PC-D11 (zai-1, read-only, job
 `invoke-1796420969723-45564-787d7cfd`) finds what that would touch and
 how `:below` was distributed at the last click.
+
+### PC-D11 returned: scoring a pick against one benefit (21:53Z, 2026-12-04)
+
+zai-1, read-only; report kept at
+`~/storage/cascade-live/wm-conformance/pre-click-packets/PC-D11.md`. I
+checked two claims against the source (`live_r1.clj:592-608`;
+`SelectionR1.lean:69`); both hold.
+
+1. `item-r1` already returns each benefit's own belief
+   (`:benefit-notes`: per benefit, the availability and reach marginals)
+   beside the product. A one-benefit reading needs no new producer.
+2. Readers of the product `:below`: only
+   `selection_canonical_g.clj:199-221` and the mission-list dump
+   (`mission_list.clj:36`).
+3. The figure enters the score as the mass on one token; it changes the
+   risk and ambiguity terms through the terminal-class law
+   (`observation_model.clj:252-255`), not novelty.
+4. For an (item, benefit) grain the places to touch are: the token, the
+   keys of `r1-belief` and its joint bound, the model lookup, the cascade
+   record, the choice rule's class pick, the renderer rows. A prediction
+   class is identified by digest and units, so the benefit can be attached
+   there without changing the class key.
+5. At the 2026-12-04 click the record keeps the figure only for the ten
+   picks. Chosen item M-joe-told-me-about-futon: B06 below 11/13 (0.85),
+   B14 below 5/7 (0.71), combined 87/91 (0.96). The two picks with more
+   than one benefit were the two highest figures (0.96 and 0.92, the
+   latter with three benefits); single-benefit picks read 0.33 to 0.73.
+6. Lean: `belowMass` takes one `Belief BenefitState`. The product exists
+   only in a Clojure docstring.
+
+Held for Joe's answer on "one pick, one named benefit at a time".
