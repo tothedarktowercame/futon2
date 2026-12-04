@@ -2824,3 +2824,21 @@ run: 114 linked, as before, in 2.2 seconds (the first took 78 because nothing wa
 Not yet seen: a rebuild caused by a real mission-document edit. The hook is loaded
 (`request-mission-list-refresh!` resolves in `file-ingest`); the first such edit will add a
 log line with the mission's id as its cause.
+
+### Ruling 2026-12-04: understanding the landscape is a benefit (M-landscape-positioning)
+
+Joe: "Yes, understanding the landscape and how FUTON relates is a clear benefit to me (and
+to [two collaborators]) to avoid duplication of effort where we can reuse others' materials,
+and to be able to contribute usefully where there are gaps."
+
+Recorded in `~/storage/cascade-live/mission-list/joe-rulings.json` (read by the list;
+futon3c `1768fd347`) with a drafted card: "Knowing where FUTON stands among other tools";
+beneficiary "the people building FUTON and their collaborators" (described, not named);
+gain "avoid duplicating effort where others' materials can be reused, and contribute
+usefully where there are gaps". The mission shows on the list under "ruled by Joe".
+
+Not done, and not to be done casually: adding the card to what the machine reads
+(`benefits-v1/seed.edn`, the store's population entities, the likelihood table, the
+catalogue, the concern pack). `item-r1` refuses an item whose linked benefit has no answer,
+and selection refuses the whole selection on a refused item, so a card added without its
+belief would stop a click. To be done as one checked step, with claude-32 told.
