@@ -3039,3 +3039,15 @@ beside the prepared files). The reader tries to show the proposal wrong and answ
 QUOTE (card right, better verbatim quote given, checked by the driver against the file),
 CARD (names a better card) or UNCLEAR. HOLDS and QUOTE count as agreement; CARD and UNCLEAR
 rows are not loaded and get a further look. A three-row trial gave 2 HOLDS and 1 QUOTE.
+
+### Joe: superseded code is to be deleted (2026-12-04, 19:06Z)
+
+Asked whether today's click used the revised approach to patterns, I answered no: outer
+selection loads none of the interpretation code, and the step that failed was
+`futon2.aif.cascade-sources` admitting a hand-admitted reading of 2026-09-20. Joe: "I have
+asked for the old outer selection code to be *deleted* and the same should go for any other
+code that doesn't actually follow the agreed plan we have been working on. ... The machine
+should run the code that is aligned with the Lean model. If anything should be 'refused' it
+should be running out-of-date code." Started: WM-O1, a read-only inventory (codex-29) of the
+namespaces a click reaches from admission to the end of `:selection`, each classed against
+the Lean. Deletion is claude-32's side; it has Joe's words.
