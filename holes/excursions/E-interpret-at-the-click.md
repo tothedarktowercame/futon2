@@ -1998,3 +1998,17 @@ at all." Built now: `pattern-application/event` refuses `:rejected` with no
 Not built: reading a waiting mark on a row. Silence counts as nothing. Beginning and steady
 state of R1: `holes/labs/E-interpret-at-the-click/R1-role-draft.md`. R1-B1 (the carried
 count as a pure value) is on codex-29, job `invoke-1796356790239-40777-be55d229`.
+
+### D23: the lab count of tests counts most tests two or three times (found by codex-29, R1-B1)
+
+codex-29 stopped R1-B1 without committing: the three `tests-*.edn` files hold 321 records
+but 250 distinct ones. Checked: the files are three runs of the test stage over the same
+107 pilot cascades. One is the first run, whose outcome rule was withdrawn (D4). The other
+two share 71 identical records (a resumed run records an unchanged reply again). So
+`test-history` over all files gives 751 stood / 121 refuted; with identical records counted
+once, 578 / 118; and the withdrawn run is still in both figures.
+
+Ruling applied (mine, from the standing rule that a regularity is not tested twice on the
+same row): the unit is one trial, `[target row pattern]`; an entry counts only with both
+observations; the newest job's entry for a trial stands; a record already consumed adds
+nothing. Sent to codex-29 as R1-B1b, job `invoke-1796357051698-40789-9fab0e4d`.
