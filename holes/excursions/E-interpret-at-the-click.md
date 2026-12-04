@@ -2842,3 +2842,25 @@ Not done, and not to be done casually: adding the card to what the machine reads
 catalogue, the concern pack). `item-r1` refuses an item whose linked benefit has no answer,
 and selection refuses the whole selection on a refused item, so a card added without its
 belief would stop a click. To be done as one checked step, with claude-32 told.
+
+### Ruling 2026-12-04: M-apm-demonstration serves B07, made specific
+
+Joe: "B07 is a bit vague, yes it's true and correct here, but that's such a generic benefit,
+it's not descriptive in this case. What I would say is that that mission is marked as Open,
+and that's justifiable, because the learning benefit hasn't been demonstrated yet.
+Specifications like T3.6 from the Pudding Prover would be one way to show benefits (the AI
+can pass the problems and can then serve as a tutor) but the mission also allows for solved
+problems to be used in a way that makes it easier to solve other problems, in a kind of
+learning loop a bit like the one that is run at Harmonic."
+
+Recorded in `joe-rulings.json` as B07 with that specific statement of what demonstrating it
+would be; shown on the list under "ruled by Joe" (futon3c `8900b121b`). With this, no
+mission is left for review: 114 linked, 2 accepted and not loaded, 2 ruled by Joe, 261
+proposed by a reader.
+
+Observation for the cards (mine): Joe finds B07 true and too generic to describe this
+mission. A card can be right and still say little; the specific statement beside it is what
+tells him what the mission is for. The same may hold for K4, named for 52 closed missions.
+
+ML-C3b was cancelled unstarted on codex-31 (queued half an hour behind another job) and
+re-dispatched to codex-29.
