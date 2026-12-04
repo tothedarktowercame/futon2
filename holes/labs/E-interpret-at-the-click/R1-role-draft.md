@@ -302,6 +302,46 @@ awareness of capabilities, for example, so it is validated at that level." Now B
 4 of the draft text above as the statement of what R1 is; they remain as the War Machine
 reading under it.
 
+## Correction: the belief about benefit was left out (2026-12-04)
+
+Joe, on his own R1 pattern: "'doable' and 'worth doing' get a bit conflated. We don't know
+what's worth doing, but we know what we can do." And: "the big push in the FUTON level has
+been to maintain a record of what *is* worth doing ... with Hazel, wants, etc., and
+moreover we've tried to expose this to the WM as its R1. So, I wonder... has the R1 that the
+machine has actually taken up lost that core aspect? Because for instance 'state of each
+item of work' sounds entirely procedural, not ethical: is it done or not? If it actually
+was intended to be an ethical statement it might say something about whether the work has
+in fact benefitted anyone."
+
+Checked. It exists, and it is not what the click reads.
+
+- **In the Lean:** `R1ThreeAxes` (after Joe's ruling of 2026-11-24) holds, for each benefit,
+  a belief over three axes: availability (none, promised, pending, capability), use (a
+  habit or not), and reach (none, witnessed, realised). Reach is the axis that says whether
+  the work has benefited anyone. `R1DeepTemporal` updates it from records; `SelectionR1`
+  feeds it to selection.
+- **In Clojure:** `futon2.aif.r1-belief` and `r1-three-axes` are ports of those modules,
+  with the Lean's numbers transcribed. Both say "no wiring into the click".
+- **On the page:** Cascade Live shows this belief under each benefit ("that it is already
+  so ... that it has reached someone").
+- **What the click reads:** `futon2.aif.belief`, seven lifecycle statuses per item. That is
+  the procedural belief.
+
+So there are three subjects, not the two this draft has been describing:
+
+| subject | question it answers | where | on the click |
+|---|---|---|---|
+| an item of work | where is it in its lifecycle? | `futon2.aif.belief` | yes |
+| a pattern | does this way of working hold in practice? | `futon2.aif.pattern-belief` | no |
+| a benefit | is it available, in use, and has it reached anyone? | `R1ThreeAxes`, `futon2.aif.r1-three-axes` | no |
+
+The first two together are "doable". Only the third is "worth doing". Two errors of mine in
+this draft: the wrap-up listed two subjects and omitted the third; and it set the benefit
+cards aside as "preferences (R19), not R1". The preference is that benefits should reach
+people. Whether a given benefit has reached anyone is a belief, updated by records, and is
+R1. What joins the third subject to the other two already exists as data: the concern
+records of 2026-12-04 name, for 163 missions, the capability or benefit card each serves.
+
 ## Still needed from Joe
 
 1. Paragraphs 3 and 5 are still mostly my wording.

@@ -2181,3 +2181,14 @@ different focused weight (1/2 for 11/20) the scorer gives chance 11/40 and the p
 so check 2 would catch a changed weight. The independent-rows check compares the scorer with
 itself, not with the port; it shows inclusion and exclusion reduces to a product on disjoint
 rows, no more.
+
+### Correction 2026-12-04: R1 has a third subject, the benefit, and the click does not read it
+
+Joe asked whether the R1 the machine took up had lost "whether the work has in fact
+benefitted anyone". Checked: the benefit belief exists in the Lean (`R1ThreeAxes`:
+availability, use, reach; `R1DeepTemporal`; `SelectionR1`) and as pure Clojure ports
+(`futon2.aif.r1-belief`, `r1-three-axes`, "no wiring into the click"), and is shown on
+Cascade Live. The click reads only the seven-status lifecycle belief. My wrap-up above
+("R1 wrap-up: inputs and wiring") named two subjects and filed benefits under preferences;
+both were wrong. Three subjects: item of work (lifecycle), pattern (does it hold), benefit
+(has it reached anyone). Detail in the R1 role draft, "Correction".
