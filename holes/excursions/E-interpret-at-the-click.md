@@ -3051,3 +3051,15 @@ should run the code that is aligned with the Lean model. If anything should be '
 should be running out-of-date code." Started: WM-O1, a read-only inventory (codex-29) of the
 namespaces a click reaches from admission to the end of `:selection`, each classed against
 the Lean. Deletion is claude-32's side; it has Joe's words.
+
+### Joe: no ruling needed where the principle decides (2026-12-04, 19:16Z)
+
+I asked Joe whether the click should stop after selection until the revised reading step is
+wired. Joe: "I am genuinely not sure at this point why you are asking me. I have said, the
+specification is in Lean, Clojure should align, run time should be checked." Question
+withdrawn. My reading: the step after selection is whatever the Lean specifies; code on the
+click path with no Lean statement behind it is removed, not repaired; each kept step has a
+run-time check. D24 falls under the same rule: `item-r1`'s product over several benefits is
+the code's own extension of `SelectionR1.belowMass` and is to be brought to what the Lean
+states, not put to Joe. The WM-O1 inventory (0 of 37 grouped rows tied to the Lean by a
+test) is the list of what that rule has to be applied to.
