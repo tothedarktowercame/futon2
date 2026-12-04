@@ -2722,3 +2722,28 @@ mission. The benefits, substrate-2 links, etc., are all things I want you to kee
 on, but we need the machine being worked on in parallel to the data." Relayed to claude-32
 verbatim, with the caveat that whether a run through to selection authorises a click is for
 it to confirm with Joe. Written into the brief.
+
+### ML-C3a reviewed and merged: commit-to-mission attribution as a pure function (2026-12-04)
+
+codex-29 `3fd26d727`, merged to futon3c master: one new namespace
+`futon3c.watcher.commit-mission-attribution` and its test. The live watcher, its flag and
+its session heuristic are untouched; nothing calls the new namespace.
+
+Checked: the diff; the endpoint comes from the existing `futon3c.mission-ids/mission-doc-id`
+(the packet had named the wrong namespace for it); the tests cover an explicit trailer, two
+missions in a subject, an unknown id, a companion id, a body-only id, an unknown trailer, a
+bulk subject, more than five mission documents, and the endpoint for a real mission (5
+tests, 13 assertions, author's run). The store entity `futon0-d/mission/apm-capability-ratchet`
+exists in that form. Not done: my own bad case in a scratch JVM. The namespace did not load
+there (first a development namespace missing from the classpath, then, with the development
+path added, a port bind that failed with "Address already in use"). Nothing was started and
+nothing was written. Something in its dependency chain binds a port when loaded with the
+development path; not traced.
+
+Dry run over 32,644 commits (`~/storage/cascade-live/mission-list/commit-mission-v2.jsonl`):
+2,923 attributions, 95 by trailer and 2,828 by subject, reaching 212 missions (141 open, 71
+done). Seven of ML-C1's 102 trailers are dropped because their ids match no mission. The
+largest: M-象-2000 445, M-wm-wiring 329, M-formal-arxana 171, M-arxana-incubator 157.
+
+Also reported by the seat, not mine and not fixed: `commit-ingest-test` has one failing test
+that expects `live-backend` to throw; the function now returns `:derived-store`.
