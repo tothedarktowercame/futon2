@@ -2689,3 +2689,17 @@ not the store; clocks can be stale or shared across work, as Joe expects.
 Next, dispatched: ML-C3a, a pure attribution function (trailer or subject rule, mission
 resolved to its store identity, unknown ids dropped) with a dry-run file; no store write and
 no change to the live watcher.
+
+### claude-32 has the brief (2026-12-04)
+
+Its reply (job `invoke-1796405901209-43000-9b98a925`): it takes the running side. First, all
+without a click: probe what the serving JVM has loaded against the four commits, then
+reload futon3c from master if nothing else is in flight; read the injury ledger, the armed
+breakpoints and the stocktake's pre-click list; run the failing test
+`default-flight-judge-forwards-configuration-with-one-publisher` and find the cause; send
+Joe an ordered list of what stands between today and one click, each item marked its to fix
+or his to decide. Four corrections to the brief (futon2's branch is `main`; the click
+budget; three stocktake items; D24 as a blocker to weigh), all accepted and written into
+the brief with my answers (futon2 `7845f2c9f`). It asked for the shape of the
+trial-outcome edges before they are built; sent, and the build packet is held until it says
+the shape suits the reader. Answers belled: `invoke-1796406053421-43020-9ac1925d`.
