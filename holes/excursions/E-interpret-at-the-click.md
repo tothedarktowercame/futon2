@@ -2634,3 +2634,19 @@ Report and edges file: `~/storage/cascade-live/mission-list/ML-C1-report.md`,
 So as built it is precise and covers three commits in a thousand. Mission ids named
 anywhere in commit messages reach 271 missions; the precision of that wider rule is being
 measured (ML-C2, codex-29), with no store write.
+
+### 2026-12-04: clocked turns; a second agent for running the War Machine (Joe)
+
+- **Session-to-mission alignment.** Joe: "the session-to-mission alignment should also exist
+  for clocked turns ... Agents aren't always working directly on the clocked missions so it
+  is something of a noisy signal, but it is something that can be improved if we keep track
+  of it and tune the autoclock-in functionality accordingly." So attributing a commit from
+  the committing agent's clock is wanted, as a signal known to be noisy and to be tracked.
+  Not built; ML-C2 reports on it.
+- **A second agent for the War Machine.** Joe proposes that another agent take "the task of
+  working on the WM and ensuring that it can actually be run", while I keep the data
+  upgrades. Handoff brief drafted for whichever agent he names:
+  `holes/labs/E-interpret-at-the-click/HANDOFF-wm-runnable.md` (the aim, the split, what the
+  click reads today, what is merged and not loaded, the click scorer's conformance, what
+  data will arrive and in what form, known faults). The rule that no click runs until Joe
+  says so is stated in it.
