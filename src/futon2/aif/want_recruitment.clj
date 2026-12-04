@@ -5,6 +5,7 @@
   namespace performs no IO, dispatch, store access, or click-path work."
   (:require [clojure.set :as set]
             [clojure.string :as str]
+            [futon2.aif.row-id :as row-id]
             [futon2.aif.three-halves-square :as square]))
 
 (def ^:private relations
@@ -102,8 +103,13 @@
           (:wants reply)))
 
 (defn record
-  "Project a checked recruitment into the record-only Stop 3 slot."
-  [{:keys [target reader library-commit mission-sha256 checked]}]
+  "Project a checked recruitment into the record-only Stop 3 slot.
+
+  ROW-TEXTS, when given, maps a row's line number to its text; each want then
+  carries :text and :row-id, the name a later application event or closure
+  observation uses for the same row (D15: a line number does not survive an
+  edit above it, and manifests written before 2026-12-04 hold only that)."
+  [{:keys [target reader library-commit mission-sha256 checked row-texts]}]
   {:schema :wm/want-recruitment-v1
    :mode :record-only
    :target target
@@ -116,7 +122,10 @@
                            :thin (:thin want)
                            :drafted (:drafted want)
                            :dropped (count (:dropped want))}
-                    (:thin-contradicted want) (assoc :thin-contradicted true)))
+                    (:thin-contradicted want) (assoc :thin-contradicted true)
+                    (get row-texts (:row want))
+                    (assoc :text (get row-texts (:row want))
+                           :row-id (row-id/row-id target (get row-texts (:row want))))))
                 (:wants checked))})
 
 (defn- strong-patterns [want]

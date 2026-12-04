@@ -1,6 +1,7 @@
 (ns futon2.aif.want-recruitment-test
   (:require [cheshire.core :as json]
             [clojure.test :refer [deftest is testing]]
+            [futon2.aif.row-id]
             [futon2.aif.want-recruitment :as recruitment]))
 
 (def ^:private fixture-dir "test/resources/want-recruitment")
@@ -140,3 +141,19 @@
         result (checked reply)]
     (is (= [] (:wants result)))
     (is (= [:recruited-absent] (mapv :why (:dropped-wants result))))))
+
+(deftest record-names-rows-when-given-their-text
+  ;; D15: without row texts the record is as before (line numbers only);
+  ;; with them each want carries the text and a row id that a tick does not change.
+  (let [plain (recorded (sealed-reply))
+        named (recruitment/record
+               {:target "M-typed-memories" :reader "zai-test"
+                :library-commit (:library-commit candidates-fixture)
+                :mission-sha256 "x" :checked (checked (sealed-reply))
+                :row-texts {86 "- [ ] first row" 88 "- [ ] second row"}})
+        by-row (into {} (map (juxt :row identity)) (:wants named))]
+    (is (every? #(not (contains? % :row-id)) (:wants plain)))
+    (is (= "- [ ] first row" (:text (by-row 86))))
+    (is (= (futon2.aif.row-id/row-id "M-typed-memories" "- [x] first row") (:row-id (by-row 86))))
+    ;; a row with no text given is left unnamed, not given an invented id
+    (is (not (contains? (by-row 89) :row-id)))))
