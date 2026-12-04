@@ -2713,3 +2713,12 @@ as-of reads; and the click mark to carry the hashes it folded. All accepted and 
 into the brief (`HANDOFF-wm-runnable.md`, "The trial-edge shape as agreed"). The edge build
 packet is no longer held on the shape. It still writes to the shared store, so it is to be
 proved against fixtures first and brought to Joe before any live write.
+
+### Scope for claude-32 confirmed (Joe, 2026-12-04)
+
+Joe: "claude-32 can own a dispatch pattern to ensure the WM is compliant with the clojure,
+can load any new data shapes you are producing, and can run through to selection of a
+mission. The benefits, substrate-2 links, etc., are all things I want you to keep working
+on, but we need the machine being worked on in parallel to the data." Relayed to claude-32
+verbatim, with the caveat that whether a run through to selection authorises a click is for
+it to confirm with Joe. Written into the brief.
