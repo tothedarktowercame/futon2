@@ -2864,3 +2864,24 @@ tells him what the mission is for. The same may hold for K4, named for 52 closed
 
 ML-C3b was cancelled unstarted on codex-31 (queued half an hour behind another job) and
 re-dispatched to codex-29.
+
+### Rulings 2026-12-04: what makes work selectable (Joe)
+
+"So, a benefit link is enough to make a mission selectable. I'd say with excursions, maybe
+we don't need to write the benefit line in advance but the machine could figure out the
+benefit on the fly as part of the broader E-interpret-at-the-click work. So, it could say
+'this serves this linked mission' or 'this serves this other benefit' or 'builds this
+capability' and proceed accordingly. Tickets can be selected and closed on their own
+merits, they don't need any special argument to close, though, again, some bookkeeping at
+the level of improving a feature or clearing some known technical debt is very welcome."
+
+- **Missions:** a benefit link admits; no separate mark that it is wanted is needed.
+- **Excursions:** no benefit written in advance; the machine says at the click whether the
+  excursion serves a linked mission, serves another benefit, or builds a capability.
+- **Tickets:** selectable and closable on their own merits.
+
+Against what runs: selection excludes any item with no benefit path. Giraffe's field today
+holds 429 open items: 211 missions, 169 excursions, 49 tickets. The store has
+`excursion→parent-mission` edges. Relayed to claude-32 verbatim, with these facts and with
+the passing `refused` answer seen in the mission-list rebuild, which on the click path would
+end a selection.
