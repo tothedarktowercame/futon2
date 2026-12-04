@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Drive the recruiting step over a sample of missions. Stages are resumable:
 a target whose raw reply is on disk is not sent again.
-  run.py WORK statements|search|judgement|tests   (prompts and final are general.clj phases)"""
+  run.py WORK concern|statements|search|judgement|tests   (prompts and final are general.clj phases)"""
 import json, os, subprocess, sys, time, urllib.request, concurrent.futures as cf, queue, glob, re
 WORK = STAGE = None
 SEATS = os.environ.get("SEATS", "zai-1,zai-2,zai-3,zai-17,zai-21,zai-22").split(",")
@@ -181,7 +181,7 @@ def send(target, n, k=None, reading=""):
                 if j.get("state") in ("done", "failed", "error", "cancelled"):
                     json.dump({"seat": seat, "job-id": jid, "state": j.get("state"), "seconds": round(time.time() - t0)}, open(meta, "w"))
                     if j.get("state") == "done" and isinstance(j.get("result"), str):
-                        if n == 1 and not answers_prompt(open(answer).read() if by_file and os.path.exists(answer) else j["result"], prompt):
+                        if n in (1, "C") and not answers_prompt(open(answer).read() if by_file and os.path.exists(answer) else j["result"], prompt):
                             # A seat can answer an earlier prompt left in its session by a failed job.
                             open(f"{d}/raw{stem}{suffix}-mismatch-{attempt}.txt", "w").write(j["result"]); last = "reply-for-another-prompt"; break
                         if n == 3:
@@ -199,9 +199,9 @@ def send(target, n, k=None, reading=""):
                             for named in re.findall(r"(/[\w./-]+\.json)", result):
                                 if os.path.exists(named) and '"wants"' in open(named).read():
                                     result = open(named).read(); break
-                        if n in (1, 2):
+                        if n in (1, 2, "C"):
                             # Seats have also belled the JSON to the owner and left prose as the job result.
-                            error = wm_decode(result, "wants")[1]
+                            error = wm_decode(result, "statements" if n == "C" else "wants")[1]
                             if error:
                                 open(f"{d}/raw{stem}{suffix}-noparse-{attempt}{'c' if fix is not None else ''}.txt", "w").write(result)
                                 if corrected: return target, "no-parseable-answer"
@@ -217,9 +217,9 @@ def main():
  global WORK, STAGE, sample
  WORK, STAGE = sys.argv[1], sys.argv[2]
  sample = json.load(open(f"{WORK}/sample.json"))
- if STAGE in ("statements", "judgement", "tests"):
+ if STAGE in ("concern", "statements", "judgement", "tests"):
     global MODE
-    n = {"statements": 1, "judgement": 2, "tests": 3}[STAGE]
+    n = {"concern": "C", "statements": 1, "judgement": 2, "tests": 3}[STAGE]
     if n == 3: MODE = "work"   # the test reader has to open files in the repositories
     tasks = []
     for m in sample:

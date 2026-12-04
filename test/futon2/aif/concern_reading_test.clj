@@ -110,3 +110,8 @@
     (is (str/includes? prompt "\"id\" : \"thing:futon1b\""))
     (is (str/includes? prompt "\"name\" : \"futon1b\""))
     (is (str/includes? prompt "86: - [ ] P1b"))))
+
+(deftest public-concern-prompt-is-byte-identical-to-the-original-prompt
+  ;; Captured before concern-prompt was extracted from read-concern!.
+  (is (= "a3554c5ecc87a7f44d31c443ba7ffd6c45af60d0bb8fb1ce165fcd337710d736"
+         (sha256 (concern-reading/concern-prompt mission-id mission-text)))))

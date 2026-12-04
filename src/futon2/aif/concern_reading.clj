@@ -61,6 +61,16 @@
      :pack (json/parse-string pack-text true)
      :instructions (slurp (io/resource reader-resource))}))
 
+(defn concern-prompt
+  "Return the exact brief-mode prompt used to read TARGET's concern."
+  [target mission-text]
+  (let [{:keys [pack instructions]} (load-inputs)
+        inputs (prompt-inputs pack mission-text)]
+    (str (when-not (str/blank? (str target))
+           (str "Requisition: " target " — War Machine concern reading\n\n"))
+         instructions "\n\n" inputs "\n\n"
+         (handoff/prompt-block reader-contract))))
+
 (defn- graph-reply? [value]
   (and (map? value) (vector? (:mints value)) (vector? (:statements value))))
 
@@ -112,14 +122,10 @@
            area-row relation giraffe-entry]
     :or {reader-seat "猴-1"}
     :as _opts}]
-  (let [{:keys [pack-text pack instructions]} (load-inputs)
-        inputs (prompt-inputs pack mission-text)
+  (let [{:keys [pack-text pack]} (load-inputs)
         ;; Kimi seats refuse a call with no requisition line (the designated
         ;; reader 猴-1 is a Kimi seat since 2026-12-03); the target is the mission.
-        prompt (str (when-not (str/blank? (str target))
-                      (str "Requisition: " target " — War Machine concern reading\n\n"))
-                    instructions "\n\n" inputs "\n\n"
-                    (handoff/prompt-block reader-contract))
+        prompt (concern-prompt target mission-text)
         prompt-sha (identity/sha256 prompt)
         pack-sha (identity/sha256 pack-text)
         raw-dispatch (if (some? reader-raw-reply)

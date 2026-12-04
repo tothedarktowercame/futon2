@@ -1,6 +1,7 @@
 ;; General run of the recruiting step over many missions (E-interpret-at-the-click).
 ;; PHASE=prompts1 | prompts2 | final ; WORK=<dir> holding sample.json and one dir per target.
-(require '[futon2.aif.want-recruitment-reading :as rr] '[futon2.aif.want-cascade :as wc]
+(require '[futon2.aif.want-recruitment-reading :as rr] '[futon2.aif.concern-reading :as cr]
+         '[futon2.aif.want-cascade :as wc]
          '[futon2.aif.want-cascade-scoring :as ws] '[futon2.aif.mission-hole-wants :as mhw]
          '[futon2.aif.action-identity :as identity] '[cheshire.core :as json]
          '[clojure.java.io :as io] '[clojure.string :as str])
@@ -8,6 +9,9 @@
 (def phase (System/getenv "PHASE"))
 (def chunk-size (Integer/parseInt (or (System/getenv "CHUNK") "8")))
 (def readings (Integer/parseInt (or (System/getenv "READINGS") "1")))
+(def concern-dir (or (System/getenv "CONCERN_DIR")
+                     (str (System/getProperty "user.home")
+                          "/storage/cascade-live/concern-graphs/general-run-concern")))
 (def sample (json/parse-string (slurp (str work "/sample.json")) true))
 (defn dir [t] (str work "/" t))
 (defn slurp? [p] (let [f (io/file p)] (when (.exists f) (slurp f))))
@@ -115,6 +119,22 @@
     (let [text (slurp path)]
       (.mkdirs (io/file (dir target)))
       (case phase
+        "prompts-concern"
+        (let [p (str (dir target) "/promptC.md")]
+          (when-not (.exists (io/file p))
+            (spit p (cr/concern-prompt target text))))
+        "concern-final"
+        (when-let [raw (slurp? (str (dir target) "/rawC.txt"))]
+          (let [meta (some-> (slurp? (str (dir target) "/jobC.json"))
+                             (json/parse-string true))
+                pin (cr/read-concern!
+                     {:target target :mission-text text
+                      :source {:path path :sha256 (identity/sha256 text)}
+                      :reader-seat (or (:seat meta) "unknown")
+                      :reader-job-id (:job-id meta)
+                      :reader-raw-reply raw :manifest-dir concern-dir})]
+            (spit (str (dir target) "/concern-pin.edn")
+                  (pr-str (select-keys pin [:path :sha256])))))
         "prompts1"
         (let [rows (open-rows target text) parts (chunks rows)]
           (clear-chunk-prompts! target 1)
@@ -187,6 +207,25 @@
               (spit (str (dir target) "/agreement.edn") (pr-str result)))))))
     (catch Throwable e
       (spit (str (dir target) "/error-" phase ".txt") (str (.getMessage e) "\n" (pr-str (ex-data e)))))))
+(when (= phase "concern-final")
+  (let [per (mapv
+             (fn [{:keys [target]}]
+               (let [pin (some-> (slurp? (str (dir target) "/concern-pin.edn")) read-string)
+                     manifest (when pin (read-string (slurp (:path pin))))
+                     statement (get-in manifest [:record :statement])
+                     serves (:serves statement)
+                     usable? (and (map? serves) (string? (:token serves)))]
+                 {:target target
+                  :primary (when usable? (:token serves))
+                  :secondary (mapv :token (:also-serves statement))
+                  :lacks (mapv :token (:lacks statement))
+                  :statement-status (if (:status statement) (:status statement)
+                                        (if usable? :present :absent))}))
+             sample)]
+    (spit (str work "/concern-summary.edn")
+          (pr-str {:per per
+                   :primary-frequencies (frequencies (keep :primary per))
+                   :no-usable-serves (mapv :target (remove :primary per))}))))
 (def score-max-nodes (parse-long (or (System/getenv "SCORE_MAX_NODES") "16")))
 ;; PHASE=summary rebuilds summary.edn from the pins without reading any reply again.
 (when (#{"final" "summary"} phase)

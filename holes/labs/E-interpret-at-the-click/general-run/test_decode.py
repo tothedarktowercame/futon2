@@ -13,6 +13,12 @@ assert ok('{"wants": []} and also {"wants": [1]}')[0] is None                   
 assert ok('Delivered. The answer was belled to claude-27.')[0] is None                     # prose alone
 assert ok('{"tests": []}')[1] == 'the JSON object has no "wants" array'
 assert ok('{"tests": []}', "tests")[0] == {"tests": []}
+assert ok('{"statements": []}', "statements")[0] == {"statements": []}
 fenced_quote = '{"wants": [\n{"row": 1, "quote": "```\\nGiven:"},\n{"row": 2, "quote": "x\\n```"}]}'  # fence marks inside two quotes
 assert ok(fenced_quote)[0]["wants"][1]["row"] == 2, ok(fenced_quote)
+import tempfile
+with tempfile.NamedTemporaryFile("w", suffix=".md") as prompt:
+    prompt.write('MISSION TEXT (1-BASED LINE NUMBERS):\n12: the quoted concern evidence')
+    prompt.flush()
+    assert driver.answers_prompt('{"statements":[{"quote":"the quoted concern evidence"}]}', prompt.name)
 print("decoder: object, prose-wrapped, fenced accepted; brace-short, two objects, prose, wrong key refused with an error")
