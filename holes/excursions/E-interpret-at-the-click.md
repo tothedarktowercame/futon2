@@ -2527,3 +2527,26 @@ costs none.
 Seen while checking Giraffe's service today (read-only): status running, nothing pending,
 80 snapshot directories written on 2026-12-03 and 12-04, and at least thirteen operator
 turns recorded under `:errors`. Not examined.
+
+### Every mission now has a reading; nineteen go to the second pass (2026-12-04)
+
+Concern run `bg-1796402634228-93` over the 176 unread missions: all 176 pinned. 161 name a
+benefit or capability card (157 capability, 4 benefit), 1 names a gap, 14 have no usable
+main statement, in most cases because its quotation did not match the mission text. One
+card, K4 (proof before credit), is named for 52 of the 176; not examined.
+
+The list, regenerated and published (`wip/mission-list.html`, futon3c `c75d78d6b`): 379
+documents, none without a reading.
+
+| benefit link | open | done | no status stated | all |
+|---|---|---|---|---|
+| linked in the store | 113 | 0 | 1 | 114 |
+| accepted, not loaded | 2 | 0 | 0 | 2 |
+| proposed by one reader | 95 | 146 | 3 | 244 |
+| no card named | 5 | 14 | 0 | 19 |
+
+The nineteen with no card are being read again against the cards, the FUTON rooms of the
+Cascade Live page and the twenty patterns: ML-R2, codex-31,
+`invoke-1796404064942-42669-78182772`. Verdicts: a card; a room and pattern but no card
+(with the benefit it would be if listed); or no obvious benefit. The last two are Joe's
+review list.
