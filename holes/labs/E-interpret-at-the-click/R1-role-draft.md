@@ -140,18 +140,60 @@ the previous trace record's `:mu-post`), and the click route
 - **The trace already carries more than one kind of state** (`:mu-post`,
   `:scan-learn-state`, `:precision-state`), each with its own update.
 
-Design, one paragraph (*mine*, for Joe to accept or change): the pattern counts become one
-more carried field of the same trace record, `pattern-id → {stood, refuted}`, read from the
-previous tick and advanced by this tick's recorded tests, uses and closures, the way the
-status belief is read and advanced by this tick's events. The status map keeps its present
-shape, so `judge` and `forward_model/predict`, the two callers that assume it, do not
-change. "One belief, two kinds of subject" then means: one record carried from tick to
-tick, holding a status distribution for each item of work and a count for each pattern,
-each updated by its own rule from recorded events. The alternative, one map with tagged
-subjects, changes both callers and every test fixture for no gain in what is held.
+## R1: beginning state and steady state
 
-Paragraphs 1, 3 and 5 of the draft text should be reworded to this once accepted: the
-status belief as built and running, the pattern counts as staged.
+Joe, 2026-12-04, accepting the design below as realistic: "you should note this is the
+'Beginning state' whereas the expected 'Steady state' is different. Probably best to write
+both of these things down nearby or under one heading so that they don't get too far
+separated."
+
+### Beginning state (accepted; to be built in small packets)
+
+One record carried from tick to tick, holding two kinds of subject, each updated by its own
+rule from recorded events.
+
+- **Items of work:** as now. A distribution over seven statuses per item, read from the
+  previous tick's trace, advanced by this tick's events. Its shape and its two callers
+  (`judge`, `forward_model/predict`) do not change.
+- **Patterns:** one more carried field, `pattern-id → {stood, refuted}`, read from the
+  previous tick and advanced by this tick's recorded tests. Each pattern starts at the
+  declared count [1 1]. One count per pattern across all missions.
+- **What it does not yet do:** nothing lowers a count in practice (tests rarely refute);
+  uses and closures are recorded but not counted; the two kinds of subject do not inform
+  each other; the starting count has no source.
+
+### Steady state (expected; *mine* except where quoted, and needing Joe's words)
+
+What Joe has said the machine should come to: "we want to understand causal trends, in
+particular, which ones apply; and to notice that there are causal trends in the way the
+system itself develops" (2026-12-04); "the machine believes through its patterns, and
+particularly through their causal layer" (2026-12-04); the library compacted so that it
+reads as one cascade (2026-12-03, excursion "Direction of travel").
+
+Read against the beginning state, that would mean:
+
+- **The two subjects are joined.** What the machine believes about an item of work is
+  reached through the patterns that apply to it: a row is expected to close because a trend
+  that has held before applies here. The status belief stops being a separate filter and
+  becomes what the pattern beliefs predict for that item.
+- **A pattern's count depends on where it was applied.** Not one number per pattern, but
+  what was learned about it over this kind of ground.
+- **Evidence comes from use.** A count moves when a pattern was used toward a row and the
+  row did or did not close, not only when a reader inspects the repository.
+- **The machine's own development is a subject.** The trends in how missions open, stall
+  and close are themselves patterns with counts, which is the pattern language for Cascade
+  Live begun in `futon3/library/cascade-live/`.
+- **The starting count has a source** in what is already known about a pattern.
+
+### What separates the two, as work
+
+1. Count uses and closures (needs a rule for what a rejected or unfollowed use counts as).
+2. Read the count at the click.
+3. Condition a count on the kind of ground.
+4. Express an item's status through the patterns recruited for it.
+
+Items 1 and 2 finish the beginning state. Items 3 and 4 are the steady state and are not
+planned.
 
 ## Still needed from Joe
 
