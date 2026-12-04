@@ -2041,3 +2041,32 @@ Two things the review turned up, both part of D23:
   first independent count gave 68 refuted.
 - Packet error: equal job times do occur across distinct records (143 cases). None
   conflicts.
+
+### R1-B2 reviewed, NOT merged: the pattern belief carried on the trace (2026-12-04)
+
+codex-29 `2d47f4db3` on branch in `~/worktrees/futon2/` (197 lines; `war_machine.clj`,
+`trace.clj`, `trace_test.clj`). Switch `FUTON_WM_PATTERN_BELIEF=1`, off by default. When on,
+`judge` reads the previous record's `:pattern-belief-state`, rereads every `tests-*.edn` in
+the configured directory, advances, and puts the state and a receipt on the record;
+`write-trace!` drops the state if the predecessor changed underneath it. Nothing scores
+from it.
+
+Checked: the diff; the switch-off test compares the whole record less its timestamp; the
+refusal paths give an absent receipt and no state; no reader in futon2 or futon3c compares
+the schema version with 30; no War Machine loop is running; the two failures the author
+reported in `war-machine-accumulation-test` are on main without this change (run by me: 28
+tests, 161 assertions, 2 failures, same test).
+
+What merging changes: with the switch off, only the trace schema version stamped on new
+records, 30 to 31 (the ledger rule asks for a bump on any key-set change; the scan-learner
+precedent did not bump). It takes effect at the next reload of the serving JVM.
+
+Two things to know before it is switched on:
+- The whole state (every trial and every consumed record id) is written into every trace
+  record. At the pilot's size that is 357 trials and 250 ids per tick; over the 171
+  missions it would be about ten times that, on every record, in daily files that are read
+  back whole. A reference to a stored state would avoid that.
+- Because the directory is reread in full each tick, the state is a function of the records
+  alone: a tick that refuses leaves no state, and the next tick rebuilds the same count from
+  empty. So nothing is lost by a refusal, and equally the carry adds nothing the records do
+  not already give, until records stop being reread in full.
