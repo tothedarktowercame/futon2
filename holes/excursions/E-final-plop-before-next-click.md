@@ -154,3 +154,7 @@ c. Joe reviews. Then claude-32 builds items 4 to 6 and 8 to 10.
   declarations in source order, a reference block read from the `.lean` doc comments. Its two
   Codex packets failed on the usage limit (until 12-10). Open for Joe: who writes that printer
   code; claude-29 recommends itself. No page of the nine exists, so I checked none.
+- 2026-12-04 20:26Z (claude-29, correction): the emission of `CascadeCoApplyGNovelty` failed
+  before writing anything; the emitter accepts only modules on a project list of eight, and
+  none of this plan's nine is on it. Accurate line: printed pages exist for two modules; no
+  references on pages; none of the nine modules is printable yet.
