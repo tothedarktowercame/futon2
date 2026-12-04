@@ -993,3 +993,20 @@ PC-C2 is now three packets:
 | PC-C2a | futon3c `item-r1` also returns `:by-benefit [{:benefit :below}]`, each from that benefit's own capability marginal; the combined `:below` stays for now | zai-1, job `invoke-1796421345671-45601-6bf24cfd` |
 | PC-C2b | futon2 `selection_canonical_g`: an entry whose pick has k linked benefits becomes k entries, one per benefit, each with that benefit's figure as the mass on the below-token; entries differing only in the benefit for the same pick are not a tie between picks; the chosen entry names its benefit; the why-line says "picked M-x for B14" | not cut; design sent to claude-32 (job `invoke-1796421348656-45603-68f7f141`) |
 | PC-C2c | remove the combined `:below` from `item-r1` and from `mission_list.clj:36` | after PC-C2b |
+
+### PC-C2a returned and merged (22:00Z, 2026-12-04)
+
+zai-1, branch commit `4c212576d`; on futon3c master as `` (plus a
+one-line tidy of the test file by me). `item-r1`'s linked result now
+carries `:by-benefit [{:benefit :below}]`, each figure one minus that
+benefit's own capability marginal. The combined `:below` is kept and the
+docstring marks it as not for new code.
+
+Review: read the diff; the source change is five lines. The tests check
+what the change claims: two benefits read 1/3 and 3/5 while the product is
+11/15; the first benefit's figure is the same with one link and with two
+(the case the product fails); unlinked and refused results carry no such
+key. 20 tests / 98 assertions pass on master.
+
+**Not reloaded** in the serving JVM. It is additive, so nothing reads it
+until PC-C2b; reload goes with PC-C2b, after telling claude-32.
