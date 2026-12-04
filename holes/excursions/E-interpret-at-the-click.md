@@ -2128,3 +2128,27 @@ computes, a verdict, and how conformance is measured today. Earlier check, 2026-
 `~/storage/cascade-live/wm-conformance/SUMMARY.md` (48 rows: 14 conform, 19 differ, 13 no
 code, 2 cannot tell). Also on record from 2026-11-23: Joe's own R2 pattern, in
 `~/notes/claude-14/plop-patterns-draft.md`, now P1 of the twenty.
+
+### R1 conformance check: result (codex-29, read-only; sampled by claude-27; 2026-12-04)
+
+Report: `~/storage/cascade-live/wm-conformance/r1-2026-12-04.md`. Ten rows: 2 conform, 7
+differ, 1 has no Lean. The Clojure compared is today's lab and record code, not the click
+scorer (whose state is the 2026-12-01 summary: 14 of 48 rows conform).
+
+- **Conform:** a pattern's mean at the [1 1] prior (`PatternTheta.thetaOf`); chance and the
+  want term (`WantFreeEnergy.chance`, `wantTerm`).
+- **Differ, the code is simpler than the Lean:** the score has no ambiguity term (row 7);
+  novelty is one credit per pattern, where the Lean credits each pattern at every epoch it
+  is predicted to be enabled (row 3); the horizon is a budget of tests, where the Lean sums
+  the cost of each step over one common horizon (row 6); class is read from links, where the
+  Lean derives it from a distance between predicted outcomes (row 8); the belief about items
+  of work is seven lifecycle statuses, where the Lean has a fifteen-state benefit model with
+  argued records (row 9, known since 12-01).
+- **Differ, the Lean says less than the code does:** the Lean counts every witnessed event
+  and has no identity for a trial, so "a newer reading replaces an older one" has no
+  counterpart (row 2); the Lean composes wants over independent parts only, and a
+  regularity shared by two rows is outside it (row 5).
+- **No Lean:** a use followed by a closure (row 10). To count it would enter
+  `PatternTheta.witnessedOutcomes`.
+- **Measured:** nothing is measured across the two. Rows 1 and 4 have hand-computed numbers
+  pinned in Clojure tests. Four cheap measurements are listed in the report.
