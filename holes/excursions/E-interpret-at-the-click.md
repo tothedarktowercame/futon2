@@ -2925,3 +2925,16 @@ benefit with no records starts from `uniform-belief`.
   the store prepared and checked but not written. Values taken where Joe did not change the
   proposal: id B18, the drafted title and gain, foundations K10, K8, K11, missing none. The
   two store writes are mine to run in order, after telling claude-32.
+
+### 2026-12-04: Joe allows the proposed benefit links to be loaded
+
+Joe: "Yes you can load these" (the 261 proposed links, after a second-reader sample of the
+later batch). Two packets, neither writing to the store:
+- ML-L2 (codex-29, `invoke-1796408876140-43558-3270e47b`): a second reader tries to show a
+  sample of the later proposals wrong, with K4 sampled separately.
+- ML-L1 (codex-24, `invoke-1796408879433-43560-c795d75b`): the loader input for the 244
+  missions with a proposal (the 17 companion documents are left out), each link with its
+  verbatim quote and provenance; checked with the loader's own check; the entries for the
+  decision file drafted. The two repairs from the first sample are applied.
+The write is mine after both return: open missions first (98 become selectable), claude-32
+told beforehand.
