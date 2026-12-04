@@ -1966,3 +1966,13 @@ read from Giraffe's newest run.
   library questions.
 - Recruiting over excursions; old manifests without row ids: done when the recruiting stage
   next runs, not before.
+
+### Ruling 2026-12-04: R1 is one belief with two kinds of subject
+
+Joe, on what R1 is for: "we want to understand causal trends, in particular, which ones
+apply; and to notice that there are causal trends in the way the system itself develops";
+on the versions of R1: "probably 'both' or some other best-of refactoring"; on one belief
+with two kinds of subject (a pattern, an item of work): "a good refactoring and it matches
+our overall strategy of not-duplicating things unnecessarily". Draft and first look at the
+earlier module: `holes/labs/E-interpret-at-the-click/R1-role-draft.md`. Not designed, not
+dispatched.

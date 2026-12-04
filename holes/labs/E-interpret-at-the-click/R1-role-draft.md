@@ -104,7 +104,23 @@ the same count as any other pattern, starting with no history.
   relate, or which one R1 names.
 - None of this is read by a click.
 
+## Ruled: one belief with two kinds of subject (Joe, 2026-12-04)
+
+"I think this is a good refactoring and it matches our overall strategy of not-duplicating
+things unnecessarily."
+
+What the refactoring has to reconcile, from a first look at `src/futon2/aif/belief.clj`
+(1,351 lines, read by twelve namespaces; *mine*, not yet a design):
+
+- For an item of work the belief is over *which status it is in* (seven statuses), kept as
+  a distribution and updated by a filter step on each recorded event.
+- For a pattern the belief is over *how often it applies*, kept as two counts.
+- These are different kinds of quantity. The first asks where one thing is now. The second
+  asks about a rate over many occasions. One structure can hold both only if it says, per
+  subject, which kind it is. The filter module already has its own machinery for learned
+  counts (its observation model); whether the pattern counts can live there is the first
+  thing to find out.
+
 ## Still needed from Joe
 
-1. Whether "one belief with two kinds of subject" is the refactoring meant by "best-of".
-2. Paragraphs 3 and 5 are still mostly my wording.
+1. Paragraphs 3 and 5 are still mostly my wording.
