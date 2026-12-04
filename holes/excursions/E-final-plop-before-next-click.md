@@ -282,7 +282,9 @@ row as ruled 12-04) → the best cascade is executed → evidence.
 
 | Id | Behaviour | Acceptance test | Needs |
 |---|---|---|---|
-| PC-C1 | Adapter(s) PC-D2 finds missing: reading record → execution candidate arguments | fixture from the M-typed-memories walk goes through unchanged; a record with an unserved row is a typed refusal | PC-D2, PC-L1 |
+| PC-C1a | `want-reading-policies/policies`: one want-recruitment record → one scored reading policy per want cascade (joins `want-cascade/cascades` and `want-cascade-acceptance/score`); typed refusal when no want is served | five tests in the packet (equals direct call; ordering swaps with history; unserved carried; no-want refusal; over-limit cascade last) | dispatched zai-2, `invoke-1796417003079-45226-3d8eb56e` |
+| PC-C1b | The winning policy as an action map that `cascade-want-projection/attach` accepts (`:precedence {:co-apply {:patterns …}}`; `want-cascade-scoring/candidate` already emits that shape) | the fixture's first policy goes through `attach` and gets its `:want` vectors | PC-C1a |
+| PC-C1c | Seat dispatcher for `want-cascade-testing/test-prompt`, feeding `test-history` (may follow the click) | stubbed seat reply → history counts | none |
 | PC-C2 | `live-r1`: one belief per linked benefit, no product | an item with five links and an item with one link, same per-benefit belief, read the same per-benefit value | PC-L3 |
 | PC-C3 | One retry when the benefit read is `refused` on a passing store-read failure | injected first-call failure → answer; injected two failures → refusal names the item | none |
 | PC-C4 | Admission checks: no closed item in the field; every open excursion admitted; an excursion with a parent edge reports its parent | a field fixture with one closed item is refused by name | none |
@@ -299,3 +301,24 @@ row as ruled 12-04) → the best cascade is executed → evidence.
 
 ### Stage 4: one click, stopped after selection, then one through the reading step
 Joe's go, taken by claude-32. Before it: `reset-graph!`, timings measured.
+
+### PC-D2 returned (zai-2, 2026-12-04 20:5xZ)
+Report: `~/storage/cascade-live/wm-conformance/pre-click-packets/PC-D2.md`. Spot-checked:
+`want-cascade/cascades` :60 and `scoring-inputs` :88, `want-cascade-acceptance/score` :63,
+`want-cascade-scoring/compare-cascades` :84; one miss in the report: `pattern_belief.clj`
+does require `want-cascade-testing` (the report said no source caller).
+- The chain exists as pure functions: mission text → open checkbox rows
+  (`mission-hole-wants`) → `want-recruitment-reading/read-recruitment!` (seat, two stages,
+  squares validated) → `:wm/want-recruitment-v1` → `want-cascade/cascades` →
+  `:wm/want-cascades-v1` → a scorer. Nothing after `mission-hole-wants` has a caller on the
+  click path.
+- Two scorers: `want-cascade-scoring/compare-cascades` (through the shared scorer, which
+  accepts on any acceptance token) and `want-cascade-acceptance/score` (the reading ruled
+  12-04: every row served, a row served when any one recruited regularity stands). The packets
+  use the second. Its recorded departure (no ambiguity term) goes to PC-L1.
+- Already on the click path: `want-interpretation` (`wm/click_ask.clj`,
+  `wm/construction_inputs.clj`, `flight_runner.clj`), `cascade-want-projection/attach`
+  (`full_loop_runner.clj:61`), `selected-want-outcome/receipt` (runner).
+- Not needed for the chain: `want-cascade/scoring-inputs` (no consumer); the concern reading
+  is a parallel branch (`:wm/concern-v1`) that the recruitment reading does not take as input.
+  Open: whether the click needs the concern reading before recruitment.
