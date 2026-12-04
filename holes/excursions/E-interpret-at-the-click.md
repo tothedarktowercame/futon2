@@ -1556,3 +1556,14 @@ accepts on any one acceptance token) and off the click path. Trial script
   is reported as ambiguous. Run on a real commit it found the row ticked by
   `c74324efea2f`.
 - Next: the `used-toward` join (codex-31, dispatched), then onboarding of machine drafts.
+- `futon2.aif.used-toward` (codex-31 `fc58a28b5`, merged; my review fix follows it):
+  joins an applied or adapted event to a closure of the same row when the application
+  is not later than the closure; rejected, obvious, late, unreadable and unjoined
+  records are each listed, none dropped; `promotable` lists patterns with a link.
+  Review fix: the closure's time is now the commit's own date (`:committed-at`), not
+  the date it was observed, which could be days later and would have linked
+  applications made after the row had closed.
+- State after these three: the bar can be computed, and there is nothing to compute it
+  over. No application event exists, because nothing writes one while work is done.
+  Onboarding of machine drafts is held until something does: a command a working agent
+  runs, or the click's work step (D18).
