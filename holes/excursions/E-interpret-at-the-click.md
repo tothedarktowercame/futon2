@@ -1889,3 +1889,29 @@ that names K4. A finer relation was looked for in the named things a mission lac
 missions share one with a focus target, so that is too sparse. D22: the class from cards
 separates four characters from each other, but does not yet tell a focus target's near
 neighbours from the rest of its card.
+
+### Merlin by explicit links (2026-12-04; lab trial, no click)
+
+Joe agreed to try it. `general-run/focus_links.py`: a mission is focused if it is one of
+Giraffe's focus targets; related if Giraffe marks it associated, or its text names a focus
+target, or a focus target's text names it; otherwise unrelated. Mentions inside this
+excursion are left out: it lists missions as data from runs over all of them (with them
+counted, 26 missions were "related", among them the earlier trial's own picks).
+
+Classes over the 171: focused 1 (M-apm-capability-ratchet; the other two focus targets are
+excursions and have no pinned cascades), related 9, unrelated 161.
+
+Ranking at H=8, 856 cascades: the best 50 come from 9 missions, all focused or related
+(14 focused, 36 related). Best: M-hyperreal-dictionary-planning rows 256+257 (related,
+-0.870), then M-futonzero-generative, M-arxana-incubator, then the focus target's own
+cascades from -0.623.
+
+Read:
+- The links carry the focus where the cards did not: nothing outside the focus target and
+  its nine neighbours reaches the best 50.
+- A related cascade with 8 untried regularities outranks every cascade of the focus target
+  itself (its largest has 6). The gap between focused and related is ln(0.55/0.35) = 0.45;
+  two more untried regularities are worth 0.5. So among linked missions the count of
+  recruits still decides (D1's remaining bias, now visible in a pick).
+- Two of the three focus targets cannot be picked at all, because excursions were not in the
+  recruiting run.
