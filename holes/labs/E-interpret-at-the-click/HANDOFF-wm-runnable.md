@@ -1,0 +1,96 @@
+# Handoff brief: get the War Machine running again, AIF-compliant
+
+Drafted by claude-27, 2026-12-04, at Joe's suggestion: "in terms of getting the War Machine
+back into a runnable and AIF-compliant state so that the paper can describe a *working
+system*, upgrades to the data it is fed are important, but ... we need to ensure that it
+can consume that data and act accordingly. Since you may have your hands full with upgrades
+(like fixing giraffe or expanding the coverage of substrate-2) maybe we should set another
+agent the task of working on the WM and ensuring that it can actually be run."
+
+For whichever agent Joe names. Everything below was checked on 2026-12-04 unless marked.
+
+## The aim
+
+One click that runs end to end on the serving JVM, chooses work that is tied to a benefit,
+and whose scoring conforms to the Lean where the Lean speaks; then a loop. The paper is to
+describe that working system. Joe's standing rule: **no click or loop is run until he says
+so.** Preparing to run is in scope; running is his call.
+
+## The split
+
+- **claude-27 (data):** the mission list and its benefit links; ties from missions to code
+  in substrate-2; keeping both current on events; Giraffe's upkeep; the inputs of R1.
+- **The War Machine agent (running):** the serving JVM's state, the pre-click checks, the
+  click itself when Joe calls it, the click scorer's conformance to the Lean, and making
+  the click consume the data as it arrives.
+
+## What the click reads today
+
+- **Selection** (`futon2.aif.outer-select/select`, called from `full_loop_runtime.clj`)
+  reads `futon3c.cascade.live-r1/item-r1`: for the benefits an item is linked to, the
+  chance one is still below capability; an item linked to no named benefit is not admitted.
+- **Admitted today:** 114 of 379 mission documents are linked in the store
+  (`wip/mission-list.html`, `~/storage/cascade-live/mission-list/`). 261 more have a
+  proposed benefit that Joe has not accepted; none of those is in the store.
+- **The belief about items of work** (`futon2.aif.belief`, seven statuses) is carried in the
+  trace and read at every click (`war_machine.clj` `judge`).
+- **Not read by a click:** the count per pattern (`futon2.aif.pattern-belief`, built and
+  tested); the reach of a benefit (computed, shown on Cascade Live).
+
+## Merged and not loaded
+
+The serving futon3c JVM has not been reloaded since these landed. A reload from master is
+always allowed; it has not been done because no click was due.
+
+| change | commit | effect at a click |
+|---|---|---|
+| reply decoder takes a whole JSON object before applying the fence rule (D20) | futon2 `8b0d128d2` | a valid reply with fence marks inside quoted strings is no longer refused |
+| benefit notes on the selection receipt | futon3c `9858bcb31`, futon2 `55dd35268` | the chosen work's receipt names each benefit, its availability and reach, and the gap it is missing; no score changes |
+| a rejected pattern use must give a reason | futon2 `378b4d2f9` | command-line only; no click path |
+
+Before a click: probe serving drift (merged is not loaded), read the injury ledger, check
+the armed breakpoints. The 2026-10-25 stocktake and the loop dossier under
+`holes/labs/wm-contract/` list the pre-click steps.
+
+## Conformance of the click scorer
+
+- `~/storage/cascade-live/wm-conformance/SUMMARY.md` (2026-12-01): of 48 rows comparing the
+  Lean with the Clojure reachable from the tick, 14 conform, 19 differ, 13 have no running
+  code. The ten differences are listed largest first; Joe chose "bring the scorer to the
+  Lean", one packet per item. Items 1, 4, 5 and 7 change what is passed or how results are
+  combined; 2, 3, 6, 8 and 9 each need a producer that does not exist yet.
+- `r1-2026-12-04.md` beside it: ten rows on today's R1 lab code; four are now measured by
+  `test/futon2/aif/want_cascade_acceptance_conformance_test.clj`, three departures are
+  recorded as tests. That code is not on the click path.
+- The Lean leads and is led by the literature; it is not changed to fit the code (Joe,
+  2026-12-04). `WantFreeEnergy.lean`'s header now says what its two cited papers do and do
+  not supply (mathlib4 `28d589bec3`).
+
+## What will arrive from the data side, and in what form
+
+1. **More linked missions**, when Joe accepts proposals: they appear in the store and
+   `item-r1` returns `:linked` for them. Nothing for the click to change.
+2. **Trial outcomes as edges in the shared hypergraph** (designed, accepted by Joe as R1's
+   beginning state, not built): the click would read them as of one instant, fold them with
+   `pattern-belief`, and leave a trail of marks linked from the Morning Brief. The click
+   side of that is the War Machine agent's; the edge side is mine.
+3. **Ties from missions to code** in substrate-2 (commit-to-mission edges are being
+   measured; none is in the store).
+
+## Known faults that bear on a click
+
+- D24: `item-r1`'s "below" is one minus a product over every linked benefit, so an item
+  linked to many benefits is near 1 whatever their states. Joe: "another variant of a
+  façade"; not fixed.
+- Reach has evidence for one benefit of forty-one, so it cannot yet steer anything.
+- `default-flight-judge-forwards-configuration-with-one-publisher` fails on futon2 main (two
+  forwarded settings missing); not investigated.
+- Giraffe's re-read service is running with at least thirteen operator turns under its
+  `:errors`; not examined.
+
+## Where the record is
+
+`futon2/holes/excursions/E-interpret-at-the-click.md` (everything above, in order, with
+Joe's words); `R1-role-draft.md` beside this file (R1's three subjects, the beginning and
+steady states, the literature reading); `futon3/library/cascade-live/twenty-by-three.md`
+(the twenty short patterns; P1 and B1 are Joe's own).
