@@ -912,3 +912,33 @@ no `selection-timing` probe call in `src`;
    directly; no script replays it on the newest field.
 7. The report proposes one observer line per step from fields each step
    already computes (its section 6).
+
+### Joe on item 7: no totting up across benefits (21:50Z, 2026-12-04)
+
+Joe: "'selection uses the product' pushing to not-yet-capable just seems
+weird and wrong. I can understand that more benefits might be associated
+with more risks, but simply totting up figures isn't a way to understand
+anything, whether its saying the machine isn't capable, or saying what the
+risks are."
+
+What the code does, read again (`futon3c/src/futon3c/cascade/live_r1.clj`
+about line 606; `selection_canonical_g.clj:158-213`): `:below` =
+1 − ∏ P_b(capability) over the item's linked benefits, that is, the
+probability that at least one linked benefit is still below CAPABILITY.
+Selection puts that mass on one token, "the pick's linked benefit is below
+CAPABILITY". My earlier wording ("pushes toward not-yet-capable") described
+it badly: the figure says "something this item serves is unfinished", and
+with several links it is near 1 for almost every item, so it stops
+distinguishing items.
+
+Consequence for the plan: the product goes, and PC-L3's summed risk
+(`SelectionR1Multi.risk_pi`) is not used as selection's figure either. It
+stays a true lemma about independent factors. `SelectionR1.belowMass` is
+stated for one benefit and remains the statement.
+
+Direction I put to Joe (my reading, not his words): a pick is scored
+against one named benefit at a time, using that benefit's own belief, and
+the click says which benefit the chosen pick is for. No combining rule.
+PC-C2 is held until he answers. PC-D11 (zai-1, read-only, job
+`invoke-1796420969723-45564-787d7cfd`) finds what that would touch and
+how `:below` was distributed at the last click.
