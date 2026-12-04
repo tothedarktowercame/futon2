@@ -109,7 +109,7 @@ the files cite, not a judgement of whether the citation supports the statement):
 | `R1ThreeAxes` | 0 | none; rests on Joe's ruling of 11-24 |
 
 (Corrected 20:3xZ: my first count was case-sensitive and missed "da Costa"; it also left out
-`CascadeCoApplyG` and `GOverCascades`.) The source texts are in `~/storage/refs/`.
+`CascadeCoApplyG` and `GOverCascades`.) The source texts are in `futon2/holes/labs/wm-contract/refs/` (five other sources in `~/storage/refs/`).
 
 Reading: the benefit-belief modules and the blend bridge carry no literature reference; they
 rest on Joe's rulings. The score modules do carry line-located pointers.
