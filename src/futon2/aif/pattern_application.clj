@@ -24,6 +24,10 @@
     (when (str/blank? (str witness)) (refuse! :witness-missing))
     (when (some #(str/blank? (str %)) prediction-errors)
       (refuse! :prediction-error-blank))
+    ;; Joe, 2026-12-04: a bare "rejected" could be an agent malfunction; a
+    ;; rejection counts only when it says what the pattern got wrong.
+    (when (and (= :rejected outcome) (empty? prediction-errors))
+      (refuse! :rejected-without-reason))
     (cond-> {:schema :wm/pattern-application-v1
              :mission mission
              :row-id (row-id/row-id mission row-text)

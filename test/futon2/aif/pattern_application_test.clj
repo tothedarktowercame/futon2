@@ -45,6 +45,9 @@
     (is (= ["The adapter needed an extra guard."] (:prediction-errors with-errors)))
     (is (= :prediction-error-blank
            (refusal #(application {:prediction-errors ["okay" " "]}))))
+    (is (= :rejected-without-reason (refusal #(application {:outcome :rejected}))))
+    (is (= :rejected (:outcome (application {:outcome :rejected
+                                             :prediction-errors ["The row has no adapter."]}))))
     ;; Basename captured on main before prediction-errors was added.
     (let [dir (.toFile (Files/createTempDirectory "pattern-application-identity"
                                                    (make-array FileAttribute 0)))

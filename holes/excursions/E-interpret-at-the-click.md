@@ -1987,3 +1987,14 @@ learner without changing what those count; the trace already carries three kinds
 Proposed design (in the draft, not ruled): the pattern counts as one more carried trace
 field, updated by its own rule; the status map's shape unchanged. Packet correction: the
 learned counts are in `scan_learn.clj`, not `belief.clj`.
+
+### Ruling 2026-12-04: what counts against a pattern
+
+Joe: both a reported rejection and a use whose row does not close, "though either could be
+an agent malfunction. So 'rejected for reason' would be better than a bare 'rejected', and
+a row that is marked 'AWAITING FIX' or similar is better than one that just gets no update
+at all." Built now: `pattern-application/event` refuses `:rejected` with no
+`:prediction-errors` (`:rejected-without-reason`); 6 tests, 27 assertions; tried by hand.
+Not built: reading a waiting mark on a row. Silence counts as nothing. Beginning and steady
+state of R1: `holes/labs/E-interpret-at-the-click/R1-role-draft.md`. R1-B1 (the carried
+count as a pure value) is on codex-29, job `invoke-1796356790239-40777-be55d229`.

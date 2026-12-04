@@ -187,7 +187,14 @@ Read against the beginning state, that would mean:
 
 ### What separates the two, as work
 
-1. Count uses and closures (needs a rule for what a rejected or unfollowed use counts as).
+1. Count uses and closures. Ruled by Joe, 2026-12-04: both a rejection and a use whose row
+   does not close count against a pattern, "though either could be an agent malfunction. So
+   'rejected for reason' would be better than a bare 'rejected', and a row that is marked
+   'AWAITING FIX' or similar is better than one that just gets no update at all." So:
+   a rejection counts only with a stated reason (built: the command refuses a bare one,
+   `:rejected-without-reason`); an unclosed row counts only when the row carries a mark
+   saying it is waiting (not built: nothing reads such a mark yet); silence counts as
+   nothing.
 2. Read the count at the click.
 3. Condition a count on the kind of ground.
 4. Express an item's status through the patterns recruited for it.

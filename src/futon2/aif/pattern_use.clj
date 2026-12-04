@@ -8,7 +8,7 @@
   (:import [java.time Instant]))
 
 (def usage
-  "usage: clojure -M scripts/pattern_use.clj --manifest PATH --row ROW --pattern ID --outcome applied|adapted|rejected|obvious --witness TEXT --by AGENT-ID [--prediction-error TEXT]... [--dir DIR]")
+  "usage: clojure -M scripts/pattern_use.clj --manifest PATH --row ROW --pattern ID --outcome applied|adapted|rejected|obvious --witness TEXT --by AGENT-ID [--prediction-error TEXT]... [--dir DIR]  (rejected needs at least one --prediction-error)")
 
 (def ^:private valued-options
   #{"--manifest" "--row" "--pattern" "--outcome" "--witness" "--by"
