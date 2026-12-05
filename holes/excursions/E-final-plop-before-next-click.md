@@ -1625,3 +1625,15 @@ codex-5, `codex/pc-k3` `52087f833`, plus my review fix `6f754e4d9`; on main as `
 - On main: 9 tests, 29 assertions pass across the two resolver namespaces; `scripts/check_noun_census_pointers.clj` exit 0 with 25 ok and 3 known findings (R12 implementation, R14 implementation, R14 catalogue).
 
 Still by file and line after this: the 179 literature pointers in Lean comments, the 161 C509 `:where` fields, fit-square cites, Arxana cross-revision edges, prose.
+
+### PC-H3 returned: one row per R node, five ends (21:05Z 12-05)
+
+codex-5, read-only; reports copied to `~/storage/cascade-live/wm-conformance/pre-click-packets/PC-H3.{md,edn}`. Spot checks: `MachineTemperature`, `Proof2/TrajectoryFromHistory`, `R10ScheduledEntrypoint`, `R11JointAction` exist at mathlib4 HEAD; the R7, R8, R19 Hazel files exist; edge `common-horizon:0e94…` is in the store with six ends; the catalogue has an anchor for R19 with a figure and no pattern paragraph, and no R18. No path-and-line string in the table.
+
+- Catalogue paragraph: 18 of 20 (none for R18, R19; R14's title differs from the census name).
+- Registry rows naming Lean: 13 of 20 nodes; none for R9, R10, R11, R12, R15, R18, R20.
+- The registry is behind the Lean, not the other way round: files named for nodes exist that no row names (`R10ScheduledEntrypoint`, `R11JointAction`, six `R15*`, seventeen `R20*`, seven `R1*`). No Lean file is named for R9, R12, R16, R18 or R19.
+- Census Clojure function: 12 resolve; R12 and R14 stale; none for R2, R8, R9, R16, R18, R19.
+- Hazel room: R2, R7, R8, R19 only.
+- Arxana alignment edges: R5 and R13 only, and every edge has at least one end whose file hash no longer matches or whose file is gone.
+- 439 Lean files under `DarkTower/WarMachine`; the registry's R-node rows name 41; 398 are named by no row (among them this session's chain: `ThreeHalvesBlend`, `CascadeTransition`, `Proof2/ContainmentOrder`, `CascadeCoApplyG`, `CascadeCoApplyGNovelty`, `GOverCascades`, `FittedSquarePattern`, `FittedPolicyG`).
