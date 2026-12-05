@@ -1763,3 +1763,17 @@ codex-1, read-only; reports `~/storage/cascade-live/wm-conformance/pre-click-pac
 - State now: Clojure end present on R20 and cascade-scoring, not-on-click-path on eleven rows, absent on six, unresolved on R14. Rows 21, done 0.
 - Limit: the reach record is an audit result written down, not computed, so it can go out of date when call paths change.
 - Consequence for PC-N7: R5's Clojure end no longer reads present, so no row-keyed Arxana edge can be built for R5 until its Clojure end names a function a click reaches and the Lean is read against that function.
+
+### PC-N7 returned: row-keyed Arxana manifest builder merged; nothing published (22:07Z 12-05)
+
+codex-5, branch `codex-5/pc-n7` `d59f42916`; cherry-picked to main as `659bced78` with my changes, then `0691395a2`. Report `~/storage/cascade-live/wm-conformance/pre-click-packets/PC-N7.md`.
+- `futon2.align.arxana-edge`: `row-digest` (over row id and each catalogue, Lean, Clojure, Hazel pointer's name and hash as resolved now), `row->manifest` (one row entity, one entity per pointer, one edge; or a refusal naming the ends that are not present). The checker reads a row-keyed edge `:ok` only while the row gives the digest the edge records.
+- Review (read the diff and the four tests). Changed by me at merge:
+  - kept the click-reach check on Clojure pointers (the seat's branch predated it);
+  - an end with no pointers is allowed when the row does not require it (the seat refused any empty end, so the cascade-scoring row, which has no catalogue paragraph, could never have had an edge);
+  - an edge id that is neither row-keyed nor recorded stale now reads `:unverifiable`, not `:ok`;
+  - the test tied to the live R5 row was replaced by fixture tests: a function no click reaches refuses; an unrequired empty end builds; a source file changed under unpinned pointers leaves the Lean end present and makes the edge stale.
+  - 22 tests, 92 assertions pass across the five `futon2.align` test namespaces; clj-kondo clean.
+- `scripts/wm_r_checklist_edge.clj --row R --out DIR` writes the manifest as the JSON the store takes, or prints the refusal. It refuses when the checklist file has uncommitted changes. It never writes to the store.
+- On the real checklist: R5 refuses (Clojure end not on the click path); R20 refuses (no Hazel room); cascade-scoring builds (9 Lean modules, 2 functions). Draft kept at `~/storage/cascade-live/wm-conformance/edge-drafts/cascade-scoring-arxana-manifest.json`.
+- Not published. Store records cannot be removed, and PC-N6 says `arranged->candidate` builds tokens from occurrence done/overlap, not from IF/HOWEVER/BECAUSE/THEN, while `FittedSquarePattern` is on the same row's Lean end. An edge would make the row read done without anyone having read that Lean against that function.
