@@ -1665,3 +1665,13 @@ codex-4, report `~/notes/codex-4/darktower/PP-8.md`, commit `e6aa5a3b6` on `code
 - Fourteen declarations on eight pages had a positional structure value before the change.
 
 PP-9 to codex-4: emit `CascadeCoApplyG`, print it as a seventeenth statement page (it holds `scoreCascadeCo`, where the chain ends), rebuild the pages waiting on it.
+
+### PP-9 returned: `CascadeCoApplyG` printed; `FittedPolicyG` fully labelled (21:40Z 12-05)
+
+codex-4, report `~/notes/codex-4/darktower/PP-9.md`, commit `0e9da603c`. New page `~/storage/darktower/pages/statements/CascadeCoApplyG.html` (15 declarations).
+
+- Checked by me in the page's math: `FittedPolicy.candidate` prints "the candidate n with to candidate = the candidate with patterns = …, initial = …, observation = …, counts = …" (the proof field is suppressed, as for all structures); no positional `mk` on the two new pages or the scorer's page.
+- One printed statement differs from the written source: `scoreCascadeCo`'s condition `acyclicDescent (containmentOrder pat)` prints with the implicit and instance arguments shown (`inst`). Same proposition, harder to read.
+- 35 declarations on `R20Run`/`R20Step` still print positional records; they wait on five other unemitted modules.
+
+PP-10 to codex-4: emit those five, rebuild all seventeen pages in one build.
