@@ -1655,3 +1655,13 @@ codex-4, report `~/notes/codex-4/darktower/PP-7.md`, commit `2c59c4e6d` on `code
 - The loss was not limited to the new page: 43 declarations on five pages had it (`ThreeHalvesBlend` 17, `R20Step` 15, `R20Run` 8, `FittedPolicyG` 2, `WantFreeEnergy` 1). All five pages rebuilt in `~/storage/darktower/pages/statements/`.
 - Checked by me: `FittedPolicyG.html` now carries `fitted(π) = some(f)` in both theorems; `some(` occurs on each of the other four rebuilt pages.
 - So the pages printed before today had this fault as well as the alttext one. Eleven older pages in that directory are still the pre-fix builds for the other repairs (alttext, reference cards).
+
+### PP-8 returned, partly done: structure values carry field names where the corpus has them (21:31Z 12-05)
+
+codex-4, report `~/notes/codex-4/darktower/PP-8.md`, commit `e6aa5a3b6` on `codex-4/dt-pages` (Rob's core untouched). Cause: the page builder gave the printer an empty table of imported declarations, so a constructor from another module had no field names and fell back to `mk(...)`. The builder now loads an emitted module when the printer asks for one of its declarations.
+
+- `FittedSquarePattern.applied` now prints, as I read in the page's math: the interpreted pattern with consumes = if holds ∪ however holds, produces = yields, forbids = spoiled by, theta = in effect. That matches source.
+- Not done: `FittedPolicy.candidate` and `G_fitted` still have an inner positional `Candidate.mk`, because `CascadeCoApplyG` was never emitted. The seat stopped there as the packet said.
+- Fourteen declarations on eight pages had a positional structure value before the change.
+
+PP-9 to codex-4: emit `CascadeCoApplyG`, print it as a seventeenth statement page (it holds `scoreCascadeCo`, where the chain ends), rebuild the pages waiting on it.
