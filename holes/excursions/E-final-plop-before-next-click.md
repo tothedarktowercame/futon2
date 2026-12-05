@@ -1684,3 +1684,16 @@ Decided: the checklist is data in futon2 (`holes/labs/wm-contract/wm-r-checklist
 
 - PC-N1 to codex-5: the data, a Lean-module/room resolver, the checker, the Org view.
 - PC-N2 to codex-1 (read-only): classify the Lean files named for R nodes (statement, example, witness, correspondence), so registry rows for R10, R11, R15, R20 name statements only.
+
+### PC-N1 merged: the per-R-node checklist is on main; no row is done (21:50Z 12-05)
+
+codex-5 `3539c8412` plus my review fix; on main as `e34bb0173` and `0d0e226f8` (click `running?` false). `holes/labs/wm-contract/wm-r-checklist.edn` (21 rows), `futon2.align.module-pointer` (`resolve-module`, `resolve-room`), `scripts/check_wm_r_checklist.clj` (`--org PATH` writes the Org view). 11 tests, 35 assertions pass across the three resolver namespaces. Org view written to `~/storage/cascade-live/wm-r-checklist.org`; its links open a file and search for a name.
+
+Review, three faults in what the checker would have told a reader:
+- R5 and R13's Arxana end read "present" because edge ids were accepted unchecked. Edges known stale are now recorded so and read stale.
+- R14's two pointers that do not resolve had been left out, so the ends read "absent". They are kept and read stale.
+- The chain row read "done" on its Lean files alone. It now names `futon2.aif.cascade-coapply-g/compare-at-horizon` and `futon2.aif.cascade-shape-g/arranged->candidate`, requires Lean, Clojure and Arxana, and its todo says that both ends existing says nothing about conformance and that the fit from `ThreeHalvesBlend.Square` to `FittedSquare` is prose.
+
+Result: rows 21, done 0. Known coarseness: a Lean end is keyed by module name with a hash of the whole module file, so any edit to the module reads as changed; declaration-level keys are the refinement.
+
+PC-N3 to codex-5: a Hazel room for row `wm-r/R5` as the pilot (reads the row, refuses unless every required end resolves; four negative controls and one synthetic positive).
