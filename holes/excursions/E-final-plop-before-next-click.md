@@ -1844,3 +1844,11 @@ Joe: "Intelligent caching doesn't need a timer." Profiled the generator (futon3c
 - The outside check read "sources broken" at 23:23Z because I had edited the generator after the 23:21Z writing. The page was written again at 23:24Z from the committed generator.
 - Seen and not mine: `wip-cascade-snapshot.timer` rewrites `pipeline-pattern-cascade.html` every minute.
 - Giraffe (Joe: "also supposed to be updated incrementally"). Measured: 59 runs on 2026-12-05 with 47 distinct input hashes; a run takes about 80 to 110 s and writes about 530 KB; 781 run directories, 2.0 GB; runs are minted by the click launcher's staleness gate in `futon2/scripts/wm_click.sh`. GF-1 to codex-5 (read-only): stage times, what differs between consecutive inputs, why the same input was minted twice, which stages are per-item, existing incremental machinery, earlier attempts, and a proposal.
+
+### PP-13 returned: owner test added; the nine unparsed formulas traced (23:25Z 12-05)
+
+codex-4, test commit `143d8738d`; report `~/notes/codex-4/darktower/PP-13.md`.
+- Test `test_structure_owner_corpus_mismatch_refuses_with_both_hashes_and_no_page`: read by me; it keeps the page's own module matching, gives one owner module (`CascadeTransition`) a different corpus hash, and checks the refusal names the owner and both hashes and no page is written. The check already fired; no builder change.
+- The eight LaTeXML errors on `ThreeHalvesBlend` are not in the nine unparsed formulas. They are four double subscripts (`p_{q,1}_{1}`) in `PMap.identifications`, counted in both conversion passes.
+- The nine unparsed formulas raise no error; LaTeXML's semantic parser gives up on them. Causes: the cons operator `::` split into two colons (two formulas); a lambda as an argument of `List.map` (two) or `filterMap` with a case split (one); a dependent Π printed as a product (one); a long `∃!` body (one); a raw `Walk.brecOn` eliminator (one); one formula that parses alone and fails only in the batch.
+- Fixable in the DarkTower display rules: the double subscripts and the cons operator (PP-14, dispatched). Needs Rob's printer core: dependent Π, lambda arguments, the general `∃!` layout. Needs page-package work: recursive definitions shown through their eliminator.
