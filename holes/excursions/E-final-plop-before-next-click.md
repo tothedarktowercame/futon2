@@ -1613,3 +1613,15 @@ codex-5, `codex/pc-k2` `018176beb`; on main by cherry-pick (click `running?` fal
 - R14: the named var no longer exists; flagged `:missing` with a tombstone. The census has said `:status :present` for a function that is gone.
 - A separate TRACE entry's line pointer also retired. Catalogue `:line` fields untouched (next packet).
 - Checker exit 0 on main: 12 ok, 2 known findings printed.
+
+### PC-K3 returned and merged: noun census catalogue pointers keyed by paragraph title (20:45Z 12-05)
+
+codex-5, `codex/pc-k3` `52087f833`, plus my review fix `6f754e4d9`; on main as `30a81c2f2` and `ccf371199` by cherry-pick (click `running?` false; the live `bg.py` jobs belong to claude-16, claude-25 and claude-30 and are not clicks). New `futon2.align.tex-paragraph-pointer/resolve-paragraph`; the census has no `:line` field left in either half.
+
+- 13 of 14 catalogue entries resolve to the one `\paragraph{Title (Rn)...}` heading in `p4ng/sec-catalog.tex`, with a hash of the paragraph text up to the next heading.
+- R14 does not resolve. The census calls it "Commitment Temperature"; the paper's heading is "selection gain as Commitment Temperature" (lower-case s; the summary table at line 120 has "Selection Gain as Commitment Temperature"). Left as a finding with a tombstone; the paper's heading and the census name need one decision.
+- Review. The seat's tests cover the three cases asked for (a table row is not a match, a prefix title does not match, nested braces). The bad case I built: a heading behind a `%` comment. It resolved `:ok` when it was the only one and made a live heading `:ambiguous` when both were present. Fixed: a heading after an unescaped `%` on its line is skipped (`\%` is not a comment); test added. Also `:missing` now says `:no-file` or `:no-heading`, and a unit ends at `\subsubsection` too.
+- Known limit: where the next pattern's `\hypertarget{...}{}` sits on its own line before its `\paragraph` (R20, R19), that line falls inside the previous paragraph's hashed unit.
+- On main: 9 tests, 29 assertions pass across the two resolver namespaces; `scripts/check_noun_census_pointers.clj` exit 0 with 25 ok and 3 known findings (R12 implementation, R14 implementation, R14 catalogue).
+
+Still by file and line after this: the 179 literature pointers in Lean comments, the 161 C509 `:where` fields, fit-square cites, Arxana cross-revision edges, prose.
