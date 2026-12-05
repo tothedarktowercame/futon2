@@ -1710,3 +1710,9 @@ Smallest set that carries each node's statement, by imports:
 - Outside that set: two examples and four row-correspondence modules for R20, the witness and its exporter, three R1 example/witness modules, `R1Records`; and four leaf statements nothing in the set imports (`R1ArguedRecords`, `R15FocusInfluence`, `R20RunPrefixExtension`, `R20CheckedMapCarry`). `R20Step` mixes statement, retired parts and examples in one file.
 
 Done by me on main: those 16 modules are now the Lean ends of the five rows in `wm-r-checklist.edn`, each marked `:named-by :pc-n2-classification`. I did not add rows to `aif-equations.edn`: that registry is one row per equation, and choosing the equations in each module is a separate reading job; the rows' todos say the Lean end comes from the classification and not from the registry. Checker: R10, R11, R15, R20 now read Lean present; rows 21, done 0.
+
+### PC-N3 stopped for a missing interface; interface added; room packet re-sent (21:53Z 12-05)
+
+codex-5 wrote nothing and reported that the checker was a script with no way to check one row and return data (it also read the Arxana fault I had already fixed on main, from its older worktree). Added on main (`15d9a6cd9`): `futon2.align.checklist` (`check-row`, `read-checklist`, `find-row`) and `scripts/check_wm_r_checklist.clj --row ID --edn`. Bad cases I tested: a row with an empty, missing or unknown required end is not done; a changed hash, a missing module, a recorded-stale edge and a bare edge id each read stale. Three checklist tests, plus the module tests, pass. `--row wm-r/R5 --edn` ends with hazel absent, arxana stale, done false.
+
+PC-N3b to codex-5: build the R5 room on that interface.
