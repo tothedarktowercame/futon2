@@ -1501,3 +1501,9 @@ codex-4, report `~/notes/codex-4/darktower/PP-4.md`; commits `74289b557`, `9461c
 - Re-read of what PP-1 called visible faults: the `resolve` / `choose` cons cases and the unbound names on the bridge page were alttext only and are right now. Still wrong in the visible page: structure values shown as an unlabelled `mk(...)`; reference cards on `R20Run` (4) and `R20Step` (25) that say "no line in the source text" where the source gives line, equation, section or page.
 
 PP-5 to codex-4: reference cards keep the locators the source gives (failing tests first, from real comments; the new reference texts added to the source table). Then, separately: labelled constructor display; a version line; replacing the pages in `~/storage`.
+
+### Rerun and printing of the drafts dispatched (20:01Z 12-05)
+
+Joe: "codex-5 is your fresh seat … the ideal for me would be to read them through a paperprinter .html emission."
+- PC-X2 (squares method, revised workflow, same ten wants, independent of stop 5b) to codex-5: job `invoke-1796500840291-46366-9118fa0c`, park `park-d7535420-9153-4834-8496-359274301eb6`, 2-hour deadline. Output `/tmp/c27/ex/stop-5c/`.
+- PP-6 (print `FittedSquarePattern` and `FittedPolicyG` as statement pages; bring the 4.29 scratch up to date from committed files only; read both pages against source) to codex-4, queued behind PP-5: job `invoke-1796500841717-46367-360d63a7`, park `park-baf02e94-8c8c-4bbf-a78e-4dffeca7caa6`, 3-hour deadline.
