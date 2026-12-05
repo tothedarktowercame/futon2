@@ -1,0 +1,143 @@
+(ns futon2.aif.want-execution-test
+  (:require [clojure.java.io :as io]
+            [clojure.test :refer [deftest is]]
+            [futon2.aif.load-identity :as identity]
+            [futon2.aif.want-execution :as sut]
+            [futon2.aif.want-recruitment-reading :as recruitment]
+            [futon2.aif.wm.executable-cascade :as executable]
+            [futon2.aif.wm.selection-cascade-identity :as selection-identity])
+  (:import [java.time Instant]))
+
+(def mission-text "# M-test\n\n- [ ] serve this want\n")
+(def target "M-test")
+(def patterns ["test/one" "test/two"])
+
+(defn- temp-dir [name]
+  (.toFile (java.nio.file.Files/createTempDirectory
+            name (make-array java.nio.file.attribute.FileAttribute 0))))
+
+(defn- pattern-text [id]
+  (str "@flexiarg " id "\n@title " id "\n! conclusion: test\n"
+       "  + IF: the mission is open\n"
+       "  + HOWEVER: evidence is incomplete\n"
+       "  + THEN: test the regularity\n"
+       "  + BECAUSE: testing resolves it\n"))
+
+(defn- fixture []
+  (let [root (temp-dir "want-execution-")
+        library (io/file root "library")
+        proposals (io/file root "proposals")
+        mission (io/file root "M-test.md")
+        script (io/file root "because_search.py")]
+    (.mkdirs proposals)
+    (spit mission mission-text)
+    (spit script "# stub\n")
+    (doseq [p patterns]
+      (let [f (io/file library (str p ".flexiarg"))]
+        (.mkdirs (.getParentFile f))
+        (spit f (pattern-text p))))
+    {:root root :library library :proposals proposals :mission mission :script script
+     :readings (io/file root "readings") :squares (io/file root "squares")
+     :manifests (io/file root "manifests")}))
+
+(defn- record [served?]
+  {:schema :wm/want-recruitment-v1 :target target
+   :mission-sha256 (identity/sha256 (.getBytes mission-text "UTF-8"))
+   :library-commit "fixture"
+   :wants [{:row 3 :recruited
+            (if served?
+              (mapv (fn [p] {:pattern p :relation "explains-why-open"
+                             :judgement "strong" :because "testing resolves it"
+                             :why "open" :test "run it"}) patterns)
+              [])}]})
+
+(defn- manifest [served?]
+  {:manifest {:record (record served?)
+              :candidates {3 (mapv (fn [p] {:pattern p :pool "library"
+                                            :because "testing resolves it"}) patterns)}}})
+
+(defn- answer-fn
+  ([] (answer-fn nil))
+  ([before-answer]
+   (fn [request]
+     (when before-answer (before-answer))
+     (let [{:keys [target analysis-digest occurrences]} request]
+       {:schema "wm/occurrence-square-maps-v2" :target target
+        :analysis_digest analysis-digest
+        :entries
+        (mapv (fn [{:keys [occurrence-id]}]
+                {:occurrence_id occurrence-id
+                 :I1 {:element "open mission" :source "mission row"}
+                 :I2 {:element "incomplete evidence" :source "mission row"}
+                 :G {:element "testing regularity" :source "pattern ground"}
+                 :B {:element "resolved want" :source "pattern then"}})
+              occurrences)}))))
+
+(defn- opts [f]
+  {:run-id "run-1" :mission-id target :mission-text mission-text
+   :source-path (str (:mission f)) :library-commit "fixture"
+   :library-root (:library f) :proposal-dirs [(:proposals f)]
+   :manifest-dir (:manifests f) :proposals-dir (:proposals f)
+   :target-reading-root (:readings f) :occurrence-square-root (:squares f)
+   :search {:script (:script f) :library-root (:library f)
+            :proposal-dirs [(:proposals f)]}
+   :answer-fn (answer-fn) :author "test-author" :test-history {}
+   :clock (constantly (Instant/parse "2026-12-05T12:00:01Z"))})
+
+(def selection {:id "selection-1" :run-id "run-1"
+                :completed-at "2026-12-05T12:00:00Z"})
+
+(defn- run-pipeline [f served? & [overrides]]
+  (with-redefs [recruitment/read-recruitment! (fn [_] (manifest served?))]
+    (sut/after-selection (merge (opts f) overrides) selection)))
+
+(deftest happy-path-builds-and-verifies-one-canonical-entry
+  (let [f (fixture) result (run-pipeline f true) entry (:entry result)
+        verification (selection-identity/verify-selected-identity
+                      {:action (:action entry)} [entry])]
+    (is (nil? (:refusal result)) (pr-str result))
+    (is (= :certified (:status (executable/validate-cascade
+                                (:canonical-cascade entry)))))
+    (is (= :verified (:status verification)))
+    (is (= (get-in entry [:canonical-cascade :digest])
+           (get-in entry [:action :cascade-digest])))
+    (is (re-matches #"[0-9a-f]{64}" (get-in entry [:reading-pin :excerpt-digest]))
+        "entry uses the published whole-text reading pin")
+    (is (= 2 (count (get-in entry [:canonical-cascade :structural :nodes]))))
+    (is (= 1 (count (get-in entry [:canonical-cascade :structural
+                                    :reading-order-edges])))
+        "two patterns on one row have only one descriptive precedes join")
+    (is (empty? (get-in entry [:canonical-cascade :structural :gluing])))))
+
+(deftest head-excerpt-digest-is-reading-unavailable
+  (let [f (fixture)
+        original @#'sut/authoring-judgement
+        bad (identity/sha256 (.getBytes "- [ ] serve this want" "UTF-8"))]
+    (with-redefs-fn {#'recruitment/read-recruitment! (fn [_] (manifest true))
+                     #'sut/authoring-judgement (fn [t _ a] (original t bad a))}
+      #(is (= :occurrence-square-reading-unavailable
+              (get-in (sut/after-selection (opts f) selection) [:refusal :kind]))))))
+
+(deftest changed-pattern-after-reading-is-refused-before-entry
+  (let [f (fixture) changed (io/file (:library f) "test/one.flexiarg")
+        result (run-pipeline f true {:answer-fn (answer-fn #(spit changed
+                                                                 (str (pattern-text "test/one") "\nchanged")))})]
+    (is (= :occurrence-square-publication-invalid
+           (get-in result [:refusal :kind])))
+    (is (nil? (:entry result)))))
+
+(deftest recruitment-must-follow-selection
+  (let [f (fixture)
+        result (run-pipeline f true {:clock (constantly (Instant/parse
+                                                        "2026-12-05T11:59:59Z"))})]
+    (is (= :recruitment-before-selection (get-in result [:refusal :kind])))))
+
+(deftest selection-must-belong-to-the-run
+  (let [f (fixture)
+        result (with-redefs [recruitment/read-recruitment! (fn [_] (manifest true))]
+                 (sut/after-selection (opts f) (assoc selection :run-id "run-elsewhere")))]
+    (is (= :selection-from-another-run (get-in result [:refusal :kind])))))
+
+(deftest no-served-want-is-typed
+  (let [f (fixture) result (run-pipeline f false)]
+    (is (= :no-want-served (get-in result [:refusal :kind])))))

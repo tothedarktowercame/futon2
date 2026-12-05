@@ -1,0 +1,194 @@
+(ns futon2.aif.want-execution
+  "Off-click pre-execution pipeline for a selected mission's recruited wants."
+  (:require [futon2.aif.load-identity :as identity]
+            [futon2.aif.occurrence-index :as occurrence-index]
+            [futon2.aif.occurrence-square-authoring :as square-authoring]
+            [futon2.aif.occurrence-square-registry :as square-registry]
+            [futon2.aif.proposed-pattern-resolver :as proposed]
+            [futon2.aif.want-reading-policies :as reading-policies]
+            [futon2.aif.want-recruitment-publish :as publish]
+            [futon2.aif.want-recruitment-reading :as recruitment]
+            [futon2.aif.want-recruitment-search :as search]
+            [futon2.aif.wm.selection-cascade-identity :as selection-identity])
+  (:import [java.time Instant]))
+
+(def score-law
+  "The Lean statement named by want-cascade-acceptance's contract."
+  :DarkTower.WarMachine.WantFreeEnergy/chance)
+
+(defn- instant [x]
+  (cond (instance? Instant x) x
+        (string? x) (try (Instant/parse x) (catch Exception _ nil))
+        :else nil))
+
+(defn- refuse [kind & [extra]]
+  {:refusal (merge {:kind kind} extra)})
+
+(defn- whole-text-digest [mission-text]
+  (identity/sha256 (.getBytes ^String mission-text "UTF-8")))
+
+(defn- recruitment-opts [opts selection started]
+  (let [search-opts (:search opts)]
+    (merge (:recruitment opts)
+           {:target (:mission-id opts)
+            :mission-text (:mission-text opts)
+            :source {:sha256 (whole-text-digest (:mission-text opts))}
+            :library-commit (:library-commit opts)
+            :manifest-dir (:manifest-dir opts)
+            :proposals-dir (:proposals-dir opts)
+            :search-fn (search/search-fn search-opts)
+            :searched (search/searched search-opts)
+            :as-of (str started)
+            :selection-record-id (:id selection)
+            :recruitment-started-at (str started)}
+           (when-let [f (:search-all-fn opts)] {:search-all-fn f}))))
+
+(defn- fragments [analysis]
+  (vec (occurrence-index/indexed-fragments analysis)))
+
+(defn- occurrence-nodes [policy published squares]
+  (let [wanted (set (map (juxt :row :pattern) (:nodes policy)))
+        entries (:entries squares)]
+    (vec
+     (for [[idx fragment] (fragments (:analysis published))
+           ref (:pattern_refs fragment)
+           :let [pattern (:id ref)
+                 row (or (:row fragment)
+                         (some-> (:id (nth (:sentences (:analysis published)) idx nil)) str))
+                 oid [pattern idx]]
+           :when (and (= "candidate" (:status ref))
+                      (or (contains? wanted [row pattern])
+                          (some #(= pattern (:pattern %)) (:nodes policy)))
+                      (contains? entries oid))]
+       {:occurrence-id oid :pattern pattern :fragment-index idx
+        :fragment-span (select-keys fragment [:start :end])
+        :source-sha256 (:source_sha256 ref)
+        :blend-square (get-in entries [oid :square])}))))
+
+(defn- arrangement [policy published squares]
+  (let [nodes (occurrence-nodes policy published squares)
+        by-row (group-by #(second (:occurrence-id %)) nodes)
+        edges (vec (mapcat (fn [[_ ns]]
+                             (map (fn [[a b]] {:from (:occurrence-id a)
+                                               :to (:occurrence-id b)
+                                               :kind :precedes})
+                                  (partition 2 1 ns)))
+                           by-row))]
+    {:nodes nodes :edges edges :precedence (mapv :occurrence-id nodes)}))
+
+(defn- readings [entry pin]
+  (into {}
+        (for [node (get-in entry [:action :arrangement :nodes])]
+          [(:occurrence-id node)
+           {:reading-record-id (str (:target entry) "/" (get-in entry [:action :id]) "/"
+                                    (pr-str (:occurrence-id node)))
+            :span (:fragment-span node)
+            :source-text-digest (:excerpt-digest pin)
+            :analysis-digest (:analysis-digest pin)
+            :source-sha256 (:source-sha256 node)
+            :square (:blend-square node)}])))
+
+(defn- authoring-judgement [target excerpt-digest analysis-digest]
+  {:decision {:selection-certificate
+              {:target-policy-field
+               {:families [{:target-id target
+                            :failures [{:kind :occurrence-squares-not-authored
+                                        :excerpt-digest excerpt-digest
+                                        :analysis-digest analysis-digest}]}]}}}})
+
+(defn- build-entry [opts selection policy published squares]
+  (let [target (:mission-id opts)
+        pin {:excerpt-digest (:excerpt-digest published)
+             :analysis-digest (:analysis-digest published)}
+        action (assoc policy :id (:cascade-id policy) :target target
+                      :arrangement (arrangement policy published squares))
+        score (get-in policy [:score :G])
+        base {:action action :policy-id (:cascade-id policy) :target-id target
+              :target target :reading-pin pin :G-efe score :controller-score score
+              :score-law score-law :run-id (:run-id opts)
+              :selection-record-id (:id selection)}
+        bound (selection-identity/bind-entry base #(readings % pin))]
+    (if-let [r (:refusal bound)]
+      {:refusal r}
+      (let [entry (:entry bound)
+            d (get-in entry [:canonical-cascade :digest])]
+        (if-not (= d (get-in entry [:action :cascade-digest]))
+          (refuse :canonical-cascade-identity-mismatch {:canonical d
+                                                        :action (get-in entry [:action :cascade-digest])})
+          {:entry entry})))))
+
+(defn after-selection
+  "Recruit, publish, author, score and bind the selected mission's want policy."
+  [opts selection]
+  (let [run-id (:run-id opts)
+        selection-run-id (:run-id selection)
+        started ((or (:clock opts) #(Instant/now)))
+        completed (instant (:completed-at selection))]
+    (cond
+      (not= run-id selection-run-id)
+      (refuse :selection-from-another-run {:expected run-id :actual selection-run-id})
+
+      (or (nil? completed) (nil? (instant started))
+          (.isBefore ^Instant (instant started) ^Instant completed))
+      (refuse :recruitment-before-selection {:selection-record-id (:id selection)
+                                             :selection-completed-at (:completed-at selection)
+                                             :recruitment-started-at (str started)})
+
+      :else
+      (let [resolver-inputs [(:library-root opts) (:proposal-dirs opts)]
+            resolver (proposed/resolver (first resolver-inputs) (second resolver-inputs))
+            manifest (recruitment/read-recruitment!
+                      (recruitment-opts opts selection (instant started)))
+            record (assoc (get-in manifest [:manifest :record])
+                          :selection-record-id (:id selection)
+                          :recruitment-started-at (str started))
+            pre-score (reading-policies/policies
+                       {:record record
+                        :candidates (get-in manifest [:manifest :candidates])
+                        :test-history (:test-history opts)})
+            published (when-not (:refusal pre-score)
+                        (publish/publish!
+                       (:target-reading-root opts)
+                       {:record record :mission-text (:mission-text opts)
+                        :source-path (:source-path opts)
+                        :pattern-sha256 #(some-> (proposed/source resolver-inputs %) :sha256)}))]
+        (cond
+          (:refusal pre-score)
+          (refuse :no-want-served {:unserved (:unserved pre-score)})
+
+          (:refusal published)
+          {:refusal (if (map? (:refusal published)) (:refusal published)
+                      {:kind (:refusal published)})}
+
+          :else
+          (let [excerpt (whole-text-digest (:mission-text opts))
+                judgement (authoring-judgement (:mission-id opts) excerpt
+                                                (:analysis-digest published))
+                authored (square-authoring/repair!
+                          {:answer-fn (:answer-fn opts) :author (:author opts)
+                           :target-reading-root (:target-reading-root opts)
+                           :occurrence-square-root (:occurrence-square-root opts)
+                           :pattern-library-root (:library-root opts)
+                           :pattern-resolver resolver}
+                          judgement)]
+            (if (not= :published (:status authored))
+              (refuse (:kind authored) {:detail authored})
+              (let [squares (square-registry/current
+                             (:occurrence-square-root opts) (:mission-id opts)
+                             (:analysis-digest published) resolver)
+                    result (reading-policies/policies
+                            {:record record
+                             :candidates (get-in manifest [:manifest :candidates])
+                             :test-history (:test-history opts)})
+                    policy (first (remove #(contains? (:score %) :refusal)
+                                          (:policies result)))]
+                (cond
+                  (not= square-registry/schema (:schema squares))
+                  (refuse (or (:kind squares) :occurrence-squares-unavailable)
+                          {:detail squares})
+
+                  (not policy)
+                  (refuse :no-want-served {:unserved (:unserved result)})
+
+                  :else
+                  (build-entry opts selection policy published squares))))))))))
