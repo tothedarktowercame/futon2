@@ -1531,3 +1531,11 @@ Joe: "I'm guessing you're right that it is about 20 files, maybe as much as 40, 
 First look (mine; a text search of `holes/labs/wm-contract/aif-equations.edn`, rough): about a hundred `:lean` pointers naming about forty modules, almost all `Proof2.*AtCandidate` / `*AtMachine`. Of the 21 modules I proposed as the specification, only `CascadeTransition` is among them. So the R-node registry and today's "specification" list are two nearly disjoint sets of Lean. Hazel today (`~/hazel/demo`): rooms exist for R2 (three), R7, R8, R19, a WM join room and a specification-authorities room; each has an observe adapter, a certificate and a negative control.
 
 PC-H1 (read-only inventory per R node across Lean, Clojure, Hazel, Arxana and freshness; a checklist-row proposal) to codex-5. Job and park in the reply to Joe of this time.
+
+### Joe: file and line is never a key (20:17Z 12-05)
+
+Joe: "So, 'file and line' is just NO GOOD EVER for the reason you said. That all needs to be totally reworked."
+
+Applies to this file's own practice and mine of today: I added `refs/<file>.txt:LINE` pointers to Lean comments, kept line counts fixed in `ThreeHalvesBlend` because the printer reads comments by line, and cite `file:line` throughout. The library already has the rule in two patterns (`contracts/rebase-by-name`: "The name is the identity of the form; the line number is only where it currently sits"; `cascades/repointable-declarations`: a repoint is a receipted operation that leaves a tombstone).
+
+PC-H2 queued to codex-5 behind PC-H1: inventory of every pointer a program reads that binds by path and line (registry, Arxana, Hazel adapters, page generators, PaperPrinter page package, Lean comments, test pins, fit-square cites), what happens to each when its target moves, and one keying rule (name plus content hash, resolved at HEAD, refusing on missing or ambiguous) with a conversion order. No building.
