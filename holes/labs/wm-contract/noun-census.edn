@@ -8,7 +8,8 @@
  {:stages {:path "p4ng/empirics-futon/control-stages.edn"
            :commit "4140cc5c4a65f9799557984da550bdcaa0f1e4a4"}
   :catalogue {:path "p4ng/sec-catalog.tex"
-              :commit "4140cc5c4a65f9799557984da550bdcaa0f1e4a4"}
+              :commit "4140cc5c4a65f9799557984da550bdcaa0f1e4a4"
+              :catalogue-resolved-at "fec9e25b57f2b8040da3fa8586f8adc6a794a12c"}
   :records {:path "futon2/holes/problems/P-R*.md"
             :present ["R2" "R8" "R9" "R16" "R19"]}}
  :population
@@ -26,7 +27,9 @@
   :method "Each row records one best candidate and alternatives where the catalogue does not determine a unique carrier. These are census hypotheses, not settled types."}
  :nodes
  [{:node "R20" :priority 1
-   :catalogue {:line 366 :name "Interoceptive Tripwires"
+   :catalogue {:name "Interoceptive Tripwires"
+               :pointer {:repo "p4ng" :file "sec-catalog.tex" :title "Interoceptive Tripwires"
+                         :unit-sha256 "834767c267c6fb6575d524edb02a73cd5a31b5005967557a3344715f09e17388"}
                :says "A harness of invariant tripwires observes machine trajectories and freezes, records, parks, and summons on a trip."}
    :implementation {:status :present :symbol "evaluate-wire"
                     :pointer {:repo "futon2" :ns "futon2.aif.tripwire" :var "evaluate-wire"
@@ -34,7 +37,9 @@
    :carrier {:candidate :route :alternatives [:stack]
              :why "It observes and can interrupt the live run route; the wire registry is stack-like."}}
   {:node "R10" :priority 2
-   :catalogue {:line 159 :name "Scheduled Observer Entrypoint"
+   :catalogue {:name "Scheduled Observer Entrypoint"
+               :pointer {:repo "p4ng" :file "sec-catalog.tex" :title "Scheduled Observer Entrypoint"
+                         :unit-sha256 "e10123446b03222114b5c71bb1fc5d63b0e024a2f5f5fce9c198afb42bf0ba8c"}
                :says "A scheduled entrypoint is live only when a tick changes observable state; a no-op schedule must be disabled."}
    :implementation {:status :present :symbol "-main"
                     :pointer {:repo "futon2" :ns "wm-scheduled-run" :var "-main"
@@ -42,7 +47,9 @@
    :carrier {:candidate :route :alternatives [:chain]
              :why "It is the entry into the run route, while its successive scheduled ticks can be read as a chain."}}
   {:node "R12" :priority 3
-   :catalogue {:line 295 :name "Two-Layer Calibration"
+   :catalogue {:name "Two-Layer Calibration"
+               :pointer {:repo "p4ng" :file "sec-catalog.tex" :title "Two-Layer Calibration"
+                         :unit-sha256 "e4e9e6d82fd82543619e89bcb1723626547ffa74aeff2da7bb1827ff7f120f01"}
                :says "Keep self-referential prediction/score comparison separate from externally witnessed prediction/outcome comparison; only the latter clears value."}
    :implementation {:status :present :symbol "enact calibration pair"
                     :retired-pointer {:kind :file-line :value "futon2/src/futon2/aif/enact.clj:194"
@@ -51,7 +58,9 @@
    :carrier {:candidate :chain :alternatives [:stack]
              :why "The predicted-to-realised pair is sequential; its two explicitly separated evidence layers are stack-like."}}
   {:node "R1" :priority 4
-   :catalogue {:line 188 :name "Belief State as Operational Hypotheses"
+   :catalogue {:name "Belief State as Operational Hypotheses"
+               :pointer {:repo "p4ng" :file "sec-catalog.tex" :title "Belief State as Operational Hypotheses"
+                         :unit-sha256 "a26df6b884df8cb8b79d4e0751f670ef5e297956bf104a762ee07ef0db14c10d"}
                :says "Represent belief as a map of operational hypotheses rather than conversation history."}
    :implementation {:status :present :symbol "initial-belief-state"
                     :pointer {:repo "futon2" :ns "futon2.aif.belief" :var "initial-belief-state"
@@ -59,7 +68,9 @@
    :carrier {:candidate :stack :alternatives []
              :why "It accumulates typed hypothesis state carried between updates."}}
   {:node "R3" :priority 5
-   :catalogue {:line 196 :name "Predictive-Coding Belief Update"
+   :catalogue {:name "Predictive-Coding Belief Update"
+               :pointer {:repo "p4ng" :file "sec-catalog.tex" :title "Predictive-Coding Belief Update"
+                         :unit-sha256 "5881eda8af05be7149c07c4de8e72003662c57712292703cb452b78c8d70841c"}
                :says "Move beliefs toward observations under learning-rate and channel-trust controls while maintaining a nonzero uncertainty floor."}
    :implementation {:status :present :symbol "categorical-filter-step"
                     :pointer {:repo "futon2" :ns "futon2.aif.belief" :var "categorical-filter-step"
@@ -67,7 +78,9 @@
    :carrier {:candidate :chain :alternatives [:route]
              :why "It transforms prior belief plus observation into posterior belief step by step."}}
   {:node "R7" :priority 6
-   :catalogue {:line 198 :name "Evidence Precision Registry"
+   :catalogue {:name "Evidence Precision Registry"
+               :pointer {:repo "p4ng" :file "sec-catalog.tex" :title "Evidence Precision Registry"
+                         :unit-sha256 "5ed07b864d36a743d358f0faab14e1f4c164966ca8f6f44799377d737916ab4f"}
                :says "Keep auditable per-channel trust weights and apply them to error, scoring, and gating."}
    :implementation {:status :present :symbol "update-precision-state"
                     :pointer {:repo "futon2" :ns "futon2.aif.precision" :var "update-precision-state"
@@ -75,7 +88,9 @@
    :carrier {:candidate :stack :alternatives []
              :why "It is explicitly a keyed registry carried across ticks."}}
   {:node "R4" :priority 7
-   :catalogue {:line 202 :name "Shared Kernel for the Predictive Forward Model"
+   :catalogue {:name "Shared Kernel for the Predictive Forward Model"
+               :pointer {:repo "p4ng" :file "sec-catalog.tex" :title "Shared Kernel for the Predictive Forward Model"
+                         :unit-sha256 "382c1b36469b979b2f10eebfa47e2528f6e45a032457a6b289483dd0015ef91b"}
                :says "Live and predictive dynamics should share one pure deterministic state/action-to-next-state kernel."}
    :implementation {:status :present :symbol "predict"
                     :pointer {:repo "futon2" :ns "futon2.aif.forward-model" :var "predict"
@@ -83,7 +98,9 @@
    :carrier {:candidate :route :alternatives [:chain]
              :why "It projects state along candidate action routes; a single projection is a state-transition chain."}}
   {:node "R5" :priority 8
-   :catalogue {:line 235 :name "Expected Free Energy Inside an Auditable Controller"
+   :catalogue {:name "Expected Free Energy Inside an Auditable Controller"
+               :pointer {:repo "p4ng" :file "sec-catalog.tex" :title "Expected Free Energy Inside an Auditable Controller"
+                         :unit-sha256 "fa97642edb6355e659e294a1568fc19464f1af87bb46bfa5355a4433984868ab"}
                :says "Persist canonical risk plus ambiguity separately from named engineering augmentation."}
    :implementation {:status :present :symbol "compute-controller-diagnostics"
                     :pointer {:repo "futon2" :ns "futon2.aif.free-energy" :var "compute-controller-diagnostics"
@@ -91,7 +108,9 @@
    :carrier {:candidate :cascade :alternatives [:stack]
              :why "It scores candidate policies/cascades; its separated core and augmentation are stack-like."}}
   {:node "R6" :priority 9
-   :catalogue {:line 237 :name "Candidate Pattern Action Space"
+   :catalogue {:name "Candidate Pattern Action Space"
+               :pointer {:repo "p4ng" :file "sec-catalog.tex" :title "Candidate Pattern Action Space"
+                         :unit-sha256 "38df56512325feed1c1882024897207894f254e5380fd9bd7671a364adbb133c"}
                :says "Construct a bounded, gated candidate set of pattern IDs with explicit inclusion and exclusion reasons."}
    :implementation {:status :present :symbol "gap-actions"
                     :pointer {:repo "futon2" :ns "futon2.aif.action-proposer" :var "gap-actions"
@@ -99,7 +118,11 @@
    :carrier {:candidate :cascade :alternatives []
              :why "The candidates are the vocabulary from which pattern cascades are constructed."}}
   {:node "R14" :priority 10
-   :catalogue {:line 239 :name "Commitment Temperature"
+   :catalogue {:name "Commitment Temperature"
+               :retired-pointer {:kind :file-line :value "p4ng/sec-catalog.tex:239"
+                                 :reason "title does not resolve exactly" :retired "2026-12-05"}
+               :pointer-finding {:status :missing
+                                 :nearest-heading "selection gain as Commitment Temperature"}
                :says "Maintain an explicit diagnostic-coupled dial controlling how decisively the best candidate wins."}
    :implementation {:status :present :symbol "effective-temperature"
                     :retired-pointer {:kind :file-line :value "futon2/src/futon2/aif/policy.clj:46"
@@ -108,7 +131,9 @@
    :carrier {:candidate :stack :alternatives []
              :why "It is a control value carried with the selector state, not an ordered collection by itself."}}
   {:node "R11" :priority 11
-   :catalogue {:line 241 :name "Hierarchical, Budget-Aware Action Selection"
+   :catalogue {:name "Hierarchical, Budget-Aware Action Selection"
+               :pointer {:repo "p4ng" :file "sec-catalog.tex" :title "Hierarchical, Budget-Aware Action Selection"
+                         :unit-sha256 "e2c11e90c397d8e7e67d0cfb7638a9af16a2965b5e3b3600b6303d6940afd5f0"}
                :says "Local agents propose within sub-budgets and a coordinator arbitrates the shared consumable budget at each hierarchy level."}
    :implementation {:status :present :symbol "arbitrate"
                     :pointer {:repo "futon2" :ns "futon2.aif.hierarchical-budget" :var "arbitrate"
@@ -116,7 +141,9 @@
    :carrier {:candidate :stack :alternatives [:cascade]
              :why "The resource hierarchy is layered; the selected actions may themselves form cascades."}}
   {:node "R15" :priority 12
-   :catalogue {:line 243 :name "Hierarchical and Temporal Depth"
+   :catalogue {:name "Hierarchical and Temporal Depth"
+               :pointer {:repo "p4ng" :file "sec-catalog.tex" :title "Hierarchical and Temporal Depth"
+                         :unit-sha256 "8f0199acb1e7fed90d8cd3901dddf9268c181721e1b6dd27aa886bcc50e8109a"}
                :says "Couple slow strategic and fast tactical loops explicitly and give longer policies a separate named temporal discount."}
    :implementation {:status :present :symbol "rollout-discount"
                     :pointer {:repo "futon2" :ns "futon2.aif.rollout" :var "rollout-discount"
@@ -124,7 +151,9 @@
    :carrier {:candidate :stack :alternatives [:cascade]
              :why "The defining noun is a hierarchy of timescales, although longer tactical policies are cascades."}}
   {:node "R13" :priority 13
-   :catalogue {:line 254 :name "Temporal Depth Beyond the Greedy Step"
+   :catalogue {:name "Temporal Depth Beyond the Greedy Step"
+               :pointer {:repo "p4ng" :file "sec-catalog.tex" :title "Temporal Depth Beyond the Greedy Step"
+                         :unit-sha256 "c51bb06b70e14dbb5ecf6cde543236067a13bac64e78e0598278e56d445d4c8d"}
                :says "Score the whole pattern cascade over a multi-step horizon rather than only its first action."}
    :implementation {:status :present :symbol "expand-policies"
                     :pointer {:repo "futon2" :ns "futon2.aif.rollout" :var "expand-policies"
@@ -132,7 +161,9 @@
    :carrier {:candidate :cascade :alternatives [:route]
              :why "The catalogue explicitly makes the scored object a pattern cascade and also calls its temporal projection a route."}}
   {:node "R17" :priority 14
-   :catalogue {:line 338 :name "Structure Learning by Bayesian Model Reduction"
+   :catalogue {:name "Structure Learning by Bayesian Model Reduction"
+               :pointer {:repo "p4ng" :file "sec-catalog.tex" :title "Structure Learning by Bayesian Model Reduction"
+                         :unit-sha256 "55edde0771a2ddf4ffcbcae72aca9b8be8dfbd920f6c94b77f24666f7ec70873"}
                :says "Offline, compare reduced models against a frozen parent using accumulated evidence and accept only above a stated evidence threshold."}
    :implementation {:status :present :symbol "run"
                     :pointer {:repo "futon2" :ns "futon2.aif.r17-offline" :var "run"
