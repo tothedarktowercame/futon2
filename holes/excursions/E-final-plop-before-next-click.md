@@ -1429,3 +1429,18 @@ Joe: "if we can get all of this right, this should become *the* final specificat
 The agent was claude-29 (not on the roster now). Its work went further than this file recorded before the 12-04 stop: fourteen statement pages exist in `~/storage/darktower/pages/statements/` (built 21:59–22:08Z 12-04), including `ThreeHalvesBlend`, `ThreeHalvesCascadeBridge`, `CascadeEFE`, `R20Step`, `R20Run`. Printer code: mfuton-share `claude-29/dt-emit` at `9acab6c1f`. Left hanging: five pages unread against source; three presentation fixes unverified on built pages; branch not merged; no version line on a page; the module list for "the specification" not fixed; references sit in module comments, so almost every declaration prints "No reference is given".
 
 Handoff brief for a fresh agent: `~/notes/claude-27/HANDOFF-paperprinter-war-machine-2026-12-05.md`. It proposes the module list (chain from square to score, selection's belief, the want, the run certificate) and says which module is not yet written (the square → applied pattern → joined cascade → want link, mine). Rerun of the squares method (PC-X2) is written and waits for a fresh seat.
+
+### PaperPrinter handed to codex-4; Lean comments corrected; draft module `FittedSquarePattern` (18:47Z 12-05)
+
+Joe: "codex-4 can take on the paper printer work, and you can continue working on the specification."
+
+- **PP-1** to codex-4 (steps 1 to 3 of the handoff brief: read claude-29's record; read the five unread pages against source; rebuild one small page in its own worktree). Job `invoke-1796496150529-46254-7a16f45d`, park `park-d52e1567-c7cc-43e5-beda-08b0ba482e41`, 90-minute deadline. Report to `~/notes/codex-4/darktower/PP-1.md`.
+- **Comment corrections**, mathlib4 `175397ce1e`, built: Goguen 1999 Appendix B named at `ThreeHalvesBlend` Prop. 8 and the optimality remark; line pointers for Tull 2023 Cor. 38 and Prop. 37 in `WantFreeEnergy` (`refs/tull2023.txt:1894`, `:1880`, both opened); `CascadeTransition.guard` no longer calls `forbids` "the HOWEVER part".
+- **Draft module** `DarkTower/WarMachine/FittedSquarePattern.lean`, mathlib4 `51ed612526`, builds, no `sorry`, standard axioms only, imported by nothing. For Joe's reading before anything is built on it.
+  - `FittedSquare`: what the fitted IF says holds, what the fitted HOWEVER says holds, the tokens of the THEN's checks, tokens that spoil it (not from HOWEVER), and the chance the ground's regularity is in effect here.
+  - `applied`: that square as the `InterpretedPattern` the score consumes. `guard_applied_iff`: it can fire exactly when IF holds, HOWEVER holds, nothing spoiling is present and THEN is not already achieved. `not_guard_of_however_missing`.
+  - `feeds` and `feeds_iff_containmentOrder`: one square feeds another when its THEN makes a token the other needs; this is the containment order the co-application score already uses, by definition.
+  - `OneMaker`, `Joinable`: one maker per token and no cycle (Fritz and Liang 2022, Defs 3.5 and 3.6, line pointers in the module).
+  - `WantNamed`, `not_mem_after_step`, `exists_unmade_of_not_wantNamed`: a want no THEN names has a token no square's step can add.
+  - Left open in the module comment, on purpose: how the chance is obtained; whether an absence must hold only at firing or throughout; what the ground contributes beyond the chance.
+  - Not done: Lorenz and Tull 2023 is cited from the Clojure docstring, not read by me and not in `refs/`; Goguen 1999 is cited by appendix, its text layer being unreadable.
