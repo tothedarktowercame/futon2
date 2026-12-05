@@ -1558,3 +1558,26 @@ codex-5, read-only; report kept at `~/storage/cascade-live/wm-conformance/pre-cl
 Also found: the Cascade Live page generator reads the registry with regular expressions, not an EDN reader.
 
 The seat's proposal for one checklist row per R node (not built): a stable row id (`wm-r/R5`); the registry rows it owns or a typed absence; Lean ends as module, declaration, source hash, revision, with a build warrant; Clojure ends as namespace, var, source hash, revision, static reach and loaded-source identity; the run-time certificate and its negative control. The Hazel room refuses on four named conditions (row absent; Lean missing or stale; Clojure absent, unreachable or loaded copy differs; certificate or control missing). "Not applicable" is a typed state. Arxana keys each alignment hyperedge to the row id, with replaceable ends; a repoint is accepted only when the room re-observes every end.
+
+### PC-H2 returned: where programs bind by file and line (20:23Z 12-05)
+
+codex-5, read-only; report kept at `~/storage/cascade-live/wm-conformance/pre-click-packets/PC-H2.md`. I reran three counts (179 reference pointers in 77 Lean files; 15 click-act lines; 14 noun-census catalogue lines): all match.
+
+| Kind | Count | Read by | When the target moves |
+|---|---|---|---|
+| Lean comments `refs/<file>.txt:N-M` | 179 in 77 files | the PaperPrinter page package, which slices those lines and prints them as the cited passage | silently quotes the wrong text; no quote or hash is checked |
+| Emitted declaration ranges | one per emitted declaration | the page package, to attach comments | rebased on a rebuild; a stale corpus can attach a comment to the wrong declaration |
+| Click-act ledger `:emitted-at {:file :line}` | 15 | `mark_act_alignment.bb` | silently stale; rows already carry namespace and function |
+| Noun census lines and refs | 14 + 14 | the noun-ordering consumer | silently stale; rows already carry symbols |
+| C509 inter-tick census `:where` | 161 | people and checkpoint tooling | right only at the recorded commit |
+| Giraffe / Hou record pins (batch, line, line sha) | not counted | ingestion and replay | refused (hash mismatch); never rebased |
+| Arxana codedocs ranges | 0 in the six WM edges | readers within one revision | stay on the old revision |
+| Fit-square and concern-graph `cite [a b]` | 20 in the two examples | readers of the pinned copy | safe only if the reader checks the pin's sha first; cannot follow a new revision |
+
+Not bindings (no program dereferences them), but stale documentation: 1,212 path-and-line strings in `aif-equations.edn`; 52 Clojure `file:line` mentions in Lean comments; 4,186 `:line` fields across 68 generated or audit files under `wm-contract` (not classified).
+
+Keying rule proposed by the seat, which matches what I put to Joe: a pointer is (authority, revision policy, semantic key, expected hash of the resolved unit, retirement id); at HEAD exactly one match with a matching hash succeeds and yields display coordinates; missing, ambiguous and changed all refuse; a retired pointer leaves a tombstone. Literature passages need a minted passage id with a normalised quote and its hash.
+
+Conversion order: click-act lines; noun census; the 179 reference ranges (passage ids and quote hashes); C509; fit cites; Arxana cross-revision edges; then the prose.
+
+**PC-K1** to codex-5 (conversion 1, and the resolver the later ones reuse): `futon2.align.var-pointer/resolve-var` returning `:ok` / `:changed` / `:missing` / `:ambiguous` as data, with tests for a moved form, a changed form, a duplicated form and a renamed var; the 15 click-act rows keyed by namespace, function and unit hash; a checker that exits non-zero. Worktree `~/worktrees/futon2/pc-k1`, branch `codex/pc-k1`. Job and park in the reply to Joe of this time.
