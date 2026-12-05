@@ -1603,3 +1603,13 @@ codex-4 (job state `done` read from the Agency record), report `~/notes/codex-4/
 - Read one rebuilt `R20Run` card: it carries §3.3.3, the line shorthand and equation 2.7.
 
 This makes the page follow the 179 `refs/<file>.txt:N-M` pointers more faithfully, which is the binding Joe has ruled out. Next for the printer, after PP-6: passages keyed by a minted id with the quoted words and their hash (design in the reply to Joe of this time), then labelled structure values, the version line, and replacing the pages in `~/storage`.
+
+### PC-K2 returned and merged: noun census implementation pointers re-keyed (20:35Z 12-05)
+
+codex-5, `codex/pc-k2` `018176beb`; on main by cherry-pick (click `running?` false). Two files: `holes/labs/wm-contract/noun-census.edn`, `scripts/check_noun_census_pointers.clj`; no resolver change. Checked by hand: R1 `initial-belief-state` is at line 64 of `belief.clj` today (the census said 62); R10 `-main` is at line 149 of `scripts/wm_scheduled_run.clj` (the census said 66); R14 `effective-temperature` occurs nowhere in futon2 `src`.
+
+- 12 of 14 implementation entries resolve by namespace, var and form hash.
+- R12: the "symbol" is prose ("enact calibration pair") and names no var; flagged `:no-named-unit`, old ref kept as a tombstone, for a person to name.
+- R14: the named var no longer exists; flagged `:missing` with a tombstone. The census has said `:status :present` for a function that is gone.
+- A separate TRACE entry's line pointer also retired. Catalogue `:line` fields untouched (next packet).
+- Checker exit 0 on main: 12 ok, 2 known findings printed.
