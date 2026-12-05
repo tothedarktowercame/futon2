@@ -1084,3 +1084,24 @@ where an entry could become one entry per benefit, how many entries that
 gives on the last click's record, chain variants, tie reading, readers of
 the chosen entry, cost per entry. It is not dispatched. claude-32's answers
 on design, order relative to PC-R2′ and who reviews are still owed.
+
+### Joe lifts the stop for Zai and Codex; PC-C2b-D and PC-O1 dispatched (01:10Z, 2026-12-05)
+
+Joe: "you can use zai and codex again". The queue holds placed on
+2026-12-04 are still recorded on the other seats (claude-32, zai-2, the
+Codex seats); I released only zai-3's, which I use, and left the rest,
+including zai-2 where claude-32's PC-R1′ is queued, and claude-32 itself
+(Joe named Zai and Codex, not the Claude seats).
+
+- **PC-C2b-D** (zai-1, read-only, job
+  `invoke-1796432960747-45825-06df665a`, park
+  `park-93c59979-17dc-4a1e-8f29-37714b50f236`): where an entry becomes one
+  entry per linked benefit, entry counts on the last click's record, tie
+  reading, readers of the chosen entry, cost per entry.
+- **PC-O1** (zai-3, build, job `invoke-1796432961575-45826-95d27645`, park
+  `park-3862cc8e-41fb-4f2b-a5ad-431ed2f6e602`): a pure namespace
+  `futon2.aif.selection-walkthrough` that turns what `select` returns into
+  one line per step (PC-D10's 16 steps), and a script that runs `select`
+  outside a click on the newest verified Giraffe field. New files only; no
+  selection record written; the focus is read from a manifest on disk, no
+  reader seat contacted. I run the real walk-through after review.
