@@ -209,5 +209,7 @@
                         :line (str "selection refused: " (pr-str (:kind selection))
                                    (when-let [reason (:reason selection)]
                                      (str " — " reason))
+                                   (let [detail (select-keys selection [:count :bound :pick :detail])]
+                                     (when (seq detail) (str " " (pr-str detail))))
                                    "; no choice was made.")}])]
         (vec (concat pre body refusal))))))
