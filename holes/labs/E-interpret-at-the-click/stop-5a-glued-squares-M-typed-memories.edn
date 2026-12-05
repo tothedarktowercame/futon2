@@ -1,0 +1,210 @@
+{:schema :wm/glued-squares-example-v0,
+ :order-edges
+ [{:from :declared-skeleton,
+   :to :name-a-reusable-artifact,
+   :on :edges-witnessable}
+  {:from :name-a-reusable-artifact,
+   :to :local-gain-persistence,
+   :on :use-leaves-trace}
+  {:from :local-gain-persistence,
+   :to :fill-forward-not-sweep,
+   :on :promoted}
+  {:from :name-a-reusable-artifact,
+   :to :mission-row-P4,
+   :on :attached-by-id}
+  {:from :local-gain-persistence, :to :mission-row-P4, :on :promoted}
+  {:from :fill-forward-not-sweep,
+   :to :mission-row-P4,
+   :on :time-to-fill-measures-fill}],
+ :squares
+ [{:id :declared-skeleton,
+   :pattern "cascades/declared-skeleton",
+   :because
+   "Declaration is what makes an edge witnessable, versionable, and refusable",
+   :here
+   "No star has been declared, so there is nothing for memories to be attached to and no arc to measure.",
+   :mechanisms {"edges-witnessable" "star-declared"}}
+  {:id :name-a-reusable-artifact,
+   :pattern "memory/name-a-reusable-artifact",
+   :because
+   "A memory that NAMES a reusable artifact converts, at the moment of use, into a mechanical dependency",
+   :here
+   "Attach the eight memories to the star as edges; hand the star to the ratchet by its id.",
+   :mechanisms
+   {"attached-by-id" "edges-witnessable and memories-attached",
+    "use-leaves-trace" "attached-by-id and handoff-by-id"}}
+  {:id :local-gain-persistence,
+   :pattern "futon-theory/local-gain-persistence",
+   :because
+   "If capabilities exist but aren't captured, the product is ephemeral.",
+   :here
+   "The technique the memories add up to persists only if the filled star is promoted and that use is traceable.",
+   :mechanisms
+   {"promoted" "basin-crosses-bar and handoff-by-id",
+    "gain-persistent" "promoted and use-leaves-trace"}}
+  {:id :fill-forward-not-sweep,
+   :pattern "test-registry/fill-forward-not-sweep",
+   :because
+   "An entry nobody brought is either recomputable on demand or unattested",
+   :here
+   "Attaching the eight catalogued memories after the fact would make time-to-fill a figure nobody brought.",
+   :mechanisms
+   {"fill-attested" "not retroactive-attachment",
+    "time-to-fill-measures-fill" "fill-attested and promoted"}}
+  {:id :mission-row-P4,
+   :pattern nil,
+   :because nil,
+   :here
+   "- [ ] P4 records a real declare -> record -> attach -> fill -> promote arc and its measured time-to-fill. (mission row 89)",
+   :mechanisms
+   {"arc-recorded" "attached-by-id and promoted",
+    "p4-closed" "arc-recorded and time-to-fill-measures-fill"}}],
+ :applied
+ [{:square :declared-skeleton,
+   :needs #{:star-declared},
+   :makes #{:edges-witnessable}}
+  {:square :name-a-reusable-artifact,
+   :needs #{:edges-witnessable :handoff-by-id :memories-attached},
+   :makes #{:attached-by-id :use-leaves-trace}}
+  {:square :local-gain-persistence,
+   :needs #{:basin-crosses-bar :handoff-by-id :use-leaves-trace},
+   :makes #{:gain-persistent :promoted}}
+  {:square :fill-forward-not-sweep,
+   :needs #{:promoted :retroactive-attachment},
+   :makes #{:fill-attested :time-to-fill-measures-fill}}
+  {:square :mission-row-P4,
+   :needs #{:attached-by-id :promoted :time-to-fill-measures-fill},
+   :makes #{:arc-recorded :p4-closed}}],
+ :glued
+ {:owners
+  {:arc-recorded :mission-row-P4,
+   :attached-by-id :name-a-reusable-artifact,
+   :edges-witnessable :declared-skeleton,
+   :fill-attested :fill-forward-not-sweep,
+   :gain-persistent :local-gain-persistence,
+   :p4-closed :mission-row-P4,
+   :promoted :local-gain-persistence,
+   :time-to-fill-measures-fill :fill-forward-not-sweep,
+   :use-leaves-trace :name-a-reusable-artifact},
+  :inputs
+  #{:basin-crosses-bar
+    :handoff-by-id
+    :memories-attached
+    :retroactive-attachment
+    :star-declared}},
+ :mission "M-typed-memories",
+ :trace-of-p4-closed
+ {:var :p4-closed,
+  :by :mission-row-P4,
+  :because nil,
+  :from
+  [{:var :arc-recorded,
+    :by :mission-row-P4,
+    :because nil,
+    :from
+    [{:var :attached-by-id,
+      :by :name-a-reusable-artifact,
+      :because
+      "A memory that NAMES a reusable artifact converts, at the moment of use, into a mechanical dependency",
+      :from
+      [{:var :edges-witnessable,
+        :by :declared-skeleton,
+        :because
+        "Declaration is what makes an edge witnessable, versionable, and refusable",
+        :from [{:var :star-declared, :done-by-the-work true}]}
+       {:var :memories-attached, :done-by-the-work true}]}
+     {:var :promoted,
+      :by :local-gain-persistence,
+      :because
+      "If capabilities exist but aren't captured, the product is ephemeral.",
+      :from
+      [{:var :basin-crosses-bar, :done-by-the-work true}
+       {:var :handoff-by-id, :done-by-the-work true}]}]}
+   {:var :time-to-fill-measures-fill,
+    :by :fill-forward-not-sweep,
+    :because
+    "An entry nobody brought is either recomputable on demand or unattested",
+    :from
+    [{:var :fill-attested,
+      :by :fill-forward-not-sweep,
+      :because
+      "An entry nobody brought is either recomputable on demand or unattested",
+      :from [{:var :retroactive-attachment, :done-by-the-work true}]}
+     {:var :promoted,
+      :by :local-gain-persistence,
+      :because
+      "If capabilities exist but aren't captured, the product is ephemeral.",
+      :from
+      [{:var :basin-crosses-bar, :done-by-the-work true}
+       {:var :handoff-by-id, :done-by-the-work true}]}]}]},
+ :worlds
+ {:plan-as-written
+  {:arc-recorded true,
+   :attached-by-id true,
+   :basin-crosses-bar true,
+   :edges-witnessable true,
+   :fill-attested false,
+   :gain-persistent true,
+   :handoff-by-id true,
+   :memories-attached true,
+   :p4-closed false,
+   :promoted true,
+   :retroactive-attachment true,
+   :star-declared true,
+   :time-to-fill-measures-fill false,
+   :use-leaves-trace true},
+  :plan-adjusted
+  {:arc-recorded true,
+   :attached-by-id true,
+   :basin-crosses-bar true,
+   :edges-witnessable true,
+   :fill-attested true,
+   :gain-persistent true,
+   :handoff-by-id true,
+   :memories-attached true,
+   :p4-closed true,
+   :promoted true,
+   :retroactive-attachment false,
+   :star-declared true,
+   :time-to-fill-measures-fill true,
+   :use-leaves-trace true},
+  :handoff-by-prose
+  {:arc-recorded false,
+   :attached-by-id true,
+   :basin-crosses-bar true,
+   :edges-witnessable true,
+   :fill-attested true,
+   :gain-persistent false,
+   :handoff-by-id false,
+   :memories-attached true,
+   :p4-closed false,
+   :promoted false,
+   :retroactive-attachment false,
+   :star-declared true,
+   :time-to-fill-measures-fill false,
+   :use-leaves-trace false}},
+ :stop "5a",
+ :but-for-square
+ {:declared-skeleton false,
+  :fill-forward-not-sweep false,
+  :local-gain-persistence false,
+  :name-a-reusable-artifact false},
+ :refused-joins
+ {:two-makers
+  {:glued? false,
+   :reason :double-mechanism,
+   :details {:promoted [:local-gain-persistence :rival]}},
+  :undeclared
+  {:glued? false,
+   :reason :undeclared-sharing,
+   :details {:promoted [:eager]}},
+  :cycle {:glued? false, :reason :cycle}},
+ :by "claude-27",
+ :but-for-action
+ {:basin-crosses-bar false,
+  :handoff-by-id false,
+  :memories-attached false,
+  :retroactive-attachment false,
+  :star-declared false},
+ :by-hand true,
+ :row 89}
