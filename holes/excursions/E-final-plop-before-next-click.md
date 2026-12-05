@@ -1421,3 +1421,11 @@ Its three suggestions: allow a quick reject of a retrieved pattern when no targe
 My reading: nine of the ten squares are "the want closes when the thing is done and one condition holds", one pattern per want, so the cascade is nearly flat. The hand example had patterns that bear on each other and on the plan; this one has patterns that decorate each want. The difference is in R3: the seat recruited per want and not for what lies between wants.
 
 Process slip by the seat, disclosed by it: it ran the supplied search script once, which overwrote `/tmp/c27/abduce-out.json` and recomputed `/tmp/c27/because-emb.npy`. Both were scratch from 12-03; the 12-03 results are sealed in `stop-3a-…json`.
+
+### PaperPrinter for the War Machine Lean: state found, handoff written (18:38Z 12-05)
+
+Joe: "if we can get all of this right, this should become *the* final specification. I'd like to return to the idea of getting our War Machine Lean code printed by PaperPrinter … getting it printed and finalised / versioned will give us clarity as we go into the final stretch of implementation … we could presumably find the work and pass it to a fresh agent."
+
+The agent was claude-29 (not on the roster now). Its work went further than this file recorded before the 12-04 stop: fourteen statement pages exist in `~/storage/darktower/pages/statements/` (built 21:59–22:08Z 12-04), including `ThreeHalvesBlend`, `ThreeHalvesCascadeBridge`, `CascadeEFE`, `R20Step`, `R20Run`. Printer code: mfuton-share `claude-29/dt-emit` at `9acab6c1f`. Left hanging: five pages unread against source; three presentation fixes unverified on built pages; branch not merged; no version line on a page; the module list for "the specification" not fixed; references sit in module comments, so almost every declaration prints "No reference is given".
+
+Handoff brief for a fresh agent: `~/notes/claude-27/HANDOFF-paperprinter-war-machine-2026-12-05.md`. It proposes the module list (chain from square to score, selection's belief, the want, the run certificate) and says which module is not yet written (the square → applied pattern → joined cascade → want link, mine). Rerun of the squares method (PC-X2) is written and waits for a fresh seat.
