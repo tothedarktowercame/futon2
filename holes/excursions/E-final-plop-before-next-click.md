@@ -1637,3 +1637,13 @@ codex-5, read-only; reports copied to `~/storage/cascade-live/wm-conformance/pre
 - Hazel room: R2, R7, R8, R19 only.
 - Arxana alignment edges: R5 and R13 only, and every edge has at least one end whose file hash no longer matches or whose file is gone.
 - 439 Lean files under `DarkTower/WarMachine`; the registry's R-node rows name 41; 398 are named by no row (among them this session's chain: `ThreeHalvesBlend`, `CascadeTransition`, `Proof2/ContainmentOrder`, `CascadeCoApplyG`, `CascadeCoApplyGNovelty`, `GOverCascades`, `FittedSquarePattern`, `FittedPolicyG`).
+
+### PP-6 returned: the two draft modules are printed; one statement fault found (21:00Z 12-05)
+
+codex-4, report `~/notes/codex-4/darktower/PP-6.md`, commit `45b0b7f76` on `codex-4/dt-pages`. Pages: `~/storage/darktower/pages/statements/FittedSquarePattern.html` (12 declarations) and `FittedPolicyG.html` (6). Both modules compile on Lean 4.29; the scratch was updated by verbatim copies of five committed files, hashes matched.
+
+- Fault in a printed statement, confirmed by me in the page's math: `G_cyclic` and `G_fitted` have `π.fitted = some f` in source and the page prints `fitted(π) = f`. `none` prints correctly.
+- Readability: `applied`, `FittedPolicy.candidate` and the right side of `G_fitted` print as unlabelled `mk(...)`; italic Markdown in the module comments prints with its asterisks.
+- All module-comment references print with their quoted passages. `OneMaker` and `Joinable` docstrings name Fritz and Liang without a locator, so their cards say so.
+
+PP-7 to codex-4: find where `some` is dropped; fix it if it is in the page package, report and stop if it is in Rob's core; list every affected declaration across the pages.
