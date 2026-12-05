@@ -1811,3 +1811,10 @@ codex-1, read-only; reports `~/storage/cascade-live/wm-conformance/pre-click-pac
 - Readings written from PC-N8 (R5, ten modules) and PC-N10 (cascade-scoring, nine modules). All other Lean pointers have no reading.
 - State now: no row has a Lean end that reads present. Two Lean modules read as matching (`CascadeTransition`, `Proof2.ContainmentOrder`, on cascade-scoring). Rows 21, done 0. The edge builder now refuses the cascade-scoring row.
 - Like click reach, a reading is a recorded result; the module hash on the pointer is what notices the Lean changing, and the var hash on the Clojure pointer the function changing. A reading does not record the hash of the function it was read against; that is a gap.
+
+### PP-11 returned: version line on the seventeen pages; one gap, PP-12 dispatched (22:18Z 12-05)
+
+codex-4, printer commit `3d9d52973` on `codex-4/dt-pages`; report `~/notes/codex-4/darktower/PP-11.md`.
+- Each page carries a visible line (mathlib4 commit, printer commit, build time, sha256 of the page's Lean file as committed), the same in `<meta>` tags, and `build.json` lists the seventeen pages. Build time on the pages: 2026-12-05T22:06:01Z.
+- Checked by me: `build.json` has 17 pages; the line on `WantFreeEnergy.html`; `git show 4e1162ec0:DarkTower/WarMachine/WantFreeEnergy.lean | sha256sum` equals the hash on the page; mathlib4 HEAD is that commit; no positional `mk` on any page. Read both tests: the first computes the hash independently by `git show`; the second edits a committed source file and checks the refusal and that no page was written.
+- Gap: the commit and file hash come from the checkout at build time, while the page content comes from the emitted corpus. Nothing ties the two, so a module committed after emission would print old statements under the new commit. Today they agree (PP-10 found the emitted sources identical to HEAD). PP-12 makes the build refuse on a mismatch.
