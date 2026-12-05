@@ -84,7 +84,10 @@
           altitude (get-in row [:terms :altitude])
           ways (get-in row [:placement :ways])
           action (get-in row [:placement :action])]
-      (str (str/join ", " (map name (:cascades row))) " picked " (:pick row) ": "
+      (str (str/join ", " (map name (:cascades row))) " picked " (:pick row)
+           (when-let [bs (seq (:benefit row))]
+             (str " for " (str/join ", " (map #(if (keyword? %) (name %) (str %)) bs))))
+           ": "
            (when gate (str (render-step (:step gate)) " left " (:out gate) " of " (:in gate) "; "))
            order-text "." rank-note " " (short-header (get-in row [:source :header]))
            " G " (fmt4 (:G row))
@@ -99,19 +102,24 @@
          (get-in row [:altitude-source :resource]) " "
          (subs (get-in row [:altitude-source :sha256]) 0 6) "…)")
     :decision
-    (str "chose " (:pick row) " (G " (fmt4 (:G row)) ") over stopping ("
+    (str "chose " (:pick row)
+         (when-let [bs (seq (:benefit row))]
+           (str " for " (str/join ", " (map #(if (keyword? %) (name %) (str %)) bs))))
+         " (G " (fmt4 (:G row)) ") over stopping ("
          (fmt4 (:abstention-G row)) ") and " (:other-class-count row)
          " other class; margin to stopping " (fmt4 (:margin-to-abstention row)) " nats")))
 
-(defn- why-class [class cascades traces facts]
+(defn- why-class [class cascades traces facts entry-index]
   (let [members (set (:members class))
-        arrangements (filter #(members (:id %)) cascades)
+        arrangements (filter #(members (:entry-id %)) cascades)
         cascade (last (sort-by #(count (:steps %)) arrangements))
         fact (value-of facts (:pick class))
         prerequisites (mapv :to (get-in fact [:graph-terms :prerequisites]))
         source (source-header (get-in fact [:dependency-reading :source]))
-        row {:class (:id class) :pick (:pick class) :cascades (:members class)
-             :steps (get traces (:id cascade))
+        row {:class (:id class) :pick (:pick class)
+             :cascades (vec (distinct (keep #(:cascade-id (get entry-index %))
+                                            (:members class))))
+             :benefit (:benefit class) :steps (get traces (:id cascade))
              :giraffe {:rank (:rank fact) :status (:status fact)
                        :reason (get-in fact [:graph-terms :reason])
                        :unblocks (:unblocks fact) :cone (:cone fact)
@@ -126,8 +134,9 @@
              :source source :terms (:terms class) :G (:G class)}]
     (assoc row :rendered (render-selection-why :class row))))
 
-(defn selection-why [classes cascades abstention traces facts outcome chosen-class]
-  (let [class-rows (mapv #(why-class % cascades traces facts) classes)
+(defn selection-why [classes cascades abstention traces facts outcome chosen-class
+                    entry-index]
+  (let [class-rows (mapv #(why-class % cascades traces facts entry-index) classes)
         ordered (sort-by :G class-rows)
         class-rows (mapv (fn [row]
                            (let [others (remove #(= (:class row) (:class %)) ordered)]
@@ -142,7 +151,8 @@
         abstention (assoc abstention :rendered (render-selection-why :abstention abstention))
         chosen (some #(when (= chosen-class (:class %)) %) class-rows)
         decision (when chosen
-                   (let [row {:status (:status outcome) :pick (:pick chosen) :G (:G chosen)
+                   (let [row {:status (:status outcome) :pick (:pick chosen)
+                              :benefit (:benefit chosen) :G (:G chosen)
                               :abstention-G (:G abstention)
                               :other-class-count (dec (count class-rows))
                               :margin-to-abstention (- (:G abstention) (:G chosen))}]
@@ -184,9 +194,12 @@
     ;; the map and refuses every unmapped executable cascade.
     result
     (let [mode-map (:enactment-modes construction)
+          entry->cascade (into {} (map (juxt :entry-id :cascade-id))
+                                 (:benefit-entries result))
           members (:members chosen-class)
-          missing (vec (remove #(contains? mode-map %) members))
-          modes (set (keep mode-map members))]
+          cascade-ids (vec (distinct (keep entry->cascade members)))
+          missing (vec (remove #(contains? mode-map %) cascade-ids))
+          modes (set (keep mode-map cascade-ids))]
       (when (seq missing)
         (refuse! :outer-selection/enactment-mode-unmapped
                  {:cascades missing :selection-evidence result}))
@@ -297,7 +310,7 @@
   construction, not in the equality test for repeating a choice situation."
   [selection focus]
   (let [c (:construction selection)
-        covers {:classes (vec (sort-by pr-str (map #(select-keys % [:prediction-digest :g-units :pick]) (:classes selection))))
+        covers {:classes (vec (sort-by pr-str (map #(select-keys % [:prediction-digest :g-units :pick :benefit]) (:classes selection))))
                 :abstention-g-units (g-units (get-in selection [:abstention :G]))
                 :forbidden (vec (sort-by pr-str (:forbidden selection)))
                 :focus focus :library (get-in c [:library :sha256]) :kernel (:kernel c)}]
@@ -426,6 +439,128 @@
    partition
    (:field partition)))
 
+(def r1-result-keys
+  "The item-r1 result keys selection keeps per pick in its :r1 receipt
+  (the same set selection-canonical-g's r1-belief sanitises)."
+  [:status :benefits :below :log-hash :calibration :via :why :benefit-notes])
+
+(defn- by-benefit-figures
+  "The per-benefit figures an item-r1 :linked result carries (futon3c
+  e14c81f86, :by-benefit in :benefits order): {benefit below}. A linked
+  result without a usable :by-benefit refuses typed -- the combined :below
+  is never a fallback (Joe, 2026-12-04: no totting up across benefits;
+  claude-27 PC-C2b design 4)."
+  [pick r]
+  (let [bb (:by-benefit r)]
+    (if (and (vector? bb) (seq bb)
+             (every? #(and (map? %) (contains? % :benefit)
+                           (number? (:below %)) (<= 0 (:below %) 1)) bb))
+      (into {} (map (fn [e] [(:benefit e) (:below e)])) bb)
+      (refuse! :r1-refused {:pick pick :detail :by-benefit-absent
+                            :status (:status r)}))))
+
+(defn- first-pick-benefit-entries
+  "One scored entry per linked benefit of the record's FIRST pick -- the
+  item the click would work on (Joe, 2026-12-04: \"focus on one benefit at a
+  time\"; co-benefits are a bonus, recorded not scored; claude-27 PC-C2b
+  design 1, claude-27's choice within the ruling). An entry keeps the
+  cascade's menu id under :cascade-id (enactment, replay and digest identity
+  are unchanged) and takes a distinct entry :id for the per-entry scoring
+  and prediction classes; :digest stays the cascade's own. A first pick that
+  is not linked keeps ONE entry with no benefit focus: it stays scored and
+  retained, and admission keeps it unchoosable exactly as before."
+  [rec r1-of]
+  (let [p (:pick rec)]
+    (if-not (and p (not= :no-pick p) (= :linked (:status (r1-of p))))
+      [(assoc rec :cascade-id (:id rec) :entry-id (:id rec) :benefit nil)]
+      (let [r (r1-of p)
+            benefits (keys (by-benefit-figures p r))]
+        (mapv (fn [b]
+                ;; The entry id is the menu id while the first pick has one
+                ;; benefit (records and members stay byte-identical to the
+                ;; pre-PC-C2b shape); a suffix names the benefit only when
+                ;; one cascade really splits.
+                (let [entry-id (if (= 1 (count benefits))
+                                 (:id rec)
+                                 (keyword (str (name (:id rec)) "--for-"
+                                              (if (keyword? b) (name b) (str b)))))]
+                  (assoc rec :id entry-id :cascade-id (:id rec) :entry-id entry-id
+                         :benefit b
+                         :co-benefits (vec (remove #(= % b) (:benefits r))))))
+              benefits)))))
+
+(defn- r1-of-one-benefit
+  "The r1-of handed to selection-g/score for ONE entry (claude-27 PC-C2b
+  design 2): within an entry focused on b, every pick is read against b
+  only. A pick linked to b answers :linked with b's own :by-benefit figure;
+  a pick linked to other benefits answers :unlinked (the token is present
+  deterministically, q = 1 -- a later chain pick that does not serve b does
+  not count toward b) with :linked-to-other-benefits recording the
+  co-benefits; :unlinked and :refused pass through unchanged. A linked
+  result whose figure for b is missing refuses typed -- the combined :below
+  is never read (design 4)."
+  [r1-of benefit]
+  (fn [pick]
+    (let [r (r1-of pick)]
+      (if (not= :linked (:status r))
+        r
+        (if (or (nil? benefit) (not (contains? (set (:benefits r)) benefit)))
+          (-> r
+              (assoc :status :unlinked :linked-to-other-benefits (vec (:benefits r)))
+              (dissoc :below))
+          (let [figure (get (by-benefit-figures pick r) benefit)]
+            (-> (select-keys r [:log-hash :calibration :via :why])
+                (assoc :status :linked :benefits [benefit] :below figure
+                       :co-benefits (vec (remove #(= % benefit) (:benefits r)))))))))))
+
+(defn- one-benefit-score
+  "selection-g/score once per BENEFIT: one call receives one r1-of, so the
+  per-benefit reading (Joe, 2026-12-04; claude-27 PC-C2b design 2) needs
+  each benefit's own call with its own focused r1-of. Entries focused on
+  the SAME benefit are scored in one call, so they share one belief over
+  the union of their picks read against that benefit -- the same scale the
+  one-call selection had when every entry read the same benefit; entries
+  focused on different benefits are different scales, exactly the ruling's
+  one-benefit-at-a-time. Merges the per-benefit results into the shape
+  select already consumes (:by-id, :fired and :fired-units keyed by entry
+  id). The abstention is the stopping of the first benefit group's call
+  (first entry in menu order): no task-selection pattern consumes a
+  benefit-below token (selection-canonical-g/benefit-below-token), so the
+  stopping figure reads no pick's benefit."
+  [entries facts interps r1-of]
+  (let [entry->candidate (fn [entry]
+                           (cond-> {:id (:id entry) :patterns (:patterns entry)
+                                    :pick (:pick entry)
+                                    :relation-class (get-in entry [:relation :class])}
+                             (:chain entry) (assoc :picks (get-in entry [:chain :picks]))))
+        call (fn [group benefit]
+               (selection-g/score (mapv entry->candidate group) facts interps
+                                  (r1-of-one-benefit r1-of benefit)))
+        picks-of (fn [e] (filterv #(and % (not= :no-pick %))
+                                  (or (get-in e [:chain :picks]) [(:pick e)])))
+        focused (filterv :benefit entries)
+        ;; No benefit focus AND no picks: the entry predicts stopping on
+        ;; whatever scale it is scored; it adds no pick to the belief.
+        pickless (filterv #(and (nil? (:benefit %)) (empty? (picks-of %))) entries)
+        nil-picked (filterv #(and (nil? (:benefit %)) (seq (picks-of %))) entries)
+        benefits (vec (distinct (map :benefit focused)))
+        benefit-groups (mapv (fn [b] (vec (filterv #(= b (:benefit %)) focused))) benefits)
+        base-groups (if (seq nil-picked) (conj benefit-groups nil-picked) benefit-groups)
+        calls (if (empty? base-groups)
+                [(call (vec pickless) nil)]
+                ;; The pickless entries are scored with the FIRST group so
+                ;; their trajectory IS that call's stopping trajectory --
+                ;; stopping-equivalence survives the per-benefit split.
+                (let [groups (cons (vec (concat (first base-groups) pickless))
+                                   (mapv vec (rest base-groups)))]
+                  (mapv (fn [group] (call group (:benefit (first group)))) groups)))]
+    {:by-id (into {} (mapcat :by-id) calls)
+     :stopping (:stopping (first calls))
+     :named-later-items (into {} (mapcat :named-later-items) calls)
+     :fired (into {} (mapcat :fired) calls)
+     :fired-units (into {} (mapcat :fired-units) calls)
+     :refusal (some :refusal calls)}))
+
 (defn select
   "Score every cascade and stopping; only a unique minimum strictly below
   abstention can select. Refusals retain the same evidence as successful selection.
@@ -501,18 +636,21 @@
           ;; same scorer the work run uses, and stopping is the empty policy on that
           ;; scale. (M-cascade-live-causal step 2a, Joe 2026-11-25 19:34: the
           ;; pick-only outer-score G is gone; there is one scorer.)
-          canonical (selection-g/score
-                     (mapv (fn [c] (cond-> {:id (:id c) :patterns (:patterns c) :pick (:pick c)
-                                            :relation-class (get-in c [:relation :class])}
-                                     (:chain c) (assoc :picks (get-in c [:chain :picks]))))
-                           cascades)
-                     (into {} (for [c cascades
-                                    t (or (get-in c [:chain :picks]) [(:pick c)])
-                                    :when (and t (not= :no-pick t))]
-                                [t (value-of (:facts observation) t)]))
-                     (merge selection-g/interpretations
-                            (:task-selection-interpretations makeup))
-                     r1-of)
+          ;; One scored entry per linked benefit of the entry's FIRST pick
+          ;; (Joe, 2026-12-04: "focus on one benefit at a time"; co-benefits
+          ;; are recorded, not scored). The scoring grain is the entry; the
+          ;; record/evidence grain below stays the cascade, so enactment,
+          ;; replay and the record's cascade vectors are unchanged
+          ;; (claude-27 PC-C2b design 1 and 6).
+          entries (into [] (mapcat #(first-pick-benefit-entries % r1-of)) cascades)
+          facts-map (into {} (for [c cascades
+                                   t (or (get-in c [:chain :picks]) [(:pick c)])
+                                   :when (and t (not= :no-pick t))]
+                               [t (value-of (:facts observation) t)]))
+          canonical (one-benefit-score entries facts-map
+                                        (merge selection-g/interpretations
+                                               (:task-selection-interpretations makeup))
+                                        r1-of)
           canonical-terms (fn [e] (let [t (get-in e [:certificate :g-terms])]
                                     {:risk (:risk t) :ambiguity (:ambiguity t)
                                      :novelty (:expected-information-gain t)}))
@@ -529,15 +667,45 @@
           ;; parameters. The trajectory is the shared prediction
           ;; (selection-shared-prediction): per-step beliefs from the
           ;; certificate, or a typed absence for a refused entry.
-          cascades (mapv #(let [fired (get-in canonical [:fired (:id %)] [])]
-                            (-> (canonical-g % (get-in canonical [:by-id (:id %)]))
+          entries (mapv (fn [entry]
+                          (let [fired (get-in canonical [:fired (:id entry)] [])]
+                            (-> (canonical-g entry (get-in canonical [:by-id (:id entry)]))
                                 (assoc :fired-patterns fired)
                                 (assoc :prediction
                                        {:trajectory (shared-prediction/prediction-summary
-                                                     (get-in canonical [:by-id (:id %)]))
+                                                     (get-in canonical [:by-id (:id entry)]))
                                         :parameters (selection-g/predicted-parameters
-                                                     (map first (get-in canonical [:fired-units (:id %)])))})))
+                                                     (map first (get-in canonical [:fired-units (:id entry)])))}))))
+                         entries)
+          ;; The record/evidence grain stays the cascade (design 6): each
+          ;; cascade row reports its best entry -- the least G among its
+          ;; scored entries, first on ties -- so :cascade-scores,
+          ;; :cascade-picks and :cascade-pick-relations keep one row per
+          ;; menu cascade and stay replay-unique by :cascade-digest
+          ;; (claude-27 PC-C2b keying choice).
+          entry-index (into {} (map (juxt :id identity)) entries)
+          best-entry (fn [cascade-id]
+                       ;; The least G among the cascade's scored entries,
+                       ;; first in menu order on ties (the representative
+                       ;; rule of the prediction classes).
+                       (let [mine (filterv #(= cascade-id (:cascade-id %)) entries)
+                             scored (filterv #(number? (:G %)) mine)]
+                         (or (when (seq scored)
+                               (first (filterv #(= (reduce min (mapv :G scored)) (:G %))
+                                               scored)))
+                             (first mine))))
+          cascades (mapv (fn [c]
+                           (let [e (best-entry (:id c))]
+                             (merge c (select-keys e [:G :terms :g-law :canonical-refusal
+                                                      :fired-patterns :prediction :benefit
+                                                      :co-benefits :entry-id]))))
                          cascades)
+          benefit-entries (mapv (fn [e]
+                                  {:entry-id (:id e) :cascade-id (:cascade-id e)
+                                   :benefit (:benefit e) :co-benefits (:co-benefits e)
+                                   :G (:G e) :terms (:terms e)
+                                   :prediction-digest (get-in e [:prediction :trajectory :trajectory-digest])})
+                                entries)
           abstention (assoc (canonical-g {} (:stopping canonical))
                             :fired-patterns []
                             ;; Retained for the why renderer's altitude pin
@@ -553,7 +721,14 @@
           ;; work is linked to identified benefits"): a cascade whose pick --
           ;; or any pick of its chain -- item-r1 reports :unlinked is scored
           ;; and retained but never chosen (exactly as a :forbidden pick).
-          r1-map-full (:r1 canonical)
+          ;; What selection read for each pick, from the UNWRAPPED r1-of
+          ;; (admission and this receipt keep the per-pick result; only the
+          ;; scorer reads the per-benefit figures).
+          r1-map-full (into {} (map (fn [p] [p (select-keys (r1-of p) r1-result-keys)]))
+                            (distinct (mapcat (fn [c]
+                                                (remove #(or (nil? %) (= :no-pick %))
+                                                        (or (get-in c [:chain :picks]) [(:pick c)])))
+                                              cascades)))
           ;; The field receipt remains small. Notes are attached below only
           ;; for the chosen target; they are inert evidence, never score input.
           r1-map (into {} (map (fn [[pick r]] [pick (dissoc r :benefit-notes)]))
@@ -587,7 +762,10 @@
                     ;; SelectionR1 (E4): what selection read for each pick, so
                     ;; it shows at [:after :selection-world] in the stepper.
                     :r1 r1-map
-                    :unlinked-picks unlinked-picks}
+                    :unlinked-picks unlinked-picks
+                    ;; Per-benefit scoring detail (entry grain) for review;
+                    ;; the cascade rows above stay the record grain.
+                    :benefit-entries benefit-entries}
                      field-facts (assoc :field-facts field-facts
                                         :giraffe/pass-sha256 (:giraffe/pass-sha256 observation)
                                         :default-reach-ignored (:default-reach-ignored observation)))
@@ -596,20 +774,33 @@
         (refuse! :cascade-score-inadmissible (merge evidence bad)))
       (when-not (finite? (:G abstention))
         (refuse! :abstention-score-inadmissible evidence))
-      (let [raw-classes (shared-prediction/canonical-prediction-classes
-                         cascades (:by-id canonical) g-units parameters-digest)
-            by-id (into {} (map (juxt :id identity)) cascades)
+      (let [;; Classes are ENTRY-grain (claude-27 PC-C2b design 3): two
+            ;; entries of one cascade whose benefits read the same figure
+            ;; predict the same thing and share one class -- that is
+            ;; grouping, not a tie. The class row names the benefit(s) of
+            ;; its members (design 5): a vector when one class holds
+            ;; several entries of the same cascade with equal predictions.
+            raw-classes (shared-prediction/canonical-prediction-classes
+                         entries (:by-id canonical) g-units parameters-digest)
+            by-id entry-index
             all-classes (mapv (fn [c]
-                                (merge (select-keys (by-id (:representative c))
-                                                    [:pick :G :terms :prediction :relation-basis])
-                                       (-> c
-                                           (assoc :prediction-digest (:shared-prediction-digest c))
-                                           (dissoc :shared-prediction-digest))))
+                                (let [member-benefits (vec (distinct
+                                                            (keep (fn [m] (:benefit (by-id m)))
+                                                                  (:members c))))]
+                                  (merge (select-keys (by-id (:representative c))
+                                                      [:pick :G :terms :prediction :relation-basis
+                                                       :co-benefits])
+                                         (-> c
+                                             (assoc :prediction-digest (:shared-prediction-digest c))
+                                             (assoc :benefit member-benefits)
+                                             (dissoc :shared-prediction-digest)))))
                               raw-classes)
             stop-digest (get-in abstention [:prediction :trajectory :trajectory-digest])
             stopping (filterv #(= stop-digest (:prediction-digest %)) all-classes)
             classes (filterv #(not= stop-digest (:prediction-digest %)) all-classes)
             class-of (into {} (for [c all-classes member (:members c)] [member (:id c)]))
+            ;; Construction cascades are menu-grain; members are entry ids.
+            menu-entry-of (into {} (map (juxt :id :entry-id)) cascades)
             evidence (-> evidence
                          (assoc :classes classes
                                 :stopping-equivalent
@@ -621,15 +812,17 @@
                                 :representative-rule :first-in-menu-order-within-one-prediction-class)
                          (assoc-in [:construction :policy-count] (count classes))
                          (update-in [:construction :cascades]
-                                    #(mapv (fn [c] (assoc c :class (class-of (:id c)))) %)))
+                                    #(mapv (fn [c] (assoc c :class (class-of (get menu-entry-of (:id c))))) %)))
             evidence (assoc evidence :choice-input-digest (choice-input-digest evidence (:focus observation)))
             ;; Never choose a forbidden or benefit-unlinked representative.
             ;; Every arrangement remains scored and retained; refusal cannot
             ;; disappear through grouping. A class is benefit-admissible only
             ;; when every member cascade is.
+            menu-by-id (into {} (map (juxt :id identity)) cascades)
             admissible (filterv (fn [class]
                                   (and (not (contains? forbidden (:pick class)))
-                                       (every? #(not (:inadmissible-reason (by-id %)))
+                                       (every? #(not (:inadmissible-reason
+                                                      (get menu-by-id (:cascade-id (by-id %)))))
                                                (:members class))))
                                 classes)
             _ (when (and (seq classes) (empty? admissible))
@@ -647,7 +840,7 @@
             prospective (when (and prospective (< (:G prospective) (:G abstention))) prospective)
             why (selection-why all-classes cascades abstention traces (:facts observation)
                                (if prospective {:status :chosen} {:status :abstained})
-                               (:id prospective))
+                               (:id prospective) entry-index)
             argument (argument-frame {:why why :cascades cascades
                                       :relations legacy-relations
                                       :library-root library-root})
@@ -669,7 +862,10 @@
                                    :tied-cascades (mapv :representative tied)
                                    :selection-evidence evidence}))
         (let [chosen-class (first tied)
-              index (first (keep-indexed #(when (= (:representative chosen-class) (:id %2)) %1) cascades))
+              named-benefit (let [bs (:benefit chosen-class)]
+                              (if (= 1 (count bs)) (first bs) bs))
+              chosen-cascade-id (:cascade-id (entry-index (:representative chosen-class)))
+              index (first (keep-indexed #(when (= chosen-cascade-id (:id %2)) %1) cascades))
               chosen (nth cascades index) picked (nth candidates index)]
           (when-not (< minimum (:G abstention))
             (refuse! :pick-not-below-abstention {:cascade (:id chosen) :G minimum
@@ -678,7 +874,9 @@
           (let [chosen-target (:target picked)
                 chosen-notes (get-in r1-map-full [chosen-target :benefit-notes])
                 result (cond-> (assoc evidence :outcome {:status :chosen} :chosen-class (:id chosen-class) :cascade-index index :cascade-id (:id chosen) :cascade-digest (:digest chosen)
-                             :selection (when picked {:candidates (:field observation) :selected picked})
+                             :selection (when picked {:candidates (:field observation) :selected picked
+                                                      :benefit named-benefit})
+                             :benefit named-benefit
                              :prediction (:prediction chosen))
                          (some? chosen-notes)
                          (assoc-in [:r1 chosen-target :benefit-notes] chosen-notes))

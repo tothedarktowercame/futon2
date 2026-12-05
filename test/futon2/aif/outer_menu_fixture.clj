@@ -13,6 +13,7 @@
 (defn with-fixture-constructor [f]
   (binding [outer-select/*r1-of* (constantly {:status :linked :below 1
                                               :benefits ["B-fixture"]
+                                              :by-benefit [{:benefit "B-fixture" :below 1}]
                                               :log-hash "fixture"
                                               :calibration #{:placeholder}})]
     (with-redefs [menu/construct

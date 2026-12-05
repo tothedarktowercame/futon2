@@ -108,6 +108,7 @@
     (binding [outer-select/*r1-of* (fn [pick]
                                      (if (= "M-ready" pick)
                                        {:status :linked :below 3/4 :benefits ["B17"]
+                                        :by-benefit [{:benefit "B17" :below 3/4}]
                                         :log-hash "abc" :calibration #{:placeholder}}
                                        {:status :unlinked}))]
       (let [r (outer-select/select outer-select-test/base-makeup
@@ -126,6 +127,7 @@
     (let [base-r1 (fn [pick]
                     (if (= "M-ready" pick)
                       {:status :linked :below 3/4 :benefits ["B17"]
+                       :by-benefit [{:benefit "B17" :below 3/4}]
                        :log-hash "abc" :calibration #{:placeholder}}
                       {:status :unlinked}))
           notes [{:benefit "B17"
@@ -202,6 +204,7 @@
                 (if (= "M-ready" pick)
                   {:status :unlinked :why {:reason "stale"}}
                   {:status :linked :below 1 :benefits ["B17"]
+                   :by-benefit [{:benefit "B17" :below 1}]
                    :log-hash "h" :calibration #{:joe}}))]
       (let [r (outer-select/select admission-makeup
                                    outer-select-test/base-state
@@ -243,6 +246,7 @@
                 (if (= "M-ready" pick)
                   {:status :unlinked :why {:reason "stale"}}
                   {:status :linked :below 1 :benefits ["B17"]
+                   :by-benefit [{:benefit "B17" :below 1}]
                    :via [{:via :link :target "B17"}]
                    :log-hash "h" :calibration #{:joe}}))]
       (let [r (outer-select/select admission-makeup
@@ -266,7 +270,9 @@
               (fn [pick]
                 (if (= "M-ready" pick)
                   {:status :unlinked :why {:reason "stale"}}
-                  {:status :linked :below 1 :benefits ["B17"]}))]
+                  {:status :linked :below 1
+                   :by-benefit [{:benefit "B17" :below 1}]
+                   :benefits ["B17"]}))]
       (let [r (outer-select/select admission-makeup
                                    outer-select-test/base-state
                                    admission-observation)]
@@ -289,7 +295,8 @@
       (binding [outer-select/*r1-of*
                 (fn [pick]
                   (if (= "M-linked" pick)
-                    {:status :linked :below 1 :benefits ["B17"]}
+                    {:status :linked :below 1 :benefits ["B17"]
+                     :by-benefit [{:benefit "B17" :below 1}]}
                     {:status :unlinked :why {:reason (str "stale-" pick)}}))]
         (let [r (outer-select/select makeup
                                      outer-select-test/base-state
