@@ -184,10 +184,10 @@
      "c71d4f860bae2b859ae968c3f3cb44182899f95ef3c05bd371b0a67a388cac94"}],
    :hazel [],
    :arxana
-   ["hx:arxana/alignment:canonical-g:75f7e7a005c5ec5d12b4"
-    "hx:arxana/alignment:canonical-g:8c883cfc3493a86578e9"
-    "hx:arxana/alignment:frontier-novelty:06a69240877ff2f1d251"
-    "hx:arxana/alignment:frontier-novelty:6f58258fb82cd317557f"],
+   [{:edge "hx:arxana/alignment:canonical-g:75f7e7a005c5ec5d12b4" :recorded-state :stale :why "at least one end of this edge has a file hash that no longer matches or a file that is gone (PC-H3, 2026-12-05)"}
+    {:edge "hx:arxana/alignment:canonical-g:8c883cfc3493a86578e9" :recorded-state :stale :why "at least one end of this edge has a file hash that no longer matches or a file that is gone (PC-H3, 2026-12-05)"}
+    {:edge "hx:arxana/alignment:frontier-novelty:06a69240877ff2f1d251" :recorded-state :stale :why "at least one end of this edge has a file hash that no longer matches or a file that is gone (PC-H3, 2026-12-05)"}
+    {:edge "hx:arxana/alignment:frontier-novelty:6f58258fb82cd317557f" :recorded-state :stale :why "at least one end of this edge has a file hash that no longer matches or a file that is gone (PC-H3, 2026-12-05)"}],
    :required [:catalogue :lean :clojure :hazel :arxana],
    :todo
    ["add Hazel room; add Arxana edges keyed to this row"
@@ -378,20 +378,20 @@
      "f36b7d0621ab706bcdfada92d780cbfdb25a191ca460cef0bd0e8cf8371c4341"}],
    :hazel [],
    :arxana
-   ["hx:arxana/alignment:common-horizon:0e94058eeeaee9026ac1"
-    "hx:arxana/alignment:common-horizon:db489bbbebcfdafe0cc6"],
+   [{:edge "hx:arxana/alignment:common-horizon:0e94058eeeaee9026ac1" :recorded-state :stale :why "at least one end of this edge has a file hash that no longer matches or a file that is gone (PC-H3, 2026-12-05)"}
+    {:edge "hx:arxana/alignment:common-horizon:db489bbbebcfdafe0cc6" :recorded-state :stale :why "at least one end of this edge has a file hash that no longer matches or a file that is gone (PC-H3, 2026-12-05)"}],
    :required [:catalogue :lean :clojure :hazel :arxana],
    :todo
    ["add Hazel room; add Arxana edges keyed to this row"
     "replace stale Arxana edges"]}
   {:id :wm-r/R14,
-   :catalogue [],
+   :catalogue [{:repo "p4ng" :file "sec-catalog.tex" :title "Commitment Temperature"}],
    :lean
    [{:repo "mathlib4",
      :module "DarkTower.WarMachine.MachineTemperature",
      :unit-sha256
      "6809fb9cac3d43092b0a8e9eefd8cde5a823a7ff072d56d878de71291453b6ba"}],
-   :clojure [],
+   :clojure [{:repo "futon2" :ns "futon2.aif.policy" :var "effective-temperature"}],
    :hazel [],
    :arxana [],
    :required [:catalogue :lean :clojure :hazel :arxana],
@@ -548,8 +548,8 @@
      :module "DarkTower.WarMachine.FittedPolicyG",
      :unit-sha256
      "2dbd36e28f3e3377d6a47995a3af5e861f0064c999bc6f387b247e2a48164d15"}],
-   :clojure [],
+   :clojure [{:repo "futon2" :ns "futon2.aif.cascade-coapply-g" :var "compare-at-horizon" :unit-sha256 "197a009bbb2242de89cd774ccc263f70bb700a5730240caa435c2e7e5534ae45"} {:repo "futon2" :ns "futon2.aif.cascade-shape-g" :var "arranged->candidate" :unit-sha256 "7292931b107197239d2e0cf97082b39a1346f94e0ff493b09a8d940aa94e1791"}],
    :hazel [],
    :arxana [],
-   :required [:lean],
-   :todo []}]}
+   :required [:lean :clojure :arxana],
+   :todo ["Lean and Clojure ends exist; this says nothing about whether the Clojure conforms to the Lean" "the fit from ThreeHalvesBlend.Square to FittedSquare is prose only" "add Arxana edges keyed to this row"]}]}

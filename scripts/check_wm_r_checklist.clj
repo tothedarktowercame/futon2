@@ -26,7 +26,11 @@
               (assoc pointer :repo-root (repo-roots (:repo pointer))))
     :hazel (module/resolve-room
             (assoc pointer :repo-root (repo-roots "hazel")))
-    :arxana {:status :ok :edge pointer}))
+    ;; The store is not read here. An edge is as fresh as the row records it:
+    ;; :recorded-state :stale reads stale; anything else reads ok.
+    :arxana (if (= :stale (:recorded-state pointer))
+              {:status :recorded-stale :edge (:edge pointer) :why (:why pointer)}
+              {:status :ok :edge (:edge pointer)})))
 
 (def ends [:catalogue :lean :clojure :hazel :arxana])
 
@@ -52,6 +56,7 @@
     :missing "missing"
     :ambiguous (str "ambiguous count=" (:count result))
     :unreadable (str "unreadable " (:message result))
+    :recorded-stale (str "recorded stale: " (:why result))
     (name (:status result))))
 
 (doseq [row checked]
@@ -77,12 +82,14 @@
     :lean (let [file (str (str/replace (:module pointer) "." "/") ".lean")]
             (format "[[file:%s][%s]]" (absolute (:repo pointer) file) (:module pointer)))
     :clojure (let [resolved (resolve-pointer end pointer)]
-               (format "[[file:%s::%s][%s/%s]]"
-                       (absolute (:repo pointer) (:file resolved))
-                       (:var pointer) (:ns pointer) (:var pointer)))
+               (if (:file resolved)
+                 (format "[[file:%s::%s][%s/%s]]"
+                         (absolute (:repo pointer) (:file resolved))
+                         (:var pointer) (:ns pointer) (:var pointer))
+                 (str (:ns pointer) "/" (:var pointer) " (does not resolve)")))
     :hazel (format "[[file:%s][%s]]"
                    (absolute "hazel" (str (:room pointer) ".hz")) (:room pointer))
-    :arxana (str pointer)))
+    :arxana (str (:edge pointer))))
 
 (defn org-text []
   (str "#+TITLE: War Machine R-node checklist\n\n"
