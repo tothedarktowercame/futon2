@@ -1,54 +1,30 @@
-(require '[clojure.edn :as edn]
-         '[clojure.java.io :as io]
+(require '[clojure.java.io :as io]
+         '[clojure.pprint :as pp]
          '[clojure.string :as str]
-         '[futon2.align.module-pointer :as module]
-         '[futon2.align.tex-paragraph-pointer :as paragraph]
-         '[futon2.align.var-pointer :as var-pointer])
+         '[futon2.align.checklist :as checklist])
 
 (def root (System/getProperty "user.dir"))
-;; A moved checkout is repointed here; the ledger remains repository-relative.
-(def repo-roots
-  {"futon2" root
-   "mathlib4" "/home/joe/code/mathlib4"
-   "p4ng" "/home/joe/code/p4ng"
-   "hazel" "/home/joe/hazel/demo"})
+(def repo-roots (assoc checklist/default-repo-roots "futon2" root))
+(def ends checklist/ends)
+(defn resolve-pointer [end pointer] (checklist/resolve-pointer repo-roots end pointer))
 
-(def checklist
-  (edn/read-string (slurp (str root "/holes/labs/wm-contract/wm-r-checklist.edn"))))
+(def data (checklist/read-checklist (str root "/holes/labs/wm-contract/wm-r-checklist.edn")))
 
-(defn resolve-pointer [end pointer]
-  (case end
-    :catalogue (paragraph/resolve-paragraph
-                (assoc pointer :repo-root (repo-roots (:repo pointer))))
-    :lean (module/resolve-module
-           (assoc pointer :repo-root (repo-roots (:repo pointer))))
-    :clojure (var-pointer/resolve-var
-              (assoc pointer :repo-root (repo-roots (:repo pointer))))
-    :hazel (module/resolve-room
-            (assoc pointer :repo-root (repo-roots "hazel")))
-    ;; The store is not read here. An edge is as fresh as the row records it:
-    ;; :recorded-state :stale reads stale; anything else reads ok.
-    :arxana (if (= :stale (:recorded-state pointer))
-              {:status :recorded-stale :edge (:edge pointer) :why (:why pointer)}
-              {:status :ok :edge (:edge pointer)})))
+(def args (vec *command-line-args*))
+(defn arg-after [flag]
+  (let [index (.indexOf args flag)]
+    (when (not= -1 index) (nth args (inc index) nil))))
 
-(def ends [:catalogue :lean :clojure :hazel :arxana])
+;; --row wm-r/R5 --edn : one row's check as data on stdout, nothing else.
+(when-let [row-id (arg-after "--row")]
+  (let [id (keyword row-id)
+        row (checklist/find-row data id)]
+    (pp/pprint (if row
+                 (checklist/check-row repo-roots row)
+                 {:id id :error :no-such-row}))
+    (System/exit 0)))
 
-(defn end-result [row end]
-  (let [pointers (get row end)
-        results (mapv #(resolve-pointer end %) pointers)
-        bad (filterv #(not= :ok (:status %)) results)]
-    (cond
-      (empty? pointers) {:state :absent :results []}
-      (seq bad) {:state :stale :results results :bad bad}
-      :else {:state :present :results results})))
-
-(defn checked-row [row]
-  (let [states (into {} (map (fn [end] [end (end-result row end)]) ends))]
-    (assoc row :states states
-           :done? (every? #(= :present (get-in states [% :state])) (:required row)))))
-
-(def checked (mapv checked-row (:rows checklist)))
+(def checked (mapv #(checklist/check-row repo-roots %) (:rows data)))
 
 (defn reason [result]
   (case (:status result)
@@ -57,6 +33,7 @@
     :ambiguous (str "ambiguous count=" (:count result))
     :unreadable (str "unreadable " (:message result))
     :recorded-stale (str "recorded stale: " (:why result))
+    :malformed "edge is not a map with :edge"
     (name (:status result))))
 
 (doseq [row checked]
@@ -120,9 +97,6 @@
                      "- Todo :: " (if (seq (:todo row))
                                      (str/join "; " (:todo row)) "none") "\n\n")))))
 
-(when-let [index (.indexOf (vec *command-line-args*) "--org")]
-  (when (not= -1 index)
-    (let [path (nth *command-line-args* (inc index) nil)]
-      (when-not path (throw (ex-info "--org requires PATH" {})))
-      (spit path (org-text))
-      (println "org:" path))))
+(when-let [path (arg-after "--org")]
+  (spit path (org-text))
+  (println "org:" path))
