@@ -124,7 +124,7 @@
 (let [{:keys [focus-manifest out giraffe-root makeup-path run-record-dir]
        :or {giraffe-root default-giraffe-root
             makeup-path outer-state/default-makeup-path
-            run-record-dir (deref (requiring-resolve 'futon2.aif.wm.runner/default-run-record-dir))}}
+            run-record-dir (deref (requiring-resolve 'futon2.aif.full-loop-runner/default-run-record-dir))}}
   (parse-args *command-line-args*)]
   (when (or (nil? focus-manifest) (nil? out))
     (usage)
