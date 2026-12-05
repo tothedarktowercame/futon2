@@ -1344,3 +1344,19 @@ codex-36, read-only; report kept at `~/storage/cascade-live/wm-conformance/pre-c
 Reading. The score a click computes for an execution cascade depends on the number of occurrences, the edges between them and each pattern's past success rate. Two cascades of the same shape built from different patterns with the same ledger figures score the same. What the mission wants does not enter. So the three gaps under "cascade architecture" are one gap seen from three sides: the square's content, the tokens of the applied pattern, and the mission's wants are three vocabularies with no map between them.
 
 Nearest point for a join: `arranged->candidate`, where the node carries its square and the applied pattern is built. Not designed or built here; for Joe.
+
+### Joe OKs the join; earlier work of this session recovered (18:08Z 12-05)
+
+Joe: "OK for me. Again, we had already dealt with 'causal' material a lot in this session, see *Occur* in Emacs for the references." Read from the REPL buffer and the files it points to. Three things from 12-02 and 12-03 that I had lost and partly re-derived today:
+
+- `holes/labs/E-interpret-at-the-click/square-formal-meaning.md`: Joe's reading, accepted 12-02. The ground is the causal engine that produces the THEN; IF and HOWEVER trace a tension; the double square is a fit square (pattern-form and reality-data over the reading) pasted under the act square. It already says the Lean axioms have no direction and that the ground needs an open causal model. So my two suggestions of today for BECAUSE (common ground; causal force) were both already settled as one thing.
+- `stop-4a-fit-square-M-typed-memories.json` (by hand, 12-03): a fit square with content: roles, a regularity, conditions quoted from pattern and mission, role → particular with quotes, a THEN with a prediction and four checks (one is the mission's own open row), and how it could fail. Its `against-the-machine-today` already records what PC-U2 re-found: "A machine square has one element per corner and no roles or axioms; its four maps are fixed singletons, so consistency and coverage hold for any answer."
+- `futon3c/src/futon3c/diagramprover/causal/open_theory.clj`: open causal models (Lorenz–Tull 2023 §5; Fong 2013) with `glue` along shared names under Fritz–Liang's conditions (2022, Defs 3.5–3.6). Its docstring: "a design pattern can be written as a small open theory, and an incident as the gluing of the patterns that bear on it." Not connected to squares, tokens or the score; no Lean counterpart (grep of `DarkTower/WarMachine` for an open causal model finds none).
+
+What today's packets add to that: PC-U1 (the Lean score takes the applied pattern as an argument; nothing derives it from a square), PC-U3 (the click's applied patterns are done-tokens with ledger rates; the score's want is "last occurrence done"; the mission's wants do not enter).
+
+Statement to write in Lean (outline; agreed direction, text not yet written):
+1. An applied square, in the fit-square shape, determines an applied pattern: it needs the particulars its IF and HOWEVER name as holding (both hold; nothing is forbidden by HOWEVER), it makes the tokens of its THEN's checks, and its success probability is the probability that its ground's regularity is in effect here.
+2. Two applied squares join when a token one makes is a token another needs, with the sharing declared; the joined set is acyclic and no token has two makers (Fritz–Liang's conditions, as `open_theory/glue` checks them). The order this gives is the order the score already uses.
+3. The want the score measures against is the mission's open rows, which appear among the THEN checks, not "the last occurrence is done".
+Each with its passage: Goguen 1999 App. B (square, pasting), Eppe et al. 2018 §2.2 (computational form), Lorenz–Tull 2023 §5 and Fritz–Liang 2022 Defs 3.5–3.6 (open models and gluing), da Costa et al. 2020 (the score).
