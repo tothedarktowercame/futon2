@@ -1,0 +1,555 @@
+{:schema :wm/r-checklist-v1,
+ :rows
+ [{:id :wm-r/R1,
+   :catalogue
+   [{:repo "p4ng",
+     :file "sec-catalog.tex",
+     :title "Belief State as Operational Hypotheses",
+     :unit-sha256
+     "a26df6b884df8cb8b79d4e0751f670ef5e297956bf104a762ee07ef0db14c10d"}],
+   :lean
+   [{:repo "mathlib4",
+     :module "DarkTower.WarMachine.Proof2.TrajectoryAtCandidate",
+     :unit-sha256
+     "4e46a34d94eac9d3a9acaf2749ea2a95c5aaf806c2336051c3f53d4660c20d81"}
+    {:repo "mathlib4",
+     :module "DarkTower.WarMachine.Proof2.TrajectoryFromHistory",
+     :unit-sha256
+     "5fd8af8462f295216c3e8bb94125142dc9bd02c52a557ca9926fa95d01e68b7d"}],
+   :clojure
+   [{:repo "futon2",
+     :ns "futon2.aif.belief",
+     :var "initial-belief-state",
+     :unit-sha256
+     "31e45c3a8b106f20df03aa1a5146f461483d55947b2c0f941e8e9b5935022c4e"}],
+   :hazel [],
+   :arxana [],
+   :required [:catalogue :lean :clojure :hazel :arxana],
+   :todo ["add Hazel room; add Arxana edges keyed to this row"]}
+  {:id :wm-r/R2,
+   :catalogue
+   [{:repo "p4ng",
+     :file "sec-catalog.tex",
+     :title "Structured Observation Vector",
+     :unit-sha256
+     "f48a5555b6dc05467d3f1c00960039b197260a0f29ccb2030725e27465588b71"}],
+   :lean
+   [{:repo "mathlib4",
+     :module "DarkTower.WarMachine.Proof2.ObservationLawAtCandidate",
+     :unit-sha256
+     "2ed19a173e90c571c94c1533b8a451bb38a89198d4526de429dc23bc809b2053"}
+    {:repo "mathlib4",
+     :module "DarkTower.WarMachine.Proof2.ActionIntoStepAtCandidate",
+     :unit-sha256
+     "ef317b596d90f9998b2dcb13b5ef4babac50b1cffd920b289faa94496357882e"}
+    {:repo "mathlib4",
+     :module "DarkTower.WarMachine.Proof2.ObservedInterpretation",
+     :unit-sha256
+     "5c3584a63ac303c7cecc1edf2be3984e75d3bd2abb1e5f153589d5eeef6dfbd7"}],
+   :clojure [],
+   :hazel
+   [{:room "r2-readback-room",
+     :unit-sha256
+     "acca26c90abfb2a7526a134d8d00f121fa7792d6d551e81b531e36685a8bc762"}
+    {:room "r2-lean-join-room",
+     :unit-sha256
+     "777776cf507f7ca5fe276eff2241a62865ff2cc4be5e82bf168e42a68e9003c6"}
+    {:room "r2-closure-room",
+     :unit-sha256
+     "15951b15a9d44ea050e0b8f26e2cacbc78d42684b33e2163a247cc6b6c03aaa6"}],
+   :arxana [],
+   :required [:catalogue :lean :clojure :hazel :arxana],
+   :todo ["census has no Clojure entry; name the function"]}
+  {:id :wm-r/R3,
+   :catalogue
+   [{:repo "p4ng",
+     :file "sec-catalog.tex",
+     :title "Predictive-Coding Belief Update",
+     :unit-sha256
+     "5881eda8af05be7149c07c4de8e72003662c57712292703cb452b78c8d70841c"}],
+   :lean
+   [{:repo "mathlib4",
+     :module "DarkTower.WarMachine.LaplaceBeliefUpdate",
+     :unit-sha256
+     "5f783acb5de90fdfb802ea0251d685d5c0a231b881e510b01b62f9b83cb0cc19"}
+    {:repo "mathlib4",
+     :module "DarkTower.WarMachine.Proof2.BeliefStepAtCandidate",
+     :unit-sha256
+     "6ac2549e3eeb0bc1994648c9c63eb4aeffdae8ad55dd55119f5ffc449f538f19"}
+    {:repo "mathlib4",
+     :module "DarkTower.WarMachine.Proof2.PolicyInputsFromHistory",
+     :unit-sha256
+     "00fbd64fd4af5eaa70e7cad4883369714655c6af2f311de2c24cecc3350a2b9c"}],
+   :clojure
+   [{:repo "futon2",
+     :ns "futon2.aif.belief",
+     :var "categorical-filter-step",
+     :unit-sha256
+     "a6c7b183389e5fda9ced60d546a42947280a763f24e4bc6fa99a3471fecc8f40"}],
+   :hazel [],
+   :arxana [],
+   :required [:catalogue :lean :clojure :hazel :arxana],
+   :todo ["add Hazel room; add Arxana edges keyed to this row"]}
+  {:id :wm-r/R4,
+   :catalogue
+   [{:repo "p4ng",
+     :file "sec-catalog.tex",
+     :title "Shared Kernel for the Predictive Forward Model",
+     :unit-sha256
+     "382c1b36469b979b2f10eebfa47e2528f6e45a032457a6b289483dd0015ef91b"}],
+   :lean
+   [{:repo "mathlib4",
+     :module "DarkTower.WarMachine.Proof2.RolloutAtCandidate",
+     :unit-sha256
+     "1c45aaefe503e897ec379342f986285cdb41910d0cf0510ce64f83cf76122e48"}
+    {:repo "mathlib4",
+     :module "DarkTower.WarMachine.Proof2.StateRolloutAtCandidate",
+     :unit-sha256
+     "5d5a52abb65bf62060c71e65fd89fe40204d98df0748cd2aa91a0bfb15b004cd"}
+    {:repo "mathlib4",
+     :module "DarkTower.WarMachine.Proof2.CoApplicationAtMachine",
+     :unit-sha256
+     "d92b7ba1a2a33903347c0a814d74aae52ce6bce73d9c2ffb8b5456af3ed368a4"}
+    {:repo "mathlib4",
+     :module "DarkTower.WarMachine.Proof2.RolloutAtHorizonCandidate",
+     :unit-sha256
+     "3eb88207d214cbf45aa81e674fcd44b49b1c9d8f5bc5aadbe8601943f79666d3"}
+    {:repo "mathlib4",
+     :module "DarkTower.WarMachine.TokenObservation",
+     :unit-sha256
+     "1a3258433259cf77a7d0556697f3fef2a1031d4ed758e73ad83fb3219c7842a3"}],
+   :clojure
+   [{:repo "futon2",
+     :ns "futon2.aif.forward-model",
+     :var "predict",
+     :unit-sha256
+     "2262a989a7e8f24f394ffe38bb728e2429ea28bd949db99a88937d3b381da7bd"}],
+   :hazel [],
+   :arxana [],
+   :required [:catalogue :lean :clojure :hazel :arxana],
+   :todo ["add Hazel room; add Arxana edges keyed to this row"]}
+  {:id :wm-r/R5,
+   :catalogue
+   [{:repo "p4ng",
+     :file "sec-catalog.tex",
+     :title "Expected Free Energy Inside an Auditable Controller",
+     :unit-sha256
+     "fa97642edb6355e659e294a1568fc19464f1af87bb46bfa5355a4433984868ab"}],
+   :lean
+   [{:repo "mathlib4",
+     :module "DarkTower.WarMachine.Proof2.WantFreeEnergyAtCandidate",
+     :unit-sha256
+     "6fecea53d23957bd4f17bd4ce3aead34866836d4c0c4ace8df3e2438e6118234"}
+    {:repo "mathlib4",
+     :module "DarkTower.WarMachine.Proof2.CostAtCandidate",
+     :unit-sha256
+     "3adc7f5259a52fa56acca5c206c659dfbd6f4271d198aafc31eaf2905320c377"}
+    {:repo "mathlib4",
+     :module "DarkTower.WarMachine.Proof2.AmbiguityAtCandidate",
+     :unit-sha256
+     "dacfa5b340db42a4517db4fc0efd5e1c265f3ae84ca959b248fb36e4776d8069"}
+    {:repo "mathlib4",
+     :module "DarkTower.WarMachine.Proof2.RolloutAtHorizonCandidate",
+     :unit-sha256
+     "3eb88207d214cbf45aa81e674fcd44b49b1c9d8f5bc5aadbe8601943f79666d3"}
+    {:repo "mathlib4",
+     :module "DarkTower.WarMachine.MachineQ",
+     :unit-sha256
+     "a52826e1a16eee2ecfd74492a75d73284cd32e2b0427272fb3e92fbc15b417e6"}
+    {:repo "mathlib4",
+     :module "DarkTower.WarMachine.Proof2.CostAtMission",
+     :unit-sha256
+     "50f4a0647b700fbce9b6dbf2d18ef8eff552b95a9d4442c16e2472381dc75920"}
+    {:repo "mathlib4",
+     :module "DarkTower.WarMachine.Proof2.CostAtMissionTokenSchedule",
+     :unit-sha256
+     "a4581fdc94311b4d7e8fb7ae5fef24aee7c6da2a3206bfa744d0731e128e7e88"}
+    {:repo "mathlib4",
+     :module "DarkTower.WarMachine.HorizonEFEAtTokenSchedule",
+     :unit-sha256
+     "70daf40f172e9190ed2a9e127787ea301c77b37e5a5906ce0a4c3fc9b15eaa15"}
+    {:repo "mathlib4",
+     :module "DarkTower.WarMachine.RankedCostBySelection",
+     :unit-sha256
+     "a19860b38abbc79d566f4a90f6317c07880c52e6e3a8a4fb0d13746ecd2b47f0"}
+    {:repo "mathlib4",
+     :module "DarkTower.WarMachine.Proof2.CostAtTokenSchedule",
+     :unit-sha256
+     "bca56de99fef0c04c73723ba63ebfd7b802bc1aefbe94f2a53c1c38472e2b797"}],
+   :clojure
+   [{:repo "futon2",
+     :ns "futon2.aif.free-energy",
+     :var "compute-controller-diagnostics",
+     :unit-sha256
+     "c71d4f860bae2b859ae968c3f3cb44182899f95ef3c05bd371b0a67a388cac94"}],
+   :hazel [],
+   :arxana
+   ["hx:arxana/alignment:canonical-g:75f7e7a005c5ec5d12b4"
+    "hx:arxana/alignment:canonical-g:8c883cfc3493a86578e9"
+    "hx:arxana/alignment:frontier-novelty:06a69240877ff2f1d251"
+    "hx:arxana/alignment:frontier-novelty:6f58258fb82cd317557f"],
+   :required [:catalogue :lean :clojure :hazel :arxana],
+   :todo
+   ["add Hazel room; add Arxana edges keyed to this row"
+    "replace stale Arxana edges"]}
+  {:id :wm-r/R6,
+   :catalogue
+   [{:repo "p4ng",
+     :file "sec-catalog.tex",
+     :title "Candidate Pattern Action Space",
+     :unit-sha256
+     "38df56512325feed1c1882024897207894f254e5380fd9bd7671a364adbb133c"}],
+   :lean
+   [{:repo "mathlib4",
+     :module "DarkTower.WarMachine.Proof2.CascadePolicySet",
+     :unit-sha256
+     "6317d4cc3276d5ba9a1866afccecc9cec05ab733c7a7b6362947f3e1fad76850"}
+    {:repo "mathlib4",
+     :module
+     "DarkTower.WarMachine.Proof2.PrefixFreeEnergyPosteriorAtCandidate",
+     :unit-sha256
+     "ab171402dca27c7e11f857e13687ed9dd95fa5a8b9b400d44a31c135c212b540"}
+    {:repo "mathlib4",
+     :module "DarkTower.WarMachine.Proof2.PrefixFreeEnergyPosterior",
+     :unit-sha256
+     "be3ed286224a9d3222c1e4c7c910a43546fb5258422584527094e3fc57ed2ea0"}
+    {:repo "mathlib4",
+     :module "DarkTower.WarMachine.Proof2.ExpectedFreeEnergyPosterior",
+     :unit-sha256
+     "c55864f70cf121889e7bb61db52a329520a3e65890e43890c72433286c55e868"}
+    {:repo "mathlib4",
+     :module "DarkTower.WarMachine.Proof2.ContainmentOrderAtMachine",
+     :unit-sha256
+     "2165ee2722e975c24c488b7334cc3b9656458f1128ae055e93f54fbb273440fb"}],
+   :clojure
+   [{:repo "futon2",
+     :ns "futon2.aif.action-proposer",
+     :var "gap-actions",
+     :unit-sha256
+     "20c190cd547b3c4c5d71b04156607cce3d1a9ba49ee5b56f7ee9caa49001d422"}],
+   :hazel [],
+   :arxana [],
+   :required [:catalogue :lean :clojure :hazel :arxana],
+   :todo ["add Hazel room; add Arxana edges keyed to this row"]}
+  {:id :wm-r/R7,
+   :catalogue
+   [{:repo "p4ng",
+     :file "sec-catalog.tex",
+     :title "Evidence Precision Registry",
+     :unit-sha256
+     "5ed07b864d36a743d358f0faab14e1f4c164966ca8f6f44799377d737916ab4f"}],
+   :lean
+   [{:repo "mathlib4",
+     :module "DarkTower.WarMachine.Proof2.ChannelPrecisionAtMachine",
+     :unit-sha256
+     "5c48aff4a4a6503d2779fee022fa409afa4a98fb19abab1fd0e8d67c69aecdc9"}
+    {:repo "mathlib4",
+     :module "DarkTower.WarMachine.Proof2.PrecisionAtCandidate",
+     :unit-sha256
+     "fa53dc126fb2ccb9288260fc8bc495587b0d0ce61692053624202ca2f6d5b863"}
+    {:repo "mathlib4",
+     :module "DarkTower.WarMachine.Proof2.AdjudicationCounts",
+     :unit-sha256
+     "c49184666a133b4aa3f27aeb72bc49b7898c3065fbdb4db75ca871e79770a670"}
+    {:repo "mathlib4",
+     :module "DarkTower.WarMachine.Proof2.ChannelIdentity",
+     :unit-sha256
+     "8efefada26ff8d9429c09ae290830dc3fe7f5c784060448d2307d184237d6b88"}],
+   :clojure
+   [{:repo "futon2",
+     :ns "futon2.aif.precision",
+     :var "update-precision-state",
+     :unit-sha256
+     "2040e714557d78558ce8753b5c720982a1a847560ffe418b0bf1ce1ac451873a"}],
+   :hazel
+   [{:room "wm-precision-join-room",
+     :unit-sha256
+     "3432d8a0ba6658de8090658b964361eba96909bac6a6f0377703fec4329db892"}],
+   :arxana [],
+   :required [:catalogue :lean :clojure :hazel :arxana],
+   :todo ["add Arxana edges keyed to this row"]}
+  {:id :wm-r/R8,
+   :catalogue
+   [{:repo "p4ng",
+     :file "sec-catalog.tex",
+     :title "Present-Fit Mismatch as a Consumed Quantity",
+     :unit-sha256
+     "976afd38fd594ce637426d7a9c036b6fb9f143bc0bcd8001b667b40c42c23515"}],
+   :lean
+   [{:repo "mathlib4",
+     :module "DarkTower.WarMachine.Holes",
+     :unit-sha256
+     "1f62fda96db22b98929e194c375e6c0d2094fba4484c0c50b916fca1034272d1"}
+    {:repo "mathlib4",
+     :module "DarkTower.WarMachine.Proof2.PrefixFreeEnergyAtCandidate",
+     :unit-sha256
+     "cbb92942ec17fed9226ad0a8350bb547123e707f759d047a8e18f907ad362ba1"}],
+   :clojure [],
+   :hazel
+   [{:room "r8-mismatch-room",
+     :unit-sha256
+     "f34907084b210c753a5a0c93c1fef7443d9df4ca987e3df7a8b815085263e971"}],
+   :arxana [],
+   :required [:catalogue :lean :clojure :hazel :arxana],
+   :todo ["census has no Clojure entry; name the function"]}
+  {:id :wm-r/R9,
+   :catalogue
+   [{:repo "p4ng",
+     :file "sec-catalog.tex",
+     :title "No Self-Certification",
+     :unit-sha256
+     "89b9194f19cb9b70ce85fb9f93f0ead208fac3526dc1d4999f4b5375a3bd7eb9"}],
+   :lean [],
+   :clojure [],
+   :hazel [],
+   :arxana [],
+   :required [:catalogue :lean :clojure :hazel :arxana],
+   :todo
+   ["needs Joe's decision: catalogue exists, but registry, Clojure, Hazel, and Arxana ends are absent"]}
+  {:id :wm-r/R10,
+   :catalogue
+   [{:repo "p4ng",
+     :file "sec-catalog.tex",
+     :title "Scheduled Observer Entrypoint",
+     :unit-sha256
+     "e10123446b03222114b5c71bb1fc5d63b0e024a2f5f5fce9c198afb42bf0ba8c"}],
+   :lean [],
+   :clojure
+   [{:repo "futon2",
+     :ns "wm-scheduled-run",
+     :var "-main",
+     :unit-sha256
+     "fbc19a6abc3e67c33d4da3efcb070d3fa2fec58a488a6230755c1e865939090e"}],
+   :hazel [],
+   :arxana [],
+   :required [:catalogue :lean :clojure :hazel :arxana],
+   :todo
+   ["registry has no row; Lean files named for this node exist; add registry rows"]}
+  {:id :wm-r/R11,
+   :catalogue
+   [{:repo "p4ng",
+     :file "sec-catalog.tex",
+     :title "Hierarchical, Budget-Aware Action Selection",
+     :unit-sha256
+     "e2c11e90c397d8e7e67d0cfb7638a9af16a2965b5e3b3600b6303d6940afd5f0"}],
+   :lean [],
+   :clojure
+   [{:repo "futon2",
+     :ns "futon2.aif.hierarchical-budget",
+     :var "arbitrate",
+     :unit-sha256
+     "2dbf037753d95c77abfeca1ca845697b7b1747610c169a4676408fd78f1d9276"}],
+   :hazel [],
+   :arxana [],
+   :required [:catalogue :lean :clojure :hazel :arxana],
+   :todo
+   ["registry has no row; Lean files named for this node exist; add registry rows"]}
+  {:id :wm-r/R12,
+   :catalogue
+   [{:repo "p4ng",
+     :file "sec-catalog.tex",
+     :title "Two-Layer Calibration",
+     :unit-sha256
+     "e4e9e6d82fd82543619e89bcb1723626547ffa74aeff2da7bb1827ff7f120f01"}],
+   :lean [],
+   :clojure [],
+   :hazel [],
+   :arxana [],
+   :required [:catalogue :lean :clojure :hazel :arxana],
+   :todo
+   ["needs Joe's decision: Clojure symbol is prose, and registry, Hazel, and Arxana ends are absent"]}
+  {:id :wm-r/R13,
+   :catalogue
+   [{:repo "p4ng",
+     :file "sec-catalog.tex",
+     :title "Temporal Depth Beyond the Greedy Step",
+     :unit-sha256
+     "c51bb06b70e14dbb5ecf6cde543236067a13bac64e78e0598278e56d445d4c8d"}],
+   :lean
+   [{:repo "mathlib4",
+     :module "DarkTower.WarMachine.PolicyHorizon",
+     :unit-sha256
+     "a67dac74f1a7a03760c9600197b54d295aafa7a3857495aacdd7d1d7297806b8"}],
+   :clojure
+   [{:repo "futon2",
+     :ns "futon2.aif.rollout",
+     :var "expand-policies",
+     :unit-sha256
+     "f36b7d0621ab706bcdfada92d780cbfdb25a191ca460cef0bd0e8cf8371c4341"}],
+   :hazel [],
+   :arxana
+   ["hx:arxana/alignment:common-horizon:0e94058eeeaee9026ac1"
+    "hx:arxana/alignment:common-horizon:db489bbbebcfdafe0cc6"],
+   :required [:catalogue :lean :clojure :hazel :arxana],
+   :todo
+   ["add Hazel room; add Arxana edges keyed to this row"
+    "replace stale Arxana edges"]}
+  {:id :wm-r/R14,
+   :catalogue [],
+   :lean
+   [{:repo "mathlib4",
+     :module "DarkTower.WarMachine.MachineTemperature",
+     :unit-sha256
+     "6809fb9cac3d43092b0a8e9eefd8cde5a823a7ff072d56d878de71291453b6ba"}],
+   :clojure [],
+   :hazel [],
+   :arxana [],
+   :required [:catalogue :lean :clojure :hazel :arxana],
+   :todo
+   ["needs Joe's decision: catalogue title does not resolve and the named Clojure var is missing"]}
+  {:id :wm-r/R15,
+   :catalogue
+   [{:repo "p4ng",
+     :file "sec-catalog.tex",
+     :title "Hierarchical and Temporal Depth",
+     :unit-sha256
+     "8f0199acb1e7fed90d8cd3901dddf9268c181721e1b6dd27aa886bcc50e8109a"}],
+   :lean [],
+   :clojure
+   [{:repo "futon2",
+     :ns "futon2.aif.rollout",
+     :var "rollout-discount",
+     :unit-sha256
+     "a6226a27293556674f841454b42a6d908dec67f5f6c140764d65db430d4f9e7f"}],
+   :hazel [],
+   :arxana [],
+   :required [:catalogue :lean :clojure :hazel :arxana],
+   :todo
+   ["registry has no row; Lean files named for this node exist; add registry rows"]}
+  {:id :wm-r/R16,
+   :catalogue
+   [{:repo "p4ng",
+     :file "sec-catalog.tex",
+     :title "Grounded Actuation, Not Re-Observation",
+     :unit-sha256
+     "941ea30eed7cf178a22be016706fd6418af98edd200d2fcaaed78adc85352896"}],
+   :lean
+   [{:repo "mathlib4",
+     :module "DarkTower.WarMachine.Proof2.ActionAtCandidate",
+     :unit-sha256
+     "c4019418497860f24fa98c152c1631ab6a4c8074c690aad1dc866fef6254c985"}],
+   :clojure [],
+   :hazel [],
+   :arxana [],
+   :required [:catalogue :lean :clojure :hazel :arxana],
+   :todo ["census has no Clojure entry; name the function"]}
+  {:id :wm-r/R17,
+   :catalogue
+   [{:repo "p4ng",
+     :file "sec-catalog.tex",
+     :title "Structure Learning by Bayesian Model Reduction",
+     :unit-sha256
+     "55edde0771a2ddf4ffcbcae72aca9b8be8dfbd920f6c94b77f24666f7ec70873"}],
+   :lean
+   [{:repo "mathlib4",
+     :module "DarkTower.WarMachine.Proof2.TrialAtCandidate",
+     :unit-sha256
+     "9149c97d899c71b48fead6381b6def917378ed00383781fb591effdc566dfa6f"}
+    {:repo "mathlib4",
+     :module "DarkTower.WarMachine.ModelReduction",
+     :unit-sha256
+     "192267b2186929c4e96c03153ecde305201bf116f57b2185b93e7d24c3f18c3a"}
+    {:repo "mathlib4",
+     :module "DarkTower.WarMachine.Proof2.EnactmentHabit",
+     :unit-sha256
+     "65a20413938cd527036d5c541aa3ba1ef9f4fb77deb068a3eff5db6991bf8187"}],
+   :clojure
+   [{:repo "futon2",
+     :ns "futon2.aif.r17-offline",
+     :var "run",
+     :unit-sha256
+     "4d24ca49040e23adbcde9e12a9c21850eaec426afc292f24b6e66f1d683413ea"}],
+   :hazel [],
+   :arxana [],
+   :required [:catalogue :lean :clojure :hazel :arxana],
+   :todo ["add Hazel room; add Arxana edges keyed to this row"]}
+  {:id :wm-r/R18,
+   :catalogue [],
+   :lean [],
+   :clojure [],
+   :hazel [],
+   :arxana [],
+   :required [:catalogue :lean :clojure :hazel :arxana],
+   :todo ["needs Joe's decision: all five ends are absent"]}
+  {:id :wm-r/R19,
+   :catalogue [],
+   :lean
+   [{:repo "mathlib4",
+     :module "DarkTower.WarMachine.Proof2.MissionPreference",
+     :unit-sha256
+     "93c3324dfcbe0a48737850164a80ac36da86b97ce4c020ad40686bcfcf823b3f"}
+    {:repo "mathlib4",
+     :module "DarkTower.WarMachine.Proof2.TargetUniverse",
+     :unit-sha256
+     "6ca9d266d74bcf1b55c90e6cedf4c3b4ed0efaa181fe60bd85c845083089c064"}],
+   :clojure [],
+   :hazel
+   [{:room "r19-preference-room",
+     :unit-sha256
+     "27c0b1cedef79da048bba289ae6abab9717433a5260b7e36ccdea2fd29caf69c"}],
+   :arxana [],
+   :required [:catalogue :lean :clojure :hazel :arxana],
+   :todo ["census has no Clojure entry; name the function"]}
+  {:id :wm-r/R20,
+   :catalogue
+   [{:repo "p4ng",
+     :file "sec-catalog.tex",
+     :title "Interoceptive Tripwires",
+     :unit-sha256
+     "834767c267c6fb6575d524edb02a73cd5a31b5005967557a3344715f09e17388"}],
+   :lean [],
+   :clojure
+   [{:repo "futon2",
+     :ns "futon2.aif.tripwire",
+     :var "evaluate-wire",
+     :unit-sha256
+     "7509ce9511cfa0ebae0382686f514622e98572b8ec200bd9d87ca8e642c35e13"}],
+   :hazel [],
+   :arxana [],
+   :required [:catalogue :lean :clojure :hazel :arxana],
+   :todo
+   ["registry has no row; Lean files named for this node exist; add registry rows"]}
+  {:id :wm-r/cascade-scoring,
+   :catalogue [],
+   :lean
+   [{:repo "mathlib4",
+     :module "DarkTower.WarMachine.ThreeHalvesBlend",
+     :unit-sha256
+     "0f868354bab8b3fdc88fb1ccda65e4ff5370af6753622dc035272c32d63ebefe"}
+    {:repo "mathlib4",
+     :module "DarkTower.WarMachine.ThreeHalvesCascadeBridge",
+     :unit-sha256
+     "bf8aa997a6a69a71c084008d6f0fc4bf4897e82e4af3752f922dfb2c32719380"}
+    {:repo "mathlib4",
+     :module "DarkTower.WarMachine.CascadeTransition",
+     :unit-sha256
+     "a1c2241abdaaece3c7de9602b9e65eac1cbc03881de6b51b16a409520667d192"}
+    {:repo "mathlib4",
+     :module "DarkTower.WarMachine.Proof2.ContainmentOrder",
+     :unit-sha256
+     "0073007d82854bdb1d4ba47a14f115cc3c55ab8e6d58422afb9a1ff9abb504c8"}
+    {:repo "mathlib4",
+     :module "DarkTower.WarMachine.CascadeCoApplyG",
+     :unit-sha256
+     "827a06638de0e1c3d6606782c627f1e9b1de38bc35efa161e20c465f3bb05162"}
+    {:repo "mathlib4",
+     :module "DarkTower.WarMachine.CascadeCoApplyGNovelty",
+     :unit-sha256
+     "9e0214b6086dbe08bdb7cbe6e9c98bb8e7e003add0bbb377855a0d9a5cdbb5c7"}
+    {:repo "mathlib4",
+     :module "DarkTower.WarMachine.GOverCascades",
+     :unit-sha256
+     "8bfc12d077756e950ccb9265b988c1d740c71fb14f5e89a348fbeb657fea096a"}
+    {:repo "mathlib4",
+     :module "DarkTower.WarMachine.FittedSquarePattern",
+     :unit-sha256
+     "a08b43d416884a13b4f4c5cdde7b658b90e0936491db5f4322226c7727c26254"}
+    {:repo "mathlib4",
+     :module "DarkTower.WarMachine.FittedPolicyG",
+     :unit-sha256
+     "2dbd36e28f3e3377d6a47995a3af5e861f0064c999bc6f387b247e2a48164d15"}],
+   :clojure [],
+   :hazel [],
+   :arxana [],
+   :required [:lean],
+   :todo []}]}
