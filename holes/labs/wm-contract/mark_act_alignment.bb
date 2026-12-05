@@ -10,13 +10,13 @@
 ;;     PBASE stage as the operator's C-c ; menu groups it.
 ;;   p4ng empirics-futon/control-stages.edn  R-node -> stage, band, label.
 ;; Prints a markdown report: the table by mark, then the three audit lists.
-(require '[clojure.edn :as edn]
-         '[clojure.string :as str])
+(require '[clojure.string :as str])
 
-(def root "/home/joe/code")
-(def acts-file (str root "/futon2/holes/labs/wm-contract/wm-click-acts.edn"))
-(def hydra-file (str root "/futon3c/emacs/xiaoxiang-preview.el"))
-(def stages-file (str root "/p4ng/empirics-futon/control-stages.edn"))
+(def futon2-root (System/getProperty "user.dir"))
+(def code-root "/home/joe/code")
+(def acts-file (str futon2-root "/holes/labs/wm-contract/wm-click-acts.edn"))
+(def hydra-file (str code-root "/futon3c/emacs/xiaoxiang-preview.el"))
+(def stages-file (str code-root "/p4ng/empirics-futon/control-stages.edn"))
 
 (defn hydra-marks
   "The rows of xiaoxiang-mark-keys, in menu order: [key intent mark stage]."
@@ -31,9 +31,9 @@
             :stage (keyword (str/upper-case stage))}))))
 
 (def marks (hydra-marks))
-(def acts (:acts (edn/read-string (slurp acts-file))))
+(def acts (:acts (clojure.edn/read-string (slurp acts-file))))
 (def nodes (into {} (map (juxt (comp keyword :node) identity))
-                 (:nodes (edn/read-string (slurp stages-file)))))
+                 (:nodes (clojure.edn/read-string (slurp stages-file)))))
 (def mark-of (into {} (map (juxt :intent :mark)) marks))
 
 (defn node-stage [r] (some-> (get-in nodes [r :stage]) keyword))

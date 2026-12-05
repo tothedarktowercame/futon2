@@ -6,6 +6,9 @@
 ;; (sha256 3471ceb23739b48bbe611e5b48bed64beb0ab36e4e093228ed35632adf831ac2).
 ;; Stage/R-node names come from p4ng/empirics-futon/control-stages.edn;
 ;; :nearest-intent is from futon3.turnfeed.core/intent-mark at futon3 ea8af8e.
+;; Each :emitted-at pointer is resolved at HEAD by its namespace and var name;
+;; :unit-sha256 hashes the normalized source form. A mismatch or non-unique
+;; definition is a refusal, never a fallback to a stored line number.
 {:schema :wm/click-act-vocabulary-v1
  :observed-at "2026-10-01"
  :row-contract
@@ -17,7 +20,7 @@
  [{:act/id :wm.act/observe-world
    :description "Capture the selectable task sets, enumerated candidates, pattern-library digest, and available seats."
    :emitted-at {:ns "futon2.aif.selection-world" :fn "capture"
-                :file "src/futon2/aif/selection_world.clj" :line 86}
+                :unit-sha256 "5c70a3374588d72c3c3058623e1b955053768ea94c6c1a0f673a6ff62e541876"}
    :receipt-paths [[:world-at-selection] [:registered-run/critical-parameters]]
    :loop/stage :PERCEIVE :control/r-node :R2
    :nearest-intent :none :operator-addressed? false}
@@ -25,7 +28,7 @@
   {:act/id :wm.act/select-policy
    :description "Score the admitted cascade policies and commit to the recorded winner or a typed no-selection result."
    :emitted-at {:ns "futon2.aif.policy" :fn "select-action-cascades"
-                :file "src/futon2/aif/policy.clj" :line 338}
+                :unit-sha256 "abd9c5a160c33b57ae9d4375d712a629acf6fc55f592e1af6b8e495cb4182059"}
    :receipt-paths [[:decision :selection-law] [:decision :selection-certificate]
                    [:selection-event]]
    :loop/stage :SELECT :control/r-node :R6
@@ -34,7 +37,7 @@
   {:act/id :wm.act/request-interpretation
    :description "Ask once for an interpretation when selection cannot admit a target and the refusal has a known class."
    :emitted-at {:ns "futon2.aif.full-loop-runner" :fn "run-opportunity-core!"
-                :file "src/futon2/aif/full_loop_runner.clj" :line 5449}
+                :unit-sha256 "1efd2a580f5f43232ead829868d44c207a777d074f6b14cba4b8b533ff51de7c"}
    :receipt-paths [[:interpretation-ask]]
    :loop/stage :BELIEVE :control/r-node :R7
    :nearest-intent :clarify :operator-addressed? true}
@@ -42,7 +45,7 @@
   {:act/id :wm.act/abstain
    :description "Stop without selecting when the selector or its gate returns a typed refusal or no acting candidate."
    :emitted-at {:ns "futon2.aif.full-loop-runner" :fn "run-opportunity-core!"
-                :file "src/futon2/aif/full_loop_runner.clj" :line 5402}
+                :unit-sha256 "1efd2a580f5f43232ead829868d44c207a777d074f6b14cba4b8b533ff51de7c"}
    :receipt-paths [[:decision :abstention] [:terminal-receipt] [:failure]]
    :loop/stage :SELECT :control/r-node :R6
    :nearest-intent :defer :operator-addressed? false}
@@ -50,7 +53,7 @@
   {:act/id :wm.act/construct-cascade
    :description "Materialize the selected cascade's precedence, interpretation receipts, and enactable action."
    :emitted-at {:ns "futon2.aif.full-loop-runner" :fn "construct-for-decision"
-                :file "src/futon2/aif/full_loop_runner.clj" :line 1928}
+                :unit-sha256 "a2bca21b73361bae21b29fe78b7f2891c540cd82a210b59ebc1d05c303ac5a9b"}
    :receipt-paths [[:decision :chosen] [:terminal :selected-action]
                    [:d-task-enactment :scope :selected-action]]
    :loop/stage :SELECT :control/r-node :R13
@@ -60,7 +63,8 @@
    :description "Send the selected, bound task to the author seat for execution."
    :emitted-at {:ns "futon2.aif.full-loop-runner" :fn "dispatch!"
                 :file "src/futon2/aif/full_loop_runner.clj" :line 1389
-                :call-site-line 6015}
+                :call-site-line 6015
+                :pointer-finding {:status :missing :reason :named-var-not-found-at-head}}
    :receipt-paths [[:terminal :author-job] [:d-task-enactment :dispatch]]
    :loop/stage :ACT :control/r-node :R16
    :nearest-intent :delegate :operator-addressed? false}
@@ -69,7 +73,8 @@
    :description "Send the authored revision and its evidence to the independent reviewer seat."
    :emitted-at {:ns "futon2.aif.full-loop-runner" :fn "dispatch!"
                 :file "src/futon2/aif/full_loop_runner.clj" :line 1389
-                :call-site-line 6164}
+                :call-site-line 6164
+                :pointer-finding {:status :missing :reason :named-var-not-found-at-head}}
    :receipt-paths [[:terminal :review-job] [:terminal :reviews]]
    :loop/stage :ACT :control/r-node :R9
    :nearest-intent :verify :operator-addressed? false}
@@ -77,7 +82,7 @@
   {:act/id :wm.act/verify-review
    :description "Check that the reviewer supplied independent execution evidence and an admissible verdict."
    :emitted-at {:ns "futon2.aif.full-loop-runner" :fn "independent-review-evidence"
-                :file "src/futon2/aif/full_loop_runner.clj" :line 2342}
+                :unit-sha256 "84b7088ec67482e48409c2e4297662c1fb3c59e0bb870effbed3b8991192e468"}
    :receipt-paths [[:terminal :review-gate] [:terminal :reviews]]
    :loop/stage :ACT :control/r-node :R9
    :nearest-intent :verify :operator-addressed? false}
@@ -85,7 +90,7 @@
   {:act/id :wm.act/ground-change
    :description "Ground the reviewed commit against the target and close with whether the intended dial actually moved."
    :emitted-at {:ns "futon2.aif.full-loop-runner" :fn "run-opportunity-core!"
-                :file "src/futon2/aif/full_loop_runner.clj" :line 6391}
+                :unit-sha256 "1efd2a580f5f43232ead829868d44c207a777d074f6b14cba4b8b533ff51de7c"}
    :receipt-paths [[:terminal :witness] [:grounded-commit]
                    [:terminal-receipt] [:d-task-enactment]]
    :loop/stage :ACT :control/r-node :R16
@@ -94,7 +99,7 @@
   {:act/id :wm.act/repair-machine-failure
    :description "Represent a retained machine failure as an explicit selectable repair action with its discharge contract."
    :emitted-at {:ns "futon2.aif.full-loop-runner" :fn "repair-entry"
-                :file "src/futon2/aif/full_loop_runner.clj" :line 1747}
+                :unit-sha256 "f09b545028dbfad0711ddb308847057d644178f346ebf1555dd73e7cc973eb3e"}
    :receipt-paths [[:decision :chosen] [:repair/discharge]
                    [:repair/publication]]
    :loop/stage :SELECT :control/r-node :R17
@@ -103,7 +108,7 @@
   {:act/id :wm.act/refresh-preferences
    :description "Refresh the post-run preference and mission-freshness inputs used by the next decision."
    :emitted-at {:ns "futon2.aif.full-loop-runner" :fn "refresh-record"
-                :file "src/futon2/aif/full_loop_runner.clj" :line 4332}
+                :unit-sha256 "d51cabf7e1d4487a6295f6bc5cf6da3c7847755b077f7a26a2ca4afd02394b01"}
    :receipt-paths [[:refresh] [:registered-run/chronology]]
    :loop/stage :BELIEVE :control/r-node :R3
    :nearest-intent :none :operator-addressed? false}
@@ -111,7 +116,7 @@
   {:act/id :wm.act/publish-selection-trace
    :description "Publish the retained selection judgment and its accumulation receipts to the WM trace store."
    :emitted-at {:ns "futon2.aif.full-loop-runner" :fn "publish-selection-trace!"
-                :file "src/futon2/aif/full_loop_runner.clj" :line 4363}
+                :unit-sha256 "357e12eb3eaca832a49d341594eb062d0388cd0632c82a475e1aacaed9add7f7"}
    :receipt-paths [[:traceWritten] [:route]]
    :loop/stage :ACT :control/r-node :TRACE
    :nearest-intent :report :operator-addressed? false}
@@ -119,7 +124,7 @@
   {:act/id :wm.act/queue-failure-brief
    :description "Queue an operator-visible brief item when initialization stops the run before ordinary work begins."
    :emitted-at {:ns "futon2.aif.full-loop-runner" :fn "run-opportunity-core!"
-                :file "src/futon2/aif/full_loop_runner.clj" :line 6693}
+                :unit-sha256 "1efd2a580f5f43232ead829868d44c207a777d074f6b14cba4b8b533ff51de7c"}
    :receipt-paths [[:morning-brief-ref] [:failure]]
    :loop/stage :ACT :control/r-node :R16
    :nearest-intent :report-problem :operator-addressed? true}
@@ -127,7 +132,7 @@
   {:act/id :wm.act/record-run-receipt
    :description "Atomically write the terminal click record, including timing, usage, decision, route, failure, and terminal receipt."
    :emitted-at {:ns "futon2.aif.full-loop-runner" :fn "persist-run-record!"
-                :file "src/futon2/aif/full_loop_runner.clj" :line 766}
+                :unit-sha256 "f7a3cb70615bb04fb953067327a0b1567c91e5891638f41e1b2f90850540f33e"}
    :receipt-paths [[:run/id] [:registered-run/timing] [:terminal-receipt]]
    :loop/stage :ACT :control/r-node :TRACE
    :nearest-intent :report :operator-addressed? false}]
