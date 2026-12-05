@@ -1480,3 +1480,14 @@ With `FittedSquarePattern`, the Lean chain from a square to the score is now sta
 ### PP-2 returned: Goguen 1999 is citable by line (19:09Z 12-05)
 
 codex-4 (RapidOCR 1.4.4 in `~/.venvs/codex-4-goguen-ocr`, 300 dpi): `holes/labs/wm-contract/refs/goguen1999.txt`, 1,826 lines, page markers. I opened the reported lines: houseboat and boathouse 982–985; Definition 6 at 1505, Definition 7 at 1510–1514, Proposition 8 at 1519, Proposition 9 at 1546, Definition 10 at 1557, Theorem 13 at 1572; "the composition of consistent diamonds need not …" at 1542. Prose reads well; formulas and diagrams are marked not legible; the OCR drops the "3/2" (it prints "2-pushout" and "-category"), so quote the prose and not the notation. Line pointers added to `ThreeHalvesBlend` (three sites, line count kept) and `FittedSquarePattern`; both build (mathlib4, commit after `303780b47d`). Report: `~/notes/codex-4/darktower/PP-2.md`.
+
+### PP-3 returned: the loss is in the accessibility text, not the visible mathematics (19:22Z 12-05)
+
+codex-4, report `~/notes/codex-4/darktower/PP-3.md`; four red tests on `codex-4/dt-pages` at `61b21c21d`.
+
+- **Correction to my entry on PP-1.** I wrote that the printed pages lose constructors, projections and operands, and confirmed three cases. I had read the `alttext` attribute. Checked now on the built pages: for `R20Run.sum_valence` the visible MathML reads `f(pos) + f(neg)` and for `CascadeEFE.entropy` it reads `log(p(x))`; only the `alttext` (what a screen reader or a text extraction gets) is wrong. So a sighted reader sees the right statement in those cases; anything that reads the page as text does not.
+- **Cause** (codex-4): when several formulas link to one parent declaration, LaTeXML reuses the first linked label in the later formulas' `alttext`. One cause for all four classes. The emitted corpus and the statement TeX are correct. No change to Rob's core is needed.
+- **The nine pages I read on 12-04**: same fault in `WantFreeEnergy.chance` and `SelectionGOverCascades.interpret` / `initialTokens`; nothing found in the first ten declarations of the other pages (two read in full).
+- **Still to establish**: PP-1 also reported faults it called visible (`CascadeEFE.resolve` and `.choose` cons cases, `ThreeHalvesCascadeBridge` unbound names, reference cards without the source's line pointers). PP-4 re-reads those on rebuilt pages.
+
+PP-4 to codex-4: the one repair (alttext derived from each formula's own TeX), a build-time check with a constructed bad case, the four tests green, all fourteen pages rebuilt to `/tmp` and compared, and the remaining visible faults listed. Job and park in the reply to Joe of this time.
