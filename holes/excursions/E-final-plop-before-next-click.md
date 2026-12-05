@@ -1697,3 +1697,16 @@ Review, three faults in what the checker would have told a reader:
 Result: rows 21, done 0. Known coarseness: a Lean end is keyed by module name with a hash of the whole module file, so any edit to the module reads as changed; declaration-level keys are the refinement.
 
 PC-N3 to codex-5: a Hazel room for row `wm-r/R5` as the pilot (reads the row, refuses unless every required end resolves; four negative controls and one synthetic positive).
+
+### PC-N2 returned: which node-named Lean modules are statements; Lean ends added for R1, R10, R11, R15, R20 (21:51Z 12-05)
+
+codex-1, read-only; reports in `~/storage/cascade-live/wm-conformance/pre-click-packets/PC-N2.{md,edn}`. 32 modules classified by declarations and imports: 21 statement, 4 example, 4 correspondence, 2 witness or exporter, 1 partly superseded (`R1Records`). Spot checks: nothing imports `R15FocusInfluence`; `R1Records`'s module comment says it is superseded in part; `R20RunPrefixExtension` imports an example module.
+
+Smallest set that carries each node's statement, by imports:
+- R1: `R1DeepTemporal`, `R1ThreeAxes`.
+- R10: `R10ScheduledEntrypoint`. R11: `R11JointAction`.
+- R15: `R15TemporalHierarchy`, `R15StrategicTarget`, `R15FocusDistance`, `R15InjuryTier`, `R15HabitPrior`.
+- R20: `R20Graph`, `R20Interoception`, `R20Certificate`, `R20FocusedSelection`, `R20Run`, `R20HabitPrior`, `R20Step`.
+- Outside that set: two examples and four row-correspondence modules for R20, the witness and its exporter, three R1 example/witness modules, `R1Records`; and four leaf statements nothing in the set imports (`R1ArguedRecords`, `R15FocusInfluence`, `R20RunPrefixExtension`, `R20CheckedMapCarry`). `R20Step` mixes statement, retired parts and examples in one file.
+
+Done by me on main: those 16 modules are now the Lean ends of the five rows in `wm-r-checklist.edn`, each marked `:named-by :pc-n2-classification`. I did not add rows to `aif-equations.edn`: that registry is one row per equation, and choosing the equations in each module is a separate reading job; the rows' todos say the Lean end comes from the classification and not from the registry. Checker: R10, R11, R15, R20 now read Lean present; rows 21, done 0.

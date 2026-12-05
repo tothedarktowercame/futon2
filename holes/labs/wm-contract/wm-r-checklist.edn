@@ -15,7 +15,17 @@
     {:repo "mathlib4",
      :module "DarkTower.WarMachine.Proof2.TrajectoryFromHistory",
      :unit-sha256
-     "5fd8af8462f295216c3e8bb94125142dc9bd02c52a557ca9926fa95d01e68b7d"}],
+     "5fd8af8462f295216c3e8bb94125142dc9bd02c52a557ca9926fa95d01e68b7d"}
+    {:repo "mathlib4",
+     :module "DarkTower.WarMachine.R1DeepTemporal",
+     :unit-sha256
+     "913a48a3bf631c9531d338bb6c60216f7ef53810401581194927fc8d3b11a395",
+     :named-by :pc-n2-classification}
+    {:repo "mathlib4",
+     :module "DarkTower.WarMachine.R1ThreeAxes",
+     :unit-sha256
+     "5e8e50b00b81acd21c7d099fd095f9d4d751e1797a87dabbc68946a717f35b34",
+     :named-by :pc-n2-classification}],
    :clojure
    [{:repo "futon2",
      :ns "futon2.aif.belief",
@@ -25,7 +35,9 @@
    :hazel [],
    :arxana [],
    :required [:catalogue :lean :clojure :hazel :arxana],
-   :todo ["add Hazel room; add Arxana edges keyed to this row"]}
+   :todo
+   ["add Hazel room; add Arxana edges keyed to this row"
+    "Lean end named from the PC-N2 reading of node-named modules (statement modules only), not from the equation registry, which has no row naming them"]}
   {:id :wm-r/R2,
    :catalogue
    [{:repo "p4ng",
@@ -184,10 +196,22 @@
      "c71d4f860bae2b859ae968c3f3cb44182899f95ef3c05bd371b0a67a388cac94"}],
    :hazel [],
    :arxana
-   [{:edge "hx:arxana/alignment:canonical-g:75f7e7a005c5ec5d12b4" :recorded-state :stale :why "at least one end of this edge has a file hash that no longer matches or a file that is gone (PC-H3, 2026-12-05)"}
-    {:edge "hx:arxana/alignment:canonical-g:8c883cfc3493a86578e9" :recorded-state :stale :why "at least one end of this edge has a file hash that no longer matches or a file that is gone (PC-H3, 2026-12-05)"}
-    {:edge "hx:arxana/alignment:frontier-novelty:06a69240877ff2f1d251" :recorded-state :stale :why "at least one end of this edge has a file hash that no longer matches or a file that is gone (PC-H3, 2026-12-05)"}
-    {:edge "hx:arxana/alignment:frontier-novelty:6f58258fb82cd317557f" :recorded-state :stale :why "at least one end of this edge has a file hash that no longer matches or a file that is gone (PC-H3, 2026-12-05)"}],
+   [{:edge "hx:arxana/alignment:canonical-g:75f7e7a005c5ec5d12b4",
+     :recorded-state :stale,
+     :why
+     "at least one end of this edge has a file hash that no longer matches or a file that is gone (PC-H3, 2026-12-05)"}
+    {:edge "hx:arxana/alignment:canonical-g:8c883cfc3493a86578e9",
+     :recorded-state :stale,
+     :why
+     "at least one end of this edge has a file hash that no longer matches or a file that is gone (PC-H3, 2026-12-05)"}
+    {:edge "hx:arxana/alignment:frontier-novelty:06a69240877ff2f1d251",
+     :recorded-state :stale,
+     :why
+     "at least one end of this edge has a file hash that no longer matches or a file that is gone (PC-H3, 2026-12-05)"}
+    {:edge "hx:arxana/alignment:frontier-novelty:6f58258fb82cd317557f",
+     :recorded-state :stale,
+     :why
+     "at least one end of this edge has a file hash that no longer matches or a file that is gone (PC-H3, 2026-12-05)"}],
    :required [:catalogue :lean :clojure :hazel :arxana],
    :todo
    ["add Hazel room; add Arxana edges keyed to this row"
@@ -313,7 +337,12 @@
      :title "Scheduled Observer Entrypoint",
      :unit-sha256
      "e10123446b03222114b5c71bb1fc5d63b0e024a2f5f5fce9c198afb42bf0ba8c"}],
-   :lean [],
+   :lean
+   [{:repo "mathlib4",
+     :module "DarkTower.WarMachine.R10ScheduledEntrypoint",
+     :unit-sha256
+     "df610d694fc18146f0a0fe4cfe64b7d561e6b94aff60220f9b085a4170829642",
+     :named-by :pc-n2-classification}],
    :clojure
    [{:repo "futon2",
      :ns "wm-scheduled-run",
@@ -324,7 +353,8 @@
    :arxana [],
    :required [:catalogue :lean :clojure :hazel :arxana],
    :todo
-   ["registry has no row; Lean files named for this node exist; add registry rows"]}
+   ["Lean end named from the PC-N2 reading of node-named modules (statement modules only), not from the equation registry, which has no row naming them"
+    "add Hazel room; add Arxana edges keyed to this row"]}
   {:id :wm-r/R11,
    :catalogue
    [{:repo "p4ng",
@@ -332,7 +362,12 @@
      :title "Hierarchical, Budget-Aware Action Selection",
      :unit-sha256
      "e2c11e90c397d8e7e67d0cfb7638a9af16a2965b5e3b3600b6303d6940afd5f0"}],
-   :lean [],
+   :lean
+   [{:repo "mathlib4",
+     :module "DarkTower.WarMachine.R11JointAction",
+     :unit-sha256
+     "d2545bf6a171c0e6601a5cc0f59633872ae1098a1c7597ab0ab1a59aea77ffae",
+     :named-by :pc-n2-classification}],
    :clojure
    [{:repo "futon2",
      :ns "futon2.aif.hierarchical-budget",
@@ -343,7 +378,8 @@
    :arxana [],
    :required [:catalogue :lean :clojure :hazel :arxana],
    :todo
-   ["registry has no row; Lean files named for this node exist; add registry rows"]}
+   ["Lean end named from the PC-N2 reading of node-named modules (statement modules only), not from the equation registry, which has no row naming them"
+    "add Hazel room; add Arxana edges keyed to this row"]}
   {:id :wm-r/R12,
    :catalogue
    [{:repo "p4ng",
@@ -378,20 +414,32 @@
      "f36b7d0621ab706bcdfada92d780cbfdb25a191ca460cef0bd0e8cf8371c4341"}],
    :hazel [],
    :arxana
-   [{:edge "hx:arxana/alignment:common-horizon:0e94058eeeaee9026ac1" :recorded-state :stale :why "at least one end of this edge has a file hash that no longer matches or a file that is gone (PC-H3, 2026-12-05)"}
-    {:edge "hx:arxana/alignment:common-horizon:db489bbbebcfdafe0cc6" :recorded-state :stale :why "at least one end of this edge has a file hash that no longer matches or a file that is gone (PC-H3, 2026-12-05)"}],
+   [{:edge "hx:arxana/alignment:common-horizon:0e94058eeeaee9026ac1",
+     :recorded-state :stale,
+     :why
+     "at least one end of this edge has a file hash that no longer matches or a file that is gone (PC-H3, 2026-12-05)"}
+    {:edge "hx:arxana/alignment:common-horizon:db489bbbebcfdafe0cc6",
+     :recorded-state :stale,
+     :why
+     "at least one end of this edge has a file hash that no longer matches or a file that is gone (PC-H3, 2026-12-05)"}],
    :required [:catalogue :lean :clojure :hazel :arxana],
    :todo
    ["add Hazel room; add Arxana edges keyed to this row"
     "replace stale Arxana edges"]}
   {:id :wm-r/R14,
-   :catalogue [{:repo "p4ng" :file "sec-catalog.tex" :title "Commitment Temperature"}],
+   :catalogue
+   [{:repo "p4ng",
+     :file "sec-catalog.tex",
+     :title "Commitment Temperature"}],
    :lean
    [{:repo "mathlib4",
      :module "DarkTower.WarMachine.MachineTemperature",
      :unit-sha256
      "6809fb9cac3d43092b0a8e9eefd8cde5a823a7ff072d56d878de71291453b6ba"}],
-   :clojure [{:repo "futon2" :ns "futon2.aif.policy" :var "effective-temperature"}],
+   :clojure
+   [{:repo "futon2",
+     :ns "futon2.aif.policy",
+     :var "effective-temperature"}],
    :hazel [],
    :arxana [],
    :required [:catalogue :lean :clojure :hazel :arxana],
@@ -404,7 +452,32 @@
      :title "Hierarchical and Temporal Depth",
      :unit-sha256
      "8f0199acb1e7fed90d8cd3901dddf9268c181721e1b6dd27aa886bcc50e8109a"}],
-   :lean [],
+   :lean
+   [{:repo "mathlib4",
+     :module "DarkTower.WarMachine.R15TemporalHierarchy",
+     :unit-sha256
+     "857eddbd494db7d93267b2364c3af01811fd08cfa81ffe36093df8dd1b7a4805",
+     :named-by :pc-n2-classification}
+    {:repo "mathlib4",
+     :module "DarkTower.WarMachine.R15StrategicTarget",
+     :unit-sha256
+     "9e3279f65c28990fecc34bfd5bd9c51157dbbe2f97c93d596f8be206e689af90",
+     :named-by :pc-n2-classification}
+    {:repo "mathlib4",
+     :module "DarkTower.WarMachine.R15FocusDistance",
+     :unit-sha256
+     "1f9b6b27ff8914bc9d30f0da1e962310961bb5fb37ae276bf319a2201dbc1590",
+     :named-by :pc-n2-classification}
+    {:repo "mathlib4",
+     :module "DarkTower.WarMachine.R15InjuryTier",
+     :unit-sha256
+     "9f732f29134e07df86e24bf7f73b920b41f59337c8675640067d1d80a34e46b3",
+     :named-by :pc-n2-classification}
+    {:repo "mathlib4",
+     :module "DarkTower.WarMachine.R15HabitPrior",
+     :unit-sha256
+     "0971280f0913f180b5d23540eb8fb6d790211a62bfa04c75926f02763e21a883",
+     :named-by :pc-n2-classification}],
    :clojure
    [{:repo "futon2",
      :ns "futon2.aif.rollout",
@@ -415,7 +488,8 @@
    :arxana [],
    :required [:catalogue :lean :clojure :hazel :arxana],
    :todo
-   ["registry has no row; Lean files named for this node exist; add registry rows"]}
+   ["Lean end named from the PC-N2 reading of node-named modules (statement modules only), not from the equation registry, which has no row naming them"
+    "add Hazel room; add Arxana edges keyed to this row"]}
   {:id :wm-r/R16,
    :catalogue
    [{:repo "p4ng",
@@ -497,7 +571,42 @@
      :title "Interoceptive Tripwires",
      :unit-sha256
      "834767c267c6fb6575d524edb02a73cd5a31b5005967557a3344715f09e17388"}],
-   :lean [],
+   :lean
+   [{:repo "mathlib4",
+     :module "DarkTower.WarMachine.R20Graph",
+     :unit-sha256
+     "ca63bfa34983068fd5cd159ab89f9fe75caf91afdcd0603412b17bf202a07427",
+     :named-by :pc-n2-classification}
+    {:repo "mathlib4",
+     :module "DarkTower.WarMachine.R20Interoception",
+     :unit-sha256
+     "8f8324ce24750fbbe53df6c1c743e3ad20729500b7636745382bf1b1076fea12",
+     :named-by :pc-n2-classification}
+    {:repo "mathlib4",
+     :module "DarkTower.WarMachine.R20Certificate",
+     :unit-sha256
+     "4afbbc3183c81641956bee6f69c188c0f73d51c793a1dcbc2a32fc128c29d359",
+     :named-by :pc-n2-classification}
+    {:repo "mathlib4",
+     :module "DarkTower.WarMachine.R20FocusedSelection",
+     :unit-sha256
+     "4f0ac92c81f03b23a63939acfad0f1a1e11c0e483f7a925b630937253e8662bf",
+     :named-by :pc-n2-classification}
+    {:repo "mathlib4",
+     :module "DarkTower.WarMachine.R20Run",
+     :unit-sha256
+     "a3c25448caa12ea82eaca639474bd8b3e0137538964cf68ec4e233d5b0455ff7",
+     :named-by :pc-n2-classification}
+    {:repo "mathlib4",
+     :module "DarkTower.WarMachine.R20HabitPrior",
+     :unit-sha256
+     "3e4458a57424b06b8d61a51cf8cbb8e399efc569ca2a4b1fa9e372055d331ed3",
+     :named-by :pc-n2-classification}
+    {:repo "mathlib4",
+     :module "DarkTower.WarMachine.R20Step",
+     :unit-sha256
+     "943d598aa48e4c8fbf526762794bc49d88c3b726cd0345123d4b66d595930cfa",
+     :named-by :pc-n2-classification}],
    :clojure
    [{:repo "futon2",
      :ns "futon2.aif.tripwire",
@@ -508,7 +617,8 @@
    :arxana [],
    :required [:catalogue :lean :clojure :hazel :arxana],
    :todo
-   ["registry has no row; Lean files named for this node exist; add registry rows"]}
+   ["Lean end named from the PC-N2 reading of node-named modules (statement modules only), not from the equation registry, which has no row naming them"
+    "add Hazel room; add Arxana edges keyed to this row"]}
   {:id :wm-r/cascade-scoring,
    :catalogue [],
    :lean
@@ -548,8 +658,21 @@
      :module "DarkTower.WarMachine.FittedPolicyG",
      :unit-sha256
      "2dbd36e28f3e3377d6a47995a3af5e861f0064c999bc6f387b247e2a48164d15"}],
-   :clojure [{:repo "futon2" :ns "futon2.aif.cascade-coapply-g" :var "compare-at-horizon" :unit-sha256 "197a009bbb2242de89cd774ccc263f70bb700a5730240caa435c2e7e5534ae45"} {:repo "futon2" :ns "futon2.aif.cascade-shape-g" :var "arranged->candidate" :unit-sha256 "7292931b107197239d2e0cf97082b39a1346f94e0ff493b09a8d940aa94e1791"}],
+   :clojure
+   [{:repo "futon2",
+     :ns "futon2.aif.cascade-coapply-g",
+     :var "compare-at-horizon",
+     :unit-sha256
+     "197a009bbb2242de89cd774ccc263f70bb700a5730240caa435c2e7e5534ae45"}
+    {:repo "futon2",
+     :ns "futon2.aif.cascade-shape-g",
+     :var "arranged->candidate",
+     :unit-sha256
+     "7292931b107197239d2e0cf97082b39a1346f94e0ff493b09a8d940aa94e1791"}],
    :hazel [],
    :arxana [],
    :required [:lean :clojure :arxana],
-   :todo ["Lean and Clojure ends exist; this says nothing about whether the Clojure conforms to the Lean" "the fit from ThreeHalvesBlend.Square to FittedSquare is prose only" "add Arxana edges keyed to this row"]}]}
+   :todo
+   ["Lean and Clojure ends exist; this says nothing about whether the Clojure conforms to the Lean"
+    "the fit from ThreeHalvesBlend.Square to FittedSquare is prose only"
+    "add Arxana edges keyed to this row"]}]}
