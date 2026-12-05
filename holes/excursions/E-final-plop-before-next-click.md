@@ -1819,7 +1819,7 @@ codex-4, printer commit `3d9d52973` on `codex-4/dt-pages`; report `~/notes/codex
 - Checked by me: `build.json` has 17 pages; the line on `WantFreeEnergy.html`; `git show 4e1162ec0:DarkTower/WarMachine/WantFreeEnergy.lean | sha256sum` equals the hash on the page; mathlib4 HEAD is that commit; no positional `mk` on any page. Read both tests: the first computes the hash independently by `git show`; the second edits a committed source file and checks the refusal and that no page was written.
 - Gap: the commit and file hash come from the checkout at build time, while the page content comes from the emitted corpus. Nothing ties the two, so a module committed after emission would print old statements under the new commit. Today they agree (PP-10 found the emitted sources identical to HEAD). PP-12 makes the build refuse on a mismatch.
 
-### PP-12 returned: pages are tied to the source the corpus was emitted from (23:04Z 12-05)
+### PP-12 returned: pages are tied to the source the corpus was emitted from (23:03Z 12-05)
 
 codex-4, printer commits `bed365320`, `8cdd6a5cb` on `codex-4/dt-pages`; report `~/notes/codex-4/darktower/PP-12.md`.
 - Found: the corpus recorded nothing about its source per module. Emission now writes `source_sha256` into each emitted module; the page build compares it with the committed file at the commit named on the line and refuses on a difference, for the page's module and for owner modules loaded while rendering. All 30 corpus modules were re-emitted; the seventeen pages were rebuilt as one generation (built 2026-12-05T22:47:47Z, printer `8cdd6a5cb`, mathlib4 `4e1162ec0`).
