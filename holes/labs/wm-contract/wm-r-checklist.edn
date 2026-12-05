@@ -256,7 +256,9 @@
    :todo
    ["PC-N8 (2026-12-05): none of the ten Lean modules on this row states the quantity a click ranks (want term + ambiguity - novelty, in futon2.aif.cascade-observation-scoring/rank-cascade-actions under futon2.aif.cascade-coapply-g/compare-at-horizon). Four differ from it (WantFreeEnergyAtCandidate, AmbiguityAtCandidate, RolloutAtHorizonCandidate, RankedCostBySelection); CostAtCandidate differs and its risk is reported, not ranked; MachineQ has no counterpart; four are about the mission/token path the click does not use."
     "Candidate ends for the click path, not yet read against each other: Lean DarkTower.WarMachine.WantFreeEnergy (scoreCascadeCoN'), Clojure futon2.aif.cascade-coapply-g/compare-at-horizon. Reading is PC-N9. Ends on this row are unchanged until that reading returns."
-    "Arxana edge keyed to this row: only after the reading."]}
+    "Arxana edge keyed to this row: only after the reading."
+    "PC-N9 (2026-12-05): DarkTower.WarMachine.WantFreeEnergy.scoreCascadeCoN' and the click's ranked score agree on ambiguity, the raw sum over H, the co-application transition, the starting belief (point mass on the empty token state) and novelty. They differ in three places: (1) the click passes the class preference distribution as the want effect, and it contains zeros, while WantEffect requires 0 < c(o) <= 1 for every outcome, so the click's schedule is not a value the Lean accepts; (2) the Clojure refuses on more inputs than the Lean's two refusals; (3) the Clojure ranks a floating logarithm with a rational enclosure, the Lean an exact real."
+    "Open, before the ends of this row change: is the click's want effect meant to be the preference distribution (then the Lean needs a want effect that may be zero, with a zero-chance refusal), or a separate strictly positive effect per outcome (then the click's input changes)?"]}
   {:id :wm-r/R6,
    :catalogue
    [{:repo "p4ng",

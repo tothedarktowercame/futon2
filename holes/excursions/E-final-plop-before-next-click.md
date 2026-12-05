@@ -1785,3 +1785,12 @@ codex-1, read-only; reports `~/storage/cascade-live/wm-conformance/pre-click-pac
 - Of the ten Lean modules: five differ (`Proof2.WantFreeEnergyAtCandidate`, `Proof2.AmbiguityAtCandidate`, `Proof2.RolloutAtHorizonCandidate`, `RankedCostBySelection`, `Proof2.CostAtCandidate`), one has no counterpart (`MachineQ`), four are about the mission/token path the click does not use (`Proof2.CostAtMission`, `Proof2.CostAtMissionTokenSchedule`, `HorizonEFEAtTokenSchedule`, `Proof2.CostAtTokenSchedule`).
 - The report says an exact Lean end would need a want-term variant of `scoreCascadeCoN`. That is wrong: `DarkTower.WarMachine.WantFreeEnergy.scoreCascadeCoN'` is that variant (read by me in the source). `WantFreeEnergy` is on no checklist row.
 - R5's ends are unchanged; its todo records this. PC-N9 to codex-1 reads `scoreCascadeCoN'` against the Clojure in nine parts.
+
+### PC-N9 returned: `scoreCascadeCoN'` matches the click's score except for the want effect (22:11Z 12-05)
+
+codex-1, read-only; reports `~/storage/cascade-live/wm-conformance/pre-click-packets/PC-N9.{md,edn}`.
+- Match (five parts): ambiguity per step (zero on the click, the class channel being deterministic), raw sum over H with no discount or length normalisation, co-application transition, starting belief, novelty. Checked by me: `cascade-coapply-g/beta-novelty` cites `PatternThetaNovelty.novelty_eq`, which states `1 / (2 * (a + b))`.
+- Differ (three): the want effect; the refusals (Clojure refuses on more inputs); the number carried (float with rational enclosure against exact real).
+- The want effect: `WantFreeEnergy.WantEffect` requires `0 < c o` and `c o ≤ 1` (read by me in the source). The click passes the class preference distribution as the effect; before H that is a point mass on `:ending/not-yet-evaluated` (seen in `cascade_shape_g.clj`), so other outcomes get 0. The click's schedule is not a value the Lean accepts.
+- This is a question of meaning, not only of bounds: a want effect is a chance per outcome that the want is met; a preference distribution is a distribution over outcomes. Which the click intends is not mine to decide.
+- R5's ends unchanged; todo extended. No edge published.
