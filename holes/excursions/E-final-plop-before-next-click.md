@@ -1268,3 +1268,18 @@ Done directly on branch `zai/pc-c2b` (`bb05b1056`, still off main), not belled: 
 - Walk-through rerun on the same Giraffe field (`walkthrough-2026-12-05T0210Z-c2b-fix.log`): the R-K7 and B14 rows now print the gate and ordering text; choice unchanged (`M-joe-told-me-about-futon` for B06, G -0.0848).
 - zai-1 (author of PC-C2b) answered that the branch should stay off main until claude-32 has read it. Agreed; claude-32's queue is still held.
 - Still open: step 9 empty library sha, step 5 "class not retained", step 12 counts 14 cascades against 17 entries; the negative G is not yet checked against the Lean score.
+
+### Joe: underpinning first (17:32Z 12-05)
+
+Joe, on return: "I think we should work on the underpinning stuff first b/c selection without proper cascade architecture isn't possible". So the selection branch (`zai/pc-c2b`) waits, and the work turns to squares, how they join into a cascade, and the one score of a cascade.
+
+What I read in Lean before dispatching (outline only, not to the end of each module): `ThreeHalvesBlend` has `Square`, `Gluing`, `Policy` (squares, gluings, application order) and `pastedDiamond`/`prop8`; `ThreeHalvesCascadeBridge.projectPolicy` carries a policy to a structural `CascadeEFE.Policy` and names what it cannot supply (`StructuralResidual`, `EFEResidual`, `missing_transition_prevents_full_efe_residual`); `ThreeHalvesRuntimeCertificate` covers one square only and says gluing, pasting and the transition are out of its scope. On the Clojure side PC-D9 already found: no producer of gluings, cascades built from reading fragments before any square exists, nothing passed between occurrences.
+
+Two read-only packets, to Codex seats because both Zai seats failed at the provider (`HTTP 400 ... code 1210: This model always engages in thinking and cannot be disabled`; `zai_api.clj:1033` sends `:thinking {:type "disabled"}`; not fixed by me):
+
+| Id | Question | Seat | Job | Park |
+|---|---|---|---|---|
+| PC-U1 | The Lean chain square → policy → cascade → score: what each link states, what it assumes, which literature it cites; does any statement say what a square does to a state; where the transition comes from; how many score functions | codex-36 | `invoke-1796491923704-46102-f4c2253b` | `park-3b5edf19-d338-490f-ac41-cdf576f0a9bd` |
+| PC-U2 | From squares real runs authored: do any two share corner elements, and could a gluing record be written in full | codex-37 | `invoke-1796491924704-46103-6443d18f` | `park-b51e4e7d-7f21-4d28-89cc-8b4a0b4a9e48` |
+
+Failed Zai jobs: `invoke-1796491887483-46100-8f877798` (zai-1), `invoke-1796491888476-46101-1fb3ec72` (zai-3); their parks will wake once on the failure.
