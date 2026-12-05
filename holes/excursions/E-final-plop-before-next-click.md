@@ -1626,7 +1626,7 @@ codex-5, `codex/pc-k3` `52087f833`, plus my review fix `6f754e4d9`; on main as `
 
 Still by file and line after this: the 179 literature pointers in Lean comments, the 161 C509 `:where` fields, fit-square cites, Arxana cross-revision edges, prose.
 
-### PC-H3 returned: one row per R node, five ends (21:05Z 12-05)
+### PC-H3 returned: one row per R node, five ends (20:49Z 12-05)
 
 codex-5, read-only; reports copied to `~/storage/cascade-live/wm-conformance/pre-click-packets/PC-H3.{md,edn}`. Spot checks: `MachineTemperature`, `Proof2/TrajectoryFromHistory`, `R10ScheduledEntrypoint`, `R11JointAction` exist at mathlib4 HEAD; the R7, R8, R19 Hazel files exist; edge `common-horizon:0e94…` is in the store with six ends; the catalogue has an anchor for R19 with a figure and no pattern paragraph, and no R18. No path-and-line string in the table.
 
