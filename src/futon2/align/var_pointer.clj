@@ -3,10 +3,13 @@
 
   Supported defining forms are def, defn, defn-, defmulti, defmacro and
   defonce. defmethod defines a dispatch method, not a var, and is deliberately
-  not resolved. Results are data; missing, ambiguous and changed pointers do
-  not throw."
+  not resolved. Results are data; missing, ambiguous, changed and unreadable
+  pointers do not throw. A file that cannot be read as Clojure text gives
+  :unreadable for every var in it, never :missing."
   (:require [clojure.java.io :as io]
-            [clojure.string :as str]))
+            [clojure.string :as str]
+            [clojure.tools.reader :as reader]
+            [clojure.tools.reader.reader-types :as reader-types]))
 
 (def ^:private defining-ops
   '#{def defn defn- defmulti defmacro defonce})
@@ -22,53 +25,25 @@
               (when (.isFile file) [relative-path file])))
           ["src" "scripts"])))
 
-(defn- top-level-spans
-  "Return [start end line] spans for top-level forms, preserving their source."
+(defn- top-level-forms
+  "Read every top-level form of TEXT with its source text and line, using
+  tools.reader's source-logging reader. Returns {:forms [...]} or
+  {:unreadable message}. Auto-resolved keywords with an alias (::a/b) are read
+  without their namespace's aliases, tagged literals are passed through, and
+  reader conditionals are preserved, so a file is read as text, not loaded."
   [text]
-  (let [n (count text)]
-    (loop [i 0 line 1 depth 0 start nil start-line nil string? false escape? false comment? false spans []]
-      (if (= i n)
-        (cond-> spans start (conj [start n start-line]))
-        (let [c (.charAt text i)
-              newline? (= c \newline)]
-          (cond
-            comment?
-            (recur (inc i) (if newline? (inc line) line) depth start start-line
-                   false false (not newline?) spans)
-
-            string?
-            (recur (inc i) (if newline? (inc line) line) depth start start-line
-                   (not (and (= c \" ) (not escape?)))
-                   (and (= c \\) (not escape?)) false spans)
-
-            (= c \;)
-            (recur (inc i) line depth start start-line false false true spans)
-
-            (= c \" )
-            (recur (inc i) line depth (or start i) (or start-line line) true false false spans)
-
-            (#{\( \[ \{} c)
-            (recur (inc i) line (inc depth) (or start i) (or start-line line) false false false spans)
-
-            (#{\) \] \}} c)
-            (let [next-depth (dec depth)
-                  done? (and start (zero? next-depth))]
-              (recur (inc i) line next-depth (when-not done? start) (when-not done? start-line)
-                     false false false (cond-> spans done? (conj [start (inc i) start-line]))))
-
-            (and (nil? start) (Character/isWhitespace c))
-            (recur (inc i) (if newline? (inc line) line) depth nil nil false false false spans)
-
-            :else
-            ;; Top-level reader atoms and reader prefixes are retained until whitespace.
-            (let [s (or start i) sl (or start-line line)
-                  done? (and (zero? depth) start (Character/isWhitespace c))]
-              (recur (inc i) (if newline? (inc line) line) depth (when-not done? s)
-                     (when-not done? sl) false false false
-                     (cond-> spans done? (conj [s i sl]))))))))))
-
-(defn- readable-form [source]
-  (try (read-string source) (catch Exception _ ::unreadable)))
+  (try
+    (let [rdr (reader-types/source-logging-push-back-reader text)]
+      (binding [reader/*alias-map* (fn [alias] alias)
+                reader/*default-data-reader-fn* (fn [_tag value] value)
+                reader/*read-eval* false]
+        (loop [forms []]
+          (let [form (reader/read {:eof ::eof :read-cond :preserve} rdr)]
+            (if (= ::eof form)
+              {:forms forms}
+              (recur (conj forms form)))))))
+    (catch Exception e
+      {:unreadable (ex-message e)})))
 
 (defn- definition? [form var-name]
   (and (seq? form)
@@ -91,15 +66,16 @@
   See the namespace docstring for supported forms and the defmethod exclusion."
   [{:keys [repo-root ns var unit-sha256]}]
   (if-let [[relative file] (source-file repo-root ns)]
-    (let [text (slurp file)
-          matches (->> (top-level-spans text)
-                       (keep (fn [[start end line]]
-                               (let [source (subs text start end)
-                                     form (readable-form source)]
-                                 (when (definition? form var)
-                                   {:file relative :line line :source source})))))
+    (let [{:keys [forms unreadable]} (top-level-forms (slurp file))
+          matches (->> forms
+                       (keep (fn [form]
+                               (when (definition? form var)
+                                 {:file relative
+                                  :line (:line (meta form))
+                                  :source (str/trim (:source (meta form)))}))))
           count-found (count matches)]
       (cond
+        unreadable {:status :unreadable :ns ns :var var :file relative :error unreadable}
         (zero? count-found) {:status :missing :ns ns :var var :file relative}
         (> count-found 1) {:status :ambiguous :ns ns :var var :file relative :count count-found
                            :lines (mapv :line matches)}

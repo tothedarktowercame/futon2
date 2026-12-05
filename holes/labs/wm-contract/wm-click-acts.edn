@@ -62,9 +62,11 @@
   {:act/id :wm.act/dispatch-author
    :description "Send the selected, bound task to the author seat for execution."
    :emitted-at {:ns "futon2.aif.full-loop-runner" :fn "dispatch!"
-                :file "src/futon2/aif/full_loop_runner.clj" :line 1389
-                :call-site-line 6015
-                :pointer-finding {:status :missing :reason :named-var-not-found-at-head}}
+                :unit-sha256 "70471338b4d69bda5b9fbd7d31163363a02dc40cb193284a7f207c4e2697859a"
+                :retired-pointer {:kind :call-site-line :value 6015
+                                  :at "futon2 c228a362928ccd064b3a4c12460ebf88516f9eca"
+                                  :reason "a line is not a key; the call site that tells this act from the other dispatch act has no named key yet"
+                                  :retired "2026-12-05"}}
    :receipt-paths [[:terminal :author-job] [:d-task-enactment :dispatch]]
    :loop/stage :ACT :control/r-node :R16
    :nearest-intent :delegate :operator-addressed? false}
@@ -72,9 +74,11 @@
   {:act/id :wm.act/dispatch-reviewer
    :description "Send the authored revision and its evidence to the independent reviewer seat."
    :emitted-at {:ns "futon2.aif.full-loop-runner" :fn "dispatch!"
-                :file "src/futon2/aif/full_loop_runner.clj" :line 1389
-                :call-site-line 6164
-                :pointer-finding {:status :missing :reason :named-var-not-found-at-head}}
+                :unit-sha256 "70471338b4d69bda5b9fbd7d31163363a02dc40cb193284a7f207c4e2697859a"
+                :retired-pointer {:kind :call-site-line :value 6164
+                                  :at "futon2 c228a362928ccd064b3a4c12460ebf88516f9eca"
+                                  :reason "a line is not a key; the call site that tells this act from the other dispatch act has no named key yet"
+                                  :retired "2026-12-05"}}
    :receipt-paths [[:terminal :review-job] [:terminal :reviews]]
    :loop/stage :ACT :control/r-node :R9
    :nearest-intent :verify :operator-addressed? false}

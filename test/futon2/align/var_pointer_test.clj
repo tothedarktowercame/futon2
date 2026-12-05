@@ -47,3 +47,23 @@
   (is (= :missing (:status (resolve* (fixture-root "(ns example.core)\n") "none" nil))))
   (is (= :missing (:status (pointer/resolve-var {:repo-root (fixture-root "")
                                                  :ns "absent.ns" :var "x"})))))
+
+(deftest character-literals-discards-and-aliased-keywords
+  ;; claude-27 review: a hand-written delimiter scanner lost its place after a
+  ;; character literal, so every later var read as :missing (on the real
+  ;; runner file, `dispatch!`). Read with tools.reader instead.
+  (let [root (fixture-root (str "(ns example.core)\n"
+                                "(def open-paren \\()\n"
+                                "(def quote-char \\\")\n"
+                                "(def semi \\;)\n"
+                                "#_(defn target [] :discarded)\n"
+                                "(defn target [x]\n  (str x \\) \"a;b\" #\"\\(re\\)\" ::other/kw))\n"
+                                "(def after 1)\n"))]
+    (is (= [:ok :ok :ok :ok :ok]
+           (mapv #(:status (resolve* root % nil))
+                 ["open-paren" "quote-char" "semi" "target" "after"])))
+    (is (= 6 (:line (resolve* root "target" nil))) "the discarded form is not a definition")))
+
+(deftest unreadable-file-is-not-missing
+  (let [root (fixture-root "(ns example.core)\n(defn target [x]\n  (+ x 1)\n")]
+    (is (= :unreadable (:status (resolve* root "target" nil))))))
