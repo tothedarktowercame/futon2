@@ -57,7 +57,13 @@
                        (absolute (:repo pointer) (:file pointer))
                        (:title pointer) (:title pointer))
     :lean (let [file (str (str/replace (:module pointer) "." "/") ".lean")]
-            (format "[[file:%s][%s]]" (absolute (:repo pointer) file) (:module pointer)))
+            (str (format "[[file:%s][%s]]" (absolute (:repo pointer) file) (:module pointer))
+                 (case (:verdict (:read-against-click pointer))
+                   :matches " (read: matches the click)"
+                   :differs " (read: differs from what the click computes)"
+                   :no-counterpart " (read: nothing on the click path corresponds)"
+                   :old-path " (read: about a path the click does not use)"
+                   " (not read against the click)")))
     :clojure (let [resolved (resolve-pointer end pointer)]
                (if (:file resolved)
                  (str (format "[[file:%s::%s][%s/%s]]"

@@ -15,7 +15,7 @@
 
 (deftest done-needs-every-required-end-present
   (let [rr (roots)
-        row {:id :t/ok :lean [{:repo "mathlib4" :module "A"}] :hazel [{:room "room"}]
+        row {:id :t/ok :lean [{:repo "mathlib4" :module "A" :read-against-click {:verdict :matches}}] :hazel [{:room "room"}]
              :required [:lean :hazel]}]
     (is (true? (:done? (checklist/check-row rr row))))
     ;; an edge id with nothing to check it against does not count
@@ -28,7 +28,7 @@
 
 (deftest empty-or-missing-required-is-not-done
   (let [rr (roots)
-        row {:id :t/none :lean [{:repo "mathlib4" :module "A"}]}]
+        row {:id :t/none :lean [{:repo "mathlib4" :module "A" :read-against-click {:verdict :matches}}]}]
     (is (false? (:done? (checklist/check-row rr (assoc row :required [])))))
     (is (false? (:done? (checklist/check-row rr row))))
     (is (false? (:done? (checklist/check-row rr (assoc row :required [:nonsense])))))))
@@ -70,3 +70,20 @@
                              :clojure [{:repo "futon2" :ns "t.core" :var "g"
                                         :reached-from-click {:verdict :reached}}]})
                         :states :clojure :results first :status)))))
+
+(deftest lean-pointer-needs-a-matching-reading
+  (let [rr (roots)
+        row (fn [reading] {:id :t/lean :required [:lean]
+                           :lean [(cond-> {:repo "mathlib4" :module "A"}
+                                    reading (assoc :read-against-click reading))]})
+        status #(-> (checklist/check-row rr (row %)) :states :lean :results first :status)]
+    (is (= :ok (status {:verdict :matches})))
+    (is (true? (:done? (checklist/check-row rr (row {:verdict :matches})))))
+    ;; the module exists unchanged, and still does not count
+    (is (= :differs-from-click (status {:verdict :differs})))
+    (is (= :no-click-counterpart (status {:verdict :no-counterpart})))
+    (is (= :about-old-path (status {:verdict :old-path})))
+    (is (= :reading-unrecorded (status nil)))
+    (is (= :reading-unrecorded (status {:verdict :probably})))
+    (doseq [reading [{:verdict :differs} {:verdict :no-counterpart} {:verdict :old-path} nil]]
+      (is (false? (:done? (checklist/check-row rr (row reading))))))))

@@ -25,8 +25,8 @@
      :lean-file (str lean "/A.lean")
      :row {:id :wm-r/R1
            :catalogue [{:repo "p4ng" :file "catalog.tex" :title "Fixture"}]
-           :lean [{:repo "mathlib4" :module "A"}
-                  {:repo "mathlib4" :module "B"}]
+           :lean [{:repo "mathlib4" :module "A" :read-against-click {:verdict :matches}}
+                  {:repo "mathlib4" :module "B" :read-against-click {:verdict :matches}}]
            :clojure [{:repo "futon2" :ns "demo.core" :var "act"
                       :reached-from-click {:verdict :reached}}]
            :hazel [{:room "fixture-room"}]

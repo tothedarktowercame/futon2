@@ -177,43 +177,117 @@
    [{:repo "mathlib4",
      :module "DarkTower.WarMachine.Proof2.WantFreeEnergyAtCandidate",
      :unit-sha256
-     "6fecea53d23957bd4f17bd4ce3aead34866836d4c0c4ace8df3e2438e6118234"}
+     "6fecea53d23957bd4f17bd4ce3aead34866836d4c0c4ace8df3e2438e6118234",
+     :read-against-click
+     {:verdict :differs,
+      :against "futon2.aif.cascade-coapply-g/compare-at-horizon",
+      :lean-decl "machineTotalG'AtCandidate",
+      :note
+      "Both score want-based G' at a candidate, but Lean supplies a trajectory belief, counted token likelihood, candidate transition and arbitrary want effects to totalG'; the click starts at {#{} 1}, uses class-emission models, a shared authorized schedule, and subtracts frontier Beta novelty.",
+      :audit "PC-N8, codex-1, 2026-12-05; recorded reading"}}
     {:repo "mathlib4",
      :module "DarkTower.WarMachine.Proof2.CostAtCandidate",
      :unit-sha256
-     "3adc7f5259a52fa56acca5c206c659dfbd6f4271d198aafc31eaf2905320c377"}
+     "3adc7f5259a52fa56acca5c206c659dfbd6f4271d198aafc31eaf2905320c377",
+     :read-against-click
+     {:verdict :differs,
+      :against "futon2.aif.cascade-coapply-g/compare-at-horizon",
+      :lean-decl
+      "machineOutcomeRiskAtCandidate; machineOutcomeRiskAtCandidate_equation",
+      :note
+      "Both compute KL-style predicted-outcome risk for a candidate, but Lean uses the counted token likelihood and mission preference at one rollout row; the click sums class-emission risk over H and reports it without ranking on it.",
+      :audit "PC-N8, codex-1, 2026-12-05; recorded reading"}}
     {:repo "mathlib4",
      :module "DarkTower.WarMachine.Proof2.AmbiguityAtCandidate",
      :unit-sha256
-     "dacfa5b340db42a4517db4fc0efd5e1c265f3ae84ca959b248fb36e4776d8069"}
+     "dacfa5b340db42a4517db4fc0efd5e1c265f3ae84ca959b248fb36e4776d8069",
+     :read-against-click
+     {:verdict :differs,
+      :against "futon2.aif.cascade-coapply-g/compare-at-horizon",
+      :lean-decl "machineAmbiguityAtCandidate",
+      :note
+      "Both take expected observation entropy under predicted state, but Lean uses a counted token likelihood at one candidate rollout row; the click sums class-emission ambiguity across the comparison horizon.",
+      :audit "PC-N8, codex-1, 2026-12-05; recorded reading"}}
     {:repo "mathlib4",
      :module "DarkTower.WarMachine.Proof2.RolloutAtHorizonCandidate",
      :unit-sha256
-     "3eb88207d214cbf45aa81e674fcd44b49b1c9d8f5bc5aadbe8601943f79666d3"}
+     "3eb88207d214cbf45aa81e674fcd44b49b1c9d8f5bc5aadbe8601943f79666d3",
+     :read-against-click
+     {:verdict :differs,
+      :against "futon2.aif.cascade-coapply-g/compare-at-horizon",
+      :lean-decl
+      "machineRolloutAtCandidate_eq_horizonRows; machineHorizonEFEAtTrajectory_eq_rolloutRows",
+      :note
+      "Both expose horizon-indexed candidate predictions, but Lean derives rows from the machine trajectory and counted candidate model; the click repeatedly applies the bounded cascade evaluator from a fixed empty-state prior.",
+      :audit "PC-N8, codex-1, 2026-12-05; recorded reading"}}
     {:repo "mathlib4",
      :module "DarkTower.WarMachine.MachineQ",
      :unit-sha256
-     "a52826e1a16eee2ecfd74492a75d73284cd32e2b0427272fb3e92fbc15b417e6"}
+     "a52826e1a16eee2ecfd74492a75d73284cd32e2b0427272fb3e92fbc15b417e6",
+     :read-against-click
+     {:verdict :no-counterpart,
+      :against "futon2.aif.cascade-coapply-g/compare-at-horizon",
+      :lean-decl "QReading; predictedStateMass; predictiveOutcomeMass",
+      :note
+      "The click records predicted beliefs, but compare-at-horizon is prediction-only and constructs no QReading tying an actual action history and observation history to Q.",
+      :audit "PC-N8, codex-1, 2026-12-05; recorded reading"}}
     {:repo "mathlib4",
      :module "DarkTower.WarMachine.Proof2.CostAtMission",
      :unit-sha256
-     "50f4a0647b700fbce9b6dbf2d18ef8eff552b95a9d4442c16e2472381dc75920"}
+     "50f4a0647b700fbce9b6dbf2d18ef8eff552b95a9d4442c16e2472381dc75920",
+     :read-against-click
+     {:verdict :old-path,
+      :against "futon2.aif.cascade-coapply-g/compare-at-horizon",
+      :lean-decl "machineOutcomeRiskAtReading; machineLocalDelta",
+      :note
+      "This binds risk and local preference delta to a mission Reading; the click's class preference comes from the preference registry and does not call the mission-reading diagnostic path.",
+      :audit "PC-N8, codex-1, 2026-12-05; recorded reading"}}
     {:repo "mathlib4",
      :module "DarkTower.WarMachine.Proof2.CostAtMissionTokenSchedule",
      :unit-sha256
-     "a4581fdc94311b4d7e8fb7ae5fef24aee7c6da2a3206bfa744d0731e128e7e88"}
+     "a4581fdc94311b4d7e8fb7ae5fef24aee7c6da2a3206bfa744d0731e128e7e88",
+     :read-against-click
+     {:verdict :old-path,
+      :against "futon2.aif.cascade-coapply-g/compare-at-horizon",
+      :lean-decl "machineOutcomeRiskAtMissionTokenSchedule",
+      :note
+      "This consumes a mission-derived token preference schedule and its refusal cases; the click consumes an authorized class-emission schedule.",
+      :audit "PC-N8, codex-1, 2026-12-05; recorded reading"}}
     {:repo "mathlib4",
      :module "DarkTower.WarMachine.HorizonEFEAtTokenSchedule",
      :unit-sha256
-     "70daf40f172e9190ed2a9e127787ea301c77b37e5a5906ce0a4c3fc9b15eaa15"}
+     "70daf40f172e9190ed2a9e127787ea301c77b37e5a5906ce0a4c3fc9b15eaa15",
+     :read-against-click
+     {:verdict :old-path,
+      :against "futon2.aif.cascade-coapply-g/compare-at-horizon",
+      :lean-decl
+      "horizonEFEAtTokenSchedule; horizonEFEAtTokenSchedule_eq",
+      :note
+      "Both sum over a horizon, but Lean scores token outcomes under configurable terminal/every-step placement; the click scores class outcomes under its authorized not-yet-evaluated/terminal schedule.",
+      :audit "PC-N8, codex-1, 2026-12-05; recorded reading"}}
     {:repo "mathlib4",
      :module "DarkTower.WarMachine.RankedCostBySelection",
      :unit-sha256
-     "a19860b38abbc79d566f4a90f6317c07880c52e6e3a8a4fb0d13746ecd2b47f0"}
+     "a19860b38abbc79d566f4a90f6317c07880c52e6e3a8a4fb0d13746ecd2b47f0",
+     :read-against-click
+     {:verdict :differs,
+      :against "futon2.aif.cascade-coapply-g/compare-at-horizon",
+      :lean-decl "rankedCost; rankedCost_joint",
+      :note
+      "The joint branch agrees that class-outcome cost, not token cost, ranks the joint field; however Lean uses ordinary horizonEFE, while the click ranks want-term + ambiguity - frontier novelty and only reports risk.",
+      :audit "PC-N8, codex-1, 2026-12-05; recorded reading"}}
     {:repo "mathlib4",
      :module "DarkTower.WarMachine.Proof2.CostAtTokenSchedule",
      :unit-sha256
-     "bca56de99fef0c04c73723ba63ebfd7b802bc1aefbe94f2a53c1c38472e2b797"}],
+     "bca56de99fef0c04c73723ba63ebfd7b802bc1aefbe94f2a53c1c38472e2b797",
+     :read-against-click
+     {:verdict :old-path,
+      :against "futon2.aif.cascade-coapply-g/compare-at-horizon",
+      :lean-decl
+      "machineOutcomeRiskAtTokenSchedule; machineOutcomeRiskAtTokenSchedule_eq",
+      :note
+      "This is explicitly a token-scheduled single-row risk consumer and says it is not a live-machine correspondence; the click path uses class emission and horizon accumulation.",
+      :audit "PC-N8, codex-1, 2026-12-05; recorded reading"}}],
    :clojure
    [{:repo "futon2",
      :ns "futon2.aif.free-energy",
@@ -735,39 +809,116 @@
    [{:repo "mathlib4",
      :module "DarkTower.WarMachine.ThreeHalvesBlend",
      :unit-sha256
-     "0f868354bab8b3fdc88fb1ccda65e4ff5370af6753622dc035272c32d63ebefe"}
+     "0f868354bab8b3fdc88fb1ccda65e4ff5370af6753622dc035272c32d63ebefe",
+     :read-against-click
+     {:verdict :no-counterpart,
+      :against
+      "futon2.aif.cascade-shape-g/arranged->candidate and futon2.aif.cascade-coapply-g/compare-at-horizon",
+      :lean-decl
+      "Square; Policy; Policy.verdict; Policy.constructionOrder",
+      :note
+      "The click may retain a node :blend-square as provenance, but it does not construct or validate ThreeHalvesBlend theories, partial maps, commuting squares, pushouts, or gluing certificates on the scoring path.",
+      :audit "PC-N10, codex-1, 2026-12-05; recorded reading"}}
     {:repo "mathlib4",
      :module "DarkTower.WarMachine.ThreeHalvesCascadeBridge",
      :unit-sha256
-     "bf8aa997a6a69a71c084008d6f0fc4bf4897e82e4af3752f922dfb2c32719380"}
+     "bf8aa997a6a69a71c084008d6f0fc4bf4897e82e4af3752f922dfb2c32719380",
+     :read-against-click
+     {:verdict :no-counterpart,
+      :against
+      "futon2.aif.cascade-shape-g/arranged->candidate and futon2.aif.cascade-coapply-g/compare-at-horizon",
+      :lean-decl "projectPolicy; StructuralEvidence; EFEResidual",
+      :note
+      "No click-path function projects a ThreeHalvesBlend.Policy or proves its structural fields before scoring; arrangement edges are consumed directly.",
+      :audit "PC-N10, codex-1, 2026-12-05; recorded reading"}}
     {:repo "mathlib4",
      :module "DarkTower.WarMachine.CascadeTransition",
      :unit-sha256
-     "a1c2241abdaaece3c7de9602b9e65eac1cbc03881de6b51b16a409520667d192"}
+     "a1c2241abdaaece3c7de9602b9e65eac1cbc03881de6b51b16a409520667d192",
+     :read-against-click
+     {:verdict :matches,
+      :against
+      "futon2.aif.cascade-shape-g/arranged->candidate and futon2.aif.cascade-coapply-g/compare-at-horizon",
+      :lean-decl "InterpretedPattern; guard",
+      :note
+      "The candidate supplies consumes as present guard tokens, produces, empty forbids, and theta, which the transition evaluator uses with the same enabled/not-achieved stochastic pattern semantics. The match is to the interpreted-pattern carrier, not to fitted-square meaning.",
+      :audit "PC-N10, codex-1, 2026-12-05; recorded reading"}}
     {:repo "mathlib4",
      :module "DarkTower.WarMachine.Proof2.ContainmentOrder",
      :unit-sha256
-     "0073007d82854bdb1d4ba47a14f115cc3c55ab8e6d58422afb9a1ff9abb504c8"}
+     "0073007d82854bdb1d4ba47a14f115cc3c55ab8e6d58422afb9a1ff9abb504c8",
+     :read-against-click
+     {:verdict :matches,
+      :against
+      "futon2.aif.cascade-shape-g/arranged->candidate and futon2.aif.cascade-coapply-g/compare-at-horizon",
+      :lean-decl "containmentOrder; containmentOrder_token",
+      :note
+      "Every directed arrangement edge is compiled so the source produces a token consumed by the target, exactly the token-intersection containment relation. Overlap edges instead create a shared produced token and are omitted from descent.",
+      :audit "PC-N10, codex-1, 2026-12-05; recorded reading"}}
     {:repo "mathlib4",
      :module "DarkTower.WarMachine.CascadeCoApplyG",
      :unit-sha256
-     "827a06638de0e1c3d6606782c627f1e9b1de38bc35efa161e20c465f3bb05162"}
+     "827a06638de0e1c3d6606782c627f1e9b1de38bc35efa161e20c465f3bb05162",
+     :read-against-click
+     {:verdict :differs,
+      :against
+      "futon2.aif.cascade-shape-g/arranged->candidate and futon2.aif.cascade-coapply-g/compare-at-horizon",
+      :lean-decl
+      "Candidate; coKernel; scoreCascadeCo; compareAtHorizon",
+      :note
+      "Candidate shape, co-application kernel, common horizon and structural refusals correspond. The Lean score uses risk + ambiguity; the click now ranks want term + ambiguity and subtracts novelty, while reporting risk.",
+      :audit "PC-N10, codex-1, 2026-12-05; recorded reading"}}
     {:repo "mathlib4",
      :module "DarkTower.WarMachine.CascadeCoApplyGNovelty",
      :unit-sha256
-     "9e0214b6086dbe08bdb7cbe6e9c98bb8e7e003add0bbb377855a0d9a5cdbb5c7"}
+     "9e0214b6086dbe08bdb7cbe6e9c98bb8e7e003add0bbb377855a0d9a5cdbb5c7",
+     :read-against-click
+     {:verdict :differs,
+      :against
+      "futon2.aif.cascade-shape-g/arranged->candidate and futon2.aif.cascade-coapply-g/compare-at-horizon",
+      :lean-decl
+      "CandidateN; totalNovelty; scoreCascadeCoN; compareAtHorizonN",
+      :note
+      "Candidate counts and enabled-frontier novelty match, but scoreCascadeCoN starts from risk + ambiguity whereas the click starts from want term + ambiguity. WantFreeEnergy.scoreCascadeCoN' is the nearer score.",
+      :audit "PC-N10, codex-1, 2026-12-05; recorded reading"}}
     {:repo "mathlib4",
      :module "DarkTower.WarMachine.GOverCascades",
      :unit-sha256
-     "8bfc12d077756e950ccb9265b988c1d740c71fb14f5e89a348fbeb657fea096a"}
+     "8bfc12d077756e950ccb9265b988c1d740c71fb14f5e89a348fbeb657fea096a",
+     :read-against-click
+     {:verdict :differs,
+      :against
+      "futon2.aif.cascade-shape-g/arranged->candidate and futon2.aif.cascade-coapply-g/compare-at-horizon",
+      :lean-decl
+      "cascadeGrainG; CompositionBlind; compositionBlind_cannot_separate",
+      :note
+      "Both score a composition-sensitive cascade rather than independent patterns. Its canonical abbreviation is scoreCascadeCoN (risk law), while the click uses the want law; it also does not establish that the arranged units are fitted squares.",
+      :audit "PC-N10, codex-1, 2026-12-05; recorded reading"}}
     {:repo "mathlib4",
      :module "DarkTower.WarMachine.FittedSquarePattern",
      :unit-sha256
-     "a08b43d416884a13b4f4c5cdde7b658b90e0936491db5f4322226c7727c26254"}
+     "a08b43d416884a13b4f4c5cdde7b658b90e0936491db5f4322226c7727c26254",
+     :read-against-click
+     {:verdict :no-counterpart,
+      :against
+      "futon2.aif.cascade-shape-g/arranged->candidate and futon2.aif.cascade-coapply-g/compare-at-horizon",
+      :lean-decl "FittedSquare; applied; feeds; Joinable; WantNamed",
+      :note
+      "Nothing constructs work-specific ifHolds, howeverHolds, yields, spoiledBy and inEffect linked to the authored square. The scorer receives synthetic done/overlap tokens, not applied fitted-square corners or mission-want tokens.",
+      :audit "PC-N10, codex-1, 2026-12-05; recorded reading"}}
     {:repo "mathlib4",
      :module "DarkTower.WarMachine.FittedPolicyG",
      :unit-sha256
-     "2dbd36e28f3e3377d6a47995a3af5e861f0064c999bc6f387b247e2a48164d15"}],
+     "2dbd36e28f3e3377d6a47995a3af5e861f0064c999bc6f387b247e2a48164d15",
+     :read-against-click
+     {:verdict :no-counterpart,
+      :against
+      "futon2.aif.cascade-shape-g/arranged->candidate and futon2.aif.cascade-coapply-g/compare-at-horizon",
+      :lean-decl
+      "FittedPolicy; FittedPolicy.candidate; G; G_unfitted; G_fitted",
+      :note
+      "The click never creates FittedPolicy.fitted or refuses merely because fitting is absent. It scores an arrangement-derived CandidateN-like object; additionally FittedPolicyG.G uses scoreCascadeCoN's risk law rather than the live want-law score.",
+      :audit "PC-N10, codex-1, 2026-12-05; recorded reading"}}],
    :clojure
    [{:repo "futon2",
      :ns "futon2.aif.cascade-coapply-g",

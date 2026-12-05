@@ -26,8 +26,24 @@
    (case end
      :catalogue (paragraph/resolve-paragraph
                  (assoc pointer :repo-root (repo-roots (:repo pointer))))
-     :lean (module/resolve-module
-            (assoc pointer :repo-root (repo-roots (:repo pointer))))
+     ;; A module that exists unchanged says nothing about the click. Each Lean
+     ;; pointer carries the recorded result of reading it against the function
+     ;; a click calls: {:verdict :matches | :differs | :no-counterpart |
+     ;; :old-path, :against ..., :audit ...}. Only :matches counts; no record
+     ;; reads :reading-unrecorded.
+     :lean (let [resolved (module/resolve-module
+                           (assoc pointer :repo-root (repo-roots (:repo pointer))))
+                 reading (:read-against-click pointer)]
+             (cond
+               (not= :ok (:status resolved)) resolved
+               (= :matches (:verdict reading)) (assoc resolved :reading reading)
+               (= :differs (:verdict reading))
+               (assoc resolved :status :differs-from-click :reading reading)
+               (= :no-counterpart (:verdict reading))
+               (assoc resolved :status :no-click-counterpart :reading reading)
+               (= :old-path (:verdict reading))
+               (assoc resolved :status :about-old-path :reading reading)
+               :else (assoc resolved :status :reading-unrecorded)))
      ;; A function that exists unchanged but that no click calls does not carry
      ;; the node. :reached-from-click is the recorded result of a call-path
      ;; audit: {:verdict :reached | :conditional | :not-reached, :audit ...}.

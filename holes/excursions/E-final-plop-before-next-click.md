@@ -1804,3 +1804,10 @@ codex-1, read-only; reports `~/storage/cascade-live/wm-conformance/pre-click-pac
 - Against Joe's ruling that G is scored on fitted (applied) cascades: the Lean states it (`FittedPolicyG`), the click does not do it. The square a node carries is kept as provenance and not read by the scorer.
 - The row's ends are unchanged; its todo records this. The draft edge in `edge-drafts/` is not to be published.
 - The checklist still reads this row's Lean end "present". Next change proposed: each Lean pointer carries the result of a reading against the click-path function (as Clojure pointers carry click reach), and anything other than a match does not count as present.
+
+### Checklist: a Lean end counts only with a matching reading (22:15Z 12-05)
+
+- `futon2.align.checklist`: a Lean pointer now carries `:read-against-click {:verdict :matches | :differs | :no-counterpart | :old-path, :against, :lean-decl, :note, :audit}`. Only `:matches` counts as present; no record reads `:reading-unrecorded`. Test `lean-pointer-needs-a-matching-reading`. 23 tests, 103 assertions pass across the five `futon2.align` test namespaces; clj-kondo clean.
+- Readings written from PC-N8 (R5, ten modules) and PC-N10 (cascade-scoring, nine modules). All other Lean pointers have no reading.
+- State now: no row has a Lean end that reads present. Two Lean modules read as matching (`CascadeTransition`, `Proof2.ContainmentOrder`, on cascade-scoring). Rows 21, done 0. The edge builder now refuses the cascade-scoring row.
+- Like click reach, a reading is a recorded result; the module hash on the pointer is what notices the Lean changing, and the var hash on the Clojure pointer the function changing. A reading does not record the hash of the function it was read against; that is a gap.
