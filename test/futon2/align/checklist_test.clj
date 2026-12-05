@@ -16,8 +16,12 @@
 (deftest done-needs-every-required-end-present
   (let [rr (roots)
         row {:id :t/ok :lean [{:repo "mathlib4" :module "A"}] :hazel [{:room "room"}]
-             :arxana [{:edge "hx:1"}] :required [:lean :hazel :arxana]}]
+             :required [:lean :hazel]}]
     (is (true? (:done? (checklist/check-row rr row))))
+    ;; an edge id with nothing to check it against does not count
+    (is (= :unverifiable
+           (-> (checklist/check-row rr (assoc row :arxana [{:edge "hx:1"}] :required [:arxana]))
+               :states :arxana :bad first :status)))
     (is (false? (:done? (checklist/check-row rr (assoc row :hazel [])))))
     (is (= [{:end :hazel :state :absent}]
            (:failed (checklist/check-row rr (assoc row :hazel [])))))))
