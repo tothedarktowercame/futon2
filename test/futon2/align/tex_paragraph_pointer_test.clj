@@ -42,6 +42,17 @@
       (is (= 1 (:line result))))))
 
 (deftest missing-file
-  (is (= :missing (:status
-                   (pointer/resolve-paragraph {:repo-root (fixture "")
-                                               :file "none.tex" :title "Target"})))))
+  (is (= {:status :missing :reason :no-file}
+         (select-keys (pointer/resolve-paragraph {:repo-root (fixture "")
+                                                  :file "none.tex" :title "Target"})
+                      [:status :reason]))))
+
+(deftest commented-out-heading-is-not-a-heading
+  (let [live "\\paragraph{Target (R1).} Body.\n"
+        both (fixture (str "% \\paragraph{Target (R1).} old draft\n" live))
+        only (fixture "text % \\paragraph{Gone (R2).} removed\n")
+        escaped (fixture "50\\% done \\paragraph{Kept (R3).} Body.\n")]
+    (is (= {:status :ok :line 2} (select-keys (resolve* both "Target" nil) [:status :line])))
+    (is (= {:status :missing :reason :no-heading}
+           (select-keys (resolve* only "Gone" nil) [:status :reason])))
+    (is (= :ok (:status (resolve* escaped "Kept" nil))))))

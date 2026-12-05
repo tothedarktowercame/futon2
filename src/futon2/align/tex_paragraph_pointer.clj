@@ -16,11 +16,20 @@
           (and (= c \}) (not escaped?)) (recur (inc index) (dec depth))
           :else (recur (inc index) depth))))))
 
+(defn- commented-out?
+  "True when an unescaped % stands between the start of the line and `index`,
+  so TeX never reads what is at `index`."
+  [text index]
+  (let [line-start (inc (or (str/last-index-of text "\n" (dec index)) -1))
+        before (if (pos? index) (subs text line-start index) "")]
+    (boolean (re-find #"(?<!\\)%" before))))
+
 (defn- paragraph-headings [text]
   (loop [from 0 found []]
     (if-let [start (str/index-of text "\\paragraph{" from)]
-      (let [open (+ start (count "\\paragraph"))]
-        (if-let [close (matching-brace text open)]
+      (let [open (+ start (count "\\paragraph"))
+            close (when-not (commented-out? text start) (matching-brace text open))]
+        (if close
           (recur (inc close)
                  (conj found {:start start :heading (subs text (inc open) close)}))
           (recur (+ start (count "\\paragraph{")) found)))
@@ -35,7 +44,7 @@
 
 (defn- next-heading [text from]
   (let [positions (keep #(str/index-of text % from)
-                        ["\\paragraph{" "\\subsection{" "\\section{"])]
+                        ["\\paragraph{" "\\subsubsection{" "\\subsection{" "\\section{"])]
     (when (seq positions) (apply min positions))))
 
 (defn- normalized-unit [source]
@@ -56,12 +65,12 @@
   [{:keys [repo-root file title unit-sha256]}]
   (let [target (io/file repo-root file)]
     (if-not (.isFile target)
-      {:status :missing :file file :title title}
+      {:status :missing :reason :no-file :file file :title title}
       (let [text (slurp target)
             matches (filterv #(title-match? title (:heading %))
                              (paragraph-headings text))]
         (cond
-          (empty? matches) {:status :missing :file file :title title}
+          (empty? matches) {:status :missing :reason :no-heading :file file :title title}
           (> (count matches) 1) {:status :ambiguous :file file :title title
                                  :count (count matches)
                                  :lines (mapv #(inc (count (re-seq #"\n" (subs text 0 (:start %))))) matches)}
