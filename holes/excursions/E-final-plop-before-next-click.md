@@ -1283,3 +1283,16 @@ Two read-only packets, to Codex seats because both Zai seats failed at the provi
 | PC-U2 | From squares real runs authored: do any two share corner elements, and could a gluing record be written in full | codex-37 | `invoke-1796491924704-46103-6443d18f` | `park-b51e4e7d-7f21-4d28-89cc-8b4a0b4a9e48` |
 
 Failed Zai jobs: `invoke-1796491887483-46100-8f877798` (zai-1), `invoke-1796491888476-46101-1fb3ec72` (zai-3); their parks will wake once on the failure.
+
+### PC-U1 returned: the Lean chain from square to score (17:36Z 12-05)
+
+codex-36, read-only; report kept at `~/storage/cascade-live/wm-conformance/pre-click-packets/PC-U1.md`. I opened four of its references (`CascadeTransition.lean:21-43`, `CascadeCoApplyG.lean:58-63`, `ThreeHalvesCascadeBridge.lean:61-67`, `GOverCascades.lean:64-67`); all hold.
+
+1. **Square and policy.** Squares, gluings, pasting (`prop8`) and cycle obligations are stated and use the squares' content (elements, axioms, maps). No `sorry`, no axiom.
+2. **Projection.** `ThreeHalvesCascadeBridge.projectPolicy` carries only square indices, construction edges, acyclicity and a certified order into the structural cascade. `EFEResidual` names the transition and the preferences as still to be supplied.
+3. **Transition.** `CascadeTransition.InterpretedPattern` (`consumes`, `produces`, `forbids`, `theta`) is what the kernels and the score consume. It is always supplied as an argument (`Candidate.patterns`). No Lean function goes from a square, or from a policy of squares, to an `InterpretedPattern` or a kernel.
+4. **Score.** One canonical score, `GOverCascades.cascadeGrainG` = `scoreCascadeCoN` (co-application; risk + ambiguity − expected novelty). The list score and `scoreCascadeCo` are related to it by theorems; `selectionG` and `chainG` are adapters. `SelectionGOverChains` says full one-pick `chainG = selectionG` is not proved.
+
+So on the Lean side the chain is broken at one place: a square's content never reaches the transition. The squares side and the scoring side are each stated; nothing says what a square needs present, forbids or makes present.
+
+A point for Joe before I state it: `CascadeTransition.guard`'s comment reads `consumes` as "the IF / present tokens" and `forbids` as "the HOWEVER / not X part". Joe's ruling of 2026-10-16 makes HOWEVER the second input space I₂ of the blend, not a set of forbidden things. Those are two readings of HOWEVER and the Lean currently carries both, in different modules.
