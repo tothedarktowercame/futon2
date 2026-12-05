@@ -118,7 +118,7 @@
   "Print each line as it becomes available, with the step number."
   [lines]
   (doseq [{:keys [step line]} lines]
-    (println (format "%2d  %s" step line)))
+    (println (str (if (number? step) (format "%2d" step) "--") "  " line)))
   (flush))
 
 (let [{:keys [focus-manifest out giraffe-root makeup-path run-record-dir]
@@ -203,10 +203,12 @@
                       (catch clojure.lang.ExceptionInfo e
                         (ex-data e)))
           all-lines (walkthrough/lines {:inputs inputs :selection selection})]
-      (print-lines! (drop 5 all-lines))
+      ;; Write first, print second: the lines cost a ~20 minute select, so
+      ;; a printing fault must not lose them.
       (spit out (str (pr-str {:schema :wm/selection-walkthrough-v1
                               :as-of decision-as-of
                               :inputs inputs
                               :lines all-lines})
                      "\n"))
+      (print-lines! (drop 5 all-lines))
       (println "lines written to" out))))
