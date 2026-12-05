@@ -1777,3 +1777,11 @@ codex-5, branch `codex-5/pc-n7` `d59f42916`; cherry-picked to main as `659bced78
 - `scripts/wm_r_checklist_edge.clj --row R --out DIR` writes the manifest as the JSON the store takes, or prints the refusal. It refuses when the checklist file has uncommitted changes. It never writes to the store.
 - On the real checklist: R5 refuses (Clojure end not on the click path); R20 refuses (no Hazel room); cascade-scoring builds (9 Lean modules, 2 functions). Draft kept at `~/storage/cascade-live/wm-conformance/edge-drafts/cascade-scoring-arxana-manifest.json`.
 - Not published. Store records cannot be removed, and PC-N6 says `arranged->candidate` builds tokens from occurrence done/overlap, not from IF/HOWEVER/BECAUSE/THEN, while `FittedSquarePattern` is on the same row's Lean end. An edge would make the row read done without anyone having read that Lean against that function.
+
+### PC-N8 returned: none of R5's ten Lean modules states what a click ranks (22:09Z 12-05)
+
+codex-1, read-only; reports `~/storage/cascade-live/wm-conformance/pre-click-packets/PC-N8.{md,edn}`.
+- A click ranks want term + ambiguity − novelty, summed over the horizon, in `futon2.aif.cascade-observation-scoring/rank-cascade-actions` under `compare-at-horizon`; risk is computed and reported, not ranked. Checked by me: the expression `(- (+ raw-want ambiguity) information-gain)` is in that namespace.
+- Of the ten Lean modules: five differ (`Proof2.WantFreeEnergyAtCandidate`, `Proof2.AmbiguityAtCandidate`, `Proof2.RolloutAtHorizonCandidate`, `RankedCostBySelection`, `Proof2.CostAtCandidate`), one has no counterpart (`MachineQ`), four are about the mission/token path the click does not use (`Proof2.CostAtMission`, `Proof2.CostAtMissionTokenSchedule`, `HorizonEFEAtTokenSchedule`, `Proof2.CostAtTokenSchedule`).
+- The report says an exact Lean end would need a want-term variant of `scoreCascadeCoN`. That is wrong: `DarkTower.WarMachine.WantFreeEnergy.scoreCascadeCoN'` is that variant (read by me in the source). `WantFreeEnergy` is on no checklist row.
+- R5's ends are unchanged; its todo records this. PC-N9 to codex-1 reads `scoreCascadeCoN'` against the Clojure in nine parts.
