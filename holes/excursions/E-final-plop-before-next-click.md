@@ -1213,3 +1213,47 @@ print second; a line without a number prints `--`) and relaunched at
 01:41Z (`bg.py` label `selection-walkthrough-2`, park
 `park-c02d6642-6bf7-464f-afa1-92cfbe71d981`). So selection on main, on the
 current field, refuses; the kind is not known until the rerun ends.
+
+### Walk-through on the real field: main refuses, main plus PC-C2b chooses (01:48Z, 2026-12-05)
+
+Correction to the entry above: the first run did not take 20 minutes. Its
+log was last written at 01:19:20Z; it failed within about a minute and I
+read it at 01:40Z. A full walk-through takes about two minutes now (the
+19 minutes of the last click was trajectory hashing, removed by
+`f01e82f7d`).
+
+Two runs at 01:45Z on Giraffe run `20261205T000209.539Z-859f4ef2`, focus
+from the 12-04 18:26Z manifest, each in its own JVM, no record written:
+
+1. **futon2 main** (`54249deb9`): `selection refused: :r1-joint-too-large
+   {:count 11, :bound 10}`. The scorer builds one joint belief over every
+   linked pick on the menu and refuses above 10
+   (`selection_canonical_g.clj:152,194`). After the 12-04 link loads, 11
+   picks on the menu are linked. A click on main today would refuse at
+   selection.
+2. **main plus PC-C2b** (scratch worktree `~/worktrees/futon2/c2b-walk`,
+   branch `c27/c2b-walk`): completes. 378 open items; 42 set aside
+   `:relation-unrecognised`; 256 linked to a benefit, 58 set aside
+   `:no-benefit-path`; 5 menu cascades + 9 chain variants; 17 entries in 17
+   prediction classes; stopping G 2.9957; chose
+   `M-joe-told-me-about-futon for B06` by `operator-focus--chain-2`,
+   G -0.0848 (the same pick for B14: 0.0653). PC-C2b avoids the refusal
+   because each scorer call reads picks against one benefit, so fewer picks
+   are linked in any one call.
+
+Logs and EDN: `~/storage/cascade-live/wm-conformance/walkthrough/walkthrough-2026-12-05T0145Z-{main,c2b}.{log,edn}`.
+
+Faults the output shows (none fixed yet):
+- `serves-a-way` for B12 and for R-K7 have the same G (2.4957) but sit in
+  two prediction classes. Had that been the minimum, selection would have
+  refused `:tie-at-minimum`. PC-C2b's "equal figures share a class" holds
+  only when the two figures are equal; here the figures differ and G does
+  not depend on them. Needs a rule: entries of one cascade that differ only
+  in the named benefit and have equal G are not a tie.
+- The second benefit's row for the same pick has an empty trace
+  ("picked ... for B14: . Header ...").
+- Step 9 prints an empty library sha; step 5 prints "class not retained";
+  step 12 counts 14 cascades while 17 entries were scored; step 2 has no
+  age for the focus manifest; step 1 has no kernel status.
+- G below zero (-0.0848) for the chosen chain: not checked against the Lean
+  score yet.
