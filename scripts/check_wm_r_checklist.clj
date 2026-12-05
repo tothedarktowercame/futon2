@@ -115,3 +115,56 @@
 (when-let [path (arg-after "--org")]
   (spit path (org-text))
   (println "org:" path))
+
+;; --json PATH : every row as checked, for readers that are not Clojure (the
+;; Cascade Live page). Each pointer is named by what it points at, never by a
+;; file and line.
+(defn pointer-name [end pointer]
+  (case end
+    :catalogue (:title pointer)
+    :lean (:module pointer)
+    :clojure (str (:ns pointer) "/" (:var pointer))
+    :hazel (:room pointer)
+    :arxana (if (map? pointer) (:edge pointer) (str pointer))))
+
+(defn pointer-json [end result]
+  (let [pointer (:pointer result)
+        reading (when (map? pointer) (:read-against-click pointer))
+        reach (when (map? pointer) (:reached-from-click pointer))]
+    (cond-> {:name (pointer-name end pointer)
+             :status (name (:status result))}
+      (:verdict reading) (assoc :reading (name (:verdict reading))
+                                :reading-against (:against reading)
+                                :reading-note (:note reading))
+      (:verdict reach) (assoc :reach (name (:verdict reach)))
+      (:replacement reach) (assoc :replacement (:replacement reach)
+                                  :replacement-does-not-cover (:replacement-does-not-cover reach))
+      (:condition reach) (assoc :condition (:condition reach)))))
+
+(when-let [path (arg-after "--json")]
+  (require '[cheshire.core :as json] '[clojure.java.shell :as sh])
+  (let [generate (resolve 'cheshire.core/generate-string)
+        sh (resolve 'clojure.java.shell/sh)
+        file "holes/labs/wm-contract/wm-r-checklist.edn"
+        commit (str/trim (:out (sh "git" "log" "-1" "--format=%H" "--" file)))
+        dirty (not (str/blank? (:out (sh "git" "status" "--porcelain" "--" file))))
+        out {:schema "wm/r-checklist-check-v1"
+             :checked-at (str (java.time.Instant/now))
+             :checklist-commit commit
+             :checklist-uncommitted dirty
+             :rows (vec (for [row checked]
+                          {:id (name (:id row))
+                           :title (some-> row :catalogue first :title)
+                           :required (mapv name (:required row))
+                           :done (boolean (:done? row))
+                           :todo (vec (:todo row))
+                           :ends (into {}
+                                       (for [end ends]
+                                         [(name end)
+                                          {:state (name (get-in row [:states end :state]))
+                                           :pointers (mapv #(pointer-json end %)
+                                                           (get-in row [:states end :results]))}]))}))}
+        tmp (str path ".tmp")]
+    (spit tmp (str (generate out {:pretty true}) "\n"))
+    (.renameTo (io/file tmp) (io/file path))
+    (println "json:" path)))
