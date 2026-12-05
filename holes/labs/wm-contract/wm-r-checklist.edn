@@ -807,4 +807,7 @@
    :todo
    ["Lean and Clojure ends exist; this says nothing about whether the Clojure conforms to the Lean"
     "the fit from ThreeHalvesBlend.Square to FittedSquare is prose only"
-    "add Arxana edges keyed to this row"]}]}
+    "add Arxana edges keyed to this row"
+    "PC-N10 (2026-12-05): the click does not score fitted squares. futon2.aif.cascade-shape-g/arranged->candidate makes one pattern per occurrence from the arrangement graph: it consumes a done-token per incoming edge, produces its own done-token and a shared token per overlap edge, forbids nothing. A node may carry :blend-square as provenance; nothing turns it into a FittedSquarePattern.FittedSquare or passes mission-want tokens to the scorer."
+    "Lean on this row read against the two functions: CascadeTransition and Proof2.ContainmentOrder match; CascadeCoApplyG, CascadeCoApplyGNovelty and GOverCascades agree on candidate shape, co-application, common H and novelty but rank risk where the click ranks the want term (WantFreeEnergy.scoreCascadeCoN' is nearer; see row R5); ThreeHalvesBlend, ThreeHalvesCascadeBridge, FittedSquarePattern and FittedPolicyG have no counterpart on the click path."
+    "The Lean end reads present because the modules exist unchanged. That does not say the click does what they state. No Arxana edge for this row until that is settled."]}]}

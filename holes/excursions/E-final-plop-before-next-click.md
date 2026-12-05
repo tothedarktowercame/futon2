@@ -1794,3 +1794,13 @@ codex-1, read-only; reports `~/storage/cascade-live/wm-conformance/pre-click-pac
 - The want effect: `WantFreeEnergy.WantEffect` requires `0 < c o` and `c o ≤ 1` (read by me in the source). The click passes the class preference distribution as the effect; before H that is a point mass on `:ending/not-yet-evaluated` (seen in `cascade_shape_g.clj`), so other outcomes get 0. The click's schedule is not a value the Lean accepts.
 - This is a question of meaning, not only of bounds: a want effect is a chance per outcome that the want is met; a preference distribution is a distribution over outcomes. Which the click intends is not mine to decide.
 - R5's ends unchanged; todo extended. No edge published.
+
+### PC-N10 returned: the click does not score fitted squares (22:13Z 12-05)
+
+codex-1, read-only; reports `~/storage/cascade-live/wm-conformance/pre-click-packets/PC-N10.{md,edn}`.
+- The click's candidate is built by `futon2.aif.cascade-shape-g/arranged->candidate` from the arrangement graph alone: one pattern per occurrence, consuming a done-token per incoming edge, producing its own done-token and a shared token per overlap edge, forbidding nothing; theta from the trial ledger or 1/2.
+- Checked by me: no file under futon2 `src` mentions a fitted square under any spelling; the adapter's own docstring calls it "deliberately structural" and its tokens are `:pattern-done` and `:overlap`.
+- Of the row's nine Lean modules: two match (`CascadeTransition`, `Proof2.ContainmentOrder`); three agree except that they rank risk where the click ranks the want term (`CascadeCoApplyG`, `CascadeCoApplyGNovelty`, `GOverCascades`); four have no counterpart on the click path (`ThreeHalvesBlend`, `ThreeHalvesCascadeBridge`, `FittedSquarePattern`, `FittedPolicyG`).
+- Against Joe's ruling that G is scored on fitted (applied) cascades: the Lean states it (`FittedPolicyG`), the click does not do it. The square a node carries is kept as provenance and not read by the scorer.
+- The row's ends are unchanged; its todo records this. The draft edge in `edge-drafts/` is not to be published.
+- The checklist still reads this row's Lean end "present". Next change proposed: each Lean pointer carries the result of a reading against the click-path function (as Clojure pointers carry click reach), and anything other than a match does not count as present.
