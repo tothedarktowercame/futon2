@@ -1877,8 +1877,17 @@ codex-5, read-only, one equivalent run timed against a scratch root; report and 
 - Proposal in the report: key each item's adapter product by item id plus content hashes (no path, line or generation directory); assemble the input from those; keep the global pass (0.4 s); reuse the kept focus on document events and read focus only on a settled turn; have the writer insert only objects that are new.
 - Note on my own conduct: each commit to this file is a changed document and so a mint.
 
-### PC-C2b merged after claude-32's review; the want effect is settled (23:50Z 12-05)
+### PC-C2b merged after claude-32's review; the want effect is settled (23:45Z 12-05)
 
 - claude-32 read the `zai/pc-c2b` diff and approved the design with one defect: `first-pick-benefit-entries` took benefit order from the keys of a map, which stops following link order above eight benefits, and a repeated benefit was dropped silently. Fixed by me on the branch (`c608e2864`): order is read from `:by-benefit`; a repeated benefit refuses with `:by-benefit-duplicate`. Tests `benefit-order-follows-by-benefit-above-eight-benefits` (fails in four assertions with the old line, checked) and `repeated-benefit-in-by-benefit-refuses`. Cherry-picked to main as `35677af36`, `2c2deb39c`, `4e4bfdbda`, `f7273ce7a` with no click running; 57 tests, 269 assertions pass on main across the three selection test namespaces. Not loaded into the serving JVM.
 - Want effect (PC-N9): claude-32 says a separate, strictly positive effect per outcome was intended; `WantFreeEnergy`'s docstring says "Not a distribution". The Lean stays; the click changes, as claude-32's packet PC-W1 after PC-R1' (which claude-32 has dispatched to codex-1).
 - claude-32 waits on Joe for how fitting is done on a click.
+
+### PP-14 returned: no LaTeXML errors on any page; a correction of mine (23:47Z 12-05)
+
+codex-4, printer commit `296da60ec`; report `~/notes/codex-4/darktower/PP-14.md`.
+- Two DarkTower display rules: a pair projection groups its receiver (`{{p_q}_1}_1`, valid TeX), and list cons prints as one operator. `ThreeHalvesBlend`: LaTeXML errors 8 → 0, unparsed formulas 9 → 7. Seventeen pages rebuilt as one generation (built 2026-12-05T23:31:22Z).
+- Checked by me: `build.json` 17 pages; files dated 23:33–23:43Z; version line on all 17; no positional `mk`; `PMap.identifications` on the page reads `p_q.1.1 < p_q.2.1` and `p_q.1.2 = p_q.2.2`, as the source does. Read the two tests in the report: each renders a real declaration and requires no error and no unparsed node.
+- New from the per-page table: unparsed formulas are on eleven pages, 55 in all after this build (`R20Step` 26, `ThreeHalvesBlend` 7, `R20Run` 6, `GOverCascades` 4, and others).
+- Correction: I told Joe these formulas "show as raw markup". They do not. I looked at one in the page source: an unparsed formula is ordinary MathML and displays as mathematics; what it lacks is LaTeXML's semantic parse. So PP-15 (definitions on the LaTeXML side) does not change what a reader sees, and is held. The entry time of the previous section was written five minutes ahead of the clock and is corrected here.
+- PP-16 to codex-4: structure fields printing as numbered components (`s.habit` as `(s₂)₁`), discovery first.
