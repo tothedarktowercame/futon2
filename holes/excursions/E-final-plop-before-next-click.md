@@ -1581,3 +1581,15 @@ Keying rule proposed by the seat, which matches what I put to Joe: a pointer is 
 Conversion order: click-act lines; noun census; the 179 reference ranges (passage ids and quote hashes); C509; fit cites; Arxana cross-revision edges; then the prose.
 
 **PC-K1** to codex-5 (conversion 1, and the resolver the later ones reuse): `futon2.align.var-pointer/resolve-var` returning `:ok` / `:changed` / `:missing` / `:ambiguous` as data, with tests for a moved form, a changed form, a duplicated form and a renamed var; the 15 click-act rows keyed by namespace, function and unit hash; a checker that exits non-zero. Worktree `~/worktrees/futon2/pc-k1`, branch `codex/pc-k1`. Job and park in the reply to Joe of this time.
+
+### PC-K1 returned, reviewed, fixed and merged: a var resolver that refuses; click-act ledger re-keyed (20:32Z 12-05)
+
+codex-5, branch `codex/pc-k1` `27d1f58c0`; my review commit `1711c4a29`; on main as `13280a3f5` and `ccabdc0d2` (click `running?` false when cherry-picked).
+
+- `futon2.align.var-pointer/resolve-var`: given a namespace, a var name and optionally a hash of the defining form, returns as data `:ok` (with the line computed now and the form's hash), `:changed`, `:missing`, `:ambiguous`, or `:unreadable`.
+- **Review finding, fixed by me.** The seat found forms with a hand-written delimiter scanner. I gave it a file with character literals (`\"`, `\;`) and a discarded form: every var after the first literal read as `:missing`. The same fault is why the seat reported `dispatch!` missing from `full_loop_runner.clj`; it is defined there. Replaced the scanner with `clojure.tools.reader`'s source-logging reader (already on the classpath); a file that cannot be read gives `:unreadable`, never `:missing`. Tests added for these cases: 5 tests, 15 assertions pass on main.
+- `holes/labs/wm-contract/wm-click-acts.edn`: all 14 acts (the ledger has 14, not 15; the fifteenth `:line` was a call-site line) are keyed by namespace, function and form hash; no `:file` or `:line` remains. The two dispatch acts shared one function and were told apart by a call-site line; that line is retired with a tombstone saying no named key exists for it yet.
+- `scripts/check_click_act_pointers.clj` resolves every row and exits non-zero naming any that is not `:ok`; exit 0 on main today.
+- What the hash covers: the text of the one defining form, trailing whitespace ignored. So an edit elsewhere in the file does not disturb the pointer, and an edit to the form refuses until a person accepts the new hash.
+
+PC-K2 to codex-5: the noun census's 14 implementation refs with the same resolver (a symbol that is prose and names no var is flagged, not guessed). Job and park in the reply to Joe of this time.
