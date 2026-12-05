@@ -1374,3 +1374,23 @@ Joe: "Yes, this is the theory that we want to build on … BECAUSE is presumably
 - One token must be absent (`retroactive-attachment`). It comes from a pattern that bears against the plan, not from any HOWEVER.
 
 Limits: the mechanisms are Boolean and mine; no probabilities; "the regularity is in effect here" is assumed, not tested; four of the five inputs are things to do and one (`basin-crosses-bar`) is something that has to turn out so.
+
+### Example, second iteration: the glued squares scored by the existing scorer (18:20Z 12-05)
+
+Joe: "we handmake examples and then tune the automation to suit … we need to make it so that the mechanisms don't get in the way but help guide the process." He asked for the second example on E-interpret-at-the-click or this excursion, and made a fresh codex-1.
+
+**Stop 5a.2** (`holes/labs/E-interpret-at-the-click/stop_5a2_scored.clj`, output `stop-5a2-scored-M-typed-memories.edn`). The stop-5a squares, one unit per mechanism, plus the things done as units, given to `cascade-coapply-g/compare-at-horizon` unchanged (the scorer a click uses), in its own process. Chances are mine: a regularity judged strong on 12-03 stood 3 of 4, moderate 1 of 2; a thing to do 9 of 10; the basin crossing its bar 1 of 2. Horizon 5 steps (my choice). The want is the row's own token.
+
+| Plan | G | chance the row is closed by step 5 | want term | expected information gain |
+|---|---|---|---|---|
+| adjusted (attach only memories written after declaring) | 0.032 | 0.241 | 1.770 | 1.738 |
+| as the mission writes it (attach the eight after the fact) | 1.495 | 0.0007 | 2.989 | 1.494 |
+| handoff by prose | 2.079 | 0 | 2.996 | 0.917 |
+
+Seen:
+- The scorer needed no change. It takes tokens of the form `[target token]`, a guard with present and absent sets, and a chance per unit; the squares' needs, the one must-be-absent token and makes went in as they were.
+- The order of the three plans is the order the true/false version gave, now with a size.
+- The plan as written is not at exactly 0: a must-be-absent token is checked when a unit fires, so if the attaching is late the time-to-fill unit can fire first. In a model where tokens only accumulate, "must be absent" means "absent at that moment".
+- Between the two plans that cannot close the row, the difference in G is all expected information gain: the plan with more units firing is credited with more learning. Worth knowing before reading G differences as progress toward the want.
+
+**PC-X1** (second example, written by a seat): codex-1, job `invoke-1796494696927-46203-d04a27ab`, park `park-a05bcb76-66c8-4796-b3e8-35edf2a82aa6`, 90-minute deadline. Target: the ten "must be done first" wants of this excursion. The seat recruits by BECAUSE, writes fit squares and mechanisms, seals them, glues and runs, reports where the method got in its way, and only then reads the rest of this file to compare with what we did. Output under `/tmp/c27/ex/stop-5b/`.
