@@ -89,7 +89,9 @@
                  (when-let [note (:note source)] (str "; " note)) "."))}
    {:step 3 :name :observation
     :line (let [excluded (vec (:observation/excluded inputs))
-                top-reason (some-> (group-by :reason excluded) ffirst)]
+                top-reason (some->> (frequencies (map :reason excluded))
+                                    (sort-by (fn [[reason n]] [(- n) (str reason)]))
+                                    ffirst)]
             (str (value-or :observation "open item count" (:observation/enumerated-count inputs))
                  " open items enumerated; "
                  (value-or :observation "exclusion count" (count excluded))
@@ -122,9 +124,8 @@
         cascade-count (count (:cascades evidence))
         base-count (count (get-in evidence [:construction :cascades]))]
     [{:step 5 :name :known-term-field
-      :line (str (value-or :known-term-field "recognised relation count"
-                           (+ (count admitted) (count no-benefit)))
-                 " relations recognised; "
+      :line (str (+ (count admitted) (count no-benefit))
+                 " items with a recognised relation reached admission (linked plus :no-benefit-path); "
                  (count unrecognised)
                  " set aside :relation-unrecognised"
                  (when-let [first-excluded (first unrecognised)]
@@ -164,8 +165,8 @@
                  (value-or :chain-variants "base cascade count" base-count) " base cascades.")}
      {:step 11 :name :cascade-picks
       :line (if (seq class-rows)
-              (str (first (map :rendered class-rows))
-                   " (" (count class-rows) " class rows retained under :why)")
+              (str (count class-rows) " prediction classes, one row each:\n      "
+                   (str/join "\n      " (map :rendered class-rows)))
               "not retained (cascade-picks: no rendered class rows under :why)")}
      {:step 12 :name :scoring
       :line (str (if (seq scores)
