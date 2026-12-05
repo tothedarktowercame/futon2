@@ -15,21 +15,23 @@
  :regulative
  [{:id :R1 :A "reader" :D :must :I "list" :B "open wants with line and quote" :Cac "a target is chosen" :Cex "from the target's own text" :O "stop: no open wants" :status :running :produces :wants}
   {:id :R2 :A "reader" :D :must :I "write" :B "why open / why it should close, per want" :Cac :R1 :Cex "from the target's text" :O "want marked: no account of its openness" :status :by-hand :produces :openness-statements}
-  {:id :R3 :A "recruiter" :D :must :I "search and keep" :B "patterns whose BECAUSE bears on the want" :Cac :R2 :Cex "relation, why, refuting test, judgement; never pad" :O "want reported as thinly covered" :status :built :produces :recruitment}
+  {:id :R3 :A "recruiter" :D :must :I "search and keep" :B "patterns whose BECAUSE bears on the want" :Cac :R2 :Cex "relation, why, refuting test, judgement; never pad; search per want AND for what lies between wants; one-line reject when no target-specific refuting test can be written" :O "want reported as thinly covered" :status :built :produces :recruitment}
   {:id :R3a :A "recruiter" :D :may :I "draft" :B "a missing pattern, four parts" :Cac "R3 found nothing" :Cex "as a proposal" :O nil :status :by-hand :produces :proposal}
   {:id :R4 :A "author" :D :must :I "write" :B "a fit square" :Cac :R3 :Cex "quotes for every role; THEN with prediction and checks, one a want's closing condition; could-fail" :O "pattern marked not fitted, with the missing part" :status :by-hand :produces :fit-squares}
   {:id :R5 :A "author" :D :must :I "name" :B "needs, must-be-absent, makes" :Cac :R4 :Cex "same name only for the same thing; sharing declared" :O "R7 refuses" :status :by-hand :produces :applied-patterns}
   {:id :R6 :A "author" :D :must :I "seal" :B "fit squares and tokens" :Cac :R5 :Cex "before gluing or scoring" :O "results not accepted as a prediction" :status :by-hand :produces :seal}
   {:id :R15 :A "reviewer, not the author" :D :must :I "open" :B "a sample of the quotes" :Cac :R6 :Cex "against the pinned target" :O "squares not used for a click" :status :by-hand :produces :review}
   {:id :R7 :A "gluer" :D :must :I "join" :B "applied patterns and wants into a cascade" :Cac :R6 :Cex "refuse undeclared sharing, two makers, cycles" :O "refusal returns to R5; no order guessed" :status :built :produces :cascade}
+  {:id :R7a :A "planner" :D :must :I "check" :B "every token no square makes that the plan counts as done by the work" :Cac :R7 :Cex "exists / can be done as stated / rests on something not known to exist; name what was looked at" :O "token marked not known to be doable; dependent wants reported" :status :by-hand :produces :doability :added "2026-12-05 after stop 5b"}
   {:id :R8 :A "planner" :D :must :I "state" :B "the target's plan and any the squares suggest" :Cac :R7 :Cex "plans differ only in things to be done" :O "only the target's plan is scored" :status :by-hand :produces :plans}
   {:id :R9 :A "scorer" :D :must :I "compute" :B "G per plan against the wants' tokens" :Cac :R8 :Cex "chances from records; bare prior named; none invented" :O "unscorable plan refused, not ranked" :status :running-by-hand-inputs :produces :scores}
   {:id :R10 :A "selector" :D :must :I "choose" :B "the plan with least G" :Cac :R9 :Cex "only if below stopping" :O "stop, and say so" :status :running :produces :choice}
   {:id :R11 :A "worker" :D :must :I "carry out" :B "the things to be done" :Cac :R10 :Cex "in an order the cascade allows" :O "unit recorded as not done" :status :running-unplanned :produces :work-reports}
   {:id :R12 :A "observer, not the worker" :D :must :I "check" :B "every check of every fit square in the plan" :Cac :R11 :Cex "by the check's stated kind" :O "recorded as not observed" :status :partly-running :produces :check-results}
   {:id :R13 :A "observer" :D :must :I "record" :B "per square: regularity stood or refuted here" :Cac :R12 :Cex "stood: needs held then makes came about; refuted: needs held, makes did not" :O "record unchanged" :status :absent :produces :regularity-counts :feeds :R9}
+  {:id :R13a :A "learner" :D :must :I "propose" :B "per recorded deficiency, a change to the pattern, the cascade, or the strategy" :Cac "R13 done, or any statement ended in its or-else" :Cex "names the record showing the deficiency; library and method change only by the bar already set" :O "deficiency stays on record with no proposal" :status :absent :later true :produces :proposals :reads [:R3 :R3a :R4 :R7 :R7a :R12 :R13]}
   {:id :R14 :A "operator" :D :may :I "stop, read, amend, halt" :B "any statement's product" :Cac "always" :Cex "amendments recorded as the operator's" :O nil :status :breakpoints-for-click-phases-only}]
- :path [:R1 :R2 :R3 :R4 :R5 :R6 :R15 :R7 :R8 :R9 :R10 :R11 :R12 :R13]
+ :path [:R1 :R2 :R3 :R4 :R5 :R6 :R15 :R7 :R7a :R8 :R9 :R10 :R11 :R12 :R13 :R13a]
  :examples {:R3 "stop-3a-abductive-recruitment-M-typed-memories.json"
             :R4 "stop-4a-fit-square-M-typed-memories.json"
             :R7 "stop-5a-glued-squares-M-typed-memories.edn"

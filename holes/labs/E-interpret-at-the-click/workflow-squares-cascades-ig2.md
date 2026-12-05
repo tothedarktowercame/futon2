@@ -59,8 +59,14 @@ BECAUSE, if in effect here, would make the want's openness or its closing what
 one would expect, or would bear against the stated way of closing it. Cac: R2
 done. Cex: record for each kept pattern its relation, a one-sentence why, a
 test that would show the regularity is not in effect here, and a judgement;
-never pad a want that has only weak regularities. O: the want is reported as
-thinly covered.
+never pad a want that has only weak regularities. Search twice: for each want,
+and for what one want's closing needs from another want or from a thing to be
+done (what lies between wants). A retrieved pattern for which no refuting test
+specific to this target can be written is rejected in one line and gets no
+square. O: the want is reported as thinly covered.
+(Revised 2026-12-05 after stop 5b: recruiting per want only gave one pattern
+per want and a nearly flat cascade; full squares for weak matches "made a
+generic analogy look more causal than I believe it is".)
 Status: built (`want_recruitment_*`, search by BECAUSE), off the click path.
 Stop: per want, the kept patterns with relation and test.
 
@@ -101,6 +107,18 @@ token, and cycles; say which. O: the refusal goes back to the author (R5); no
 order is guessed.
 Status: built (`open_theory/glue`), off the click path. Stop: the order
 between squares; or the refusal.
+
+**R7a. Ask of each thing to be done whether it can be done as stated.**
+A: the planner. D: must. I: check. B: every token that no square makes and
+that the plan counts as "done by the work". Cac: R7 joined. Cex: for each, say
+whether the thing exists already, can be done as stated, or rests on something
+not yet known to exist; give the file or record looked at. O: the token is
+marked "not known to be doable" and every want that depends on it is reported
+as depending on it.
+Status: by hand; added 2026-12-05 after stop 5b, whose squares took "blend
+content defined" as a thing one simply does when finding that it did not exist
+is what changed the order of the day's work. Stop: the list of things to be
+done, each marked.
 
 **R8. Lay out the plans.**
 A: the planner. D: must. I: state. B: the plan as the target writes it, and
@@ -148,6 +166,24 @@ held and its makes did not. O: the square's record is unchanged.
 Status: absent (12-04 inventory: nothing records that a pattern was applied
 during the work). Stop: the updated counts, which are R9's chances next time.
 
+**R13a. Learn from what fell short.** (Later in the flow; Joe, 2026-12-05:
+"learn from any deficiencies in the patterns or cascades, and improve them or
+improve the strategy. But these learning aspects can come later in the WM
+flow.")
+A: the learner. D: must. I: propose. B: for each deficiency recorded on the
+way, a change to one of three things: the pattern (its parts; a missing
+pattern drafted in R3a), the cascade (a join that was refused or missing), or
+the strategy (how R2 to R8 were carried out). Cac: R13 done, or a statement
+above ended in its "or else". Cex: each proposal names the record that shows
+the deficiency; nothing enters the library or changes the method without the
+bar already set for that (recurrence, or surviving its stated test). O: the
+deficiency stays on record with no proposal.
+Deficiencies the steps already write down: R3 thin coverage and one-line
+rejects; R3a drafts; R4 "not fitted"; R7 refusals; R7a "not known to be
+doable"; R12 checks not held; R13 regularities refuted; and a seat's account
+of where the method got in its way.
+Status: absent. Stop: the proposals, each with its record.
+
 **R14. Step, amend, halt.**
 A: the operator. D: may. I: stop at any statement above, read what it
 produced, amend it, or halt. Cac: always. Cex: an amendment is recorded as the
@@ -166,9 +202,11 @@ Status: by hand.
 target chosen
   R1 wants -> R2 why open -> R3 recruit by BECAUSE (R3a draft if none)
   -> R4 fit square -> R5 needs / makes -> R6 seal -> R15 second reader
-  -> R7 join (refuse: back to R5) -> R8 plans -> R9 score -> R10 choose (or stop)
+  -> R7 join (refuse: back to R5) -> R7a can each thing be done? -> R8 plans
+  -> R9 score -> R10 choose (or stop)
   -> R11 do -> R12 check THENs -> R13 record what each regularity did
                                    └─ feeds R9's chances at the next click
+  -> R13a learn from what fell short (later): pattern, cascade, or strategy
 R14: the operator may stop at any arrow.
 ```
 
