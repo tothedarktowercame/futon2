@@ -1465,3 +1465,14 @@ codex-4, report `~/notes/codex-4/darktower/PP-1.md`. I opened three findings on 
 Next for codex-4, queued: PP-2 (OCR Goguen 1999), then **PP-3**: find where each class of loss happens (corpus, DarkTower page package, or Rob's core), write four failing regression tests, check the nine earlier pages. Job and park ids in the reply to Joe of this time.
 
 From Joe (codex-4's asks): the module list; where and under what name to publish; the wording of a version line; whether a reference in the module comment is enough for each declaration.
+
+### G(π) for the fitted policy: draft module `FittedPolicyG` (18:56Z 12-05)
+
+Joe: "Keep in mind that the real score is G(π) so we are not scoring cascades 'in the abstract' but in their applied (doubled/fitted) version."
+
+`DarkTower/WarMachine/FittedPolicyG.lean`, mathlib4 (see commit after `73e9d4155c`), builds, no `sorry`, imported by nothing.
+- `FittedPolicy`: the squares fitted to this work if the fitting has been done (`Option`), the belief about the present state, how states are observed, each unit's record.
+- `G π H c`: `scoreCascadeCoN` of the fitted squares read as applied patterns. Nothing new is computed.
+- `G_unfitted`: a cascade not fitted to the work has no G (refusal `missingInterpretation`). `G_cyclic`: a fitted family whose joins have a cycle has no G. `G_fitted`: otherwise G is the canonical score.
+- Module comment says how the worked example entered the things to be done (units needing nothing, with the chance they get done) and that this is the example's way, not a requirement.
+With `FittedSquarePattern`, the Lean chain from a square to the score is now stated for the fitted case: square (`ThreeHalvesBlend`) is still joined to these only in prose (a `FittedSquare` carries tokens, not a `Square`'s theories and maps). That last link is the fit square itself (role → particular) and is not written.
