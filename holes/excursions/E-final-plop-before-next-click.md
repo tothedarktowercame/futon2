@@ -1539,3 +1539,22 @@ Joe: "So, 'file and line' is just NO GOOD EVER for the reason you said. That all
 Applies to this file's own practice and mine of today: I added `refs/<file>.txt:LINE` pointers to Lean comments, kept line counts fixed in `ThreeHalvesBlend` because the printer reads comments by line, and cite `file:line` throughout. The library already has the rule in two patterns (`contracts/rebase-by-name`: "The name is the identity of the form; the line number is only where it currently sits"; `cascades/repointable-declarations`: a repoint is a receipted operation that leaves a tombstone).
 
 PC-H2 queued to codex-5 behind PC-H1: inventory of every pointer a program reads that binds by path and line (registry, Arxana, Hazel adapters, page generators, PaperPrinter page package, Lean comments, test pins, fit-square cites), what happens to each when its target moves, and one keying rule (name plus content hash, resolved at HEAD, refusing on missing or ambiguous) with a conversion order. No building.
+
+### PC-H1 returned: what the R nodes point at today (20:18Z 12-05)
+
+codex-5, read-only; report kept at `~/storage/cascade-live/wm-conformance/pre-click-packets/PC-H1.md`. I opened one cell per layer: `MachineTemperature.machineTemperature` exists (R14); no `defn compute-variational-free-energy` in futon2 `src` (R8, as the registry itself says); `hazel/demo/r19_preference_observe.py` exists; the store's census gives 6 `arxana/alignment` hyperedges.
+
+**Correction to my rough count.** Parsed with an EDN reader, the registry has 56 equation rows, 42 of them on R1–R20, naming 43 Lean modules; my "about a hundred pointers" counted revision notes inside `:lean-at`. All 42 named declarations exist at mathlib4 HEAD (two bare names are ambiguous by search).
+
+| Layer | State |
+|---|---|
+| Registry rows | R1–R8, R13, R14, R16, R17, R19 have rows (R5 has ten). R9–R12, R15, R18, R20 have none. |
+| Lean | Every row's declaration exists. None of the 21 modules I proposed as the specification is named by any row; `CascadeTransition` appears once as an "exogenous" carrier. Three of the 21 say R1 in their own header, two say R20; the other sixteen name no R node. The two sets are not joined by a direct import either. |
+| Clojure | The registry's `:code` fields are prose with file and line ranges, not namespace and var. The named files exist; namespace-level reach from the click entry holds for most; var-level use is not established. R8's scalar free energy has no producer. |
+| Hazel | Rooms that name an R node: R2 (three), R7, R8, R19. Sixteen R nodes have none. All transcripts are dated 2026-11-30. |
+| Arxana | Six alignment hyperedges over sixteen source entities, all about canonical G, the common horizon and frontier novelty. Each end is keyed by repository, path, revision, whole-file sha256 and a finder (a symbol, or a text or json id). No line keys. No end is a registry row or a Hazel room. Of the four live files, the symbols still resolve but three files no longer match their stored hash. Nothing compares them to HEAD automatically. |
+| Freshness | Pieces exist separately: loaded-source identity for a hand-kept set of namespaces (refuses runner drift before an attempt); a report of displaced vars (report only); test and build warrants; Arxana's stored hashes. Nothing answers "for Rn, the Clojure the JVM loaded is HEAD's and the Lean it claims is HEAD's". |
+
+Also found: the Cascade Live page generator reads the registry with regular expressions, not an EDN reader.
+
+The seat's proposal for one checklist row per R node (not built): a stable row id (`wm-r/R5`); the registry rows it owns or a typed absence; Lean ends as module, declaration, source hash, revision, with a build warrant; Clojure ends as namespace, var, source hash, revision, static reach and loaded-source identity; the run-time certificate and its negative control. The Hazel room refuses on four named conditions (row absent; Lean missing or stale; Clojure absent, unreachable or loaded copy differs; certificate or control missing). "Not applicable" is a typed state. Arxana keys each alignment hyperedge to the row id, with replaceable ends; a repoint is accepted only when the room re-observes every end.
