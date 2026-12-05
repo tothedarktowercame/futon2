@@ -41,3 +41,28 @@
         (is (= :stale (get-in checked [:states end :state])) (:id row))
         (is (false? (:done? checked)))))
     (is (= :malformed (-> (checklist/check-row rr bare-edge) :states :arxana :bad first :status)))))
+
+(deftest clojure-pointer-needs-a-click-reach-record
+  (let [r (root)
+        _ (.mkdirs (java.io.File. r "src/t"))
+        _ (spit (java.io.File. r "src/t/core.clj") "(ns t.core)\n\n(defn f [x] x)\n")
+        rr {"futon2" r}
+        pointer {:repo "futon2" :ns "t.core" :var "f"}
+        row (fn [reach] {:id :t/clj :required [:clojure]
+                         :clojure [(cond-> pointer reach (assoc :reached-from-click reach))]})
+        status #(-> (checklist/check-row rr (row %)) :states :clojure :results first :status)]
+    (is (= :ok (status {:verdict :reached})))
+    (is (= :ok (status {:verdict :conditional :condition "c"})))
+    (is (true? (:done? (checklist/check-row rr (row {:verdict :reached})))))
+    ;; the function exists unchanged, and still does not count
+    (is (= :not-on-click-path (status {:verdict :not-reached})))
+    (is (false? (:done? (checklist/check-row rr (row {:verdict :not-reached})))))
+    (is (= :reach-unrecorded (status nil)))
+    (is (= :reach-unrecorded (status {:verdict :maybe})))
+    (is (false? (:done? (checklist/check-row rr (row nil)))))
+    ;; a missing function reads missing whatever the reach record says
+    (is (= :missing (-> (checklist/check-row
+                         rr {:id :t/gone :required [:clojure]
+                             :clojure [{:repo "futon2" :ns "t.core" :var "g"
+                                        :reached-from-click {:verdict :reached}}]})
+                        :states :clojure :results first :status)))))

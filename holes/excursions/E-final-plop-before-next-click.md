@@ -1751,3 +1751,15 @@ codex-5, read-only; report `~/storage/cascade-live/wm-conformance/pre-click-pack
 - Old edges are named in the new edge's `:supersedes` property. Typed supersession records (the report's second proposal) need a schema registration and are left out for now.
 - Emacs: there is no by-id edge browser. `(arxana-store-fetch-hyperedge ID)` exists but returned nil in the running Emacs (tried by emacsclient; store sync not enabled there). The Org view of the checklist will carry the edge id, its state and its ends.
 - PC-N7 to codex-5 builds the manifest function and the digest check, with no network. Publishing is a separate step after review.
+
+### PC-N6 returned: a click reaches the Clojure end of two rows only (22:04Z 12-05)
+
+codex-1, read-only; reports `~/storage/cascade-live/wm-conformance/pre-click-packets/PC-N6.{md,edn}`. Root: `futon2.aif.full-loop-runner/run-opportunity!`.
+- Reached: both functions on the cascade-scoring row (`cascade-coapply-g/compare-at-horizon`, `cascade-shape-g/arranged->candidate`). Reached only when a tripwire is enabled: R20's `tripwire/evaluate-wire`, which covers tripwires and not the R20 certificate.
+- Not reached, with a function on the click path that does part of the job: R1 (`futon3c.cascade.live-r1/item-r1`), R4 and R5 (`compare-at-horizon`), R6 (`family-selection/full-eligible-target-field`), R7 (`cascade-selection/iterate-precision`), R13 (`family-canonical-g/rescore`). The report says for each what the replacement does not cover.
+- Not reached, nothing on the click path does the job: R3, R10, R11, R15, R17.
+- Checked by me (grep): `compare-at-horizon` is called from `family_canonical_g.clj`, whose `rescore` is called from `family_selection.clj`, which `cascade_decision.clj` requires and calls, which the runner and runtime call. `compute-controller-diagnostics` (R5) is mentioned only in `efe.clj`, its own file and the single-tick report script; the runner and runtime do not require `efe`. I did not trace the other twelve.
+- Change: each `:clojure` pointer in the checklist now carries `:reached-from-click` (verdict, root, chain or replacement, audit). `futon2.align.checklist` reads a pointer whose function exists unchanged but is not reached as `:not-on-click-path`, and one with no record as `:reach-unrecorded`; neither counts as present. Test `clojure-pointer-needs-a-click-reach-record`.
+- State now: Clojure end present on R20 and cascade-scoring, not-on-click-path on eleven rows, absent on six, unresolved on R14. Rows 21, done 0.
+- Limit: the reach record is an audit result written down, not computed, so it can go out of date when call paths change.
+- Consequence for PC-N7: R5's Clojure end no longer reads present, so no row-keyed Arxana edge can be built for R5 until its Clojure end names a function a click reaches and the Lean is read against that function.

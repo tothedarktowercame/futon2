@@ -24,8 +24,20 @@
                 (assoc pointer :repo-root (repo-roots (:repo pointer))))
     :lean (module/resolve-module
            (assoc pointer :repo-root (repo-roots (:repo pointer))))
-    :clojure (var-pointer/resolve-var
-              (assoc pointer :repo-root (repo-roots (:repo pointer))))
+    ;; A function that exists unchanged but that no click calls does not carry
+    ;; the node. :reached-from-click is the recorded result of a call-path
+    ;; audit: {:verdict :reached | :conditional | :not-reached, :audit ...}.
+    ;; No record reads :reach-unrecorded, never as reached.
+    :clojure (let [resolved (var-pointer/resolve-var
+                             (assoc pointer :repo-root (repo-roots (:repo pointer))))
+                   reach (:reached-from-click pointer)
+                   verdict (:verdict reach)]
+               (cond
+                 (not= :ok (:status resolved)) resolved
+                 (#{:reached :conditional} verdict) (assoc resolved :reach reach)
+                 (= :not-reached verdict)
+                 (assoc resolved :status :not-on-click-path :reach reach)
+                 :else (assoc resolved :status :reach-unrecorded)))
     :hazel (module/resolve-room
             (assoc pointer :repo-root (repo-roots "hazel")))
     ;; The store is not read here. An edge is as fresh as the row records it.

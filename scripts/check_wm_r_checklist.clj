@@ -60,9 +60,18 @@
             (format "[[file:%s][%s]]" (absolute (:repo pointer) file) (:module pointer)))
     :clojure (let [resolved (resolve-pointer end pointer)]
                (if (:file resolved)
-                 (format "[[file:%s::%s][%s/%s]]"
-                         (absolute (:repo pointer) (:file resolved))
-                         (:var pointer) (:ns pointer) (:var pointer))
+                 (str (format "[[file:%s::%s][%s/%s]]"
+                              (absolute (:repo pointer) (:file resolved))
+                              (:var pointer) (:ns pointer) (:var pointer))
+                      (let [reach (:reached-from-click pointer)]
+                        (case (:verdict reach)
+                          :reached ""
+                          :conditional (str " (a click reaches it only when: " (:condition reach) ")")
+                          :not-reached (str " (no click calls it"
+                                            (if-let [r (:replacement reach)]
+                                              (str "; on the click path, in part: " r ")")
+                                              "; nothing on the click path does this job)"))
+                          " (click reach not recorded)")))
                  (str (:ns pointer) "/" (:var pointer) " (does not resolve)")))
     :hazel (format "[[file:%s][%s]]"
                    (absolute "hazel" (str (:room pointer) ".hz")) (:room pointer))

@@ -31,7 +31,17 @@
      :ns "futon2.aif.belief",
      :var "initial-belief-state",
      :unit-sha256
-     "31e45c3a8b106f20df03aa1a5146f461483d55947b2c0f941e8e9b5935022c4e"}],
+     "31e45c3a8b106f20df03aa1a5146f461483d55947b2c0f941e8e9b5935022c4e",
+     :reached-from-click
+     {:verdict :not-reached,
+      :root "futon2.aif.full-loop-runner/run-opportunity!",
+      :audit
+      "PC-N6, codex-1, 2026-12-05; recorded result, not computed",
+      :replacement "futon3c.cascade.live-r1/item-r1",
+      :replacement-covers
+      "Reads a per-item R1 belief from Cascade Live for outer selection.",
+      :replacement-does-not-cover
+      "The checklist pointer's initial operational-hypothesis distribution or the Proof2 trajectory construction."}}],
    :hazel [],
    :arxana [],
    :required [:catalogue :lean :clojure :hazel :arxana],
@@ -98,7 +108,12 @@
      :ns "futon2.aif.belief",
      :var "categorical-filter-step",
      :unit-sha256
-     "a6c7b183389e5fda9ced60d546a42947280a763f24e4bc6fa99a3471fecc8f40"}],
+     "a6c7b183389e5fda9ced60d546a42947280a763f24e4bc6fa99a3471fecc8f40",
+     :reached-from-click
+     {:verdict :not-reached,
+      :root "futon2.aif.full-loop-runner/run-opportunity!",
+      :audit
+      "PC-N6, codex-1, 2026-12-05; recorded result, not computed"}}],
    :hazel [],
    :arxana [],
    :required [:catalogue :lean :clojure :hazel :arxana],
@@ -136,7 +151,17 @@
      :ns "futon2.aif.forward-model",
      :var "predict",
      :unit-sha256
-     "2262a989a7e8f24f394ffe38bb728e2429ea28bd949db99a88937d3b381da7bd"}],
+     "2262a989a7e8f24f394ffe38bb728e2429ea28bd949db99a88937d3b381da7bd",
+     :reached-from-click
+     {:verdict :not-reached,
+      :root "futon2.aif.full-loop-runner/run-opportunity!",
+      :audit
+      "PC-N6, codex-1, 2026-12-05; recorded result, not computed",
+      :replacement "futon2.aif.cascade-coapply-g/compare-at-horizon",
+      :replacement-covers
+      "Scores candidate cascades from one co-application transition/observation model at a common horizon.",
+      :replacement-does-not-cover
+      "The older single-action predict return shape and generic live-step kernel wrapper."}}],
    :hazel [],
    :arxana [],
    :required [:catalogue :lean :clojure :hazel :arxana],
@@ -194,7 +219,17 @@
      :ns "futon2.aif.free-energy",
      :var "compute-controller-diagnostics",
      :unit-sha256
-     "c71d4f860bae2b859ae968c3f3cb44182899f95ef3c05bd371b0a67a388cac94"}],
+     "c71d4f860bae2b859ae968c3f3cb44182899f95ef3c05bd371b0a67a388cac94",
+     :reached-from-click
+     {:verdict :not-reached,
+      :root "futon2.aif.full-loop-runner/run-opportunity!",
+      :audit
+      "PC-N6, codex-1, 2026-12-05; recorded result, not computed",
+      :replacement "futon2.aif.cascade-coapply-g/compare-at-horizon",
+      :replacement-covers
+      "The canonical cascade-grain G used to compare reading policies.",
+      :replacement-does-not-cover
+      "The legacy per-channel controller diagnostics and their old flat observation schema."}}],
    :hazel
    [{:room "wm-r5-checklist-room",
      :adapter "wm_r5_checklist_observe.clj",
@@ -255,7 +290,18 @@
      :ns "futon2.aif.action-proposer",
      :var "gap-actions",
      :unit-sha256
-     "20c190cd547b3c4c5d71b04156607cce3d1a9ba49ee5b56f7ee9caa49001d422"}],
+     "20c190cd547b3c4c5d71b04156607cce3d1a9ba49ee5b56f7ee9caa49001d422",
+     :reached-from-click
+     {:verdict :not-reached,
+      :root "futon2.aif.full-loop-runner/run-opportunity!",
+      :audit
+      "PC-N6, codex-1, 2026-12-05; recorded result, not computed",
+      :replacement
+      "futon2.aif.wm.family-selection/full-eligible-target-field",
+      :replacement-covers
+      "Forms the current finite field of eligible reading-policy cascade actions.",
+      :replacement-does-not-cover
+      "Gap-action synthesis from a state map, including the old proposal vocabulary."}}],
    :hazel [],
    :arxana [],
    :required [:catalogue :lean :clojure :hazel :arxana],
@@ -289,7 +335,17 @@
      :ns "futon2.aif.precision",
      :var "update-precision-state",
      :unit-sha256
-     "2040e714557d78558ce8753b5c720982a1a847560ffe418b0bf1ce1ac451873a"}],
+     "2040e714557d78558ce8753b5c720982a1a847560ffe418b0bf1ce1ac451873a",
+     :reached-from-click
+     {:verdict :not-reached,
+      :root "futon2.aif.full-loop-runner/run-opportunity!",
+      :audit
+      "PC-N6, codex-1, 2026-12-05; recorded result, not computed",
+      :replacement "futon2.aif.cascade-selection/iterate-precision",
+      :replacement-covers
+      "Computes and seals the R20 policy precision posterior for the exact prepared E/G/F menu.",
+      :replacement-does-not-cover
+      "A per-evidence-channel precision registry keyed to observation features."}}],
    :hazel
    [{:room "wm-precision-join-room",
      :unit-sha256
@@ -354,7 +410,12 @@
      :ns "wm-scheduled-run",
      :var "-main",
      :unit-sha256
-     "fbc19a6abc3e67c33d4da3efcb070d3fa2fec58a488a6230755c1e865939090e"}],
+     "fbc19a6abc3e67c33d4da3efcb070d3fa2fec58a488a6230755c1e865939090e",
+     :reached-from-click
+     {:verdict :not-reached,
+      :root "futon2.aif.full-loop-runner/run-opportunity!",
+      :audit
+      "PC-N6, codex-1, 2026-12-05; recorded result, not computed"}}],
    :hazel [],
    :arxana [],
    :required [:catalogue :lean :clojure :hazel :arxana],
@@ -379,7 +440,12 @@
      :ns "futon2.aif.hierarchical-budget",
      :var "arbitrate",
      :unit-sha256
-     "2dbf037753d95c77abfeca1ca845697b7b1747610c169a4676408fd78f1d9276"}],
+     "2dbf037753d95c77abfeca1ca845697b7b1747610c169a4676408fd78f1d9276",
+     :reached-from-click
+     {:verdict :not-reached,
+      :root "futon2.aif.full-loop-runner/run-opportunity!",
+      :audit
+      "PC-N6, codex-1, 2026-12-05; recorded result, not computed"}}],
    :hazel [],
    :arxana [],
    :required [:catalogue :lean :clojure :hazel :arxana],
@@ -417,7 +483,17 @@
      :ns "futon2.aif.rollout",
      :var "expand-policies",
      :unit-sha256
-     "f36b7d0621ab706bcdfada92d780cbfdb25a191ca460cef0bd0e8cf8371c4341"}],
+     "f36b7d0621ab706bcdfada92d780cbfdb25a191ca460cef0bd0e8cf8371c4341",
+     :reached-from-click
+     {:verdict :not-reached,
+      :root "futon2.aif.full-loop-runner/run-opportunity!",
+      :audit
+      "PC-N6, codex-1, 2026-12-05; recorded result, not computed",
+      :replacement "futon2.aif.wm.family-canonical-g/rescore",
+      :replacement-covers
+      "Re-scores each reading policy at its declared/common comparison horizon through canonical G.",
+      :replacement-does-not-cover
+      "Tree expansion of future policies or the older rollout-node records."}}],
    :hazel [],
    :arxana
    [{:edge "hx:arxana/alignment:common-horizon:0e94058eeeaee9026ac1",
@@ -489,7 +565,12 @@
      :ns "futon2.aif.rollout",
      :var "rollout-discount",
      :unit-sha256
-     "a6226a27293556674f841454b42a6d908dec67f5f6c140764d65db430d4f9e7f"}],
+     "a6226a27293556674f841454b42a6d908dec67f5f6c140764d65db430d4f9e7f",
+     :reached-from-click
+     {:verdict :not-reached,
+      :root "futon2.aif.full-loop-runner/run-opportunity!",
+      :audit
+      "PC-N6, codex-1, 2026-12-05; recorded result, not computed"}}],
    :hazel [],
    :arxana [],
    :required [:catalogue :lean :clojure :hazel :arxana],
@@ -539,7 +620,12 @@
      :ns "futon2.aif.r17-offline",
      :var "run",
      :unit-sha256
-     "4d24ca49040e23adbcde9e12a9c21850eaec426afc292f24b6e66f1d683413ea"}],
+     "4d24ca49040e23adbcde9e12a9c21850eaec426afc292f24b6e66f1d683413ea",
+     :reached-from-click
+     {:verdict :not-reached,
+      :root "futon2.aif.full-loop-runner/run-opportunity!",
+      :audit
+      "PC-N6, codex-1, 2026-12-05; recorded result, not computed"}}],
    :hazel [],
    :arxana [],
    :required [:catalogue :lean :clojure :hazel :arxana],
@@ -620,7 +706,20 @@
      :ns "futon2.aif.tripwire",
      :var "evaluate-wire",
      :unit-sha256
-     "7509ce9511cfa0ebae0382686f514622e98572b8ec200bd9d87ca8e642c35e13"}],
+     "7509ce9511cfa0ebae0382686f514622e98572b8ec200bd9d87ca8e642c35e13",
+     :reached-from-click
+     {:verdict :conditional,
+      :root "futon2.aif.full-loop-runner/run-opportunity!",
+      :audit
+      "PC-N6, codex-1, 2026-12-05; recorded result, not computed",
+      :chain
+      ["futon2.aif.full-loop-runner/run-opportunity!"
+       "phase/checkpoint observation"
+       "futon2.aif.tripwire/observe!"
+       "private first-witness"
+       "futon2.aif.tripwire/evaluate-wire"],
+      :condition
+      "a tripwire is enabled for the phase or transition being observed"}}],
    :hazel [],
    :arxana [],
    :required [:catalogue :lean :clojure :hazel :arxana],
@@ -671,12 +770,34 @@
      :ns "futon2.aif.cascade-coapply-g",
      :var "compare-at-horizon",
      :unit-sha256
-     "197a009bbb2242de89cd774ccc263f70bb700a5730240caa435c2e7e5534ae45"}
+     "197a009bbb2242de89cd774ccc263f70bb700a5730240caa435c2e7e5534ae45",
+     :reached-from-click
+     {:verdict :reached,
+      :root "futon2.aif.full-loop-runner/run-opportunity!",
+      :audit
+      "PC-N6, codex-1, 2026-12-05; recorded result, not computed",
+      :chain
+      ["futon2.aif.full-loop-runner/run-opportunity!"
+       "futon2.aif.wm.cascade-decision/cascade-decision"
+       "futon2.aif.wm.family-selection/score-family-field"
+       "futon2.aif.wm.family-canonical-g/rescore"
+       "futon2.aif.cascade-coapply-g/compare-at-horizon"]}}
     {:repo "futon2",
      :ns "futon2.aif.cascade-shape-g",
      :var "arranged->candidate",
      :unit-sha256
-     "7292931b107197239d2e0cf97082b39a1346f94e0ff493b09a8d940aa94e1791"}],
+     "7292931b107197239d2e0cf97082b39a1346f94e0ff493b09a8d940aa94e1791",
+     :reached-from-click
+     {:verdict :reached,
+      :root "futon2.aif.full-loop-runner/run-opportunity!",
+      :audit
+      "PC-N6, codex-1, 2026-12-05; recorded result, not computed",
+      :chain
+      ["futon2.aif.full-loop-runner/run-opportunity!"
+       "futon2.aif.wm.cascade-decision/cascade-decision"
+       "futon2.aif.wm.family-selection/full-eligible-target-field"
+       "private reading-action"
+       "futon2.aif.cascade-shape-g/arranged->candidate"]}}],
    :hazel [],
    :arxana [],
    :required [:lean :clojure :arxana],
