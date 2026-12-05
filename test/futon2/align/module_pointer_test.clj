@@ -40,3 +40,19 @@
     (write-file repo "r8-mismatch-room.hz" "room R8\n")
     (is (= :ok (:status
                 (pointer/resolve-room {:repo-root repo :room "r8-mismatch-room"}))))))
+
+(deftest room-with-adapter-hashes-the-adapter
+  (let [repo (root)
+        ask (fn [h] (pointer/resolve-room {:repo-root repo :room "r" :adapter "r_observe.clj"
+                                           :unit-sha256 h}))]
+    (write-file repo "r_observe.clj" "(println 1)\n")
+    (is (= :missing (:status (ask nil))) "adapter alone is not a room")
+    (write-file repo "r.hz" "true\n")
+    (let [hash (:unit-sha256 (ask nil))]
+      (is (= :ok (:status (ask hash))))
+      (write-file repo "r.hz" "false\n")
+      (is (= :ok (:status (ask hash))) "regenerated room text does not disturb the pointer")
+      (write-file repo "r_observe.clj" "(println 2)\n")
+      (is (= :changed (:status (ask hash)))))
+    (is (= :missing (:status (pointer/resolve-room {:repo-root repo :room "r" :adapter "gone.clj"}))))))
+

@@ -1716,3 +1716,12 @@ Done by me on main: those 16 modules are now the Lean ends of the five rows in `
 codex-5 wrote nothing and reported that the checker was a script with no way to check one row and return data (it also read the Arxana fault I had already fixed on main, from its older worktree). Added on main (`15d9a6cd9`): `futon2.align.checklist` (`check-row`, `read-checklist`, `find-row`) and `scripts/check_wm_r_checklist.clj --row ID --edn`. Bad cases I tested: a row with an empty, missing or unknown required end is not done; a changed hash, a missing module, a recorded-stale edge and a bare edge id each read stale. Three checklist tests, plus the module tests, pass. `--row wm-r/R5 --edn` ends with hazel absent, arxana stale, done false.
 
 PC-N3b to codex-5: build the R5 room on that interface.
+
+### PC-N3b returned: Hazel room for row R5; one fault fixed in review (21:56Z 12-05)
+
+codex-5; files in `/home/joe/hazel/demo/` (untracked there, as the other rooms are): `wm_r5_checklist_observe.clj`, `wm-r5-checklist-room.hz`, look transcript, README, `wm-r5-checklist-state/observations.edn`. The adapter calls `futon2.align.checklist/check-row`; four negative controls (changed hash, missing var, empty end, recorded-stale edge) and a wholly synthetic positive row.
+
+- Fault found by reading the adapter: the room text was printed from literals (`let lean_ok = true in` and so on). The check ran and its result went to the side file, but the room Hazel evaluated would have said the same thing whatever the check found. Fixed: every value in the room is read from the run; the room computes `certificate` as the conjunction of the five ends and the controls; the adapter exits 2 if the room's verdict and the checker's differ. Ran it and Hazel myself: value `(true, true, true, false, false, true, false)` before the room was added to the row, no open holes.
+- Added on main: a room pointer may name its adapter, and then the hashed unit is the adapter and the `.hz` need only exist (hashing a generated `.hz` would make the row flip each time the room ran); test added. R5's Hazel end now names the room.
+- State now: R5 reads catalogue, Lean, Clojure, Hazel present, Arxana stale; the room refuses the certificate on Arxana alone. Rows 21, done 0.
+- What the room does not do: check that the Clojure conforms to the Lean. It checks that the row's named ends exist unchanged.

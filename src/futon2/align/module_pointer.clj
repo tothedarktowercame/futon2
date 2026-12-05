@@ -31,8 +31,18 @@
                   {:module module :file relative} unit-sha256)))
 
 (defn resolve-room
-  "Resolve a Hazel room name to its exact `.hz` file under repo-root."
-  [{:keys [repo-root room unit-sha256]}]
-  (let [relative (str room ".hz")]
-    (resolve-file (io/file repo-root relative)
-                  {:room room :file relative} unit-sha256)))
+  "Resolve a Hazel room name to its `.hz` file under repo-root. With :adapter
+  (a file name beside it), the room's `.hz` must exist and the hashed unit is
+  the adapter: a generated `.hz` changes whenever what it observes changes, so
+  hashing it would make the room's own row flip each time it was run."
+  [{:keys [repo-root room adapter unit-sha256]}]
+  (let [relative (str room ".hz")
+        room-file (io/file repo-root relative)]
+    (cond
+      (nil? adapter)
+      (resolve-file room-file {:room room :file relative} unit-sha256)
+      (not (.isFile room-file))
+      {:room room :file relative :adapter adapter :status :missing}
+      :else
+      (resolve-file (io/file repo-root adapter)
+                    {:room room :file relative :adapter adapter} unit-sha256))))

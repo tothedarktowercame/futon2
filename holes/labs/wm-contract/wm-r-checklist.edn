@@ -194,7 +194,11 @@
      :var "compute-controller-diagnostics",
      :unit-sha256
      "c71d4f860bae2b859ae968c3f3cb44182899f95ef3c05bd371b0a67a388cac94"}],
-   :hazel [],
+   :hazel
+   [{:room "wm-r5-checklist-room",
+     :adapter "wm_r5_checklist_observe.clj",
+     :unit-sha256
+     "cad33cb8a5240117e88aead9e0776ae7c70f401a9f9dfbdeeecdc41d01cad6d8"}],
    :arxana
    [{:edge "hx:arxana/alignment:canonical-g:75f7e7a005c5ec5d12b4",
      :recorded-state :stale,
@@ -214,8 +218,8 @@
      "at least one end of this edge has a file hash that no longer matches or a file that is gone (PC-H3, 2026-12-05)"}],
    :required [:catalogue :lean :clojure :hazel :arxana],
    :todo
-   ["add Hazel room; add Arxana edges keyed to this row"
-    "replace stale Arxana edges"]}
+   ["replace stale Arxana edges with edges keyed to this row"
+    "the Hazel room checks that this row's ends resolve; it does not check that the Clojure conforms to the Lean"]}
   {:id :wm-r/R6,
    :catalogue
    [{:repo "p4ng",
