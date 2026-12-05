@@ -1172,3 +1172,44 @@ First lines:
 
 It runs the code on main in its own JVM, not the serving JVM's loaded
 code, and it scores with the combined benefit figure (PC-C2b is not merged).
+
+### PC-C2b returned and reviewed, held off main; walk-through first run lost (01:41Z, 2026-12-05)
+
+PC-C2b (zai-1), branch `zai/pc-c2b`, commit `ea5bc840e`, plus my review
+commit `c846cfefc` (worktree `~/worktrees/futon2/pc-c2b`). Changes
+`outer_select.clj` and tests only.
+
+- What it does: one scored entry per linked benefit of an entry's first
+  pick; later chain picks read against the same benefit; the chosen entry,
+  the classes and the why rows name the benefit ("picked M-x for B14");
+  a linked result without per-benefit figures refuses
+  (`:r1-refused`, `:by-benefit-absent`); the combined figure is not read.
+  The record keeps one row per menu cascade (so cascade id, digest,
+  enactment and replay are unchanged) and gains `:benefit-entries`.
+- Deviation from my packet: the scorer is called once per benefit (all
+  entries focused on that benefit together), not once per entry, because
+  the prediction digests that group equal predictions are computed per
+  call. The seat's docstring said entries of different benefits were then
+  on "different scales". I tested that directly: an entry's G is the same
+  whether it is scored alone or with one or two other entries (new test
+  `an-entrys-g-does-not-depend-on-which-other-entries-share-its-call`,
+  passes), so G values from different calls can be compared. Docstring
+  corrected.
+- Tests: new namespace, 10 tests, 38 assertions, 0 failures (run once after
+  my addition). The seat reports 82 tests / 399 assertions over the five
+  selection namespaces, the only failures being the five assertions of
+  `singleton-posterior-retains-abstention-without-author-dispatch`, which it
+  says fail the same on main; I have not checked that claim.
+- Not on main. It is click-path code; it waits for claude-32's read, and
+  claude-32's queue is still held.
+- Not answered by this packet: how many scorer calls and how long on the
+  real field. To be measured with the walk-through on the branch.
+
+Walk-through: the first full run (01:18Z) reached the end of `select`
+after about 20 minutes and then failed printing, because the result was a
+refusal and the refusal line has no step number. The lines were printed
+before being written, so they were lost. Fixed (`3ebe465c2`: write first,
+print second; a line without a number prints `--`) and relaunched at
+01:41Z (`bg.py` label `selection-walkthrough-2`, park
+`park-c02d6642-6bf7-464f-afa1-92cfbe71d981`). So selection on main, on the
+current field, refuses; the kind is not known until the rerun ends.
