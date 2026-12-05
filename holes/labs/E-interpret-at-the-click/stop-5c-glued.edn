@@ -1,0 +1,57 @@
+{:schema :wm/glued-squares-stop-5c-v0,
+ :sealed-squares-sha256
+ "2c9fd6a22f92fb86a26f1405eacbf1024f4b08ec2ce64016b08859fd9f19a07c",
+ :glued
+ {:glued? true,
+  :owners
+  {:bounded-control-flow-witness :retry-boundary,
+   :fixture-ran :run-real,
+   :inventory-observed :read-first,
+   :safe-to-delete :replacement-before-delete,
+   :same-grain :grain,
+   :w1-closed :read-first,
+   :w10-closed :run-real,
+   :w2-closed :grain,
+   :w3-closed :grain,
+   :w4-closed :replacement-before-delete,
+   :w5-closed :replacement-before-delete,
+   :w6-closed :falsifier,
+   :w7-closed :benefits-remain-factored,
+   :w8-closed :benefits-remain-factored,
+   :w9-closed :retry-boundary,
+   :wrong-implementation-ruled-out :falsifier},
+  :inputs
+  #{:admission-rulings-done
+    :breakpoint-fixture-done
+    :canonical-score-certificate-done
+    :factored-benefits-done
+    :fitted-bridge-done
+    :formal-reading-source-done
+    :old-path-removed
+    :passing-failure-observed
+    :reading-path-done
+    :replacement-validated
+    :retry-done
+    :runtime-witnesses-done}},
+ :order-edges
+ [{:from :read-first,
+   :to :replacement-before-delete,
+   :on :inventory-observed}
+  {:from :grain, :to :falsifier, :on :same-grain}
+  {:from :run-real, :to :falsifier, :on :fixture-ran}
+  {:from :run-real, :to :retry-boundary, :on :fixture-ran}],
+ :refusals-on-the-way
+ [{:attempt 1,
+   :reason :undeclared-sharing,
+   :details {:fixture-ran [:falsifier]},
+   :repair "declared fixture-ran at falsifier interface"}],
+ :refusals
+ {:undeclared
+  {:glued? false,
+   :reason :undeclared-sharing,
+   :details {:inventory-observed [:bad-reader]}},
+  :two-makers
+  {:glued? false,
+   :reason :double-mechanism,
+   :details {:fixture-ran [:run-real :rival]}},
+  :cycle {:glued? false, :reason :cycle, :details {:cycle [:a :b]}}}}

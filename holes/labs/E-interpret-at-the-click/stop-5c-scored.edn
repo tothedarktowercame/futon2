@@ -1,0 +1,23 @@
+{:schema :wm/scored-plans-stop-5c-v0,
+ :horizon 5,
+ :scope
+ "cut to wants 1-6 after full ten-want scoring was computationally intractable",
+ :chance-basis
+ {:all-untried [1 1],
+  :note
+  "No stood/refuted record exists for these target-specific units; bare Beta(1,1) prior used and named."},
+ :plans
+ [{:plan :squares-suggested,
+   :rank 1,
+   :G -4.7553918709311676,
+   :chance-all-wants-closed 0.1144972101319581,
+   :want-term 0.6264631400551604,
+   :ambiguity 0.0,
+   :expected-information-gain 5.381855010986328}
+  {:plan :target-own,
+   :rank 2,
+   :G -3.0235841135949437,
+   :chance-all-wants-closed 0.0,
+   :want-term 0.6473143239050565,
+   :ambiguity 0.0,
+   :expected-information-gain 3.6708984375}]}

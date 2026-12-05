@@ -1507,3 +1507,19 @@ PP-5 to codex-4: reference cards keep the locators the source gives (failing tes
 Joe: "codex-5 is your fresh seat … the ideal for me would be to read them through a paperprinter .html emission."
 - PC-X2 (squares method, revised workflow, same ten wants, independent of stop 5b) to codex-5: job `invoke-1796500840291-46366-9118fa0c`, park `park-d7535420-9153-4834-8496-359274301eb6`, 2-hour deadline. Output `/tmp/c27/ex/stop-5c/`.
 - PP-6 (print `FittedSquarePattern` and `FittedPolicyG` as statement pages; bring the 4.29 scratch up to date from committed files only; read both pages against source) to codex-4, queued behind PP-5: job `invoke-1796500841717-46367-360d63a7`, park `park-baf02e94-8c8c-4bbf-a78e-4dffeca7caa6`, 3-hour deadline.
+
+### PC-X2 returned: the rerun on the revised workflow (20:10Z 12-05)
+
+codex-5. Files in `holes/labs/E-interpret-at-the-click/`: `stop-5c-squares.json` (+ `.sha256`), `stop-5c-recruitment.json`, `stop_5c_glued.clj`, `stop-5c-glued.edn`, `stop_5c_scored.clj`, `stop-5c-scored.edn`, `stop-5c-REPORT.md`. Checked: sha matches; glue script rerun once, output byte-identical; its quote of lines 297–301 of this file is right.
+
+**Two faults in my packet, which limit what the comparison shows.**
+- I told both seats to stop reading at the heading "## Lower priority". No such heading exists; the section after "Must be done first" is "## Should follow, does not block". codex-5 noticed and says later text was exposed before sealing. PC-X1 had the same instruction, so stop 5b's blindness is in doubt as well, though codex-1 did not report it.
+- R7a let the seat read the repositories, which by then held today's new Lean modules and this file's later sections' consequences. Its doability findings for items 1 to 3 cite `FittedSquarePattern.lean` and `FittedPolicyG.lean`. So R7a here confirms today's state; it does not show what R7a would have found yesterday.
+
+**Depth.** Seven squares against ten in 5b; five of the seven serve more than one want (`read-what-exists-first` serves 1, 2, 4, 5); four order edges against three, two of them from one square that sits between wants (`run-it-on-a-real-case` feeds the falsifier and the retry boundary). The between-wants search is what produced these (the seat: "R3 helped most"). One refusal met on the way (undeclared sharing of `fixture-ran`), repaired and kept.
+
+**R7a.** Every thing to be done was marked: items 1, 2, 3 "exist in part, can be narrowed"; item 5 "doable only after reader inventory"; item 7 "original wording should be changed" (keep the factors); item 9 "not known doable exactly as stated". It missed the same concrete blockers 5b missed (the live reader of `cascade-shape-g`; nothing after the wants on the click path): "file looked at" is weaker than a caller inventory.
+
+**Scoring did not scale.** The ten-want plan was refused at horizon 12 (limit 10) and was too slow at 10 and at 5; the seat cut to wants 1 to 6 before the five minutes the packet allowed, and says so. On that cut both plans have negative G because expected information gain (5.38 and 3.67) exceeds the want term (0.63, 0.65), every unit being untried at the bare prior. The plan that cannot close the six wants (chance 0) still scores −3.02. The seat: "the ranking mostly rewards the observation units' information gain."
+
+**The seat's three changes.** State the reading boundary by line or exact heading and fail if absent; before scoring, cut each want's cascade to its ancestors and report the state-space size, scoring independent parts separately where the score allows; make R7a's answer one of: definition exists / caller reachable / a fixture witnesses it / unknown, each with the repository query recorded.
