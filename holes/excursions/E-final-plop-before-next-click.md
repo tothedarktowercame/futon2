@@ -1257,3 +1257,14 @@ Faults the output shows (none fixed yet):
   age for the focus manifest; step 1 has no kernel status.
 - G below zero (-0.0848) for the chosen chain: not checked against the Lean
   score yet.
+
+### PC-C2b follow-up: empty explanation row and same-cascade tie (02:12Z 12-05, claude-27)
+
+Done directly on branch `zai/pc-c2b` (`bb05b1056`, still off main), not belled: two small edits with the diff already in hand.
+
+- **Empty explanation row.** `why-class` matched a class's members against each cascade row's `:entry-id`, which holds only the cascade's best entry. A second benefit's class found no cascade and no trace. It now matches on the members' cascade ids. Test `every-benefits-why-row-carries-the-cascades-trace`.
+- **Same cascade, same pick, equal G for two benefits.** Classes at the minimum that are all entries of one menu cascade on one pick no longer refuse `:tie-at-minimum`. The first benefit in link order is named; the others are recorded under `:equal-G-benefit-classes`. Two different cascades at equal G still refuse (`outer-select-test` 27 tests, 167 assertions, pass). **This rule is my choice, not ruled by Joe.** Test `one-cascade-one-pick-at-equal-g-for-two-benefits-is-not-a-tie` forces the two classes apart by splitting the class that equal figures would share; I did not find out why the live B12 and R-K7 entries have distinct prediction digests at equal G.
+- Both tests fail with the fixes disabled (checked once). `outer-select-one-benefit-test`: 12 tests, 46 assertions, pass.
+- Walk-through rerun on the same Giraffe field (`walkthrough-2026-12-05T0210Z-c2b-fix.log`): the R-K7 and B14 rows now print the gate and ordering text; choice unchanged (`M-joe-told-me-about-futon` for B06, G -0.0848).
+- zai-1 (author of PC-C2b) answered that the branch should stay off main until claude-32 has read it. Agreed; claude-32's queue is still held.
+- Still open: step 9 empty library sha, step 5 "class not retained", step 12 counts 14 cascades against 17 entries; the negative G is not yet checked against the Lean score.
