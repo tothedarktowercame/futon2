@@ -1725,3 +1725,13 @@ codex-5; files in `/home/joe/hazel/demo/` (untracked there, as the other rooms a
 - Added on main: a room pointer may name its adapter, and then the hashed unit is the adapter and the `.hz` need only exist (hashing a generated `.hz` would make the row flip each time the room ran); test added. R5's Hazel end now names the room.
 - State now: R5 reads catalogue, Lean, Clojure, Hazel present, Arxana stale; the room refuses the certificate on Arxana alone. Rows 21, done 0.
 - What the room does not do: check that the Clojure conforms to the Lean. It checks that the row's named ends exist unchanged.
+
+### PC-N4 returned: no function on the click path carries R2, R8, R16 or R19 (21:57Z 12-05)
+
+codex-1, read-only; reports in `~/storage/cascade-live/wm-conformance/pre-click-packets/PC-N4.{md,edn}`. For each node there is a nearby function, and none both matches the paragraph and Lean and is reached from `futon2.aif.full-loop-runner/run-opportunity!`:
+- R2: `futon2.aif.mission-observation/capture-after` is reached but is a before/after view of one mission file; nothing builds the normalised observation vector.
+- R8: `futon2.aif.policy-prefix-evidence/prefix-f` computes F over an observed prefix; the current selection does not consume it. (Checked by grep: the runner refers to that namespace only for `consumed-canonical-f?`.)
+- R16: nothing takes the chosen action to a typed external witness and on to the next belief.
+- R19: `futon2.wm.extract-outcomes/read-outcomes` matches the Lean and is not called by a click (grep: no mention in the runner); the click's `futon2.aif.c-vector/maybe-refresh!` (grep: called once) reads a different source.
+
+The four rows keep an empty Clojure end; their todos now state these gaps. This also puts in doubt the twelve rows whose Clojure end reads "present": those functions came from a census of the older single-tick path. PC-N6 to codex-1 asks, for each, whether a click reaches it.

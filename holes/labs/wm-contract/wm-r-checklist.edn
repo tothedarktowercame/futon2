@@ -71,7 +71,8 @@
      "15951b15a9d44ea050e0b8f26e2cacbc78d42684b33e2163a247cc6b6c03aaa6"}],
    :arxana [],
    :required [:catalogue :lean :clojure :hazel :arxana],
-   :todo ["census has no Clojure entry; name the function"]}
+   :todo
+   ["no function on the click path builds the normalised observation vector or binds it to the Lean observation law; futon2.aif.mission-observation/capture-after is reached by a click but is a before/after view of one mission file (PC-N4)"]}
   {:id :wm-r/R3,
    :catalogue
    [{:repo "p4ng",
@@ -319,7 +320,8 @@
      "f34907084b210c753a5a0c93c1fef7443d9df4ca987e3df7a8b815085263e971"}],
    :arxana [],
    :required [:catalogue :lean :clojure :hazel :arxana],
-   :todo ["census has no Clojure entry; name the function"]}
+   :todo
+   ["futon2.aif.policy-prefix-evidence/prefix-f computes the quantity; the click's current selection does not consume it, so it is not named as this row's Clojure end (PC-N4)"]}
   {:id :wm-r/R9,
    :catalogue
    [{:repo "p4ng",
@@ -510,7 +512,8 @@
    :hazel [],
    :arxana [],
    :required [:catalogue :lean :clojure :hazel :arxana],
-   :todo ["census has no Clojure entry; name the function"]}
+   :todo
+   ["no function takes the chosen action to a typed external witness and on to the next belief; futon2.aif.full-loop-runner/run-opportunity! does reviewed outside work as a whole (PC-N4)"]}
   {:id :wm-r/R17,
    :catalogue
    [{:repo "p4ng",
@@ -567,7 +570,8 @@
      "27c0b1cedef79da048bba289ae6abab9717433a5260b7e36ccdea2fd29caf69c"}],
    :arxana [],
    :required [:catalogue :lean :clojure :hazel :arxana],
-   :todo ["census has no Clojure entry; name the function"]}
+   :todo
+   ["futon2.wm.extract-outcomes/read-outcomes matches the Lean reading and is not called by a click; the click's futon2.aif.c-vector/maybe-refresh! reads a different source; the target universe is not populated (PC-N4)"]}
   {:id :wm-r/R20,
    :catalogue
    [{:repo "p4ng",
