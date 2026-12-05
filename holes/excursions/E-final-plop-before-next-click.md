@@ -1105,3 +1105,39 @@ including zai-2 where claude-32's PC-R1′ is queued, and claude-32 itself
   outside a click on the newest verified Giraffe field. New files only; no
   selection record written; the focus is read from a manifest on disk, no
   reader seat contacted. I run the real walk-through after review.
+
+### PC-C2b-D returned; PC-C2b cut and dispatched (01:14Z, 2026-12-05)
+
+PC-C2b-D (zai-1, read-only; report
+`~/storage/cascade-live/wm-conformance/pre-click-packets/PC-C2b-D.md`):
+- Split point: the entries handed to `selection-g/score`,
+  `outer_select.clj:505-511`; the figure is read in
+  `selection_canonical_g.clj:165-222`.
+- Splitting every pick by every linked benefit turns the last click's 13
+  scored entries into 37 (a depth-3 chain becomes 9). The trajectory
+  hashing that took most of the 19 minutes is per entry, so about 2.85
+  times the time.
+- Ties: `outer_select.clj:644-646`, refusal `:tie-at-minimum` at 666-669.
+  Entries with different predictions and equal G refuse.
+- Readers that need the benefit named: the why rows, the `:selection`
+  result, the record's chosen class. Ids and digests keyed on the cascade
+  id would change if the benefit were put in the id.
+
+Design I chose for PC-C2b within Joe's ruling (mine, not ruled by Joe):
+1. One entry per benefit of the entry's first pick, the item the click
+   would work on. 17 entries on the last click's record instead of 37.
+2. Inside an entry focused on benefit b, every pick is read against b: a
+   later chain pick linked to b uses b's figure; one linked only to other
+   benefits is read as not serving b (the existing unlinked reading).
+   Admission is untouched.
+3. The token stays `[pick :benefit-below]` as in Lean `SelectionR1`, so two
+   benefits with equal figures fall into one prediction class and are not a
+   tie; the chosen class then lists both.
+4. The scorer refuses a linked result with no per-benefit figures; it never
+   reads the combined figure.
+5. The chosen entry and the why rows name the benefit; the cascade id and
+   digest handed downstream stay those of the menu cascade.
+
+Dispatched to zai-1: job `invoke-1796433253877-45838-3d67c2e0`, park
+`park-43f42d7b-3acf-4f33-95cf-462cf0107728`. This is click-path code, so
+the branch waits for claude-32's read before it goes to main.
