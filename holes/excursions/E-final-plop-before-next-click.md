@@ -1735,3 +1735,10 @@ codex-1, read-only; reports in `~/storage/cascade-live/wm-conformance/pre-click-
 - R19: `futon2.wm.extract-outcomes/read-outcomes` matches the Lean and is not called by a click (grep: no mention in the runner); the click's `futon2.aif.c-vector/maybe-refresh!` (grep: called once) reads a different source.
 
 The four rows keep an empty Clojure end; their todos now state these gaps. This also puts in doubt the twelve rows whose Clojure end reads "present": those functions came from a census of the older single-tick path. PC-N6 to codex-1 asks, for each, whether a click reaches it.
+
+### PP-10 returned: seventeen statement pages from one build (22:02Z 12-05)
+
+codex-4; report `~/notes/codex-4/darktower/PP-10.md`. mathlib4 `4e1162ec0`, printer `4027a7c68` (branch `codex-4/dt-pages`; five owner modules added to the corpus allow-list and emitted). 882 declarations, no proof errors.
+- Checked by me: all seventeen `.html` files in `~/storage/darktower/pages/statements/` are dated 21:47–21:57Z; `operatorname{mk}` count is 0 on every page; `R20Step.step_gainCounts` (positional before) reads against source with the outer selection's fields named `candidates` and `selected`.
+- Not clean: `ThreeHalvesBlend` has nine formulas LaTeXML could not parse (declarations named in the report). `R1ThreeAxes.habit_implies_capability` prints `s.habit`, `s.avail` as numbered projections. Implicit arguments show in `scoreCascadeCo` and `WantFreeEnergy.scoreCascadeCo'`. Italic Markdown and bullet lists in module comments print literally.
+- No version line on the pages yet.
