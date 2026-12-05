@@ -1857,7 +1857,7 @@ codex-4, test commit `143d8738d`; report `~/notes/codex-4/darktower/PP-13.md`.
 
 Joe: "If Rob's core is genuinely wrong we can change it, however the \prod is just a .sty issue not a real PythonEmit issue". So the PP-13 causes are re-sorted by whether the emitted TeX is wrong or LaTeXML lacks a definition for it. The double subscript is invalid TeX (printer wrong; a core fix is allowed, behind an off-by-default flag per Joe's 2026-11-28 word). The dependent Π printed as `\prod_{x}` is valid TeX, to be fixed with a style definition on the LaTeXML side. The inline-function and `∃!` cases are to be examined the same way. Packet PP-15 is written (`pre-click-packets/PP-15.md`) and goes to codex-4 when PP-14 returns, the two sharing one worktree.
 
-### Cascade Live: the War Machine tab now says what a click does (23:41Z 12-05)
+### Cascade Live: the War Machine tab now says what a click does (23:40Z 12-05)
 
 Joe: the main use of the phone links is "rebuilding the War Machine Hazel spec so that it matches reality", with links that show the alignment between Lean and Clojure.
 - futon2 `8a94e48b5`: `scripts/check_wm_r_checklist.clj --json PATH` writes every row as checked. Written to `~/storage/cascade-live/wm-r-checklist.json`. It is rewritten when I run the check, which I do after each checklist change; the card states when the check ran and on which checklist commit.
