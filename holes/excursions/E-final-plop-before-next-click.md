@@ -1675,3 +1675,12 @@ codex-4, report `~/notes/codex-4/darktower/PP-9.md`, commit `0e9da603c`. New pag
 - 35 declarations on `R20Run`/`R20Step` still print positional records; they wait on five other unemitted modules.
 
 PP-10 to codex-4: emit those five, rebuild all seventeen pages in one build.
+
+### Joe approves the per-node recommendation; checklist build started (21:45Z 12-05)
+
+Joe: implement the recommendation per node; the Hazel material on the Cascade Live page suggests the War Machine is complete, which it is not; the material should reflect our requirements and include the Arxana links; he would rather browse it in Emacs than have us rework the web page now.
+
+Decided: the checklist is data in futon2 (`holes/labs/wm-contract/wm-r-checklist.edn`, ids `wm-r/R1`..`wm-r/R20` and `wm-r/cascade-scoring`), every end a named pointer with a unit hash, a checker that reports present/stale/absent per end and done only when every required end is present, and an Org file written from it for Emacs (`~/storage/cascade-live/wm-r-checklist.org`; links find things by name search, not line). The web page is left as it is for now. Arxana edges keyed to the row ids come after the rows are on main.
+
+- PC-N1 to codex-5: the data, a Lean-module/room resolver, the checker, the Org view.
+- PC-N2 to codex-1 (read-only): classify the Lean files named for R nodes (statement, example, witness, correspondence), so registry rows for R10, R11, R15, R20 name statements only.
