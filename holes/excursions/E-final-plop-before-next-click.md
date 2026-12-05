@@ -1593,3 +1593,13 @@ codex-5, branch `codex/pc-k1` `27d1f58c0`; my review commit `1711c4a29`; on main
 - What the hash covers: the text of the one defining form, trailing whitespace ignored. So an edit elsewhere in the file does not disturb the pointer, and an edit to the form refuses until a person accepts the new hash.
 
 PC-K2 to codex-5: the noun census's 14 implementation refs with the same resolver (a symbol that is prose and names no var is flagged, not guessed). Job and park in the reply to Joe of this time.
+
+### PP-5 returned: reference cards keep the locators the source gives (20:33Z 12-05)
+
+codex-4 (job state `done` read from the Agency record), report `~/notes/codex-4/darktower/PP-5.md`; commits `f62d2ccf9`, `22470b522`, `6054c239d`, `53bd2ed4e`, `3f7d33f69` on `codex-4/dt-pages`; no file of Rob's core or under `config/`. Five fixtures from real comments failed first, then pass; 46 tests pass; fourteen pages rebuilt to `/tmp/codex-4-pages/statements/`.
+
+- Cards now print a text pointer, equation, section, page range or author-and-line shorthand as the comment gives it, quote the lines where a text file is held, and keep each locator with the right work when a comment names several. Goguen, Lorenz and Tull, and Eppe added to the source table.
+- "No line in the source text" went from 29 places on `R20Run`/`R20Step` to 5 (7 across all pages). I checked the listed ones against source (`WantFreeEnergy` lines 23–26 and 34–35; `R20Step` `runFrom`, `exampleMakeup`, `exampleObservation`): the comments name a work and give no locator, so the card is true. Those seven are Lean work for me (give a locator or say the form is ours).
+- Read one rebuilt `R20Run` card: it carries §3.3.3, the line shorthand and equation 2.7.
+
+This makes the page follow the 179 `refs/<file>.txt:N-M` pointers more faithfully, which is the binding Joe has ruled out. Next for the printer, after PP-6: passages keyed by a minted id with the quoted words and their hash (design in the reply to Joe of this time), then labelled structure values, the version line, and replacing the pages in `~/storage`.
