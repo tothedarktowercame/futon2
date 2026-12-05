@@ -1,0 +1,125 @@
+{
+  "schema": "wm/fit-squares-sealed-v0",
+  "stop": "5b",
+  "sealed": "2026-12-05",
+  "by": "codex-1",
+  "target": "/home/joe/code/futon2/holes/excursions/E-final-plop-before-next-click.md",
+  "note": "Ten judgemental fits, selected from the top 14 BECAUSE matches for each of twenty queries. Sealed before reading target line 67 onward.",
+  "recruitment": [
+    {"want":[1,6],"pattern":"agent/evidence-over-assertion","relation":"says-why-it-should-close","why":"The reading and runtime claims become checkable only when anchored to the mission, trace and test.","test":"A reviewer can reconstruct both claims without any mission quote, trace or test result.","judgement":"strong"},
+    {"want":[2],"pattern":"cascade-construction/choose-the-grain-where-state-lives","relation":"says-why-it-should-close","why":"A blend-to-run bridge must choose the unit that is both scored and enacted.","test":"The existing September bridge demonstrably carries the fitted square's facts into the executed unit.","judgement":"moderate"},
+    {"want":[6],"pattern":"contracts/every-entry-has-a-falsifier","relation":"says-why-it-should-close","why":"Runtime correspondence is worth only the wrong implementations its checks reject.","test":"The proposed checks pass when a different cascade or score is substituted.","judgement":"strong"},
+    {"want":[3],"pattern":"aif/hierarchical-and-temporal-depth","relation":"bears-against-the-plan","why":"It warns against one quantity doing duty at distinct levels, so one canonical definition still needs explicit adapters for chain and run grains.","test":"The October score and September score are definitionally the same quantity at the same grain.","judgement":"moderate"},
+    {"want":[4],"pattern":"war-machine/inhabitation-threshold","relation":"says-why-it-should-close","why":"Lab-only reading produces no value on an ordinary click until the click inhabits it.","test":"A normal click already traverses the lab reading without special invocation.","judgement":"moderate"},
+    {"want":[5],"pattern":"proof-coherence/one-owner-per-displayed-chain","relation":"says-why-it-should-close","why":"Two choice paths make the click appear to continue one chain while ownership changes underneath it.","test":"Both choice stages have distinct, explicitly nested responsibilities and compose by typed endpoints.","judgement":"moderate"},
+    {"want":[7],"pattern":"aif/currency-before-merge","relation":"bears-against-the-plan","why":"A product over benefits is warranted only after their quantities and independence/combination rule are stated, not merely because the formula exists.","test":"The several benefit beliefs have a proved joint model whose marginal and independence assumptions entail one minus the product.","judgement":"moderate"},
+    {"want":[8],"pattern":"pattern-coherence/scope-boundaries","relation":"says-why-it-should-close","why":"Admission needs explicit inclusion (open excursion) and exclusion (closed item) boundaries.","test":"A closed excursion can enter, or an open unlinked excursion cannot enter, under the stated rule.","judgement":"weak"},
+    {"want":[9],"pattern":"self-heal/retry-only-the-repaired-phase","relation":"bears-against-the-plan","why":"A generic retry of an unchanged refused read repeats the boundary; the retry needs evidence that the passing failure was transient or repaired.","test":"The retry succeeds at unchanged state often enough to show this boundary legitimately varies between reads.","judgement":"strong"},
+    {"want":[10],"pattern":"musn/pause-backtrace","relation":"says-why-it-should-close","why":"A breakpoint becomes debuggable only when its stop and recent actions are observable.","test":"The breakpoint can dispatch while still emitting the same pause record.","judgement":"moderate"}
+  ],
+  "thin_or_missing": [
+    {"want":8,"finding":"Only weak generic boundary regularities; nothing found directly explains admitting unlinked open excursions.","missing_pattern":{"IF":"work may be open before its service link is known","HOWEVER":"requiring the link first excludes the evidence needed to infer it","THEN":"admit on open status and attach service after reading","BECAUSE":"a derived relationship cannot consistently be a prerequisite of the process that derives it"}}
+  ],
+  "squares": [
+    {
+      "id":"evidence-anchors","serves":[1,6],"pattern":"agent/evidence-over-assertion",
+      "ground":{"roles":["claim","evidence anchor","reviewer"],"regularity":{"quote":"Evidence transforms agent output from \"trust me\" to \"check this.\" It enables verification, correction, and cumulative trust-building.","file":"/home/joe/code/futon3/library/agent/evidence-over-assertion.flexiarg","lines":[22,23]}},
+      "IF":{"pattern":{"quote":"The agent's outputs need to be verifiable by other agents, humans, or future selves.","file":"/home/joe/code/futon3/library/agent/evidence-over-assertion.flexiarg","lines":[13,14]},"here":{"quote":"including: the cascade executed is the one the reading step produced; the score used is the port of the one Lean score.","file":"target","lines":[51,52]}},
+      "HOWEVER":{"pattern":{"quote":"Assertions without anchors are indistinguishable from confabulation.","file":"/home/joe/code/futon3/library/agent/evidence-over-assertion.flexiarg","lines":[16,17]},"here":{"quote":"No module has it.","file":"target","lines":[34,35]}},
+      "fit":[{"role":"claim","particular":"the reading and runtime-alignment claims","quote":"State concern reading, want recruitment, used-toward and row closure.","file":"target","lines":[34,35]},{"role":"evidence anchor","particular":"mission row, produced cascade, executed cascade and score identity","quote":"one per kept step","file":"target","lines":[51,52]},{"role":"reviewer","particular":"the runtime checker","quote":"run time is checked","file":"target","lines":[26,28]}],
+      "THEN":{"here":"Anchor the reading to mission wants and every retained runtime boundary to a trace/test.","predicts":"Substituting another cascade or score is detected.","checks":["want 1 closes when concern reading, recruitment, used-toward and closure are stated","want 6 closes only when the executed and produced cascades and the Lean/port score agree"]},
+      "could_fail":["Anchors exist but do not distinguish a wrong cascade or score."],
+      "mechanisms":{"reading-grounded":"reading-step-stated and mission-anchors-present","runtime-alignment-witnessed":"runtime-checks-installed and mission-anchors-present"},"inputs":["reading-step-stated","mission-anchors-present","runtime-checks-installed"],"interface":["reading-grounded","runtime-alignment-witnessed"]
+    },
+    {
+      "id":"state-grain","serves":[2],"pattern":"cascade-construction/choose-the-grain-where-state-lives",
+      "ground":{"roles":["cascade","run grain","gate"],"regularity":{"quote":"The cascade has to be scored and enacted; the gate has to enforce the per-item rule anyway.","file":"/home/joe/code/futon3/library/cascade-construction/choose-the-grain-where-state-lives.flexiarg","lines":[28,29]}},
+      "IF":{"pattern":{"quote":"A cascade's fact universe is being declared.","file":"/home/joe/code/futon3/library/cascade-construction/choose-the-grain-where-state-lives.flexiarg","lines":[19,20]},"here":{"quote":"Join `ThreeHalvesBlend` and the five modules round it to `R20Step`, `R20Run`, `SelectionGOverCascades`.","file":"target","lines":[36,38]}},
+      "HOWEVER":{"pattern":{"quote":"Requirements are often stated per item", "file":"/home/joe/code/futon3/library/cascade-construction/choose-the-grain-where-state-lives.flexiarg","lines":[22,23]},"here":{"quote":"Today `ThreeHalvesCascadeBridge` joins the blend only to the September score.","file":"target","lines":[36,38]}},
+      "fit":[{"role":"cascade","particular":"the fitted blend's cascade","quote":"join the blend to the run","file":"target","lines":[36,36]},{"role":"run grain","particular":"R20Run","quote":"`R20Step`, `R20Run`","file":"target","lines":[37,38]},{"role":"gate","particular":"SelectionGOverCascades","quote":"`SelectionGOverCascades`","file":"target","lines":[37,38]}],
+      "THEN":{"here":"Choose the joined cascade/run as the shared observable unit and bridge its facts to scoring and enactment.","predicts":"The executed run names the fitted cascade it scores.","checks":["want 2 closes when a theorem connects blend content to R20Step, R20Run and SelectionGOverCascades"]},
+      "could_fail":["The chosen run grain cannot observe any blend fact."],
+      "mechanisms":{"blend-run-joined":"blend-content-defined and run-grain-chosen"},"inputs":["blend-content-defined","run-grain-chosen"],"interface":["blend-run-joined"]
+    },
+    {
+      "id":"runtime-falsifier","serves":[6],"pattern":"contracts/every-entry-has-a-falsifier",
+      "ground":{"roles":["correspondence","wrong implementation","fixture"],"regularity":{"quote":"The certificate's worth is the set of wrong implementations it rules out.","file":"/home/joe/code/futon3/library/contracts/every-entry-has-a-falsifier.flexiarg","lines":[25,26]}},
+      "IF":{"pattern":{"quote":"An entry claims a runtime function computes a Lean declaration.","file":"/home/joe/code/futon3/library/contracts/every-entry-has-a-falsifier.flexiarg","lines":[16,17]},"here":{"quote":"the score used is the port of the one Lean score.","file":"target","lines":[51,52]}},
+      "HOWEVER":{"pattern":{"quote":"Value-replay fixtures are easy to write and weak.","file":"/home/joe/code/futon3/library/contracts/every-entry-has-a-falsifier.flexiarg","lines":[19,20]},"here":{"quote":"Run-time checks, one per kept step", "file":"target","lines":[51,52]}},
+      "fit":[{"role":"correspondence","particular":"Clojure score equals Lean score","quote":"port of the one Lean score","file":"target","lines":[51,52]},{"role":"wrong implementation","particular":"a different score or cascade","quote":"cascade executed is the one the reading step produced","file":"target","lines":[51,52]},{"role":"fixture","particular":"a mismatch-sensitive runtime check","quote":"Run-time checks","file":"target","lines":[51,52]}],
+      "THEN":{"here":"Use mismatch fixtures, not self-replay, at retained boundaries.","predicts":"A substituted cascade or score refuses.","checks":["runtime check fails on deliberately substituted cascade","runtime check fails on deliberately substituted score"]},
+      "could_fail":["Fixtures replay constants produced by the same implementation."],
+      "mechanisms":{"alignment-falsifiable":"runtime-alignment-witnessed and mismatch-fixtures-pass"},"inputs":["mismatch-fixtures-pass"],"interface":["runtime-alignment-witnessed","alignment-falsifiable"]
+    },
+    {
+      "id":"one-score-levels","serves":[3],"pattern":"aif/hierarchical-and-temporal-depth",
+      "ground":{"roles":["fast level","slow level","quantity"],"regularity":{"quote":"Each level has its own quantities; the invariant to preserve is that no quantity does duty at two levels at once.","file":"/home/joe/code/futon3/library/aif/hierarchical-and-temporal-depth.flexiarg","lines":[38,41]}},
+      "IF":{"pattern":{"quote":"A fast tactical loop acts inside a slower strategic loop.","file":"/home/joe/code/futon3/library/aif/hierarchical-and-temporal-depth.flexiarg","lines":[21,22]},"here":{"quote":"Keep the October statement", "file":"target","lines":[39,41]}},
+      "HOWEVER":{"pattern":{"quote":"Merely giving both levels a scalar score does not create a hierarchy.","file":"/home/joe/code/futon3/library/aif/hierarchical-and-temporal-depth.flexiarg","lines":[24,28]},"here":{"quote":"The September statement (`CascadeEFE.scoreCascade`) stays only as the chain case", "file":"target","lines":[41,42]}},
+      "fit":[{"role":"fast level","particular":"chain case","quote":"chain case","file":"target","lines":[41,42]},{"role":"slow level","particular":"joined cascade/run certificate","quote":"defined on joined cascades","file":"target","lines":[39,41]},{"role":"quantity","particular":"canonical October score plus proved chain adapter","quote":"where the two are already proved equal","file":"target","lines":[41,42]}],
+      "THEN":{"here":"Name the October score canonical and expose September only through the proved chain-case equality.","predicts":"No certificate selects a second independent score.","checks":["want 3 closes when run certificate uses scoreCascadeCoN and chain use cites equality"]},
+      "could_fail":["The two scores are used at the same grain with divergent values."],
+      "mechanisms":{"one-cascade-score":"october-score-kept and september-chain-adapter-only"},"inputs":["october-score-kept","september-chain-adapter-only"],"interface":["one-cascade-score"]
+    },
+    {
+      "id":"inhabit-reading","serves":[4],"pattern":"war-machine/inhabitation-threshold",
+      "ground":{"roles":["built surface","ordinary work","entry friction"],"regularity":{"quote":"The war machine exists only when it is inhabited.","file":"/home/joe/code/futon3/library/war-machine/inhabitation-threshold.flexiarg","lines":[18,19]}},
+      "IF":{"pattern":{"quote":"A stack surface is largely built but still too awkward, brittle, or ritual-heavy to enter during ordinary work.","file":"/home/joe/code/futon3/library/war-machine/inhabitation-threshold.flexiarg","lines":[9,10]},"here":{"quote":"are lab-only now", "file":"target","lines":[43,45]}},
+      "HOWEVER":{"pattern":{"quote":"Prerequisite build-out is real", "file":"/home/joe/code/futon3/library/war-machine/inhabitation-threshold.flexiarg","lines":[12,13]},"here":{"quote":"the reading step on the click path after selection", "file":"target","lines":[43,45]}},
+      "fit":[{"role":"built surface","particular":"lab reading namespaces","quote":"`concern_reading`, `want_recruitment`, `want_recruitment_reading`","file":"target","lines":[43,45]},{"role":"ordinary work","particular":"a normal click after selection","quote":"on the click path after selection","file":"target","lines":[43,45]},{"role":"entry friction","particular":"absence from production path","quote":"lab-only now","file":"target","lines":[43,45]}],
+      "THEN":{"here":"Install the reading on the normal post-selection path and name its Lean modules.","predicts":"Every click traverses reading without a lab invocation.","checks":["want 4 closes when the click trace includes concern reading and want recruitment"]},
+      "could_fail":["The click-path version bypasses the lab semantics."],
+      "mechanisms":{"reading-on-click":"reading-grounded and click-path-reading-installed"},"inputs":["click-path-reading-installed"],"interface":["reading-grounded","reading-on-click"]
+    },
+    {
+      "id":"one-choice-owner","serves":[5],"pattern":"proof-coherence/one-owner-per-displayed-chain",
+      "ground":{"roles":["chain","owner","typed endpoint"],"regularity":{"quote":"A chain is read as a continuous transformation of one expression.","file":"/home/joe/code/futon3/library/proof-coherence/one-owner-per-displayed-chain.flexiarg","lines":[27,28]}},
+      "IF":{"pattern":{"quote":"A proposed chain row's typed start is not the previous visible row's typed end", "file":"/home/joe/code/futon3/library/proof-coherence/one-owner-per-displayed-chain.flexiarg","lines":[14,15]},"here":{"quote":"the second choice step", "file":"target","lines":[46,48]}},
+      "HOWEVER":{"pattern":{"quote":"Distinct typed nodes may realize as the same text", "file":"/home/joe/code/futon3/library/proof-coherence/one-owner-per-displayed-chain.flexiarg","lines":[17,18]},"here":{"quote":"the judge is what picks the cascade and its first pattern today.","file":"target","lines":[49,50]}},
+      "fit":[{"role":"chain","particular":"selected mission to executed cascade","quote":"what the click does after it has chosen a mission","file":"target","lines":[32,32]},{"role":"owner","particular":"the reading step","quote":"Items 4 and 5 go in together","file":"target","lines":[49,50]},{"role":"typed endpoint","particular":"reading-produced cascade","quote":"the cascade executed is the one the reading step produced","file":"target","lines":[51,52]}],
+      "THEN":{"here":"Delete the second chooser, old scorers and old loader as reading enters.","predicts":"There is one route and owner from mission to cascade.","checks":["want 5 closes when no deleted namespace remains reachable from click path"]},
+      "could_fail":["A sibling-repo reader silently restores the old owner."],
+      "mechanisms":{"one-authoritative-route":"reading-on-click and old-choice-path-deleted"},"inputs":["old-choice-path-deleted"],"interface":["reading-on-click","one-authoritative-route"]
+    },
+    {
+      "id":"benefit-currency","serves":[7],"pattern":"aif/currency-before-merge",
+      "ground":{"roles":["valuation lanes","exchange rule","ranking"],"regularity":{"quote":"A merged score with no exchange rate optimizes an accident of scale, not a judgment", "file":"/home/joe/code/futon3/library/aif/currency-before-merge.flexiarg","lines":[23,24]}},
+      "IF":{"pattern":{"quote":"You need candidates valued by different subsystems to compete in one arena.","file":"/home/joe/code/futon3/library/aif/currency-before-merge.flexiarg","lines":[14,15]},"here":{"quote":"several linked benefits", "file":"target","lines":[56,57]}},
+      "HOWEVER":{"pattern":{"quote":"The lanes are in incommensurate units", "file":"/home/joe/code/futon3/library/aif/currency-before-merge.flexiarg","lines":[17,18]},"here":{"quote":"the code takes one minus the product over an item's benefits", "file":"target","lines":[56,58]}},
+      "fit":[{"role":"valuation lanes","particular":"per-benefit below masses","quote":"over an item's benefits","file":"target","lines":[56,58]},{"role":"exchange rule","particular":"one minus product under a stated joint model","quote":"one minus the product","file":"target","lines":[56,58]},{"role":"ranking","particular":"admission below mass","quote":"each extra link raises \"below\"","file":"target","lines":[56,58]}],
+      "THEN":{"here":"State the several-benefit joint model and prove the product rule before using it.","predicts":"Added links raise below mass only under the stated assumptions.","checks":["want 7 closes when Lean theorem derives multi-benefit formula from named assumptions"]},
+      "could_fail":["Benefits are dependent, differently scaled, or the formula is not a probability union."],
+      "mechanisms":{"multi-benefit-rule-justified":"multi-benefit-statement-written and joint-model-assumptions-stated"},"inputs":["multi-benefit-statement-written","joint-model-assumptions-stated"],"interface":["multi-benefit-rule-justified"]
+    },
+    {
+      "id":"admission-boundary","serves":[8],"pattern":"pattern-coherence/scope-boundaries",
+      "ground":{"roles":["inclusion boundary","exclusion boundary","admission rule"],"regularity":{"quote":"Clear boundaries prevent category errors and let readers decide quickly whether to apply the pattern.","file":"/home/joe/code/futon3/library/pattern-coherence/scope-boundaries.flexiarg","lines":[23,24]}},
+      "IF":{"pattern":{"quote":"The pattern reads as universally true or lacks explicit limits.","file":"/home/joe/code/futon3/library/pattern-coherence/scope-boundaries.flexiarg","lines":[13,14]},"here":{"quote":"All open excursions are admitted without a benefit link in advance", "file":"target","lines":[59,61]}},
+      "HOWEVER":{"pattern":{"quote":"Overly narrow boundaries can make a useful pattern seem irrelevant.","file":"/home/joe/code/futon3/library/pattern-coherence/scope-boundaries.flexiarg","lines":[16,17]},"here":{"quote":"no closed item in the admitted field", "file":"target","lines":[61,62]}},
+      "fit":[{"role":"inclusion boundary","particular":"every open excursion","quote":"All open excursions","file":"target","lines":[59,60]},{"role":"exclusion boundary","particular":"every closed item","quote":"no closed item","file":"target","lines":[61,62]},{"role":"admission rule","particular":"admit without prior link; infer service from parent edge","quote":"the parent edge decides what the click says an excursion serves","file":"target","lines":[59,61]}],
+      "THEN":{"here":"Encode and test both boundaries separately.","predicts":"Open unlinked excursions enter; closed excursions do not.","checks":["want 8 closes when fixture covers both an open unlinked and closed linked item"]},
+      "could_fail":["Open status is stale or parent edge is treated as an admission prerequisite."],
+      "mechanisms":{"admission-rule-bounded":"open-unlinked-admitted and closed-items-excluded"},"inputs":["open-unlinked-admitted","closed-items-excluded"],"interface":["admission-rule-bounded"]
+    },
+    {
+      "id":"bounded-retry","serves":[9],"pattern":"self-heal/retry-only-the-repaired-phase",
+      "ground":{"roles":["failed boundary","change evidence","retry"],"regularity":{"quote":"A retry of an unchanged boundary repeats the failure and costs a click", "file":"/home/joe/code/futon3/library/self-heal/retry-only-the-repaired-phase.flexiarg","lines":[26,27]}},
+      "IF":{"pattern":{"quote":"The cascade decides how to continue.","file":"/home/joe/code/futon3/library/self-heal/retry-only-the-repaired-phase.flexiarg","lines":[17,18]},"here":{"quote":"the benefit read answers `refused`", "file":"target","lines":[63,63]}},
+      "HOWEVER":{"pattern":{"quote":"Retrying is cheap to ask for and sometimes works by accident", "file":"/home/joe/code/futon3/library/self-heal/retry-only-the-repaired-phase.flexiarg","lines":[20,21]},"here":{"quote":"on a passing store-read failure", "file":"target","lines":[63,63]}},
+      "fit":[{"role":"failed boundary","particular":"benefit store read","quote":"benefit read","file":"target","lines":[63,63]},{"role":"change evidence","particular":"classification as passing/transient plus a fresh read","quote":"passing store-read failure","file":"target","lines":[63,63]},{"role":"retry","particular":"exactly one retry","quote":"One retry","file":"target","lines":[63,63]}],
+      "THEN":{"here":"Retry once only when the failure is typed passing and the second read is a new observation; otherwise preserve refusal.","predicts":"No unchanged non-passing boundary is retried.","checks":["want 9 closes when passing failure retries once and persistent refusal stops after that"]},
+      "could_fail":["Passing classification is merely a label and no boundary condition differs."],
+      "mechanisms":{"retry-policy-safe":"one-retry-implemented and transient-failure-evidence"},"inputs":["one-retry-implemented","transient-failure-evidence"],"interface":["retry-policy-safe"]
+    },
+    {
+      "id":"pause-fixture","serves":[10],"pattern":"musn/pause-backtrace",
+      "ground":{"roles":["pause","backtrace","resume boundary"],"regularity":{"quote":"A pause is a debugger breakpoint; backtrace makes it debuggable.","file":"/home/joe/code/futon3/library/musn/pause-backtrace.flexiarg","lines":[22,23]}},
+      "IF":{"pattern":{"quote":"The server pauses", "file":"/home/joe/code/futon3/library/musn/pause-backtrace.flexiarg","lines":[13,14]},"here":{"quote":"stop-after-selection breakpoint", "file":"target","lines":[64,65]}},
+      "HOWEVER":{"pattern":{"quote":"Users need actionable context to resume.","file":"/home/joe/code/futon3/library/musn/pause-backtrace.flexiarg","lines":[16,17]},"here":{"quote":"nothing is dispatched before", "file":"target","lines":[64,65]}},
+      "fit":[{"role":"pause","particular":"stop-after-selection","quote":"stop-after-selection breakpoint","file":"target","lines":[64,65]},{"role":"backtrace","particular":"fixture dispatch log","quote":"Confirm on a fixture","file":"target","lines":[64,65]},{"role":"resume boundary","particular":"the point before any dispatch","quote":"before the stop-after-selection breakpoint","file":"target","lines":[64,65]}],
+      "THEN":{"here":"Run a fixture and inspect a dispatch trace that ends at selection.","predicts":"Zero dispatch events precede or cross the breakpoint.","checks":["want 10 closes when fixture reaches breakpoint with empty dispatch trace"]},
+      "could_fail":["The pause event is emitted after dispatch begins."],
+      "mechanisms":{"selection-breakpoint-verified":"breakpoint-fixture-run and zero-dispatch-observed"},"inputs":["breakpoint-fixture-run","zero-dispatch-observed"],"interface":["selection-breakpoint-verified"]
+    }
+  ]
+}

@@ -1394,3 +1394,30 @@ Seen:
 - Between the two plans that cannot close the row, the difference in G is all expected information gain: the plan with more units firing is credited with more learning. Worth knowing before reading G differences as progress toward the want.
 
 **PC-X1** (second example, written by a seat): codex-1, job `invoke-1796494696927-46203-d04a27ab`, park `park-a05bcb76-66c8-4796-b3e8-35edf2a82aa6`, 90-minute deadline. Target: the ten "must be done first" wants of this excursion. The seat recruits by BECAUSE, writes fit squares and mechanisms, seals them, glues and runs, reports where the method got in its way, and only then reads the rest of this file to compare with what we did. Output under `/tmp/c27/ex/stop-5b/`.
+
+### PC-X1 returned: the method applied to this excursion's own ten wants (18:27Z 12-05)
+
+codex-1. Files now in `holes/labs/E-interpret-at-the-click/`: `stop-5b-squares.json` (+ `.sha256`), `stop_5b_glued_squares.clj`, `stop-5b-glued.edn`, `stop-5b-REPORT.md`. Checked: the sha matches; the report's quotes of lines 117–123 and 234–243 of this file are right; I reran the glue script once and the output is byte-identical. Workflow written the same evening as institutional statements: `workflow-squares-cascades-ig2.{md,edn}` (futon2 `533860691`).
+
+What it produced: ten fit squares, one or two wants each; ten recruited regularities, want 8 weak with a drafted missing pattern.
+
+Order from the gluing: three edges only. Evidence-grounding before reading on the click path; reading on the click path before deleting the old choice path; run-time witnesses before falsifier tests. Items 3 and 7 are not prerequisites of 4, 8 or 10.
+
+Against what we did (the seat's comparison, read after sealing; quotes checked as above):
+- Our written order was "Lean for 1, 2, 3, 7, then build 4 to 6 and 8 to 10". The squares did not force that, and the record shows we loosened it ourselves within hours (item 3 narrower than written; reading framework already there).
+- Item 5: the squares gave "replacement before deletion", which is what we did; they missed the concrete blockers (live readers; missing pins and identities).
+- Item 7: the seat's adjusted plan (state the joint model for the product) is the opposite of Joe's ruling (no combining at all).
+- Item 9: the squares asked for evidence that the failure is passing; the real blocker was that the retry is not on the click path.
+- Item 10: independent in both.
+- Missed entirely: the squares took "blend content defined" and "run grain chosen" as things one simply does. Finding that those did not exist is what changed the whole order today.
+
+Where the method got in the seat's way (its words, shortened):
+- For weak matches the full square "made a generic analogy look more causal than I believe it is" (wants 4, 5, 8, 10).
+- True/false erased a passing failure, a joint probability model, and "all kept steps" over a changing set.
+- BECAUSE search "was useful as a reading queue, not as recruitment by itself".
+- Token names "already imply my interpretation … the gluer then validates consistency of my naming, not truth of the interpretation".
+Its three suggestions: allow a quick reject of a retrieved pattern when no target-specific refuting test can be written; add probability, quantification and observed predicates beside the Boolean wiring; keep things done, conditions observed, and confidence in a regularity as three kinds of token.
+
+My reading: nine of the ten squares are "the want closes when the thing is done and one condition holds", one pattern per want, so the cascade is nearly flat. The hand example had patterns that bear on each other and on the plan; this one has patterns that decorate each want. The difference is in R3: the seat recruited per want and not for what lies between wants.
+
+Process slip by the seat, disclosed by it: it ran the supplied search script once, which overwrote `/tmp/c27/abduce-out.json` and recomputed `/tmp/c27/because-emb.npy`. Both were scratch from 12-03; the 12-03 results are sealed in `stop-3a-…json`.

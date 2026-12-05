@@ -1,0 +1,628 @@
+{:schema :wm/glued-squares-example-v0,
+ :order-edges
+ [{:from :evidence-anchors,
+   :to :runtime-falsifier,
+   :on :runtime-alignment-witnessed}
+  {:from :evidence-anchors,
+   :to :inhabit-reading,
+   :on :reading-grounded}
+  {:from :inhabit-reading,
+   :to :one-choice-owner,
+   :on :reading-on-click}],
+ :squares
+ [{:id :evidence-anchors,
+   :pattern "agent/evidence-over-assertion",
+   :because
+   "Evidence transforms agent output from trust me to check this.",
+   :mechanisms
+   {"reading-grounded"
+    "reading-step-stated and mission-anchors-present",
+    "runtime-alignment-witnessed"
+    "runtime-checks-installed and mission-anchors-present"}}
+  {:id :state-grain,
+   :pattern "cascade-construction/choose-the-grain-where-state-lives",
+   :because
+   "The cascade has to be scored and enacted; the gate has to enforce the per-item rule anyway.",
+   :mechanisms
+   {"blend-run-joined" "blend-content-defined and run-grain-chosen"}}
+  {:id :runtime-falsifier,
+   :pattern "contracts/every-entry-has-a-falsifier",
+   :because
+   "The certificate's worth is the set of wrong implementations it rules out.",
+   :mechanisms
+   {"alignment-falsifiable"
+    "runtime-alignment-witnessed and mismatch-fixtures-pass"}}
+  {:id :one-score-levels,
+   :pattern "aif/hierarchical-and-temporal-depth",
+   :because
+   "Each level has its own quantities; no quantity does duty at two levels at once.",
+   :mechanisms
+   {"one-cascade-score"
+    "october-score-kept and september-chain-adapter-only"}}
+  {:id :inhabit-reading,
+   :pattern "war-machine/inhabitation-threshold",
+   :because "The war machine exists only when it is inhabited.",
+   :mechanisms
+   {"reading-on-click"
+    "reading-grounded and click-path-reading-installed"}}
+  {:id :one-choice-owner,
+   :pattern "proof-coherence/one-owner-per-displayed-chain",
+   :because
+   "A chain is read as a continuous transformation of one expression.",
+   :mechanisms
+   {"one-authoritative-route"
+    "reading-on-click and old-choice-path-deleted"}}
+  {:id :benefit-currency,
+   :pattern "aif/currency-before-merge",
+   :because
+   "A merged score with no exchange rate optimizes an accident of scale, not a judgment.",
+   :mechanisms
+   {"multi-benefit-rule-justified"
+    "multi-benefit-statement-written and joint-model-assumptions-stated"}}
+  {:id :admission-boundary,
+   :pattern "pattern-coherence/scope-boundaries",
+   :because "Clear boundaries prevent category errors.",
+   :mechanisms
+   {"admission-rule-bounded"
+    "open-unlinked-admitted and closed-items-excluded"}}
+  {:id :bounded-retry,
+   :pattern "self-heal/retry-only-the-repaired-phase",
+   :because
+   "A retry of an unchanged boundary repeats the failure and costs a click.",
+   :mechanisms
+   {"retry-policy-safe"
+    "one-retry-implemented and transient-failure-evidence"}}
+  {:id :pause-fixture,
+   :pattern "musn/pause-backtrace",
+   :because
+   "A pause is a debugger breakpoint; backtrace makes it debuggable.",
+   :mechanisms
+   {"selection-breakpoint-verified"
+    "breakpoint-fixture-run and zero-dispatch-observed"}}],
+ :applied
+ [{:square :evidence-anchors,
+   :needs
+   #{:mission-anchors-present
+     :reading-step-stated
+     :runtime-checks-installed},
+   :makes #{:reading-grounded :runtime-alignment-witnessed}}
+  {:square :state-grain,
+   :needs #{:blend-content-defined :run-grain-chosen},
+   :makes #{:blend-run-joined}}
+  {:square :runtime-falsifier,
+   :needs #{:mismatch-fixtures-pass :runtime-alignment-witnessed},
+   :makes #{:alignment-falsifiable}}
+  {:square :one-score-levels,
+   :needs #{:october-score-kept :september-chain-adapter-only},
+   :makes #{:one-cascade-score}}
+  {:square :inhabit-reading,
+   :needs #{:click-path-reading-installed :reading-grounded},
+   :makes #{:reading-on-click}}
+  {:square :one-choice-owner,
+   :needs #{:old-choice-path-deleted :reading-on-click},
+   :makes #{:one-authoritative-route}}
+  {:square :benefit-currency,
+   :needs
+   #{:joint-model-assumptions-stated :multi-benefit-statement-written},
+   :makes #{:multi-benefit-rule-justified}}
+  {:square :admission-boundary,
+   :needs #{:closed-items-excluded :open-unlinked-admitted},
+   :makes #{:admission-rule-bounded}}
+  {:square :bounded-retry,
+   :needs #{:one-retry-implemented :transient-failure-evidence},
+   :makes #{:retry-policy-safe}}
+  {:square :pause-fixture,
+   :needs #{:breakpoint-fixture-run :zero-dispatch-observed},
+   :makes #{:selection-breakpoint-verified}}],
+ :glued
+ {:owners
+  {:admission-rule-bounded :admission-boundary,
+   :alignment-falsifiable :runtime-falsifier,
+   :blend-run-joined :state-grain,
+   :multi-benefit-rule-justified :benefit-currency,
+   :one-authoritative-route :one-choice-owner,
+   :one-cascade-score :one-score-levels,
+   :reading-grounded :evidence-anchors,
+   :reading-on-click :inhabit-reading,
+   :retry-policy-safe :bounded-retry,
+   :runtime-alignment-witnessed :evidence-anchors,
+   :selection-breakpoint-verified :pause-fixture,
+   :want-1-closed :want-1,
+   :want-10-closed :want-10,
+   :want-2-closed :want-2,
+   :want-3-closed :want-3,
+   :want-4-closed :want-4,
+   :want-5-closed :want-5,
+   :want-6-closed :want-6,
+   :want-7-closed :want-7,
+   :want-8-closed :want-8,
+   :want-9-closed :want-9},
+  :inputs
+  #{:blend-content-defined
+    :breakpoint-fixture-run
+    :click-path-reading-installed
+    :closed-items-excluded
+    :joint-model-assumptions-stated
+    :mismatch-fixtures-pass
+    :mission-anchors-present
+    :multi-benefit-statement-written
+    :october-score-kept
+    :old-choice-path-deleted
+    :one-retry-implemented
+    :open-unlinked-admitted
+    :reading-step-stated
+    :run-grain-chosen
+    :runtime-checks-installed
+    :september-chain-adapter-only
+    :transient-failure-evidence
+    :zero-dispatch-observed}},
+ :traces
+ {:want-1-closed
+  {:var :want-1-closed,
+   :by :want-1,
+   :from
+   [{:var :reading-grounded,
+     :by :evidence-anchors,
+     :from
+     [{:var :mission-anchors-present, :done-or-must-turn-out-so true}
+      {:var :reading-step-stated, :done-or-must-turn-out-so true}]}]},
+  :want-10-closed
+  {:var :want-10-closed,
+   :by :want-10,
+   :from
+   [{:var :selection-breakpoint-verified,
+     :by :pause-fixture,
+     :from
+     [{:var :breakpoint-fixture-run, :done-or-must-turn-out-so true}
+      {:var :zero-dispatch-observed,
+       :done-or-must-turn-out-so true}]}]},
+  :want-2-closed
+  {:var :want-2-closed,
+   :by :want-2,
+   :from
+   [{:var :blend-run-joined,
+     :by :state-grain,
+     :from
+     [{:var :blend-content-defined, :done-or-must-turn-out-so true}
+      {:var :run-grain-chosen, :done-or-must-turn-out-so true}]}]},
+  :want-3-closed
+  {:var :want-3-closed,
+   :by :want-3,
+   :from
+   [{:var :one-cascade-score,
+     :by :one-score-levels,
+     :from
+     [{:var :october-score-kept, :done-or-must-turn-out-so true}
+      {:var :september-chain-adapter-only,
+       :done-or-must-turn-out-so true}]}]},
+  :want-4-closed
+  {:var :want-4-closed,
+   :by :want-4,
+   :from
+   [{:var :reading-on-click,
+     :by :inhabit-reading,
+     :from
+     [{:var :click-path-reading-installed,
+       :done-or-must-turn-out-so true}
+      {:var :reading-grounded,
+       :by :evidence-anchors,
+       :from
+       [{:var :mission-anchors-present, :done-or-must-turn-out-so true}
+        {:var :reading-step-stated,
+         :done-or-must-turn-out-so true}]}]}]},
+  :want-5-closed
+  {:var :want-5-closed,
+   :by :want-5,
+   :from
+   [{:var :one-authoritative-route,
+     :by :one-choice-owner,
+     :from
+     [{:var :old-choice-path-deleted, :done-or-must-turn-out-so true}
+      {:var :reading-on-click,
+       :by :inhabit-reading,
+       :from
+       [{:var :click-path-reading-installed,
+         :done-or-must-turn-out-so true}
+        {:var :reading-grounded,
+         :by :evidence-anchors,
+         :from
+         [{:var :mission-anchors-present,
+           :done-or-must-turn-out-so true}
+          {:var :reading-step-stated,
+           :done-or-must-turn-out-so true}]}]}]}]},
+  :want-6-closed
+  {:var :want-6-closed,
+   :by :want-6,
+   :from
+   [{:var :alignment-falsifiable,
+     :by :runtime-falsifier,
+     :from
+     [{:var :mismatch-fixtures-pass, :done-or-must-turn-out-so true}
+      {:var :runtime-alignment-witnessed,
+       :by :evidence-anchors,
+       :from
+       [{:var :mission-anchors-present, :done-or-must-turn-out-so true}
+        {:var :runtime-checks-installed,
+         :done-or-must-turn-out-so true}]}]}]},
+  :want-7-closed
+  {:var :want-7-closed,
+   :by :want-7,
+   :from
+   [{:var :multi-benefit-rule-justified,
+     :by :benefit-currency,
+     :from
+     [{:var :joint-model-assumptions-stated,
+       :done-or-must-turn-out-so true}
+      {:var :multi-benefit-statement-written,
+       :done-or-must-turn-out-so true}]}]},
+  :want-8-closed
+  {:var :want-8-closed,
+   :by :want-8,
+   :from
+   [{:var :admission-rule-bounded,
+     :by :admission-boundary,
+     :from
+     [{:var :closed-items-excluded, :done-or-must-turn-out-so true}
+      {:var :open-unlinked-admitted,
+       :done-or-must-turn-out-so true}]}]},
+  :want-9-closed
+  {:var :want-9-closed,
+   :by :want-9,
+   :from
+   [{:var :retry-policy-safe,
+     :by :bounded-retry,
+     :from
+     [{:var :one-retry-implemented, :done-or-must-turn-out-so true}
+      {:var :transient-failure-evidence,
+       :done-or-must-turn-out-so true}]}]}},
+ :worlds
+ {:plan-as-written
+  {:want-5-closed true,
+   :want-8-closed true,
+   :want-3-closed true,
+   :want-9-closed false,
+   :want-2-closed true,
+   :want-6-closed true,
+   :want-1-closed true,
+   :want-10-closed true,
+   :want-4-closed true,
+   :want-7-closed false},
+  :plan-adjusted
+  {:want-5-closed true,
+   :want-8-closed true,
+   :want-3-closed true,
+   :want-9-closed true,
+   :want-2-closed true,
+   :want-6-closed true,
+   :want-1-closed true,
+   :want-10-closed true,
+   :want-4-closed true,
+   :want-7-closed true}},
+ :stop "5b",
+ :but-for-square
+ {:admission-boundary
+  {:want-5-closed true,
+   :want-8-closed false,
+   :want-3-closed true,
+   :want-9-closed true,
+   :want-2-closed true,
+   :want-6-closed true,
+   :want-1-closed true,
+   :want-10-closed true,
+   :want-4-closed true,
+   :want-7-closed true},
+  :benefit-currency
+  {:want-5-closed true,
+   :want-8-closed true,
+   :want-3-closed true,
+   :want-9-closed true,
+   :want-2-closed true,
+   :want-6-closed true,
+   :want-1-closed true,
+   :want-10-closed true,
+   :want-4-closed true,
+   :want-7-closed false},
+  :bounded-retry
+  {:want-5-closed true,
+   :want-8-closed true,
+   :want-3-closed true,
+   :want-9-closed false,
+   :want-2-closed true,
+   :want-6-closed true,
+   :want-1-closed true,
+   :want-10-closed true,
+   :want-4-closed true,
+   :want-7-closed true},
+  :evidence-anchors
+  {:want-5-closed false,
+   :want-8-closed true,
+   :want-3-closed true,
+   :want-9-closed true,
+   :want-2-closed true,
+   :want-6-closed false,
+   :want-1-closed false,
+   :want-10-closed true,
+   :want-4-closed false,
+   :want-7-closed true},
+  :inhabit-reading
+  {:want-5-closed false,
+   :want-8-closed true,
+   :want-3-closed true,
+   :want-9-closed true,
+   :want-2-closed true,
+   :want-6-closed true,
+   :want-1-closed true,
+   :want-10-closed true,
+   :want-4-closed false,
+   :want-7-closed true},
+  :one-choice-owner
+  {:want-5-closed false,
+   :want-8-closed true,
+   :want-3-closed true,
+   :want-9-closed true,
+   :want-2-closed true,
+   :want-6-closed true,
+   :want-1-closed true,
+   :want-10-closed true,
+   :want-4-closed true,
+   :want-7-closed true},
+  :one-score-levels
+  {:want-5-closed true,
+   :want-8-closed true,
+   :want-3-closed false,
+   :want-9-closed true,
+   :want-2-closed true,
+   :want-6-closed true,
+   :want-1-closed true,
+   :want-10-closed true,
+   :want-4-closed true,
+   :want-7-closed true},
+  :pause-fixture
+  {:want-5-closed true,
+   :want-8-closed true,
+   :want-3-closed true,
+   :want-9-closed true,
+   :want-2-closed true,
+   :want-6-closed true,
+   :want-1-closed true,
+   :want-10-closed false,
+   :want-4-closed true,
+   :want-7-closed true},
+  :runtime-falsifier
+  {:want-5-closed true,
+   :want-8-closed true,
+   :want-3-closed true,
+   :want-9-closed true,
+   :want-2-closed true,
+   :want-6-closed false,
+   :want-1-closed true,
+   :want-10-closed true,
+   :want-4-closed true,
+   :want-7-closed true},
+  :state-grain
+  {:want-5-closed true,
+   :want-8-closed true,
+   :want-3-closed true,
+   :want-9-closed true,
+   :want-2-closed false,
+   :want-6-closed true,
+   :want-1-closed true,
+   :want-10-closed true,
+   :want-4-closed true,
+   :want-7-closed true}},
+ :refused-joins
+ {:during-construction [],
+  :deliberate-probes
+  {:two-makers
+   {:glued? false,
+    :reason :double-mechanism,
+    :details {:reading-on-click [:inhabit-reading :rival]}},
+   :undeclared
+   {:glued? false,
+    :reason :undeclared-sharing,
+    :details {:reading-on-click [:eager]}},
+   :cycle
+   {:glued? false,
+    :reason :cycle,
+    :details {:cycle [:cycle-x :cycle-y]}}}},
+ :by "codex-1",
+ :but-for-action
+ {:blend-content-defined
+  {:want-5-closed true,
+   :want-8-closed true,
+   :want-3-closed true,
+   :want-9-closed true,
+   :want-2-closed false,
+   :want-6-closed true,
+   :want-1-closed true,
+   :want-10-closed true,
+   :want-4-closed true,
+   :want-7-closed true},
+  :breakpoint-fixture-run
+  {:want-5-closed true,
+   :want-8-closed true,
+   :want-3-closed true,
+   :want-9-closed true,
+   :want-2-closed true,
+   :want-6-closed true,
+   :want-1-closed true,
+   :want-10-closed false,
+   :want-4-closed true,
+   :want-7-closed true},
+  :click-path-reading-installed
+  {:want-5-closed false,
+   :want-8-closed true,
+   :want-3-closed true,
+   :want-9-closed true,
+   :want-2-closed true,
+   :want-6-closed true,
+   :want-1-closed true,
+   :want-10-closed true,
+   :want-4-closed false,
+   :want-7-closed true},
+  :closed-items-excluded
+  {:want-5-closed true,
+   :want-8-closed false,
+   :want-3-closed true,
+   :want-9-closed true,
+   :want-2-closed true,
+   :want-6-closed true,
+   :want-1-closed true,
+   :want-10-closed true,
+   :want-4-closed true,
+   :want-7-closed true},
+  :joint-model-assumptions-stated
+  {:want-5-closed true,
+   :want-8-closed true,
+   :want-3-closed true,
+   :want-9-closed true,
+   :want-2-closed true,
+   :want-6-closed true,
+   :want-1-closed true,
+   :want-10-closed true,
+   :want-4-closed true,
+   :want-7-closed false},
+  :mismatch-fixtures-pass
+  {:want-5-closed true,
+   :want-8-closed true,
+   :want-3-closed true,
+   :want-9-closed true,
+   :want-2-closed true,
+   :want-6-closed false,
+   :want-1-closed true,
+   :want-10-closed true,
+   :want-4-closed true,
+   :want-7-closed true},
+  :mission-anchors-present
+  {:want-5-closed false,
+   :want-8-closed true,
+   :want-3-closed true,
+   :want-9-closed true,
+   :want-2-closed true,
+   :want-6-closed false,
+   :want-1-closed false,
+   :want-10-closed true,
+   :want-4-closed false,
+   :want-7-closed true},
+  :multi-benefit-statement-written
+  {:want-5-closed true,
+   :want-8-closed true,
+   :want-3-closed true,
+   :want-9-closed true,
+   :want-2-closed true,
+   :want-6-closed true,
+   :want-1-closed true,
+   :want-10-closed true,
+   :want-4-closed true,
+   :want-7-closed false},
+  :october-score-kept
+  {:want-5-closed true,
+   :want-8-closed true,
+   :want-3-closed false,
+   :want-9-closed true,
+   :want-2-closed true,
+   :want-6-closed true,
+   :want-1-closed true,
+   :want-10-closed true,
+   :want-4-closed true,
+   :want-7-closed true},
+  :old-choice-path-deleted
+  {:want-5-closed false,
+   :want-8-closed true,
+   :want-3-closed true,
+   :want-9-closed true,
+   :want-2-closed true,
+   :want-6-closed true,
+   :want-1-closed true,
+   :want-10-closed true,
+   :want-4-closed true,
+   :want-7-closed true},
+  :one-retry-implemented
+  {:want-5-closed true,
+   :want-8-closed true,
+   :want-3-closed true,
+   :want-9-closed false,
+   :want-2-closed true,
+   :want-6-closed true,
+   :want-1-closed true,
+   :want-10-closed true,
+   :want-4-closed true,
+   :want-7-closed true},
+  :open-unlinked-admitted
+  {:want-5-closed true,
+   :want-8-closed false,
+   :want-3-closed true,
+   :want-9-closed true,
+   :want-2-closed true,
+   :want-6-closed true,
+   :want-1-closed true,
+   :want-10-closed true,
+   :want-4-closed true,
+   :want-7-closed true},
+  :reading-step-stated
+  {:want-5-closed false,
+   :want-8-closed true,
+   :want-3-closed true,
+   :want-9-closed true,
+   :want-2-closed true,
+   :want-6-closed true,
+   :want-1-closed false,
+   :want-10-closed true,
+   :want-4-closed false,
+   :want-7-closed true},
+  :run-grain-chosen
+  {:want-5-closed true,
+   :want-8-closed true,
+   :want-3-closed true,
+   :want-9-closed true,
+   :want-2-closed false,
+   :want-6-closed true,
+   :want-1-closed true,
+   :want-10-closed true,
+   :want-4-closed true,
+   :want-7-closed true},
+  :runtime-checks-installed
+  {:want-5-closed true,
+   :want-8-closed true,
+   :want-3-closed true,
+   :want-9-closed true,
+   :want-2-closed true,
+   :want-6-closed false,
+   :want-1-closed true,
+   :want-10-closed true,
+   :want-4-closed true,
+   :want-7-closed true},
+  :september-chain-adapter-only
+  {:want-5-closed true,
+   :want-8-closed true,
+   :want-3-closed false,
+   :want-9-closed true,
+   :want-2-closed true,
+   :want-6-closed true,
+   :want-1-closed true,
+   :want-10-closed true,
+   :want-4-closed true,
+   :want-7-closed true},
+  :transient-failure-evidence
+  {:want-5-closed true,
+   :want-8-closed true,
+   :want-3-closed true,
+   :want-9-closed false,
+   :want-2-closed true,
+   :want-6-closed true,
+   :want-1-closed true,
+   :want-10-closed true,
+   :want-4-closed true,
+   :want-7-closed true},
+  :zero-dispatch-observed
+  {:want-5-closed true,
+   :want-8-closed true,
+   :want-3-closed true,
+   :want-9-closed true,
+   :want-2-closed true,
+   :want-6-closed true,
+   :want-1-closed true,
+   :want-10-closed false,
+   :want-4-closed true,
+   :want-7-closed true}},
+ :target "E-final-plop-before-next-click"}
