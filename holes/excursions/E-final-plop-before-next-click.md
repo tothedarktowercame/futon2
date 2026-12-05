@@ -1451,3 +1451,17 @@ Joe: "OK to Lorenz and Tull; regarding the 1999 paper, OCR should be an option, 
 
 - Lorenz and Tull 2023 (arXiv:2304.07638, 105 pages) fetched to `holes/labs/wm-contract/refs/lorenztull2023.{pdf,txt}` (git-ignored). Read: Definition 48, Definition 50 and section 5.2 to Corollary 60. What it supports: an open causal model is a causal model whose inputs have no mechanism; two compose in sequence by plugging outputs into matching inputs, on graphs "formally, via pushout" (Remark 59). What it does not state: gluing many models at once along shared names with refusals; that is the Clojure's, with Fritz and Liang's two conditions. The module comment of `FittedSquarePattern` now says exactly that, with line pointers (mathlib4 `73e9d4155c`, builds).
 - No OCR tool is installed on the machine (`tesseract`, `ocrmypdf` absent). PP-2 to codex-4, queued behind PP-1: OCR `goguen1999.pdf` to `refs/goguen1999.txt` with page markers, check Appendix B by eye, report line numbers; no retyping of formulas. Job `invoke-1796496577458-46269-ae68ac56`, park `park-8ff8833e-a7da-46f5-9b89-616155cc08d4`, 2-hour deadline.
+
+### PP-1 returned: the printed pages are not citable yet (18:54Z 12-05)
+
+codex-4, report `~/notes/codex-4/darktower/PP-1.md`. I opened three findings on the built pages and in source; all hold: `R20Run.sum_valence` prints `f(pos)+f(pos)` (source `f .pos + f .neg`); `rising_precision_favours_positive` loses the two valences; `CascadeEFE.entropy` prints `log(p/c)` (source `log (p x)`).
+
+- **Statements.** In all five pages read (three in full, two long ones sampled) the printer loses constructor names, structure projections and operands, and in places copies one declaration's equation text to another. Several printed statements are false or say a thing equals itself. The Lean source is clear in each case; the fault is the printer's.
+- **References.** `R20Run` and `R20Step` reference cards say "named in the comment, with no line in the source text" where the module comment gives line, page and equation pointers.
+- **Presentation fixes** of `9acab6c1f`: present.
+- **Pipeline.** One page (`BenefitFactoredMulti`) rebuilt end to end in a fresh worktree (`codex-4/dt-pages`): emission 124 s, render 19 s, same content as the existing page.
+- **My check of 12-04** ("no wrong statement in the five pages checked") was of named declarations on the smaller pages. It does not cover these classes of error. PP-3 asks codex-4 to check those nine pages too.
+
+Next for codex-4, queued: PP-2 (OCR Goguen 1999), then **PP-3**: find where each class of loss happens (corpus, DarkTower page package, or Rob's core), write four failing regression tests, check the nine earlier pages. Job and park ids in the reply to Joe of this time.
+
+From Joe (codex-4's asks): the module list; where and under what name to publish; the wording of a version line; whether a reference in the module comment is enough for each declaration.
