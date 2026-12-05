@@ -458,9 +458,23 @@
     (if (and (vector? bb) (seq bb)
              (every? #(and (map? %) (contains? % :benefit)
                            (number? (:below %)) (<= 0 (:below %) 1)) bb))
-      (into {} (map (fn [e] [(:benefit e) (:below e)])) bb)
+      (if (apply distinct? (map :benefit bb))
+        (into {} (map (fn [e] [(:benefit e) (:below e)])) bb)
+        ;; A map would keep one figure of a repeated benefit and drop the
+        ;; other without saying so (claude-32 review of PC-C2b, 2026-12-05).
+        (refuse! :r1-refused {:pick pick :detail :by-benefit-duplicate
+                              :benefits (mapv :benefit bb)}))
       (refuse! :r1-refused {:pick pick :detail :by-benefit-absent
                             :status (:status r)}))))
+
+(defn- by-benefit-order
+  "The linked benefits in :by-benefit order, after by-benefit-figures has
+  validated the result. The figures map is a hash map above eight entries
+  and its key order is then not the link order, so entry order and the
+  first equal-G class must not be read from it (claude-32 review)."
+  [pick r]
+  (by-benefit-figures pick r)
+  (mapv :benefit (:by-benefit r)))
 
 (defn- first-pick-benefit-entries
   "One scored entry per linked benefit of the record's FIRST pick -- the
@@ -477,7 +491,7 @@
     (if-not (and p (not= :no-pick p) (= :linked (:status (r1-of p))))
       [(assoc rec :cascade-id (:id rec) :entry-id (:id rec) :benefit nil)]
       (let [r (r1-of p)
-            benefits (keys (by-benefit-figures p r))]
+            benefits (by-benefit-order p r)]
         (mapv (fn [b]
                 ;; The entry id is the menu id while the first pick has one
                 ;; benefit (records and members stay byte-identical to the

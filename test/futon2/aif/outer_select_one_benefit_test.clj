@@ -276,3 +276,35 @@
             (is (= "B1" (:benefit result)) "one named benefit, the first in link order")
             (is (= [["B1"] ["B2"]]
                    (mapv :benefit (get-in result [:equal-G-benefit-classes :classes]))))))))))
+
+(deftest benefit-order-follows-by-benefit-above-eight-benefits
+  (testing "ten linked benefits (a hash map above eight entries does not keep
+  insertion order): entries, and the benefits of an equal-figure class, stay
+  in :by-benefit order"
+    (let [benefits (mapv #(str "B" %) (range 10))]
+      (is (not= benefits (vec (keys (into {} (map (fn [b] [b 1/2])) benefits))))
+          "the bad case is real: the figures map does not keep link order")
+      (binding [outer-select/*r1-of*
+                (linked-stub {"M-ready" (r "M-ready" (zipmap benefits (repeat 1/2)) benefits)})]
+        (let [result (outer-select/select one-makeup base-state (base-observation))]
+          (is (= benefits (mapv :benefit (:benefit-entries result))))
+          (is (= 1 (count (:classes result))))
+          (is (= benefits (get-in result [:classes 0 :benefit])))
+          (is (= benefits (:benefit result)))
+          (is (= "B0" (first (:benefit result)))
+              "the first benefit in link order leads"))))))
+
+(deftest repeated-benefit-in-by-benefit-refuses
+  (testing "a benefit listed twice would lose one figure in a map; refused typed"
+    (binding [outer-select/*r1-of*
+              (fn [pick]
+                (if (= "M-ready" pick)
+                  {:status :linked :below 1/2 :benefits ["B1" "B1"]
+                   :by-benefit [{:benefit "B1" :below 9/10} {:benefit "B1" :below 1/10}]
+                   :log-hash "h" :calibration #{:joe}}
+                  {:status :unlinked}))]
+      (let [refusal (try (outer-select/select one-makeup base-state (base-observation))
+                         (catch clojure.lang.ExceptionInfo e (ex-data e)))]
+        (is (= :r1-refused (:kind refusal)))
+        (is (= :by-benefit-duplicate (:detail refusal)))
+        (is (= ["B1" "B1"] (:benefits refusal)))))))
