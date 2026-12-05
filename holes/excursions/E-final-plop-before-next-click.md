@@ -1360,3 +1360,17 @@ Statement to write in Lean (outline; agreed direction, text not yet written):
 2. Two applied squares join when a token one makes is a token another needs, with the sharing declared; the joined set is acyclic and no token has two makers (Fritz–Liang's conditions, as `open_theory/glue` checks them). The order this gives is the order the score already uses.
 3. The want the score measures against is the mission's open rows, which appear among the THEN checks, not "the last occurrence is done".
 Each with its passage: Goguen 1999 App. B (square, pasting), Eppe et al. 2018 §2.2 (computational form), Lorenz–Tull 2023 §5 and Fritz–Liang 2022 Defs 3.5–3.6 (open models and gluing), da Costa et al. 2020 (the score).
+
+### First concrete example: glued squares for one mission row (18:13Z 12-05)
+
+Joe: "Yes, this is the theory that we want to build on … BECAUSE is presumably especially important if we are going to trace a causal role between the cascade and the actual work … I'd like to start seeing some concrete examples soon."
+
+`holes/labs/E-interpret-at-the-click/stop_5a_glued_squares.clj` and its output `stop-5a-glued-squares-M-typed-memories.edn` (futon2 `90925a664`). By hand: the four patterns recruited on 12-03 for row P4 of `M-typed-memories` and the row itself, each as an open causal theory whose mechanism is my reading of the pattern's BECAUSE for this mission, glued with the existing `futon3c.diagramprover.causal.open-theory/glue` in its own process. Nothing new was built.
+
+- Each square yields what it needs and what it makes; the order between squares falls out of the sharing (declared-skeleton → name-a-reusable-artifact → local-gain-persistence → fill-forward-not-sweep → the row).
+- The plan as the mission writes it (attach the eight catalogued memories after the fact) does not close the row: `fill-forward-not-sweep` makes time-to-fill unattested. With that one thing changed the row closes. Handing off by prose instead of by id also leaves it open.
+- The path from the five things done to `p4-closed` names, at each step, the square whose BECAUSE carries it. Switching off any one action or any one square's mechanism leaves the row open.
+- Wrong joins are refused for the right reasons: two makers of one token, sharing not declared, a cycle.
+- One token must be absent (`retroactive-attachment`). It comes from a pattern that bears against the plan, not from any HOWEVER.
+
+Limits: the mechanisms are Boolean and mine; no probabilities; "the regularity is in effect here" is assumed, not tested; four of the five inputs are things to do and one (`basin-crosses-bar`) is something that has to turn out so.
