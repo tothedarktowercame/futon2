@@ -1647,3 +1647,11 @@ codex-4, report `~/notes/codex-4/darktower/PP-6.md`, commit `45b0b7f76` on `code
 - All module-comment references print with their quoted passages. `OneMaker` and `Joinable` docstrings name Fritz and Liang without a locator, so their cards say so.
 
 PP-7 to codex-4: find where `some` is dropped; fix it if it is in the page package, report and stop if it is in Rob's core; list every affected declaration across the pages.
+
+### PP-7 returned: `some` is printed (21:19Z 12-05)
+
+codex-4, report `~/notes/codex-4/darktower/PP-7.md`, commit `2c59c4e6d` on `codex-4/dt-pages` (two files: the DarkTower display rules and one test; Rob's core untouched). Cause: DarkTower's display configuration inherits a rule written for the APM book that prints only the argument of `Option.some`. Fix: a DarkTower-local rule printing `some(x)`. The test loads the real emitted `G_cyclic` hypothesis; it failed before the fix.
+
+- The loss was not limited to the new page: 43 declarations on five pages had it (`ThreeHalvesBlend` 17, `R20Step` 15, `R20Run` 8, `FittedPolicyG` 2, `WantFreeEnergy` 1). All five pages rebuilt in `~/storage/darktower/pages/statements/`.
+- Checked by me: `FittedPolicyG.html` now carries `fitted(π) = some(f)` in both theorems; `some(` occurs on each of the other four rebuilt pages.
+- So the pages printed before today had this fault as well as the alttext one. Eleven older pages in that directory are still the pre-fix builds for the other repairs (alttext, reference cards).
