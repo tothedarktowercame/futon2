@@ -1141,3 +1141,34 @@ Design I chose for PC-C2b within Joe's ruling (mine, not ruled by Joe):
 Dispatched to zai-1: job `invoke-1796433253877-45838-3d67c2e0`, park
 `park-43f42d7b-3acf-4f33-95cf-462cf0107728`. This is click-path code, so
 the branch waits for claude-32's read before it goes to main.
+
+### PC-O1 returned and merged; walk-through running on the real field (01:19Z, 2026-12-05)
+
+PC-O1 (zai-3): `futon2.aif.selection-walkthrough/lines` (pure) and
+`scripts/selection_walkthrough.clj`, on main as `98bda3024` (cherry-picked
+with the click not running) plus my review fixes `a067ed632` (step 11
+prints every prediction-class row, not the first; step 3 names the most
+frequent exclusion reason; step 5 says what its count is) and `72d668237`
+(the script named a namespace that does not exist for the run-record
+directory; the first real run failed on it). Tests: 5 tests, 24 assertions,
+0 failures, run once on main after the fixes.
+
+Checked in review: three new files, no existing file edited; no call to
+`retain-selection!` or `write-decision!`; the tests pin the step-7 counts
+against the selection map, a refusal case that claims no choice, and a
+missing value printing "not retained". Not covered by tests: the script
+itself, which re-implements the runtime's observation building; the real
+run is its first exercise.
+
+Real run started 01:18Z under `bg.py` (label `selection-walkthrough`), log
+`~/storage/cascade-live/wm-conformance/walkthrough/walkthrough-2026-12-05T0118Z.log`.
+First lines:
+
+    0  Giraffe run 20261205T000209.539Z-859f4ef2 verified (manifest sha d867c5dd); newest of 723 runs under /home/joe/storage/giraffe.
+    1  Makeup db05f30c loaded; kernel parameters not retained (makeup: kernel status).
+    2  Focus pinned: #{"other:positioning"} from operator manifest cae30688 (age not retained); focus read from --focus-manifest; no reader seat contacted.
+    3  378 open items enumerated; 0 typed exclusions.
+    4  322 historical rows read; 0 C1/C2/C3 exclusions applied.
+
+It runs the code on main in its own JVM, not the serving JVM's loaded
+code, and it scores with the combined benefit figure (PC-C2b is not merged).
