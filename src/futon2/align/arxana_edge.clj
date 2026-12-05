@@ -66,11 +66,19 @@
        (subs (sha256 (pr-str [(row-id row) (name end) unit-name])) 0 20)))
 
 (defn- source-json [end pointer unit-sha256]
-  (json/generate-string
-   {:schema "wm/named-unit-source-v1"
-    :kind (name end)
-    :key (pointer-key end pointer)
-    :unit-sha256 unit-sha256}))
+  (let [reading (:read-against-click pointer)
+        reach (:reached-from-click pointer)]
+    (json/generate-string
+     (cond-> {:schema "wm/named-unit-source-v1"
+              :repo (:repo pointer)
+              :kind (name end)
+              :key (pointer-key end pointer)
+              :unit-sha256 unit-sha256}
+       ;; What a reader needs to see why this end is on the row: the Lean
+       ;; declarations read, against which function, and how to rerun the check.
+       reading (assoc :reading (select-keys reading [:verdict :against :against-unit-sha256
+                                                     :lean-decl :note :check :audit]))
+       reach (assoc :reach (select-keys reach [:verdict :root :chain :condition :audit]))))))
 
 (defn- pointer-entity [row end {:keys [pointer unit-sha256]}]
   (let [unit-name (pointer-name end pointer)]
@@ -118,6 +126,7 @@
                                         {:role end :entity-id (:entity/id entity)})
                                       units))
                   :hx/props {:schema "wm/r-checklist-alignment-v1"
+                             :about (:about checked-row)
                              :row-id (row-id checked-row)
                              :checklist-commit checklist-commit
                              :row-digest digest

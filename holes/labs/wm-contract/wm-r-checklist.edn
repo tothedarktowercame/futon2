@@ -961,4 +961,47 @@
     "add Arxana edges keyed to this row"
     "PC-N10 (2026-12-05): the click does not score fitted squares. futon2.aif.cascade-shape-g/arranged->candidate makes one pattern per occurrence from the arrangement graph: it consumes a done-token per incoming edge, produces its own done-token and a shared token per overlap edge, forbids nothing. A node may carry :blend-square as provenance; nothing turns it into a FittedSquarePattern.FittedSquare or passes mission-want tokens to the scorer."
     "Lean on this row read against the two functions: CascadeTransition and Proof2.ContainmentOrder match; CascadeCoApplyG, CascadeCoApplyGNovelty and GOverCascades agree on candidate shape, co-application, common H and novelty but rank risk where the click ranks the want term (WantFreeEnergy.scoreCascadeCoN' is nearer; see row R5); ThreeHalvesBlend, ThreeHalvesCascadeBridge, FittedSquarePattern and FittedPolicyG have no counterpart on the click path."
-    "The Lean end reads present because the modules exist unchanged. That does not say the click does what they state. No Arxana edge for this row until that is settled."]}]}
+    "The Lean end reads present because the modules exist unchanged. That does not say the click does what they state. No Arxana edge for this row until that is settled."]}
+  {:id :wm-r/novelty,
+   :about
+   "The novelty a click subtracts for one pattern, from that pattern's success and failure counts.",
+   :lean
+   [{:repo "mathlib4",
+     :module "DarkTower.WarMachine.PatternThetaNovelty",
+     :unit-sha256
+     "5e328e585e51fb4059745fb2ebba52d05d76fb810a821713a1ea5389b0c538d0",
+     :read-against-click
+     {:verdict :matches,
+      :against "futon2.aif.cascade-coapply-g/beta-novelty",
+      :against-unit-sha256
+      "13f39163832350e28b5c18b5da596061a2378ba9616a70f755def75452ce52a5",
+      :lean-decl "novelty; novelty_eq",
+      :note
+      "Lean defines novelty a b and proves novelty a b = 1 / (2 * (a + b)) for a, b > 0. The Clojure returns (/ 1 (+ a b) 2) and refuses counts that are not positive. scripts/wm_alignment_novelty.clj writes out the Lean definition in exact rationals and compares it with the Clojure on eight count pairs: equal on all, and the three non-positive inputs are refused.",
+      :check "clojure -M scripts/wm_alignment_novelty.clj",
+      :audit
+      "claude-27, 2026-12-05; read both sources and ran the check"}}],
+   :clojure
+   [{:repo "futon2",
+     :ns "futon2.aif.cascade-coapply-g",
+     :var "beta-novelty",
+     :unit-sha256
+     "13f39163832350e28b5c18b5da596061a2378ba9616a70f755def75452ce52a5",
+     :reached-from-click
+     {:verdict :reached,
+      :root "futon2.aif.full-loop-runner/run-opportunity!",
+      :chain
+      ["futon2.aif.full-loop-runner/run-opportunity!"
+       "futon2.aif.wm.cascade-decision/cascade-decision"
+       "futon2.aif.wm.family-selection/score-family-field"
+       "futon2.aif.wm.family-canonical-g/rescore"
+       "futon2.aif.cascade-coapply-g/compare-at-horizon"
+       "futon2.aif.cascade-coapply-g/expected-novelty"
+       "futon2.aif.cascade-coapply-g/beta-novelty"],
+      :audit
+      "PC-N6 for the chain to compare-at-horizon (codex-1, 2026-12-05); the last two steps read by claude-27 in the namespace; recorded result, not computed"}}],
+   :hazel [],
+   :arxana [],
+   :required [:lean :clojure :arxana],
+   :todo
+   ["Hazel room showing the Lean value beside the Clojure value; then require :hazel."]}]}
