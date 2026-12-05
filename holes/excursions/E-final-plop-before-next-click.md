@@ -1444,3 +1444,10 @@ Joe: "codex-4 can take on the paper printer work, and you can continue working o
   - `WantNamed`, `not_mem_after_step`, `exists_unmade_of_not_wantNamed`: a want no THEN names has a token no square's step can add.
   - Left open in the module comment, on purpose: how the chance is obtained; whether an absence must hold only at firing or throughout; what the ground contributes beyond the chance.
   - Not done: Lorenz and Tull 2023 is cited from the Clojure docstring, not read by me and not in `refs/`; Goguen 1999 is cited by appendix, its text layer being unreadable.
+
+### Lorenz and Tull read; OCR of Goguen 1999 queued (18:49Z 12-05)
+
+Joe: "OK to Lorenz and Tull; regarding the 1999 paper, OCR should be an option, I think codex-4 could be asked to help with that too."
+
+- Lorenz and Tull 2023 (arXiv:2304.07638, 105 pages) fetched to `holes/labs/wm-contract/refs/lorenztull2023.{pdf,txt}` (git-ignored). Read: Definition 48, Definition 50 and section 5.2 to Corollary 60. What it supports: an open causal model is a causal model whose inputs have no mechanism; two compose in sequence by plugging outputs into matching inputs, on graphs "formally, via pushout" (Remark 59). What it does not state: gluing many models at once along shared names with refusals; that is the Clojure's, with Fritz and Liang's two conditions. The module comment of `FittedSquarePattern` now says exactly that, with line pointers (mathlib4 `73e9d4155c`, builds).
+- No OCR tool is installed on the machine (`tesseract`, `ocrmypdf` absent). PP-2 to codex-4, queued behind PP-1: OCR `goguen1999.pdf` to `refs/goguen1999.txt` with page markers, check Appendix B by eye, report line numbers; no retyping of formulas. Job `invoke-1796496577458-46269-ae68ac56`, park `park-8ff8833e-a7da-46f5-9b89-616155cc08d4`, 2-hour deadline.
