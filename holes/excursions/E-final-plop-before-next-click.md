@@ -1311,3 +1311,18 @@ Consequences:
 1. With one unnamed element per corner and no axioms, any corner maps one-to-one onto any other corner. A gluing check over such squares can only fail on its source pin; it cannot tell a right join from a wrong one.
 2. Joining at corners therefore needs the authoring step to name the elements of each corner (the things the text is about), not only to write the text. That is a change to square authoring, before any gluing producer.
 3. With PC-U1: Lean states squares-with-content and gluings; Clojure authors squares without content and no gluings; and Lean has no statement of what a square does when applied. Those are the three gaps under "cascade architecture".
+
+### Joe on squares, HOWEVER, and formalism; PC-U3 dispatched (18:01Z 12-05)
+
+Joe's rulings this evening:
+- The advance to claim is that the ground is "written by the pattern's author and again for each piece of work"; the applied BECAUSE "*is* computed, just not classically".
+- "we have our own cheap-and-dirty variant of these ideas with wants, tokens, readings, etc. … we don't need to be drawn into excessive formalism." So my proposal that authoring name typed elements per corner is withdrawn; corners should carry the tokens the machine already uses.
+- HOWEVER: "Certainly HOWEVER and IF derive the main tension. E.g. IF you want to live in a house HOWEVER you need to deal with rising water levels..." So HOWEVER is a second description of the situation that holds together with the IF; it is not a list of things that must be absent. The comment at `CascadeTransition.guard` that reads `forbids` as "the HOWEVER / not X part" does not match this.
+
+First look (mine, two files only): `cascade_model_manifest.clj:95-110` `interpret-pattern` already has a word-level reading of a library pattern: the guard needs every word of IF and of HOWEVER present, and `:produces` is the words of THEN. That agrees with Joe's HOWEVER (both hold) and is taken from the library text, not from the mission-adapted square. `selection_canonical_g.clj:29-34` has a hand-written table for the six selection patterns. Whether either is what a click scores its execution cascade with is PC-U3.
+
+| Id | Question | Seat | Job | Park |
+|---|---|---|---|---|
+| PC-U3 | Where a click gets an applied pattern's tokens; what a token is; how HOWEVER is treated; whether the occurrence square reaches the interpreted pattern; how wants relate to tokens; how the December recruitment path differs | codex-36 | `invoke-1796493674367-46154-f4bf01e9` | `park-07da26ab-096f-4e31-89c7-8dd2012febe3` |
+
+Paper material from the same conversation is in `p4ng/DRAFT-square-figure-2026-12-05.md` (square, double square, AIF and blending, remarks on Lynn 2026 and Eppe et al. 2018); both articles are filed under `holes/labs/wm-contract/refs/` (git-ignored).
