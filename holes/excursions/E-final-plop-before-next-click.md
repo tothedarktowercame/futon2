@@ -1491,3 +1491,13 @@ codex-4, report `~/notes/codex-4/darktower/PP-3.md`; four red tests on `codex-4/
 - **Still to establish**: PP-1 also reported faults it called visible (`CascadeEFE.resolve` and `.choose` cons cases, `ThreeHalvesCascadeBridge` unbound names, reference cards without the source's line pointers). PP-4 re-reads those on rebuilt pages.
 
 PP-4 to codex-4: the one repair (alttext derived from each formula's own TeX), a build-time check with a constructed bad case, the four tests green, all fourteen pages rebuilt to `/tmp` and compared, and the remaining visible faults listed. Job and park in the reply to Joe of this time.
+
+### PP-4 returned: alttext repaired; two kinds of visible fault remain (19:48Z 12-05)
+
+codex-4, report `~/notes/codex-4/darktower/PP-4.md`; commits `74289b557`, `9461ced75`, `ee6a36f22` on `codex-4/dt-pages` (changes in `src/mfuton/lean/blueprint_render/module_page.py` and three test files; no file of Rob's core, nothing under `config/`). Checked by me on the rebuilt pages in `/tmp/codex-4-pages/statements/`: `R20Run.sum_valence` and `CascadeEFE.entropy` now have alttext equal to the visible statement.
+
+- Repair: the published page is unchanged in its mathematics and links; each formula's alttext is taken from a second conversion in which formulas do not share a link target. A check at every page build compares the two and names the declaration on a mismatch; a constructed case (`f(pos)+f(pos)` against `f(pos)+f(neg)`) shows it catches the fault.
+- 974 alttexts corrected across thirteen of the fourteen pages; visible mathematics and link targets unchanged on all fourteen; 41 tests pass.
+- Re-read of what PP-1 called visible faults: the `resolve` / `choose` cons cases and the unbound names on the bridge page were alttext only and are right now. Still wrong in the visible page: structure values shown as an unlabelled `mk(...)`; reference cards on `R20Run` (4) and `R20Step` (25) that say "no line in the source text" where the source gives line, equation, section or page.
+
+PP-5 to codex-4: reference cards keep the locators the source gives (failing tests first, from real comments; the new reference texts added to the source table). Then, separately: labelled constructor display; a version line; replacing the pages in `~/storage`.
