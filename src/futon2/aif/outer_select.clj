@@ -518,10 +518,11 @@
   per-benefit reading (Joe, 2026-12-04; claude-27 PC-C2b design 2) needs
   each benefit's own call with its own focused r1-of. Entries focused on
   the SAME benefit are scored in one call, so they share one belief over
-  the union of their picks read against that benefit -- the same scale the
-  one-call selection had when every entry read the same benefit; entries
-  focused on different benefits are different scales, exactly the ruling's
-  one-benefit-at-a-time. Merges the per-benefit results into the shape
+  the union of their picks read against that benefit. An entry's G does not
+  depend on which other entries share its call (pinned by
+  an-entrys-g-does-not-depend-on-which-other-entries-share-its-call), so G
+  values from different calls are compared directly; the grouping exists
+  only so that entries of one benefit share prediction digests. Merges the per-benefit results into the shape
   select already consumes (:by-id, :fired and :fired-units keyed by entry
   id). The abstention is the stopping of the first benefit group's call
   (first entry in menu order): no task-selection pattern consumes a

@@ -206,3 +206,29 @@
                      (constantly (r "M-ready" {"B1" 9/10} ["B1"])))
              (stop-g [(entry :a "M-p3")]
                      (constantly {:status :unlinked})))))))
+
+(deftest an-entrys-g-does-not-depend-on-which-other-entries-share-its-call
+  (testing "entries of different benefit groups are scored in different
+  calls and then compared; that comparison is sound only if an entry's G is
+  the same whichever other picks the call's belief ranges over (claude-27,
+  PC-C2b review)"
+    (let [facts {"M-ready" {:status :ready :unblocks 1 :cone 2}
+                 "M-p2" {:status :ready :unblocks 1 :cone 1}
+                 "M-p3" {:status :ready :unblocks 0 :cone 0}}
+          interps (merge selection-g/interpretations
+                         {"test" {:consumes #{:ready} :forbids #{}
+                                  :produces #{:can-begin}}})
+          entry (fn [id pick] {:id id :patterns ["test"] :pick pick
+                               :relation-class :associated})
+          r1-of (linked-stub {"M-ready" (r "M-ready" {"B1" 9/10} ["B1"])
+                              "M-p2" (r "M-p2" {"B1" 1/5} ["B1"])
+                              "M-p3" (r "M-p3" {"B1" 1/2} ["B1"])})
+          g-of (fn [entries]
+                 (let [scored (selection-g/score entries facts interps r1-of)
+                       row (get-in scored [:by-id :a])]
+                   (is (map? row) (pr-str (keys scored)))
+                   (select-keys row [:G-cascade :G :risk :ambiguity])))
+          alone (g-of [(entry :a "M-ready")])]
+      (is (seq alone))
+      (is (= alone (g-of [(entry :a "M-ready") (entry :b "M-p2")])))
+      (is (= alone (g-of [(entry :a "M-ready") (entry :b "M-p2") (entry :c "M-p3")]))))))
