@@ -1743,7 +1743,7 @@ codex-4; report `~/notes/codex-4/darktower/PP-10.md`. mathlib4 `4e1162ec0`, prin
 - Not clean: `ThreeHalvesBlend` has nine formulas LaTeXML could not parse (declarations named in the report). `R1ThreeAxes.habit_implies_capability` prints `s.habit`, `s.avail` as numbered projections. Implicit arguments show in `scoreCascadeCo` and `WantFreeEnergy.scoreCascadeCo'`. Italic Markdown and bullet lists in module comments print literally.
 - No version line on the pages yet.
 
-### PC-N5 returned: how the Arxana edges were written; plan for row-keyed edges (22:06Z 12-05)
+### PC-N5 returned: how the Arxana edges were written; plan for row-keyed edges (22:03Z 12-05)
 
 codex-5, read-only; report `~/storage/cascade-live/wm-conformance/pre-click-packets/PC-N5.md`.
 - The six existing alignment edges were written by `scripts/wm_publish_arxana_alignment.py` (futon2 `305ca82e1`): POST entity and hyperedge to the store on :7073, then GET each back. Checked by me: the script is there; one edge fetched over HTTP has the shape the report gives. Its source check is whole-file hash plus "symbol appears in text", so it cannot publish named-unit pointers as it stands.
