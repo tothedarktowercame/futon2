@@ -7,7 +7,8 @@
             [futon2.aif.outer-menu-fixture :as menu-fixture]
             [futon2.aif.outer-select :as outer-select]
             [futon2.aif.outer-state :as outer-state]
-            [futon2.aif.selection-canonical-g :as selection-g]))
+            [futon2.aif.selection-canonical-g :as selection-g]
+            [futon2.aif.selection-shared-prediction :as shared-prediction]))
 
 (clojure.test/use-fixtures :each menu-fixture/with-fixture-constructor)
 
@@ -232,3 +233,46 @@
       (is (seq alone))
       (is (= alone (g-of [(entry :a "M-ready") (entry :b "M-p2")])))
       (is (= alone (g-of [(entry :a "M-ready") (entry :b "M-p2") (entry :c "M-p3")]))))))
+
+(deftest every-benefits-why-row-carries-the-cascades-trace
+  (testing "two benefits with different figures make two classes of one
+  cascade; the second benefit's row has the same gate/order trace as the
+  first (on the live field 2026-12-05 it printed empty)"
+    (binding [outer-select/*r1-of*
+              (linked-stub {"M-ready" (r "M-ready" {"B1" 9/10 "B2" 2/10} ["B1" "B2"])})]
+      (let [rows (get-in (outer-select/select one-makeup base-state (base-observation))
+                         [:why :classes])]
+        (is (= 2 (count rows)))
+        (is (seq (:steps (first rows))))
+        (is (= (:steps (first rows)) (:steps (second rows))))))))
+
+(deftest one-cascade-one-pick-at-equal-g-for-two-benefits-is-not-a-tie
+  (testing "two classes at the minimum G that are entries of one cascade on
+  one pick, differing only in the named benefit, do not refuse
+  :tie-at-minimum; the first benefit in link order is taken and the other
+  is recorded. The classes are forced apart by splitting the class the
+  equal figures would share (the live case had equal G with distinct
+  prediction digests); G itself is the real scorer's."
+    (let [original shared-prediction/canonical-prediction-classes
+          split (fn [& args]
+                  (vec (mapcat (fn [c]
+                                 (if (< 1 (count (:members c)))
+                                   (map-indexed
+                                    (fn [i m]
+                                      (assoc c :id (str (:id c) "/" i)
+                                             :members [m] :representative m
+                                             :shared-prediction-digest
+                                             (str (:shared-prediction-digest c) "/" i)))
+                                    (:members c))
+                                   [c]))
+                               (apply original args))))]
+      (with-redefs [shared-prediction/canonical-prediction-classes split]
+        (binding [outer-select/*r1-of*
+                  (linked-stub {"M-ready" (r "M-ready" {"B1" 1/2 "B2" 1/2} ["B1" "B2"])})]
+          (let [result (outer-select/select one-makeup base-state (base-observation))]
+            (is (= 2 (count (:classes result))) "the split took effect")
+            (is (= (get-in result [:classes 0 :G]) (get-in result [:classes 1 :G])))
+            (is (= {:status :chosen} (:outcome result)))
+            (is (= "B1" (:benefit result)) "one named benefit, the first in link order")
+            (is (= [["B1"] ["B2"]]
+                   (mapv :benefit (get-in result [:equal-G-benefit-classes :classes]))))))))))

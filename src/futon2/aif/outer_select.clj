@@ -110,8 +110,11 @@
          " other class; margin to stopping " (fmt4 (:margin-to-abstention row)) " nats")))
 
 (defn- why-class [class cascades traces facts entry-index]
-  (let [members (set (:members class))
-        arrangements (filter #(members (:entry-id %)) cascades)
+  (let [;; Members are entry ids; cascade rows are menu-grain and carry only
+        ;; their best entry's id, so match on the members' cascade ids --
+        ;; otherwise a second benefit's class finds no cascade and no trace.
+        member-cascades (set (keep #(:cascade-id (get entry-index %)) (:members class)))
+        arrangements (filter #(member-cascades (:id %)) cascades)
         cascade (last (sort-by #(count (:steps %)) arrangements))
         fact (value-of facts (:pick class))
         prerequisites (mapv :to (get-in fact [:graph-terms :prerequisites]))
@@ -837,6 +840,21 @@
                             :selection-evidence evidence})))
             minimum (when (seq admissible) (reduce min (map :G admissible)))
             tied (filterv #(= minimum (:G %)) admissible)
+            ;; Classes at the minimum that are all entries of ONE menu cascade
+            ;; on ONE pick differ only in the benefit the pick is read against:
+            ;; the same work would be done either way, so there is no choice of
+            ;; action left open and it is not a tie. The first in menu order
+            ;; (the pick's benefit-link order) is taken and the others are
+            ;; recorded (claude-27 choice, 2026-12-05, not ruled by Joe; seen on
+            ;; the live field: serves-a-way on T-arxana-direct-reads, B12 and
+            ;; R-K7, G equal).
+            one-action? (and (< 1 (count tied))
+                             (= 1 (count (distinct
+                                          (map (fn [c] [(:cascade-id (by-id (:representative c)))
+                                                        (:pick c)])
+                                               tied)))))
+            equal-benefit-classes (when one-action? tied)
+            tied (if one-action? [(first tied)] tied)
             prospective (when (= 1 (count tied)) (first tied))
             prospective (when (and prospective (< (:G prospective) (:G abstention))) prospective)
             why (selection-why all-classes cascades abstention traces (:facts observation)
@@ -880,7 +898,13 @@
                              :benefit named-benefit
                              :prediction (:prediction chosen))
                          (some? chosen-notes)
-                         (assoc-in [:r1 chosen-target :benefit-notes] chosen-notes))
+                         (assoc-in [:r1 chosen-target :benefit-notes] chosen-notes)
+                         equal-benefit-classes
+                         (assoc :equal-G-benefit-classes
+                                {:rule :one-cascade-one-pick-first-benefit-in-link-order
+                                 :G minimum
+                                 :classes (mapv #(select-keys % [:id :benefit])
+                                                equal-benefit-classes)}))
                 result (attach-enactment-pin result chosen-class construction)]
             (assert (and (= (:cascade-scores result) (mapv :G (:cascades result)))
                          (= (:cascade-picks result) (mapv :pick (:cascades result)))
