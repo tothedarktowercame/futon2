@@ -1296,3 +1296,18 @@ codex-36, read-only; report kept at `~/storage/cascade-live/wm-conformance/pre-c
 So on the Lean side the chain is broken at one place: a square's content never reaches the transition. The squares side and the scoring side are each stated; nothing says what a square needs present, forbids or makes present.
 
 A point for Joe before I state it: `CascadeTransition.guard`'s comment reads `consumes` as "the IF / present tokens" and `forbids` as "the HOWEVER / not X part". Joe's ruling of 2026-10-16 makes HOWEVER the second input space I₂ of the blend, not a set of forbidden things. Those are two readings of HOWEVER and the Lean currently carries both, in different modules.
+
+### PC-U2 returned: the authored squares have nothing to join on (17:37Z 12-05)
+
+codex-37, read-only; report kept at `~/storage/cascade-live/wm-conformance/pre-click-packets/PC-U2.md`. It examined the newest cascade with several squares (run of 2026-11-25 on `M-futonzero-generative`, 10 squares, 45 pairs; registry `~/storage/wm-occurrence-squares/2fd5fc4e…/df79acca….edn`).
+
+- Every square's four corners have the element sets `#{:i1}`, `#{:i2}`, `#{:g}`, `#{:b}` and no axioms. The authored content is the four texts; the formal part is one placeholder per corner.
+- So no THEN corner shares an element with another square's IF, HOWEVER or BECAUSE. The seat judged, from the prose, four directed correspondences in three pairs (for example one square's THEN "A stable observation vector is the prerequisite for the precision control and policy scoring…" against another's IF "The mission's belief evolution should reflect what the learner actually observed…"). These are its judgments.
+- `three_halves_policy/validate` in a fresh process accepts the ten squares with no gluings, and refuses the four candidates for a missing source pin. Gluings that can be written in full from existing records: 0.
+
+My check over the whole registry (`grep` of every file under `~/storage/wm-occurrence-squares`): 45 registry files, 494 squares, 1,976 corners; every corner has exactly one of the four placeholder elements and an empty axiom set. No file is newer than 2026-12-01.
+
+Consequences:
+1. With one unnamed element per corner and no axioms, any corner maps one-to-one onto any other corner. A gluing check over such squares can only fail on its source pin; it cannot tell a right join from a wrong one.
+2. Joining at corners therefore needs the authoring step to name the elements of each corner (the things the text is about), not only to write the text. That is a change to square authoring, before any gluing producer.
+3. With PC-U1: Lean states squares-with-content and gluings; Clojure authors squares without content and no gluings; and Lean has no statement of what a square does when applied. Those are the three gaps under "cascade architecture".
