@@ -1909,3 +1909,10 @@ codex-5; script `scripts/wm_alignment_vectors.clj` (branch commit `913e48cd5`, o
 - Checked by me: reran the script in the seat's worktree, exit 0; read `chance_nine_in_ten` (41/50) and `onePattern_totalNovelty_less` (1/4) in the Lean against the script's calls. The ambiguity row compares 0 with the entropy of a one-outcome distribution, which says little.
 - Note for PC-N9: `observation-model/want-chance` gives Lean's values when handed Lean's want effects. The difference found there is in what the click passes to it, not in the function.
 - AX-1 to codex-5: put the novelty pair into the existing Arxana code-and-docs demo as a second fixture, discovery first.
+
+### PP-16 returned: named accessors print by name (00:04Z 12-06)
+
+codex-4, printer commit `deff36586`; report `~/notes/codex-4/darktower/PP-16.md`.
+- Found: `BenefitState` is a subtype of an unnamed product with three named accessor definitions (`avail`, `habit`, `reach`); the printer unfolded the accessors back into numbered components. Five declarations on `R1ThreeAxes` were affected, none elsewhere. Three DarkTower display rules stop the unfolding; no printer-core change.
+- Checked by me: seventeen pages, one build (23:50Z to 00:00Z), version line on all, no positional `mk`. On the page, `habit_implies_capability` reads `habit(s) = true`; the four formulas still using numbered components are the definitions of `BenefitState` and its accessors, where the source uses them.
+- PP-17 to codex-4: implicit and instance arguments printed in `scoreCascadeCo`, discovery first.
