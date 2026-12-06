@@ -1974,3 +1974,10 @@ codex-4; futon4a `47aacb0c8` (on main as `d25b3c0`); report `pre-click-packets/L
 
 ### Joe asks what is left to finish the build, and for a tracker (02:23Z 12-06)
 Joe: "the demo is OK but what I want to actually know what needs doing to finish the build! And I'd like you to have a clear tracker". Tracker: `holes/labs/wm-contract/TRACKER-wm-build.md`. Work items A (Joe's decisions), B (runner, claude-32), C (Lean), D (agreement evidence), E (Hazel, Arxana), F (views). Per-row facts stay with the checker; the tracker holds the work items and a dated count. Main finding stated there: for 19 of 22 rows a click does not do what the requirement says or nothing is named that would.
+
+### LU-3 (tracker C2) returned: a checklist row can name a Lean declaration (02:28Z 12-06)
+codex-5; futon2 `cc59993c4` (on main as `982c76f8b`); report `pre-click-packets/LU-3.md`.
+- New resolver `futon2.align.lean-declaration-pointer`: name within the module's namespaces, unit = doc comment and attributes through the end of the declaration, hash of that text; `:missing` and `:ambiguous` are returned as such, with no fallback to the module. Not a Lean parser: column-zero `theorem lemma def abbrev structure inductive class instance` only.
+- Two defects found in review, fixed by me: (1) a unit ran up to the next declaration line, so it swallowed the next declaration's doc comment (`novelty` came out as lines 42–48, two of them the comment of `expectedInfoGain`), and `noncomputable def` / `private theorem` (511 and more in the WM Lean) were not recognised as declarations at all; a unit now stops at the next column-zero comment, attribute or command, and the modifiers are recognised; (2) a section's `end` popped the enclosing namespace. Test `next-declarations-doc-comment-is-not-part-of-the-unit`. Align tests run by me: 28 tests, 131 assertions, green.
+- Novelty row: `novelty` (lines 42–45, hash updated after the fix) and `novelty_eq` (57–65), both `ok`, reading `matches`. Checklist outputs regenerated: 22 rows, 0 done. The lineup's Lean column for novelty now shows the definition alone.
+- Tracker updated (C2).

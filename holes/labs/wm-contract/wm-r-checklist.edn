@@ -970,7 +970,7 @@
      :module "DarkTower.WarMachine.PatternThetaNovelty",
      :declaration "novelty",
      :unit-sha256
-     "e20635b2220359d8472e9d7a317cb86d52489392be583ca7774fbf85b4b818c0",
+     "42cd58582bb3b7cc9df6f1aa5a6985b4071cac783e9900f565095729e381eecc",
      :read-against-click
      {:verdict :matches,
       :against "futon2.aif.cascade-coapply-g/beta-novelty",

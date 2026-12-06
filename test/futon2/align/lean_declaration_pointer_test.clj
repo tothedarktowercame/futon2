@@ -58,3 +58,17 @@
     (is (= #{"A.same" "B.same"} (set (map :full-name (:matches ambiguous)))))
     (is (= :ok (:status exact)))
     (is (= "A.same" (:full-name exact)))))
+
+(deftest next-declarations-doc-comment-is-not-part-of-the-unit
+  (let [text (str "namespace A\n\nnoncomputable section\n\n"
+                  "/-- first -/\ndef one : Nat :=\n  1\n\n"
+                  "/-- second's comment -/\nnoncomputable def two : Nat :=\n  2\n\n"
+                  "open Nat\n\nprivate theorem three : True := trivial\n\n"
+                  "end\n\ndef four : Nat := 4\n\nend A\n")
+        by-name (into {} (map (juxt :declaration identity)) (pointer/declarations text))]
+    (is (= "/-- first -/\ndef one : Nat :=\n  1" (:source (by-name "one"))))
+    (is (= "/-- second's comment -/\nnoncomputable def two : Nat :=\n  2"
+           (:source (by-name "two"))))
+    (is (= "private theorem three : True := trivial" (:source (by-name "three"))))
+    (do
+      (is (= "A.four" (:full-name (by-name "four")))))))

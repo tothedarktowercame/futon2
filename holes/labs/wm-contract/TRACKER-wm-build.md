@@ -63,7 +63,7 @@ State: OPEN (nobody on it), DOING, WAITING (on the named thing), DONE. Owner in 
 | id | item | rows | state |
 |---|---|---|---|
 | C1 | Read the 48 unread modules against the click, row by row, recording match / differs / no counterpart / about the old path. Order: rows whose Clojure a click reaches first (R20), then B2 rows as they are wired. | 16 rows | OPEN |
-| C2 | Checklist pointers name Lean declarations, not whole modules (key: declaration name + hash of the declaration). | all | DOING codex-5 (LU-3) |
+| C2 | Checklist pointers name Lean declarations, not whole modules (key: declaration name + hash of the declaration). | all | Mechanism DONE (`982c76f8b` + fix); novelty row converted. Converting the other rows happens with their readings (C1). |
 | C3 | Worked examples in Lean with exact values, for comparison with the click: whole score `scoreCascadeCoN'` on a concrete candidate; one with non-zero ambiguity. | R5, cascade-scoring | OPEN |
 | C4 | R5: after B0b and B1 (the "score = Lean" check is in B0b), re-read `WantFreeEnergy.scoreCascadeCoN'` against the click's ranked score and move the row's Lean end to it. | R5 | WAITING B0b, B1 |
 | C5 | Lean for the rows that have none, once A1 says what they are. | R9 R12 R18 | WAITING A1 |
@@ -106,3 +106,4 @@ State: OPEN (nobody on it), DOING, WAITING (on the named thing), DONE. Owner in 
 
 - 2026-12-06 02:25Z: tracker started. Checker: 22 rows, 0 complete.
 - 2026-12-06 02:24Z: claude-32 confirmed section B and added B0a (done), B0b (doing), B7, B8; B1 now waits on B0b. C2 dispatched to codex-5.
+- 2026-12-06 02:28Z: C2 mechanism in: a Lean pointer may name a declaration (name + hash of its text). Novelty row now points at `novelty` and `novelty_eq`. Checker still 22 rows, 0 complete.

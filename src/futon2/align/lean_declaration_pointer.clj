@@ -8,9 +8,11 @@
             [clojure.string :as str]))
 
 (def ^:private declaration-line
-  #"^(?:@\[[^\]]*\]\s*)*(theorem|lemma|def|abbrev|structure|inductive|class|instance)\s+([^\s:(]+)")
+  #"^(?:@\[[^\]]*\]\s*)*(?:(?:private|protected|noncomputable|unsafe|partial)\s+)*(theorem|lemma|def|abbrev|structure|inductive|class|instance)\s+([^\s:(]+)")
+;; A unit also stops at the next column-zero comment, attribute or command, so
+;; the following declaration's doc comment is not part of this unit.
 (def ^:private boundary-line
-  #"^(?:namespace|(?:noncomputable\s+)?section|end)(?:\s|$)")
+  #"^(?:/-|--|@\[|#|(?:namespace|(?:noncomputable\s+)?section|end|open|variable|omit|include|example|universe|set_option|attribute|local|scoped|notation|macro|syntax|mutual|export|deriving)(?:\s|$))")
 
 (defn- sha256 [text]
   (let [bytes (.digest (java.security.MessageDigest/getInstance "SHA-256")
@@ -63,14 +65,16 @@
                 (re-matches #"^end(?:\s+[^\s]+)?\s*$" line)
                 (recur (inc i) (vec (butlast namespaces)) found (conj boundaries i))
 
+                ;; A section is pushed too, so that its `end` closes the
+                ;; section and not the enclosing namespace.
                 (re-find #"^(?:noncomputable\s+)?section(?:\s|$)" line)
-                (recur (inc i) namespaces found (conj boundaries i))
+                (recur (inc i) (conj namespaces ::section) found (conj boundaries i))
 
                 :else
                 (if-let [[_ kind name] (re-find declaration-line line)]
                   (recur (inc i) namespaces
                          (conj found {:declaration name
-                                      :full-name (str/join "." (concat namespaces [name]))
+                                      :full-name (str/join "." (concat (filter string? namespaces) [name]))
                                       :kind (keyword kind) :declaration-index i})
                          (conj boundaries i))
                   (recur (inc i) namespaces found
