@@ -1959,3 +1959,9 @@ Joe: the numbers version "is kind of cool, but there's no obvious way to navigat
 - The `>`/`<` precedents found: `arxana-issues-shift-right/left` (futon4 `dev/arxana-browser-issues.el`), `futon4a-together-notes-source/-back`, `futon4a-incubator-more-panes/fewer-panes`.
 - Plan: the lineup reads the checklist (all 22 rows), so an unaligned row shows its missing ends in words. The JSON gains, per resolved pointer, `where` (file and line extent found at check time from the named unit; display only, never a key) and the catalogue paragraph's text.
 - LU-1 to codex-5 (futon2: `where`/`text` in the checklist JSON). LU-2 to codex-4 (futon4a: `futon4a-wm-lineup`, three columns, `>` `<` columns, `TAB` pointers, `n`/`p` rows, `h` summary with Hazel and Arxana ends). Packets in `pre-click-packets/`.
+
+### LU-1 returned: the checklist JSON says where each found unit is (00:43Z 12-06)
+codex-5; futon2 `aef8fbde0`, `6fa431bb6` (on main as `61580eaf9`, `478b188e1`); report `pre-click-packets/LU-1.md`.
+- Each found pointer in the `--json` output carries `where` (absolute file, start and end line); catalogue pointers also carry the paragraph text. Coverage on the real checklist (seat's count): catalogue 17 of 18, Lean 68 of 68 (whole module), Clojure 15 of 16, Hazel 7 of 7; the two without are the missing ones (`Commitment Temperature`, `futon2.aif.policy/effective-temperature`).
+- Checked by me: the diff; `where` is added only in the script's output, and `arxana-edge/row-digest` hashes names and unit hashes, so no key or digest depends on a line; click `running?` false before the cherry-pick; regenerated `wm-r-checklist.json` and `.org` (22 rows, 0 done); novelty row: Lean module lines 1–152, `beta-novelty` lines 14–21. Tests not rerun by me (seat: 23 tests, 112 assertions).
+- LU-2 (the Emacs lineup) still running on codex-4.
