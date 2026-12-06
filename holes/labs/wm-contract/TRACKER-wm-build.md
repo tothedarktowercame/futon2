@@ -94,6 +94,16 @@ State: OPEN (nobody on it), DOING, WAITING (on the named thing), DONE. Owner in 
 | F3 | Giraffe updated incrementally (key by item + content hash; about 206 s per full run today). | WAITING Joe on who implements |
 | F4 | Printed Lean pages: display faults closed through PP-18; web lineup after. | DONE for now |
 
+### G. One edition of the requirements, and a complete AIF model in Lean (Joe, 2026-12-06: "we need one best-of edition … If we are confident that all the key concepts from AIF are defined somewhere we can consider the Lean pretty solid and complete")
+
+| id | item | state |
+|---|---|---|
+| G1 | Lay every R-number's definitions side by side: contract, paper, registry (RE-1). | DOING codex-5 |
+| G2 | Inventory of AIF concepts (glossary, contract's canonical decomposition, registry, Parr 2022, Da Costa 2020) against the Lean declarations that define them (RE-2). | DOING codex-4 |
+| G3 | Write `R-NUMBERS-one-edition.md`: one definition per number, with what must change in the paper's catalogue and glossary. Draft for Joe. | WAITING G1, G2 (claude-27) |
+| G4 | Apply the agreed edition to the paper (catalogue and glossary) and to the contract, so there is one wording. | WAITING G3, Joe |
+| G5 | Lean definitions for concepts the inventory finds undefined or only a parameter; resolve competing definitions. | WAITING G2 (claude-27) |
+
 ## Order I propose
 
 1. A1–A3 from Joe: they decide how many rows are in scope and remove the most uncertainty.
@@ -108,3 +118,4 @@ State: OPEN (nobody on it), DOING, WAITING (on the named thing), DONE. Owner in 
 - 2026-12-06 02:24Z: claude-32 confirmed section B and added B0a (done), B0b (doing), B7, B8; B1 now waits on B0b. C2 dispatched to codex-5.
 - 2026-12-06 02:28Z: C2 mechanism in: a Lean pointer may name a declaration (name + hash of its text). Novelty row now points at `novelty` and `novelty_eq`. Checker still 22 rows, 0 complete.
 - 2026-12-06 03:07Z: A1 investigated and written up; R14's requirement pointer repaired. Checker: 22 rows, 0 complete.
+- 2026-12-06 04:23Z: Joe on A1: keep the R-numbers, make one best-of edition, clarify in the paper and glossary; the Lean should define every key AIF concept. Section G added; RE-1 and RE-2 dispatched.

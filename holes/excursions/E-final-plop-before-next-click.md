@@ -1988,3 +1988,8 @@ Joe: the about page and Figure 6A of `futon-2026.html` show R9 and R12 grey and 
 - R14: the row looked for a paragraph title and a function name that had both been renamed. Requirement pointer repaired (now resolves). Clojure end needs a reading; open whether the cascade click's ranking uses a temperature.
 - R18: the contract's meta-criterion; one audit (`data/r18-badges.edn`, 2026-07-03), before the cascade click path.
 - Checklist notes for the four rows and tracker A1 updated; outputs regenerated (22 rows, 0 done).
+
+### Joe on A1: one best-of edition of the R-numbers; the Lean should define every key AIF concept (04:23Z 12-06)
+Joe: "the Lean should give a complete model of AIF, and it does seem that without these R-numbers we would be missing something. The different changing definitions are not helping so we need one best-of edition; if some items need to be clarified, we should do it in the paper, also relative to things like the glossary.tex … If we are confident that all the key concepts from AIF are defined somewhere we can consider the Lean pretty solid and complete". The glossary is `p4ng/sec-glossary.tex` (36 paragraphs).
+- So R9, R12, R14, R18 stay; my recommendation to drop R18 as a row is withdrawn.
+- RE-1 to codex-5: every R-number's contract, paper and registry definitions quoted side by side, with a judgement same / narrowed / different / only-in-one. RE-2 to codex-4: AIF concept list from glossary, contract, registry, Parr 2022 and Da Costa 2020, each against the Lean declaration that defines it. Both read-only. Tracker section G.
