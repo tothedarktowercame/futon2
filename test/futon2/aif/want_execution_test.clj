@@ -141,3 +141,17 @@
 (deftest no-served-want-is-typed
   (let [f (fixture) result (run-pipeline f false)]
     (is (= :no-want-served (get-in result [:refusal :kind])))))
+
+(deftest only-the-policys-rows-become-occurrences
+  ;; The same pattern recruited on rows 3 and 5; a policy arranging row 3 only
+  ;; must not pick up the row-5 occurrence.
+  (let [published {:analysis
+                   {:sentences
+                    [{:id "row-3" :fragments [{:start 0 :end 4
+                                               :pattern_refs [{:id "test/one" :status "candidate"}]}]}
+                     {:id "row-5" :fragments [{:start 5 :end 9
+                                               :pattern_refs [{:id "test/one" :status "candidate"}]}]}]}}
+        squares {:entries {["test/one" 0] {:square :s3} ["test/one" 1] {:square :s5}}}
+        nodes (#'sut/occurrence-nodes {:nodes [{:row 3 :pattern "test/one"}]} published squares)]
+    (is (= [["test/one" 0]] (mapv :occurrence-id nodes)))
+    (is (= [:s3] (mapv :blend-square nodes)))))

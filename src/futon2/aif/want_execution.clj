@@ -13,8 +13,17 @@
   (:import [java.time Instant]))
 
 (def score-law
-  "The Lean statement named by want-cascade-acceptance's contract."
-  :DarkTower.WarMachine.WantFreeEnergy/chance)
+  "What the policy's G is, as want-cascade-acceptance's docstring states it:
+  the want term -log chance (Lean WantFreeEnergy.wantTerm over
+  WantFreeEnergy.chance) minus the Lean-port novelty credit, with no
+  ambiguity term (a recorded departure,
+  want_cascade_acceptance_conformance_test). PC-R2' checks the executed
+  score against this."
+  {:scorer :futon2.aif.want-cascade-acceptance/score
+   :lean [:DarkTower.WarMachine.WantFreeEnergy/wantTerm
+          :DarkTower.WarMachine.WantFreeEnergy/chance]
+   :novelty :futon2.aif.cascade-coapply-g/beta-novelty
+   :departures [:no-ambiguity-term]})
 
 (defn- instant [x]
   (cond (instance? Instant x) x
@@ -46,19 +55,24 @@
 (defn- fragments [analysis]
   (vec (occurrence-index/indexed-fragments analysis)))
 
+(defn- row-sentence-id
+  "want-recruitment-analysis names a row's sentence \"row-<line>\"; a policy
+  node names the same row by its line number."
+  [row]
+  (str "row-" row))
+
 (defn- occurrence-nodes [policy published squares]
-  (let [wanted (set (map (juxt :row :pattern) (:nodes policy)))
+  (let [wanted (set (map (juxt (comp row-sentence-id :row) :pattern) (:nodes policy)))
         entries (:entries squares)]
     (vec
      (for [[idx fragment] (fragments (:analysis published))
            ref (:pattern_refs fragment)
            :let [pattern (:id ref)
-                 row (or (:row fragment)
-                         (some-> (:id (nth (:sentences (:analysis published)) idx nil)) str))
                  oid [pattern idx]]
            :when (and (= "candidate" (:status ref))
-                      (or (contains? wanted [row pattern])
-                          (some #(= pattern (:pattern %)) (:nodes policy)))
+                      ;; Only the occurrences the policy arranges: the same
+                      ;; pattern recruited on another row is not in this policy.
+                      (contains? wanted [(:sentence-id fragment) pattern])
                       (contains? entries oid))]
        {:occurrence-id oid :pattern pattern :fragment-index idx
         :fragment-span (select-keys fragment [:start :end])
