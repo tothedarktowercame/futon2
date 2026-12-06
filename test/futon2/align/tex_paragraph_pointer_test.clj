@@ -20,9 +20,12 @@
         hash (:unit-sha256 initial)]
     (is (= :ok (:status initial)))
     (is (= 1 (:line initial)))
+    (is (= 2 (:end-line initial)))
+    (is (= paragraph (:text initial)))
     (spit (java.io.File. root "catalog.tex") (str "preface\n\n" paragraph "\\section{After}\n"))
-    (is (= {:status :ok :line 3}
-           (select-keys (resolve* root "Target" hash) [:status :line])))
+    (is (= {:status :ok :line 3 :end-line 4 :text paragraph}
+           (select-keys (resolve* root "Target" hash)
+                        [:status :line :end-line :text])))
     (spit (java.io.File. root "catalog.tex")
           "\\paragraph{Target (R1).} Changed body.\n\\section{After}\n")
     (is (= :changed (:status (resolve* root "Target" hash))))

@@ -17,8 +17,10 @@
 (defn- resolve-file [file common expected]
   (if-not (.isFile file)
     (assoc common :status :missing)
-    (let [found (sha256 (normalized-text (slurp file)))
-          result (assoc common :unit-sha256 found)]
+    (let [text (slurp file)
+          found (sha256 (normalized-text text))
+          result (assoc common :unit-sha256 found :line 1
+                        :end-line (max 1 (count (str/split-lines text))))]
       (if (or (nil? expected) (= expected found))
         (assoc result :status :ok)
         (assoc result :status :changed :expected expected :found found)))))
@@ -45,4 +47,5 @@
       {:room room :file relative :adapter adapter :status :missing}
       :else
       (resolve-file (io/file repo-root adapter)
-                    {:room room :file relative :adapter adapter} unit-sha256))))
+                    {:room room :file relative :unit-file adapter :adapter adapter}
+                    unit-sha256))))

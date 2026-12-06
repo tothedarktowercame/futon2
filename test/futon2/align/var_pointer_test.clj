@@ -21,14 +21,20 @@
         hash (:unit-sha256 first-result)]
     (is (= :ok (:status first-result)))
     (is (= 3 (:line first-result)))
+    (is (= 4 (:end-line first-result)) "extent is the definition form only")
     (spit (java.io.File. root "src/example/core.clj") (str "(ns example.core)\n\n\n\n" unit "\n"))
     (let [moved (resolve* root "target" hash)]
       (is (= :ok (:status moved)))
-      (is (= 5 (:line moved))))
+      (is (= 5 (:line moved)))
+      (is (= 6 (:end-line moved)))
+      (is (= (:status first-result) (:status moved))))
     (spit (java.io.File. root "src/example/core.clj")
           "(ns example.core)\n(defn target [x]\n  (+ x 2))\n")
     (is (= :changed (:status (resolve* root "target" hash))))
-    (is (= :missing (:status (resolve* root "renamed" nil))))
+    (let [missing (resolve* root "renamed" nil)]
+      (is (= :missing (:status missing)))
+      (is (nil? (:line missing)))
+      (is (nil? (:end-line missing))))
     (spit (java.io.File. root "src/example/core.clj")
           (str "(ns example.core)\n" unit "\n" unit "\n"))
     (is (= :ambiguous (:status (resolve* root "target" nil))))))

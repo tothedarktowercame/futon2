@@ -22,6 +22,7 @@
           hash (:unit-sha256 initial)]
       (is (= :ok (:status initial)))
       (is (= "DarkTower/WarMachine/R20Run.lean" (:file initial)))
+      (is (= [1 1] ((juxt :line :end-line) initial)))
       (is (= :ok (:status
                   (pointer/resolve-module
                    {:repo-root repo :module "DarkTower.WarMachine.R20Run"
@@ -50,6 +51,7 @@
     (write-file repo "r.hz" "true\n")
     (let [hash (:unit-sha256 (ask nil))]
       (is (= :ok (:status (ask hash))))
+      (is (= "r_observe.clj" (:unit-file (ask hash))))
       (write-file repo "r.hz" "false\n")
       (is (= :ok (:status (ask hash))) "regenerated room text does not disturb the pointer")
       (write-file repo "r_observe.clj" "(println 2)\n")

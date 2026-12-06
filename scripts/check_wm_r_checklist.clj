@@ -130,9 +130,17 @@
 (defn pointer-json [end result]
   (let [pointer (:pointer result)
         reading (when (map? pointer) (:read-against-click pointer))
-        reach (when (map? pointer) (:reached-from-click pointer))]
+        reach (when (map? pointer) (:reached-from-click pointer))
+        repo (if (= end :hazel) "hazel" (:repo pointer))
+        relative (or (:unit-file result) (:file result))
+        where (when (and repo relative (:line result) (:end-line result))
+                {:file (.getAbsolutePath (io/file (repo-roots repo) relative))
+                 :start-line (:line result)
+                 :end-line (:end-line result)})]
     (cond-> {:name (pointer-name end pointer)
              :status (name (:status result))}
+      where (assoc :where where)
+      (and (= end :catalogue) (:text result)) (assoc :text (:text result))
       (:verdict reading) (assoc :reading (name (:verdict reading))
                                 :reading-against (:against reading)
                                 :reading-note (:note reading))

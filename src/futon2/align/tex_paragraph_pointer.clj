@@ -78,8 +78,11 @@
           (let [start (:start (first matches))
                 end (or (next-heading text (inc start)) (count text))
                 line (inc (count (re-seq #"\n" (subs text 0 start))))
-                found (sha256 (normalized-unit (subs text start end)))
-                common {:file file :title title :line line :unit-sha256 found}]
+                paragraph-text (subs text start end)
+                end-line (+ line (dec (count (str/split-lines paragraph-text))))
+                found (sha256 (normalized-unit paragraph-text))
+                common {:file file :title title :line line :end-line end-line
+                        :text paragraph-text :unit-sha256 found}]
             (if (or (nil? unit-sha256) (= unit-sha256 found))
               (assoc common :status :ok)
               (assoc common :status :changed :expected unit-sha256 :found found))))))))

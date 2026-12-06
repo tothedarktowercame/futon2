@@ -81,7 +81,9 @@
                            :lines (mapv :line matches)}
         :else (let [{:keys [file line source]} (first matches)
                     found (sha256 (normalize-unit source))
-                    common {:ns ns :var var :file file :line line :unit-sha256 found}]
+                    end-line (+ line (dec (count (str/split-lines source))))
+                    common {:ns ns :var var :file file :line line :end-line end-line
+                            :unit-sha256 found}]
                 (if (or (nil? unit-sha256) (= unit-sha256 found))
                   (assoc common :status :ok)
                   (assoc common :status :changed :expected unit-sha256 :found found)))))
