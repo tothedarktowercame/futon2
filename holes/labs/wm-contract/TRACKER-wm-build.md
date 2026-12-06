@@ -47,7 +47,11 @@ State: OPEN (nobody on it), DOING, WAITING (on the named thing), DONE. Owner in 
 
 | id | item | rows | state |
 |---|---|---|---|
-| B1 | Want effect: the click passes the preference distribution (with zeros) where the Lean needs a strictly positive effect. Click changes, Lean stays (PC-W1). | R5 | DOING claude-32 |
+| B0a | PC-R1′: new namespace `futon2.aif.want-execution/after-selection` (recruitment, publish, square authoring, want policy, entry), with run-time checks that recruitment follows selection and the selection is from this run. Edits nothing on the click path. Test gaps: recruitment stubbed whole; synthetic fixture. | R5 | DONE (`fcb96e941`, `c924e33d8`) |
+| B0b | PC-R2′: the runner change. `:selection` records the outer-selected mission; old `selection-judge`, its two redecision phases and the `:cascade-selection-posterior` branch removed and `after-selection` called; R5 re-pinned; two checks added (executed cascade = the entry's canonical cascade; score used = the Lean port). 13 source files read `:cascade-selection-posterior` (9 futon2, 4 futon3c), being sorted. | R5 | DOING claude-32 |
+| B1 | Want effect: the click passes the preference distribution (with zeros) where the Lean needs a strictly positive effect. Click changes, Lean stays (PC-W1). Uses 1/10 for an outcome that does not meet every clause, a placeholder nobody has measured. After B0b. | R5 | WAITING B0b (claude-32) |
+| B7 | PC-C3: retry when a read is refused. | click | OPEN claude-32 |
+| B8 | PC-C4: admission checks. | click | OPEN claude-32 |
 | B2 | Rows whose function exists and is not reached: wire each into the click, or replace it with the function the click does use and say what the replacement does not cover. | R1 R4 R6 R7 R13 (+ those of A2 Joe keeps) | OPEN |
 | B3 | Rows with no carrier on the click: observation vector (R2), present-fit mismatch consumed by selection (R8), action to typed outside witness to next belief (R16), outcomes read from the Lean-matching source (R19). | R2 R8 R16 R19 | OPEN |
 | B4 | Score fitted squares on a click (only if A3 says yes). | cascade-scoring | WAITING A3 |
@@ -59,9 +63,9 @@ State: OPEN (nobody on it), DOING, WAITING (on the named thing), DONE. Owner in 
 | id | item | rows | state |
 |---|---|---|---|
 | C1 | Read the 48 unread modules against the click, row by row, recording match / differs / no counterpart / about the old path. Order: rows whose Clojure a click reaches first (R20), then B2 rows as they are wired. | 16 rows | OPEN |
-| C2 | Checklist pointers name Lean declarations, not whole modules (key: declaration name + hash of the declaration). | all | OPEN |
+| C2 | Checklist pointers name Lean declarations, not whole modules (key: declaration name + hash of the declaration). | all | DOING codex-5 (LU-3) |
 | C3 | Worked examples in Lean with exact values, for comparison with the click: whole score `scoreCascadeCoN'` on a concrete candidate; one with non-zero ambiguity. | R5, cascade-scoring | OPEN |
-| C4 | R5: after B1, re-read `WantFreeEnergy.scoreCascadeCoN'` against the click's ranked score and move the row's Lean end to it. | R5 | WAITING B1 |
+| C4 | R5: after B0b and B1 (the "score = Lean" check is in B0b), re-read `WantFreeEnergy.scoreCascadeCoN'` against the click's ranked score and move the row's Lean end to it. | R5 | WAITING B0b, B1 |
 | C5 | Lean for the rows that have none, once A1 says what they are. | R9 R12 R18 | WAITING A1 |
 | C6 | Split `R20Step` (298 declarations in one module). | R20 | OPEN |
 
@@ -93,7 +97,7 @@ State: OPEN (nobody on it), DOING, WAITING (on the named thing), DONE. Owner in 
 ## Order I propose
 
 1. A1–A3 from Joe: they decide how many rows are in scope and remove the most uncertainty.
-2. C3 then D1 for the whole score, and B1 → C4: this finishes R5 and cascade-scoring, the rows nearest to done.
+2. C3 then D1 for the whole score, and B1 → C4: this finishes R5 and cascade-scoring, the rows nearest to done. (claude-32's order: B0b, then B1.)
 3. C2, then C1 for R20; B5.
 4. B2 and B3 row by row with claude-32, each followed by its reading (C1), its check (D1), then E1 and E2 for that row.
 5. B6 once three or four rows are through.
@@ -101,3 +105,4 @@ State: OPEN (nobody on it), DOING, WAITING (on the named thing), DONE. Owner in 
 ## Log
 
 - 2026-12-06 02:25Z: tracker started. Checker: 22 rows, 0 complete.
+- 2026-12-06 02:24Z: claude-32 confirmed section B and added B0a (done), B0b (doing), B7, B8; B1 now waits on B0b. C2 dispatched to codex-5.
