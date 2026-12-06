@@ -1924,10 +1924,17 @@ codex-4, printer commit `deff36586`; report `~/notes/codex-4/darktower/PP-16.md`
 - Consequences handled: the novelty row's Lean hash updated and its check rerun (all agree); codex-4 told that `CascadeCoApplyGNovelty`, one of the seventeen pages, must be re-emitted before its next page build, since the build now refuses a page whose corpus is from other source content.
 - AX-2 to codex-5: fixture path as a parameter, a second fixture pinning `cascade_coapply_g.clj` and the two Lean files, the Emacs client offering the files in the ready file it is pointed at, second stack on its own port. The vector-check record and its display are AX-3.
 
-### AX-2 returned: the novelty pair opens in the Arxana demo in Emacs (00:20Z 12-06)
+### AX-2 returned: the novelty pair opens in the Arxana demo in Emacs (00:19Z 12-06)
 
 codex-5; futon3c `4b2f19ff1` (on master as `073fd6c06`), futon4a `5f5d4e5`, `5040b1b` (on main as `134c612`, `978f2ca`); report `pre-click-packets/AX-2.md`.
 - The demo's fixture is now a parameter; a second fixture pins `cascade_coapply_g.clj` (futon2 `c99edf7cc`, historical `0e47cdc24`) and the two Lean files at mathlib4 `5420d54066`. The Emacs client offers the files of the stack it is pointed at. Second stack: unit `futon4a-codedocs-ax-1.service`, port 7201, ready file `/tmp/futon4a-codedocs-ax-1/ready.edn`.
 - Checked by me: rendered the pane for `beta-novelty` in a batch Emacs against 7201: "0 docs, 1 Lean citations, unchanged", the citation being `DarkTower.WarMachine.PatternThetaNovelty.novelty_eq`. The seat reports 8 tests, 743 assertions green, the accepted fixture unchanged; I did not rerun them.
 - The updated client is loaded in the running Emacs and pointed at the novelty stack.
 - AX-3 to codex-5: a record of the same-number check attached to that citation and shown under it, read from a saved copy of the check's output pinned by hash; a disagreement must show as one.
+
+### PP-17 returned: implicit and instance arguments no longer printed in the two scoring definitions (00:25Z 12-06)
+codex-4; printer `12c0d0096` on `codex-4/dt-pages`; report `~/notes/codex-4/darktower/PP-17.md`.
+- Cause as found: the corpus records binder kinds and the ordinary application printer hides implicit arguments; the kinds are lost when a definition is rebuilt as cases from `Option.casesOn`, so `acyclicDescent` and `containmentOrder` printed `ι`, `V` and the instances there. Census of the 17 pages: two applications, in `CascadeCoApplyG.scoreCascadeCo` and `WantFreeEnergy.scoreCascadeCo'`.
+- Fix: two display rules in `darktower/app-rules.json`, each tied to the arity seen (2 and 5) and showing the last argument. No core file changed. The loss in the case rebuild is not repaired, so another constant in a case condition would print its implicit arguments again; the census is the check for that.
+- Checked by me: the diff; the signatures (`acyclicDescent {α} (r)`; `containmentOrder` under `variable {ι V} [Fintype V] [DecidableEq V]`, explicit `pat a b`, so five arguments is the application to `pat` alone); both pages now read `acyclicDescent(containment order(pat))` against source `acyclicDescent (containmentOrder pat)`; other uses on five further pages read correctly (`FittedSquarePattern`, `GOverCascades`, `FittedPolicyG`, `ThreeHalvesCascadeBridge`, `CascadeCoApplyGNovelty`); `build.json` has 17 pages, printer `12c0d0096`, mathlib4 `5420d54066`, built 00:13:32Z; the two Lean files the seat copied into the 4.29 scratch are byte-identical to the committed ones. Tests not rerun by me (seat: 4 passed).
+- The build first refused because `CascadeCoApplyGNovelty` had changed since its corpus was emitted (my comment edit); the seat re-emitted it and rebuilt.
