@@ -1947,3 +1947,9 @@ codex-5; futon3c `64df50414` (on master as `715127047`), futon4a `1e57e71`, `4db
 - The stack on 7201 runs from the seat's worktree and predates my fix; with the true fixture it shows the same thing. The client is reloaded in the running Emacs.
 - What the "Lean" column is: the formula of `novelty_eq` evaluated in exact rationals by the script. Lean itself is not run.
 - PP-18 to codex-4 (three single-asterisk emphases shown raw on the pages).
+
+### PP-18 returned: single-asterisk emphasis in module comments renders as emphasis (00:36Z 12-06)
+codex-4; printer `df908507c` on `codex-4/dt-pages`; report `~/notes/codex-4/darktower/PP-18.md`.
+- `comment_html` had no rule for `*text*`. One added, outside code spans, with boundary checks that leave `a * b * c` and `a*b*c` alone.
+- Checked by me: the diff (one regular expression in `source_references.py`); the test has the five cases asked for; the three places on `FittedPolicyG`, `FittedSquarePattern`, `WantFreeEnergy` are `<em>`; exactly three `<em>` across the 17 pages, so nothing else was turned into emphasis; my count of raw `*…*` outside math and code is 0; `build.json` 17 pages, printer `df908507c`, built 00:27:23Z. Tests not rerun by me (seat: 29 passed).
+- Display faults I know of on the pages are now closed, apart from the held PP-15 (formulas LaTeXML does not parse semantically, which still display correctly).
