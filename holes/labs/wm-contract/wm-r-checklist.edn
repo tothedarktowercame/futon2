@@ -468,7 +468,7 @@
    :arxana [],
    :required [:catalogue :lean :clojure :hazel :arxana],
    :todo
-   ["needs Joe's decision: catalogue exists, but registry, Clojure, Hazel, and Arxana ends are absent"]}
+   ["2026-12-06: the registry declares R9 plumbing, so no Lean was named from it; Lean for the paper's meaning exists (Holes.lean P-R9 independence verdict, EvidenceFromTheProcess, F11NonSelfCertifying, R20IndependenceRowCorrespondence) and is not yet on this row. Clojure for it not located. See A1-R9-R12-R14-R18-what-happened.md."]}
   {:id :wm-r/R10,
    :catalogue
    [{:repo "p4ng",
@@ -542,7 +542,7 @@
    :arxana [],
    :required [:catalogue :lean :clojure :hazel :arxana],
    :todo
-   ["needs Joe's decision: Clojure symbol is prose, and registry, Hazel, and Arxana ends are absent"]}
+   ["2026-12-06: the registry declares R12 plumbing; Lean exists in EvidenceFromTheProcess and is not yet on this row. Candidate Clojure (calibration_cycle, held_out_calibration, calibration_admission) is not loaded by the runner. See A1-R9-R12-R14-R18-what-happened.md."]}
   {:id :wm-r/R13,
    :catalogue
    [{:repo "p4ng",
@@ -589,7 +589,7 @@
    :catalogue
    [{:repo "p4ng",
      :file "sec-catalog.tex",
-     :title "Commitment Temperature"}],
+     :title "selection gain as Commitment Temperature"}],
    :lean
    [{:repo "mathlib4",
      :module "DarkTower.WarMachine.MachineTemperature",
@@ -603,7 +603,9 @@
    :arxana [],
    :required [:catalogue :lean :clojure :hazel :arxana],
    :todo
-   ["needs Joe's decision: catalogue title does not resolve and the named Clojure var is missing"]}
+   ["2026-12-06: catalogue pointer repaired (the paragraph is titled 'selection gain as Commitment Temperature'); hash not yet pinned."
+    "futon2.aif.policy/effective-temperature does not exist. The temperature is computed in futon2.aif.policy with futon2.aif.selection-gain and futon2.aif.policy-precision; which function is this row's Clojure end needs a reading."
+    "Open: does the cascade click's ranking use a temperature at all? See A1-R9-R12-R14-R18-what-happened.md."]}
   {:id :wm-r/R15,
    :catalogue
    [{:repo "p4ng",
@@ -714,7 +716,7 @@
    :hazel [],
    :arxana [],
    :required [:catalogue :lean :clojure :hazel :arxana],
-   :todo ["needs Joe's decision: all five ends are absent"]}
+   :todo ["2026-12-06: R18 is the contract's meta-criterion (faithfulness of the quantities), never a paper pattern or a registry node; audited once in data/r18-badges.edn (2026-07-03). Recommendation to Joe: not a five-end row. See A1-R9-R12-R14-R18-what-happened.md."]}
   {:id :wm-r/R19,
    :catalogue [],
    :lean

@@ -38,7 +38,7 @@ State: OPEN (nobody on it), DOING, WAITING (on the named thing), DONE. Owner in 
 
 | id | item | state |
 |---|---|---|
-| A1 | R9, R12, R14, R18: what each requirement is today. R18 has no end at all; R14's paragraph and function are both missing; R9 and R12 have a paragraph and nothing else. Keep, rewrite, or drop each. | WAITING Joe |
+| A1 | R9, R12, R14, R18. Deep dive done: `A1-R9-R12-R14-R18-what-happened.md`. None vanished: R9 and R12 changed meaning between contract and paper and are declared plumbing in the registry; R14's row broke on two renames (requirement end repaired); R18 is a criterion about the others. Four recommendations in the report await Joe. | WAITING Joe (recommendations) |
 | A2 | R3, R10, R11, R15, R17: Clojure exists and no click reaches it. Is each a requirement on the click (then runner work, B2), or on something else (then the row says so and leaves this tracker)? | WAITING Joe |
 | A3 | Fitted squares: a click does not score them (it scores one pattern per occurrence with done-tokens). Should it? If yes this is runner work B4. | WAITING Joe |
 | A4 | Arxana records are written only after a row's Lean has been read against the click and the values agree. (My recommendation; not yet confirmed.) | WAITING Joe |
@@ -107,3 +107,4 @@ State: OPEN (nobody on it), DOING, WAITING (on the named thing), DONE. Owner in 
 - 2026-12-06 02:25Z: tracker started. Checker: 22 rows, 0 complete.
 - 2026-12-06 02:24Z: claude-32 confirmed section B and added B0a (done), B0b (doing), B7, B8; B1 now waits on B0b. C2 dispatched to codex-5.
 - 2026-12-06 02:28Z: C2 mechanism in: a Lean pointer may name a declaration (name + hash of its text). Novelty row now points at `novelty` and `novelty_eq`. Checker still 22 rows, 0 complete.
+- 2026-12-06 03:07Z: A1 investigated and written up; R14's requirement pointer repaired. Checker: 22 rows, 0 complete.
