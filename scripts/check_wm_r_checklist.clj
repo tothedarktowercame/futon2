@@ -176,3 +176,7 @@
     (spit tmp (str (generate out {:pretty true}) "\n"))
     (.renameTo (io/file tmp) (io/file path))
     (println "json:" path)))
+
+;; JSON provenance uses clojure.java.shell, whose agent pool otherwise keeps a
+;; one-shot script process alive after all output has been written.
+(shutdown-agents)
