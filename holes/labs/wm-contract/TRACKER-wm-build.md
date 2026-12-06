@@ -98,9 +98,9 @@ State: OPEN (nobody on it), DOING, WAITING (on the named thing), DONE. Owner in 
 
 | id | item | state |
 |---|---|---|
-| G1 | Lay every R-number's definitions side by side: contract, paper, registry (RE-1). | DOING codex-5 |
+| G1 | Lay every R-number's definitions side by side: contract, paper, registry (RE-1). | DONE (`RE-1-report.md`; judgements usable, its contract quotations are paraphrases) |
 | G2 | Inventory of AIF concepts (glossary, contract's canonical decomposition, registry, Parr 2022, Da Costa 2020) against the Lean declarations that define them (RE-2). | DOING codex-4 |
-| G3 | Write `R-NUMBERS-one-edition.md`: one definition per number, with what must change in the paper's catalogue and glossary. Draft for Joe. | WAITING G1, G2 (claude-27) |
+| G3 | Write `R-NUMBERS-one-edition.md`: one definition per number, with what must change in the paper's catalogue and glossary. Draft for Joe. | DRAFT written (R-number half), awaiting Joe on O1–O3; concept half waits for G2 |
 | G4 | Apply the agreed edition to the paper (catalogue and glossary) and to the contract, so there is one wording. | WAITING G3, Joe |
 | G5 | Lean definitions for concepts the inventory finds undefined or only a parameter; resolve competing definitions. | WAITING G2 (claude-27) |
 
@@ -119,3 +119,4 @@ State: OPEN (nobody on it), DOING, WAITING (on the named thing), DONE. Owner in 
 - 2026-12-06 02:28Z: C2 mechanism in: a Lean pointer may name a declaration (name + hash of its text). Novelty row now points at `novelty` and `novelty_eq`. Checker still 22 rows, 0 complete.
 - 2026-12-06 03:07Z: A1 investigated and written up; R14's requirement pointer repaired. Checker: 22 rows, 0 complete.
 - 2026-12-06 04:23Z: Joe on A1: keep the R-numbers, make one best-of edition, clarify in the paper and glossary; the Lean should define every key AIF concept. Section G added; RE-1 and RE-2 dispatched.
+- 2026-12-06 04:29Z: RE-1 in: 3 same, 11 narrowed, 4 different (R6 R8 R9 R12), 3 in one source only (R18 R19 R20). Draft edition written: `R-NUMBERS-one-edition.md`.

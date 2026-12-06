@@ -1993,3 +1993,10 @@ Joe: the about page and Figure 6A of `futon-2026.html` show R9 and R12 grey and 
 Joe: "the Lean should give a complete model of AIF, and it does seem that without these R-numbers we would be missing something. The different changing definitions are not helping so we need one best-of edition; if some items need to be clarified, we should do it in the paper, also relative to things like the glossary.tex … If we are confident that all the key concepts from AIF are defined somewhere we can consider the Lean pretty solid and complete". The glossary is `p4ng/sec-glossary.tex` (36 paragraphs).
 - So R9, R12, R14, R18 stay; my recommendation to drop R18 as a row is withdrawn.
 - RE-1 to codex-5: every R-number's contract, paper and registry definitions quoted side by side, with a judgement same / narrowed / different / only-in-one. RE-2 to codex-4: AIF concept list from glossary, contract, registry, Parr 2022 and Da Costa 2020, each against the Lean declaration that defines it. Both read-only. Tracker section G.
+
+### RE-1 returned; draft of the one edition of the R-numbers (04:29Z 12-06)
+codex-5, read-only; report `pre-click-packets/RE-1-report.md`.
+- Judgements: same R2 R5 R13; narrowed R1 R3 R4 R7 R10 R11 R14 R15 R16 R17; different R6 R8 R9 R12; contract only R18 R19; paper only R20.
+- Review finding: the report's quotations of the contract are paraphrases set in quotation marks (six of seven checked not found in the file; a heading altered too), although the packet said "quote, do not paraphrase". The paper quotations check out by machine (92 of 96 parts; the four misses are R10). I extracted the contract's defining paragraphs by script and used those.
+- Draft: `holes/labs/wm-contract/R-NUMBERS-one-edition.md`. Proposed form per number: a requirement sentence (what active inference requires) plus the paper's pattern (how this system meets it); R6, R8, R9, R12 kept as two lettered parts; R18 and R19 added to the paper, R20 to the contract. Ten listed changes; three open points for Joe. Nothing in the paper, contract or checklist changed.
+- RE-2 (concept inventory against Lean) still running on codex-4.
