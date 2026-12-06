@@ -20,7 +20,8 @@
   [end pointer]
   (case end
     :catalogue {:title (:title pointer)}
-    :lean {:module (:module pointer)}
+    :lean (cond-> {:module (:module pointer)}
+            (:declaration pointer) (assoc :declaration (:declaration pointer)))
     :clojure {:ns (:ns pointer) :var (:var pointer)}
     :hazel (cond-> {:room (:room pointer)}
              (:adapter pointer) (assoc :adapter (:adapter pointer)))))
@@ -57,7 +58,9 @@
 (defn- pointer-name [end pointer]
   (case end
     :catalogue (:title pointer)
-    :lean (:module pointer)
+    :lean (if-let [declaration (:declaration pointer)]
+            (str (:module pointer) "/" declaration)
+            (:module pointer))
     :clojure (str (:ns pointer) "/" (:var pointer))
     :hazel (:room pointer)))
 

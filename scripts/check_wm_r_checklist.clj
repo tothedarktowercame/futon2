@@ -122,7 +122,9 @@
 (defn pointer-name [end pointer]
   (case end
     :catalogue (:title pointer)
-    :lean (:module pointer)
+    :lean (if-let [declaration (:declaration pointer)]
+            (str (:module pointer) "/" declaration)
+            (:module pointer))
     :clojure (str (:ns pointer) "/" (:var pointer))
     :hazel (:room pointer)
     :arxana (if (map? pointer) (:edge pointer) (str pointer))))
@@ -144,6 +146,8 @@
       (:verdict reading) (assoc :reading (name (:verdict reading))
                                 :reading-against (:against reading)
                                 :reading-note (:note reading))
+      (and (= end :lean) (:declaration pointer))
+      (assoc :declaration (:declaration pointer))
       (:verdict reach) (assoc :reach (name (:verdict reach)))
       (:replacement reach) (assoc :replacement (:replacement reach)
                                   :replacement-does-not-cover (:replacement-does-not-cover reach))

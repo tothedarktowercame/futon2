@@ -4,6 +4,7 @@
   (:require [clojure.edn :as edn]
             [clojure.string :as str]
             [futon2.align.arxana-edge :as arxana-edge]
+            [futon2.align.lean-declaration-pointer :as lean-declaration]
             [futon2.align.module-pointer :as module]
             [futon2.align.tex-paragraph-pointer :as paragraph]
             [futon2.align.var-pointer :as var-pointer]))
@@ -31,7 +32,10 @@
      ;; a click calls: {:verdict :matches | :differs | :no-counterpart |
      ;; :old-path, :against ..., :audit ...}. Only :matches counts; no record
      ;; reads :reading-unrecorded.
-     :lean (let [resolved (module/resolve-module
+     :lean (let [resolver (if (:declaration pointer)
+                            lean-declaration/resolve-declaration
+                            module/resolve-module)
+                 resolved (resolver
                            (assoc pointer :repo-root (repo-roots (:repo pointer))))
                  reading (:read-against-click pointer)]
              (cond

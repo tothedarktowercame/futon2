@@ -58,6 +58,13 @@
                   (edge/row-digest
                    (assoc-in checked [:states end :results 0 :unit-sha256] "changed"))))))))
 
+(deftest lean-declaration-is-part-of-the-pointer-key-and-digest
+  (is (= {:module "A" :declaration "a"}
+         (edge/pointer-key :lean {:module "A" :declaration "a"})))
+  (let [{:keys [checked]} (checked-fixture)
+        with-declaration (assoc-in checked [:states :lean :results 0 :pointer :declaration] "a")]
+    (is (not= (edge/row-digest checked) (edge/row-digest with-declaration)))))
+
 (deftest stale-lean-refuses-without-a-partial-manifest
   (let [{:keys [checked]} (checked-fixture)
         stale (-> checked

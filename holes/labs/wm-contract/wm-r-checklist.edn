@@ -968,8 +968,25 @@
    :lean
    [{:repo "mathlib4",
      :module "DarkTower.WarMachine.PatternThetaNovelty",
+     :declaration "novelty",
      :unit-sha256
-     "461ec31069f0df5c30a015188687b3d7507fc08da15e32f9138de459074546b9",
+     "e20635b2220359d8472e9d7a317cb86d52489392be583ca7774fbf85b4b818c0",
+     :read-against-click
+     {:verdict :matches,
+      :against "futon2.aif.cascade-coapply-g/beta-novelty",
+      :against-unit-sha256
+      "13f39163832350e28b5c18b5da596061a2378ba9616a70f755def75452ce52a5",
+      :lean-decl "novelty; novelty_eq",
+      :note
+      "Lean defines novelty a b and proves novelty a b = 1 / (2 * (a + b)) for a, b > 0. The Clojure returns (/ 1 (+ a b) 2) and refuses counts that are not positive. scripts/wm_alignment_novelty.clj writes out the Lean definition in exact rationals and compares it with the Clojure on eight count pairs: equal on all, and the three non-positive inputs are refused.",
+      :check "clojure -M scripts/wm_alignment_novelty.clj",
+      :audit
+      "claude-27, 2026-12-05; read both sources and ran the check; re-read 2026-12-06 after mathlib4 5420d54066 added one sentence to the doc comment of novelty_eq (no statement changed) and the check rerun"}}
+    {:repo "mathlib4",
+     :module "DarkTower.WarMachine.PatternThetaNovelty",
+     :declaration "novelty_eq",
+     :unit-sha256
+     "aea33af25824ff47b94d685ad2500f84fc3ab1bdf63645cd5f641fd345d49598",
      :read-against-click
      {:verdict :matches,
       :against "futon2.aif.cascade-coapply-g/beta-novelty",
