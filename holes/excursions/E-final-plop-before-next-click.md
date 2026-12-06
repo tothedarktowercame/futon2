@@ -2000,3 +2000,11 @@ codex-5, read-only; report `pre-click-packets/RE-1-report.md`.
 - Review finding: the report's quotations of the contract are paraphrases set in quotation marks (six of seven checked not found in the file; a heading altered too), although the packet said "quote, do not paraphrase". The paper quotations check out by machine (92 of 96 parts; the four misses are R10). I extracted the contract's defining paragraphs by script and used those.
 - Draft: `holes/labs/wm-contract/R-NUMBERS-one-edition.md`. Proposed form per number: a requirement sentence (what active inference requires) plus the paper's pattern (how this system meets it); R6, R8, R9, R12 kept as two lettered parts; R18 and R19 added to the paper, R20 to the contract. Ten listed changes; three open points for Joe. Nothing in the paper, contract or checklist changed.
 - RE-2 (concept inventory against Lean) still running on codex-4.
+
+### RE-2 returned: AIF concepts against Lean definitions (04:31Z 12-06)
+codex-4, read-only; report `pre-click-packets/RE-2-report.md`.
+- 51 concepts merged from glossary, contract, registry, Parr 2022, Da Costa 2020. Seat's counts: 45 defined, 1 stated-about only (R18 faithfulness), 2 parameter only (hidden state, realised observation), 3 not found.
+- Checked by me (five rows): two defined rows correct; ambiguity has four competing `def`s as reported; "learning of B not found" is wrong (`PatternTheta` cites Da Costa 2020 App. A.1 and defines the Beta-count learning of the pattern transition); learning of D I also did not find.
+- Requirement-side terms the seat's list lacked, searched by declaration name by me: abstention, step record, independence verdict, budget, no-op step found; named validation properties (R9a), hyperparameter inference (R12a) and "tripwire" not found by name.
+- Main point: coverage is close; 22 concepts have two to four competing definitions and nothing says which is the definition. `DarkTower/AIF/Terms.lean` is the census module commissioned for this (Joe 2026-09-18), last changed that day, so it predates the cascade-era Lean.
+- Concept half added to `R-NUMBERS-one-edition.md`; tracker G5 split into G5a–G5d.

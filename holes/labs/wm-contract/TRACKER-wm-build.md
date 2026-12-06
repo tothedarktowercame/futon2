@@ -99,10 +99,13 @@ State: OPEN (nobody on it), DOING, WAITING (on the named thing), DONE. Owner in 
 | id | item | state |
 |---|---|---|
 | G1 | Lay every R-number's definitions side by side: contract, paper, registry (RE-1). | DONE (`RE-1-report.md`; judgements usable, its contract quotations are paraphrases) |
-| G2 | Inventory of AIF concepts (glossary, contract's canonical decomposition, registry, Parr 2022, Da Costa 2020) against the Lean declarations that define them (RE-2). | DOING codex-4 |
+| G2 | Inventory of AIF concepts (glossary, contract's canonical decomposition, registry, Parr 2022, Da Costa 2020) against the Lean declarations that define them (RE-2). | DONE (`RE-2-report.md`: 51 concepts; 45 defined, 22 of them with competing definitions; its "B learning not found" is wrong, `PatternTheta` is it) |
 | G3 | Write `R-NUMBERS-one-edition.md`: one definition per number, with what must change in the paper's catalogue and glossary. Draft for Joe. | DRAFT written (R-number half), awaiting Joe on O1–O3; concept half waits for G2 |
 | G4 | Apply the agreed edition to the paper (catalogue and glossary) and to the contract, so there is one wording. | WAITING G3, Joe |
-| G5 | Lean definitions for concepts the inventory finds undefined or only a parameter; resolve competing definitions. | WAITING G2 (claude-27) |
+| G5a | Bring `DarkTower/AIF/Terms.lean` (the term census, last changed 2026-09-18) up to date: one entry per concept, 51 concepts. | OPEN (claude-27) |
+| G5b | For the 22 concepts with competing definitions: choose the census entry; prove each other definition equal or a stated special case, or mark its module as old path. | OPEN (claude-27) |
+| G5c | Learning of the initial-state prior D by counts: define, or record that D is fixed and why. | OPEN (claude-27) |
+| G5d | R9a validation properties as theorems where true; R12a slower-loop inference stated or recorded absent; R18 carried by the checklist's same-value checks. | OPEN (claude-27) |
 
 ## Order I propose
 
@@ -120,3 +123,4 @@ State: OPEN (nobody on it), DOING, WAITING (on the named thing), DONE. Owner in 
 - 2026-12-06 03:07Z: A1 investigated and written up; R14's requirement pointer repaired. Checker: 22 rows, 0 complete.
 - 2026-12-06 04:23Z: Joe on A1: keep the R-numbers, make one best-of edition, clarify in the paper and glossary; the Lean should define every key AIF concept. Section G added; RE-1 and RE-2 dispatched.
 - 2026-12-06 04:29Z: RE-1 in: 3 same, 11 narrowed, 4 different (R6 R8 R9 R12), 3 in one source only (R18 R19 R20). Draft edition written: `R-NUMBERS-one-edition.md`.
+- 2026-12-06 04:31Z: RE-2 in. Model-side coverage is close (one concept undefined: learning of D); the larger gap is 22 concepts with several competing definitions and a census module (`AIF/Terms.lean`) that predates the cascade-era Lean. G5 split into four items.

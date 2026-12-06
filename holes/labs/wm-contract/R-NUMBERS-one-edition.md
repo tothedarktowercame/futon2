@@ -74,6 +74,50 @@ Glossary terms are the `\paragraph` titles of `sec-glossary.tex`. "Missing from 
 - **O2.** R6, R8, R9, R12 as lettered parts under one number, as above, or new numbers for the second halves?
 - **O3.** R20 in the contract: it is a requirement on this machine's assurance more than on active inference. Keep it in the R series, or mark it as the one non-AIF member?
 
+## The concept half: is every key concept of active inference defined in the Lean? (added 04:31Z)
+
+Source: `~/storage/cascade-live/wm-conformance/pre-click-packets/RE-2-report.md` (codex-4, read-only). It merged the glossary's entries, the contract's canonical decomposition, the 55 symbols the equation registry defines, and the quantities of Parr, Pezzulo & Friston 2022 and Da Costa et al. 2020 into 51 concepts, and searched all of `mathlib4/DarkTower/` for a defining declaration of each.
+
+**Its counts:** 45 defined, 1 only stated about, 2 only parameters, 3 not found.
+
+**My check of five rows.** Two "defined" rows are as reported (`DarkTower.AIF.likelihood`, `PolicyPrecision.policyPrecision`). The "competing" row for ambiguity is right: four `def ambiguity` in four modules. Of the two "not found" rows I searched myself, one is wrong: learning of the transition model B does exist, as `PatternTheta` (its header cites Da Costa 2020 Appendix A.1 "Learning B and D"; Beta counts per pattern, `thetaOf`). The other, learning of the initial-state prior D, I also did not find.
+
+**Corrected reading.**
+
+| | concepts |
+|---|---|
+| no Lean definition | learning of the initial-state prior D by counts |
+| not a gap | "the Active Inference framework" as one object (framing, not a quantity); hidden state and the realised observation (type parameters and inputs by design) |
+| only stated about, no carrier | faithfulness of the quantities (R18) |
+| defined, but several competing definitions | 22 of the 51 (list in RE-2 under "Concepts with competing definitions") |
+
+RE-2's list came from the model side (glossary, matrices, equations). The requirement sentences above use some terms it did not include; I searched declaration names for those:
+
+| term (requirement) | found by name |
+|---|---|
+| abstention (R6b) | yes (`abstains`, `selectionAbstainsWithWork`, …, 5 files) |
+| step record / trace (R8b) | yes (`JointStepRecord`, `machineStepRecord`) |
+| no self-certification (R9b) | yes (`independenceVerdict` and its soundness) |
+| named validation properties (R9a) | no: nothing states that variance shrinks, F falls, or G responds to stress, as properties of the model |
+| inference of hyperparameters by a slower loop (R12a) | no declaration by that name; habit accumulation (`Habit.accumulate`) is the nearest |
+| tripwires (R20) | none by that name; the R20 modules exist under other names (7 on the checklist row), unread against this requirement |
+| shared budget (R11) | yes by name (11 files), unread |
+| scheduled step that does nothing (R10) | yes by name (`noOpTick`), unread |
+
+A name search shows a declaration exists, not that it states the requirement.
+
+**What this says about "the Lean is complete".** Coverage is close: of the model-side concepts, one has no definition. The larger gap is the opposite of a missing definition: 22 concepts have two to four definitions each (for example four for ambiguity, several for G, for the policy, for C), and nothing says which one is the definition and how the others relate to it. A reader cannot point at "the" Lean definition of expected free energy.
+
+There is already a module commissioned for exactly this: `DarkTower/AIF/Terms.lean`, "AIF term census — declared formalism and fundamental terms" (Joe, 2026-09-18: "we need to declare that here and now, and then the implementation in Clojure will be mapped to that"). It declares finite discrete active inference as the formalism and says a term absent from it is a finding. It was last changed on 2026-09-18, before the cascade-era Lean (novelty, the want-based G′, the co-application transition), so those are outside it.
+
+**Proposed Lean work (tracker G5).**
+1. Bring the census module up to date so that each of the 51 concepts has exactly one entry there: either its definition, or the name of the one declaration that is its definition.
+2. For each of the 22 concepts with competing definitions: pick the census entry, and for every other definition either prove it equal to (or a stated special case of) the census one, or mark the module as about an old path.
+3. Define learning of D by counts (Da Costa 2020, Appendix A.1), or record in the census that this machine fixes D and why.
+4. State the R9a properties as theorems about the census definitions where they are true, and say plainly where one is not a theorem (F falling "on average" is a property of runs).
+5. R12a: state what the slower loop infers and from what, against the literature on hyperpriors, or record that the machine does not do this.
+6. R18 gets its carrier from the checklist: a quantity is faithful when its row's Clojure agrees in value with the census definition.
+
 ## Still to come
 
-The concept half: RE-2 (codex-4) lists every key concept of active inference from the glossary, the contract, the registry, Parr 2022 and Da Costa 2020, with the Lean declaration that defines each or "not found". That decides which Lean definitions are missing (tracker G5) and completes point 6 above.
+Point 6 above (glossary entries to add) can now be completed from the two tables in the concept half. Each proposed Lean item needs its literature passage located before any Lean is written.
