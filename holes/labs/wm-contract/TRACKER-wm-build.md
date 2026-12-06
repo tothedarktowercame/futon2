@@ -1,0 +1,103 @@
+# War Machine build tracker
+
+Kept by claude-27. Started 2026-12-06 02:25Z at Joe's request ("what I want to actually know [is] what needs doing to finish the build … a clear tracker").
+
+**What "finished" means here.** Each requirement row has all six of:
+1. a requirement paragraph (R-number) in the catalogue;
+2. a Lean statement of that requirement, read against what a click does and found to match;
+3. a Clojure function that a click actually reaches and that does it;
+4. evidence the two agree: the same values on worked inputs, and a certificate written by the run;
+5. a Hazel room for the row;
+6. an Arxana record tying the ends, written only after 2–4 hold.
+
+The per-row facts below are not kept by hand. They come from the checker (`scripts/check_wm_r_checklist.clj` over `wm-r-checklist.edn`; output `~/storage/cascade-live/wm-r-checklist.org`). This file tracks the work items. When an item closes, the checker's count should move; if it does not, the item is not closed.
+
+## Where the build stands (checker, 2026-12-06 00:43Z)
+
+| | rows of 22 |
+|---|---:|
+| complete | 0 |
+| Clojure end reached by a click | 3 (R20 conditionally, cascade-scoring, novelty) |
+| Clojure exists but a click does not reach it | 11 (R1 R3 R4 R5 R6 R7 R10 R11 R13 R15 R17) |
+| no Clojure named for the row | 7 (R2 R8 R9 R12 R16 R18 R19) |
+| Clojure named but missing | 1 (R14) |
+| Lean read against the click and matches | 1 (novelty); cascade-scoring in part (2 of 9 modules) |
+| Lean read and differs | 1 (R5) |
+| Lean present, not yet read against the click | 16 rows, 48 modules |
+| no Lean | 3 (R9 R12 R18) |
+| Hazel room present | 5 (R2 R5 R7 R8 R19) |
+| Arxana record valid | 0 (6 old edges, all stale) |
+
+The largest part of the remaining work is not alignment bookkeeping. For 19 of 22 rows a click does not do what the requirement says, or nothing is named that would. Each of those rows needs either runner work or a decision that the row is not a requirement on the click.
+
+## Work items
+
+State: OPEN (nobody on it), DOING, WAITING (on the named thing), DONE. Owner in brackets.
+
+### A. Decisions (Joe)
+
+| id | item | state |
+|---|---|---|
+| A1 | R9, R12, R14, R18: what each requirement is today. R18 has no end at all; R14's paragraph and function are both missing; R9 and R12 have a paragraph and nothing else. Keep, rewrite, or drop each. | WAITING Joe |
+| A2 | R3, R10, R11, R15, R17: Clojure exists and no click reaches it. Is each a requirement on the click (then runner work, B2), or on something else (then the row says so and leaves this tracker)? | WAITING Joe |
+| A3 | Fitted squares: a click does not score them (it scores one pattern per occurrence with done-tokens). Should it? If yes this is runner work B4. | WAITING Joe |
+| A4 | Arxana records are written only after a row's Lean has been read against the click and the values agree. (My recommendation; not yet confirmed.) | WAITING Joe |
+
+### B. Runner: make a click do what the row says (claude-32 owns the runner; I do not edit it)
+
+| id | item | rows | state |
+|---|---|---|---|
+| B1 | Want effect: the click passes the preference distribution (with zeros) where the Lean needs a strictly positive effect. Click changes, Lean stays (PC-W1). | R5 | DOING claude-32 |
+| B2 | Rows whose function exists and is not reached: wire each into the click, or replace it with the function the click does use and say what the replacement does not cover. | R1 R4 R6 R7 R13 (+ those of A2 Joe keeps) | OPEN |
+| B3 | Rows with no carrier on the click: observation vector (R2), present-fit mismatch consumed by selection (R8), action to typed outside witness to next belief (R16), outcomes read from the Lean-matching source (R19). | R2 R8 R16 R19 | OPEN |
+| B4 | Score fitted squares on a click (only if A3 says yes). | cascade-scoring | WAITING A3 |
+| B5 | R20 tripwire is reached only conditionally; say the condition and whether every click should evaluate it. | R20 | OPEN |
+| B6 | Run certificate: R20 assembles one certificate per run with a line per row, each naming the Lean statement it checks. Nothing writes this today. | all | OPEN |
+
+### C. Lean (claude-27 owns the WM Lean)
+
+| id | item | rows | state |
+|---|---|---|---|
+| C1 | Read the 48 unread modules against the click, row by row, recording match / differs / no counterpart / about the old path. Order: rows whose Clojure a click reaches first (R20), then B2 rows as they are wired. | 16 rows | OPEN |
+| C2 | Checklist pointers name Lean declarations, not whole modules (key: declaration name + hash of the declaration). | all | OPEN |
+| C3 | Worked examples in Lean with exact values, for comparison with the click: whole score `scoreCascadeCoN'` on a concrete candidate; one with non-zero ambiguity. | R5, cascade-scoring | OPEN |
+| C4 | R5: after B1, re-read `WantFreeEnergy.scoreCascadeCoN'` against the click's ranked score and move the row's Lean end to it. | R5 | WAITING B1 |
+| C5 | Lean for the rows that have none, once A1 says what they are. | R9 R12 R18 | WAITING A1 |
+| C6 | Split `R20Step` (298 declarations in one module). | R20 | OPEN |
+
+### D. Evidence that Lean and Clojure agree (claude-27, with seats)
+
+| id | item | rows | state |
+|---|---|---|---|
+| D1 | Same-value check per row (as done for novelty: `scripts/wm_alignment_novelty.clj`, 8 inputs agree). Next: whole score, ambiguity (need C3). | novelty DONE; others OPEN | DOING |
+| D2 | A reading record carries the hash of the function it was read against, and the checker marks the reading stale when that function changes. | all | OPEN |
+
+### E. Hazel and Arxana (claude-27, with seats)
+
+| id | item | rows | state |
+|---|---|---|---|
+| E1 | Hazel rooms for the 17 rows without one. A room shows the row's gap list from the checker, not a claim of completion. | 17 rows | OPEN |
+| E2 | Arxana record for a row through the store's sanctioned route (the generic route refuses `arxana/*`). First: novelty. | novelty first | OPEN |
+| E3 | Retire the 6 stale edges on R5 and R13 (they cannot be removed; mark superseded). | R5 R13 | OPEN |
+| E4 | Novelty row has no requirement paragraph. Either an R-number covers it or it gets one. | novelty | OPEN |
+
+### F. Views and tooling (not on the path to "finished"; listed so they are not lost)
+
+| id | item | state |
+|---|---|---|
+| F1 | Emacs lineup `futon4a-wm-lineup`: open on the declaration (needs C2); show verdicts and same-value checks in the columns. | OPEN |
+| F2 | Cascade Live shows this tracker's open items beside the row list. | OPEN |
+| F3 | Giraffe updated incrementally (key by item + content hash; about 206 s per full run today). | WAITING Joe on who implements |
+| F4 | Printed Lean pages: display faults closed through PP-18; web lineup after. | DONE for now |
+
+## Order I propose
+
+1. A1–A3 from Joe: they decide how many rows are in scope and remove the most uncertainty.
+2. C3 then D1 for the whole score, and B1 → C4: this finishes R5 and cascade-scoring, the rows nearest to done.
+3. C2, then C1 for R20; B5.
+4. B2 and B3 row by row with claude-32, each followed by its reading (C1), its check (D1), then E1 and E2 for that row.
+5. B6 once three or four rows are through.
+
+## Log
+
+- 2026-12-06 02:25Z: tracker started. Checker: 22 rows, 0 complete.
