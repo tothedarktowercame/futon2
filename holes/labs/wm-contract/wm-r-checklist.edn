@@ -359,7 +359,7 @@
        "Removed/unreached interpreted Agency ask route; no live successor computes the same eight-absence carrier.",
        :audit "C-DISP-A 2026-12-07"}},
      :unit-sha256
-     "84b2b50c9dc4612b337ac45956f86ada088eaec67de723c28ca549e90664e5d8"}
+     "59199ae1da22f8b0e224f60b4bfb0ac323f4447ab3df035dca1fa44bf1f08c16"}
     {:repo "mathlib4",
      :module "DarkTower.WarMachine.Proof2.ObservedInterpretation",
      :declaration "observedInterpretation",
@@ -375,7 +375,7 @@
        :detail "Same retired ask/settle route.",
        :audit "C-DISP-A 2026-12-07"}},
      :unit-sha256
-     "8b67ceb290c8085fe5802e5e17818e29e16256756efd6b351c3385bb815d9e89"}],
+     "92b42fd49892b1daa932f6d8566b33a3c399dcab91a578c128d0642e96282013"}],
    :clojure
    [{:repo "futon2",
      :ns "futon2.aif.observation",
@@ -1277,7 +1277,7 @@
        :detail "Unreached mission Reading diagnostic path.",
        :audit "C-DISP-A 2026-12-07"}},
      :unit-sha256
-     "50f4a0647b700fbce9b6dbf2d18ef8eff552b95a9d4442c16e2472381dc75920"}
+     "4f8747aec00177bdaf344dd3c52745c84bc929723ff04904097dc6b5333c6531"}
     {:repo "mathlib4",
      :module "DarkTower.WarMachine.Proof2.CostAtMissionTokenSchedule",
      :read-against-click
@@ -1294,7 +1294,7 @@
        :detail "Unreached mission preference extractor.",
        :audit "C-DISP-A 2026-12-07"}},
      :unit-sha256
-     "a4581fdc94311b4d7e8fb7ae5fef24aee7c6da2a3206bfa744d0731e128e7e88"}
+     "252adc5164dad27b1f066942c77d714de8243d0b8fb60fa6e53fbe9ffbfe9f30"}
     {:repo "mathlib4",
      :module "DarkTower.WarMachine.HorizonEFEAtTokenSchedule",
      :read-against-click
@@ -1312,7 +1312,7 @@
        :detail "Retired token-schedule scoring path.",
        :audit "C-DISP-A 2026-12-07"}},
      :unit-sha256
-     "70daf40f172e9190ed2a9e127787ea301c77b37e5a5906ce0a4c3fc9b15eaa15"}
+     "3e53913802823bc83dc24bf1006dbf5737f9f977d2996fe4bc3923a40388ceaa"}
     {:repo "mathlib4",
      :module "DarkTower.WarMachine.RankedCostBySelection",
      :read-against-click
@@ -1367,7 +1367,7 @@
        "H=2 click observation family; old constant A cannot represent it, indexed A can.",
        :audit "C-DISP-A 2026-12-07"}},
      :unit-sha256
-     "2edc07fb231fd6056a2fd98da3555c54b252ae0a6ff7cbfb2a78e73a2ea01088"}
+     "9a3adc02dce7778444e18fc5a1b597f7f8405cf04dbedda75049bf30a1fc746e"}
     {:repo "mathlib4",
      :module "DarkTower.WarMachine.WantFreeEnergy",
      :declaration "clickWantSchedule",
@@ -1502,7 +1502,7 @@
        "One admitted ledger step whose supplied `:f` differs from recomputation; successor `machineWeightsAtPrefixF`.",
        :audit "C-DISP-B 2026-12-07"}},
      :unit-sha256
-     "5f51bdbe33c603b956c1a5efe0ee85a6108d79a8a1d3d16763010bc22fce5a2d"}
+     "f7cafa599a1fe5b2e190b0d121e8ec46f5ab141070f4707ecbfd405dfbf005a5"}
     {:repo "mathlib4",
      :module "DarkTower.WarMachine.Proof2.PrefixFreeEnergyPosterior",
      :declaration "machineWeightsAtPrefixF",
@@ -1531,7 +1531,7 @@
        "Same policy set with canonical G unequal to `machineExpectedFreeEnergy`; successor `machineWeightsAtPrefixF`.",
        :audit "C-DISP-B 2026-12-07"}},
      :unit-sha256
-     "ef6a59f01496b91a193dd436ee97edbf4628e1d299812a7330360a1d28f44cee"}
+     "74f75453c9d8964a68982889beb3dc12e048d7f3f6fdc914c3bcec82e4a2c5b1"}
     {:repo "mathlib4",
      :module "DarkTower.WarMachine.Proof2.ContainmentOrderAtMachine",
      :declaration "machineContainmentOrder",
@@ -1710,7 +1710,7 @@
        "Unreached consumer: `futon2.aif.wm.cascade-decision/cascade-lane` R7 arm.",
        :audit "C-DISP-B 2026-12-07"}},
      :unit-sha256
-     "092c56b64f181c701d64bc8b0e7216879dd3d90e688092c674372620c86a26fd"}
+     "5eaed7830fdeac4b14d7dd0e908077763d5c4cfdf8ca6539f6849dfc240c6a80"}
     {:repo "mathlib4",
      :module "DarkTower.WarMachine.Proof2.AdjudicationCounts",
      :declaration "adjudicationRatesOf",
@@ -1727,7 +1727,7 @@
        "Unreached consumer: retired interpreted `cascade-lane`.",
        :audit "C-DISP-B 2026-12-07"}},
      :unit-sha256
-     "208027e08e19d74945db76d265c8f69cbc477546462da9447dc6dce8a5366c62"}
+     "1f920e70d351897761053221bdba18c9242825c52c6ab12357d2970fbb3acd63"}
     {:repo "mathlib4",
      :module "DarkTower.WarMachine.Proof2.ChannelIdentity",
      :declaration "currentPopulation",
@@ -1806,7 +1806,7 @@
        "Constant nonzero residual history: centred variance is zero while production retains residual error.",
        :audit "C-DISP-B 2026-12-07"}},
      :unit-sha256
-     "0497437890a376714c214d923030a413b98f43f229e9336418812e5493a7c85e"}
+     "d72e971793b85dcbf9649aaf8adbfd7ffba7c0f1c4fa2d3d3d86503751d41887"}
     {:repo "mathlib4",
      :module "DarkTower.WarMachine.Proof2.PrecisionAtCandidate",
      :declaration "machinePrecisionAtCandidate",
@@ -1825,7 +1825,7 @@
        "Same channel history with two candidate count tables changes the old value but not production's channel precision.",
        :audit "C-DISP-B 2026-12-07"}},
      :unit-sha256
-     "eae77a2e67ca9bddc6cbd7c9a29981f1a3ee9fff5c4c3f0fefa5aa29bb5f4656"}
+     "733fb7036208bd51fab0e4e7f979f412543ed41fc19a09eea42c756e0fd9955e"}
     {:repo "mathlib4",
      :module "DarkTower.WarMachine.Proof2.ChannelIdentity",
      :declaration "readRatesInputs",
@@ -1993,7 +1993,7 @@
        "A channel outside the eight likelihood channels, or predicted readout mean unequal to belief mean.",
        :audit "C-DISP-B 2026-12-07"}},
      :unit-sha256
-     "ccdc816b5036c10ad941f638652a06268ec4d57aa39516ff2a68323448169e00"}
+     "e357eae7af026c43467f18f8a944d40dd3f0f15428241056e6e2e7ede9e9af17"}
     {:repo "mathlib4",
      :module "DarkTower.WarMachine.Holes",
      :declaration "variationalFreeEnergy",
@@ -2185,7 +2185,7 @@
        "Unreached function `futon2.aif.wm.cascade-decision/cascade-lane`.",
        :audit "C-DISP-B 2026-12-07"}},
      :unit-sha256
-     "0814e289083a4a2e4c98515af5319f7568ff9971399450185eb12eb08e03952d"}
+     "c9291f0599b342f88b1a3cbbfe78306970a4a56d03755f05b94bfe1c461c12bd"}
     {:repo "mathlib4",
      :module "DarkTower.WarMachine.EngineeringIndependenceChain",
      :declaration "checkIndependence",
@@ -2411,7 +2411,7 @@
        "Two proposals sharing an ancestor budget; successor `arbitrate`.",
        :audit "C-DISP-B 2026-12-07"}},
      :unit-sha256
-     "8848f227a07e38601e4b059e97198848fd78258019f8913d395984e225bc9b2a"}
+     "99bf0baf22258a07ea3f4bd7898782e69e7f98e520df5125338e26d4e9f55eec"}
     {:repo "mathlib4",
      :module "DarkTower.WarMachine.R11JointAction",
      :declaration "agreement_composes",
@@ -2430,7 +2430,7 @@
        "Two agreeing agents whose combined cost exceeds the ancestor budget.",
        :audit "C-DISP-B 2026-12-07"}},
      :unit-sha256
-     "051d328ddb4c9002c4c92ed674e094ce02d620e9349cf6a0874d86d751863d4f"}
+     "aa2d2c27084aa52fa23c9873b587df5b09c1d384318c96bb4fe11de6272a8ceb"}
     {:repo "mathlib4",
      :module "DarkTower.WarMachine.R11JointAction",
      :declaration "disagreement_can_conflict",
@@ -2449,7 +2449,7 @@
        "Two conflicting costed proposals under one-unit capacity.",
        :audit "C-DISP-B 2026-12-07"}},
      :unit-sha256
-     "4975ac5e646785a2cc53670a746fe647946d9cf94b5f12c247329ee95ed8605b"}
+     "6d28a09fd86f909f806899767e37ba5d3af06ae3ae74c1d7e18ee9955b3aa15a"}
     {:repo "mathlib4",
      :module "DarkTower.WarMachine.EngineeringBudgetArbiter",
      :declaration "arbitrate",
@@ -2692,7 +2692,7 @@
        "H=2: waiting emission at step 1 and terminal emission at step 2; successor `totalGIndexed'`.",
        :audit "C-DISP-B 2026-12-07"}},
      :unit-sha256
-     "f1d877d785eca6e39e8bd997994d6f6cc299f5b15b7632deaac14b28babfd35a"}
+     "311c8168b010ff39badbc4332f82384c826d480b3870221b290f71b7faf29cff"}
     {:repo "mathlib4",
      :module "DarkTower.WarMachine.WantFreeEnergyIndexed",
      :declaration "totalGIndexed'",
@@ -4118,7 +4118,7 @@
        "H=2 click family: waiting emission at step 1 and terminal class at step 2; the old declaration accepts only one kernel, while the indexed successor matches production.",
        :audit "C-DISP-C 2026-12-07"}},
      :unit-sha256
-     "2edc07fb231fd6056a2fd98da3555c54b252ae0a6ff7cbfb2a78e73a2ea01088"}
+     "9a3adc02dce7778444e18fc5a1b597f7f8405cf04dbedda75049bf30a1fc746e"}
     {:repo "mathlib4",
      :module "DarkTower.WarMachine.WantFreeEnergy",
      :declaration "clickWantSchedule",

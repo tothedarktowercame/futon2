@@ -2767,3 +2767,11 @@ codex-4, read-only; report `pre-click-packets/RD-R7.md`, row `RD-R7.edn`.
 - **C-RETIRE-AB (codex-1):** still `running` at 09:22Z (the other 18 units).
 - **Next, mine:** the remaining three instance packets for claude-32 (one belief step with `PolicyEpoch`
   fields; R12 learned variables; R20 viable ranges).
+
+### 10:18Z 2026-12-07 — C-RETIRE-AB applied by me from the seat's patch
+
+- codex-1's job `invoke-1796631003104-47586-713c29fc` was still `running` at the second park deadline (10:14Z): its edits were finished at 08:12Z and it was building Mathlib in a worktree with no compiled Mathlib. No report file exists.
+- I took the uncommitted diff from `~/worktrees/mathlib4-c27-r9` (13 files, 83 insertions, 13 deletions), read every changed line (docstrings only: 18 RETIRED paragraphs, nine "about code no click runs", nine "does not describe what a click computes" naming a successor), applied it in the primary with click `running?` false, and built the 13 modules there (build completed; `sorry` word count in Holes.lean unchanged at 23, all other files 0). mathlib4 `darktower` `41e75c36f4`.
+- Re-pinned rows R2, R3, R5, R6, R7, R8, R9, R11, R13 and cascade-scoring (dispositions kept); regenerated json, map, rooms. Counts unchanged.
+- Limit: I did not re-check each successor claim in the nine "replaced by" notes against the audit reports in this turn; the names resolve only in prose (docstrings are not compiled references).
+- The seat's job is left to finish; its worktree commit, if it makes one, is not needed.
