@@ -2360,3 +2360,12 @@ codex-4, read-only; report `pre-click-packets/RD-R7.md`, row `RD-R7.edn`.
 - `BetaCounts` maps when both counts are positive; its update is the census step. Its fresh prior is (1,1), the click's is (1/2,1/2): 2/3 against 3/4 after one success. Recorded in `OPTIONS-wm.md`.
 - Dirichlet 2 of 2. Duplicates 12 of 24; gap table 90.
 - Dispatched G5b-belief to codex-4 (job `invoke-1796622906783-47328-16b7240b`, park `park-ea910e99-ae3a-4f97-8735-834a2edf946a`).
+
+### Bayesian model reduction reconciled (05:57Z 12-07)
+
+- G5b-bmr returned from codex-5 (`019d717fbc` on `c27/relations-bmr`). Read the report; the Friston 2018 acceptance sentence is at line 617. Cherry-picked to `darktower` as `5859830816` with click `running?` false; built in the primary, no `sorry` in the file.
+- The census decision's evidence change is the `Holes` free-energy change (same four log-Beta terms) and its acceptance is the `Holes` threshold. The raw list reduction can truncate lists of unequal length; the census input conditions exclude that.
+- The scan delta is the same signed quantity. `scanBmrChoice` returns "tied" exactly when the census threshold accepts the delta it is given; it computes no evidence and has three further outcomes.
+- Sign: the paper accepts a reduced model when reduced-minus-full is above 0; the Lean uses full-minus-reduced, so negative favours reduction. The threshold of -3 was not found in the cited passage; tracker item.
+- BMR 2 of 2. Duplicates 13 of 24; gap table 89.
+- Dispatched G5b-hierarchy to codex-5 (job `invoke-1796623018536-47331-03a87d63`, park `park-1990436e-4cc3-4099-bc68-157cefcc2112`).

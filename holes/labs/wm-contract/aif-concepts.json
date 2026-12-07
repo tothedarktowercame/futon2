@@ -559,8 +559,9 @@
    ],
    "glossary": "Bayesian Model Reduction",
    "other-definitions": 2,
-   "other-definitions-related": 0,
-   "click": "no"
+   "other-definitions-related": 2,
+   "click": "no",
+   "other-definitions-note": "mathlib4 DarkTower.AIF.ModelReductionRelations (darktower 5859830816). The census decision's evidence change is Holes.modelReductionFreeEnergyChange (same four log-Beta terms) and its acceptance is Holes.bayesFactorThreshold (delta <= -3); the raw list reduction can truncate mismatched lengths, which the census input conditions exclude. ScanModelReduction.scanReductionDelta is the same signed delta; scanBmrChoice returns tied exactly when the census threshold accepts the supplied delta, computes no evidence itself, and adds the hand-set, learned and inconclusive outcomes. SIGN: Friston 2018 accepts when reduced-minus-full is above 0; the Lean is full-minus-reduced, negative favours reduction. The -3 threshold was not found in the cited Friston passage."
   },
   {
    "n": 41,
