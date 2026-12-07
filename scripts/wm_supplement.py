@@ -56,14 +56,17 @@ REACH = {
 
 MAX_SOURCE_LINES = 40  # a longer declaration is cut, with a note saying how much is left out
 
-BADGE_KEY = """Each row carries up to three badges, modelled on the ACM artifact badges. They are awarded by rule
-from the checklist; none is awarded by hand.
+BADGE_KEY = """Each row, and each Lean item, carries up to two badges, modelled on the ACM artifact badges. They
+are awarded by rule from the checklist; none is awarded by hand.
 
 | badge | awarded when |
 |---|---|
-| **[Lean matches]** | at least one Lean statement for the row has been read against the code a click runs and says the same thing, and a click reaches that code today |
-| **[Values agree]** | **[Lean matches]**, and a same-value script evaluates the Lean statement and the running Clojure function on named inputs and the results agree |
-| **[On a certificate]** | a click has run and its run certificate carries a line for this row. No row has this yet: the certificate assembler is not built |
+| **[Artifact Exists]** | a Lean statement has been read against the code a click runs and says the same thing, and a click reaches that code today. For a row: at least one of its Lean items has this |
+| **[Artifact Evaluated]** | a click has run and its run certificate carries a line showing that the Lean statement matches what that click did. No row has this yet: the certificate assembler is not built |
+
+Between the two there is a weaker check, shown as a column and not as a badge: a *same-value script* evaluates
+the Lean statement and the running Clojure function on named inputs and the results agree. It is run by hand,
+on chosen inputs, outside a click.
 
 A badge says nothing about the parts of the requirement the row's notes list as not covered."""
 
@@ -107,8 +110,7 @@ def row_section(row, counts):
     b_match = bool(reached)
     b_value = b_match and rid in wm_map.VALUE_CHECK
     badges = []
-    if b_match: badges.append("**[Lean matches]**")
-    if b_value: badges.append("**[Values agree]**")
+    if b_match: badges.append("**[Artifact Exists]**")
     counts["match"] += b_match; counts["value"] += b_value
     all_lost = bool(reached) and len(lost) == len(reached)
     counts["lost"] += all_lost
@@ -127,7 +129,7 @@ def row_section(row, counts):
         out.append("### Lean that matches the click\n")
         for p in matches:
             fn = p.get("reading-against"); _, rtxt = reach_of(fn)
-            badge = "**[Lean matches]** " if p in reached else "*(no badge)* "
+            badge = "**[Artifact Exists]** " if p in reached else "*(no badge)* "
             out.append(f"{badge}**`{p['name']}`** read against `{fn}` ({rtxt}).\n")
             src = lean_source(p)
             if src: out.append("```lean\n" + src + "\n```\n")
@@ -173,22 +175,22 @@ def main():
         "listed by name only, under its reason.\n",
         "## Badges\n", BADGE_KEY + "\n",
         "## Summary\n",
-        f"| | rows | of |\n|---|---|---|\n| **[Lean matches]** | {counts['match']} | {len(rows)} |\n"
-        f"| **[Values agree]** | {counts['value']} | {len(rows)} |\n| **[On a certificate]** | 0 | {len(rows)} |\n",
-        f"{counts['lost']} of the rows with **[Lean matches]** lose it when the pending selection change merges "
+        f"| | rows | of |\n|---|---|---|\n| **[Artifact Exists]** | {counts['match']} | {len(rows)} |\n"
+        f"| same-value script agrees | {counts['value']} | {len(rows)} |\n| **[Artifact Evaluated]** | 0 | {len(rows)} |\n",
+        f"{counts['lost']} of the rows with **[Artifact Exists]** lose it when the pending selection change merges "
         "(the change removes the judge, which is what called their code). They are marked in their sections.\n",
         "## Status by row\n",
-        "One line per requirement, for tracking. *Items* counts Lean statements: those carrying **[Lean matches]** "
+        "One line per requirement, for tracking. *Items* counts Lean statements: those carrying **[Artifact Exists]** "
         "/ those read as matching / all named for the row. *After the merge* says whether the row keeps "
-        "**[Lean matches]** once the pending selection change is merged.\n",
-        "| row | title | Lean matches | Values agree | On a certificate | items | after the merge |\n|---|---|---|---|---|---|---|\n"
+        "**[Artifact Exists]** once the pending selection change is merged.\n",
+        "| row | title | Artifact Exists | same-value script | Artifact Evaluated | items | after the merge |\n|---|---|---|---|---|---|---|\n"
         + "\n".join(f"| {rid} | {t} | {'yes' if m else 'no'} | {'yes' if v else 'no'} | no | {a} / {b} / {c} | "
                     f"{'lapses' if lost else ('keeps' if m else 'none to keep')} |"
                     for rid, t, m, v, a, b, c, lost in counts["table"]) + "\n",
         "Alternatives that were recorded and not chosen are in `OPTIONS-wm.md`; the gap table is `MAP-wm.md`.\n",
     ]
     open(out, "w").write("\n".join(head) + "\n" + "\n".join(sections))
-    print(f"wrote {out}: [Lean matches] {counts['match']}/{len(rows)}, [Values agree] {counts['value']}/{len(rows)}, "
+    print(f"wrote {out}: [Artifact Exists] {counts['match']}/{len(rows)}, same-value {counts['value']}/{len(rows)}, "
           f"lapse at the cut {counts['lost']}")
 
 

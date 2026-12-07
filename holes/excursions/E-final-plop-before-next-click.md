@@ -3107,3 +3107,8 @@ Read the source diffs of `83c78dd8a` and `c70c59e88` and the file lists of all t
 
 - `wm_supplement.py`: new "Status by row" table (badges, item counts carrying the badge / read as matching / all named, and whether the row keeps the badge after the pending merge); each matching Lean item now carries **[Lean matches]** or "(no badge)"; `observation-envelope` marked as lapsing at the cut, so six rows lapse (R2, R3, R7, R8, R12, R16).
 - Today: [Lean matches] 18/22, [Values agree] 18/22, [On a certificate] 0/22. PDF rebuilt at `~/storage/cascade-live/SUPPLEMENT-wm.pdf`; I looked at the table in the markdown, not at the PDF pages.
+
+### 22:12Z 2026-12-07 — badges renamed on Joe's correction; public HTML page
+
+- Joe: "Aligned Lean means 'Artifact Exists' not 'Artifact Evaluated', it is a different badge. Both are important." The supplement now has two badges: **[Artifact Exists]** (Lean read as matching code a click reaches today; 18/22 rows) and **[Artifact Evaluated]** (a click's certificate shows the match; 0/22, assembler not built). The same-value script result is a column, not a badge.
+- Public page: https://zone.hyperreal.enterprises/wip/wm-lean-supplement.html (HTTP 200 checked), built by `scripts/wm_supplement_html.sh` from the generated markdown; card added to the wip index (p4ng). Not on a timer: run the two scripts after a checklist change.
