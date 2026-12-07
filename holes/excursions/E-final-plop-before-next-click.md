@@ -2427,3 +2427,13 @@ codex-4, read-only; report `pre-click-packets/RD-R7.md`, row `RD-R7.edn`.
 - No literature passage is cited for the half count; the module header calls it an authorised Jeffreys prior. Tracker item.
 - With the relation proved for all inputs the concept counts as reconciled: 1 of 1. Which rate is the census entry stays in `OPTIONS-wm.md`. Duplicates 15 of 24; gap table 87.
 - The tracker also has the 06:07Z dispatch of C-R20-discovery to codex-5 (job `invoke-1796623625896-47347-a42cd167`).
+
+### Tripwires (row R20): discovery read, first Lean packet out (06:15Z 12-07)
+
+- C-R20-discovery returned from codex-5. Of the thirteen live tripwires, none has a Lean statement of the same predicate; six have a nearby statement about a different carrier, seven have none. No passage in the references states any of them; the Parr (2022) viable-ranges passage supports only reading a wire as a viable range on an internal reading. They are engineering invariants and the Lean module is named that way.
+- Spot-checked against `tripwire.clj`: T1 (both counts present and unequal), T9 (stalled job, or end with duration more than twice a positive budget), the seven job states T11 accepts, and the halt default. All agree with the report.
+- Reach condition (tracker B5, closed): every emitted phase record goes to `tripwire/observe!`; a click gets there once initialization finishes and the core starts.
+- Difference recorded in `OPTIONS-wm.md`: the catalogue says a tripped wire stops the run; the default records and continues.
+- C-R20-lean-a dispatched to codex-5: job `invoke-1796624102625-47366-65c4c1af`, park `park-0612e0c5-2639-41ab-8f55-ee380374efd3`. Evaluation rule, the stop requirement against both action rules, T1, T9, T11.
+- Omitted from the previous entry: C-R4-lean dispatched to codex-4 at 06:12Z, job `invoke-1796623970421-47365-836d0fee`, park `park-0850d482-4d87-4831-8ab9-31f2fbaebc1e`. Still running.
+- Gap table unchanged at 87.
