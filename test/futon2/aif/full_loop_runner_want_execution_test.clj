@@ -78,6 +78,20 @@
     (is (= :want-execution/executed-not-canonical
            (:failure-kind (ex-data e))))))
 
+(deftest the-check-reads-the-cascade-the-execution-says-it-ran
+  ;; the open branch of execute-selected-cascade! reports the COMPILED digest
+  ;; as :cascade-digest and the canonical one as :selected-cascade-digest
+  (let [held {:status :cascade-enactment-open :cascade-digest "compiled"
+              :selected-cascade-digest "canonical"}]
+    (is (= held (runner/validate-want-execution! entry held)))
+    (is (= :want-execution/executed-not-canonical
+           (:failure-kind
+            (ex-data (try (runner/validate-want-execution!
+                           entry (assoc held :selected-cascade-digest "other"
+                                        :cascade-digest "canonical"))
+                          nil
+                          (catch clojure.lang.ExceptionInfo e e))))))))
+
 (deftest recorded-score-must-equal-the-lean-port
   (let [e (try (runner/validate-want-score! opts (assoc entry :controller-score 99.0))
                nil

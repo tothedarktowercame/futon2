@@ -13,8 +13,10 @@
   live sources (their own tests cover them; the inputs are given here
   directly), the recruitment read (an agent seat), and the cascade execution
   (wm-cascade-decision/execute-selected-cascade!), which returns a ready or
-  held execution naming a digest the test chooses. Dispatch throws, so the
-  click stops after execution.
+  held execution naming a digest the test chooses, except in
+  a-real-execution-holds-the-selected-canonical-cascade, which runs the real
+  seam against temporary roots. Dispatch throws, so a ready click stops
+  after execution.
 
   The worktree guard (refuse-on-runner-source-drift!) is redefined away so the
   real run-opportunity! runs from a worktree; it checks the serving JVM's
@@ -146,6 +148,7 @@
                                     (throw (ex-info "dispatch stops this test"
                                                     {:failure-kind :test/dispatch-stop})))}
                     extra)
+        real-execute wm-cascade-decision/execute-selected-cascade!
         result (with-redefs [runner/want-mission-inputs (fn [_ _] (dissoc in :author))
                              runner/want-recruitment-inputs (fn [_] {})
                              runner/want-authoring-inputs
@@ -155,9 +158,9 @@
                              (fn [_] (assoc-in manifest [:manifest :record :mission-sha256]
                                                (identity/sha256 (.getBytes ^String (:mission-text in) "UTF-8"))))
                              wm-cascade-decision/execute-selected-cascade!
-                             (fn [entry _]
+                             (fn [entry o]
                                (swap! executed conj entry)
-                               (execution entry))]
+                               (if execution (execution entry) (real-execute entry o)))]
                  (deref (future (try (runner/run-opportunity! opts)
                                      (catch Throwable t {:thrown (or (ex-data t) (str t))})))
                         120000 ::timeout))]
@@ -231,6 +234,52 @@
     (is (= {:kind :selected-want-contract-missing :stage :pre-author}
            (select-keys failure [:kind :stage]))
         (pr-str failure))))
+
+(defn- temp-roots []
+  {:executable-cascade-root (str (temp-dir "want-xc-"))
+   :execution-journal-root (str (io/file (temp-dir "want-journal-") "journal"))
+   :on-prod-history-root (str (temp-dir "want-on-prod-"))})
+
+(deftest a-real-execution-holds-the-selected-canonical-cascade
+  ;; execute-selected-cascade! is NOT stubbed here (temp roots only). No
+  ;; operational clause is authored for either occurrence, so the real seam
+  ;; saves the canonical and compiled records and holds :compile open with
+  ;; two holes. Its :cascade-digest is the compiled digest; the cascade it
+  ;; ran is :selected-cascade-digest, and the canonical check reads that.
+  (let [roots (temp-roots)
+        {:keys [result executed]} (click! "want-after-selection-real" nil roots)
+        failure (get-in result [:morning-brief-ref :failure])
+        entry (first executed)
+        saved (set (map #(.getName ^java.io.File %)
+                        (.listFiles (io/file (:executable-cascade-root roots)))))]
+    (is (not= ::timeout result))
+    (is (= 1 (count executed)))
+    (is (seq (get-in entry [:action :want])))
+    (is (= {:kind :wm/open-cascade-execution-error :stage :cascade-execution}
+           (select-keys failure [:kind :stage]))
+        (pr-str failure))
+    (is (contains? saved (str (canonical entry) ".edn"))
+        "the seam saved the canonical cascade the selection bound")
+    (is (= 2 (count saved)) "and one compiled record beside it")))
+
+(deftest an-execution-naming-another-selected-cascade-is-refused
+  ;; the bad case deferred from step 4: an execution that reports a
+  ;; different cascade as the one it ran is refused, ready or held, and the
+  ;; field read is :selected-cascade-digest even when :cascade-digest agrees
+  (doseq [[label execution]
+          {"ready" (fn [entry] {:status :cascade-ready
+                                :cascade-digest (canonical entry)
+                                :selected-cascade-digest "another-cascade"})
+           "held" (fn [entry] {:status :cascade-enactment-open
+                               :kind :wm/open-cascade-execution-error
+                               :cascade-digest (canonical entry)
+                               :selected-cascade-digest "another-cascade"})}]
+    (let [{:keys [result executed]}
+          (click! (str "want-after-selection-other-" label) execution)]
+      (is (= 1 (count executed)) label)
+      (is (= :want-execution/executed-not-canonical
+             (get-in result [:morning-brief-ref :failure :kind]))
+          (str label " " (pr-str (get-in result [:morning-brief-ref :failure])))))))
 
 ;; ---------------------------------------------------------------------------
 ;; O1: the want selection is retained before validation

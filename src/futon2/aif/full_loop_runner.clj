@@ -2824,8 +2824,15 @@
 
 (defn validate-want-execution!
   [entry execution]
+  ;; execute-selected-cascade! names the cascade it ran in
+  ;; :selected-cascade-digest; its :cascade-digest is the COMPILED record's
+  ;; digest on the open (held) branch and on the routing-error branch. Read
+  ;; :cascade-digest only from an execution that does not say which cascade
+  ;; it ran (a resume handler's own result, an older carrier).
   (let [canonical (get-in entry [:canonical-cascade :digest])
-        executed (:cascade-digest execution)]
+        executed (if (contains? execution :selected-cascade-digest)
+                   (:selected-cascade-digest execution)
+                   (:cascade-digest execution))]
     (when-not (= canonical executed)
       (throw (ex-info "Executed cascade differs from bound canonical cascade"
                       {:failure-kind :want-execution/executed-not-canonical
@@ -9354,7 +9361,8 @@
             ;; the execution's status (a held or failed execution that ran
             ;; another cascade is refused too, not only a ready one)
             _want-execution-canonical
-            (when (contains? cascade-execution :cascade-digest)
+            (when (some #(contains? cascade-execution %)
+                        [:selected-cascade-digest :cascade-digest])
               (validate-want-execution! ordinary-entry cascade-execution))
             persisted-cascade-execution
             (some-> cascade-execution
