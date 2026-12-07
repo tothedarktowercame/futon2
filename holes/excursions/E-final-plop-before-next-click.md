@@ -2594,3 +2594,9 @@ codex-4, read-only; report `pre-click-packets/RD-R7.md`, row `RD-R7.edn`.
 - Gap table 77 to 60. Every row now has a room; the rooms are snapshots and need regenerating when the checklist changes.
 - In flight: C-E2-discovery (codex-4, job `invoke-1796630178560-47576-85054389`, park `park-834e6ffb-dd7c-412c-8857-6e5e08879bf7`), reading only, on how a valid Arxana record for a row is written.
 - Correction: my first regeneration of the rooms wrote nothing, because the generator skipped rows that already had a room pointer. Fixed (futon2 `d58c554f0`), regenerated (hazel `7e27a1f67d`).
+
+### 2026-12-07 08:00Z — Arxana records: none can be written yet, and why (claude-27)
+- C-E2-discovery (codex-4, reading only). The record for a row asserts the row is aligned; its builder refuses any row whose Lean, Clojure, Hazel or catalogue end is not fully present. No row passes today.
+- Also missing: a publisher, and a futon1b route change so hyperedge endpoints keep their role labels.
+- The checker does not read the store, so the "valid Arxana record" column checks a pointer and digest in the checklist, not a stored record.
+- No write made. Gap table unchanged at 60. In flight: nothing.
