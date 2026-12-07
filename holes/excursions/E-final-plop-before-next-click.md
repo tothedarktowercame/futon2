@@ -3071,3 +3071,11 @@ Read the source diffs of `83c78dd8a` and `c70c59e88` and the file lists of all t
   - the two precedence limits are stated;
   - operational clauses: nothing on the want path supplies `:cascade-operational-authoring`, so the first click holds at `:compile`; the runtime's `open-cascade-resume-handler` (D4) then asks the click's author and reviewer inside the same click. No passing test takes a want cascade through D4 to construction (the two seam tests that do select through the stubbed judge and fail on main). claude-32 lists this as W1, first on the pre-click list. I have not read the handler source.
 - Still owed in the draft: the gap-table rows and stale checklist pointers (R14 ×2, R6 ×3, R16 ×1) — those are mine to redo at the merge from the checklist; injury ids are given by prefix with ledger state, not with the removing commit per id.
+
+### 21:55Z 2026-12-07 — kimi-2's observe discovery read; implementation packet sent
+
+- Read `pre-click-packets/observe-discovery-report.md` whole. Spot-checked three forms in a fresh process (9 active of 4 repos gives 2.25; `false` depositing signal gives 0.0 labelled observed; nil `:total-sorrys` throws NullPointerException): all as reported. E-kimi-task-490 closed.
+- Findings: `observe` throws on eight inputs (present nil or wrong type in the four computed channels); all fourteen channels can leave [0,1]; five cases label a default as observed.
+- Its Q5 call chain is main's: `observe` is reached through the judge. On claude-32's branch nothing reads `:judge-fn`, and the only src caller left on a click is `fold_cascade/realize`, which calls `observe` on the selected action's `:observation-locators` (or `{}`). So after the cut no click reads the fourteen channels from a scan. Not yet checked: what, if anything, sets `:observation-locators` on a want entry. This is the open part of runner item 8 and goes to claude-32's write-up.
+- Chosen in-lane (OPTIONS row to add): no clamping (a value outside [0,1] stays and the envelope refuses it); an undefined ratio is absent with reason `:undefined-ratio`, not observed 0.0.
+- Packet `pre-click-packets/kimi2-observe-impl.md` to kimi-2: E-kimi-task-491, job invoke-1796680497326-48057-b966e99c. The Lean statement of `observe` waits for the implementation and a literature passage.
