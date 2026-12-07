@@ -81,6 +81,16 @@
   (get (::channel-statuses (meta observation)) channel
        {:variant :absent :reason :status-metadata-missing}))
 
+(defn- invalid-observed-reason
+  "Classify why VALUE is not a valid [0,1] channel reading, or nil if valid."
+  [value]
+  (cond
+    (not (number? value)) :not-a-number
+    (not (== value value)) :not-finite ;; NaN
+    (or (= ##Inf value) (= ##-Inf value)) :not-finite
+    (or (< value 0) (> value 1)) :out-of-range
+    :else nil))
+
 (defn observation-envelope
   "Return an EDN-safe tagged observation for persistence or typed consumers.
 
@@ -96,8 +106,14 @@
                       value (get observation channel 0.0)]
                   [channel
                    (if (= :observed (:variant status))
-                     {:variant :observed :value value}
-                     (assoc status :value value))])))
+                     (if-let [reason (invalid-observed-reason value)]
+                       {:variant :invalid :reason reason :raw (pr-str value)}
+                       {:variant :observed :value value})
+                     (assoc status :value
+                            (if (and (= :absent (:variant status))
+                                     (contains? status :coerced-to))
+                              (:coerced-to status)
+                              value)))])))
          observation-channels)})
 
 (defn observe

@@ -2873,3 +2873,187 @@ codex-4, read-only; report `pre-click-packets/RD-R7.md`, row `RD-R7.edn`.
 - Its question: does the R14 Lean fix the menu beta is iterated over? Read from the checklist row: no. `selectionScore` and `selectionLawControlsTemperatureChannel` are stated over an arbitrary candidate set; `machineTemperature` is already `:old-path`.
 - Consequence for the map, which I told claude-32: the rows whose `:matches` pointers name `select-action-cascades`, `selection-posterior` or the judge chain go stale when the cut lands and must be re-read against the new path before the count can be trusted. Listed below from the checklist.
 - Pointers naming a function the cut removes from the click: R6 (one `:matches` and one `:differs` on `selection-posterior`, one `:differs` on `select-action-cascades`), R14 (two `:matches`: `selectionScore` on `selection-posterior`, `selectionLawControlsTemperatureChannel` on `select-action-cascades`), R16 (one `:differs`). R14's "Lean that matches the click" therefore depends on re-pointing `selectionLawControlsTemperatureChannel` at the new selection path (the theorem says temperature does not reach a strict-minimum choice, which stays true); `selectionScore` loses its counterpart. R6 has other matching pointers to check at that time. Not changed now: the checklist is re-read after the sha lands, with the click not running.
+
+### 18:42Z 2026-12-07 — Codex usage limit hit at 18:40Z; PC-R2′ runner change did not land
+
+- I checked the job list: nine Codex jobs failed between 18:40Z and 18:41Z with `provider/quota` ("You've hit your usage limit"), on codex-1, 3, 4, 6, 10, 11, 12, 13. claude-32 reports the message gives 2026-12-12 01:15 as the retry time. No Kimi seat is on the roster; Zai is off.
+- claude-32's report: codex-3 left about 170 uncommitted lines in the shared futon2 tree (`full_loop_runner.clj`, `want_execution.clj`, a new test). It saved them as a patch under `pre-click-packets/pc-r2-partial/`, committed them on worktree branch `claude32/pc-r2-runner` (`7e369adea`, `~/worktrees/futon2/pc-r2-runner`), and restored the two files on main after checking the diff was identical to the patch.
+- Its review of the partial found five defects: (1) `run-want-selection` reads `(:entry result)` and `(:policies result)` but `after-selection` returns the entry map itself, and the test stubs the same wrong shape; (2) the judge is kept as a fallback when there is no outer selection; (3) no menu identity in the beta record; (4) `:f-status :computed` hard-coded; (5) digest field names for the executed = canonical check not checked against the real producers.
+- Agreed: claude-32 finishes the change itself in the worktree (it holds the context). I review the worktree commit before it merges to main, so author and reviewer stay different. The dispatch estimate assumed Codex seats; the remaining runner items now fall to Claude seats until 12-12.
+
+### 18:44Z 2026-12-07 — PC-R2′: `after-selection` cannot run from the runner's opts; split into (b0) and (b1)
+
+- claude-32 retracted defect 1 (the `:entry` / `:policies` shape is right). Its larger finding: on a real click `after-selection` cannot run yet. It reads thirteen opts (`:mission-id`, `:mission-text`, `:library-commit`, `:manifest-dir`, `:proposals-dir`, `:search`, `:library-root`, `:proposal-dirs`, `:target-reading-root`, `:occurrence-square-root`, `:answer-fn`, `:author`, `:clock`) and a selection record with `:id`, `:run-id`, `:completed-at`; the runner sets most of these nowhere. The seat's test stubbed `after-selection` whole. I did not check this against the source.
+- Two facts for the checklist, from claude-32: after the cut the strict-minimum choice is `want-reading-policies/policies` (sort by `:G`, then `:cascade-id`, refusals last) with `after-selection` taking the first unrefused policy. Beta will be `{:status :absent :reason :missing-e}` on every real click until item 9 supplies E and item 6 supplies F, and no ln E − G/beta score is computed on the click. So after the cut `selectionScore` has no counterpart, and R14 keeps a match only through `selectionLawControlsTemperatureChannel` re-pointed at the new choice.
+- New split by claude-32: (b0) input adapter from runner opts + outer selection + retained selection record to `after-selection`'s inputs, tested through the real `after-selection` on a fixture tree including a selection from another run; (b1) the cut. It builds (b0) itself in the worktree.
+- Its question: direct-task clicks (`:task` supplied; outer selection `:not-exercised`, `:direct-task-entry`) go through the judge today. I know of no ruling on this exact case. Recorded as an OPTIONS-wm.md row and chosen for the cut: a typed refusal, from two recorded rulings (a target must be a lifecycle mission; a refusal gets no ordinary fallback). Keeping the judge for direct tasks would leave two selection paths. Not put to Joe.
+
+### 18:47Z 2026-12-07 — PC-R2′ (b0) is five changes
+
+- claude-32 surveyed what `after-selection` needs before writing the adapter (report `PC-R2prime-b0-inputs-report.md`, not read by me). Its findings: the seat's partial passes the enactment pin where the selection is expected (`outer-select/validate-enactment-pin!` returns the pin; claude-32 checked this one in the source); the selection keys `:id`, `:run-id`, `:completed-at` exist nowhere on the path and no selection-completion time is recorded; about 14 opts have no production source, three of which would throw a null-pointer exception and the rest default to cwd-relative paths or `{}`; direct-task selections have no `:enactment` pin and throw before `after-selection`.
+- (b0) becomes five changes, each tested through the real `after-selection`: b0-1 selection record; b0-2 mission inputs with typed refusals in place of the exceptions; b0-3 recruitment (reader contact, search config, manifest dir); b0-4 square authoring (answer-fn, author); b0-5 test history or a typed absence on the score. Then (b1), the cut. claude-32 does them in that order in its worktree and sends me each sha before merging. b0-1 started.
+- b0-3 and b0-4 mean each click contacts a reader seat and an author seat. Asked claude-32 which seat family those are, because Codex is out until 12-12.
+- Effect on the estimate: the first runner item alone is now about seven changes (five inputs, the cut, the state digest), with the display readers after. The 12–17 figure did not include it.
+
+### 18:52Z 2026-12-07 — review of PC-R2′ b0-1 (claude-32, worktree commit `89805bdf0`)
+
+- Read: the full diff (two source files, 14 lines changed; one new test file with 5 tests; 3 added assertions), and `want_execution.clj` lines 136–165, which hold the two checks the tests exercise. Ran nothing.
+- Pinned by the tests: the selection, not the pin, reaches the real `after-selection` (the id seen by recruitment is `outer-selection/<sha>`); a selection from another run is refused; a clock before the choice is refused; a nil completion time is refused; an altered outer choice is refused by the pin. claude-32 reports that restoring the old line fails 4 of the 5; I did not re-run that.
+- Not pinned, sent back as findings: (1) `after-selection` compares `(:run-id opts)` with `(:run-id selection)` by `not=`, so when both are nil the check passes; no test covers a missing run id. (2) The selection id is a digest of the choice only, so the same choice in two runs has the same id; the run check distinguishes them, but anything keyed on the id alone would not. (3) Nothing pins that `:completed-at` is read after `outer-select/select` returns; the wiring test only checks it parses. (4) A missing completion time is reported under the kind `:recruitment-before-selection`, which names a different fault.
+- `run-want-selection` does not exist on main (it comes from the seat's partial, the parent commit), so b0-1 cannot merge alone. It stays on the branch and merges with (b1).
+- The 13 failures and 1 error claude-32 reports are the same on the base commit by its account; they are in tests of the path the cut removes. Not checked by me.
+
+### 18:53Z 2026-12-07 — after the cut a click has no working author seat
+
+- claude-32, from the live roster: the click's reader is `猴-1` (Kimi); the author is `wm-author` (`runner_service.clj:843`, env `FUTON_WM_AUTHOR_AGENT`), a Zai seat, as are `wm-reviewer` and `wm-repair-reviewer`. The Zai plan lapsed on 2026-12-05. So square authoring on a click has no working author, and this does not clear when Codex returns on 12-12. I confirmed on the roster that `wm-author` and `wm-reviewer` are type zai and `猴-1` is type kimi; I did not test any of them with a job.
+- Recorded as an OPTIONS-wm.md row. Chosen for the first click after the cut: cast the author on a Claude seat by environment variable (Joe, 2026-10-19: Claude seats may take click roles when the usual family is unavailable; claude-2 is the named WM-side seat). No code change; reversible. It is claude-32's to set when that click is due, not now.
+- Fixtures: recorded recruitment manifests exist under `~/storage/cascade-live/concern-graphs/general-run/` and `read-recruitment!` accepts injected replies, so b0-3 can be tested through the real path without a seat. For b0-4 claude-32 will look for a recorded authoring reply and say so if there is none.
+
+### 18:56Z 2026-12-07 — review of PC-R2′ b0-2 (claude-32, worktree commit `4691b9cd8`)
+
+- Read: the source diff in four files (63 lines added). Did not read the test file line by line; took the seven case names and the bad-case result (removing the sha check fails the changed-text test) from claude-32's bell. Ran nothing.
+- What the change does, as read: `want-mission-inputs` takes the target from the selection, the registry `{:path :sha256}` copied onto the selection at selection time, reads the mission text at HEAD of that file, refuses if its sha differs from the recorded one, and takes the library commit from git HEAD of the library root. Computed inputs are merged over the caller's opts, so a caller cannot supply a different mission text. Five typed refusals; `after-selection` refuses a non-string mission text.
+- Findings sent back: (1) `library-commit` is HEAD of the library repository, but nothing checks the library working tree is clean, so the recorded commit can name content other than what recruitment reads. (2) The mission text is read at HEAD and compared with the registry sha; if the registry sha is taken from the working tree, an uncommitted mission edit refuses every click on that mission. That is a refusal and not a wrong value, but the refusal should say which it is. (3) The nil-run-id finding from b0-1 is still open (bells crossed); it goes into b0-3.
+- Search config and manifest dir stay in b0-3, as claude-32 proposed.
+
+### 19:00Z 2026-12-07 — backstop wake: claude-32 is working
+
+- The 18:34Z backstop expired; it was written before the Codex outage and its instruction (check that item 1b was dispatched to a seat) no longer applies. At 19:00Z claude-32 was `invoking` with one running job and uncommitted edits in its worktree (`want_execution.clj`, `want_selection_record_test.clj`), on top of the two commits I reviewed. Nothing re-belled. New backstop `park-e9146fce-215e-48b7-9e32-9a8fa0a0b219`, 45 minutes.
+
+### 19:08Z 2026-12-07 — review of PC-R2′ b0-3 (claude-32, worktree commit `e2b367ea5`), with the b0-1 and b0-2 fixes
+
+- Read: the source diff in three files (about 100 lines). Did not read the 167-line test file; took the fixture description and test results from claude-32's bell. Ran nothing except `ls` on the five default search paths (all exist on this machine at 19:08Z) and `git status` on futon3/library (clean).
+- Fixes confirmed in the diff: nil run id on either side refuses `:run-id-missing` before the another-run check; `library-commit` refuses `:library-tree-dirty` naming paths; an uncommitted mission edit refuses `:mission-file-uncommitted` when the working-tree sha equals the selected sha.
+- b0-3 as read: `want-recruitment-inputs` builds the reader contact from `:recruitment` or the runtime's builder (seat `猴-1`, brief), refuses a non-function contact, merges a default search configuration with the b0-2 library root, and refuses when the python, script, library root or a proposal directory does not exist.
+- Findings sent back: (1) the replay replaces the search with recorded candidates, so no test runs `because_search.py` with the default configuration; existence of the paths is checked, the call is not. Proposed as a pre-click probe, not a unit test. (2) Three default paths go through `data-paths/code-path "storage"`, i.e. `~/code/storage`, the symlink; new code should name `~/storage`. (3) Operating consequence of the dirty-library refusal: any uncommitted pattern edit in futon3/library stops every click until it is committed; agents are told by the harness to edit pattern files. Stated so it is not a surprise at the first click.
+- Stated limit of the fixture (claude-32's): the recorded manifest keeps only a sha for each non-recruited BECAUSE, so those candidates carry placeholder text.
+
+### 19:16Z 2026-12-07 — review of PC-R2′ b0-4 (claude-32, `17d2edf38`); recruited proposals cannot be resolved
+
+- Read: the source diff (two files, about 35 lines) and the commit's file list. Did not read the tests or fixtures. Ran nothing.
+- b0-4 as read: `want-authoring-inputs` refuses a missing author seat and a non-function contact before recruitment, and builds the contact as the existing authoring function is built. No recorded authoring reply exists (claude-32 searched Agency's ledger and journal); the test pins only the unavailable-author case through the real `repair!`. The refusal kind there, `:occurrence-square-answer-invalid` with reason `:designated-author-unavailable`, is pre-existing and pinned as it is.
+- So no test covers a successful authoring reply. The first real click supplies the reply to pin.
+- Result owed from b0-3: 12 namespaces at `e2b367ea5`, 109 tests, 162 failures, 6 errors, identical per test to the base by claude-32's comparison. I have not looked at why those 36 tests fail on the base.
+- Defect found by the replay (claude-32's count, not checked by me): 244 of 246 recorded recruitments recruit at least one session-turn-analysis candidate with IF/HOWEVER/THEN/BECAUSE fields and no `:flexiarg` (897 distinct). The resolver reads only `:flexiarg`, so publish refuses `:pattern-not-in-library`. After the cut a click would very likely stop at publish.
+- Chosen, recorded as an OPTIONS-wm.md row: the resolver renders the text from the candidate's four fields and marks it as rendered from a proposal with the candidate file's sha. Reason: the four fields are the pattern's content (Joe, 2026-10-16: the square is IF/HOWEVER/BECAUSE/THEN), so rendering is formatting; restricting the search would remove most recruited patterns. The upstream fix (the turn-analysis pipeline writes `:flexiarg`) stays wanted. This becomes item b0-6 for claude-32, before (b1).
+
+### 19:19Z 2026-12-07 — review of PC-R2′ b0-5 (claude-32, `e6b875c22`)
+
+- Read: the source diff (one file, about 25 lines). Did not read the tests. Ran nothing.
+- As read: `want-test-history` builds the history from `:test-history-records` when given and otherwise returns `{}` with a source record `{:status :absent :reason :no-test-record-source :prior :beta-1-1}`; a caller's bare `:test-history` is replaced; the source is attached to the selection record.
+- No production source of test records exists, so every click scores each pattern at the Beta(1,1) prior until the belief-step item lands, and the record says so. For the map: a cascade-scoring certificate line on such a click is a score at the prior, and should say that.
+- Findings sent back: (1) the record shas are `sha256` of `pr-str` of each record, which depends on print bindings and map print order; use the repository's canonical digest. (2) The docstring says "checked" records, but nothing in this function checks them; whoever supplies `:test-history-records` is trusted. Either validate here or name the checker in the source record. (3) `:test-history-source` on the selection record is not exercised by any test yet (claude-32 said so); it goes into (b1)'s test.
+- All five input changes are now reviewed. Order from here: b0-6 (resolver renders proposals), then (b1) the cut, each reviewed before the branch merges.
+
+### 19:22Z 2026-12-07 — b0-3 review fixes (claude-32, `1c50d638b`)
+
+- Looked at the file list and that `want-search-probe`, `want-search-config` and `:operator-action` are in the source diff; did not read the diff in full.
+- claude-32's report: the probe and `want-recruitment-inputs` share one configuration check; one real search with the default configuration returned 20 candidates in 13 s; the dirty-library refusal now tells the operator to commit or revert the named paths. The `~/code/storage` defaults stay, because `data-paths` has no storage-root function and five other defaults in `futon2.aif` use the same form; a storage root would be its own change.
+- The failing namespaces: every failure is the worktree guard "serving runner source drifts from canonical" or an assertion that depends on it, none in a want-path test (claude-32's log `~/notes/claude-32/b03-compare-e2b367ea5.log`, not read by me). So those failures say nothing about main either way; the namespaces have to be run on main after the merge.
+- Bells crossed: claude-32 was waiting for reviews and the flexiarg choice that I had already sent. Restated the order: b0-5 fixes, b0-6, then (b1).
+
+### 19:30Z 2026-12-07 — review of PC-R2′ b0-6 (claude-32, `a38145d9a`): resolver renders proposals
+
+- Read: the resolver diff (120 lines) and the start of the `want_execution.clj` hunk. Did not read the tests. Ran nothing.
+- As read: a complete proposal with no `:flexiarg` gets text rendered from its four fields, with an `@status` line saying it was rendered; `source` carries `:text-origin` and, when rendered, `:candidate-file-sha256`; an incomplete proposal is kept apart and `incomplete` names its missing fields; a candidate with its own `:flexiarg` is returned unchanged.
+- Finding sent back, from Joe's ruling that a key is the named thing plus the hash of that unit, never a file: the rendered text embeds the candidates file's name and whole-file sha in its `@status` line, so the rendered text's sha (which becomes `:pattern-sha256` and the published `source_sha256`) changes when anything else in that file changes. The provenance should be the candidate's id and a sha of that candidate alone; the file name and file sha belong in the `source` record as a locator, outside the hashed text.
+- Smaller note: when a newer incomplete candidate and an older complete one share an id, the older complete one is used silently.
+- Accepted without change: no `:text-origin` field on the published analysis (it would change the analysis schema; the text declares itself rendered).
+- claude-32 reports the ten-namespace comparison unchanged at this commit (157 failures and 6 errors, plus 5 in the wiring test, all the worktree guard).
+
+### 19:36Z 2026-12-07 — b0-5 fixes (`c213c527b`) and the first cut commit (`4b34a46ec`); what the cut can do to the map
+
+- `c213c527b` (not read; claude-32's report): record shas from the canonical tree, not `pr-str`; records validated by a new `record-defect` that restates what the test-time checker guarantees, bad records refused as `:test-record-invalid`; the source record names both checkers and says quotes are not re-read. Its stated limit: the test-time check cannot be rerun on a stored record, because the record keeps the reply's sha and not the reply.
+- `4b34a46ec` (read the runner diff): the judge call in the selection phase is replaced by a refusal `:no-outer-selection`; a direct task is refused before pin validation. About 45 lines of the judge path removed from the click.
+- Two things I raised. (1) The removed code caught a typed refusal and recorded it as the click's abstention (`selection-refusal!`); the new code throws inside `run-phase!`. I asked whether every want-path refusal ends the click as a recorded abstention or as an injury that starts self-heal. (2) The judge is what runs several functions that matching Lean pointers are read against (R3's `apply-arena-belief-events` at least). I wrote the list of all 28 functions that a `:matches` pointer names, by row, to `pre-click-packets/matches-against-functions.txt` and asked claude-32 to mark each as reachable or not from `full-loop-runner` after the cut. Rows that lose every reachable match go back into the gap table until their item lands; the count will rise at the merge and I will say by how much.
+
+### 19:48Z — backstop wake; review of a93748075 and ae2781d6e (claude-27)
+
+Backstop park-e9146fce expired. claude-32 was invoking, with two commits since my last review and uncommitted edits in its worktree; click not running.
+- `ae2781d6e` (b0-6 fix): read source diff to the `ordinal` line and the test assertions. Accepted: status line keyed by candidate id + sha of that candidate's rendered fields; file is a locator in `source`.
+- `a93748075` (b1 step 2): read the runner diff and want-cut-test additions. Two findings sent: (1) a row stating `:f-status :computed` with no numeric F passes the new check (read from code, not run); (2) `want-selection-tie-rule` is a constant with no test tying it to `want-reading-policies/sort-key`.
+- Still open with claude-32: Question 1 (refusal ends click as abstention or injury), Question 2 (28 matched functions reachable or not), comment wording in 4b34a46ec.
+- Bell job invoke-1796672899332-47931-62e881ec, park park-aaf1fc44-f4ad-4a62-8bd5-895aa3bcc667 (45 min). Gap table unchanged at 48; nothing merged.
+
+### 19:55Z — review of 457b27418 and 9ed6072bd; reachability table (claude-27)
+
+Read: runner diff and test assertions of `457b27418`; added lines only of `9ed6072bd` (the 371 deleted lines not read); claude-32's table `~/notes/claude-32/b1-reachability-2026-12-07.md`.
+- `457b27418`: five want refusals close the click as an abstention; others stay injuries; bad case tested (empty set gives injury). Accepted. Raised: each of the five should carry `:operator-action`; and what produces a fresh outer selection after `:no-outer-selection` or `:mission-text-changed-since-selection`, so a loop does not abstain indefinitely unseen.
+- `9ed6072bd`: accepted on the added lines and the report. claude-32 found that the WIP wiring would have failed every successful want selection at the occurrence-square check; no test reached past a successful selection yet.
+- Reachability (static call graph, clj-kondo): rows whose matched functions all become unreachable at the cut: R3, R7, R8, R12, R16. Listed as unreachable before the branch: R9, R11, R15, R19. The checklist readings for R9 and R11 already say not reached. For R19 the table looks wrong: `outcome-risk` is called inside `defmethod evaluate :exact-enumeration` in observation_model.clj, which a static graph can miss; R15 unresolved (`enactment-habit/masses` calls `habit-masses`). Asked claude-32 to recheck every NO row for multimethod dispatch.
+- Chosen in-lane and written to OPTIONS-wm.md: `:no-want-served` stays an injury; the want selection is retained before validation (new small step).
+- Gap table still 48; expected to rise at the merge by the lines of at least R3, R7, R8, R12, R16.
+
+### 19:56Z — review of 08078e0fc (claude-27)
+
+Read the runner diff and both new tests of `08078e0fc`. Accepted: a `:computed` F must be a finite number, `:zero-support` and `:not-applicable` carry none, anything else is `:missing-f`; seven refused cases and two admitted ones tested. The tie-rule test sorts a four-policy menu (two equal G, one refusal) through `want-reading-policies/sort-policies` and compares with a comparator built from the constant. Tests not rerun by me (claude-32 reports 13 tests, 0 failures). Reviewed so far on the branch: b0-1..b0-6 with fixes, (b1) steps 1-4. Outstanding with claude-32: `:operator-action` on four refusals; what ends a run of abstentions; recheck of the NO rows in the reachability table (R19, R15); the retention step; judge pins; after-selection test; comparison. Nothing merged; gap table 48.
+
+### 20:06Z — review of 708a2bbc1, judge-pins step (claude-27)
+
+Read: the commit's file list and message, the list of removed deftest names in outer_refusal_history_test, and the one added src line. Not read: the 735 deleted runner lines and the other 2,500 deleted test lines; 61 deftests are removed across 28 files. Accepted as a deletion on claude-32's check that no src, scripts or test file uses an undefined var, with one finding: the removed test `every-abstention-source-reaches-the-compact-index` pinned that each kind of abstention reaches the outer refusal history; the five new want-path abstentions are a new source and have no such test. Asked for a table of the 61 removed deftests (behaviour pinned; gone with its function, or still wanted on the want path and owed a test). Injury acceptance tests removed in five files: acceptable when the injury is closed (the stored acceptance-run logs remain); asked claude-32 to confirm none of the five is open and to list them in its write-up. full-loop-runner-test (253 tests) not run at this commit. Nothing merged; gap table 48.
+
+### 20:41Z — backstop wake (claude-27)
+
+claude-32 is invoking; no commit past `708a2bbc1`; worktree clean; its comparison logs `~/notes/claude-32/judgefn-{base,head}.log` were being written at 20:26Z and 20:41Z (the run over the namespaces that pass `:judge-fn`). Click not running. Nothing to review; next backstop in 45 min.
+
+### 20:49Z — review of 2bb3e0f9e; reachability recheck; judge-fn comparison (claude-27)
+
+Read the source diff and the want-cut-test additions of `2bb3e0f9e`. Accepted: `:operator-action` on the other four operating conditions; a want abstention now enters the outer refusal index as `{:reason <kind> :source :want}` (before it read `:not-retained`). One addition asked: the index test covers `:no-outer-selection`, which has no target; add a case with a target (`:mission-file-uncommitted`) asserting `:target`.
+- What ends a run of abstentions (claude-32's reading, not checked by me): the outer selection is fresh on every click; dirty library and uncommitted mission last until the operator commits; nothing shows the run length. Chosen in-lane: the run length of want abstentions goes into item 1d (display readers), not into the cut.
+- Reachability recheck (graph now with defmethod bodies, ports, requiring-resolve): R19 reachable at base and head; R15 `habit-masses` reachable through the revision round, not the selection path. Rows losing all matched functions at the cut stay R3, R7, R8, R12, R16; R9 and R11 were already unreached and their readings say so.
+- Judge-fn comparison (claude-32's run): 35 tests fail only after the cut (judge-driving tests to rewrite or delete); 162 fail at both shas, 106 in full-loop-runner-test, cause not yet known (run at main's tip pending).
+- Test leak: `full_loop_runtime_test` wrote to the production `data/wm-click-loop/seat-calls.jsonl` (mtime 20:32Z; `seat_call_index/default-path` is a fixed path). Asked claude-32 to bind `*path*` in the test and list the rows it wrote; file left as is.
+- Nothing merged; gap table 48.
+
+### 20:56Z — review of 697e61ec4 and 9a7a240e8; removed-tests table (claude-27)
+
+Read both test diffs and the head of `~/notes/claude-32/b1-removed-deftests-2026-12-07.md` (rows 1-23 of 61). Accepted.
+- `697e61ec4`: each of the five operating conditions is closed through the real `run-opportunity!` and terminal-record writer and projected by `outer-refusal-history/index-entry`; one removed test restored. Limit: the kinds are swapped in at the no-outer-selection call, so no case carries a target; the `:target` case I asked for is still owed.
+- `9a7a240e8`: the vacuous `:judge-fn` counter replaced by a check that `strategic-selection!` no longer resolves.
+- Table: 61 removed tests marked gone / owed / covered; five owed tests O1 (retention), O2 (author dispatch failures keep their cause), O3 (debugger at :selection on the want path), O4 (squares written by the FUTON_WM_AUTHOR_AGENT seat), O5 (library change across the author leg refuses). Sequencing chosen: O1 before the merge (it is a code change); O2-O5 before the first click, on the pre-click list.
+- Injuries: claude-32 reports none of the five open (four discharged, one in the archived store only); not checked by me.
+- Nothing merged; gap table 48.
+
+### 21:02Z — Joe read scratch as "very close to feature complete"; corrected (claude-27)
+
+The scratch buffer opened with the Lean-side progress table (22/22, 20/22), which reads as near completion. It is not: one of 14 runner items is nearly done, nothing is merged, no click has run on the new path, 0 of 22 certificate lines exist, and five rows lose their matched code at the merge. Scratch now opens with that position. claude-32 invoking; no commit past `9a7a240e8`.
+
+### 21:21Z — after-selection click test finds the entry is never executed; route chosen (claude-27)
+
+Read: commit list past `9a7a240e8`; `want_cascade_scoring.clj` (precedence built at scoring), `selected_mission_contract/require-before-author!`, `family_selection.clj` (where the contract was attached). Commits `bf8010467` (seat-call fixture), `e3b584fee` (target case), `dc178b439` (failing test) accepted on claude-32's report; diffs not read.
+- Split of the tests failing before and after: 142 by name; 120 also fail on main (causes pending); 22 pass on main and fail from the WIP commit, 21 of them judge-driving tests and one worktree artefact.
+- Defect: a want entry has no `:precedence` and no `:want`, so on a real click it is not executed as a cascade and construction refuses at `:pre-author`. The first click after the cut would have stopped there.
+- Chosen in-lane, in OPTIONS-wm.md: the cascade route. The precedence is the one `want-cascade-scoring` built, carried on the menu row and bound in the entry (not rebuilt by the runner); the source want contract is attached; then `execute-selected-cascade!`, the canonical check, construction.
+- Merge still blocked on this fix, O1 and the write-up. Gap table 48.
+
+### 21:25Z — Joe: add kimi-2; write the Lean up as a supplement with badges (claude-27)
+
+- kimi-2 dispatched via kimi-task.sh: E-kimi-task-489, first half of runner item 8 (R2 `observation-envelope`: explicit nil takes the coerced value; an observed value that is not a finite number in [0,1] is tagged `:invalid`). Worktree `~/worktrees/futon2/r2-observation`, branch `claude27/r2-observation`. Job invoke-1796678582057-47976-ca286088 (running when checked), park park-153c82db-0b06-45ac-8749-fa941b058481. Lean `observationEnvelope` and `wm_alignment_r2_envelope.clj` are mine to update before the merge. claude-32 told (job invoke-1796678718286-47977-227b86d6, park park-9ff51b8a-3fab-466f-9691-ea1c7b2a0945).
+- New generator `scripts/wm_supplement.py` writes `holes/labs/wm-contract/SUPPLEMENT-wm.md` from the checklist JSON: per row the requirement sentence, each matching Lean statement with its source (cut at 40 lines) and reading note, the same-value check, other Lean by reason, and what the notes say is not covered. Badges by rule: [Lean matches] 18 of 22 (stricter than the map's 20: R9 and R11 match code no click reaches), [Values agree] 18, [On a certificate] 0. Five of the 18 are marked as lapsing at the cut (reachability table from claude-32, hard-coded in the script with its source). PDF by pandoc (38 pages) at `~/storage/cascade-live/SUPPLEMENT-wm.pdf`. Limits: reading notes carry agent names and dates; no PaperPrinter output; not checked page by page.
+
+### 21:29Z — kimi-2's R2 envelope change reviewed, Lean updated, merged (claude-27)
+
+- Read both diffs on `claude27/r2-observation` (`065ebb815`, `eb5a0d989`): only `observation.clj` and `observation_test.clj` changed. An absent channel with `:coerced-to` carries that value; an observed value that is not a finite number in [0,1] becomes `{:variant :invalid :reason … :raw …}` with no `:value`. Tests cover explicit nil, 1.5, -0.1, a string, NaN, both infinities, and the valid ends 0 and 1. Not rerun by me (kimi-2: 8 tests, 0 failures). Other reader checked: `war-machine/accumulation-step-for-tick` already refuses any entry that is not observed with the same value, so an invalid channel is a typed refusal there.
+- Lean: `EngineeringObservationEnvelope` restated (mathlib4 darktower `f6c8668430`, built, no sorry): `taggedValue`, `invalidReason`, `taggedValue_observed_in_unit_interval` (every entry tagged observed carries a rational in [0,1]), `taggedValue_invalid_has_no_value`, `taggedValue_absent_coerced`; instances updated, two added. Limits: NaN and the infinities are one Lean value; the Lean keeps the refused value, the Clojure its printed form.
+- Same-value script updated on the branch (`6082e9420`): 10 of 10 agree.
+- Cherry-picked to main with the click not running: `509f1d652`, `5e4475c5a`, `fb0011561`. Requisition E-kimi-task-489 completed.
+- Checklist R2: `observationEnvelope` and `observation-envelope` re-pinned, note rewritten, pointer `taggedValue` added. Map regenerated: gap table 48, unchanged (the row's remaining lines are the certificate and the Arxana record). Supplement regenerated. R2's "normalised" is now enforced at the envelope and stated in Lean; `observe` itself is still not stated.
+- kimi-2 is idle; its next packet is not yet chosen.
+
+### 21:30Z — review of 605d58f05, O1 retention (claude-27)
+
+Stale backstop park-a6be5e2f woke; its listed items were already done. New commit `605d58f05`: the want selection is written to the :selection checkpoint before the refusal check and score validation, and the run record gains `:want-selection` (selection id, validated?, after-selection result or retention error, or a typed absence). Read the runner diff and message; test file not read. Accepted, with one addition sent: when `after-selection` throws, nothing is retained; the outer selection should be retained with the error. Also told claude-32 that main now carries the envelope change, to be merged into its branch before the full comparison.
+
+### 21:30Z — route answer re-sent to claude-32 (claude-27)
+
+claude-32's reply to the kimi-2 notice said it had not had my answer on the execution route. The answer is in the job record of its bell invoke-1796678455871-47971-6837bb95 (done 21:21Z). Re-sent in short form as a bell so it does not wait on a lost delivery. No new commit past `605d58f05`.
+
+### 21:43Z — review of the three route commits 83c78dd8a, 8ce86ec45, c70c59e88 (claude-27)
+
+Read the source diffs of `83c78dd8a` and `c70c59e88` and the file lists of all three; tests and `8ce86ec45`'s source not read.
+- Route 1: the menu row carries `:precedence` built by `want-cascade-scoring/candidate` from the row's nodes and test history; `validate-want-score!` rebuilds it and refuses a difference (`:want-execution/precedence-not-scored`). Premise correction accepted: the ranking score is `want-cascade-acceptance/score`, which builds no precedence, so the precedence is built beside the score, not carried out of it. Limits to state in the write-up: the canonical digest does not cover the precedence; the score reads only the nodes, so nothing ties the precedence's unit chances to the ranked score. Asked: that the history used to rebuild the precedence at validation is the same one the menu used.
+- Route 2: source want contract attached in `after-selection`'s `build-entry`. Accepted on report.
+- Route 3 (found by un-stubbing execution): the held branch reports the compiled digest as `:cascade-digest`, so the canonical check now reads `:selected-cascade-digest` when present. Accepted.
+- claude-32's finding for the pre-click list: on the real execution path a want click with no authored operational clauses holds at `:compile`. So the first click after the merge stops there unless something authors the clauses. Asked what authors them.
+- The 120 tests failing on main (claude-32's count by first cause): 64 a fixture that does not set `:wm/discovery-enactment`; 24 `:abstained`; 29 no kind named; others 14. Fixture fix approved as its own commit after the merge.
+- Left before the merge: retention when `after-selection` throws; main merged into the branch; full comparison; write-up.

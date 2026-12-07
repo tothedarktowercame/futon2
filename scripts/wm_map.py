@@ -33,7 +33,7 @@ GREY = {"R9", "R10", "R11", "R12", "R15"}
 # (mathlib4 375a2da4d4), whose theorems state every compared value.
 # novelty, R8, R14, R15 were removed 2026-12-07 after the audit C-VC-audit.md (no case proved in Lean) and
 # restored the same day once DarkTower/WarMachine/ValueCheckInstances.lean was on darktower (94544d32a3).
-VALUE_CHECK = {"R2": "the judge's observation envelope only: 8 cases agree with the real observation-envelope, four through the real observe (wm_alignment_r2_envelope.clj); values are not range-checked on this path; observe's projections and the other three observation grains not compared",
+VALUE_CHECK = {"R2": "the judge's observation envelope only: 10 cases agree with the real observation-envelope, seven through the real observe (wm_alignment_r2_envelope.clj), including the refusal of a non-number, a non-finite number and a number outside [0,1]; observe's projections and the other three observation grains not compared",
                "R20": "45 cases over 12 of 13 tripwires agree on tripped/clear and witness kinds (wm_alignment_r20.clj); T10 and T13's git witnesses not exercised",
                "novelty": "8 inputs agree; each Lean value is a theorem in ValueCheckInstances.lean (wm_alignment_novelty.clj)",
                "R8": "prediction error only: 3 fields agree, each a Lean theorem (wm_alignment_r8.clj); no free-energy scalar is computed",

@@ -77,6 +77,46 @@
       (is (= (mapv #(get o % 0.0) obs/observation-channels) v)
           "vector order matches observation-channels order"))))
 
+(deftest absent-value-uses-coerced-to-test
+  (testing "explicit nil and missing key produce the same envelope entry"
+    (let [explicit-nil (obs/observation-envelope (obs/observe {:loop-health {:overall nil}}))
+          missing (obs/observation-envelope (obs/observe {:loop-health {}}))]
+      (is (= 0.0 (get-in explicit-nil [:channels :loop-health :value]))
+          "absent :coerced-to supplies the envelope value")
+      (is (= (get-in explicit-nil [:channels :loop-health])
+             (get-in missing [:channels :loop-health]))))))
+
+(deftest invalid-observed-value-tagged-test
+  (testing "out-of-range numbers are tagged :invalid/:out-of-range without :value"
+    (doseq [v [1.5 -0.1]]
+      (let [entry (get-in (obs/observation-envelope
+                           (obs/observe {:loop-health {:overall v}}))
+                          [:channels :loop-health])]
+        (is (= :invalid (:variant entry)))
+        (is (= :out-of-range (:reason entry)))
+        (is (not (contains? entry :value)))
+        (is (= (pr-str v) (:raw entry))))))
+  (testing "non-number values are tagged :invalid/:not-a-number"
+    (let [entry (get-in (obs/observation-envelope
+                         (obs/observe {:loop-health {:overall "bad"}}))
+                        [:channels :loop-health])]
+      (is (= {:variant :invalid :reason :not-a-number :raw "\"bad\""} entry))
+      (is (not (contains? entry :value)))))
+  (testing "non-finite numbers are tagged :invalid/:not-finite"
+    (doseq [v [##NaN ##Inf ##-Inf]]
+      (let [entry (get-in (obs/observation-envelope
+                           (obs/observe {:loop-health {:overall v}}))
+                          [:channels :loop-health])]
+        (is (= :invalid (:variant entry)))
+        (is (= :not-finite (:reason entry)))
+        (is (not (contains? entry :value))))))
+  (testing "valid observed values are unchanged"
+    (doseq [v [0 1 0.0 1.0 0.7 1/2]]
+      (let [entry (get-in (obs/observation-envelope
+                           (obs/observe {:loop-health {:overall v}}))
+                          [:channels :loop-health])]
+        (is (= {:variant :observed :value v} entry))))))
+
 (deftest annotation-health-observation-test
   (testing ":annotation-health is sourced from (:annotation-graph data)"
     (let [data {:annotation-graph {:health 0.85 :anomaly-count 2 :section-count 14}}

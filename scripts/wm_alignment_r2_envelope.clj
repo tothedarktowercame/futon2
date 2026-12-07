@@ -2,13 +2,17 @@
 ;;
 ;;   clojure -M scripts/wm_alignment_r2_envelope.clj      exit 0 only if every case agrees
 ;;
-;; Lean: DarkTower.WarMachine.EngineeringObservationEnvelope (mathlib4 darktower e8e3b7875b), an engineering
+;; Lean: DarkTower.WarMachine.EngineeringObservationEnvelope (mathlib4 darktower f6c8668430), an engineering
 ;; module. Each case below is one named theorem there; the expected value is that theorem's right-hand side,
 ;; written as the Clojure value (rationals as doubles, source path ["loop-health" "overall"] as keywords).
 ;; Clojure: futon2.aif.observation/observation-envelope, on the result of observe where the theorem's
 ;; docstring says so.
-;; What this does NOT show: that values are normalised (they are not checked), anything about observe's
-;; fourteen projections beyond the one fixture, or the other observation grains in RD-R2.
+;; An observed value is kept only when it is a finite number in [0,1]; otherwise the entry is :invalid with a
+;; reason and no :value (Lean: taggedValue_observed_in_unit_interval states the range in general). The Lean
+;; keeps the refused value itself where the Clojure keeps its printed form under :raw; the cases compare :raw
+;; with pr-str of that value.
+;; What this does NOT show: anything about observe's fourteen projections beyond the one fixture, or the
+;; other observation grains in RD-R2.
 (require '[futon2.aif.observation :as o])
 (def all {:loop-health {:overall 0.1} :support-attack {:support-coverage 0.2 :attack-coverage 0.3}
           :mission-triage {:health 0.4}
@@ -37,15 +41,22 @@
     :lean (assoc source-absent :value 0)
     :clojure (ch (o/observation-envelope (o/observe {:loop-health {}})) :loop-health)}
    {:case "observedNonNumeric"
-    :lean {:variant :observed :value "bad"}
+    :lean {:variant :invalid :reason :not-a-number :raw (pr-str "bad")}
     :clojure (ch (o/observation-envelope (o/observe {:loop-health {:overall "bad"}})) :loop-health)}
    {:case "observedOutOfRange"
-    :lean {:variant :observed :value 3/2}
+    :lean {:variant :invalid :reason :out-of-range :raw (pr-str 1.5)}
     :clojure (ch (o/observation-envelope (o/observe {:loop-health {:overall 1.5}})) :loop-health)}
    {:case "statusMetadataMissing"
     :lean [(assoc no-meta :value 7/10) (assoc no-meta :value 0)]
     :clojure (let [e (o/observation-envelope {:loop-health 0.7})] [(ch e :loop-health) (ch e :mission-health)])}
-   {:case "explicitNullIsNotDefaulted"
+   {:case "observedNonFinite"
+    :lean {:variant :invalid :reason :not-finite :raw (pr-str ##NaN)}
+    :clojure (ch (o/observation-envelope (o/observe {:loop-health {:overall ##NaN}})) :loop-health)}
+   {:case "observedRangeEnds"
+    :lean [{:variant :observed :value 1} {:variant :observed :value 0}]
+    :clojure [(ch (o/observation-envelope (o/observe {:loop-health {:overall 1}})) :loop-health)
+              (ch (o/observation-envelope (o/observe {:loop-health {:overall 0}})) :loop-health)]}
+   {:case "explicitNullWithoutCoercionIsKept"
     :lean (assoc no-meta :value nil)
     :clojure (ch (o/observation-envelope
                   (with-meta {:loop-health nil}
@@ -54,7 +65,7 @@
     :lean (assoc no-meta :value 0)
     :clojure (ch (o/observation-envelope {}) :mission-health)}
    {:case "explicitNilSourceFieldAbsent"
-    :lean (assoc source-absent :value nil)
+    :lean (assoc source-absent :value 0)
     :clojure (ch (o/observation-envelope (o/observe {:loop-health {:overall nil}})) :loop-health)}])
 (def checked (mapv #(assoc % :agree? (same? (:lean %) (:clojure %))) cases))
 (doseq [{:keys [case agree? lean clojure]} checked]
