@@ -33,47 +33,172 @@
 
 (def ^:private missing ::missing)
 
-(defn- present-value?
+(defn- classify-input
+  "Classify one raw input at PATH in DATA.
+
+   :absent  — key missing or explicitly nil (nil is not a measurement).
+   :invalid — present but not a number (false, string, …); :raw names it.
+   :number  — a usable numeric reading."
   [data path]
-  (let [value (get-in data path missing)]
-    (and (not= missing value) (some? value))))
+  (let [v (get-in data path missing)]
+    (cond
+      (or (= missing v) (nil? v)) {:kind :absent}
+      (number? v) {:kind :number :value v}
+      :else {:kind :invalid :raw v})))
 
-(defn- channel-statuses
-  "Classify the raw inputs behind each projected channel.
+(defn- countable?
+  "True when `count` can be called on V without throwing."
+  [v]
+  (or (sequential? v) (map? v) (string? v) (counted? v)))
 
-   This deliberately does not change the numeric projection.  It makes the
-   formerly silent distinction between a measured zero and a zero substituted
-   for missing input available to callers that are ready to consume it."
+(defn- absent-status
+  "Status for a channel whose inputs are missing/nil: the numeric
+   projection coerces to 0.0, but provenance says so."
+  [paths]
+  {:variant :absent
+   :reason :source-field-missing
+   :paths (vec paths)
+   :coerced-to 0.0})
+
+(defn- invalid-status
+  "Status for a channel whose input is present but not a number."
+  [raw]
+  {:variant :invalid :reason :not-a-number :raw (pr-str raw)})
+
+(defn- undefined-ratio-status
+  "Status for a ratio channel whose denominator is not a positive number."
+  [paths]
+  {:variant :absent
+   :reason :undefined-ratio
+   :paths (vec paths)
+   :coerced-to 0.0})
+
+(defn- direct-reading
+  "Reading {:value :status} for a channel sourced directly from PATH."
+  [data path]
+  (let [{:keys [kind value raw]} (classify-input data path)]
+    (case kind
+      :absent {:value 0.0 :status (absent-status [path])}
+      :invalid {:value 0.0 :status (invalid-status raw)}
+      :number {:value value :status {:variant :observed}})))
+
+(defn- combine-inputs
+  "Classify each of PATHS. All must be numbers for the channel to compute.
+   Absent paths are reported in PATHS order; the first present-but-invalid
+   input is reported by its raw value."
+  [data paths]
+  (let [classified (mapv (fn [p] [p (classify-input data p)]) paths)
+        absent (into [] (comp (filter #(= :absent (:kind (second %))))
+                              (map first))
+                     classified)
+        invalid (first (filter #(= :invalid (:kind (second %))) classified))]
+    (cond
+      (seq absent) {:kind :absent :paths absent}
+      invalid {:kind :invalid :raw (:raw (second invalid))}
+      :else {:kind :ok
+             :values (into {} (map (fn [[p c]] [p (:value c)])) classified)})))
+
+(defn- ratio-reading
+  "Reading for a channel computed as a ratio from numeric inputs at PATHS.
+   COMPUTE receives the path→value map and returns either an observed
+   reading or an undefined-ratio reading (denominator not positive)."
+  [data paths compute]
+  (let [{:keys [kind raw values] :as c} (combine-inputs data paths)]
+    (case kind
+      :absent {:value 0.0 :status (absent-status (:paths c))}
+      :invalid {:value 0.0 :status (invalid-status raw)}
+      :ok (compute values))))
+
+(def ^:private active-repos-path [:graph :summary :active-repos])
+(def ^:private total-repos-path [:graph :summary :total-repos])
+(def ^:private total-sorrys-path [:graph :summary :total-sorrys])
+(def ^:private coupling-edges-path [:graph :summary :coupling-edges])
+(def ^:private ticks-firing-path [:graph :summary :ticks-firing])
+(def ^:private ticks-path [:graph :dynamics :ticks])
+
+(defn- active-repo-reading
+  "active-repos / total-repos. Denominator must be a positive number."
   [data]
-  (let [requirements
-        {:loop-health [[:loop-health :overall]]
-         :support-coverage [[:support-attack :support-coverage]]
-         :attack-coverage [[:support-attack :attack-coverage]]
-         :mission-health [[:mission-triage :health]]
-         :stack-pct [[:graph :dynamics :commit-percentages :stack]]
-         :consulting-pct [[:graph :dynamics :commit-percentages :consulting]]
-         :portfolio-pct [[:graph :dynamics :commit-percentages :portfolio]]
-         :mathematics-pct [[:graph :dynamics :commit-percentages :mathematics]]
-         :active-repo-ratio [[:graph :summary :active-repos]
-                             [:graph :summary :total-repos]]
-         :sorry-count-norm [[:graph :summary :total-sorrys]]
-         :coupling-density [[:graph :summary :coupling-edges]
-                            [:graph :summary :total-repos]]
-         :ticks-firing-ratio [[:graph :dynamics :ticks]
-                              [:graph :summary :ticks-firing]]
-         :depositing-signal [[:frames :depositing-signal]]
-         :annotation-health [[:annotation-graph :health]]}]
-    (into {}
-          (map (fn [[channel paths]]
-                 (let [absent (remove #(present-value? data %) paths)]
-                   [channel
-                    (if (seq absent)
-                      {:variant :absent
-                       :reason :source-field-missing
-                       :paths (vec absent)
-                       :coerced-to 0.0}
-                      {:variant :observed})])))
-          requirements)))
+  (ratio-reading data [active-repos-path total-repos-path]
+                 (fn [values]
+                   (let [denom (get values total-repos-path)]
+                     (if (pos? denom)
+                       {:value (/ (double (get values active-repos-path)) denom)
+                        :status {:variant :observed}}
+                       {:value 0.0 :status (undefined-ratio-status [total-repos-path])})))))
+
+(defn- sorry-count-reading
+  "total-sorrys / 10, capped at 1.0 (unchanged projection)."
+  [data]
+  (ratio-reading data [total-sorrys-path]
+                 (fn [values]
+                   {:value (min 1.0 (/ (double (get values total-sorrys-path)) 10.0))
+                    :status {:variant :observed}})))
+
+(defn- coupling-reading
+  "coupling-edges / max-edges, capped at 1.0 (unchanged projection).
+   max-edges = n(n−1)/2; defined only when total-repos is positive and
+   max-edges is positive."
+  [data]
+  (ratio-reading data [coupling-edges-path total-repos-path]
+                 (fn [values]
+                   (let [n (get values total-repos-path)
+                         max-edges (/ (* n (dec n)) 2)]
+                     (if (and (pos? n) (pos? max-edges))
+                       {:value (min 1.0 (/ (double (get values coupling-edges-path))
+                                           max-edges))
+                        :status {:variant :observed}}
+                       {:value 0.0 :status (undefined-ratio-status [total-repos-path])})))))
+
+(defn- ticks-reading
+  "ticks-firing / count(ticks). :ticks must be countable; an empty ticks
+   collection makes the ratio undefined."
+  [data]
+  (let [ticks (get-in data ticks-path missing)
+        firing (get-in data ticks-firing-path missing)
+        absent-paths (cond-> []
+                       (or (= missing ticks) (nil? ticks)) (conj ticks-path)
+                       (or (= missing firing) (nil? firing)) (conj ticks-firing-path))]
+    (cond
+      (seq absent-paths)
+      {:value 0.0 :status (absent-status absent-paths)}
+
+      (not (countable? ticks))
+      {:value 0.0 :status (invalid-status ticks)}
+
+      (not (number? firing))
+      {:value 0.0 :status (invalid-status firing)}
+
+      :else
+      (let [total (count ticks)]
+        (if (pos? total)
+          {:value (/ (double firing) total)
+           :status {:variant :observed}}
+          {:value 0.0 :status (undefined-ratio-status [ticks-path])})))))
+
+(def ^:private direct-paths
+  {:loop-health [:loop-health :overall]
+   :support-coverage [:support-attack :support-coverage]
+   :attack-coverage [:support-attack :attack-coverage]
+   :mission-health [:mission-triage :health]
+   :stack-pct [:graph :dynamics :commit-percentages :stack]
+   :consulting-pct [:graph :dynamics :commit-percentages :consulting]
+   :portfolio-pct [:graph :dynamics :commit-percentages :portfolio]
+   :mathematics-pct [:graph :dynamics :commit-percentages :mathematics]
+   :depositing-signal [:frames :depositing-signal]
+   :annotation-health [:annotation-graph :health]})
+
+(defn- channel-readings
+  "Compute {:value :status} for every channel. Never throws: a present but
+   unusable input becomes a coerced 0.0 with a tagged status."
+  [data]
+  (merge (into {} (map (fn [[channel path]]
+                         [channel (direct-reading data path)]))
+                direct-paths)
+         {:active-repo-ratio (active-repo-reading data)
+          :sorry-count-norm (sorry-count-reading data)
+          :coupling-density (coupling-reading data)
+          :ticks-firing-ratio (ticks-reading data)}))
 
 (defn observation-status
   "Return the tagged provenance for CHANNEL in an observation from `observe`."
@@ -96,7 +221,8 @@
 
    Existing numeric consumers can continue to use the map returned by
    `observe`; new boundaries should persist this envelope so absence is not
-   erased by EDN metadata printing."
+   erased by EDN metadata printing. An :invalid channel status is passed
+   through unchanged: the offending input's raw form is the diagnostic."
   [observation]
   {:type :futon2.aif/tagged-observation
    :channels
@@ -105,10 +231,16 @@
                 (let [status (observation-status observation channel)
                       value (get observation channel 0.0)]
                   [channel
-                   (if (= :observed (:variant status))
+                   (cond
+                     (= :observed (:variant status))
                      (if-let [reason (invalid-observed-reason value)]
                        {:variant :invalid :reason reason :raw (pr-str value)}
                        {:variant :observed :value value})
+
+                     (= :invalid (:variant status))
+                     status
+
+                     :else
                      (assoc status :value
                             (if (and (= :absent (:variant status))
                                      (contains? status :coerced-to))
@@ -118,48 +250,23 @@
 
 (defn observe
   "Produce normalized observation vector from raw scan data.
-   Returns a map of channel-id → [0,1] value.
+   Returns a map of channel-id → numeric value.
 
    This is the war machine's g-observe: the bridge between
-   raw scan data and the AIF loop. As of v0.10, also projects
-   `:annotation-health` from `(:annotation-graph data)` (sourced
-   upstream by `scan-annotation-graph`). The numeric projection remains
-   backward-compatible: an absent source is represented as 0.0.  Unlike the
-   old silent default, the returned map carries tagged channel provenance in
-   metadata; use `observation-status` or the EDN-safe `observation-envelope`
-   at a persistence boundary."
+   raw scan data and the AIF loop. `observe` never throws on any input
+   value: a present-but-non-numeric input, a nil input, and a ratio whose
+   denominator is not a positive number all coerce the channel to 0.0 and
+   are tagged in metadata provenance (`observation-status`) as :invalid
+   :not-a-number, :absent :source-field-missing, or :absent :undefined-ratio
+   respectively. Computed values are not clamped; an out-of-range number
+   stays as computed with status :observed, and `observation-envelope`
+   tags it :invalid :out-of-range at the persistence boundary."
   [data]
-  (let [{:keys [loop-health support-attack mission-triage graph frames annotation-graph]} data
-        {:keys [commit-percentages ticks]} (:dynamics graph {})
-        {:keys [summary]} graph
-        depositing-signal (or (:depositing-signal frames) 0.0)
-        annotation-health (or (:health annotation-graph) 0.0)
-        values {:loop-health (:overall loop-health 0.0)
-     :support-coverage (:support-coverage support-attack 0.0)
-     :attack-coverage (:attack-coverage support-attack 0.0)
-     :mission-health (:health mission-triage 0.0)
-     :stack-pct (:stack commit-percentages 0.0)
-     :consulting-pct (:consulting commit-percentages 0.0)
-     :portfolio-pct (:portfolio commit-percentages 0.0)
-     :mathematics-pct (:mathematics commit-percentages 0.0)
-     :active-repo-ratio (if (and summary (pos? (:total-repos summary 0)))
-                          (/ (double (:active-repos summary 0))
-                             (:total-repos summary))
-                          0.0)
-     :sorry-count-norm (min 1.0 (/ (double (:total-sorrys summary 0)) 10.0))
-     :coupling-density (let [n (:total-repos summary 0)
-                              max-edges (/ (* n (dec n)) 2)]
-                          (if (pos? max-edges)
-                            (min 1.0 (/ (double (:coupling-edges summary 0)) max-edges))
-                            0.0))
-     :ticks-firing-ratio (let [total (count (or ticks []))
-                                firing (:ticks-firing summary 0)]
-                            (if (pos? total)
-                              (/ (double firing) total)
-                              0.0))
-     :depositing-signal depositing-signal
-     :annotation-health annotation-health}]
-    (with-meta values {::channel-statuses (channel-statuses data)})))
+  (let [readings (channel-readings data)]
+    (with-meta
+      (into {} (map (fn [[channel reading]] [channel (:value reading)])) readings)
+      {::channel-statuses
+       (into {} (map (fn [[channel reading]] [channel (:status reading)])) readings)})))
 
 (defn sense->vector
   "Convert an observation to its ordered numeric vector, requiring the exact
