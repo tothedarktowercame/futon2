@@ -2567,3 +2567,10 @@ codex-4, read-only; report `pre-click-packets/RD-R7.md`, row `RD-R7.edn`.
 - Limits: no click calls the checker; R9's four validation properties are not stated; hashing, timestamp comparison and anchor validation are Booleans supplied to the Lean.
 - Gap table 81 to 79 (matching Lean 18 of 22, same-value checks 18 of 22).
 - In flight: C-R5-second (codex-4, job `invoke-1796628788602-47537-64830671`); C-R11-ties (codex-5, job `invoke-1796628474539-47513-29c10349`).
+
+### 2026-12-07 07:37Z — row R11: ties, nesting and selection limits agree (claude-27)
+- C-R11-ties merged (mathlib4 `15b5ce2bdc`). Six new Lean instances; with them the seat found that Lean ordered proposal ids numerically where the Clojure orders by printed form, and corrected the Lean (the order is now an input).
+- `wm_alignment_r11.clj` now has sixteen cases, all agreeing. I wrote the six Clojure inputs from the Lean definitions; the report's inputs used key names the Clojure does not read.
+- Not shown: that the two tie rules agree on every input.
+- Gap table unchanged at 79.
+- In flight: C-R5-second (codex-4, job `invoke-1796628788602-47537-64830671`); C-R10-lean (codex-1, job `invoke-1796628955372-47547-a8500d42`, park `park-db7709e7-0a7a-4579-9ddc-221dba3ded45`; dispatched 07:35Z, omitted from the previous entry).

@@ -17,7 +17,7 @@ CONCEPTS = os.path.join(ROOT, "holes/labs/wm-contract/aif-concepts.json")
 TITLE = {"R1": "Belief state", "R2": "Observation vector", "R3": "Belief update",
          "R4": "Forward model", "R5": "Expected free energy", "R6": "Policies and their selection",
          "R7": "Precision", "R8": "Free energy and the trace", "R9": "Validation",
-         "R10": "Live operation", "R11": "Composition of agents", "R12": "The slower loop",
+         "R10": "Live operation", "R11": "one accepted hierarchy, nine refusals, four ties, one three-level hierarchy and one mixed selection limit agree with theorems in EngineeringBudgetArbiter (wm_alignment_r11.clj); not on a click; no theorem that the two tie rules agree on every input; id order is an input to the Lean", "R12": "The slower loop",
          "R13": "Temporal depth of policies", "R14": "Precision over policies",
          "R15": "Hierarchy", "R16": "Closed loop", "R17": "Structure learning",
          "R18": "Faithfulness of the quantities", "R19": "Prior preferences",

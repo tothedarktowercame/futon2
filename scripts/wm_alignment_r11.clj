@@ -9,9 +9,12 @@
 ;; Clojure: futon2.aif.hierarchical-budget/arbitrate, called directly (pure).
 ;; What this does NOT show:
 ;;  - that a click calls the arbiter. It does not (RD-R11).
-;;  - the tie rule. Lean picks max utility, then min cost, then lexical ids over ALL feasible portfolios; the
-;;    Clojure prunes a cost/utility frontier at each node and breaks ties there. No instance has a tie.
-;;  - nested hierarchies (only root + two leaves), utilities closer than the Clojure's 1e-9 threshold.
+;;  - the tie rule in general. Lean picks max utility, then min cost, then lexical ids over ALL feasible
+;;    portfolios; the Clojure prunes a cost/utility frontier at each node and breaks ties there. Four tie
+;;    instances agree (same leaf, different leaves, pr-str order against numeric order); no theorem says the two
+;;    rules agree on every input.
+;;  - the id order itself: Lean takes each proposal's rank in the Clojure pr-str order as an input (lexicalKey).
+;;  - utilities closer than the Clojure's 1e-9 threshold.
 ;;  - the correspondence of the Lean's flattened input with the Clojure tree, beyond these ten cases. Each
 ;;    refusal case below is the tree mutation codex-5's report gives for the theorem.
 (require '[clojure.pprint :as pp] '[clojure.string :as str] '[futon2.aif.hierarchical-budget :as hb])
@@ -49,7 +52,48 @@
    {:lean "refuses_invalid_proposal_cost" :input (assoc-in root-nine [:children 0 :proposals 1 :cost] -1) :expect :invalid-proposal-cost}
    {:lean "refuses_invalid_proposal_utility" :input (update-in root-nine [:children 0 :proposals 1] dissoc :utility) :expect :invalid-proposal-utility}
    {:lean "refuses_duplicate_node_id" :input (assoc-in root-nine [:children 0 :id] :root) :expect :duplicate-node-id}
-   {:lean "refuses_duplicate_proposal_id" :input (assoc-in root-nine [:children 1 :proposals 0 :id] :a-compact) :expect :duplicate-proposal-id}])
+   {:lean "refuses_duplicate_proposal_id" :input (assoc-in root-nine [:children 1 :proposals 0 :id] :a-compact) :expect :duplicate-proposal-id}
+   ;; Ties, nesting and selection limits (mathlib4 15b5ce2bdc). Inputs written by me from the Lean definitions.
+   {:lean "equal_utility_cheaper_wins"
+    :input {:id :root :budget 10 :selection-limit 1
+            :proposals [{:id :expensive :cost 5 :utility 7} {:id :cheap :cost 3 :utility 7}]}
+    :expect {:selected #{:cheap} :cost 3 :utility 7 :usage {:root 3}}}
+   {:lean "one_leaf_lexical_tie_selects_alpha"
+    :input {:id :root :budget 10 :selection-limit 1
+            :proposals [{:id :zeta :cost 3 :utility 7} {:id :alpha :cost 3 :utility 7}]}
+    :expect {:selected #{:alpha} :cost 3 :utility 7 :usage {:root 3}}}
+   {:lean "different_leaves_lexical_tie"
+    :input {:id :root :budget 10
+            :children [{:id :left :budget 5 :selection-limit 1
+                        :proposals [{:id :left-z :cost 2 :utility 5} {:id :left-a :cost 2 :utility 5}]}
+                       {:id :right :budget 5 :selection-limit 1
+                        :proposals [{:id :right-a :cost 2 :utility 5} {:id :right-z :cost 2 :utility 5}]}]}
+    :expect {:selected #{:left-a :right-a} :cost 4 :utility 10 :usage {:root 4 :left 2 :right 2}}}
+   {:lean "keyword_pr_str_order_beats_numeric_order"
+    :input {:id :root :budget 2
+            :children [{:id :left :budget 1 :selection-limit 1
+                        :proposals [{:id :a10 :cost 1 :utility 1} {:id :a9 :cost 1 :utility 1}]}
+                       {:id :right :budget 1 :selection-limit 1
+                        :proposals [{:id :b9 :cost 1 :utility 1} {:id :b10 :cost 1 :utility 1}]}]}
+    :expect {:selected #{:a10 :b10} :cost 2 :utility 2 :usage {:root 2 :left 1 :right 1}}}
+   {:lean "three_level_middle_budget_binds"
+    :input {:id :root :budget 20
+            :children [{:id :team :budget 7
+                        :children [{:id :worker-a :budget 6 :selection-limit 1
+                                    :proposals [{:id :a :cost 5 :utility 8}]}
+                                   {:id :worker-b :budget 6 :selection-limit 1
+                                    :proposals [{:id :b :cost 4 :utility 7} {:id :b-small :cost 2 :utility 4}]}]}
+                       {:id :outside :budget 5 :selection-limit 1
+                        :proposals [{:id :c :cost 3 :utility 5}]}]}
+    :expect {:selected #{:a :b-small :c} :cost 10 :utility 17
+             :usage {:root 10 :team 7 :worker-a 5 :worker-b 2 :outside 3}}}
+   {:lean "unrestricted_leaf_takes_two"
+    :input {:id :root :budget 20
+            :children [{:id :limited :budget 10 :selection-limit 1
+                        :proposals [{:id :l1 :cost 2 :utility 5} {:id :l2 :cost 2 :utility 4}]}
+                       {:id :open :budget 10
+                        :proposals [{:id :o1 :cost 2 :utility 3} {:id :o2 :cost 3 :utility 4}]}]}
+    :expect {:selected #{:l1 :o1 :o2} :cost 7 :utility 12 :usage {:root 7 :limited 2 :open 5}}}])
 (def checked (mapv #(let [c (run (:input %))] (assoc (dissoc % :input) :clojure c :agree? (= c (:expect %)))) cases))
 (def result {:quantity "R11: shared-budget arbitration, one accepted hierarchy and nine refusals"
              :lean "DarkTower.WarMachine.EngineeringBudgetArbiter: root_nine_two_agent_result, refuses_*"
