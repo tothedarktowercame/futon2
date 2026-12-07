@@ -235,8 +235,9 @@
    ],
    "glossary": "Prediction error ε",
    "other-definitions": 1,
-   "other-definitions-related": 0,
-   "click": "no"
+   "other-definitions-related": 1,
+   "click": "no",
+   "other-definitions-note": "mathlib4 DarkTower.AIF.PredictionErrorRatesRelations (darktower d9241e403f). Holes.predictionError equals the census epsilon for the identity observation map on every input; both are observation minus prediction. machineChannelPredictionError's raw error is the census epsilon when its fields are present; it also carries variance, precision and weighted error, and it refuses when the variance is missing where the census value is still defined (instance: observation 3, mean 1, census 2, machine refused)."
   },
   {
    "n": 17,
@@ -659,7 +660,8 @@
    "glossary": "—",
    "other-definitions": 1,
    "other-definitions-related": 0,
-   "click": "no reading"
+   "click": "no reading",
+   "other-definitions-note": "mathlib4 DarkTower.AIF.PredictionErrorRatesRelations (darktower d9241e403f). ChannelIdentity.currentPopulation is not a rate: it filters labels by current mechanism and returns a list, upstream of the records the rates are computed from (lengths proved equal). FOUND: the rates that feed Revision3Rates.likelihood are not the census rates. The census adjudicationRates is a raw ratio; Revision3Rates.rate adds a Jeffreys half count. On ten correct records the census false-negative rate is 0 and the Revision-3 rate is 1/12. Only this instance is proved, not the general formula relating the two."
   },
   {
    "n": 48,

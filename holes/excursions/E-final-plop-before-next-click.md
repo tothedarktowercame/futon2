@@ -2403,3 +2403,10 @@ codex-4, read-only; report `pre-click-packets/RD-R7.md`, row `RD-R7.edn`.
 - Missing upstream, from claude-32's reading: no code attaches the morning-brief answer to an enactment record; nothing produces a use log; flights pass the verdict only and so now add nothing to E.
 - Three suites on the habit and selection path were failing before this change (claude-32 ran each on unchanged source). Listed in the tracker.
 - Gap table unchanged at 89.
+
+### Sensory prediction error reconciled; adjudication rates not (06:05Z 12-07)
+
+- G5b-eps-rates returned from codex-4 (`b8cfe4876e` on `c27/relations-eps-rates`). Read the report table and theorem statements; the Buckley 2017 passage is at the cited lines. Cherry-picked to `darktower` as `d9241e403f` with click `running?` false; built in the primary, no `sorry` in the file.
+- ε: `Holes.predictionError` is the census ε for the identity observation map, same sign. The machine channel error has the census ε as its raw error when its inputs are present, and refuses when the variance is missing (census 2, machine refused, on observation 3 and mean 1).
+- Rates: `currentPopulation` filters labels and returns a list; it is upstream of the rate records, not a rate. The rate the likelihood reads (`Revision3Rates.rate`) adds a Jeffreys half count; the census entry is the raw ratio. Ten correct records: 0 against 1/12. Only the instance is proved.
+- Counts: ε 1 of 1; adjudication rates 0 of 1. Duplicates 14 of 24; gap table 88. Options row added.
