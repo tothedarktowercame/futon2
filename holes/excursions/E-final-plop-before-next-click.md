@@ -2197,3 +2197,10 @@ codex-4, read-only; report `pre-click-packets/RD-R7.md`, row `RD-R7.edn`.
 - Option for R11 added to `OPTIONS-wm.md`.
 - **RD-R18** to codex-5 (`invoke-1796619092198-47253-b46498aa`, park `park-f56c539f-7b5e-4403-935c-aecbac748a7a`). RD-R12 on codex-1 and C-R16 on codex-4 still running.
 
+### RD-R12 applied; RD-novelty dispatched (04:52Z 12-07)
+- **RD-R12** (codex-1): `generate-war-machine` calls `scan-r12-apparatus` (route tag `:R12`) and `calibration-cycle/admit-apparatus!` → `check-apparatus`, `apparatus-return`, `calibration-admission/admit!`. The click reads calibration state produced elsewhere, checks it structurally, and labels layer 1 diagnostic-only and layer 2 unavailable. No calibration update runs and nothing downstream reads it. The row had no Lean; the census entry `AIF.LearnedVariable` differs (it requires update, schedule and next consumer). No same-value pair.
+- Spot-checked: the two calls and the route tag in `war_machine.clj`. Applied from `RD-R12-applied.edn` (pointers normalised).
+- Gap table 109: read-at-all 21, matches 11, Clojure reached 21, same-value 10.
+- Option for R12 added to `OPTIONS-wm.md`.
+- **RD-novelty** to codex-1 (`invoke-1796619191279-47258-e4489f7e`, park `park-a106c5f4-6f31-4db3-b43c-c75c43f9752a`). RD-R18 on codex-5 and C-R16 on codex-4 still running.
+

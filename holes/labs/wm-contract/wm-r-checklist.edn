@@ -1834,13 +1834,106 @@
      :title "Two-Layer Calibration",
      :unit-sha256
      "786388a4eec21a301f9981eafd66b9616ac3835bca99f4985db003208ce53427"}],
-   :lean [],
-   :clojure [],
+   :lean
+   [{:repo "mathlib4",
+     :module "DarkTower.AIF.Learning",
+     :declaration "LearnedVariable",
+     :read-against-click
+     {:verdict :differs,
+      :against "futon2.report.war-machine/scan-r12-apparatus",
+      :note
+      "The census declaration requires persistent state, evidence, update, schedule, and next consumer; the reached R12 function only reads externally produced apparatus state."},
+     :unit-sha256
+     "2a87d1e84b83426f8561723f95c925a450281ba335d4e14774edff089163c6e6"}],
+   :clojure
+   [{:repo "futon2",
+     :ns "futon2.report.war-machine",
+     :var "scan-r12-apparatus",
+     :reached-from-click
+     {:verdict :conditional,
+      :root "futon2.aif.full-loop-runner/run-opportunity!",
+      :chain
+      ["futon2.aif.full-loop-runner/run-opportunity!"
+       "futon2.aif.full-loop-runner/run-opportunity-core!"
+       "futon2.aif.full-loop-runtime/selection-judge"
+       "futon2.report.war-machine/generate-war-machine"
+       "futon2.report.war-machine/scan-r12-apparatus"],
+      :condition
+      "The click reaches the production selection judge and generate-war-machine scan phase."},
+     :unit-sha256
+     "0e8ce8a0ac21ffac8feba5585636677d241ffcf0acdf0260a17451bf95762bb4"}
+    {:repo "futon2",
+     :ns "futon2.aif.calibration-cycle",
+     :var "apparatus-return",
+     :reached-from-click
+     {:verdict :conditional,
+      :root "futon2.aif.full-loop-runner/run-opportunity!",
+      :chain
+      ["futon2.aif.full-loop-runner/run-opportunity!"
+       "futon2.aif.full-loop-runner/run-opportunity-core!"
+       "futon2.aif.full-loop-runtime/selection-judge"
+       "futon2.report.war-machine/generate-war-machine"
+       "futon2.aif.calibration-cycle/admit-apparatus!"
+       "futon2.aif.calibration-cycle/apparatus-return"],
+      :condition
+      "The click reaches the production selection judge and R12 apparatus admission."},
+     :unit-sha256
+     "9dbcb071f99c638f26e18df11f4cab1ffb582b1352097b06d0026d4af6552732"}
+    {:repo "futon2",
+     :ns "futon2.aif.calibration-cycle",
+     :var "check-apparatus",
+     :reached-from-click
+     {:verdict :conditional,
+      :root "futon2.aif.full-loop-runner/run-opportunity!",
+      :chain
+      ["futon2.aif.full-loop-runner/run-opportunity!"
+       "futon2.aif.full-loop-runner/run-opportunity-core!"
+       "futon2.aif.full-loop-runtime/selection-judge"
+       "futon2.report.war-machine/generate-war-machine"
+       "futon2.aif.calibration-cycle/admit-apparatus!"
+       "futon2.aif.calibration-cycle/check-apparatus"],
+      :condition
+      "The click reaches the production selection judge and R12 apparatus admission."},
+     :unit-sha256
+     "19abee15ba1b8afa67f21a2921691d79a0af33784e898bd30499471c45f7beda"}
+    {:repo "futon2",
+     :ns "futon2.aif.calibration-cycle",
+     :var "admit-apparatus!",
+     :reached-from-click
+     {:verdict :conditional,
+      :root "futon2.aif.full-loop-runner/run-opportunity!",
+      :chain
+      ["futon2.aif.full-loop-runner/run-opportunity!"
+       "futon2.aif.full-loop-runner/run-opportunity-core!"
+       "futon2.aif.full-loop-runtime/selection-judge"
+       "futon2.report.war-machine/generate-war-machine"
+       "futon2.aif.calibration-cycle/admit-apparatus!"],
+      :condition
+      "The click reaches the production selection judge and generate-war-machine scan phase."},
+     :unit-sha256
+     "1308378d68f1c57059ff0292c9ecff012ebb510a645f9f5ce9f4e839bc09eb0e"}
+    {:repo "futon2",
+     :ns "futon2.aif.calibration-admission",
+     :var "admit!",
+     :reached-from-click
+     {:verdict :conditional,
+      :root "futon2.aif.full-loop-runner/run-opportunity!",
+      :chain
+      ["futon2.aif.full-loop-runner/run-opportunity!"
+       "futon2.aif.full-loop-runner/run-opportunity-core!"
+       "futon2.aif.full-loop-runtime/selection-judge"
+       "futon2.report.war-machine/generate-war-machine"
+       "futon2.aif.calibration-cycle/admit-apparatus!"
+       "futon2.aif.calibration-admission/admit!"],
+      :condition
+      "The click reaches the production selection judge and R12 apparatus admission."},
+     :unit-sha256
+     "7f27a957f136d8c2e4cc7dde2de2d7935e4ffc6afc99fee54ab348444c080ae2"}],
    :hazel [],
    :arxana [],
    :required [:catalogue :lean :clojure :hazel :arxana],
    :todo
-   ["2026-12-06: the registry declares R12 plumbing; Lean exists in EvidenceFromTheProcess and is not yet on this row. Candidate Clojure (calibration_cycle, held_out_calibration, calibration_admission) is not loaded by the runner. See A1-R9-R12-R14-R18-what-happened.md."]}
+   ["Read against the click 2026-12-07 (RD-R12). On a click the judge reads R12 calibration state produced elsewhere (scan-r12-apparatus), checks its structure (calibration-cycle/admit-apparatus!), and labels layer 1 diagnostic-only and layer 2 unavailable. No calibration update runs on a click, and nothing downstream reads the result. Clause (a) is not met. For clause (b) the two layers are kept apart in the record, but there is no independent evidence, no update and no consumer. No Lean states R12; the census entry AIF.LearnedVariable requires an update, a schedule and a next consumer, which the scan lacks."]}
   {:id :wm-r/R13,
    :catalogue
    [{:repo "p4ng",
