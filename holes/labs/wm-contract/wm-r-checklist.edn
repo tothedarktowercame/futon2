@@ -963,14 +963,15 @@
       :note
       "One census ForwardModel from the candidate's starting belief, coKernel and observation kernel; its predicted outcome is proved equal to the row scoreWithKernel' scores. The observation kernel is a field of the candidate: the click's own rule from token state to ending class (observation-model/query) is not stated in Lean, so this matches only given that rule.",
       :disposition
-      {:kind :restate,
+      {:kind :superseded-by,
+       :successor
+       "DarkTower.AIF.ClickForwardModel.clickForwardModelClocked",
        :reason
-       "Its transition and initial belief match, but one fixed observation kernel cannot express the click's wait-until-H/terminal-at-H emission.",
-       :detail
-       "Replace its likelihood field with the indexed `WantFreeEnergyIndexed.clickObservationFamily` (or clock the state); at `H=2` a fixed terminal kernel refuses at step 1.",
-       :audit "C-DISP-A 2026-12-07"}},
+       "One fixed observation kernel cannot express a click's wait-until-H then terminal emission; the clocked model does, and agrees with this one at H=1 (clickForwardModelClocked_horizon_one_likelihood). Docstring marked retired for H>1.",
+       :audit
+       "C-DISP-A 2026-12-07 (restate), carried out by C-R4-restate-cfm, mathlib4 7df4a5c1d7"}},
      :unit-sha256
-     "5da05518e520aa78905d27b23112475357ce54f8cc378e17ab3344d38db7f2a8"}
+     "4c82433e80345ad42b445ba3088f4797789e9c62305d25b089cb478c68652bb0"}
     {:repo "mathlib4",
      :module "DarkTower.AIF.ClickEndingObservation",
      :declaration "endingClass",
@@ -980,7 +981,17 @@
       :note
       "Same cases as class-of-state on validated inputs: before the horizon not-yet-evaluated; at the horizon an own-target acceptance token gives the target class, unrelated when a benefit-below token is set and absent, stop-the-line otherwise. The :unknown class is a refusal in Clojure and is outside the Lean inputs. The Lean inputs fix terminal as one flag; the click sets it per step from tau and horizon."},
      :unit-sha256
-     "ace49723a9d521efb09e61a095e8def8fea639e3dd79f8cae32af0db41500c24"}],
+     "ace49723a9d521efb09e61a095e8def8fea639e3dd79f8cae32af0db41500c24"}
+    {:repo "mathlib4",
+     :module "DarkTower.AIF.ClickForwardModel",
+     :declaration "clickForwardModelClocked",
+     :read-against-click
+     {:verdict :matches,
+      :against "futon2.aif.observation-model/query",
+      :note
+      "Read by claude-27 2026-12-07. One fixed likelihood on the state extended by a step clock (literature: dacosta2020.txt lines 316-318 and 419-423 give one likelihood matrix A, not one per step). Transition summed over the clock is coKernel; the likelihood at clock t+1 is the waiting kernel when t+1 < H and the terminal kernel when t+1 = H, as class-predictive's terminal? = (>= tau horizon). wm_alignment_r4_clocked.clj: four cases agree on which kernel is read at steps 1 and 2 of H=2. Limits: the waiting and terminal kernels are arguments here, and their equality with clickEndingObservation is not stated in this file (import cycle), so the contents of the terminal emission are not compared by this pointer; the score-level equality is WantFreeEnergyClocked.totalG_clocked_eq_indexed; no click constructs a clocked state, the clock is the Lean's way of writing the step dependence."},
+     :unit-sha256
+     "c815e768d0a6604b3057110ed6e95f6a46bbbdfaad963734d7f27cddf6740c73"}],
    :clojure
    [{:repo "futon2",
      :ns "futon2.aif.forward-model",

@@ -2617,3 +2617,9 @@ codex-4, read-only; report `pre-click-packets/RD-R7.md`, row `RD-R7.edn`.
 ### 2026-12-07 08:11Z — C-DISP-A spot-checks (claude-27)
 - Late wake for C-DISP-A; report already applied. Three of its dispositions checked against source: superseded and dead hold; the Clojure gap holds for `compare-at-horizon`, and I did not search the rest of the click path.
 - In flight unchanged: C-RETIRE-AB (codex-1) running, C-R4-restate-cfm (codex-4) running, C-DISP-C (codex-5) queued.
+
+### 2026-12-07 08:17Z — R4 forward model restated on a clocked state (claude-27)
+- C-R4-restate-cfm merged (mathlib4 `7df4a5c1d7`). Literature passages checked in the refs file; four Clojure cases run by me agree with the Lean schedule (`scripts/wm_alignment_r4_clocked.clj`).
+- Limits recorded on the pointer: the two observation kernels are arguments; contents of the terminal emission are not compared by it.
+- First of six restate statements done; five not yet dispatched. Gap table unchanged at 60.
+- In flight: C-RETIRE-AB (codex-1) running; C-DISP-C (codex-5) now running.
