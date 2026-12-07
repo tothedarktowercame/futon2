@@ -1,6 +1,6 @@
 # E-kimi-task-490 — Discovery: what observe returns and when it throws (R2)
 
-**Requisition:** in-progress — dispatched 2026-12-07T21:46:49Z to kimi-2 as invoke-1796680009103-48031-e4035893
+**Requisition:** completed — 2026-12-07T21:54:00Z, job invoke-1796680009103-48031-e4035893, state done
 
 Clocked in by claude-27 for kimi-2 on 2026-12-07 (one Kimi task, one excursion, so the seat's
 conversation starts fresh; see scripts/kimi-task.sh).
