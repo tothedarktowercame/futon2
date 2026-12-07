@@ -2592,4 +2592,5 @@ codex-4, read-only; report `pre-click-packets/RD-R7.md`, row `RD-R7.edn`.
 - Generator `scripts/wm_row_rooms.py` (codex-5, futon2 `5401fc538`); rooms in `/home/joe/hazel/demo/` (hazel `dev` `4951db7f41`). Each room holds the row's Lean verdict counts, whether a click reaches its Clojure, and its value-check case counts from running the script, and computes `row_complete`; every room computes false.
 - Bad case rerun by me for R9: no Lean match and a failing check are shown as such.
 - Gap table 77 to 60. Every row now has a room; the rooms are snapshots and need regenerating when the checklist changes.
-- In flight: nothing.
+- In flight: C-E2-discovery (codex-4, job `invoke-1796630178560-47576-85054389`, park `park-834e6ffb-dd7c-412c-8857-6e5e08879bf7`), reading only, on how a valid Arxana record for a row is written.
+- Correction: my first regeneration of the rooms wrote nothing, because the generator skipped rows that already had a room pointer. Fixed (futon2 `d58c554f0`), regenerated (hazel `7e27a1f67d`).
