@@ -3140,3 +3140,9 @@ Read the source diffs of `83c78dd8a` and `c70c59e88` and the file lists of all t
 - Judge defect on main too: NPE in `head-priorities` when the portfolio endpoint is unavailable; with the swap this would make production readings absent during any futon3c hiccup. Asked for a producer fix as its own commit.
 - First comparison (branch `8b9397c51` vs main `60f7ea9e3`), claude-32's report: 62 tests fail only on the branch, all in the judge-fn survey. Second comparison running.
 - Packet `c32-r16-ruling.md`.
+
+### 23:00Z 2026-12-07 — backstop wake; claude-32's two follow-up commits pre-read
+
+- The old pre-merge backstop fired. claude-32 is working (job invoke-1796683727874-48134-47eeb6d2 running); its branch has `24852afb1`, `76df8939a` and a merge of main `8bcad1abc`. No click running; nothing merged.
+- `24852afb1` (source diff read whole): `head-priorities` skips a missing head with no `:head-id`; the nil stays in `:missing`. Accepted.
+- `76df8939a` (runner diff read to the cell changes; the hook after selection not yet read): `want-entry-thetas` calls `pattern-theta` per distinct pattern of the entry's arrangement nodes; cell carries `:r16-thetas`, `:r16-source :want-entry-patterns`, `:r16-judge-thetas`; absent with `:no-want-entry` otherwise. Tests by its commit message (theta 3/4 for a pattern with one recorded trial).
