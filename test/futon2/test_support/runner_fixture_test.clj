@@ -6,6 +6,7 @@
   (:require [clojure.java.io :as io]
             [clojure.test :refer [deftest is testing]]
             [futon2.aif.meta-injury-store :as meta-injury-store]
+            [futon2.aif.seat-call-index :as seat-call-index]
             [futon2.test-support.runner-fixture :as runner-fixture]))
 
 (def canonical-root "/home/joe/code/futon2/data/wm-meta-injuries-live-2026-10-22")
@@ -47,3 +48,31 @@
       (is (= archived-before (file-set archived-root))))
     (is (some? @seen) "deposit was exercised")))
 
+
+(deftest seat-call-rows-go-to-a-temporary-index
+  ;; a real append! under the fixture lands in the temporary file, and the
+  ;; production path is untouched
+  (let [prod (java.io.File/createTempFile "prod-seat-calls-" ".jsonl")
+        before [(.length prod) (.lastModified prod)]
+        written (atom nil)]
+    (try
+      (runner-fixture/with-temp-seat-call-index*
+       (.getPath prod)
+       #(do (seat-call-index/append! {:role "r" :phase :p :seat "s"})
+            (reset! written (seat-call-index/index-path))))
+      (is (not= (.getPath prod) @written))
+      (is (= before [(.length prod) (.lastModified prod)]))
+      (finally (io/delete-file prod true)))))
+
+(deftest a-write-to-the-production-seat-call-index-fails-a-test
+  ;; the bad case: a writer that bypasses index-path and appends to the
+  ;; production file is reported as a test failure, not only an exit code
+  (let [prod (java.io.File/createTempFile "prod-seat-calls-" ".jsonl")
+        reports (atom [])]
+    (try
+      (binding [clojure.test/report (fn [m] (swap! reports conj m))]
+        (runner-fixture/with-temp-seat-call-index*
+         (.getPath prod)
+         #(do (Thread/sleep 5) (spit prod "{}\n" :append true))))
+      (is (= [:fail] (mapv :type @reports)) (pr-str @reports))
+      (finally (io/delete-file prod true)))))

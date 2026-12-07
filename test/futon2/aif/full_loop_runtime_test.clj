@@ -5,7 +5,7 @@
             [clojure.java.io :as io]
             [clojure.java.shell :as shell]
             [clojure.string :as str]
-            [clojure.test :refer [deftest is]]
+            [clojure.test :refer [deftest is use-fixtures]]
             [futon2.aif.cascade-feedback :as cascade-feedback]
             [futon2.aif.action-identity :as action-identity]
             [futon2.aif.area-focus :as area-focus]
@@ -31,7 +31,12 @@
             [futon2.aif.reading-policy-precision :as reading-precision]
             [futon2.aif.wm.cascade-decision :as cascade-decision]
             [futon2.aif.wm.open-cascade-resume :as open-resume]
-            [futon2.report.war-machine :as wm]))
+            [futon2.report.war-machine :as wm]
+            [futon2.test-support.runner-fixture :as runner-fixture]))
+
+;; contacted-readiness-retains-bounded-prompt-measurement goes through the
+;; real seat-call-index/append!; without this the row lands in production
+(use-fixtures :once runner-fixture/with-temp-seat-call-index)
 
 (defn- run-supplied-task! [opts]
   (runtime/run-opportunity! (merge {:task {:id "M-production"}} opts)))
