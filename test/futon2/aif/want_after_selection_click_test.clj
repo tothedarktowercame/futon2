@@ -133,8 +133,8 @@
 (defn- click!
   "Run one click whose cascade execution returns (EXECUTION entry). Returns
    the click result, the run record, the entries execution was handed, and
-   the author call count."
-  [run-id execution]
+   the author call count. EXTRA is merged into the click's opts."
+  [run-id execution & [extra]]
   (let [in (inputs)
         authored (atom 0)
         executed (atom [])
@@ -143,7 +143,8 @@
                      :outer/selection (outer-selection run-id)
                      :dispatch-fn (fn [& _]
                                     (throw (ex-info "dispatch stops this test"
-                                                    {:failure-kind :test/dispatch-stop})))})
+                                                    {:failure-kind :test/dispatch-stop})))}
+                    extra)
         result (with-redefs [runner/want-mission-inputs (fn [_ _] (dissoc in :author))
                              runner/want-recruitment-inputs (fn [_] {})
                              runner/want-authoring-inputs
@@ -183,10 +184,13 @@
     (is (not (contains? #{:want-execution/executed-not-canonical}
                         (get-in result [:morning-brief-ref :failure :kind])))
         "a ready execution of the canonical cascade passes the check")
-    (is (= (str "outer-selection/" (get-in (outer-selection "x") [:enactment :selection-sha]))
-           (get-in record [:checkpoints :selection :outer-task-selection :id]))
-        (str "the selection checkpoint names the outer selection: "
-             (pr-str (keys (get-in record [:checkpoints :selection])))))
+    (is (= {:selection-id (str "outer-selection/"
+                               (get-in (outer-selection "x") [:enactment :selection-sha]))
+            :validated? true :status :entry}
+           (-> (:want-selection record)
+               (select-keys [:selection-id :validated?])
+               (assoc :status (get-in record [:want-selection :after-selection :status]))))
+        "the record names the outer selection and the validated entry")
     (is (some? failure) "dispatch throws, so the click closes after execution")))
 
 (deftest a-held-execution-of-another-cascade-is-refused
@@ -201,3 +205,62 @@
     (is (= :want-execution/executed-not-canonical
            (get-in result [:morning-brief-ref :failure :kind]))
         (pr-str (get-in result [:morning-brief-ref :failure])))))
+
+;; ---------------------------------------------------------------------------
+;; O1: the want selection is retained before validation
+
+(defn- retained [record] (:want-selection record))
+
+(def outer-id
+  (str "outer-selection/" (get-in (outer-selection "x") [:enactment :selection-sha])))
+
+(defn- scored-wrong
+  "A want-execution-fn whose entry records a score the Lean port does not
+   give: the click fails at validate-want-score!, after selection and
+   before construction."
+  [_ _]
+  {:entry {:action {:id "want/c1" :cascade-id "want/c1" :target target}
+           :controller-score 99.0 :canonical-cascade {:digest "canonical"}}
+   :policies [{:cascade-id "want/c1"}]})
+
+(deftest a-click-failing-after-selection-still-names-the-selection
+  (let [{:keys [result record]}
+        (click! "want-retained-score" (constantly nil) {:want-execution-fn scored-wrong})
+        w (retained record)]
+    (is (= :want-execution/score-not-lean-port
+           (get-in result [:morning-brief-ref :failure :kind]))
+        (pr-str (get-in result [:morning-brief-ref :failure])))
+    (is (= outer-id (:selection-id w)) (pr-str w))
+    (is (= :entry (get-in w [:after-selection :status])))
+    (is (= 99.0 (get-in w [:after-selection :entry :controller-score]))
+        "the retained entry is the one validation refused")
+    (is (= ["want/c1"] (get-in w [:after-selection :policy-ids])))
+    (is (false? (:validated? w)))))
+
+(deftest a-refused-after-selection-is-retained-with-its-refusal
+  (let [{:keys [result record]}
+        (click! "want-retained-refusal" (constantly nil)
+                {:want-execution-fn (fn [_ _] {:refusal {:kind :no-want-served :unserved [3]}})})
+        w (retained record)]
+    (is (= :want-execution/no-want-served (get-in result [:morning-brief-ref :failure :kind])))
+    (is (= outer-id (:selection-id w)) (pr-str w))
+    (is (= {:status :refused :refusal {:kind :no-want-served :unserved [3]}}
+           (select-keys (:after-selection w) [:status :refusal])))))
+
+(deftest a-failing-retention-does-not-replace-the-failure
+  ;; the bad case: building the cell throws; the click still fails on the
+  ;; score, and the record says retention failed
+  (with-redefs [runner/want-selection-cell
+                (fn [& _] (throw (ex-info "retention write failed" {})))]
+    (let [{:keys [result record]}
+          (click! "want-retained-error" (constantly nil) {:want-execution-fn scored-wrong})
+          w (retained record)]
+      (is (= :want-execution/score-not-lean-port
+             (get-in result [:morning-brief-ref :failure :kind])))
+      (is (= outer-id (:selection-id w)) (pr-str w))
+      (is (= "retention write failed" (get-in w [:retention-error :message]))))))
+
+(deftest a-click-without-a-want-selection-records-its-absence
+  (is (= {:schema :wm/want-selection-v1 :status :absent
+          :reason :no-want-selection-retained}
+         (runner/want-selection-record nil))))

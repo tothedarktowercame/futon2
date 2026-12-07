@@ -1229,6 +1229,24 @@
       (cond-> {:sha sha}
         (not (str/blank? (str repo))) (assoc :repo repo)))))
 
+(defn want-selection-record
+  "The run record's :want-selection: the outer selection's id and what
+  want-execution/after-selection returned (or why retaining it failed), read
+  from the :selection checkpoint judgment. A click that never reached a want
+  selection records a typed absence."
+  [judgment]
+  (if (or (contains? judgment :want-execution/after-selection)
+          (contains? judgment :want-selection/retention-error))
+    (cond-> {:schema :wm/want-selection-v1
+             :selection-id (get-in judgment [:outer-task-selection :id])
+             :validated? (true? (:want-selection/validated? judgment))}
+      (contains? judgment :want-execution/after-selection)
+      (assoc :after-selection (:want-execution/after-selection judgment))
+      (contains? judgment :want-selection/retention-error)
+      (assoc :retention-error (:want-selection/retention-error judgment)))
+    {:schema :wm/want-selection-v1 :status :absent
+     :reason :no-want-selection-retained}))
+
 (defn outer-task-selection-record
   "Validate and return the exact outer selection receipt retained at selection.
   Only explicitly supplied historical receipts are validated. Missing receipts
@@ -1605,6 +1623,11 @@
                         {:schema :wm/effective-run-comparison-v1 :status :not-reached})
                     :answer-delivery answer-delivery
                     :world-at-selection world-at-selection
+                    ;; PC-R2' (b1), O1: what the want selection produced,
+                    ;; retained before validation, so a click that fails
+                    ;; between selection and construction still names it
+                    :want-selection (want-selection-record
+                                     (get-in result [:checkpoints :selection :judgment]))
                     :q6 {:predecessor (:q6/predecessor raw-opts)
                          :terminal q6-terminal}
                     :valence-carry valence-carry
@@ -3042,6 +3065,44 @@
        :test-history-source {:status :absent :reason :no-test-record-source
                              :prior :beta-1-1}})))
 
+(defn- want-selection-cell
+  "The :selection checkpoint cell for a want selection before validation:
+  the outer selection (with its id) and what after-selection returned, the
+  entry or the refusal and the ids of the policies it scored. No
+  :controller-decision: nothing here has been validated yet. The cell the
+  click writes after validation replaces this one."
+  [selection result]
+  (let [after {:status (if (:refusal result) :refused :entry)
+               :entry (:entry result)
+               :refusal (:refusal result)
+               :policy-ids (mapv :cascade-id (:policies result))}]
+    ;; the {:judgment :ground} shape term builds (term is defined below)
+    {:judgment {:outer-task-selection selection
+                :want-execution/after-selection after
+                :want-selection/validated? false}
+     :ground {:kind :content-addressed-after-selection
+              :source [:judgment :want-execution/after-selection]
+              :sha256 (sha256 after)}}))
+
+(defn- retain-want-selection!
+  "PC-R2' (b1), O1: observation precedes validation. Write the outer
+  selection and after-selection's result to the :selection checkpoint
+  before the refusal check and the score validation, so a click that fails
+  between selection and construction still names the selection it made.
+  A failure to retain is recorded in the cell and never replaces the
+  click's own outcome."
+  [opts selection result]
+  (when-let [retain (:want-selection/retain-fn opts)]
+    (try
+      (retain (want-selection-cell selection result))
+      (catch Throwable t
+        (try
+          (retain {:judgment {:outer-task-selection {:id (:id selection)}
+                              :want-selection/retention-error
+                              {:class (.getName (class t)) :message (ex-message t)}}
+                   :ground nil})
+          (catch Throwable _ nil))))))
+
 (defn run-want-selection
   "Run the single post-outer-selection route and carry its bound entry."
   [opts selection]
@@ -3064,7 +3125,8 @@
         opts (merge opts (want-authoring-inputs opts))
         opts (merge opts (want-test-history opts))
         result ((or (:want-execution-fn opts) want-execution/after-selection)
-                opts selection)]
+                opts selection)
+        _ (retain-want-selection! opts selection result)]
     (when-let [refusal (:refusal result)]
       (throw (ex-info "Want execution refused"
                       {:failure-kind (keyword "want-execution" (name (:kind refusal)))
@@ -9158,7 +9220,12 @@
             (if outer-selection
               (:judgement (run-phase!
                            opts @phase-context :selection
-                           #(run-want-selection opts outer-selection)
+                           #(run-want-selection
+                             (assoc opts :want-selection/retain-fn
+                                    (fn [cell]
+                                      (reset! pending-selection cell)
+                                      (swap! checkpoints assoc :selection cell)))
+                             outer-selection)
                            #(select-keys % [:selection])))
               (run-phase!
                opts @phase-context :selection
@@ -9181,8 +9248,16 @@
             ;; throw.  The richer checkpoint below replaces this on success.
             _selection-carriers-retained
             (when (selected-entry judgement0)
-              (let [cell (term {:controller-decision (:decision judgement0)
-                                :outer-task-selection (:outer-task-selection judgement0)}
+              (let [cell (term (merge
+                                ;; O1: keep what after-selection returned,
+                                ;; now validated
+                                (select-keys (:judgment @pending-selection)
+                                             [:want-execution/after-selection])
+                                {:controller-decision (:decision judgement0)
+                                 :outer-task-selection (:outer-task-selection judgement0)}
+                                (when (contains? (:judgment @pending-selection)
+                                                 :want-execution/after-selection)
+                                  {:want-selection/validated? true}))
                                (decision-ground (:decision judgement0)))]
                 (reset! pending-selection cell)
                 (swap! checkpoints assoc :selection cell)))
@@ -9356,7 +9431,14 @@
             discrimination (selection-discrimination ranked-for-review)
             selection-cell (if entry
                              (cond->
-                              (term {:selected-mission (str target)
+                              (term (merge
+                                     ;; O1: what after-selection returned and
+                                     ;; that it was validated, from the
+                                     ;; pending cell this one replaces
+                                     (select-keys (:judgment @pending-selection)
+                                                  [:want-execution/after-selection
+                                                   :want-selection/validated?])
+                                     {:selected-mission (str target)
                                      :selection (:outer-task-selection judgement)
                                      :selected-action (:action entry)
                                      :token-outcome-prediction
@@ -9372,7 +9454,7 @@
                                      :trace-persistence (if repair-action?
                                                           :repair-action-not-traced
                                                           :after-construction)
-                                     :outer-enactment (:outer-enactment entry)}
+                                     :outer-enactment (:outer-enactment entry)})
                                     (cond-> (decision-ground (:decision judgement))
                                      (and historical-action? (:run4/requested-pin opts))
                                      (assoc :run4/requested-pin (:run4/requested-pin opts)
