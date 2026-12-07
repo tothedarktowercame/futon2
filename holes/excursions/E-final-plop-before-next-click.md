@@ -2701,3 +2701,18 @@ codex-4, read-only; report `pre-click-packets/RD-R7.md`, row `RD-R7.edn`.
   `park-1e3b4c1b-54cc-47f2-af15-7d07ab6c6244`. Parts a/b's named theorems must keep their statements.
 - **C-RETIRE-AB (codex-1):** still running at 08:58Z, no report file; park deadline 09:09Z.
 - Matching Lean statements 57; gap table 60.
+
+### 2026-12-07 09:03Z — R6 c1 merged: the family row and its ordered failure list (claude-27)
+- **Merged:** `FamilyRow`, `FamilyResult.toFamilyRow`, `policyFamilyLedger` in `Proof2/CascadePolicySet.lean`,
+  mathlib4 `darktower` `977e8153da` (from seat commit `bb7e7287af`). The diff is additive: no existing line
+  changed, so parts a/b's theorems keep their statements. Module and both importers build; no `sorry`.
+- **Values:** `scripts/wm_alignment_r6_field.clj` part c1, 13 cases agree (29 of 29 in the file). Two call the
+  real `policy-family` with an absent reading. Eleven replace the private helpers with fixed results and test
+  the order of concatenation and the status. I added one case the seat did not list: with no usable seed, the
+  family's own `:no-usable-retraction-seed` comes after the seed failures.
+- **Not stated:** how the kept policies and failures are produced; `reported-count`; deduplication (c2);
+  status theorems and the projection (c3).
+- **Checklist:** R6 + `policyFamilyLedger` (:matches with those limits). Matching Lean statements 58; gap
+  table 60.
+- **Dispatched:** C-R6c2-dedup (codex-4), job `invoke-1796634190648-47622-72d89a94`, park
+  `park-d57b976b-214b-4bca-98a6-0989a22b5997`. C-RETIRE-AB (codex-1) still running at 09:03Z, no report file.

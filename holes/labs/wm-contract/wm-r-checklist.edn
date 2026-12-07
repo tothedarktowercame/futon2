@@ -1558,7 +1558,17 @@
       :note
       "Read by claude-27 2026-12-07 against the :else branch of families-for-field: a caught exception gives target-source-unreadable; a map-valued digest fails the row; an absent reading goes to policy-family with empty squares and the squares are not looked up; with a present reading, absent squares fail the row only when squares are required (reason plus the reading's two digests), otherwise the squares record is passed on; the source contract is attached to each policy. wm_alignment_r6_field.clj part b: seven cases agree, including that the squares lookup is called 0 times for a template-only digest and for an absent reading. mathlib4 darktower 12bf73238c, note by me ea83bfc7c2. Limits: every read (graph, digest, current reading, squares, source contract) and policy-family itself is an input to the Lean, and the seven cases replace all of them with fixed results, so they test the order of composition and not the registries; no real family was built. The Lean re-targets a computed row to the declaration's target id (withTarget); the Clojure does not, it takes the id from the reading, so the Lean assumes the reading carries the declaration's target id. Stale and no-current readings are not failures here; they are passed to policy-family (packet c). Invalid square registry records are passed on, not failed. Engineering checks, no literature source."},
      :unit-sha256
-     "571093d82579376b35fe0cd5d3a06152b5a21bbbb72ec79b5352554e7399152e"}],
+     "571093d82579376b35fe0cd5d3a06152b5a21bbbb72ec79b5352554e7399152e"}
+    {:repo "mathlib4",
+     :module "DarkTower.WarMachine.Proof2.CascadePolicySet",
+     :declaration "policyFamilyLedger",
+     :read-against-click
+     {:verdict :matches,
+      :against "futon2.aif.target-policy-family/policy-family",
+      :note
+      "Read by claude-27 2026-12-07 against target_policy_family.clj: an absent reading gives a failed row with the reading's one failure; for a present reading the failures are concatenated as void citations, retained-revision failures, seed-not-in-graph, isolated-seed, the retraction failures as given, then empty-policy-family when no policy is kept; status is computed when a policy is kept and failed otherwise; a computed row keeps its failures. wm_alignment_r6_field.clj part c1: thirteen cases agree, including the order with all five groups and the family's own no-usable-retraction-seed coming after the seed failures. Limits: the kept policies, each failure group and the excluded retraction ids are inputs to the Lean; the two absent-reading cases call the real function, the other eleven replace the private helpers that produce those inputs with fixed results, so they test the order of concatenation and the status, not how policies or failures are produced; reported-count is not in the Lean row; deduplication, retained twins and retraction exclusion are not stated (packet c2); the general status theorems and the projection to cascadePolicySet are not stated (packet c3). mathlib4 darktower cherry-pick of bb7e7287af. Engineering checks, no literature source."},
+     :unit-sha256
+     "bc34edf801512a60118faae15f82f5b90956623519877f3511ddb1d5a9b4fa79"}],
    :clojure
    [{:repo "futon2",
      :ns "futon2.aif.action-proposer",

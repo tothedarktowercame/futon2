@@ -112,6 +112,73 @@
 
 (def cases (into cases cases-b))
 
+;; ---- Part c1: `policyFamilyLedger`, the family row's ordered failure list ----
+;; The two absent-reading cases call the real `policy-family` with literals.
+;; For a present reading the Lean takes the kept policies and each failure
+;; group as inputs, so the other cases replace the private helpers that
+;; produce them (reading policies, retained revisions, void occurrences,
+;; reading patterns, retraction) with fixed results and check only the order
+;; in which `policy-family` concatenates the failures, and the status.
+(require '[futon2.aif.cascade-shape-g :as shape-g]
+         '[futon2.aif.pattern-retraction :as retraction]
+         '[futon2.aif.policy-authoring-resolution :as authoring])
+
+(defn- ledger
+  [{:keys [policies voids retained seeds graph retract-failures]
+    :or {policies [{:target "t" :id :p}] voids #{} retained [] seeds ["ok"]
+         graph {:pattern-ids ["ok" "isolated"] :edges [{:a "ok" :b "ok2"}]} retract-failures []}}]
+  (with-redefs-fn
+    {#'futon2.aif.target-policy-family/reading-policies (fn [& _] policies)
+     #'futon2.aif.target-policy-family/retained-revision-policies (fn [& _] retained)
+     #'futon2.aif.target-policy-family/reading-patterns (fn [_] seeds)
+     #'futon2.aif.target-policy-family/without-void-citations (fn [a _] a)
+     #'futon2.aif.target-policy-family/retraction-policies (fn [& _] [])
+     #'futon2.aif.target-policy-family/reading-slice (fn [_] nil)
+     #'sr/void-occurrences (fn [_] voids)
+     #'sr/squares (fn [_] nil)
+     #'shape-g/structural-identity (fn [p] (:id p))
+     #'authoring/for-policy (fn [_] nil)
+     #'retraction/retractions (fn [& _] {:retractions [] :failures retract-failures})}
+    #(let [f (tf/policy-family {:reading {:status :current :target-id "t" :analysis {}}
+                                :graph graph :occurrence-squares {:entries {}}})]
+       [(:status f) (count (:policies f)) (mapv :kind (:failures f)) (:failure-count f)])))
+(defn- absent-ledger [kind]
+  (let [f (tf/policy-family {:reading {:status :absent :kind kind :target-id "t"
+                                       :expected-digest "new" :found-digests []}
+                             :graph {} :occurrence-squares {:entries {}}})]
+    [(:status f) (count (:policies f)) (mapv :kind (:failures f)) (:failure-count f)]))
+
+(def void1 #{["P" 0]})
+(def retained-fail [{:retained/failure {:kind :retained-fixture :patterns ["P"]}}])
+(def cases-c1
+  [["stale_reading_ledger_instance" [:failed 0 [:stale-target-reading] 1] #(absent-ledger :stale-target-reading)]
+   ["no_current_reading_ledger_instance" [:failed 0 [:no-current-target-reading] 1]
+    #(absent-ledger :no-current-target-reading)]
+   ["no failures, one policy" [:computed 1 [] 0] #(ledger {})]
+   ["void_failure_group_instance" [:computed 1 [:void-pattern-citation] 1] #(ledger {:voids void1})]
+   ["retained_failure_group_instance" [:computed 1 [:retained-fixture] 1] #(ledger {:retained retained-fail})]
+   ["seed_failure_group_instance (one usable seed kept)" [:computed 1 [:seed-not-in-graph :isolated-seed] 2]
+    #(ledger {:seeds ["unknown" "isolated" "ok"]})]
+   ["retraction_failure_group_instance" [:computed 1 [:retraction-fixture] 1]
+    #(ledger {:retract-failures [{:kind :retraction-fixture}]})]
+   ["empty_failure_group_instance" [:failed 0 [:empty-policy-family] 1] #(ledger {:policies []})]
+   ["two_failure_groups_order_instance" [:computed 1 [:void-pattern-citation :retained-fixture] 2]
+    #(ledger {:voids void1 :retained retained-fail})]
+   ["all_five_failure_groups_order_instance"
+    [:failed 0 [:void-pattern-citation :retained-fixture :seed-not-in-graph :isolated-seed
+                :retraction-fixture :empty-policy-family] 6]
+    #(ledger {:policies [] :voids void1 :retained retained-fail :seeds ["unknown" "isolated" "ok"]
+              :retract-failures [{:kind :retraction-fixture}]})]
+   ["empty_with_other_failures_instance" [:failed 0 [:void-pattern-citation :retraction-fixture :empty-policy-family] 3]
+    #(ledger {:policies [] :voids void1 :retract-failures [{:kind :retraction-fixture}]})]
+   ["computed_with_failures_instance" [:computed 1 [:void-pattern-citation :retraction-fixture] 2]
+    #(ledger {:voids void1 :retract-failures [{:kind :retraction-fixture}]})]
+   ["no usable seed: the family's own retraction failure, after the seed failures"
+    [:computed 1 [:seed-not-in-graph :no-usable-retraction-seed] 2]
+    #(ledger {:seeds ["unknown"]})]])
+
+(def cases (into cases cases-c1))
+
 (let [results (mapv (fn [[n expected f]] (let [got (f)] [n expected got (= expected got)])) cases)]
   (doseq [[n e g ok] results] (println (if ok "agree " "DIFFER") n "| lean" e "| clojure" g))
   (println (count (filter last results)) "of" (count results) "agree")
