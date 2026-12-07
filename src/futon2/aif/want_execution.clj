@@ -144,6 +144,10 @@
       (not (string? (:mission-text opts)))
       (refuse :mission-text-missing {:mission-id (:mission-id opts)})
 
+      ;; nil = nil would pass the run check below (b0-1 review)
+      (or (nil? run-id) (nil? selection-run-id))
+      (refuse :run-id-missing {:run-id run-id :selection-run-id selection-run-id})
+
       (not= run-id selection-run-id)
       (refuse :selection-from-another-run {:expected run-id :actual selection-run-id})
 

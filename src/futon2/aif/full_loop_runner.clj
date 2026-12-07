@@ -3468,10 +3468,24 @@
                   (assoc data :failure-kind (keyword "want-execution" (name kind))))))
 
 (defn- library-commit
-  "HEAD of the pattern library's repository, or nil when git cannot say."
+  "HEAD of the pattern library's repository, or nil when git cannot say.
+  Recruitment reads patterns from the working tree, so HEAD names what was
+  read only when the tree under LIBRARY-ROOT is clean; uncommitted changes
+  there are refused, naming the paths (b0-2 review, finding 1)."
   [library-root]
-  (let [{:keys [exit out]} (shell/sh "git" "-C" (str library-root) "rev-parse" "HEAD")]
-    (when (zero? exit) (str/trim out))))
+  (let [root (str library-root)
+        {:keys [exit out]} (shell/sh "git" "-C" root "rev-parse" "HEAD")]
+    (when (zero? exit)
+      (let [status (shell/sh "git" "-C" root "status" "--porcelain" "--" ".")
+            dirty (when (zero? (:exit status))
+                    (vec (remove str/blank? (str/split-lines (:out status)))))]
+        (cond
+          (not (zero? (:exit status))) nil
+          (seq dirty) (want-refusal! :library-tree-dirty
+                                     {:library-root root :commit (str/trim out)
+                                      :uncommitted (vec (take 20 dirty))
+                                      :uncommitted-count (count dirty)})
+          :else (str/trim out))))))
 
 (defn want-mission-inputs
   "The selected mission's inputs to want-execution/after-selection, each from
@@ -3491,10 +3505,19 @@
         _ (when-not (string? text)
             (want-refusal! :mission-text-unavailable {:target target :path (:path source)}))
         sha (identity/sha256 text)
+        ;; the registry sha is of the working-tree file (mission-registry
+        ;; slurps it) and the text here is HEAD's; when the working tree still
+        ;; matches the selection, the difference is an uncommitted edit, not a
+        ;; change after selection (b0-2 review, finding 2)
         _ (when-not (= sha (:sha256 source))
-            (want-refusal! :mission-text-changed-since-selection
-                           {:target target :path (:path source)
-                            :selected-sha256 (:sha256 source) :read-sha256 sha}))
+            (let [worktree (try (identity/sha256 (slurp (data-paths/local-path (:path source))))
+                                (catch Exception _ nil))
+                  data {:target target :path (:path source)
+                        :selected-sha256 (:sha256 source) :head-sha256 sha
+                        :worktree-sha256 worktree}]
+              (if (= worktree (:sha256 source))
+                (want-refusal! :mission-file-uncommitted data)
+                (want-refusal! :mission-text-changed-since-selection data))))
         library-root (or (:pattern-library-root opts) (square-registry/default-library-root))
         commit ((or (:library-commit-fn opts) library-commit) library-root)
         _ (when-not (and (string? commit) (seq commit))
@@ -3506,6 +3529,56 @@
      :library-commit commit
      :target-reading-root (or (:target-reading-root opts) target-readings/default-root)}))
 
+(def default-want-search
+  "The because_search.py configuration the E-interpret-at-the-click general
+  run used (holes/labs/E-interpret-at-the-click/general-run/run.py, search
+  stage), as named paths. The library root is not here: it is the one
+  want-mission-inputs names, so search and the proposal resolver agree."
+  {:python (data-paths/code-path "futon3a" ".venv" "bin" "python3")
+   :script (data-paths/repo-path "scripts" "because_search.py")
+   :proposal-dirs [(str (io/file (System/getProperty "user.home")
+                                 ".emacs-graph" "session-turn-analysis"))
+                   (data-paths/code-path "storage" "wm-proposals")]
+   :cache (data-paths/code-path "storage" "wm-because-index")})
+
+(def default-want-reader-seat
+  "The recruitment reader seat; read-recruitment! has the same default."
+  "猴-1")
+
+(defn want-recruitment-inputs
+  "Recruitment's inputs to want-execution/after-selection (PC-R2' b0-3): the
+  reader contact, the search configuration and the manifest and proposal
+  directories, each from a named source. OPTS must already carry
+  :library-root (want-mission-inputs). The contact comes from
+  (:recruitment opts) or from the runtime's
+  :want-recruitment-contact-builder, called with OPTS and the seat; with
+  neither the click is refused rather than run with a nil contact. A search
+  path that does not exist is refused by name."
+  [opts]
+  (let [seat (or (get-in opts [:recruitment :reader-seat]) default-want-reader-seat)
+        contact (or (get-in opts [:recruitment :reader-contact])
+                    (when-let [build (:want-recruitment-contact-builder opts)]
+                      (build opts seat)))
+        _ (when-not (fn? contact)
+            (want-refusal! :reader-contact-missing {:reader-seat seat}))
+        library-root (:library-root opts)
+        _ (when-not (and (string? library-root) (seq library-root))
+            (want-refusal! :library-root-missing {}))
+        search (merge default-want-search (:search opts) {:library-root library-root})
+        _ (doseq [k [:python :script :library-root]]
+            (when-not (some-> (get search k) io/file .exists)
+              (want-refusal! :search-config-unavailable {:missing k :path (get search k)})))
+        _ (doseq [d (:proposal-dirs search)]
+            (when-not (.isDirectory (io/file (str d)))
+              (want-refusal! :search-config-unavailable {:missing :proposal-dirs :path d})))
+        _ (when-not (string? (:cache search))
+            (want-refusal! :search-config-unavailable {:missing :cache :path (:cache search)}))]
+    {:recruitment (assoc (:recruitment opts) :reader-contact contact :reader-seat seat)
+     :search search
+     :proposal-dirs (:proposal-dirs search)
+     :manifest-dir (str (or (:manifest-dir opts) (data-paths/path "wm-runs" "want-recruitment")))
+     :proposals-dir (str (or (:proposals-dir opts) (data-paths/code-path "storage" "wm-proposals")))}))
+
 (defn run-want-selection
   "Run the single post-outer-selection route and carry its bound entry."
   [opts selection]
@@ -3514,6 +3587,7 @@
         pin (outer-select/validate-enactment-pin! selection)
         selection (assoc selection :id (str "outer-selection/" (:selection-sha pin)))
         opts (merge opts (want-mission-inputs opts selection))
+        opts (merge opts (want-recruitment-inputs opts))
         result ((or (:want-execution-fn opts) want-execution/after-selection)
                 opts selection)]
     (when-let [refusal (:refusal result)]

@@ -1389,6 +1389,14 @@
      ;; Unlike the target-reading phase, this phase receives only REQUEST.
      ;; Delay construction of its contact port until the runner has added its
      ;; run-local ledgers, and make that late binding explicit.
+     ;; PC-R2' b0-3: the want-recruitment reader, contacted the way the
+     ;; operator-focus reader is (designated seat, brief, no fallback seat).
+     ;; operator-focus/reader-prompt is the plain prompt + format-correction
+     ;; text that read-recruitment!'s request needs.
+     :want-recruitment-contact-builder
+     (fn [runner-opts seat]
+       (designated-agent-answer-fn (merge opts runner-opts) seat
+                                   operator-focus/reader-prompt "brief"))
      :selected-reading-ask-builder
      (fn [runner-opts]
        (let [live-opts (merge opts runner-opts)]
@@ -2091,7 +2099,9 @@
                            :occurrence-square-authoring-fn
                            (:occurrence-square-authoring-fn defaults)
                            :selected-reading-ask-builder
-                           (:selected-reading-ask-builder defaults))
+                           (:selected-reading-ask-builder defaults)
+                           :want-recruitment-contact-builder
+                           (:want-recruitment-contact-builder defaults))
         ;; Construct D4 only now: RUNNER-OPTS carries the live job ledger and
         ;; exact cast.  Closing over the earlier OPTS recreated the stale
         ;; handoff bug this composition root exists to prevent.

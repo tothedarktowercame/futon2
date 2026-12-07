@@ -5,6 +5,7 @@
    HEAD, here a throwaway repository."
   (:require [clojure.java.io :as io]
             [clojure.java.shell :as sh]
+            [clojure.string :as str]
             [clojure.test :refer [deftest is]]
             [futon2.aif.action-identity :as identity]
             [futon2.aif.full-loop-runner :as runner]
@@ -80,3 +81,35 @@
   (is (= :mission-text-missing
          (get-in (want-execution/after-selection {:run-id "r"} {:run-id "r"})
                  [:refusal :kind]))))
+
+;; b0-2 review findings
+
+(deftest an-uncommitted-mission-edit-is-named-as-such
+  ;; the registry hashed the working tree; HEAD still has the old text
+  (let [{:keys [root path]} (repo!)
+        edited (str mission-text "- [ ] an uncommitted row\n")]
+    (spit path edited)
+    (is (= :want-execution/mission-file-uncommitted
+           (refusal {:code-root root :library-commit-fn (constantly "c")}
+                    (selection {:path path :sha256 (identity/sha256 edited)}))))))
+
+(deftest a-library-with-uncommitted-changes-is-refused
+  (let [{:keys [root path]} (repo!)
+        lib (str root "/futon-x")]
+    (spit (io/file lib "pattern.flexiarg") "uncommitted pattern\n")
+    (let [d (try (runner/want-mission-inputs
+                  {:code-root root :pattern-library-root lib}
+                  (selection {:path path :sha256 (identity/sha256 mission-text)}))
+                 nil
+                 (catch clojure.lang.ExceptionInfo e (ex-data e)))]
+      (is (= :want-execution/library-tree-dirty (:failure-kind d)))
+      (is (= ["?? pattern.flexiarg"] (:uncommitted d))))))
+
+(deftest a-clean-library-gives-its-head-commit
+  (let [{:keys [root path]} (repo!)
+        lib (str root "/futon-x")
+        head (str/trim (:out (sh/sh "git" "-C" lib "rev-parse" "HEAD")))]
+    (is (= head (:library-commit
+                 (runner/want-mission-inputs
+                  {:code-root root :pattern-library-root lib}
+                  (selection {:path path :sha256 (identity/sha256 mission-text)})))))))

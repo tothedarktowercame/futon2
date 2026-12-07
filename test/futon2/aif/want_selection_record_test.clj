@@ -28,7 +28,13 @@
   "Mission and library sources replaced by recorded values (b0-2 tests the
    real ones)."
   {:read-mission-fn (fn [_ _] {:text "text"})
-   :library-commit-fn (constantly "fixture-commit")})
+   :library-commit-fn (constantly "fixture-commit")
+   ;; b0-3 recruitment inputs (want_recruitment_inputs_test tests the real ones)
+   :recruitment {:reader-contact (fn [_] {:state :not-contacted})}
+   :manifest-dir (str (java.nio.file.Files/createTempDirectory
+                       "sel-manifests" (make-array java.nio.file.attribute.FileAttribute 0)))
+   :proposals-dir (str (java.nio.file.Files/createTempDirectory
+                        "sel-proposals" (make-array java.nio.file.attribute.FileAttribute 0)))})
 
 (defn- failure-kind [opts selection]
   (try (runner/run-want-selection opts selection) nil
@@ -37,6 +43,13 @@
 (deftest a-selection-from-another-run-is-refused
   (is (= :want-execution/selection-from-another-run
          (failure-kind (merge inputs {:run-id "run-B"}) (outer-selection "run-A" made-at)))))
+
+(deftest a-missing-run-id-on-either-side-is-refused
+  ;; nil = nil passed the not= check before (b0-1 review)
+  (doseq [[opts sel] [[inputs (outer-selection nil made-at)]
+                      [(assoc inputs :run-id "run-A") (outer-selection nil made-at)]
+                      [inputs (outer-selection "run-A" made-at)]]]
+    (is (= :want-execution/run-id-missing (failure-kind opts sel)))))
 
 (deftest recruitment-may-not-start-before-the-outer-choice
   (is (= :want-execution/recruitment-before-selection
@@ -55,10 +68,10 @@
     (with-redefs [recruitment/read-recruitment!
                   (fn [ropts] (reset! seen ropts) (throw (ex-info "stop" {::stop true})))]
       (let [e (try (runner/run-want-selection
-                    {:run-id "run-A" :read-mission-fn (:read-mission-fn inputs)
-                     :library-commit-fn (:library-commit-fn inputs)
-                     :search {:script "scripts/because_search.py" :library-root "test"}
+                    (merge
+                    {:run-id "run-A"
                      :clock (constantly (java.time.Instant/parse "2026-12-07T18:00:01Z"))}
+                    inputs)
                     (outer-selection "run-A" made-at))
                    nil
                    (catch clojure.lang.ExceptionInfo e e))]
