@@ -1634,7 +1634,9 @@
                     ;; or why there are none; never read by the selection
                     :aif-readings (or (some-> (:aif-readings/state raw-opts) deref)
                                       {:schema :wm/aif-readings-v1 :status :not-reached
-                                       :read-by-selection false})
+                                       :read-by-selection false
+                                       :r16-thetas {:status :absent :reason :no-want-entry}
+                                       :r16-source :want-entry-patterns})
                     :q6 {:predecessor (:q6/predecessor raw-opts)
                          :terminal q6-terminal}
                     :valence-carry valence-carry
@@ -3138,14 +3140,43 @@
         (or (some #(when (keyword? %) %) [(:failure-kind data) (:kind data)])
             (:outcome data)))))
 
+(def ^:private r16-no-want-entry
+  "R16 before (or without) a want entry: abstention or refusal."
+  {:r16-thetas {:status :absent :reason :no-want-entry}
+   :r16-source :want-entry-patterns})
+
+(defn want-entry-thetas
+  "R16 from the want entry (claude-27, 2026-12-07): learning-trial-ledger/
+  pattern-theta, once per distinct pattern among the entry's arrangement
+  nodes, keyed by pattern id. Read AFTER the want selection has its entry --
+  the one reading that depends on the selection -- and recorded only:
+  :read-by-selection false still holds, since the want score reads the test
+  history (want-test-history), never these thetas. pattern-theta never
+  refuses (an unreadable ledger is its own :defaulted status); a throw is
+  still caught and recorded as a typed absence for that pattern."
+  [opts entry]
+  (let [root (or (:learning-trial-ledger-root opts) learning-ledger/default-root)
+        patterns (distinct (keep :pattern (get-in entry [:action :arrangement :nodes])))]
+    (if (empty? patterns)
+      {:status :absent :reason :no-arrangement-patterns}
+      (into {}
+            (for [p patterns]
+              [p (try (learning-ledger/pattern-theta p root)
+                      (catch Throwable t
+                        {:status :absent :reason :pattern-theta-threw
+                         :error {:class (.getName (class t)) :message (ex-message t)}}))])))))
+
 (defn aif-readings-cell
   "PC-R2' (b1), the readings swap: the run record's :aif-readings, from what
   the judge (the runtime's :judge-fn, selection-judge -> generate-war-machine
   -> judge) returned on this click. The six rows' readings: R2 observation
   (as its envelope), R3 belief, R7 precision, R8 prediction errors, R12 the
   apparatus admission (calibration-cycle/check-apparatus and
-  apparatus-return), R16 the pattern thetas. R16 is taken from the judge's
-  scored candidates, and R6's three functions (arranged->candidate,
+  apparatus-return), and R16. R16 is recorded from the want entry's patterns
+  after selection (want-entry-thetas; until then, and with no entry,
+  :r16-thetas is {:status :absent :reason :no-want-entry}); the thetas the
+  judge read while scoring its own candidates, when it reached them, are kept
+  apart as :r16-judge-thetas. R6's three functions (arranged->candidate,
   families-for-field, policy-family) run only to make the judge's choice,
   which is discarded: the outer selection is the click's route to an
   action. :read-by-selection false: the want selection does not read any of
@@ -3157,6 +3188,9 @@
     (if (and (empty? readings) (#{:abstained :refused} (:status decision)))
       {:schema :wm/aif-readings-v1 :status :absent :reason :readings-refused
        :read-by-selection false
+       :r16-judge-thetas {}
+       :r16-thetas (:r16-thetas r16-no-want-entry)
+       :r16-source :want-entry-patterns
        :refusal (or (some #(when (keyword? %) %)
                           [(:kind (first (:refusals decision))) (:kind decision)])
                     (:status decision))}
@@ -3169,7 +3203,9 @@
                             (wm-observation/observation-envelope (:observation judgement))))
        :r12-admission (get-in generated [:data :r12-admission]
                               {:status :absent :reason :r12-admission-not-returned})
-       :r16-thetas (judge-thetas decision)
+       :r16-judge-thetas (judge-thetas decision)
+       :r16-thetas (:r16-thetas r16-no-want-entry)
+       :r16-source :want-entry-patterns
        :judge-route (vec (:wm/route judgement))
        :judge-choice {:status :discarded
                       :reason :outer-selection-is-the-route
@@ -3182,7 +3218,8 @@
   typed refusal or abstention) and the click goes on."
   [opts window-days]
   (let [producer (or (:judge-fn opts) (get *runtime-defaults* :judge-fn))
-        base {:schema :wm/aif-readings-v1 :read-by-selection false}]
+        base (merge {:schema :wm/aif-readings-v1 :read-by-selection false}
+                    r16-no-want-entry)]
     (if-not producer
       {:cell (assoc base :status :absent :reason :readings-producer-absent)}
       (try
@@ -9437,6 +9474,13 @@
                                      " calling the runner. Only a direct call to the"
                                      " runner arrives here without :outer/selection.")})
                nil))
+            ;; R16 from the want entry, now that there is one (recorded
+            ;; only; nothing reads it back)
+            _ (when-let [state (:aif-readings/state opts)]
+                (when-let [entry (:want-execution/entry judgement0)]
+                  (swap! state assoc
+                         :r16-thetas (want-entry-thetas opts entry)
+                         :r16-source :want-entry-patterns)))
             selected-target-reading-record {:status :not-applicable
                                             :reason :want-execution-completed}
             occurrence-square-authoring-record {:status :not-applicable

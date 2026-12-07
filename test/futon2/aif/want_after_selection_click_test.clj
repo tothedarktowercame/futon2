@@ -416,7 +416,10 @@
     (is (= :want-execution/mission-file-uncommitted
            (get-in w [:after-selection :error :failure-kind])))
     (is (= {:kind :want-execution/mission-file-uncommitted :path path}
-           (select-keys (get-in w [:after-selection :refusal]) [:kind :path])))))
+           (select-keys (get-in w [:after-selection :refusal]) [:kind :path])))
+    ;; no want entry, so no R16 reading from one
+    (is (= {:status :absent :reason :no-want-entry}
+           (get-in record [:aif-readings :r16-thetas])))))
 
 (deftest a-click-without-a-want-selection-records-its-absence
   (is (= {:schema :wm/want-selection-v1 :status :absent
@@ -463,9 +466,17 @@
    of substrate-2 and ~/code. A first click publishes the target's reading
    and squares; the second click's readings, taken before its selection, see
    them, as a click after an earlier selection of the target would. Returns
-   the second click, the spy counts and the judge's (discarded) decision."
-  [run-id]
+   the second click, the spy counts and the judge's (discarded) decision.
+   With :portfolio? false the portfolio endpoint answers 503 as well, as it
+   does during a futon3c hiccup. The learning-trial ledger is a private root
+   holding one recorded (successful) trial for test/one."
+  [run-id & {:keys [portfolio?] :or {portfolio? true}}]
   (let [calls (atom {})
+        ledger-root (str (temp-dir "want-aif-ledger-"))
+        _ (spit (io/file ledger-root "attempts.edn")
+                (pr-str {:schema :wm/attempt-learning-count-v1
+                         :identity "fixture/trial-1" :pattern-key "test/one"
+                         :observed true}))
         {:keys [root path]} (mission-repo!)
         spies (into {}
                     (for [v (mapcat val reading-fns)]
@@ -480,10 +491,8 @@
               #'mission-registry/default-code-root root
               #'babashka.http-client/get
               (fn [url & _]
-                ;; one valid portfolio state: with none, scan-aif-heads puts a
-                ;; nil head in :missing and head-priorities throws (a judge
-                ;; defect main has too; reported, not fixed here)
-                (if (re-find #"/api/alpha/portfolio/state" (str url))
+                ;; one valid portfolio state, unless :portfolio? false
+                (if (and portfolio? (re-find #"/api/alpha/portfolio/state" (str url)))
                   {:status 200
                    :body "{\"ok\":true,\"state\":{\"mu\":{\"mode\":\"BUILD\",\"urgency\":0.1},\"tau\":1.0,\"step-count\":1}}"}
                   {:status 503 :body ""}))
@@ -502,9 +511,10 @@
                                  (reset! last-decision (get-in g [:judgement :decision]))
                                  g))
               ready (fn [entry] {:status :cascade-ready :cascade-digest (canonical entry)})
-              _first (click! (str run-id "-first") ready {:judge-fn judge ::inputs in})
+              extra {:judge-fn judge ::inputs in :learning-trial-ledger-root ledger-root}
+              _first (click! (str run-id "-first") ready extra)
               _ (reset! calls {})]
-          (assoc (click! run-id ready {:judge-fn judge ::inputs in})
+          (assoc (click! run-id ready extra)
                  :calls @calls
                  :judge-decision (select-keys @last-decision [:status :kind :refusals])))))))
 
@@ -535,24 +545,47 @@
     (testing "R12: the apparatus admission, from check-apparatus and apparatus-return"
       (is (called? calls :R12) (pr-str calls))
       (is (contains? (:r12-admission cell) :check) (pr-str (:r12-admission cell))))
-    (testing "R16: NOT reached on a want click (a recorded limit, claude-27 to rule)"
-      ;; pattern-theta is read only when the judge scores the target's
-      ;; arranged cascades. The judge looks for a target reading at the
-      ;; current excerpt's digest; the want path publishes its reading under
-      ;; the whole mission text's sha, so the judge abstains
-      ;; :stale-target-reading before it forms a family, and the click reads
-      ;; no theta. The want path's own theta (want-cascade-scoring, from test
-      ;; history) is the replacement (runner items 6 to 10).
-      (is (not (called? calls :R16)) (pr-str calls))
+    (testing "R16: pattern-theta for each of the want entry's patterns"
+      ;; claude-27's ruling: R16 is read from the want entry after selection.
+      (let [entry-patterns (set (keep :pattern (get-in (first executed)
+                                                       [:action :arrangement :nodes])))
+            thetas (:r16-thetas cell)]
+        (is (= (set patterns) entry-patterns) "the fixture's entry arranges both patterns")
+        (is (= (count entry-patterns)
+               (get calls 'futon2.aif.learning-trial-ledger/pattern-theta))
+            (pr-str calls))
+        (is (= :want-entry-patterns (:r16-source cell)))
+        (is (= entry-patterns (set (keys thetas))) (pr-str thetas))
+        (is (= {:status :recorded-trials :theta 3/4 :trials-count 1}
+               (select-keys (get thetas "test/one") [:status :theta :trials-count])))
+        (is (= :no-recorded-trials (get-in thetas ["test/two" :status]))))
+      ;; The judge's own thetas stay empty: it looks for a target reading at
+      ;; the current excerpt's digest, the want path publishes under the
+      ;; whole mission text's sha, so the judge abstains
+      ;; :stale-target-reading before it forms a family.
       (is (= :stale-target-reading
              (get-in judge-decision [:refusals 0 :failure-kind]))
           (pr-str judge-decision))
-      (is (= {} (:r16-thetas cell))))
+      (is (= {} (:r16-judge-thetas cell))))
     (testing "the judge's choice is discarded"
       (is (= {:status :discarded :reason :outer-selection-is-the-route}
              (select-keys (:judge-choice cell) [:status :reason])))
       (is (= target (get-in (first executed) [:action :target]))))
     (is (not= ::timeout result))))
+
+(deftest the-readings-survive-an-unavailable-portfolio-endpoint
+  ;; With futon3c's portfolio endpoint down, scan-aif-heads leaves a nil head
+  ;; in :missing; head-priorities used to throw an NPE on it, and every click
+  ;; during the outage recorded :readings-failed.
+  (let [{:keys [record executed]} (real-judge-click! "want-aif-readings-no-portfolio"
+                                                     :portfolio? false)
+        cell (:aif-readings record)]
+    (is (= 1 (count executed)))
+    (is (= :computed (:status cell)) (pr-str (select-keys cell [:status :reason :error])))
+    (is (= 14 (count (get-in cell [:readings :observation-envelope :channels]))))))
+
+(deftest a-nil-missing-head-yields-no-priority
+  (is (= [] (vec (#'futon2.report.war-machine/head-priorities {:missing [nil] :heads []})))))
 
 (deftest the-allow-list-keeps-only-the-readings
   (let [judge {:decision {:status :selected :action {:id "judge/choice" :target "M-other"}}
