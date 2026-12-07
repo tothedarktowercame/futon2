@@ -77,6 +77,15 @@
       (is (= (mapv #(get o % 0.0) obs/observation-channels) v)
           "vector order matches observation-channels order"))))
 
+(deftest absent-value-uses-coerced-to-test
+  (testing "explicit nil and missing key produce the same envelope entry"
+    (let [explicit-nil (obs/observation-envelope (obs/observe {:loop-health {:overall nil}}))
+          missing (obs/observation-envelope (obs/observe {:loop-health {}}))]
+      (is (= 0.0 (get-in explicit-nil [:channels :loop-health :value]))
+          "absent :coerced-to supplies the envelope value")
+      (is (= (get-in explicit-nil [:channels :loop-health])
+             (get-in missing [:channels :loop-health]))))))
+
 (deftest annotation-health-observation-test
   (testing ":annotation-health is sourced from (:annotation-graph data)"
     (let [data {:annotation-graph {:health 0.85 :anomaly-count 2 :section-count 14}}

@@ -97,7 +97,11 @@
                   [channel
                    (if (= :observed (:variant status))
                      {:variant :observed :value value}
-                     (assoc status :value value))])))
+                     (assoc status :value
+                            (if (and (= :absent (:variant status))
+                                     (contains? status :coerced-to))
+                              (:coerced-to status)
+                              value)))])))
          observation-channels)})
 
 (defn observe
