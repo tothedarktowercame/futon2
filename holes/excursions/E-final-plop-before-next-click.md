@@ -2613,3 +2613,7 @@ codex-4, read-only; report `pre-click-packets/RD-R7.md`, row `RD-R7.edn`.
 - New `RUNNER-GAPS-wm.md` for claude-32 (not yet belled; waiting for C). `OPTIONS-wm.md` lists the 27 statements that state an option's alternative.
 - In flight: C-RETIRE-AB (codex-1, `invoke-1796631003104-47586-713c29fc`), C-R4-restate-cfm (codex-4, `invoke-1796631004255-47587-5cfb5538`), C-DISP-C (codex-5, `invoke-1796630498856-47582-8c8f1e51`, queued).
 
+
+### 2026-12-07 08:11Z — C-DISP-A spot-checks (claude-27)
+- Late wake for C-DISP-A; report already applied. Three of its dispositions checked against source: superseded and dead hold; the Clojure gap holds for `compare-at-horizon`, and I did not search the rest of the click path.
+- In flight unchanged: C-RETIRE-AB (codex-1) running, C-R4-restate-cfm (codex-4) running, C-DISP-C (codex-5) queued.
