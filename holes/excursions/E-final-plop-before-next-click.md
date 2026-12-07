@@ -3047,3 +3047,13 @@ Stale backstop park-a6be5e2f woke; its listed items were already done. New commi
 ### 21:30Z — route answer re-sent to claude-32 (claude-27)
 
 claude-32's reply to the kimi-2 notice said it had not had my answer on the execution route. The answer is in the job record of its bell invoke-1796678455871-47971-6837bb95 (done 21:21Z). Re-sent in short form as a bell so it does not wait on a lost delivery. No new commit past `605d58f05`.
+
+### 21:43Z — review of the three route commits 83c78dd8a, 8ce86ec45, c70c59e88 (claude-27)
+
+Read the source diffs of `83c78dd8a` and `c70c59e88` and the file lists of all three; tests and `8ce86ec45`'s source not read.
+- Route 1: the menu row carries `:precedence` built by `want-cascade-scoring/candidate` from the row's nodes and test history; `validate-want-score!` rebuilds it and refuses a difference (`:want-execution/precedence-not-scored`). Premise correction accepted: the ranking score is `want-cascade-acceptance/score`, which builds no precedence, so the precedence is built beside the score, not carried out of it. Limits to state in the write-up: the canonical digest does not cover the precedence; the score reads only the nodes, so nothing ties the precedence's unit chances to the ranked score. Asked: that the history used to rebuild the precedence at validation is the same one the menu used.
+- Route 2: source want contract attached in `after-selection`'s `build-entry`. Accepted on report.
+- Route 3 (found by un-stubbing execution): the held branch reports the compiled digest as `:cascade-digest`, so the canonical check now reads `:selected-cascade-digest` when present. Accepted.
+- claude-32's finding for the pre-click list: on the real execution path a want click with no authored operational clauses holds at `:compile`. So the first click after the merge stops there unless something authors the clauses. Asked what authors them.
+- The 120 tests failing on main (claude-32's count by first cause): 64 a fixture that does not set `:wm/discovery-enactment`; 24 `:abstained`; 29 no kind named; others 14. Fixture fix approved as its own commit after the merge.
+- Left before the merge: retention when `after-selection` throws; main merged into the branch; full comparison; write-up.
