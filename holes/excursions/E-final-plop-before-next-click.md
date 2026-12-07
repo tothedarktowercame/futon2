@@ -3161,4 +3161,4 @@ Read the source diffs of `83c78dd8a` and `c70c59e88` and the file lists of all t
 - Runner defect W1 found, fixed in the same commit: the canonical check was applied to the D4 handler's refusal and renamed a review refusal `:want-execution/executed-not-canonical`.
 - Main at the same step (claude-32's report): no passing test on main takes a click through the production handler to construction; the one that tries fails on a frozen reviewer reply. So W1 is the first such passing test.
 - `98d3fb581` (test/user.clj sweep) accepted. The 64 branch-only failing tests are Appendix A of the write-up (60 with a survey mark, 4 that pass no `:judge-fn`).
-- Checked 23:38Z: click not running; live bg jobs are claude-16's and claude-6's, no click loop or mint; futon2 main clean. Packet `c32-merge-go.md`.
+- Checked 23:36Z (I first wrote 23:38Z, ahead of the clock; the packet carries the wrong minute): click not running; live bg jobs are claude-16's and claude-6's, no click loop or mint; futon2 main clean. Packet `c32-merge-go.md`.
