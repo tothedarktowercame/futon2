@@ -1782,26 +1782,51 @@
    :lean
    [{:repo "mathlib4",
      :module "DarkTower.WarMachine.R11JointAction",
+     :declaration "jointAction",
+     :read-against-click
+     {:verdict :differs,
+      :against "futon2.aif.hierarchical-budget/arbitrate",
+      :note
+      "jointAction takes one locally selected joint goal per agent and projects each agent's own part. It has no budget, cost, hierarchy, coordinator, or arbitration result; the paper requires all of those. The separately implemented arbiter is not reached by a click."},
      :unit-sha256
-     "d2545bf6a171c0e6601a5cc0f59633872ae1098a1c7597ab0ab1a59aea77ffae",
-     :named-by :pc-n2-classification}],
+     "8848f227a07e38601e4b059e97198848fd78258019f8913d395984e225bc9b2a"}
+    {:repo "mathlib4",
+     :module "DarkTower.WarMachine.R11JointAction",
+     :declaration "agreement_composes",
+     :read-against-click
+     {:verdict :differs,
+      :against "futon2.aif.hierarchical-budget/arbitrate",
+      :note
+      "The theorem assumes every agent is certain of one already coherent goal and proves their projected action equals it. The Clojure arbiter instead maximizes utility over costed proposal fields subject to local and ancestor budgets, and no click calls it."},
+     :unit-sha256
+     "051d328ddb4c9002c4c92ed674e094ce02d620e9349cf6a0874d86d751863d4f"}
+    {:repo "mathlib4",
+     :module "DarkTower.WarMachine.R11JointAction",
+     :declaration "disagreement_can_conflict",
+     :read-against-click
+     {:verdict :differs,
+      :against "futon2.aif.hierarchical-budget/arbitrate",
+      :note
+      "The theorem witnesses that two different certain colour goals can yield an incoherent mixed action; it detects a conflict but neither resolves it nor states a resource-conservation or budget invariant. The click computes neither this witness nor budget arbitration."},
+     :unit-sha256
+     "4975ac5e646785a2cc53670a746fe647946d9cf94b5f12c247329ee95ed8605b"}],
    :clojure
    [{:repo "futon2",
      :ns "futon2.aif.hierarchical-budget",
      :var "arbitrate",
-     :unit-sha256
-     "2dbf037753d95c77abfeca1ca845697b7b1747610c169a4676408fd78f1d9276",
      :reached-from-click
      {:verdict :not-reached,
       :root "futon2.aif.full-loop-runner/run-opportunity!",
-      :audit
-      "PC-N6, codex-1, 2026-12-05; recorded result, not computed"}}],
+      :chain [],
+      :note
+      "The only direct policy boundary is futon2.aif.policy/select-budgeted-actions; PC-N6 found that the click calls neither it nor arbitrate. The production strategic judge has no :R11 route tag and no replacement shared-budget arbiter."},
+     :unit-sha256
+     "2dbf037753d95c77abfeca1ca845697b7b1747610c169a4676408fd78f1d9276"}],
    :hazel [],
    :arxana [],
    :required [:catalogue :lean :clojure :hazel :arxana],
    :todo
-   ["Lean end named from the PC-N2 reading of node-named modules (statement modules only), not from the equation registry, which has no row naming them"
-    "add Hazel room; add Arxana edges keyed to this row"]}
+   ["Read against the click 2026-12-07 (RD-R11). A click selects one task and one cascade policy. hierarchical-budget/arbitrate (and policy/select-budgeted-actions over it) is not reached from a click, so no shared budget, coordinating layer, conflict resolution or coordination cost is computed. The three R11JointAction declarations describe agents agreeing or disagreeing on a joint goal; they state no budget or arbitration, so they differ from the Clojure arbiter as well as from the click."]}
   {:id :wm-r/R12,
    :catalogue
    [{:repo "p4ng",

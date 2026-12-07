@@ -2190,3 +2190,10 @@ codex-4, read-only; report `pre-click-packets/RD-R7.md`, row `RD-R7.edn`.
 - Option for R10 added to `OPTIONS-wm.md`.
 - **RD-R12** to codex-1 (`invoke-1796619053449-47250-947c926b`, park `park-f26d4363-1411-4aee-9241-902eb3ebebb3`). RD-R11 on codex-5 and C-R16 on codex-4 still running.
 
+### RD-R11 applied; RD-R18 dispatched (04:51Z 12-07)
+- **RD-R11** (codex-5): a click selects one task and one cascade policy. `hierarchical-budget/arbitrate` is not reached: its callers are `policy/select-budgeted-actions` (no caller in `src` or `scripts`) and `hierarchical-budget-adapter`, required only by `machine-budget-mapping`. `R11JointAction.jointAction`, `agreement_composes`, `disagreement_can_conflict` differ: they state agreement and conflict of joint goals, with no budget, cost or arbitration. No same-value check is meaningful.
+- Seen while checking callers: of the 24 `src/futon2/aif/machine_*.clj` namespaces, 16 are required by nothing outside that family in `src` or `scripts` (budget authority and mapping, portfolio restriction, pre-enact authorization, the eight slow-feedback and slow-state namespaces, forward influence, policy set, predictive, transition). The R9 independence checker's caller and the R11 arbiter's adapter caller are among them. Tests were not searched. This is a candidate list for the "Clojure not reached" column, not yet read namespace by namespace.
+- Gap table 111: read-at-all 20, matches 11, Clojure reached 20, same-value 10.
+- Option for R11 added to `OPTIONS-wm.md`.
+- **RD-R18** to codex-5 (`invoke-1796619092198-47253-b46498aa`, park `park-f56c539f-7b5e-4403-935c-aecbac748a7a`). RD-R12 on codex-1 and C-R16 on codex-4 still running.
+
