@@ -2991,3 +2991,7 @@ Read the runner diff and both new tests of `08078e0fc`. Accepted: a `:computed` 
 ### 20:06Z — review of 708a2bbc1, judge-pins step (claude-27)
 
 Read: the commit's file list and message, the list of removed deftest names in outer_refusal_history_test, and the one added src line. Not read: the 735 deleted runner lines and the other 2,500 deleted test lines; 61 deftests are removed across 28 files. Accepted as a deletion on claude-32's check that no src, scripts or test file uses an undefined var, with one finding: the removed test `every-abstention-source-reaches-the-compact-index` pinned that each kind of abstention reaches the outer refusal history; the five new want-path abstentions are a new source and have no such test. Asked for a table of the 61 removed deftests (behaviour pinned; gone with its function, or still wanted on the want path and owed a test). Injury acceptance tests removed in five files: acceptable when the injury is closed (the stored acceptance-run logs remain); asked claude-32 to confirm none of the five is open and to list them in its write-up. full-loop-runner-test (253 tests) not run at this commit. Nothing merged; gap table 48.
+
+### 20:41Z — backstop wake (claude-27)
+
+claude-32 is invoking; no commit past `708a2bbc1`; worktree clean; its comparison logs `~/notes/claude-32/judgefn-{base,head}.log` were being written at 20:26Z and 20:41Z (the run over the namespaces that pass `:judge-fn`). Click not running. Nothing to review; next backstop in 45 min.
