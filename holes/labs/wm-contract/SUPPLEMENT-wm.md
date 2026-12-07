@@ -25,7 +25,36 @@ A badge says nothing about the parts of the requirement the row's notes list as 
 | **[Values agree]** | 18 | 22 |
 | **[On a certificate]** | 0 | 22 |
 
-5 of the rows with **[Lean matches]** lose it when the pending selection change merges (the change removes the judge, which is what called their code). They are marked in their sections.
+6 of the rows with **[Lean matches]** lose it when the pending selection change merges (the change removes the judge, which is what called their code). They are marked in their sections.
+
+## Status by row
+
+One line per requirement, for tracking. *Items* counts Lean statements: those carrying **[Lean matches]** / those read as matching / all named for the row. *After the merge* says whether the row keeps **[Lean matches]** once the pending selection change is merged.
+
+| row | title | Lean matches | Values agree | On a certificate | items | after the merge |
+|---|---|---|---|---|---|---|
+| R1 | Belief state | yes | yes | no | 5 / 5 / 10 | keeps |
+| R2 | Observation vector | yes | yes | no | 2 / 2 / 7 | lapses |
+| R3 | Belief update | yes | yes | no | 1 / 1 / 7 | lapses |
+| R4 | Forward model | yes | yes | no | 5 / 5 / 16 | keeps |
+| R5 | Expected free energy | yes | yes | no | 2 / 2 / 13 | keeps |
+| R6 | Policies and their selection | yes | yes | no | 7 / 7 / 10 | keeps |
+| R7 | Precision | yes | yes | no | 3 / 3 / 9 | lapses |
+| R8 | Free energy and the trace | yes | yes | no | 2 / 2 / 7 | lapses |
+| R9 | Validation | no | no | no | 0 / 1 / 3 | none to keep |
+| R10 | Live operation | yes | yes | no | 1 / 1 / 5 | keeps |
+| R11 | Composition of agents | no | no | no | 0 / 1 / 4 | none to keep |
+| R12 | The slower loop | yes | yes | no | 2 / 2 / 3 | lapses |
+| R13 | Temporal depth of policies | yes | yes | no | 1 / 1 / 5 | keeps |
+| R14 | Precision over policies | yes | yes | no | 2 / 2 / 3 | keeps |
+| R15 | Hierarchy | yes | yes | no | 1 / 1 / 5 | keeps |
+| R16 | Closed loop | yes | yes | no | 4 / 4 / 5 | lapses |
+| R17 | Structure learning | no | no | no | 0 / 0 / 4 | none to keep |
+| R18 | Faithfulness of the quantities | no | no | no | 0 / 0 / 2 | none to keep |
+| R19 | Prior preferences | yes | yes | no | 1 / 1 / 3 | keeps |
+| R20 | Interoception | yes | yes | no | 14 / 14 / 21 | keeps |
+| cascade-scoring | (cascade scoring, no R-number) | yes | yes | no | 5 / 5 / 13 | keeps |
+| novelty | (novelty, no R-number) | yes | yes | no | 2 / 2 / 2 | keeps |
 
 Alternatives that were recorded and not chosen are in `OPTIONS-wm.md`; the gap table is `MAP-wm.md`.
 
@@ -37,7 +66,7 @@ Badges: **[Lean matches]** **[Values agree]**. Place: on the click.
 
 ### Lean that matches the click
 
-**`DarkTower.WarMachine.R1ThreeAxes/Belief`** read against `futon3c.cascade.live-r1/item-r1` (a click reaches it).
+**[Lean matches]** **`DarkTower.WarMachine.R1ThreeAxes/Belief`** read against `futon3c.cascade.live-r1/item-r1` (a click reaches it).
 
 ```lean
 /-- A belief over `S`: nonnegative, summing to one. -/
@@ -49,7 +78,7 @@ structure Belief (S : Type*) [Fintype S] where
 
 item-r1 reaches futon2.aif.r1-three-axes through cached-answers and answer-for. It uses the same 15 valid BenefitState triples, uniform prior, Bayes update over explicit axis-reading likelihoods, and the same three marginals. The click reconstructs the posterior from all persistent live records rather than passing the previous posterior object, but R1ThreeAxes.update_cons proves the same final value when no record counts twice.
 
-**`DarkTower.WarMachine.R1ThreeAxes/update`** read against `futon3c.cascade.live-r1/item-r1` (a click reaches it).
+**[Lean matches]** **`DarkTower.WarMachine.R1ThreeAxes/update`** read against `futon3c.cascade.live-r1/item-r1` (a click reaches it).
 
 ```lean
 /-- Update a belief with records (Bayes, once). -/
@@ -62,7 +91,7 @@ def update (s : Belief S) (A : ProbabilityKernel S O) (os : List O)
 
 item-r1 reaches futon2.aif.r1-three-axes through cached-answers and answer-for. It uses the same 15 valid BenefitState triples, uniform prior, Bayes update over explicit axis-reading likelihoods, and the same three marginals. The click reconstructs the posterior from all persistent live records rather than passing the previous posterior object, but R1ThreeAxes.update_cons proves the same final value when no record counts twice.
 
-**`DarkTower.WarMachine.R1ThreeAxes/availMarginal`** read against `futon3c.cascade.live-r1/item-r1` (a click reaches it).
+**[Lean matches]** **`DarkTower.WarMachine.R1ThreeAxes/availMarginal`** read against `futon3c.cascade.live-r1/item-r1` (a click reaches it).
 
 ```lean
 def availMarginal (b : Belief BenefitState) (a : Avail) : ℝ :=
@@ -71,7 +100,7 @@ def availMarginal (b : Belief BenefitState) (a : Avail) : ℝ :=
 
 item-r1 reaches futon2.aif.r1-three-axes through cached-answers and answer-for. It uses the same 15 valid BenefitState triples, uniform prior, Bayes update over explicit axis-reading likelihoods, and the same three marginals. The click reconstructs the posterior from all persistent live records rather than passing the previous posterior object, but R1ThreeAxes.update_cons proves the same final value when no record counts twice.
 
-**`DarkTower.WarMachine.R1ThreeAxes/reachMarginal`** read against `futon3c.cascade.live-r1/item-r1` (a click reaches it).
+**[Lean matches]** **`DarkTower.WarMachine.R1ThreeAxes/reachMarginal`** read against `futon3c.cascade.live-r1/item-r1` (a click reaches it).
 
 ```lean
 def reachMarginal (b : Belief BenefitState) (r : Reach) : ℝ :=
@@ -80,7 +109,7 @@ def reachMarginal (b : Belief BenefitState) (r : Reach) : ℝ :=
 
 item-r1 reaches futon2.aif.r1-three-axes through cached-answers and answer-for. It uses the same 15 valid BenefitState triples, uniform prior, Bayes update over explicit axis-reading likelihoods, and the same three marginals. The click reconstructs the posterior from all persistent live records rather than passing the previous posterior object, but R1ThreeAxes.update_cons proves the same final value when no record counts twice.
 
-**`DarkTower.WarMachine.R1ThreeAxes/habitMarginal`** read against `futon3c.cascade.live-r1/item-r1` (a click reaches it).
+**[Lean matches]** **`DarkTower.WarMachine.R1ThreeAxes/habitMarginal`** read against `futon3c.cascade.live-r1/item-r1` (a click reaches it).
 
 ```lean
 def habitMarginal (b : Belief BenefitState) (h : Bool) : ℝ :=
@@ -107,11 +136,13 @@ item-r1 reaches futon2.aif.r1-three-axes through cached-answers and answer-for. 
 
 Badges: **[Lean matches]** **[Values agree]**. Place: on the click.
 
+*Every function this row's matching Lean was read against loses its caller in the pending selection change. The badges above hold today and lapse when that change merges, until the behaviour is put back on the new path.*
+
 **Requirement.** Every observation arrives in a named, normalised channel schema of fixed shape, the same in live and in predicted operation.
 
 ### Lean that matches the click
 
-**`DarkTower.WarMachine.EngineeringObservationEnvelope/observationEnvelope`** read against `futon2.aif.observation/observation-envelope` (a click reaches it).
+**[Lean matches]** **`DarkTower.WarMachine.EngineeringObservationEnvelope/observationEnvelope`** read against `futon2.aif.observation/observation-envelope` (a click reaches it today; the pending selection change removes the caller).
 
 ```lean
 /-- `futon2.aif.observation/observation-envelope`: a missing map value is
@@ -129,7 +160,7 @@ def observationEnvelope
 
 Read by claude-27 2026-12-07; re-read the same day after the envelope change (futon2 509f1d652, 5e4475c5a by kimi-2; mathlib4 darktower f6c8668430). The Lean function gives, per channel of the fixed fourteen, the entry taggedValue builds from the map value (number 0 when the key is missing) and the status from the metadata (absent/status-metadata-missing when there is none). An observed value is kept only when it is a finite number in [0,1]; otherwise the entry is invalid with a reason (not-a-number, not-finite, out-of-range) and no value. An absent channel with a coerced-to value carries that value, so an explicit nil and a missing key give the same entry. taggedValue_observed_in_unit_interval states the range for every entry tagged observed. wm_alignment_r2_envelope.clj: 10 named theorems agree with the real observation-envelope, seven of them through the real observe. Limits: observe itself (fourteen projections from the raw scan, which throw on a non-number in three computed ratios) is not stated; the Lean keeps the refused value where the Clojure keeps its printed form; NaN and the infinities are one Lean value; an absent channel with no coerced-to value keeps whatever the map held, unchecked; the other three observation grains in RD-R2 (predicted eight channels, capture before/after, pattern receipts) are not covered; sense->vector has no production caller and is not stated. Engineering module: dacosta2020.txt 1273-1281 describes outcome modalities and says nothing about a missing value.
 
-**`DarkTower.WarMachine.EngineeringObservationEnvelope/taggedValue`** read against `futon2.aif.observation/observation-envelope` (a click reaches it).
+**[Lean matches]** **`DarkTower.WarMachine.EngineeringObservationEnvelope/taggedValue`** read against `futon2.aif.observation/observation-envelope` (a click reaches it today; the pending selection change removes the caller).
 
 ```lean
 /-- One envelope entry from a channel's value and status. -/
@@ -171,7 +202,7 @@ Badges: **[Lean matches]** **[Values agree]**. Place: on the click.
 
 ### Lean that matches the click
 
-**`DarkTower.WarMachine.MachineBeliefUpdate/machineBeliefUpdate`** read against `futon2.report.war-machine/apply-arena-belief-events` (a click reaches it today; the pending selection change removes the caller).
+**[Lean matches]** **`DarkTower.WarMachine.MachineBeliefUpdate/machineBeliefUpdate`** read against `futon2.report.war-machine/apply-arena-belief-events` (a click reaches it today; the pending selection change removes the caller).
 
 ```lean
 noncomputable def machineBeliefUpdate {n : Nat} [NeZero n]
@@ -208,7 +239,7 @@ Badges: **[Lean matches]** **[Values agree]**. Place: on the click.
 
 ### Lean that matches the click
 
-**`DarkTower.WarMachine.CascadeTransition`** read against `futon2.aif.cascade-shape-g/arranged->candidate and futon2.aif.cascade-coapply-g/compare-at-horizon` (a click reaches it today; the pending selection change removes the caller).
+**[Lean matches]** **`DarkTower.WarMachine.CascadeTransition`** read against `futon2.aif.cascade-shape-g/arranged->candidate and futon2.aif.cascade-coapply-g/compare-at-horizon` (a click reaches it today; the pending selection change removes the caller).
 
 ```lean
 import Mathlib
@@ -256,7 +287,7 @@ instance (p : InterpretedPattern V) (s : Finset V) : Decidable (guard p s) :=
 
 The candidate supplies consumes as present guard tokens, produces, empty forbids, and theta, which the transition evaluator uses with the same enabled/not-achieved stochastic pattern semantics. The match is to the interpreted-pattern carrier, not to fitted-square meaning.
 
-**`DarkTower.WarMachine.Proof2.ContainmentOrder`** read against `futon2.aif.cascade-shape-g/arranged->candidate and futon2.aif.cascade-coapply-g/compare-at-horizon` (a click reaches it today; the pending selection change removes the caller).
+**[Lean matches]** **`DarkTower.WarMachine.Proof2.ContainmentOrder`** read against `futon2.aif.cascade-shape-g/arranged->candidate and futon2.aif.cascade-coapply-g/compare-at-horizon` (a click reaches it today; the pending selection change removes the caller).
 
 ```lean
 import DarkTower.WarMachine.CascadeOrder
@@ -304,7 +335,7 @@ assembly. `acyclicDescent_of_stratification` is the theorem;
 
 Every directed arrangement edge is compiled so the source produces a token consumed by the target, exactly the token-intersection containment relation. Overlap edges instead create a shared produced token and are omitted from descent.
 
-**`DarkTower.AIF.ClickEndingObservation/endingClass`** read against `futon2.aif.observation-model/class-of-state` (a click reaches it).
+**[Lean matches]** **`DarkTower.AIF.ClickEndingObservation/endingClass`** read against `futon2.aif.observation-model/class-of-state` (a click reaches it).
 
 ```lean
 /-- The validated production `class-of-state` rule. -/
@@ -321,7 +352,7 @@ def endingClass {Target Token : Type*} [DecidableEq Target] [DecidableEq Token]
 
 Same cases as class-of-state on validated inputs: before the horizon not-yet-evaluated; at the horizon an own-target acceptance token gives the target class, unrelated when a benefit-below token is set and absent, stop-the-line otherwise. The :unknown class is a refusal in Clojure and is outside the Lean inputs. The Lean inputs fix terminal as one flag; the click sets it per step from tau and horizon.
 
-**`DarkTower.AIF.ClickForwardModel/clickForwardModelClocked`** read against `futon2.aif.observation-model/query` (a click reaches it).
+**[Lean matches]** **`DarkTower.AIF.ClickForwardModel/clickForwardModelClocked`** read against `futon2.aif.observation-model/query` (a click reaches it).
 
 ```lean
 /-- The census forward model for a click: one fixed likelihood on hidden state
@@ -341,7 +372,7 @@ def clickForwardModelClocked
 
 Read by claude-27 2026-12-07. One fixed likelihood on the state extended by a step clock (literature: dacosta2020.txt lines 316-318 and 419-423 give one likelihood matrix A, not one per step). Transition summed over the clock is coKernel; the likelihood at clock t+1 is the waiting kernel when t+1 < H and the terminal kernel when t+1 = H, as class-predictive's terminal? = (>= tau horizon). wm_alignment_r4_clocked.clj: four cases agree on which kernel is read at steps 1 and 2 of H=2. Limits: the waiting and terminal kernels are arguments here, and their equality with clickEndingObservation is not stated in this file (import cycle), so the contents of the terminal emission are not compared by this pointer; the score-level equality is WantFreeEnergyClocked.totalG_clocked_eq_indexed; no click constructs a clocked state, the clock is the Lean's way of writing the step dependence.
 
-**`DarkTower.WarMachine.Proof2.CoApplicationAtMachine/machineCoApplyKernelWithOrder`** read against `futon2.aif.cascade-model-manifest/co-apply-kernel` (a click reaches it).
+**[Lean matches]** **`DarkTower.WarMachine.Proof2.CoApplicationAtMachine/machineCoApplyKernelWithOrder`** read against `futon2.aif.cascade-model-manifest/co-apply-kernel` (a click reaches it).
 
 ```lean
 /-- The click-grain kernel with the construction receipt's declared descent
@@ -378,7 +409,7 @@ Badges: **[Lean matches]** **[Values agree]**. Place: on the click.
 
 ### Lean that matches the click
 
-**`DarkTower.WarMachine.WantFreeEnergy/clickWantSchedule`** read against `futon2.aif.cascade-shape-g/class-emission-model` (a click reaches it).
+**[Lean matches]** **`DarkTower.WarMachine.WantFreeEnergy/clickWantSchedule`** read against `futon2.aif.cascade-shape-g/class-emission-model` (a click reaches it).
 
 ```lean
 def clickWantSchedule (H : ℕ) (t : Fin H) : WantEffect EndingClass :=
@@ -387,7 +418,7 @@ def clickWantSchedule (H : ℕ) (t : Fin H) : WantEffect EndingClass :=
 
 Read by claude-27 2026-12-07. Before the last step: want value 1 on not-yet-evaluated, 0 elsewhere. At the last step: 11/20, 7/20, 1/20, 1/20 on focused, related, unrelated, stop-the-line and 0 on not-yet-evaluated, the values of cascade-shape-g/terminal-class-preference. click_terminal_chance proves the chance 7/40 that the value check computes from production.
 
-**`DarkTower.WarMachine.WantFreeEnergyIndexed/scoreCascadeCoNIndexed'`** read against `futon2.aif.cascade-coapply-g/compare-at-horizon` (a click reaches it).
+**[Lean matches]** **`DarkTower.WarMachine.WantFreeEnergyIndexed/scoreCascadeCoNIndexed'`** read against `futon2.aif.cascade-coapply-g/compare-at-horizon` (a click reaches it).
 
 ```lean
 /-- Indexed G′ minus the same horizon novelty aggregate as `scoreCascadeCoN'`. -/
@@ -429,7 +460,7 @@ Badges: **[Lean matches]** **[Values agree]**. Place: on the click.
 
 ### Lean that matches the click
 
-**`DarkTower.WarMachine.Proof2.PrefixFreeEnergyPosterior/machineWeightsAtPrefixF`** read against `futon2.aif.cascade-selection/selection-posterior` (a click reaches it).
+**[Lean matches]** **`DarkTower.WarMachine.Proof2.PrefixFreeEnergyPosterior/machineWeightsAtPrefixF`** read against `futon2.aif.cascade-selection/selection-posterior` (a click reaches it).
 
 ```lean
 /-- **The machine's posterior weights with `F` the observed-prefix free energy.**
@@ -449,7 +480,7 @@ def machineWeightsAtPrefixF (habit : PolicyKey M P → ℝ)
 
 Same finite menu, positive habit, prefix F, G, temperature, normalized weights, contradiction zero support and missing-F refusal; vector versus id-map representation differs. This matches the computed posterior, not the live choice law.
 
-**`DarkTower.WarMachine.Proof2.ContainmentOrderAtMachine/machineContainmentOrder`** read against `futon2.aif.cascade-shape-g/arranged->candidate` (a click reaches it today; the pending selection change removes the caller).
+**[Lean matches]** **`DarkTower.WarMachine.Proof2.ContainmentOrderAtMachine/machineContainmentOrder`** read against `futon2.aif.cascade-shape-g/arranged->candidate` (a click reaches it today; the pending selection change removes the caller).
 
 ```lean
 /-- **The containment order `r` at the machine.** C1's `containmentOrder`, taken at the
@@ -461,7 +492,7 @@ def machineContainmentOrder (ob : ObservedInterpretation ι V) (a b : ι) : Prop
 
 For each authored non-overlap edge a->b, the compiled a produces done(a) and b needs done(a), exactly the Lean produces-intersects-needs relation; self edges are excluded.
 
-**`DarkTower.WarMachine.Proof2.CascadePolicySet/familiesForField`** read against `futon2.aif.wm.family-selection/families-for-field` (a click reaches it today; the pending selection change removes the caller).
+**[Lean matches]** **`DarkTower.WarMachine.Proof2.CascadePolicySet/familiesForField`** read against `futon2.aif.wm.family-selection/families-for-field` (a click reaches it today; the pending selection change removes the caller).
 
 ```lean
 /-- The outer boundary of Clojure `families-for-field`. `compute` is an
@@ -477,7 +508,7 @@ def familiesForField (graph : GraphLoad Failure)
 
 Read by claude-27 2026-12-07 against family_selection.clj: the top-level cond only, in the same order (graph not loaded; :source-absent present; source kind outside nil/head/item-section; item-section without a positive item line; otherwise computed). One row per declaration, in order, duplicates kept; no whole-field refusal. wm_alignment_r6_field.clj: nine cases agree, including two order cases, item line 0, and two rows for one target. mathlib4 darktower 7130a1ae14, instances added by me c39557b7cb. Limits: the computed branch (digest, current reading, occurrence squares, source contract, policy-family) is an input function in the Lean and is not stated; the graph load result is an input, and seven of the nine cases replace the graph loader with a fixed loaded result, so they test the cond and not the loader; no case entering the computed branch was run (needs files on disk); coverage counts, the source pin digest, deduplication inside a family and the projection to cascadePolicySet are not stated (packets b and c). Engineering checks: friston2017.txt 221-231 gives only a finite set of policies.
 
-**`DarkTower.WarMachine.Proof2.CascadePolicySet/computeFamily`** read against `futon2.aif.wm.family-selection/families-for-field` (a click reaches it today; the pending selection change removes the caller).
+**[Lean matches]** **`DarkTower.WarMachine.Proof2.CascadePolicySet/computeFamily`** read against `futon2.aif.wm.family-selection/families-for-field` (a click reaches it today; the pending selection change removes the caller).
 
 ```lean
 /-- The portion of `families-for-field` after its outer `cond` and before the
@@ -512,7 +543,7 @@ def computeFamily (target : Target) (exception : Option Failure)
 
 Read by claude-27 2026-12-07 against the :else branch of families-for-field: a caught exception gives target-source-unreadable; a map-valued digest fails the row; an absent reading goes to policy-family with empty squares and the squares are not looked up; with a present reading, absent squares fail the row only when squares are required (reason plus the reading's two digests), otherwise the squares record is passed on; the source contract is attached to each policy. wm_alignment_r6_field.clj part b: seven cases agree, including that the squares lookup is called 0 times for a template-only digest and for an absent reading. mathlib4 darktower 12bf73238c, note by me ea83bfc7c2. Limits: every read (graph, digest, current reading, squares, source contract) and policy-family itself is an input to the Lean, and the seven cases replace all of them with fixed results, so they test the order of composition and not the registries; no real family was built. The Lean re-targets a computed row to the declaration's target id (withTarget); the Clojure does not, it takes the id from the reading, so the Lean assumes the reading carries the declaration's target id. Stale and no-current readings are not failures here; they are passed to policy-family (packet c). Invalid square registry records are passed on, not failed. Engineering checks, no literature source.
 
-**`DarkTower.WarMachine.Proof2.CascadePolicySet/policyFamilyLedger`** read against `futon2.aif.target-policy-family/policy-family` (a click reaches it today; the pending selection change removes the caller).
+**[Lean matches]** **`DarkTower.WarMachine.Proof2.CascadePolicySet/policyFamilyLedger`** read against `futon2.aif.target-policy-family/policy-family` (a click reaches it today; the pending selection change removes the caller).
 
 ```lean
 /-- The ordered ledger part of Clojure `target-policy-family/policy-family`.
@@ -544,7 +575,7 @@ def policyFamilyLedger (target : Target) (readingAbsent : Option Failure)
 
 Read by claude-27 2026-12-07 against target_policy_family.clj: an absent reading gives a failed row with the reading's one failure; for a present reading the failures are concatenated as void citations, retained-revision failures, seed-not-in-graph, isolated-seed, the retraction failures as given, then empty-policy-family when no policy is kept; status is computed when a policy is kept and failed otherwise; a computed row keeps its failures. wm_alignment_r6_field.clj part c1: thirteen cases agree, including the order with all five groups and the family's own no-usable-retraction-seed coming after the seed failures. Limits: the kept policies, each failure group and the excluded retraction ids are inputs to the Lean; the two absent-reading cases call the real function, the other eleven replace the private helpers that produce those inputs with fixed results, so they test the order of concatenation and the status, not how policies or failures are produced; reported-count is not in the Lean row; deduplication, retained twins and retraction exclusion are not stated (packet c2); the general status theorems and the projection to cascadePolicySet are not stated (packet c3). mathlib4 darktower cherry-pick of bb7e7287af. Engineering checks, no literature source.
 
-**`DarkTower.WarMachine.Proof2.CascadePolicySet/keptPolicies`** read against `futon2.aif.target-policy-family/policy-family` (a click reaches it today; the pending selection change removes the caller).
+**[Lean matches]** **`DarkTower.WarMachine.Proof2.CascadePolicySet/keptPolicies`** read against `futon2.aif.target-policy-family/policy-family` (a click reaches it today; the pending selection change removes the caller).
 
 ```lean
 /-- The Clojure kept list: first reported policy per identity; a retained twin
@@ -566,7 +597,7 @@ def keptPolicies [DecidableEq Identity] (identity : Policy → Identity)
 
 Read by claude-27 2026-12-07 against target_policy_family.clj (deduplicate, and policy-family from old-route-policies to policies): first reported policy per structural identity kept in order; a retained revision with the identity of a kept reported policy attaches its provenance and adds no policy; other retained revisions enter after the reported ones, one per identity; retraction policies are not kept; a retraction gets an excluded id only when no reported policy has its identity (excludedRetractionIds). wm_alignment_r6_field.clj part c2: eight cases agree, run through the real policy-family and real deduplicate and stable-id. deduplicateBy_keeps_first_instance added by me. Limits: the reported policies, retained revisions and retraction policies are inputs, and the cases replace the helpers that produce them with fixed lists; structural identity is an input function (the fixture's :id in the cases); stable-id's hashing is not restated; the Lean deduplicates retained revisions before the twin test where the Clojure deduplicates at the end, same kept list; the Clojure's :retained-revisions counts are not in the Lean. Observed while running: with two retained revisions of the same new identity the Clojure reports :as-policy 2 and keeps one policy. Status theorems and the projection to cascadePolicySet are packet c3. Engineering checks, no literature source.
 
-**`DarkTower.WarMachine.Proof2.CascadePolicySet/policyFamily`** read against `futon2.aif.target-policy-family/policy-family` (a click reaches it today; the pending selection change removes the caller).
+**[Lean matches]** **`DarkTower.WarMachine.Proof2.CascadePolicySet/policyFamily`** read against `futon2.aif.target-policy-family/policy-family` (a click reaches it today; the pending selection change removes the caller).
 
 ```lean
 /-- The present/absent family boundary composed from c1's ledger and c2's
@@ -610,7 +641,7 @@ Badges: **[Lean matches]** **[Values agree]**. Place: on the click.
 
 ### Lean that matches the click
 
-**`DarkTower.WarMachine.MachinePrecision/machinePrecision`** read against `futon2.aif.precision/update-precision-state` (a click reaches it today; the pending selection change removes the caller).
+**[Lean matches]** **`DarkTower.WarMachine.MachinePrecision/machinePrecision`** read against `futon2.aif.precision/update-precision-state` (a click reaches it today; the pending selection change removes the caller).
 
 ```lean
 /-- PRODUCTION Π, `precision.clj:145-146` under `:salience-mode :separate`:
@@ -622,7 +653,7 @@ noncomputable def machinePrecision (p : PrecisionParameters) (history : List ℝ
 
 Both take the trailing bounded error history, compute the prior-regularised mean squared error, invert it with minVariance, and clamp to floor/cap; production uses salience-mode separate.
 
-**`DarkTower.WarMachine.MachinePrecision/machinePrecisionMap`** read against `futon2.aif.precision/update-precision-state` (a click reaches it today; the pending selection change removes the caller).
+**[Lean matches]** **`DarkTower.WarMachine.MachinePrecision/machinePrecisionMap`** read against `futon2.aif.precision/update-precision-state` (a click reaches it today; the pending selection change removes the caller).
 
 ```lean
 /-- Π as the carrier `Holes.PrecisionMap` the rest of the corpus consumes:
@@ -636,7 +667,7 @@ noncomputable def machinePrecisionMap (p : PrecisionParameters)
 
 Both form a named per-channel precision map from each channel's own history. Runtime covers the eight channels with likelihood models rather than all fourteen declared Channel values.
 
-**`DarkTower.WarMachine.Proof2.ChannelIdentity/readRatesInputs`** read against `futon2.aif.observation-label-reader/read-rates-inputs` (a click reaches it today; the pending selection change removes the caller).
+**[Lean matches]** **`DarkTower.WarMachine.Proof2.ChannelIdentity/readRatesInputs`** read against `futon2.aif.observation-label-reader/read-rates-inputs` (a click reaches it today; the pending selection change removes the caller).
 
 ```lean
 /-- Total model of `observation-label-reader/read-rates-inputs`. Store and
@@ -684,7 +715,7 @@ Badges: **[Lean matches]** **[Values agree]**. Place: on the click.
 
 ### Lean that matches the click
 
-**`DarkTower.WarMachine.MachinePredictionError/machineChannelPredictionError`** read against `futon2.aif.free-energy/channel-prediction-error` (a click reaches it today; the pending selection change removes the caller).
+**[Lean matches]** **`DarkTower.WarMachine.MachinePredictionError/machineChannelPredictionError`** read against `futon2.aif.free-energy/channel-prediction-error` (a click reaches it today; the pending selection change removes the caller).
 
 ```lean
 /-- THE PRODUCER, `free_energy.clj:250-278`. The `cond` has three arms and
@@ -702,7 +733,7 @@ noncomputable def machineChannelPredictionError (minVariance : ℝ)
 
 It is the exact present/absent/refused producer, including observed minus predicted mean and per-call variance precision.
 
-**`DarkTower.WarMachine.SensoryPredictionError/machine_present_computes_eq46`** read against `futon2.aif.free-energy/compute-prediction-error` (a click reaches it today; the pending selection change removes the caller).
+**[Lean matches]** **`DarkTower.WarMachine.SensoryPredictionError/machine_present_computes_eq46`** read against `futon2.aif.free-energy/compute-prediction-error` (a click reaches it today; the pending selection change removes the caller).
 
 ```lean
 /-- THE BRIDGE. On real operands the producer returns `Outcome.present r` with
@@ -745,7 +776,7 @@ Badges: none. Place: not on the click (grey in the figure).
 
 ### Lean that matches the click
 
-**`DarkTower.WarMachine.EngineeringIndependenceChain/checkIndependence`** read against `futon2.aif.r9-checker/check-independence` (no click reaches it).
+*(no badge)* **`DarkTower.WarMachine.EngineeringIndependenceChain/checkIndependence`** read against `futon2.aif.r9-checker/check-independence` (no click reaches it).
 
 ```lean
 /-- The ordered decision chain of Clojure `check-independence`.  Its order is
@@ -802,7 +833,7 @@ Badges: **[Lean matches]** **[Values agree]**. Place: not on the click (grey in 
 
 ### Lean that matches the click
 
-**`DarkTower.WarMachine.EngineeringRunOutputReceipt/receipt`** read against `futon2.aif.wm.run-output/receipt` (a click reaches it).
+**[Lean matches]** **`DarkTower.WarMachine.EngineeringRunOutputReceipt/receipt`** read against `futon2.aif.wm.run-output/receipt` (a click reaches it).
 
 ```lean
 /-- Total statement of `futon2.aif.wm.run-output/receipt`, in its Clojure
@@ -852,7 +883,7 @@ Badges: none. Place: not on the click (grey in the figure).
 
 ### Lean that matches the click
 
-**`DarkTower.WarMachine.EngineeringBudgetArbiter/arbitrate`** read against `futon2.aif.hierarchical-budget/arbitrate` (no click reaches it).
+*(no badge)* **`DarkTower.WarMachine.EngineeringBudgetArbiter/arbitrate`** read against `futon2.aif.hierarchical-budget/arbitrate` (no click reaches it).
 
 ```lean
 def arbitrate (i : HierarchyInput) : Except Refusal Arbitration :=
@@ -887,7 +918,7 @@ Badges: **[Lean matches]** **[Values agree]**. Place: not on the click (grey in 
 
 ### Lean that matches the click
 
-**`DarkTower.WarMachine.EngineeringEvidenceLayers/checkApparatus`** read against `futon2.aif.calibration-cycle/check-apparatus` (a click reaches it today; the pending selection change removes the caller).
+**[Lean matches]** **`DarkTower.WarMachine.EngineeringEvidenceLayers/checkApparatus`** read against `futon2.aif.calibration-cycle/check-apparatus` (a click reaches it today; the pending selection change removes the caller).
 
 ```lean
 /-- Exact structural decision order of `calibration-cycle/check-apparatus`.
@@ -910,7 +941,7 @@ def checkApparatus (o : ObservedApparatus) : ApparatusCheck :=
 
 Read by claude-27 2026-12-07 against calibration_cycle.clj: same decision order (scan not a map; :available? missing; not boolean; false approves as unavailable; per-class not a map; non-numeric alpha or beta; class-count present and unequal). Engineering invariant: no literature passage states it. This is the structural admission only; R12(a), the slower loop's inference, is not stated in Lean and is not done on a click.
 
-**`DarkTower.WarMachine.EngineeringEvidenceLayers/layerLabel`** read against `futon2.aif.calibration-cycle/apparatus-return` (a click reaches it today; the pending selection change removes the caller).
+**[Lean matches]** **`DarkTower.WarMachine.EngineeringEvidenceLayers/layerLabel`** read against `futon2.aif.calibration-cycle/apparatus-return` (a click reaches it today; the pending selection change removes the caller).
 
 ```lean
 /-- The labels assigned by the R12 apparatus return. Layer 1 is invariantly
@@ -945,7 +976,7 @@ Badges: **[Lean matches]** **[Values agree]**. Place: on the click.
 
 ### Lean that matches the click
 
-**`DarkTower.WarMachine.WantFreeEnergyIndexed/totalGIndexed'`** read against `futon2.aif.cascade-coapply-g/compare-at-horizon` (a click reaches it).
+**[Lean matches]** **`DarkTower.WarMachine.WantFreeEnergyIndexed/totalGIndexed'`** read against `futon2.aif.cascade-coapply-g/compare-at-horizon` (a click reaches it).
 
 ```lean
 /-- G′ over a horizon when the likelihood read at step `t+1` is `a t`. -/
@@ -979,7 +1010,7 @@ Badges: **[Lean matches]** **[Values agree]**. Place: on the click.
 
 ### Lean that matches the click
 
-**`DarkTower.WarMachine.MachineTemperature/selectionScore`** read against `futon2.aif.cascade-selection/selection-posterior` (a click reaches it).
+**[Lean matches]** **`DarkTower.WarMachine.MachineTemperature/selectionScore`** read against `futon2.aif.cascade-selection/selection-posterior` (a click reaches it).
 
 ```lean
 /-- `selection-scores`: the habit prior enters UNSCALED and `G` is divided
@@ -990,7 +1021,7 @@ noncomputable def selectionScore (lnE g tau : ℝ) : ℝ := lnE + temperatureSco
 
 The current posterior uses ln E minus F minus G/beta; with tau=beta, selectionScore is its ln E minus G/tau part. The posterior is recorded, but select-action-cascades enacts the strict G minimum rather than its mode.
 
-**`DarkTower.WarMachine.MachineTemperature/selectionLawControlsTemperatureChannel`** read against `futon2.aif.policy/select-action-cascades` (a click reaches it).
+**[Lean matches]** **`DarkTower.WarMachine.MachineTemperature/selectionLawControlsTemperatureChannel`** read against `futon2.aif.policy/select-action-cascades` (a click reaches it).
 
 ```lean
 /-- The τ-to-action channel is severed under the head law and live under the
@@ -1024,7 +1055,7 @@ Badges: **[Lean matches]** **[Values agree]**. Place: not on the click (grey in 
 
 ### Lean that matches the click
 
-**`DarkTower.WarMachine.R15HabitPrior/policyHabitPrior`** read against `futon2.aif.cascade-prior/habit-masses` (a click reaches it).
+**[Lean matches]** **`DarkTower.WarMachine.R15HabitPrior/policyHabitPrior`** read against `futon2.aif.cascade-prior/habit-masses` (a click reaches it).
 
 ```lean
 /-- The habit prior E over a menu of policies. Callers establish a nonempty, duplicate-free
@@ -1059,7 +1090,7 @@ Badges: **[Lean matches]** **[Values agree]**. Place: on the click.
 
 ### Lean that matches the click
 
-**`DarkTower.WarMachine.PatternTheta/thetaOf`** read against `futon2.aif.learning-trial-ledger/pattern-theta` (a click reaches it today; the pending selection change removes the caller).
+**[Lean matches]** **`DarkTower.WarMachine.PatternTheta/thetaOf`** read against `futon2.aif.learning-trial-ledger/pattern-theta` (a click reaches it today; the pending selection change removes the caller).
 
 ```lean
 /-- Posterior mean; outcomes are admitted, witnessed fires of this pattern. -/
@@ -1070,7 +1101,7 @@ def thetaOf (r : ThetaReading) (xs : List Bool) : ℚ :=
 
 mathlib4 35a106041d (2026-12-07): ThetaReading prior counts are positive rationals; clickReading is the click's 1/2, 1/2 prior. Value check scripts/wm_alignment_r16.clj. Before that change: Same rule (posterior mean of a Beta over witnessed successes and failures), different prior: Lean ThetaReading takes natural-number pseudo-counts of at least 1, the click starts from 1/2 and 1/2. One success: click 3/4; Lean cannot state 1/2 and gives 2/3 from (1,1). Added by claude-27 after reading both definitions.
 
-**`DarkTower.WarMachine.PatternTheta/clickReading`** read against `futon2.aif.learning-trial-ledger/pattern-theta` (a click reaches it today; the pending selection change removes the caller).
+**[Lean matches]** **`DarkTower.WarMachine.PatternTheta/clickReading`** read against `futon2.aif.learning-trial-ledger/pattern-theta` (a click reaches it today; the pending selection change removes the caller).
 
 ```lean
 /-- The Beta(1/2, 1/2) reading used by the click's learning ledger. -/
@@ -1080,7 +1111,7 @@ def clickReading : ThetaReading := ⟨1 / 2, 1 / 2, by norm_num, by norm_num,
 
 mathlib4 35a106041d (2026-12-07): ThetaReading prior counts are positive rationals; clickReading is the click's 1/2, 1/2 prior. Value check scripts/wm_alignment_r16.clj.
 
-**`DarkTower.WarMachine.PatternTheta/clickReading_one_success`** read against `futon2.aif.learning-trial-ledger/pattern-theta` (a click reaches it today; the pending selection change removes the caller).
+**[Lean matches]** **`DarkTower.WarMachine.PatternTheta/clickReading_one_success`** read against `futon2.aif.learning-trial-ledger/pattern-theta` (a click reaches it today; the pending selection change removes the caller).
 
 ```lean
 theorem clickReading_one_success : thetaOf clickReading [true] = 3 / 4 := by
@@ -1089,7 +1120,7 @@ theorem clickReading_one_success : thetaOf clickReading [true] = 3 / 4 := by
 
 mathlib4 35a106041d (2026-12-07): ThetaReading prior counts are positive rationals; clickReading is the click's 1/2, 1/2 prior. Value check scripts/wm_alignment_r16.clj.
 
-**`DarkTower.WarMachine.PatternTheta/clickReading_two_of_three`** read against `futon2.aif.learning-trial-ledger/pattern-theta` (a click reaches it today; the pending selection change removes the caller).
+**[Lean matches]** **`DarkTower.WarMachine.PatternTheta/clickReading_two_of_three`** read against `futon2.aif.learning-trial-ledger/pattern-theta` (a click reaches it today; the pending selection change removes the caller).
 
 ```lean
 theorem clickReading_two_of_three : thetaOf clickReading [true, false, true] = 5 / 8 := by
@@ -1168,7 +1199,7 @@ Badges: **[Lean matches]** **[Values agree]**. Place: on the click.
 
 ### Lean that matches the click
 
-**`DarkTower.WarMachine.OutcomeRiskKL/outcomeRisk`** read against `futon2.aif.cascade-model-manifest/outcome-risk` (a click reaches it).
+**[Lean matches]** **`DarkTower.WarMachine.OutcomeRiskKL/outcomeRisk`** read against `futon2.aif.cascade-model-manifest/outcome-risk` (a click reaches it).
 
 ```lean
 /-- The risk term `D_KL[Q(o∣π) ‖ C]` of Da Costa et al. 2020 eq. (44)
@@ -1207,7 +1238,7 @@ Badges: **[Lean matches]** **[Values agree]**. Place: around the click.
 
 ### Lean that matches the click
 
-**`DarkTower.WarMachine.EngineeringTripwires/evalT1`** read against `futon2.aif.tripwire/evaluate-wire` (a click reaches it).
+**[Lean matches]** **`DarkTower.WarMachine.EngineeringTripwires/evalT1`** read against `futon2.aif.tripwire/evaluate-wire` (a click reaches it).
 
 ```lean
 def evalT1 (o : Observation) : Evaluation :=
@@ -1219,7 +1250,7 @@ def evalT1 (o : Observation) : Evaluation :=
 
 Read by claude-27 2026-12-07 against tripwire.clj. t1: both counts present and unequal. Engineering invariant: no literature passage states it.
 
-**`DarkTower.WarMachine.EngineeringTripwires/evalT2`** read against `futon2.aif.tripwire/evaluate-wire` (a click reaches it).
+**[Lean matches]** **`DarkTower.WarMachine.EngineeringTripwires/evalT2`** read against `futon2.aif.tripwire/evaluate-wire` (a click reaches it).
 
 ```lean
 def evalT2 (o : Observation) : Evaluation :=
@@ -1229,7 +1260,7 @@ def evalT2 (o : Observation) : Evaluation :=
 
 Read by claude-27 2026-12-07 against tripwire.clj. t2: referenced jobs missing from the Agency ledger; referenced commits not present. The git test is an observed field in Lean. Engineering invariant: no literature passage states it.
 
-**`DarkTower.WarMachine.EngineeringTripwires/evalT3`** read against `futon2.aif.tripwire/evaluate-wire` (a click reaches it).
+**[Lean matches]** **`DarkTower.WarMachine.EngineeringTripwires/evalT3`** read against `futon2.aif.tripwire/evaluate-wire` (a click reaches it).
 
 ```lean
 def evalT3 (o : Observation) : Evaluation :=
@@ -1242,7 +1273,7 @@ def evalT3 (o : Observation) : Evaluation :=
 
 Read by claude-27 2026-12-07 against tripwire.clj. t3: at opportunity end in cohort mode or forced: outcome not enumerated; or a finding is required and the attempt has no open or superseded finding. Outcome membership, the no-finding exemption and the attempt's statuses are observed fields in Lean. Engineering invariant: no literature passage states it.
 
-**`DarkTower.WarMachine.EngineeringTripwires/evalT4`** read against `futon2.aif.tripwire/evaluate-wire` (a click reaches it).
+**[Lean matches]** **`DarkTower.WarMachine.EngineeringTripwires/evalT4`** read against `futon2.aif.tripwire/evaluate-wire` (a click reaches it).
 
 ```lean
 def evalT4 (o : Observation) : Evaluation :=
@@ -1259,7 +1290,7 @@ def evalT4 (o : Observation) : Evaluation :=
 
 Read by claude-27 2026-12-07 against tripwire.clj. t4: runs when events are present: count mismatch, event without a grounding witness, witness without an implementation id. Engineering invariant: no literature passage states it.
 
-**`DarkTower.WarMachine.EngineeringTripwires/evalT5`** read against `futon2.aif.tripwire/evaluate-wire` (a click reaches it).
+**[Lean matches]** **`DarkTower.WarMachine.EngineeringTripwires/evalT5`** read against `futon2.aif.tripwire/evaluate-wire` (a click reaches it).
 
 ```lean
 def evalT5 (o : Observation) : Evaluation :=
@@ -1271,7 +1302,7 @@ def evalT5 (o : Observation) : Evaluation :=
 
 Read by claude-27 2026-12-07 against tripwire.clj. t5: grounded commit, cohort or forced, and the exact sha is not in the reviewer prompt (absent prompt included). The regex test is an observed field in Lean. Engineering invariant: no literature passage states it.
 
-**`DarkTower.WarMachine.EngineeringTripwires/evalT6`** read against `futon2.aif.tripwire/evaluate-wire` (a click reaches it).
+**[Lean matches]** **`DarkTower.WarMachine.EngineeringTripwires/evalT6`** read against `futon2.aif.tripwire/evaluate-wire` (a click reaches it).
 
 ```lean
 def evalT6 (o : Observation) : Evaluation :=
@@ -1285,7 +1316,7 @@ def evalT6 (o : Observation) : Evaluation :=
 
 Read by claude-27 2026-12-07 against tripwire.clj. t6: content sha changed at a path; path deleted; effective status of a repair id (last record carrying it, in directory order) changed by an edge that is not allowed. Corrected 2026-12-07 (mathlib4 c182e483e6) from a per-path status. Engineering invariant: no literature passage states it.
 
-**`DarkTower.WarMachine.EngineeringTripwires/evalT7`** read against `futon2.aif.tripwire/evaluate-wire` (a click reaches it).
+**[Lean matches]** **`DarkTower.WarMachine.EngineeringTripwires/evalT7`** read against `futon2.aif.tripwire/evaluate-wire` (a click reaches it).
 
 ```lean
 def evalT7 (o : Observation) : Evaluation :=
@@ -1294,7 +1325,7 @@ def evalT7 (o : Observation) : Evaluation :=
 
 Read by claude-27 2026-12-07 against tripwire.clj. wedge-violations under the opportunity-start gate: last three attempts select the same stop-line, not closed, no fresh commit. Engineering invariant: no literature passage states it.
 
-**`DarkTower.WarMachine.EngineeringTripwires/evalT8`** read against `futon2.aif.tripwire/evaluate-wire` (a click reaches it).
+**[Lean matches]** **`DarkTower.WarMachine.EngineeringTripwires/evalT8`** read against `futon2.aif.tripwire/evaluate-wire` (a click reaches it).
 
 ```lean
 def evalT8 (o : Observation) : Evaluation :=
@@ -1303,7 +1334,7 @@ def evalT8 (o : Observation) : Evaluation :=
 
 Read by claude-27 2026-12-07 against tripwire.clj. livelock-violations under the same gate: more than two open findings with one signature, newest within 24h or undatable. Lean returns one witness, the Clojure one per group. Engineering invariant: no literature passage states it.
 
-**`DarkTower.WarMachine.EngineeringTripwires/evalT9`** read against `futon2.aif.tripwire/evaluate-wire` (a click reaches it).
+**[Lean matches]** **`DarkTower.WarMachine.EngineeringTripwires/evalT9`** read against `futon2.aif.tripwire/evaluate-wire` (a click reaches it).
 
 ```lean
 def evalT9 (o : Observation) : Evaluation :=
@@ -1319,7 +1350,7 @@ def evalT9 (o : Observation) : Evaluation :=
 
 Read by claude-27 2026-12-07 against tripwire.clj. t9: stalled job; or at end, duration more than twice a positive budget. Naturals in Lean, any number in Clojure. Engineering invariant: no literature passage states it.
 
-**`DarkTower.WarMachine.EngineeringTripwires/evalT10`** read against `futon2.aif.tripwire/evaluate-wire` (a click reaches it).
+**[Lean matches]** **`DarkTower.WarMachine.EngineeringTripwires/evalT10`** read against `futon2.aif.tripwire/evaluate-wire` (a click reaches it).
 
 ```lean
 def evalT10 (o : Observation) : Evaluation :=
@@ -1330,7 +1361,7 @@ def evalT10 (o : Observation) : Evaluation :=
 
 Read by claude-27 2026-12-07 against tripwire.clj. t10 under the opportunity-start gate: some loaded tracked namespace has a line divergence or a foreign var root. Both inspections of the JVM image are observed fields in Lean; no same-value case. Engineering invariant: no literature passage states it.
 
-**`DarkTower.WarMachine.EngineeringTripwires/evalT11`** read against `futon2.aif.tripwire/evaluate-wire` (a click reaches it).
+**[Lean matches]** **`DarkTower.WarMachine.EngineeringTripwires/evalT11`** read against `futon2.aif.tripwire/evaluate-wire` (a click reaches it).
 
 ```lean
 def evalT11 (o : Observation) : Evaluation :=
@@ -1339,7 +1370,7 @@ def evalT11 (o : Observation) : Evaluation :=
 
 Read by claude-27 2026-12-07 against tripwire.clj. t11: a snapshot with a state outside the seven known ones, or with no timestamps or an unparseable one. Parsing is an observed field in Lean. Engineering invariant: no literature passage states it.
 
-**`DarkTower.WarMachine.EngineeringTripwires/evalT12`** read against `futon2.aif.tripwire/evaluate-wire` (a click reaches it).
+**[Lean matches]** **`DarkTower.WarMachine.EngineeringTripwires/evalT12`** read against `futon2.aif.tripwire/evaluate-wire` (a click reaches it).
 
 ```lean
 def evalT12 (o : Observation) : Evaluation :=
@@ -1348,7 +1379,7 @@ def evalT12 (o : Observation) : Evaluation :=
 
 Read by claude-27 2026-12-07 against tripwire.clj. t12 under the opportunity-start gate: a full window (default 4) of zero-grounding runs on one target. Engineering invariant: no literature passage states it.
 
-**`DarkTower.WarMachine.EngineeringTripwires/evalT13`** read against `futon2.aif.tripwire/evaluate-wire` (a click reaches it).
+**[Lean matches]** **`DarkTower.WarMachine.EngineeringTripwires/evalT13`** read against `futon2.aif.tripwire/evaluate-wire` (a click reaches it).
 
 ```lean
 def evalT13 (o : Observation) : Evaluation :=
@@ -1361,7 +1392,7 @@ def evalT13 (o : Observation) : Evaluation :=
 
 Read by claude-27 2026-12-07 against tripwire.clj. t13: fresh author, cohort or forced, reviewer-dispatch start or forced: reviewer commit does not resolve; or it predates the author window by more than two minutes or has no time; or it is a failed predecessor. Git facts are observed fields in Lean. Engineering invariant: no literature passage states it.
 
-**`DarkTower.WarMachine.EngineeringTripwires/defaultRule`** read against `futon2.aif.tripwire/observe!` (a click reaches it).
+**[Lean matches]** **`DarkTower.WarMachine.EngineeringTripwires/defaultRule`** read against `futon2.aif.tripwire/observe!` (a click reaches it).
 
 ```lean
 /-- The production default: record and announce; only an attached debugger stops. -/
@@ -1393,7 +1424,7 @@ Badges: **[Lean matches]** **[Values agree]**. Place: part of R5 / R17.
 
 ### Lean that matches the click
 
-**`DarkTower.WarMachine.CascadeTransition/InterpretedPattern`** read against `futon2.aif.cascade-shape-g/arranged->candidate` (a click reaches it today; the pending selection change removes the caller).
+**[Lean matches]** **`DarkTower.WarMachine.CascadeTransition/InterpretedPattern`** read against `futon2.aif.cascade-shape-g/arranged->candidate` (a click reaches it today; the pending selection change removes the caller).
 
 ```lean
 /-- A pattern with token sets and an interpretation `θ ∈ [0,1]`. -/
@@ -1408,7 +1439,7 @@ structure InterpretedPattern (V : Type*) [Fintype V] [DecidableEq V] where
 
 The compiled unit has present-token consumes, produced tokens, absent-token forbids, and theta with the same interpreted-pattern roles. The arrangement route currently supplies an empty forbids set.
 
-**`DarkTower.WarMachine.CascadeTransition/guard`** read against `futon2.aif.cascade-coapply-g/compare-at-horizon` (a click reaches it).
+**[Lean matches]** **`DarkTower.WarMachine.CascadeTransition/guard`** read against `futon2.aif.cascade-coapply-g/compare-at-horizon` (a click reaches it).
 
 ```lean
 def guard (p : InterpretedPattern V) (s : Finset V) : Prop :=
@@ -1420,7 +1451,7 @@ instance (p : InterpretedPattern V) (s : Finset V) : Decidable (guard p s) :=
 
 The co-application evaluator enables a pattern when consumes are present, forbids absent, and produces not already established, matching guard.
 
-**`DarkTower.WarMachine.Proof2.ContainmentOrder/containmentOrder`** read against `futon2.aif.cascade-shape-g/arranged->candidate` (a click reaches it today; the pending selection change removes the caller).
+**[Lean matches]** **`DarkTower.WarMachine.Proof2.ContainmentOrder/containmentOrder`** read against `futon2.aif.cascade-shape-g/arranged->candidate` (a click reaches it today; the pending selection change removes the caller).
 
 ```lean
 /-- **The containment order.** Unit `a` is above unit `b` exactly when `a`
@@ -1431,7 +1462,7 @@ def containmentOrder (pat : ι → InterpretedPattern V) (a b : ι) : Prop :=
 
 Each directed arrangement edge becomes a source done-token consumed by its target, hence a non-self produced/consumed intersection; overlap edges are represented separately.
 
-**`DarkTower.WarMachine.WantFreeEnergy/clickWantSchedule`** read against `futon2.aif.cascade-shape-g/class-emission-model` (a click reaches it).
+**[Lean matches]** **`DarkTower.WarMachine.WantFreeEnergy/clickWantSchedule`** read against `futon2.aif.cascade-shape-g/class-emission-model` (a click reaches it).
 
 ```lean
 def clickWantSchedule (H : ℕ) (t : Fin H) : WantEffect EndingClass :=
@@ -1440,7 +1471,7 @@ def clickWantSchedule (H : ℕ) (t : Fin H) : WantEffect EndingClass :=
 
 Read by claude-27 2026-12-07. Before the last step: want value 1 on not-yet-evaluated, 0 elsewhere. At the last step: 11/20, 7/20, 1/20, 1/20 on focused, related, unrelated, stop-the-line and 0 on not-yet-evaluated, the values of cascade-shape-g/terminal-class-preference. click_terminal_chance proves the chance 7/40 that the value check computes from production.
 
-**`DarkTower.WarMachine.WantFreeEnergyIndexed/scoreCascadeCoNIndexed'`** read against `futon2.aif.cascade-coapply-g/compare-at-horizon` (a click reaches it).
+**[Lean matches]** **`DarkTower.WarMachine.WantFreeEnergyIndexed/scoreCascadeCoNIndexed'`** read against `futon2.aif.cascade-coapply-g/compare-at-horizon` (a click reaches it).
 
 ```lean
 /-- Indexed G′ minus the same horizon novelty aggregate as `scoreCascadeCoN'`. -/
@@ -1479,7 +1510,7 @@ Badges: **[Lean matches]** **[Values agree]**. Place: part of R5 / R17.
 
 ### Lean that matches the click
 
-**`DarkTower.WarMachine.PatternThetaNovelty/novelty`** read against `futon2.aif.cascade-coapply-g/beta-novelty` (a click reaches it).
+**[Lean matches]** **`DarkTower.WarMachine.PatternThetaNovelty/novelty`** read against `futon2.aif.cascade-coapply-g/beta-novelty` (a click reaches it).
 
 ```lean
 /-- Equation 57 averaged using the Beta posterior predictive mean. -/
@@ -1490,7 +1521,7 @@ def novelty (a b : ℝ) : ℝ :=
 
 Lean defines novelty a b and proves novelty a b = 1 / (2 * (a + b)) for a, b > 0. The Clojure returns (/ 1 (+ a b) 2) and refuses counts that are not positive. scripts/wm_alignment_novelty.clj writes out the Lean definition in exact rationals and compares it with the Clojure on eight count pairs: equal on all, and the three non-positive inputs are refused.
 
-**`DarkTower.WarMachine.PatternThetaNovelty/novelty_eq`** read against `futon2.aif.cascade-coapply-g/beta-novelty` (a click reaches it).
+**[Lean matches]** **`DarkTower.WarMachine.PatternThetaNovelty/novelty_eq`** read against `futon2.aif.cascade-coapply-g/beta-novelty` (a click reaches it).
 
 ```lean
 /-- For two outcomes the approximation depends only on total concentration.

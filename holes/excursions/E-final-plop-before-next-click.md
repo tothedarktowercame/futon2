@@ -3102,3 +3102,8 @@ Read the source diffs of `83c78dd8a` and `c70c59e88` and the file lists of all t
 - `wm_alignment_r2_envelope.clj`: 10 of 10 still agree. Limit: the Lean `SourceStatus` has no `invalid` case and no `:undefined-ratio` reason, so the two new source statuses are not stated in Lean. Owed with the Lean statement of `observe`.
 - Checklist R2: Clojure pointers `observation-envelope` and `observe` re-pinned. Map and supplement regenerated; gap table unchanged at 48. E-kimi-task-491 closed.
 - Not changed by this: after claude-32's merge no click calls `observe`.
+
+### 22:04Z 2026-12-07 — supplement: status table by row, badge per Lean item (Joe: "so that I can track any further progress")
+
+- `wm_supplement.py`: new "Status by row" table (badges, item counts carrying the badge / read as matching / all named, and whether the row keeps the badge after the pending merge); each matching Lean item now carries **[Lean matches]** or "(no badge)"; `observation-envelope` marked as lapsing at the cut, so six rows lapse (R2, R3, R7, R8, R12, R16).
+- Today: [Lean matches] 18/22, [Values agree] 18/22, [On a certificate] 0/22. PDF rebuilt at `~/storage/cascade-live/SUPPLEMENT-wm.pdf`; I looked at the table in the markdown, not at the PDF pages.

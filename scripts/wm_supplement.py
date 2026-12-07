@@ -23,7 +23,9 @@ CHECK = os.path.expanduser("~/storage/cascade-live/wm-r-checklist.json")
 # reached. Keyed by the function's name; a function not listed here is shown as "not checked".
 REACH = {
     "futon3c.cascade.live-r1/item-r1": (True, True),
-    "futon2.aif.observation/observation-envelope": (True, True),
+    # after the cut the envelope is still built, but from no observation: nothing on the want path
+    # computes the fourteen channels (claude-32, checked by claude-27 2026-12-07)
+    "futon2.aif.observation/observation-envelope": (True, False),
     "futon2.report.war-machine/apply-arena-belief-events": (True, False),
     "futon2.aif.observation-model/class-of-state": (True, True),
     "futon2.aif.observation-model/query": (True, True),
@@ -108,7 +110,9 @@ def row_section(row, counts):
     if b_match: badges.append("**[Lean matches]**")
     if b_value: badges.append("**[Values agree]**")
     counts["match"] += b_match; counts["value"] += b_value
-    counts["lost"] += bool(reached) and len(lost) == len(reached)
+    all_lost = bool(reached) and len(lost) == len(reached)
+    counts["lost"] += all_lost
+    counts["table"].append((rid, wm_map.TITLE.get(rid, row.get("title") or ""), b_match, b_value, len(reached), len(matches), len(lp), all_lost))
     title = wm_map.TITLE.get(rid, row.get("title") or "")
     out.append(f"## {rid}. {title}\n")
     out.append(f"Badges: {' '.join(badges) if badges else 'none'}. Place: {wm_map.place(rid)}.\n")
@@ -123,7 +127,8 @@ def row_section(row, counts):
         out.append("### Lean that matches the click\n")
         for p in matches:
             fn = p.get("reading-against"); _, rtxt = reach_of(fn)
-            out.append(f"**`{p['name']}`** read against `{fn}` ({rtxt}).\n")
+            badge = "**[Lean matches]** " if p in reached else "*(no badge)* "
+            out.append(f"{badge}**`{p['name']}`** read against `{fn}` ({rtxt}).\n")
             src = lean_source(p)
             if src: out.append("```lean\n" + src + "\n```\n")
             if p.get("reading-note"): out.append(p["reading-note"].strip() + "\n")
@@ -155,7 +160,7 @@ def row_section(row, counts):
 def main():
     out = sys.argv[1] if len(sys.argv) > 1 else os.path.join(ROOT, "holes/labs/wm-contract/SUPPLEMENT-wm.md")
     chk = json.load(open(CHECK)); rows = chk["rows"]
-    counts = {"match": 0, "value": 0, "lost": 0}
+    counts = {"match": 0, "value": 0, "lost": 0, "table": []}
     sections = [row_section(r, counts) for r in rows]
     head = [
         "# Supplement: the War Machine in Lean, against the requirements R1 to R20\n",
@@ -172,6 +177,14 @@ def main():
         f"| **[Values agree]** | {counts['value']} | {len(rows)} |\n| **[On a certificate]** | 0 | {len(rows)} |\n",
         f"{counts['lost']} of the rows with **[Lean matches]** lose it when the pending selection change merges "
         "(the change removes the judge, which is what called their code). They are marked in their sections.\n",
+        "## Status by row\n",
+        "One line per requirement, for tracking. *Items* counts Lean statements: those carrying **[Lean matches]** "
+        "/ those read as matching / all named for the row. *After the merge* says whether the row keeps "
+        "**[Lean matches]** once the pending selection change is merged.\n",
+        "| row | title | Lean matches | Values agree | On a certificate | items | after the merge |\n|---|---|---|---|---|---|---|\n"
+        + "\n".join(f"| {rid} | {t} | {'yes' if m else 'no'} | {'yes' if v else 'no'} | no | {a} / {b} / {c} | "
+                    f"{'lapses' if lost else ('keeps' if m else 'none to keep')} |"
+                    for rid, t, m, v, a, b, c, lost in counts["table"]) + "\n",
         "Alternatives that were recorded and not chosen are in `OPTIONS-wm.md`; the gap table is `MAP-wm.md`.\n",
     ]
     open(out, "w").write("\n".join(head) + "\n" + "\n".join(sections))
