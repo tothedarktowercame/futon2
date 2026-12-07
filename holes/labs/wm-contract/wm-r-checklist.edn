@@ -1085,7 +1085,17 @@
       :note
       "Read by claude-27 2026-12-07. Before the last step: want value 1 on not-yet-evaluated, 0 elsewhere. At the last step: 11/20, 7/20, 1/20, 1/20 on focused, related, unrelated, stop-the-line and 0 on not-yet-evaluated, the values of cascade-shape-g/terminal-class-preference. click_terminal_chance proves the chance 7/40 that the value check computes from production."},
      :unit-sha256
-     "7b1e2a7001c3891f1579015d1bb79536d026588eb65fed32e4310418c40f52f5"}],
+     "7b1e2a7001c3891f1579015d1bb79536d026588eb65fed32e4310418c40f52f5"}
+    {:repo "mathlib4",
+     :module "DarkTower.WarMachine.WantFreeEnergyIndexed",
+     :declaration "scoreCascadeCoNIndexed'",
+     :read-against-click
+     {:verdict :matches,
+      :against "futon2.aif.cascade-coapply-g/compare-at-horizon",
+      :note
+      "Read by claude-27 2026-12-07. Same refusals as scoreCascadeCoN' (missing interpretation, cyclic containment, zero chance), want term plus ambiguity summed over steps 1..H with the observation kernel read per step, minus totalNovelty (novelty subtracted at every step, as compare-at-horizon does). alignmentCandidate_score proves the value log(40/7) - 11/24 for the candidate wm_alignment_cascade_scoring.clj scores, and the click returns the same number. One candidate only. Not shown: that a step-indexed likelihood is an instance of the literature's fixed likelihood (clocked-state equivalence not proved; no passage has a step-indexed A)."},
+     :unit-sha256
+     "fe57a67f5a9015f5bed34027dc07de076b9060484f8c16f84a253aa10e981513"}],
    :clojure
    [{:repo "futon2",
      :ns "futon2.aif.free-energy",
@@ -3297,7 +3307,17 @@
       :note
       "Read by claude-27 2026-12-07. Before the last step: want value 1 on not-yet-evaluated, 0 elsewhere. At the last step: 11/20, 7/20, 1/20, 1/20 on focused, related, unrelated, stop-the-line and 0 on not-yet-evaluated, the values of cascade-shape-g/terminal-class-preference. click_terminal_chance proves the chance 7/40 that the value check computes from production."},
      :unit-sha256
-     "7b1e2a7001c3891f1579015d1bb79536d026588eb65fed32e4310418c40f52f5"}],
+     "7b1e2a7001c3891f1579015d1bb79536d026588eb65fed32e4310418c40f52f5"}
+    {:repo "mathlib4",
+     :module "DarkTower.WarMachine.WantFreeEnergyIndexed",
+     :declaration "scoreCascadeCoNIndexed'",
+     :read-against-click
+     {:verdict :matches,
+      :against "futon2.aif.cascade-coapply-g/compare-at-horizon",
+      :note
+      "Read by claude-27 2026-12-07. Same refusals as scoreCascadeCoN' (missing interpretation, cyclic containment, zero chance), want term plus ambiguity summed over steps 1..H with the observation kernel read per step, minus totalNovelty (novelty subtracted at every step, as compare-at-horizon does). alignmentCandidate_score proves the value log(40/7) - 11/24 for the candidate wm_alignment_cascade_scoring.clj scores, and the click returns the same number. One candidate only. Not shown: that a step-indexed likelihood is an instance of the literature's fixed likelihood (clocked-state equivalence not proved; no passage has a step-indexed A)."},
+     :unit-sha256
+     "fe57a67f5a9015f5bed34027dc07de076b9060484f8c16f84a253aa10e981513"}],
    :clojure
    [{:repo "futon2",
      :ns "futon2.aif.cascade-shape-g",

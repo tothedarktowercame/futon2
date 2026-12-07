@@ -2,7 +2,18 @@
 ;; admits values in [0,1] since mathlib4 7f5e33b692 and states this schedule as clickWantSchedule;
 ;; click_terminal_chance proves the 7/40 computed here. The zero-chance refusal is not exercised.
 ;; Same accepted input, same whole score:
-;; WantFreeEnergy.scoreCascadeCoN' versus production compare-at-horizon.
+;; WantFreeEnergyIndexed.scoreCascadeCoNIndexed' versus production compare-at-horizon.
+;; (Until 2026-12-07 this header named WantFreeEnergy.scoreCascadeCoN', which takes one observation kernel
+;; and cannot take the two per-step kernels a_1, a_2 below. The indexed scorer can.)
+;; Each compared value is a theorem in DarkTower.WarMachine.WantFreeEnergyIndexed (mathlib4 375a2da4d4):
+;;   want-term       alignment_last_stepG (last step) and clickObservationFamily_step_before_last (step 1 is 0)
+;;   ambiguity       alignment_last_ambiguity (last step); step 1 is 0 by the same before-last theorem
+;;   novelty         alignmentCandidate_totalNovelty = 11/24
+;;   want-law-total  alignmentCandidate_score = .ok (log(40/7) - 11/24), with the two-step state law derived
+;;                   from coKernel (alignment_prediction_two_mass)
+;; The risk-law total printed at the end is not a compared row and has no theorem.
+;; Not shown: that a step-indexed likelihood is an instance of the literature's fixed likelihood (the
+;; clocked-state equivalence is not proved).
 ;;
 ;; Candidate (H=2), starting q0 = point {}:
 ;;   p: needs {}, produces {x}, theta=1/2, counts (1,1)
@@ -33,7 +44,7 @@
 ;; At tau=0 only p is enabled: 1/4.  At tau=1 p is enabled with mass 1/2
 ;; and q with mass 1/2: 1/2*1/4 + 1/2*1/6 = 5/24.
 ;; totalNovelty=11/24. Therefore
-;;   scoreCascadeCoN' = log(40/7) + 0 - 11/24
+;;   scoreCascadeCoNIndexed' = log(40/7) + 0 - 11/24
 ;;                    = 1.2846359717252898...
 ;;
 ;; Risk-law contrast under the same time-indexed normalized C:
@@ -41,8 +52,7 @@
 ;;   risk2=1/4*log(5/11) + 3/4*log(15)
 ;;   scoreCascadeCoN = risk2 + 0 - 11/24
 ;;                   = 1.3755899774022566...
-;; No Lean theorem states this whole concrete fixture; the values are direct
-;; evaluations of the named definitions, with novelty_eq simplifying counts.
+;; The want-law values are the theorems listed at the top; the risk-law contrast is worked by hand.
 ;;
 ;; This check DOES NOT exercise nonzero ambiguity. Production accepts only
 ;; deterministic :class-emission for this whole-score boundary; the separate

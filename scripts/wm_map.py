@@ -28,9 +28,9 @@ ON_CLICK = {"R1", "R2", "R3", "R4", "R5", "R6", "R7", "R8", "R13", "R14", "R16",
 AROUND = {"R20"}
 GREY = {"R9", "R10", "R11", "R12", "R15"}
 # Same-value checks that exist (scripts/wm_alignment_*.clj).
-# Removed 2026-12-07: R5, R13 and cascade-scoring. wm_alignment_cascade_scoring.clj computes its Lean side by
-# hand from two per-step observation kernels; WantFreeEnergy.scoreCascadeCoN' takes one. Re-register when a
-# step-indexed scorer with a proved instance is on darktower (C-R13-indexed).
+# R5, R13 and cascade-scoring were removed 2026-12-07 (the script's Lean side was worked by hand for per-step
+# kernels WantFreeEnergy.scoreCascadeCoN' cannot take) and restored the same day on WantFreeEnergyIndexed
+# (mathlib4 375a2da4d4), whose theorems state every compared value.
 # novelty, R8, R14, R15 were removed 2026-12-07 after the audit C-VC-audit.md (no case proved in Lean) and
 # restored the same day once DarkTower/WarMachine/ValueCheckInstances.lean was on darktower (94544d32a3).
 VALUE_CHECK = {"R20": "45 cases over 12 of 13 tripwires agree on tripped/clear and witness kinds (wm_alignment_r20.clj); T10 and T13's git witnesses not exercised",
@@ -39,6 +39,9 @@ VALUE_CHECK = {"R20": "45 cases over 12 of 13 tripwires agree on tripped/clear a
                "R14": "posterior only: 3 log-ratios agree within 1e-12, each a Lean theorem (wm_alignment_r14.clj); beta does not change the choice",
                "R15": "habit prior only: 3 menus agree within 1e-12, each a Lean theorem with alpha = 1 + count set in its inputs (wm_alignment_r15.clj); nothing else in R15 is reached",
                "R12": "structural admission and layer labels only: 9 cases agree, each a Lean decide example or theorem (wm_alignment_r12.clj); no slower-loop inference exists to check",
+               "R5": "one two-step candidate: want term, ambiguity, novelty and whole score agree with theorems in WantFreeEnergyIndexed (wm_alignment_cascade_scoring.clj); one candidate only, zero-chance refusal not exercised",
+               "R13": "same candidate: the sum over steps agrees, step 1 contributes zero by theorem (wm_alignment_cascade_scoring.clj)",
+               "cascade-scoring": "same candidate: whole score log(40/7) - 11/24 agrees with alignmentCandidate_score (wm_alignment_cascade_scoring.clj)",
                "R1": "5 values agree (wm_alignment_r1.clj; not through item-r1)",
                "R4": "transition step only: 4 masses agree (wm_alignment_r4.clj; all 4 Lean values are theorems)",
                "R6": "posterior only: 4 weights agree within 1e-12 (wm_alignment_r6.clj); the choice is strict minimum G",

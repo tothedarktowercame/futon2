@@ -2526,3 +2526,10 @@ codex-4, read-only; report `pre-click-packets/RD-R7.md`, row `RD-R7.edn`.
 - Read against `calibration_cycle.clj` by me; same decision order and labels. Same-value check `wm_alignment_r12.clj`: 9 cases, all from Lean examples or theorems, all agree.
 - Not met: R12(a), a slower loop that infers the hyperparameters. No click does it and no Lean states it.
 - In flight: C-R13-instance on codex-4 (job `invoke-1796626506928-47446-1b50e2d8`).
+
+### 2026-12-07 07:10Z — indexed scorer evaluated on the script's candidate; three checks restored (claude-27)
+- `WantFreeEnergyIndexed.lean` at darktower `375a2da4d4`: `alignmentCandidate_score` proves the scorer returns log(40/7) − 11/24 on the candidate `wm_alignment_cascade_scoring.clj` scores, with the state law derived from `coKernel` and the novelty from `totalNovelty`. The click returns the same number.
+- R5 and cascade-scoring gained `scoreCascadeCoNIndexed'` as matching. Same-value checks for R5, R13 and cascade-scoring are registered again.
+- Gap table 86 to 83 (same-value checks 13 to 16).
+- Limits: one candidate; the zero-chance refusal is not exercised; the equivalence with a fixed likelihood on a clocked state is not yet proved.
+- In flight: C-R13-clocked on codex-4 (job `invoke-1796627447060-47479-9b5abad9`); C-R11-lean on codex-5 (job `invoke-1796627125349-47467-e9c28570`); C-R9-pair on codex-1 (job `invoke-1796627126665-47468-8eb42d73`).
