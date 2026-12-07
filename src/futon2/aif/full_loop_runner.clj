@@ -9557,35 +9557,44 @@
             ;; debugger/resume handler may repair and retry this held phase
             ;; now, without another click or selection.  Checkpoints below
             ;; retain only the serializable carrier.
+            cascade-resume-handled
+            (when (and (= :wm/open-cascade-execution-error
+                          (:kind cascade-execution0))
+                       (:open-cascade-resume-fn opts))
+              (let [resume-fn (:open-cascade-resume-fn opts)]
+                (run-phase!
+                 opts @phase-context :cascade-resume
+                 #(try
+                    (resume-fn cascade-execution0 opts)
+                    (catch clojure.lang.ArityException _
+                      ;; Compatibility for explicitly supplied test and
+                      ;; embedding handlers. Production D4 uses two args.
+                      (resume-fn cascade-execution0)))
+                 #(select-keys % [:status :kind :cascade-digest]))))
             cascade-execution
-            (if (and (= :wm/open-cascade-execution-error
-                        (:kind cascade-execution0))
-                     (:open-cascade-resume-fn opts))
-              (let [resume-fn (:open-cascade-resume-fn opts)
-                    handled
-                    (run-phase!
-                     opts @phase-context :cascade-resume
-                     #(try
-                        (resume-fn cascade-execution0 opts)
-                        (catch clojure.lang.ArityException _
-                          ;; Compatibility for explicitly supplied test and
-                          ;; embedding handlers. Production D4 uses two args.
-                          (resume-fn cascade-execution0)))
-                     #(select-keys % [:status :kind :cascade-digest]))]
-                (case (:status handled)
-                  :resumed (:result handled)
-                  :error handled
-                  :cascade-evidence-error handled
-                  cascade-execution0))
+            (case (:status cascade-resume-handled)
+              :resumed (:result cascade-resume-handled)
+              :error cascade-resume-handled
+              :cascade-evidence-error cascade-resume-handled
               cascade-execution0)
-            ;; PC-R2' (b1): whenever the execution names the cascade it
-            ;; ran, it is the canonical cascade the selection bound, whatever
-            ;; the execution's status (a held or failed execution that ran
-            ;; another cascade is refused too, not only a ready one)
+            ;; PC-R2' (b1): whenever an execution names the cascade it ran,
+            ;; it is the canonical cascade the selection bound, whatever its
+            ;; status (a held or failed execution that ran another cascade is
+            ;; refused too, not only a ready one). Checked: the seam's own
+            ;; execution and, after a D4 resume, the retried execution. NOT
+            ;; checked: the D4 handler's refusal (review refused, delivery,
+            ;; binding, requisition), which ran no cascade; its :cascade-digest
+            ;; is the requisition's compiled digest, and comparing it closed a
+            ;; twice-refused review as :want-execution/executed-not-canonical
+            ;; instead of its own kind (W1, 2026-12-07).
             _want-execution-canonical
-            (when (some #(contains? cascade-execution %)
-                        [:selected-cascade-digest :cascade-digest])
-              (validate-want-execution! ordinary-entry cascade-execution))
+            (doseq [execution (distinct
+                               [cascade-execution0
+                                (when (= :resumed (:status cascade-resume-handled))
+                                  cascade-execution)])
+                    :when (some #(contains? execution %)
+                                [:selected-cascade-digest :cascade-digest])]
+              (validate-want-execution! ordinary-entry execution))
             persisted-cascade-execution
             (some-> cascade-execution
                     wm-cascade-decision/persistable-cascade-execution)

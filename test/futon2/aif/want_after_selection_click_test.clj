@@ -26,6 +26,7 @@
             [clojure.edn :as edn]
             [clojure.java.io :as io]
             [clojure.java.shell :as sh]
+            [clojure.string :as str]
             [clojure.test :refer [deftest is testing use-fixtures]]
             [babashka.http-client]
             [futon2.aif.calibration-cycle]
@@ -45,6 +46,7 @@
             [futon2.aif.tripwire :as tripwire]
             [futon2.aif.want-recruitment-reading :as recruitment]
             [futon2.aif.wm.cascade-decision :as wm-cascade-decision]
+            [futon2.aif.wm.cascade-patch-delivery :as patch-delivery]
             [futon2.aif.wm.debugger :as debugger]
             [futon2.test-support.runner-fixture :as fixture])
   (:import [java.time Instant]))
@@ -625,3 +627,227 @@
     (is (= 1 (count executed)))
     (is (= {:status :absent :reason :readings-refused :refusal :no-task-selection-policy}
            (select-keys (:aif-readings record) [:status :reason :refusal])))))
+
+;; ---------------------------------------------------------------------------
+;; W1 (claude-27, 2026-12-07): a want cascade through the D4 resume to
+;; construction. The real execute-selected-cascade! holds :compile; the real
+;; runtime/open-cascade-resume-handler contacts the author and a distinct
+;; reviewer, checks the delivery, hot-loads the reviewed namespace, validates
+;; its product and retries the held phase; the click goes on to construction.
+;;
+;; Stubbed: only the two answer functions (the seats). The author stub does
+;; what an author does: it writes an authored namespace answering the
+;; requisition's holes, commits it on the canonical repository's HEAD and
+;; answers with its descriptor. The canonical repository is a temporary git
+;; repository (patch-delivery/canonical-repository is pointed at it) and its
+;; src/ is served on the click thread's context classloader while the handler
+;; runs, so the real check-delivery (committed on HEAD, and the serving
+;; resource) and the real patch-loader (require :reload, load-identity digest)
+;; run unchanged.
+
+(defn- git! [dir & args]
+  (let [r (apply sh/sh "git" "-C" (str dir) args)]
+    (when-not (zero? (:exit r))
+      (throw (ex-info "git failed" (assoc r :args args))))
+    (:out r)))
+
+(defn- canonical-repo! []
+  (let [dir (.getCanonicalFile (temp-dir "w1-canonical-"))]
+    (git! dir "init" "-q")
+    (spit (io/file dir "README") "W1 canonical repository\n")
+    (git! dir "add" ".")
+    (git! dir "-c" "user.name=w1" "-c" "user.email=w1@test" "commit" "-q" "-m" "init")
+    dir))
+
+(defn- hole-ids [req] (mapv :hole-id (:holes req)))
+
+(defn- clause [hole round]
+  {:operation (keyword (str "apply-" (str/replace (str (first hole)) "/" "-")))
+   :capability :wm/pattern-apply
+   :completion-check [:w1-observable (str "round " round ": the occurrence "
+                                          (pr-str hole) " is applied")]})
+
+(defn- write-authored! [repo req round]
+  (let [n (str "futon2.aif.wm.authored.w1-" (subs (:requisition-id req) 0 12)
+               "-" round "-" (System/nanoTime))
+        rel (str "src/" (-> n (str/replace "." "/") (str/replace "-" "_")) ".clj")
+        clauses (into {} (map (fn [h] [h (clause h round)])) (hole-ids req))
+        text (str "(ns " n "\n"
+                  "  \"W1 fixture: authored clauses for held cascade "
+                  (:cascade-digest req) ", round " round ".\"\n"
+                  "  (:require [futon2.aif.load-identity :as load-identity]))\n\n"
+                  "(load-identity/register! *ns* *file*)\n\n"
+                  "(def clauses '" (pr-str clauses) ")\n\n"
+                  "(defn decisions [{:keys [cascade-digest phase]}]\n"
+                  "  (if (and (= cascade-digest " (pr-str (:cascade-digest req)) ")\n"
+                  "           (= phase " (pr-str (:phase req)) "))\n"
+                  "    clauses\n"
+                  "    {:status :error :kind :patch-cascade-context-mismatch}))\n")
+        f (io/file repo rel)]
+    (io/make-parents f)
+    (spit f text)
+    (git! repo "add" rel)
+    (git! repo "-c" "user.name=w1" "-c" "user.email=w1@test" "commit" "-q" "-m" n)
+    {:namespace n :var "decisions"
+     :source-digest (identity/sha256 (.getBytes ^String text "UTF-8"))
+     :commit (str/trim (git! repo "rev-parse" "HEAD"))
+     :clauses clauses}))
+
+(defn- envelope [job m]
+  {:state "done" :job-id job :result (json/generate-string m)})
+
+(defn- w1-author-fn
+  "The author seat: for the requisition (or its objection round) write,
+   commit and describe one authored namespace."
+  [repo author contacts]
+  (fn [request]
+    (let [revision? (contains? request :objection)
+          req (if (contains? request :requisition) (:requisition request) request)
+          round (if revision? "revision" "first")
+          {:keys [clauses] :as patch} (write-authored! repo req round)]
+      (swap! contacts conj [:author round])
+      (envelope (str "job-author-" round)
+                {:requisition-id (:requisition-id req)
+                 :cascade-digest (:cascade-digest req)
+                 :by author
+                 :decisions (mapv (fn [[h c]] (assoc c :hole (pr-str h))) clauses)
+                 :patch (dissoc patch :clauses)}))))
+
+(defn- w1-reviewer-fn
+  "The reviewer seat. VERDICTS is the sequence of verdicts it gives, one per
+   contact: :accept, or :object (an explicit refusal with a reason)."
+  [reviewer verdicts contacts]
+  (let [left (atom verdicts)]
+    (fn [{:keys [requisition author-answer]}]
+      (let [v (first @left)]
+        (swap! left rest)
+        (swap! contacts conj [:reviewer v])
+        (envelope (str "job-reviewer-" (count @contacts))
+                  (if (= :accept v)
+                    {:requisition-id (:requisition-id requisition)
+                     :cascade-digest (:cascade-digest requisition)
+                     :patch {:source-digest (get-in author-answer [:patch :source-digest])}
+                     :accepted true :accepted-by reviewer}
+                    {:accepted false :accepted-by nil
+                     :reason "the completion checks do not name an observable"}))))))
+
+(defn- serving
+  "The real handler, run with REPO's src/ on the click thread's context
+   classloader (what a serving JVM with REPO on its classpath sees)."
+  [handler repo]
+  ;; the directory must exist when its URL is made, or the URL lacks the
+  ;; trailing slash that marks a directory and the loader reads it as a jar
+  (.mkdirs (io/file repo "src"))
+  (let [loader (java.net.URLClassLoader.
+                (into-array java.net.URL [(.toURL (io/file repo "src/"))])
+                (.getContextClassLoader (Thread/currentThread)))]
+    (fn [& args]
+      (let [t (Thread/currentThread)
+            old (.getContextClassLoader t)]
+        (.setContextClassLoader t loader)
+        (try (apply handler args)
+             (finally (.setContextClassLoader t old)))))))
+
+(defn- d4-click!
+  "One want click through the real execution seam and the real D4 handler."
+  [run-id {:keys [author reviewer verdicts]}]
+  (let [repo (canonical-repo!)
+        contacts (atom [])
+        events (atom [])
+        constructed (atom [])
+        handler (runtime/open-cascade-resume-handler
+                 {:open-cascade-author-answer-fn (w1-author-fn repo author contacts)
+                  :open-cascade-reviewer-answer-fn (w1-reviewer-fn reviewer verdicts contacts)
+                  :delivery-failure-evidence-root (str (temp-dir "w1-delivery-evidence-"))})
+        click (with-redefs [patch-delivery/canonical-repository (str repo)]
+                (click! run-id nil
+                        (merge (temp-roots)
+                               {:author author :reviewer reviewer
+                                :roster-fn (fn [_] (into {} (for [a (distinct [author reviewer])]
+                                                              [(keyword a) {:status "idle" :invoke-ready? true}])))
+                                :open-cascade-resume-fn (serving handler repo)
+                                :phase-log-fn #(swap! events conj %)
+                                :construct-fn (fn [entry]
+                                                (swap! constructed conj entry)
+                                                (runner/construct-for-decision entry))})))]
+    (assoc click :contacts @contacts :events @events :constructed @constructed)))
+
+(defn- d4-phases [events]
+  (into {} (map (fn [e] [(:phase e) (select-keys e [:status :kind :outcome])]))
+        (filter #(and (= :end (:transition %))
+                      (#{:cascade-execution :cascade-resume :construction} (:phase %)))
+                events)))
+
+(deftest w1-a-want-cascade-resumes-through-d4-to-construction
+  (let [{:keys [result record executed contacts events constructed]}
+        (d4-click! "want-w1" {:author "w1-author" :reviewer "w1-reviewer"
+                              :verdicts [:accept]})
+        phases (d4-phases events)
+        entry (first executed)
+        occurrences (vec (sort-by pr-str (map :occurrence-id
+                                              (get-in entry [:action :arrangement :nodes]))))
+        delivery (:answer-delivery record)]
+    (is (not= ::timeout result))
+    (testing "the real seam holds :compile"
+      (is (= {:status :cascade-enactment-open :kind :wm/open-cascade-execution-error}
+             (select-keys (:cascade-execution phases) [:status :kind]))
+          (pr-str phases)))
+    (testing "the real D4 handler resumes it with one author and one distinct reviewer"
+      (is (= [[:author "first"] [:reviewer :accept]] contacts))
+      (is (= :resumed (get-in phases [:cascade-resume :status])) (pr-str phases)))
+    (testing "the resume record on the run record: the reviewed patch answered every hole"
+      (is (= :reviewed-patch-function (:source delivery)) (pr-str delivery))
+      (is (string? (:requisition-id delivery)))
+      (is (= occurrences (:answered delivery)))
+      (is (true? (:claim-matches? delivery)))
+      (is (= [] (:author-response-defects delivery)))
+      (is (re-matches #"[0-9a-f]{40}" (str (get-in delivery [:patch :commit])))))
+    (testing "the click reaches construction"
+      (is (= :ok (get-in phases [:construction :outcome])) (pr-str phases))
+      (is (= 1 (count constructed)))
+      (is (every? #(contains? (get-in record [:registered-run/timing :phase-timings-ms]) %)
+                  [:cascade-execution :cascade-resume :construction]))
+      ;; the fixture stops after construction, at the pre-author baseline (its
+      ;; code-state stub has no mission baseline); that is past W1's bar
+      (is (= {:kind :pre-author-baseline-unavailable :stage :construction}
+             (select-keys (:failure record) [:kind :stage]))))
+    (testing "the entry is still the want entry, held and resumed alike"
+      (is (= 2 (count executed)) "the held execution and the resumed retry")
+      (is (apply = (map canonical executed)))
+      (is (seq (get-in entry [:action :want])))
+      (is (= (get-in entry [:action :id]) (get-in (first constructed) [:action :id])
+             (get-in record [:decision :chosen :id]))
+          (pr-str (get-in record [:decision :chosen :id])))
+      (is (true? (get-in record [:want-selection :validated?]))))))
+
+(deftest w1-the-same-agent-as-author-and-reviewer-is-refused-and-held
+  (let [{:keys [result record contacts events constructed]}
+        (d4-click! "want-w1-same" {:author "w1-author" :reviewer "w1-author"
+                                   :verdicts [:accept]})
+        phases (d4-phases events)]
+    (is (not= ::timeout result))
+    (is (= [] contacts) "no seat is contacted")
+    (is (= {:status :error :kind :requisition-author-equals-reviewer}
+           (select-keys (:cascade-resume phases) [:status :kind]))
+        (pr-str phases))
+    (is (empty? constructed))
+    (is (= {:kind :requisition-author-equals-reviewer :stage :cascade-resume}
+           (select-keys (:failure record) [:kind :stage]))
+        (pr-str (dissoc (:failure record) :causes)))))
+
+(deftest w1-a-reviewer-objecting-twice-holds-the-click-typed
+  (let [{:keys [result record contacts events constructed]}
+        (d4-click! "want-w1-object" {:author "w1-author" :reviewer "w1-reviewer"
+                                     :verdicts [:object :object]})
+        phases (d4-phases events)]
+    (is (not= ::timeout result))
+    (is (= [[:author "first"] [:reviewer :object] [:author "revision"] [:reviewer :object]]
+           contacts)
+        "one objection round: the same author revises, the same reviewer re-reviews")
+    (is (= {:status :error :kind :open-cascade-review-refused}
+           (select-keys (:cascade-resume phases) [:status :kind]))
+        (pr-str phases))
+    (is (empty? constructed))
+    (is (= {:kind :open-cascade-review-refused :stage :cascade-resume}
+           (select-keys (:failure record) [:kind :stage]))
+        (pr-str (dissoc (:failure record) :causes)))))
