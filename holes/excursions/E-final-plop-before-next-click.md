@@ -2266,3 +2266,10 @@ codex-4, read-only; report `pre-click-packets/RD-R7.md`, row `RD-R7.edn`.
 - Weaker than asked: 11/24 is proved as arithmetic, not as `totalNovelty` on a two-pattern model. The one-pattern totals 1/4 and 1/6 are on a model. The Clojure value check covers the two-pattern case.
 - Two quotations machine-checked against `dacosta2020.txt`. Cherry-picked to `darktower` as `eb616b7bfc` with click `running?` false; built in the primary; standard axioms only.
 - Duplicates: 3 of 24 concepts reconciled. Gap table 99.
+
+### Census preference: masses chosen; the census G passes logs where masses are read (05:28Z 12-07)
+
+- G5b-pref-carrier discovery returned from codex-5. Counts: 21 declarations change if the carrier stores masses, 21 with an extended-real log, 11 if the carrier is kept and adapters require positive masses. Spot-checked `withInstitution`, `PreferenceProposal`, `GenerativeModel.C` with `git grep`; the book quotations are in `parr2022.txt` (`:3761`, `:3764`, `:12954`). The seat found no prose on a zero preference.
+- Found by reading `PolicyHorizon.stepRisk` (not in the seat's report): `stepRisk` takes `C : O → ℝ` as a mass (tests `C o = 0`, divides by `C o`). `AIF.expectedFreeEnergy` calls `horizonEFE M hT π C.log`. So the census entry for G hands log values to a function that reads masses. I have read this in the source and not yet proved a witness; the packet asks for the witness first and says to stop if it does not hold.
+- Chosen in-lane: the census `Preference` stores nonnegative masses. The book calls C "a vector of prior probabilities"; Joe's ruled-zero outcomes need a carrier that holds 0; and it removes the log/mass mismatch. Alternatives stay in `OPTIONS-wm.md`.
+- C-pref-mass dispatched to codex-5.
