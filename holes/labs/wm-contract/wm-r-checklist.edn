@@ -2829,7 +2829,7 @@
        "Any two-policy menu with a non-default mode: the dead path changes effective temperature; the live path does not dispatch on mode.",
        :audit "C-DISP-C 2026-12-07"}},
      :unit-sha256
-     "b9742396372e5632e1d0bd0cf27c607571fc8a6077e9289dceabdff0317e232a"}
+     "3d79b74ca22388bdfed6b69da956f3507b03f3fd2d8d2bd1e8496b35725020c6"}
     {:repo "mathlib4",
      :module "DarkTower.WarMachine.MachineTemperature",
      :declaration "selectionScore",
@@ -2979,7 +2979,7 @@
        "Two tactical targets at different focus relations: the declaration produces different C values; the live judge has no such menu.",
        :audit "C-DISP-C 2026-12-07"}},
      :unit-sha256
-     "4206465984c505bfd15f236e35b3a3516ae5a6e3c05644e63fc418921e498955"}
+     "0dfe3d4681e92fb7b62dece3aa793f71b47f201ae3f44741d80cfae1a4054e4b"}
     {:repo "mathlib4",
      :module "DarkTower.WarMachine.R15FocusDistance",
      :declaration "relationOfDistance",
@@ -3531,7 +3531,7 @@
        "Mission text containing two unequally weighted outcomes: Lean extracts/refuses unstated weighting; the live scorer never invokes this extractor.",
        :audit "C-DISP-C 2026-12-07"}},
      :unit-sha256
-     "756001911e742d61da7be35dd40a60f12ecb2a8149bb0cd230a8278ff81c784d"}
+     "4000f7d559fb470a4aacf749f18a3b834af281d6dd6eb810feb85d844588d1ea"}
     {:repo "mathlib4",
      :module "DarkTower.WarMachine.Proof2.TargetUniverse",
      :declaration "targetUniverse",
@@ -3771,7 +3771,7 @@
        "Removed/unreached path: the old `R20Step` outer-state transition, replaced operationally by phase records passed to `tripwire/observe!`.",
        :audit "C-DISP-C 2026-12-07"}},
      :unit-sha256
-     "018d0f0604a681f4eb784773bf1959cbd97e00078d351329a155b0afe6f0bf43"}
+     "a577166ebd121d830bde6f573c9107e668f3a2d9c4a994db1921990428e69021"}
     {:repo "mathlib4",
      :module "DarkTower.WarMachine.EngineeringTripwires",
      :declaration "evalT1",

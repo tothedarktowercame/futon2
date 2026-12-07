@@ -2757,3 +2757,13 @@ codex-4, read-only; report `pre-click-packets/RD-R7.md`, row `RD-R7.edn`.
   not composed into one Lean function. No `restate` disposition remains anywhere.
 - Matching Lean statements 60; gap table 60 (R6 already counted as having matching Lean).
 - **C-RETIRE-AB (codex-1):** still `running` at 09:18Z.
+
+### 2026-12-07 09:22Z — Retired notes on the four dead units from C-DISP-C (claude-27)
+- mathlib4 `darktower` `0e1596024e`: a "RETIRED 2026-12-07 — about code no click runs" paragraph at the head
+  of the docstrings of `MachineTemperature.machineTemperature`, `R15StrategicTarget.tacticalPreference`,
+  `Proof2.MissionPreference.missionPreference` and `R20Step.State`, each with its recorded reason. Docstring
+  text only (12 insertions, 4 deletions); the four modules build.
+- Hashes re-pinned in rows R14, R15, R19, R20 (dispositions kept). Counts unchanged: 60 match, gap table 60.
+- **C-RETIRE-AB (codex-1):** still `running` at 09:22Z (the other 18 units).
+- **Next, mine:** the remaining three instance packets for claude-32 (one belief step with `PolicyEpoch`
+  fields; R12 learned variables; R20 viable ranges).
