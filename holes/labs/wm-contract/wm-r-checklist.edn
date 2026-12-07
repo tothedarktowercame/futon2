@@ -1093,7 +1093,7 @@
      {:verdict :matches,
       :against "futon2.aif.cascade-coapply-g/compare-at-horizon",
       :note
-      "Read by claude-27 2026-12-07. Same refusals as scoreCascadeCoN' (missing interpretation, cyclic containment, zero chance), want term plus ambiguity summed over steps 1..H with the observation kernel read per step, minus totalNovelty (novelty subtracted at every step, as compare-at-horizon does). alignmentCandidate_score proves the value log(40/7) - 11/24 for the candidate wm_alignment_cascade_scoring.clj scores, and the click returns the same number. One candidate only. Not shown: that a step-indexed likelihood is an instance of the literature's fixed likelihood (clocked-state equivalence not proved; no passage has a step-indexed A)."},
+      "Read by claude-27 2026-12-07. Same refusals as scoreCascadeCoN' (missing interpretation, cyclic containment, zero chance), want term plus ambiguity summed over steps 1..H with the observation kernel read per step, minus totalNovelty (novelty subtracted at every step, as compare-at-horizon does). alignmentCandidate_score proves the value log(40/7) - 11/24 for the candidate wm_alignment_cascade_scoring.clj scores, and the click returns the same number. One candidate only. The G part equals the fixed-kernel totalG' with one likelihood on a clocked state (WantFreeEnergyClocked.totalG_clocked_eq_indexed, mathlib4 6d903ec3d9). Not proved: the same for the outer scorer with its refusals, because scoreWithKernel' requires a state of the form Finset V and the clocked state is a product."},
      :unit-sha256
      "fe57a67f5a9015f5bed34027dc07de076b9060484f8c16f84a253aa10e981513"}],
    :clojure
@@ -2084,7 +2084,7 @@
      {:verdict :matches,
       :against "futon2.aif.cascade-coapply-g/compare-at-horizon",
       :note
-      "Read by claude-27 2026-12-07. Sum over scored steps 1..H of the want term plus ambiguity, with the observation kernel read per step; with clickObservationFamily every step before the last is zero (clickObservationFamily_step_before_last), as class-predictive emits the waiting class until tau = horizon. alignment_last_stepG proves the last-step term log(40/7) for the state law the alignment script uses, supplied directly. Not shown: that law derived from coKernel; the scorer evaluated on a candidate; the equivalence with one fixed likelihood on a clocked state (no literature passage has a step-indexed A)."},
+      "Read by claude-27 2026-12-07. Sum over scored steps 1..H of the want term plus ambiguity, with the observation kernel read per step; with clickObservationFamily every step before the last is zero (clickObservationFamily_step_before_last), as class-predictive emits the waiting class until tau = horizon. alignment_last_stepG proves the last-step term log(40/7) for the state law the alignment script uses, supplied directly. alignmentCandidate_score later evaluated the scorer on a candidate with the law derived from coKernel (mathlib4 375a2da4d4). WantFreeEnergyClocked.totalG_clocked_eq_indexed (mathlib4 6d903ec3d9) proves this sum equals the existing fixed-kernel totalG' with one likelihood on the state extended by a step counter, for every nonempty horizon; that is the form the references give (one A)."},
      :unit-sha256
      "4446df6a754e80868095062d40bcd3910efa0931a2b25ed4bf87022bf20bbb88"}],
    :clojure
@@ -3315,7 +3315,7 @@
      {:verdict :matches,
       :against "futon2.aif.cascade-coapply-g/compare-at-horizon",
       :note
-      "Read by claude-27 2026-12-07. Same refusals as scoreCascadeCoN' (missing interpretation, cyclic containment, zero chance), want term plus ambiguity summed over steps 1..H with the observation kernel read per step, minus totalNovelty (novelty subtracted at every step, as compare-at-horizon does). alignmentCandidate_score proves the value log(40/7) - 11/24 for the candidate wm_alignment_cascade_scoring.clj scores, and the click returns the same number. One candidate only. Not shown: that a step-indexed likelihood is an instance of the literature's fixed likelihood (clocked-state equivalence not proved; no passage has a step-indexed A)."},
+      "Read by claude-27 2026-12-07. Same refusals as scoreCascadeCoN' (missing interpretation, cyclic containment, zero chance), want term plus ambiguity summed over steps 1..H with the observation kernel read per step, minus totalNovelty (novelty subtracted at every step, as compare-at-horizon does). alignmentCandidate_score proves the value log(40/7) - 11/24 for the candidate wm_alignment_cascade_scoring.clj scores, and the click returns the same number. One candidate only. The G part equals the fixed-kernel totalG' with one likelihood on a clocked state (WantFreeEnergyClocked.totalG_clocked_eq_indexed, mathlib4 6d903ec3d9). Not proved: the same for the outer scorer with its refusals, because scoreWithKernel' requires a state of the form Finset V and the clocked state is a product."},
      :unit-sha256
      "fe57a67f5a9015f5bed34027dc07de076b9060484f8c16f84a253aa10e981513"}],
    :clojure

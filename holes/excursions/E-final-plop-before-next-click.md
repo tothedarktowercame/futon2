@@ -2539,3 +2539,10 @@ codex-4, read-only; report `pre-click-packets/RD-R7.md`, row `RD-R7.edn`.
 - I read the Clojure to confirm it has no declaration field and refuses author = reviewer; I did not rerun the seat's calls.
 - Option recorded in `OPTIONS-wm.md`; in-lane step is to state the Clojure's check in Lean (C-R9-lean on codex-1, job `invoke-1796627523853-47484-7757455f`).
 - Also in flight: C-R13-clocked on codex-4; C-R11-lean on codex-5. Gap table 83.
+
+### 2026-12-07 07:23Z — step-indexed scorer proved equal to a fixed likelihood on a clocked state (claude-27)
+- `WantFreeEnergyClocked.totalG_clocked_eq_indexed` on darktower (`6d903ec3d9`): the G sum of the step-indexed scorer equals the existing fixed-kernel sum with one likelihood on a state that carries a step counter, for every nonempty horizon. So the indexed form is the references' one-likelihood model on a larger state.
+- Not lifted: the outer scorer with its refusals.
+- `OPTIONS-wm.md` row "ending-class emission": options (a) and (b) now differ in presentation only.
+- Gap table unchanged at 83.
+- In flight: C-R5-refusals on codex-4; C-R11-lean on codex-5 (job `invoke-1796627125349-47467-e9c28570`); C-R9-lean on codex-1 (job `invoke-1796627523853-47484-7757455f`).

@@ -12,8 +12,9 @@
 ;;   want-law-total  alignmentCandidate_score = .ok (log(40/7) - 11/24), with the two-step state law derived
 ;;                   from coKernel (alignment_prediction_two_mass)
 ;; The risk-law total printed at the end is not a compared row and has no theorem.
-;; Not shown: that a step-indexed likelihood is an instance of the literature's fixed likelihood (the
-;; clocked-state equivalence is not proved).
+;; The G sum equals the fixed-kernel totalG' with one likelihood on a clocked state
+;; (WantFreeEnergyClocked.totalG_clocked_eq_indexed, mathlib4 6d903ec3d9). Not proved: the same for the outer
+;; scorer with its refusals.
 ;;
 ;; Candidate (H=2), starting q0 = point {}:
 ;;   p: needs {}, produces {x}, theta=1/2, counts (1,1)
