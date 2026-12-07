@@ -10,44 +10,239 @@
    :lean
    [{:repo "mathlib4",
      :module "DarkTower.WarMachine.Proof2.TrajectoryAtCandidate",
+     :declaration "machineTrajectoryAtCandidate",
+     :read-against-click
+     {:verdict :no-counterpart,
+      :against "futon2.aif.cascade-coapply-g/compare-at-horizon",
+      :note
+      "Lean computes an observation-conditioned Except-valued trajectory from counted A, candidate-indexed B, world, realised observations and step-indexed policy inputs. The reached click scorer is prediction-only, starts every comparison at the empty token-state point mass, and constructs no realised-observation trajectory."},
      :unit-sha256
-     "4e46a34d94eac9d3a9acaf2749ea2a95c5aaf806c2336051c3f53d4660c20d81"}
+     "3faa1d3bdbe0ed4b972b73696ebdd9e6f9a068ef63d62d9fc84157d70b5bdf7b"}
     {:repo "mathlib4",
      :module "DarkTower.WarMachine.Proof2.TrajectoryFromHistory",
+     :declaration "machineTrajectoryAtCandidate_succ_fromHistory",
+     :read-against-click
+     {:verdict :no-counterpart,
+      :against "futon2.aif.cascade-coapply-g/compare-at-horizon",
+      :note
+      "Lean proves that a successful successor uses policy inputs certified from a step-indexed PolicyEpoch history and exactUpdate on the realised observation. The click's reached comparison does not construct those inputs, replay PolicyEpoch history, or condition its prediction on a realised observation."},
      :unit-sha256
-     "5fd8af8462f295216c3e8bb94125142dc9bd02c52a557ca9926fa95d01e68b7d"}
+     "7f87f3e8ffd5d546ced82aeabf92b18849f37508fd51580d91705ae1928ecd7a"}
     {:repo "mathlib4",
      :module "DarkTower.WarMachine.R1DeepTemporal",
+     :declaration "SlowBelief",
+     :read-against-click
+     {:verdict :no-counterpart,
+      :against "futon3c.cascade.live-r1/item-r1",
+      :note
+      "Lean carries a distribution over the five BenefitBelief.Rung values, multiplies it into a lane-state kernel, and updates it with one click's records. item-r1 instead reconstructs a separate 15-state availability/habit/reach belief for each benefit; no reached click function constructs SlowBelief, clickInitial, or a rung posterior."},
      :unit-sha256
-     "913a48a3bf631c9531d338bb6c60216f7ef53810401581194927fc8d3b11a395",
-     :named-by :pc-n2-classification}
+     "1b8648e7b59415741f7dae88f2af97c1b712b9291f722f2312d46de397fe4eb1"}
+    {:repo "mathlib4",
+     :module "DarkTower.WarMachine.R1DeepTemporal",
+     :declaration "clickInitial",
+     :read-against-click
+     {:verdict :no-counterpart,
+      :against "futon3c.cascade.live-r1/item-r1",
+      :note
+      "Lean carries a distribution over the five BenefitBelief.Rung values, multiplies it into a lane-state kernel, and updates it with one click's records. item-r1 instead reconstructs a separate 15-state availability/habit/reach belief for each benefit; no reached click function constructs SlowBelief, clickInitial, or a rung posterior."},
+     :unit-sha256
+     "3ec26962573eb224d19bc28b2f67d32ab6278f3604b2758139dc7534c07eb45e"}
+    {:repo "mathlib4",
+     :module "DarkTower.WarMachine.R1DeepTemporal",
+     :declaration "update",
+     :read-against-click
+     {:verdict :no-counterpart,
+      :against "futon3c.cascade.live-r1/item-r1",
+      :note
+      "Lean carries a distribution over the five BenefitBelief.Rung values, multiplies it into a lane-state kernel, and updates it with one click's records. item-r1 instead reconstructs a separate 15-state availability/habit/reach belief for each benefit; no reached click function constructs SlowBelief, clickInitial, or a rung posterior."},
+     :unit-sha256
+     "feb7462866a860dcaa3ddc14c9a13da860df1750dd8694b89c14e592c642eca4"}
     {:repo "mathlib4",
      :module "DarkTower.WarMachine.R1ThreeAxes",
+     :declaration "Belief",
+     :read-against-click
+     {:verdict :matches,
+      :against "futon3c.cascade.live-r1/item-r1",
+      :note
+      "item-r1 reaches futon2.aif.r1-three-axes through cached-answers and answer-for. It uses the same 15 valid BenefitState triples, uniform prior, Bayes update over explicit axis-reading likelihoods, and the same three marginals. The click reconstructs the posterior from all persistent live records rather than passing the previous posterior object, but R1ThreeAxes.update_cons proves the same final value when no record counts twice."},
      :unit-sha256
-     "5e8e50b00b81acd21c7d099fd095f9d4d751e1797a87dabbc68946a717f35b34",
-     :named-by :pc-n2-classification}],
+     "c07a2f3e55f52fd2eeb02cf892dbb5202e1e97409424f29e811a54e1ada436f2"}
+    {:repo "mathlib4",
+     :module "DarkTower.WarMachine.R1ThreeAxes",
+     :declaration "update",
+     :read-against-click
+     {:verdict :matches,
+      :against "futon3c.cascade.live-r1/item-r1",
+      :note
+      "item-r1 reaches futon2.aif.r1-three-axes through cached-answers and answer-for. It uses the same 15 valid BenefitState triples, uniform prior, Bayes update over explicit axis-reading likelihoods, and the same three marginals. The click reconstructs the posterior from all persistent live records rather than passing the previous posterior object, but R1ThreeAxes.update_cons proves the same final value when no record counts twice."},
+     :unit-sha256
+     "76dadc5c9a8e98f916336cbb6a704f5f1ccf1f262992576834da3554ecbdbc59"}
+    {:repo "mathlib4",
+     :module "DarkTower.WarMachine.R1ThreeAxes",
+     :declaration "availMarginal",
+     :read-against-click
+     {:verdict :matches,
+      :against "futon3c.cascade.live-r1/item-r1",
+      :note
+      "item-r1 reaches futon2.aif.r1-three-axes through cached-answers and answer-for. It uses the same 15 valid BenefitState triples, uniform prior, Bayes update over explicit axis-reading likelihoods, and the same three marginals. The click reconstructs the posterior from all persistent live records rather than passing the previous posterior object, but R1ThreeAxes.update_cons proves the same final value when no record counts twice."},
+     :unit-sha256
+     "786dd8baa6615b7fa82cc4d0be37e91ba4ddac8bfb34c7422ac3876a8c3376f9"}
+    {:repo "mathlib4",
+     :module "DarkTower.WarMachine.R1ThreeAxes",
+     :declaration "reachMarginal",
+     :read-against-click
+     {:verdict :matches,
+      :against "futon3c.cascade.live-r1/item-r1",
+      :note
+      "item-r1 reaches futon2.aif.r1-three-axes through cached-answers and answer-for. It uses the same 15 valid BenefitState triples, uniform prior, Bayes update over explicit axis-reading likelihoods, and the same three marginals. The click reconstructs the posterior from all persistent live records rather than passing the previous posterior object, but R1ThreeAxes.update_cons proves the same final value when no record counts twice."},
+     :unit-sha256
+     "2ed8f3d2420875cc92d8d1802853ee7683861633468b2d4a8fa4ae8f74744bf7"}
+    {:repo "mathlib4",
+     :module "DarkTower.WarMachine.R1ThreeAxes",
+     :declaration "habitMarginal",
+     :read-against-click
+     {:verdict :matches,
+      :against "futon3c.cascade.live-r1/item-r1",
+      :note
+      "item-r1 reaches futon2.aif.r1-three-axes through cached-answers and answer-for. It uses the same 15 valid BenefitState triples, uniform prior, Bayes update over explicit axis-reading likelihoods, and the same three marginals. The click reconstructs the posterior from all persistent live records rather than passing the previous posterior object, but R1ThreeAxes.update_cons proves the same final value when no record counts twice."},
+     :unit-sha256
+     "c2b61a04eb7c5f423f5cd69f309360912b87979ee5ea80501f8de4f34d686540"}],
    :clojure
    [{:repo "futon2",
      :ns "futon2.aif.belief",
      :var "initial-belief-state",
-     :unit-sha256
-     "31e45c3a8b106f20df03aa1a5146f461483d55947b2c0f941e8e9b5935022c4e",
      :reached-from-click
      {:verdict :not-reached,
       :root "futon2.aif.full-loop-runner/run-opportunity!",
-      :audit
-      "PC-N6, codex-1, 2026-12-05; recorded result, not computed",
+      :chain [],
       :replacement "futon3c.cascade.live-r1/item-r1",
-      :replacement-covers
-      "Reads a per-item R1 belief from Cascade Live for outer selection.",
       :replacement-does-not-cover
-      "The checklist pointer's initial operational-hypothesis distribution or the Proof2 trajectory construction."}}],
+      "initial-belief-state constructs per-entity status priors; item-r1 reconstructs per-benefit three-axis posteriors, and cascade scoring separately starts from an empty-token point mass."},
+     :unit-sha256
+     "31e45c3a8b106f20df03aa1a5146f461483d55947b2c0f941e8e9b5935022c4e"}
+    {:repo "futon3c",
+     :ns "futon3c.cascade.live-r1",
+     :var "item-r1",
+     :reached-from-click
+     {:verdict :conditional,
+      :root "futon2.aif.full-loop-runner/run-opportunity!",
+      :chain
+      ["futon2.aif.full-loop-runner/run-opportunity!"
+       "futon2.aif.outer-select/select"
+       "futon2.aif.outer-select/selection-r1-of"
+       "futon3c.cascade.live-r1/item-r1"],
+      :condition
+      "An ordinary click reaches outer selection with a nonempty candidate field; item-r1 is called for field admission, per-benefit scoring and the R1 receipt. Direct-task and initialization-failure paths do not."},
+     :unit-sha256
+     "ff1885d3fe5c258a54dfe38eb9bbd381639a1369f393b7ffeeeb7d8a9d592254"}
+    {:repo "futon2",
+     :ns "futon2.aif.r1-three-axes",
+     :var "update-belief",
+     :reached-from-click
+     {:verdict :conditional,
+      :root "futon2.aif.full-loop-runner/run-opportunity!",
+      :chain
+      ["futon2.aif.full-loop-runner/run-opportunity!"
+       "futon2.aif.outer-select/select"
+       "futon3c.cascade.live-r1/item-r1"
+       "futon3c.cascade.live-r1/cached-answers"
+       "futon3c.cascade.live-r1/answer-for"
+       "futon2.aif.r1-three-axes/update-belief"],
+      :condition
+      "Only when cached-answers recomputes after its file/store cache key changes; on a cache hit item-r1 consumes the already computed value."},
+     :unit-sha256
+     "6c2ea1d0e13d3c54b35a8811e01cea544472fd2bf9b7f7fe79424bd43389c210"}
+    {:repo "futon2",
+     :ns "futon2.aif.r1-three-axes",
+     :var "avail-marginal",
+     :reached-from-click
+     {:verdict :conditional,
+      :root "futon2.aif.full-loop-runner/run-opportunity!",
+      :chain
+      ["futon2.aif.full-loop-runner/run-opportunity!"
+       "futon2.aif.outer-select/select"
+       "futon3c.cascade.live-r1/item-r1"
+       "futon3c.cascade.live-r1/cached-answers"
+       "futon3c.cascade.live-r1/answer-for"
+       "futon3c.cascade.live-r1/marginals"],
+      :condition
+      "Computed when cached answers are rebuilt; every linked item-r1 result consumes the stored marginals."},
+     :unit-sha256
+     "7017016090b80fa30a4eb0cd0a4a5f5bfa384a6a687ac14be6531b3a1742d533"}
+    {:repo "futon2",
+     :ns "futon2.aif.r1-three-axes",
+     :var "reach-marginal",
+     :reached-from-click
+     {:verdict :conditional,
+      :root "futon2.aif.full-loop-runner/run-opportunity!",
+      :chain
+      ["futon2.aif.full-loop-runner/run-opportunity!"
+       "futon2.aif.outer-select/select"
+       "futon3c.cascade.live-r1/item-r1"
+       "futon3c.cascade.live-r1/cached-answers"
+       "futon3c.cascade.live-r1/answer-for"
+       "futon3c.cascade.live-r1/marginals"],
+      :condition
+      "Computed when cached answers are rebuilt; every linked item-r1 result consumes the stored marginals."},
+     :unit-sha256
+     "337701b6bc590074a58f3e98170b53dfd28b4dcd7f32c8fecca3618aeb6223e9"}
+    {:repo "futon2",
+     :ns "futon2.aif.r1-three-axes",
+     :var "habit-marginal",
+     :reached-from-click
+     {:verdict :conditional,
+      :root "futon2.aif.full-loop-runner/run-opportunity!",
+      :chain
+      ["futon2.aif.full-loop-runner/run-opportunity!"
+       "futon2.aif.outer-select/select"
+       "futon3c.cascade.live-r1/item-r1"
+       "futon3c.cascade.live-r1/cached-answers"
+       "futon3c.cascade.live-r1/answer-for"
+       "futon3c.cascade.live-r1/marginals"],
+      :condition
+      "Computed when cached answers are rebuilt; every linked item-r1 result consumes the stored marginals."},
+     :unit-sha256
+     "299827371491e1af7a496c0f9e85e576d753325edeafa513c2e01d2e1c109df8"}
+    {:repo "futon2",
+     :ns "futon2.aif.wm.family-canonical-g",
+     :var "rescore",
+     :reached-from-click
+     {:verdict :conditional,
+      :root "futon2.aif.full-loop-runner/run-opportunity!",
+      :chain
+      ["futon2.aif.full-loop-runner/run-opportunity!"
+       "futon2.aif.wm.cascade-decision/cascade-decision"
+       "futon2.aif.wm.family-selection/score-family-field"
+       "futon2.aif.wm.family-canonical-g/rescore"],
+      :condition
+      "Reached for the ordinary reading-policy family after successful constructions; it supplies {:cascade-belief {#{} 1}} for each family comparison."},
+     :unit-sha256
+     "289251d8dde1a7dfc64f7f04e0842ac563a172930e03b29b22cc1e2d0c136e56"}
+    {:repo "futon2",
+     :ns "futon2.aif.cascade-coapply-g",
+     :var "compare-at-horizon",
+     :reached-from-click
+     {:verdict :conditional,
+      :root "futon2.aif.full-loop-runner/run-opportunity!",
+      :chain
+      ["futon2.aif.full-loop-runner/run-opportunity!"
+       "futon2.aif.wm.cascade-decision/cascade-decision"
+       "futon2.aif.wm.family-selection/score-family-field"
+       "futon2.aif.wm.family-canonical-g/rescore"
+       "futon2.aif.cascade-coapply-g/compare-at-horizon"],
+      :condition
+      "Reached when at least one family candidate remains eligible; it consumes the fresh empty-token point mass and predicts across the comparison horizon."},
+     :unit-sha256
+     "197a009bbb2242de89cd774ccc263f70bb700a5730240caa435c2e7e5534ae45"}],
    :hazel [],
    :arxana [],
    :required [:catalogue :lean :clojure :hazel :arxana],
    :todo
-   ["add Hazel room; add Arxana edges keyed to this row"
-    "Lean end named from the PC-N2 reading of node-named modules (statement modules only), not from the equation registry, which has no row naming them"]}
+   ["RD-R1 (2026-12-07, codex-4): outer selection reads a per-benefit belief over 15 states (availability, habit, reach) rebuilt from persistent records by futon3c.cascade.live-r1/item-r1; R1ThreeAxes matches it (same states, uniform prior, Bayes update over reading likelihoods, same marginals). Cascade scoring separately starts from a point mass on the empty token state. The trajectory modules and R1DeepTemporal have no counterpart on a click."
+    "Requirement clauses: a distribution, met (conditionally: when outer selection runs); carried across steps, met by rebuilding from durable records, not by passing the posterior on; explicit mean, not met; explicit precision, not met. So R1 is not met as written."
+    "To make the row true: either the Lean and Clojure give the chosen belief an explicit mean and precision and the census names it, or the requirement sentence is narrowed to the categorical posterior and its marginals. Same-value check: scripts/wm_alignment_r1.clj (5 values agree; does not go through item-r1)."
+    "add Hazel room; add Arxana record"]}
   {:id :wm-r/R2,
    :catalogue
    [{:repo "p4ng",

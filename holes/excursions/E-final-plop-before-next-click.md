@@ -2091,3 +2091,13 @@ codex-5, read-only; report `pre-click-packets/RD-R3.md`, row `RD-R3.edn`.
 - Checked by me: `retain-token-outcome!` calls `attempt-learning/pattern-receipt` and `arranged->candidate` reads `ledger/pattern-theta` (grep); `categorical-filter-step` is called only inside `belief.clj`; the four Lean declarations exist by those names.
 - Applied with a new script `scripts/wm_apply_reading.clj` (reads a reading's EDN, computes each pointer's hash from the named unit, rewrites the checklist; a pointer that does not resolve stops it). I kept the row's Clojure end as it was and did not add the seat's two pattern-learning functions, which belong to R17. Row R3 now: five declaration pointers, verdicts recorded. Checker 22 rows, 0 done; gap table 162 (read-at-all 4 of 22).
 - RD-R6 to codex-5. RD-R7 packet prepared.
+
+### RD-R1 returned: the belief a click reads matches R1ThreeAxes; two clauses of R1 are not met (04:22Z 12-07)
+codex-4, read-only; report `pre-click-packets/RD-R1.md`, row `RD-R1.edn`.
+- What a click does: outer selection reads, per benefit, a posterior over 15 states (availability, habit, reach) rebuilt from persistent records through `live-r1/item-r1` → `cached-answers` → `answer-for` → `futon2.aif.r1-three-axes/update-belief` (recomputed when the cache key changes); cascade scoring separately starts from the point mass on the empty token state.
+- Lean: `R1ThreeAxes` (`Belief`, `update`, the three marginals) matches; `Proof2.TrajectoryAtCandidate`, `Proof2.TrajectoryFromHistory` and `R1DeepTemporal` have no counterpart on a click.
+- Requirement: distribution met (conditionally); carried across steps met by rebuilding from durable records; explicit mean not met; explicit precision not met.
+- Same-value check written and run by me: `scripts/wm_alignment_r1.clj`: evidence 7/20, pending marginal 3/7, three reach marginals 1/3, each equal to the value the named theorem of `R1ThreeAxesWitness` states. It calls the Clojure functions directly; it does not go through `item-r1` or a store, and it does not run Lean. An existing unit test already pinned 3/7 and 1/3.
+- Applied: the seat's semicolon lists split into one pointer each (10 Lean declarations, 8 Clojure vars). `futon3c` added to the checker's repository roots so `item-r1` resolves. Gap table 158: read-at-all 5, matches 3, Clojure reached 4, same-value 2.
+- My observation, recorded in the tracker: `R1ThreeAxes.update` is a Bayes update from readings with stated reliabilities, so it is the nearest thing the machine has to R3's belief update. RD-R3's "no belief update on a click" stands in the sense that the click does not condition on its own observation; the update runs when the records change.
+- RD-R7 to codex-4.

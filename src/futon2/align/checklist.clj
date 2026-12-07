@@ -14,6 +14,7 @@
 (def default-repo-roots
   ;; A moved checkout is repointed here; the ledger stays repository-relative.
   {"futon2" "/home/joe/code/futon2"
+   "futon3c" "/home/joe/code/futon3c"
    "mathlib4" "/home/joe/code/mathlib4"
    "p4ng" "/home/joe/code/p4ng"
    "hazel" "/home/joe/hazel/demo"})

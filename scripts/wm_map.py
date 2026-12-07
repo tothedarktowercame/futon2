@@ -28,7 +28,8 @@ ON_CLICK = {"R1", "R2", "R3", "R4", "R5", "R6", "R7", "R8", "R13", "R14", "R16",
 AROUND = {"R20"}
 GREY = {"R9", "R10", "R11", "R12", "R15"}
 # Same-value checks that exist (scripts/wm_alignment_*.clj).
-VALUE_CHECK = {"novelty": "8 inputs agree (wm_alignment_novelty.clj)"}
+VALUE_CHECK = {"novelty": "8 inputs agree (wm_alignment_novelty.clj)",
+               "R1": "5 values agree (wm_alignment_r1.clj; not through item-r1)"}
 
 
 def place(rid):
