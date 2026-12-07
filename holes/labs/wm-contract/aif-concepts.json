@@ -27,7 +27,13 @@
    "other-definitions": 1,
    "other-definitions-related": 0,
    "click": "no reading",
-   "other-definitions-note": "mathlib4 DarkTower.AIF.HolesModelRelations (darktower 301183d141). Holes.GenerativeModel is NOT the census ForwardModel: its observation and transition kernels correspond to A and B (a ForwardModel's kernels determine its A and B), but it has no initial-state prior q0, and it carries a policy prior and a vertex-indexed outcome family that the census model does not. Two forward models differing only in q0 give the same kernels."
+   "other-definitions-note": "mathlib4 DarkTower.AIF.HolesModelRelations (darktower 301183d141). Holes.GenerativeModel is NOT the census ForwardModel: its observation and transition kernels correspond to A and B (a ForwardModel's kernels determine its A and B), but it has no initial-state prior q0, and it carries a policy prior and a vertex-indexed outcome family that the census model does not. Two forward models differing only in q0 give the same kernels.",
+   "other-definitions-option": [
+    {
+     "definition": "Holes.GenerativeModel",
+     "option": "OPTIONS-wm.md row \"the Holes family of definitions (duplicates)\": the Gaussian-channel formalism and the differently indexed policy layer, recorded as a separate formalism; not chosen"
+    }
+   ]
   },
   {
    "n": 3,
@@ -54,12 +60,18 @@
    "other-definitions": 3,
    "other-definitions-related": 2,
    "click": "yes: starting belief is a point mass on the empty token state",
-   "other-definitions-note": "mathlib4 DarkTower.AIF.BeliefRelations (darktower 1b01543375). Count corrected from 2 to 3: the three named others are TokenState, SlowBelief and Holes.BeliefState. TokenState embeds as point-mass beliefs, injectively; a 1/2-1/2 mixture of two token sets is no token state's image. SlowBelief round-trips with the census belief both ways and its kernel has the census mass. The click's rollout initial state (a kernel from Unit to token sets) round-trips with the census belief and kernelForwardModel keeps it as the initial belief. Holes.BeliefState (mean and variance per channel) is NOT related: no categorical state space, no channel-to-state model, no discretisation rule."
+   "other-definitions-note": "mathlib4 DarkTower.AIF.BeliefRelations (darktower 1b01543375). Count corrected from 2 to 3: the three named others are TokenState, SlowBelief and Holes.BeliefState. TokenState embeds as point-mass beliefs, injectively; a 1/2-1/2 mixture of two token sets is no token state's image. SlowBelief round-trips with the census belief both ways and its kernel has the census mass. The click's rollout initial state (a kernel from Unit to token sets) round-trips with the census belief and kernelForwardModel keeps it as the initial belief. Holes.BeliefState (mean and variance per channel) is NOT related: no categorical state space, no channel-to-state model, no discretisation rule.",
+   "other-definitions-option": [
+    {
+     "definition": "Holes.BeliefState",
+     "option": "OPTIONS-wm.md row \"the Holes family of definitions (duplicates)\": the Gaussian-channel formalism and the differently indexed policy layer, recorded as a separate formalism; not chosen"
+    }
+   ]
   },
   {
    "n": 5,
    "concept": "Belief mean μ (channel grain)",
-   "census": "none; the channel record Holes.BeliefState is another grain, not related to AIF.Belief",
+   "census": "by decision: Holes.BeliefState (mean and variance per channel), the Gaussian-channel formalism kept apart from AIF.Belief; recorded as an option, see OPTIONS-wm.md \"the Holes family of definitions (duplicates)\", alternative (d)",
    "file": "—",
    "r": [
     "R1",
@@ -224,7 +236,13 @@
    "other-definitions": 2,
    "other-definitions-related": 1,
    "click": "yes",
-   "other-definitions-note": "mathlib4 DarkTower.AIF.PredictedOutcomeRelations. PolicyExpectedFreeEnergy.predictedOutcome equals the census entry with the likelihood's arguments transposed. The click scorer's form, push (prediction initial transition n) observation, equals the census entry on kernelForwardModel (the three kernels packaged as a ForwardModel with one action), proved by induction on depth (rolloutState_kernelForwardModel, push_prediction_eq_predictedOutcome); exact instance 3/4 on a two-state model. PredictiveOutcomeKernel is not related: it has no shared initial state, transition, likelihood, action type or policy-to-action-sequence map; only row normalisation is proved."
+   "other-definitions-note": "mathlib4 DarkTower.AIF.PredictedOutcomeRelations. PolicyExpectedFreeEnergy.predictedOutcome equals the census entry with the likelihood's arguments transposed. The click scorer's form, push (prediction initial transition n) observation, equals the census entry on kernelForwardModel (the three kernels packaged as a ForwardModel with one action), proved by induction on depth (rolloutState_kernelForwardModel, push_prediction_eq_predictedOutcome); exact instance 3/4 on a two-state model. PredictiveOutcomeKernel is not related: it has no shared initial state, transition, likelihood, action type or policy-to-action-sequence map; only row normalisation is proved.",
+   "other-definitions-option": [
+    {
+     "definition": "PredictiveOutcomeKernel",
+     "option": "OPTIONS-wm.md row \"the Holes family of definitions (duplicates)\": the Gaussian-channel formalism and the differently indexed policy layer, recorded as a separate formalism; not chosen"
+    }
+   ]
   },
   {
    "n": 16,
@@ -265,7 +283,13 @@
    "other-definitions": 2,
    "other-definitions-related": 1,
    "click": "no",
-   "other-definitions-note": "mathlib4 DarkTower.AIF.BeliefUpdateRelations (darktower 76f810bb1e). BeliefTrajectory.beliefUpdate is a DIFFERENT rule on the same argument types: likelihood times a geometric product of transition entries (the form of Parr 2022 eq. 4.13, a softmax of summed logs), where the census exact update uses the arithmetic predictive mixture. Witness: two states, identity transition, prior (1/2,1/2): BeliefTrajectory refuses, the census returns (1/2,1/2). LaplaceBeliefUpdate.beliefUpdate (real mean per channel) is NOT related: no encoding from a categorical distribution to channel means and no convergence theorem; only a zero-error fixed point on each side is proved."
+   "other-definitions-note": "mathlib4 DarkTower.AIF.BeliefUpdateRelations (darktower 76f810bb1e). BeliefTrajectory.beliefUpdate is a DIFFERENT rule on the same argument types: likelihood times a geometric product of transition entries (the form of Parr 2022 eq. 4.13, a softmax of summed logs), where the census exact update uses the arithmetic predictive mixture. Witness: two states, identity transition, prior (1/2,1/2): BeliefTrajectory refuses, the census returns (1/2,1/2). LaplaceBeliefUpdate.beliefUpdate (real mean per channel) is NOT related: no encoding from a categorical distribution to channel means and no convergence theorem; only a zero-error fixed point on each side is proved.",
+   "other-definitions-option": [
+    {
+     "definition": "LaplaceBeliefUpdate.beliefUpdate",
+     "option": "OPTIONS-wm.md rows \"belief update: two rules\" and \"the Holes family of definitions (duplicates)\""
+    }
+   ]
   },
   {
    "n": 19,
@@ -321,7 +345,13 @@
    "other-definitions": 1,
    "other-definitions-related": 0,
    "click": "no",
-   "other-definitions-note": "mathlib4 DarkTower.AIF.HolesModelRelations (darktower 301183d141). Holes.variationalFreeEnergy is a different quantity: one half of the mean over channels of precision times squared error (Gaussian form, Buckley 2017), proved as a formula. The census F is the discrete log functional (Parr 2022 B.2). They agree only in the zero case shown; no discrete model is given that makes them equal."
+   "other-definitions-note": "mathlib4 DarkTower.AIF.HolesModelRelations (darktower 301183d141). Holes.variationalFreeEnergy is a different quantity: one half of the mean over channels of precision times squared error (Gaussian form, Buckley 2017), proved as a formula. The census F is the discrete log functional (Parr 2022 B.2). They agree only in the zero case shown; no discrete model is given that makes them equal.",
+   "other-definitions-option": [
+    {
+     "definition": "Holes.variationalFreeEnergy",
+     "option": "OPTIONS-wm.md row \"the Holes family of definitions (duplicates)\": the Gaussian-channel formalism and the differently indexed policy layer, recorded as a separate formalism; not chosen"
+    }
+   ]
   },
   {
    "n": 23,
@@ -350,7 +380,17 @@
    "other-definitions": 3,
    "other-definitions-related": 1,
    "click": "no: the click ranks G′",
-   "other-definitions-note": "mathlib4 DarkTower.AIF.ExpectedFreeEnergyRelations (d0e1b60faf, d964970cac). WantFreeEnergy stepG'/totalG' is related and different: equal on point predictions, and want_and_risk_concrete_difference gives risk 0 against want term -log(41/50). Holes.expectedFreeEnergy is not related to the census entry: no flattening of the vertex-indexed observation family, no ForwardModel, no policy-to-action-sequence map, no horizon. MachineQ.machineExpectedFreeEnergy is definitionally Holes.expectedFreeEnergy on constructed inputs, so it is not related to the census entry either. 2026-12-07: the census entry itself was corrected (69b46f8558): it had passed log values to PolicyHorizon.stepRisk, which reads masses; a canonical preference with log 0 gave G = top. It now passes masses."
+   "other-definitions-note": "mathlib4 DarkTower.AIF.ExpectedFreeEnergyRelations (d0e1b60faf, d964970cac). WantFreeEnergy stepG'/totalG' is related and different: equal on point predictions, and want_and_risk_concrete_difference gives risk 0 against want term -log(41/50). Holes.expectedFreeEnergy is not related to the census entry: no flattening of the vertex-indexed observation family, no ForwardModel, no policy-to-action-sequence map, no horizon. MachineQ.machineExpectedFreeEnergy is definitionally Holes.expectedFreeEnergy on constructed inputs, so it is not related to the census entry either. 2026-12-07: the census entry itself was corrected (69b46f8558): it had passed log values to PolicyHorizon.stepRisk, which reads masses; a canonical preference with log 0 gave G = top. It now passes masses.",
+   "other-definitions-option": [
+    {
+     "definition": "Holes.expectedFreeEnergy",
+     "option": "OPTIONS-wm.md row \"the Holes family of definitions (duplicates)\": the Gaussian-channel formalism and the differently indexed policy layer, recorded as a separate formalism; not chosen"
+    },
+    {
+     "definition": "MachineQ.machineExpectedFreeEnergy",
+     "option": "OPTIONS-wm.md row \"the Holes family of definitions (duplicates)\": the Gaussian-channel formalism and the differently indexed policy layer, recorded as a separate formalism; not chosen; equal to Holes.expectedFreeEnergy on constructed inputs (machineQ_expectedFreeEnergy_eq_holes)"
+    }
+   ]
   },
   {
    "n": 25,
@@ -472,7 +512,13 @@
    "other-definitions": 2,
    "other-definitions-related": 0,
    "click": "no",
-   "other-definitions-note": "mathlib4 DarkTower.AIF.HierarchyRelations (darktower 82d47a4451). Neither other definition is a two-level model. R1DeepTemporal.SlowBelief maps without loss to one component only (the upper model's initial belief); it has no upper A or B, no lower model, no link, no trial length. R15TemporalHierarchy.SlowState is a list of policy and Beta-count pairs with a count update (fresh (1,1) to (2,1) on a success), not a model at either level. Also read: R15StrategicTarget.tacticalPreference (a preference link; the census lower model carries no preference), R20Run.AffectiveLevel (a slow transition with no stochasticity proof, no likelihood, no initial belief). AIF.TwoLevelModel is referenced by no file outside the census and this relations file: nothing in the machine's Lean constructs one."
+   "other-definitions-note": "mathlib4 DarkTower.AIF.HierarchyRelations (darktower 82d47a4451). Neither other definition is a two-level model. R1DeepTemporal.SlowBelief maps without loss to one component only (the upper model's initial belief); it has no upper A or B, no lower model, no link, no trial length. R15TemporalHierarchy.SlowState is a list of policy and Beta-count pairs with a count update (fresh (1,1) to (2,1) on a success), not a model at either level. Also read: R15StrategicTarget.tacticalPreference (a preference link; the census lower model carries no preference), R20Run.AffectiveLevel (a slow transition with no stochasticity proof, no likelihood, no initial belief). AIF.TwoLevelModel is referenced by no file outside the census and this relations file: nothing in the machine's Lean constructs one.",
+   "other-definitions-option": [
+    {
+     "definition": "R15TemporalHierarchy.SlowState",
+     "option": "OPTIONS-wm.md row R15, alternative (b): a slow state with a next-click consumer"
+    }
+   ]
   },
   {
    "n": 34,

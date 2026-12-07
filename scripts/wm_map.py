@@ -148,7 +148,9 @@ def main():
     ax = sum(1 for r in rows if any(p["status"] == "ok" for p in r["ends"]["arxana"]["pointers"]))
     done = sum(1 for r in rows if r["done"])
     dup = [c for c in con if c["other-definitions"] > 0]
-    dupdone = [c for c in dup if c["other-definitions-related"] >= c["other-definitions"]]
+    nopt = lambda c: len(c.get("other-definitions-option", []))
+    dupdone = [c for c in dup if c["other-definitions-related"] + nopt(c) >= c["other-definitions"]]
+    dupproved = [c for c in dup if c["other-definitions-related"] >= c["other-definitions"]]
     settled = [c for c in con if not c["census"].startswith("none")]
     gaps = [
         ("Rows with a current requirement paragraph", req, 20),
@@ -160,7 +162,7 @@ def main():
         ("Rows with a Hazel room", hz, len(rows)),
         ("Rows with a valid Arxana record", ax, len(rows)),
         ("Concepts with one census entry or a stated decision", len(settled), len(con)),
-        ("Concepts with duplicates, all reconciled", len(dupdone), len(dup)),
+        ("Concepts with duplicates, each other definition proved related or recorded as an option", len(dupdone), len(dup)),
     ]
     total = sum(of - d for _, d, of in gaps)
     w("## Summary: the gap table")
@@ -213,6 +215,11 @@ def main():
     w("")
     w(f"{len(con) - len(dup)} of the {len(con)} concepts have only one definition in the Lean and need no reconciling.")
     w("")
+    nopts = sum(len(c.get("other-definitions-option", [])) for c in con)
+    w(f"Of the {len(dup)} concepts with more than one definition, {len(dupproved)} have every other definition related to the census entry by a theorem. "
+      f"{len(dupdone) - len(dupproved)} more are counted as settled because their remaining {nopts - sum(len(c.get('other-definitions-option', [])) for c in dup if c not in dupdone)} definitions are recorded as options in OPTIONS-wm.md; no theorem relates those. "
+      f"{len(dup) - len(dupdone)} still have a definition with neither.")
+    w("")
     org = ["|  | done | of | left |", "|---+---+---+---|"]
     org += [f"| {n} | {d} | {of} | {of - d} |" for n, d, of in gaps]
     org += ["|---+---+---+---|", f"| Gaps left | | | {total} |",
@@ -242,7 +249,7 @@ def main():
     for rid in [f"R{i}" for i in range(1, 21)]:
         cs = byr.get(rid, [])
         w(f"**{rid} {TITLE[rid]}** ({place(rid)}): " + ("; ".join(
-            f"{c['concept']} → `{c['census']}`" + (f" [{c['other-definitions-related']}/{c['other-definitions']} other definitions reconciled]" if c["other-definitions"] else "")
+            f"{c['concept']} → `{c['census']}`" + (f" [{c['other-definitions-related']}/{c['other-definitions']} other definitions reconciled" + (f", {len(c.get('other-definitions-option', []))} recorded as an option" if c.get('other-definitions-option') else "") + "]" if c["other-definitions"] else "")
             for c in cs) if cs else "no concept of the inventory is assigned here."))
         w("")
     # --- concept table
@@ -253,7 +260,7 @@ def main():
     for c in con:
         od = c["other-definitions"]
         w(f"| {c['n']} | {c['concept']} | `{c['census']}` | {c['file']} | {' '.join(c['r'])} | {c['glossary']} | "
-          f"{'—' if not od else str(c['other-definitions-related']) + ' of ' + str(od)} | {c['click']} |")
+          f"{'—' if not od else str(c['other-definitions-related']) + ' of ' + str(od) + (('; ' + str(len(c.get('other-definitions-option', []))) + ' recorded as an option') if c.get('other-definitions-option') else '')} | {c['click']} |")
     w("")
     # --- what the click ranks
     w("## What a click's ranking uses today")
