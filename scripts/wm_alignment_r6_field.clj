@@ -46,6 +46,72 @@
     #(loaded [{:target-id "t" :source-kind :head :source-absent :target-source-path-absent}
               {:target-id "t" :source-kind :unsupported :source-path "/unused"}])]])
 
+;; ---- Part b: `computeFamily`, the reads before `policy-family` ----
+;; The Lean takes each read's RESULT as an input, so these cases replace the
+;; graph loader, the digest, the current reading, the squares lookup, the
+;; source contract and `policy-family` with fixed results and exercise only
+;; the order in which `families-for-field` composes them. They do NOT test
+;; the registries, and no case builds a real family.
+(require '[futon2.aif.target-reading-registry :as rr]
+         '[futon2.aif.occurrence-square-registry :as sr]
+         '[futon2.aif.target-policy-family :as tf]
+         '[futon2.aif.selected-mission-contract :as mc])
+
+(def src "/tmp/c27/r6b/source.md")
+(def squares-consulted (atom 0))
+(defn- composed
+  [{:keys [digest reading squares require? throw-in-family? source-path] :or {source-path src}}]
+  (reset! squares-consulted 0)
+  (with-redefs [graph-pin/load-pinned (fn [_] {:status :loaded :pin {:sha256 "fixture"} :graph {}})
+                rr/excerpt-digest (fn [_] digest)
+                rr/current-reading (fn [_ _ _] reading)
+                sr/current (fn [& _] (swap! squares-consulted inc) squares)
+                sr/library-resolver (fn [& _] nil)
+                sr/default-library-root (fn [] "/fixture")
+                mc/source-contract (fn [& _] {:contract :fixture})
+                tf/policy-family (fn [{:keys [occurrence-squares]}]
+                                   (when throw-in-family? (throw (ex-info "boom" {})))
+                                   {:status :computed :target-id "t" :policies [{:p 1}]
+                                    :failures [] :saw-squares occurrence-squares})]
+    (let [f (first (:families (fs/families-for-field
+                               {:graph-path "/fixture" :require-occurrence-squares? require?
+                                :target-sources [{:target-id "t" :source-kind :head :source-path source-path}]})))]
+      [(:status f) (mapv :kind (:failures f))
+       (mapv #(select-keys % [:excerpt-digest :analysis-digest]) (:failures f))
+       (mapv :mission-want-contract (:policies f)) (:saw-squares f) @squares-consulted])))
+
+(def present {:status :current :target-id "t" :excerpt-digest "e11" :analysis-digest "a22"})
+(def absent-reading {:status :absent :kind :no-current-target-reading :target-id "t"})
+(def no-squares {:status :absent :kind :occurrence-squares-not-authored})
+(def some-squares {:status :current :entries {:x 1}})
+(def template {:status :absent :kind :target-head-template-only :source-path src})
+
+(def cases-b
+  [["digest_failure_instance / digest_precedes_squares_instance"
+    [:failed [:target-head-template-only] [{}] [] nil 0]
+    #(composed {:digest template :reading present :squares no-squares :require? true})]
+   ["source_unreadable_instance (exception inside policy-family)"
+    [:failed [:target-source-unreadable] [{}] [] nil 1]
+    #(composed {:digest "d" :reading present :squares some-squares :require? false :throw-in-family? true})]
+   ["source unreadable (source file missing at slurp)"
+    [:failed [:target-source-unreadable] [{}] [] nil 1]
+    #(composed {:digest "d" :reading present :squares some-squares :require? false
+                :source-path "/tmp/c27/r6b/no-such-file.md"})]
+   ["required_squares_absent_instance (reason plus the two digests)"
+    [:failed [:occurrence-squares-not-authored] [{:excerpt-digest "e11" :analysis-digest "a22"}] [] nil 1]
+    #(composed {:digest "d" :reading present :squares no-squares :require? true})]
+   ["successful_family_instance (contract attached)"
+    [:computed [] [] [{:contract :fixture}] some-squares 1]
+    #(composed {:digest "d" :reading present :squares some-squares :require? true})]
+   ["absent_reading_skips_squares_instance (empty squares passed)"
+    [:computed [] [] [{:contract :fixture}] {:entries {}} 0]
+    #(composed {:digest "d" :reading absent-reading :squares no-squares :require? true})]
+   ["optional_squares_absent_instance (absent record passed on)"
+    [:computed [] [] [{:contract :fixture}] no-squares 1]
+    #(composed {:digest "d" :reading present :squares no-squares :require? false})]])
+
+(def cases (into cases cases-b))
+
 (let [results (mapv (fn [[n expected f]] (let [got (f)] [n expected got (= expected got)])) cases)]
   (doseq [[n e g ok] results] (println (if ok "agree " "DIFFER") n "| lean" e "| clojure" g))
   (println (count (filter last results)) "of" (count results) "agree")

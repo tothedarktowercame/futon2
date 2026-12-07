@@ -1548,7 +1548,17 @@
       :note
       "Read by claude-27 2026-12-07 against family_selection.clj: the top-level cond only, in the same order (graph not loaded; :source-absent present; source kind outside nil/head/item-section; item-section without a positive item line; otherwise computed). One row per declaration, in order, duplicates kept; no whole-field refusal. wm_alignment_r6_field.clj: nine cases agree, including two order cases, item line 0, and two rows for one target. mathlib4 darktower 7130a1ae14, instances added by me c39557b7cb. Limits: the computed branch (digest, current reading, occurrence squares, source contract, policy-family) is an input function in the Lean and is not stated; the graph load result is an input, and seven of the nine cases replace the graph loader with a fixed loaded result, so they test the cond and not the loader; no case entering the computed branch was run (needs files on disk); coverage counts, the source pin digest, deduplication inside a family and the projection to cascadePolicySet are not stated (packets b and c). Engineering checks: friston2017.txt 221-231 gives only a finite set of policies."},
      :unit-sha256
-     "8e434afbb33263bf77340c4708effce0b64ae09ce2b69e654f3b93023335cbe4"}],
+     "8d09647f36d751679db2085eb821740df8fa68a450b43ed5c32e14f6b4515e5f"}
+    {:repo "mathlib4",
+     :module "DarkTower.WarMachine.Proof2.CascadePolicySet",
+     :declaration "computeFamily",
+     :read-against-click
+     {:verdict :matches,
+      :against "futon2.aif.wm.family-selection/families-for-field",
+      :note
+      "Read by claude-27 2026-12-07 against the :else branch of families-for-field: a caught exception gives target-source-unreadable; a map-valued digest fails the row; an absent reading goes to policy-family with empty squares and the squares are not looked up; with a present reading, absent squares fail the row only when squares are required (reason plus the reading's two digests), otherwise the squares record is passed on; the source contract is attached to each policy. wm_alignment_r6_field.clj part b: seven cases agree, including that the squares lookup is called 0 times for a template-only digest and for an absent reading. mathlib4 darktower 12bf73238c, note by me ea83bfc7c2. Limits: every read (graph, digest, current reading, squares, source contract) and policy-family itself is an input to the Lean, and the seven cases replace all of them with fixed results, so they test the order of composition and not the registries; no real family was built. The Lean re-targets a computed row to the declaration's target id (withTarget); the Clojure does not, it takes the id from the reading, so the Lean assumes the reading carries the declaration's target id. Stale and no-current readings are not failures here; they are passed to policy-family (packet c). Invalid square registry records are passed on, not failed. Engineering checks, no literature source."},
+     :unit-sha256
+     "571093d82579376b35fe0cd5d3a06152b5a21bbbb72ec79b5352554e7399152e"}],
    :clojure
    [{:repo "futon2",
      :ns "futon2.aif.action-proposer",

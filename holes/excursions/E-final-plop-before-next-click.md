@@ -2674,3 +2674,18 @@ codex-4, read-only; report `pre-click-packets/RD-R7.md`, row `RD-R7.edn`.
   Matching Lean statements 56; gap table 60.
 - **Dispatched:** C-R6b-family-failures (codex-4), job `invoke-1796633313460-47610-36c5114f`, park
   `park-e25e815c-a5fa-418c-ac5e-9b708a0ad002`. C-RETIRE-AB (codex-1) still running at 08:48Z.
+
+### 2026-12-07 08:56Z — R6 part b merged: reads before the family is built (claude-27)
+- **Merged:** `computeFamily` in `Proof2/CascadePolicySet.lean`, mathlib4 `darktower` `12bf73238c` (from seat
+  commit `dc68ebab80`). Three failures at this level (template-only digest, required squares absent, caught
+  exception); stale and no-current readings are not failures here, they go on to `policy-family`. The seat
+  changed part a's `compute` to return a row (it could not fail before); part a's theorems still build.
+- **Review finding, fixed by me (`ea83bfc7c2`):** the Lean re-targets a computed row to the declaration's target
+  id (`withTarget`). The Clojure does not: `policy-family` takes the id from the reading. I added a docstring
+  saying this is an assumption about the reading, and recorded it as a limit on the pointer.
+- **Values:** `scripts/wm_alignment_r6_field.clj` part b, 7 cases agree (16 of 16 in the file), including that
+  the squares lookup is called 0 times for a template-only digest and for an absent reading. Every read and
+  `policy-family` are replaced by fixed results: the cases test the order of composition, not the registries.
+- **Checklist:** R6 + `computeFamily` (:matches with those limits). Matching Lean statements 57; gap table 60.
+- **Dispatched:** C-R6c-policy-family (codex-4), job `invoke-1796633762494-47613-2e081faa`, park
+  `park-96f78016-f006-4d32-b4c6-b129a23e46d0`. C-RETIRE-AB (codex-1) still running at 08:56Z, no report file.
