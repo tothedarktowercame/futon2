@@ -2295,10 +2295,22 @@ codex-4, read-only; report `pre-click-packets/RD-R7.md`, row `RD-R7.edn`.
 - Added `horizonEFEAtTokenSchedule_eq_expectedFreeEnergy` to `PreferenceRelations.lean` myself (mathlib4 `d08812a023`): the token-schedule evaluator is the census G at the census preference adapted from the same schedule. It holds by unfolding, because both sides call `horizonEFE` on the same masses now that the census carrier stores masses. Built in the primary.
 - C_τ is 3 of 3. Duplicates 5 of 24; gap table 97.
 
-### Observation model A and transition model B reconciled (05:38Z 12-07)
+### Observation model A and transition model B reconciled (05:37Z 12-07)
 
 - Correction: the previous entry's heading and tracker line said 05:38Z; the clock read 05:36Z. Both now say 05:36Z.
 - G5b-AB returned from codex-4 (`f7199c50dd` on `c27/relations-ab`). Read the file. A kernel and a census model field are the same data (a non-negative mass function with rows summing to 1), so the relations are round-trips that are the identity on masses, in both directions, for A and for B. `rfl` is the right proof here: no information is added or dropped by either packaging.
 - The click's `coKernel` is the census transition of the packaged model, and Proof2's `machineCoApplyKernel` is the same mass function as `coKernel`. Exact value 16/25 on the existing two-token fixture, through the census name.
 - `Revision3Rates.likelihood` equals the census likelihood on its `.ok` branch. Limit: no instance shows that branch reached.
 - Cherry-picked to `darktower` as `6402de0516` with click `running?` false; built in the primary. Duplicates 7 of 24; gap table 95.
+
+### Policy, pattern and cascade: read, not reconciled (05:43Z 12-07)
+
+- Correction: the A and B entry above and its tracker line said 05:38Z; the clock read 05:37Z. Both now say 05:37Z.
+- G5b-policy returned from codex-4 (`f561f017b8` on `c27/relations-policy`). Read the report and the theorem list; the three quoted passages are at the cited lines. Cherry-picked to `darktower` as `11a7630f24` with click `running?` false; built in the primary.
+- `CascadeEFE.Policy`, `GOverCascades.CascadePolicy`, `Holes.Pattern` and `CascadeSpec.Cascade` are the census entries themselves (the census abbreviates them), so there is nothing to relate.
+- `Holes.Cascade` is lossy: the map from the census cascade keeps nodes and precedence, drops overlap and rank; two different census cascades with the same image are exhibited.
+- `PeripheralCascadePolicies.Cascade` is not related (no library, no citation provenance, no overlap).
+- `CascadeCoApplyG.Candidate`, which is what a click scores, is not related to the census cascade: no stable pattern ids, no library or occurrence records, no overlap, no rank. `candidate_patterns_determine_containment` is a congruence and is not counted.
+- The census has two policy entries, a sequence of T actions (the literature's) and the cascade-grain one, and nothing maps one to the other.
+- The packet asked for a list-versus-set statement with an example; none of the structures is a list, so there is none.
+- Counts: Policy 2 of 3, pattern and cascade 0 of 2. Duplicates stay 7 of 24; gap table stays 95. Options recorded in `OPTIONS-wm.md`.

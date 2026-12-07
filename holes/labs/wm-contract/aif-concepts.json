@@ -177,8 +177,9 @@
    ],
    "glossary": "Policy π",
    "other-definitions": 3,
-   "other-definitions-related": 0,
-   "click": "yes, at cascade grain"
+   "other-definitions-related": 2,
+   "click": "yes, at cascade grain",
+   "other-definitions-note": "mathlib4 DarkTower.AIF.PolicyRelations (darktower cherry-pick of f561f017b8). CascadeEFE.Policy and GOverCascades.CascadePolicy are the census CascadePolicy by definition (the census entry is an abbreviation of the first; the second abbreviates it too). CascadeCoApplyG.Candidate, which is what a click scores, is NOT related: it has no stable pattern ids, no library or occurrence records, no overlap and no rank. Separately: the census has two policy entries, Policy (a sequence of T actions, Da Costa 2020 Table 2, Friston 2017) and CascadePolicy, and nothing maps a cascade to a sequence of actions."
   },
   {
    "n": 13,
@@ -580,7 +581,8 @@
    "glossary": "Pattern language / cascade",
    "other-definitions": 2,
    "other-definitions-related": 0,
-   "click": "yes"
+   "click": "yes",
+   "other-definitions-note": "mathlib4 DarkTower.AIF.PolicyRelations. Holes.Pattern and CascadeSpec.Cascade are the census carriers themselves. Holes.Cascade is LOSSY: cascadeToHoles keeps nodes and precedence and drops overlap and rank (cascadeToHoles_rank_collision: two different census cascades, same image). PeripheralCascadePolicies.Cascade is NOT related: no library, no citation provenance, no census overlap; its projection to Holes.Cascade drops support (peripheralToHoles_support_collision)."
   },
   {
    "n": 43,
