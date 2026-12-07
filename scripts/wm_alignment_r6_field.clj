@@ -234,6 +234,37 @@
 
 (def cases (into cases cases-c2))
 
+;; ---- Part c3: `policyFamily_whole_row_instance` ----
+;; One row through the real `policy-family`: a reported duplicate, a retained
+;; twin, one retraction-only policy and one void citation. Same substitutions
+;; as part c2, plus one void occurrence.
+(defn- whole-row []
+  (with-redefs-fn
+    {#'futon2.aif.target-policy-family/reading-policies (fn [& _] [(pol 1) (assoc (pol 1) :second true)])
+     #'futon2.aif.target-policy-family/retained-revision-policies (fn [& _] [(ret 1)])
+     #'futon2.aif.target-policy-family/reading-patterns (fn [_] ["ok"])
+     #'futon2.aif.target-policy-family/without-void-citations (fn [a _] a)
+     #'futon2.aif.target-policy-family/retraction-policies (fn [& _] [(retr 2)])
+     #'futon2.aif.target-policy-family/reading-slice (fn [_] nil)
+     #'sr/void-occurrences (fn [_] #{["P" 0]})
+     #'sr/squares (fn [_] nil)
+     #'shape-g/structural-identity (fn [p] (:id p))
+     #'authoring/for-policy (fn [_] nil)
+     #'retraction/retractions (fn [& _] {:retractions [] :failures []})}
+    #(let [f (tf/policy-family {:reading {:status :current :target-id "t" :analysis {}}
+                                :graph {:pattern-ids ["ok"] :edges [{:a "ok" :b "ok2"}]}
+                                :occurrence-squares {:entries {}}})]
+       [(:status f) (:target-id f)
+        (mapv (juxt :id (comp some? :retained-revision)) (:policies f))
+        (mapv :kind (:failures f))
+        (get-in f [:provenance :retraction :excluded-policy-ids])
+        (:distinct-count f) (:failure-count f)])))
+
+(def cases (conj cases
+                 ["policyFamily_whole_row_instance"
+                  [:computed "t" [[1 true]] [:void-pattern-citation] [(stable-id "t" 2)] 1 1]
+                  whole-row]))
+
 (let [results (mapv (fn [[n expected f]] (let [got (f)] [n expected got (= expected got)])) cases)]
   (doseq [[n e g ok] results] (println (if ok "agree " "DIFFER") n "| lean" e "| clojure" g))
   (println (count (filter last results)) "of" (count results) "agree")

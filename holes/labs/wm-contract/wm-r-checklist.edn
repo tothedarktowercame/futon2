@@ -1472,12 +1472,15 @@
       :note
       "Both expose a finite cascade menu, but Lean receives an already built list of PolicyKey values; the click constructs occurrence-grain policies and separately records bounds, provenance, inclusion and exclusion reasons.",
       :disposition
-      {:kind :restate,
+      {:kind :superseded-by,
        :reason
-       "The finite-menu carrier is the right boundary, but receiving only `[PolicyKey]` drops occurrence bounds, provenance, inclusion and exclusion that `full-eligible-target-field` constructs.",
+       "The set of keys only. The click's field is now stated by familiesForField (one row per declaration, four outer checks), computeFamily (reads before the family is built) and policyFamily (kept policies, ordered failures, excluded retraction ids). This set is the projection of that field (cascadePolicySet_fieldKeys); it forgets rows, order, duplicates across rows and failures (duplicate_rows_projection_loss_instance). Docstring says so. Correction to the C-DISP-B reading: the field has no whole-field refusal and keeps a duplicate target as two rows.",
        :detail
-       "Correct it to return the keyed occurrence menu together with those four audit fields; a duplicate target occurrence is the smallest input that exposes the loss.",
-       :audit "C-DISP-B 2026-12-07"}},
+       "Limits: the function from a kept policy to a PolicyKey is an input (the Clojure builds :policy-key later, at scoring); familiesForField, computeFamily and policyFamily are stated separately and are not composed into one Lean function (the row types differ; toFamilyRow adapts).",
+       :audit
+       "C-DISP-B 2026-12-07 (restate), carried out by C-R6a, C-R6b, C-R6c1, C-R6c2, C-R6c3, mathlib4 darktower 7130a1ae14..acf4e2e371",
+       :successor
+       "DarkTower.WarMachine.Proof2.CascadePolicySet.policyFamily"}},
      :unit-sha256
      "438d9d0376d90d207e83b96433e64d0428741d5f61b6a34fba60d6aa1bfeab43"}
     {:repo "mathlib4",
@@ -1578,7 +1581,17 @@
       :note
       "Read by claude-27 2026-12-07 against target_policy_family.clj (deduplicate, and policy-family from old-route-policies to policies): first reported policy per structural identity kept in order; a retained revision with the identity of a kept reported policy attaches its provenance and adds no policy; other retained revisions enter after the reported ones, one per identity; retraction policies are not kept; a retraction gets an excluded id only when no reported policy has its identity (excludedRetractionIds). wm_alignment_r6_field.clj part c2: eight cases agree, run through the real policy-family and real deduplicate and stable-id. deduplicateBy_keeps_first_instance added by me. Limits: the reported policies, retained revisions and retraction policies are inputs, and the cases replace the helpers that produce them with fixed lists; structural identity is an input function (the fixture's :id in the cases); stable-id's hashing is not restated; the Lean deduplicates retained revisions before the twin test where the Clojure deduplicates at the end, same kept list; the Clojure's :retained-revisions counts are not in the Lean. Observed while running: with two retained revisions of the same new identity the Clojure reports :as-policy 2 and keeps one policy. Status theorems and the projection to cascadePolicySet are packet c3. Engineering checks, no literature source."},
      :unit-sha256
-     "8d866a940ac81f65992a37629f139fca62bf13710926b8ff8c56ca40609749a4"}],
+     "8d866a940ac81f65992a37629f139fca62bf13710926b8ff8c56ca40609749a4"}
+    {:repo "mathlib4",
+     :module "DarkTower.WarMachine.Proof2.CascadePolicySet",
+     :declaration "policyFamily",
+     :read-against-click
+     {:verdict :matches,
+      :against "futon2.aif.target-policy-family/policy-family",
+      :note
+      "Read by claude-27 2026-12-07: composes keptPolicies and excludedRetractionIds into policyFamilyLedger as policy-family does. wm_alignment_r6_field.clj part c3: the whole-row instance (reported duplicate, retained twin, one retraction-only policy, one void citation) agrees on status, target, kept policy with provenance, failure kinds, excluded id, distinct-count and failure-count, run through the real policy-family; 38 of 38 cases in the file agree. General theorems: status computed iff a policy is kept; the empty-policy failure is last iff none is kept (given that marker is not among the supplied failures); failure count formula; failed rows have no policies (policyFamilyLedger_wellFormed, added by me acf4e2e371); cascadePolicySet_fieldKeys. Limits: the reported policies, retained revisions, retraction policies and every failure group are inputs, and the case replaces the helpers that produce them with fixed results; structural identity, stable id and the policy-to-key function are input functions; no real family was built from a reading on disk; field coverage counts and the source pin digest are not stated. Engineering checks: friston2017.txt 221-231 gives only a finite set of policies."},
+     :unit-sha256
+     "cfdca228ee7a624576968f76a337f47330acb2b92e98b00e3b31769a1e281094"}],
    :clojure
    [{:repo "futon2",
      :ns "futon2.aif.action-proposer",

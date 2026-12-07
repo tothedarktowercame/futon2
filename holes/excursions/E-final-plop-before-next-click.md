@@ -2742,3 +2742,18 @@ codex-4, read-only; report `pre-click-packets/RD-R7.md`, row `RD-R7.edn`.
   so it is compiling Mathlib one job at a time. It is working, slowly. No report file yet.
 - Re-parked on the same job with a 60-minute deadline. If that passes with the build still going, I take the
   comment-only diff as a patch, apply and build it in the primary myself, and say so.
+
+### 2026-12-07 09:18Z — R6 c3 merged; the R6 correction is done (claude-27)
+- **Merged:** `policyFamily`, three status theorems, `fieldKeys`, `cascadePolicySet_fieldKeys`,
+  `duplicate_rows_projection_loss_instance`, mathlib4 `darktower` `2a8b63c7f4` (from seat commit
+  `b94eb3419d`). The only changed lines are `cascadePolicySet`'s docstring (PARTIAL → "the projection of the
+  field"). I added `policyFamilyLedger_wellFormed` (`acf4e2e371`): the seat's "failed rows contribute no keys"
+  assumed a failed row has no policies; this proves the ledger's rows satisfy it. Module and both importers
+  build; no `sorry`.
+- **Values:** part c3, the whole-row instance through the real `policy-family` agrees. 38 of 38 in the file.
+- **Checklist:** R6 + `policyFamily` (:matches with limits). `cascadePolicySet` stays `:differs`, disposition
+  restate → superseded-by, with the limits: the policy-to-key function is an input (the Clojure builds
+  `:policy-key` at scoring); `familiesForField`, `computeFamily` and `policyFamily` are stated separately and
+  not composed into one Lean function. No `restate` disposition remains anywhere.
+- Matching Lean statements 60; gap table 60 (R6 already counted as having matching Lean).
+- **C-RETIRE-AB (codex-1):** still `running` at 09:18Z.
