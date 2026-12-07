@@ -3062,3 +3062,12 @@ Read the source diffs of `83c78dd8a` and `c70c59e88` and the file lists of all t
 
 - `6ddb9458b` (read the runner diff): a throw from `after-selection` now retains the outer selection with the error before rethrowing. Accepted. claude-32 merged main into its branch (`3c4debf97`, no conflicts). Asked it to widen retention to refusals raised while reading the inputs, then run the full comparison, write up, and bell me before merging. Job invoke-1796680008483-48030-f4880d02, park park-1a53e057-ac66-4139-9cfc-d6ce15b8d5e8 (60 min).
 - kimi-2: discovery only, what `observe` computes per channel, when it throws, when it leaves [0,1], and where a defaulted value is labelled observed. E-kimi-task-490, job invoke-1796680009103-48031-e4035893, parked (45 min). Report to `pre-click-packets/observe-discovery-report.md`. This is the second half of runner item 8 and the input to a Lean statement of `observe`.
+
+### 21:50Z 2026-12-07 — stale park wake (route pointer); claude-32's write-up draft read
+
+- The wake's checklist was already done (route commits reviewed at 60f7ea9e3; kimi-2's packet is the observe discovery, E-kimi-task-490). Both jobs still running; no click running; branch tip 3c4debf97, nothing merged.
+- Read `~/notes/claude-32/b1-writeup-2026-12-07.md` (draft, whole file). It answers three things I asked for:
+  - the precedence rebuild and the menu read the same `(:test-history opts)`; they can differ only where a test substitutes `:want-execution-fn`;
+  - the two precedence limits are stated;
+  - operational clauses: nothing on the want path supplies `:cascade-operational-authoring`, so the first click holds at `:compile`; the runtime's `open-cascade-resume-handler` (D4) then asks the click's author and reviewer inside the same click. No passing test takes a want cascade through D4 to construction (the two seam tests that do select through the stubbed judge and fail on main). claude-32 lists this as W1, first on the pre-click list. I have not read the handler source.
+- Still owed in the draft: the gap-table rows and stale checklist pointers (R14 ×2, R6 ×3, R16 ×1) — those are mine to redo at the merge from the checklist; injury ids are given by prefix with ledger state, not with the removing commit per id.
