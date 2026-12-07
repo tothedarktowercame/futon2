@@ -39,11 +39,9 @@
   (try (f) nil
        (catch clojure.lang.ExceptionInfo e (ex-data e))))
 
-(defn- click-without-outer-selection [run-id judged dispatched]
+(defn- click-without-outer-selection [run-id dispatched]
   (let [opts (merge (fixture/isolated-runner-opts)
                     {:run-id run-id
-                     :judge-fn (fn [_] (swap! judged inc)
-                                 (throw (ex-info "the judge must not be called" {})))
                      :dispatch-fn (fn [& _] (swap! dispatched inc)
                                     (throw (ex-info "no dispatch" {})))})]
     (deref (future (try (runner/run-opportunity! opts)
@@ -65,12 +63,14 @@
    {:path (:run-record result) :sha256 (apply str (repeat 64 "0"))}))
 
 (deftest no-outer-selection-abstains-and-the-judge-is-not-called
-  (let [judged (atom 0)
-        dispatched (atom 0)
-        result (click-without-outer-selection "want-cut-no-outer" judged dispatched)
+  (let [dispatched (atom 0)
+        result (click-without-outer-selection "want-cut-no-outer" dispatched)
         failure (get-in result [:morning-brief-ref :failure])]
     (is (not= ::timeout result))
-    (is (zero? @judged) "the judge fallback is gone from the click path")
+    ;; nothing in src reads :judge-fn since 708a2bbc1, so a counter on it
+    ;; would pass vacuously; pin the absence of the judge call itself
+    (is (nil? (ns-resolve 'futon2.aif.full-loop-runner 'strategic-selection!))
+        "the judge fallback is gone from the click path")
     (is (zero? @dispatched))
     (is (= :abstained (:outcome result)) (pr-str failure))
     (is (= {:kind :abstained :stage :selection} (select-keys failure [:kind :stage])))
@@ -102,7 +102,7 @@
     (doseq [k (sort runner/want-operating-conditions)]
       (with-redefs [runner/want-refusal! (fn [_ data] (raise k data))]
         (let [result (click-without-outer-selection
-                      (str "want-cut-index-" (name k)) (atom 0) (atom 0))
+                      (str "want-cut-index-" (name k)) (atom 0))
               path (:run-record result)
               row (refusal-history/index-entry
                    (run-record result) path (index/sha256-file path))]
@@ -116,7 +116,7 @@
   ;; the bad case: the same click with the condition taken out of the set
   ;; closes on its typed kind, and the classifier opens an injury
   (with-redefs [runner/want-operating-conditions #{}]
-    (let [result (click-without-outer-selection "want-cut-injury" (atom 0) (atom 0))]
+    (let [result (click-without-outer-selection "want-cut-injury" (atom 0))]
       (is (= :want-execution/no-outer-selection
              (get-in result [:morning-brief-ref :failure :kind])))
       (is (= :incomplete (:outcome result)))
