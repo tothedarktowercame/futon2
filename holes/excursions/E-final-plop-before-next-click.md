@@ -2281,3 +2281,11 @@ codex-4, read-only; report `pre-click-packets/RD-R7.md`, row `RD-R7.edn`.
 - `PredictiveOutcomeKernel` is not related; only row normalisation is proved. This is the third reconciliation to stop at the `Holes` family (after `Holes.expectedFreeEnergy` and `PreferenceDistribution`). Options noted in `OPTIONS-wm.md`.
 - Cherry-picked to `darktower` as `2c6e72154b` with click `running?` false; built in the primary. Predictive outcome recorded 1 of 2. Gap table 99.
 - G5b-AB (observation model A, transition model B) dispatched to codex-4.
+
+### Census preference stores masses; the census G defect was real and is fixed (05:35Z 12-07)
+
+- C-pref-mass returned from codex-5 (`0c62478c1b` on `c27/pref-mass`). The witness I asked for first held on the old code: with one state, one outcome and the preference whose stored log is 0 (canonical, mass 1), `AIF.expectedFreeEnergy` was ⊤. So the census entry for G was wrong for every preference, not only at zeros: it passed logs to a function that reads masses.
+- After: `Preference` has `mass` and `nonneg`; `IsCanonical` is "masses sum to 1 at every step"; `expectedFreeEnergy` passes `C.mass`. 13 statements changed, each listed before and after in the report; I read the list and none is weakened (the log forms became mass forms; `withInstitution` multiplies by `exp w` and a new theorem shows it equals the old additive log form on positive masses).
+- Adapters now copy masses; each has a value-equality theorem and injectivity on the carried preference function. `ofClassPreference H` and `ofDistribution C` are proved canonical. Two exact values on a model that emits one outcome: G = 0 when the zero mass is on the outcome that cannot occur, G = ⊤ when it is on the one that does.
+- The seat built the nine direct importers. I cherry-picked to `darktower` as `69b46f8558` with click `running?` false and built all 18 `DarkTower/AIF` modules in the primary: completed.
+- Not done: `horizonEFEAtTokenSchedule` is not yet related to the census G, so C_τ is 2 of 3. Preferences C is 3 of 3. Duplicates 4 of 24; gap table 98.

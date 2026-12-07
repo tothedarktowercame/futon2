@@ -132,9 +132,9 @@
    ],
    "glossary": "Preference distribution C",
    "other-definitions": 3,
-   "other-definitions-related": 0,
+   "other-definitions-related": 3,
    "click": "passed to the click as the want effect; the Lean needs a strictly positive effect (PC-W1)",
-   "other-definitions-note": "mathlib4 DarkTower.AIF.PreferenceRelations (892576ab40, c3c201afac). Adapters into AIF.Preference exist for PreferenceDistribution, PreferenceSpec, PreferenceSchedule and classPreference; each stores the log of the mass. They are exact only on positive masses: the census carrier holds real log values and Real.log 0 = 0, so a ruled-zero outcome is stored the same as a certain one (ofClassPreference_loses_zero). Every one of these definitions has zero masses in use, so none is counted as reconciled. Proved and real: the click's want schedule has the same numbers as CTauClassPreference.classPreference at every step and outcome (click_schedule_eq_classPreference)."
+   "other-definitions-note": "mathlib4 darktower 69b46f8558: the census Preference stores non-negative masses (was real logs). Adapters in DarkTower.AIF.PreferenceRelations copy the source masses, with injectivity on the carried preference function and IsCanonical for the kernel and class preferences. PreferenceDistribution, PreferenceSpec and PreferenceSchedule each map into the census carrier without loss of the preference values; PreferenceSpec's other fields (want, evidence, lam, mu) are not carried by the census entry."
   },
   {
    "n": 10,
@@ -339,7 +339,7 @@
    "other-definitions": 3,
    "other-definitions-related": 1,
    "click": "no: the click ranks G′",
-   "other-definitions-note": "mathlib4 DarkTower.AIF.ExpectedFreeEnergyRelations (d0e1b60faf, d964970cac). WantFreeEnergy stepG'/totalG' is related and different: equal on point predictions, and want_and_risk_concrete_difference gives risk 0 against want term -log(41/50). Holes.expectedFreeEnergy is not related to the census entry: no flattening of the vertex-indexed observation family, no ForwardModel, no policy-to-action-sequence map, no horizon. MachineQ.machineExpectedFreeEnergy is definitionally Holes.expectedFreeEnergy on constructed inputs, so it is not related to the census entry either."
+   "other-definitions-note": "mathlib4 DarkTower.AIF.ExpectedFreeEnergyRelations (d0e1b60faf, d964970cac). WantFreeEnergy stepG'/totalG' is related and different: equal on point predictions, and want_and_risk_concrete_difference gives risk 0 against want term -log(41/50). Holes.expectedFreeEnergy is not related to the census entry: no flattening of the vertex-indexed observation family, no ForwardModel, no policy-to-action-sequence map, no horizon. MachineQ.machineExpectedFreeEnergy is definitionally Holes.expectedFreeEnergy on constructed inputs, so it is not related to the census entry either. 2026-12-07: the census entry itself was corrected (69b46f8558): it had passed log values to PolicyHorizon.stepRisk, which reads masses; a canonical preference with log 0 gave G = top. It now passes masses."
   },
   {
    "n": 25,
@@ -604,9 +604,9 @@
    ],
    "glossary": "Time-indexed preferences (new)",
    "other-definitions": 3,
-   "other-definitions-related": 0,
+   "other-definitions-related": 2,
    "click": "no reading",
-   "other-definitions-note": "mathlib4 DarkTower.AIF.PreferenceRelations (892576ab40, c3c201afac). Adapters into AIF.Preference exist for PreferenceDistribution, PreferenceSpec, PreferenceSchedule and classPreference; each stores the log of the mass. They are exact only on positive masses: the census carrier holds real log values and Real.log 0 = 0, so a ruled-zero outcome is stored the same as a certain one (ofClassPreference_loses_zero). Every one of these definitions has zero masses in use, so none is counted as reconciled. Proved and real: the click's want schedule has the same numbers as CTauClassPreference.classPreference at every step and outcome (click_schedule_eq_classPreference)."
+   "other-definitions-note": "mathlib4 darktower 69b46f8558: the census Preference stores non-negative masses (was real logs). Adapters in DarkTower.AIF.PreferenceRelations copy the source masses, with injectivity on the carried preference function and IsCanonical for the kernel and class preferences. PreferenceSchedule and classPreference relate. HorizonEFEAtTokenSchedule.horizonEFEAtTokenSchedule (an evaluator, not a carrier) is not yet related to AIF.expectedFreeEnergy on ofTokenSchedule. Also proved: the click's want schedule has classPreference's numbers at every step (click_schedule_eq_classPreference)."
   },
   {
    "n": 45,
