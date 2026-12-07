@@ -148,7 +148,7 @@ def main():
     ax = sum(1 for r in rows if any(p["status"] == "ok" for p in r["ends"]["arxana"]["pointers"]))
     done = sum(1 for r in rows if r["done"])
     dup = [c for c in con if c["other-definitions"] > 0]
-    nopt = lambda c: len(c.get("other-definitions-option", []))
+    nopt = lambda c: len(c.get("other-definitions-option", [])) + len(c.get("other-definitions-set-aside", []))
     dupdone = [c for c in dup if c["other-definitions-related"] + nopt(c) >= c["other-definitions"]]
     dupproved = [c for c in dup if c["other-definitions-related"] >= c["other-definitions"]]
     settled = [c for c in con if not c["census"].startswith("none")]
@@ -215,9 +215,9 @@ def main():
     w("")
     w(f"{len(con) - len(dup)} of the {len(con)} concepts have only one definition in the Lean and need no reconciling.")
     w("")
-    nopts = sum(len(c.get("other-definitions-option", [])) for c in con)
+    nopts = sum(nopt(c) for c in con)
     w(f"Of the {len(dup)} concepts with more than one definition, {len(dupproved)} have every other definition related to the census entry by a theorem. "
-      f"{len(dupdone) - len(dupproved)} more are counted as settled because their remaining {nopts - sum(len(c.get('other-definitions-option', [])) for c in dup if c not in dupdone)} definitions are recorded as options in OPTIONS-wm.md; no theorem relates those. "
+      f"{len(dupdone) - len(dupproved)} more are counted as settled because their remaining {nopts - sum(nopt(c) for c in dup if c not in dupdone)} definitions are recorded as options in OPTIONS-wm.md, or set aside as not a competing definition ({sum(len(c.get('other-definitions-set-aside', [])) for c in con)}); no theorem relates those. "
       f"{len(dup) - len(dupdone)} still have a definition with neither.")
     w("")
     org = ["|  | done | of | left |", "|---+---+---+---|"]

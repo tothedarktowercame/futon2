@@ -517,6 +517,10 @@
     {
      "definition": "R15TemporalHierarchy.SlowState",
      "option": "OPTIONS-wm.md row R15, alternative (b): a slow state with a next-click consumer"
+    },
+    {
+     "definition": "R1DeepTemporal.SlowBelief",
+     "option": "OPTIONS-wm.md row \"hierarchical model: the census entry has no instance\"; no click reads a slow belief and its three checklist pointers are no-counterpart (G5c)"
     }
    ]
   },
@@ -640,7 +644,19 @@
    "other-definitions": 2,
    "other-definitions-related": 0,
    "click": "yes",
-   "other-definitions-note": "mathlib4 DarkTower.AIF.PolicyRelations. Holes.Pattern and CascadeSpec.Cascade are the census carriers themselves. Holes.Cascade is LOSSY: cascadeToHoles keeps nodes and precedence and drops overlap and rank (cascadeToHoles_rank_collision: two different census cascades, same image). PeripheralCascadePolicies.Cascade is NOT related: no library, no citation provenance, no census overlap; its projection to Holes.Cascade drops support (peripheralToHoles_support_collision)."
+   "other-definitions-note": "mathlib4 DarkTower.AIF.PolicyRelations. Holes.Pattern and CascadeSpec.Cascade are the census carriers themselves. Holes.Cascade is LOSSY: cascadeToHoles keeps nodes and precedence and drops overlap and rank (cascadeToHoles_rank_collision: two different census cascades, same image). PeripheralCascadePolicies.Cascade is NOT related: no library, no citation provenance, no census overlap; its projection to Holes.Cascade drops support (peripheralToHoles_support_collision).",
+   "other-definitions-option": [
+    {
+     "definition": "Holes.Cascade",
+     "option": "OPTIONS-wm.md row \"what a click scores vs the census cascade and policy\"; it is the carrier inside AIF.CascadePolicy; the map from the census cascade is proved lossy (cascadeToHoles_rank_collision)"
+    }
+   ],
+   "other-definitions-set-aside": [
+    {
+     "definition": "PeripheralCascadePolicies.Cascade",
+     "reason": "carrier of one hand-built exemplar, not a second definition of the census cascade; no click and no matching statement uses it (G5c); module header says so, mathlib4 darktower 0b1b079e93"
+    }
+   ]
   },
   {
    "n": 43,
