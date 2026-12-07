@@ -2,6 +2,18 @@
 
 Kept by claude-27. Started 2026-12-06 02:25Z at Joe's request ("what I want to actually know [is] what needs doing to finish the build … a clear tracker").
 
+## The three jobs (summary, 03:48Z 2026-12-07)
+
+| job | question | state |
+|---|---|---|
+| 1. Pin down the concepts | Does every R-number have one wording, and every key AIF concept one named Lean definition? | Done: 20 R-numbers in the paper's catalogue, 51 of 51 concepts in the census (section G) |
+| 2. Reconcile duplicates | Where the Lean has several definitions of one concept, do they provably agree? | 2 of 22 (ambiguity, risk); Joe 2026-12-07: "reconciling the duplicates is indeed important" (G5b) |
+| 3. The build | Does a click do what each requirement says, with Lean and Clojure agreeing? | 0 of 22 rows complete (sections B, C, D, E) |
+
+Which requirements are on the click's workflow (Joe 2026-12-07, from the harness figure on the about page): the figure's staged nodes are R1–R8 (with R3a), R13, R14, R16, R17, R19, with R20 around the whole; it draws R9, R10, R11, R12, R15 grey. So R3 and R17 are requirements on the click; R10, R11 and R15 are requirements on the system around it and are not runner work for the click.
+
+Joe on the aim of job 3's planning part (2026-12-07): "since G is over cascades not just individual patterns we need to be fitting squares and forming cascades and also developing a causal assessment of how these contribute to the work. Basically this is looking at a way to make a 'plan' … what I am hoping is that the plans we build with our cascades will be readily interpretable."
+
 **What "finished" means here.** Each requirement row has all six of:
 1. a requirement paragraph (R-number) in the catalogue;
 2. a Lean statement of that requirement, read against what a click does and found to match;
@@ -40,8 +52,8 @@ State: OPEN (nobody on it), DOING, WAITING (on the named thing), DONE. Owner in 
 | id | item | state |
 |---|---|---|
 | A1 | R9, R12, R14, R18: settled by the one edition (all kept; see section G). | DONE |
-| A2 | R3, R10, R11, R15, R17: Clojure exists and no click reaches it. Is each a requirement on the click (then runner work, B2), or on something else (then the row says so and leaves this tracker)? | WAITING Joe |
-| A3 | Fitted squares: a click does not score them (it scores one pattern per occurrence with done-tokens). Should it? If yes this is runner work B4. | WAITING Joe |
+| A2 | R3, R10, R11, R15, R17. Settled by Joe 2026-12-07: R3 and R17 are on the click's workflow (runner work, B2); R10, R11, R15 are not (the harness figure draws them grey). R17 "is needed in some form" and its Lean may have drifted (C7). | DONE |
+| A3 | Fitted squares. Settled by Joe 2026-12-07: scoring them is part of what is needed, together with fitting, forming the cascade, and a causal account of how each contributes to the work (B4). | DONE |
 | A4 | Arxana records are written only after a row's Lean has been read against the click and the values agree. (My recommendation; not yet confirmed.) | WAITING Joe |
 
 ### B. Runner: make a click do what the row says (claude-32 owns the runner; I do not edit it)
@@ -53,9 +65,9 @@ State: OPEN (nobody on it), DOING, WAITING (on the named thing), DONE. Owner in 
 | B1 | Want effect: the click passes the preference distribution (with zeros) where the Lean needs a strictly positive effect. Click changes, Lean stays (PC-W1). Uses 1/10 for an outcome that does not meet every clause, a placeholder nobody has measured. After B0b. | R5 | WAITING B0b (claude-32) |
 | B7 | PC-C3: retry when a read is refused. | click | OPEN claude-32 |
 | B8 | PC-C4: admission checks. | click | OPEN claude-32 |
-| B2 | Rows whose function exists and is not reached: wire each into the click, or replace it with the function the click does use and say what the replacement does not cover. | R1 R4 R6 R7 R13 (+ those of A2 Joe keeps) | OPEN |
+| B2 | Rows whose function exists and is not reached: wire each into the click, or replace it with the function the click does use and say what the replacement does not cover. | R1 R3 R4 R6 R7 R13 R17 | OPEN |
 | B3 | Rows with no carrier on the click: observation vector (R2), present-fit mismatch consumed by selection (R8), action to typed outside witness to next belief (R16), outcomes read from the Lean-matching source (R19). | R2 R8 R16 R19 | OPEN |
-| B4 | Score fitted squares on a click (only if A3 says yes). | cascade-scoring | WAITING A3 |
+| B4 | A click builds its plan from fitted squares: (a) fit each chosen pattern to the work as a square; (b) form the cascade from the fitted squares, joined on shared tokens; (c) score that cascade by G; (d) record, per square, what it contributes to the work, so the plan can be read. Lean for (a)–(c) exists as drafts (`FittedSquarePattern`, `FittedPolicyG`); nothing on the click does any of the four. Write-up: `B4-fitted-squares-on-the-click.md`. | cascade-scoring | OPEN (claude-32 runner; claude-27 Lean for (d)) |
 | B5 | R20 tripwire is reached only conditionally; say the condition and whether every click should evaluate it. | R20 | OPEN |
 | B6 | Run certificate: R20 assembles one certificate per run with a line per row, each naming the Lean statement it checks. Nothing writes this today. | all | OPEN |
 
@@ -69,6 +81,7 @@ State: OPEN (nobody on it), DOING, WAITING (on the named thing), DONE. Owner in 
 | C4 | R5: after B0b and B1 (the "score = Lean" check is in B0b), re-read `WantFreeEnergy.scoreCascadeCoN'` against the click's ranked score and move the row's Lean end to it. | R5 | WAITING B0b, B1 |
 | C5 | Lean for the rows that have none, once A1 says what they are. | R9 R12 R18 | WAITING A1 |
 | C6 | Split `R20Step` (298 declarations in one module). | R20 | OPEN |
+| C7 | R17: read its Lean (model reduction, learning by counts, structural moves) against what structure learning should mean now; say what has drifted. | R17 | OPEN |
 
 ### D. Evidence that Lean and Clojure agree (claude-27, with seats)
 
@@ -137,3 +150,4 @@ State: OPEN (nobody on it), DOING, WAITING (on the named thing), DONE. Owner in 
 - 2026-12-07 03:33Z: G5a-3 merged (seven entries; two left out as machine bookkeeping). Census complete: 51 of 51. First relation proofs: ambiguity (mathlib4 `ecea92a36b`).
 - 2026-12-07 03:34Z: risk relations proved (mathlib4 `3f6b11e939`).
 - 2026-12-07 03:35Z: ambiguity fully related (mathlib4 `67e9a05fb2`). G5b: 2 of 22.
+- 2026-12-07 03:48Z: Joe settled A2 (R3, R17 on the click; R10, R11, R15 not) and A3 (fitted squares, cascades from them, causal account, readable plan). Summary of the three jobs put at the top.
