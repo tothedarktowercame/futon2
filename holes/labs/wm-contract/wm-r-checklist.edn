@@ -472,16 +472,6 @@
    :lean
    [{:repo "mathlib4",
      :module "DarkTower.WarMachine.LaplaceBeliefUpdate",
-     :declaration "beliefUpdate",
-     :read-against-click
-     {:verdict :no-counterpart,
-      :against "futon2.aif.full-loop-runner/run-opportunity!",
-      :note
-      "No reached click function computes the per-channel update mu + alpha * precision * sensory-prediction-error."},
-     :unit-sha256
-     "1e026f688e94746e7d825cbdec33fe14ac022126bf0e2e03813234d985908d04"}
-    {:repo "mathlib4",
-     :module "DarkTower.WarMachine.LaplaceBeliefUpdate",
      :declaration "beliefUpdate_decreases_freeEnergy",
      :read-against-click
      {:verdict :no-counterpart,
@@ -490,16 +480,6 @@
       "No reached observation-conditioned belief step has before/after Laplace free energy; expected-free-energy ranking is a different quantity."},
      :unit-sha256
      "12e39b29001125e31357e140acd4b0073785b19f4c429360c810d304869c0ce2"}
-    {:repo "mathlib4",
-     :module "DarkTower.WarMachine.Proof2.BeliefStepAtCandidate",
-     :declaration "machineStepAtCandidate",
-     :read-against-click
-     {:verdict :old-path,
-      :against "futon2.aif.belief/categorical-filter-step",
-      :note
-      "Both have the general categorical A, B, observation and prior update shape, but the Clojure var does not construct the counted token likelihood or candidate co-application kernel and is not reached by a click."},
-     :unit-sha256
-     "fd5152cf93acf0b4c917fd45d890e4c2c15e6b680c64bdb6796df1a4668016b8"}
     {:repo "mathlib4",
      :module "DarkTower.WarMachine.Proof2.BeliefStepAtCandidate",
      :declaration "machineStepAtCandidate_vfe_le",
@@ -519,25 +499,147 @@
       :note
       "This builds policy inputs and candidate prefix data from policy-indexed history; it is not a belief update and no reached click function constructs its output."},
      :unit-sha256
-     "51159d5a975429ffd1c983cc8f7b50caabb8c58cf6c9619dea42aa8dc1e7174c"}],
+     "51159d5a975429ffd1c983cc8f7b50caabb8c58cf6c9619dea42aa8dc1e7174c"}
+    {:repo "mathlib4",
+     :module "DarkTower.WarMachine.MachineBeliefUpdate",
+     :declaration "machineBeliefUpdate",
+     :read-against-click
+     {:verdict :matches,
+      :against "futon2.report.war-machine/apply-arena-belief-events",
+      :note
+      "This is the reached machine map: a precision-weighted multichannel driver determines an attributed event weight, and the per-entity posterior is the tempered categorical A update. Production uses identity B, as assumed by this declaration's prior argument."},
+     :unit-sha256
+     "32a7480f0216fe024d2504a1a67514e150c03ed6fa9f53a0f3252e4b0663b17e"}
+    {:repo "mathlib4",
+     :module "DarkTower.WarMachine.LaplaceBeliefUpdate",
+     :declaration "beliefUpdate",
+     :read-against-click
+     {:verdict :differs,
+      :against "futon2.report.war-machine/r3-inner-loop",
+      :note
+      "The click does not add alpha*precision*error to a channel mean. It aggregates eight channel errors, synthesises categorical status events, and applies an exact categorical filter to each entity."},
+     :unit-sha256
+     "1e026f688e94746e7d825cbdec33fe14ac022126bf0e2e03813234d985908d04"}
+    {:repo "mathlib4",
+     :module "DarkTower.WarMachine.Holes",
+     :declaration "beliefUpdate",
+     :read-against-click
+     {:verdict :differs,
+      :against "futon2.report.war-machine/r3-inner-loop",
+      :note
+      "The declaration is a real-valued per-channel mean/variance update with an explicit VFE-decrease conjunct; the click updates entity-indexed categorical status posteriors and makes no VFE comparison."},
+     :unit-sha256
+     "7d99e886bc3179193948cd5a2eb3c31af677432719b1eaf901e9d5d059caf9ae"}
+    {:repo "mathlib4",
+     :module "DarkTower.WarMachine.Proof2.BeliefStepAtCandidate",
+     :declaration "machineStepAtCandidate",
+     :read-against-click
+     {:verdict :differs,
+      :against "futon2.aif.belief/categorical-filter-step",
+      :note
+      "The reached filter has the categorical A*(B*q) shape, but it uses the strategic status model and a synthetic strengthened/foreclosed event, not the candidate counted-token likelihood and co-application kernel of this theorem."},
+     :unit-sha256
+     "fd5152cf93acf0b4c917fd45d890e4c2c15e6b680c64bdb6796df1a4668016b8"}],
    :clojure
    [{:repo "futon2",
+     :ns "futon2.report.war-machine",
+     :var "r3-inner-loop",
+     :reached-from-click
+     {:verdict :conditional,
+      :root "futon2.aif.full-loop-runner/run-opportunity!",
+      :chain
+      ["futon2.aif.full-loop-runner/run-opportunity!"
+       "futon2.aif.full-loop-runner/run-opportunity-core!"
+       "futon2.aif.full-loop-runtime/selection-judge"
+       "futon2.report.war-machine/generate-war-machine"
+       "futon2.report.war-machine/judge"
+       "futon2.report.war-machine/r3-inner-loop"],
+      :condition
+      "The selection phase calls the production judge, the preference registry loads, and strategic scanning reaches judge; Q6 reselection may run the same judge a second time."},
+     :unit-sha256
+     "d04de6623561f24d7232554140e5995756f7fd1f4371eacff3663b0af89faf61"}
+    {:repo "futon2",
+     :ns "futon2.aif.belief",
+     :var "predict-observation",
+     :reached-from-click
+     {:verdict :conditional,
+      :root "futon2.aif.full-loop-runner/run-opportunity!",
+      :chain
+      ["futon2.aif.full-loop-runner/run-opportunity!"
+       "futon2.aif.full-loop-runner/run-opportunity-core!"
+       "futon2.aif.full-loop-runtime/selection-judge"
+       "futon2.report.war-machine/generate-war-machine"
+       "futon2.report.war-machine/judge"
+       "futon2.report.war-machine/r3-inner-loop"
+       "futon2.aif.belief/predict-observation"],
+      :condition "Same judge condition; called once per micro-step."},
+     :unit-sha256
+     "dab4e9b4fdc579ce45614b983188890c9d8d7680bbe39fa98bfd60d77e733327"}
+    {:repo "futon2",
+     :ns "futon2.aif.belief",
+     :var "r3d-aggregate-driver",
+     :reached-from-click
+     {:verdict :conditional,
+      :root "futon2.aif.full-loop-runner/run-opportunity!",
+      :chain
+      ["futon2.aif.full-loop-runner/run-opportunity!"
+       "futon2.aif.full-loop-runner/run-opportunity-core!"
+       "futon2.aif.full-loop-runtime/selection-judge"
+       "futon2.report.war-machine/generate-war-machine"
+       "futon2.report.war-machine/judge"
+       "futon2.report.war-machine/r3-inner-loop"
+       "futon2.aif.belief/r3d-aggregate-driver"],
+      :condition
+      "Same judge condition; called once per micro-step after channel precision weighting."},
+     :unit-sha256
+     "14c4701e960181b8b39cc09ab731c8cc6cbdd4fa0d5e3a9e332617015bbc2d27"}
+    {:repo "futon2",
+     :ns "futon2.report.war-machine",
+     :var "apply-arena-belief-events",
+     :reached-from-click
+     {:verdict :conditional,
+      :root "futon2.aif.full-loop-runner/run-opportunity!",
+      :chain
+      ["futon2.aif.full-loop-runner/run-opportunity!"
+       "futon2.aif.full-loop-runner/run-opportunity-core!"
+       "futon2.aif.full-loop-runtime/selection-judge"
+       "futon2.report.war-machine/generate-war-machine"
+       "futon2.report.war-machine/judge"
+       "futon2.report.war-machine/r3-inner-loop"
+       "futon2.report.war-machine/apply-arena-belief-events"],
+      :condition
+      "Same judge condition, and the aggregate driver has nonzero magnitude so the micro-step creates categorical events."},
+     :unit-sha256
+     "1d24bf52e931bb521df6295b62395d913823c8c8c4b65253a0470c23e9931f85"}
+    {:repo "futon2",
      :ns "futon2.aif.belief",
      :var "categorical-filter-step",
-     :unit-sha256
-     "a6c7b183389e5fda9ced60d546a42947280a763f24e4bc6fa99a3471fecc8f40",
      :reached-from-click
-     {:verdict :not-reached,
+     {:verdict :conditional,
       :root "futon2.aif.full-loop-runner/run-opportunity!",
-      :audit
-      "PC-N6, codex-1, 2026-12-05; recorded result, not computed"}}],
+      :chain
+      ["futon2.aif.full-loop-runner/run-opportunity!"
+       "futon2.aif.full-loop-runner/run-opportunity-core!"
+       "futon2.aif.full-loop-runtime/selection-judge"
+       "futon2.report.war-machine/generate-war-machine"
+       "futon2.report.war-machine/judge"
+       "futon2.report.war-machine/r3-inner-loop"
+       "futon2.report.war-machine/apply-arena-belief-events"
+       "futon2.aif.belief/update-belief-batch"
+       "futon2.aif.belief/update-belief"
+       "futon2.aif.belief/update-entity-belief"
+       "futon2.aif.belief/categorical-filter-step"],
+      :condition
+      "The judge creates an event and FUTON_WM_LIKELIHOOD_MODE is unset or set to aif; legacy and a-matrix select the other update branches."},
+     :unit-sha256
+     "a6c7b183389e5fda9ced60d546a42947280a763f24e4bc6fa99a3471fecc8f40"}],
    :hazel [],
    :arxana [],
    :required [:catalogue :lean :clojure :hazel :arxana],
    :todo
-   ["RD-R3 (2026-12-07, codex-5): a click performs no observation-conditioned, precision-weighted belief update. None of the three clauses of the requirement is met: no reached function computes a per-channel prediction error, applies a channel precision to it, or compares free energy before and after."
-    "What a click does that is near: it reads the R1 benefit belief (futon3c.cascade.live-r1/item-r1) without updating it, and it records a success or failure per witnessed pattern (futon2.aif.attempt-learning/pattern-receipt, conditional), which is learning of the transition and belongs to R17."
-    "To make the row true: either the runner puts the Laplace update (LaplaceBeliefUpdate.beliefUpdate) or the exact categorical update on the click path, or the requirement is restated for the update the machine does have. Proposed same-value check once reached: alpha 1/10, precision 2, o 3/2, mu 1/2 gives 7/10."]}
+   ["Corrected by RD-JUDGE (2026-12-07): a click does run a belief update. The production judge (selection-judge -> war-machine/judge -> r3-inner-loop) updates seven-state categorical beliefs over strategic entities for up to three micro-steps, from eight observed/predicted channels weighted by per-channel precision. MachineBeliefUpdate.machineBeliefUpdate matches it. A retained real trace has the micro-steps (data/wm-trace/wm-trace-2026-11-07.edn)."
+    "What reads the result: later micro-steps and the next click's judge. The cascade decision, policy selection and outer task selection do not read this belief. So the update exists and recurs, and the choice of cascade does not depend on it."
+    "The Laplace (mean plus alpha*precision*error) and Holes forms of the update differ from what runs; the click's update is categorical. The per-benefit 15-state belief (R1) is a separate belief rebuilt from records."]}
   {:id :wm-r/R4,
    :catalogue
    [{:repo "p4ng",
@@ -1149,26 +1251,6 @@
      "d29ecf57b83aa458d3c460fe07bc52578c3ba0cfbf6a4964204dc38a14e548b8"}],
    :lean
    [{:repo "mathlib4",
-     :module "DarkTower.WarMachine.Proof2.ChannelPrecisionAtMachine",
-     :declaration "machineChannelPrecision",
-     :read-against-click
-     {:verdict :old-path,
-      :against "futon2.aif.precision/update-precision-state",
-      :note
-      "Both concern inverse prediction-error dispersion, but the click does not reach either. Lean uses 1/max(sample variance, eps0) over machine state-prediction errors; the legacy report path uses bounded inverse regularized mean squared error per named observation channel."},
-     :unit-sha256
-     "0497437890a376714c214d923030a413b98f43f229e9336418812e5493a7c85e"}
-    {:repo "mathlib4",
-     :module "DarkTower.WarMachine.Proof2.PrecisionAtCandidate",
-     :declaration "machinePrecisionAtCandidate",
-     :read-against-click
-     {:verdict :no-counterpart,
-      :against "futon2.aif.wm.cascade-decision/cascade-decision",
-      :note
-      "Lean computes the B.19 likelihood-precision posterior from a counted likelihood and an observation-conditioned trial. The current reading-family click constructs no such trial and does not update likelihood precision zeta."},
-     :unit-sha256
-     "eae77a2e67ca9bddc6cbd7c9a29981f1a3ee9fff5c4c3f0fefa5aa29bb5f4656"}
-    {:repo "mathlib4",
      :module "DarkTower.WarMachine.Proof2.AdjudicationCounts",
      :declaration "cellOf",
      :read-against-click
@@ -1207,18 +1289,49 @@
       :note
       "Both exclude labels whose mechanism name/source is not currently loaded. The click still reads and certifies that filtered population, but its current reading-family scorer does not use it as precision or likelihood input; the Clojure reader also applies store validation, minimum-count and class-coverage rules outside the Lean projection."},
      :unit-sha256
-     "ab5ef97f028eaa5ca4e4654a9285de4c93e2c42f5558934da955da20af64a36d"}],
+     "ab5ef97f028eaa5ca4e4654a9285de4c93e2c42f5558934da955da20af64a36d"}
+    {:repo "mathlib4",
+     :module "DarkTower.WarMachine.MachinePrecision",
+     :declaration "machinePrecision",
+     :read-against-click
+     {:verdict :matches,
+      :against "futon2.aif.precision/update-precision-state",
+      :note
+      "Both take the trailing bounded error history, compute the prior-regularised mean squared error, invert it with minVariance, and clamp to floor/cap; production uses salience-mode separate."},
+     :unit-sha256
+     "2c20c2850bd651b88a5fda5b74fdf25578071c08c937855646dd8b832e7e0cf4"}
+    {:repo "mathlib4",
+     :module "DarkTower.WarMachine.MachinePrecision",
+     :declaration "machinePrecisionMap",
+     :read-against-click
+     {:verdict :matches,
+      :against "futon2.aif.precision/update-precision-state",
+      :note
+      "Both form a named per-channel precision map from each channel's own history. Runtime covers the eight channels with likelihood models rather than all fourteen declared Channel values."},
+     :unit-sha256
+     "8b82d5b6ceadef91740bac919d22b654b2ec24972c32b3b9e92e0d5a3283e3b6"}
+    {:repo "mathlib4",
+     :module "DarkTower.WarMachine.Proof2.ChannelPrecisionAtMachine",
+     :declaration "machineChannelPrecision",
+     :read-against-click
+     {:verdict :differs,
+      :against "futon2.aif.precision/update-precision-state",
+      :note
+      "This older statement uses centred sample variance over supplied state-prediction errors; production uses a bounded rolling history and prior-regularised uncentred squared error with floor/cap."},
+     :unit-sha256
+     "0497437890a376714c214d923030a413b98f43f229e9336418812e5493a7c85e"}
+    {:repo "mathlib4",
+     :module "DarkTower.WarMachine.Proof2.PrecisionAtCandidate",
+     :declaration "machinePrecisionAtCandidate",
+     :read-against-click
+     {:verdict :no-counterpart,
+      :against "futon2.aif.precision/update-precision-state",
+      :note
+      "It is the candidate counted-likelihood precision posterior, not the judge's evidence-channel precision registry."},
+     :unit-sha256
+     "eae77a2e67ca9bddc6cbd7c9a29981f1a3ee9fff5c4c3f0fefa5aa29bb5f4656"}],
    :clojure
    [{:repo "futon2",
-     :ns "futon2.aif.precision",
-     :var "update-precision-state",
-     :reached-from-click
-     {:verdict :not-reached,
-      :root "futon2.aif.full-loop-runner/run-opportunity!",
-      :chain []},
-     :unit-sha256
-     "2040e714557d78558ce8753b5c720982a1a847560ffe418b0bf1ce1ac451873a"}
-    {:repo "futon2",
      :ns "futon2.aif.r1-three-axes",
      :var "axis-reading",
      :reached-from-click
@@ -1235,7 +1348,43 @@
       :condition
       "Reached when ordinary outer selection recomputes cached R1 answers and encounters a readable persistent record; its explicit reliability weights that record's likelihood but is not learned from prediction-error history."},
      :unit-sha256
-     "cad215d5f19ad523da784865c4a060ce55bfc07de85b8196db62f585419e38fc"}],
+     "cad215d5f19ad523da784865c4a060ce55bfc07de85b8196db62f585419e38fc"}
+    {:repo "futon2",
+     :ns "futon2.aif.precision",
+     :var "update-precision-state",
+     :reached-from-click
+     {:verdict :conditional,
+      :root "futon2.aif.full-loop-runner/run-opportunity!",
+      :chain
+      ["futon2.aif.full-loop-runner/run-opportunity!"
+       "futon2.aif.full-loop-runner/run-opportunity-core!"
+       "futon2.aif.full-loop-runtime/selection-judge"
+       "futon2.report.war-machine/generate-war-machine"
+       "futon2.report.war-machine/judge"
+       "futon2.report.war-machine/r3-inner-loop"
+       "futon2.aif.precision/update-precision-state"],
+      :condition
+      "The production strategic judge is reached; called once per micro-step for every present, non-excluded likelihood channel."},
+     :unit-sha256
+     "2040e714557d78558ce8753b5c720982a1a847560ffe418b0bf1ce1ac451873a"}
+    {:repo "futon2",
+     :ns "futon2.aif.precision",
+     :var "weighted-error",
+     :reached-from-click
+     {:verdict :conditional,
+      :root "futon2.aif.full-loop-runner/run-opportunity!",
+      :chain
+      ["futon2.aif.full-loop-runner/run-opportunity!"
+       "futon2.aif.full-loop-runner/run-opportunity-core!"
+       "futon2.aif.full-loop-runtime/selection-judge"
+       "futon2.report.war-machine/generate-war-machine"
+       "futon2.report.war-machine/judge"
+       "futon2.report.war-machine/r3-inner-loop"
+       "futon2.aif.precision/weighted-error"],
+      :condition
+      "The production strategic judge is reached and a likelihood channel has a present prediction-error record."},
+     :unit-sha256
+     "2cdb28a6dd2b914ee2e5af0dc9f0cca4a6e7810d467b04f31c8f04a376a16e73"}],
    :hazel
    [{:room "wm-precision-join-room",
      :unit-sha256
@@ -1243,11 +1392,8 @@
    :arxana [],
    :required [:catalogue :lean :clojure :hazel :arxana],
    :todo
-   ["RD-R7 (2026-12-07, codex-4): three quantities on a click look like a precision. (1) A reliability per stored reading, used in the R1 belief's likelihood (r1-three-axes/axis-reading: r where the reading matches the state, 1 − r elsewhere); it is a declared input, not updated from error history. (2) The policy precision β, iterated in cascade-selection/iterate-precision from the difference between posterior and prior expected G; that is R14's quantity. (3) The adaptive per-channel precision of futon2.aif.precision/update-precision-state, which a click does not reach."
-    "Requirement clauses: an explicit precision for every evidence channel, not met (only stored readings carry one); applied wherever error, scoring or gating uses the channel, not met; updated from the channel's prediction-error history, not met."
-    "Lean on the row: Proof2.ChannelPrecisionAtMachine old path; Proof2.PrecisionAtCandidate no counterpart; Proof2.AdjudicationCounts old path for scoring; Proof2.ChannelIdentity differs. No Lean states a reading's reliability in general: R1ThreeAxesWitness has only the fixture at 3/4."
-    "To make the row true: either the runner wires a per-channel precision into the click and updates it from error history, or the requirement is restated around the reliability of a reading (and how it would be learned), with the general definition added in Lean."
-    "add Arxana record"]}
+   ["Corrected by RD-JUDGE (2026-12-07): the adaptive per-channel precision IS reached on a click, inside the judge: precision/update-precision-state once per micro-step per present channel, from that channel's bounded error history, and precision/weighted-error applies it. MachinePrecision.machinePrecision and machinePrecisionMap match. Runtime covers the eight channels with likelihood models, not all fourteen."
+    "The precision state is carried to the next click's judge through the trace. It is not read by the cascade decision. The reliability per stored reading (R1 belief) and the policy precision beta (R14) are different quantities."]}
   {:id :wm-r/R8,
    :catalogue
    [{:repo "p4ng",
@@ -1257,16 +1403,6 @@
      "f30c60a802e3d96c9a59ee0bdc5ce6697821d4ce3427273649e08ab9f1ece003"}],
    :lean
    [{:repo "mathlib4",
-     :module "DarkTower.WarMachine.Holes",
-     :declaration "variationalFreeEnergy",
-     :read-against-click
-     {:verdict :no-counterpart,
-      :against "futon2.aif.full-loop-runner/run-opportunity!",
-      :note
-      "No reached click function computes the fourteen-channel mean precision-weighted squared prediction error."},
-     :unit-sha256
-     "e7374cd704a94b35b9749f460b505078241f12db8b52b8b674fa37c62101ce51"}
-    {:repo "mathlib4",
      :module "DarkTower.WarMachine.Holes",
      :declaration "beliefUpdate",
      :read-against-click
@@ -1295,7 +1431,47 @@
       :note
       "Lean equates each step F to categorical VFE at tokenLikelihood, candidate predicted state and q; prefix-f does not recompute or verify that equation."},
      :unit-sha256
-     "28d008c77d118d5f0dc71fb2cd280c03e7d268e2689f2822e6645c892d3242cb"}],
+     "28d008c77d118d5f0dc71fb2cd280c03e7d268e2689f2822e6645c892d3242cb"}
+    {:repo "mathlib4",
+     :module "DarkTower.WarMachine.MachinePredictionError",
+     :declaration "machineChannelPredictionError",
+     :read-against-click
+     {:verdict :matches,
+      :against "futon2.aif.free-energy/channel-prediction-error",
+      :note
+      "It is the exact present/absent/refused producer, including observed minus predicted mean and per-call variance precision."},
+     :unit-sha256
+     "7e8cf0ed9dfd094f014e436477f4606c8f85cbb8e0e3a01d8786683192df806f"}
+    {:repo "mathlib4",
+     :module "DarkTower.WarMachine.Holes",
+     :declaration "predictionError",
+     :read-against-click
+     {:verdict :differs,
+      :against "futon2.aif.free-energy/channel-prediction-error",
+      :note
+      "Its signed subtraction is the present branch, but it is total over fourteen channels and subtracts a channel belief mean; runtime is typed, covers eight likelihood channels, and subtracts a predicted readout mean."},
+     :unit-sha256
+     "ccdc816b5036c10ad941f638652a06268ec4d57aa39516ff2a68323448169e00"}
+    {:repo "mathlib4",
+     :module "DarkTower.WarMachine.Holes",
+     :declaration "variationalFreeEnergy",
+     :read-against-click
+     {:verdict :no-counterpart,
+      :against "futon2.report.war-machine/r3-inner-loop",
+      :note
+      "The judge does not compute one-half the mean precision-weighted squared error, and no named downstream consumer reads such a strategic present-fit scalar."},
+     :unit-sha256
+     "e7374cd704a94b35b9749f460b505078241f12db8b52b8b674fa37c62101ce51"}
+    {:repo "mathlib4",
+     :module "DarkTower.WarMachine.SensoryPredictionError",
+     :declaration "machine_present_computes_eq46",
+     :read-against-click
+     {:verdict :matches,
+      :against "futon2.aif.free-energy/compute-prediction-error",
+      :note
+      "On the producer's present branch, the runtime error field is exactly observation minus the prediction map applied to belief, as the bridge theorem states."},
+     :unit-sha256
+     "e5482e0d2a946dfd889bb38a23075d261d94fb2888407b4a9e30136a6723fdea"}],
    :clojure
    [{:repo "futon2",
      :ns "futon2.aif.policy-prefix-evidence",
@@ -1353,7 +1529,60 @@
       ["futon2.aif.full-loop-runner/run-opportunity!"
        "futon2.aif.full-loop-runner/persist-run-record!"]},
      :unit-sha256
-     "f7a3cb70615bb04fb953067327a0b1567c91e5891638f41e1b2f90850540f33e"}],
+     "f7a3cb70615bb04fb953067327a0b1567c91e5891638f41e1b2f90850540f33e"}
+    {:repo "futon2",
+     :ns "futon2.aif.free-energy",
+     :var "channel-prediction-error",
+     :reached-from-click
+     {:verdict :conditional,
+      :root "futon2.aif.full-loop-runner/run-opportunity!",
+      :chain
+      ["futon2.aif.full-loop-runner/run-opportunity!"
+       "futon2.aif.full-loop-runner/run-opportunity-core!"
+       "futon2.aif.full-loop-runtime/selection-judge"
+       "futon2.report.war-machine/generate-war-machine"
+       "futon2.report.war-machine/judge"
+       "futon2.report.war-machine/r3-inner-loop"
+       "futon2.aif.free-energy/channel-prediction-error"],
+      :condition
+      "The production strategic judge is reached; attempted for each of the eight likelihood channels on every micro-step."},
+     :unit-sha256
+     "88d3c8b46daaa7702978fb0691e53c3b870fcb867a9b887b0facc200ac5d0440"}
+    {:repo "futon2",
+     :ns "futon2.aif.free-energy",
+     :var "compute-prediction-error",
+     :reached-from-click
+     {:verdict :conditional,
+      :root "futon2.aif.full-loop-runner/run-opportunity!",
+      :chain
+      ["futon2.aif.full-loop-runner/run-opportunity!"
+       "futon2.aif.full-loop-runner/run-opportunity-core!"
+       "futon2.aif.full-loop-runtime/selection-judge"
+       "futon2.report.war-machine/generate-war-machine"
+       "futon2.report.war-machine/judge"
+       "futon2.report.war-machine/r3-inner-loop"
+       "futon2.aif.free-energy/channel-prediction-error"
+       "futon2.aif.free-energy/compute-prediction-error"],
+      :condition
+      "The production strategic judge is reached; each channel call may return present, absent, or refused."},
+     :unit-sha256
+     "329225070bedf67d8ac7136e42e21409a92094d861423537ef21dbb7a42c2de5"}
+    {:repo "futon2",
+     :ns "futon2.aif.trace",
+     :var "trace-record",
+     :reached-from-click
+     {:verdict :conditional,
+      :root "futon2.aif.full-loop-runner/run-opportunity!",
+      :chain
+      ["futon2.aif.full-loop-runner/run-opportunity!"
+       "futon2.aif.full-loop-runner/run-opportunity-core!"
+       "futon2.aif.full-loop-runner/publish-selection-trace!"
+       "futon2.aif.trace/write-trace!"
+       "futon2.aif.trace/trace-record"],
+      :condition
+      "A selection judgement was observed and trace publication is not skipped for a repair-machine-failure or revalidate-historical-repair action."},
+     :unit-sha256
+     "732b87493cbe165696f983288238c70950c6cfd6c1548e27dce46068dd91db58"}],
    :hazel
    [{:room "r8-mismatch-room",
      :unit-sha256
@@ -1361,10 +1590,9 @@
    :arxana [],
    :required [:catalogue :lean :clojure :hazel :arxana],
    :todo
-   ["R8(a) not met on a click: no reached function computes the fourteen-channel present-fit free energy of Holes.variationalFreeEnergy. What a click has under the name F is the per-policy sum of free energies of past observed steps (policy-prefix-evidence/prefix-f), read by cascade-selection/selection-posterior when an admitted history exists."
-    "prefix-f sums step values it is handed; it does not recompute a step from likelihood, predicted state and posterior, so stepF_machineStepRecord is not checked by the click. The step computation exists in observation-model/query (:op :condition), used by evaluate-synthetic."
-    "R8(b): observation, candidates, G terms, choice, tau and conditional F are recorded; prior/posterior channel beliefs and prediction errors are not, and the evidence is split across run record, certificate and ledger receipts, so no single record replays the step."
-    "No same-value check written: nothing matches closely enough. Proposed once repaired: fourteen channels, precision 2, error 1, free energy exactly 1."]}
+   ["Corrected by RD-JUDGE (2026-12-07): per-channel prediction errors are computed on a click inside the judge (free-energy/channel-prediction-error, compute-prediction-error) and written to the trace (trace/trace-record via publish-selection-trace!). MachinePredictionError.machineChannelPredictionError and SensoryPredictionError.machine_present_computes_eq46 match."
+    "Still true: no reached function computes the scalar Holes.variationalFreeEnergy, and nothing consumes such a scalar (the strategic F was retired; the errors remain). The cascade path's F is the per-policy sum of past-step free energies (policy-prefix-evidence/prefix-f), taken as handed."
+    "R8(b): the judge's trace carries beliefs before and after, observation, errors and precision; the selection certificate carries candidates, G terms, choice, tau, F. They are two records, not one."]}
   {:id :wm-r/R9,
    :catalogue
    [{:repo "p4ng",
@@ -1883,31 +2111,153 @@
    :lean
    [{:repo "mathlib4",
      :module "DarkTower.WarMachine.Proof2.TrialAtCandidate",
+     :declaration "machineAccumulateAtCandidate",
+     :read-against-click
+     {:verdict :differs,
+      :against "futon2.aif.attempt-learning/pattern-receipt",
+      :note
+      "Lean accumulates a full Dirichlet observation-by-state model from one-hot observations paired with candidate-model posterior beliefs. The click records a Boolean observed/not-observed trial at one pattern occurrence and updates that pattern's Beta(1/2,1/2) transition chance; it does not construct machineTrialAtCandidate."},
      :unit-sha256
-     "9149c97d899c71b48fead6381b6def917378ed00383781fb591effdc566dfa6f"}
+     "2b0f1cb23163c73396457cab5348c147f88cfc04d8e444b33262437fb33fdc0e"}
     {:repo "mathlib4",
      :module "DarkTower.WarMachine.ModelReduction",
+     :declaration "modelReductionDecision",
+     :read-against-click
+     {:verdict :old-path,
+      :against "futon2.aif.r17-offline/run",
+      :note
+      "The Lean carrier composes reduced Dirichlet concentrations, evidence change, and the threshold verdict. r17-offline/run is the corresponding offline capability-by-mission concept reduction, but no click calls it; the current click applies no BMR structural decision."},
      :unit-sha256
-     "192267b2186929c4e96c03153ecde305201bf116f57b2185b93e7d24c3f18c3a"}
+     "b1c7f1206173fe5f2eb07dc2ad1ad9268c24c3cb13b3930ba3f9e75967b0fe70"}
+    {:repo "mathlib4",
+     :module "DarkTower.WarMachine.ModelReduction",
+     :declaration "identityFixture_endToEnd",
+     :read-against-click
+     {:verdict :old-path,
+      :against "futon2.aif.r17-offline/run",
+      :note
+      "The fixture gives reduced posterior [1], evidence change 0, and rejection at the frozen threshold. The offline runner has a fixture for this law, but it is not on the click path."},
+     :unit-sha256
+     "d3cc748201ccf90e451875cc793572d3b413ef333eb3a62f607d829df957a0bd"}
     {:repo "mathlib4",
      :module "DarkTower.WarMachine.Proof2.EnactmentHabit",
+     :declaration "habitCounts",
+     :read-against-click
+     {:verdict :differs,
+      :against "futon2.aif.enactment-habit/fold",
+      :note
+      "Both count deduplicated cascade enactments by policy key, but Lean's current Record.counts gives operator rejection precedence, operator acceptance unconditional credit, and otherwise requires checker pass plus logged independent use. Clojure increment derives delta solely from an empty W_c failure vector and has no operatorAnswer/useLogged inputs. This is habit-parameter learning, not structural BMR."},
      :unit-sha256
-     "65a20413938cd527036d5c541aa3ba1ef9f4fb77deb068a3eff5db6991bf8187"}],
+     "f739ca698c50aac70f12a27987b5014874a63b2c9374e40d8d5f9bd3cc419de7"}],
    :clojure
    [{:repo "futon2",
      :ns "futon2.aif.r17-offline",
      :var "run",
-     :unit-sha256
-     "4d24ca49040e23adbcde9e12a9c21850eaec426afc292f24b6e66f1d683413ea",
      :reached-from-click
      {:verdict :not-reached,
       :root "futon2.aif.full-loop-runner/run-opportunity!",
-      :audit
-      "PC-N6, codex-1, 2026-12-05; recorded result, not computed"}}],
+      :chain [],
+      :note
+      "Pure offline replay envelope; no production click caller was found."},
+     :unit-sha256
+     "4d24ca49040e23adbcde9e12a9c21850eaec426afc292f24b6e66f1d683413ea"}
+    {:repo "futon2",
+     :ns "futon2.aif.attempt-learning",
+     :var "pattern-receipt",
+     :reached-from-click
+     {:verdict :conditional,
+      :root "futon2.aif.full-loop-runner/run-opportunity!",
+      :chain
+      ["futon2.aif.full-loop-runner/run-opportunity!"
+       "futon2.aif.full-loop-runner/run-opportunity-core!"
+       "futon2.aif.full-loop-runner/retain-token-outcome!"
+       "futon2.aif.attempt-learning/pattern-receipt"],
+      :condition
+      "Reached at an ordinary cohort attempt's close when a selected action has retained token-outcome evidence; only executable Boolean occurrence observations are admitted."},
+     :unit-sha256
+     "c8a94acd842df5df77bd37d9a37e407a023f89ac5cd6a3adeb7b8773b49a9b58"}
+    {:repo "futon2",
+     :ns "futon2.aif.learning-trial-ledger",
+     :var "record!",
+     :reached-from-click
+     {:verdict :conditional,
+      :root "futon2.aif.full-loop-runner/run-opportunity!",
+      :chain
+      ["futon2.aif.full-loop-runner/run-opportunity!"
+       "futon2.aif.full-loop-runner/run-opportunity-core!"
+       "futon2.aif.full-loop-runner/retain-token-outcome!"
+       "futon2.aif.attempt-learning/pattern-receipt"
+       "futon2.aif.learning-trial-ledger/record!"],
+      :condition
+      "Reached with pattern-receipt at a retained comparison; admitted successes and failures are appended with occurrence-grain deduplication."},
+     :unit-sha256
+     "1b4e8ef998a80bfe0b32bd20b128677e01fe4da0756f280a8ff77213f7bffca6"}
+    {:repo "futon2",
+     :ns "futon2.aif.learning-trial-ledger",
+     :var "pattern-theta",
+     :reached-from-click
+     {:verdict :conditional,
+      :root "futon2.aif.full-loop-runner/run-opportunity!",
+      :chain
+      ["futon2.aif.full-loop-runner/run-opportunity!"
+       "futon2.aif.wm.cascade-decision/cascade-decision"
+       "futon2.aif.wm.family-selection/score-family-field"
+       "futon2.aif.cascade-shape-g/score-policy"
+       "futon2.aif.cascade-shape-g/arranged->candidate"
+       "futon2.aif.learning-trial-ledger/pattern-theta"],
+      :condition
+      "Reached while scoring each computed reading policy; it reads distinct recorded occurrences for each pattern and returns (successes+1/2)/(trials+1), or a typed default status."},
+     :unit-sha256
+     "2e74258653ccb538cab14508586fa82a00474351fb46e120871d5a3cd435fbe5"}
+    {:repo "futon2",
+     :ns "futon2.aif.wm.pattern-graph-diff",
+     :var "publish!",
+     :reached-from-click
+     {:verdict :conditional,
+      :root "futon2.aif.full-loop-runner/run-opportunity!",
+      :chain
+      ["futon2.aif.full-loop-runner/run-opportunity!"
+       "futon2.aif.full-loop-runner/run-opportunity-core!"
+       "futon2.aif.wm.pattern-graph-diff/publish!"],
+      :condition
+      "Reached at close for a selected action when a pattern-graph diff directory is configured; it writes an explicitly unapplied proposal containing uses and used-together edges."},
+     :unit-sha256
+     "1b25420800b112ff1876d41287f1a7d72ff09b3d2be4285de788977495462bab"}
+    {:repo "futon2",
+     :ns "futon2.aif.enactment-habit",
+     :var "fold",
+     :reached-from-click
+     {:verdict :not-reached,
+      :root "futon2.aif.full-loop-runner/run-opportunity!",
+      :chain [],
+      :note
+      "The live composition folds flight receipts before invoking the click root and supplies the resulting :enactment-fold; the root consumes but does not call fold."},
+     :unit-sha256
+     "abc0f61dc65daabd2cdd790725265f0c8c9068a0f0947d1493b04989c90e850c"}
+    {:repo "futon2",
+     :ns "futon2.aif.policy",
+     :var "prepare-selection-inputs",
+     :reached-from-click
+     {:verdict :conditional,
+      :root "futon2.aif.full-loop-runner/run-opportunity!",
+      :chain
+      ["futon2.aif.full-loop-runner/run-opportunity!"
+       "futon2.aif.wm.cascade-decision/cascade-decision"
+       "futon2.aif.wm.family-selection/select-over-families"
+       "futon2.aif.policy/select-action-cascades"
+       "futon2.aif.policy/prepare-selection-inputs"],
+      :condition
+      "Reached for a computed selectable family; it consumes the already-folded enactment counts as E over the existing menu, without adding or retiring policies."},
+     :unit-sha256
+     "b7d1c137aebc145476fafbdbfc75407b6b78c102fad056c122941290350c71c2"}],
    :hazel [],
    :arxana [],
    :required [:catalogue :lean :clojure :hazel :arxana],
-   :todo ["add Hazel room; add Arxana edges keyed to this row"]}
+   :todo
+   ["On a click: pattern successes and failures are recorded (pattern-receipt, record!) and read back as success rates (pattern-theta); habit counts folded before the click are consumed as E over the existing menu; wm.pattern-graph-diff/publish! writes a graph proposal that is explicitly not applied. Parameter counting is met. No structural addition or retirement, no model reduction, no threshold is reached on a click."
+    "ModelReduction (decision and fixture) corresponds to r17-offline/run, which no click calls. Proof2.TrialAtCandidate accumulates a full Dirichlet observation model; the click records one Boolean per pattern occurrence."
+    "Habit counts drift: Lean EnactmentHabit.habitCounts uses operator answer and logged independent use; Clojure enactment-habit uses only an empty failure vector. Three cases give 1,0,1 in Lean and 0,1,1 in Clojure. Must be reconciled before any value check."
+    "B4 (fitted squares, cascade formed from them, causal assessment) is the intended structural step for this row; see B4-fitted-squares-on-the-click.md."]}
   {:id :wm-r/R18,
    :catalogue
    [{:repo "p4ng",
