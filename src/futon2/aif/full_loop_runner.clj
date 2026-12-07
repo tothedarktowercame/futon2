@@ -96,6 +96,7 @@
             [futon2.aif.outer-state :as outer-state]
             [futon2.aif.reading-policy-precision :as reading-precision]
             [futon2.aif.want-cascade-acceptance :as want-acceptance]
+            [futon2.aif.want-cascade-testing :as want-testing]
             [futon2.aif.want-execution :as want-execution]
             [futon2.aif.mission-hole-wants :as mission-hole-wants]
             [futon2.aif.occurrence-square-registry :as square-registry]
@@ -3601,6 +3602,25 @@
      :occurrence-square-root (str (or (:occurrence-square-root opts)
                                       square-registry/default-root))}))
 
+(defn want-test-history
+  "The acceptance score's test history (PC-R2' b0-5), with where it came from.
+  From :test-history-records (checked want-cascade-testing records) when
+  given; otherwise a typed absence. The scorer reads an empty history as the
+  Beta(1,1) prior for every pattern, so an absent history still scores, and
+  :test-history-source says the score rests on no tests rather than leaving
+  an empty map to be read as evidence. No production store of test records
+  exists yet (the belief step will supply one)."
+  [opts]
+  (let [records (:test-history-records opts)]
+    (if (seq records)
+      {:test-history (want-testing/test-history records)
+       :test-history-source {:status :present
+                             :records (count records)
+                             :record-sha256s (mapv #(identity/sha256 (pr-str %)) records)}}
+      {:test-history {}
+       :test-history-source {:status :absent :reason :no-test-record-source
+                             :prior :beta-1-1}})))
+
 (defn run-want-selection
   "Run the single post-outer-selection route and carry its bound entry."
   [opts selection]
@@ -3611,6 +3631,7 @@
         opts (merge opts (want-mission-inputs opts selection))
         opts (merge opts (want-recruitment-inputs opts))
         opts (merge opts (want-authoring-inputs opts))
+        opts (merge opts (want-test-history opts))
         result ((or (:want-execution-fn opts) want-execution/after-selection)
                 opts selection)]
     (when-let [refusal (:refusal result)]
@@ -3619,7 +3640,8 @@
                        :refusal refusal})))
     (let [entry (validate-want-score! opts (:entry result))
           precision (want-selection-precision opts (:policies result))
-          selection (merge selection precision)]
+          selection (merge selection precision
+                           {:test-history-source (:test-history-source opts)})]
       {:selection selection
        :judgement {:outer-task-selection selection
                    :want-execution/entry entry
