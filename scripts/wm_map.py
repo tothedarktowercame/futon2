@@ -36,6 +36,7 @@ VALUE_CHECK = {"novelty": "8 inputs agree (wm_alignment_novelty.clj)",
                "R3": "judge's belief update: 14 posterior values agree with MachineBeliefUpdate (wm_alignment_r3.clj); not read by the cascade decision",
                "R7": "3 precisions agree with MachinePrecisionWitness (wm_alignment_r7.clj); read by the judge, not by the cascade decision",
                "R8": "prediction error only: 3 fields agree (wm_alignment_r8.clj); no free-energy scalar is computed",
+               "R15": "habit prior only: 3 menus agree with R15HabitPrior.policyHabitPrior within 1e-12 (wm_alignment_r15.clj); nothing else in R15 is reached",
                "R19": "risk only: 3 values agree with OutcomeRiskKL (wm_alignment_r19.clj); risk is recorded, the want term is ranked"}
 
 

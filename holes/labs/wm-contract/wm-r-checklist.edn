@@ -1600,13 +1600,62 @@
      :title "No Self-Certification",
      :unit-sha256
      "5f17ad065cc978b0f59a09757c4dff2a1a931c66f2dcba0e20c402ca42b5aafd"}],
-   :lean [],
-   :clojure [],
+   :lean
+   [{:repo "mathlib4",
+     :module "DarkTower.WarMachine.Holes",
+     :declaration "independenceVerdict",
+     :read-against-click
+     {:verdict :no-counterpart,
+      :against "futon2.aif.r9-checker/check-independence",
+      :note
+      "Lean returns unknown/self/independent from a declared producing part and witness producer. The Clojure checker validates a richer producer/reviewer identity-and-evidence join, but its namespace states that it is not integrated at an admission boundary and no click calls it."},
+     :unit-sha256
+     "d80262c69df128e5d079dcd72078035e0203bd4ac02a7a8952a51f6fb5aaa557"}
+    {:repo "mathlib4",
+     :module "DarkTower.WarMachine.EvidenceFromTheProcess",
+     :declaration "NoSelfCertification",
+     :read-against-click
+     {:verdict :old-path,
+      :against "futon2.aif.wm.cascade-decision/cascade-lane",
+      :note
+      "Lean admits only process-sourced evidence. The retired full cascade-lane emitted independent-check-required rather than self-confirmation, but production construction calls it only through :R5 and the current reading-family decision does not reach its R9 certification arm."},
+     :unit-sha256
+     "0814e289083a4a2e4c98515af5319f7568ff9971399450185eb12eb08e03952d"}],
+   :clojure
+   [{:repo "futon2",
+     :ns "futon2.aif.r9-checker",
+     :var "check-independence",
+     :reached-from-click
+     {:verdict :not-reached,
+      :root "futon2.aif.full-loop-runner/run-opportunity!",
+      :chain [],
+      :note
+      "The namespace says it is not integrated at any admission boundary. Correction by claude-27: it has one caller, machine-pre-enact-authorization/verify-pre-enact, used only by machine-slow-feedback-evidence, which no runner, runtime or judge namespace requires; so not reached from a click."},
+     :unit-sha256
+     "1c1c2ea69f8f96f04a61988b348601af01cd6049febd346f0cbde206cc39ba84"}
+    {:repo "futon2",
+     :ns "futon2.aif.wm.cascade-decision",
+     :var "cascade-lane",
+     :reached-from-click
+     {:verdict :not-reached,
+      :root "futon2.aif.full-loop-runner/run-opportunity!",
+      :chain
+      ["futon2.aif.full-loop-runner/run-opportunity!"
+       "futon2.aif.full-loop-runner/run-opportunity-core!"
+       "futon2.aif.full-loop-runtime/selection-judge"
+       "futon2.report.war-machine/generate-war-machine"
+       "futon2.report.war-machine/judge"
+       "futon2.aif.wm.cascade-decision/constructed-candidate-g"
+       "futon2.aif.wm.cascade-decision/cascade-lane"],
+      :note
+      "claude-27: counted as not reached for R9. The function is called, but only as the constructor's :through :R5 evaluator; that option halts before R9, so its independent-check-required certification is not produced on this live call."},
+     :unit-sha256
+     "744a1e9decf91f62d0172534c08ea1c23deadb38fcdec328090b06c3d6b5bc24"}],
    :hazel [],
    :arxana [],
    :required [:catalogue :lean :clojure :hazel :arxana],
    :todo
-   ["2026-12-06: the registry declares R9 plumbing, so no Lean was named from it; Lean for the paper's meaning exists (Holes.lean P-R9 independence verdict, EvidenceFromTheProcess, F11NonSelfCertifying, R20IndependenceRowCorrespondence) and is not yet on this row. Clojure for it not located. See A1-R9-R12-R14-R18-what-happened.md."]}
+   ["Read against the click 2026-12-07 (RD-R9). Nothing on a click computes the four validation properties of clause (a) as named checks. For clause (b): r9-checker/check-independence is not reached (its one caller, machine-pre-enact-authorization/verify-pre-enact, is not required by the runner); the judge calls cascade-lane only through R5, which stops before the lane's independent-check step. Holes.independenceVerdict has no counterpart on a click; EvidenceFromTheProcess.NoSelfCertification describes the unreached lane."]}
   {:id :wm-r/R10,
    :catalogue
    [{:repo "p4ng",
@@ -1958,46 +2007,161 @@
    :lean
    [{:repo "mathlib4",
      :module "DarkTower.WarMachine.R15TemporalHierarchy",
+     :declaration "TwoTickFeedback",
+     :read-against-click
+     {:verdict :differs,
+      :against "futon2.aif.enactment-habit/fold",
+      :note
+      "Both carry witnessed successful enactments into later policy counts, but the click fold has no failure beta update, retained exact after state, or proof that the next click consumed that same state."},
      :unit-sha256
-     "857eddbd494db7d93267b2364c3af01811fd08cfa81ffe36093df8dd1b7a4805",
-     :named-by :pc-n2-classification}
+     "703dd9b038a6ecf2af3a387024163052412e8167b48008d267674dd94e8415eb"}
     {:repo "mathlib4",
      :module "DarkTower.WarMachine.R15StrategicTarget",
+     :declaration "tacticalPreference",
+     :read-against-click
+     {:verdict :old-path,
+      :against "futon2.report.war-machine/judge",
+      :note
+      "The declaration turns strategic focus relation into tactical preference C; the current judge receives one supplied task and constructs only that task's reading families."},
      :unit-sha256
-     "9e3279f65c28990fecc34bfd5bd9c51157dbbe2f97c93d596f8be206e689af90",
-     :named-by :pc-n2-classification}
+     "4206465984c505bfd15f236e35b3a3516ae5a6e3c05644e63fc418921e498955"}
     {:repo "mathlib4",
      :module "DarkTower.WarMachine.R15FocusDistance",
+     :declaration "relationOfDistance",
+     :read-against-click
+     {:verdict :no-counterpart,
+      :against "futon2.report.war-machine/judge",
+      :note
+      "No reached click function estimates target distance, applies the focus radius, or produces this relation."},
      :unit-sha256
-     "1f9b6b27ff8914bc9d30f0da1e962310961bb5fb37ae276bf319a2201dbc1590",
-     :named-by :pc-n2-classification}
+     "5f47770974a4ef488e8fd985c8a1e0229bc59672dc1eb73621ad9e8e90d4413d"}
     {:repo "mathlib4",
      :module "DarkTower.WarMachine.R15InjuryTier",
+     :declaration "candidateValue",
+     :read-against-click
+     {:verdict :no-counterpart,
+      :against "futon2.aif.wm.cascade-decision/cascade-decision",
+      :note
+      "The click does not compare outer target candidates by reach and focus-derived ending class; the task is already supplied."},
      :unit-sha256
-     "9f732f29134e07df86e24bf7f73b920b41f59337c8675640067d1d80a34e46b3",
-     :named-by :pc-n2-classification}
+     "36940d02505fbcda090d59a68d0838181e806ad52a060f6b08a410028b2be35f"}
     {:repo "mathlib4",
      :module "DarkTower.WarMachine.R15HabitPrior",
+     :declaration "policyHabitPrior",
+     :read-against-click
+     {:verdict :matches,
+      :against "futon2.aif.cascade-prior/habit-masses",
+      :note
+      "On a duplicate-free menu, Lean alpha equals runtime enactment count plus default alpha and both divide by the menu total; runtime additionally handles duplicate concrete identities."},
      :unit-sha256
-     "0971280f0913f180b5d23540eb8fb6d790211a62bfa04c75926f02763e21a883",
-     :named-by :pc-n2-classification}],
+     "562258c4e419e0d462d5b6b78f7813175de4c695683d6a632777146c5685fbd8"}],
    :clojure
    [{:repo "futon2",
+     :ns "futon2.report.war-machine",
+     :var "judge",
+     :reached-from-click
+     {:verdict :conditional,
+      :root "futon2.aif.full-loop-runner/run-opportunity!",
+      :chain
+      ["futon2.aif.full-loop-runner/run-opportunity!"
+       "futon2.aif.full-loop-runner/run-opportunity-core!"
+       "futon2.aif.full-loop-runtime/selection-judge"
+       "futon2.report.war-machine/generate-war-machine"
+       "futon2.report.war-machine/judge"],
+      :condition
+      "The click reaches the production selection judge and supplies a task id rather than returning or refusing earlier."},
+     :unit-sha256
+     "0be0c54f1afcfcc60f5c8c00b6d893d8efef02760ad50d971a43fb5f624150cd"}
+    {:repo "futon2",
+     :ns "futon2.aif.enactment-fold-source",
+     :var "fold-from-flights",
+     :reached-from-click
+     {:verdict :conditional,
+      :root "futon2.aif.full-loop-runner/run-opportunity!",
+      :chain
+      ["futon2.aif.full-loop-runner/run-opportunity!"
+       "futon2.aif.full-loop-runner/run-opportunity-core!"
+       "futon2.aif.full-loop-runtime/selection-judge"
+       "futon2.report.war-machine/generate-war-machine"
+       "futon2.report.war-machine/judge"
+       "futon2.aif.enactment-fold-source/fold-from-flights"],
+      :condition
+      "The production judge runs and no enactment fold was injected in opts."},
+     :unit-sha256
+     "7e161f12d5183e50ddf772edc259498092a9942c227984261863665a4042d907"}
+    {:repo "futon2",
+     :ns "futon2.aif.enactment-habit",
+     :var "fold",
+     :reached-from-click
+     {:verdict :conditional,
+      :root "futon2.aif.full-loop-runner/run-opportunity!",
+      :chain
+      ["futon2.aif.full-loop-runner/run-opportunity!"
+       "futon2.aif.full-loop-runner/run-opportunity-core!"
+       "futon2.aif.full-loop-runtime/selection-judge"
+       "futon2.report.war-machine/generate-war-machine"
+       "futon2.report.war-machine/judge"
+       "futon2.aif.enactment-fold-source/fold-from-flights"
+       "futon2.aif.enactment-habit/fold"],
+      :condition
+      "The production judge reconstructs enactment state from flight receipts rather than receiving an injected fold."},
+     :unit-sha256
+     "abc0f61dc65daabd2cdd790725265f0c8c9068a0f0947d1493b04989c90e850c"}
+    {:repo "futon2",
+     :ns "futon2.aif.cascade-prior",
+     :var "habit-masses",
+     :reached-from-click
+     {:verdict :conditional,
+      :root "futon2.aif.full-loop-runner/run-opportunity!",
+      :chain
+      ["futon2.aif.full-loop-runner/run-opportunity!"
+       "futon2.aif.full-loop-runner/run-opportunity-core!"
+       "futon2.aif.full-loop-runtime/selection-judge"
+       "futon2.report.war-machine/generate-war-machine"
+       "futon2.report.war-machine/judge"
+       "futon2.aif.wm.cascade-decision/select-and-record-cascade!"
+       "futon2.aif.wm.cascade-decision/cascade-decision"
+       "futon2.aif.wm.family-selection/select-over-families"
+       "futon2.aif.policy/select-action-cascades"
+       "futon2.aif.policy/prepare-selection-inputs"
+       "futon2.aif.cascade-habit-store/attach-state"
+       "futon2.aif.cascade-prior/habit-masses"],
+      :condition
+      "A supplied task yields a nonempty scored reading-family menu that reaches policy preparation."},
+     :unit-sha256
+     "5d8ce1f49dc75d87496ea9b0f66deeaceebbed5b0465d5fe9d489e7bcc280cfb"}
+    {:repo "futon2",
      :ns "futon2.aif.rollout",
      :var "rollout-discount",
-     :unit-sha256
-     "a6226a27293556674f841454b42a6d908dec67f5f6c140764d65db430d4f9e7f",
      :reached-from-click
      {:verdict :not-reached,
       :root "futon2.aif.full-loop-runner/run-opportunity!",
-      :audit
-      "PC-N6, codex-1, 2026-12-05; recorded result, not computed"}}],
+      :chain []},
+     :unit-sha256
+     "a6226a27293556674f841454b42a6d908dec67f5f6c140764d65db430d4f9e7f"}
+    {:repo "futon2",
+     :ns "futon2.aif.temporal-hierarchy",
+     :var "advance-slow-state",
+     :reached-from-click
+     {:verdict :not-reached,
+      :root "futon2.aif.full-loop-runner/run-opportunity!",
+      :chain []},
+     :unit-sha256
+     "7bd1cca57394cbfa79dfaae3af1c288b98184cfeba20b2880470a19915adbb87"}
+    {:repo "futon2",
+     :ns "futon2.aif.temporal-hierarchy",
+     :var "hierarchical-rollout",
+     :reached-from-click
+     {:verdict :not-reached,
+      :root "futon2.aif.full-loop-runner/run-opportunity!",
+      :chain []},
+     :unit-sha256
+     "1cfd120e55881ee8222f534aea2293b4bf0b2ec13504480ec036979fc6296623"}],
    :hazel [],
    :arxana [],
    :required [:catalogue :lean :clojure :hazel :arxana],
    :todo
-   ["Lean end named from the PC-N2 reading of node-named modules (statement modules only), not from the equation registry, which has no row naming them"
-    "add Hazel room; add Arxana edges keyed to this row"]}
+   ["Read against the click 2026-12-07 (RD-R15). On a click the judge is handed one task and builds reading families only for it; flight enactments are folded into policy counts (enactment-habit/fold) and the habit prior E is computed from them (cascade-prior/habit-masses, matching R15HabitPrior.policyHabitPrior; value check wm_alignment_r15.clj). Not reached on a click: a nested slow loop (temporal-hierarchy/advance-slow-state, hierarchical-rollout), a focus-distance model, a temporal discount (rollout/rollout-discount). The fold has no failure update and no proof that the next click consumed the same state (TwoTickFeedback differs)."]}
   {:id :wm-r/R16,
    :catalogue
    [{:repo "p4ng",
