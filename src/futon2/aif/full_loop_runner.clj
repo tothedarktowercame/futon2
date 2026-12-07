@@ -75,6 +75,7 @@
             [futon2.aif.d-predecessor-task-authority :as d-task]
             [futon2.aif.full-loop-enactment :as full-loop-enactment]
             [futon2.aif.mission-observation :as mission-observation]
+            [futon2.aif.observation :as wm-observation]
             [futon2.aif.selected-mission-contract :as mission-contract]
             [futon2.aif.ticket-readiness :as ticket-readiness]
             [futon2.aif.receipt-construction :as receipt-construction]
@@ -1629,6 +1630,11 @@
                     ;; between selection and construction still names it
                     :want-selection (want-selection-record
                                      (get-in result [:checkpoints :selection :judgment]))
+                    ;; the readings swap: the judge's readings on this click,
+                    ;; or why there are none; never read by the selection
+                    :aif-readings (or (some-> (:aif-readings/state raw-opts) deref)
+                                      {:schema :wm/aif-readings-v1 :status :not-reached
+                                       :read-by-selection false})
                     :q6 {:predecessor (:q6/predecessor raw-opts)
                          :terminal q6-terminal}
                     :valence-carry valence-carry
@@ -3086,6 +3092,136 @@
       {:test-history {}
        :test-history-source {:status :absent :reason :no-test-record-source
                              :prior :beta-1-1}})))
+
+(def aif-reading-keys
+  "The judge's readings a click keeps after the cut (Joe, 2026-12-07: swap,
+  not deletion; OPTIONS-wm.md, the judge's AIF steps at the cut, option (b)).
+  Only these keys are copied from the judge's judgement. :decision, the
+  judge's choice, is never among them, nor is :wm/route (its hops include the
+  judge's own selection nodes; it is kept in the cell as :judge-route)."
+  [;; R2: the fourteen channels and the scan exposures behind them
+   :observation :scan-exposures
+   ;; R3: the belief update (apply-arena-belief-events)
+   :belief-pre :belief :belief-aggregation-events
+   ;; R7: precision (update-precision-state)
+   :precision-state
+   ;; R8: prediction errors (compute-prediction-error), and the controller
+   ;; diagnostics computed from the same observation
+   :prediction-errors :free-energy
+   ;; the accumulation and scan-learning records over those readings, which
+   ;; write-trace! finalises against its predecessor as on main
+   :accumulation-receipt :accumulation-state :accumulation-update-input
+   :accumulation-initialization
+   :scan-learn-receipt :scan-learn-state :scan-shadow])
+
+(defn- judge-thetas
+  "R16: the pattern thetas the judge read (learning-trial-ledger/pattern-theta,
+  through cascade-shape-g/arranged->candidate) while scoring its candidates.
+  They are taken from the discarded choice's scored candidates and recorded
+  only; nothing reads them back."
+  [decision]
+  (into (sorted-map)
+        (keep (fn [x]
+                ;; a sorted map keyed by strings would throw on a keyword lookup
+                (when (and (map? x) (not (sorted? x))
+                           (contains? x :theta-record) (some? (:pattern-id x)))
+                  [(str (:pattern-id x)) {:theta (:theta x) :theta-record (:theta-record x)}])))
+        (tree-seq coll? seq decision)))
+
+(defn- judge-refusal-kind
+  "The kind of a typed refusal or abstention the judge threw, or nil when the
+  throw is a failure of the readings code."
+  [data]
+  (or (when (keyword? (:refusal data)) (:refusal data))
+      (when (keyword? (:absent data)) (:absent data))
+      (when (contains? #{:abstained :refused} (:outcome data))
+        (or (some #(when (keyword? %) %) [(:failure-kind data) (:kind data)])
+            (:outcome data)))))
+
+(defn aif-readings-cell
+  "PC-R2' (b1), the readings swap: the run record's :aif-readings, from what
+  the judge (the runtime's :judge-fn, selection-judge -> generate-war-machine
+  -> judge) returned on this click. The six rows' readings: R2 observation
+  (as its envelope), R3 belief, R7 precision, R8 prediction errors, R12 the
+  apparatus admission (calibration-cycle/check-apparatus and
+  apparatus-return), R16 the pattern thetas. R16 is taken from the judge's
+  scored candidates, and R6's three functions (arranged->candidate,
+  families-for-field, policy-family) run only to make the judge's choice,
+  which is discarded: the outer selection is the click's route to an
+  action. :read-by-selection false: the want selection does not read any of
+  this. The judge's choice is recorded only as a digest."
+  [generated]
+  (let [judgement (:judgement generated)
+        decision (:decision judgement)
+        readings (select-keys judgement aif-reading-keys)]
+    (if (and (empty? readings) (#{:abstained :refused} (:status decision)))
+      {:schema :wm/aif-readings-v1 :status :absent :reason :readings-refused
+       :read-by-selection false
+       :refusal (or (some #(when (keyword? %) %)
+                          [(:kind (first (:refusals decision))) (:kind decision)])
+                    (:status decision))}
+      {:schema :wm/aif-readings-v1
+       :status :computed
+       :read-by-selection false
+       :readings (-> readings
+                     (dissoc :observation)
+                     (assoc :observation-envelope
+                            (wm-observation/observation-envelope (:observation judgement))))
+       :r12-admission (get-in generated [:data :r12-admission]
+                              {:status :absent :reason :r12-admission-not-returned})
+       :r16-thetas (judge-thetas decision)
+       :judge-route (vec (:wm/route judgement))
+       :judge-choice {:status :discarded
+                      :reason :outer-selection-is-the-route
+                      :decision-sha256 (sha256 decision)}})))
+
+(defn- run-aif-readings
+  "Call the readings producer once and return {:cell .. :judgement ..}, where
+  :judgement holds only the allow-listed readings. Never throws: a throw is a
+  typed absence (:readings-failed, or :readings-refused when the judge threw a
+  typed refusal or abstention) and the click goes on."
+  [opts window-days]
+  (let [producer (or (:judge-fn opts) (get *runtime-defaults* :judge-fn))
+        base {:schema :wm/aif-readings-v1 :read-by-selection false}]
+    (if-not producer
+      {:cell (assoc base :status :absent :reason :readings-producer-absent)}
+      (try
+        (let [generated (producer window-days)
+              cell (aif-readings-cell generated)]
+          (cond-> {:cell cell}
+            (= :computed (:status cell))
+            (assoc :judgement (select-keys (:judgement generated) aif-reading-keys)
+                   :render-data (or (:render-data generated) (:data generated)))))
+        (catch Throwable t
+          (let [data (ex-data t)
+                kind (judge-refusal-kind data)
+                error (cond-> {:class (.getName (class t)) :message (ex-message t)}
+                        ;; where in the producer it threw, for the operator
+                        (some #(re-find #"^futon2\." (.getClassName ^StackTraceElement %))
+                              (.getStackTrace t))
+                        (assoc :at (str (some #(when (re-find #"^futon2\."
+                                                              (.getClassName ^StackTraceElement %))
+                                                 %)
+                                              (.getStackTrace t)))))]
+            {:cell (if kind
+                     (assoc base :status :absent :reason :readings-refused
+                            :refusal kind :error error)
+                     (assoc base :status :absent :reason :readings-failed
+                            :error (assoc error :failure-kind
+                                          (some #(when (keyword? %) %)
+                                                [(:failure-kind data) (:kind data)]))))}))))))
+
+(defn with-aif-readings
+  "The want judgement with the allow-listed readings merged in, marked as the
+  judge's readings so a reader of the trace does not take them for inputs to
+  the want decision. The want judgement's own keys win; :decision is never
+  touched."
+  [judgement readings]
+  (if (and (map? judgement) (seq readings))
+    (merge (select-keys readings aif-reading-keys)
+           judgement
+           {:aif-readings-source :judge-readings})
+    judgement))
 
 (defn- want-selection-cell
   "The :selection checkpoint cell for a want selection before validation:
@@ -9262,17 +9398,35 @@
             ;; reading and occurrence-square re-decisions and the
             ;; interpretation ask are no longer on the click path; their
             ;; records say so.
+            ;; The readings swap (Joe, 2026-12-07; OPTIONS-wm.md, option (b)):
+            ;; the judge still runs once per click, before selection, for its
+            ;; readings only (R2, R3, R7, R8, R12, R16). Its choice is
+            ;; discarded and recorded as such; a failure is a typed absence
+            ;; and never stops the click.
+            aif-readings
+            (run-phase! opts @phase-context :aif-readings
+                        #(run-aif-readings opts (or (:window-days opts) 14))
+                        (fn [r] {:aif-readings
+                                 (select-keys (:cell r) [:status :reason :refusal :error])}))
+            _ (when-let [state (:aif-readings/state opts)]
+                (reset! state (:cell aif-readings)))
+            ;; the scan report renders the readings, never the judge's choice
+            _ (when-let [render-data (:render-data aif-readings)]
+                (when-let [state (:scan-report/state opts)]
+                  (reset! state (assoc render-data :judgement (:judgement aif-readings)))))
             judgement0
             (if outer-selection
-              (:judgement (run-phase!
-                           opts @phase-context :selection
-                           #(run-want-selection
-                             (assoc opts :want-selection/retain-fn
-                                    (fn [cell]
-                                      (reset! pending-selection cell)
-                                      (swap! checkpoints assoc :selection cell)))
-                             outer-selection)
-                           #(select-keys % [:selection])))
+              (with-aif-readings
+                (:judgement (run-phase!
+                             opts @phase-context :selection
+                             #(run-want-selection
+                               (assoc opts :want-selection/retain-fn
+                                      (fn [cell]
+                                        (reset! pending-selection cell)
+                                        (swap! checkpoints assoc :selection cell)))
+                               outer-selection)
+                             #(select-keys % [:selection])))
+                (:judgement aif-readings))
               (run-phase!
                opts @phase-context :selection
                #(want-refusal! :no-outer-selection
@@ -11126,6 +11280,7 @@
                                 (or (:registered-run/job-ledger raw-opts)
                                     (atom {:order [] :jobs {}}))
                                 :scan-report/state (atom nil)
+                                :aif-readings/state (atom nil)
                                 :preference-refresh/state (atom nil)
                                 :outer-repeat-comparison/state (atom nil)
                                 :effective-run-comparison/state (atom nil)

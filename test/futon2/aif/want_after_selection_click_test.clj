@@ -22,16 +22,26 @@
   real run-opportunity! runs from a worktree; it checks the serving JVM's
   loaded source against the canonical checkout, which is not what these tests
   are about."
-  (:require [clojure.edn :as edn]
+  (:require [cheshire.core :as json]
+            [clojure.edn :as edn]
             [clojure.java.io :as io]
             [clojure.java.shell :as sh]
-            [clojure.test :refer [deftest is use-fixtures]]
+            [clojure.test :refer [deftest is testing use-fixtures]]
+            [babashka.http-client]
+            [futon2.aif.calibration-cycle]
+            [futon2.aif.free-energy]
+            [futon2.aif.learning-trial-ledger]
+            [futon2.aif.observation]
+            [futon2.aif.precision]
+            [futon2.report.war-machine]
             [futon2.aif.action-identity :as action-identity]
-            [futon2.aif.full-loop-runtime]
+            [futon2.aif.full-loop-runtime :as runtime]
             [futon2.aif.full-loop-runner :as runner]
             [futon2.aif.hermetic-repair-fixture :as hermetic]
             [futon2.aif.load-identity :as identity]
+            [futon2.aif.mission-registry :as mission-registry]
             [futon2.aif.outer-select :as outer-select]
+            [futon2.aif.pattern-graph-pin :as graph-pin]
             [futon2.aif.tripwire :as tripwire]
             [futon2.aif.want-recruitment-reading :as recruitment]
             [futon2.aif.wm.cascade-decision :as wm-cascade-decision]
@@ -412,3 +422,173 @@
   (is (= {:schema :wm/want-selection-v1 :status :absent
           :reason :no-want-selection-retained}
          (runner/want-selection-record nil))))
+
+;; ---------------------------------------------------------------------------
+;; The readings swap (Joe, 2026-12-07: swap, not deletion; OPTIONS-wm.md, the
+;; judge's AIF steps at the cut, option (b)). The judge still runs once per
+;; click for its readings; its choice is discarded.
+
+(def ^:private reading-fns
+  "The six rows' matched functions (b1-reachability), each wrapped by a
+   counting spy around the production function."
+  {:R2 [#'futon2.aif.observation/observe]
+   :R3 [#'futon2.report.war-machine/apply-arena-belief-events]
+   :R7 [#'futon2.aif.precision/update-precision-state]
+   :R8 [#'futon2.aif.free-energy/compute-prediction-error
+        #'futon2.aif.free-energy/channel-prediction-error]
+   :R12 [#'futon2.aif.calibration-cycle/check-apparatus
+         #'futon2.aif.calibration-cycle/apparatus-return]
+   :R16 [#'futon2.aif.learning-trial-ledger/pattern-theta]})
+
+(defn- pinned-graph
+  "A pinned pattern graph naming the fixture's two patterns, as production
+   supplies full-loop-runtime/default-pattern-graph-path; without one the
+   judge abstains :graph-path-not-supplied before it forms a family."
+  []
+  (let [file (io/file (temp-dir "want-aif-graph-") "graph.json")]
+    (spit file (json/generate-string
+                {:records 0 :patterns (count patterns)
+                 :pattern_ids patterns
+                 :summary [{:through "why" :edges 0} {:through "how" :edges 0}]
+                 :edges []}))
+    (graph-pin/pin! file)
+    (str file)))
+
+(defn- real-judge-click!
+  "One want click whose readings come from the REAL runtime :judge-fn
+   (full-loop-runtime/production-defaults: selection-judge ->
+   generate-war-machine -> judge) over hermetic inputs. Stubbed: the network
+   (every HTTP call answers 503, except one valid portfolio state) and the
+   registry's reads, which read a fixture code root holding M-test instead
+   of substrate-2 and ~/code. A first click publishes the target's reading
+   and squares; the second click's readings, taken before its selection, see
+   them, as a click after an earlier selection of the target would. Returns
+   the second click, the spy counts and the judge's (discarded) decision."
+  [run-id]
+  (let [calls (atom {})
+        {:keys [root path]} (mission-repo!)
+        spies (into {}
+                    (for [v (mapcat val reading-fns)]
+                      (let [f @v]
+                        [v (fn [& args]
+                             (swap! calls update (symbol v) (fnil inc 0))
+                             (apply f args))])))]
+    (with-redefs-fn
+      (merge spies
+             {#'mission-registry/load-missions-from-substrate
+              (fn [& _] (mission-registry/load-missions-from-files root))
+              #'mission-registry/default-code-root root
+              #'babashka.http-client/get
+              (fn [url & _]
+                ;; one valid portfolio state: with none, scan-aif-heads puts a
+                ;; nil head in :missing and head-priorities throws (a judge
+                ;; defect main has too; reported, not fixed here)
+                (if (re-find #"/api/alpha/portfolio/state" (str url))
+                  {:status 200
+                   :body "{\"ok\":true,\"state\":{\"mu\":{\"mode\":\"BUILD\",\"urgency\":0.1},\"tau\":1.0,\"step-count\":1}}"}
+                  {:status 503 :body ""}))
+              #'babashka.http-client/post (fn [& _] {:status 503 :body ""})})
+      (fn []
+        (let [in (assoc (inputs) :source-path path)
+              judge0 (:judge-fn (runtime/production-defaults
+                                 (merge (fixture/isolated-runner-opts)
+                                        {:task {:id target}}
+                                        (select-keys in [:target-reading-root
+                                                         :occurrence-square-root])
+                                        {:pattern-library-root (str (:library-root in))
+                                         :pattern-graph-path (pinned-graph)})))
+              last-decision (atom nil)
+              judge (fn [days] (let [g (judge0 days)]
+                                 (reset! last-decision (get-in g [:judgement :decision]))
+                                 g))
+              ready (fn [entry] {:status :cascade-ready :cascade-digest (canonical entry)})
+              _first (click! (str run-id "-first") ready {:judge-fn judge ::inputs in})
+              _ (reset! calls {})]
+          (assoc (click! run-id ready {:judge-fn judge ::inputs in})
+                 :calls @calls
+                 :judge-decision (select-keys @last-decision [:status :kind :refusals])))))))
+
+(defn- called? [calls row]
+  (some #(pos? (get calls (symbol %) 0)) (get reading-fns row)))
+
+(deftest the-real-judge-still-produces-the-six-readings-on-a-want-click
+  (let [{:keys [result record executed calls judge-decision]} (real-judge-click! "want-aif-readings")
+        cell (:aif-readings record)
+        readings (:readings cell)]
+    (is (= 1 (count executed)) "the want click still reaches cascade execution")
+    (is (= :computed (:status cell)) (pr-str (dissoc cell :readings :r12-admission)))
+    (is (false? (:read-by-selection cell)))
+    (testing "R2: the fourteen channels, from observation/observe"
+      (is (called? calls :R2) (pr-str calls))
+      (is (= 14 (count (get-in readings [:observation-envelope :channels]))))
+      (is (= :futon2.aif/tagged-observation (get-in readings [:observation-envelope :type]))))
+    (testing "R3: the belief update, from apply-arena-belief-events"
+      (is (called? calls :R3) (pr-str calls))
+      (is (map? (:belief readings)))
+      (is (contains? readings :belief-pre)))
+    (testing "R7: precision, from update-precision-state"
+      (is (called? calls :R7) (pr-str calls))
+      (is (map? (:precision-state readings))))
+    (testing "R8: prediction errors, from compute-prediction-error"
+      (is (called? calls :R8) (pr-str calls))
+      (is (map? (:prediction-errors readings))))
+    (testing "R12: the apparatus admission, from check-apparatus and apparatus-return"
+      (is (called? calls :R12) (pr-str calls))
+      (is (contains? (:r12-admission cell) :check) (pr-str (:r12-admission cell))))
+    (testing "R16: NOT reached on a want click (a recorded limit, claude-27 to rule)"
+      ;; pattern-theta is read only when the judge scores the target's
+      ;; arranged cascades. The judge looks for a target reading at the
+      ;; current excerpt's digest; the want path publishes its reading under
+      ;; the whole mission text's sha, so the judge abstains
+      ;; :stale-target-reading before it forms a family, and the click reads
+      ;; no theta. The want path's own theta (want-cascade-scoring, from test
+      ;; history) is the replacement (runner items 6 to 10).
+      (is (not (called? calls :R16)) (pr-str calls))
+      (is (= :stale-target-reading
+             (get-in judge-decision [:refusals 0 :failure-kind]))
+          (pr-str judge-decision))
+      (is (= {} (:r16-thetas cell))))
+    (testing "the judge's choice is discarded"
+      (is (= {:status :discarded :reason :outer-selection-is-the-route}
+             (select-keys (:judge-choice cell) [:status :reason])))
+      (is (= target (get-in (first executed) [:action :target]))))
+    (is (not= ::timeout result))))
+
+(deftest the-allow-list-keeps-only-the-readings
+  (let [judge {:decision {:status :selected :action {:id "judge/choice" :target "M-other"}}
+               :made-up/extra 42
+               :belief {"M-test" {:a 1.0}}
+               :precision-state {:ch {:pi 1.0}}}
+        cell (runner/aif-readings-cell {:judgement judge})
+        want {:decision {:action {:id "want/c1"}} :outer-task-selection {:id "o"}}
+        merged (runner/with-aif-readings want (select-keys judge runner/aif-reading-keys))]
+    (is (= {:action {:id "want/c1"}} (:decision merged)) "the want decision is untouched")
+    (is (not (contains? merged :made-up/extra)))
+    (is (= :judge-readings (:aif-readings-source merged)))
+    (is (= {"M-test" {:a 1.0}} (:belief merged)))
+    (is (not (contains? (:readings cell) :decision)))
+    (is (not (contains? (:readings cell) :made-up/extra)))
+    (is (= #{:belief :precision-state :observation-envelope} (set (keys (:readings cell)))))
+    (is (= :discarded (get-in cell [:judge-choice :status])))))
+
+(deftest a-failing-readings-producer-does-not-stop-the-click
+  (let [{:keys [record executed]}
+        (click! "want-aif-readings-failed"
+                (fn [entry] {:status :cascade-ready :cascade-digest (canonical entry)})
+                {:judge-fn (fn [_] (throw (NullPointerException. "scan blew up")))})]
+    (is (= 1 (count executed)) "the click went on to cascade execution")
+    (is (= {:status :absent :reason :readings-failed}
+           (select-keys (:aif-readings record) [:status :reason])))
+    (is (= {:class "java.lang.NullPointerException" :message "scan blew up" :failure-kind nil}
+           (select-keys (get-in record [:aif-readings :error]) [:class :message :failure-kind])))
+    (is (string? (get-in record [:aif-readings :error :at])) "the throw site is named")))
+
+(deftest a-judge-refusal-is-recorded-as-refused-readings
+  (let [{:keys [record executed]}
+        (click! "want-aif-readings-refused"
+                (fn [entry] {:status :cascade-ready :cascade-digest (canonical entry)})
+                {:judge-fn (fn [_] (throw (ex-info "No task selection policy"
+                                                   {:absent :no-task-selection-policy})))})]
+    (is (= 1 (count executed)))
+    (is (= {:status :absent :reason :readings-refused :refusal :no-task-selection-policy}
+           (select-keys (:aif-readings record) [:status :reason :refusal])))))
