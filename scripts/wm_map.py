@@ -33,6 +33,7 @@ VALUE_CHECK = {"novelty": "8 inputs agree (wm_alignment_novelty.clj)",
                "R4": "transition step only: 4 masses agree, 1 stated by a theorem (wm_alignment_r4.clj)",
                "R6": "posterior only: 4 weights agree within 1e-12 (wm_alignment_r6.clj); the choice is strict minimum G",
                "R14": "posterior only: 3 log-ratios agree within 1e-12 (wm_alignment_r14.clj); beta does not change the choice",
+               "R3": "judge's belief update: 14 posterior values agree with MachineBeliefUpdate (wm_alignment_r3.clj); not read by the cascade decision",
                "R7": "3 precisions agree with MachinePrecisionWitness (wm_alignment_r7.clj); read by the judge, not by the cascade decision",
                "R8": "prediction error only: 3 fields agree (wm_alignment_r8.clj); no free-energy scalar is computed",
                "R19": "risk only: 3 values agree with OutcomeRiskKL (wm_alignment_r19.clj); risk is recorded, the want term is ranked"}

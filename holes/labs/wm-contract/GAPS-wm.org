@@ -7,12 +7,12 @@
 | Rows whose Lean has been read against the click at all | 15 | 22 | 7 |
 | Rows with Lean that matches the click | 10 | 22 | 12 |
 | Rows with Clojure a click reaches (conditional counted) | 17 | 22 | 5 |
-| Rows with a same-value check | 8 | 22 | 14 |
+| Rows with a same-value check | 9 | 22 | 13 |
 | Rows with a line in a run certificate | 0 | 22 | 22 |
 | Rows with a Hazel room | 5 | 22 | 17 |
 | Rows with a valid Arxana record | 0 | 22 | 22 |
 | Concepts with one census entry or a stated decision | 51 | 52 | 1 |
 | Concepts with duplicates, all reconciled | 2 | 24 | 22 |
 |---+---+---+---|
-| Gaps left | | | 122 |
+| Gaps left | | | 121 |
 | Requirement rows complete | 0 | 22 | 22 |
