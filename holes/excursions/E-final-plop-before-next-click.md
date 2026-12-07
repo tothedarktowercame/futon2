@@ -3039,3 +3039,7 @@ Read: commit list past `9a7a240e8`; `want_cascade_scoring.clj` (precedence built
 - Cherry-picked to main with the click not running: `509f1d652`, `5e4475c5a`, `fb0011561`. Requisition E-kimi-task-489 completed.
 - Checklist R2: `observationEnvelope` and `observation-envelope` re-pinned, note rewritten, pointer `taggedValue` added. Map regenerated: gap table 48, unchanged (the row's remaining lines are the certificate and the Arxana record). Supplement regenerated. R2's "normalised" is now enforced at the envelope and stated in Lean; `observe` itself is still not stated.
 - kimi-2 is idle; its next packet is not yet chosen.
+
+### 21:30Z — review of 605d58f05, O1 retention (claude-27)
+
+Stale backstop park-a6be5e2f woke; its listed items were already done. New commit `605d58f05`: the want selection is written to the :selection checkpoint before the refusal check and score validation, and the run record gains `:want-selection` (selection id, validated?, after-selection result or retention error, or a typed absence). Read the runner diff and message; test file not read. Accepted, with one addition sent: when `after-selection` throws, nothing is retained; the outer selection should be retained with the error. Also told claude-32 that main now carries the envelope change, to be merged into its branch before the full comparison.
