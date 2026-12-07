@@ -1,0 +1,203 @@
+(ns futon2.aif.want-after-selection-click-test
+  "PC-R2' (b1): a click goes through the real want-execution/after-selection to
+  a successful selection and on past it. claude-27's review of 9ed6072bd: no
+  test reached the point after a successful want selection, which is why the
+  WIP wiring's occurrence-square check (it threw \"Occurrence-square authoring
+  failed before G\" on every successful want selection) went unseen.
+
+  What is real here: run-opportunity!, the :selection phase, run-want-selection,
+  pin validation, want-execution/after-selection (recruitment record,
+  publication, square authoring by the answer function, scoring, binding),
+  validate-want-score!, the precision record, selected-entry and the
+  executed = canonical check. What is stubbed: the input builders that read
+  live sources (their own tests cover them; the inputs are given here
+  directly), the recruitment read (an agent seat), and the cascade execution
+  (wm-cascade-decision/execute-selected-cascade!), which returns a ready or
+  held execution naming a digest the test chooses. Dispatch throws, so the
+  click stops after execution.
+
+  The worktree guard (refuse-on-runner-source-drift!) is redefined away so the
+  real run-opportunity! runs from a worktree; it checks the serving JVM's
+  loaded source against the canonical checkout, which is not what these tests
+  are about."
+  (:require [clojure.edn :as edn]
+            [clojure.java.io :as io]
+            [clojure.test :refer [deftest is use-fixtures]]
+            [futon2.aif.full-loop-runtime]
+            [futon2.aif.full-loop-runner :as runner]
+            [futon2.aif.hermetic-repair-fixture :as hermetic]
+            [futon2.aif.load-identity :as identity]
+            [futon2.aif.outer-select :as outer-select]
+            [futon2.aif.tripwire :as tripwire]
+            [futon2.aif.want-recruitment-reading :as recruitment]
+            [futon2.aif.wm.cascade-decision :as wm-cascade-decision]
+            [futon2.aif.wm.debugger :as debugger]
+            [futon2.test-support.runner-fixture :as fixture])
+  (:import [java.time Instant]))
+
+(use-fixtures :once hermetic/with-hermetic-stores fixture/with-hermetic-traces)
+
+(use-fixtures
+ :each
+ (fn [f]
+   (debugger/detach!)
+   (try
+     (binding [runner/*wm-status-reporting?* false]
+       (with-redefs [tripwire/observe! (fn [& _])
+                     runner/refuse-on-runner-source-drift! (fn [] nil)]
+         (f)))
+     (finally (debugger/detach!)))))
+
+;; ---------------------------------------------------------------------------
+;; The want-execution inputs (as in want_execution_test)
+
+(def mission-text "# M-test\n\n- [ ] serve this want\n")
+(def target "M-test")
+(def patterns ["test/one" "test/two"])
+
+(defn- temp-dir [name]
+  (.toFile (java.nio.file.Files/createTempDirectory
+            name (make-array java.nio.file.attribute.FileAttribute 0))))
+
+(defn- pattern-text [id]
+  (str "@flexiarg " id "\n@title " id "\n! conclusion: test\n"
+       "  + IF: the mission is open\n"
+       "  + HOWEVER: evidence is incomplete\n"
+       "  + THEN: test the regularity\n"
+       "  + BECAUSE: testing resolves it\n"))
+
+(defn- inputs []
+  (let [root (temp-dir "want-after-selection-")
+        library (io/file root "library")
+        proposals (io/file root "proposals")
+        mission (io/file root "M-test.md")
+        script (io/file root "because_search.py")]
+    (.mkdirs proposals)
+    (spit mission mission-text)
+    (spit script "# stub\n")
+    (doseq [p patterns]
+      (let [f (io/file library (str p ".flexiarg"))]
+        (.mkdirs (.getParentFile f))
+        (spit f (pattern-text p))))
+    {:mission-id target :mission-text mission-text
+     :source-path (str mission) :library-commit "fixture"
+     :library-root library :proposal-dirs [proposals]
+     :manifest-dir (io/file root "manifests") :proposals-dir proposals
+     :target-reading-root (io/file root "readings")
+     :occurrence-square-root (io/file root "squares")
+     :search {:script script :library-root library :proposal-dirs [proposals]}
+     :author "test-author" :test-history {}
+     :q6/predecessor {:status :absent :reason :no-earlier-started-run}
+     :r20/makeup {:precision-iterations 1 :makeup/sha256 "fixture"}}))
+
+(def manifest
+  {:manifest
+   {:record {:schema :wm/want-recruitment-v1 :target target
+             :mission-sha256 (identity/sha256 (.getBytes mission-text "UTF-8"))
+             :library-commit "fixture"
+             :wants [{:row 3 :recruited
+                      (mapv (fn [p] {:pattern p :relation "explains-why-open"
+                                     :judgement "strong" :because "testing resolves it"
+                                     :why "open" :test "run it"})
+                            patterns)}]}
+    :candidates {3 (mapv (fn [p] {:pattern p :pool "library"
+                                  :because "testing resolves it"})
+                         patterns)}}})
+
+(defn- answer-fn [authored]
+  (fn [{:keys [target analysis-digest occurrences]}]
+    (swap! authored inc)
+    {:schema "wm/occurrence-square-maps-v2" :target target
+     :analysis_digest analysis-digest
+     :entries
+     (mapv (fn [{:keys [occurrence-id]}]
+             {:occurrence_id occurrence-id
+              :I1 {:element "open mission" :source "mission row"}
+              :I2 {:element "incomplete evidence" :source "mission row"}
+              :G {:element "testing regularity" :source "pattern ground"}
+              :B {:element "resolved want" :source "pattern then"}})
+           occurrences)}))
+
+(defn- outer-selection [run-id]
+  (let [base {:cascade-id "outer/c1"
+              :cascade-digest "outer-digest"
+              :chosen-class {:id "chosen"}
+              :selection {:selected {:target target}}
+              :run-id run-id
+              :completed-at (str (.minusSeconds (Instant/now) 5))}]
+    (assoc base :enactment
+           {:mode :implementation
+            :outer-cascade-id "outer/c1"
+            :selection-sha (outer-select/enactment-selection-sha base)})))
+
+(defn- click!
+  "Run one click whose cascade execution returns (EXECUTION entry). Returns
+   the click result, the run record, the entries execution was handed, and
+   the author call count."
+  [run-id execution]
+  (let [in (inputs)
+        authored (atom 0)
+        executed (atom [])
+        opts (merge (fixture/isolated-runner-opts)
+                    {:run-id run-id
+                     :outer/selection (outer-selection run-id)
+                     :dispatch-fn (fn [& _]
+                                    (throw (ex-info "dispatch stops this test"
+                                                    {:failure-kind :test/dispatch-stop})))})
+        result (with-redefs [runner/want-mission-inputs (fn [_ _] (dissoc in :author))
+                             runner/want-recruitment-inputs (fn [_] {})
+                             runner/want-authoring-inputs
+                             (fn [_] {:author (:author in) :answer-fn (answer-fn authored)})
+                             runner/want-test-history (fn [_] {:test-history {}})
+                             recruitment/read-recruitment! (fn [_] manifest)
+                             wm-cascade-decision/execute-selected-cascade!
+                             (fn [entry _]
+                               (swap! executed conj entry)
+                               (execution entry))]
+                 (deref (future (try (runner/run-opportunity! opts)
+                                     (catch Throwable t {:thrown (or (ex-data t) (str t))})))
+                        120000 ::timeout))]
+    {:result result
+     :record (when-let [p (:run-record result)]
+               (edn/read-string {:default tagged-literal} (slurp p)))
+     :executed @executed
+     :authored @authored}))
+
+(defn- canonical [entry] (get-in entry [:canonical-cascade :digest]))
+
+(deftest a-successful-want-selection-reaches-cascade-execution
+  (let [{:keys [result record executed authored]}
+        (click! "want-after-selection-ready"
+                (fn [entry] {:status :cascade-ready :cascade-digest (canonical entry)}))
+        failure (:failure record)]
+    (is (not= ::timeout result))
+    (is (nil? (:thrown result)) (pr-str (:thrown result)))
+    (is (= 1 authored) "the squares were authored once, by the answer function")
+    (is (= 1 (count executed)) "the click got past selection to cascade execution")
+    (let [entry (first executed)]
+      (is (string? (canonical entry)) "the entry carries the canonical cascade it bound")
+      (is (= target (get-in entry [:action :target]))
+          "the executed entry is the outer selection's target"))
+    (is (not= :selection (get-in result [:morning-brief-ref :failure :stage]))
+        (pr-str (get-in result [:morning-brief-ref :failure])))
+    (is (not (contains? #{:want-execution/executed-not-canonical}
+                        (get-in result [:morning-brief-ref :failure :kind])))
+        "a ready execution of the canonical cascade passes the check")
+    (is (= (str "outer-selection/" (get-in (outer-selection "x") [:enactment :selection-sha]))
+           (get-in record [:checkpoints :selection :outer-task-selection :id]))
+        (str "the selection checkpoint names the outer selection: "
+             (pr-str (keys (get-in record [:checkpoints :selection])))))
+    (is (some? failure) "dispatch throws, so the click closes after execution")))
+
+(deftest a-held-execution-of-another-cascade-is-refused
+  ;; executed = canonical on any status (9ed6072bd): a held execution that ran
+  ;; another cascade is refused, not only a ready one
+  (let [{:keys [result executed]}
+        (click! "want-after-selection-held-other"
+                (fn [_] {:status :held :kind :wm/open-cascade-execution-error
+                         :cascade-digest "another-cascade"}))]
+    (is (not= ::timeout result))
+    (is (= 1 (count executed)))
+    (is (= :want-execution/executed-not-canonical
+           (get-in result [:morning-brief-ref :failure :kind]))
+        (pr-str (get-in result [:morning-brief-ref :failure])))))
