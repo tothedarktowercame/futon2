@@ -40,7 +40,7 @@ VALUE_CHECK = {"R20": "45 cases over 12 of 13 tripwires agree on tripped/clear a
                "R15": "habit prior only: 3 menus agree within 1e-12, each a Lean theorem with alpha = 1 + count set in its inputs (wm_alignment_r15.clj); nothing else in R15 is reached",
                "R11": "arbiter only, not called by a click: one accepted hierarchy and nine refusals agree, each a Lean theorem (wm_alignment_r11.clj); no tie, no nested hierarchy",
                "R12": "structural admission and layer labels only: 9 cases agree, each a Lean decide example or theorem (wm_alignment_r12.clj); no slower-loop inference exists to check",
-               "R5": "one two-step candidate: want term, ambiguity, novelty and whole score agree with theorems in WantFreeEnergyIndexed (wm_alignment_cascade_scoring.clj); one candidate only, zero-chance refusal not exercised",
+               "R5": "one two-step candidate: want term, ambiguity, novelty and whole score agree with theorems in WantFreeEnergyIndexed (wm_alignment_cascade_scoring.clj); one accepted candidate; three refusals also run: both sides refuse each, with the same reason for the cyclic candidate and different reason names for the missing interpretation and the all-zero want schedule",
                "R13": "same candidate: the sum over steps agrees, step 1 contributes zero by theorem (wm_alignment_cascade_scoring.clj)",
                "cascade-scoring": "same candidate: whole score log(40/7) - 11/24 agrees with alignmentCandidate_score (wm_alignment_cascade_scoring.clj)",
                "R1": "5 values agree (wm_alignment_r1.clj; not through item-r1)",

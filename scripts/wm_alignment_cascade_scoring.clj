@@ -1,6 +1,14 @@
 ;; The want schedule used below has want value 0 for some outcomes. Lean's WantFreeEnergy.WantEffect
 ;; admits values in [0,1] since mathlib4 7f5e33b692 and states this schedule as clickWantSchedule;
-;; click_terminal_chance proves the 7/40 computed here. The zero-chance refusal is not exercised.
+;; click_terminal_chance proves the 7/40 computed here.
+;; Refusals (mathlib4 c76b89a01f), run below through the same compare-at-horizon:
+;;   cyclicCandidate_refuses                 Lean cyclicContainment      Clojure :cyclic-containment      same reason
+;;   missingInterpretationCandidate_refuses  Lean missingInterpretation  Clojure :invalid-co-application  both refuse; the Clojure
+;;       rejects the candidate's shape before scoring, so the reason names differ
+;;   alignmentCandidate_zeroWant_refuses     Lean inadmissibleRisk       Clojure :invalid-class-preference both refuse; the Clojure
+;;       rejects an all-zero preference when the model is validated, so compare-at-horizon cannot reach the scorer's
+;;       zero-chance branch with this input. zeroWantSchedule is not a schedule a click produces.
+;; The script fails if any of the three is scored, or if the Clojure reason changes from the one written here.
 ;; Same accepted input, same whole score:
 ;; WantFreeEnergyIndexed.scoreCascadeCoNIndexed' versus production compare-at-horizon.
 ;; (Until 2026-12-07 this header named WantFreeEnergy.scoreCascadeCoN', which takes one observation kernel
@@ -134,11 +142,48 @@
          [:novelty expected-novelty actual-novelty]
          [:want-law-total expected-total actual-total]]))
 
+(defn refusal-of [cand opts]
+  (let [r (co/compare-at-horizon {:cascade-belief {#{} 1}} [cand] opts)]
+    (if (map? r)
+      (let [refusal (:refusal (first (:candidates r)))]
+        (or (:reason refusal) (:kind refusal)))
+      :scored)))
+
+(def t0 [target 0])
+(def t1 [target 1])
+
+(def refusal-rows
+  (mapv (fn [[theorem lean expected-clojure actual]]
+          {:theorem theorem :lean lean :clojure actual
+           :same-reason? (= (name lean) (name actual))
+           :agree? (= expected-clojure actual)})
+        [['cyclicCandidate_refuses :cyclic-containment :cyclic-containment
+          (refusal-of
+           {:kind :cascade-candidate :id :two-cycle :target target
+            :precedence {:co-apply
+                         {:units [:up :down] :descent [[:up :down] [:down :up]]
+                          :patterns {:up (pattern :up #{t0} #{t1} 1)
+                                     :down (pattern :down #{t1} #{t0} 1)}}}}
+           (assoc options
+                  :pattern-counts {:two-cycle {:up [1 1] :down [1 1]}}
+                  :observation-model
+                  (shape/class-emission-model
+                   target #{t0 t1} #{t0} 2 :focused
+                   {:status :synthetic :source "R5 cyclic refusal fixture"})))]
+         ['missingInterpretationCandidate_refuses :missing-interpretation :invalid-co-application
+          (refusal-of (update-in candidate [:precedence :co-apply] dissoc :patterns) options)]
+         ['alignmentCandidate_zeroWant_refuses :inadmissible-risk :invalid-class-preference
+          (refusal-of candidate
+                      (assoc options :observation-model
+                             (update model :class-preference
+                                     (fn [by-step]
+                                       (into {} (map (fn [[k m]] [k (zipmap (keys m) (repeat 0))]) by-step))))))]]))
+
 (def result
   {:candidate :two-step :horizon 2 :tolerance tolerance
-   :rows rows :risk-law-total expected-risk-total
+   :rows rows :refusals refusal-rows :risk-law-total expected-risk-total
    :class-predictions (mapv :prediction steps)
-   :all-agree? (every? :agree? rows)})
+   :all-agree? (and (every? :agree? rows) (every? :agree? refusal-rows))})
 
 (defn print-row [{:keys [term lean clojure agree?]}]
   (println (format "%-16s Lean %-22s Clojure %-22s %s"
@@ -149,6 +194,12 @@
   (pp/pprint result)
   (do
     (doseq [row rows] (print-row row))
+    (doseq [{:keys [theorem lean clojure same-reason? agree?]} refusal-rows]
+      (println (format "%-40s Lean %-24s Clojure %-26s %s"
+                       (str theorem) (pr-str lean) (pr-str clojure)
+                       (cond (not agree?) "DISAGREEMENT"
+                             same-reason? "both refuse, same reason"
+                             :else "both refuse, reasons differ"))))
     (println (format "want-law total: %.16f" (double expected-total)))
     (println (format "risk-law total: %.16f" (double expected-risk-total)))
     (println (if (:all-agree? result) "all agree" "DISAGREEMENT"))))

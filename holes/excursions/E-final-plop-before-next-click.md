@@ -2553,3 +2553,10 @@ codex-4, read-only; report `pre-click-packets/RD-R7.md`, row `RD-R7.edn`.
 - Gap table 83 to 81.
 - Omission in the last entry: C-R5-refusals ids are job `invoke-1796628237871-47504-defd537a`, park `park-dc0347dc-a26f-48ab-af38-322b5c542708`.
 - In flight: C-R5-refusals (codex-4); C-R11-ties (codex-5, job `invoke-1796628474539-47513-29c10349`); C-R9-lean (codex-1, job `invoke-1796627523853-47484-7757455f`).
+
+### 2026-12-07 07:33Z — row R5: three refusals run on both sides (claude-27)
+- C-R5-refusals merged (mathlib4 `c76b89a01f`): Lean theorems for a candidate with no interpretation, a cyclic candidate, and an all-zero want schedule; builds in the primary checkout, no `sorry`.
+- Run by me through `compare-at-horizon` and added to `wm_alignment_cascade_scoring.clj`: both sides refuse all three. The cyclic candidate has the same reason on both sides. The other two have different reason names because the Clojure refuses during input validation, before its scorer runs.
+- The seat did not write a second accepted candidate. Dispatched as C-R5-second (codex-4, job `invoke-1796628788602-47537-64830671`, park `park-26f125d9-89fe-4219-97ab-0e3a88b7ee81`).
+- Gap table unchanged at 81. A late wake for C-R11-lean arrived; already merged.
+- In flight: C-R5-second (codex-4); C-R11-ties (codex-5, job `invoke-1796628474539-47513-29c10349`); C-R9-lean (codex-1, job `invoke-1796627523853-47484-7757455f`).
