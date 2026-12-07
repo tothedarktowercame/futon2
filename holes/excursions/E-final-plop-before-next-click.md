@@ -2332,3 +2332,13 @@ codex-4, read-only; report `pre-click-packets/RD-R7.md`, row `RD-R7.edn`.
 - Belief update 1 of 2; duplicates stay 8 of 24; gap table 94. Option row added to `OPTIONS-wm.md`.
 - The habit file lacks the rescaling-invariance statement the packet asked for; noted in the tracker.
 - Dispatched G5b-precision to codex-5 (job `invoke-1796622456164-47316-2b6c29df`, park `park-031de6a3-c722-4b65-8a24-16f5aead9990`).
+
+### Policy posterior (softmax) reconciled (05:50Z 12-07)
+
+- G5b-softmax returned from codex-4 (`11ffd725c7` on `c27/relations-softmax`). Read the report; the Parr 2022 quotations are at the cited lines. Cherry-picked to `darktower` as `9b59c7d859` with click `running?` false.
+- The file did not build in the primary: two docstrings were followed by `omit … in theorem`, which does not parse. The seat reported a passing build. I moved the `omit` lines before the docstrings (`da6f084a9c`); it then built, no `sorry` in the file. The next packet tells the seat to build the committed file after its last edit.
+- `PolicySelection.selectionPosterior` is the census tempered posterior once its non-negative weights are packaged as a habit. Both give 0 at weight 0 and at G = top. It is the Lean name bound to the click's selection posterior, so there is no separate click-side definition.
+- `Holes.softmax` equals the census posterior only for strictly positive habits, finite G, F = 0. At habits [0,1] it returns [1/2,1/2]; the census gives the first policy 0. Same cause as the earlier preference finding: `Real.log 0 = 0`.
+- Da Costa 2020 line 728 prints σ(− log E − F − G); the Lean uses the habit as a multiplicative weight (+ log E). Noted, not resolved: either a sign convention for E in that footnote or a slip in the source.
+- Policy posterior 2 of 2. Duplicates 9 of 24; gap table 93.
+- Dispatched G5b-dirichlet to codex-4 (job `invoke-1796622609279-47318-6cbc8ecb`, park `park-4d3e3e76-5118-4008-ad04-74c4bb34abf5`).

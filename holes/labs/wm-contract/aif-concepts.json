@@ -437,8 +437,9 @@
    ],
    "glossary": "Softmax and controller calibration",
    "other-definitions": 2,
-   "other-definitions-related": 0,
-   "click": "not seen in the click's ranking"
+   "other-definitions-related": 2,
+   "click": "not seen in the click's ranking",
+   "other-definitions-note": "mathlib4 DarkTower.AIF.SoftmaxRelations (darktower 9b59c7d859, parse fix da6f084a9c). PolicySelection.selectionPosterior is the census tempered posterior once its non-negative real weights are packaged as a Habit (the packaging keeps the weights); both give 0 at habit weight 0 and at G = top; 1/2 on two equal policies through both names. This is also the Lean name bound to the click's selection-posterior. Holes.softmax with Real.exp and Real.log equals the census posterior only for strictly positive habits, finite real G, F = 0 and tau = beta; at habits [0,1] it returns [1/2,1/2] where the census gives the first policy 0 (Real.log 0 = 0); it has no F argument and cannot hold G = top. The historical MachineAction score has the same domain and the same zero-habit difference."
   },
   {
    "n": 32,
