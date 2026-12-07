@@ -2395,3 +2395,11 @@ codex-4, read-only; report `pre-click-packets/RD-R7.md`, row `RD-R7.edn`.
 - `grep` shows `TwoLevelModel` in the census file and the new relations file only: the census entry has no instance built from machine structures.
 - Hierarchical model 0 of 2. Duplicates stay 13 of 24; gap table 89. Options row added.
 - Dispatched G5b-gm-F to codex-5 (job `invoke-1796623287389-47342-fa837cb9`, park `park-c0caf75d-35c5-4725-810c-36c7e88b7321`): the last two `Holes` definitions, the generative model and F.
+
+### Habit-count rule: the Clojure function now follows the Lean; a click does not call it (06:03Z 12-07)
+
+- claude-32 returned futon2 `9dae0e898`. Read the diff of `enactment_habit.clj`: `counts?` is the Lean rule (rejection 0; acceptance 1; otherwise pass and logged use), and `increment` takes the operator answer and use flag as a fourth argument. Read the test `review-rule-follows-lean-record-counts`: the three cases at 1, 0, 1, a rejection over a pass with use, and typed absences. The second case fails under the old rule, so the test would catch a reversion. I did not re-run it. Not loaded into the serving JVM.
+- I did not register an R17 value check. claude-32 read the click path: `increment` is never called on a click; the enactment record is published with the checker verdict, the operator answer and the use flag all as typed absences. So on a click nothing counts toward the habit under either rule.
+- Missing upstream, from claude-32's reading: no code attaches the morning-brief answer to an enactment record; nothing produces a use log; flights pass the verdict only and so now add nothing to E.
+- Three suites on the habit and selection path were failing before this change (claude-32 ran each on unchanged source). Listed in the tracker.
+- Gap table unchanged at 89.
