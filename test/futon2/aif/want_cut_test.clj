@@ -66,3 +66,42 @@
     (is (= :want-execution/direct-task-has-no-outer-selection (:failure-kind d)))
     (is (= "M-direct" (:task d)))
     (is (empty? @reached))))
+
+;; ---------------------------------------------------------------------------
+;; The beta record names its menu; F is never claimed computed
+
+(def scored-policies
+  ;; the shape want-reading-policies/policies returns: no :E and no :F
+  [{:cascade-id "M#1" :score {:G -0.4}} {:cascade-id "M#2" :score {:G -0.1}}])
+
+(deftest beta-without-e-or-f-is-a-typed-absence-naming-its-menu
+  (let [out (runner/want-selection-precision {} scored-policies)
+        beta (:beta out)]
+    (is (= :absent (:status beta)))
+    (is (= [:missing-e :missing-f] (:missing beta)))
+    (is (= ["M#1" "M#2"] (get-in beta [:menu :policy-ids])))
+    (is (re-matches #"[0-9a-f]{64}" (get-in beta [:menu :menu-sha256])))
+    (is (= {:not-supplied 2} (:f-statuses beta)) "an absent F is not :computed")
+    (is (= runner/want-selection-tie-rule (:selection-order out)))
+    (is (not= (get-in beta [:menu :menu-sha256])
+              (get-in (runner/want-selection-precision {} (reverse scored-policies))
+                      [:beta :menu :menu-sha256]))
+        "the menu digest is of the menu in its order")))
+
+(deftest an-f-the-row-does-not-state-as-computed-is-not-used
+  (let [rows (mapv #(assoc-in % [:score :E] 0.5) scored-policies)
+        unstated (runner/want-selection-precision {} (mapv #(assoc-in % [:score :F] 0.0) rows))]
+    (is (= [:missing-f] (get-in unstated [:beta :missing])))
+    (is (= {:unstated 2} (get-in unstated [:beta :f-statuses])))))
+
+(deftest beta-with-every-term-computed-names-the-same-menu
+  (let [rows (mapv #(-> % (assoc-in [:score :E] 0.5) (assoc-in [:score :F] 0.0)
+                        (assoc-in [:score :f-status] :computed))
+                   scored-policies)
+        out (runner/want-selection-precision
+             {:r20/makeup {:precision-iterations 1 :makeup/sha256 "fixture-makeup"}}
+             rows)]
+    (is (= :r20-computed (get-in out [:beta :status])) (pr-str (:beta out)))
+    (is (number? (get-in out [:beta :value])))
+    (is (= ["M#1" "M#2"] (get-in out [:beta :menu :policy-ids])))
+    (is (= (get-in out [:beta :menu]) (get-in out [:reading-precision-carry :menu])))))

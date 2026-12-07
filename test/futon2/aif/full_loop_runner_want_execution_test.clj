@@ -30,7 +30,7 @@
             :selection-sha (outer-select/enactment-selection-sha base)})))
 
 (def precision-menu
-  [{:cascade-id "want/c1" :habit 1.0 :f 0.0 :score {:G (:G score)}}])
+  [{:cascade-id "want/c1" :habit 1.0 :f 0.0 :f-status :computed :score {:G (:G score)}}])
 
 (def opts
   {:test-history {}
@@ -44,15 +44,29 @@
                           (fn [_ _]
                             (swap! calls inc)
                             {:entry entry :policies precision-menu}))]
+    ;; the input builders (b0-2..b0-4) read live sources; their own tests
+    ;; cover them, so they are stubbed here
     (with-redefs [runtime/selection-judge
-                  (fn [& _] (throw (ex-info "old judge called" {})))]
-      (let [result (runner/run-want-selection local-opts (outer-selection))]
+                  (fn [& _] (throw (ex-info "old judge called" {})))
+                  runner/want-mission-inputs (fn [_ _] {})
+                  runner/want-recruitment-inputs (fn [_] {})
+                  runner/want-authoring-inputs (fn [_] {})]
+      (let [result (runner/run-want-selection local-opts (outer-selection))
+            selection (:selection result)]
         (is (= 1 @calls))
         (is (= entry (:entry result)))
-        (is (= (outer-selection)
-               (dissoc (:selection result) :reading-precision-carry :beta)))
-        (is (= :r20-computed (get-in result [:selection :beta :status])))
-        (is (number? (get-in result [:selection :beta :value])))))))
+        (is (= (assoc (outer-selection) :id (str "outer-selection/"
+                                                 (get-in (outer-selection) [:enactment :selection-sha])))
+               (dissoc selection :reading-precision-carry :beta :selection-order
+                       :test-history-source)))
+        (is (= :r20-computed (get-in selection [:beta :status])))
+        (is (number? (get-in selection [:beta :value])))
+        (testing "the selection record names its menu, tie rule and test-history source"
+          (is (= ["want/c1"] (get-in selection [:beta :menu :policy-ids])))
+          (is (= runner/want-selection-tie-rule (:selection-order selection)))
+          (is (= {:status :absent :reason :no-test-record-source :prior :beta-1-1}
+                 (:test-history-source selection)))
+          (is (= (get-in selection [:beta]) (get-in result [:judgement :decision :beta]))))))))
 
 (deftest executed-cascade-must-be-the-bound-canonical-cascade
   (let [e (try (runner/validate-want-execution!
@@ -70,6 +84,9 @@
            (:failure-kind (ex-data e))))))
 
 (deftest missing-f-records-typed-beta-absence
-  (is (= {:beta {:status :absent :reason :missing-f}}
-         (runner/want-selection-precision
-          opts [{:cascade-id "want/c1" :habit 1.0 :score {:G (:G score)}}]))))
+  (let [beta (:beta (runner/want-selection-precision
+                     opts [{:cascade-id "want/c1" :habit 1.0 :score {:G (:G score)}}]))]
+    (is (= :absent (:status beta)))
+    (is (= :missing-f (:reason beta)))
+    (is (= {:not-supplied 1} (:f-statuses beta)))
+    (is (= ["want/c1"] (get-in beta [:menu :policy-ids])))))

@@ -3409,22 +3409,53 @@
        :controller-score (:controller-score decision)})
       :else nil))))
 
+(def want-selection-tie-rule
+  "How after-selection orders its menu (want-reading-policies/sort-key): the
+   score's :G ascending, then :cascade-id ascending; refused scores last.
+   The first unrefused policy is the one bound."
+  {:order [[:G :ascending] [:cascade-id :ascending]]
+   :refusals :last
+   :source 'futon2.aif.want-reading-policies/sort-key})
+
+(defn- want-f-status
+  "The row's own F status. A row that states none is :not-supplied when it
+   carries no F and :unstated when it carries a number without saying how it
+   was obtained; neither is :computed (b1: never claim F was computed)."
+  [p f]
+  (or (:f-status p) (get-in p [:score :f-status])
+      (if (number? f) :unstated :not-supplied)))
+
 (defn want-selection-precision
-  "Compute R20 precision from AFTER-SELECTION's exact scored menu. Missing
-  iterate-precision inputs are recorded, never replaced with neutral values."
+  "Compute R20 precision from AFTER-SELECTION's exact scored menu. The menu is
+  named in the record (:policy-ids in menu order and their digest) whether or
+  not beta is computed. Missing iterate-precision inputs are recorded as a
+  typed absence, never replaced with neutral values: E or G not a number, or
+  an F the row does not state as computed (or as zero-support or
+  not-applicable, the other statuses selection-posterior admits)."
   [opts policies]
   (let [rows (mapv (fn [p]
-                     {:id (:cascade-id p)
-                      :habit (or (:habit p) (:e p) (get-in p [:score :E]))
-                      :g (or (:g p) (get-in p [:score :G]))
-                      :f (or (:f p) (get-in p [:score :F]))
-                      :f-status :computed})
+                     (let [f (or (:f p) (get-in p [:score :F]))]
+                       {:id (:cascade-id p)
+                        :habit (or (:habit p) (:e p) (get-in p [:score :E]))
+                        :g (or (:g p) (get-in p [:score :G]))
+                        :f f
+                        :f-status (want-f-status p f)}))
                    policies)
-        missing (some (fn [[field reason]]
-                        (when (some #(not (number? (get % field))) rows) reason))
-                      [[:habit :missing-e] [:g :missing-g] [:f :missing-f]])]
-    (if missing
-      {:beta {:status :absent :reason missing}}
+        menu {:policy-ids (mapv :id rows)
+              :menu-sha256 (identity/sha256
+                            (identity/printed false [:wm/want-beta-menu-v1
+                                                     (identity/canonical (mapv :id rows))]))}
+        f-ok? #(contains? #{:computed :zero-support :not-applicable} (:f-status %))
+        missing (vec (keep (fn [[reason bad?]]
+                             (when (some bad? rows) reason))
+                           [[:missing-e #(not (number? (:habit %)))]
+                            [:missing-g #(not (number? (:g %)))]
+                            [:missing-f #(not (f-ok? %))]]))]
+    (if (seq missing)
+      {:beta {:status :absent :reason (first missing) :missing missing
+              :menu menu
+              :f-statuses (frequencies (map :f-status rows))}
+       :selection-order want-selection-tie-rule}
       (let [prior (affective-level/carried-valence-prior
                    (or (:q6/predecessor opts) previous-run/*predecessor*))
             makeup (or (:r20/makeup opts)
@@ -3439,10 +3470,13 @@
                            :authority :r20-beta-from-valence
                            :q (:q prior) :level :hesp-level
                            :source (:source prior)
-                           :makeup-sha256 (:makeup/sha256 makeup)}))]
+                           :makeup-sha256 (:makeup/sha256 makeup)
+                           :menu menu}))]
         {:reading-precision-carry carry
          :beta {:value (:beta-posterior carry)
-                :status :r20-computed}}))))
+                :status :r20-computed
+                :menu menu}
+         :selection-order want-selection-tie-rule}))))
 
 (defn validate-want-score!
   [opts entry]
