@@ -3094,3 +3094,11 @@ Read the source diffs of `83c78dd8a` and `c70c59e88` and the file lists of all t
 - Consequence for the map: R2 joins R3, R7, R8, R12, R16 as a row whose matched code no click exercises after the merge (the envelope is reached but wraps no observation). Six rows, not five. The supplement's REACH entry for `observation-envelope` must say so at the merge.
 - kimi-2's fix to `observe` (E-kimi-task-491) is still correct for the report scripts that call it, but it does not put observation on the click. Putting a scan on the want path is runner item 8 proper.
 - Also from claude-32: the runtime still builds a `:judge-fn` closure that nothing runs (to go with the judge); the run record's `:scan-report` is always absent after the cut; `:observation-locators` on a want action are set by route 2 from the mission's open checkboxes, and whether `realize` reads them on a want click is unestablished (goes with W1).
+
+### 22:03Z 2026-12-07 — kimi-2's `observe` fix reviewed and on main
+
+- `f1933f1ea` (kimi-2) read whole on the source side; cherry-picked as `8af8a25ec` after checking no click was running. `observe` is rebuilt around one `{:value :status}` reading per channel. It no longer throws; a present non-number gives 0.0 with `:invalid :not-a-number`; a ratio with a non-positive denominator is `:absent :undefined-ratio`; nothing is clamped. Envelope change: an `:invalid` source status passes through unchanged.
+- My bad cases (11 inputs, fresh process): none threw. One finding: `3 / ##Inf` came out 0.0 labelled observed. Fixed by me in `1f5477aa2` (denominator must be positive and finite; one test). Namespace: 12 tests, 114 assertions, 0 failures; clj-kondo clean. Tests in kimi-2's commit read by their headings only (8 no-throw inputs, 5 undefined ratios, 14 pinned values).
+- `wm_alignment_r2_envelope.clj`: 10 of 10 still agree. Limit: the Lean `SourceStatus` has no `invalid` case and no `:undefined-ratio` reason, so the two new source statuses are not stated in Lean. Owed with the Lean statement of `observe`.
+- Checklist R2: Clojure pointers `observation-envelope` and `observe` re-pinned. Map and supplement regenerated; gap table unchanged at 48. E-kimi-task-491 closed.
+- Not changed by this: after claude-32's merge no click calls `observe`.

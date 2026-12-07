@@ -414,7 +414,7 @@
        "futon2.report.war-machine/judge"
        "futon2.aif.observation/observe"]},
      :unit-sha256
-     "e6ca779317dffa0c0c2c3a10c049fd559ca8b23a2c0a9c79818e5ebcfa204f2b"}
+     "3fea424aa1d1924759eb3069c6912c899a65c130d59a9003a6d99ad587ed7cb6"}
     {:repo "futon2",
      :ns "futon2.aif.observation",
      :var "observation-envelope",
@@ -427,7 +427,7 @@
       ["futon2.report.war-machine/judge"
        "futon2.aif.observation/observation-envelope"]},
      :unit-sha256
-     "3a7b8954a77b003d100820509a33f8fb39df8ceb8c84b5b8ab0986cfa95691ae"}
+     "3438e0b178bf555c703eab187b0aa047c668228a0ef9564792697d3bfdea3066"}
     {:repo "futon2",
      :ns "futon2.aif.observation",
      :var "sense->vector",
