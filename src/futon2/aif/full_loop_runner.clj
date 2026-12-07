@@ -3661,7 +3661,13 @@
 (defn run-want-selection
   "Run the single post-outer-selection route and carry its bound entry."
   [opts selection]
-  (let [;; validate-enactment-pin! returns the PIN; after-selection needs the
+  (let [;; a direct task names its target itself: there is no outer choice
+        ;; to execute, and no pin to validate (claude-27's ruling: refuse
+        ;; before pin validation)
+        _ (when (= :direct-task-entry (:reason selection))
+            (want-refusal! :direct-task-has-no-outer-selection
+                           {:task (:task selection) :entry (:entry selection)}))
+        ;; validate-enactment-pin! returns the PIN; after-selection needs the
         ;; selection itself, identified by the pin's sha of the outer choice
         pin (outer-select/validate-enactment-pin! selection)
         selection (assoc selection :id (str "outer-selection/" (:selection-sha pin)))
@@ -9926,50 +9932,16 @@
                            opts @phase-context :selection
                            #(run-want-selection opts outer-selection)
                            #(select-keys % [:selection])))
-              (try
-            (run-phase!
-             opts @phase-context :selection
-             #(let [_ (swap! effective-configuration assoc :evaluation :started)
-                    generated (selection-judge window-days)
-                    judgement (:judgement generated)
-                    _ (reset! effective-configuration
-                              (or (:effective-run-configuration judgement)
-                                  (assoc @effective-configuration :evaluation :not-retained)))
-                    ;; RULING-selection-precedence-2026-09-19.md: ordinary clicks
-                    ;; always select; repair memory is evidence, never a divert.
-                    judgement ((or (:judgement-transform-fn opts) identity) judgement)
-                    _ (retain-selection! judgement)
-                    judgement (if (or (:require-loop-node-exercise? opts)
-                                      (get *runtime-defaults* :require-loop-node-exercise?))
-                                (update judgement :decision loop-node-exercise/require-complete!)
-                                judgement)
-                    _ (retain-selection! judgement)]
-                (when-let [state (:scan-report/state opts)]
-                  ;; Capture exactly the judgement used below, never rescan.
-                  (reset! state (assoc (or (:render-data generated) (:data generated))
-                                       :judgement judgement)))
-                judgement)
-             nil
-             (fn [judgement]
-               ;; An interpretation ask can still turn these two refusal
-               ;; kinds into a selection in this click, so they are not yet
-               ;; terminal. Every other no-entry result is the selection
-               ;; phase's final answer and must be restartable when attached.
-               (when-not (or (and target-reading-fn (nil? (:flight opts))
-                                  (selected-target-reading/preparation-needed? judgement))
-                             (and square-authoring-fn (nil? (:flight opts))
-                                  (square-authoring/selected-need judgement))
-                             (and interpretation-ask-fn (nil? (:flight opts))
-                                  (seq (interpretation-needed-refusals
-                                        (:decision judgement)))))
-                 (selection-terminal-condition :selection judgement))))
-              (catch clojure.lang.ExceptionInfo e
-                ;; WM-CLICK-REFUSAL-I: a typed refusal of the cascade decision
-                ;; is the tick's abstention (as an abstained judgement is,
-                ;; below), carried on the :no-selection sorry cell; so is the
-                ;; decision gate's refusal (WM-GATE-REFUSAL-I); anything
-                ;; else goes on, typed by its thrower's :kind when it has one
-                (selection-refusal! e nil))))
+              ;; PC-R2' (b1): the click selects only through the outer
+              ;; selection and want-execution/after-selection. With no outer
+              ;; selection there is nothing to execute; the judge fallback
+              ;; that used to run here has no Lean statement and is removed
+              ;; from the click path (Joe: the specification is in Lean).
+              (run-phase!
+               opts @phase-context :selection
+               #(want-refusal! :no-outer-selection
+                               {:reason :outer-selection-absent})
+               nil))
             ;; The outer selector has already chosen.  If that exact target's
             ;; current excerpt has no validated reading, issue one immutable
             ;; request to the designated author, validate and publish it, then
