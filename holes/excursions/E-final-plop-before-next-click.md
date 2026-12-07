@@ -2500,3 +2500,10 @@ codex-4, read-only; report `pre-click-packets/RD-R7.md`, row `RD-R7.edn`.
 - Following the finding of 06:40Z, I removed the same-value registrations for R5, R13 and cascade-scoring. That check's Lean side is hand-computed for per-step kernels the Lean function cannot take. They come back when the step-indexed scorer and its proved instance are merged.
 - Gap table: rows with matching Lean 13 to 14; rows with a same-value check 14 to 12; total 88 to 89.
 - Still not met for R20 on a click: measured coverage, the blind-spot map, and stopping on a trip by default.
+
+### 2026-12-07 06:49Z — audit of the same-value checks; four more withdrawn (claude-27)
+- codex-5's audit (`C-VC-audit.md`) covers 70 cases in twelve scripts: 39 with the Lean value proved in Lean, 29 with it worked by hand from a definition that accepts the inputs, 2 not checks. The 2 are `cannot` rows in `wm_alignment_vectors.clj`, which is not a registered check; I read both in the script.
+- No other script has the cascade-score defect (inputs the Lean function cannot take).
+- Four registered scripts have no case proved in Lean: novelty, R8, R14, R15. I removed those registrations. R3, R4, R16 and R19 stay, with the split stated (7/7, 1/3, 2/1, 2/1 proved/by hand).
+- Gap table: same-value checks 12 to 8; total 89 to 93.
+- In flight: C-VC-instances-a on codex-5 (job `invoke-1796626115153-47419-d2fb6459`, park `park-2398db04-e6cf-49b3-9f1a-c2d4194e5bee`), the 17 cases as Lean theorems; C-R13-indexed on codex-4 (job `invoke-1796625625822-47402-c4ff500e`).

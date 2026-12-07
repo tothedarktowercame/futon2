@@ -31,18 +31,17 @@ GREY = {"R9", "R10", "R11", "R12", "R15"}
 # Removed 2026-12-07: R5, R13 and cascade-scoring. wm_alignment_cascade_scoring.clj computes its Lean side by
 # hand from two per-step observation kernels; WantFreeEnergy.scoreCascadeCoN' takes one. Re-register when a
 # step-indexed scorer with a proved instance is on darktower (C-R13-indexed).
+# Removed 2026-12-07 after the audit C-VC-audit.md: novelty, R8, R14, R15. In those four scripts no case has a
+# Lean value proved in Lean (all worked by hand from the definition). Re-register when the instances in
+# DarkTower/WarMachine/ValueCheckInstances.lean are on darktower (C-VC-instances-a).
 VALUE_CHECK = {"R20": "45 cases over 12 of 13 tripwires agree on tripped/clear and witness kinds (wm_alignment_r20.clj); T10 and T13's git witnesses not exercised",
-               "novelty": "8 inputs agree (wm_alignment_novelty.clj)",
                "R1": "5 values agree (wm_alignment_r1.clj; not through item-r1)",
-               "R4": "transition step only: 4 masses agree, 1 stated by a theorem (wm_alignment_r4.clj)",
+               "R4": "transition step only: 4 masses agree, 1 stated by a theorem (wm_alignment_r4.clj; Lean side proved for 1 case, worked by hand for 3)",
                "R6": "posterior only: 4 weights agree within 1e-12 (wm_alignment_r6.clj); the choice is strict minimum G",
-               "R14": "posterior only: 3 log-ratios agree within 1e-12 (wm_alignment_r14.clj); beta does not change the choice",
-               "R3": "judge's belief update: 14 posterior values agree with MachineBeliefUpdate (wm_alignment_r3.clj); not read by the cascade decision",
+               "R3": "judge's belief update: 14 posterior values agree with MachineBeliefUpdate (wm_alignment_r3.clj; Lean side proved for 7 cases, worked by hand for 7); not read by the cascade decision",
                "R7": "3 precisions agree with MachinePrecisionWitness (wm_alignment_r7.clj); read by the judge, not by the cascade decision",
-               "R8": "prediction error only: 3 fields agree (wm_alignment_r8.clj); no free-energy scalar is computed",
-               "R15": "habit prior only: 3 menus agree with R15HabitPrior.policyHabitPrior within 1e-12 (wm_alignment_r15.clj); nothing else in R15 is reached",
-               "R16": "success rate only: 3 trial lists agree exactly with PatternTheta.clickReading (wm_alignment_r16.clj); ledger file reading not checked",
-               "R19": "risk only: 3 values agree with OutcomeRiskKL (wm_alignment_r19.clj); risk is recorded, the want term is ranked"}
+               "R16": "success rate only: 3 trial lists agree exactly with PatternTheta.clickReading (wm_alignment_r16.clj; Lean side proved for 2 cases, worked by hand for 1); ledger file reading not checked",
+               "R19": "risk only: 3 values agree with OutcomeRiskKL (wm_alignment_r19.clj; Lean side proved for 2 cases, worked by hand for 1); risk is recorded, the want term is ranked"}
 
 
 def place(rid):
