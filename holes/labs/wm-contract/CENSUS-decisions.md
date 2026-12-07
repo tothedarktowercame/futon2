@@ -34,7 +34,7 @@ The census lives in mathlib4 `DarkTower/AIF/`: `Terms.lean` (2026-09-18) and, ad
 | precision | three entries, three quantities: `AIF.ChannelPrecision` (Π), `temperedLikelihood` (ζ), `PolicyPrecision.policyPrecision` (γ) | seat proposed the split |
 | variational free energy F | `AIF.variationalFreeEnergy` | seat |
 | expected free energy G | `AIF.expectedFreeEnergy` (Da Costa 2020 eq. 42); `AIF.wantTerm` marks G′ as a named variant | seat |
-| risk | `PolicyHorizon.stepRisk` | seat |
+| risk | `AIF.risk` = `PolicyHorizon.stepRisk` | seat. Relations proved in `AIF/RiskRelations.lean` (mathlib4 `3f6b11e939`): `PolicyExpectedFreeEnergy.risk` on the predicted outcome equals it; `CascadeEFE.risk`, where its admissibility condition holds, equals `PolicyExpectedFreeEnergy.risk` on the kernels' masses. All three candidates related. |
 | ambiguity | `AIF.ambiguity` = `PolicyHorizon.stepAmbiguity` | seat. Relations proved in `AIF/AmbiguityRelations.lean` (mathlib4 `ecea92a36b`): `PolicyExpectedFreeEnergy.ambiguity` equals it (by `rfl`, likelihood read outcome-first); `CascadeEFE.ambiguity` is the same formula on kernel masses (its zero-skipping entropy equals the plain sum). Not yet related: `Holes.ambiguity`, `GNonPointMassDecomposition.ambiguity`. |
 | novelty | `AIF.parameterNovelty` | seat |
 | policy posterior | both laws in `AIF/Selection.lean` stay | seat |
@@ -53,7 +53,7 @@ With that, every one of the 51 concepts has a census entry or a stated decision.
 
 ## What is not done (G5b proper)
 
-For each concept above with other candidates still in the tree, one of: a theorem that the other candidate equals the census entry or is a stated special case; or a header line marking the other module as about an old path. Written so far: ambiguity, two of four candidates (see the table). Order: ambiguity (4 candidates) and risk (3), because the click's score uses both; then G, the policy grains, C.
+For each concept above with other candidates still in the tree, one of: a theorem that the other candidate equals the census entry or is a stated special case; or a header line marking the other module as about an old path. Written so far: ambiguity (two of four other candidates) and risk (both other candidates); see the table. Order: ambiguity (4 candidates) and risk (3), because the click's score uses both; then G, the policy grains, C.
 
 ## What I did not verify
 

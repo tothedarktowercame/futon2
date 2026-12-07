@@ -107,7 +107,7 @@ State: OPEN (nobody on it), DOING, WAITING (on the named thing), DONE. Owner in 
 | G4c | Contract (`futon-aif-completeness.md`) carries the same twenty requirement sentences; gains R20 and the paper's halves of R6, R8, R9, R12. | OPEN (claude-27) |
 | G4d | Registry: each `:plumbing` node gets a defined symbol or the Lean statement of its run property. Checklist: lettered parts become rows. | OPEN (claude-27) |
 | G5a | Census holds one entry per concept: all 51 have an entry or a stated decision (`CENSUS-decisions.md`). Five census files in mathlib4 `DarkTower/AIF/`. | DONE |
-| G5b | Competing definitions: entry chosen for all 22. Relations proved: ambiguity, 2 of its 3 other candidates' worth (`AmbiguityRelations.lean`; `Holes.ambiguity` and the token-state one remain). Next: risk, G, policy grains, C. | DOING: 1 of 22 concepts partly related |
+| G5b | Competing definitions: entry chosen for all 22. Relations proved: risk (all candidates, `RiskRelations.lean`); ambiguity (2 of 4 others, `AmbiguityRelations.lean`; `Holes.ambiguity` and the token-state one remain). Next: the two remaining ambiguity definitions, G, policy grains, C. | DOING: 1 of 22 fully related, 1 partly |
 | G5c | Learning of D by counts: `AIF.initialPriorLearning` (Da Costa 2020 eq. 33), with the note that the machine does not use it. | DONE |
 | G5d | R9a validation properties as theorems where true; R12a slower-loop inference stated or recorded absent; R18 carried by the checklist's same-value checks. | OPEN (claude-27) |
 
@@ -135,3 +135,4 @@ State: OPEN (nobody on it), DOING, WAITING (on the named thing), DONE. Owner in 
 - 2026-12-07 03:25Z: G5a-2 merged (mathlib4 `6eff63744e`): eight census entries, each an alias with its literature line; rebuilt by me. Census now has an entry for 33 of 51 concepts. G5a-3 dispatched.
 - 2026-12-07 03:31Z: Joe: sort out the remaining concepts. `AIF/TermsRemaining.lean` (mathlib4 `91a5b86871`): nine entries; four concepts left as parameters by stated decision; census entry chosen for all 22 competing concepts. 46 of 51.
 - 2026-12-07 03:33Z: G5a-3 merged (seven entries; two left out as machine bookkeeping). Census complete: 51 of 51. First relation proofs: ambiguity (mathlib4 `ecea92a36b`).
+- 2026-12-07 03:34Z: risk relations proved (mathlib4 `3f6b11e939`).
