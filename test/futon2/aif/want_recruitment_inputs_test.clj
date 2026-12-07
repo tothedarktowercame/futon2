@@ -2,17 +2,17 @@
   "PC-R2' b0-3: recruitment's inputs to want-execution/after-selection come
    from named sources: the reader contact the runtime builds, the search
    configuration the general run used, and the manifest and proposal
-   directories. A missing one is a typed refusal. The replay test runs a
-   recorded recruitment (general run, 2026-12-03, M-pattern-inference-engine)
-   back through the real read-recruitment! with its recorded replies."
+   directories. A missing one is a typed refusal. The replay tests run
+   recorded recruitments from the 2026-12-03 general run
+   (storage/cascade-live/concern-graphs/general-run) back through the real
+   read-recruitment! with their recorded replies; see the fixture notes below."
   (:require [cheshire.core :as json]
             [clojure.edn :as edn]
             [clojure.java.io :as io]
             [clojure.test :refer [deftest is testing]]
             [futon2.aif.action-identity :as identity]
             [futon2.aif.full-loop-runner :as runner]
-            [futon2.aif.outer-select :as outer-select]
-            [futon2.aif.want-recruitment-reading :as recruitment])
+            [futon2.aif.outer-select :as outer-select])
   (:import [java.nio.file Files]
            [java.nio.file.attribute FileAttribute]))
 
@@ -20,8 +20,29 @@
   (str (Files/createTempDirectory prefix (make-array FileAttribute 0))))
 
 (def fixture-dir "test/resources/wm/want-recruitment-replay")
-(def mission-text (slurp (io/file fixture-dir "M-pattern-inference-engine.md")))
-(def recorded (edn/read-string (slurp (io/file fixture-dir "recruitment-manifest.edn"))))
+
+(defn- fixture
+  "One recorded run: its manifest and its mission's text at the commit whose
+   sha256 equals the record's :mission-sha256."
+  [dir target repo]
+  {:target target :repo repo
+   :mission-text (slurp (io/file fixture-dir dir "mission.md"))
+   :recorded (edn/read-string (slurp (io/file fixture-dir dir "recruitment-manifest.edn")))})
+
+;; recruitment-b9e7cf81bb344e68df0f2b0f50701174568d35bbc32a427701ea3a7f2361a7f2.edn,
+;; mission at futon3 93ffc0ddb. 3 of its 13 recruited patterns are
+;; session-turn-analysis candidates with no :flexiarg text (see below).
+(def pattern-inference (fixture "pattern-inference" "M-pattern-inference-engine" "futon3"))
+
+;; recruitment-41553bace2b092e5034e176af8cfea98bfd7d78a68b97d35996e33821a78f29f.edn,
+;; mission at futon4 5d6b64f89; one of the 2 of 246 recorded recruitments whose
+;; recruited patterns all resolve today.
+(def essay-corpus (fixture "essay-corpus" "M-essay-corpus-substrate" "futon4"))
+
+;; The two runs' recruited patterns: library files copied from futon3/library,
+;; and each proposed one's candidate (one per file) from the proposal dirs.
+(def fixture-library (str (io/file fixture-dir "library")))
+(def fixture-proposals (str (io/file fixture-dir "proposals")))
 
 (defn- base-opts []
   {:library-root (temp-dir "lib")
@@ -82,13 +103,16 @@
 
 (def made-at "2026-12-03T23:00:00Z")
 
-(defn- outer-selection []
+(defn- outer-selection [{:keys [target repo mission-text]}]
   (let [base {:cascade-id "outer/c1"
               :cascade-digest "outer-digest"
               :chosen-class {:id "chosen"}
-              :selection {:selected {:target "M-pattern-inference-engine"}}}]
+              :selection {:selected {:target target}}}]
     (assoc base
-           :selected-source {:path "/code/futon3/holes/missions/M-pattern-inference-engine.md"
+           ;; publish! pins the source file's bytes, so the path must be a
+           ;; readable file holding the text
+           :selected-source {:path (let [f (io/file (temp-dir repo) (str target ".md"))]
+                                     (spit f mission-text) (str f))
                              :sha256 (identity/sha256 mission-text)}
            :run-id "run-A"
            :completed-at made-at
@@ -101,7 +125,7 @@
    kept statement's texts, answered with its row's recorded candidates. The
    recorded manifest keeps only a sha of each BECAUSE; the recruited ones'
    text is in the record, and check-want compares only those."
-  []
+  [recorded]
   (let [row-of (into {} (for [s (get-in recorded [:statements :kept])
                               k [:why-open :why-close]
                               t ((juxt :text :general) (get s k))
@@ -120,48 +144,93 @@
                                                        (str "recorded sha " (:because-sha256 c)))})
                                 rows)]})}))))
 
-(defn- replay-opts [contact]
+(defn- replay-opts [{:keys [recorded mission-text]} contact]
   (let [opts (base-opts)]
     (merge opts
            {:run-id "run-A"
             :clock (constantly (java.time.Instant/parse "2026-12-03T23:47:51Z"))
             :read-mission-fn (fn [_ _] {:text mission-text})
-            :library-commit-fn (constantly "futon3 87489bc")
+            :pattern-library-root fixture-library
+            :library-commit-fn (constantly "fixture-library")
             :recruitment {:reader-contact contact
                           :statements-raw-reply (get-in recorded [:statements :raw-reply])
                           :judgement-raw-reply (get-in recorded [:judgement :raw-reply])}
             :search (assoc (:search opts) :python "/usr/bin/env"
-                           :run (recorded-search-run))})))
+                           :proposal-dirs [fixture-proposals]
+                           :run (recorded-search-run recorded))
+            :author "fixture-author"
+            :occurrence-square-answer-fn (fn [_] {:state :not-contacted})
+            :target-reading-root (temp-dir "readings")
+            :occurrence-square-root (temp-dir "squares")})))
+
+(def no-reader (fn [_] (throw (ex-info "the reader must not be asked" {}))))
 
 (defn- written-manifest [dir]
   (some->> (file-seq (io/file dir))
            (filter #(re-matches #"recruitment-.*\.edn" (.getName ^java.io.File %)))
            first slurp edn/read-string))
 
-(deftest a-recorded-recruitment-replays-through-the-real-path
-  (let [opts (replay-opts (fn [_] (throw (ex-info "the reader must not be asked" {}))))
-        captured (atom nil)
-        real recruitment/read-recruitment!]
-    (with-redefs [recruitment/read-recruitment! (fn [o] (let [r (real o)] (reset! captured r) r))]
-      (try (runner/run-want-selection opts (outer-selection))
-           (catch clojure.lang.ExceptionInfo _ nil)))
-    (let [m (written-manifest (:manifest-dir opts))]
-      (is (some? @captured) "read-recruitment! ran")
-      (is (= (get-in recorded [:record :mission-sha256]) (get-in m [:record :mission-sha256])))
-      (is (= (mapv (juxt :row #(mapv :pattern (:recruited %))) (get-in recorded [:record :wants]))
-             (mapv (juxt :row #(mapv :pattern (:recruited %))) (get-in m [:record :wants])))
-          "the same rows recruit the same patterns as the recorded run")
-      (is (= "猴-1" (get-in m [:reader :seat]))))))
+(defn- replay! [fx opts]
+  (let [f (future (refusal #(runner/run-want-selection opts (outer-selection fx))))]
+    (deref f 60000 ::timeout)))
+
+(deftest recorded-recruitments-replay-through-the-real-path
+  (doseq [{:keys [recorded target] :as fx} [pattern-inference essay-corpus]]
+    (testing target
+      (let [opts (replay-opts fx no-reader)
+            d (replay! fx opts)
+            m (written-manifest (:manifest-dir opts))]
+        (is (not= ::timeout d))
+        (is (= (get-in recorded [:record :mission-sha256]) (get-in m [:record :mission-sha256])))
+        (is (seq (get-in recorded [:record :wants])))
+        (is (= (mapv (juxt :row #(mapv :pattern (:recruited %))) (get-in recorded [:record :wants]))
+               (mapv (juxt :row #(mapv :pattern (:recruited %))) (get-in m [:record :wants])))
+            "the same rows recruit the same patterns as the recorded run")
+        (is (= "猴-1" (get-in m [:reader :seat])))))))
 
 (deftest an-unavailable-seat-is-a-typed-refusal-not-a-hang
   ;; designated-agent-answer-fn's answer when the seat is not invoke-ready
   (let [contact (fn [_] {:state :not-contacted :reason :designated-author-unavailable
                          :author "猴-1"})
-        opts (update (replay-opts contact) :recruitment
+        opts (update (replay-opts essay-corpus contact) :recruitment
                      dissoc :statements-raw-reply :judgement-raw-reply)
-        f (future (refusal #(runner/run-want-selection opts (outer-selection))))
-        d (deref f 60000 ::timeout)]
+        d (replay! essay-corpus opts)]
     (is (not= ::timeout d))
     (is (keyword? (:failure-kind d)))
     (is (= :not-contacted (get-in (written-manifest (:manifest-dir opts))
                                   [:statements :reason])))))
+
+(deftest recruited-turn-analysis-candidates-without-flexiarg-do-not-resolve
+  ;; Known defect, pinned so its fix shows (b0-4 bell to claude-27):
+  ;; because_search.py recruits session-turn-analysis candidates that carry
+  ;; IF/HOWEVER/THEN/BECAUSE but no :flexiarg; proposed-pattern-resolver
+  ;; returns their text as nil, and publish refuses. In the general run 244
+  ;; of 246 recruitments recruit at least one such pattern (897 distinct).
+  (let [d (replay! pattern-inference (replay-opts pattern-inference no-reader))]
+    (is (= :want-execution/pattern-not-in-library (:failure-kind d)))))
+
+;; ---------------------------------------------------------------------------
+;; b0-4: square authoring after the replayed recruitment.
+;;
+;; No recorded authoring reply exists to replay: Agency's job ledger
+;; (/tmp/futon3c-invoke-jobs.edn and its journal, 2026-12-07) holds no
+;; occurrence-square-authoring prompt or occurrence-square-maps-v2 answer, and
+;; storage/wm-occurrence-squares keeps the published squares, not the raw
+;; replies. So this pins only the unavailable-author case; the first real
+;; click supplies the reply to pin.
+
+(deftest an-unavailable-author-after-real-recruitment-is-a-typed-refusal
+  (let [asked (atom [])
+        contact (fn [req] (swap! asked conj req)
+                  {:state :not-contacted :reason :designated-author-unavailable
+                   :author "fixture-author"})
+        d (replay! essay-corpus (assoc (replay-opts essay-corpus no-reader)
+                                    :occurrence-square-answer-fn contact))]
+    (is (not= ::timeout d))
+    ;; repair! reports an unavailable author under :occurrence-square-answer-invalid
+    ;; (pre-existing naming); the reason inside says which
+    (is (= :want-execution/occurrence-square-answer-invalid (:failure-kind d)))
+    (is (= :designated-author-unavailable
+           (get-in d [:refusal :detail :answer :reason])))
+    (is (seq @asked) "the real repair! reached the author contact")
+    (is (= :occurrence-square-authoring (:kind (first @asked))))))

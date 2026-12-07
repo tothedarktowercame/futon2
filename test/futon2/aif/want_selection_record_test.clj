@@ -31,6 +31,9 @@
    :library-commit-fn (constantly "fixture-commit")
    ;; b0-3 recruitment inputs (want_recruitment_inputs_test tests the real ones)
    :recruitment {:reader-contact (fn [_] {:state :not-contacted})}
+   ;; b0-4 authoring inputs (want_authoring_inputs_test tests the real ones)
+   :author "fixture-author"
+   :occurrence-square-answer-fn (fn [_] {:state :not-contacted})
    :manifest-dir (str (java.nio.file.Files/createTempDirectory
                        "sel-manifests" (make-array java.nio.file.attribute.FileAttribute 0)))
    :proposals-dir (str (java.nio.file.Files/createTempDirectory

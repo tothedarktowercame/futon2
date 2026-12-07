@@ -1,0 +1,17 @@
+{
+ "for": "M-essay-corpus-substrate#row-13",
+ "by": "war-machine/zai-17",
+ "candidates": [
+  {
+   "however": "    Declaring the home only moves files. Without the family's dispatch\n    branch, nothing writes the moved files into the store, so the data stays\n    in the plane that consumed it before the move and every store-side\n    consumer sees absence where the source plane has content.\n",
+   "conclusion": "A store fed by per-family importers stays blind to any file family whose",
+   "if": "    A canonical home is declared for a new family of source documents on a\n    system whose shared store is populated by extension- or shape-dispatched\n    importers, one per family already served.\n",
+   "flexiarg": "@flexiarg futon-theory/one-importer-per-file-family\n@title One Importer Per File Family\n@keywords importer, projector, dispatch, file-family, store, plane, bridge, uniform\n\n! conclusion:\n  A store fed by per-family importers stays blind to any file family whose\n  import branch has not been written: that family's data accumulates in\n  whatever consumer-side plane already reads it, and the two planes drift\n  with no bridge.\n\n  + IF:\n    A canonical home is declared for a new family of source documents on a\n    system whose shared store is populated by extension- or shape-dispatched\n    importers, one per family already served.\n\n  + HOWEVER:\n    Declaring the home only moves files. Without the family's dispatch\n    branch, nothing writes the moved files into the store, so the data stays\n    in the plane that consumed it before the move and every store-side\n    consumer sees absence where the source plane has content.\n\n  + THEN:\n    Extend the shared import substrate with a dispatch branch for the new\n    family, mirroring an existing branch's shape, idempotence contract, and\n    write endpoint, and treat the family as part of the store only once the\n    branch runs.\n\n  + BECAUSE:\n    A store only knows what an importer writes. A moved file is still\n    unwritten as far as the store is concerned, so per-family import that\n    works for the families it covers leaves every uncovered family split\n    across two planes, and the split widens with every edit on the source\n    side.",
+   "title": "One Importer Per File Family",
+   "id": "futon-theory/one-importer-per-file-family",
+   "then": "    Extend the shared import substrate with a dispatch branch for the new\n    family, mirroring an existing branch's shape, idempotence contract, and\n    write endpoint, and treat the family as part of the store only once the\n    branch runs.\n",
+   "context": "Drafted while recruiting for M-essay-corpus-substrate acceptance row 13: no library or proposed regularity was strong.",
+   "because": "    A store only knows what an importer writes. A moved file is still\n    unwritten as far as the store is concerned, so per-family import that\n    works for the families it covers leaves every uncovered family split\n    across two planes, and the split widens with every edit on the source\n    side."
+  }
+ ]
+}

@@ -1393,6 +1393,13 @@
      ;; operator-focus reader is (designated seat, brief, no fallback seat).
      ;; operator-focus/reader-prompt is the plain prompt + format-correction
      ;; text that read-recruitment!'s request needs.
+     ;; PC-R2' b0-4: the want path's square author, built as
+     ;; :occurrence-square-authoring-fn builds it.
+     :want-square-author-builder
+     (fn [runner-opts]
+       (let [live-opts (merge opts runner-opts)]
+         (designated-agent-answer-fn live-opts (:author live-opts)
+                                     square-authoring/prompt "brief")))
      :want-recruitment-contact-builder
      (fn [runner-opts seat]
        (designated-agent-answer-fn (merge opts runner-opts) seat
@@ -2101,7 +2108,9 @@
                            :selected-reading-ask-builder
                            (:selected-reading-ask-builder defaults)
                            :want-recruitment-contact-builder
-                           (:want-recruitment-contact-builder defaults))
+                           (:want-recruitment-contact-builder defaults)
+                           :want-square-author-builder
+                           (:want-square-author-builder defaults))
         ;; Construct D4 only now: RUNNER-OPTS carries the live job ledger and
         ;; exact cast.  Closing over the earlier OPTS recreated the stale
         ;; handoff bug this composition root exists to prevent.

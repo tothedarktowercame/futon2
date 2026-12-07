@@ -3579,6 +3579,28 @@
      :manifest-dir (str (or (:manifest-dir opts) (data-paths/path "wm-runs" "want-recruitment")))
      :proposals-dir (str (or (:proposals-dir opts) (data-paths/code-path "storage" "wm-proposals")))}))
 
+(defn want-authoring-inputs
+  "Square authoring's inputs to want-execution/after-selection (PC-R2' b0-4):
+  the author seat (:author, from config's FUTON_WM_AUTHOR_AGENT) and its
+  answer function, built by the runtime's :want-square-author-builder the way
+  :occurrence-square-authoring-fn builds it (designated-agent-answer-fn,
+  square-authoring/prompt, brief), and the occurrence-square root. A missing
+  author or contact is a typed refusal before recruitment starts, not a nil
+  answer-fn found after it."
+  [opts]
+  (let [author (:author opts)
+        _ (when-not (and (string? author) (seq author))
+            (want-refusal! :author-seat-missing {:author author}))
+        answer-fn (or (:occurrence-square-answer-fn opts)
+                      (when-let [build (:want-square-author-builder opts)]
+                        (build opts)))
+        _ (when-not (fn? answer-fn)
+            (want-refusal! :author-contact-missing {:author author}))]
+    {:author author
+     :answer-fn answer-fn
+     :occurrence-square-root (str (or (:occurrence-square-root opts)
+                                      square-registry/default-root))}))
+
 (defn run-want-selection
   "Run the single post-outer-selection route and carry its bound entry."
   [opts selection]
@@ -3588,6 +3610,7 @@
         selection (assoc selection :id (str "outer-selection/" (:selection-sha pin)))
         opts (merge opts (want-mission-inputs opts selection))
         opts (merge opts (want-recruitment-inputs opts))
+        opts (merge opts (want-authoring-inputs opts))
         result ((or (:want-execution-fn opts) want-execution/after-selection)
                 opts selection)]
     (when-let [refusal (:refusal result)]

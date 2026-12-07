@@ -1,0 +1,17 @@
+{
+ "for": "M-futon-enrichment#row-15",
+ "by": "war-machine/zai-1",
+ "candidates": [
+  {
+   "however": "The representation is empty, so the generator has nothing to walk, and the hand-written strings silently drift from the evolving system because nothing recomputes them.",
+   "conclusion": "Hand-authored queries cannot track what the system knows; only a generator reading a populated representation makes search adapt as the system evolves.",
+   "if": "Search is driven by query strings an author wrote by hand, and a concept representation exists that names what the system knows.",
+   "flexiarg": "@flexiarg enrichment/generate-probes-from-the-representation\n@title Generate queries from the store the system can walk\n! conclusion: Hand-authored queries cannot track what the system knows; only a generator reading a populated representation makes search adapt as the system evolves.\n+ IF: Search is driven by query strings an author wrote by hand, and a concept representation exists that names what the system knows.\n+ HOWEVER: The representation is empty, so the generator has nothing to walk, and the hand-written strings silently drift from the evolving system because nothing recomputes them.\n+ THEN: Populate the representation, derive the queries from its clusters, and keep the hand-written set as the acceptance baseline for what the generator must recover.\n+ BECAUSE: A hand-written query encodes the author's snapshot of the vocabulary; it cannot change when the vocabulary does, so its coverage decays without any signal.",
+   "title": "Generate queries from the store the system can walk",
+   "id": "enrichment/generate-probes-from-the-representation",
+   "then": "Populate the representation, derive the queries from its clusters, and keep the hand-written set as the acceptance baseline for what the generator must recover.",
+   "context": "Drafted while recruiting for M-futon-enrichment acceptance row 15: no library or proposed regularity was strong.",
+   "because": "A hand-written query encodes the author's snapshot of the vocabulary; it cannot change when the vocabulary does, so its coverage decays without any signal."
+  }
+ ]
+}

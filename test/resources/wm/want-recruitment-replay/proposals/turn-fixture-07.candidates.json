@@ -1,0 +1,18 @@
+{
+ "for": "turn-dBFDe3",
+ "by": "\u8c61-1",
+ "candidates": [
+  {
+   "id": "planning/map-the-blocking-chain",
+   "title": "Map the Blocking Chain",
+   "fragment": "s4",
+   "context": "A desired capability cannot be built correctly yet, and the reasons form a chain across missions and agents.",
+   "if": "The speaker knows the chain: goal blocked by substrate, substrate driven by another mission, tooling built by another agent.",
+   "however": "Mapping the chain in prose risks losing it; not mapping it invites premature attempts at the goal.",
+   "then": "State the chain end to end \u2014 goal, blocker, driver mission, tooling mission, owning agent \u2014 before proposing any work on the goal.",
+   "parent": "cascade-construction/order-by-what-each-step-needs",
+   "because": "A blocking chain stated explicitly is what lets each link be worked in an order that its dependencies permit.",
+   "tried": "task-selection/prepare-the-ground (one piece serving a later build, not a multi-mission chain); nomad/letter-from-the-future (future-letter discovery). Also covers s5 and s6 of the same turn."
+  }
+ ]
+}

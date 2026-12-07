@@ -1,0 +1,18 @@
+{
+ "for": "turn-TP4B1D",
+ "by": "zai-2",
+ "candidates": [
+  {
+   "id": "agent/dead-mechanism-discounts-its-claims",
+   "title": "A Mechanism That Never Runs Discounts Every Claim That Cites It",
+   "fragment": "s1",
+   "context": "Systems accumulate claims whose evidence is 'the previous run did X' \u2014 learning happened, the model improved, the pipeline produced this. Whether the evidence-generating component actually executes in the production call path is a separate fact, discoverable by reading the path, and often never checked.",
+   "if": "A claim family cites the output of a named component (script, run, pass) as its evidence, and inspection shows the production path never invokes that component.",
+   "however": "The claims read as grounded because the component exists and once ran somewhere; nothing in the claim text distinguishes an executed run from an assumed one, so the doubt must come from the call path, not the claims.",
+   "then": "Audit the call path first: if production never reaches the component, mark every claim resting on it as unsupported and raise the suspicion level for the whole family until a run is actually witnessed.",
+   "parent": "agent/evidence-over-assertion",
+   "because": "It specialises evidence-over-assertion from the claim side (require anchors) to the mechanism side: the anchor itself can be dead, and its death is found by reading the path the claim never mentions. The violation the parent pattern wants made detectable is here detected upstream, at the evidence source.",
+   "tried": "Cited agent/evidence-over-assertion for the require-evidence stance; rejected mmca/verified-but-idle-link (idle fact as decoration on the consumer side, not producer-side discounting \u2014 recorded in pattern_rejections) and the PAR/checkpoint BM25 hits (wrong context). Searched 'discount claims whose underlying mechanism never ran', 'a component that is never called cannot support claims about what it did', 'learning claims must be backed by the run actually happening', 'verified live the claim is real not assumed' (--with-candidates, 2026-10-15); no library file or existing proposal names the call-path-audit move, so this candidate names it."
+  }
+ ]
+}

@@ -1,0 +1,17 @@
+{
+ "for": "M-essay-corpus-substrate#row-16",
+ "by": "war-machine/zai-17",
+ "candidates": [
+  {
+   "however": "    The single instance may be special-cased by accident, and a cache set\n    once and never auto-invalidated keeps every later write invisible until\n    a manual step intervenes \u2014 so a working pipeline presents as broken, and\n    the convention's generality rests on one unrepeatable data point.\n",
+   "conclusion": "A convention is shown to generalise only when a second instance passes",
+   "if": "    One instance of a new import convention has succeeded, and the consumer\n    views read through a cache that is populated on first query.\n",
+   "flexiarg": "@flexiarg system-coherence/second-instance-and-visible-refresh\n@title Second Instance, Visible Refresh\n@keywords generality, convention, second-instance, cache, invalidation, refresh, visibility, end-to-end\n\n! conclusion:\n  A convention is shown to generalise only when a second instance passes\n  through the unchanged path end to end, and a pipeline's outputs are only\n  real to consumers when the views those consumers read invalidate, refresh,\n  or explicitly document their staleness handling.\n\n  + IF:\n    One instance of a new import convention has succeeded, and the consumer\n    views read through a cache that is populated on first query.\n\n  + HOWEVER:\n    The single instance may be special-cased by accident, and a cache set\n    once and never auto-invalidated keeps every later write invisible until\n    a manual step intervenes \u2014 so a working pipeline presents as broken, and\n    the convention's generality rests on one unrepeatable data point.\n\n  + THEN:\n    Run a second instance through the unchanged path end to end and record\n    it as evidence of generality, and either automate the cache\n    invalidation on source change or document the refresh as the explicit\n    operator step so visibility is a contract, not luck.\n\n  + BECAUSE:\n    Generality is a property of the path, not of the first instance, and\n    visibility is a property of the view's staleness handling, not of the\n    write. A convention trusted on one instance over a stale cache can be\n    both ungeneral and unobserved at the same time.",
+   "title": "Second Instance, Visible Refresh",
+   "id": "system-coherence/second-instance-and-visible-refresh",
+   "then": "    Run a second instance through the unchanged path end to end and record\n    it as evidence of generality, and either automate the cache\n    invalidation on source change or document the refresh as the explicit\n    operator step so visibility is a contract, not luck.\n",
+   "context": "Drafted while recruiting for M-essay-corpus-substrate acceptance row 16: no library or proposed regularity was strong.",
+   "because": "    Generality is a property of the path, not of the first instance, and\n    visibility is a property of the view's staleness handling, not of the\n    write. A convention trusted on one instance over a stale cache can be\n    both ungeneral and unobserved at the same time."
+  }
+ ]
+}
