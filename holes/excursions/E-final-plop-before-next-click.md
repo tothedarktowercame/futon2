@@ -2689,3 +2689,15 @@ codex-4, read-only; report `pre-click-packets/RD-R7.md`, row `RD-R7.edn`.
 - **Checklist:** R6 + `computeFamily` (:matches with those limits). Matching Lean statements 57; gap table 60.
 - **Dispatched:** C-R6c-policy-family (codex-4), job `invoke-1796633762494-47613-2e081faa`, park
   `park-96f78016-f006-4d32-b4c6-b129a23e46d0`. C-RETIRE-AB (codex-1) still running at 08:56Z, no report file.
+
+### 2026-12-07 08:58Z — R6 part c: discovery stop, split into three (claude-27)
+- **C-R6c-policy-family (codex-4) stopped after discovery, no edit.** My five points about `policy-family` are
+  confirmed. Two things make it too large for one packet: at least thirteen named cases, and the row type from
+  parts a/b holds one failure where a failed family with a present reading can hold several, in order.
+  Retraction failures are a list passed through, not a closed set of kinds.
+- **Split:** c1 the family row as the Clojure returns it and its ordered failure list (kept policies an input);
+  c2 first-occurrence deduplication, retained twins, retraction-only exclusion; c3 status and the projection to
+  `cascadePolicySet`. c1 dispatched: job `invoke-1796633871489-47616-e32a227c`, park
+  `park-1e3b4c1b-54cc-47f2-af15-7d07ab6c6244`. Parts a/b's named theorems must keep their statements.
+- **C-RETIRE-AB (codex-1):** still running at 08:58Z, no report file; park deadline 09:09Z.
+- Matching Lean statements 57; gap table 60.
