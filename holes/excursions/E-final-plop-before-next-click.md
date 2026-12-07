@@ -2022,3 +2022,8 @@ codex-4, read-only; report `pre-click-packets/G5a-1-report.md`.
 - Checked by me: 56 of 60 copied signatures found verbatim in the Lean by machine (the 4 misses are prose my pattern caught and two truncated structure headers); Da Costa 2020 equation (42) and Appendix A.1 located in `refs/dacosta2020.txt` (lines 1403, 1199). I did not read each recommendation against the literature.
 - Lean, by me: mathlib4 `DarkTower/AIF/TermsCascade.lean`: `parameterNovelty` (= `PatternThetaNovelty.novelty`, with the closed form restated), `transitionLearning` (= `PatternTheta.thetaOf`), `wantTerm` (= `WantFreeEnergy.wantTerm`, recorded as a named variant of the pragmatic term, not the risk of eq. 42). Defines nothing new; each entry is the carrier under a census name with the equality by `rfl`. `lake build DarkTower.AIF.TermsCascade` completed (8551 jobs, 85 s; the new module itself built, not replayed).
 - Tracker G5a, G5b updated.
+
+### Joe agrees the order; the glossary is to be brought up to date as well as extended (03:16Z 12-07)
+Joe: "OK with me, though keeping in mind the glossary itself is probably quite out of date relative to everything else, so it may need to be extended to keep up".
+- GL-1 to codex-4 (read-only): glossary against the 51 concepts, the terms the 20 requirement sentences use, every statement about the implementation checked against today's repositories, and which entries describe quantities a click does not rank.
+- G5a-2 to codex-5: eight census entries in a new file `DarkTower/AIF/TermsIdentified.lean`, each an alias of an existing carrier with the literature line located in `refs/`; an entry with no located passage is left out.
