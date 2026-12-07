@@ -3,7 +3,8 @@
             [futon2.aif.full-loop-runner :as runner]
             [futon2.aif.full-loop-runtime :as runtime]
             [futon2.aif.outer-select :as outer-select]
-            [futon2.aif.want-cascade-acceptance :as acceptance]))
+            [futon2.aif.want-cascade-acceptance :as acceptance]
+            [futon2.aif.want-reading-policies :as reading-policies]))
 
 (def cascade
   {:id "want/c1"
@@ -13,7 +14,8 @@
 (def score (acceptance/score cascade {}))
 
 (def entry
-  {:action (assoc cascade :cascade-digest "canonical")
+  {:action (assoc cascade :cascade-digest "canonical" :target "M-test"
+                 :precedence (reading-policies/precedence cascade "M-test" {}))
    :controller-score (:G score)
    :G-efe (:G score)
    :score-law {:scorer :futon2.aif.want-cascade-acceptance/score}
@@ -82,6 +84,24 @@
                (catch clojure.lang.ExceptionInfo e e))]
     (is (= :want-execution/score-not-lean-port
            (:failure-kind (ex-data e))))))
+
+(deftest a-precedence-changed-after-scoring-is-refused
+  ;; the bad case for claude-27's constraint 1: the score still matches (it
+  ;; reads only the nodes), and the canonical digest does not cover the
+  ;; precedence, so only this check stands between a changed arrangement of
+  ;; units and execution
+  (is (= entry (runner/validate-want-score! opts entry)) "the producer's precedence passes")
+  (doseq [[label changed]
+          {"a unit added"
+           (update-in entry [:action :precedence :co-apply :units] conj [9 "p/extra"])
+           "a unit's chance raised"
+           (assoc-in entry [:action :precedence :co-apply :patterns [3 "p/one"] :theta] 1)
+           "no precedence at all"
+           (update entry :action dissoc :precedence)}]
+    (let [e (try (runner/validate-want-score! opts changed)
+                 nil
+                 (catch clojure.lang.ExceptionInfo e e))]
+      (is (= :want-execution/precedence-not-scored (:failure-kind (ex-data e))) label))))
 
 (deftest missing-f-records-typed-beta-absence
   (let [beta (:beta (runner/want-selection-precision

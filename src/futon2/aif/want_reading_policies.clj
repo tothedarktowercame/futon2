@@ -11,15 +11,30 @@
    limit is kept, its score is the scorer's typed refusal, and it is ordered
    after every scored policy."
   (:require [futon2.aif.want-cascade :as want-cascade]
-            [futon2.aif.want-cascade-acceptance :as acceptance]))
+            [futon2.aif.want-cascade-acceptance :as acceptance]
+            [futon2.aif.want-cascade-scoring :as scoring]))
 
 (def schema :wm/want-reading-policies-v1)
 
+(defn precedence
+  "The co-application precedence of CASCADE for TARGET, as its producer
+  `want-cascade-scoring/candidate` builds it from the nodes and the unit
+  counts of TEST-HISTORY. The menu row carries this value, after-selection
+  binds it into the entry's action with the rest of the row, and the runner
+  rebuilds it here and refuses an action whose precedence differs
+  (PC-R2' (b1), claude-27's route ruling, constraint 1). The canonical
+  cascade digest does not cover it: the digest is over the arrangement."
+  [cascade target test-history]
+  (let [cascade (assoc cascade :target target)
+        counts (scoring/pattern-counts [cascade] (or test-history {}))]
+    (:precedence (scoring/candidate cascade (get counts (:id cascade))))))
+
 (defn- policy
-  [cascade test-history]
+  [cascade target test-history]
   {:cascade-id (:id cascade)
    :wants (:wants cascade)
    :nodes (:nodes cascade)
+   :precedence (precedence cascade target test-history)
    :score (acceptance/score cascade test-history)})
 
 (defn- sort-key
@@ -54,4 +69,5 @@
       (assoc base :refusal :no-want-served)
       (assoc base
              :policies (sort-policies
-                        (mapv #(policy % history) (:cascades envelope)))))))
+                        (mapv #(policy % (:target envelope) history)
+                              (:cascades envelope)))))))

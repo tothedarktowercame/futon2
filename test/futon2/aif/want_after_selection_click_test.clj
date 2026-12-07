@@ -181,6 +181,13 @@
           "the executed entry is the outer selection's target"))
     (is (not= :selection (get-in result [:morning-brief-ref :failure :stage]))
         (pr-str (get-in result [:morning-brief-ref :failure])))
+    ;; reaching execution is not enough: construction refused every want
+    ;; entry before the author (:selected-want-contract-missing at
+    ;; :pre-author) until the want path attached the mission's contract
+    (is (not= :pre-author (get-in result [:morning-brief-ref :failure :stage]))
+        (pr-str (get-in result [:morning-brief-ref :failure])))
+    (is (seq (get-in (first executed) [:action :want]))
+        "the executed action carries the mission's source want contract")
     (is (not (contains? #{:want-execution/executed-not-canonical}
                         (get-in result [:morning-brief-ref :failure :kind])))
         "a ready execution of the canonical cascade passes the check")

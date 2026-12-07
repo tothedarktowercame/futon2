@@ -94,6 +94,7 @@
             [futon2.aif.outer-state :as outer-state]
             [futon2.aif.reading-policy-precision :as reading-precision]
             [futon2.aif.want-cascade-acceptance :as want-acceptance]
+            [futon2.aif.want-reading-policies :as want-reading-policies]
             [futon2.aif.want-cascade-testing :as want-testing]
             [futon2.aif.want-recruitment-search :as recruitment-search]
             [futon2.aif.want-execution :as want-execution]
@@ -2806,6 +2807,19 @@
                       {:failure-kind :want-execution/score-not-lean-port
                        :recorded recorded :scored (:G scored)
                        :score-law (:score-law entry)})))
+    ;; the precedence is the producer's (want-cascade-scoring/candidate over
+    ;; the scored nodes and history), not one built here; an action whose
+    ;; precedence was changed after scoring is refused. The canonical digest
+    ;; does not cover the precedence, so this check is what holds it.
+    (let [action (:action entry)
+          produced (want-reading-policies/precedence
+                    {:id (:id action) :nodes (:nodes action)}
+                    (:target action) (or (:test-history opts) {}))]
+      (when-not (= produced (:precedence action))
+        (throw (ex-info "Want execution precedence differs from its producer"
+                        {:failure-kind :want-execution/precedence-not-scored
+                         :cascade-id (:id action)
+                         :recorded (:precedence action) :produced produced}))))
     entry))
 
 (defn validate-want-execution!
