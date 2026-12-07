@@ -2273,3 +2273,11 @@ codex-4, read-only; report `pre-click-packets/RD-R7.md`, row `RD-R7.edn`.
 - Found by reading `PolicyHorizon.stepRisk` (not in the seat's report): `stepRisk` takes `C : O → ℝ` as a mass (tests `C o = 0`, divides by `C o`). `AIF.expectedFreeEnergy` calls `horizonEFE M hT π C.log`. So the census entry for G hands log values to a function that reads masses. I have read this in the source and not yet proved a witness; the packet asks for the witness first and says to stop if it does not hold.
 - Chosen in-lane: the census `Preference` stores nonnegative masses. The book calls C "a vector of prior probabilities"; Joe's ruled-zero outcomes need a carrier that holds 0; and it removes the log/mass mismatch. Alternatives stay in `OPTIONS-wm.md`.
 - C-pref-mass dispatched to codex-5.
+
+### Predictive outcome: the click's form equals the census entry; the Holes kernel does not relate (05:31Z 12-07)
+
+- G5b-predout returned from codex-4 (`995a37aa47` on `c27/relations-predout`). Read the file. `rolloutState_kernelForwardModel` is proved by induction on depth and `push_prediction_eq_predictedOutcome` follows: the predicted outcome the click's Lean scorer uses is the census `predictedOutcome` on the model made of the same three kernels. `kernelForwardModel_preserves_mass` shows that packaging keeps the three mass functions. Exact instance 3/4 on a two-state model, computed both ways.
+- `PolicyExpectedFreeEnergy.predictedOutcome` equals the census entry with the likelihood's arguments swapped (`rfl` between two existing definitions).
+- `PredictiveOutcomeKernel` is not related; only row normalisation is proved. This is the third reconciliation to stop at the `Holes` family (after `Holes.expectedFreeEnergy` and `PreferenceDistribution`). Options noted in `OPTIONS-wm.md`.
+- Cherry-picked to `darktower` as `2c6e72154b` with click `running?` false; built in the primary. Predictive outcome recorded 1 of 2. Gap table 99.
+- G5b-AB (observation model A, transition model B) dispatched to codex-4.

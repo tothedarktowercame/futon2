@@ -216,8 +216,9 @@
    ],
    "glossary": "Predictive outcome distribution Q(o|π)",
    "other-definitions": 2,
-   "other-definitions-related": 0,
-   "click": "yes"
+   "other-definitions-related": 1,
+   "click": "yes",
+   "other-definitions-note": "mathlib4 DarkTower.AIF.PredictedOutcomeRelations. PolicyExpectedFreeEnergy.predictedOutcome equals the census entry with the likelihood's arguments transposed. The click scorer's form, push (prediction initial transition n) observation, equals the census entry on kernelForwardModel (the three kernels packaged as a ForwardModel with one action), proved by induction on depth (rolloutState_kernelForwardModel, push_prediction_eq_predictedOutcome); exact instance 3/4 on a two-state model. PredictiveOutcomeKernel is not related: it has no shared initial state, transition, likelihood, action type or policy-to-action-sequence map; only row normalisation is proved."
   },
   {
    "n": 16,
