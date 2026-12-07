@@ -112,6 +112,28 @@
               (str k " reaches the index with its kind"))
           (is (= :non-injury (:classification (classification result))) (str k)))))))
 
+(deftest an-uncommitted-mission-reaches-the-index-under-its-target
+  ;; claude-27, review of 2bb3e0f9e: :no-outer-selection has no target, so
+  ;; the case above never shows the target the outer selection reads. The
+  ;; data is the shape want-mission-inputs gives :mission-file-uncommitted.
+  (let [raise @#'runner/want-refusal!]
+    (with-redefs [runner/want-refusal!
+                  (fn [_ _]
+                    (raise :mission-file-uncommitted
+                           {:target "M-uncommitted" :path "holes/M-uncommitted.md"
+                            :selected-sha256 "a" :head-sha256 "b" :worktree-sha256 "a"
+                            :operator-action "Commit (or revert) the edit."}))]
+      (let [result (click-without-outer-selection "want-cut-index-target" (atom 0))
+            path (:run-record result)
+            row (refusal-history/index-entry
+                 (run-record result) path (index/sha256-file path))]
+        (is (= :abstained (:outcome result)))
+        (is (= {:target "M-uncommitted"
+                :reason :want-execution/mission-file-uncommitted
+                :missing [] :source :want}
+               (:abstention row))
+            "the row the outer selection reads names the refused mission")))))
+
 (deftest a-want-refusal-outside-the-operating-conditions-stays-an-injury
   ;; the bad case: the same click with the condition taken out of the set
   ;; closes on its typed kind, and the classifier opens an injury
