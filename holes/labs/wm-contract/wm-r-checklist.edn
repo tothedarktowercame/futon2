@@ -1568,7 +1568,17 @@
       :note
       "Read by claude-27 2026-12-07 against target_policy_family.clj: an absent reading gives a failed row with the reading's one failure; for a present reading the failures are concatenated as void citations, retained-revision failures, seed-not-in-graph, isolated-seed, the retraction failures as given, then empty-policy-family when no policy is kept; status is computed when a policy is kept and failed otherwise; a computed row keeps its failures. wm_alignment_r6_field.clj part c1: thirteen cases agree, including the order with all five groups and the family's own no-usable-retraction-seed coming after the seed failures. Limits: the kept policies, each failure group and the excluded retraction ids are inputs to the Lean; the two absent-reading cases call the real function, the other eleven replace the private helpers that produce those inputs with fixed results, so they test the order of concatenation and the status, not how policies or failures are produced; reported-count is not in the Lean row; deduplication, retained twins and retraction exclusion are not stated (packet c2); the general status theorems and the projection to cascadePolicySet are not stated (packet c3). mathlib4 darktower cherry-pick of bb7e7287af. Engineering checks, no literature source."},
      :unit-sha256
-     "bc34edf801512a60118faae15f82f5b90956623519877f3511ddb1d5a9b4fa79"}],
+     "bc34edf801512a60118faae15f82f5b90956623519877f3511ddb1d5a9b4fa79"}
+    {:repo "mathlib4",
+     :module "DarkTower.WarMachine.Proof2.CascadePolicySet",
+     :declaration "keptPolicies",
+     :read-against-click
+     {:verdict :matches,
+      :against "futon2.aif.target-policy-family/policy-family",
+      :note
+      "Read by claude-27 2026-12-07 against target_policy_family.clj (deduplicate, and policy-family from old-route-policies to policies): first reported policy per structural identity kept in order; a retained revision with the identity of a kept reported policy attaches its provenance and adds no policy; other retained revisions enter after the reported ones, one per identity; retraction policies are not kept; a retraction gets an excluded id only when no reported policy has its identity (excludedRetractionIds). wm_alignment_r6_field.clj part c2: eight cases agree, run through the real policy-family and real deduplicate and stable-id. deduplicateBy_keeps_first_instance added by me. Limits: the reported policies, retained revisions and retraction policies are inputs, and the cases replace the helpers that produce them with fixed lists; structural identity is an input function (the fixture's :id in the cases); stable-id's hashing is not restated; the Lean deduplicates retained revisions before the twin test where the Clojure deduplicates at the end, same kept list; the Clojure's :retained-revisions counts are not in the Lean. Observed while running: with two retained revisions of the same new identity the Clojure reports :as-policy 2 and keeps one policy. Status theorems and the projection to cascadePolicySet are packet c3. Engineering checks, no literature source."},
+     :unit-sha256
+     "8d866a940ac81f65992a37629f139fca62bf13710926b8ff8c56ca40609749a4"}],
    :clojure
    [{:repo "futon2",
      :ns "futon2.aif.action-proposer",

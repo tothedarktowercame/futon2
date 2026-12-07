@@ -179,6 +179,61 @@
 
 (def cases (into cases cases-c1))
 
+;; ---- Part c2: `keptPolicies` and `excludedRetractionIds` ----
+;; The real `policy-family` and its real `deduplicate` run. The helpers that
+;; PRODUCE the reported policies, retained revisions and retraction policies
+;; are replaced by fixed lists, and structural identity is each fixture's
+;; `:id`. `stable-id` is the real one. Each result is: kept policies as
+;; [identity kind carries-retained-provenance?], the excluded retraction ids,
+;; and the [:as-policy :provenance-attached] counts.
+(defn- pol [id] {:target "t" :id id :kind :alternative})
+(defn- ret [id] {:target "t" :id id :kind :retained-revision :retained-revision {:rev id}
+                 :structural-identity id})
+(defn- retr [id] {:target "t" :id id :kind :retraction})
+(def stable-id @#'futon2.aif.target-policy-family/stable-id)
+(defn- kept [{:keys [reported retained retractions] :or {retained [] retractions []}}]
+  (with-redefs-fn
+    {#'futon2.aif.target-policy-family/reading-policies (fn [& _] reported)
+     #'futon2.aif.target-policy-family/retained-revision-policies (fn [& _] retained)
+     #'futon2.aif.target-policy-family/reading-patterns (fn [_] ["ok"])
+     #'futon2.aif.target-policy-family/without-void-citations (fn [a _] a)
+     #'futon2.aif.target-policy-family/retraction-policies (fn [& _] retractions)
+     #'futon2.aif.target-policy-family/reading-slice (fn [_] nil)
+     #'sr/void-occurrences (fn [_] #{})
+     #'sr/squares (fn [_] nil)
+     #'shape-g/structural-identity (fn [p] (:id p))
+     #'authoring/for-policy (fn [_] nil)
+     #'retraction/retractions (fn [& _] {:retractions [] :failures []})}
+    #(let [f (tf/policy-family {:reading {:status :current :target-id "t" :analysis {}}
+                                :graph {:pattern-ids ["ok"] :edges [{:a "ok" :b "ok2"}]}
+                                :occurrence-squares {:entries {}}})]
+       [(mapv (juxt :id :kind (comp some? :retained-revision)) (:policies f))
+        (get-in f [:provenance :retraction :excluded-policy-ids])
+        ((juxt :as-policy :provenance-attached) (:retained-revisions f))])))
+
+(def cases-c2
+  [["duplicate_reported_first_kept_instance" [[[1 :alternative false] [2 :alternative false]] [] [0 0]]
+    #(kept {:reported [(pol 1) (assoc (pol 1) :second true) (pol 2)]})]
+   ["retained_twin_attaches_instance" [[[1 :alternative true]] [] [0 1]]
+    #(kept {:reported [(pol 1)] :retained [(ret 1)]})]
+   ["retained_non_twin_appends_instance" [[[1 :alternative false] [2 :retained-revision true]] [] [1 0]]
+    #(kept {:reported [(pol 1)] :retained [(ret 2)]})]
+   ["duplicate_new_retained_first_kept_instance" [[[1 :alternative false] [2 :retained-revision true]] [] [2 0]]
+    #(kept {:reported [(pol 1)] :retained [(ret 2) (ret 2)]})]
+   ["retraction_only_excluded_instance" [[[1 :alternative false]] [(stable-id "t" 2)] [0 0]]
+    #(kept {:reported [(pol 1)] :retractions [(retr 2)]})]
+   ["retraction_equal_reported_has_no_excluded_id_instance" [[[1 :alternative false]] [] [0 0]]
+    #(kept {:reported [(pol 1)] :retractions [(retr 1)]})]
+   ["empty_reported_one_retained_instance" [[[2 :retained-revision true]] [] [1 0]]
+    #(kept {:reported [] :retained [(ret 2)]})]
+   ["first duplicate is the one kept (the second carries a marker)" [false]
+    #(with-redefs-fn
+       {#'shape-g/structural-identity (fn [p] (:id p)) #'authoring/for-policy (fn [_] nil)}
+       (fn [] [(boolean (:second (first (@#'futon2.aif.target-policy-family/deduplicate
+                                         [(pol 1) (assoc (pol 1) :second true)]))))]))]])
+
+(def cases (into cases cases-c2))
+
 (let [results (mapv (fn [[n expected f]] (let [got (f)] [n expected got (= expected got)])) cases)]
   (doseq [[n e g ok] results] (println (if ok "agree " "DIFFER") n "| lean" e "| clojure" g))
   (println (count (filter last results)) "of" (count results) "agree")

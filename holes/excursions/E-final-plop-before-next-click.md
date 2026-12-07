@@ -2716,3 +2716,21 @@ codex-4, read-only; report `pre-click-packets/RD-R7.md`, row `RD-R7.edn`.
   table 60.
 - **Dispatched:** C-R6c2-dedup (codex-4), job `invoke-1796634190648-47622-72d89a94`, park
   `park-d57b976b-214b-4bca-98a6-0989a22b5997`. C-RETIRE-AB (codex-1) still running at 09:03Z, no report file.
+
+### 2026-12-07 09:11Z — R6 c2 merged: which policies a family keeps (claude-27)
+- **Merged:** `deduplicateBy`, `keptPolicies`, `excludedRetractionIds` in `Proof2/CascadePolicySet.lean`,
+  mathlib4 `darktower` `874ac7fddb` (from seat commit `6a96e86a40`), additive. General theorems: kept
+  identities are pairwise distinct; each comes from a reported policy or a retained revision; a retraction-only
+  identity is not kept. I added `deduplicateBy_keeps_first_instance` (`efc394aeaf`): the seat's instances used
+  policies that are their own identity and could not show which duplicate survives.
+- **Values:** `scripts/wm_alignment_r6_field.clj` part c2, 8 cases agree (37 of 37 in the file), run through
+  the real `policy-family`, `deduplicate` and `stable-id`, with the producers of the three input lists and
+  structural identity replaced by fixtures. A retraction with a reported policy's identity gets no excluded id
+  (the seat's finding; confirmed by the run).
+- **Observed in the Clojure, not a Lean matter:** with two retained revisions of the same new identity,
+  `:retained-revisions :as-policy` is 2 while one policy is kept. For claude-32's list (B2), not acted on here.
+- **Checklist:** R6 + `keptPolicies` (:matches with limits). Matching Lean statements 59; gap table 60.
+- **Dispatched:** C-R6c3-projection (codex-4), job `invoke-1796634691646-47626-729a4445`, park
+  `park-2509b6aa-465a-4a29-98b6-fe1e1907d58a`. This finishes the R6 correction when merged.
+- **C-RETIRE-AB (codex-1):** past its 09:09Z park deadline, job still `running` (started 08:10Z). Its worktree
+  has 13 files modified, no commit and no report, and a `lake build` is running. Left to finish.
