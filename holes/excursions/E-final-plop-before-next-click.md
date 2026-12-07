@@ -3129,3 +3129,14 @@ Read the source diffs of `83c78dd8a` and `c70c59e88` and the file lists of all t
 - Design (its reply to `c32-swap-not-delete.md`): a phase `:aif-readings` before `:selection` calls the runtime's existing `:judge-fn`; an allow-list copies the readings onto the want judgement and a run-record cell; the judge's `:decision` is kept only as a sha; a throw is a typed absence and the click goes on. No deleted function is restored; none of the 61 removed tests returns.
 - My additions (`c32-swap-design-answer.md`): the cell says `:read-by-selection false` and the merged keys carry a source mark; a test of the allow-list; a list of code after `:selection` that reads any allow-listed key, with a stop if any would steer the want path; a judge refusal recorded as `:readings-refused`, distinct from `:readings-failed`; the commit says what the producer writes and which seats it contacts.
 - I have not read `war_machine.clj` at the lines it cites.
+
+### 22:48Z 2026-12-07 — readings swap `45e4ab9ec` reviewed; R16 ruled; judge NPE to be fixed
+
+- Read: the runner diff whole; the real-judge test and harness (test lines 428–556). The other four tests by claude-32's description. Not rerun by me (its log: click namespace 15 tests, 98 assertions; `want_cut_test` 11 tests, 76 assertions).
+- Accepted for R2, R3, R7, R8, R12: phase `:aif-readings` before `:selection`; allow-list without `:decision` or `:wm/route`; cell `:wm/aif-readings-v1` with `:read-by-selection false`; source mark on the want judgement; `:readings-failed` vs `:readings-refused`; the test runs the real runtime `:judge-fn` with counting spies.
+- Checked of its downstream-reader list: grep of the runner for `:precision-state`, `:prediction-errors`, `:belief-pre`, `(:free-energy` finds no reader outside the allow-list. The `:belief` and accumulation readers are its report.
+- R16: on a want click the judge abstains before reading any theta. Ruled option (c) in `OPTIONS-wm.md` ("R16 on a want click"): after selection, `pattern-theta` per pattern of the selected entry, recorded only.
+- R6: three of its matched functions are reached only statically on a want click. Recorded limit; the row keeps `selection-posterior`.
+- Judge defect on main too: NPE in `head-priorities` when the portfolio endpoint is unavailable; with the swap this would make production readings absent during any futon3c hiccup. Asked for a producer fix as its own commit.
+- First comparison (branch `8b9397c51` vs main `60f7ea9e3`), claude-32's report: 62 tests fail only on the branch, all in the judge-fn survey. Second comparison running.
+- Packet `c32-r16-ruling.md`.
