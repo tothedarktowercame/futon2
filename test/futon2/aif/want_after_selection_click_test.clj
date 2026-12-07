@@ -135,7 +135,8 @@
    the click result, the run record, the entries execution was handed, and
    the author call count. EXTRA is merged into the click's opts."
   [run-id execution & [extra]]
-  (let [in (inputs)
+  (let [in (merge (inputs) (::inputs extra))
+        extra (dissoc extra ::inputs)
         authored (atom 0)
         executed (atom [])
         opts (merge (fixture/isolated-runner-opts)
@@ -150,7 +151,9 @@
                              runner/want-authoring-inputs
                              (fn [_] {:author (:author in) :answer-fn (answer-fn authored)})
                              runner/want-test-history (fn [_] {:test-history {}})
-                             recruitment/read-recruitment! (fn [_] manifest)
+                             recruitment/read-recruitment!
+                             (fn [_] (assoc-in manifest [:manifest :record :mission-sha256]
+                                               (identity/sha256 (.getBytes ^String (:mission-text in) "UTF-8"))))
                              wm-cascade-decision/execute-selected-cascade!
                              (fn [entry _]
                                (swap! executed conj entry)
@@ -212,6 +215,22 @@
     (is (= :want-execution/executed-not-canonical
            (get-in result [:morning-brief-ref :failure :kind]))
         (pr-str (get-in result [:morning-brief-ref :failure])))))
+
+(deftest a-mission-whose-source-states-no-want-is-refused-before-the-author
+  ;; the bad case for route 2: the contract is read from the selected text,
+  ;; so a mission whose only item is already checked gets no :want, and
+  ;; construction's guard refuses it, typed, before any author contact
+  (let [{:keys [result executed]}
+        (click! "want-after-selection-no-want"
+                (fn [entry] {:status :cascade-ready :cascade-digest (canonical entry)})
+                {::inputs {:mission-text "# M-test\n\n- [x] serve this want\n"}})
+        failure (get-in result [:morning-brief-ref :failure])]
+    (is (not= ::timeout result))
+    (is (= 1 (count executed)) (pr-str failure))
+    (is (nil? (get-in (first executed) [:action :want])))
+    (is (= {:kind :selected-want-contract-missing :stage :pre-author}
+           (select-keys failure [:kind :stage]))
+        (pr-str failure))))
 
 ;; ---------------------------------------------------------------------------
 ;; O1: the want selection is retained before validation

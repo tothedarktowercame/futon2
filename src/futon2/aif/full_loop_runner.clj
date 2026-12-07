@@ -2933,6 +2933,7 @@
             (want-refusal! :library-commit-unavailable {:library-root (str library-root)}))]
     {:mission-id target
      :mission-text text
+     :code-root code-root
      :source-path (:path source)
      :library-root (str library-root)
      :library-commit commit

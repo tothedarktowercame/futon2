@@ -57,6 +57,7 @@
     (is (= path (:source-path got)))
     (is (= root (:library-root got)))
     (is (= "abc123" (:library-commit got)))
+    (is (= root (:code-root got)) "after-selection reads the want contract under the same root")
     (is (string? (:target-reading-root got)))
     (is (.isAbsolute (io/file (:target-reading-root got))))))
 

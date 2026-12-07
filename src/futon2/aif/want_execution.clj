@@ -5,6 +5,7 @@
             [futon2.aif.occurrence-square-authoring :as square-authoring]
             [futon2.aif.occurrence-square-registry :as square-registry]
             [futon2.aif.proposed-pattern-resolver :as proposed]
+            [futon2.aif.selected-mission-contract :as mission-contract]
             [futon2.aif.want-reading-policies :as reading-policies]
             [futon2.aif.want-recruitment-publish :as publish]
             [futon2.aif.want-recruitment-reading :as recruitment]
@@ -114,8 +115,19 @@
   (let [target (:mission-id opts)
         pin {:excerpt-digest (:excerpt-digest published)
              :analysis-digest (:analysis-digest published)}
-        action (assoc policy :id (:cascade-id policy) :target target
-                      :arrangement (arrangement policy published squares))
+        ;; the mission's want contract is read from the same text the
+        ;; selection admitted (selected-mission-contract/source-contract),
+        ;; here on the want path: construction refuses a mission action
+        ;; without it before any author contact, and the old attach site
+        ;; (wm/family-selection) is no longer reachable (claude-27's route
+        ;; ruling, constraint 3). A source with no want attaches nothing,
+        ;; and that refusal stands.
+        contract (mission-contract/source-contract
+                  (:code-root opts) target (:source-path opts) (:mission-text opts))
+        action (mission-contract/attach
+                (assoc policy :id (:cascade-id policy) :target target
+                       :arrangement (arrangement policy published squares))
+                contract)
         score (get-in policy [:score :G])
         base {:action action :policy-id (:cascade-id policy) :target-id target
               :target target :reading-pin pin :G-efe score :controller-score score
