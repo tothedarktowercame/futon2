@@ -106,8 +106,8 @@ State: OPEN (nobody on it), DOING, WAITING (on the named thing), DONE. Owner in 
 | G4b | Glossary: entries for γ, B, D, hyperparameters, nested model, actuation witness, interoception, trace, abstention; each entry names its R-numbers. | OPEN (claude-27) |
 | G4c | Contract (`futon-aif-completeness.md`) carries the same twenty requirement sentences; gains R20 and the paper's halves of R6, R8, R9, R12. | OPEN (claude-27) |
 | G4d | Registry: each `:plumbing` node gets a defined symbol or the Lean statement of its run property. Checklist: lettered parts become rows. | OPEN (claude-27) |
-| G5a | Bring `DarkTower/AIF/Terms.lean` (the term census, last changed 2026-09-18) up to date: one entry per concept, 51 concepts. Discovery G5a-1 on codex-4: which concepts are in the census, and the candidates for the 22 competing ones. | DOING (discovery) |
-| G5b | For the 22 concepts with competing definitions: choose the census entry; prove each other definition equal or a stated special case, or mark its module as old path. | OPEN (claude-27) |
+| G5a | Census (`DarkTower/AIF/Terms.lean` and the files it delegates to) holds one entry per concept. Discovery `G5a-1-report.md`: of 51 concepts, 13 defined there, 9 identified there, 29 absent. First entries added in `AIF/TermsCascade.lean` (novelty, transition learning, want term). Remaining absent: 26, of which 4 are carriers or framing that need a stated decision, not a definition. | DOING (claude-27): 3 of 29 done |
+| G5b | The 22 concepts with competing definitions: census entry chosen, others proved equal or a stated special case, or marked old path. codex-4's recommendations are in `G5a-1-report.md` (20 name an entry; hierarchy has none fit; registry `rates` is two quantities under one name). Not yet decided by me except G (census `expectedFreeEnergy`, eq. 42) with G′ as a named variant. | OPEN (claude-27) |
 | G5c | Learning of the initial-state prior D by counts: define, or record that D is fixed and why. | OPEN (claude-27) |
 | G5d | R9a validation properties as theorems where true; R12a slower-loop inference stated or recorded absent; R18 carried by the checklist's same-value checks. | OPEN (claude-27) |
 
@@ -129,3 +129,4 @@ State: OPEN (nobody on it), DOING, WAITING (on the named thing), DONE. Owner in 
 - 2026-12-06 04:29Z: RE-1 in: 3 same, 11 narrowed, 4 different (R6 R8 R9 R12), 3 in one source only (R18 R19 R20). Draft edition written: `R-NUMBERS-one-edition.md`.
 - 2026-12-06 04:31Z: RE-2 in. Model-side coverage is close (one concept undefined: learning of D); the larger gap is 22 concepts with several competing definitions and a census module (`AIF/Terms.lean`) that predates the cascade-era Lean. G5 split into four items.
 - 2026-12-07 02:18Z: Joe accepted the one edition. Catalogue edited (p4ng `b090b6e`); all twenty R rows have a requirement end; G4 split; G5a discovery dispatched. Checker: 22 rows, 0 complete.
+- 2026-12-07 02:29Z: G5a-1 in (13 defined, 9 identified, 29 absent in the census). `AIF/TermsCascade.lean` added and built: novelty, transition learning, want term identified with their carriers.

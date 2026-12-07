@@ -2015,3 +2015,10 @@ Joe: "I very much like your proposal". Read as settling: the two-part form (requ
 - Checked: `plop-2026.tex` compiles through LaTeX to 25 pages with the 20 requirement sentences in the PDF text; latexmk's exit was non-zero on a BibTeX error in my scratch output directory, which I did not chase.
 - The checker reported all 17 edited paragraphs as changed and R14 as missing before I updated the pointers, which is the behaviour wanted. Checklist updated: 17 hashes, R14 title, new requirement pointers for R18 and R19. Now 20 of 20 R rows have a requirement end; 22 rows, 0 done.
 - G5a-1 to codex-4: census module against the 51 concepts, candidates for the 22 competing definitions (discovery, read-only).
+
+### G5a-1 returned; first census entries for cascade-era terms (02:29Z 12-07)
+codex-4, read-only; report `pre-click-packets/G5a-1-report.md`.
+- Of the 51 concepts, the census (`DarkTower/AIF/Terms.lean` and the `AIF` files it delegates to) defines 13, identifies 9, and lacks 29. Candidate tables for the 22 competing concepts with signatures, citations, import counts and existing relating theorems; a recommendation for each, marked as the seat's.
+- Checked by me: 56 of 60 copied signatures found verbatim in the Lean by machine (the 4 misses are prose my pattern caught and two truncated structure headers); Da Costa 2020 equation (42) and Appendix A.1 located in `refs/dacosta2020.txt` (lines 1403, 1199). I did not read each recommendation against the literature.
+- Lean, by me: mathlib4 `DarkTower/AIF/TermsCascade.lean`: `parameterNovelty` (= `PatternThetaNovelty.novelty`, with the closed form restated), `transitionLearning` (= `PatternTheta.thetaOf`), `wantTerm` (= `WantFreeEnergy.wantTerm`, recorded as a named variant of the pragmatic term, not the risk of eq. 42). Defines nothing new; each entry is the carrier under a census name with the equality by `rfl`. `lake build DarkTower.AIF.TermsCascade` completed (8551 jobs, 85 s; the new module itself built, not replayed).
+- Tracker G5a, G5b updated.
