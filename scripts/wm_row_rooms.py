@@ -173,7 +173,10 @@ def main() -> int:
     written = []
     check_cache = {}
     for row in data["rows"]:
-        if row["ends"]["hazel"].get("pointers"):
+        # Skip only rows whose rooms are hand-written. A row whose one room is the generated
+        # one must be written again, or its room would never be refreshed once it is in the checklist.
+        own = room_name(row["id"])[:-len(".hz")]
+        if any(p.get("name") != own for p in row["ends"]["hazel"].get("pointers") or []):
             continue
         script = checks.get(row["id"])
         result = None
