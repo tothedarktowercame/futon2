@@ -3013,3 +3013,7 @@ Read both test diffs and the head of `~/notes/claude-32/b1-removed-deftests-2026
 - Table: 61 removed tests marked gone / owed / covered; five owed tests O1 (retention), O2 (author dispatch failures keep their cause), O3 (debugger at :selection on the want path), O4 (squares written by the FUTON_WM_AUTHOR_AGENT seat), O5 (library change across the author leg refuses). Sequencing chosen: O1 before the merge (it is a code change); O2-O5 before the first click, on the pre-click list.
 - Injuries: claude-32 reports none of the five open (four discharged, one in the archived store only); not checked by me.
 - Nothing merged; gap table 48.
+
+### 21:02Z — Joe read scratch as "very close to feature complete"; corrected (claude-27)
+
+The scratch buffer opened with the Lean-side progress table (22/22, 20/22), which reads as near completion. It is not: one of 14 runner items is nearly done, nothing is merged, no click has run on the new path, 0 of 22 certificate lines exist, and five rows lose their matched code at the merge. Scratch now opens with that position. claude-32 invoking; no commit past `9a7a240e8`.
