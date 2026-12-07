@@ -2456,3 +2456,11 @@ codex-4, read-only; report `pre-click-packets/RD-R7.md`, row `RD-R7.edn`.
 - C-R20-lean-c dispatched to codex-5 for T2, T4, T5, T6: job `invoke-1796624834195-47387-706fbd11`, park `park-f4cc7be9-9b28-412b-8cc0-f5e51cfc03ae`. Git, the prompt regex and file hashes enter as observed fields.
 - Also in flight: C-R4b on codex-4, job `invoke-1796624494981-47376-3b82b32f`, park `park-795ce3dc-6294-4c67-85f1-91a5df7bbf01` (dispatched 06:22Z; in the tracker).
 - Gap table unchanged at 87.
+
+### The click's ending-class rule is in Lean (06:30Z 12-07)
+
+- C-R4b returned from codex-4 (`8852ed7d46` on `c27/r4-emission`). I read `endingClass` against `class-of-state` in `observation_model.clj`: before the horizon every state gives not-yet-evaluated; at the horizon a state holding an acceptance token of the candidate's own target gives the target's class, unrelated when a benefit-below token is set and absent, and stop-the-line otherwise. Same cases. The `:unknown` class is a refusal in the Clojure and is outside the Lean inputs.
+- Cherry-picked to `darktower` as `21a2bdb6b0` with click `running?` false; built in the primary, no `sorry`. Pointer added to row R4 as matches (the row already matched on two other pointers, so the count does not move).
+- Proved: with this kernel the forward model's predicted probability of a class is the total predicted mass of the token states the rule sends to that class.
+- Two things found. The fixture kernel written in the previous file is not the click's rule: with one own token present the rule gives focused, the fixture gives stop-the-line. So the 16/25 instance describes a stand-in. And the click's emission depends on the step, where the Lean scorer takes one observation kernel. Both are tracker item C-R4c.
+- Gap table unchanged at 87.

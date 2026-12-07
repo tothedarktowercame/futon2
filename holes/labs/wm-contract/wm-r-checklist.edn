@@ -784,7 +784,17 @@
       :note
       "One census ForwardModel from the candidate's starting belief, coKernel and observation kernel; its predicted outcome is proved equal to the row scoreWithKernel' scores. The observation kernel is a field of the candidate: the click's own rule from token state to ending class (observation-model/query) is not stated in Lean, so this matches only given that rule."},
      :unit-sha256
-     "5da05518e520aa78905d27b23112475357ce54f8cc378e17ab3344d38db7f2a8"}],
+     "5da05518e520aa78905d27b23112475357ce54f8cc378e17ab3344d38db7f2a8"}
+    {:repo "mathlib4",
+     :module "DarkTower.AIF.ClickEndingObservation",
+     :declaration "endingClass",
+     :read-against-click
+     {:verdict :matches,
+      :against "futon2.aif.observation-model/class-of-state",
+      :note
+      "Same cases as class-of-state on validated inputs: before the horizon not-yet-evaluated; at the horizon an own-target acceptance token gives the target class, unrelated when a benefit-below token is set and absent, stop-the-line otherwise. The :unknown class is a refusal in Clojure and is outside the Lean inputs. The Lean inputs fix terminal as one flag; the click sets it per step from tau and horizon."},
+     :unit-sha256
+     "ace49723a9d521efb09e61a095e8def8fea639e3dd79f8cae32af0db41500c24"}],
    :clojure
    [{:repo "futon2",
      :ns "futon2.aif.forward-model",
