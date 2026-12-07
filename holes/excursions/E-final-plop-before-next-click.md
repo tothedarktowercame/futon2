@@ -2464,3 +2464,11 @@ codex-4, read-only; report `pre-click-packets/RD-R7.md`, row `RD-R7.edn`.
 - Proved: with this kernel the forward model's predicted probability of a class is the total predicted mass of the token states the rule sends to that class.
 - Two things found. The fixture kernel written in the previous file is not the click's rule: with one own token present the rule gives focused, the fixture gives stop-the-line. So the 16/25 instance describes a stand-in. And the click's emission depends on the step, where the Lean scorer takes one observation kernel. Both are tracker item C-R4c.
 - Gap table unchanged at 87.
+
+### Same-value check for six tripwires (06:32Z 12-07)
+
+- Wrote `scripts/wm_alignment_r20.clj`. It hands `tripwire/evaluate-wire` the same records the Lean file's instances use and compares tripped or clear and the witness kind. 20 cases over T1, T9, T11, T7, T8, T12; all agree. Run in its own process, not the serving JVM.
+- For the two T8 cases at the 24-hour boundary the current time has to be fixed, so those call `livelock-violations` with a given time; the wire itself reads the clock.
+- Not shown: the witness payloads; that a click hands the wires these inputs; the seven wires not yet in Lean.
+- Not registered on row R20: with 6 of 13 wires it would make the map count the row as checked. Gap table unchanged at 87.
+- The late bell from codex-1 for C-R17-discovery (job done) carries nothing new. C-R4c was dispatched to codex-4 at 06:31Z: job `invoke-1796625073154-47397-6f9178d1`, park `park-52ac74c7-b69a-4319-8416-3c91a5d0ffa1`.
