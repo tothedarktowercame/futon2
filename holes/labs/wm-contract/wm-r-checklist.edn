@@ -235,7 +235,8 @@
       "Reached when at least one family candidate remains eligible; it consumes the fresh empty-token point mass and predicts across the comparison horizon."},
      :unit-sha256
      "197a009bbb2242de89cd774ccc263f70bb700a5730240caa435c2e7e5534ae45"}],
-   :hazel [],
+   :hazel
+   [{:room "wm-r1-row-room"}],
    :arxana [],
    :required [:catalogue :lean :clojure :hazel :arxana],
    :todo
@@ -633,7 +634,8 @@
       "The judge creates an event and FUTON_WM_LIKELIHOOD_MODE is unset or set to aif; legacy and a-matrix select the other update branches."},
      :unit-sha256
      "a6c7b183389e5fda9ced60d546a42947280a763f24e4bc6fa99a3471fecc8f40"}],
-   :hazel [],
+   :hazel
+   [{:room "wm-r3-row-room"}],
    :arxana [],
    :required [:catalogue :lean :clojure :hazel :arxana],
    :todo
@@ -933,7 +935,8 @@
        "futon2.aif.policy/select-action-cascades"]},
      :unit-sha256
      "abd9c5a160c33b57ae9d4375d712a629acf6fc55f592e1af6b8e495cb4182059"}],
-   :hazel [],
+   :hazel
+   [{:room "wm-r4-row-room"}],
    :arxana [],
    :required [:catalogue :lean :clojure :hazel :arxana],
    :todo
@@ -1307,7 +1310,8 @@
        "futon2.aif.cascade-selection/selection-posterior"]},
      :unit-sha256
      "eff3acfa0331b0998ecbc2a9ed5f366169e77739db96970afca0b1c336aa4ca8"}],
-   :hazel [],
+   :hazel
+   [{:room "wm-r6-row-room"}],
    :arxana [],
    :required [:catalogue :lean :clojure :hazel :arxana],
    :todo
@@ -1734,7 +1738,8 @@
       "claude-27: counted as not reached for R9. The function is called, but only as the constructor's :through :R5 evaluator; that option halts before R9, so its independent-check-required certification is not produced on this live call."},
      :unit-sha256
      "744a1e9decf91f62d0172534c08ea1c23deadb38fcdec328090b06c3d6b5bc24"}],
-   :hazel [],
+   :hazel
+   [{:room "wm-r9-row-room"}],
    :arxana [],
    :required [:catalogue :lean :clojure :hazel :arxana],
    :todo
@@ -1860,7 +1865,8 @@
       :chain []},
      :unit-sha256
      "fbc19a6abc3e67c33d4da3efcb070d3fa2fec58a488a6230755c1e865939090e"}],
-   :hazel [],
+   :hazel
+   [{:room "wm-r10-row-room"}],
    :arxana [],
    :required [:catalogue :lean :clojure :hazel :arxana],
    :todo
@@ -1925,7 +1931,8 @@
       "The only direct policy boundary is futon2.aif.policy/select-budgeted-actions; PC-N6 found that the click calls neither it nor arbitrate. The production strategic judge has no :R11 route tag and no replacement shared-budget arbiter."},
      :unit-sha256
      "2dbf037753d95c77abfeca1ca845697b7b1747610c169a4676408fd78f1d9276"}],
-   :hazel [],
+   :hazel
+   [{:room "wm-r11-row-room"}],
    :arxana [],
    :required [:catalogue :lean :clojure :hazel :arxana],
    :todo
@@ -2052,7 +2059,8 @@
       "The click reaches the production selection judge and R12 apparatus admission."},
      :unit-sha256
      "7f27a957f136d8c2e4cc7dde2de2d7935e4ffc6afc99fee54ab348444c080ae2"}],
-   :hazel [],
+   :hazel
+   [{:room "wm-r12-row-room"}],
    :arxana [],
    :required [:catalogue :lean :clojure :hazel :arxana],
    :todo
@@ -2203,7 +2211,8 @@
       "Called once per tau for each candidate, always with n=1, carrying the returned belief into the next iteration."},
      :unit-sha256
      "bd34edab17fcd5b5063fe830a3b79ca62236dd019952a05d8401ca4674885899"}],
-   :hazel [],
+   :hazel
+   [{:room "wm-r13-row-room"}],
    :arxana
    [{:edge "hx:arxana/alignment:common-horizon:0e94058eeeaee9026ac1",
      :recorded-state :stale,
@@ -2338,7 +2347,8 @@
       "Reached for a proposed decision; the gate checks that beta is positive, has an accepted status, and equals the sealed R20 carry. Its magnitude does not choose the policy."},
      :unit-sha256
      "169ae08fbf2da048897cde16d5601175573571caa5c238ab442cc807143835b4"}],
-   :hazel [],
+   :hazel
+   [{:room "wm-r14-row-room"}],
    :arxana [],
    :required [:catalogue :lean :clojure :hazel :arxana],
    :todo
@@ -2505,7 +2515,8 @@
       :chain []},
      :unit-sha256
      "1cfd120e55881ee8222f534aea2293b4bf0b2ec13504480ec036979fc6296623"}],
-   :hazel [],
+   :hazel
+   [{:room "wm-r15-row-room"}],
    :arxana [],
    :required [:catalogue :lean :clojure :hazel :arxana],
    :todo
@@ -2639,7 +2650,8 @@
       "Reached while forming later reading-policy candidates; it reads durable pattern trials and supplies posterior theta/count provenance, defaulting with a typed status when none or unreadable."},
      :unit-sha256
      "2e74258653ccb538cab14508586fa82a00474351fb46e120871d5a3cd435fbe5"}],
-   :hazel [],
+   :hazel
+   [{:room "wm-r16-row-room"}],
    :arxana [],
    :required [:catalogue :lean :clojure :hazel :arxana],
    :todo
@@ -2794,7 +2806,8 @@
       "Reached for a computed selectable family; it consumes the already-folded enactment counts as E over the existing menu, without adding or retiring policies."},
      :unit-sha256
      "b7d1c137aebc145476fafbdbfc75407b6b78c102fad056c122941290350c71c2"}],
-   :hazel [],
+   :hazel
+   [{:room "wm-r17-row-room"}],
    :arxana [],
    :required [:catalogue :lean :clojure :hazel :arxana],
    :todo
@@ -2831,7 +2844,8 @@
      :unit-sha256
      "465b0b362498b907d0966bdecc3e15571d67c5eaffa5f92ceb9ed321977c4575"}],
    :clojure [],
-   :hazel [],
+   :hazel
+   [{:room "wm-r18-row-room"}],
    :arxana [],
    :required [:catalogue :lean :clojure :hazel :arxana],
    :todo
@@ -3208,7 +3222,8 @@
       "the wire is enabled globally and is not named in :tripwire/disabled-wire-ids; its evaluator may still return no witness"},
      :unit-sha256
      "7509ce9511cfa0ebae0382686f514622e98572b8ec200bd9d87ca8e642c35e13"}],
-   :hazel [],
+   :hazel
+   [{:room "wm-r20-row-room"}],
    :arxana [],
    :required [:catalogue :lean :clojure :hazel :arxana],
    :todo
@@ -3410,7 +3425,8 @@
       "Reached after certification with a nonempty ranked union; it consumes controller-score/G ordering to choose or abstain and the judge returns that decision to the runner for enaction."},
      :unit-sha256
      "abd9c5a160c33b57ae9d4375d712a629acf6fc55f592e1af6b8e495cb4182059"}],
-   :hazel [],
+   :hazel
+   [{:room "wm-cascade-scoring-row-room"}],
    :arxana [],
    :required [:lean :clojure :arxana],
    :todo
@@ -3563,7 +3579,8 @@
      :ns "futon2.aif.policy",
      :unit-sha256
      "abd9c5a160c33b57ae9d4375d712a629acf6fc55f592e1af6b8e495cb4182059"}],
-   :hazel [],
+   :hazel
+   [{:room "wm-novelty-row-room"}],
    :arxana [],
    :required [:lean :clojure :arxana],
    :todo

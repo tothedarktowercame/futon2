@@ -2587,3 +2587,9 @@ codex-4, read-only; report `pre-click-packets/RD-R7.md`, row `RD-R7.edn`.
 - Not covered, and not done by a click: comparing state before and after the step, which is R10's condition for counting a step as live. The Lean theorem that connects the receipt to that condition needs it as a hypothesis.
 - Gap table 79 to 77 (matching Lean 19 of 22, same-value checks 19 of 22). The count rule is "any Lean pointer matches", so R10 counts although its liveness condition is unmet.
 - In flight: C-E1-rooms (codex-5, job `invoke-1796629236199-47562-62167de2`, park `park-29ac2e04-d9e9-4384-bca6-d7da6ef5a81c`; dispatched 07:40Z, omitted from the previous entry).
+
+### 2026-12-07 07:55Z — Hazel rooms for the seventeen rows without one (claude-27)
+- Generator `scripts/wm_row_rooms.py` (codex-5, futon2 `5401fc538`); rooms in `/home/joe/hazel/demo/` (hazel `dev` `4951db7f41`). Each room holds the row's Lean verdict counts, whether a click reaches its Clojure, and its value-check case counts from running the script, and computes `row_complete`; every room computes false.
+- Bad case rerun by me for R9: no Lean match and a failing check are shown as such.
+- Gap table 77 to 60. Every row now has a room; the rooms are snapshots and need regenerating when the checklist changes.
+- In flight: nothing.
