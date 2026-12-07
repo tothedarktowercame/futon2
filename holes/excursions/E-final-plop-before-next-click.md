@@ -2472,3 +2472,11 @@ codex-4, read-only; report `pre-click-packets/RD-R7.md`, row `RD-R7.edn`.
 - Not shown: the witness payloads; that a click hands the wires these inputs; the seven wires not yet in Lean.
 - Not registered on row R20: with 6 of 13 wires it would make the map count the row as checked. Gap table unchanged at 87.
 - The late bell from codex-1 for C-R17-discovery (job done) carries nothing new. C-R4c was dispatched to codex-4 at 06:31Z: job `invoke-1796625073154-47397-6f9178d1`, park `park-52ac74c7-b69a-4319-8416-3c91a5d0ffa1`.
+
+### Tripwires T2, T4, T5 merged; T6 needs a correction (06:34Z 12-07)
+
+- C-R20-lean-c returned from codex-5 (`2c3e7cdb08` on `c27/tripwires-c`). Cherry-picked to `darktower` as `9daa6a2fa8` with click `running?` false; built in the primary, no `sorry`; the diff adds lines only.
+- Read against `t2`, `t4`, `t5`, `t6` in `tripwire.clj`. T2 (referenced jobs missing from the ledger, referenced commits not present), T4 (count mismatch, event without a grounding witness, witness without an implementation id) and T5 (grounded commit whose exact sha is not in the reviewer prompt) are the same conditions. The field-level statement of T7 asked for last time is in.
+- T6: the content-change and deletion tests match. The status test does not. The Lean reads a record's old status from the same path. The Clojure compares the effective status of each repair id before and after, where the effective status is the last record carrying that id in directory order (findings, implementations, resolutions, dismissals). In an append-only store a status changes by a new record under a new path, so the Lean version could only see a status change together with a content change. The wrong wording was in my packet.
+- C-R20-lean-d dispatched to codex-5 with that correction first, then T3, T10, T13: job `invoke-1796625256109-47400-f08ba3a5`, park `park-4e437d01-8306-401e-8052-5f95a8557d7c`.
+- Gap table unchanged at 87.
