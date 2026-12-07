@@ -17,6 +17,7 @@ The per-row facts below are not kept by hand. They come from the checker (`scrip
 | | rows of 22 |
 |---|---:|
 | complete | 0 |
+| requirement paragraph present (2026-12-07) | 20 of the 20 R rows |
 | Clojure end reached by a click | 3 (R20 conditionally, cascade-scoring, novelty) |
 | Clojure exists but a click does not reach it | 11 (R1 R3 R4 R5 R6 R7 R10 R11 R13 R15 R17) |
 | no Clojure named for the row | 7 (R2 R8 R9 R12 R16 R18 R19) |
@@ -38,7 +39,7 @@ State: OPEN (nobody on it), DOING, WAITING (on the named thing), DONE. Owner in 
 
 | id | item | state |
 |---|---|---|
-| A1 | R9, R12, R14, R18. Deep dive done: `A1-R9-R12-R14-R18-what-happened.md`. None vanished: R9 and R12 changed meaning between contract and paper and are declared plumbing in the registry; R14's row broke on two renames (requirement end repaired); R18 is a criterion about the others. Four recommendations in the report await Joe. | WAITING Joe (recommendations) |
+| A1 | R9, R12, R14, R18: settled by the one edition (all kept; see section G). | DONE |
 | A2 | R3, R10, R11, R15, R17: Clojure exists and no click reaches it. Is each a requirement on the click (then runner work, B2), or on something else (then the row says so and leaves this tracker)? | WAITING Joe |
 | A3 | Fitted squares: a click does not score them (it scores one pattern per occurrence with done-tokens). Should it? If yes this is runner work B4. | WAITING Joe |
 | A4 | Arxana records are written only after a row's Lean has been read against the click and the values agree. (My recommendation; not yet confirmed.) | WAITING Joe |
@@ -100,9 +101,12 @@ State: OPEN (nobody on it), DOING, WAITING (on the named thing), DONE. Owner in 
 |---|---|---|
 | G1 | Lay every R-number's definitions side by side: contract, paper, registry (RE-1). | DONE (`RE-1-report.md`; judgements usable, its contract quotations are paraphrases) |
 | G2 | Inventory of AIF concepts (glossary, contract's canonical decomposition, registry, Parr 2022, Da Costa 2020) against the Lean declarations that define them (RE-2). | DONE (`RE-2-report.md`: 51 concepts; 45 defined, 22 of them with competing definitions; its "B learning not found" is wrong, `PatternTheta` is it) |
-| G3 | Write `R-NUMBERS-one-edition.md`: one definition per number, with what must change in the paper's catalogue and glossary. Draft for Joe. | DRAFT written (R-number half), awaiting Joe on O1–O3; concept half waits for G2 |
-| G4 | Apply the agreed edition to the paper (catalogue and glossary) and to the contract, so there is one wording. | WAITING G3, Joe |
-| G5a | Bring `DarkTower/AIF/Terms.lean` (the term census, last changed 2026-09-18) up to date: one entry per concept, 51 concepts. | OPEN (claude-27) |
+| G3 | `R-NUMBERS-one-edition.md`: one definition per number, and the concept half. | DONE; accepted by Joe 2026-12-07 |
+| G4a | Edition applied to the paper's catalogue: requirement sentence on each of 18 paragraphs, new R18 and R19 paragraphs, R8 and R14 titles (p4ng `b090b6e`); checklist requirement pointers updated. | DONE |
+| G4b | Glossary: entries for γ, B, D, hyperparameters, nested model, actuation witness, interoception, trace, abstention; each entry names its R-numbers. | OPEN (claude-27) |
+| G4c | Contract (`futon-aif-completeness.md`) carries the same twenty requirement sentences; gains R20 and the paper's halves of R6, R8, R9, R12. | OPEN (claude-27) |
+| G4d | Registry: each `:plumbing` node gets a defined symbol or the Lean statement of its run property. Checklist: lettered parts become rows. | OPEN (claude-27) |
+| G5a | Bring `DarkTower/AIF/Terms.lean` (the term census, last changed 2026-09-18) up to date: one entry per concept, 51 concepts. Discovery G5a-1 on codex-4: which concepts are in the census, and the candidates for the 22 competing ones. | DOING (discovery) |
 | G5b | For the 22 concepts with competing definitions: choose the census entry; prove each other definition equal or a stated special case, or mark its module as old path. | OPEN (claude-27) |
 | G5c | Learning of the initial-state prior D by counts: define, or record that D is fixed and why. | OPEN (claude-27) |
 | G5d | R9a validation properties as theorems where true; R12a slower-loop inference stated or recorded absent; R18 carried by the checklist's same-value checks. | OPEN (claude-27) |
@@ -124,3 +128,4 @@ State: OPEN (nobody on it), DOING, WAITING (on the named thing), DONE. Owner in 
 - 2026-12-06 04:23Z: Joe on A1: keep the R-numbers, make one best-of edition, clarify in the paper and glossary; the Lean should define every key AIF concept. Section G added; RE-1 and RE-2 dispatched.
 - 2026-12-06 04:29Z: RE-1 in: 3 same, 11 narrowed, 4 different (R6 R8 R9 R12), 3 in one source only (R18 R19 R20). Draft edition written: `R-NUMBERS-one-edition.md`.
 - 2026-12-06 04:31Z: RE-2 in. Model-side coverage is close (one concept undefined: learning of D); the larger gap is 22 concepts with several competing definitions and a census module (`AIF/Terms.lean`) that predates the cascade-era Lean. G5 split into four items.
+- 2026-12-07 02:18Z: Joe accepted the one edition. Catalogue edited (p4ng `b090b6e`); all twenty R rows have a requirement end; G4 split; G5a discovery dispatched. Checker: 22 rows, 0 complete.

@@ -2008,3 +2008,10 @@ codex-4, read-only; report `pre-click-packets/RE-2-report.md`.
 - Requirement-side terms the seat's list lacked, searched by declaration name by me: abstention, step record, independence verdict, budget, no-op step found; named validation properties (R9a), hyperparameter inference (R12a) and "tripwire" not found by name.
 - Main point: coverage is close; 22 concepts have two to four competing definitions and nothing says which is the definition. `DarkTower/AIF/Terms.lean` is the census module commissioned for this (Joe 2026-09-18), last changed that day, so it predates the cascade-era Lean.
 - Concept half added to `R-NUMBERS-one-edition.md`; tracker G5 split into G5a–G5d.
+
+### Joe accepts the one edition; catalogue edited (02:18Z 12-07)
+Joe: "I very much like your proposal". Read as settling: the two-part form (requirement sentence + pattern), lettered parts for R6 R8 R9 R12, R20 kept in the series, `DarkTower/AIF/Terms.lean` as the home of the one definition per concept.
+- p4ng `b090b6e`: `sec-catalog.tex` gains `\emph{Requirement.}` on 18 pattern paragraphs (inserted by script before each paragraph's first If; nothing else in those paragraphs changed, worknotes untouched), new paragraphs R19 "Prior Preferences" and R18 "Faithfulness of the Quantities" before R20, table rows for both, R8's table title made to match its paragraph, R14 retitled "Precision over Policies: the Commitment Temperature" (one cross-reference in `sec-run-sequence-revision.tex` followed). About 6,300 characters added.
+- Checked: `plop-2026.tex` compiles through LaTeX to 25 pages with the 20 requirement sentences in the PDF text; latexmk's exit was non-zero on a BibTeX error in my scratch output directory, which I did not chase.
+- The checker reported all 17 edited paragraphs as changed and R14 as missing before I updated the pointers, which is the behaviour wanted. Checklist updated: 17 hashes, R14 title, new requirement pointers for R18 and R19. Now 20 of 20 R rows have a requirement end; 22 rows, 0 done.
+- G5a-1 to codex-4: census module against the 51 concepts, candidates for the 22 competing definitions (discovery, read-only).

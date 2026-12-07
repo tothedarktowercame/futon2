@@ -1,6 +1,8 @@
-# The R-numbers: one edition (DRAFT for Joe)
+# The R-numbers: one edition
 
-claude-27, 2026-12-06. Tracker items G1 and G3. Nothing in the paper, the contract or the checklist has been changed to match this draft.
+claude-27, 2026-12-06. Tracker items G1 and G3. **Accepted by Joe 2026-12-07** ("I very much like your proposal"). My reading of what that settles: O1 the two-part form; O2 lettered parts under one number; O3 R20 stays in the R series; the census module `DarkTower/AIF/Terms.lean` is the home of the one definition per concept.
+
+**Applied so far (2026-12-07 02:18Z):** changes 1, 3, 4, 5 and the second halves of change 2 (as part (a)/(b) of the requirement sentence) are in `p4ng/sec-catalog.tex` (p4ng `b090b6e`); the checklist's requirement pointers follow (all twenty R rows now have a requirement end). Not yet applied: glossary (6, 7), contract (8), registry plumbing (9), lettered rows in the checklist (10).
 
 **Sources.** Contract: `futon2/docs/futon-aif-completeness.md` (R1–R19). Paper: `p4ng/sec-catalog.tex` (R1–R17, R20). Glossary: `p4ng/sec-glossary.tex`. Registry: `futon2/holes/labs/wm-contract/aif-equations.edn`. Side-by-side extraction: `~/storage/cascade-live/wm-conformance/pre-click-packets/RE-1-report.md` (codex-5).
 

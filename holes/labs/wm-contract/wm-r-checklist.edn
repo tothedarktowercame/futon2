@@ -6,7 +6,7 @@
      :file "sec-catalog.tex",
      :title "Belief State as Operational Hypotheses",
      :unit-sha256
-     "a26df6b884df8cb8b79d4e0751f670ef5e297956bf104a762ee07ef0db14c10d"}],
+     "71e3924f1ff71e588cd8a384999a56f3a6384f86c1460ee16e8a91aa99dcc755"}],
    :lean
    [{:repo "mathlib4",
      :module "DarkTower.WarMachine.Proof2.TrajectoryAtCandidate",
@@ -54,7 +54,7 @@
      :file "sec-catalog.tex",
      :title "Structured Observation Vector",
      :unit-sha256
-     "f48a5555b6dc05467d3f1c00960039b197260a0f29ccb2030725e27465588b71"}],
+     "0a65674055698833764d601442e1475b3ca686d3865f55cda90d333d7db88fbe"}],
    :lean
    [{:repo "mathlib4",
      :module "DarkTower.WarMachine.Proof2.ObservationLawAtCandidate",
@@ -89,7 +89,7 @@
      :file "sec-catalog.tex",
      :title "Predictive-Coding Belief Update",
      :unit-sha256
-     "5881eda8af05be7149c07c4de8e72003662c57712292703cb452b78c8d70841c"}],
+     "0e6d01b80b03eecfb4f6bbb650079ed40d00d09f8ce5ffc64b35143e2c831b15"}],
    :lean
    [{:repo "mathlib4",
      :module "DarkTower.WarMachine.LaplaceBeliefUpdate",
@@ -124,7 +124,7 @@
      :file "sec-catalog.tex",
      :title "Shared Kernel for the Predictive Forward Model",
      :unit-sha256
-     "382c1b36469b979b2f10eebfa47e2528f6e45a032457a6b289483dd0015ef91b"}],
+     "066c807a13b67c905b783b3ae38de64d807753ae4314f11f079765a8d81117d4"}],
    :lean
    [{:repo "mathlib4",
      :module "DarkTower.WarMachine.Proof2.RolloutAtCandidate",
@@ -172,7 +172,7 @@
      :file "sec-catalog.tex",
      :title "Expected Free Energy Inside an Auditable Controller",
      :unit-sha256
-     "fa97642edb6355e659e294a1568fc19464f1af87bb46bfa5355a4433984868ab"}],
+     "aa305a0aefd39d5ea3a1773386a159ca8fed0481e54e7708d60d48b676c93a33"}],
    :lean
    [{:repo "mathlib4",
      :module "DarkTower.WarMachine.Proof2.WantFreeEnergyAtCandidate",
@@ -339,7 +339,7 @@
      :file "sec-catalog.tex",
      :title "Candidate Pattern Action Space",
      :unit-sha256
-     "38df56512325feed1c1882024897207894f254e5380fd9bd7671a364adbb133c"}],
+     "c806c8e3edcf2112ed01c8b3564a87b4762f2a82bbbf697b17bd5a2c4503a891"}],
    :lean
    [{:repo "mathlib4",
      :module "DarkTower.WarMachine.Proof2.CascadePolicySet",
@@ -389,7 +389,7 @@
      :file "sec-catalog.tex",
      :title "Evidence Precision Registry",
      :unit-sha256
-     "5ed07b864d36a743d358f0faab14e1f4c164966ca8f6f44799377d737916ab4f"}],
+     "d29ecf57b83aa458d3c460fe07bc52578c3ba0cfbf6a4964204dc38a14e548b8"}],
    :lean
    [{:repo "mathlib4",
      :module "DarkTower.WarMachine.Proof2.ChannelPrecisionAtMachine",
@@ -436,7 +436,7 @@
      :file "sec-catalog.tex",
      :title "Present-Fit Mismatch as a Consumed Quantity",
      :unit-sha256
-     "976afd38fd594ce637426d7a9c036b6fb9f143bc0bcd8001b667b40c42c23515"}],
+     "f30c60a802e3d96c9a59ee0bdc5ce6697821d4ce3427273649e08ab9f1ece003"}],
    :lean
    [{:repo "mathlib4",
      :module "DarkTower.WarMachine.Holes",
@@ -461,7 +461,7 @@
      :file "sec-catalog.tex",
      :title "No Self-Certification",
      :unit-sha256
-     "89b9194f19cb9b70ce85fb9f93f0ead208fac3526dc1d4999f4b5375a3bd7eb9"}],
+     "5f17ad065cc978b0f59a09757c4dff2a1a931c66f2dcba0e20c402ca42b5aafd"}],
    :lean [],
    :clojure [],
    :hazel [],
@@ -475,7 +475,7 @@
      :file "sec-catalog.tex",
      :title "Scheduled Observer Entrypoint",
      :unit-sha256
-     "e10123446b03222114b5c71bb1fc5d63b0e024a2f5f5fce9c198afb42bf0ba8c"}],
+     "e1d96700537a75fb3ce93e80d5d28e0a4ebe4b9008af6f2d559f5c681ac02725"}],
    :lean
    [{:repo "mathlib4",
      :module "DarkTower.WarMachine.R10ScheduledEntrypoint",
@@ -505,7 +505,7 @@
      :file "sec-catalog.tex",
      :title "Hierarchical, Budget-Aware Action Selection",
      :unit-sha256
-     "e2c11e90c397d8e7e67d0cfb7638a9af16a2965b5e3b3600b6303d6940afd5f0"}],
+     "a05c773a5c45bbd6d4490591c0aafb9d251df0710a4c9f320615ac6e0314e6e7"}],
    :lean
    [{:repo "mathlib4",
      :module "DarkTower.WarMachine.R11JointAction",
@@ -535,7 +535,7 @@
      :file "sec-catalog.tex",
      :title "Two-Layer Calibration",
      :unit-sha256
-     "e4e9e6d82fd82543619e89bcb1723626547ffa74aeff2da7bb1827ff7f120f01"}],
+     "786388a4eec21a301f9981eafd66b9616ac3835bca99f4985db003208ce53427"}],
    :lean [],
    :clojure [],
    :hazel [],
@@ -549,7 +549,7 @@
      :file "sec-catalog.tex",
      :title "Temporal Depth Beyond the Greedy Step",
      :unit-sha256
-     "c51bb06b70e14dbb5ecf6cde543236067a13bac64e78e0598278e56d445d4c8d"}],
+     "2c12aae41ba50e843e6d7372bf96656134b0e1795efce17bbfc15d0f86c15ed4"}],
    :lean
    [{:repo "mathlib4",
      :module "DarkTower.WarMachine.PolicyHorizon",
@@ -589,7 +589,9 @@
    :catalogue
    [{:repo "p4ng",
      :file "sec-catalog.tex",
-     :title "selection gain as Commitment Temperature"}],
+     :title "Precision over Policies: the Commitment Temperature",
+     :unit-sha256
+     "494d2a434170522f91c1b8e9ce805d9ae5c068c716885e3ecc46351364b4610b"}],
    :lean
    [{:repo "mathlib4",
      :module "DarkTower.WarMachine.MachineTemperature",
@@ -603,7 +605,7 @@
    :arxana [],
    :required [:catalogue :lean :clojure :hazel :arxana],
    :todo
-   ["2026-12-06: catalogue pointer repaired (the paragraph is titled 'selection gain as Commitment Temperature'); hash not yet pinned."
+   ["2026-12-07: the paragraph is now titled 'Precision over Policies: the Commitment Temperature' (one-edition wording); pointer and hash updated."
     "futon2.aif.policy/effective-temperature does not exist. The temperature is computed in futon2.aif.policy with futon2.aif.selection-gain and futon2.aif.policy-precision; which function is this row's Clojure end needs a reading."
     "Open: does the cascade click's ranking use a temperature at all? See A1-R9-R12-R14-R18-what-happened.md."]}
   {:id :wm-r/R15,
@@ -612,7 +614,7 @@
      :file "sec-catalog.tex",
      :title "Hierarchical and Temporal Depth",
      :unit-sha256
-     "8f0199acb1e7fed90d8cd3901dddf9268c181721e1b6dd27aa886bcc50e8109a"}],
+     "6583271eb36366af640b658ece106c1050effce828d920ab759480df67e755e1"}],
    :lean
    [{:repo "mathlib4",
      :module "DarkTower.WarMachine.R15TemporalHierarchy",
@@ -662,7 +664,7 @@
      :file "sec-catalog.tex",
      :title "Grounded Actuation, Not Re-Observation",
      :unit-sha256
-     "941ea30eed7cf178a22be016706fd6418af98edd200d2fcaaed78adc85352896"}],
+     "cc844d06ec58fc279b100c2f84e82ba6bb9648d0a7acee4b781399abceff9fb7"}],
    :lean
    [{:repo "mathlib4",
      :module "DarkTower.WarMachine.Proof2.ActionAtCandidate",
@@ -680,7 +682,7 @@
      :file "sec-catalog.tex",
      :title "Structure Learning by Bayesian Model Reduction",
      :unit-sha256
-     "55edde0771a2ddf4ffcbcae72aca9b8be8dfbd920f6c94b77f24666f7ec70873"}],
+     "933dadf7a5f7f8a9a953f359142dc48e07ae0bd35fb1a61eef8fb84cd1f163c8"}],
    :lean
    [{:repo "mathlib4",
      :module "DarkTower.WarMachine.Proof2.TrialAtCandidate",
@@ -710,7 +712,12 @@
    :required [:catalogue :lean :clojure :hazel :arxana],
    :todo ["add Hazel room; add Arxana edges keyed to this row"]}
   {:id :wm-r/R18,
-   :catalogue [],
+   :catalogue 
+   [{:repo "p4ng",
+     :file "sec-catalog.tex",
+     :title "Faithfulness of the Quantities",
+     :unit-sha256
+     "b90003dceaff8c34bc1bd50b1b611ee163350dcf19e39ece67590ffeeb97c8fe"}],
    :lean [],
    :clojure [],
    :hazel [],
@@ -718,7 +725,12 @@
    :required [:catalogue :lean :clojure :hazel :arxana],
    :todo ["2026-12-06: R18 is the contract's meta-criterion (faithfulness of the quantities), never a paper pattern or a registry node; audited once in data/r18-badges.edn (2026-07-03). Recommendation to Joe: not a five-end row. See A1-R9-R12-R14-R18-what-happened.md."]}
   {:id :wm-r/R19,
-   :catalogue [],
+   :catalogue 
+   [{:repo "p4ng",
+     :file "sec-catalog.tex",
+     :title "Prior Preferences",
+     :unit-sha256
+     "95f251abce31a12e836e884e1cc493dce61ef967e14e31f1310748abef9cca41"}],
    :lean
    [{:repo "mathlib4",
      :module "DarkTower.WarMachine.Proof2.MissionPreference",
@@ -743,7 +755,7 @@
      :file "sec-catalog.tex",
      :title "Interoceptive Tripwires",
      :unit-sha256
-     "834767c267c6fb6575d524edb02a73cd5a31b5005967557a3344715f09e17388"}],
+     "b09602c5a0f8d11dd8d46bc572c799d9a0ea6f0f3b883bb210e5eebcb2eb0584"}],
    :lean
    [{:repo "mathlib4",
      :module "DarkTower.WarMachine.R20Graph",
