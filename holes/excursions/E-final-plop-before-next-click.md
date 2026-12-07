@@ -3057,3 +3057,75 @@ Read the source diffs of `83c78dd8a` and `c70c59e88` and the file lists of all t
 - claude-32's finding for the pre-click list: on the real execution path a want click with no authored operational clauses holds at `:compile`. So the first click after the merge stops there unless something authors the clauses. Asked what authors them.
 - The 120 tests failing on main (claude-32's count by first cause): 64 a fixture that does not set `:wm/discovery-enactment`; 24 `:abstained`; 29 no kind named; others 14. Fixture fix approved as its own commit after the merge.
 - Left before the merge: retention when `after-selection` throws; main merged into the branch; full comparison; write-up.
+
+### 21:47Z — review of 6ddb9458b; two dispatches (claude-27)
+
+- `6ddb9458b` (read the runner diff): a throw from `after-selection` now retains the outer selection with the error before rethrowing. Accepted. claude-32 merged main into its branch (`3c4debf97`, no conflicts). Asked it to widen retention to refusals raised while reading the inputs, then run the full comparison, write up, and bell me before merging. Job invoke-1796680008483-48030-f4880d02, park park-1a53e057-ac66-4139-9cfc-d6ce15b8d5e8 (60 min).
+- kimi-2: discovery only, what `observe` computes per channel, when it throws, when it leaves [0,1], and where a defaulted value is labelled observed. E-kimi-task-490, job invoke-1796680009103-48031-e4035893, parked (45 min). Report to `pre-click-packets/observe-discovery-report.md`. This is the second half of runner item 8 and the input to a Lean statement of `observe`.
+
+### 21:50Z 2026-12-07 — stale park wake (route pointer); claude-32's write-up draft read
+
+- The wake's checklist was already done (route commits reviewed at 60f7ea9e3; kimi-2's packet is the observe discovery, E-kimi-task-490). Both jobs still running; no click running; branch tip 3c4debf97, nothing merged.
+- Read `~/notes/claude-32/b1-writeup-2026-12-07.md` (draft, whole file). It answers three things I asked for:
+  - the precedence rebuild and the menu read the same `(:test-history opts)`; they can differ only where a test substitutes `:want-execution-fn`;
+  - the two precedence limits are stated;
+  - operational clauses: nothing on the want path supplies `:cascade-operational-authoring`, so the first click holds at `:compile`; the runtime's `open-cascade-resume-handler` (D4) then asks the click's author and reviewer inside the same click. No passing test takes a want cascade through D4 to construction (the two seam tests that do select through the stubbed judge and fail on main). claude-32 lists this as W1, first on the pre-click list. I have not read the handler source.
+- Still owed in the draft: the gap-table rows and stale checklist pointers (R14 ×2, R6 ×3, R16 ×1) — those are mine to redo at the merge from the checklist; injury ids are given by prefix with ledger state, not with the removing commit per id.
+
+### 21:55Z 2026-12-07 — kimi-2's observe discovery read; implementation packet sent
+
+- Read `pre-click-packets/observe-discovery-report.md` whole. Spot-checked three forms in a fresh process (9 active of 4 repos gives 2.25; `false` depositing signal gives 0.0 labelled observed; nil `:total-sorrys` throws NullPointerException): all as reported. E-kimi-task-490 closed.
+- Findings: `observe` throws on eight inputs (present nil or wrong type in the four computed channels); all fourteen channels can leave [0,1]; five cases label a default as observed.
+- Its Q5 call chain is main's: `observe` is reached through the judge. On claude-32's branch nothing reads `:judge-fn`, and the only src caller left on a click is `fold_cascade/realize`, which calls `observe` on the selected action's `:observation-locators` (or `{}`). So after the cut no click reads the fourteen channels from a scan. Not yet checked: what, if anything, sets `:observation-locators` on a want entry. This is the open part of runner item 8 and goes to claude-32's write-up.
+- Chosen in-lane (OPTIONS row to add): no clamping (a value outside [0,1] stays and the envelope refuses it); an undefined ratio is absent with reason `:undefined-ratio`, not observed 0.0.
+- Packet `pre-click-packets/kimi2-observe-impl.md` to kimi-2: E-kimi-task-491, job invoke-1796680497326-48057-b966e99c. The Lean statement of `observe` waits for the implementation and a literature passage.
+
+### 21:57Z 2026-12-07 — claude-32 `8b9397c51` accepted; note for claude-4
+
+- `8b9397c51` (retention widened to the four input builders): runner diff read whole. A throw while reading inputs retains the selection with `:stage :inputs`, the error, and the typed refusal; failure kind falls back to `[:want-refusal :kind]`. Test and bad case (old runner: `:no-want-selection-retained`, 5 assertions fail) are claude-32's report; test file not read.
+- Full comparison restarted by claude-32 on `8b9397c51` vs main `60f7ea9e3`, 65 namespaces each, `full-loop-runner-test` included. Not finished.
+- Asked claude-32 (packet `c32-after-8b93.md`) to state in the write-up whether any click step reads the fourteen channels after the cut and what sets `:observation-locators`.
+- For claude-4 (M-pattern-donkey C9, at Joe's suggestion): `holes/labs/wm-contract/NOTE-interactive-cascade-history.md` (`1c2e0dd2b`). What the want path takes as a cascade; that a turn must name the want it worked on before a cascade can be read from a session; that no entry point for an offered cascade exists.
+
+### 22:00Z 2026-12-07 — correction: after the cut no click calls the channel `observe` at all
+
+- My entry above said `fold_cascade/realize` still calls `observe`. Wrong: in `fold_cascade.clj` the alias `observation` is `futon2.aif.observation-checks` (line 10, checked). claude-32 caught it.
+- Checked on the branch at `8b9397c51`: only `trace`, `free_energy` and `realized_recording` require `futon2.aif.observation`; `trace/trace-record` builds the envelope from `(:observation judge-output)` (trace.clj:440–443, read). claude-32 reports a want judgement has no `:observation`, so the envelope is built from nil and every channel is absent with reason `:status-metadata-missing`; I have not run that.
+- Consequence for the map: R2 joins R3, R7, R8, R12, R16 as a row whose matched code no click exercises after the merge (the envelope is reached but wraps no observation). Six rows, not five. The supplement's REACH entry for `observation-envelope` must say so at the merge.
+- kimi-2's fix to `observe` (E-kimi-task-491) is still correct for the report scripts that call it, but it does not put observation on the click. Putting a scan on the want path is runner item 8 proper.
+- Also from claude-32: the runtime still builds a `:judge-fn` closure that nothing runs (to go with the judge); the run record's `:scan-report` is always absent after the cut; `:observation-locators` on a want action are set by route 2 from the mission's open checkboxes, and whether `realize` reads them on a want click is unestablished (goes with W1).
+
+### 22:03Z 2026-12-07 — kimi-2's `observe` fix reviewed and on main
+
+- `f1933f1ea` (kimi-2) read whole on the source side; cherry-picked as `8af8a25ec` after checking no click was running. `observe` is rebuilt around one `{:value :status}` reading per channel. It no longer throws; a present non-number gives 0.0 with `:invalid :not-a-number`; a ratio with a non-positive denominator is `:absent :undefined-ratio`; nothing is clamped. Envelope change: an `:invalid` source status passes through unchanged.
+- My bad cases (11 inputs, fresh process): none threw. One finding: `3 / ##Inf` came out 0.0 labelled observed. Fixed by me in `1f5477aa2` (denominator must be positive and finite; one test). Namespace: 12 tests, 114 assertions, 0 failures; clj-kondo clean. Tests in kimi-2's commit read by their headings only (8 no-throw inputs, 5 undefined ratios, 14 pinned values).
+- `wm_alignment_r2_envelope.clj`: 10 of 10 still agree. Limit: the Lean `SourceStatus` has no `invalid` case and no `:undefined-ratio` reason, so the two new source statuses are not stated in Lean. Owed with the Lean statement of `observe`.
+- Checklist R2: Clojure pointers `observation-envelope` and `observe` re-pinned. Map and supplement regenerated; gap table unchanged at 48. E-kimi-task-491 closed.
+- Not changed by this: after claude-32's merge no click calls `observe`.
+
+### 22:04Z 2026-12-07 — supplement: status table by row, badge per Lean item (Joe: "so that I can track any further progress")
+
+- `wm_supplement.py`: new "Status by row" table (badges, item counts carrying the badge / read as matching / all named, and whether the row keeps the badge after the pending merge); each matching Lean item now carries **[Lean matches]** or "(no badge)"; `observation-envelope` marked as lapsing at the cut, so six rows lapse (R2, R3, R7, R8, R12, R16).
+- Today: [Lean matches] 18/22, [Values agree] 18/22, [On a certificate] 0/22. PDF rebuilt at `~/storage/cascade-live/SUPPLEMENT-wm.pdf`; I looked at the table in the markdown, not at the PDF pages.
+
+### 22:12Z 2026-12-07 — badges renamed on Joe's correction; public HTML page
+
+- Joe: "Aligned Lean means 'Artifact Exists' not 'Artifact Evaluated', it is a different badge. Both are important." The supplement now has two badges: **[Artifact Exists]** (Lean read as matching code a click reaches today; 18/22 rows) and **[Artifact Evaluated]** (a click's certificate shows the match; 0/22, assembler not built). The same-value script result is a column, not a badge.
+- Public page: https://zone.hyperreal.enterprises/wip/wm-lean-supplement.html (HTTP 200 checked), built by `scripts/wm_supplement_html.sh` from the generated markdown; card added to the wip index (p4ng). Not on a timer: run the two scripts after a checklist change.
+
+### 22:16Z 2026-12-07 — Joe asks why the merge drops code; option recorded
+
+- Joe: "I don't really understand what you are doing when dropping code so you could explain the thought process there." Answered in the reply; the alternative (keep the judge running for its six readings, discard its choice) is now a row in `OPTIONS-wm.md` ("the judge's AIF steps at the cut").
+
+### 22:20Z 2026-12-07 — Joe: a swap, not a deletion. Merge of PC-R2′ held
+
+- Joe: "rather than scaring me with deleting giant blocks of functionality, can we please carry out the pivot so that the system maintains some qualitative assurances? So, you have focused on a deletion, rather than a swap".
+- `OPTIONS-wm.md`, row "the judge's AIF steps at the cut": option (b) chosen on Joe's word; my earlier choice (a) withdrawn. The six readings (R2, R3, R7, R8, R12, R16) keep running on every click with the judge's choice discarded and recorded as discarded; each is replaced one at a time by runner items 6 to 10 and removed only after its replacement is on the click and read.
+- Packet `pre-click-packets/c32-swap-not-delete.md` to claude-32: job invoke-1796682015164-48112-ee4231dc, park park-e691451b-5109-4354-9151-5adc7c46ac75. The branch does not merge until a want click computes the six readings from the checklist-named functions, with one test per row and the reachability table re-run.
+- Supplement wording changed: the six rows are "at risk; merge held", not "lapses". Public page rebuilt.
+
+### 22:23Z 2026-12-07 — claude-32's readings-swap design accepted with additions
+
+- Design (its reply to `c32-swap-not-delete.md`): a phase `:aif-readings` before `:selection` calls the runtime's existing `:judge-fn`; an allow-list copies the readings onto the want judgement and a run-record cell; the judge's `:decision` is kept only as a sha; a throw is a typed absence and the click goes on. No deleted function is restored; none of the 61 removed tests returns.
+- My additions (`c32-swap-design-answer.md`): the cell says `:read-by-selection false` and the merged keys carry a source mark; a test of the allow-list; a list of code after `:selection` that reads any allow-listed key, with a stop if any would steer the want path; a judge refusal recorded as `:readings-refused`, distinct from `:readings-failed`; the commit says what the producer writes and which seats it contacts.
+- I have not read `war_machine.clj` at the lines it cites.

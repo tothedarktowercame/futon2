@@ -180,3 +180,90 @@
     (is (thrown? clojure.lang.ArityException
                  (apply obs/sense->vector [o]))
         "a new caller cannot obtain the vector without supplying an envelope")))
+
+(deftest observe-never-throws-test
+  (testing "nil inputs coerce to 0.0 with :absent provenance, no throw"
+    (doseq [[data channel]
+            [[{:graph {:summary {:total-repos nil :active-repos 3}}} :active-repo-ratio]
+             [{:graph {:summary {:total-repos 4 :active-repos nil}}} :active-repo-ratio]
+             [{:graph {:summary {:total-sorrys nil}}} :sorry-count-norm]
+             [{:graph {:summary {:total-repos 4 :coupling-edges nil}}} :coupling-density]
+             [{:graph {:dynamics {:ticks [{:id :a}]}
+                       :summary {:ticks-firing nil}}} :ticks-firing-ratio]]]
+      (let [o (obs/observe data)
+            status (obs/observation-status o channel)]
+        (is (= 0.0 (get o channel)) (str channel " coerces to 0.0"))
+        (is (= :absent (:variant status)))
+        (is (= :source-field-missing (:reason status)))
+        (is (= 0.0 (:coerced-to status))))))
+  (testing "present-but-non-numeric inputs coerce to 0.0 with :invalid provenance, no throw"
+    (doseq [[data channel raw]
+            [[{:graph {:summary {:total-repos "many" :active-repos 3}}}
+              :active-repo-ratio "\"many\""]
+             [{:graph {:summary {:total-sorrys "lots"}}}
+              :sorry-count-norm "\"lots\""]
+             [{:graph {:dynamics {:ticks 5}
+                       :summary {:ticks-firing 1}}}
+              :ticks-firing-ratio "5"]]]
+      (let [o (obs/observe data)
+            status (obs/observation-status o channel)]
+        (is (= 0.0 (get o channel)) (str channel " coerces to 0.0"))
+        (is (= {:variant :invalid :reason :not-a-number :raw raw} status))))))
+
+(deftest undefined-ratio-not-observed-test
+  (testing "a ratio whose denominator is not positive is :absent/:undefined-ratio, never :observed"
+    (doseq [[data channel]
+            [[{:graph {:summary {:total-repos 0 :active-repos 3}}} :active-repo-ratio]
+             [{:graph {:summary {:total-repos -3 :active-repos 1}}} :active-repo-ratio]
+             [{:graph {:summary {:total-repos ##NaN :active-repos 1}}} :active-repo-ratio]
+             [{:graph {:summary {:total-repos 1 :coupling-edges 0}}} :coupling-density]
+             [{:graph {:dynamics {:ticks []}
+                       :summary {:ticks-firing 0}}} :ticks-firing-ratio]]]
+      (let [o (obs/observe data)
+            status (obs/observation-status o channel)]
+        (is (= 0.0 (get o channel)))
+        (is (not= :observed (:variant status)))
+        (is (= :absent (:variant status)))
+        (is (= :undefined-ratio (:reason status)))
+        (is (= 0.0 (:coerced-to status)))))))
+
+(deftest valid-input-values-pinned-test
+  (testing "a full valid input gives exactly the values main gave before this change"
+    (let [data {:loop-health {:overall 0.65}
+                :support-attack {:support-coverage 0.8 :attack-coverage 0.5}
+                :mission-triage {:health 0.4}
+                :graph {:dynamics {:commit-percentages {:stack 0.7 :consulting 0.1
+                                                        :portfolio 0.15 :mathematics 0.05}
+                                   :ticks [{:id :a :fired? true} {:id :b :fired? false}]}
+                        :summary {:total-repos 16 :active-repos 10 :total-sorrys 8
+                                  :coupling-edges 12 :ticks-firing 1}}
+                :frames {:depositing-signal 0.3}
+                :annotation-graph {:health 0.85}}
+          o (obs/observe data)]
+      (is (= {:loop-health 0.65
+              :support-coverage 0.8
+              :attack-coverage 0.5
+              :mission-health 0.4
+              :stack-pct 0.7
+              :consulting-pct 0.1
+              :portfolio-pct 0.15
+              :mathematics-pct 0.05
+              :active-repo-ratio 0.625
+              :sorry-count-norm 0.8
+              :coupling-density 0.1
+              :ticks-firing-ratio 0.5
+              :depositing-signal 0.3
+              :annotation-health 0.85}
+             (into {} o))
+          "values pinned from a run on main (bb81943) before this change")
+      (is (every? #(= :observed (:variant (obs/observation-status o %)))
+                  obs/observation-channels)))))
+
+(deftest infinite-denominator-is-undefined-test
+  (testing "a ratio over an infinite denominator is not labelled :observed"
+    (doseq [[data channel]
+            [[{:graph {:summary {:active-repos 3 :total-repos ##Inf}}} :active-repo-ratio]
+             [{:graph {:summary {:coupling-edges 2 :total-repos ##Inf}}} :coupling-density]]]
+      (let [obs (obs/observe data)]
+        (is (= 0.0 (get obs channel)))
+        (is (= :undefined-ratio (:reason (obs/observation-status obs channel))))))))
