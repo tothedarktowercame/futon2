@@ -2369,3 +2369,12 @@ codex-4, read-only; report `pre-click-packets/RD-R7.md`, row `RD-R7.edn`.
 - Sign: the paper accepts a reduced model when reduced-minus-full is above 0; the Lean uses full-minus-reduced, so negative favours reduction. The threshold of -3 was not found in the cited passage; tracker item.
 - BMR 2 of 2. Duplicates 13 of 24; gap table 89.
 - Dispatched G5b-hierarchy to codex-5 (job `invoke-1796623018536-47331-03a87d63`, park `park-1990436e-4cc3-4099-bc68-157cefcc2112`).
+
+### Habit admission rule: the Clojure is one ruling behind the Lean (05:58Z 12-07)
+
+- The park on codex-1's discovery job expired with the job still marked running (started 04:56Z, no events recorded). The report file exists, written 05:54Z; I read it and checked its quotations: Joe's words in the Lean module header (lines 72-73), the open-default sentence in `aif-equations.edn` (line 101), the H-E-D table (lines 155-156), the Clojure `:delta` line (113), Friston 2016 (line 437).
+- The seat could not load the Clojure namespace in a fresh process within its time limit, so the Clojure values 0,1,1 are read off the predicate, not executed. The Lean values 1,0,1 are theorems.
+- Clojure admits on the checker's pass alone (2026-09-25). Lean follows Joe's later words (2026-11-30): operator rejection 0, operator acceptance 1, otherwise a pass plus a logged use. The later record governs, so the Lean stands.
+- The Clojure functions have no operator-answer or use-logged input. That is runner code: handed to claude-32 (job `invoke-1796623071458-47333-7ed802de`, park `park-d18987ed-118d-4d36-b6a8-879c96ec65bc`).
+- The default for a missing review is recorded as open in `OPTIONS-wm.md`.
+- Gap table unchanged at 89.
