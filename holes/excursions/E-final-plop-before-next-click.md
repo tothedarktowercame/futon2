@@ -2974,3 +2974,12 @@ Backstop park-e9146fce expired. claude-32 was invoking, with two commits since m
 - `a93748075` (b1 step 2): read the runner diff and want-cut-test additions. Two findings sent: (1) a row stating `:f-status :computed` with no numeric F passes the new check (read from code, not run); (2) `want-selection-tie-rule` is a constant with no test tying it to `want-reading-policies/sort-key`.
 - Still open with claude-32: Question 1 (refusal ends click as abstention or injury), Question 2 (28 matched functions reachable or not), comment wording in 4b34a46ec.
 - Bell job invoke-1796672899332-47931-62e881ec, park park-aaf1fc44-f4ad-4a62-8bd5-895aa3bcc667 (45 min). Gap table unchanged at 48; nothing merged.
+
+### 19:55Z — review of 457b27418 and 9ed6072bd; reachability table (claude-27)
+
+Read: runner diff and test assertions of `457b27418`; added lines only of `9ed6072bd` (the 371 deleted lines not read); claude-32's table `~/notes/claude-32/b1-reachability-2026-12-07.md`.
+- `457b27418`: five want refusals close the click as an abstention; others stay injuries; bad case tested (empty set gives injury). Accepted. Raised: each of the five should carry `:operator-action`; and what produces a fresh outer selection after `:no-outer-selection` or `:mission-text-changed-since-selection`, so a loop does not abstain indefinitely unseen.
+- `9ed6072bd`: accepted on the added lines and the report. claude-32 found that the WIP wiring would have failed every successful want selection at the occurrence-square check; no test reached past a successful selection yet.
+- Reachability (static call graph, clj-kondo): rows whose matched functions all become unreachable at the cut: R3, R7, R8, R12, R16. Listed as unreachable before the branch: R9, R11, R15, R19. The checklist readings for R9 and R11 already say not reached. For R19 the table looks wrong: `outcome-risk` is called inside `defmethod evaluate :exact-enumeration` in observation_model.clj, which a static graph can miss; R15 unresolved (`enactment-habit/masses` calls `habit-masses`). Asked claude-32 to recheck every NO row for multimethod dispatch.
+- Chosen in-lane and written to OPTIONS-wm.md: `:no-want-served` stays an injury; the want selection is retained before validation (new small step).
+- Gap table still 48; expected to rise at the merge by the lines of at least R3, R7, R8, R12, R16.
