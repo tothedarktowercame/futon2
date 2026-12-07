@@ -20,7 +20,7 @@
     #(l/pattern-theta "p" "unused-root")))
 (def cases [{:outcomes [true]            :lean 3/4 :theorem "clickReading_one_success"}
             {:outcomes [true false true] :lean 5/8 :theorem "clickReading_two_of_three"}
-            {:outcomes [false false]     :lean 1/6 :theorem "definition worked by hand: (1/2)/(1/2+1/2+2)"}])
+            {:outcomes [false false]     :lean 1/6 :theorem "ValueCheckInstances.click_reading_two_failures"}])
 (def checked
   (vec (for [{:keys [outcomes lean] :as c} cases
              :let [r (theta outcomes)

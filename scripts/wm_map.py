@@ -39,12 +39,12 @@ VALUE_CHECK = {"R20": "45 cases over 12 of 13 tripwires agree on tripped/clear a
                "R14": "posterior only: 3 log-ratios agree within 1e-12, each a Lean theorem (wm_alignment_r14.clj); beta does not change the choice",
                "R15": "habit prior only: 3 menus agree within 1e-12, each a Lean theorem with alpha = 1 + count set in its inputs (wm_alignment_r15.clj); nothing else in R15 is reached",
                "R1": "5 values agree (wm_alignment_r1.clj; not through item-r1)",
-               "R4": "transition step only: 4 masses agree, 1 stated by a theorem (wm_alignment_r4.clj; Lean side proved for 1 case, worked by hand for 3)",
+               "R4": "transition step only: 4 masses agree (wm_alignment_r4.clj; all 4 Lean values are theorems)",
                "R6": "posterior only: 4 weights agree within 1e-12 (wm_alignment_r6.clj); the choice is strict minimum G",
-               "R3": "judge's belief update: 14 posterior values agree with MachineBeliefUpdate (wm_alignment_r3.clj; Lean side proved for 7 cases, worked by hand for 7); not read by the cascade decision",
+               "R3": "judge's belief update: 14 posterior values agree with MachineBeliefUpdate (wm_alignment_r3.clj; all 14 Lean values are theorems); not read by the cascade decision",
                "R7": "3 precisions agree with MachinePrecisionWitness (wm_alignment_r7.clj); read by the judge, not by the cascade decision",
-               "R16": "success rate only: 3 trial lists agree exactly with PatternTheta.clickReading (wm_alignment_r16.clj; Lean side proved for 2 cases, worked by hand for 1); ledger file reading not checked",
-               "R19": "risk only: 3 values agree with OutcomeRiskKL (wm_alignment_r19.clj; Lean side proved for 2 cases, worked by hand for 1); risk is recorded, the want term is ranked"}
+               "R16": "success rate only: 3 trial lists agree exactly with PatternTheta.clickReading (wm_alignment_r16.clj; all 3 Lean values are theorems); ledger file reading not checked",
+               "R19": "risk only: 3 values agree with OutcomeRiskKL (wm_alignment_r19.clj; all 3 Lean values are theorems); risk is recorded, the want term is ranked"}
 
 
 def place(rid):

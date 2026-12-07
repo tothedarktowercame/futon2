@@ -29,9 +29,9 @@
 
 (def rows
   [{:state #{:a :b} :lean (* 4/5 4/5) :lean-source "machineKernel_fixture_both" :stated-by-theorem? true}
-   {:state #{:a} :lean (* 4/5 1/5) :lean-source "independence; no theorem states it" :stated-by-theorem? false}
-   {:state #{:b} :lean (* 1/5 4/5) :lean-source "independence; no theorem states it" :stated-by-theorem? false}
-   {:state #{} :lean (* 1/5 1/5) :lean-source "independence; no theorem states it" :stated-by-theorem? false}])
+   {:state #{:a} :lean (* 4/5 1/5) :lean-source "ValueCheckInstances.coapplication_fixture_a" :stated-by-theorem? true}
+   {:state #{:b} :lean (* 1/5 4/5) :lean-source "ValueCheckInstances.coapplication_fixture_b" :stated-by-theorem? true}
+   {:state #{} :lean (* 1/5 1/5) :lean-source "ValueCheckInstances.coapplication_fixture_empty" :stated-by-theorem? true}])
 
 (def checked (mapv #(assoc % :clojure (get kernel (:state %)) :agree? (= (:lean %) (get kernel (:state %)))) rows))
 (def result {:quantity "chance of each next token state after one co-application step from the empty state"

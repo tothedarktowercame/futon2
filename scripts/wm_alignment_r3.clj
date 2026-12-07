@@ -22,19 +22,28 @@
 (defn close? [x y] (< (Math/abs (- (double x) (double y))) tolerance))
 (def post0 (b/update-step A event 0.0 prior))
 (def post1 (b/update-step A event 1.0 prior))
-(def lean1 (let [raw (into {} (for [s statuses] [s (* (double (get-in A [event s])) (double (prior s)))]))
+(def theorem-likelihood [1/4 10/77 1/11 13/86 10/83 10/83 10/77])
+(def theorem-posterior (mapv #(/ % 3980953) [274813 285520 299796 664664 662200 794640 999320]))
+(def theorem-inputs-hold?
+  ;; the theorem's likelihood row and prior are the ones this script feeds the Clojure
+  (and (= 7 (count statuses))
+       (every? true? (map #(close? %1 (get-in A [event %2])) theorem-likelihood statuses))
+       (= (mapv prior statuses) [1/28 1/14 3/28 1/7 5/28 3/14 1/4])))
+(def lean1-recomputed (let [raw (into {} (for [s statuses] [s (* (double (get-in A [event s])) (double (prior s)))]))
                  t (reduce + (vals raw))]
              (update-vals raw #(/ % t))))
+(def lean1 (zipmap statuses theorem-posterior))
 (def checked
   (vec (concat
         (for [s statuses] {:case "weight 0 (kappaZeroIsNoOp)" :state s :lean (prior s) :clojure (get post0 s)
                            :agree? (and (number? (get post0 s)) (close? (prior s) (get post0 s)))})
-        (for [s statuses] {:case "weight 1 (definition)" :state s :lean (lean1 s) :clojure (get post1 s)
+        (for [s statuses] {:case "weight 1 (theorem)" :state s :lean (lean1 s) :clojure (get post1 s)
                            :agree? (and (number? (get post1 s)) (close? (lean1 s) (get post1 s)))}))))
 (def result {:quantity (str "posterior over " (count statuses) " statuses after one event of type " event)
-             :lean "MachineBeliefUpdate.kappaZeroIsNoOp / categoricalUpdate"
+             :lean "MachineBeliefUpdate.kappaZeroIsNoOp; categoricalUpdate values from ValueCheckInstances.categorical_weight_one_seven_states (mathlib4 7f4ba0b7fc)"
              :clojure "futon2.aif.belief/update-step"
-             :tolerance tolerance :rows checked :all-agree? (every? :agree? checked)})
+             :tolerance tolerance :rows checked :theorem-inputs-hold? theorem-inputs-hold?
+             :all-agree? (and theorem-inputs-hold? (every? :agree? checked))})
 (if (some #{"--edn"} *command-line-args*)
   (pp/pprint result)
   (do (doseq [{:keys [case state lean clojure agree?]} checked]

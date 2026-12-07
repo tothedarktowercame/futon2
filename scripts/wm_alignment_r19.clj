@@ -18,7 +18,7 @@
 (def cases
   [{:name "padding (theorem)"  :q {:a 1 :b 0} :c {:a 1 :b 0}       :lean 0.0}
    {:name "disjoint (theorem)" :q {:a 1}      :c {:b 1}            :lean :infinite}
-   {:name "11/20 (definition)" :q {:a 1}      :c {:a 11/20 :b 9/20} :lean (Math/log 20/11)}])
+   {:name "11/20 (theorem)" :q {:a 1}      :c {:a 11/20 :b 9/20} :lean (Math/log 20/11)}])
 (def checked
   (vec (for [{:keys [name q c lean]} cases
              :let [clj (m/outcome-risk q c)]]
@@ -26,7 +26,7 @@
           :agree? (if (keyword? lean) (= lean clj)
                       (and (number? clj) (< (Math/abs (- (double lean) (double clj))) tolerance)))})))
 (def result {:quantity "risk: KL divergence of predicted outcomes from the preference distribution"
-             :lean "OutcomeRiskKL.outcomeRisk (two fixture theorems, one value by definition)"
+             :lean "OutcomeRiskKL.outcomeRisk (two fixture theorems; 11/20 is ValueCheckInstances.outcome_risk_eleven_twentieths)"
              :clojure "futon2.aif.cascade-model-manifest/outcome-risk"
              :tolerance tolerance :rows checked :all-agree? (every? :agree? checked)})
 (if (some #{"--edn"} *command-line-args*)

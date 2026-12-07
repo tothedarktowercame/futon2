@@ -2514,3 +2514,9 @@ codex-4, read-only; report `pre-click-packets/RD-R7.md`, row `RD-R7.edn`.
 - Row R13 gained `totalGIndexed'` as matching. Gap table 93 to 88 (matching Lean 14 to 15; same-value checks 8 to 12).
 - Omission in the last entry: I did not note that codex-4's job state was unchecked; it had finished at about 06:51Z and no wake arrived.
 - In flight: C-VC-instances-b on codex-5 (job `invoke-1796626362276-47438-47861f6a`); C-R13-instance on codex-4 (job `invoke-1796626506928-47446-1b50e2d8`).
+
+### 2026-12-07 06:59Z — remaining 12 value-check instances merged (claude-27)
+- `ValueCheckInstances.lean` on darktower at `7f4ba0b7fc`: 12 more theorems (R3 7, R4 3, R16 1, R19 1); all equal the scripts' values.
+- The R3 script used to recompute its Lean side at run time. It now compares the Clojure against the theorem's seven literal values and checks that the theorem's inputs are the script's.
+- All twelve registered same-value checks now compare the click only against values proved in Lean. Gap table unchanged at 88.
+- In flight: C-R13-instance on codex-4 (job `invoke-1796626506928-47446-1b50e2d8`). codex-5 and codex-1 are idle.
