@@ -1932,13 +1932,108 @@
    :lean
    [{:repo "mathlib4",
      :module "DarkTower.WarMachine.Proof2.MissionPreference",
+     :declaration "missionPreference",
+     :read-against-click
+     {:verdict :old-path,
+      :against "futon2.aif.c-vector/maybe-refresh!",
+      :note
+      "Lean formalizes the mission-text read implemented by the unreached extract-outcomes path and refuses unstated weighting. The click refreshes a different C source and live reading-family scoring uses a class-outcome distribution or factorized preference, not MissionPreference's text weighting."},
      :unit-sha256
-     "93c3324dfcbe0a48737850164a80ac36da86b97ce4c020ad40686bcfcf823b3f"}
+     "756001911e742d61da7be35dd40a60f12ecb2a8149bb0cd230a8278ff81c784d"}
     {:repo "mathlib4",
      :module "DarkTower.WarMachine.Proof2.TargetUniverse",
+     :declaration "targetUniverse",
+     :read-against-click
+     {:verdict :differs,
+      :against "futon2.aif.cascade-sources/load-declared",
+      :note
+      "Lean reads an Option token universe recorded on a target-field entry and refuses none. The live declaration loader records per-target universes, but canonical reading-family risk is over class outcomes and does not use this Target value as its preference outcome carrier."},
      :unit-sha256
-     "6ca9d266d74bcf1b55c90e6cedf4c3b4ed0efaa181fe60bd85c845083089c064"}],
-   :clojure [],
+     "7dc1677c887d482760abf074ca70374dae065c4abac1f911ca63f3ce02508a97"}
+    {:repo "mathlib4",
+     :module "DarkTower.WarMachine.OutcomeRiskKL",
+     :declaration "outcomeRisk",
+     :read-against-click
+     {:verdict :matches,
+      :against "futon2.aif.cascade-model-manifest/outcome-risk",
+      :note
+      "Both are the KL divergence of the predicted outcome distribution from the preference distribution, infinite exactly when some outcome has positive predicted mass and zero preferred mass, otherwise the sum over outcomes of positive predicted mass. Added by claude-27 after reading both; values agree on the two Lean fixtures and one value by definition (scripts/wm_alignment_r19.clj). Risk is recorded on a click, not ranked."},
+     :unit-sha256
+     "381581c44b8451ee22bfb3d83ce70a271045a3d2a62af6baaa1764576d54dfbe"}],
+   :clojure
+   [{:repo "futon2",
+     :ns "futon2.aif.c-vector",
+     :var "maybe-refresh!",
+     :reached-from-click
+     {:verdict :reached,
+      :root "futon2.aif.full-loop-runner/run-opportunity!",
+      :chain
+      ["futon2.aif.full-loop-runner/run-opportunity!"
+       "futon2.aif.c-vector/maybe-refresh!"]},
+     :unit-sha256
+     "c6509571d6aabce8eda8b0c2cb32009be9fe9556bd810e3537da5bdc15c3a992"}
+    {:repo "futon2",
+     :ns "futon2.aif.cascade-sources",
+     :var "load-declared",
+     :reached-from-click
+     {:verdict :conditional,
+      :root "futon2.aif.full-loop-runner/run-opportunity!",
+      :chain
+      ["futon2.aif.full-loop-runner/run-opportunity!"
+       "futon2.aif.wm.cascade-decision/cascade-decision"
+       "futon2.aif.cascade-sources/load-declared"],
+      :condition
+      "Reached while forming a declared reading-policy field; malformed or absent declarations refuse before scoring."},
+     :unit-sha256
+     "ad40f8f01b94f55dd08b22e03573b6e5a289f63102ad06f373b552fa5b7dfeab"}
+    {:repo "futon2",
+     :ns "futon2.aif.wm.family-canonical-g",
+     :var "rescore",
+     :reached-from-click
+     {:verdict :conditional,
+      :root "futon2.aif.full-loop-runner/run-opportunity!",
+      :chain
+      ["futon2.aif.full-loop-runner/run-opportunity!"
+       "futon2.aif.wm.cascade-decision/cascade-decision"
+       "futon2.aif.wm.family-selection/select-over-families"
+       "futon2.aif.wm.family-canonical-g/rescore"],
+      :condition
+      "Reached for eligible canonical reading policies; it supplies the normalized terminal class preference, or a validated factorized preference, to the scorer."},
+     :unit-sha256
+     "289251d8dde1a7dfc64f7f04e0842ac563a172930e03b29b22cc1e2d0c136e56"}
+    {:repo "futon2",
+     :ns "futon2.aif.cascade-coapply-g",
+     :var "compare-at-horizon",
+     :reached-from-click
+     {:verdict :conditional,
+      :root "futon2.aif.full-loop-runner/run-opportunity!",
+      :chain
+      ["futon2.aif.full-loop-runner/run-opportunity!"
+       "futon2.aif.wm.cascade-decision/cascade-decision"
+       "futon2.aif.wm.family-selection/select-over-families"
+       "futon2.aif.wm.family-canonical-g/rescore"
+       "futon2.aif.cascade-coapply-g/compare-at-horizon"],
+      :condition
+      "Reached for a nonempty coherent candidate family; it computes risk against the supplied class preference and records it."},
+     :unit-sha256
+     "197a009bbb2242de89cd774ccc263f70bb700a5730240caa435c2e7e5534ae45"}
+    {:repo "futon2",
+     :ns "futon2.aif.cascade-model-manifest",
+     :var "outcome-risk",
+     :reached-from-click
+     {:verdict :conditional,
+      :root "futon2.aif.full-loop-runner/run-opportunity!",
+      :chain
+      ["futon2.aif.full-loop-runner/run-opportunity!"
+       "futon2.aif.wm.cascade-decision/cascade-decision"
+       "futon2.aif.wm.family-canonical-g/rescore"
+       "futon2.aif.cascade-coapply-g/compare-at-horizon"
+       "futon2.aif.cascade-model-manifest/rollout-evaluation"
+       "futon2.aif.cascade-model-manifest/outcome-risk"],
+      :condition
+      "Reached for each scored horizon step with a valid predicted outcome distribution and class preference; zero preference support with positive prediction yields infinite risk."},
+     :unit-sha256
+     "a3d5c036644e2af24280ec62533cca7fee8b1ebd9b60f913d2767bfe32e7c7c6"}],
    :hazel
    [{:room "r19-preference-room",
      :unit-sha256
@@ -1946,7 +2041,9 @@
    :arxana [],
    :required [:catalogue :lean :clojure :hazel :arxana],
    :todo
-   ["futon2.wm.extract-outcomes/read-outcomes matches the Lean reading and is not called by a click; the click's futon2.aif.c-vector/maybe-refresh! reads a different source; the target universe is not populated (PC-N4)"]}
+   ["On a click: the scorer receives a normalised preference distribution over ending classes (family-canonical-g/rescore), and cascade-model-manifest/outcome-risk computes the KL divergence of predicted outcomes from it at each horizon step. That part matches OutcomeRiskKL.outcomeRisk and the values agree."
+    "Risk is recorded, not ranked: the ranked quantity is the want term. c-vector/maybe-refresh! refreshes a separate C source that the canonical scorer does not read."
+    "'Set from the agent's goals' is only partly established: wants, focus and factorised declarations shape the class preference, with a fixed terminal fallback. Proof2.MissionPreference describes the unreached mission-text route; Proof2.TargetUniverse is over tokens, not ending classes."]}
   {:id :wm-r/R20,
    :catalogue
    [{:repo "p4ng",
