@@ -2217,3 +2217,10 @@ codex-4, read-only; report `pre-click-packets/RD-R7.md`, row `RD-R7.edn`.
 - **C-R17 discovery** to codex-1 (`invoke-1796619373535-47267-e454b1e5`, park `park-cdfe64eb-7dc1-4bb2-90c1-2ce3dfffdaee`): the two habit admission rules quoted, the three cases run, the history and rulings behind each, the literature on what is counted, and the smallest change on each side. Read-only.
 - C3-score on codex-5 and C-R16 on codex-4 still running.
 
+### C3-score returned a refusal: ambiguity is 0 on every click (04:58Z 12-07)
+- **C3-score** (codex-5): the seat built a two-pattern candidate with a stochastic observation kernel so that want term, ambiguity and novelty are all nonzero (Lean want-law total 2.473844782100477; risk-law 1.5283946149497056). Production `compare-at-horizon` refused it with `:class-observation-required`: it accepts only `:class-emission` observation models, and that model is deterministic and returns `:ambiguity 0.0` (confirmed by me in `observation_model.clj`: "Deterministic emission: ambiguity is exactly 0 at every step", two return sites). The seat did not swap in a deterministic model to get a pass.
+- So on a click the ambiguity term of the score is always 0 and the ranking is in effect want term − novelty. This bears on R5 (both terms of G), R9(a) ("both terms of G respond to stress") and the cascade-scoring row. Noted in `OPTIONS-wm.md`; not registered as a value check.
+- Report and fixture kept: `pre-click-packets/C3-score-report.md`, `C3-score-stochastic-fixture.clj`.
+- **C3-score-b** to codex-5 (`invoke-1796619522771-47273-48037a62`, park `park-081d8387-e781-4129-8a5a-25c4f60b6629`): the same check on an input production accepts (its own class-emission model written out as the Lean observation kernel and want effect), with the header stating that nonzero ambiguity is not exercised.
+- C-R17 discovery on codex-1 and C-R16 on codex-4 still running.
+
