@@ -69,7 +69,8 @@
     (is (= "proposed flexiarg text" (resolve "task/only-proposed")))
     (let [src (resolver/source [lib-dir [pdir]] "task/only-proposed")]
       (is (= {:pool :proposed :path file :sha256 (sha-of "proposed flexiarg text")
-              :text-origin :proposal-flexiarg}
+              :text-origin :proposal-flexiarg
+              :candidate-file-sha256 (sha-of (slurp file))}
              src)))))
 
 (deftest most-recent-wording-wins
@@ -174,8 +175,12 @@
         "the four parts read back as the four fields, as written")
     (is (str/includes? text "@status rendered from proposal fields"))
     (is (= :rendered-from-proposal-fields (:text-origin src)))
-    (is (= (sha-of (slurp f)) (:candidate-file-sha256 src)))
-    (is (str/includes? text (:candidate-file-sha256 src)))
+    (is (= (sha-of (slurp f)) (:candidate-file-sha256 src))
+        "the file sha is a locator in source")
+    (is (not (str/includes? text (:candidate-file-sha256 src)))
+        "the file sha is not in the hashed text")
+    (is (not (str/includes? text "turn-r.candidates.json")))
+    (is (str/includes? text (str "candidate operator/rendered sha256 " (:candidate-sha256 src))))
     (is (= (sha-of text) (:sha256 src)))
     (is (= :proposed (:pool src)))))
 
@@ -186,7 +191,56 @@
         src (resolver/source [lib-dir [pdir]] "operator/authored")]
     (is (= "AUTHORED FLEXIARG TEXT" ((resolver/resolver lib-dir [pdir]) "operator/authored")))
     (is (= :proposal-flexiarg (:text-origin src)))
-    (is (not (contains? src :candidate-file-sha256)))))
+    (is (not (contains? src :candidate-sha256)))))
+
+(defn- rendered [pdir id]
+  [((resolver/resolver lib-dir [pdir]) id)
+   (:sha256 (resolver/source [lib-dir [pdir]] id))])
+
+(deftest the-rendered-sha-depends-on-the-candidate-not-its-file
+  (let [one (dissoc (candidate "operator/keyed" nil) :flexiarg)
+        other (dissoc (candidate "operator/unrelated" nil :then "Other THEN.") :flexiarg)
+        alone (temp-dir)
+        _ (proposal-file! alone "turn-k.candidates.json" 1000 one)
+        crowded (temp-dir)
+        _ (proposal-file! crowded "turn-k.candidates.json" 1000 other one)
+        reordered (temp-dir)
+        _ (spit-file! reordered "turn-k.candidates.json"
+                      (json/generate-string
+                       {:candidates [(into (sorted-map-by #(compare (str %2) (str %1))) one)]
+                        :for "M-test"})
+                      {:mtime 1000})
+        edited (temp-dir)
+        _ (proposal-file! edited "turn-k.candidates.json" 1000 (assoc one :however "Changed."))
+        [text sha] (rendered alone "operator/keyed")]
+    (is (string? text))
+    (is (= [text sha] (rendered crowded "operator/keyed"))
+        "another candidate in the same file changes neither the text nor its sha")
+    (is (= [text sha] (rendered reordered "operator/keyed"))
+        "key order and the rest of the file do not matter")
+    (is (not= (:candidate-file-sha256 (resolver/source [lib-dir [alone]] "operator/keyed"))
+              (:candidate-file-sha256 (resolver/source [lib-dir [crowded]] "operator/keyed")))
+        "the files differ: only the locator moves")
+    (let [[text' sha'] (rendered edited "operator/keyed")]
+      (is (not= text text'))
+      (is (not= sha sha') "editing one of the four fields changes the sha"))))
+
+(deftest a-newer-incomplete-candidate-is-named-in-source
+  (let [complete (dissoc (candidate "operator/mixed" nil) :flexiarg)
+        gap (dissoc (candidate "operator/mixed" nil :then "") :flexiarg)
+        newer (temp-dir)
+        _ (proposal-file! newer "turn-a.candidates.json" 1000 complete)
+        _ (proposal-file! newer "turn-b.candidates.json" 2000 gap)
+        older (temp-dir)
+        _ (proposal-file! older "turn-a.candidates.json" 2000 complete)
+        _ (proposal-file! older "turn-b.candidates.json" 1000 gap)
+        src (resolver/source [lib-dir [newer]] "operator/mixed")]
+    (is (= :rendered-from-proposal-fields (:text-origin src))
+        "the older complete candidate is still used")
+    (is (= [:then] (get-in src [:newer-incomplete :missing])))
+    (is (str/ends-with? (get-in src [:newer-incomplete :path]) "turn-b.candidates.json"))
+    (is (not (contains? (resolver/source [lib-dir [older]] "operator/mixed") :newer-incomplete))
+        "an older incomplete candidate is not reported")))
 
 (deftest an-incomplete-proposal-is-named-by-its-missing-fields
   (let [pdir (temp-dir)
