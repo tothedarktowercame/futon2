@@ -3116,3 +3116,10 @@ Read the source diffs of `83c78dd8a` and `c70c59e88` and the file lists of all t
 ### 22:16Z 2026-12-07 — Joe asks why the merge drops code; option recorded
 
 - Joe: "I don't really understand what you are doing when dropping code so you could explain the thought process there." Answered in the reply; the alternative (keep the judge running for its six readings, discard its choice) is now a row in `OPTIONS-wm.md` ("the judge's AIF steps at the cut").
+
+### 22:20Z 2026-12-07 — Joe: a swap, not a deletion. Merge of PC-R2′ held
+
+- Joe: "rather than scaring me with deleting giant blocks of functionality, can we please carry out the pivot so that the system maintains some qualitative assurances? So, you have focused on a deletion, rather than a swap".
+- `OPTIONS-wm.md`, row "the judge's AIF steps at the cut": option (b) chosen on Joe's word; my earlier choice (a) withdrawn. The six readings (R2, R3, R7, R8, R12, R16) keep running on every click with the judge's choice discarded and recorded as discarded; each is replaced one at a time by runner items 6 to 10 and removed only after its replacement is on the click and read.
+- Packet `pre-click-packets/c32-swap-not-delete.md` to claude-32: job invoke-1796682015164-48112-ee4231dc, park park-e691451b-5109-4354-9151-5adc7c46ac75. The branch does not merge until a want click computes the six readings from the checklist-named functions, with one test per row and the reachability table re-run.
+- Supplement wording changed: the six rows are "at risk; merge held", not "lapses". Public page rebuilt.

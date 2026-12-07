@@ -28,7 +28,7 @@ A badge says nothing about the parts of the requirement the row's notes list as 
 | same-value script agrees | 18 | 22 |
 | **[Artifact Evaluated]** | 0 | 22 |
 
-6 of the rows with **[Artifact Exists]** lose it when the pending selection change merges (the change removes the judge, which is what called their code). They are marked in their sections.
+6 of the rows with **[Artifact Exists]** would lose it if the pending selection change merged as it stands (it removes the judge, which is what called their code). The merge is held until the branch keeps those steps running on a click; each is then replaced one at a time. They are marked in their sections.
 
 ## Status by row
 
@@ -37,21 +37,21 @@ One line per requirement, for tracking. *Items* counts Lean statements: those ca
 | row | title | Artifact Exists | same-value script | Artifact Evaluated | items | after the merge |
 |---|---|---|---|---|---|---|
 | R1 | Belief state | yes | yes | no | 5 / 5 / 10 | keeps |
-| R2 | Observation vector | yes | yes | no | 2 / 2 / 7 | lapses |
-| R3 | Belief update | yes | yes | no | 1 / 1 / 7 | lapses |
+| R2 | Observation vector | yes | yes | no | 2 / 2 / 7 | at risk; merge held |
+| R3 | Belief update | yes | yes | no | 1 / 1 / 7 | at risk; merge held |
 | R4 | Forward model | yes | yes | no | 5 / 5 / 16 | keeps |
 | R5 | Expected free energy | yes | yes | no | 2 / 2 / 13 | keeps |
 | R6 | Policies and their selection | yes | yes | no | 7 / 7 / 10 | keeps |
-| R7 | Precision | yes | yes | no | 3 / 3 / 9 | lapses |
-| R8 | Free energy and the trace | yes | yes | no | 2 / 2 / 7 | lapses |
+| R7 | Precision | yes | yes | no | 3 / 3 / 9 | at risk; merge held |
+| R8 | Free energy and the trace | yes | yes | no | 2 / 2 / 7 | at risk; merge held |
 | R9 | Validation | no | no | no | 0 / 1 / 3 | none to keep |
 | R10 | Live operation | yes | yes | no | 1 / 1 / 5 | keeps |
 | R11 | Composition of agents | no | no | no | 0 / 1 / 4 | none to keep |
-| R12 | The slower loop | yes | yes | no | 2 / 2 / 3 | lapses |
+| R12 | The slower loop | yes | yes | no | 2 / 2 / 3 | at risk; merge held |
 | R13 | Temporal depth of policies | yes | yes | no | 1 / 1 / 5 | keeps |
 | R14 | Precision over policies | yes | yes | no | 2 / 2 / 3 | keeps |
 | R15 | Hierarchy | yes | yes | no | 1 / 1 / 5 | keeps |
-| R16 | Closed loop | yes | yes | no | 4 / 4 / 5 | lapses |
+| R16 | Closed loop | yes | yes | no | 4 / 4 / 5 | at risk; merge held |
 | R17 | Structure learning | no | no | no | 0 / 0 / 4 | none to keep |
 | R18 | Faithfulness of the quantities | no | no | no | 0 / 0 / 2 | none to keep |
 | R19 | Prior preferences | yes | yes | no | 1 / 1 / 3 | keeps |
@@ -139,7 +139,7 @@ item-r1 reaches futon2.aif.r1-three-axes through cached-answers and answer-for. 
 
 Badges: **[Artifact Exists]**. Place: on the click.
 
-*Every function this row's matching Lean was read against loses its caller in the pending selection change. The badges above hold today and lapse when that change merges, until the behaviour is put back on the new path.*
+*Every function this row's matching Lean was read against loses its caller in the pending selection change as it stands. The merge is held until the branch keeps this code running on a click; each step is then replaced by one the selection reads, and removed only after that.*
 
 **Requirement.** Every observation arrives in a named, normalised channel schema of fixed shape, the same in live and in predicted operation.
 
@@ -199,7 +199,7 @@ The judge's observation envelope only: 10 cases agree with the real observation-
 
 Badges: **[Artifact Exists]**. Place: on the click.
 
-*Every function this row's matching Lean was read against loses its caller in the pending selection change. The badges above hold today and lapse when that change merges, until the behaviour is put back on the new path.*
+*Every function this row's matching Lean was read against loses its caller in the pending selection change as it stands. The merge is held until the branch keeps this code running on a click; each step is then replaced by one the selection reads, and removed only after that.*
 
 **Requirement.** The belief update is driven by prediction error per channel, weighted by precision, and reduces variational free energy.
 
@@ -638,7 +638,7 @@ Posterior only: 4 weights agree within 1e-12 (wm_alignment_r6.clj); the choice i
 
 Badges: **[Artifact Exists]**. Place: on the click.
 
-*Every function this row's matching Lean was read against loses its caller in the pending selection change. The badges above hold today and lapse when that change merges, until the behaviour is put back on the new path.*
+*Every function this row's matching Lean was read against loses its caller in the pending selection change as it stands. The merge is held until the branch keeps this code running on a click; each step is then replaced by one the selection reads, and removed only after that.*
 
 **Requirement.** Each evidence channel has an explicit precision, applied wherever error, scoring or gating uses that channel, and updated from that channel's history of prediction error.
 
@@ -712,7 +712,7 @@ Read by claude-27 2026-12-07 against observation_label_reader.clj: same order (s
 
 Badges: **[Artifact Exists]**. Place: on the click.
 
-*Every function this row's matching Lean was read against loses its caller in the pending selection change. The badges above hold today and lapse when that change merges, until the behaviour is put back on the new path.*
+*Every function this row's matching Lean was read against loses its caller in the pending selection change as it stands. The merge is held until the branch keeps this code running on a click; each step is then replaced by one the selection reads, and removed only after that.*
 
 **Requirement.** (a) Variational free energy, the present-fit mismatch, is computed from belief, observation and precision, and a named consumer reads it. (b) Each step writes a record sufficient to replay it: prior and posterior belief, observation, prediction errors, candidates, each term of $G$, the choice, $\tau$ and $F$. The pattern below addresses part (a).
 
@@ -915,7 +915,7 @@ One accepted hierarchy, nine refusals, four ties, one three-level hierarchy and 
 
 Badges: **[Artifact Exists]**. Place: not on the click (grey in the figure).
 
-*Every function this row's matching Lean was read against loses its caller in the pending selection change. The badges above hold today and lapse when that change merges, until the behaviour is put back on the new path.*
+*Every function this row's matching Lean was read against loses its caller in the pending selection change as it stands. The merge is held until the branch keeps this code running on a click; each step is then replaced by one the selection reads, and removed only after that.*
 
 **Requirement.** (a) A second, slower loop treats the inner loop's hyperparameters (preference priors, learning rates, the weights in $G$) as hidden state and infers them. (b) Its evidence keeps two layers apart: the model against its own later scores, which never counts as evidence of value, and the model against outcomes it did not produce, which alone does. The pattern below addresses part (b).
 
@@ -1087,7 +1087,7 @@ Habit prior only: 3 menus agree within 1e-12, each a Lean theorem with alpha = 1
 
 Badges: **[Artifact Exists]**. Place: on the click.
 
-*Every function this row's matching Lean was read against loses its caller in the pending selection change. The badges above hold today and lapse when that change merges, until the behaviour is put back on the new path.*
+*Every function this row's matching Lean was read against loses its caller in the pending selection change as it stands. The merge is held until the branch keeps this code running on a click; each step is then replaced by one the selection reads, and removed only after that.*
 
 **Requirement.** The loop of observing, inferring, selecting and acting is closed: acting changes something outside the model, a typed witness of that change is written there, and that witness enters the next belief.
 

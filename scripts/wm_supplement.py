@@ -120,8 +120,8 @@ def row_section(row, counts):
     out.append(f"Badges: {' '.join(badges) if badges else 'none'}. Place: {wm_map.place(rid)}.\n")
     if reached and len(lost) == len(reached):
         out.append("*Every function this row's matching Lean was read against loses its caller in the pending "
-                   "selection change. The badges above hold today and lapse when that change merges, until the "
-                   "behaviour is put back on the new path.*\n")
+                   "selection change as it stands. The merge is held until the branch keeps this code running on a click; "
+                   "each step is then replaced by one the selection reads, and removed only after that.*\n")
     req = requirement(row)
     if req: out.append(f"**Requirement.** {req}\n")
     elif not rid.startswith("R"): out.append("**Requirement.** No R-number; the row exists because a click computes this.\n")
@@ -177,15 +177,16 @@ def main():
         "## Summary\n",
         f"| | rows | of |\n|---|---|---|\n| **[Artifact Exists]** | {counts['match']} | {len(rows)} |\n"
         f"| same-value script agrees | {counts['value']} | {len(rows)} |\n| **[Artifact Evaluated]** | 0 | {len(rows)} |\n",
-        f"{counts['lost']} of the rows with **[Artifact Exists]** lose it when the pending selection change merges "
-        "(the change removes the judge, which is what called their code). They are marked in their sections.\n",
+        f"{counts['lost']} of the rows with **[Artifact Exists]** would lose it if the pending selection change merged as it stands "
+        "(it removes the judge, which is what called their code). The merge is held until the branch keeps "
+        "those steps running on a click; each is then replaced one at a time. They are marked in their sections.\n",
         "## Status by row\n",
         "One line per requirement, for tracking. *Items* counts Lean statements: those carrying **[Artifact Exists]** "
         "/ those read as matching / all named for the row. *After the merge* says whether the row keeps "
         "**[Artifact Exists]** once the pending selection change is merged.\n",
         "| row | title | Artifact Exists | same-value script | Artifact Evaluated | items | after the merge |\n|---|---|---|---|---|---|---|\n"
         + "\n".join(f"| {rid} | {t} | {'yes' if m else 'no'} | {'yes' if v else 'no'} | no | {a} / {b} / {c} | "
-                    f"{'lapses' if lost else ('keeps' if m else 'none to keep')} |"
+                    f"{'at risk; merge held' if lost else ('keeps' if m else 'none to keep')} |"
                     for rid, t, m, v, a, b, c, lost in counts["table"]) + "\n",
         "Alternatives that were recorded and not chosen are in `OPTIONS-wm.md`; the gap table is `MAP-wm.md`.\n",
     ]
