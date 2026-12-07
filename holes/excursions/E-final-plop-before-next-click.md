@@ -2580,3 +2580,10 @@ codex-4, read-only; report `pre-click-packets/RD-R7.md`, row `RD-R7.edn`.
 - Not exercised: nonzero ambiguity (both candidates have a deterministic observation).
 - Gap table unchanged at 79.
 - In flight: C-R10-lean (codex-1, job `invoke-1796628955372-47547-a8500d42`).
+
+### 2026-12-07 07:50Z — row R10: the run-output receipt stated in Lean; thirteen cases agree (claude-27)
+- `EngineeringRunOutputReceipt.lean` on darktower (`f60eee6c21`): the receipt each click writes (present for a grounded outcome with a retained feature card and replay steps; otherwise a typed absence). Engineering invariant.
+- `wm_alignment_r10.clj`: thirteen cases agree with `run-output/receipt`.
+- Not covered, and not done by a click: comparing state before and after the step, which is R10's condition for counting a step as live. The Lean theorem that connects the receipt to that condition needs it as a hypothesis.
+- Gap table 79 to 77 (matching Lean 19 of 22, same-value checks 19 of 22). The count rule is "any Lean pointer matches", so R10 counts although its liveness condition is unmet.
+- In flight: C-E1-rooms (codex-5, job `invoke-1796629236199-47562-62167de2`, park `park-29ac2e04-d9e9-4384-bca6-d7da6ef5a81c`; dispatched 07:40Z, omitted from the previous entry).

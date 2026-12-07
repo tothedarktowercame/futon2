@@ -1786,7 +1786,17 @@
       :note
       "The adapter neither retains an inert-tick window and scheduler-enabled state nor disables the scheduler after no-change ticks."},
      :unit-sha256
-     "c26cb97dfa2f70169753bd8ca39d165ef4bad29c6f2f7b2df497bc519d33685d"}],
+     "c26cb97dfa2f70169753bd8ca39d165ef4bad29c6f2f7b2df497bc519d33685d"}
+    {:repo "mathlib4",
+     :module "DarkTower.WarMachine.EngineeringRunOutputReceipt",
+     :declaration "receipt",
+     :read-against-click
+     {:verdict :matches,
+      :against "futon2.aif.wm.run-output/receipt",
+      :note
+      "Read by claude-27 2026-12-07 against run_output.clj: non-grounded outcome gives a typed absence; a grounded outcome without a map card, nonblank built and want-coverage, and a nonempty list of replay steps gives missing; otherwise present. receipt_present_iff states the presence condition in full. wm_alignment_r10.clj: thirteen cases agree. States only the grounded/not-grounded receipt; no before/after state comparison, no schedule disabling, no no-op window. receipt_honest_liveness_of_present_changed reaches the existing HonestLiveness only under the hypothesis that a present receipt implies the state changed, which no click establishes. For present receipts the instance theorems state presence only. Engineering invariant: no literature passage states the rule."},
+     :unit-sha256
+     "8923f432727fefa9ef93a2db1718a5583855320d94e1705a833db2fa8f27d73f"}],
    :clojure
    [{:repo "futon2",
      :ns "futon2.aif.full-loop-runner",
