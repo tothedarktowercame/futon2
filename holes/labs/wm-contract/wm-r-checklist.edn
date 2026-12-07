@@ -1666,26 +1666,112 @@
    :lean
    [{:repo "mathlib4",
      :module "DarkTower.WarMachine.R10ScheduledEntrypoint",
+     :declaration "TickOutcome",
+     :read-against-click
+     {:verdict :no-counterpart,
+      :against "futon2.aif.wm.apparatus-certificates/receipt",
+      :note
+      "The reached certificate explicitly records before-state, after-state, and reported-live as missing."},
      :unit-sha256
-     "df610d694fc18146f0a0fe4cfe64b7d561e6b94aff60220f9b085a4170829642",
-     :named-by :pc-n2-classification}],
+     "e98c440d308c299836c7b315ae46b6e5efa453d285eeef910c0aea433253d7a6"}
+    {:repo "mathlib4",
+     :module "DarkTower.WarMachine.R10ScheduledEntrypoint",
+     :declaration "ChangedState",
+     :read-against-click
+     {:verdict :no-counterpart,
+      :against "futon2.aif.wm.run-output/receipt",
+      :note
+      "The runtime classifies grounded outcomes but does not compare one declared authoritative state before and after the tick."},
+     :unit-sha256
+     "b3a20f6887bc279e192996dbf3062bf9570ddb6d1810c7a75e7e371a31e14fbb"}
+    {:repo "mathlib4",
+     :module "DarkTower.WarMachine.R10ScheduledEntrypoint",
+     :declaration "HonestLiveness",
+     :read-against-click
+     {:verdict :no-counterpart,
+      :against "futon2.aif.wm.apparatus-certificates/receipt",
+      :note
+      "No reached click producer retains a reported-live label that can be checked against authoritative state change."},
+     :unit-sha256
+     "1b5b26e76107ea9a176010c88490a12b33753c36d441c9b41ed8a2635f128bd3"}
+    {:repo "mathlib4",
+     :module "DarkTower.WarMachine.R10ScheduledEntrypoint",
+     :declaration "R10Conformant",
+     :read-against-click
+     {:verdict :no-counterpart,
+      :against "futon2.aif.combined-wm-entrypoint/execute!",
+      :note
+      "The adapter neither retains an inert-tick window and scheduler-enabled state nor disables the scheduler after no-change ticks."},
+     :unit-sha256
+     "c26cb97dfa2f70169753bd8ca39d165ef4bad29c6f2f7b2df497bc519d33685d"}],
    :clojure
    [{:repo "futon2",
-     :ns "wm-scheduled-run",
-     :var "-main",
+     :ns "futon2.aif.full-loop-runner",
+     :var "persist-run-record!",
+     :reached-from-click
+     {:verdict :conditional,
+      :root "futon2.aif.full-loop-runner/run-opportunity!",
+      :chain
+      ["futon2.aif.full-loop-runner/run-opportunity!"
+       "futon2.aif.full-loop-runner/run-opportunity-core!"
+       "futon2.aif.full-loop-runner/persist-run-record!"],
+      :condition
+      "The invocation reaches the runner's terminal-result persistence boundary."},
      :unit-sha256
-     "fbc19a6abc3e67c33d4da3efcb070d3fa2fec58a488a6230755c1e865939090e",
+     "f7a3cb70615bb04fb953067327a0b1567c91e5891638f41e1b2f90850540f33e"}
+    {:repo "futon2",
+     :ns "futon2.aif.wm.run-output",
+     :var "receipt",
+     :reached-from-click
+     {:verdict :conditional,
+      :root "futon2.aif.full-loop-runner/run-opportunity!",
+      :chain
+      ["futon2.aif.full-loop-runner/run-opportunity!"
+       "futon2.aif.full-loop-runner/run-opportunity-core!"
+       "futon2.aif.full-loop-runner/persist-run-record!"
+       "futon2.aif.wm.run-output/receipt"],
+      :condition
+      "The invocation reaches terminal run-record persistence."},
+     :unit-sha256
+     "8f8eabd5f5da1fabab102ea23b183352b363a676a9675b4ed9dd6417f2c7fb3b"}
+    {:repo "futon2",
+     :ns "futon2.aif.wm.apparatus-certificates",
+     :var "receipt",
+     :reached-from-click
+     {:verdict :conditional,
+      :root "futon2.aif.full-loop-runner/run-opportunity!",
+      :chain
+      ["futon2.aif.full-loop-runner/run-opportunity!"
+       "futon2.aif.full-loop-runner/run-opportunity-core!"
+       "futon2.aif.full-loop-runner/persist-run-record!"
+       "futon2.aif.wm.apparatus-certificates/receipt"],
+      :condition
+      "The invocation reaches terminal run-record persistence."},
+     :unit-sha256
+     "9488493c1500c872ca2573ae10e0147184f68214e88dab7865a4a0753caca9b4"}
+    {:repo "futon2",
+     :ns "futon2.aif.combined-wm-entrypoint",
+     :var "execute!",
      :reached-from-click
      {:verdict :not-reached,
       :root "futon2.aif.full-loop-runner/run-opportunity!",
-      :audit
-      "PC-N6, codex-1, 2026-12-05; recorded result, not computed"}}],
+      :chain []},
+     :unit-sha256
+     "22081badd9fac91814ddf086c4daa39fcd46347c0179b71f6e7148e2b7fcc4ac"}
+    {:repo "futon2",
+     :ns "wm-scheduled-run",
+     :var "-main",
+     :reached-from-click
+     {:verdict :not-reached,
+      :root "futon2.aif.full-loop-runner/run-opportunity!",
+      :chain []},
+     :unit-sha256
+     "fbc19a6abc3e67c33d4da3efcb070d3fa2fec58a488a6230755c1e865939090e"}],
    :hazel [],
    :arxana [],
    :required [:catalogue :lean :clojure :hazel :arxana],
    :todo
-   ["Lean end named from the PC-N2 reading of node-named modules (statement modules only), not from the equation registry, which has no row naming them"
-    "add Hazel room; add Arxana edges keyed to this row"]}
+   ["Read against the click 2026-12-07 (RD-R10). A click that reaches its end persists a queryable run record (persist-run-record!), and that is the only clause of R10 met. The run's apparatus certificate records the liveness fields before-state, after-state and reported-live as missing. Nothing compares an authoritative state before and after a tick, classifies a no-op, or disables a schedule after inert ticks. The scheduled entrypoint combined-wm-entrypoint/execute! exists and is not installed (no timer on this machine); wm-scheduled-run/-main is an older diagnostic. All four R10ScheduledEntrypoint declarations have no counterpart."]}
   {:id :wm-r/R11,
    :catalogue
    [{:repo "p4ng",

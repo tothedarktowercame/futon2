@@ -2183,3 +2183,10 @@ codex-4, read-only; report `pre-click-packets/RD-R7.md`, row `RD-R7.edn`.
 - Options for R15 and R9 added to `OPTIONS-wm.md`.
 - **RD-R10** to codex-1 (`invoke-1796618861855-47244-10c88609`, park `park-245dddf4-7067-4d05-ba07-f85ba17823e5`); **RD-R11** to codex-5 (`invoke-1796618863525-47245-a814063f`, park `park-7f770e38-6b44-4340-b47d-1109d0cdc382`). C-R16 still on codex-4.
 
+### RD-R10 applied; RD-R12 dispatched (04:50Z 12-07)
+- **RD-R10** (codex-1): a click that reaches its end persists a queryable run record (`persist-run-record!` → `wm.run-output/receipt`, `wm.apparatus-certificates/receipt`); that is the one clause of R10 met. The apparatus certificate lists `:before-state`, `:after-state`, `:reported-live` as a constant missing row. Nothing compares state before and after a tick, classifies a no-op, or disables a schedule. `combined-wm-entrypoint/execute!` is the scheduled entrypoint and is not reached from a click; `wm-scheduled-run/-main` is an older diagnostic. `TickOutcome`, `ChangedState`, `HonestLiveness`, `R10Conformant`: no counterpart.
+- Spot-checked: the missing liveness row in `apparatus_certificates.clj`; no systemd timer for the War Machine on this machine (system or user); `combined-wm-entrypoint` is required by nothing else in `src` or `scripts`.
+- Applied from `RD-R10-applied.edn` (pointers normalised). Gap table 112: read-at-all 19, matches 11, Clojure reached 20, same-value 10.
+- Option for R10 added to `OPTIONS-wm.md`.
+- **RD-R12** to codex-1 (`invoke-1796619053449-47250-947c926b`, park `park-f26d4363-1411-4aee-9241-902eb3ebebb3`). RD-R11 on codex-5 and C-R16 on codex-4 still running.
+
