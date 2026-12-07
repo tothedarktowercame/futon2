@@ -3094,10 +3094,16 @@
   :controller-decision: nothing here has been validated yet. The cell the
   click writes after validation replaces this one."
   [selection result]
-  (let [after {:status (if (:refusal result) :refused :entry)
-               :entry (:entry result)
-               :refusal (:refusal result)
-               :policy-ids (mapv :cascade-id (:policies result))}]
+  (let [after (if-let [t (::threw result)]
+                ;; after-selection threw (claude-27, review of 605d58f05):
+                ;; the click still held this outer selection
+                {:status :threw
+                 :error {:class (.getName (class t)) :message (ex-message t)
+                         :failure-kind (:failure-kind (ex-data t))}}
+                {:status (if (:refusal result) :refused :entry)
+                 :entry (:entry result)
+                 :refusal (:refusal result)
+                 :policy-ids (mapv :cascade-id (:policies result))})]
     ;; the {:judgment :ground} shape term builds (term is defined below)
     {:judgment {:outer-task-selection selection
                 :want-execution/after-selection after
@@ -3146,8 +3152,12 @@
         opts (merge opts (want-recruitment-inputs opts))
         opts (merge opts (want-authoring-inputs opts))
         opts (merge opts (want-test-history opts))
-        result ((or (:want-execution-fn opts) want-execution/after-selection)
-                opts selection)
+        result (try
+                 ((or (:want-execution-fn opts) want-execution/after-selection)
+                  opts selection)
+                 (catch Throwable t
+                   (retain-want-selection! opts selection {::threw t})
+                   (throw t)))
         _ (retain-want-selection! opts selection result)]
     (when-let [refusal (:refusal result)]
       (throw (ex-info "Want execution refused"

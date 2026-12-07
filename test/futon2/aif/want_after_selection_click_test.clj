@@ -335,6 +335,25 @@
       (is (= outer-id (:selection-id w)) (pr-str w))
       (is (= "retention write failed" (get-in w [:retention-error :message]))))))
 
+(deftest a-throwing-after-selection-still-names-the-selection
+  ;; claude-27, review of 605d58f05: after-selection itself throws (a seat
+  ;; failure while authoring, say); nothing was returned to retain, but the
+  ;; click held an outer selection and the record names it
+  (let [{:keys [result record]}
+        (click! "want-retained-throw" (constantly nil)
+                {:want-execution-fn
+                 (fn [_ _] (throw (ex-info "author seat unavailable"
+                                           {:failure-kind :test/author-seat-down})))})
+        w (retained record)]
+    (is (= :test/author-seat-down (get-in result [:morning-brief-ref :failure :kind]))
+        (pr-str (get-in result [:morning-brief-ref :failure])))
+    (is (= outer-id (:selection-id w)) (pr-str w))
+    (is (false? (:validated? w)))
+    (is (= {:status :threw
+            :error {:class "clojure.lang.ExceptionInfo" :message "author seat unavailable"
+                    :failure-kind :test/author-seat-down}}
+           (:after-selection w)))))
+
 (deftest a-click-without-a-want-selection-records-its-absence
   (is (= {:schema :wm/want-selection-v1 :status :absent
           :reason :no-want-selection-retained}
