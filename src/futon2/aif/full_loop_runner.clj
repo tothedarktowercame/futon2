@@ -3463,7 +3463,10 @@
 (defn run-want-selection
   "Run the single post-outer-selection route and carry its bound entry."
   [opts selection]
-  (let [selection (outer-select/validate-enactment-pin! selection)
+  (let [;; validate-enactment-pin! returns the PIN; after-selection needs the
+        ;; selection itself, identified by the pin's sha of the outer choice
+        pin (outer-select/validate-enactment-pin! selection)
+        selection (assoc selection :id (str "outer-selection/" (:selection-sha pin)))
         result ((or (:want-execution-fn opts) want-execution/after-selection)
                 opts selection)]
     (when-let [refusal (:refusal result)]

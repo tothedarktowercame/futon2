@@ -1912,7 +1912,11 @@
                                  :outer-score/excluded (:outer-score/excluded data)
                                  :outcome {:status :abstained :case :empty-field}}
                                 (throw e)))))
+              ;; Wall-clock time the outer choice was made. Want execution
+              ;; refuses recruitment that starts before it (PC-R2' b0-1).
+              selection-completed-at (str (Instant/now))
               retained-selection (-> selection
+                                     (assoc :completed-at selection-completed-at)
                                      (assoc :world-census @(:selection-record/census opts))
                                      (assoc :outer-field/admitted
                                             (:outer-score/admitted selection))
@@ -1963,7 +1967,10 @@
                         {:selection retained-selection
                          :run-id run-id
                          :giraffe/run-id (:giraffe/run-id observation)})))
-              (let [selection-state (atom {:task {:id target} :outer/selection retained-selection})
+              (let [;; the run this choice belongs to; want execution refuses a
+                    ;; selection carried from another run (PC-R2' b0-1)
+                    retained-selection (assoc retained-selection :run-id run-id)
+                    selection-state (atom {:task {:id target} :outer/selection retained-selection})
                     execution-identity-state (atom nil)
                     retain-for-execution!
                     (fn [identity]
