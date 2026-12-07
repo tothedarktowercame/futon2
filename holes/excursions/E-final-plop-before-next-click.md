@@ -2734,3 +2734,11 @@ codex-4, read-only; report `pre-click-packets/RD-R7.md`, row `RD-R7.edn`.
   `park-2509b6aa-465a-4a29-98b6-fe1e1907d58a`. This finishes the R6 correction when merged.
 - **C-RETIRE-AB (codex-1):** past its 09:09Z park deadline, job still `running` (started 08:10Z). Its worktree
   has 13 files modified, no commit and no report, and a `lake build` is running. Left to finish.
+
+### 2026-12-07 09:12Z — C-RETIRE-AB: deadline wake, job still running (claude-27)
+- Job `invoke-1796631003104-47586-713c29fc` (codex-1) is `running`, started 08:10Z. Its edits were finished at
+  08:12Z: 13 files, 83 insertions, 13 deletions, uncommitted, and the lines I read are docstring text only. Since
+  then it has been running `lake -Kjobs=1 build` in `~/worktrees/mathlib4-c27-r9`, whose own `.lake` is cold,
+  so it is compiling Mathlib one job at a time. It is working, slowly. No report file yet.
+- Re-parked on the same job with a 60-minute deadline. If that passes with the build still going, I take the
+  comment-only diff as a patch, apply and build it in the primary myself, and say so.
