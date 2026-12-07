@@ -1678,10 +1678,10 @@
      :module "DarkTower.WarMachine.Holes",
      :declaration "independenceVerdict",
      :read-against-click
-     {:verdict :no-counterpart,
+     {:verdict :differs,
       :against "futon2.aif.r9-checker/check-independence",
       :note
-      "Lean returns unknown/self/independent from a declared producing part and witness producer. The Clojure checker validates a richer producer/reviewer identity-and-evidence join, but its namespace states that it is not integrated at an admission boundary and no click calls it."},
+      "Compared function with function 2026-12-07 (codex-1, C-R9-pair-report.md; read by claude-27). Lean classifies a witness producer against an optional declared producing part: unknown / self / independent. The Clojure validates an author/reviewer evidence chain in fifteen ordered steps and returns an admission or a typed refusal. Differing input: the valid test fixture with no declaration gives Lean unknown and Clojure :admitted (the Clojure has no declaration field). The one shared case: author equal to reviewer is refused by the Clojure (:r9/author-equals-reviewer), which is Lean's self when the declared part is the author and the witness producer is the reviewer. The Clojure is called by machine-pre-enact-authorization/verify-pre-enact, not on a click's path."},
      :unit-sha256
      "d80262c69df128e5d079dcd72078035e0203bd4ac02a7a8952a51f6fb5aaa557"}
     {:repo "mathlib4",

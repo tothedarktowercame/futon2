@@ -2533,3 +2533,9 @@ codex-4, read-only; report `pre-click-packets/RD-R7.md`, row `RD-R7.edn`.
 - Gap table 86 to 83 (same-value checks 13 to 16).
 - Limits: one candidate; the zero-chance refusal is not exercised; the equivalence with a fixed likelihood on a clocked state is not yet proved.
 - In flight: C-R13-clocked on codex-4 (job `invoke-1796627447060-47479-9b5abad9`); C-R11-lean on codex-5 (job `invoke-1796627125349-47467-e9c28570`); C-R9-pair on codex-1 (job `invoke-1796627126665-47468-8eb42d73`).
+
+### 2026-12-07 07:12Z — row R9: the Lean verdict and the Clojure checker are different functions (claude-27)
+- codex-1 compared `Holes.independenceVerdict` with `r9-checker/check-independence`: Lean classifies a producer against a declared part; the Clojure checks an author/reviewer evidence chain. With no declaration Lean says unknown and the Clojure admits. Pointer changed to differs.
+- I read the Clojure to confirm it has no declaration field and refuses author = reviewer; I did not rerun the seat's calls.
+- Option recorded in `OPTIONS-wm.md`; in-lane step is to state the Clojure's check in Lean (C-R9-lean on codex-1, job `invoke-1796627523853-47484-7757455f`).
+- Also in flight: C-R13-clocked on codex-4; C-R11-lean on codex-5. Gap table 83.
