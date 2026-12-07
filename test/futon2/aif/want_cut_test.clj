@@ -9,6 +9,9 @@
   JVM's loaded source against the canonical checkout, which is not what
   these tests are about."
   (:require [clojure.test :refer [deftest is use-fixtures]]
+            [clojure.java.io :as io]
+            [clojure.java.shell :as sh]
+            [futon2.aif.action-identity :as identity]
             [futon2.aif.full-loop-runtime]
             [futon2.aif.full-loop-runner :as runner]
             [clojure.edn :as edn]
@@ -112,23 +115,52 @@
               (str k " reaches the index with its kind"))
           (is (= :non-injury (:classification (classification result))) (str k)))))))
 
+(defn- repo-with-uncommitted-mission!
+  "A code root holding repo futon-x whose HEAD has holes/missions/M-test.md
+   and whose working tree has an uncommitted edit to it (as in
+   want_mission_inputs_test). Returns the code root, the path and the sha of
+   the edited text, which is what the registry would have hashed."
+  []
+  (let [root (.toFile (java.nio.file.Files/createTempDirectory
+                       "want-cut-mission" (make-array java.nio.file.attribute.FileAttribute 0)))
+        repo (io/file root "futon-x")
+        f (io/file repo "holes/missions/M-test.md")
+        edited "# M-test\n\n- [ ] the want\n- [ ] an uncommitted row\n"]
+    (io/make-parents f)
+    (spit f "# M-test\n\n- [ ] the want\n")
+    (doseq [args [["init" "-q"] ["add" "."]
+                  ["-c" "user.name=t" "-c" "user.email=t@t" "commit" "-q" "-m" "m"]]]
+      (apply sh/sh "git" "-C" (str repo) args))
+    (spit f edited)
+    {:root (str root) :path (str f) :sha256 (identity/sha256 edited)}))
+
 (deftest an-uncommitted-mission-reaches-the-index-under-its-target
-  ;; claude-27, review of 2bb3e0f9e: :no-outer-selection has no target, so
-  ;; the case above never shows the target the outer selection reads. The
-  ;; data is the shape want-mission-inputs gives :mission-file-uncommitted.
-  (let [raise @#'runner/want-refusal!]
+  ;; claude-27, reviews of 2bb3e0f9e and 697e61ec4: :no-outer-selection has
+  ;; no target, so the five-kind test never shows the target the outer
+  ;; selection reads. Here the refusal is raised for real: at the runner's
+  ;; one want-refusal! call the click runs the real want-mission-inputs on a
+  ;; repository whose mission file has an uncommitted edit, and that
+  ;; function raises :mission-file-uncommitted with its own data.
+  (let [{:keys [root path sha256]} (repo-with-uncommitted-mission!)
+        raise @#'runner/want-refusal!
+        selection {:id "outer-selection/x"
+                   :selection {:selected {:target "M-test"}}
+                   :selected-source {:path path :sha256 sha256}}]
     (with-redefs [runner/want-refusal!
-                  (fn [_ _]
-                    (raise :mission-file-uncommitted
-                           {:target "M-uncommitted" :path "holes/M-uncommitted.md"
-                            :selected-sha256 "a" :head-sha256 "b" :worktree-sha256 "a"
-                            :operator-action "Commit (or revert) the edit."}))]
+                  (fn [k data]
+                    (if (= k :no-outer-selection)
+                      (runner/want-mission-inputs
+                       {:code-root root :library-commit-fn (constantly "c")}
+                       selection)
+                      (raise k data)))]
       (let [result (click-without-outer-selection "want-cut-index-target" (atom 0))
-            path (:run-record result)
-            row (refusal-history/index-entry
-                 (run-record result) path (index/sha256-file path))]
+            record (run-record result)
+            path* (:run-record result)
+            row (refusal-history/index-entry record path* (index/sha256-file path*))]
         (is (= :abstained (:outcome result)))
-        (is (= {:target "M-uncommitted"
+        (is (= path (get-in record [:failure :detail :want-refusal :path]))
+            "the refusal on the record is the one want-mission-inputs raised")
+        (is (= {:target "M-test"
                 :reason :want-execution/mission-file-uncommitted
                 :missing [] :source :want}
                (:abstention row))
