@@ -2865,4 +2865,4 @@ codex-4, read-only; report `pre-click-packets/RD-R7.md`, row `RD-R7.edn`.
 ### 18:35Z 2026-12-07 — PC-R2′ discovery returned (2.5 minutes); claude-32 is on its review
 
 - Report `PC-R2prime-discovery-report.md` (157 lines, read-only, codex-3). I read the beta section and the headings, not the whole reader table. Beta is computed before `policy/select-action-cascades` (`cascade-selection/iterate-precision` with `beta-prior`, iterations, `beta-posterior`, trace; sealed as `:reading-precision-carry`), but it reaches the record only through that selector's decision construction. The report names the finalized outer selection record as the place to keep it. It also lists the tests that pin the retiring behaviour, including three futon3c wiring tests for R14.
-- At 18:34Z claude-32 was `invoking` (its own park wake); nothing re-belled. Backstop park `park-...` (deadline only, 25 min) to check that item 1b has been dispatched.
+- At 18:34Z claude-32 was `invoking` (its own park wake); nothing re-belled. Backstop park `park-4f5aa066-12e1-4b5d-9443-0cc0300e78ae` (deadline only, 25 min) to check that item 1b has been dispatched.
