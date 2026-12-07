@@ -2795,3 +2795,11 @@ codex-4, read-only; report `pre-click-packets/RD-R7.md`, row `RD-R7.edn`.
 - Two things for claude-32's list (not sent yet): (1) an explicit nil source gives status `:coerced-to 0.0` with value nil; (2) requirement R2 says "normalised" and nothing on this path enforces a range.
 - Lean found stale by the report: `MachineObservation.activeRepoReading` gives no reading when total-repos is missing; the Clojure now returns 0.0 (I ran it). Not yet dispositioned.
 - No passage in refs speaks to a missing observation, so the envelope goes in an engineering module. Packet C-R2b-envelope-lean to codex-1: job `invoke-1796665588851-47761-e37f9431`, park `park-39732bda-6d24-4b16-b285-bcf73b7e20b4`. `observe` itself (fourteen projections, throws) is separate later work.
+
+### 17:52Z 2026-12-07 — R2: envelope stated in Lean, 8 of 8 values agree; gap table 58
+
+- C-R2b (codex-1) `786bf14049`, cherry-picked to mathlib4 `darktower` as `e8e3b7875b` with click `running?` false: new module `EngineeringObservationEnvelope` (one file, 219 lines), built in the primary; the two "sorry" hits are the channel name `sorryCountNorm`.
+- Review: the function is two `getD`s, as the Clojure is; three general theorems; eight named instances, one stating the whole fourteen-channel envelope, plus explicit nil and no-metadata cases. Adequate for the envelope; nothing about `observe`.
+- `scripts/wm_alignment_r2_envelope.clj` (mine): the eight theorems' right-hand sides against the real `observation-envelope`, four through the real `observe`: 8 of 8 agree. I did not run a deliberately wrong expected value through the comparator.
+- Row R2: sixth Lean pointer `observationEnvelope`, `:matches`, limits on the pointer (not normalised; `observe` not stated; three other grains; explicit nil tagged coerced-to 0 with value nil). Map: matching rows 20, value checks 20, gap table 58, matching statements 61. Scratch buffer updated.
+- Left: R17 (waits on claude-32's habit rule change), R18.

@@ -375,7 +375,17 @@
        :detail "Same retired ask/settle route.",
        :audit "C-DISP-A 2026-12-07"}},
      :unit-sha256
-     "92b42fd49892b1daa932f6d8566b33a3c399dcab91a578c128d0642e96282013"}],
+     "92b42fd49892b1daa932f6d8566b33a3c399dcab91a578c128d0642e96282013"}
+    {:repo "mathlib4",
+     :module "DarkTower.WarMachine.EngineeringObservationEnvelope",
+     :declaration "observationEnvelope",
+     :read-against-click
+     {:verdict :matches,
+      :against "futon2.aif.observation/observation-envelope",
+      :note
+      "Read by claude-27 2026-12-07 (discovery C-R2a, Lean C-R2b by codex-1, mathlib4 darktower e8e3b7875b). The judge reaches observe then observation-envelope once selection starts and the preference registry has loaded. The Lean function gives, per channel of the fixed fourteen, the value from the observation map (number 0 when the key is missing; a present nil stays nil) and the status from the metadata (observed; or absent with reason, source paths and coercion record; absent/status-metadata-missing when there is no metadata). wm_alignment_r2_envelope.clj: 8 named theorems agree with the real observation-envelope, four of them through the real observe. Limits: observe itself (fourteen projections from the raw scan, which throw on a non-number in three computed ratios) is not stated; nothing normalises or range-checks a value, so this statement does not deliver the requirement's word 'normalised' (a string or 1.5 is carried as observed; theorems observedNonNumeric, observedOutOfRange); an explicit nil source is tagged coerced-to 0 while its value is nil (explicitNilSourceFieldAbsent); values are rationals and five EDN kinds; the other three observation grains in RD-R2 (predicted eight channels, capture before/after, pattern receipts) are not covered; sense->vector has no production caller and is not stated. Engineering module: dacosta2020.txt 1273-1281 describes outcome modalities and says nothing about a missing value."},
+     :unit-sha256
+     "7cec32e78c7275f2738694a40413242ebc49b60328e392319c0e9f465d3d895c"}],
    :clojure
    [{:repo "futon2",
      :ns "futon2.aif.observation",
