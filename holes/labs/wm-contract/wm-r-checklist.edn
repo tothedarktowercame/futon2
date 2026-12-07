@@ -93,16 +93,54 @@
    :lean
    [{:repo "mathlib4",
      :module "DarkTower.WarMachine.LaplaceBeliefUpdate",
+     :declaration "beliefUpdate",
+     :read-against-click
+     {:verdict :no-counterpart,
+      :against "futon2.aif.full-loop-runner/run-opportunity!",
+      :note
+      "No reached click function computes the per-channel update mu + alpha * precision * sensory-prediction-error."},
      :unit-sha256
-     "5f783acb5de90fdfb802ea0251d685d5c0a231b881e510b01b62f9b83cb0cc19"}
+     "1e026f688e94746e7d825cbdec33fe14ac022126bf0e2e03813234d985908d04"}
+    {:repo "mathlib4",
+     :module "DarkTower.WarMachine.LaplaceBeliefUpdate",
+     :declaration "beliefUpdate_decreases_freeEnergy",
+     :read-against-click
+     {:verdict :no-counterpart,
+      :against "futon2.aif.full-loop-runner/run-opportunity!",
+      :note
+      "No reached observation-conditioned belief step has before/after Laplace free energy; expected-free-energy ranking is a different quantity."},
+     :unit-sha256
+     "12e39b29001125e31357e140acd4b0073785b19f4c429360c810d304869c0ce2"}
     {:repo "mathlib4",
      :module "DarkTower.WarMachine.Proof2.BeliefStepAtCandidate",
+     :declaration "machineStepAtCandidate",
+     :read-against-click
+     {:verdict :old-path,
+      :against "futon2.aif.belief/categorical-filter-step",
+      :note
+      "Both have the general categorical A, B, observation and prior update shape, but the Clojure var does not construct the counted token likelihood or candidate co-application kernel and is not reached by a click."},
      :unit-sha256
-     "6ac2549e3eeb0bc1994648c9c63eb4aeffdae8ad55dd55119f5ffc449f538f19"}
+     "fd5152cf93acf0b4c917fd45d890e4c2c15e6b680c64bdb6796df1a4668016b8"}
+    {:repo "mathlib4",
+     :module "DarkTower.WarMachine.Proof2.BeliefStepAtCandidate",
+     :declaration "machineStepAtCandidate_vfe_le",
+     :read-against-click
+     {:verdict :old-path,
+      :against "futon2.aif.belief/categorical-filter-step",
+      :note
+      "Lean proves the exact categorical posterior minimises VFE; the only analogous Clojure filter is not reached, and the live click does not compare the posterior's VFE."},
+     :unit-sha256
+     "0c4d8dbf1320d5f01f49de67a7736021b672d9b7339b2e6638fcb31df6acd327"}
     {:repo "mathlib4",
      :module "DarkTower.WarMachine.Proof2.PolicyInputsFromHistory",
+     :declaration "policyInputsFromHistory",
+     :read-against-click
+     {:verdict :no-counterpart,
+      :against "futon2.aif.full-loop-runner/run-opportunity!",
+      :note
+      "This builds policy inputs and candidate prefix data from policy-indexed history; it is not a belief update and no reached click function constructs its output."},
      :unit-sha256
-     "00fbd64fd4af5eaa70e7cad4883369714655c6af2f311de2c24cecc3350a2b9c"}],
+     "51159d5a975429ffd1c983cc8f7b50caabb8c58cf6c9619dea42aa8dc1e7174c"}],
    :clojure
    [{:repo "futon2",
      :ns "futon2.aif.belief",
@@ -117,7 +155,10 @@
    :hazel [],
    :arxana [],
    :required [:catalogue :lean :clojure :hazel :arxana],
-   :todo ["add Hazel room; add Arxana edges keyed to this row"]}
+   :todo
+   ["RD-R3 (2026-12-07, codex-5): a click performs no observation-conditioned, precision-weighted belief update. None of the three clauses of the requirement is met: no reached function computes a per-channel prediction error, applies a channel precision to it, or compares free energy before and after."
+    "What a click does that is near: it reads the R1 benefit belief (futon3c.cascade.live-r1/item-r1) without updating it, and it records a success or failure per witnessed pattern (futon2.aif.attempt-learning/pattern-receipt, conditional), which is learning of the transition and belongs to R17."
+    "To make the row true: either the runner puts the Laplace update (LaplaceBeliefUpdate.beliefUpdate) or the exact categorical update on the click path, or the requirement is restated for the update the machine does have. Proposed same-value check once reached: alpha 1/10, precision 2, o 3/2, mu 1/2 gives 7/10."]}
   {:id :wm-r/R4,
    :catalogue
    [{:repo "p4ng",
@@ -712,7 +753,7 @@
    :required [:catalogue :lean :clojure :hazel :arxana],
    :todo ["add Hazel room; add Arxana edges keyed to this row"]}
   {:id :wm-r/R18,
-   :catalogue 
+   :catalogue
    [{:repo "p4ng",
      :file "sec-catalog.tex",
      :title "Faithfulness of the Quantities",
@@ -723,9 +764,10 @@
    :hazel [],
    :arxana [],
    :required [:catalogue :lean :clojure :hazel :arxana],
-   :todo ["2026-12-06: R18 is the contract's meta-criterion (faithfulness of the quantities), never a paper pattern or a registry node; audited once in data/r18-badges.edn (2026-07-03). Recommendation to Joe: not a five-end row. See A1-R9-R12-R14-R18-what-happened.md."]}
+   :todo
+   ["2026-12-06: R18 is the contract's meta-criterion (faithfulness of the quantities), never a paper pattern or a registry node; audited once in data/r18-badges.edn (2026-07-03). Recommendation to Joe: not a five-end row. See A1-R9-R12-R14-R18-what-happened.md."]}
   {:id :wm-r/R19,
-   :catalogue 
+   :catalogue
    [{:repo "p4ng",
      :file "sec-catalog.tex",
      :title "Prior Preferences",

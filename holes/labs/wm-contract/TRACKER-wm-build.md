@@ -6,7 +6,7 @@ Kept by claude-27. Started 2026-12-06 02:25Z at Joe's request ("what I want to a
 
 ## The gap table is the tracker (Joe, 2026-12-07)
 
-Joe: "I have totted up 174 gaps from your earlier table, let's focus on addressing these issues … until we have addressed all of the gaps in that table I will not believe we have a coherent model." The table is generated: `GAPS-wm.org` beside this file (and inside `MAP-wm.md`), by `scripts/wm_map.py`. It stood at 163 gaps at 04:16Z on 2026-12-07 (Joe's 174 counted the roll-up row and the 28 concepts that have no duplicates, 50 in all, and did not have the Hazel and Arxana rows, 39 in all). Work order: readings of the on-click requirements first (R1, R3, R4 dispatched; then R6, R7, R2, R8, R13, R14, R16, R17, R19, R20), each followed by the row's correction, a same-value check where something matches, and the duplicates of the concepts that row uses.
+Joe: "I have totted up 174 gaps from your earlier table, let's focus on addressing these issues … until we have addressed all of the gaps in that table I will not believe we have a coherent model." The table is generated: `GAPS-wm.org` beside this file (and inside `MAP-wm.md`), by `scripts/wm_map.py`. It stood at 163 gaps (162 after the R3 reading) at 04:16Z on 2026-12-07 (Joe's 174 counted the roll-up row and the 28 concepts that have no duplicates, 50 in all, and did not have the Hazel and Arxana rows, 39 in all). Work order: readings of the on-click requirements first (R1, R3, R4 dispatched; then R6, R7, R2, R8, R13, R14, R16, R17, R19, R20), each followed by the row's correction, a same-value check where something matches, and the duplicates of the concepts that row uses.
 
 ## The three jobs (summary, 03:48Z 2026-12-07)
 
@@ -72,6 +72,7 @@ State: OPEN (nobody on it), DOING, WAITING (on the named thing), DONE. Owner in 
 | B7 | PC-C3: retry when a read is refused. | click | OPEN claude-32 |
 | B8 | PC-C4: admission checks. | click | OPEN claude-32 |
 | B2 | Rows whose function exists and is not reached: wire each into the click, or replace it with the function the click does use and say what the replacement does not cover. | R1 R3 R4 R6 R7 R13 R17 | OPEN |
+| B2-R3 | R3 read (RD-R3): a click performs no observation-conditioned, precision-weighted belief update; none of the requirement's three clauses is met. Either the runner puts a belief update on the click (the Lean has two: the Laplace update and the exact categorical one), or the requirement is restated. Needs Joe's word on which. | R3 | WAITING Joe |
 | B3 | Rows with no carrier on the click: observation vector (R2), present-fit mismatch consumed by selection (R8), action to typed outside witness to next belief (R16), outcomes read from the Lean-matching source (R19). | R2 R8 R16 R19 | OPEN |
 | B4 | A click builds its plan from fitted squares: (a) fit each chosen pattern to the work as a square; (b) form the cascade from the fitted squares, joined on shared tokens; (c) score that cascade by G; (d) record, per square, what it contributes to the work, so the plan can be read. Lean for (a)–(c) exists as drafts (`FittedSquarePattern`, `FittedPolicyG`); nothing on the click does any of the four. Write-up: `B4-fitted-squares-on-the-click.md`. | cascade-scoring | OPEN (claude-32 runner; claude-27 Lean for (d)) |
 | B5 | R20 tripwire is reached only conditionally; say the condition and whether every click should evaluate it. | R20 | OPEN |
@@ -159,3 +160,4 @@ State: OPEN (nobody on it), DOING, WAITING (on the named thing), DONE. Owner in 
 - 2026-12-07 03:48Z: Joe settled A2 (R3, R17 on the click; R10, R11, R15 not) and A3 (fitted squares, cascades from them, causal account, readable plan). Summary of the three jobs put at the top.
 - 2026-12-07 04:03Z: Joe asked for the full disambiguated map of what is accomplished. `MAP-wm.md` generated from the checker and `aif-concepts.json`. Joe also: the causal assessment of a cascade's effect on the work "maybe … is ultimately what is tied to structure learning" (noted for C7 and B4 part d).
 - 2026-12-07 04:16Z: Joe makes the gap table the tracker. `GAPS-wm.org` generated (163). Readings RD-R1, RD-R3, RD-R4 dispatched to codex-4, codex-5, codex-1.
+- 2026-12-07 04:20Z: RD-R3 applied. Gaps 162. R3: not met on a click (no belief update from observation). RD-R6 dispatched to codex-5.
