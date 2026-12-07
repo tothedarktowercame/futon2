@@ -12,7 +12,8 @@
             [clojure.test :refer [deftest is testing]]
             [futon2.aif.action-identity :as identity]
             [futon2.aif.full-loop-runner :as runner]
-            [futon2.aif.outer-select :as outer-select])
+            [futon2.aif.outer-select :as outer-select]
+            [futon2.aif.proposed-pattern-resolver :as proposed])
   (:import [java.nio.file Files]
            [java.nio.file.attribute FileAttribute]))
 
@@ -230,14 +231,59 @@
     (is (= :not-contacted (get-in (written-manifest (:manifest-dir opts))
                                   [:statements :reason])))))
 
-(deftest recruited-turn-analysis-candidates-without-flexiarg-do-not-resolve
-  ;; Known defect, pinned so its fix shows (b0-4 bell to claude-27):
-  ;; because_search.py recruits session-turn-analysis candidates that carry
-  ;; IF/HOWEVER/THEN/BECAUSE but no :flexiarg; proposed-pattern-resolver
-  ;; returns their text as nil, and publish refuses. In the general run 244
-  ;; of 246 recruitments recruit at least one such pattern (897 distinct).
-  (let [d (replay! pattern-inference (replay-opts pattern-inference no-reader))]
-    (is (= :want-execution/pattern-not-in-library (:failure-kind d)))))
+(deftest recruited-turn-analysis-candidates-without-flexiarg-now-resolve
+  ;; b0-6 (claude-27's ruling, option 1): because_search.py recruits
+  ;; session-turn-analysis candidates that carry IF/HOWEVER/THEN/BECAUSE but
+  ;; no :flexiarg (244 of 246 general-run recruitments, 897 distinct
+  ;; patterns). Before b0-6 the resolver returned nil and publish refused
+  ;; with :pattern-not-in-library; now the text is rendered from the fields
+  ;; and the replay gets past publish to square authoring.
+  (let [asked (atom [])
+        opts (assoc (replay-opts pattern-inference no-reader)
+                    :occurrence-square-answer-fn
+                    (fn [req] (swap! asked conj req)
+                      {:state :not-contacted :reason :designated-author-unavailable
+                       :author "fixture-author"}))
+        d (replay! pattern-inference opts)]
+    (is (not= ::timeout d))
+    (is (not= :want-execution/pattern-not-in-library (:failure-kind d)))
+    (is (= :want-execution/occurrence-square-answer-invalid (:failure-kind d))
+        "stops at the fixture author, after publish")
+    (let [occurrences (mapcat :occurrences @asked)
+          rendered (filter #(= :rendered-from-proposal-fields
+                               (:text-origin (proposed/source [fixture-library [fixture-proposals]]
+                                                              (:pattern %))))
+                           occurrences)]
+      (is (seq rendered) "some recruited pattern's text was rendered from its fields")
+      (doseq [o rendered]
+        (is (= (set ["IF" "HOWEVER" "THEN" "BECAUSE"]) (set (keys (:pattern-parts o))))
+            (:pattern o))
+        (is (= (:sha256 (proposed/source [fixture-library [fixture-proposals]] (:pattern o)))
+               (:pattern-sha256 o))
+            "the author is pinned to the rendered text's sha")))))
+
+(deftest a-recruited-proposal-missing-a-field-is-refused-by-name
+  ;; b0-6: the replay with one recruited proposal's HOWEVER blanked. The
+  ;; recorded search still recruits it; the text cannot be rendered, and the
+  ;; refusal names the field instead of reading as pattern-not-in-library.
+  (let [dir (temp-dir "proposals-gap")
+        files (sort (.listFiles (io/file fixture-proposals)))
+        blanked (atom nil)]
+    (doseq [^java.io.File f files]
+      (let [data (json/parse-string (slurp f) true)
+            c (first (:candidates data))
+            gap? (and (nil? @blanked) (not (:flexiarg c)))]
+        (when gap? (reset! blanked (:id c)))
+        (spit (io/file dir (.getName f))
+              (json/generate-string
+               (cond-> data gap? (assoc-in [:candidates 0 :however] "  "))))))
+    (let [opts (assoc-in (replay-opts pattern-inference no-reader)
+                         [:search :proposal-dirs] [dir])
+          d (replay! pattern-inference opts)]
+      (is (string? @blanked))
+      (is (= :want-execution/proposal-missing-however (:failure-kind d)) (pr-str d))
+      (is (= @blanked (get-in d [:refusal :pattern])))
+      (is (= [:however] (get-in d [:refusal :missing-fields]))))))
 
 ;; ---------------------------------------------------------------------------
 ;; b0-4: square authoring after the replayed recruitment.

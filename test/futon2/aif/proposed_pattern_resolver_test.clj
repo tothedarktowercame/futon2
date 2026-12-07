@@ -4,7 +4,9 @@
   real library or proposal storage is read."
   (:require [cheshire.core :as json]
             [clojure.java.io :as io]
+            [clojure.string :as str]
             [clojure.test :refer [deftest is]]
+            [futon2.aif.three-halves-square :as square]
             [futon2.aif.proposed-pattern-resolver :as resolver])
   (:import [java.nio.file Files]))
 
@@ -66,7 +68,8 @@
         resolve (resolver/resolver lib-dir [pdir])]
     (is (= "proposed flexiarg text" (resolve "task/only-proposed")))
     (let [src (resolver/source [lib-dir [pdir]] "task/only-proposed")]
-      (is (= {:pool :proposed :path file :sha256 (sha-of "proposed flexiarg text")}
+      (is (= {:pool :proposed :path file :sha256 (sha-of "proposed flexiarg text")
+              :text-origin :proposal-flexiarg}
              src)))))
 
 (deftest most-recent-wording-wins
@@ -149,3 +152,49 @@
       (is (= (sha-of (resolve id))
              (:sha256 (resolver/source [ldir [pdir]] id)))
           id))))
+
+;; ---------------------------------------------------------------------------
+;; PC-R2' b0-6: a complete proposal with no :flexiarg is rendered from its
+;; fields and marked as rendered; one with a blank field is named.
+
+(deftest a-proposal-without-flexiarg-is-rendered-from-its-fields
+  (let [pdir (temp-dir)
+        f (proposal-file! pdir "turn-r.candidates.json" 1000
+                          (dissoc (candidate "operator/rendered" nil
+                                             :if "When A.\nAnd B." :however "But C."
+                                             :then "Do D." :because "E holds.")
+                                  :flexiarg))
+        text ((resolver/resolver lib-dir [pdir]) "operator/rendered")
+        src (resolver/source [lib-dir [pdir]] "operator/rendered")
+        parts (square/pattern-parts text)]
+    (is (string? text))
+    (is (= {"IF" ["When A." "And B."] "HOWEVER" ["But C."] "THEN" ["Do D."] "BECAUSE" ["E holds."]}
+           (into {} (map (fn [[k v]] [k (vec (remove str/blank? (map str/trim (str/split-lines v))))]))
+                 parts))
+        "the four parts read back as the four fields, as written")
+    (is (str/includes? text "@status rendered from proposal fields"))
+    (is (= :rendered-from-proposal-fields (:text-origin src)))
+    (is (= (sha-of (slurp f)) (:candidate-file-sha256 src)))
+    (is (str/includes? text (:candidate-file-sha256 src)))
+    (is (= (sha-of text) (:sha256 src)))
+    (is (= :proposed (:pool src)))))
+
+(deftest a-proposal-with-flexiarg-is-returned-unchanged
+  (let [pdir (temp-dir)
+        _ (proposal-file! pdir "turn-f.candidates.json" 1000
+                          (candidate "operator/authored" "AUTHORED FLEXIARG TEXT"))
+        src (resolver/source [lib-dir [pdir]] "operator/authored")]
+    (is (= "AUTHORED FLEXIARG TEXT" ((resolver/resolver lib-dir [pdir]) "operator/authored")))
+    (is (= :proposal-flexiarg (:text-origin src)))
+    (is (not (contains? src :candidate-file-sha256)))))
+
+(deftest an-incomplete-proposal-is-named-by-its-missing-fields
+  (let [pdir (temp-dir)
+        _ (proposal-file! pdir "turn-i.candidates.json" 1000
+                          (dissoc (candidate "operator/gap" nil :then " ") :flexiarg :however))]
+    (is (nil? ((resolver/resolver lib-dir [pdir]) "operator/gap")))
+    (is (nil? (resolver/source [lib-dir [pdir]] "operator/gap")))
+    (is (= [:however :then] (:missing (resolver/incomplete [lib-dir [pdir]] "operator/gap"))))
+    (is (nil? (resolver/incomplete [lib-dir [pdir]] "task/has-one"))
+        "a library pattern is not incomplete")
+    (is (nil? (resolver/incomplete [lib-dir [pdir]] "operator/nowhere")))))

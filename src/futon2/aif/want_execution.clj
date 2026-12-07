@@ -179,6 +179,15 @@
           (:refusal pre-score)
           (refuse :no-want-served {:unserved (:unserved pre-score)})
 
+          ;; b0-6: a recruited proposal missing an IF/HOWEVER/THEN/BECAUSE
+          ;; field has no text to render; the refusal names the field.
+          (and (= :pattern-not-in-library (:refusal published))
+               (proposed/incomplete resolver-inputs (:pattern published)))
+          (let [{:keys [missing] :as gap} (proposed/incomplete resolver-inputs
+                                                               (:pattern published))]
+            (refuse (keyword (str "proposal-missing-" (name (first missing))))
+                    (assoc gap :missing-fields missing)))
+
           (:refusal published)
           {:refusal (if (map? (:refusal published)) (:refusal published)
                       {:kind (:refusal published)})}
