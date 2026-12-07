@@ -260,8 +260,9 @@
    ],
    "glossary": "Belief state μ",
    "other-definitions": 2,
-   "other-definitions-related": 0,
-   "click": "no"
+   "other-definitions-related": 1,
+   "click": "no",
+   "other-definitions-note": "mathlib4 DarkTower.AIF.BeliefUpdateRelations (darktower 76f810bb1e). BeliefTrajectory.beliefUpdate is a DIFFERENT rule on the same argument types: likelihood times a geometric product of transition entries (the form of Parr 2022 eq. 4.13, a softmax of summed logs), where the census exact update uses the arithmetic predictive mixture. Witness: two states, identity transition, prior (1/2,1/2): BeliefTrajectory refuses, the census returns (1/2,1/2). LaplaceBeliefUpdate.beliefUpdate (real mean per channel) is NOT related: no encoding from a categorical distribution to channel means and no convergence theorem; only a zero-error fixed point on each side is proved."
   },
   {
    "n": 19,

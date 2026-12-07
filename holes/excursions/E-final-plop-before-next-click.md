@@ -2323,3 +2323,12 @@ codex-4, read-only; report `pre-click-packets/RD-R7.md`, row `RD-R7.edn`.
 - `policyHabitPrior` (from counts): copied; instances 3/5, 2/5 for counts (2,1) and 1/6, 1/6, 2/3 for counts (0,0,3), evaluated on the definition (alpha is one plus the count).
 - Habit 2 of 2. Duplicates 8 of 24; gap table 94.
 - Dispatched: G5b-update to codex-5 (job `invoke-1796622236006-47313-6e0ea4f0`, park `park-ab1a57a3-05c5-466e-b71f-958b511d717d`); G5b-softmax to codex-4 (job `invoke-1796622236936-47314-676d7319`, park `park-024e5bfb-6b47-47ed-91f3-5d4ce965a57e`).
+
+### Belief update: two different rules (05:47Z 12-07)
+
+- G5b-update returned from codex-5 (`46c9884668` on `c27/relations-update`). Read the report; the Parr 2022 (lines 921, 3811-3813) and Buckley 2017 (line 1176) quotations are at the cited lines. Cherry-picked to `darktower` as `76f810bb1e` with click `running?` false; built in the primary.
+- `BeliefTrajectory.beliefUpdate` and the census `exactBeliefUpdate` take the same arguments and compute different things: a geometric product of transition entries against an arithmetic mixture. Witness: two states, identity transition, prior (1/2,1/2); the first refuses, the census returns (1/2,1/2).
+- `LaplaceBeliefUpdate.beliefUpdate` is not related: it moves a real mean per channel, and there is no encoding from a categorical distribution and no convergence theorem. A zero-error fixed point is proved on each side and is not an equality of rules.
+- Belief update 1 of 2; duplicates stay 8 of 24; gap table 94. Option row added to `OPTIONS-wm.md`.
+- The habit file lacks the rescaling-invariance statement the packet asked for; noted in the tracker.
+- Dispatched G5b-precision to codex-5 (job `invoke-1796622456164-47316-2b6c29df`, park `park-031de6a3-c722-4b65-8a24-16f5aead9990`).
