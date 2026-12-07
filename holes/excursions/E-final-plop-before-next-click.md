@@ -2776,3 +2776,11 @@ codex-4, read-only; report `pre-click-packets/RD-R7.md`, row `RD-R7.edn`.
 - Limit: I did not re-check each successor claim in the nine "replaced by" notes against the audit reports in this turn; the names resolve only in prose (docstrings are not compiled references).
 - The seat's job is left to finish; its worktree commit, if it makes one, is not needed.
 - Correction (10:18Z): the split is 8 "about code no click runs" and 10 "does not describe what a click computes", not nine and nine (counted from the patch per file).
+
+### 17:40Z 2026-12-07 — three worked instances sent to claude-32; Joe's expectation on the 60
+
+- Joe asked (13:55Z onward) for the scratch buffer to be refreshed and whether the 60 gaps fit in 60 dispatches. I answered 45 to 60 in total, 16 gaps in my lane (about 18 to 23 dispatches), 22 certificate lines with claude-32, 22 Arxana records behind one publishing run. Joe: "that will give us an 'MVP' to improve for the first time in 6 months of work".
+- Order of work, by what each unblocks: instances for the certificate lines first, then R2, R17, R18, then the nine duplicates.
+- Written from the Lean definitions, numbers computed by me and not Lean-checked (each file says so): `INSTANCE-R1-R2-belief-step.md`, `INSTANCE-R12-learned-variables.md`, `INSTANCE-R20-viable-range.md` under `holes/labs/wm-contract/`.
+- Found while writing: `machineStepAtCandidate` takes its likelihood from `AdjudicationCounts` records, whose count and rate were marked retired today. The belief-step statement therefore depends on a carrier no click runs; the instance gives A directly and says so. Not yet reflected in row R1/R2 pointers.
+- Belled to claude-32 with the `:as-policy` count observation and a request for its estimate on the 22 certificate lines: job `invoke-1796665207713-47742-bf2b3e1e`, park `park-9efc15b2-cac6-4fa2-bf01-734cd02d2b29`.
