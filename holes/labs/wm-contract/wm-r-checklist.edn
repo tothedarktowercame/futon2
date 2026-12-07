@@ -1463,24 +1463,121 @@
    :lean
    [{:repo "mathlib4",
      :module "DarkTower.WarMachine.PolicyHorizon",
+     :declaration "horizonEFE",
+     :read-against-click
+     {:verdict :differs,
+      :against
+      "futon2.aif.cascade-observation-scoring/rank-cascade-actions",
+      :note
+      "Both sum per-step risk and ambiguity over a common positive horizon. Lean takes an action sequence Fin T -> U and rolls a ForwardModel under that sequence; the click takes one already-formed cascade candidate and repeatedly applies its fixed precedence model from {#{} 1}. The click's canonical law also subtracts Beta novelty and, under want-free-energy/v1, ranks want term plus ambiguity rather than PolicyHorizon's risk plus ambiguity."},
      :unit-sha256
-     "a67dac74f1a7a03760c9600197b54d295aafa7a3857495aacdd7d1d7297806b8"}],
+     "f4da71992d751e42f3e36144ac087b2874cf19bb00d0ccfe91db1ea671781666"}
+    {:repo "mathlib4",
+     :module "DarkTower.WarMachine.PolicyHorizon",
+     :declaration "fixture_depth_two_differs",
+     :read-against-click
+     {:verdict :differs,
+      :against "futon2.aif.cascade-coapply-g/compare-at-horizon",
+      :note
+      "Lean gives two exact depth-two policy values after an equal first step. The click compares fixed cascade candidates at H derived from the field's maximum unit count; it does not construct these two action sequences or compare either with its one-step greedy choice."},
+     :unit-sha256
+     "772842d0ddfb4bf11b06ba8a1e57eb0836993a33eceae627dfde8240eea726be"}
+    {:repo "mathlib4",
+     :module "DarkTower.WarMachine.PolicyHorizon",
+     :declaration "fixture_stepIndexed_preference",
+     :read-against-click
+     {:verdict :differs,
+      :against "futon2.aif.cascade-coapply-g/compare-at-horizon",
+      :note
+      "Lean proves a ranking reversal under an explicitly step-indexed preference. The click supplies a shared class schedule (not-yet-evaluated before H and terminal at H), and no reached path evaluates the Lean fixture's alternative action sequences and preferences."},
+     :unit-sha256
+     "8dd2c4591cba6586cfae24f9d4008a8f05d00e4b3b98704a239a8df188340860"}],
    :clojure
    [{:repo "futon2",
      :ns "futon2.aif.rollout",
      :var "expand-policies",
-     :unit-sha256
-     "f36b7d0621ab706bcdfada92d780cbfdb25a191ca460cef0bd0e8cf8371c4341",
      :reached-from-click
      {:verdict :not-reached,
       :root "futon2.aif.full-loop-runner/run-opportunity!",
-      :audit
-      "PC-N6, codex-1, 2026-12-05; recorded result, not computed",
-      :replacement "futon2.aif.wm.family-canonical-g/rescore",
-      :replacement-covers
-      "Re-scores each reading policy at its declared/common comparison horizon through canonical G.",
-      :replacement-does-not-cover
-      "Tree expansion of future policies or the older rollout-node records."}}],
+      :chain [],
+      :note
+      "The only callers found are the old rollout scoring path, tests, and a diagnostic script; the production reading-family decision explicitly retires the interpreted-construction route."},
+     :unit-sha256
+     "f36b7d0621ab706bcdfada92d780cbfdb25a191ca460cef0bd0e8cf8371c4341"}
+    {:repo "futon2",
+     :ns "futon2.aif.wm.family-canonical-g",
+     :var "rescore",
+     :reached-from-click
+     {:verdict :conditional,
+      :root "futon2.aif.full-loop-runner/run-opportunity!",
+      :chain
+      ["futon2.aif.full-loop-runner/run-opportunity!"
+       "futon2.aif.wm.cascade-decision/cascade-decision"
+       "futon2.aif.wm.cascade-decision/reading-family-decision"
+       "futon2.aif.wm.family-selection/select-over-families"
+       "futon2.aif.wm.family-selection/score-family-field"
+       "futon2.aif.wm.family-canonical-g/rescore"],
+      :condition
+      "Reached on the ordinary task route when the reading-policy field is formed and :g-law is :canonical-coapply; it chooses the common H as the maximum candidate unit count, clamped to 1..10."},
+     :unit-sha256
+     "289251d8dde1a7dfc64f7f04e0842ac563a172930e03b29b22cc1e2d0c136e56"}
+    {:repo "futon2",
+     :ns "futon2.aif.cascade-coapply-g",
+     :var "compare-at-horizon",
+     :reached-from-click
+     {:verdict :conditional,
+      :root "futon2.aif.full-loop-runner/run-opportunity!",
+      :chain
+      ["futon2.aif.full-loop-runner/run-opportunity!"
+       "futon2.aif.wm.cascade-decision/cascade-decision"
+       "futon2.aif.wm.cascade-decision/reading-family-decision"
+       "futon2.aif.wm.family-selection/select-over-families"
+       "futon2.aif.wm.family-selection/score-family-field"
+       "futon2.aif.wm.family-canonical-g/rescore"
+       "futon2.aif.cascade-coapply-g/compare-at-horizon"],
+      :condition
+      "Reached when canonical rescoring has at least one eligible candidate; it requires one explicit common H and raw cumulative sums."},
+     :unit-sha256
+     "197a009bbb2242de89cd774ccc263f70bb700a5730240caa435c2e7e5534ae45"}
+    {:repo "futon2",
+     :ns "futon2.aif.cascade-observation-scoring",
+     :var "rank-cascade-actions",
+     :reached-from-click
+     {:verdict :conditional,
+      :root "futon2.aif.full-loop-runner/run-opportunity!",
+      :chain
+      ["futon2.aif.full-loop-runner/run-opportunity!"
+       "futon2.aif.wm.cascade-decision/cascade-decision"
+       "futon2.aif.wm.cascade-decision/reading-family-decision"
+       "futon2.aif.wm.family-selection/select-over-families"
+       "futon2.aif.wm.family-selection/score-family-field"
+       "futon2.aif.wm.family-canonical-g/rescore"
+       "futon2.aif.cascade-coapply-g/compare-at-horizon"
+       "futon2.aif.cascade-observation-scoring/rank-cascade-actions"],
+      :condition
+      "Reached for an admitted canonical family; per candidate it loops tau=1..H, sums raw terms, and ranks the results."},
+     :unit-sha256
+     "1fc96fa6137a013c694ad769cc85e4fe035646512fc6f88f62cf2e6afe6a6967"}
+    {:repo "futon2",
+     :ns "futon2.aif.cascade-model-manifest",
+     :var "rollout-evaluation",
+     :reached-from-click
+     {:verdict :conditional,
+      :root "futon2.aif.full-loop-runner/run-opportunity!",
+      :chain
+      ["futon2.aif.full-loop-runner/run-opportunity!"
+       "futon2.aif.wm.cascade-decision/cascade-decision"
+       "futon2.aif.wm.cascade-decision/reading-family-decision"
+       "futon2.aif.wm.family-selection/select-over-families"
+       "futon2.aif.wm.family-selection/score-family-field"
+       "futon2.aif.wm.family-canonical-g/rescore"
+       "futon2.aif.cascade-coapply-g/compare-at-horizon"
+       "futon2.aif.cascade-observation-scoring/rank-cascade-actions"
+       "futon2.aif.cascade-model-manifest/rollout-evaluation"],
+      :condition
+      "Called once per tau for each candidate, always with n=1, carrying the returned belief into the next iteration."},
+     :unit-sha256
+     "bd34edab17fcd5b5063fe830a3b79ca62236dd019952a05d8401ca4674885899"}],
    :hazel [],
    :arxana
    [{:edge "hx:arxana/alignment:common-horizon:0e94058eeeaee9026ac1",
@@ -1493,8 +1590,10 @@
      "at least one end of this edge has a file hash that no longer matches or a file that is gone (PC-H3, 2026-12-05)"}],
    :required [:catalogue :lean :clojure :hazel :arxana],
    :todo
-   ["add Hazel room; add Arxana edges keyed to this row"
-    "replace stale Arxana edges"]}
+   ["On a click each formed cascade is scored over a common horizon H (largest unit count in the field, clamped 1..10) by repeating its one-step rollout H times and summing raw terms; no length normalisation. Whether any real click had H>1 was not found in retained records."
+    "PolicyHorizon.horizonEFE differs: Lean rolls a freely varying action sequence and sums risk + ambiguity; the click repeats one fixed cascade and ranks want term + ambiguity - novelty."
+    "The witness clause (a multi-step policy beats the greedy one-step choice where they differ) is not met: no reached greedy comparator, and the Lean fixture has equal one-step values so it is not that witness either. rollout/expand-policies is not reached."
+    "No same-value check: nothing matches. Seat's proposed fixture (stay/flip at H=1, H=2; 2*log(4/3) and log(4/3)+log 4) applies once one side is brought to the other."]}
   {:id :wm-r/R14,
    :catalogue
    [{:repo "p4ng",
@@ -1681,14 +1780,99 @@
    :lean
    [{:repo "mathlib4",
      :module "DarkTower.WarMachine.Proof2.ActionAtCandidate",
+     :declaration "machineActionAtCandidate",
+     :read-against-click
+     {:verdict :differs,
+      :against "futon2.aif.policy/select-action-cascades",
+      :note
+      "Both return an action from a policy menu, but Lean chooses the equation-11 action marginal of the candidate prefix-F posterior while production enacts the strict G-minimum prediction class. Neither declaration performs outside work, writes a witness, or feeds that witness into a next belief."},
      :unit-sha256
-     "c4019418497860f24fa98c152c1631ab6a4c8074c690aad1dc866fef6254c985"}],
-   :clojure [],
+     "4899aa28cdc759d78d0543108e860a6d3f49edbb2cc8cdd5d4d57610817110a5"}
+    {:repo "mathlib4",
+     :module "DarkTower.WarMachine.PatternTheta",
+     :declaration "thetaOf",
+     :read-against-click
+     {:verdict :differs,
+      :against "futon2.aif.learning-trial-ledger/pattern-theta",
+      :note
+      "Same rule (posterior mean of a Beta over witnessed successes and failures), different prior: Lean ThetaReading takes natural-number pseudo-counts of at least 1, the click starts from 1/2 and 1/2. One success: click 3/4; Lean cannot state 1/2 and gives 2/3 from (1,1). Added by claude-27 after reading both definitions."},
+     :unit-sha256
+     "272bbb69598b17b10032346255c4e4dc870a30721aae83ee6e0d1a6801e57ebf"}],
+   :clojure
+   [{:repo "futon2",
+     :ns "futon2.aif.full-loop-runner",
+     :var "run-opportunity!",
+     :reached-from-click
+     {:verdict :reached,
+      :root "futon2.aif.full-loop-runner/run-opportunity!",
+      :chain ["futon2.aif.full-loop-runner/run-opportunity!"]},
+     :unit-sha256
+     "c218109e871cf6ae09f6e432cae8e447ae747d062170f1fdf4910fce169aaa9d"}
+    {:repo "futon2",
+     :ns "futon2.aif.full-loop-runner",
+     :var "retain-token-outcome!",
+     :reached-from-click
+     {:verdict :conditional,
+      :root "futon2.aif.full-loop-runner/run-opportunity!",
+      :chain
+      ["futon2.aif.full-loop-runner/run-opportunity!"
+       "futon2.aif.full-loop-runner/retain-token-outcome!"],
+      :condition
+      "Reached after an outside author/reviewer result supplies digest-bound D-task evidence and a reviewed artifact revision; failures or missing executable comparison data do not yield an admitted trial."},
+     :unit-sha256
+     "b4c744f12d2faa2cc7d3469b802fe7278dddffde2dc20427765c129a08bf18c2"}
+    {:repo "futon2",
+     :ns "futon2.aif.attempt-learning",
+     :var "pattern-receipt",
+     :reached-from-click
+     {:verdict :conditional,
+      :root "futon2.aif.full-loop-runner/run-opportunity!",
+      :chain
+      ["futon2.aif.full-loop-runner/run-opportunity!"
+       "futon2.aif.full-loop-runner/retain-token-outcome!"
+       "futon2.aif.attempt-learning/pattern-receipt"],
+      :condition
+      "Reached during retained token-outcome comparison; it emits admitted pattern trials only for executable boolean completion observations and otherwise emits a typed held receipt."},
+     :unit-sha256
+     "c8a94acd842df5df77bd37d9a37e407a023f89ac5cd6a3adeb7b8773b49a9b58"}
+    {:repo "futon2",
+     :ns "futon2.aif.learning-trial-ledger",
+     :var "record!",
+     :reached-from-click
+     {:verdict :conditional,
+      :root "futon2.aif.full-loop-runner/run-opportunity!",
+      :chain
+      ["futon2.aif.full-loop-runner/run-opportunity!"
+       "futon2.aif.full-loop-runner/retain-token-outcome!"
+       "futon2.aif.attempt-learning/pattern-receipt"
+       "futon2.aif.learning-trial-ledger/record!"],
+      :condition
+      "Called for comparison receipts; it writes only newly admitted occurrence/effect trials and returns held receipts without creating a ledger row."},
+     :unit-sha256
+     "1b4e8ef998a80bfe0b32bd20b128677e01fe4da0756f280a8ff77213f7bffca6"}
+    {:repo "futon2",
+     :ns "futon2.aif.learning-trial-ledger",
+     :var "pattern-theta",
+     :reached-from-click
+     {:verdict :conditional,
+      :root "futon2.aif.full-loop-runner/run-opportunity!",
+      :chain
+      ["futon2.aif.full-loop-runner/run-opportunity!"
+       "futon2.aif.wm.cascade-decision/cascade-decision"
+       "futon2.aif.wm.family-selection/full-eligible-target-field"
+       "futon2.aif.cascade-shape-g/arranged->candidate"
+       "futon2.aif.learning-trial-ledger/pattern-theta"],
+      :condition
+      "Reached while forming later reading-policy candidates; it reads durable pattern trials and supplies posterior theta/count provenance, defaulting with a typed status when none or unreadable."},
+     :unit-sha256
+     "2e74258653ccb538cab14508586fa82a00474351fb46e120871d5a3cd435fbe5"}],
    :hazel [],
    :arxana [],
    :required [:catalogue :lean :clojure :hazel :arxana],
    :todo
-   ["no function takes the chosen action to a typed external witness and on to the next belief; futon2.aif.full-loop-runner/run-opportunity! does reviewed outside work as a whole (PC-N4)"]}
+   ["On a click that completes: outside author/reviewer work changes a repository; retain-token-outcome! builds digest-bound comparisons; attempt-learning/pattern-receipt and learning-trial-ledger/record! write typed trials; a later click reads them through pattern-theta when forming candidates. So the witness enters the next transition parameters and hence G. It does not enter the per-benefit state belief (R1), and no single update consumes the whole witness."
+    "Lean: Proof2.ActionAtCandidate is a different selector and says nothing of outside change or witness. PatternTheta.thetaOf is the same rule as pattern-theta with a prior the click does not use (naturals >= 1 against 1/2, 1/2). Lean owed: allow the 1/2, 1/2 prior; then the same-value check is one success -> 3/4."
+    "No same-value check yet: with the prior mismatch the two sides give 3/4 and 2/3 for the same record."]}
   {:id :wm-r/R17,
    :catalogue
    [{:repo "p4ng",
