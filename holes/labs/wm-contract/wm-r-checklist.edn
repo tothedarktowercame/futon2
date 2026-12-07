@@ -408,6 +408,7 @@
       :chain
       ["futon2.aif.full-loop-runner/run-opportunity!"
        "private futon2.aif.full-loop-runner/run-opportunity-core!"
+       "private futon2.aif.full-loop-runner/run-aif-readings"
        "production :judge-fn from futon2.aif.full-loop-runtime/production-defaults"
        "private futon2.aif.full-loop-runtime/selection-judge"
        "futon2.report.war-machine/generate-war-machine"
@@ -422,9 +423,12 @@
      {:verdict :conditional,
       :root "futon2.aif.full-loop-runner/run-opportunity!",
       :condition
-      "Reached in strategic judgement when the accumulation record is formed.",
+      "Reached on every click in the :aif-readings phase, when the judge returned an observation; the envelope is recorded in the run record and the selection does not read it.",
       :chain
-      ["futon2.report.war-machine/judge"
+      ["futon2.aif.full-loop-runner/run-opportunity!"
+       "private futon2.aif.full-loop-runner/run-opportunity-core!"
+       "private futon2.aif.full-loop-runner/run-aif-readings"
+       "futon2.aif.full-loop-runner/aif-readings-cell"
        "futon2.aif.observation/observation-envelope"]},
      :unit-sha256
      "3438e0b178bf555c703eab187b0aa047c668228a0ef9564792697d3bfdea3066"}
@@ -687,6 +691,7 @@
       :chain
       ["futon2.aif.full-loop-runner/run-opportunity!"
        "futon2.aif.full-loop-runner/run-opportunity-core!"
+       "private futon2.aif.full-loop-runner/run-aif-readings"
        "futon2.aif.full-loop-runtime/selection-judge"
        "futon2.report.war-machine/generate-war-machine"
        "futon2.report.war-machine/judge"
@@ -704,6 +709,7 @@
       :chain
       ["futon2.aif.full-loop-runner/run-opportunity!"
        "futon2.aif.full-loop-runner/run-opportunity-core!"
+       "private futon2.aif.full-loop-runner/run-aif-readings"
        "futon2.aif.full-loop-runtime/selection-judge"
        "futon2.report.war-machine/generate-war-machine"
        "futon2.report.war-machine/judge"
@@ -721,6 +727,7 @@
       :chain
       ["futon2.aif.full-loop-runner/run-opportunity!"
        "futon2.aif.full-loop-runner/run-opportunity-core!"
+       "private futon2.aif.full-loop-runner/run-aif-readings"
        "futon2.aif.full-loop-runtime/selection-judge"
        "futon2.report.war-machine/generate-war-machine"
        "futon2.report.war-machine/judge"
@@ -739,6 +746,7 @@
       :chain
       ["futon2.aif.full-loop-runner/run-opportunity!"
        "futon2.aif.full-loop-runner/run-opportunity-core!"
+       "private futon2.aif.full-loop-runner/run-aif-readings"
        "futon2.aif.full-loop-runtime/selection-judge"
        "futon2.report.war-machine/generate-war-machine"
        "futon2.report.war-machine/judge"
@@ -757,6 +765,7 @@
       :chain
       ["futon2.aif.full-loop-runner/run-opportunity!"
        "futon2.aif.full-loop-runner/run-opportunity-core!"
+       "private futon2.aif.full-loop-runner/run-aif-readings"
        "futon2.aif.full-loop-runtime/selection-judge"
        "futon2.report.war-machine/generate-war-machine"
        "futon2.report.war-machine/judge"
@@ -1072,6 +1081,7 @@
       :chain
       ["futon2.aif.full-loop-runner/run-opportunity!"
        "private futon2.aif.full-loop-runner/run-opportunity-core!"
+       "private futon2.aif.full-loop-runner/run-aif-readings"
        "production :judge-fn from futon2.aif.full-loop-runtime/production-defaults"
        "private futon2.aif.full-loop-runtime/selection-judge"
        "futon2.report.war-machine/generate-war-machine"
@@ -1434,6 +1444,7 @@
       :chain
       ["futon2.aif.full-loop-runner/run-opportunity!"
        "futon2.aif.full-loop-runner/run-opportunity-core!"
+       "private futon2.aif.full-loop-runner/run-aif-readings"
        "futon2.aif.full-loop-runtime/selection-judge"
        "futon2.report.war-machine/generate-war-machine"
        "futon2.report.war-machine/judge"
@@ -1884,6 +1895,7 @@
       :chain
       ["futon2.aif.full-loop-runner/run-opportunity!"
        "futon2.aif.full-loop-runner/run-opportunity-core!"
+       "private futon2.aif.full-loop-runner/run-aif-readings"
        "futon2.aif.full-loop-runtime/selection-judge"
        "futon2.report.war-machine/generate-war-machine"
        "futon2.report.war-machine/judge"
@@ -1902,6 +1914,7 @@
       :chain
       ["futon2.aif.full-loop-runner/run-opportunity!"
        "futon2.aif.full-loop-runner/run-opportunity-core!"
+       "private futon2.aif.full-loop-runner/run-aif-readings"
        "futon2.aif.full-loop-runtime/selection-judge"
        "futon2.report.war-machine/generate-war-machine"
        "futon2.report.war-machine/judge"
@@ -2100,7 +2113,7 @@
       ["futon2.aif.full-loop-runner/run-opportunity!"
        "futon2.aif.full-loop-runner/persist-run-record!"]},
      :unit-sha256
-     "f7a3cb70615bb04fb953067327a0b1567c91e5891638f41e1b2f90850540f33e"}
+     "0b9c59e3c37932c7e1f85e4bfc3df7f08f99e21ba56892252143b9f8a39b1138"}
     {:repo "futon2",
      :ns "futon2.aif.free-energy",
      :var "channel-prediction-error",
@@ -2110,6 +2123,7 @@
       :chain
       ["futon2.aif.full-loop-runner/run-opportunity!"
        "futon2.aif.full-loop-runner/run-opportunity-core!"
+       "private futon2.aif.full-loop-runner/run-aif-readings"
        "futon2.aif.full-loop-runtime/selection-judge"
        "futon2.report.war-machine/generate-war-machine"
        "futon2.report.war-machine/judge"
@@ -2128,6 +2142,7 @@
       :chain
       ["futon2.aif.full-loop-runner/run-opportunity!"
        "futon2.aif.full-loop-runner/run-opportunity-core!"
+       "private futon2.aif.full-loop-runner/run-aif-readings"
        "futon2.aif.full-loop-runtime/selection-judge"
        "futon2.report.war-machine/generate-war-machine"
        "futon2.report.war-machine/judge"
@@ -2237,6 +2252,7 @@
       :chain
       ["futon2.aif.full-loop-runner/run-opportunity!"
        "futon2.aif.full-loop-runner/run-opportunity-core!"
+       "private futon2.aif.full-loop-runner/run-aif-readings"
        "futon2.aif.full-loop-runtime/selection-judge"
        "futon2.report.war-machine/generate-war-machine"
        "futon2.report.war-machine/judge"
@@ -2351,7 +2367,7 @@
       :condition
       "The invocation reaches the runner's terminal-result persistence boundary."},
      :unit-sha256
-     "f7a3cb70615bb04fb953067327a0b1567c91e5891638f41e1b2f90850540f33e"}
+     "0b9c59e3c37932c7e1f85e4bfc3df7f08f99e21ba56892252143b9f8a39b1138"}
     {:repo "futon2",
      :ns "futon2.aif.wm.run-output",
      :var "receipt",
@@ -2554,6 +2570,7 @@
       :chain
       ["futon2.aif.full-loop-runner/run-opportunity!"
        "futon2.aif.full-loop-runner/run-opportunity-core!"
+       "private futon2.aif.full-loop-runner/run-aif-readings"
        "futon2.aif.full-loop-runtime/selection-judge"
        "futon2.report.war-machine/generate-war-machine"
        "futon2.report.war-machine/scan-r12-apparatus"],
@@ -2570,6 +2587,7 @@
       :chain
       ["futon2.aif.full-loop-runner/run-opportunity!"
        "futon2.aif.full-loop-runner/run-opportunity-core!"
+       "private futon2.aif.full-loop-runner/run-aif-readings"
        "futon2.aif.full-loop-runtime/selection-judge"
        "futon2.report.war-machine/generate-war-machine"
        "futon2.aif.calibration-cycle/admit-apparatus!"
@@ -2587,6 +2605,7 @@
       :chain
       ["futon2.aif.full-loop-runner/run-opportunity!"
        "futon2.aif.full-loop-runner/run-opportunity-core!"
+       "private futon2.aif.full-loop-runner/run-aif-readings"
        "futon2.aif.full-loop-runtime/selection-judge"
        "futon2.report.war-machine/generate-war-machine"
        "futon2.aif.calibration-cycle/admit-apparatus!"
@@ -2604,6 +2623,7 @@
       :chain
       ["futon2.aif.full-loop-runner/run-opportunity!"
        "futon2.aif.full-loop-runner/run-opportunity-core!"
+       "private futon2.aif.full-loop-runner/run-aif-readings"
        "futon2.aif.full-loop-runtime/selection-judge"
        "futon2.report.war-machine/generate-war-machine"
        "futon2.aif.calibration-cycle/admit-apparatus!"],
@@ -2620,6 +2640,7 @@
       :chain
       ["futon2.aif.full-loop-runner/run-opportunity!"
        "futon2.aif.full-loop-runner/run-opportunity-core!"
+       "private futon2.aif.full-loop-runner/run-aif-readings"
        "futon2.aif.full-loop-runtime/selection-judge"
        "futon2.report.war-machine/generate-war-machine"
        "futon2.aif.calibration-cycle/admit-apparatus!"
@@ -3054,6 +3075,7 @@
       :chain
       ["futon2.aif.full-loop-runner/run-opportunity!"
        "futon2.aif.full-loop-runner/run-opportunity-core!"
+       "private futon2.aif.full-loop-runner/run-aif-readings"
        "futon2.aif.full-loop-runtime/selection-judge"
        "futon2.report.war-machine/generate-war-machine"
        "futon2.report.war-machine/judge"],
@@ -3070,6 +3092,7 @@
       :chain
       ["futon2.aif.full-loop-runner/run-opportunity!"
        "futon2.aif.full-loop-runner/run-opportunity-core!"
+       "private futon2.aif.full-loop-runner/run-aif-readings"
        "futon2.aif.full-loop-runtime/selection-judge"
        "futon2.report.war-machine/generate-war-machine"
        "futon2.report.war-machine/judge"
@@ -3087,6 +3110,7 @@
       :chain
       ["futon2.aif.full-loop-runner/run-opportunity!"
        "futon2.aif.full-loop-runner/run-opportunity-core!"
+       "private futon2.aif.full-loop-runner/run-aif-readings"
        "futon2.aif.full-loop-runtime/selection-judge"
        "futon2.report.war-machine/generate-war-machine"
        "futon2.report.war-machine/judge"
@@ -3105,6 +3129,7 @@
       :chain
       ["futon2.aif.full-loop-runner/run-opportunity!"
        "futon2.aif.full-loop-runner/run-opportunity-core!"
+       "private futon2.aif.full-loop-runner/run-aif-readings"
        "futon2.aif.full-loop-runtime/selection-judge"
        "futon2.report.war-machine/generate-war-machine"
        "futon2.report.war-machine/judge"
@@ -3228,7 +3253,7 @@
       :root "futon2.aif.full-loop-runner/run-opportunity!",
       :chain ["futon2.aif.full-loop-runner/run-opportunity!"]},
      :unit-sha256
-     "c218109e871cf6ae09f6e432cae8e447ae747d062170f1fdf4910fce169aaa9d"}
+     "ea2976d4e6821fa05471be52ee31e15c086665d792477a4ab6741d6ea542f367"}
     {:repo "futon2",
      :ns "futon2.aif.full-loop-runner",
      :var "retain-token-outcome!",
@@ -3279,12 +3304,11 @@
       :root "futon2.aif.full-loop-runner/run-opportunity!",
       :chain
       ["futon2.aif.full-loop-runner/run-opportunity!"
-       "futon2.aif.wm.cascade-decision/cascade-decision"
-       "futon2.aif.wm.family-selection/full-eligible-target-field"
-       "futon2.aif.cascade-shape-g/arranged->candidate"
+       "private futon2.aif.full-loop-runner/run-opportunity-core!"
+       "futon2.aif.full-loop-runner/want-entry-thetas"
        "futon2.aif.learning-trial-ledger/pattern-theta"],
       :condition
-      "Reached while forming later reading-policy candidates; it reads durable pattern trials and supplies posterior theta/count provenance, defaulting with a typed status when none or unreadable."},
+      "Reached after the want selection has an entry: once per distinct pattern among the entry's arrangement nodes. The thetas are recorded in the run record (:r16-thetas); the want score reads the test history and not these thetas."},
      :unit-sha256
      "2e74258653ccb538cab14508586fa82a00474351fb46e120871d5a3cd435fbe5"}],
    :hazel [{:room "wm-r16-row-room"}],
@@ -4170,6 +4194,7 @@
       :chain
       ["futon2.aif.full-loop-runner/run-opportunity!"
        "futon2.aif.full-loop-runner/run-opportunity-core!"
+       "private futon2.aif.full-loop-runner/run-aif-readings"
        "futon2.aif.full-loop-runtime/selection-judge"
        "futon2.report.war-machine/generate-war-machine"
        "futon2.report.war-machine/judge"
@@ -4190,6 +4215,7 @@
       :chain
       ["futon2.aif.full-loop-runner/run-opportunity!"
        "futon2.aif.full-loop-runner/run-opportunity-core!"
+       "private futon2.aif.full-loop-runner/run-aif-readings"
        "futon2.aif.full-loop-runtime/selection-judge"
        "futon2.report.war-machine/generate-war-machine"
        "futon2.report.war-machine/judge"
@@ -4211,6 +4237,7 @@
       :chain
       ["futon2.aif.full-loop-runner/run-opportunity!"
        "futon2.aif.full-loop-runner/run-opportunity-core!"
+       "private futon2.aif.full-loop-runner/run-aif-readings"
        "futon2.aif.full-loop-runtime/selection-judge"
        "futon2.report.war-machine/generate-war-machine"
        "futon2.report.war-machine/judge"
@@ -4272,6 +4299,7 @@
       :chain
       ["futon2.aif.full-loop-runner/run-opportunity!"
        "futon2.aif.full-loop-runner/run-opportunity-core!"
+       "private futon2.aif.full-loop-runner/run-aif-readings"
        "futon2.aif.full-loop-runtime/selection-judge"
        "futon2.report.war-machine/generate-war-machine"
        "futon2.report.war-machine/judge"
@@ -4296,6 +4324,7 @@
       :chain
       ["futon2.aif.full-loop-runner/run-opportunity!"
        "futon2.aif.full-loop-runner/run-opportunity-core!"
+       "private futon2.aif.full-loop-runner/run-aif-readings"
        "futon2.aif.full-loop-runtime/selection-judge"
        "futon2.report.war-machine/generate-war-machine"
        "futon2.report.war-machine/judge"
@@ -4319,6 +4348,7 @@
       :chain
       ["futon2.aif.full-loop-runner/run-opportunity!"
        "futon2.aif.full-loop-runner/run-opportunity-core!"
+       "private futon2.aif.full-loop-runner/run-aif-readings"
        "futon2.aif.full-loop-runtime/selection-judge"
        "futon2.report.war-machine/generate-war-machine"
        "futon2.report.war-machine/judge"
@@ -4341,6 +4371,7 @@
       :chain
       ["futon2.aif.full-loop-runner/run-opportunity!"
        "futon2.aif.full-loop-runner/run-opportunity-core!"
+       "private futon2.aif.full-loop-runner/run-aif-readings"
        "futon2.aif.full-loop-runtime/selection-judge"
        "futon2.report.war-machine/generate-war-machine"
        "futon2.report.war-machine/judge"
@@ -4362,6 +4393,7 @@
       :chain
       ["futon2.aif.full-loop-runner/run-opportunity!"
        "futon2.aif.full-loop-runner/run-opportunity-core!"
+       "private futon2.aif.full-loop-runner/run-aif-readings"
        "futon2.aif.full-loop-runtime/selection-judge"
        "futon2.report.war-machine/generate-war-machine"
        "futon2.report.war-machine/judge"

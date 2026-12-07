@@ -16,42 +16,45 @@ import wm_map  # noqa: E402  (TITLE, VALUE_CHECK, ON_CLICK, AROUND, place)
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CHECK = os.path.expanduser("~/storage/cascade-live/wm-r-checklist.json")
 
-# Whether a click reaches each function a matching Lean statement was read against: (today, after the
-# selection change PC-R2' on branch claude32/pc-r2-runner). From claude-32's static call graph of
-# 2026-12-07 (clj-kondo over src + scripts, from full-loop-runtime/run-opportunity!, with defmethod bodies,
-# production-default ports and requiring-resolve edges). A static graph counts a branch never taken as
-# reached. Keyed by the function's name; a function not listed here is shown as "not checked".
+# Whether a click reaches each function a matching Lean statement was read against, and how:
+#   (reached, None)        a click reaches it and the selection reads its result
+#   (reached, "unread")    a click runs it in the :aif-readings phase (or, for R16, after selection) and
+#                          records the result in the run record; the selection does not read it
+#   (reached, "discarded") reached only inside the judge's own choice, which the click discards
+# From claude-32's static call graph on futon2 76df8939a (merged to main as e8c237186, 2026-12-07;
+# ~/notes/claude-32/b1-reach-r16-76df8939a.tsv): clj-kondo over src + scripts, from
+# full-loop-runtime/run-opportunity!, with defmethod bodies, production-default ports and
+# requiring-resolve edges. A static graph counts a branch never taken as reached. Keyed by the
+# function's name; a function not listed here is shown as "not checked".
 REACH = {
-    "futon3c.cascade.live-r1/item-r1": (True, True),
-    # after the cut the envelope is still built, but from no observation: nothing on the want path
-    # computes the fourteen channels (claude-32, checked by claude-27 2026-12-07)
-    "futon2.aif.observation/observation-envelope": (True, False),
-    "futon2.report.war-machine/apply-arena-belief-events": (True, False),
-    "futon2.aif.observation-model/class-of-state": (True, True),
-    "futon2.aif.observation-model/query": (True, True),
-    "futon2.aif.cascade-model-manifest/co-apply-kernel": (True, True),
-    "futon2.aif.cascade-shape-g/class-emission-model": (True, True),
-    "futon2.aif.cascade-coapply-g/compare-at-horizon": (True, True),
-    "futon2.aif.cascade-selection/selection-posterior": (True, True),
-    "futon2.aif.cascade-shape-g/arranged->candidate": (True, False),
-    "futon2.aif.wm.family-selection/families-for-field": (True, False),
-    "futon2.aif.target-policy-family/policy-family": (True, False),
-    "futon2.aif.precision/update-precision-state": (True, False),
-    "futon2.aif.observation-label-reader/read-rates-inputs": (True, False),
-    "futon2.aif.free-energy/channel-prediction-error": (True, False),
-    "futon2.aif.free-energy/compute-prediction-error": (True, False),
-    "futon2.aif.r9-checker/check-independence": (False, False),
-    "futon2.aif.wm.run-output/receipt": (True, True),
-    "futon2.aif.hierarchical-budget/arbitrate": (False, False),
-    "futon2.aif.calibration-cycle/check-apparatus": (True, False),
-    "futon2.aif.calibration-cycle/apparatus-return": (True, False),
-    "futon2.aif.policy/select-action-cascades": (True, True),
-    "futon2.aif.cascade-prior/habit-masses": (True, True),
-    "futon2.aif.learning-trial-ledger/pattern-theta": (True, False),
-    "futon2.aif.cascade-model-manifest/outcome-risk": (True, True),
-    "futon2.aif.tripwire/evaluate-wire": (True, True),
-    "futon2.aif.tripwire/observe!": (True, True),
-    "futon2.aif.cascade-coapply-g/beta-novelty": (True, True),
+    "futon3c.cascade.live-r1/item-r1": (True, None),
+    "futon2.aif.observation/observation-envelope": (True, "unread"),
+    "futon2.report.war-machine/apply-arena-belief-events": (True, "unread"),
+    "futon2.aif.observation-model/class-of-state": (True, None),
+    "futon2.aif.observation-model/query": (True, None),
+    "futon2.aif.cascade-model-manifest/co-apply-kernel": (True, None),
+    "futon2.aif.cascade-shape-g/class-emission-model": (True, None),
+    "futon2.aif.cascade-coapply-g/compare-at-horizon": (True, None),
+    "futon2.aif.cascade-selection/selection-posterior": (True, None),
+    "futon2.aif.cascade-shape-g/arranged->candidate": (True, "discarded"),
+    "futon2.aif.wm.family-selection/families-for-field": (True, "discarded"),
+    "futon2.aif.target-policy-family/policy-family": (True, "discarded"),
+    "futon2.aif.precision/update-precision-state": (True, "unread"),
+    "futon2.aif.observation-label-reader/read-rates-inputs": (True, "unread"),
+    "futon2.aif.free-energy/channel-prediction-error": (True, "unread"),
+    "futon2.aif.free-energy/compute-prediction-error": (True, "unread"),
+    "futon2.aif.r9-checker/check-independence": (False, None),
+    "futon2.aif.wm.run-output/receipt": (True, None),
+    "futon2.aif.hierarchical-budget/arbitrate": (False, None),
+    "futon2.aif.calibration-cycle/check-apparatus": (True, "unread"),
+    "futon2.aif.calibration-cycle/apparatus-return": (True, "unread"),
+    "futon2.aif.policy/select-action-cascades": (True, None),
+    "futon2.aif.cascade-prior/habit-masses": (True, None),
+    "futon2.aif.learning-trial-ledger/pattern-theta": (True, "unread"),
+    "futon2.aif.cascade-model-manifest/outcome-risk": (True, None),
+    "futon2.aif.tripwire/evaluate-wire": (True, None),
+    "futon2.aif.tripwire/observe!": (True, None),
+    "futon2.aif.cascade-coapply-g/beta-novelty": (True, None),
 }
 
 MAX_SOURCE_LINES = 40  # a longer declaration is cut, with a note saying how much is left out
@@ -67,6 +70,11 @@ are awarded by rule from the checklist; none is awarded by hand.
 Between the two there is a weaker check, shown as a column and not as a badge: a *same-value script* evaluates
 the Lean statement and the running Clojure function on named inputs and the results agree. It is run by hand,
 on chosen inputs, outside a click.
+
+**[Artifact Exists]** says a click runs the code. It does not say the click's choice of cascade depends on the
+result. Where a step runs on every click and its result is only recorded, the item and the row say so
+("runs; the selection does not read its result"). Replacing each such step by one the selection reads is
+separate, later work.
 
 A badge says nothing about the parts of the requirement the row's notes list as not covered."""
 
@@ -95,10 +103,11 @@ def lean_source(p):
 def reach_of(fn):
     parts = [REACH.get(f.strip()) for f in (fn or "").split(" and ")]
     if not parts or any(r is None for r in parts): return None, "not checked whether a click reaches it"
-    now, after = all(r[0] for r in parts), all(r[1] for r in parts)
-    if now and after: return True, "a click reaches it"
-    if now and not after: return True, "a click reaches it today; the pending selection change removes the caller"
-    return False, "no click reaches it"
+    if not all(r[0] for r in parts): return False, "no click reaches it"
+    kinds = {r[1] for r in parts}
+    if "discarded" in kinds: return True, "reached only inside the judge's own choice, which the click discards"
+    if "unread" in kinds: return True, "a click runs it; the selection does not read its result"
+    return True, "a click reaches it"
 
 
 def row_section(row, counts):
@@ -106,7 +115,7 @@ def row_section(row, counts):
     lp = row["ends"]["lean"]["pointers"]
     matches = [p for p in lp if p.get("status") == "ok" and p.get("reading") == "matches"]
     reached = [p for p in matches if reach_of(p.get("reading-against"))[0]]
-    lost = [p for p in reached if "removes the caller" in reach_of(p.get("reading-against"))[1]]
+    lost = [p for p in reached if reach_of(p.get("reading-against"))[1] != "a click reaches it"]
     b_match = bool(reached)
     b_value = b_match and rid in wm_map.VALUE_CHECK
     badges = []
@@ -114,14 +123,15 @@ def row_section(row, counts):
     counts["match"] += b_match; counts["value"] += b_value
     all_lost = bool(reached) and len(lost) == len(reached)
     counts["lost"] += all_lost
-    counts["table"].append((rid, wm_map.TITLE.get(rid, row.get("title") or ""), b_match, b_value, len(reached), len(matches), len(lp), all_lost))
+    counts["table"].append((rid, wm_map.TITLE.get(rid, row.get("title") or ""), b_match, b_value, len(reached), len(matches), len(lp),
+                            "no: runs, recorded only" if all_lost else ("no badge" if not reached else ("partly" if lost else "yes"))))
     title = wm_map.TITLE.get(rid, row.get("title") or "")
     out.append(f"## {rid}. {title}\n")
     out.append(f"Badges: {' '.join(badges) if badges else 'none'}. Place: {wm_map.place(rid)}.\n")
     if reached and len(lost) == len(reached):
-        out.append("*Every function this row's matching Lean was read against loses its caller in the pending "
-                   "selection change as it stands. The merge is held until the branch keeps this code running on a click; "
-                   "each step is then replaced by one the selection reads, and removed only after that.*\n")
+        out.append("*Every function this row's matching Lean was read against runs on a click, and its result is "
+                   "recorded in the run record; the selection does not read it. The step stays until one the "
+                   "selection reads is on the click, and is removed only after that.*\n")
     req = requirement(row)
     if req: out.append(f"**Requirement.** {req}\n")
     elif not rid.startswith("R"): out.append("**Requirement.** No R-number; the row exists because a click computes this.\n")
@@ -177,22 +187,23 @@ def main():
         "## Summary\n",
         f"| | rows | of |\n|---|---|---|\n| **[Artifact Exists]** | {counts['match']} | {len(rows)} |\n"
         f"| same-value script agrees | {counts['value']} | {len(rows)} |\n| **[Artifact Evaluated]** | 0 | {len(rows)} |\n",
-        f"{counts['lost']} of the rows with **[Artifact Exists]** would lose it if the pending selection change merged as it stands "
-        "(it removes the judge, which is what called their code). The merge is held until the branch keeps "
-        "those steps running on a click; each is then replaced one at a time. They are marked in their sections.\n",
+        f"The selection change is merged (futon2 `e8c237186`, 2026-12-07) and no row lost **[Artifact Exists]**. "
+        f"For {counts['lost']} of the rows that have it, the code runs on every click and its result is recorded, "
+        "but the selection does not read that result. Each is to be replaced, one at a time, by a step the "
+        "selection reads. They are marked in their sections. No click has run since the merge.\n",
         "## Status by row\n",
         "One line per requirement, for tracking. *Items* counts Lean statements: those carrying **[Artifact Exists]** "
-        "/ those read as matching / all named for the row. *After the merge* says whether the row keeps "
-        "**[Artifact Exists]** once the pending selection change is merged.\n",
-        "| row | title | Artifact Exists | same-value script | Artifact Evaluated | items | after the merge |\n|---|---|---|---|---|---|---|\n"
+        "/ those read as matching / all named for the row. *Read by the selection* says whether the click's choice "
+        "of cascade depends on the code the row's badge rests on.\n",
+        "| row | title | Artifact Exists | same-value script | Artifact Evaluated | items | read by the selection |\n|---|---|---|---|---|---|---|\n"
         + "\n".join(f"| {rid} | {t} | {'yes' if m else 'no'} | {'yes' if v else 'no'} | no | {a} / {b} / {c} | "
-                    f"{'at risk; merge held' if lost else ('keeps' if m else 'none to keep')} |"
+                    f"{lost} |"
                     for rid, t, m, v, a, b, c, lost in counts["table"]) + "\n",
         "Alternatives that were recorded and not chosen are in `OPTIONS-wm.md`; the gap table is `MAP-wm.md`.\n",
     ]
     open(out, "w").write("\n".join(head) + "\n" + "\n".join(sections))
     print(f"wrote {out}: [Artifact Exists] {counts['match']}/{len(rows)}, same-value {counts['value']}/{len(rows)}, "
-          f"lapse at the cut {counts['lost']}")
+          f"run but unread {counts['lost']}")
 
 
 if __name__ == "__main__":
