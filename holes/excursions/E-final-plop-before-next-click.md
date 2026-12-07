@@ -2121,3 +2121,12 @@ codex-5, read-only; report `pre-click-packets/RD-R6.md`, row `RD-R6.edn`.
 - Same-value check written and run by me: `scripts/wm_alignment_r6.clj`: `selection-posterior` on the two cases of `ExpectedFreeEnergyPosterior.different_G_changes_normalised_weights` gives 0.5, 0.5 and 0.25, 0.7500000000000001; agreement within 1e-12, not exact (doubles). It checks the recorded posterior, not the choice.
 - Applied as proposed (5 Lean declarations, 6 Clojure vars; the unreached `gap-actions` kept as not reached). Gap table 150: read-at-all 7, matches 5, Clojure reached 6, same-value 4.
 - RD-R8 to codex-5.
+
+### RD-R7 returned: no clause of R7 is met; three different quantities had been called precision (04:27Z 12-07)
+codex-4, read-only; report `pre-click-packets/RD-R7.md`, row `RD-R7.edn`.
+- On a click: (1) a reliability r per stored reading, used in the R1 likelihood by `r1-three-axes/axis-reading` (r on a match, 1 − r elsewhere), a declared input (conditional reach, as in RD-R1); (2) the policy precision β, iterated by `cascade-selection/iterate-precision` (next β = prior β + Σ(posterior − prior)·G) and used as −G/β in `selection-posterior`; (3) the adaptive per-channel precision (`futon2.aif.precision/update-precision-state`), reached only by the legacy single-tick path, not by a click.
+- Lean: `Proof2.ChannelPrecisionAtMachine.machineChannelPrecision` old path; `Proof2.PrecisionAtCandidate.machinePrecisionAtCandidate` no counterpart; `Proof2.AdjudicationCounts` (`cellOf`, `adjudicationRatesOf`) old path for scoring; `Proof2.ChannelIdentity` (`currentPopulation`, `recordsFor`) differs.
+- Requirement: every channel has an explicit precision, not met; applied wherever the channel is used, not met; updated from error history, not met.
+- Checked by me: the Lean has only a fixture for a reading's likelihood (`R1ThreeAxesWitness.pendingReading` at 3/4), no general definition of a reading with reliability r, against which `axis-reading` could be read; so no Lean pointer was added and no same-value check written for R7.
+- Applied with `axis-reading` as the reached Clojure and without `iterate-precision`, which is R14's. Gap table 148: read-at-all 8, matches 5, Clojure reached 7.
+- Packets generated for R13, R14, R16, R17, R19, R20, each now also asking the seat to check the requirement sentence against rulings recorded in the code. RD-R14 to codex-4.

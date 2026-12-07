@@ -966,43 +966,104 @@
    :lean
    [{:repo "mathlib4",
      :module "DarkTower.WarMachine.Proof2.ChannelPrecisionAtMachine",
+     :declaration "machineChannelPrecision",
+     :read-against-click
+     {:verdict :old-path,
+      :against "futon2.aif.precision/update-precision-state",
+      :note
+      "Both concern inverse prediction-error dispersion, but the click does not reach either. Lean uses 1/max(sample variance, eps0) over machine state-prediction errors; the legacy report path uses bounded inverse regularized mean squared error per named observation channel."},
      :unit-sha256
-     "5c48aff4a4a6503d2779fee022fa409afa4a98fb19abab1fd0e8d67c69aecdc9"}
+     "0497437890a376714c214d923030a413b98f43f229e9336418812e5493a7c85e"}
     {:repo "mathlib4",
      :module "DarkTower.WarMachine.Proof2.PrecisionAtCandidate",
+     :declaration "machinePrecisionAtCandidate",
+     :read-against-click
+     {:verdict :no-counterpart,
+      :against "futon2.aif.wm.cascade-decision/cascade-decision",
+      :note
+      "Lean computes the B.19 likelihood-precision posterior from a counted likelihood and an observation-conditioned trial. The current reading-family click constructs no such trial and does not update likelihood precision zeta."},
      :unit-sha256
-     "fa53dc126fb2ccb9288260fc8bc495587b0d0ce61692053624202ca2f6d5b863"}
+     "eae77a2e67ca9bddc6cbd7c9a29981f1a3ee9fff5c4c3f0fefa5aa29bb5f4656"}
     {:repo "mathlib4",
      :module "DarkTower.WarMachine.Proof2.AdjudicationCounts",
+     :declaration "cellOf",
+     :read-against-click
+     {:verdict :old-path,
+      :against "futon2.aif.observation-rates/rates-by-class",
+      :note
+      "The raw paired-record counting and n/d rates agree with observation-rates, but the current reading-family selector does not consume those rates in scoring; that consumption belonged to the retired interpreted cascade-lane route. The current click reads the label view for a certificate only."},
      :unit-sha256
-     "c49184666a133b4aa3f27aeb72bc49b7898c3065fbdb4db75ca871e79770a670"}
+     "092c56b64f181c701d64bc8b0e7216879dd3d90e688092c674372620c86a26fd"}
+    {:repo "mathlib4",
+     :module "DarkTower.WarMachine.Proof2.AdjudicationCounts",
+     :declaration "adjudicationRatesOf",
+     :read-against-click
+     {:verdict :old-path,
+      :against "futon2.aif.observation-rates/rates-by-class",
+      :note
+      "The raw paired-record counting and n/d rates agree with observation-rates, but the current reading-family selector does not consume those rates in scoring; that consumption belonged to the retired interpreted cascade-lane route. The current click reads the label view for a certificate only."},
+     :unit-sha256
+     "208027e08e19d74945db76d265c8f69cbc477546462da9447dc6dce8a5366c62"}
     {:repo "mathlib4",
      :module "DarkTower.WarMachine.Proof2.ChannelIdentity",
+     :declaration "currentPopulation",
+     :read-against-click
+     {:verdict :differs,
+      :against "futon2.aif.observation-label-reader/read-rates-inputs",
+      :note
+      "Both exclude labels whose mechanism name/source is not currently loaded. The click still reads and certifies that filtered population, but its current reading-family scorer does not use it as precision or likelihood input; the Clojure reader also applies store validation, minimum-count and class-coverage rules outside the Lean projection."},
      :unit-sha256
-     "8efefada26ff8d9429c09ae290830dc3fe7f5c784060448d2307d184237d6b88"}],
+     "14987e8910f4c46f323031872e8e771758b7ee71490e78242d1a6e2ea4181954"}
+    {:repo "mathlib4",
+     :module "DarkTower.WarMachine.Proof2.ChannelIdentity",
+     :declaration "recordsFor",
+     :read-against-click
+     {:verdict :differs,
+      :against "futon2.aif.observation-label-reader/read-rates-inputs",
+      :note
+      "Both exclude labels whose mechanism name/source is not currently loaded. The click still reads and certifies that filtered population, but its current reading-family scorer does not use it as precision or likelihood input; the Clojure reader also applies store validation, minimum-count and class-coverage rules outside the Lean projection."},
+     :unit-sha256
+     "ab5ef97f028eaa5ca4e4654a9285de4c93e2c42f5558934da955da20af64a36d"}],
    :clojure
    [{:repo "futon2",
      :ns "futon2.aif.precision",
      :var "update-precision-state",
-     :unit-sha256
-     "2040e714557d78558ce8753b5c720982a1a847560ffe418b0bf1ce1ac451873a",
      :reached-from-click
      {:verdict :not-reached,
       :root "futon2.aif.full-loop-runner/run-opportunity!",
-      :audit
-      "PC-N6, codex-1, 2026-12-05; recorded result, not computed",
-      :replacement "futon2.aif.cascade-selection/iterate-precision",
-      :replacement-covers
-      "Computes and seals the R20 policy precision posterior for the exact prepared E/G/F menu.",
-      :replacement-does-not-cover
-      "A per-evidence-channel precision registry keyed to observation features."}}],
+      :chain []},
+     :unit-sha256
+     "2040e714557d78558ce8753b5c720982a1a847560ffe418b0bf1ce1ac451873a"}
+    {:repo "futon2",
+     :ns "futon2.aif.r1-three-axes",
+     :var "axis-reading",
+     :reached-from-click
+     {:verdict :conditional,
+      :root "futon2.aif.full-loop-runner/run-opportunity!",
+      :chain
+      ["futon2.aif.full-loop-runner/run-opportunity!"
+       "futon2.aif.outer-select/select"
+       "futon2.aif.outer-select/selection-r1-of"
+       "futon3c.cascade.live-r1/item-r1"
+       "futon3c.cascade.live-r1/cached-answers"
+       "futon3c.cascade.live-r1/answer-for"
+       "futon2.aif.r1-three-axes/axis-reading"],
+      :condition
+      "Reached when ordinary outer selection recomputes cached R1 answers and encounters a readable persistent record; its explicit reliability weights that record's likelihood but is not learned from prediction-error history."},
+     :unit-sha256
+     "cad215d5f19ad523da784865c4a060ce55bfc07de85b8196db62f585419e38fc"}],
    :hazel
    [{:room "wm-precision-join-room",
      :unit-sha256
      "3432d8a0ba6658de8090658b964361eba96909bac6a6f0377703fec4329db892"}],
    :arxana [],
    :required [:catalogue :lean :clojure :hazel :arxana],
-   :todo ["add Arxana edges keyed to this row"]}
+   :todo
+   ["RD-R7 (2026-12-07, codex-4): three quantities on a click look like a precision. (1) A reliability per stored reading, used in the R1 belief's likelihood (r1-three-axes/axis-reading: r where the reading matches the state, 1 − r elsewhere); it is a declared input, not updated from error history. (2) The policy precision β, iterated in cascade-selection/iterate-precision from the difference between posterior and prior expected G; that is R14's quantity. (3) The adaptive per-channel precision of futon2.aif.precision/update-precision-state, which a click does not reach."
+    "Requirement clauses: an explicit precision for every evidence channel, not met (only stored readings carry one); applied wherever error, scoring or gating uses the channel, not met; updated from the channel's prediction-error history, not met."
+    "Lean on the row: Proof2.ChannelPrecisionAtMachine old path; Proof2.PrecisionAtCandidate no counterpart; Proof2.AdjudicationCounts old path for scoring; Proof2.ChannelIdentity differs. No Lean states a reading's reliability in general: R1ThreeAxesWitness has only the fixture at 3/4."
+    "To make the row true: either the runner wires a per-channel precision into the click and updates it from error history, or the requirement is restated around the reliability of a reading (and how it would be learned), with the general definition added in Lean."
+    "add Arxana record"]}
   {:id :wm-r/R8,
    :catalogue
    [{:repo "p4ng",
