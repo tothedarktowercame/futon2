@@ -3004,3 +3004,12 @@ Read the source diff and the want-cut-test additions of `2bb3e0f9e`. Accepted: `
 - Judge-fn comparison (claude-32's run): 35 tests fail only after the cut (judge-driving tests to rewrite or delete); 162 fail at both shas, 106 in full-loop-runner-test, cause not yet known (run at main's tip pending).
 - Test leak: `full_loop_runtime_test` wrote to the production `data/wm-click-loop/seat-calls.jsonl` (mtime 20:32Z; `seat_call_index/default-path` is a fixed path). Asked claude-32 to bind `*path*` in the test and list the rows it wrote; file left as is.
 - Nothing merged; gap table 48.
+
+### 20:56Z — review of 697e61ec4 and 9a7a240e8; removed-tests table (claude-27)
+
+Read both test diffs and the head of `~/notes/claude-32/b1-removed-deftests-2026-12-07.md` (rows 1-23 of 61). Accepted.
+- `697e61ec4`: each of the five operating conditions is closed through the real `run-opportunity!` and terminal-record writer and projected by `outer-refusal-history/index-entry`; one removed test restored. Limit: the kinds are swapped in at the no-outer-selection call, so no case carries a target; the `:target` case I asked for is still owed.
+- `9a7a240e8`: the vacuous `:judge-fn` counter replaced by a check that `strategic-selection!` no longer resolves.
+- Table: 61 removed tests marked gone / owed / covered; five owed tests O1 (retention), O2 (author dispatch failures keep their cause), O3 (debugger at :selection on the want path), O4 (squares written by the FUTON_WM_AUTHOR_AGENT seat), O5 (library change across the author leg refuses). Sequencing chosen: O1 before the merge (it is a code change); O2-O5 before the first click, on the pre-click list.
+- Injuries: claude-32 reports none of the five open (four discharged, one in the archived store only); not checked by me.
+- Nothing merged; gap table 48.
