@@ -1,0 +1,199 @@
+#!/usr/bin/env python3
+"""Write the War Machine map: what is done and what is not, per requirement and per concept.
+
+Reads the checker's output (wm-r-checklist.json) and the concept table
+(holes/labs/wm-contract/aif-concepts.json). Writes Markdown to the path given
+(default holes/labs/wm-contract/MAP-wm.md). Nothing here is kept by hand except
+the three small tables below, which record rulings and titles.
+"""
+import json, os, sys, collections, datetime
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(HERE)
+CHECK = os.path.expanduser("~/storage/cascade-live/wm-r-checklist.json")
+CONCEPTS = os.path.join(ROOT, "holes/labs/wm-contract/aif-concepts.json")
+
+# One-edition titles (R-NUMBERS-one-edition.md).
+TITLE = {"R1": "Belief state", "R2": "Observation vector", "R3": "Belief update",
+         "R4": "Forward model", "R5": "Expected free energy", "R6": "Policies and their selection",
+         "R7": "Precision", "R8": "Free energy and the trace", "R9": "Validation",
+         "R10": "Live operation", "R11": "Composition of agents", "R12": "The slower loop",
+         "R13": "Temporal depth of policies", "R14": "Precision over policies",
+         "R15": "Hierarchy", "R16": "Closed loop", "R17": "Structure learning",
+         "R18": "Faithfulness of the quantities", "R19": "Prior preferences",
+         "R20": "Interoception", "cascade-scoring": "(cascade scoring, no R-number)",
+         "novelty": "(novelty, no R-number)"}
+# Joe 2026-12-07, from the harness figure on the about page.
+ON_CLICK = {"R1", "R2", "R3", "R4", "R5", "R6", "R7", "R8", "R13", "R14", "R16", "R17", "R19"}
+AROUND = {"R20"}
+GREY = {"R9", "R10", "R11", "R12", "R15"}
+# Same-value checks that exist (scripts/wm_alignment_*.clj).
+VALUE_CHECK = {"novelty": "8 inputs agree (wm_alignment_novelty.clj)"}
+
+
+def place(rid):
+    if rid in ON_CLICK: return "on the click"
+    if rid in AROUND: return "around the click"
+    if rid in GREY: return "not on the click (grey in the figure)"
+    if rid == "R18": return "about the others"
+    return "part of R5 / R17"
+
+
+def lean_cell(end):
+    ps = end["pointers"]
+    if not ps: return "none named"
+    c = collections.Counter()
+    for p in ps:
+        r = p.get("reading")
+        if p["status"] == "ok" and r == "matches": c["matches"] += 1
+        elif r in ("differs",): c["differs"] += 1
+        elif r in ("no-counterpart",): c["no counterpart on click"] += 1
+        elif r in ("old-path",): c["about the old path"] += 1
+        elif p["status"] == "reading-unrecorded": c["not read"] += 1
+        else: c[p["status"]] += 1
+    return f"{len(ps)}: " + ", ".join(f"{v} {k}" for k, v in c.items())
+
+
+def clj_cell(end):
+    ps = end["pointers"]
+    if not ps: return "none named"
+    out = []
+    for p in ps:
+        name = p["name"].split("/")[-1]
+        reach = p.get("reach")
+        if p["status"] == "missing": out.append(f"`{name}` missing")
+        elif reach == "reached": out.append(f"`{name}` reached")
+        elif reach == "conditional": out.append(f"`{name}` reached conditionally")
+        elif reach == "not-reached": out.append(f"`{name}` not reached")
+        else: out.append(f"`{name}` {p['status']}")
+    return "; ".join(out)
+
+
+def simple(end, ok="present"):
+    ps = end["pointers"]
+    if not ps: return "none"
+    good = sum(1 for p in ps if p["status"] == "ok")
+    return f"{good} of {len(ps)} current" if good != len(ps) else f"{len(ps)}"
+
+
+def missing(row, rid):
+    e = row["ends"]; m = []
+    if not e["catalogue"]["pointers"] and rid.startswith("R"): m.append("requirement paragraph")
+    lp = e["lean"]["pointers"]
+    if not lp: m.append("Lean statement named")
+    elif not any(p["status"] == "ok" and p.get("reading") == "matches" for p in lp):
+        m.append("Lean read against the click and matching")
+    cp = e["clojure"]["pointers"]
+    if not cp: m.append("Clojure named")
+    elif not any(p.get("reach") in ("reached",) and p["status"] == "ok" for p in cp):
+        if any(p.get("reach") == "conditional" for p in cp): m.append("Clojure reached on every run, not only conditionally")
+        elif rid in ON_CLICK or not rid.startswith("R"): m.append("Clojure a click reaches")
+        else: m.append("Clojure reached by whatever runs this requirement (not the click)")
+    if rid not in VALUE_CHECK: m.append("same-value check")
+    m.append("run certificate line")
+    if not any(p["status"] == "ok" for p in e["hazel"]["pointers"]): m.append("Hazel room")
+    if not any(p["status"] == "ok" for p in e["arxana"]["pointers"]): m.append("Arxana record")
+    return ", ".join(m)
+
+
+def main():
+    out = sys.argv[1] if len(sys.argv) > 1 else os.path.join(ROOT, "holes/labs/wm-contract/MAP-wm.md")
+    chk = json.load(open(CHECK)); con = json.load(open(CONCEPTS))["concepts"]
+    rows = chk["rows"]
+    L = []
+    w = L.append
+    w("# War Machine: the map of what is done")
+    w("")
+    w(f"Generated by `scripts/wm_map.py` from the checker's output (checked {chk['checked-at']}) and "
+      f"`aif-concepts.json`. Do not edit; rerun the script. Written {datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%d %H:%MZ')}.")
+    w("")
+    w("How to read it. A requirement (R-number) is finished when it has: a requirement paragraph; a Lean statement "
+      "read against what a click does and found to match; Clojure that a click reaches; the same values on worked "
+      "inputs; a line in the run's certificate; a Hazel room; an Arxana record. A concept is settled when it has one "
+      "census entry and every other definition of it in the Lean is proved to agree with that entry.")
+    w("")
+    # --- summary
+    nR = [r for r in rows]
+    def has(r, f): return f(r)
+    req = sum(1 for r in rows if r["ends"]["catalogue"]["pointers"] and all(p["status"] == "ok" for p in r["ends"]["catalogue"]["pointers"]))
+    leanm = sum(1 for r in rows if any(p["status"] == "ok" and p.get("reading") == "matches" for p in r["ends"]["lean"]["pointers"]))
+    leanread = sum(1 for r in rows if any(p.get("reading") for p in r["ends"]["lean"]["pointers"]))
+    cljr = sum(1 for r in rows if any(p.get("reach") == "reached" for p in r["ends"]["clojure"]["pointers"]))
+    cljc = sum(1 for r in rows if any(p.get("reach") == "conditional" for p in r["ends"]["clojure"]["pointers"]))
+    hz = sum(1 for r in rows if any(p["status"] == "ok" for p in r["ends"]["hazel"]["pointers"]))
+    ax = sum(1 for r in rows if any(p["status"] == "ok" for p in r["ends"]["arxana"]["pointers"]))
+    done = sum(1 for r in rows if r["done"])
+    dup = [c for c in con if c["other-definitions"] > 0]
+    dupdone = [c for c in dup if c["other-definitions-related"] >= c["other-definitions"]]
+    w("## Summary")
+    w("")
+    w("| | done | of |")
+    w("|---|---:|---:|")
+    w(f"| Requirement rows complete | {done} | {len(rows)} |")
+    w(f"| Rows with a current requirement paragraph | {req} | 20 R-numbers |")
+    w(f"| Rows with a Lean statement that matches the click | {leanm} | {len(rows)} |")
+    w(f"| Rows whose Lean has been read against the click at all | {leanread} | {len(rows)} |")
+    w(f"| Rows with Clojure a click reaches | {cljr} (+{cljc} conditionally) | {len(rows)} |")
+    w(f"| Rows with a same-value check | {len(VALUE_CHECK)} | {len(rows)} |")
+    w(f"| Rows with a run-certificate line | 0 | {len(rows)} |")
+    w(f"| Rows with a Hazel room | {hz} | {len(rows)} |")
+    w(f"| Rows with a valid Arxana record | {ax} | {len(rows)} |")
+    settled = [c for c in con if not c["census"].startswith("none")]
+    w(f"| Concepts with one census entry or a stated decision | {len(settled)} | {len(con)} |")
+    w(f"| Concepts with other definitions in the Lean | {len(dup)} | {len(con)} |")
+    w(f"| ...of which every other definition is proved to agree | {len(dupdone)} | {len(dup)} |")
+    w("")
+    # --- per requirement
+    w("## By requirement")
+    w("")
+    w("| R | Title | Place | Lean statements | Clojure | Values | Hazel | Arxana | Still missing |")
+    w("|---|---|---|---|---|---|---|---|---|")
+    for r in rows:
+        rid = r["id"]; e = r["ends"]
+        w(f"| {rid} | {TITLE.get(rid, r.get('title') or '')} | {place(rid)} | {lean_cell(e['lean'])} | {clj_cell(e['clojure'])} | "
+          f"{VALUE_CHECK.get(rid, 'none')} | {simple(e['hazel'])} | {simple(e['arxana'])} | {missing(r, rid)} |")
+    w("")
+    w("Lettered parts (R6a/b, R8a/b, R9a/b, R12a/b) are in the requirement sentences but are not yet separate rows.")
+    w("")
+    # --- concepts by requirement
+    w("## Concepts under each requirement")
+    w("")
+    byr = collections.defaultdict(list)
+    for c in con:
+        for r in c["r"]:
+            byr[r].append(c)
+    for rid in [f"R{i}" for i in range(1, 21)]:
+        cs = byr.get(rid, [])
+        w(f"**{rid} {TITLE[rid]}** ({place(rid)}): " + ("; ".join(
+            f"{c['concept']} → `{c['census']}`" + (f" [{c['other-definitions-related']}/{c['other-definitions']} other definitions reconciled]" if c["other-definitions"] else "")
+            for c in cs) if cs else "no concept of the inventory is assigned here."))
+        w("")
+    # --- concept table
+    w("## By concept")
+    w("")
+    w("| # | Concept | Census entry (mathlib4 `DarkTower/AIF/`) | File | R | Glossary entry | Other definitions reconciled | In the click's ranking |")
+    w("|---|---|---|---|---|---|---|---|")
+    for c in con:
+        od = c["other-definitions"]
+        w(f"| {c['n']} | {c['concept']} | `{c['census']}` | {c['file']} | {' '.join(c['r'])} | {c['glossary']} | "
+          f"{'—' if not od else str(c['other-definitions-related']) + ' of ' + str(od)} | {c['click']} |")
+    w("")
+    # --- what the click ranks
+    w("## What a click's ranking uses today")
+    w("")
+    w("From the readings PC-N8, PC-N9, PC-N10: a click orders cascades by want term + ambiguity − novelty over a common "
+      "horizon, with the co-application transition, starting from a point mass on the empty token state. Risk is "
+      "computed and reported, not ranked. The cascade scored is formed from the arrangement's edges, not from fitted squares.")
+    w("")
+    for label, key in [("Used", "yes"), ("Reported only", "reported"), ("Mismatch known", "passed to")]:
+        cs = [c["concept"] for c in con if c["click"].startswith(key)]
+        w(f"- {label}: " + ("; ".join(cs) if cs else "none") + ".")
+    cs = [c["concept"] for c in con if c["click"] == "no reading"]
+    w(f"- Nobody has read the click for: " + "; ".join(cs) + ".")
+    w("")
+    open(out, "w").write("\n".join(L) + "\n")
+    print(out, len(L), "lines")
+
+
+if __name__ == "__main__":
+    main()

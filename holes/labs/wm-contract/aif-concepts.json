@@ -1,0 +1,700 @@
+{
+ "note": "Concept numbers follow G5a-1-report.md; 7b is added because that report folds the transition model B into its neighbours. 'click' is from the readings PC-N4, PC-N8, PC-N9, PC-N10 and is 'no reading' where nobody has read the click for that concept.",
+ "concepts": [
+  {
+   "n": 1,
+   "concept": "Active inference framework / generative model as one object",
+   "census": "AIF.GenerativeModel",
+   "file": "TermsRemaining",
+   "r": [
+    "all"
+   ],
+   "glossary": "Active Inference Framework; Generative model",
+   "other-definitions": 0,
+   "other-definitions-related": 0,
+   "click": "n/a"
+  },
+  {
+   "n": 2,
+   "concept": "Generative model (A, B, D)",
+   "census": "PolicyRollout.ForwardModel",
+   "file": "Terms",
+   "r": [
+    "R1",
+    "R4"
+   ],
+   "glossary": "Generative model",
+   "other-definitions": 1,
+   "other-definitions-related": 0,
+   "click": "no reading"
+  },
+  {
+   "n": 3,
+   "concept": "Hidden-state space S",
+   "census": "parameter, by decision",
+   "file": "TermsRemaining (header)",
+   "r": [
+    "R1"
+   ],
+   "glossary": "—",
+   "other-definitions": 0,
+   "other-definitions-related": 0,
+   "click": "n/a"
+  },
+  {
+   "n": 4,
+   "concept": "Belief state",
+   "census": "AIF.Belief",
+   "file": "TermsRemaining",
+   "r": [
+    "R1"
+   ],
+   "glossary": "Belief state μ",
+   "other-definitions": 2,
+   "other-definitions-related": 0,
+   "click": "yes: starting belief is a point mass on the empty token state"
+  },
+  {
+   "n": 5,
+   "concept": "Belief mean μ (channel grain)",
+   "census": "none; the channel record Holes.BeliefState is another grain, not related to AIF.Belief",
+   "file": "—",
+   "r": [
+    "R1",
+    "R3"
+   ],
+   "glossary": "Belief state μ",
+   "other-definitions": 0,
+   "other-definitions-related": 0,
+   "click": "no"
+  },
+  {
+   "n": 6,
+   "concept": "Outcome space O",
+   "census": "parameter, by decision",
+   "file": "TermsRemaining (header)",
+   "r": [
+    "R2"
+   ],
+   "glossary": "Observation vector o",
+   "other-definitions": 0,
+   "other-definitions-related": 0,
+   "click": "n/a"
+  },
+  {
+   "n": 7,
+   "concept": "Observation model A",
+   "census": "AIF.likelihood",
+   "file": "Terms",
+   "r": [
+    "R2",
+    "R4"
+   ],
+   "glossary": "Observation model A",
+   "other-definitions": 2,
+   "other-definitions-related": 0,
+   "click": "yes"
+  },
+  {
+   "n": "7b",
+   "concept": "Transition model B",
+   "census": "AIF.transition",
+   "file": "Terms",
+   "r": [
+    "R4"
+   ],
+   "glossary": "Transition model B (new)",
+   "other-definitions": 2,
+   "other-definitions-related": 0,
+   "click": "yes, as the co-application transition"
+  },
+  {
+   "n": 8,
+   "concept": "Realised observation o",
+   "census": "input, by decision",
+   "file": "TermsRemaining (header)",
+   "r": [
+    "R2"
+   ],
+   "glossary": "Observation vector o",
+   "other-definitions": 0,
+   "other-definitions-related": 0,
+   "click": "n/a"
+  },
+  {
+   "n": 9,
+   "concept": "Preferences C",
+   "census": "AIF.Preference",
+   "file": "Terms",
+   "r": [
+    "R19",
+    "R5"
+   ],
+   "glossary": "Preference distribution C",
+   "other-definitions": 3,
+   "other-definitions-related": 0,
+   "click": "passed to the click as the want effect; the Lean needs a strictly positive effect (PC-W1)"
+  },
+  {
+   "n": 10,
+   "concept": "Canonical preference distribution",
+   "census": "AIF.Preference.IsCanonical",
+   "file": "Terms",
+   "r": [
+    "R19"
+   ],
+   "glossary": "Preference distribution C",
+   "other-definitions": 0,
+   "other-definitions-related": 0,
+   "click": "no reading"
+  },
+  {
+   "n": 11,
+   "concept": "Policy prior E / habit",
+   "census": "AIF.Habit",
+   "file": "Terms",
+   "r": [
+    "R6",
+    "R14",
+    "R17"
+   ],
+   "glossary": "Policy prior E and habit",
+   "other-definitions": 2,
+   "other-definitions-related": 0,
+   "click": "no reading"
+  },
+  {
+   "n": 12,
+   "concept": "Policy π",
+   "census": "AIF.Policy; cascade grain AIF.CascadePolicy",
+   "file": "TermsRemaining",
+   "r": [
+    "R6",
+    "R13"
+   ],
+   "glossary": "Policy π",
+   "other-definitions": 3,
+   "other-definitions-related": 0,
+   "click": "yes, at cascade grain"
+  },
+  {
+   "n": 13,
+   "concept": "Action / control u",
+   "census": "parameter U, by decision; vocabulary Holes.ControlVocabulary",
+   "file": "TermsRemaining (header)",
+   "r": [
+    "R6",
+    "R16"
+   ],
+   "glossary": "Control states U and the policy vocabulary",
+   "other-definitions": 0,
+   "other-definitions-related": 0,
+   "click": "n/a"
+  },
+  {
+   "n": 14,
+   "concept": "Predicted state Q(s|π)",
+   "census": "PolicyRollout.rolloutState",
+   "file": "Terms",
+   "r": [
+    "R4",
+    "R13"
+   ],
+   "glossary": "Predicted state distribution (new)",
+   "other-definitions": 0,
+   "other-definitions-related": 0,
+   "click": "yes"
+  },
+  {
+   "n": 15,
+   "concept": "Predictive outcome Q(o|π)",
+   "census": "PolicyRollout.predictedOutcome",
+   "file": "Terms",
+   "r": [
+    "R4"
+   ],
+   "glossary": "Predictive outcome distribution Q(o|π)",
+   "other-definitions": 2,
+   "other-definitions-related": 0,
+   "click": "yes"
+  },
+  {
+   "n": 16,
+   "concept": "Sensory prediction error ε",
+   "census": "AIF.sensoryPredictionError",
+   "file": "TermsRemaining",
+   "r": [
+    "R3"
+   ],
+   "glossary": "Prediction error ε",
+   "other-definitions": 1,
+   "other-definitions-related": 0,
+   "click": "no"
+  },
+  {
+   "n": 17,
+   "concept": "State prediction error",
+   "census": "AIF.statePredictionError",
+   "file": "TermsIdentified",
+   "r": [
+    "R3"
+   ],
+   "glossary": "Prediction error ε",
+   "other-definitions": 0,
+   "other-definitions-related": 0,
+   "click": "no"
+  },
+  {
+   "n": 18,
+   "concept": "Belief update",
+   "census": "AIF.exactBeliefUpdate",
+   "file": "TermsIdentified",
+   "r": [
+    "R3"
+   ],
+   "glossary": "Belief state μ",
+   "other-definitions": 2,
+   "other-definitions-related": 0,
+   "click": "no"
+  },
+  {
+   "n": 19,
+   "concept": "Channel precision Π",
+   "census": "AIF.ChannelPrecision",
+   "file": "TermsRemaining",
+   "r": [
+    "R7"
+   ],
+   "glossary": "Precision Π",
+   "other-definitions": 1,
+   "other-definitions-related": 0,
+   "click": "no"
+  },
+  {
+   "n": 20,
+   "concept": "Likelihood precision ζ",
+   "census": "AIF.temperedLikelihood",
+   "file": "Terms",
+   "r": [
+    "R7"
+   ],
+   "glossary": "Likelihood precision ζ (new)",
+   "other-definitions": 0,
+   "other-definitions-related": 0,
+   "click": "no reading"
+  },
+  {
+   "n": 21,
+   "concept": "Policy precision γ",
+   "census": "PolicyPrecision.policyPrecision",
+   "file": "Terms (identified)",
+   "r": [
+    "R14"
+   ],
+   "glossary": "Policy precision γ (new)",
+   "other-definitions": 3,
+   "other-definitions-related": 0,
+   "click": "not seen in the click's ranking"
+  },
+  {
+   "n": 22,
+   "concept": "Variational free energy F",
+   "census": "AIF.variationalFreeEnergy",
+   "file": "Terms",
+   "r": [
+    "R8",
+    "R3"
+   ],
+   "glossary": "Variational free energy F",
+   "other-definitions": 1,
+   "other-definitions-related": 0,
+   "click": "no"
+  },
+  {
+   "n": 23,
+   "concept": "Policy variational free energy F_π",
+   "census": "AIF.variationalFreeEnergy",
+   "file": "Terms",
+   "r": [
+    "R6",
+    "R8"
+   ],
+   "glossary": "Policy variational free energy (new)",
+   "other-definitions": 0,
+   "other-definitions-related": 0,
+   "click": "no"
+  },
+  {
+   "n": 24,
+   "concept": "Expected free energy G",
+   "census": "AIF.expectedFreeEnergy",
+   "file": "Terms",
+   "r": [
+    "R5",
+    "R13"
+   ],
+   "glossary": "Expected free energy G",
+   "other-definitions": 3,
+   "other-definitions-related": 0,
+   "click": "no: the click ranks G′"
+  },
+  {
+   "n": 25,
+   "concept": "Want term and G′",
+   "census": "AIF.wantTerm; WantFreeEnergy.stepG'",
+   "file": "TermsCascade",
+   "r": [
+    "R5"
+   ],
+   "glossary": "Want term and G′ (new)",
+   "other-definitions": 0,
+   "other-definitions-related": 0,
+   "click": "yes: the ranked score"
+  },
+  {
+   "n": 26,
+   "concept": "Risk",
+   "census": "AIF.risk",
+   "file": "RiskRelations",
+   "r": [
+    "R5"
+   ],
+   "glossary": "Risk",
+   "other-definitions": 2,
+   "other-definitions-related": 2,
+   "click": "reported, not ranked"
+  },
+  {
+   "n": 27,
+   "concept": "Ambiguity",
+   "census": "AIF.ambiguity",
+   "file": "AmbiguityRelations",
+   "r": [
+    "R5"
+   ],
+   "glossary": "Ambiguity",
+   "other-definitions": 4,
+   "other-definitions-related": 4,
+   "click": "yes"
+  },
+  {
+   "n": 28,
+   "concept": "Expected information gain",
+   "census": "AIF.expectedInformationGain",
+   "file": "TermsIdentified",
+   "r": [
+    "R5"
+   ],
+   "glossary": "Model uncertainty and EIG",
+   "other-definitions": 0,
+   "other-definitions-related": 0,
+   "click": "no"
+  },
+  {
+   "n": 29,
+   "concept": "Model-uncertainty bonus (engineering term)",
+   "census": "AIF.modelUncertaintyBonus",
+   "file": "TermsIdentified",
+   "r": [
+    "R5"
+   ],
+   "glossary": "Model uncertainty and EIG",
+   "other-definitions": 0,
+   "other-definitions-related": 0,
+   "click": "no"
+  },
+  {
+   "n": 30,
+   "concept": "Novelty",
+   "census": "AIF.parameterNovelty",
+   "file": "TermsCascade",
+   "r": [
+    "R5",
+    "R17"
+   ],
+   "glossary": "Novelty (new)",
+   "other-definitions": 2,
+   "other-definitions-related": 0,
+   "click": "yes; same values as the Clojure on 8 inputs"
+  },
+  {
+   "n": 31,
+   "concept": "Policy posterior / softmax",
+   "census": "AIF.policyPosterior, AIF.temperedPolicyPosterior",
+   "file": "Selection",
+   "r": [
+    "R6",
+    "R14"
+   ],
+   "glossary": "Softmax and controller calibration",
+   "other-definitions": 2,
+   "other-definitions-related": 0,
+   "click": "not seen in the click's ranking"
+  },
+  {
+   "n": 32,
+   "concept": "Temporal horizon T",
+   "census": "PolicyHorizon.horizonEFE (T); machine: AIF.temporalDepthOfMachine",
+   "file": "Terms; TermsMachine",
+   "r": [
+    "R13"
+   ],
+   "glossary": "Temporal horizon T (new)",
+   "other-definitions": 0,
+   "other-definitions-related": 0,
+   "click": "yes: common horizon"
+  },
+  {
+   "n": 33,
+   "concept": "Hierarchical model",
+   "census": "AIF.TwoLevelModel",
+   "file": "TermsRemaining",
+   "r": [
+    "R15"
+   ],
+   "glossary": "Hierarchical generative model (new)",
+   "other-definitions": 2,
+   "other-definitions-related": 0,
+   "click": "no"
+  },
+  {
+   "n": 34,
+   "concept": "Closed action–perception loop",
+   "census": "AIF.closedActionPerceptionLoop",
+   "file": "TermsIdentified",
+   "r": [
+    "R16"
+   ],
+   "glossary": "Actuation witness (new)",
+   "other-definitions": 0,
+   "other-definitions-related": 0,
+   "click": "no reading"
+  },
+  {
+   "n": 35,
+   "concept": "Learning A by counts",
+   "census": "AIF.likelihoodLearning",
+   "file": "Learning",
+   "r": [
+    "R17"
+   ],
+   "glossary": "Learning by counts (new)",
+   "other-definitions": 0,
+   "other-definitions-related": 0,
+   "click": "no"
+  },
+  {
+   "n": 36,
+   "concept": "Learning B by counts",
+   "census": "AIF.transitionLearning",
+   "file": "TermsCascade",
+   "r": [
+    "R17"
+   ],
+   "glossary": "Learning by counts (new)",
+   "other-definitions": 0,
+   "other-definitions-related": 0,
+   "click": "yes: per-pattern success chance"
+  },
+  {
+   "n": 37,
+   "concept": "Learning D by counts",
+   "census": "AIF.initialPriorLearning",
+   "file": "TermsRemaining",
+   "r": [
+    "R17"
+   ],
+   "glossary": "Learning by counts (new)",
+   "other-definitions": 0,
+   "other-definitions-related": 0,
+   "click": "no: the machine fixes D"
+  },
+  {
+   "n": 38,
+   "concept": "Learning E / habit accumulation",
+   "census": "AIF.Habit.accumulate",
+   "file": "Learning",
+   "r": [
+    "R17",
+    "R12"
+   ],
+   "glossary": "Policy prior E and habit",
+   "other-definitions": 0,
+   "other-definitions-related": 0,
+   "click": "no reading"
+  },
+  {
+   "n": 39,
+   "concept": "Dirichlet concentration parameters",
+   "census": "DirichletLearning.DirichletParams",
+   "file": "Learning (identified)",
+   "r": [
+    "R17"
+   ],
+   "glossary": "Dirichlet concentration parameters",
+   "other-definitions": 2,
+   "other-definitions-related": 0,
+   "click": "no"
+  },
+  {
+   "n": 40,
+   "concept": "Bayesian model reduction",
+   "census": "ModelReduction.modelReductionDecision",
+   "file": "Learning (identified)",
+   "r": [
+    "R17"
+   ],
+   "glossary": "Bayesian Model Reduction",
+   "other-definitions": 2,
+   "other-definitions-related": 0,
+   "click": "no"
+  },
+  {
+   "n": 41,
+   "concept": "Structure learning / expansion",
+   "census": "AIF.StructuralMove",
+   "file": "Learning",
+   "r": [
+    "R17"
+   ],
+   "glossary": "— (no entry)",
+   "other-definitions": 0,
+   "other-definitions-related": 0,
+   "click": "no"
+  },
+  {
+   "n": 42,
+   "concept": "Pattern and cascade",
+   "census": "AIF.Pattern, AIF.Cascade",
+   "file": "TermsRemaining",
+   "r": [
+    "R6",
+    "R13"
+   ],
+   "glossary": "Pattern language / cascade",
+   "other-definitions": 2,
+   "other-definitions-related": 0,
+   "click": "yes"
+  },
+  {
+   "n": 43,
+   "concept": "Co-application transition",
+   "census": "AIF.coApplicationTransition",
+   "file": "TermsIdentified",
+   "r": [
+    "R4",
+    "R6"
+   ],
+   "glossary": "Co-application transition (new)",
+   "other-definitions": 0,
+   "other-definitions-related": 0,
+   "click": "yes"
+  },
+  {
+   "n": 44,
+   "concept": "Time-indexed preferences C_τ",
+   "census": "AIF.Preference",
+   "file": "Terms",
+   "r": [
+    "R19"
+   ],
+   "glossary": "Time-indexed preferences (new)",
+   "other-definitions": 3,
+   "other-definitions-related": 0,
+   "click": "no reading"
+  },
+  {
+   "n": 45,
+   "concept": "Mission preference",
+   "census": "AIF.missionPreference",
+   "file": "TermsIdentified",
+   "r": [
+    "R19"
+   ],
+   "glossary": "Preference distribution C",
+   "other-definitions": 0,
+   "other-definitions-related": 0,
+   "click": "no: the click reads a different source (PC-N4)"
+  },
+  {
+   "n": 46,
+   "concept": "Ranked cost",
+   "census": "AIF.rankedCost",
+   "file": "TermsMachine",
+   "r": [
+    "R5"
+   ],
+   "glossary": "—",
+   "other-definitions": 0,
+   "other-definitions-related": 0,
+   "click": "no: older path"
+  },
+  {
+   "n": 47,
+   "concept": "Adjudication rates (interpretation and population left out by decision)",
+   "census": "AIF.adjudicationRates",
+   "file": "TermsMachine",
+   "r": [
+    "R2",
+    "R7"
+   ],
+   "glossary": "—",
+   "other-definitions": 1,
+   "other-definitions-related": 0,
+   "click": "no reading"
+  },
+  {
+   "n": 48,
+   "concept": "Scan posterior, accumulation, model-reduction choice",
+   "census": "AIF.scanPosterior, AIF.scanAccumulation, AIF.scanModelReductionChoice",
+   "file": "TermsMachine",
+   "r": [
+    "R2",
+    "R17"
+   ],
+   "glossary": "—",
+   "other-definitions": 0,
+   "other-definitions-related": 0,
+   "click": "no"
+  },
+  {
+   "n": 49,
+   "concept": "Policy inputs from history",
+   "census": "AIF.policyInputsFromHistory",
+   "file": "TermsMachine",
+   "r": [
+    "R6"
+   ],
+   "glossary": "—",
+   "other-definitions": 0,
+   "other-definitions-related": 0,
+   "click": "no reading"
+  },
+  {
+   "n": 50,
+   "concept": "Local score per target ΔG_t",
+   "census": "AIF.targetLocalDeltaG",
+   "file": "TermsIdentified",
+   "r": [
+    "R5"
+   ],
+   "glossary": "—",
+   "other-definitions": 0,
+   "other-definitions-related": 0,
+   "click": "no: older path"
+  },
+  {
+   "n": 51,
+   "concept": "Faithfulness of a quantity",
+   "census": "AIF.FaithfulOn",
+   "file": "TermsRemaining",
+   "r": [
+    "R18"
+   ],
+   "glossary": "Faithfulness of a quantity (new)",
+   "other-definitions": 0,
+   "other-definitions-related": 0,
+   "click": "n/a"
+  }
+ ]
+}
