@@ -2546,3 +2546,10 @@ codex-4, read-only; report `pre-click-packets/RD-R7.md`, row `RD-R7.edn`.
 - `OPTIONS-wm.md` row "ending-class emission": options (a) and (b) now differ in presentation only.
 - Gap table unchanged at 83.
 - In flight: C-R5-refusals on codex-4; C-R11-lean on codex-5 (job `invoke-1796627125349-47467-e9c28570`); C-R9-lean on codex-1 (job `invoke-1796627523853-47484-7757455f`).
+
+### 2026-12-07 07:28Z — row R11: the budget arbiter stated in Lean; ten cases agree (claude-27)
+- `EngineeringBudgetArbiter.lean` on darktower (`f217139c32`): validation with nine refusals, charging at leaf and ancestors, winner by utility then cost then ids; proofs that the winner is within every budget and has maximum utility. Engineering invariant, no literature source.
+- `wm_alignment_r11.clj`: the root-9 case and nine refusals agree with `hierarchical-budget/arbitrate`. Row R11 pointer recorded as matching, with limits: no click calls the arbiter; no tie case; no nested hierarchy.
+- Gap table 83 to 81.
+- Omission in the last entry: C-R5-refusals ids are job `invoke-1796628237871-47504-defd537a`, park `park-dc0347dc-a26f-48ab-af38-322b5c542708`.
+- In flight: C-R5-refusals (codex-4); C-R11-ties (codex-5, job `invoke-1796628474539-47513-29c10349`); C-R9-lean (codex-1, job `invoke-1796627523853-47484-7757455f`).

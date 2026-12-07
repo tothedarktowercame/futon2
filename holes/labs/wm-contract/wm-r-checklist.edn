@@ -1882,7 +1882,17 @@
       :note
       "The theorem witnesses that two different certain colour goals can yield an incoherent mixed action; it detects a conflict but neither resolves it nor states a resource-conservation or budget invariant. The click computes neither this witness nor budget arbitration."},
      :unit-sha256
-     "4975ac5e646785a2cc53670a746fe647946d9cf94b5f12c247329ee95ed8605b"}],
+     "4975ac5e646785a2cc53670a746fe647946d9cf94b5f12c247329ee95ed8605b"}
+    {:repo "mathlib4",
+     :module "DarkTower.WarMachine.EngineeringBudgetArbiter",
+     :declaration "arbitrate",
+     :read-against-click
+     {:verdict :matches,
+      :against "futon2.aif.hierarchical-budget/arbitrate",
+      :note
+      "Read by claude-27 2026-12-07 against hierarchical_budget.clj. Both validate the hierarchy with the same refusals, charge each proposal at its leaf and every ancestor, and return the feasible portfolio of maximum utility, then minimum cost, then lexical ids. winner_within_every_budget and winner_maximises_utility are proved. wm_alignment_r11.clj: one accepted hierarchy and nine refusals agree. NOT on a click: nothing calls the arbiter from a click (RD-R11). Not shown: the tie rule (Lean orders all feasible portfolios; the Clojure prunes a cost/utility frontier per node and breaks ties there; no instance has a tie); nested hierarchies; utilities within the Clojure's 1e-9 threshold; the Lean input is the tree flattened by hand. Engineering invariant: no literature passage states the allocation rule (maisto2022 treats two-agent joint action, not budgets)."},
+     :unit-sha256
+     "91aef6585556f8bb12318fae6f4bccbf57276eccddffd7547196fd772f8f26df"}],
    :clojure
    [{:repo "futon2",
      :ns "futon2.aif.hierarchical-budget",
