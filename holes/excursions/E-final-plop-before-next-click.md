@@ -2437,3 +2437,13 @@ codex-4, read-only; report `pre-click-packets/RD-R7.md`, row `RD-R7.edn`.
 - C-R20-lean-a dispatched to codex-5: job `invoke-1796624102625-47366-65c4c1af`, park `park-0612e0c5-2639-41ab-8f55-ee380374efd3`. Evaluation rule, the stop requirement against both action rules, T1, T9, T11.
 - Omitted from the previous entry: C-R4-lean dispatched to codex-4 at 06:12Z, job `invoke-1796623970421-47365-836d0fee`, park `park-0850d482-4d87-4831-8ab9-31f2fbaebc1e`. Still running.
 - Gap table unchanged at 87.
+
+### Tripwires T1, T9, T11 and the click's forward model merged (06:21Z 12-07)
+
+- C-R20-lean-a returned from codex-5 (`0f7d10f087` on `c27/tripwires-a`). I read the three definitions against `t1`, `t9` and `t11` in `tripwire.clj`: the conditions are the same, including which absences clear and which witness. Two modelling differences: counts and durations are naturals in Lean where the Clojure accepts any number, and the stalled-job witness has no payload. Cherry-picked to `darktower` as `3a3416cee1` with click `running?` false; built in the primary, no `sorry`.
+- The file proves that the halt rule meets the catalogue's stop-and-record requirement and the default rule without a debugger does not.
+- Row R20's checklist pointers are not added yet: the map counts a row as matching when one pointer matches, and only 3 of 13 wires are stated.
+- C-R20-lean-b dispatched to codex-5 for T7, T8, T12: job `invoke-1796624368730-47374-792cb122`, park `park-e8230c32-aa58-4d7c-990b-68e0e1885522`.
+- C-R4-lean returned from codex-4 (`a67840b862`). Cherry-picked as `14674d5871`, built in the primary, no `sorry`. The click's starting belief, transition and observation kernel are now one value of the census forward model, and its predicted outcome is proved equal to the row the scorer evaluates. Pointer added to row R4 with verdict conditional.
+- What that file does not do: the observation kernel is a field of the candidate. The click's own rule from token state to one of five ending classes is still not stated in Lean; the fixture uses a stand-in kernel. Tracker item C-R4b.
+- Gap table unchanged at 87.

@@ -752,8 +752,6 @@
      "6f1b6532ab1c3001fd8d0787891ccbe07ac205b025292b205c952d36a2ba0aab"}
     {:repo "mathlib4",
      :module "DarkTower.WarMachine.CascadeTransition",
-     :unit-sha256
-     "a1c2241abdaaece3c7de9602b9e65eac1cbc03881de6b51b16a409520667d192",
      :read-against-click
      {:verdict :matches,
       :against
@@ -761,11 +759,11 @@
       :lean-decl "InterpretedPattern; guard",
       :note
       "The candidate supplies consumes as present guard tokens, produces, empty forbids, and theta, which the transition evaluator uses with the same enabled/not-achieved stochastic pattern semantics. The match is to the interpreted-pattern carrier, not to fitted-square meaning.",
-      :audit "PC-N10, codex-1, 2026-12-05; recorded reading"}}
+      :audit "PC-N10, codex-1, 2026-12-05; recorded reading"},
+     :unit-sha256
+     "a1c2241abdaaece3c7de9602b9e65eac1cbc03881de6b51b16a409520667d192"}
     {:repo "mathlib4",
      :module "DarkTower.WarMachine.Proof2.ContainmentOrder",
-     :unit-sha256
-     "0073007d82854bdb1d4ba47a14f115cc3c55ab8e6d58422afb9a1ff9abb504c8",
      :read-against-click
      {:verdict :matches,
       :against
@@ -773,7 +771,20 @@
       :lean-decl "containmentOrder; containmentOrder_token",
       :note
       "Every directed arrangement edge is compiled so the source produces a token consumed by the target, exactly the token-intersection containment relation. Overlap edges instead create a shared produced token and are omitted from descent.",
-      :audit "PC-N10, codex-1, 2026-12-05; recorded reading"}}],
+      :audit "PC-N10, codex-1, 2026-12-05; recorded reading"},
+     :unit-sha256
+     "0073007d82854bdb1d4ba47a14f115cc3c55ab8e6d58422afb9a1ff9abb504c8"}
+    {:repo "mathlib4",
+     :module "DarkTower.AIF.ClickForwardModel",
+     :declaration "clickForwardModel",
+     :read-against-click
+     {:verdict :conditional,
+      :against
+      "futon2.aif.cascade-observation-scoring/rank-cascade-actions",
+      :note
+      "One census ForwardModel from the candidate's starting belief, coKernel and observation kernel; its predicted outcome is proved equal to the row scoreWithKernel' scores. The observation kernel is a field of the candidate: the click's own rule from token state to ending class (observation-model/query) is not stated in Lean, so this matches only given that rule."},
+     :unit-sha256
+     "5da05518e520aa78905d27b23112475357ce54f8cc378e17ab3344d38db7f2a8"}],
    :clojure
    [{:repo "futon2",
      :ns "futon2.aif.forward-model",
