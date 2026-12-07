@@ -205,4 +205,5 @@
                   (refuse :no-want-served {:unserved (:unserved result)})
 
                   :else
-                  (build-entry opts selection policy published squares))))))))))
+                  (assoc (build-entry opts selection policy published squares)
+                         :policies (:policies result)))))))))))

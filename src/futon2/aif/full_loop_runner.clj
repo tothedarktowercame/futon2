@@ -93,6 +93,10 @@
             [futon2.aif.policy-prefix-evidence :as policy-prefix-evidence]
             [futon2.aif.previous-run :as previous-run]
             [futon2.aif.affective-level :as affective-level]
+            [futon2.aif.outer-state :as outer-state]
+            [futon2.aif.reading-policy-precision :as reading-precision]
+            [futon2.aif.want-cascade-acceptance :as want-acceptance]
+            [futon2.aif.want-execution :as want-execution]
             [futon2.aif.reading-interpretation-debt :as reading-debt]
             [futon2.aif.selected-reading :as selected-reading]
             [futon2.aif.selected-target-reading :as selected-target-reading]
@@ -3375,7 +3379,8 @@
    abstention yields nil — nothing was selected."
   ([judgement] (selected-entry judgement nil))
   ([judgement outer-selection]
-  (let [decision (:decision judgement)
+  (let [bound-entry (:want-execution/entry judgement)
+        decision (:decision judgement)
         direct-task? (= :direct-task-entry (:reason outer-selection))
         enacted-outer? (and outer-selection (not direct-task?))
         outer-pin (when enacted-outer?
@@ -3387,6 +3392,7 @@
                                 :outer-enactment-sha (identity/digest outer-pin)
                                 :outer-enactment-required? true)))]
     (cond
+      bound-entry (retain-outer bound-entry)
       (and (map? decision) (= :abstained (:status decision))) nil
       (and (= :meta-algorithm-selection
               (get-in decision [:selection-law :applied]))
@@ -3396,42 +3402,85 @@
        :rank 1
        :G-efe (:controller-score decision)
        :controller-score (:controller-score decision)})
-      (= :cascade-selection-posterior (get-in decision [:selection-law :applied]))
-      (let [action (:action decision)
-            candidates (get-in decision [:selection-certificate :candidates])
-            candidate (when (sequential? candidates)
-                        (first (filter #(= action (:id %)) candidates)))]
-        (when (and (canonical-f-consumed?
-                    candidate
-                    ;; the decision's own ledger pin, not anything the candidate carries
-                    (get-in decision [:selection-certificate :policy-history-pin]))
-                   ;; Q5: a selected reading policy enacts only once the
-                   ;; interpretation it owes is discharged for this identity
-                   (let [debt (reading-interpretation-status decision)]
-                     (or (nil? debt) (= :discharged (:status debt)))))
-          (retain-outer {:action action
-           ;; Preserve the exact construction pin used by this ranked policy.
-           ;; Packet D3 needs it to bind the occurrence-resolved squares that
-           ;; were already validated before G.
-           :reading-pin (get-in decision
-                                [:selection-certificate :selected-reading-pin])
-           ;; Packet B's exact pre-selector record.  Keep it outside the
-           ;; action (the action is part of selection identity), but carry it
-           ;; through to the post-selection execution seam.
-           :canonical-cascade
-           (get-in decision
-                   [:selection-certificate :selected-canonical-cascade])
-           :rank (or (:rank decision) 1)
-           :G-efe (:controller-score decision)
-           :controller-score (:controller-score decision)
-           ;; ⟨1⟩6: carry the decision's recorded enacted steps onto the entry
-           ;; so construct-selected-action can thread them onto the action.
-           ;; Only this map, not the whole decision: the entry travels into
-           ;; stop-lines and mission lookup, and the action itself must NOT
-           ;; grow a key (its value is digested into the occurrence identity,
-           ;; the trial configuration and the dedup key).
-           :enacted-steps (get-in decision [:selection-law :enacted-steps])})))
       :else nil))))
+
+(defn want-selection-precision
+  "Compute R20 precision from AFTER-SELECTION's exact scored menu. Missing
+  iterate-precision inputs are recorded, never replaced with neutral values."
+  [opts policies]
+  (let [rows (mapv (fn [p]
+                     {:id (:cascade-id p)
+                      :habit (or (:habit p) (:e p) (get-in p [:score :E]))
+                      :g (or (:g p) (get-in p [:score :G]))
+                      :f (or (:f p) (get-in p [:score :F]))
+                      :f-status :computed})
+                   policies)
+        missing (some (fn [[field reason]]
+                        (when (some #(not (number? (get % field))) rows) reason))
+                      [[:habit :missing-e] [:g :missing-g] [:f :missing-f]])]
+    (if missing
+      {:beta {:status :absent :reason missing}}
+      (let [prior (affective-level/carried-valence-prior
+                   (or (:q6/predecessor opts) previous-run/*predecessor*))
+            makeup (or (:r20/makeup opts)
+                       (outer-state/load-makeup
+                        (or (:outer/makeup-path opts) outer-state/default-makeup-path)))
+            iteration (cascade-selection/iterate-precision
+                       (:beta-prior prior) (:precision-iterations makeup) rows)
+            carry (reading-precision/seal
+                   (merge iteration (:reading-precision/identity opts)
+                          {:schema :wm/r20-reading-precision-v1
+                           :status :computed
+                           :authority :r20-beta-from-valence
+                           :q (:q prior) :level :hesp-level
+                           :source (:source prior)
+                           :makeup-sha256 (:makeup/sha256 makeup)}))]
+        {:reading-precision-carry carry
+         :beta {:value (:beta-posterior carry)
+                :status :r20-computed}}))))
+
+(defn validate-want-score!
+  [opts entry]
+  (let [scored (want-acceptance/score (:action entry) (or (:test-history opts) {}))
+        recorded (:controller-score entry)]
+    (when-not (= recorded (:G scored))
+      (throw (ex-info "Want execution score differs from Lean port"
+                      {:failure-kind :want-execution/score-not-lean-port
+                       :recorded recorded :scored (:G scored)
+                       :score-law (:score-law entry)})))
+    entry))
+
+(defn validate-want-execution!
+  [entry execution]
+  (let [canonical (get-in entry [:canonical-cascade :digest])
+        executed (:cascade-digest execution)]
+    (when-not (= canonical executed)
+      (throw (ex-info "Executed cascade differs from bound canonical cascade"
+                      {:failure-kind :want-execution/executed-not-canonical
+                       :canonical canonical :executed executed})))
+    execution))
+
+(defn run-want-selection
+  "Run the single post-outer-selection route and carry its bound entry."
+  [opts selection]
+  (let [selection (outer-select/validate-enactment-pin! selection)
+        result ((or (:want-execution-fn opts) want-execution/after-selection)
+                opts selection)]
+    (when-let [refusal (:refusal result)]
+      (throw (ex-info "Want execution refused"
+                      {:failure-kind (keyword "want-execution" (name (:kind refusal)))
+                       :refusal refusal})))
+    (let [entry (validate-want-score! opts (:entry result))
+          precision (want-selection-precision opts (:policies result))
+          selection (merge selection precision)]
+      {:selection selection
+       :judgement {:outer-task-selection selection
+                   :want-execution/entry entry
+                   :decision {:action (:action entry)
+                              :controller-score (:controller-score entry)
+                              :selection-boundary :outer-selection
+                              :beta (:beta precision)}}
+       :entry entry})))
 
 (defn no-selection-reason
   "Why a decision that exists named no addressable action (D25). Nothing was
@@ -9594,7 +9643,10 @@
             (filterv #(and (= :awaiting-validation (:repair/status %))
                            (map? (:repair/verification %)))
                      validation-lines)
-            selection-judge (runtime-default opts :judge-fn)
+            outer-selection (:outer/selection
+                             (selected-target-reading/current-options opts))
+            selection-judge (when-not outer-selection
+                              (runtime-default opts :judge-fn))
             ;; WM-CLICK-REFUSAL-I / WM-GATE-REFUSAL-I, shared by the first
             ;; decision call and the PROOF-2b re-decision (click 15,
             ;; tick-run-record-2026-09-30-1790742842: the re-decision's
@@ -9663,7 +9715,12 @@
                                     (get *runtime-defaults*
                                          :occurrence-square-authoring-fn))
             judgement0-base
-            (try
+            (if outer-selection
+              (:judgement (run-phase!
+                           opts @phase-context :selection
+                           #(run-want-selection opts outer-selection)
+                           #(select-keys % [:selection])))
+              (try
             (run-phase!
              opts @phase-context :selection
              #(let [_ (swap! effective-configuration assoc :evaluation :started)
@@ -9706,7 +9763,7 @@
                 ;; below), carried on the :no-selection sorry cell; so is the
                 ;; decision gate's refusal (WM-GATE-REFUSAL-I); anything
                 ;; else goes on, typed by its thrower's :kind when it has one
-                (selection-refusal! e nil)))
+                (selection-refusal! e nil))))
             ;; The outer selector has already chosen.  If that exact target's
             ;; current excerpt has no validated reading, issue one immutable
             ;; request to the designated author, validate and publish it, then
@@ -9714,7 +9771,11 @@
             ;; receipt installed by full-loop-runtime.
             {judgement0-reading :judgement
              selected-target-reading-record :record}
-            (run-phase!
+            (if outer-selection
+              {:judgement judgement0-base
+               :record {:status :not-applicable
+                        :reason :want-execution-completed}}
+              (run-phase!
              opts @phase-context :selected-target-reading
              (fn []
                (selected-target-reading-step
@@ -9758,11 +9819,15 @@
                       (ex-info "Selected-target reading was published but inner construction failed"
                                failure-data e))))))))
              (fn [result]
-               {:reading-status (get-in result [:record :status])}))
+               {:reading-status (get-in result [:record :status])})))
             opts (selected-target-reading/current-options opts)
             {judgement0-squares :judgement
              occurrence-square-authoring-record :record}
-            (run-phase!
+            (if outer-selection
+              {:judgement judgement0-reading
+               :record {:status :not-applicable
+                        :reason :want-execution-completed}}
+              (run-phase!
              opts @phase-context :occurrence-square-authoring
              (fn []
                (occurrence-square-authoring-step
@@ -9793,7 +9858,7 @@
                              e)))))))
              (fn [result]
                {:authoring-status (get-in result [:record :status])})
-             occurrence-square-authoring-terminal-condition)
+             occurrence-square-authoring-terminal-condition))
             _occurrence-square-authoring-complete
             (when (and occurrence-square-authoring-record
                        (not (:published occurrence-square-authoring-record)))
@@ -9816,7 +9881,8 @@
             interpretation-ask-selection
             ;; the classifier does a fresh focus read: build it only when
             ;; there is a refusal to ask about, not on every click
-            (when (and interpretation-ask-fn (nil? (:flight opts))
+            (when (and (not outer-selection)
+                       interpretation-ask-fn (nil? (:flight opts))
                        (seq (interpretation-needed-refusals
                              (:decision judgement0-squares))))
               (interpretable-refusal
@@ -9847,7 +9913,9 @@
                          (seq skipped-unknown-class)
                          (assoc :skipped-unknown-class skipped-unknown-class))))))
             judgement0
-            (if (and interpretation-ask-record (:published interpretation-ask-record))
+            (if outer-selection
+              judgement0-squares
+              (if (and interpretation-ask-record (:published interpretation-ask-record))
               ;; the ask published: re-run the decision ONCE in the same
               ;; click. The judge merges the published interpretation itself
               ;; (assemble-cascade-problems-with-published), so the refused
@@ -9889,7 +9957,7 @@
                       (retain-redecision-failure! e interpretation-ask-record))))
                 (catch Throwable e
                   (retain-redecision-failure! e interpretation-ask-record)))
-              judgement0-squares)
+              judgement0-squares))
             ;; Q2/Q4/Q8 are earned when the selection exists.  Put that exact
             ;; decision and outer receipt on the pending terminal checkpoint
             ;; before selected-reading, cascade resume, dispatch or build can
@@ -9908,7 +9976,11 @@
             meta-algorithm-selected?
             (= :run-algorithm (get-in (selected-entry judgement0) [:action :type]))
             {judgement0 :judgement selected-reading-record :record}
-            (if meta-algorithm-selected?
+            (if outer-selection
+              {:judgement judgement0
+               :record {:status :not-applicable
+                        :reason :want-execution-completed}}
+              (if meta-algorithm-selected?
               {:judgement judgement0
                :record {:status :not-applicable
                         :reason :meta-algorithm-selected}}
@@ -9917,7 +9989,7 @@
                #(selected-reading-phase opts judgement0 selection-clock
                                         selection-completed-at)
                (fn [result]
-                 {:reading-status (get-in result [:record :status])})))
+                 {:reading-status (get-in result [:record :status])}))))
             world-at-selection (capture-selection-world!
                                 (assoc opts :selection-completed-at
                                        (str selection-completed-at))
@@ -9985,6 +10057,10 @@
                   :cascade-evidence-error handled
                   cascade-execution0))
               cascade-execution0)
+            _want-execution-canonical
+            (when (and outer-selection
+                       (= :cascade-ready (:status cascade-execution)))
+              (validate-want-execution! ordinary-entry cascade-execution))
             persisted-cascade-execution
             (some-> cascade-execution
                     wm-cascade-decision/persistable-cascade-execution)
@@ -10076,6 +10152,7 @@
             selection-cell (if entry
                              (cond->
                               (term {:selected-mission (str target)
+                                     :selection (:outer-task-selection judgement)
                                      :selected-action (:action entry)
                                      :token-outcome-prediction
                                      (token-outcome/freeze-prediction (:decision judgement))
