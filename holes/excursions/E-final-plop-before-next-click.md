@@ -2211,3 +2211,9 @@ codex-4, read-only; report `pre-click-packets/RD-R7.md`, row `RD-R7.edn`.
 - Option for R18 added to `OPTIONS-wm.md`.
 - **C3-score** to codex-5 (`invoke-1796619290348-47265-3a1dd542`, park `park-577c8f7e-a522-4a1e-99d9-c00919254641`): one same-value check of the whole cascade score against `WantFreeEnergy.scoreCascadeCoN'`, on a candidate where the want-law and risk-law totals differ; script written to `/tmp/c27/out/` for my review, not into the canonical tree. RD-novelty on codex-1 and C-R16 on codex-4 still running.
 
+### RD-novelty applied; C-R17 discovery dispatched (04:55Z 12-07)
+- **RD-novelty** (codex-1): confirms the row. `beta-novelty` is weighted over enabled patterns (`expected-novelty`), summed over the horizon, subtracted from the want-law score in `compare-at-horizon`, and `select-action-cascades` ranks the result. `PatternThetaNovelty.novelty` and `novelty_eq` match. The formula is the asymptotic approximation 1/(2(a+b)), stated as such on both sides.
+- Applied by keeping the row's two audited Lean pointers (with their check and audit fields) and replacing the Clojure pointers with the seat's five reach chains through the judge (`RD-novelty-applied.edn`). Gap table unchanged at 108.
+- **C-R17 discovery** to codex-1 (`invoke-1796619373535-47267-e454b1e5`, park `park-cdfe64eb-7dc1-4bb2-90c1-2ce3dfffdaee`): the two habit admission rules quoted, the three cases run, the history and rulings behind each, the literature on what is counted, and the smallest change on each side. Read-only.
+- C3-score on codex-5 and C-R16 on codex-4 still running.
+

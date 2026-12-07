@@ -3114,26 +3114,119 @@
       :audit
       "claude-27, 2026-12-05; read both sources and ran the check; re-read 2026-12-06 after mathlib4 5420d54066 added one sentence to the doc comment of novelty_eq (no statement changed) and the check rerun"}}],
    :clojure
-   [{:repo "futon2",
-     :ns "futon2.aif.cascade-coapply-g",
-     :var "beta-novelty",
-     :unit-sha256
-     "13f39163832350e28b5c18b5da596061a2378ba9616a70f755def75452ce52a5",
+   [{:var "beta-novelty",
      :reached-from-click
-     {:verdict :reached,
+     {:verdict :conditional,
       :root "futon2.aif.full-loop-runner/run-opportunity!",
       :chain
       ["futon2.aif.full-loop-runner/run-opportunity!"
+       "futon2.aif.full-loop-runner/run-opportunity-core!"
+       "futon2.aif.full-loop-runtime/selection-judge"
+       "futon2.report.war-machine/generate-war-machine"
+       "futon2.report.war-machine/judge"
+       "futon2.aif.wm.cascade-decision/select-and-record-cascade!"
        "futon2.aif.wm.cascade-decision/cascade-decision"
+       "futon2.aif.wm.family-selection/select-over-families"
        "futon2.aif.wm.family-selection/score-family-field"
        "futon2.aif.wm.family-canonical-g/rescore"
        "futon2.aif.cascade-coapply-g/compare-at-horizon"
        "futon2.aif.cascade-coapply-g/expected-novelty"
        "futon2.aif.cascade-coapply-g/beta-novelty"],
-      :audit
-      "PC-N6 for the chain to compare-at-horizon (codex-1, 2026-12-05); the last two steps read by claude-27 in the namespace; recorded result, not computed"}}],
+      :condition
+      "A supplied task yields a nonempty reading-family field whose candidates and positive pattern-count maps pass canonical rescore validation."},
+     :repo "futon2",
+     :ns "futon2.aif.cascade-coapply-g",
+     :unit-sha256
+     "13f39163832350e28b5c18b5da596061a2378ba9616a70f755def75452ce52a5"}
+    {:var "expected-novelty",
+     :reached-from-click
+     {:verdict :conditional,
+      :root "futon2.aif.full-loop-runner/run-opportunity!",
+      :chain
+      ["futon2.aif.full-loop-runner/run-opportunity!"
+       "futon2.aif.full-loop-runner/run-opportunity-core!"
+       "futon2.aif.full-loop-runtime/selection-judge"
+       "futon2.report.war-machine/generate-war-machine"
+       "futon2.report.war-machine/judge"
+       "futon2.aif.wm.cascade-decision/select-and-record-cascade!"
+       "futon2.aif.wm.cascade-decision/cascade-decision"
+       "futon2.aif.wm.family-selection/select-over-families"
+       "futon2.aif.wm.family-selection/score-family-field"
+       "futon2.aif.wm.family-canonical-g/rescore"
+       "futon2.aif.cascade-coapply-g/compare-at-horizon"
+       "futon2.aif.cascade-coapply-g/expected-novelty"],
+      :condition
+      "A supplied task yields a valid candidate and pattern-count map at canonical horizon comparison."},
+     :repo "futon2",
+     :ns "futon2.aif.cascade-coapply-g",
+     :unit-sha256
+     "ea7ca7a367ac9e1c7c8e92194f79fdbc7489de786ac0a33a0de9f44d54779c03"}
+    {:var "compare-at-horizon",
+     :reached-from-click
+     {:verdict :conditional,
+      :root "futon2.aif.full-loop-runner/run-opportunity!",
+      :chain
+      ["futon2.aif.full-loop-runner/run-opportunity!"
+       "futon2.aif.full-loop-runner/run-opportunity-core!"
+       "futon2.aif.full-loop-runtime/selection-judge"
+       "futon2.report.war-machine/generate-war-machine"
+       "futon2.report.war-machine/judge"
+       "futon2.aif.wm.cascade-decision/select-and-record-cascade!"
+       "futon2.aif.wm.cascade-decision/cascade-decision"
+       "futon2.aif.wm.family-selection/select-over-families"
+       "futon2.aif.wm.family-selection/score-family-field"
+       "futon2.aif.wm.family-canonical-g/rescore"
+       "futon2.aif.cascade-coapply-g/compare-at-horizon"],
+      :condition
+      "A supplied task yields a nonempty valid reading-family field for canonical horizon scoring."},
+     :repo "futon2",
+     :ns "futon2.aif.cascade-coapply-g",
+     :unit-sha256
+     "197a009bbb2242de89cd774ccc263f70bb700a5730240caa435c2e7e5534ae45"}
+    {:var "rescore",
+     :reached-from-click
+     {:verdict :conditional,
+      :root "futon2.aif.full-loop-runner/run-opportunity!",
+      :chain
+      ["futon2.aif.full-loop-runner/run-opportunity!"
+       "futon2.aif.full-loop-runner/run-opportunity-core!"
+       "futon2.aif.full-loop-runtime/selection-judge"
+       "futon2.report.war-machine/generate-war-machine"
+       "futon2.report.war-machine/judge"
+       "futon2.aif.wm.cascade-decision/select-and-record-cascade!"
+       "futon2.aif.wm.cascade-decision/cascade-decision"
+       "futon2.aif.wm.family-selection/select-over-families"
+       "futon2.aif.wm.family-selection/score-family-field"
+       "futon2.aif.wm.family-canonical-g/rescore"],
+      :condition
+      "A supplied task yields a reading family eligible for canonical G scoring."},
+     :repo "futon2",
+     :ns "futon2.aif.wm.family-canonical-g",
+     :unit-sha256
+     "289251d8dde1a7dfc64f7f04e0842ac563a172930e03b29b22cc1e2d0c136e56"}
+    {:var "select-action-cascades",
+     :reached-from-click
+     {:verdict :conditional,
+      :root "futon2.aif.full-loop-runner/run-opportunity!",
+      :chain
+      ["futon2.aif.full-loop-runner/run-opportunity!"
+       "futon2.aif.full-loop-runner/run-opportunity-core!"
+       "futon2.aif.full-loop-runtime/selection-judge"
+       "futon2.report.war-machine/generate-war-machine"
+       "futon2.report.war-machine/judge"
+       "futon2.aif.wm.cascade-decision/select-and-record-cascade!"
+       "futon2.aif.wm.cascade-decision/cascade-decision"
+       "futon2.aif.wm.family-selection/select-over-families"
+       "futon2.aif.policy/select-action-cascades"],
+      :condition
+      "Certification leaves a nonempty ranked union; selection consumes the novelty-adjusted controller-score ordering."},
+     :repo "futon2",
+     :ns "futon2.aif.policy",
+     :unit-sha256
+     "abd9c5a160c33b57ae9d4375d712a629acf6fc55f592e1af6b8e495cb4182059"}],
    :hazel [],
    :arxana [],
    :required [:lean :clojure :arxana],
    :todo
-   ["Hazel room showing the Lean value beside the Clojure value; then require :hazel."]}]}
+   ["Hazel room showing the Lean value beside the Clojure value; then require :hazel."
+    "Re-read against the click 2026-12-07 (RD-novelty). On a click that scores, beta-novelty is weighted over the enabled patterns (expected-novelty), summed over the horizon, subtracted from the want-law score in compare-at-horizon, and the result is what select-action-cascades ranks. The formula is the asymptotic approximation 1/(2(a+b)), not exact Beta information gain; Lean and Clojure both say so."]}]}
