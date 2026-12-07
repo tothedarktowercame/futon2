@@ -2644,3 +2644,19 @@ codex-4, read-only; report `pre-click-packets/RD-R7.md`, row `RD-R7.edn`.
 - C-R7-restate-reader merged (mathlib4 `a36fd1aa1d`, my instances `d1094028ce`); 13 Clojure cases agree (`scripts/wm_alignment_r7_reader.clj`). Earlier reading corrected: minimum and coverage exclude a class, they do not refuse the read.
 - 55 Lean statements match; one restate left (R6), dispatched. Gap table unchanged at 60.
 - In flight: C-R6-restate-menu (codex-4, `invoke-1796632608721-47598-bcddf841`), C-RETIRE-AB (codex-1, 34 minutes, no report yet).
+
+### 2026-12-07 08:41Z — R6 menu: discovery stop, split into three; R8 instance sent (claude-27)
+- **C-R6-restate-menu (codex-4) stopped after discovery, no edit.** `full-eligible-target-field` has no
+  whole-field refusal: it always returns a field map, with one family row per declaration (`mapv`, duplicates
+  kept), and failures recorded per family. I read `families-for-field` and `failed-field-family` and confirm
+  this. The packet's `Except` shape would have been wrong. C-DISP-B's remark that a duplicate target shows what a
+  key list loses is incomplete: the field keeps both rows.
+- **Split:** (a) field carrier and the four top-level checks in order, with the rest of the branch as an input
+  function; (b) digest, reading and square failures in order; (c) deduplication inside a family and the projection
+  to `cascadePolicySet`. Packet a dispatched to codex-4: job `invoke-1796632806099-47600-88bca6af`, park
+  `park-b8ed44f8-8c6d-435e-9047-2485c8476d63`. R6 `cascadePolicySet` stays `restate` until c.
+- **R8 instance for claude-32:** `holes/labs/wm-contract/INSTANCE-R8-prefix-F.md` — two chained steps with A, B,
+  q, F per step and summed, four bad cases. Numbers computed from the Lean definitions with exact fractions, not
+  Lean-checked. Belled: job `invoke-1796632856328-47601-fdac315c`.
+- **C-RETIRE-AB (codex-1):** still running at 08:41Z, no report file.
+- Gap table unchanged at 60; matching Lean statements unchanged at 55.
