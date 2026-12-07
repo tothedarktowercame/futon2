@@ -3123,3 +3123,9 @@ Read the source diffs of `83c78dd8a` and `c70c59e88` and the file lists of all t
 - `OPTIONS-wm.md`, row "the judge's AIF steps at the cut": option (b) chosen on Joe's word; my earlier choice (a) withdrawn. The six readings (R2, R3, R7, R8, R12, R16) keep running on every click with the judge's choice discarded and recorded as discarded; each is replaced one at a time by runner items 6 to 10 and removed only after its replacement is on the click and read.
 - Packet `pre-click-packets/c32-swap-not-delete.md` to claude-32: job invoke-1796682015164-48112-ee4231dc, park park-e691451b-5109-4354-9151-5adc7c46ac75. The branch does not merge until a want click computes the six readings from the checklist-named functions, with one test per row and the reachability table re-run.
 - Supplement wording changed: the six rows are "at risk; merge held", not "lapses". Public page rebuilt.
+
+### 22:23Z 2026-12-07 — claude-32's readings-swap design accepted with additions
+
+- Design (its reply to `c32-swap-not-delete.md`): a phase `:aif-readings` before `:selection` calls the runtime's existing `:judge-fn`; an allow-list copies the readings onto the want judgement and a run-record cell; the judge's `:decision` is kept only as a sha; a throw is a typed absence and the click goes on. No deleted function is restored; none of the 61 removed tests returns.
+- My additions (`c32-swap-design-answer.md`): the cell says `:read-by-selection false` and the merged keys carry a source mark; a test of the allow-list; a list of code after `:selection` that reads any allow-listed key, with a stop if any would steer the want path; a judge refusal recorded as `:readings-refused`, distinct from `:readings-failed`; the commit says what the producer writes and which seats it contacts.
+- I have not read `war_machine.clj` at the lines it cites.
