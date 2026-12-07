@@ -2351,3 +2351,12 @@ codex-4, read-only; report `pre-click-packets/RD-R7.md`, row `RD-R7.edn`.
 - The graph record's temperature is copied under a positivity condition the record does not carry; producer and run id are dropped. The commitment temperature (a natural τ) maps to β = τ + 1. The solved-β tick record's posterior β is the census β.
 - Counts: channel precision 1 of 1, policy precision 3 of 3. Duplicates 11 of 24; gap table 91.
 - Dispatched G5b-bmr to codex-5 (job `invoke-1796622739721-47320-8eb4b61e`, park `park-ac5177c1-40a2-4cd2-aa64-7a3813ce7292`).
+
+### Dirichlet concentrations reconciled (05:55Z 12-07)
+
+- G5b-dirichlet returned from codex-4 (`da41261cf8` on `c27/relations-dirichlet`). Read the report table and theorem list; the Da Costa 2020 passage starts at line 943 as cited. Cherry-picked to `darktower` as `431b9d8887` with click `running?` false; built in the primary, no `sorry` in the file.
+- `Holes.DirichletConcentrations` is one census column indexed by position (round-trip proved). `ScanLearning` has no separate carrier any more; it uses the census one.
+- Click side: the pattern reading's Beta pair maps to a two-outcome census column; one success from (1/2,1/2) gives 3/4 through both forms. The reading's attestation text is dropped.
+- `BetaCounts` maps when both counts are positive; its update is the census step. Its fresh prior is (1,1), the click's is (1/2,1/2): 2/3 against 3/4 after one success. Recorded in `OPTIONS-wm.md`.
+- Dirichlet 2 of 2. Duplicates 12 of 24; gap table 90.
+- Dispatched G5b-belief to codex-4 (job `invoke-1796622906783-47328-16b7240b`, park `park-ea910e99-ae3a-4f97-8735-834a2edf946a`).

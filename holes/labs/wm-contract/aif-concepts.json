@@ -545,8 +545,9 @@
    ],
    "glossary": "Dirichlet concentration parameters",
    "other-definitions": 2,
-   "other-definitions-related": 0,
-   "click": "no"
+   "other-definitions-related": 2,
+   "click": "no",
+   "other-definitions-note": "mathlib4 DarkTower.AIF.DirichletRelations (darktower 431b9d8887). Holes.DirichletConcentrations (a non-empty positive list) is one census column indexed by position: round-trip, positivity and normalised expectation proved. ScanLearning has no separate carrier at the current head; it uses the census DirichletParams and its accumulate is the census step. Click side: PatternTheta.ThetaReading's positive rational Beta pair maps to a Bool column (attestation text dropped, with witness); one success from the click prior (1/2,1/2) gives 3/4 through both forms. R15TemporalHierarchy.BetaCounts maps when both counts are positive (an iff); its one-hot update is the census step. DIFFERENCE: the R15 fresh prior is (1,1), the click's is (1/2,1/2): after one success 2/3 against 3/4."
   },
   {
    "n": 40,

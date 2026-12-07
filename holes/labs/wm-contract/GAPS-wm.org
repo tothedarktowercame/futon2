@@ -12,7 +12,7 @@
 | Rows with a Hazel room | 5 | 22 | 17 |
 | Rows with a valid Arxana record | 0 | 22 | 22 |
 | Concepts with one census entry or a stated decision | 51 | 52 | 1 |
-| Concepts with duplicates, all reconciled | 11 | 24 | 13 |
+| Concepts with duplicates, all reconciled | 12 | 24 | 12 |
 |---+---+---+---|
-| Gaps left | | | 91 |
+| Gaps left | | | 90 |
 | Requirement rows complete | 0 | 22 | 22 |
