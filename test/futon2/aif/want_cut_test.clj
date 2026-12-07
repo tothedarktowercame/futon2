@@ -15,6 +15,7 @@
             [futon2.aif.hermetic-repair-fixture :as hermetic]
             [futon2.aif.meta-terminal-injury :as terminal-injury]
             [futon2.aif.tripwire :as tripwire]
+            [futon2.aif.want-reading-policies :as reading-policies]
             [futon2.aif.wm.debugger :as debugger]
             [futon2.test-support.runner-fixture :as fixture]))
 
@@ -137,6 +138,49 @@
         unstated (runner/want-selection-precision {} (mapv #(assoc-in % [:score :F] 0.0) rows))]
     (is (= [:missing-f] (get-in unstated [:beta :missing])))
     (is (= {:unstated 2} (get-in unstated [:beta :f-statuses])))))
+
+(defn- with-f [status f]
+  (mapv #(cond-> (-> % (assoc-in [:score :E] 0.5) (assoc-in [:score :f-status] status))
+           (some? f) (assoc-in [:score :F] f))
+        scored-policies))
+
+(deftest f-must-be-what-selection-posterior-admits-for-its-status
+  (doseq [[label status f] [["computed, no F" :computed nil]
+                            ["computed, NaN" :computed ##NaN]
+                            ["computed, infinite" :computed ##Inf]
+                            ["computed, not a number" :computed "0.0"]
+                            ["zero-support with a value" :zero-support 0.0]
+                            ["not-applicable with a value" :not-applicable 0.0]
+                            ["a status selection-posterior refuses" :not-supplied nil]]]
+    (is (= [:missing-f] (get-in (runner/want-selection-precision {} (with-f status f))
+                                [:beta :missing]))
+        label))
+  (let [opts {:r20/makeup {:precision-iterations 1 :makeup/sha256 "fixture-makeup"}}]
+    (doseq [[status f] [[:computed 0.0] [:not-applicable nil]]]
+      (is (= :r20-computed (get-in (runner/want-selection-precision opts (with-f status f))
+                                   [:beta :status]))
+          (str status " is admitted")))))
+
+(deftest the-tie-rule-on-the-record-is-the-order-policies-uses
+  ;; sort-policies is the ordering want-reading-policies/policies returns its
+  ;; menu in. The comparator here is built from the constant alone: a change
+  ;; to sort-key that the constant does not state fails this test.
+  (let [{:keys [order refusals]} runner/want-selection-tie-rule
+        stated-key (fn [p]
+                     (into [(if (contains? (:score p) :refusal) 1 0)]
+                           (map (fn [[field dir]]
+                                  (assert (= :ascending dir))
+                                  (if (= :G field) (get-in p [:score :G] 0) (get p field)))
+                                order)))
+        menu [{:cascade-id "M#3" :score {:G -0.2}}
+              {:cascade-id "M#0" :score {:refusal :no-occurrence}}
+              {:cascade-id "M#2" :score {:G -0.2}}
+              {:cascade-id "M#1" :score {:G -0.5}}]
+        real (#'reading-policies/sort-policies menu)]
+    (is (= :last refusals))
+    (is (= ["M#1" "M#2" "M#3" "M#0"] (mapv :cascade-id real))
+        "lowest G first; equal G by smaller cascade id; the refusal last")
+    (is (= (mapv :cascade-id (sort-by stated-key menu)) (mapv :cascade-id real)))))
 
 (deftest beta-with-every-term-computed-names-the-same-menu
   (let [rows (mapv #(-> % (assoc-in [:score :E] 0.5) (assoc-in [:score :F] 0.0)

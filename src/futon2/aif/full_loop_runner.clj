@@ -3394,8 +3394,9 @@
   named in the record (:policy-ids in menu order and their digest) whether or
   not beta is computed. Missing iterate-precision inputs are recorded as a
   typed absence, never replaced with neutral values: E or G not a number, or
-  an F the row does not state as computed (or as zero-support or
-  not-applicable, the other statuses selection-posterior admits)."
+  an F that selection-posterior would not admit for its stated status (a
+  :computed F must be a finite number; :zero-support and :not-applicable
+  carry none)."
   [opts policies]
   (let [rows (mapv (fn [p]
                      (let [f (or (:f p) (get-in p [:score :F]))]
@@ -3409,7 +3410,17 @@
               :menu-sha256 (identity/sha256
                             (identity/printed false [:wm/want-beta-menu-v1
                                                      (identity/canonical (mapv :id rows))]))}
-        f-ok? #(contains? #{:computed :zero-support :not-applicable} (:f-status %))
+        ;; the admission rule of cascade-selection/selection-posterior
+        ;; (cascade_selection.clj :invalid-free-energy): :computed needs a
+        ;; finite number; :zero-support (F = +inf, the policy gets no mass)
+        ;; and :not-applicable (certified zero history, no F term) carry no
+        ;; F. Any other status, or a value that disagrees with its status,
+        ;; is :missing-f here rather than a refusal inside iterate-precision.
+        f-ok? (fn [{:keys [f f-status]}]
+                (case f-status
+                  :computed (and (number? f) (Double/isFinite (double f)))
+                  (:zero-support :not-applicable) (nil? f)
+                  false))
         missing (vec (keep (fn [[reason bad?]]
                              (when (some bad? rows) reason))
                            [[:missing-e #(not (number? (:habit %)))]
