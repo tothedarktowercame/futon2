@@ -2378,3 +2378,11 @@ codex-4, read-only; report `pre-click-packets/RD-R7.md`, row `RD-R7.edn`.
 - The Clojure functions have no operator-answer or use-logged input. That is runner code: handed to claude-32 (job `invoke-1796623071458-47333-7ed802de`, park `park-d18987ed-118d-4d36-b6a8-879c96ec65bc`).
 - The default for a missing review is recorded as open in `OPTIONS-wm.md`.
 - Gap table unchanged at 89.
+
+### Belief state: three of four grains related, the channel record not (05:59Z 12-07)
+
+- G5b-belief returned from codex-4 (`248456c54d` on `c27/relations-belief`). Read the report; the Da Costa 2020 Table 2 passage is at the cited lines. Cherry-picked to `darktower` as `1b01543375` with click `running?` false; built in the primary, no `sorry` in the file.
+- A token state is a point-mass belief (injective; a 1/2-1/2 mixture is shown to be no token state's image). `SlowBelief` round-trips with the census belief. The click's rollout initial state round-trips with the census belief and `kernelForwardModel` keeps it.
+- `Holes.BeliefState` (mean and variance per channel) is not related: no categorical state space, no model from channels to states, no discretisation rule. This is the same boundary as the Laplace update and the other `Holes` definitions.
+- The concept listed 2 other definitions; three were named. Count corrected to 3, related 2. Not reconciled; duplicates stay 13 of 24; gap table 89.
+- Dispatched G5b-eps-rates to codex-4 (job id in the tracker line's packet; park recorded below).

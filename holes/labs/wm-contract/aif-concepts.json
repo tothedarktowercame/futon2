@@ -50,9 +50,10 @@
     "R1"
    ],
    "glossary": "Belief state μ",
-   "other-definitions": 2,
-   "other-definitions-related": 0,
-   "click": "yes: starting belief is a point mass on the empty token state"
+   "other-definitions": 3,
+   "other-definitions-related": 2,
+   "click": "yes: starting belief is a point mass on the empty token state",
+   "other-definitions-note": "mathlib4 DarkTower.AIF.BeliefRelations (darktower 1b01543375). Count corrected from 2 to 3: the three named others are TokenState, SlowBelief and Holes.BeliefState. TokenState embeds as point-mass beliefs, injectively; a 1/2-1/2 mixture of two token sets is no token state's image. SlowBelief round-trips with the census belief both ways and its kernel has the census mass. The click's rollout initial state (a kernel from Unit to token sets) round-trips with the census belief and kernelForwardModel keeps it as the initial belief. Holes.BeliefState (mean and variance per channel) is NOT related: no categorical state space, no channel-to-state model, no discretisation rule."
   },
   {
    "n": 5,
