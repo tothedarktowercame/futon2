@@ -284,22 +284,6 @@
     (is (= evidence
            (get-in detail [:occurrence-square-authoring :answer-evidence])))))
 
-(deftest held-inner-construction-redecides-once-after-publication
-  (let [reading-root (temp-root) square-root (temp-root)
-        reading (reading! reading-root) calls (atom 0)
-        repair (fn [_ j]
-                 (sut/repair!
-                  {:author "wm-author" :target-reading-root reading-root
-                   :occurrence-square-root square-root
-                   :answer-fn (fn [_] (assoc answer :analysis_digest
-                                             (:analysis-digest reading)))} j))
-        result (runner/occurrence-square-authoring-step
-                {} (judgement reading) repair
-                (fn [_] (swap! calls inc) {:decision {:status :selected}}))]
-    (is (= 1 @calls))
-    (is (= :selected (get-in result [:judgement :decision :status])))
-    (is (= :published (get-in result [:record :status])))))
-
 (deftest malformed-square-maps-answer-gets-one-format-correction-round
   ;; held run 2026-11-06-c89e0ead (repair a3b1cff2): the author returned a
   ;; complete square-maps answer missing one closing brace; without a
@@ -351,52 +335,6 @@
     (is (= 1 (get-in record [:format-correction :round]))
         "the exhausted correction round is retained as evidence")
     (is (map? (get-in record [:answer-evidence :defect])))))
-
-(deftest clock-store-busy-repair-throw-escapes-square-authoring-with-intact-data
-  ;; held run 2026-11-06-c89e0ead (repair 5aefccdc): the square-authoring
-  ;; catch swallowed Agency's typed pre-dispatch busy refusal into a bare
-  ;; :occurrence-square-authoring-threw record, so the held phase could not
-  ;; present :clock/store-busy or offer the operator-driven :retry.
-  (let [busy-data {:outcome :clock-store-busy
-                   :failure-kind :clock/store-busy
-                   :error/code :clock/store-busy
-                   :dispatch/not-created? true}
-        busy (ex-info "Agency clock store busy; dispatch not created" busy-data)
-        thrown (try
-                 (runner/occurrence-square-authoring-step
-                  {} (judgement (reading! (temp-root)))
-                  (fn [_ _] (throw busy))
-                  (fn [_] (throw (AssertionError. "redecide must not run"))))
-                 nil
-                 (catch clojure.lang.ExceptionInfo e e))]
-    (is (identical? busy thrown))
-    (is (= busy-data (ex-data thrown)))))
-
-(deftest square-authoring-repair-throw-retains-cause-class-and-ex-data
-  (let [cause (ex-info "cannot resolve pattern text"
-                       {:kind :pattern-unreadable :pattern pattern})
-        result (runner/occurrence-square-authoring-step
-                {} (judgement (reading! (temp-root)))
-                (fn [_ _] (throw cause))
-                (fn [_] (throw (AssertionError. "redecide must not run"))))
-        record (:record result)]
-    (is (= :occurrence-square-authoring-threw (:kind record)))
-    (is (= "cannot resolve pattern text" (:message record)))
-    (is (= "clojure.lang.ExceptionInfo" (:error-class record)))
-    (is (= {:kind :pattern-unreadable :pattern pattern} (:error-data record)))))
-
-(deftest debugger-does-not-stop-between-reading-and-square-authoring
-  (let [reading (reading! (temp-root))
-        missing-squares (judgement reading)
-        authoring-port (fn [& _] nil)]
-    (is (false? (runner/selected-target-redecision-terminal?
-                 {} authoring-port missing-squares)))
-    (is (true? (runner/selected-target-redecision-terminal?
-                {} nil missing-squares)))
-    (is (true? (runner/selected-target-redecision-terminal?
-                {:flight {}} authoring-port missing-squares)))
-    (is (true? (runner/selected-target-redecision-terminal?
-                {} authoring-port {:decision {:status :selected}})))))
 
 (deftest a-given-pattern-resolver-replaces-the-library-resolver
   ;; PC-R1: the click passes a resolver that also reads proposed patterns.

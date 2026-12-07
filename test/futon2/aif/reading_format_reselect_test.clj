@@ -2,10 +2,8 @@
   (:require [clojure.test :refer [deftest is use-fixtures]]
             [clojure.java.io :as io]
             [clojure.edn :as edn]
-            [futon2.aif.handoff-contract :as handoff]
             [futon2.aif.outer-state :as outer-state]
             [futon2.aif.outer-select :as outer-select]
-            [futon2.aif.full-loop-runner :as runner]
             [futon2.aif.full-loop-runtime :as runtime]
             [futon2.aif.selected-target-reading :as reading]
             [futon2.aif.selected-target-reading-test :as existing]
@@ -35,32 +33,6 @@
     (is (re-find #"No JSON object was found" (reading/prompt (second @contacts))))
     (is (= 1 (get-in result [:format-correction :limit])))
     (is (re-find #"Unrecognized token 'Good'" (get-in @contacts [1 :format-correction :parser-error])))))
-
-(deftest retained-response-exhaustion-reselects-once-and-retains-both-refusals
-  (let [work (#'existing/temp-dir "reading-reselect-")
-        source (io/file work "M-typed-memories.md")
-        _ (spit source "# M-typed-memories\n\n## HEAD\nOPEN work.\n")
-        excerpt (registry/excerpt-digest source)
-        j (#'existing/judgement "M-typed-memories" (str source) excerpt)
-        contacts (atom []) reselected (atom []) reading-state (atom nil)
-        result (runner/selected-target-reading-step
-                {:run-id "reselect" :author "wm-author" :request-root (str work)
-                 :selected-target-reading/state reading-state
-                 :target-reading-root (str (io/file work "readings"))
-                 :answer-fn (fn [request] (swap! contacts conj request) real-response)
-                 :selected-target-reading-reselect-fn
-                 (fn [refusal _]
-                   (swap! reselected conj refusal)
-                   (#'existing/judgement "M-next" (str source) excerpt))}
-                j reading/repair! (fn [_] (throw (ex-info "Must not publish" {}))))]
-    (is (= 4 (count @contacts)))
-    (is (= 1 (count @reselected)))
-    (is (= :selected-target-reading-unavailable (:kind (first @reselected))))
-    (is (= "M-next" (get-in result [:judgement :task :id])))
-    (is (= 2 (count (get-in result [:record :reading-attempts]))))
-    (is (= (:record result) (:record @reading-state)))
-  (is (nil? (handoff/response-map real-response))))
-)
 
 (deftest frozen-field-replacement-updates-all-selection-carriers
   (let [{:keys [observation state relation-classes]}
@@ -104,28 +76,3 @@
     (is (= 1 (count @persisted)))
     (println "frozen replacement" target (:prediction retained))))
 
-(deftest exhausted-first-target-then-published-second-target-does-not-abstain
-  (let [work (#'existing/temp-dir "reading-next-publishes-")
-        source (io/file work "M-selected.md")
-        _ (spit source "# M-selected\n\n## HEAD\nOPEN work.\n")
-        excerpt (registry/excerpt-digest source)
-        contacts (atom [])
-        result (runner/selected-target-reading-step
-                {:run-id "next-publishes" :author "wm-author" :request-root (str work)
-                 :target-reading-root (str (io/file work "readings"))
-                 :answer-fn (fn [req]
-                              (swap! contacts conj (:target req))
-                              (if (= "M-typed-memories" (:target req)) real-response
-                                  {:analysis (#'existing/analysis-for (:request req))}))
-                 :selected-target-reading-reselect-fn
-                 (fn [_ _] (#'existing/judgement "M-next" (str source) excerpt))}
-                (#'existing/judgement "M-typed-memories" (str source) excerpt)
-                reading/repair!
-                (fn [record] {:task {:id (:target record)}
-                              :decision {:status :selected :action {:target (:target record)}}}))]
-    (is (= ["M-typed-memories" "M-typed-memories" "M-next"] @contacts))
-    (is (= :published (get-in result [:record :status])))
-    (is (= :selected (get-in result [:judgement :decision :status])))
-    (is (= "M-next" (get-in result [:judgement :task :id])))
-    (is (= :selected-target-reading-unavailable
-           (get-in result [:record :reading-attempts 0 :kind])))))

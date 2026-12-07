@@ -61,19 +61,15 @@
                                   (make-array FileAttribute 0)))
         live-trace @#'trace/default-trace-dir
         live-run-records runner/default-run-record-dir
-        live-phase-replay-inputs runner/default-phase-replay-input-root
         live-brief morning-brief/default-root
         live-injuries meta-injury-store/default-root
         before [(production-file-set live-trace)
                 (production-file-set live-run-records)
-                (production-file-set live-phase-replay-inputs)
                 (production-file-set live-brief)
                 (production-file-set live-injuries)]]
     (try
       (with-redefs-fn {#'trace/default-trace-dir (.getPath root)
                        #'runner/default-run-record-dir (.getPath run-record-root)
-                       #'runner/default-phase-replay-input-root
-                       (str (io/file root "phase-replay-inputs"))
                        #'learning-ledger/default-root
                        (str (io/file root "learning-ledger"))
                        #'morning-brief/default-root
@@ -83,11 +79,10 @@
         f)
       (is (= before [(production-file-set live-trace)
                       (production-file-set live-run-records)
-                      (production-file-set live-phase-replay-inputs)
                       (production-file-set live-brief)
                       (production-file-set live-injuries)])
           (str "the suite must not change production trace, run-record, "
-               "phase-replay-input, morning-brief or meta-injury files"))
+               "morning-brief or meta-injury files"))
       (finally
         (doseq [file (reverse (file-seq root))] (io/delete-file file true))
         (doseq [file (reverse (file-seq run-record-root))]

@@ -13,15 +13,12 @@
             [futon2.aif.decision-gate :as decision-gate]
             [futon2.aif.enactment-fold-source :as fold-source]
             [futon2.aif.enactment-habit :as enactment-habit]
-            [futon2.aif.full-loop-runner :as runner]
             [futon2.aif.hermetic-repair-fixture :as hermetic]
             [futon2.aif.learning-trial-ledger :as ledger]
             [futon2.aif.pattern-graph-pin :as graph-pin]
             [futon2.aif.policy :as policy]
             [futon2.aif.policy-prefix-admission :as admission]
             [futon2.aif.reading-policy-class-free-energy :as class-f]
-            [futon2.aif.reading-interpretation-debt :as debt]
-            [futon2.aif.selected-reading :as selected-reading]
             [futon2.aif.target-reading-registry :as reading-registry]
             [futon2.aif.ticket-queue :as ticket-queue]
             [futon2.aif.token-outcome :as token-outcome]
@@ -139,9 +136,6 @@
 (defn- selected-entry [decision]
   ((ns-resolve 'futon2.aif.full-loop-runner 'selected-entry) {:decision decision}))
 
-(defn- debt-status [decision]
-  (runner/reading-interpretation-status decision))
-
 (deftest one-g-selection-over-the-reading-family
   ;; The nested reading supplies three canonical competitors; the selected
   ;; arrangement can still owe the interpretation of p/b.
@@ -173,25 +167,10 @@
       (is (= :cascade-selection-posterior (get-in decision [:selection-law :applied])))
       (is (every? #(nil? (:interpretation-receipts (:id %))) (:candidates cert))))
     (testing "enactment waits for the owed interpretation"
-      (is (nil? (selected-entry decision)))
-      (let [status (debt-status decision)]
-        (is (= :interpretation-owed-after-selection (:status status)))
-        (is (= ["p/b"] (mapv :pattern (:remaining status))))
-        (is (= (:id action) (:policy-id status)))
-        (is (= :all-owed-nodes-validated-for-this-identity
-               (get-in status [:rearm :condition])))))
+      (is (nil? (selected-entry decision))))
     (testing "retired diagnostics are recorded unavailable, not consumed"
       (is (= :unavailable (get-in cert [:retired-diagnostics :token-rate-lanes :status])))
       (is (= :observation-only (get-in cert [:preference :live-c]))))))
-
-(deftest zero-debt-policy-enacts-without-receipts
-  (let [fx (fixture)
-        result (decide fx [(get-in fx [:rows :current])] {"M-current" 1})
-        decision (:decision result)]
-    (is (= 1 (::selector-calls result)))
-    (is (= [] (get-in decision [:action :interpretation-debt :owed])))
-    (is (= :discharged (:status (debt-status decision))))
-    (is (= (:action decision) (:action (selected-entry decision))))))
 
 (deftest reading-policy-selection-retains-freezable-pattern-prediction
   (let [fx (fixture)
@@ -259,93 +238,6 @@
         (is (nil? (get-in decision [:action :target])))
         (is (= :zero-posterior-mass
                (:failure-kind (first (:refusals decision)))))))))
-
-(defn- with-action
-  "DECISION with its chosen action replaced by (F action) everywhere the
-  enactment boundary reads it: the decision's :action and its candidate row."
-  [decision f]
-  (let [action (:action decision)
-        forged (f action)]
-    (-> decision
-        (assoc :action forged)
-        (update-in [:selection-certificate :candidates]
-                   (fn [rows] (mapv #(if (= action (:id %)) (assoc % :id forged) %) rows))))))
-
-(defn- receipts
-  "DECISION with RS as its discharge receipts, answering REQUEST."
-  ([decision rs] (receipts decision rs nil))
-  ([decision rs request]
-   (update-in decision [:selection-certificate :interpretation-discharge]
-              assoc :receipts rs :request request)))
-
-(defn- reseal [r]
-  (let [r (dissoc r :digest)]
-    (assoc r :digest (debt/seal debt/receipt-schema r))))
-
-(defn- library []
-  (let [root (temp-dir "reading-decision-library-")]
-    (doseq [p ["p/a" "p/b" "p/c"]]
-      (let [f (io/file root (str p ".flexiarg"))]
-        (.mkdirs (.getParentFile f))
-        (spit f (str "@flexiarg " p "\n"))))
-    root))
-
-(defn- validated
-  "The issued request for DECISION's debt and the sealed receipts the
-  selected-reading validator writes for an accepted answer."
-  [decision lib]
-  (let [request (selected-reading/request decision {:library-root (str lib)})
-        response {:request-id (:request-id request) :by "stub-reader"
-                  :verdicts (mapv (fn [{:keys [occurrence-id pattern]}]
-                                    {:occurrence-id occurrence-id :pattern pattern
-                                     :verdict "accepted" :reason "fits this excerpt"
-                                     :source_sha256 (get-in request [:library-pins pattern])})
-                                  (:owed request))}]
-    {:request request
-     :receipts (:receipts (selected-reading/validate request response {:library-root (str lib)}))}))
-
-(deftest debt-binding-is-immutable
-  (let [fx (fixture [["p/a" "p/c"] "p/b"])
-        decision (:decision (decide fx [(get-in fx [:rows :current])] {"M-current" 1}))
-        action (:action decision)
-        carrier (:interpretation-debt action)
-        {:keys [request] [good-receipt] :receipts} (validated decision (library))
-        refused? (fn [d] (nil? (selected-entry d)))]
-    (testing "the full discharge for this exact identity is what re-arms enactment"
-      (is (= action (:action (selected-entry (receipts decision [good-receipt] request))))))
-    (testing "no receipt, or an edited one, leaves the debt open"
-      (is (refused? (receipts decision [] request)))
-      (is (refused? (receipts decision [(assoc good-receipt :pattern "p/a")] request)))
-      (is (refused? (receipts decision [(assoc good-receipt :status :refused)] request))))
-    (testing "a receipt for another policy or another debt is refused"
-      (let [foreign (reseal (assoc good-receipt :policy-id "M-current/policy-0000000000000000ffff"))
-            stale (reseal (assoc good-receipt :debt-digest (apply str (repeat 64 "0"))))]
-        (is (= :foreign-interpretation-receipt
-               (:reason (debt-status (receipts decision [foreign] request)))))
-        (is (refused? (receipts decision [foreign] request)))
-        (is (refused? (receipts decision [stale] request)))))
-    (testing "forged or detached carriers refuse"
-      (doseq [[label f]
-              {:forged-empty-debt (fn [a] (assoc-in a [:interpretation-debt :owed] []))
-               :forged-empty-debt-redigested
-               (fn [a] (assoc a :interpretation-debt
-                              (debt/debt a {:nodes (mapv (fn [p] {:pattern p :status :accepted})
-                                                         (map first (:node-status carrier)))}
-                                         (select-keys carrier [:analysis-digest :excerpt-digest]))))
-               :missing-carrier (fn [a] (dissoc a :interpretation-debt))
-               :order-mismatch (fn [a] (update-in a [:interpretation-debt :order] (comp vec reverse)))
-               :arrangement-mismatch
-               (fn [a] (assoc-in a [:interpretation-debt :arrangement-digest] (apply str (repeat 64 "1"))))
-               :foreign-policy-carrier (fn [a] (assoc-in a [:interpretation-debt :policy-id]
-                                                         "M-current/policy-0000000000000000ffff"))}]
-        (testing (name label)
-          ;; checked on the debt itself, with and without the receipt, so
-          ;; the Prefix-F guard (which also sees the edited action) is not
-          ;; what refuses it
-          (is (not= :discharged (:status (debt-status (with-action decision f)))))
-          (is (not= :discharged (:status (debt-status (receipts (with-action decision f)
-                                                                [good-receipt] request)))))
-          (is (refused? (receipts (with-action decision f) [good-receipt] request))))))))
 
 (deftest targets-outside-the-task-neither-refuse-nor-enter-the-field
   (let [fx (fixture)

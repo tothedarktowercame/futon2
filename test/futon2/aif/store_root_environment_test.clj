@@ -28,8 +28,6 @@
     (is (= (data-paths/path "wm-trace") trace/default-trace-dir))
     (is (= (data-paths/path "wm-trace") lane/default-trace-dir))
     (is (= (data-paths/path "wm-runs") runner/default-run-record-dir))
-    (is (= (data-paths/path "wm-phase-replay-inputs")
-           runner/default-phase-replay-input-root))
     (is (= (data-paths/path "wm-learning-trials") learning-ledger/default-root))
     (is (= (data-paths/path "wm-morning-brief") morning-brief/default-root))
     (is (= (data-paths/path "wm-meta-injuries-live-2026-10-22")
@@ -42,6 +40,6 @@
   (is data-paths/test-mode?)
   (is (not= data-paths/production-data-root data-paths/*data-root*))
   (doseq [root [d-task/default-root runner/default-run-record-dir on-prod/default-root
-                runner/default-phase-replay-input-root trace/default-trace-dir
+                trace/default-trace-dir
                 tripwire/default-trip-root]]
     (is (not (.startsWith ^String root data-paths/production-data-root)) root)))

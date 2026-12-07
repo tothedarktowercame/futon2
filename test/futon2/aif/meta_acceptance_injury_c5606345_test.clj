@@ -24,7 +24,6 @@
   :production-functions are exercised; :strategic-selection-invoke-fn is
   the entrypoint's own documented injection port, not a stub."
   (:require [clojure.test :refer [deftest is testing]]
-            [futon2.aif.full-loop-runner :as runner]
             [futon2.aif.wm.loop-node-exercise :as loop-node-exercise]
             [futon2.aif.run-ending-classification :as run-ending]))
 
@@ -44,37 +43,6 @@
            :agency-base "http://127.0.0.1:1"
            :strategic-selection-invoke-fn (constantly healthy-bridge-response)}
     ledger (assoc :registered-run/job-ledger ledger)))
-
-(deftest selection-entrypoint-refuses-ledgerless-wm-dispatch
-  (testing "REPAIR PIN — a WM selection whose opts carry a run-id but no
-  :registered-run/job-ledger must surface the same typed refusal dispatch!
-  enforces; on injured code the entrypoint bridges the ledger-less dispatch
-  and returns a selection, which is exactly this run's failure mode"
-    (let [attempted (atom false)
-          opts (assoc (wm-selection-opts nil)
-                      :strategic-selection-invoke-fn
-                      (fn [_]
-                        (reset! attempted true)
-                        healthy-bridge-response))
-          refusal (try
-                    (runner/strategic-selection! opts pinned-request)
-                    nil
-                    (catch clojure.lang.ExceptionInfo e
-                      (ex-data e)))]
-      (is (map? refusal)
-          "injured code bridges the ledger-less dispatch and returns a selection")
-      (when (map? refusal)
-        (is (= :wm-job-ledger-unavailable (:failure-kind refusal)))
-        (is (= pinned-run-id (:run-id refusal)))
-        (is (false? @attempted)
-            "the refusal must fire before the bridge, as dispatch! does"))))
-  (testing "a present run-local ledger must not block selection — holds on
-  injured code too, so this deftest's only pre-repair failure is the pin"
-    (let [result (runner/strategic-selection!
-                  (wm-selection-opts (atom {:order [] :jobs {}}))
-                  pinned-request)]
-      (is (map? result))
-      (is (= :selected (:status result))))))
 
 (deftest loop-node-receipt-shape-is-stable-evidence
   (testing "the loop-node evaluator returns its typed receipt shape for an

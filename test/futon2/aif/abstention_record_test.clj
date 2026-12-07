@@ -79,22 +79,6 @@
                   (get-in by-target [target :declines]))
           (str target " declines are typed, not substituted values")))))
 
-(deftest record-ok-falsifies-missing-or-contradicting-carrier
-  (let [decision {:status :abstained
-                  :refusals [{:target "T-a" :kind :no-constructed-candidate
-                              :missing [:new-wanted-token-within-horizon]}]}
-        dropped [{:target "T-a" :stage :candidate-admission :candidate "c1"
-                  :reason :no-new-wanted-token
-                  :missing-evidence [:new-wanted-token-within-horizon]}]
-        good-record {:decision {:abstention (runner/abstention-carrier decision dropped)}}
-        missing-carrier {:decision {}}
-        wrong-carrier {:decision {:abstention {:status :not-abstained}}}]
-    (is (runner/abstention-record-ok? decision good-record))
-    (is (not (runner/abstention-record-ok? decision missing-carrier))
-        "non-empty refusals with no carrier on the record must fail")
-    (is (not (runner/abstention-record-ok? decision wrong-carrier))
-        "non-empty refusals read as :not-abstained must fail")))
-
 (deftest abstention-without-refusal-list-is-typed-absence
   (let [carrier (runner/abstention-carrier {:status :abstained} [])]
     (is (= :absent (:status carrier)))
@@ -106,19 +90,3 @@
   (is (= :absent (:status (runner/abstention-carrier nil nil)))
       "no recorded decision is a typed absence, never :not-abstained"))
 
-(deftest a-no-selection-says-why-when-the-best-policy-is-provisional
-  ;; D25 (offline replays 2026-10-10): the record said only "chosen target
-  ;; absent" although selection had weighed 5,472 candidates.
-  (is (= {:kind :provisional-choice-without-interpretation
-          :target "T-x" :id :C1 :construction-status :provisional
-          :patterns ["social/ARGUMENT"] :controller-score 3.04}
-         (runner/no-selection-reason
-          {:selection-law {:applied :cascade-selection-posterior}
-           :controller-score 3.04
-           :action {:target "T-x" :id :C1
-                    :construction-receipt {:kind :query-time-pattern-selection
-                                           :status :provisional
-                                           :patterns ["social/ARGUMENT"]}}})))
-  (is (= :abstained (:kind (runner/no-selection-reason {:status :abstained}))))
-  (is (= :no-addressable-action
-         (:kind (runner/no-selection-reason {:selection-law {:applied :other}})))))

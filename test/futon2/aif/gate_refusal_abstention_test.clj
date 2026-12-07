@@ -167,11 +167,3 @@
     (is (= {:status :absent :reason :no-selection-decision-recorded}
            (get-in record [:decision :abstention])))))
 
-(deftest only-the-gates-error-is-read-as-a-gate-refusal
-  (is (nil? (runner/gate-refusal (ex-info "x" {:error :something-else :reason :r}) "M")))
-  (is (nil? (runner/gate-refusal (RuntimeException. "x") "M")))
-  (is (= {:absent :refusal-names-no-target}
-         (:target (runner/gate-refusal (ex-info "x" {:error :inadmissible-decision
-                                                     :reason :flat-action
-                                                     :detail {:action-type :t}})
-                                       nil)))))

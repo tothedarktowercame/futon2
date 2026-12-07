@@ -53,7 +53,6 @@
    :resume-port {:retry fn} adapter field is likewise the seam recognize's
    own docstring names as D3's only required adapter field."
   (:require [clojure.test :refer [deftest is testing]]
-            [futon2.aif.full-loop-runner :as runner]
             [futon2.aif.wm.loop-node-exercise :as loop-node-exercise]
             [futon2.aif.wm.open-cascade-resume :as resume]
             [futon2.aif.wm.terminal-receipt :as terminal-receipt]))
@@ -109,21 +108,6 @@
    :patch {:namespace "futon2.aif.wm.debugger"
            :var "held-phase"
            :source-digest patch-source-digest}})
-
-(deftest selection-entrypoint-replays-the-pinned-selection
-  (testing "strategic-selection! (selection-entrypoint) returns the selector's recorded cascade choice for this click"
-    (let [replayed-selection {:status "selected"
-                              :target target
-                              :kind :cascade-candidate
-                              :id cascade-id
-                              :actuation {:status "enacted" :authority "runner"}}
-          selection (runner/strategic-selection!
-                      {:strategic-selection-invoke-fn
-                       (fn [_request] {:ok true :selection replayed-selection})}
-                      {:click/id "wm-retry-repair/c667a5c7974f8a4d30cef6f9be8bd1042c0c5f8c-2-patch-a1939dabaa7444a9ace0916af1e897e92abdb52d"})]
-      (is (map? selection))
-      (is (= :selected (:status selection)))
-      (is (= target (:target selection))))))
 
 (deftest required-loop-node-evaluator-annotates-without-vetoing
   (testing "loop-node-exercise/require-complete! (required-loop-node-evaluator) annotates without vetoing — green before and after repair"
