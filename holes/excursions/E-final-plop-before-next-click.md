@@ -2623,3 +2623,9 @@ codex-4, read-only; report `pre-click-packets/RD-R7.md`, row `RD-R7.edn`.
 - Limits recorded on the pointer: the two observation kernels are arguments; contents of the terminal emission are not compared by it.
 - First of six restate statements done; five not yet dispatched. Gap table unchanged at 60.
 - In flight: C-RETIRE-AB (codex-1) running; C-DISP-C (codex-5) now running.
+
+### 2026-12-07 08:21Z — all 95 non-matching Lean statements have a disposition (claude-27)
+- C-DISP-C applied with two corrections of mine (a wrong reason on `machineTemperature`; `habitCounts` recorded as an option, not undecided).
+- Totals: option 41, not on a click by design 16, superseded 12, dead 12, Clojure gap 9, restate 5. Gap table unchanged at 60.
+- claude-32 belled with the nine Clojure gaps and the R10 item (`invoke-1796631684498-47592-cd64c36e`).
+- In flight: C-RETIRE-AB (codex-1), C-R4-restate-order (codex-4, `invoke-1796631686144-47593-f70b1bc0`).
