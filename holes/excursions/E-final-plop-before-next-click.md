@@ -2290,7 +2290,15 @@ codex-4, read-only; report `pre-click-packets/RD-R7.md`, row `RD-R7.edn`.
 - The seat built the nine direct importers. I cherry-picked to `darktower` as `69b46f8558` with click `running?` false and built all 18 `DarkTower/AIF` modules in the primary: completed.
 - Not done: `horizonEFEAtTokenSchedule` is not yet related to the census G, so C_τ is 2 of 3. Preferences C is 3 of 3. Duplicates 4 of 24; gap table 98.
 
-### Token-schedule evaluator related; C_τ reconciled (05:38Z 12-07)
+### Token-schedule evaluator related; C_τ reconciled (05:36Z 12-07)
 
 - Added `horizonEFEAtTokenSchedule_eq_expectedFreeEnergy` to `PreferenceRelations.lean` myself (mathlib4 `d08812a023`): the token-schedule evaluator is the census G at the census preference adapted from the same schedule. It holds by unfolding, because both sides call `horizonEFE` on the same masses now that the census carrier stores masses. Built in the primary.
 - C_τ is 3 of 3. Duplicates 5 of 24; gap table 97.
+
+### Observation model A and transition model B reconciled (05:38Z 12-07)
+
+- Correction: the previous entry's heading and tracker line said 05:38Z; the clock read 05:36Z. Both now say 05:36Z.
+- G5b-AB returned from codex-4 (`f7199c50dd` on `c27/relations-ab`). Read the file. A kernel and a census model field are the same data (a non-negative mass function with rows summing to 1), so the relations are round-trips that are the identity on masses, in both directions, for A and for B. `rfl` is the right proof here: no information is added or dropped by either packaging.
+- The click's `coKernel` is the census transition of the packaged model, and Proof2's `machineCoApplyKernel` is the same mass function as `coKernel`. Exact value 16/25 on the existing two-token fixture, through the census name.
+- `Revision3Rates.likelihood` equals the census likelihood on its `.ok` branch. Limit: no instance shows that branch reached.
+- Cherry-picked to `darktower` as `6402de0516` with click `running?` false; built in the primary. Duplicates 7 of 24; gap table 95.

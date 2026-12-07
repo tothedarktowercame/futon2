@@ -92,8 +92,9 @@
    ],
    "glossary": "Observation model A",
    "other-definitions": 2,
-   "other-definitions-related": 0,
-   "click": "yes"
+   "other-definitions-related": 2,
+   "click": "yes",
+   "other-definitions-note": "mathlib4 DarkTower.AIF.ModelRelations (6402de0516). observationKernel and the census likelihood field hold the same mass function: both round-trips are the identity on masses. Revision3Rates.likelihood, where its kernel is acquired (.ok k), is the census likelihood of the model updated with that kernel; no instance is given in which the .ok branch is shown reached."
   },
   {
    "n": "7b",
@@ -105,8 +106,9 @@
    ],
    "glossary": "Transition model B (new)",
    "other-definitions": 2,
-   "other-definitions-related": 0,
-   "click": "yes, as the co-application transition"
+   "other-definitions-related": 2,
+   "click": "yes, as the co-application transition",
+   "other-definitions-note": "mathlib4 DarkTower.AIF.ModelRelations (6402de0516). TransitionKernel over (state, action) and the census transition field hold the same mass function (round-trips). The click's coKernel is the census transition of kernelForwardModel at its one action, and Proof2 machineCoApplyKernel is the same mass function as coKernel; exact value 16/25 on the existing two-token fixture."
   },
   {
    "n": 8,
