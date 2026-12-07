@@ -1,0 +1,149 @@
+;; CAVEAT (claude-27, 2026-12-07): the click's want schedule used below has want value 0 for some
+;; outcomes (every class but not-yet-evaluated before the horizon; not-yet-evaluated at the horizon).
+;; Lean's WantFreeEnergy.WantEffect requires 0 < c(o) for every outcome, so this schedule is NOT a
+;; value the Lean definition accepts as typed. The expected numbers are the Lean FORMULA evaluated on
+;; it. Until the Lean admits zero want values this script is a diagnostic, not a registered
+;; same-value check (see holes/labs/wm-contract/OPTIONS-wm.md and the R13 / cascade-scoring rows).
+;; Same accepted input, same whole score:
+;; WantFreeEnergy.scoreCascadeCoN' versus production compare-at-horizon.
+;;
+;; Candidate (H=2), starting q0 = point {}:
+;;   p: needs {}, produces {x}, theta=1/2, counts (1,1)
+;;   q: needs {x}, produces {y}, theta=1/2, counts (2,1), descent p -> q.
+;; Production tokens carry their target: x=["T" :x], y=["T" :y].
+;; Therefore q1 = {{} 1/2, {x} 1/2} and
+;;           q2 = {{} 1/4, {x} 1/2, {x,y} 1/4}.
+;;
+;; Production A is cascade-shape-g/class-emission-model with target "T",
+;; universe {x,y}, acceptance {y}, H=2 and target class :focused.  Written as
+;; the Lean observation kernels a_tau : State -> EndingClass:
+;;   a_1(s) = point(:ending/not-yet-evaluated) for every s;
+;;   a_2(s) = point(:focused) if y in s, else point(:stop-the-line).
+;; Both kernels are deterministic, so each row entropy is 0 and
+;; CascadeEFE.ambiguity is exactly 0 at both steps.
+;;
+;; Production reads class-emission-model's time-indexed class-preference as
+;; the Lean WantEffect w_tau:
+;;   w_1(not-yet-evaluated)=1;
+;;   w_2(focused)=11/20, w_2(related)=7/20,
+;;       w_2(unrelated)=1/20, w_2(stop-the-line)=1/20.
+;; Thus Q1=point(not-yet), chance1=1 and wantTerm1=0.
+;; Q2={focused 1/4, stop-the-line 3/4}, so
+;;   chance2 = 1/4*11/20 + 3/4*1/20 = 7/40
+;;   total want = -log(7/40) = log(40/7).
+;;
+;; PatternThetaNovelty.novelty_eq gives novelty(a,b)=1/(2(a+b)).
+;; At tau=0 only p is enabled: 1/4.  At tau=1 p is enabled with mass 1/2
+;; and q with mass 1/2: 1/2*1/4 + 1/2*1/6 = 5/24.
+;; totalNovelty=11/24. Therefore
+;;   scoreCascadeCoN' = log(40/7) + 0 - 11/24
+;;                    = 1.2846359717252898...
+;;
+;; Risk-law contrast under the same time-indexed normalized C:
+;;   risk1=0
+;;   risk2=1/4*log(5/11) + 3/4*log(15)
+;;   scoreCascadeCoN = risk2 + 0 - 11/24
+;;                   = 1.3755899774022566...
+;; No Lean theorem states this whole concrete fixture; the values are direct
+;; evaluations of the named definitions, with novelty_eq simplifying counts.
+;;
+;; This check DOES NOT exercise nonzero ambiguity. Production accepts only
+;; deterministic :class-emission for this whole-score boundary; the separate
+;; C3 stochastic fixture established that a stochastic A is refused with
+;; :class-observation-required.
+
+(require '[clojure.pprint :as pp]
+         '[futon2.aif.cascade-coapply-g :as co]
+         '[futon2.aif.cascade-shape-g :as shape])
+
+(def tolerance 1.0e-12)
+(def target "T")
+(def x [target :x])
+(def y [target :y])
+
+(defn pattern [id present produces theta]
+  {:id id :theta theta :produces produces
+   :guard {:status :interpreted :operator :and
+           :clauses [{:present present :absent #{}}]}
+   :transition {:status :interpreted :operator :union :produces produces}})
+
+(def candidate
+  {:kind :cascade-candidate :id :two-step :target target
+   :precedence {:co-apply
+                {:units [:p :q] :descent [[:p :q]]
+                 :patterns {:p (pattern :p #{} #{x} 1/2)
+                            :q (pattern :q #{x} #{y} 1/2)}}}})
+
+(def model
+  (shape/class-emission-model
+   target #{x y} #{y} 2 :focused
+   {:status :synthetic :source "C3 score accepted fixture"}))
+
+(def options
+  {:horizon-steps 2
+   :pattern-counts {:two-step {:p [1 1] :q [2 1]}}
+   :observation-model model
+   :prediction-context {:occurrence-id "C3-score-b" :tau 2}
+   :cascade-spec {:want #{y} :evidence #{} :zeroed #{}}})
+
+(def production-result
+  (co/compare-at-horizon {:cascade-belief {#{} 1}} [candidate] options))
+
+(when-not (and (vector? production-result)
+               (= :scored (:status (first production-result))))
+  (binding [*out* *err*]
+    (println "Production scorer refused:" (pr-str production-result)))
+  (shutdown-agents)
+  (System/exit 1))
+
+(def entry (first production-result))
+(def steps (get-in entry [:certificate :steps]))
+
+(def expected-want (Math/log (double 40/7)))
+(def expected-ambiguity 0.0)
+(def expected-novelty 11/24)
+(def expected-total (- expected-want expected-novelty))
+(def expected-risk
+  (+ (* 1/4 (Math/log (double 5/11)))
+     (* 3/4 (Math/log 15.0))))
+(def expected-risk-total (- expected-risk expected-novelty))
+
+(def actual-want (reduce + 0.0 (map :want-term steps)))
+(def actual-ambiguity (get-in entry [:certificate :g-terms :ambiguity]))
+(def actual-novelty (get-in entry [:certificate :g-terms :expected-information-gain]))
+(def actual-total (:G-efe entry))
+
+(defn close? [a b]
+  (< (Math/abs (- (double a) (double b))) tolerance))
+
+(def rows
+  (mapv (fn [[term expected actual]]
+          {:term term :lean expected :clojure actual
+           :difference (Math/abs (- (double expected) (double actual)))
+           :agree? (close? expected actual)})
+        [[:want-term expected-want actual-want]
+         [:ambiguity expected-ambiguity actual-ambiguity]
+         [:novelty expected-novelty actual-novelty]
+         [:want-law-total expected-total actual-total]]))
+
+(def result
+  {:candidate :two-step :horizon 2 :tolerance tolerance
+   :rows rows :risk-law-total expected-risk-total
+   :class-predictions (mapv :prediction steps)
+   :all-agree? (every? :agree? rows)})
+
+(defn print-row [{:keys [term lean clojure agree?]}]
+  (println (format "%-16s Lean %-22s Clojure %-22s %s"
+                   (name term) (pr-str lean) (pr-str clojure)
+                   (if agree? "agree" "DISAGREEMENT"))))
+
+(if (some #{"--edn"} *command-line-args*)
+  (pp/pprint result)
+  (do
+    (doseq [row rows] (print-row row))
+    (println (format "want-law total: %.16f" (double expected-total)))
+    (println (format "risk-law total: %.16f" (double expected-risk-total)))
+    (println (if (:all-agree? result) "all agree" "DISAGREEMENT"))))
+
+(shutdown-agents)
+(System/exit (if (:all-agree? result) 0 1))

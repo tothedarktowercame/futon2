@@ -1972,7 +1972,18 @@
       :note
       "Lean proves a ranking reversal under an explicitly step-indexed preference. The click supplies a shared class schedule (not-yet-evaluated before H and terminal at H), and no reached path evaluates the Lean fixture's alternative action sequences and preferences."},
      :unit-sha256
-     "8dd2c4591cba6586cfae24f9d4008a8f05d00e4b3b98704a239a8df188340860"}],
+     "8dd2c4591cba6586cfae24f9d4008a8f05d00e4b3b98704a239a8df188340860"}
+    {:repo "mathlib4",
+     :module "DarkTower.WarMachine.WantFreeEnergy",
+     :declaration "totalG'",
+     :read-against-click
+     {:verdict :differs,
+      :against "futon2.aif.cascade-coapply-g/compare-at-horizon",
+      :check "clojure -M scripts/wm_alignment_cascade_scoring.clj",
+      :note
+      "Corrected by claude-27 2026-12-07 05:1xZ: same formula, but the click's want schedule is not a value this Lean accepts. WantEffect requires 0 < c(o) for every outcome; the click's schedule (cascade-shape-g/class-emission-model) gives want value 0 to every class but not-yet-evaluated before the horizon, and 0 to not-yet-evaluated at the horizon. PC-N9 (2026-12-05) had already found this. Lean owed: admit zero want values where the chance stays positive. Until then this is recorded as differs. Added by claude-27 2026-12-07. totalG' sums stepG' (want term + ambiguity) over t < T at the prediction after t+1 applications of one fixed transition kernel; the click repeats one cascade's co-application kernel over the common horizon H and sums the same terms. Checked at H=2 inside the whole-score check. In that check, and on any click, every step before the last emits the class not-yet-evaluated with want value 1, so its want term is 0: the sum's only non-zero want contribution is the last step. Novelty is summed over both steps (1/4 + 5/24). The witness clause of R13 (multi-step beats greedy) is not addressed by this."},
+     :unit-sha256
+     "f1d877d785eca6e39e8bd997994d6f6cc299f5b15b7632deaac14b28babfd35a"}],
    :clojure
    [{:repo "futon2",
      :ns "futon2.aif.rollout",
@@ -2072,9 +2083,9 @@
    :required [:catalogue :lean :clojure :hazel :arxana],
    :todo
    ["On a click each formed cascade is scored over a common horizon H (largest unit count in the field, clamped 1..10) by repeating its one-step rollout H times and summing raw terms; no length normalisation. Whether any real click had H>1 was not found in retained records."
-    "PolicyHorizon.horizonEFE differs: Lean rolls a freely varying action sequence and sums risk + ambiguity; the click repeats one fixed cascade and ranks want term + ambiguity - novelty."
+    "PolicyHorizon.horizonEFE differs: Lean rolls a freely varying action sequence and sums risk + ambiguity; the click repeats one fixed cascade and ranks want term + ambiguity - novelty. WantFreeEnergy.totalG' has the click's form (fixed kernel, want term + ambiguity over the horizon) but its WantEffect type refuses the click's want schedule, which has zeros; recorded as differs until the Lean admits zeros."
     "The witness clause (a multi-step policy beats the greedy one-step choice where they differ) is not met: no reached greedy comparator, and the Lean fixture has equal one-step values so it is not that witness either. rollout/expand-policies is not reached."
-    "No same-value check: nothing matches. Seat's proposed fixture (stay/flip at H=1, H=2; 2*log(4/3) and log(4/3)+log 4) applies once one side is brought to the other."]}
+    "scripts/wm_alignment_cascade_scoring.clj agrees with the totalG' formula at H=2, but on a want schedule the Lean type refuses, so it is not registered as a same-value check yet. Before the last step the click's observation model emits not-yet-evaluated with want value 1, so only the last step contributes a want term; novelty is summed over all steps. No check yet at H>2 or of the witness clause."]}
   {:id :wm-r/R14,
    :catalogue
    [{:repo "p4ng",
@@ -2388,12 +2399,45 @@
      :module "DarkTower.WarMachine.PatternTheta",
      :declaration "thetaOf",
      :read-against-click
-     {:verdict :differs,
+     {:verdict :matches,
       :against "futon2.aif.learning-trial-ledger/pattern-theta",
       :note
-      "Same rule (posterior mean of a Beta over witnessed successes and failures), different prior: Lean ThetaReading takes natural-number pseudo-counts of at least 1, the click starts from 1/2 and 1/2. One success: click 3/4; Lean cannot state 1/2 and gives 2/3 from (1,1). Added by claude-27 after reading both definitions."},
+      "mathlib4 35a106041d (2026-12-07): ThetaReading prior counts are positive rationals; clickReading is the click's 1/2, 1/2 prior. Value check scripts/wm_alignment_r16.clj. Before that change: Same rule (posterior mean of a Beta over witnessed successes and failures), different prior: Lean ThetaReading takes natural-number pseudo-counts of at least 1, the click starts from 1/2 and 1/2. One success: click 3/4; Lean cannot state 1/2 and gives 2/3 from (1,1). Added by claude-27 after reading both definitions."},
      :unit-sha256
-     "272bbb69598b17b10032346255c4e4dc870a30721aae83ee6e0d1a6801e57ebf"}],
+     "1ad994813af0fc181078d3580753cee57636b59bb2db7530f59898861a205cdd"}
+    {:repo "mathlib4",
+     :module "DarkTower.WarMachine.PatternTheta",
+     :declaration "clickReading",
+     :read-against-click
+     {:verdict :matches,
+      :against "futon2.aif.learning-trial-ledger/pattern-theta",
+      :note
+      "mathlib4 35a106041d (2026-12-07): ThetaReading prior counts are positive rationals; clickReading is the click's 1/2, 1/2 prior. Value check scripts/wm_alignment_r16.clj.",
+      :check "clojure -M scripts/wm_alignment_r16.clj"},
+     :unit-sha256
+     "6eeb90abe8933bb597ef98a3eb3215fccc2ea7d44c7099b9f6fb19ceb8ed6a57"}
+    {:repo "mathlib4",
+     :module "DarkTower.WarMachine.PatternTheta",
+     :declaration "clickReading_one_success",
+     :read-against-click
+     {:verdict :matches,
+      :against "futon2.aif.learning-trial-ledger/pattern-theta",
+      :note
+      "mathlib4 35a106041d (2026-12-07): ThetaReading prior counts are positive rationals; clickReading is the click's 1/2, 1/2 prior. Value check scripts/wm_alignment_r16.clj.",
+      :check "clojure -M scripts/wm_alignment_r16.clj"},
+     :unit-sha256
+     "9c57160419726a3609cd76b15bbfbbf233b68469019d5ac7fc41f17bee22a21f"}
+    {:repo "mathlib4",
+     :module "DarkTower.WarMachine.PatternTheta",
+     :declaration "clickReading_two_of_three",
+     :read-against-click
+     {:verdict :matches,
+      :against "futon2.aif.learning-trial-ledger/pattern-theta",
+      :note
+      "mathlib4 35a106041d (2026-12-07): ThetaReading prior counts are positive rationals; clickReading is the click's 1/2, 1/2 prior. Value check scripts/wm_alignment_r16.clj.",
+      :check "clojure -M scripts/wm_alignment_r16.clj"},
+     :unit-sha256
+     "0cf61d8a7cd6904c2312906840025994f203b393f25fad7e2f03f48687d5ae8b"}],
    :clojure
    [{:repo "futon2",
      :ns "futon2.aif.full-loop-runner",
@@ -2467,8 +2511,7 @@
    :required [:catalogue :lean :clojure :hazel :arxana],
    :todo
    ["On a click that completes: outside author/reviewer work changes a repository; retain-token-outcome! builds digest-bound comparisons; attempt-learning/pattern-receipt and learning-trial-ledger/record! write typed trials; a later click reads them through pattern-theta when forming candidates. So the witness enters the next transition parameters and hence G. It does not enter the per-benefit state belief (R1), and no single update consumes the whole witness."
-    "Lean: Proof2.ActionAtCandidate is a different selector and says nothing of outside change or witness. PatternTheta.thetaOf is the same rule as pattern-theta with a prior the click does not use (naturals >= 1 against 1/2, 1/2). Lean owed: allow the 1/2, 1/2 prior; then the same-value check is one success -> 3/4."
-    "No same-value check yet: with the prior mismatch the two sides give 3/4 and 2/3 for the same record."]}
+    "Lean: Proof2.ActionAtCandidate is a different selector and says nothing of outside change or witness. PatternTheta.thetaOf is the same rule as pattern-theta; since mathlib4 35a106041d (2026-12-07) its prior counts are positive rationals and clickReading is the click's 1/2, 1/2 prior. Same-value check scripts/wm_alignment_r16.clj: one success 3/4, two of three 5/8, two failures 1/6. Not checked: reading of the ledger file; what the witness writes into it."]}
   {:id :wm-r/R17,
    :catalogue
    [{:repo "p4ng",
@@ -3004,10 +3047,10 @@
      :module "DarkTower.WarMachine.WantFreeEnergy",
      :declaration "scoreCascadeCoN'",
      :read-against-click
-     {:verdict :matches,
+     {:verdict :differs,
       :against "futon2.aif.cascade-coapply-g/compare-at-horizon",
       :note
-      "Added by claude-27 after RD-cascade-scoring. Same terms as the click's ranking: want-law G' over the co-application kernel minus total parameter novelty, with the same two refusals. Read by structure; no same-value check yet."},
+      "Corrected by claude-27 2026-12-07 05:1xZ: same formula, but the click's want schedule is not a value this Lean accepts. WantEffect requires 0 < c(o) for every outcome; the click's schedule (cascade-shape-g/class-emission-model) gives want value 0 to every class but not-yet-evaluated before the horizon, and 0 to not-yet-evaluated at the horizon. PC-N9 (2026-12-05) had already found this. Lean owed: admit zero want values where the chance stays positive. Until then this is recorded as differs. Added by claude-27 after RD-cascade-scoring. Same terms as the click's ranking: want-law G' over the co-application kernel minus total parameter novelty, with the same two refusals. Read by structure; no same-value check yet."},
      :unit-sha256
      "2edc07fb231fd6056a2fd98da3555c54b252ae0a6ff7cbfb2a78e73a2ea01088"}],
    :clojure
