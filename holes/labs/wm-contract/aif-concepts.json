@@ -133,7 +133,8 @@
    "glossary": "Preference distribution C",
    "other-definitions": 3,
    "other-definitions-related": 0,
-   "click": "passed to the click as the want effect; the Lean needs a strictly positive effect (PC-W1)"
+   "click": "passed to the click as the want effect; the Lean needs a strictly positive effect (PC-W1)",
+   "other-definitions-note": "mathlib4 DarkTower.AIF.PreferenceRelations (892576ab40, c3c201afac). Adapters into AIF.Preference exist for PreferenceDistribution, PreferenceSpec, PreferenceSchedule and classPreference; each stores the log of the mass. They are exact only on positive masses: the census carrier holds real log values and Real.log 0 = 0, so a ruled-zero outcome is stored the same as a certain one (ofClassPreference_loses_zero). Every one of these definitions has zero masses in use, so none is counted as reconciled. Proved and real: the click's want schedule has the same numbers as CTauClassPreference.classPreference at every step and outcome (click_schedule_eq_classPreference)."
   },
   {
    "n": 10,
@@ -602,7 +603,8 @@
    "glossary": "Time-indexed preferences (new)",
    "other-definitions": 3,
    "other-definitions-related": 0,
-   "click": "no reading"
+   "click": "no reading",
+   "other-definitions-note": "mathlib4 DarkTower.AIF.PreferenceRelations (892576ab40, c3c201afac). Adapters into AIF.Preference exist for PreferenceDistribution, PreferenceSpec, PreferenceSchedule and classPreference; each stores the log of the mass. They are exact only on positive masses: the census carrier holds real log values and Real.log 0 = 0, so a ruled-zero outcome is stored the same as a certain one (ofClassPreference_loses_zero). Every one of these definitions has zero masses in use, so none is counted as reconciled. Proved and real: the click's want schedule has the same numbers as CTauClassPreference.classPreference at every step and outcome (click_schedule_eq_classPreference)."
   },
   {
    "n": 45,
