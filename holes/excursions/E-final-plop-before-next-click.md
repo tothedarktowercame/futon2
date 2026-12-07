@@ -2289,3 +2289,8 @@ codex-4, read-only; report `pre-click-packets/RD-R7.md`, row `RD-R7.edn`.
 - Adapters now copy masses; each has a value-equality theorem and injectivity on the carried preference function. `ofClassPreference H` and `ofDistribution C` are proved canonical. Two exact values on a model that emits one outcome: G = 0 when the zero mass is on the outcome that cannot occur, G = ⊤ when it is on the one that does.
 - The seat built the nine direct importers. I cherry-picked to `darktower` as `69b46f8558` with click `running?` false and built all 18 `DarkTower/AIF` modules in the primary: completed.
 - Not done: `horizonEFEAtTokenSchedule` is not yet related to the census G, so C_τ is 2 of 3. Preferences C is 3 of 3. Duplicates 4 of 24; gap table 98.
+
+### Token-schedule evaluator related; C_τ reconciled (05:38Z 12-07)
+
+- Added `horizonEFEAtTokenSchedule_eq_expectedFreeEnergy` to `PreferenceRelations.lean` myself (mathlib4 `d08812a023`): the token-schedule evaluator is the census G at the census preference adapted from the same schedule. It holds by unfolding, because both sides call `horizonEFE` on the same masses now that the census carrier stores masses. Built in the primary.
+- C_τ is 3 of 3. Duplicates 5 of 24; gap table 97.

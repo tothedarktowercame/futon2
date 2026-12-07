@@ -604,9 +604,9 @@
    ],
    "glossary": "Time-indexed preferences (new)",
    "other-definitions": 3,
-   "other-definitions-related": 2,
+   "other-definitions-related": 3,
    "click": "no reading",
-   "other-definitions-note": "mathlib4 darktower 69b46f8558: the census Preference stores non-negative masses (was real logs). Adapters in DarkTower.AIF.PreferenceRelations copy the source masses, with injectivity on the carried preference function and IsCanonical for the kernel and class preferences. PreferenceSchedule and classPreference relate. HorizonEFEAtTokenSchedule.horizonEFEAtTokenSchedule (an evaluator, not a carrier) is not yet related to AIF.expectedFreeEnergy on ofTokenSchedule. Also proved: the click's want schedule has classPreference's numbers at every step (click_schedule_eq_classPreference)."
+   "other-definitions-note": "mathlib4 darktower 69b46f8558: the census Preference stores non-negative masses (was real logs). Adapters in DarkTower.AIF.PreferenceRelations copy the source masses, with injectivity on the carried preference function and IsCanonical for the kernel and class preferences. PreferenceSchedule and classPreference relate. HorizonEFEAtTokenSchedule.horizonEFEAtTokenSchedule equals AIF.expectedFreeEnergy at ofTokenSchedule of the same specification, horizon and placement (d08812a023, by unfolding two existing definitions). Also proved: the click's want schedule has classPreference's numbers at every step (click_schedule_eq_classPreference)."
   },
   {
    "n": 45,
