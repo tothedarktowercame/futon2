@@ -24,7 +24,9 @@
   are about."
   (:require [clojure.edn :as edn]
             [clojure.java.io :as io]
+            [clojure.java.shell :as sh]
             [clojure.test :refer [deftest is use-fixtures]]
+            [futon2.aif.action-identity :as action-identity]
             [futon2.aif.full-loop-runtime]
             [futon2.aif.full-loop-runner :as runner]
             [futon2.aif.hermetic-repair-fixture :as hermetic]
@@ -138,7 +140,9 @@
    the author call count. EXTRA is merged into the click's opts."
   [run-id execution & [extra]]
   (let [in (merge (inputs) (::inputs extra))
-        extra (dissoc extra ::inputs)
+        real-inputs? (::real-mission-inputs extra)
+        extra (dissoc extra ::inputs ::real-mission-inputs)
+        real-mission-inputs runner/want-mission-inputs
         authored (atom 0)
         executed (atom [])
         opts (merge (fixture/isolated-runner-opts)
@@ -149,7 +153,10 @@
                                                     {:failure-kind :test/dispatch-stop})))}
                     extra)
         real-execute wm-cascade-decision/execute-selected-cascade!
-        result (with-redefs [runner/want-mission-inputs (fn [_ _] (dissoc in :author))
+        result (with-redefs [runner/want-mission-inputs
+                             (if real-inputs?
+                               real-mission-inputs
+                               (fn [_ _] (dissoc in :author)))
                              runner/want-recruitment-inputs (fn [_] {})
                              runner/want-authoring-inputs
                              (fn [_] {:author (:author in) :answer-fn (answer-fn authored)})
@@ -349,10 +356,57 @@
         (pr-str (get-in result [:morning-brief-ref :failure])))
     (is (= outer-id (:selection-id w)) (pr-str w))
     (is (false? (:validated? w)))
-    (is (= {:status :threw
+    (is (= {:status :threw :stage :after-selection
             :error {:class "clojure.lang.ExceptionInfo" :message "author seat unavailable"
                     :failure-kind :test/author-seat-down}}
            (:after-selection w)))))
+
+(defn- mission-repo!
+  "A code root holding repo futon-x whose HEAD has holes/missions/M-test.md."
+  []
+  (let [root (temp-dir "want-uncommitted-")
+        repo (io/file root "futon-x")
+        f (io/file repo "holes/missions/M-test.md")]
+    (io/make-parents f)
+    (spit f mission-text)
+    (doseq [args [["init" "-q"] ["add" "."]
+                  ["-c" "user.name=t" "-c" "user.email=t@t" "commit" "-q" "-m" "m"]]]
+      (apply sh/sh "git" "-C" (str repo) args))
+    {:root (str root) :path (str f)}))
+
+(deftest a-refusal-while-reading-the-mission-still-names-the-selection
+  ;; claude-27: whenever the click held an outer selection, the run record
+  ;; names it. The real want-mission-inputs reads HEAD of a repository whose
+  ;; working tree has an uncommitted edit the registry hashed.
+  (let [{:keys [root path]} (mission-repo!)
+        edited (str mission-text "- [ ] an uncommitted row\n")
+        _ (spit path edited)
+        base (-> (outer-selection "want-retained-uncommitted")
+                 (dissoc :enactment)
+                 (assoc :selected-source {:path path :sha256 (action-identity/sha256 edited)}))
+        selection (assoc base :enactment
+                         {:mode :implementation :outer-cascade-id "outer/c1"
+                          :selection-sha (outer-select/enactment-selection-sha base)})
+        id (str "outer-selection/" (get-in selection [:enactment :selection-sha]))
+        {:keys [result record executed]}
+        (click! "want-retained-uncommitted" (constantly nil)
+                {:outer/selection selection :code-root root
+                 :library-commit-fn (constantly "c")
+                 ::real-mission-inputs true})
+        w (retained record)]
+    ;; an operating condition: the click abstains, the refusal names why
+    (is (= {:kind :abstained :stage :selection}
+           (select-keys (get-in result [:morning-brief-ref :failure]) [:kind :stage]))
+        (pr-str (or (get-in result [:morning-brief-ref :failure]) result)))
+    (is (= [] executed))
+    (is (= id (:selection-id w)) (pr-str w))
+    (is (false? (:validated? w)))
+    (is (= {:status :threw :stage :inputs}
+           (select-keys (:after-selection w) [:status :stage])))
+    (is (= :want-execution/mission-file-uncommitted
+           (get-in w [:after-selection :error :failure-kind])))
+    (is (= {:kind :want-execution/mission-file-uncommitted :path path}
+           (select-keys (get-in w [:after-selection :refusal]) [:kind :path])))))
 
 (deftest a-click-without-a-want-selection-records-its-absence
   (is (= {:schema :wm/want-selection-v1 :status :absent

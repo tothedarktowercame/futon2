@@ -3095,11 +3095,17 @@
   click writes after validation replaces this one."
   [selection result]
   (let [after (if-let [t (::threw result)]
-                ;; after-selection threw (claude-27, review of 605d58f05):
-                ;; the click still held this outer selection
-                {:status :threw
-                 :error {:class (.getName (class t)) :message (ex-message t)
-                         :failure-kind (:failure-kind (ex-data t))}}
+                ;; reading the inputs or after-selection threw (claude-27,
+                ;; review of 605d58f05): the click still held this selection
+                (let [d (ex-data t)]
+                  (cond-> {:status :threw
+                           :stage (::stage result)
+                           :error {:class (.getName (class t)) :message (ex-message t)
+                                   ;; an operating condition carries its kind
+                                   ;; under :want-refusal (want-refusal!)
+                                   :failure-kind (or (:failure-kind d)
+                                                     (get-in d [:want-refusal :kind]))}}
+                    (:want-refusal d) (assoc :refusal (:want-refusal d))))
                 {:status (if (:refusal result) :refused :entry)
                  :entry (:entry result)
                  :refusal (:refusal result)
@@ -3148,15 +3154,23 @@
         ;; selection itself, identified by the pin's sha of the outer choice
         pin (outer-select/validate-enactment-pin! selection)
         selection (assoc selection :id (str "outer-selection/" (:selection-sha pin)))
-        opts (merge opts (want-mission-inputs opts selection))
-        opts (merge opts (want-recruitment-inputs opts))
-        opts (merge opts (want-authoring-inputs opts))
-        opts (merge opts (want-test-history opts))
+        ;; whenever the click held an outer selection, the run record names
+        ;; it (claude-27): a refusal while reading the inputs is retained
+        ;; with the selection, as a throw from after-selection is
+        opts (try
+               (as-> opts o
+                 (merge o (want-mission-inputs o selection))
+                 (merge o (want-recruitment-inputs o))
+                 (merge o (want-authoring-inputs o))
+                 (merge o (want-test-history o)))
+               (catch Throwable t
+                 (retain-want-selection! opts selection {::threw t ::stage :inputs})
+                 (throw t)))
         result (try
                  ((or (:want-execution-fn opts) want-execution/after-selection)
                   opts selection)
                  (catch Throwable t
-                   (retain-want-selection! opts selection {::threw t})
+                   (retain-want-selection! opts selection {::threw t ::stage :after-selection})
                    (throw t)))
         _ (retain-want-selection! opts selection result)]
     (when-let [refusal (:refusal result)]
