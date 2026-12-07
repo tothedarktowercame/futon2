@@ -14,6 +14,7 @@
             [clojure.edn :as edn]
             [clojure.string :as str]
             [futon2.aif.outer-refusal-history :as refusal-history]
+            [futon2.aif.outer-refusal-index :as index]
             [futon2.aif.hermetic-repair-fixture :as hermetic]
             [futon2.aif.meta-terminal-injury :as terminal-injury]
             [futon2.aif.tripwire :as tripwire]
@@ -87,6 +88,29 @@
       (is (= :non-injury (:classification c)) (pr-str c))
       (is (= :ordinary-selection-abstention (:non-injury-reason c))
           "an operating condition opens no injury and no repair"))))
+
+(deftest every-operating-condition-reaches-the-compact-index
+  ;; claude-27, review of 708a2bbc1: the removed
+  ;; every-abstention-source-reaches-the-compact-index covered judge, gate,
+  ;; selection and reading abstentions; the want path is a new source. Each
+  ;; of the five kinds is closed here through the real run-opportunity! and
+  ;; terminal-record writer, then projected by the index-entry the outer
+  ;; refusal index appends (outer-refusal-index/terminal-entry). The click
+  ;; has no outer selection, so the runner raises :no-outer-selection; the
+  ;; redef swaps in each kind at that one call, leaving the close untouched.
+  (let [raise @#'runner/want-refusal!]
+    (doseq [k (sort runner/want-operating-conditions)]
+      (with-redefs [runner/want-refusal! (fn [_ data] (raise k data))]
+        (let [result (click-without-outer-selection
+                      (str "want-cut-index-" (name k)) (atom 0) (atom 0))
+              path (:run-record result)
+              row (refusal-history/index-entry
+                   (run-record result) path (index/sha256-file path))]
+          (is (= :abstained (:outcome result)) (str k))
+          (is (= {:reason (keyword "want-execution" (name k)) :missing [] :source :want}
+                 (select-keys (:abstention row) [:reason :missing :source]))
+              (str k " reaches the index with its kind"))
+          (is (= :non-injury (:classification (classification result))) (str k)))))))
 
 (deftest a-want-refusal-outside-the-operating-conditions-stays-an-injury
   ;; the bad case: the same click with the condition taken out of the set
