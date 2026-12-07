@@ -7,7 +7,8 @@
 ;;    :disposition {:kind :superseded-by | :restate | :clojure-gap |
 ;;                        :not-on-click-by-design | :dead | :option
 ;;                  :successor "..." :reason "..." :detail "..." :audit "..."}}
-;; The disposition is stored under the pointer's :read-against-click. It does
+;; The disposition is merged into any disposition already under the pointer's
+;; :read-against-click (given keys replace, other keys stay). It does
 ;; not change the verdict: a pointer with a disposition still does not match.
 ;; Every entry must name exactly one non-matching pointer of its row, or
 ;; nothing is written.
@@ -46,7 +47,7 @@
                        (not= 1 (count hits))
                        (do (swap! problems conj [:hits (count hits) (:row e) (:name e)]) row)
                        :else
-                       (assoc-in row [:lean (first hits) :read-against-click :disposition] d))))
+                       (update-in row [:lean (first hits) :read-against-click :disposition] merge d))))
                  row es)
                 row))
             (:rows checklist))

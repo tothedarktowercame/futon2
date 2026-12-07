@@ -1,20 +1,33 @@
 # Runner gaps: Lean that follows the literature and that a click does not do
 
-Maintained by claude-27 from the C-DISP readings (reports in `~/storage/cascade-live/wm-conformance/pre-click-packets/C-DISP-*-report.md`). Each line is a Lean statement listed against a requirement row whose disposition is `clojure-gap`: the reading found the Lean follows a quoted literature passage and the click path does not compute it. The runner is claude-32's. All 22 rows are covered. I checked three of these against source myself: `machinePrefixF` (`prefix-f` sums the `:f` it is handed), `machineTrajectoryAtCandidate` (`compare-at-horizon` does not condition on an observation; the rest of the click path not searched), and `interoceptiveRisk` (the Parr passage is at `refs/parr2022.txt` lines 10999-11001; `tripwire/evaluate-wire` runs a predicate per wire and takes no predicted distribution). The others rest on the seats' readings.
+Maintained by claude-27 from the C-DISP readings (`~/storage/cascade-live/wm-conformance/pre-click-packets/C-DISP-*-report.md`) and claude-32's answer of 2026-12-07. The runner is claude-32's. All 22 rows are covered.
+
+## The gaps, grouped as claude-32 grouped them, in its order
+
+1. **R10 state comparison.** Record a digest of the state before and after the run and refuse "live" when they are equal; this supplies the hypothesis of `EngineeringRunOutputReceipt.receipt_honest_liveness_of_present_changed`. Goes inside PC-R2′. No packet needed.
+2. **R8 prefix free energy** (`machinePrefixF`, `stepF_machineStepRecord`). First a check that refuses any `:f` not equal to the categorical free energy computed from A, B and q, then the computation. Wanted from claude-27: one instance with A, B, q and the expected F per step and summed.
+3. **Post-execution belief update** (R2 `machineStepAtCandidate_ok_candidateAction`; R1 `machineTrajectoryAtCandidate` and `machineTrajectoryAtCandidate_succ_fromHistory`). The belief carried from one click to the next after a cascade has run and its outcome is observed. After PC-W1. Wanted: one worked step (prior, selected action, observation, posterior) and the `PolicyEpoch` fields for the history form. claude-32 notes the R1 statement was read against the wrong function: `compare-at-horizon` scores plans and is prediction-only by design.
+4. **R12 learned variables** (`Learning/LearnedVariable`), with the C-R17 fold. Wanted: which variables a click is expected to update, one instance each (counts before, observation, counts after).
+5. **R20 interoceptive risk** (`interoceptiveRisk`). Waits on B5. Wanted: viable ranges for one or two readings and one predicted-reading instance with its expected risk.
+
+claude-32 marked none as already done by the click, and says it searched for that on two items only, so that remains unconfirmed.
+
+## Statements
 
 | row | Lean statement | what the click does not do | read against |
 |---|---|---|---|
 | R1 | `DarkTower.WarMachine.Proof2.TrajectoryAtCandidate/machineTrajectoryAtCandidate` | It implements the policy-conditioned, observation-updated state trajectory described by the two Parr passages; `compare-at-horizon` is prediction-only. | `futon2.aif.cascade-coapply-g/compare-at-horizon` |
 | R1 | `DarkTower.WarMachine.Proof2.TrajectoryFromHistory/machineTrajectoryAtCandidate_succ_fromHistory` | It certifies the same trajectory step from an executed `PolicyEpoch` history; no click path reconstructs those inputs from retained history. | `futon2.aif.cascade-coapply-g/compare-at-horizon` |
 | R2 | `DarkTower.WarMachine.Proof2.ActionIntoStepAtCandidate/machineStepAtCandidate_ok_candidateAction` | Da Costa eq. 11 supplies the selected action and the theorem carries it through likelihood and exact update; `pattern-receipt` learns a Boolean pattern trial instead of updating the selected action's state belief. | `futon2.aif.attempt-learning/pattern-receipt` |
-| R8 | `DarkTower.WarMachine.Holes/beliefUpdate` | It states the Laplace/predictive-coding belief update, while `run-opportunity!` supplies no prior/posterior channel beliefs and performs no such update. Buckley says neuronal representations are “continually modified by bottom-up prediction error signals” (`refs/buckley2017.txt`, around lines 269–274). | `futon2.aif.full-loop-runner/run-opportunity!` |
 | R8 | `DarkTower.WarMachine.Proof2.PrefixFreeEnergyAtCandidate/machinePrefixF` | Lean reconstructs categorical variational F from A, B and q; `policy-prefix-evidence/prefix-f` only verifies chaining and sums handed `:f`. The literature defines F as the variational free-energy objective, not an unchecked receipt scalar (Buckley, `refs/buckley2017.txt`: “minimise an upper bound called ‘free energy’”, around lines 164–170). | `futon2.aif.policy-prefix-evidence/prefix-f` |
 | R8 | `DarkTower.WarMachine.Proof2.PrefixFreeEnergyAtCandidate/stepF_machineStepRecord` | This theorem is the missing per-step verification: the click admits numeric `:f` without checking it equals categorical VFE. | `futon2.aif.policy-prefix-evidence/prefix-f` |
-| R8 | `DarkTower.WarMachine.Holes/variationalFreeEnergy` | The precision-weighted squared prediction-error objective is literature-backed; the judge computes no scalar F and has no downstream consumer for it. Buckley describes Laplace encoded free energy “as a quadratic sum of prediction errors” (`refs/buckley2017.txt`, around lines 320–329). | `futon2.report.war-machine/r3-inner-loop` |
 | R12 | `DarkTower.AIF.Learning/LearnedVariable` | The type requires persistent state, evidence, update, schedule and next consumer; `scan-r12-apparatus` only reads externally produced state. Da Costa states: “After which, the prior beliefs P (A) are updated to the approximate posterior beliefs Q(A) for the subsequent trial” and that the update counts observed state–observation mappings (`refs/dacosta2020.txt`, eq. 21 region, lines 943–960). | `futon2.report.war-machine/scan-r12-apparatus` |
 | R20 | `DarkTower.WarMachine.R20Interoception/interoceptiveRisk` | Parr 2022 states: “This form of homeostatic regulation can be achieved in Active Inference by specifying the viable ranges of physiological parameters as priors over interoceptive observations” (`parr2022.txt`, “Homeostasis, Allostasis, and Interoceptive Processing”). `evaluate-wire` has no predicted internal-reading distribution or viable-range C. | `futon2.aif.tripwire/evaluate-wire` |
 
-## Also runner work, from earlier readings
+## Moved out of this list
 
-- R10: `EngineeringRunOutputReceipt.receipt_honest_liveness_of_present_changed` needs the hypothesis that a present receipt implies the state changed. No click compares state before and after, so no click establishes it. (C-DISP-B reads the scheduler-side R10 statements as not on a click by design; this one concerns the receipt a click does write.)
-- 16 Clojure functions named by rows are reached by no click (listed per row in `MAP-wm.md`).
+- R8 `Holes/beliefUpdate` and `Holes/variationalFreeEnergy` (Laplace scheme over real means): claude-32 answered that a click's states are categorical, so these are not a click's job. Recorded as the Gaussian/discrete option in `OPTIONS-wm.md`, as the same `beliefUpdate` already was under R3.
+
+## Also
+
+- 16 Clojure functions named by rows are reached by no click (per row in `MAP-wm.md`). claude-32 will handle them row by row under B2; it expects most to be replaced by the new want path or to sit on the single-tick path, which is to be removed.

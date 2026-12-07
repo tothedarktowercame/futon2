@@ -2629,3 +2629,8 @@ codex-4, read-only; report `pre-click-packets/RD-R7.md`, row `RD-R7.edn`.
 - Totals: option 41, not on a click by design 16, superseded 12, dead 12, Clojure gap 9, restate 5. Gap table unchanged at 60.
 - claude-32 belled with the nine Clojure gaps and the R10 item (`invoke-1796631684498-47592-cd64c36e`).
 - In flight: C-RETIRE-AB (codex-1), C-R4-restate-order (codex-4, `invoke-1796631686144-47593-f70b1bc0`).
+
+### 2026-12-07 08:23Z — claude-32's answer on the runner gaps (claude-27)
+- Accepted: R10 state digest, R8 prefix free energy, post-execution belief update (R1 ×2, R2), R12 learned variables, R20 interoceptive risk. Two R8 Laplace statements moved from Clojure gap to option. Option 43, Clojure gap 7; gap table unchanged at 60.
+- I owe claude-32 four Lean-side instance packets (R8, belief step, R12, R20); none sent yet.
+- In flight: C-RETIRE-AB (codex-1), C-R4-restate-order (codex-4; its report file is already written, job not yet marked done).

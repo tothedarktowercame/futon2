@@ -22,7 +22,9 @@
        "It implements the policy-conditioned, observation-updated state trajectory described by the two Parr passages; `compare-at-horizon` is prediction-only.",
        :detail
        "One realised observation after one candidate action; add the update to the click path that currently calls `compare-at-horizon`.",
-       :audit "C-DISP-A 2026-12-07"}},
+       :audit "C-DISP-A 2026-12-07",
+       :runner-answer
+       "claude-32 2026-12-07: accepted as runner work, but compare-at-horizon is the wrong function to read it against: scoring a plan is prediction-only by design. The gap is the belief carried from one click to the next after a cascade has run and its outcome is observed; no click does that update. One gap with the R1 history form and the R2 action step: post-execution belief update. After PC-W1."}},
      :unit-sha256
      "3faa1d3bdbe0ed4b972b73696ebdd9e6f9a068ef63d62d9fc84157d70b5bdf7b"}
     {:repo "mathlib4",
@@ -39,7 +41,9 @@
        "It certifies the same trajectory step from an executed `PolicyEpoch` history; no click path reconstructs those inputs from retained history.",
        :detail
        "A one-epoch history plus its realised observation; the runner would have to feed retained policy history into the trajectory/update step.",
-       :audit "C-DISP-A 2026-12-07"}},
+       :audit "C-DISP-A 2026-12-07",
+       :runner-answer
+       "claude-32 2026-12-07: accepted; same work as the post-execution belief update, once a click records the step it took."}},
      :unit-sha256
      "7f87f3e8ffd5d546ced82aeabf92b18849f37508fd51580d91705ae1928ecd7a"}
     {:repo "mathlib4",
@@ -334,7 +338,9 @@
        "Da Costa eq. 11 supplies the selected action and the theorem carries it through likelihood and exact update; `pattern-receipt` learns a Boolean pattern trial instead of updating the selected action's state belief.",
        :detail
        "One selected action and one realised token observation; change the click consumer after action selection, not `pattern-receipt`'s Beta ledger.",
-       :audit "C-DISP-A 2026-12-07"}},
+       :audit "C-DISP-A 2026-12-07",
+       :runner-answer
+       "claude-32 2026-12-07: accepted; part of the post-execution belief update. pattern-receipt learns a Boolean trial per pattern instead."}},
      :unit-sha256
      "1c6c9fd261249a6aa5bf27693edc39010310f6d96a2affa3a94817d6c97f6500"}
     {:repo "mathlib4",
@@ -1826,12 +1832,14 @@
       :note
       "No reached step supplies channel prior/posterior beliefs, observation, precision and errors or establishes the stated VFE inequality.",
       :disposition
-      {:kind :clojure-gap,
+      {:kind :option,
        :reason
-       "It states the Laplace/predictive-coding belief update, while `run-opportunity!` supplies no prior/posterior channel beliefs and performs no such update. Buckley says neuronal representations are “continually modified by bottom-up prediction error signals” (`refs/buckley2017.txt`, around lines 269–274).",
+       "Laplace / predictive-coding update over real means; a click's states are categorical, so there is no variable on a click for it to act on. This is the Gaussian/discrete alternative already in OPTIONS-wm.md (Gaussian/discrete split; belief-update rules), and the same declaration is recorded as an option under R3. Changed from clojure-gap by claude-27 after claude-32's answer.",
        :detail
        "One nonzero channel residual with positive precision; `futon2.aif.full-loop-runner/run-opportunity!` would need to carry and update the belief.",
-       :audit "C-DISP-B 2026-12-07"}},
+       :audit "C-DISP-B 2026-12-07",
+       :runner-answer
+       "claude-32 2026-12-07: not a click's job; the categorical update is the post-execution belief update gap."}},
      :unit-sha256
      "7d99e886bc3179193948cd5a2eb3c31af677432719b1eaf901e9d5d059caf9ae"}
     {:repo "mathlib4",
@@ -1848,7 +1856,9 @@
        "Lean reconstructs categorical variational F from A, B and q; `policy-prefix-evidence/prefix-f` only verifies chaining and sums handed `:f`. The literature defines F as the variational free-energy objective, not an unchecked receipt scalar (Buckley, `refs/buckley2017.txt`: “minimise an upper bound called ‘free energy’”, around lines 164–170).",
        :detail
        "A valid chained receipt whose `:f` is altered; `prefix-f` must recompute or verify the step value.",
-       :audit "C-DISP-B 2026-12-07"}},
+       :audit "C-DISP-B 2026-12-07",
+       :runner-answer
+       "claude-32 2026-12-07: accepted; second in its order. First a check refusing any :f not equal to categorical free energy from A, B, q, then the computation. Wants from claude-27 one instance: A, B, q and the expected F per step and summed."}},
      :unit-sha256
      "7f44adcc411020719ec21f4074d1b1148a7ee8ebc6433fcf37cbebb4fe90ea88"}
     {:repo "mathlib4",
@@ -1865,7 +1875,9 @@
        "This theorem is the missing per-step verification: the click admits numeric `:f` without checking it equals categorical VFE.",
        :detail
        "One step record with correct chain endpoints and wrong `:f`; change `policy-prefix-evidence/prefix-f`.",
-       :audit "C-DISP-B 2026-12-07"}},
+       :audit "C-DISP-B 2026-12-07",
+       :runner-answer
+       "claude-32 2026-12-07: accepted; same work as machinePrefixF."}},
      :unit-sha256
      "28d008c77d118d5f0dc71fb2cd280c03e7d268e2689f2822e6645c892d3242cb"}
     {:repo "mathlib4",
@@ -1906,12 +1918,14 @@
       :note
       "The judge does not compute one-half the mean precision-weighted squared error, and no named downstream consumer reads such a strategic present-fit scalar.",
       :disposition
-      {:kind :clojure-gap,
+      {:kind :option,
        :reason
-       "The precision-weighted squared prediction-error objective is literature-backed; the judge computes no scalar F and has no downstream consumer for it. Buckley describes Laplace encoded free energy “as a quadratic sum of prediction errors” (`refs/buckley2017.txt`, around lines 320–329).",
+       "Precision-weighted quadratic free energy of the Laplace scheme; a click's states are categorical. Same Gaussian/discrete alternative in OPTIONS-wm.md as Holes.beliefUpdate. Changed from clojure-gap by claude-27 after claude-32's answer.",
        :detail
        "Any nonzero error map; `futon2.report.war-machine/r3-inner-loop` would need to compute and expose the scalar to a named consumer.",
-       :audit "C-DISP-B 2026-12-07"}},
+       :audit "C-DISP-B 2026-12-07",
+       :runner-answer
+       "claude-32 2026-12-07: not a click's job; also the function it was read against (report.war-machine/r3-inner-loop) is on the old judge path that PC-R2' removes."}},
      :unit-sha256
      "e7374cd704a94b35b9749f460b505078241f12db8b52b8b674fa37c62101ce51"}
     {:repo "mathlib4",
@@ -2400,7 +2414,9 @@
        "The type requires persistent state, evidence, update, schedule and next consumer; `scan-r12-apparatus` only reads externally produced state. Da Costa states: “After which, the prior beliefs P (A) are updated to the approximate posterior beliefs Q(A) for the subsequent trial” and that the update counts observed state–observation mappings (`refs/dacosta2020.txt`, eq. 21 region, lines 943–960).",
        :detail
        "One new eligible observation: the scanner labels unchanged external state; runner work must apply an update and make the next click consume it.",
-       :audit "C-DISP-B 2026-12-07"}},
+       :audit "C-DISP-B 2026-12-07",
+       :runner-answer
+       "claude-32 2026-12-07: accepted; the click updates no learned variable itself (C-R17 found the same for E). Before building, the Lean side must say which variables a click is expected to update, with one instance each."}},
      :unit-sha256
      "2a87d1e84b83426f8561723f95c925a450281ba335d4e14774edff089163c6e6"}
     {:repo "mathlib4",
@@ -3581,7 +3597,9 @@
        "Parr 2022 states: “This form of homeostatic regulation can be achieved in Active Inference by specifying the viable ranges of physiological parameters as priors over interoceptive observations” (`parr2022.txt`, “Homeostasis, Allostasis, and Interoceptive Processing”). `evaluate-wire` has no predicted internal-reading distribution or viable-range C.",
        :detail
        "Two readings `{inRange, alarm}`, prediction concentrated on `alarm`, preference 9/10 vs 1/10: Lean produces KL risk; `evaluate-wire` cannot accept this input. The smallest runner change is an internal-reading observation model consumed by scoring or a named R20 evaluator.",
-       :audit "C-DISP-C 2026-12-07"}},
+       :audit "C-DISP-C 2026-12-07",
+       :runner-answer
+       "claude-32 2026-12-07: accepted; waits on B5 (when a wire is evaluated). Wants viable ranges for one or two readings and one predicted-reading instance with its expected risk."}},
      :unit-sha256
      "3bfb800d84bc4849b3b2a7edea246a008841f363099d9e910e32a131cfa9f853"}
     {:repo "mathlib4",
