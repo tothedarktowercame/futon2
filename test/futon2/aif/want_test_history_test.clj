@@ -28,7 +28,37 @@
     (is (= (want-testing/test-history records) (:test-history out)))
     (is (= :present (get-in out [:test-history-source :status])))
     (is (= 2 (get-in out [:test-history-source :records])))
-    (is (= 2 (count (set (get-in out [:test-history-source :record-sha256s])))))))
+    (is (= 2 (count (set (get-in out [:test-history-source :record-sha256s])))))
+    (is (= {:at-test-time 'futon2.aif.want-cascade-testing/check-test-reply
+            :here 'futon2.aif.want-cascade-testing/record-defect
+            :quotes-reread? false}
+           (get-in out [:test-history-source :checked-by])))))
+
+(deftest record-digests-do-not-depend-on-map-order
+  (let [r (first records)
+        reordered (into (sorted-map-by #(compare (str %2) (str %1))) r)
+        sha #(first (get-in (runner/want-test-history {:test-history-records [%]})
+                            [:test-history-source :record-sha256s]))]
+    (is (not= (pr-str r) (pr-str reordered)))
+    (is (= (sha r) (sha (into {} reordered))))
+    (is (re-matches #"[0-9a-f]{64}" (sha r)))))
+
+(deftest a-record-that-fails-the-check-is-refused-and-not-counted
+  (doseq [[label bad expected]
+          [["outcome" (assoc-in (first records) [:kept 0 :outcome] "maybe") :unknown-outcome]
+           ["evidence" (assoc-in (first records) [:kept 0 :evidence] []) :no-evidence]
+           ["short quote" (assoc-in (first records) [:kept 0 :evidence 0 :quote] "x") :evidence-shape]
+           ["relative path" (assoc-in (first records) [:kept 0 :evidence 0 :path] "rel/p.py") :evidence-shape]
+           ["raw sha" (dissoc (first records) :raw-sha256) :no-raw-sha256]]]
+    (let [d (try (runner/want-test-history {:test-history-records [(second records) bad]})
+                 nil
+                 (catch clojure.lang.ExceptionInfo e (ex-data e)))]
+      (is (= :want-execution/test-record-invalid (:failure-kind d)) label)
+      (is (= expected (:reason d)) label)
+      (is (= 1 (:record d)) label)))
+  (is (= :present (get-in (runner/want-test-history {:test-history-records records})
+                          [:test-history-source :status]))
+      "the stored general-run records pass"))
 
 (defn- outer-selection []
   (let [base {:cascade-id "outer/c1" :cascade-digest "outer-digest"

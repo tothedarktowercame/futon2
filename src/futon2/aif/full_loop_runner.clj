@@ -3639,21 +3639,41 @@
      :occurrence-square-root (str (or (:occurrence-square-root opts)
                                       square-registry/default-root))}))
 
+(defn- test-record-sha256
+  "Print-independent digest of a test record: its canonical tree
+   (action-identity/canonical, maps and sets order-free), printed with the
+   fixed printer, tagged with the record kind (b0-5 review, finding 1)."
+  [record]
+  (identity/sha256 (identity/printed false [:wm/want-test-record-v1
+                                            (identity/canonical record)])))
+
 (defn want-test-history
   "The acceptance score's test history (PC-R2' b0-5), with where it came from.
-  From :test-history-records (checked want-cascade-testing records) when
-  given; otherwise a typed absence. The scorer reads an empty history as the
-  Beta(1,1) prior for every pattern, so an absent history still scores, and
-  :test-history-source says the score rests on no tests rather than leaving
-  an empty map to be read as evidence. No production store of test records
-  exists yet (the belief step will supply one)."
+  From :test-history-records when given, each first checked with
+  want-cascade-testing/record-defect (the shape check-test-reply keeps; a
+  record that fails is refused, :test-record-invalid, and nothing is
+  counted). The stored records hold neither raw reply nor cascade, so the
+  quotes are not re-read here; the source record says so. With no records a
+  typed absence: the scorer reads an empty history as the Beta(1,1) prior
+  for every pattern, and :test-history-source says the score rests on no
+  tests rather than leaving an empty map to be read as evidence. No
+  production store of test records exists yet (the belief step will supply
+  one)."
   [opts]
   (let [records (:test-history-records opts)]
     (if (seq records)
-      {:test-history (want-testing/test-history records)
-       :test-history-source {:status :present
-                             :records (count records)
-                             :record-sha256s (mapv #(identity/sha256 (pr-str %)) records)}}
+      (do
+        (doseq [[i record] (map-indexed vector records)]
+          (when-let [defect (want-testing/record-defect record)]
+            (want-refusal! :test-record-invalid
+                           (assoc defect :record i :cascade-id (:cascade-id record)))))
+        {:test-history (want-testing/test-history records)
+         :test-history-source {:status :present
+                               :records (count records)
+                               :record-sha256s (mapv test-record-sha256 records)
+                               :checked-by {:at-test-time 'futon2.aif.want-cascade-testing/check-test-reply
+                                            :here 'futon2.aif.want-cascade-testing/record-defect
+                                            :quotes-reread? false}}})
       {:test-history {}
        :test-history-source {:status :absent :reason :no-test-record-source
                              :prior :beta-1-1}})))

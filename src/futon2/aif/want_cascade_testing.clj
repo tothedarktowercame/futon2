@@ -177,6 +177,49 @@
                            (update result :kept conj (:entry checked)))))))
             result))))))
 
+(defn- hex64? [x]
+  (boolean (and (string? x) (re-matches #"[0-9a-f]{64}" x))))
+
+(defn- kept-entry-defect
+  "What check-entry guarantees of an entry it kept, restated for a stored
+   record: an outcome from `outcomes`; a not-testable unknown carries a
+   reason; any other entry carries evidence, each item with an absolute
+   :path, a quote of at least 20 characters and the file's sha256."
+  [entry]
+  (cond
+    (not (and (map? entry) (integer? (:row entry))
+              (string? (:pattern entry)) (not (str/blank? (:pattern entry)))))
+    :entry-shape
+    (not (contains? outcomes (:outcome entry))) :unknown-outcome
+    (and (= "not-testable" (:outcome entry)) (not (str/blank? (str (:reason entry)))))
+    nil
+    (empty? (:evidence entry)) :no-evidence
+    (not-every? (fn [{:keys [path quote sha256]}]
+                  (and (string? path) (.isAbsolute (Paths/get path (make-array String 0)))
+                       (string? quote) (>= (count quote) 20)
+                       (hex64? sha256)))
+                (:evidence entry))
+    :evidence-shape
+    :else nil))
+
+(defn record-defect
+  "nil when RECORD has the shape check-test-reply's result was stored in (a
+   :cascade-id, the reply's :raw-sha256, a :kept vector) and every kept entry
+   meets kept-entry-defect; otherwise {:reason kw [:entry i]}. The quotes
+   are not re-read against their files here: the stored record holds neither
+   the raw reply nor the cascade, so check-test-reply cannot be re-run on it;
+   this checks that the record is one that checker could have kept."
+  [record]
+  (cond
+    (not (map? record)) {:reason :not-a-record}
+    (not (string? (:cascade-id record))) {:reason :no-cascade-id}
+    (not (hex64? (:raw-sha256 record))) {:reason :no-raw-sha256}
+    (not (vector? (:kept record))) {:reason :no-kept-entries}
+    :else (first (keep-indexed (fn [i entry]
+                                 (when-let [reason (kept-entry-defect entry)]
+                                   {:reason reason :entry i}))
+                               (:kept record)))))
+
 (defn test-history
   "Count stood/refuted checked observations by pattern id."
   [records]
