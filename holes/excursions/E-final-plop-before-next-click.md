@@ -2775,3 +2775,4 @@ codex-4, read-only; report `pre-click-packets/RD-R7.md`, row `RD-R7.edn`.
 - Re-pinned rows R2, R3, R5, R6, R7, R8, R9, R11, R13 and cascade-scoring (dispositions kept); regenerated json, map, rooms. Counts unchanged.
 - Limit: I did not re-check each successor claim in the nine "replaced by" notes against the audit reports in this turn; the names resolve only in prose (docstrings are not compiled references).
 - The seat's job is left to finish; its worktree commit, if it makes one, is not needed.
+- Correction (10:18Z): the split is 8 "about code no click runs" and 10 "does not describe what a click computes", not nine and nine (counted from the patch per file).
