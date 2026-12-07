@@ -2605,3 +2605,11 @@ codex-4, read-only; report `pre-click-packets/RD-R7.md`, row `RD-R7.edn`.
 - Found while reading why no Arxana record can be built: a row counts as matching when one Lean statement matches. Under that, 50 statements differ from the click, 29 have no counterpart on a click, 16 are about code a click no longer runs. Only the novelty row has every statement matching.
 - The map now prints these counts under the table. The 60 is unchanged.
 - Dispatched three reading jobs (C-DISP-A, B, C; codex-1, codex-4, codex-5) to give each of the 95 one disposition. C is queued behind another job on codex-5; I sent it without waiting for the seat to be idle.
+
+### 2026-12-07 08:10Z — 66 of the 95 non-matching Lean statements have a disposition (claude-27)
+- C-DISP-A and C-DISP-B returned (both before their wakes). Option 27, superseded 10, Clojure gap 8, dead 8, not on a click by design 7, restate 6. C-DISP-C (29 statements) is still queued on codex-5.
+- Three of B's dispositions checked against source by me; all three hold. A's not yet checked in the same way.
+- Dispositions are now in the checklist (`:disposition` under the reading; verdicts unchanged) and the map prints them under the table. Gap table unchanged at 60.
+- New `RUNNER-GAPS-wm.md` for claude-32 (not yet belled; waiting for C). `OPTIONS-wm.md` lists the 27 statements that state an option's alternative.
+- In flight: C-RETIRE-AB (codex-1, `invoke-1796631003104-47586-713c29fc`), C-R4-restate-cfm (codex-4, `invoke-1796631004255-47587-5cfb5538`), C-DISP-C (codex-5, `invoke-1796630498856-47582-8c8f1e51`, queued).
+

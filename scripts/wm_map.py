@@ -192,6 +192,24 @@ def main():
     w(f"| Rows where every Lean statement matches | {lean_rows_clean} of {len(rows)} |")
     w(f"| Clojure functions named by a row that no click reaches | {sum(1 for p in cp if p.get('reach') == 'not-reached')} |")
     w("")
+    nm = [p for r in rows for p in r["ends"]["lean"]["pointers"] if p.get("reading") in ("differs", "no-counterpart", "old-path")]
+    dc = collections.Counter(p.get("disposition", "none yet") for p in nm)
+    DISP = [("superseded-by", "a named statement that matches the click has replaced it; to be marked retired in the Lean"),
+            ("dead", "about code no click runs; to be marked retired in the Lean"),
+            ("restate", "nearly right; the Lean statement is to be corrected"),
+            ("clojure-gap", "the Lean follows the literature and the click does not do it; runner work"),
+            ("not-on-click-by-design", "about the scheduler around a click, or a proof-side object"),
+            ("option", "one of two alternatives recorded in OPTIONS-wm.md"),
+            ("undecided", "read, no disposition reached"),
+            ("none yet", "disposition not yet recorded")]
+    w("What is to be done with each of the " + str(len(nm)) + " statements that do not match:")
+    w("")
+    w("| disposition | count | meaning |")
+    w("|---|---:|---|")
+    for k, meaning in DISP:
+        if dc.get(k): w(f"| {k} | {dc[k]} | {meaning} |")
+    for k in sorted(set(dc) - {k for k, _ in DISP}): w(f"| {k} | {dc[k]} | |")
+    w("")
     w(f"{len(con) - len(dup)} of the {len(con)} concepts have only one definition in the Lean and need no reconciling.")
     w("")
     org = ["|  | done | of | left |", "|---+---+---+---|"]

@@ -15,7 +15,14 @@
      {:verdict :no-counterpart,
       :against "futon2.aif.cascade-coapply-g/compare-at-horizon",
       :note
-      "Lean computes an observation-conditioned Except-valued trajectory from counted A, candidate-indexed B, world, realised observations and step-indexed policy inputs. The reached click scorer is prediction-only, starts every comparison at the empty token-state point mass, and constructs no realised-observation trajectory."},
+      "Lean computes an observation-conditioned Except-valued trajectory from counted A, candidate-indexed B, world, realised observations and step-indexed policy inputs. The reached click scorer is prediction-only, starts every comparison at the empty token-state point mass, and constructs no realised-observation trajectory.",
+      :disposition
+      {:kind :clojure-gap,
+       :reason
+       "It implements the policy-conditioned, observation-updated state trajectory described by the two Parr passages; `compare-at-horizon` is prediction-only.",
+       :detail
+       "One realised observation after one candidate action; add the update to the click path that currently calls `compare-at-horizon`.",
+       :audit "C-DISP-A 2026-12-07"}},
      :unit-sha256
      "3faa1d3bdbe0ed4b972b73696ebdd9e6f9a068ef63d62d9fc84157d70b5bdf7b"}
     {:repo "mathlib4",
@@ -25,7 +32,14 @@
      {:verdict :no-counterpart,
       :against "futon2.aif.cascade-coapply-g/compare-at-horizon",
       :note
-      "Lean proves that a successful successor uses policy inputs certified from a step-indexed PolicyEpoch history and exactUpdate on the realised observation. The click's reached comparison does not construct those inputs, replay PolicyEpoch history, or condition its prediction on a realised observation."},
+      "Lean proves that a successful successor uses policy inputs certified from a step-indexed PolicyEpoch history and exactUpdate on the realised observation. The click's reached comparison does not construct those inputs, replay PolicyEpoch history, or condition its prediction on a realised observation.",
+      :disposition
+      {:kind :clojure-gap,
+       :reason
+       "It certifies the same trajectory step from an executed `PolicyEpoch` history; no click path reconstructs those inputs from retained history.",
+       :detail
+       "A one-epoch history plus its realised observation; the runner would have to feed retained policy history into the trajectory/update step.",
+       :audit "C-DISP-A 2026-12-07"}},
      :unit-sha256
      "7f87f3e8ffd5d546ced82aeabf92b18849f37508fd51580d91705ae1928ecd7a"}
     {:repo "mathlib4",
@@ -35,7 +49,14 @@
      {:verdict :no-counterpart,
       :against "futon3c.cascade.live-r1/item-r1",
       :note
-      "Lean carries a distribution over the five BenefitBelief.Rung values, multiplies it into a lane-state kernel, and updates it with one click's records. item-r1 instead reconstructs a separate 15-state availability/habit/reach belief for each benefit; no reached click function constructs SlowBelief, clickInitial, or a rung posterior."},
+      "Lean carries a distribution over the five BenefitBelief.Rung values, multiplies it into a lane-state kernel, and updates it with one click's records. item-r1 instead reconstructs a separate 15-state availability/habit/reach belief for each benefit; no reached click function constructs SlowBelief, clickInitial, or a rung posterior.",
+      :disposition
+      {:kind :option,
+       :reason
+       "Literature-backed five-rung slow belief versus the click's matching 15-state availability/habit/reach belief (`R1ThreeAxes.Belief`); they are genuinely different carriers.",
+       :detail
+       "Point mass on rung `ready` versus point mass on `(available, habituated, reachable)`; `OPTIONS-wm.md` R1.",
+       :audit "C-DISP-A 2026-12-07"}},
      :unit-sha256
      "1b8648e7b59415741f7dae88f2af97c1b712b9291f722f2312d46de397fe4eb1"}
     {:repo "mathlib4",
@@ -45,7 +66,14 @@
      {:verdict :no-counterpart,
       :against "futon3c.cascade.live-r1/item-r1",
       :note
-      "Lean carries a distribution over the five BenefitBelief.Rung values, multiplies it into a lane-state kernel, and updates it with one click's records. item-r1 instead reconstructs a separate 15-state availability/habit/reach belief for each benefit; no reached click function constructs SlowBelief, clickInitial, or a rung posterior."},
+      "Lean carries a distribution over the five BenefitBelief.Rung values, multiplies it into a lane-state kernel, and updates it with one click's records. item-r1 instead reconstructs a separate 15-state availability/habit/reach belief for each benefit; no reached click function constructs SlowBelief, clickInitial, or a rung posterior.",
+      :disposition
+      {:kind :option,
+       :reason
+       "It tensors the fast prior with a rung belief; `item-r1` instead constructs one three-axis belief per benefit, with no theorem identifying the spaces.",
+       :detail
+       "Any non-degenerate fast prior and non-point rung prior; successor alternative is `R1ThreeAxes.Belief`, not an equal function.",
+       :audit "C-DISP-A 2026-12-07"}},
      :unit-sha256
      "3ec26962573eb224d19bc28b2f67d32ab6278f3604b2758139dc7534c07eb45e"}
     {:repo "mathlib4",
@@ -55,7 +83,14 @@
      {:verdict :no-counterpart,
       :against "futon3c.cascade.live-r1/item-r1",
       :note
-      "Lean carries a distribution over the five BenefitBelief.Rung values, multiplies it into a lane-state kernel, and updates it with one click's records. item-r1 instead reconstructs a separate 15-state availability/habit/reach belief for each benefit; no reached click function constructs SlowBelief, clickInitial, or a rung posterior."},
+      "Lean carries a distribution over the five BenefitBelief.Rung values, multiplies it into a lane-state kernel, and updates it with one click's records. item-r1 instead reconstructs a separate 15-state availability/habit/reach belief for each benefit; no reached click function constructs SlowBelief, clickInitial, or a rung posterior.",
+      :disposition
+      {:kind :option,
+       :reason
+       "Bayes over rung likelihoods and the matching `R1ThreeAxes.update` update different state spaces from different evidence schemas.",
+       :detail
+       "One record whose rung likelihood is nonuniform but whose three-axis evidence is unchanged; `OPTIONS-wm.md` R1.",
+       :audit "C-DISP-A 2026-12-07"}},
      :unit-sha256
      "feb7462866a860dcaa3ddc14c9a13da860df1750dd8694b89c14e592c642eca4"}
     {:repo "mathlib4",
@@ -235,8 +270,7 @@
       "Reached when at least one family candidate remains eligible; it consumes the fresh empty-token point mass and predicts across the comparison horizon."},
      :unit-sha256
      "197a009bbb2242de89cd774ccc263f70bb700a5730240caa435c2e7e5534ae45"}],
-   :hazel
-   [{:room "wm-r1-row-room"}],
+   :hazel [{:room "wm-r1-row-room"}],
    :arxana [],
    :required [:catalogue :lean :clojure :hazel :arxana],
    :todo
@@ -259,7 +293,14 @@
      {:verdict :differs,
       :against "futon2.aif.observation-model/query",
       :note
-      "Lean returns the selected action and a token-set observation distribution computed from the counted tokenLikelihood and candidate co-application transition at one known world state. The click query predicts five ending classes from a state belief and is prediction-only; the separate strategic observation has 14 scalar channels and is not action-indexed."},
+      "Lean returns the selected action and a token-set observation distribution computed from the counted tokenLikelihood and candidate co-application transition at one known world state. The click query predicts five ending classes from a state belief and is prediction-only; the separate strategic observation has 14 scalar channels and is not action-indexed.",
+      :disposition
+      {:kind :option,
+       :reason
+       "Counted stochastic token observations and deterministic ending-class observations are both AIF likelihoods, but over different alphabets; R2 has not chosen one common carrier.",
+       :detail
+       "A state with one judgement-needing token and nonzero false-negative rate: Lean has two token-set outcomes; `observation-model/query` emits one ending class.",
+       :audit "C-DISP-A 2026-12-07"}},
      :unit-sha256
      "addca34beb257f71cc56e3876e91e23e8232587da4b4b92d6ea6ad10f95f73e8"}
     {:repo "mathlib4",
@@ -269,7 +310,14 @@
      {:verdict :differs,
       :against "futon2.aif.observation-model/query",
       :note
-      "The theorem exposes sum_s' machineCoApplyKernel(patternsOf u) world s' * tokenLikelihood rates s' o. The click rolls a candidate belief and deterministically projects it to ending classes; it does not use counted token adjudication rates."},
+      "The theorem exposes sum_s' machineCoApplyKernel(patternsOf u) world s' * tokenLikelihood rates s' o. The click rolls a candidate belief and deterministically projects it to ending classes; it does not use counted token adjudication rates.",
+      :disposition
+      {:kind :option,
+       :reason
+       "This theorem exposes the counted-token sum; the click's class projection is not a specialization unless a token-to-class kernel is supplied.",
+       :detail
+       "Same noisy one-token state; `OPTIONS-wm.md` R2 and ambiguity row 29.",
+       :audit "C-DISP-A 2026-12-07"}},
      :unit-sha256
      "4a802f606f333fe770fba659d6efa84e6f9c9db610de2a1889785bd42cacbbf7"}
     {:repo "mathlib4",
@@ -279,7 +327,14 @@
      {:verdict :no-counterpart,
       :against "futon2.aif.attempt-learning/pattern-receipt",
       :note
-      "No reached function carries the selected Bayes action into that action's token observation law and exactUpdate. pattern-receipt records Boolean occurrence evidence and updates theta counts in another schema; the class scorer is prediction-only."},
+      "No reached function carries the selected Bayes action into that action's token observation law and exactUpdate. pattern-receipt records Boolean occurrence evidence and updates theta counts in another schema; the class scorer is prediction-only.",
+      :disposition
+      {:kind :clojure-gap,
+       :reason
+       "Da Costa eq. 11 supplies the selected action and the theorem carries it through likelihood and exact update; `pattern-receipt` learns a Boolean pattern trial instead of updating the selected action's state belief.",
+       :detail
+       "One selected action and one realised token observation; change the click consumer after action selection, not `pattern-receipt`'s Beta ledger.",
+       :audit "C-DISP-A 2026-12-07"}},
      :unit-sha256
      "1c6c9fd261249a6aa5bf27693edc39010310f6d96a2affa3a94817d6c97f6500"}
     {:repo "mathlib4",
@@ -289,7 +344,14 @@
      {:verdict :old-path,
       :against "futon2.aif.wm.cascade-decision/cascade-lane",
       :note
-      "The pat map plus readingAttestation and eight ask-result absences describe the interpreted Agency ask/settle route used by flight/revision tooling. Production reading-family selection retired that route and reads target readings plus occurrence squares in a different carrier."},
+      "The pat map plus readingAttestation and eight ask-result absences describe the interpreted Agency ask/settle route used by flight/revision tooling. Production reading-family selection retired that route and reads target readings plus occurrence squares in a different carrier.",
+      :disposition
+      {:kind :dead,
+       :reason
+       "Its Agency ask/settle carrier belonged to the retired interpreted-supply route; live `wm.cascade-decision/cascade-lane` consumes target readings and occurrence squares.",
+       :detail
+       "Removed/unreached interpreted Agency ask route; no live successor computes the same eight-absence carrier.",
+       :audit "C-DISP-A 2026-12-07"}},
      :unit-sha256
      "84b2b50c9dc4612b337ac45956f86ada088eaec67de723c28ca549e90664e5d8"}
     {:repo "mathlib4",
@@ -299,7 +361,13 @@
      {:verdict :old-path,
       :against "futon2.aif.wm.cascade-decision/cascade-lane",
       :note
-      "This identity function preserves the old route's published supply or typed ask absence. The production reading-family selector neither constructs nor consumes this supply."},
+      "This identity function preserves the old route's published supply or typed ask absence. The production reading-family selector neither constructs nor consumes this supply.",
+      :disposition
+      {:kind :dead,
+       :reason
+       "This is only the identity boundary for that retired carrier and has no live caller.",
+       :detail "Same retired ask/settle route.",
+       :audit "C-DISP-A 2026-12-07"}},
      :unit-sha256
      "8b67ceb290c8085fe5802e5e17818e29e16256756efd6b351c3385bb815d9e89"}],
    :clojure
@@ -478,7 +546,14 @@
      {:verdict :no-counterpart,
       :against "futon2.aif.full-loop-runner/run-opportunity!",
       :note
-      "No reached observation-conditioned belief step has before/after Laplace free energy; expected-free-energy ranking is a different quantity."},
+      "No reached observation-conditioned belief step has before/after Laplace free energy; expected-free-energy ranking is a different quantity.",
+      :disposition
+      {:kind :option,
+       :reason
+       "Buckley 2017's continuous Laplace gradient law and the click's exact categorical filter are different literature-backed inference schemes; no theorem relates their state spaces.",
+       :detail
+       "One scalar channel with `μ=1/2,o=1,α=1/10,Π=2` moves to `7/10`; categorical `r3-inner-loop` has no such mean. `OPTIONS-wm.md` rows 33/35.",
+       :audit "C-DISP-A 2026-12-07"}},
      :unit-sha256
      "12e39b29001125e31357e140acd4b0073785b19f4c429360c810d304869c0ce2"}
     {:repo "mathlib4",
@@ -488,7 +563,14 @@
      {:verdict :old-path,
       :against "futon2.aif.belief/categorical-filter-step",
       :note
-      "Lean proves the exact categorical posterior minimises VFE; the only analogous Clojure filter is not reached, and the live click does not compare the posterior's VFE."},
+      "Lean proves the exact categorical posterior minimises VFE; the only analogous Clojure filter is not reached, and the live click does not compare the posterior's VFE.",
+      :disposition
+      {:kind :option,
+       :reason
+       "It proves VFE optimality for the counted candidate model; the reached `MachineBeliefUpdate.machineBeliefUpdate` uses the strategic-status model. Both are exact categorical Bayes, but their A/B/O carriers differ and no bridge theorem exists.",
+       :detail
+       "Same prior with token observation versus `:strengthened` strategic event.",
+       :audit "C-DISP-A 2026-12-07"}},
      :unit-sha256
      "0c4d8dbf1320d5f01f49de67a7736021b672d9b7339b2e6638fcb31df6acd327"}
     {:repo "mathlib4",
@@ -498,7 +580,14 @@
      {:verdict :no-counterpart,
       :against "futon2.aif.full-loop-runner/run-opportunity!",
       :note
-      "This builds policy inputs and candidate prefix data from policy-indexed history; it is not a belief update and no reached click function constructs its output."},
+      "This builds policy inputs and candidate prefix data from policy-indexed history; it is not a belief update and no reached click function constructs its output.",
+      :disposition
+      {:kind :not-on-click-by-design,
+       :reason
+       "It is proof-side assembly of a candidate-prefix posterior from a policy ledger, not the R3 belief quantity; no production consumer is intended by this declaration itself.",
+       :detail
+       "Called by the Proof2 closed-loop construction; no Clojure runtime var computes this proof witness.",
+       :audit "C-DISP-A 2026-12-07"}},
      :unit-sha256
      "51159d5a975429ffd1c983cc8f7b50caabb8c58cf6c9619dea42aa8dc1e7174c"}
     {:repo "mathlib4",
@@ -518,7 +607,14 @@
      {:verdict :differs,
       :against "futon2.report.war-machine/r3-inner-loop",
       :note
-      "The click does not add alpha*precision*error to a channel mean. It aggregates eight channel errors, synthesises categorical status events, and applies an exact categorical filter to each entity."},
+      "The click does not add alpha*precision*error to a channel mean. It aggregates eight channel errors, synthesises categorical status events, and applies an exact categorical filter to each entity.",
+      :disposition
+      {:kind :option,
+       :reason
+       "It updates each real mean by `α·Π·ε`; `r3-inner-loop` converts eight weighted errors into categorical events and applies exact Bayes.",
+       :detail
+       "The audit scalar input above distinguishes them; `OPTIONS-wm.md` rows 33/35.",
+       :audit "C-DISP-A 2026-12-07"}},
      :unit-sha256
      "1e026f688e94746e7d825cbdec33fe14ac022126bf0e2e03813234d985908d04"}
     {:repo "mathlib4",
@@ -528,7 +624,14 @@
      {:verdict :differs,
       :against "futon2.report.war-machine/r3-inner-loop",
       :note
-      "The declaration is a real-valued per-channel mean/variance update with an explicit VFE-decrease conjunct; the click updates entity-indexed categorical status posteriors and makes no VFE comparison."},
+      "The declaration is a real-valued per-channel mean/variance update with an explicit VFE-decrease conjunct; the click updates entity-indexed categorical status posteriors and makes no VFE comparison.",
+      :disposition
+      {:kind :option,
+       :reason
+       "This combines the same Gaussian mean/variance family with a VFE-decrease obligation; the click carries entity-indexed categorical posteriors.",
+       :detail
+       "One nonzero channel error with a categorical belief left unchanged by event weight zero.",
+       :audit "C-DISP-A 2026-12-07"}},
      :unit-sha256
      "7d99e886bc3179193948cd5a2eb3c31af677432719b1eaf901e9d5d059caf9ae"}
     {:repo "mathlib4",
@@ -538,7 +641,14 @@
      {:verdict :differs,
       :against "futon2.aif.belief/categorical-filter-step",
       :note
-      "The reached filter has the categorical A*(B*q) shape, but it uses the strategic status model and a synthetic strengthened/foreclosed event, not the candidate counted-token likelihood and co-application kernel of this theorem."},
+      "The reached filter has the categorical A*(B*q) shape, but it uses the strategic status model and a synthetic strengthened/foreclosed event, not the candidate counted-token likelihood and co-application kernel of this theorem.",
+      :disposition
+      {:kind :option,
+       :reason
+       "Its equation is exact categorical filtering, but at counted token A and candidate B; the matching runtime update is at strategic-status A/B. The functions are not definitionally or theoremically related.",
+       :detail
+       "One token-set observation versus one `:foreclosed` status event; `OPTIONS-wm.md` R3.",
+       :audit "C-DISP-A 2026-12-07"}},
      :unit-sha256
      "fd5152cf93acf0b4c917fd45d890e4c2c15e6b680c64bdb6796df1a4668016b8"}],
    :clojure
@@ -634,8 +744,7 @@
       "The judge creates an event and FUTON_WM_LIKELIHOOD_MODE is unset or set to aif; legacy and a-matrix select the other update branches."},
      :unit-sha256
      "a6c7b183389e5fda9ced60d546a42947280a763f24e4bc6fa99a3471fecc8f40"}],
-   :hazel
-   [{:room "wm-r3-row-room"}],
+   :hazel [{:room "wm-r3-row-room"}],
    :arxana [],
    :required [:catalogue :lean :clojure :hazel :arxana],
    :todo
@@ -658,7 +767,14 @@
       :against
       "futon2.aif.cascade-model-manifest/rollout-evaluation; futon2.aif.observation-model/query",
       :note
-      "Both produce candidate rollouts and outcomes. Lean starts from the counted model's filtered machineTrajectoryAtCandidate, uses machineKernel records and tokenLikelihood over Finset outcomes; the click starts at {#{} 1}, uses family half-count theta plus explicit arrangement descent, and emits ending classes."},
+      "Both produce candidate rollouts and outcomes. Lean starts from the counted model's filtered machineTrajectoryAtCandidate, uses machineKernel records and tokenLikelihood over Finset outcomes; the click starts at {#{} 1}, uses family half-count theta plus explicit arrangement descent, and emits ending classes.",
+      :disposition
+      {:kind :option,
+       :reason
+       "Counted-token closed-loop rollout starts from a filtered trajectory; the click's ending-class rollout starts at `{#{} 1}`. Both are forward models, not equal implementations.",
+       :detail
+       "Nonempty prior trajectory versus empty-token point mass; R2 observation-grain option.",
+       :audit "C-DISP-A 2026-12-07"}},
      :unit-sha256
      "019bbc17de1d7cb01813d9ec93007912b95697de3fde73d2caf7ac6467aa7e2f"}
     {:repo "mathlib4",
@@ -669,7 +785,13 @@
       :against
       "futon2.aif.cascade-model-manifest/rollout-evaluation; futon2.aif.observation-model/query",
       :note
-      "Both produce candidate rollouts and outcomes. Lean starts from the counted model's filtered machineTrajectoryAtCandidate, uses machineKernel records and tokenLikelihood over Finset outcomes; the click starts at {#{} 1}, uses family half-count theta plus explicit arrangement descent, and emits ending classes."},
+      "Both produce candidate rollouts and outcomes. Lean starts from the counted model's filtered machineTrajectoryAtCandidate, uses machineKernel records and tokenLikelihood over Finset outcomes; the click starts at {#{} 1}, uses family half-count theta plus explicit arrangement descent, and emits ending classes.",
+      :disposition
+      {:kind :option,
+       :reason
+       "The equality is internal to the counted model and does not turn its likelihood or initial state into the click's class model.",
+       :detail "Same one-step noisy token fixture.",
+       :audit "C-DISP-A 2026-12-07"}},
      :unit-sha256
      "9e8702ca40bfdb2659051b0bd766f0409daea63f13ec751b87ae69fa99084a58"}
     {:repo "mathlib4",
@@ -679,7 +801,14 @@
      {:verdict :differs,
       :against "futon2.aif.cascade-model-manifest/rollout-evaluation",
       :note
-      "Both push a state distribution through a co-application transition. Lean starts at the current filtered trajectory and reads plan pi tau; the click starts at {#{} 1} and repeats the candidate's explicit precedence at every comparison step."},
+      "Both push a state distribution through a co-application transition. Lean starts at the current filtered trajectory and reads plan pi tau; the click starts at {#{} 1} and repeats the candidate's explicit precedence at every comparison step.",
+      :disposition
+      {:kind :option,
+       :reason
+       "It rolls the plan's `π τ` transition from the filtered trajectory; `rollout-evaluation` repeats caller-supplied cascade precedence from the empty state.",
+       :detail
+       "Horizon two with different actions at steps 1 and 2 versus one fixed cascade.",
+       :audit "C-DISP-A 2026-12-07"}},
      :unit-sha256
      "45325235ef6f0ec71af2e49a0bebe5eaf79750a9564a67ec9a1fd2c51e5cee23"}
     {:repo "mathlib4",
@@ -689,7 +818,13 @@
      {:verdict :differs,
       :against "futon2.aif.cascade-model-manifest/rollout-evaluation",
       :note
-      "Both push a state distribution through a co-application transition. Lean starts at the current filtered trajectory and reads plan pi tau; the click starts at {#{} 1} and repeats the candidate's explicit precedence at every comparison step."},
+      "Both push a state distribution through a co-application transition. Lean starts at the current filtered trajectory and reads plan pi tau; the click starts at {#{} 1} and repeats the candidate's explicit precedence at every comparison step.",
+      :disposition
+      {:kind :option,
+       :reason
+       "This theorem states the same alternative rollout explicitly; no equality theorem bridges it to `rollout-evaluation`.",
+       :detail "Same horizon-two action-sequence input.",
+       :audit "C-DISP-A 2026-12-07"}},
      :unit-sha256
      "f867236a902e419f8ca9cf0e763b95c741278a560c8927a7f8d99a11a53ac8b4"}
     {:repo "mathlib4",
@@ -699,7 +834,14 @@
      {:verdict :differs,
       :against "futon2.aif.cascade-model-manifest/co-apply-kernel",
       :note
-      "The enabled-frontier independent-theta kernel is alignable, but Lean derives containmentOrder pat while Clojure consumes caller-supplied units/descent/patterns from the arrangement graph; no reached equality check binds those orders."},
+      "The enabled-frontier independent-theta kernel is alignable, but Lean derives containmentOrder pat while Clojure consumes caller-supplied units/descent/patterns from the arrangement graph; no reached equality check binds those orders.",
+      :disposition
+      {:kind :restate,
+       :reason
+       "The independent-frontier theta law is right, but it derives `containmentOrder pat` while runtime consumes the construction receipt's `units/descent/patterns`.",
+       :detail
+       "Correct it to take the declared descent/order as an argument; `machineKernel_differs_at_other_order` already proves a two-pattern other-order counterexample.",
+       :audit "C-DISP-A 2026-12-07"}},
      :unit-sha256
      "bc64ac2d408199b28054c2f7cbed738978bf2c06530b84f152ddd9a8cc0a09b5"}
     {:repo "mathlib4",
@@ -709,7 +851,14 @@
      {:verdict :differs,
       :against "futon2.aif.cascade-model-manifest/co-apply-kernel",
       :note
-      "The enabled-frontier independent-theta kernel is alignable, but Lean derives containmentOrder pat while Clojure consumes caller-supplied units/descent/patterns from the arrangement graph; no reached equality check binds those orders."},
+      "The enabled-frontier independent-theta kernel is alignable, but Lean derives containmentOrder pat while Clojure consumes caller-supplied units/descent/patterns from the arrangement graph; no reached equality check binds those orders.",
+      :disposition
+      {:kind :restate,
+       :reason
+       "Its equality inherits the wrong order authority rather than binding the receipt's order.",
+       :detail
+       "Add equality of declared descent to `containmentOrder`, or parameterise both sides by declared descent.",
+       :audit "C-DISP-A 2026-12-07"}},
      :unit-sha256
      "8e05e387480c5961c359ef1871a19c1d5556dd116b7c2e19421a1853fa815958"}
     {:repo "mathlib4",
@@ -719,7 +868,14 @@
      {:verdict :differs,
       :against "futon2.aif.cascade-coapply-g/compare-at-horizon",
       :note
-      "Both score rows produced by their candidate rollout at a horizon. Lean totals token-outcome KL risk plus tokenLikelihood ambiguity from the filtered trajectory; the click ranks class want term plus zero class ambiguity minus frontier Beta novelty from {#{} 1}, while retaining risk only as evidence."},
+      "Both score rows produced by their candidate rollout at a horizon. Lean totals token-outcome KL risk plus tokenLikelihood ambiguity from the filtered trajectory; the click ranks class want term plus zero class ambiguity minus frontier Beta novelty from {#{} 1}, while retaining risk only as evidence.",
+      :disposition
+      {:kind :option,
+       :reason
+       "Counted token outcome rows and click ending-class rows are alternative likelihood grains.",
+       :detail
+       "One noisy token at horizon one already produces different alphabets.",
+       :audit "C-DISP-A 2026-12-07"}},
      :unit-sha256
      "3e52eea8dae1a5fcc593812d57744cbb44447bcebc8934e42e761638534f3e34"}
     {:repo "mathlib4",
@@ -729,7 +885,14 @@
      {:verdict :differs,
       :against "futon2.aif.cascade-coapply-g/compare-at-horizon",
       :note
-      "Both score rows produced by their candidate rollout at a horizon. Lean totals token-outcome KL risk plus tokenLikelihood ambiguity from the filtered trajectory; the click ranks class want term plus zero class ambiguity minus frontier Beta novelty from {#{} 1}, while retaining risk only as evidence."},
+      "Both score rows produced by their candidate rollout at a horizon. Lean totals token-outcome KL risk plus tokenLikelihood ambiguity from the filtered trajectory; the click ranks class want term plus zero class ambiguity minus frontier Beta novelty from {#{} 1}, while retaining risk only as evidence.",
+      :disposition
+      {:kind :option,
+       :reason
+       "It totals canonical token risk+ambiguity; the click ranks want+ambiguity−novelty and retains risk as evidence. Both formulas have literature support and the scoring choice is already open.",
+       :detail
+       "Any candidate with nonzero novelty; `OPTIONS-wm.md` cascade-scoring row 22.",
+       :audit "C-DISP-A 2026-12-07"}},
      :unit-sha256
      "fc22750442dafddd3e2c62256d1993437ac9b7215ef07f2726d4c53881f7fc7a"}
     {:repo "mathlib4",
@@ -739,7 +902,14 @@
      {:verdict :no-counterpart,
       :against "futon2.aif.observation-model/query",
       :note
-      "No reached click function computes false-positive/false-negative token-set adjudication. The live class-emission query deterministically maps token states to ending classes."},
+      "No reached click function computes false-positive/false-negative token-set adjudication. The live class-emission query deterministically maps token states to ending classes.",
+      :disposition
+      {:kind :option,
+       :reason
+       "A false-positive/false-negative token likelihood is a stochastic A; production deliberately requires deterministic class emission.",
+       :detail
+       "One token with false-negative `1/2`; Lean ambiguity is positive, click ambiguity is zero (`OPTIONS-wm.md` row 29).",
+       :audit "C-DISP-A 2026-12-07"}},
      :unit-sha256
      "7b6d41694d33eecbb0265e2ac0d5a698c5926fda4e092ea36e54ad0a6499dbe7"}
     {:repo "mathlib4",
@@ -749,7 +919,14 @@
      {:verdict :no-counterpart,
       :against "futon2.aif.observation-model/query",
       :note
-      "No reached click function computes false-positive/false-negative token-set adjudication. The live class-emission query deterministically maps token states to ending classes."},
+      "No reached click function computes false-positive/false-negative token-set adjudication. The live class-emission query deterministically maps token states to ending classes.",
+      :disposition
+      {:kind :option,
+       :reason
+       "This zero-noise collapse is a theorem about the token alphabet, not the class alphabet selected by production.",
+       :detail
+       "Zero adjudication rates still yield token sets, while query returns an ending class.",
+       :audit "C-DISP-A 2026-12-07"}},
      :unit-sha256
      "6f1b6532ab1c3001fd8d0787891ccbe07ac205b025292b205c952d36a2ba0aab"}
     {:repo "mathlib4",
@@ -784,7 +961,14 @@
       :against
       "futon2.aif.cascade-observation-scoring/rank-cascade-actions",
       :note
-      "One census ForwardModel from the candidate's starting belief, coKernel and observation kernel; its predicted outcome is proved equal to the row scoreWithKernel' scores. The observation kernel is a field of the candidate: the click's own rule from token state to ending class (observation-model/query) is not stated in Lean, so this matches only given that rule."},
+      "One census ForwardModel from the candidate's starting belief, coKernel and observation kernel; its predicted outcome is proved equal to the row scoreWithKernel' scores. The observation kernel is a field of the candidate: the click's own rule from token state to ending class (observation-model/query) is not stated in Lean, so this matches only given that rule.",
+      :disposition
+      {:kind :restate,
+       :reason
+       "Its transition and initial belief match, but one fixed observation kernel cannot express the click's wait-until-H/terminal-at-H emission.",
+       :detail
+       "Replace its likelihood field with the indexed `WantFreeEnergyIndexed.clickObservationFamily` (or clock the state); at `H=2` a fixed terminal kernel refuses at step 1.",
+       :audit "C-DISP-A 2026-12-07"}},
      :unit-sha256
      "5da05518e520aa78905d27b23112475357ce54f8cc378e17ab3344d38db7f2a8"}
     {:repo "mathlib4",
@@ -935,8 +1119,7 @@
        "futon2.aif.policy/select-action-cascades"]},
      :unit-sha256
      "abd9c5a160c33b57ae9d4375d712a629acf6fc55f592e1af6b8e495cb4182059"}],
-   :hazel
-   [{:room "wm-r4-row-room"}],
+   :hazel [{:room "wm-r4-row-room"}],
    :arxana [],
    :required [:catalogue :lean :clojure :hazel :arxana],
    :todo
@@ -961,7 +1144,14 @@
       :lean-decl "machineTotalG'AtCandidate",
       :note
       "Both score want-based G' at a candidate, but Lean supplies a trajectory belief, counted token likelihood, candidate transition and arbitrary want effects to totalG'; the click starts at {#{} 1}, uses class-emission models, a shared authorized schedule, and subtracts frontier Beta novelty.",
-      :audit "PC-N8, codex-1, 2026-12-05; recorded reading"},
+      :audit "PC-N8, codex-1, 2026-12-05; recorded reading",
+      :disposition
+      {:kind :option,
+       :reason
+       "It wraps G′ around counted token A and a filtered trajectory; the matching click scorer uses indexed ending-class A and the empty-state prior. No theorem relates the candidate wrappers.",
+       :detail
+       "Horizon two: constant counted A versus wait/terminal class A; scoring option row 22.",
+       :audit "C-DISP-A 2026-12-07"}},
      :unit-sha256
      "6fecea53d23957bd4f17bd4ce3aead34866836d4c0c4ace8df3e2438e6118234"}
     {:repo "mathlib4",
@@ -973,7 +1163,14 @@
       "machineOutcomeRiskAtCandidate; machineOutcomeRiskAtCandidate_equation",
       :note
       "Both compute KL-style predicted-outcome risk for a candidate, but Lean uses the counted token likelihood and mission preference at one rollout row; the click sums class-emission risk over H and reports it without ranking on it.",
-      :audit "PC-N8, codex-1, 2026-12-05; recorded reading"},
+      :audit "PC-N8, codex-1, 2026-12-05; recorded reading",
+      :disposition
+      {:kind :option,
+       :reason
+       "Its one-row token KL risk and the click's horizon class risk are both canonical risk on different outcome carriers.",
+       :detail
+       "One noisy token at H=1 versus deterministic ending class; R2 observation-grain option.",
+       :audit "C-DISP-A 2026-12-07"}},
      :unit-sha256
      "3adc7f5259a52fa56acca5c206c659dfbd6f4271d198aafc31eaf2905320c377"}
     {:repo "mathlib4",
@@ -984,7 +1181,14 @@
       :lean-decl "machineAmbiguityAtCandidate",
       :note
       "Both take expected observation entropy under predicted state, but Lean uses a counted token likelihood at one candidate rollout row; the click sums class-emission ambiguity across the comparison horizon.",
-      :audit "PC-N8, codex-1, 2026-12-05; recorded reading"},
+      :audit "PC-N8, codex-1, 2026-12-05; recorded reading",
+      :disposition
+      {:kind :option,
+       :reason
+       "Counted token A can have positive entropy; production's class A is deterministic and ambiguity is always zero.",
+       :detail
+       "False-negative `1/2` gives positive Lean ambiguity; click gives `0.0` (`OPTIONS-wm.md` row 29).",
+       :audit "C-DISP-A 2026-12-07"}},
      :unit-sha256
      "dacfa5b340db42a4517db4fc0efd5e1c265f3ae84ca959b248fb36e4776d8069"}
     {:repo "mathlib4",
@@ -996,7 +1200,14 @@
       "machineRolloutAtCandidate_eq_horizonRows; machineHorizonEFEAtTrajectory_eq_rolloutRows",
       :note
       "Both expose horizon-indexed candidate predictions, but Lean derives rows from the machine trajectory and counted candidate model; the click repeatedly applies the bounded cascade evaluator from a fixed empty-state prior.",
-      :audit "PC-N8, codex-1, 2026-12-05; recorded reading"},
+      :audit "PC-N8, codex-1, 2026-12-05; recorded reading",
+      :disposition
+      {:kind :option,
+       :reason
+       "It supplies token risk+ambiguity rows; production supplies indexed class want/ambiguity/novelty rows.",
+       :detail
+       "Any H=2 candidate with novelty; cascade-scoring option row 22.",
+       :audit "C-DISP-A 2026-12-07"}},
      :unit-sha256
      "3eb88207d214cbf45aa81e674fcd44b49b1c9d8f5bc5aadbe8601943f79666d3"}
     {:repo "mathlib4",
@@ -1007,7 +1218,14 @@
       :lean-decl "QReading; predictedStateMass; predictiveOutcomeMass",
       :note
       "The click records predicted beliefs, but compare-at-horizon is prediction-only and constructs no QReading tying an actual action history and observation history to Q.",
-      :audit "PC-N8, codex-1, 2026-12-05; recorded reading"},
+      :audit "PC-N8, codex-1, 2026-12-05; recorded reading",
+      :disposition
+      {:kind :not-on-click-by-design,
+       :reason
+       "`QReading` is a proof/audit seam tying histories to Q; the canonical click scorer need not construct that proof object. The optional older `futon2.aif.efe/compute-efe` machine-q provider and `forward-model/predict` can construct its runtime analogue, but neither is the reached `compare-at-horizon` path.",
+       :detail
+       "Used by Lean EFE derivations and optional/off-path `efe/compute-efe`; no canonical click caller returns a `QReading`.",
+       :audit "C-DISP-A 2026-12-07"}},
      :unit-sha256
      "a52826e1a16eee2ecfd74492a75d73284cd32e2b0427272fb3e92fbc15b417e6"}
     {:repo "mathlib4",
@@ -1018,7 +1236,13 @@
       :lean-decl "machineOutcomeRiskAtReading; machineLocalDelta",
       :note
       "This binds risk and local preference delta to a mission Reading; the click's class preference comes from the preference registry and does not call the mission-reading diagnostic path.",
-      :audit "PC-N8, codex-1, 2026-12-05; recorded reading"},
+      :audit "PC-N8, codex-1, 2026-12-05; recorded reading",
+      :disposition
+      {:kind :dead,
+       :reason
+       "Mission-reading preference extraction is retired; live scoring reads the preference registry/class model.",
+       :detail "Unreached mission Reading diagnostic path.",
+       :audit "C-DISP-A 2026-12-07"}},
      :unit-sha256
      "50f4a0647b700fbce9b6dbf2d18ef8eff552b95a9d4442c16e2472381dc75920"}
     {:repo "mathlib4",
@@ -1029,7 +1253,13 @@
       :lean-decl "machineOutcomeRiskAtMissionTokenSchedule",
       :note
       "This consumes a mission-derived token preference schedule and its refusal cases; the click consumes an authorized class-emission schedule.",
-      :audit "PC-N8, codex-1, 2026-12-05; recorded reading"},
+      :audit "PC-N8, codex-1, 2026-12-05; recorded reading",
+      :disposition
+      {:kind :dead,
+       :reason
+       "Its mission-derived token schedule was replaced by the authorised class schedule.",
+       :detail "Unreached mission preference extractor.",
+       :audit "C-DISP-A 2026-12-07"}},
      :unit-sha256
      "a4581fdc94311b4d7e8fb7ae5fef24aee7c6da2a3206bfa744d0731e128e7e88"}
     {:repo "mathlib4",
@@ -1041,7 +1271,13 @@
       "horizonEFEAtTokenSchedule; horizonEFEAtTokenSchedule_eq",
       :note
       "Both sum over a horizon, but Lean scores token outcomes under configurable terminal/every-step placement; the click scores class outcomes under its authorized not-yet-evaluated/terminal schedule.",
-      :audit "PC-N8, codex-1, 2026-12-05; recorded reading"},
+      :audit "PC-N8, codex-1, 2026-12-05; recorded reading",
+      :disposition
+      {:kind :dead,
+       :reason
+       "The token terminal/every-step scheduler is not called by class-emission comparison.",
+       :detail "Retired token-schedule scoring path.",
+       :audit "C-DISP-A 2026-12-07"}},
      :unit-sha256
      "70daf40f172e9190ed2a9e127787ea301c77b37e5a5906ce0a4c3fc9b15eaa15"}
     {:repo "mathlib4",
@@ -1052,7 +1288,14 @@
       :lean-decl "rankedCost; rankedCost_joint",
       :note
       "The joint branch agrees that class-outcome cost, not token cost, ranks the joint field; however Lean uses ordinary horizonEFE, while the click ranks want-term + ambiguity - frontier novelty and only reports risk.",
-      :audit "PC-N8, codex-1, 2026-12-05; recorded reading"},
+      :audit "PC-N8, codex-1, 2026-12-05; recorded reading",
+      :disposition
+      {:kind :option,
+       :reason
+       "It ranks canonical class cost, while production ranks want+ambiguity−novelty and reports risk beside it; both are explicit candidate objectives.",
+       :detail
+       "Two candidates tied on risk but different in novelty; `OPTIONS-wm.md` cascade-scoring row 22.",
+       :audit "C-DISP-A 2026-12-07"}},
      :unit-sha256
      "a19860b38abbc79d566f4a90f6317c07880c52e6e3a8a4fb0d13746ecd2b47f0"}
     {:repo "mathlib4",
@@ -1064,7 +1307,13 @@
       "machineOutcomeRiskAtTokenSchedule; machineOutcomeRiskAtTokenSchedule_eq",
       :note
       "This is explicitly a token-scheduled single-row risk consumer and says it is not a live-machine correspondence; the click path uses class emission and horizon accumulation.",
-      :audit "PC-N8, codex-1, 2026-12-05; recorded reading"},
+      :audit "PC-N8, codex-1, 2026-12-05; recorded reading",
+      :disposition
+      {:kind :not-on-click-by-design,
+       :reason
+       "Its header explicitly says it is a token-scheduled formal consumer, not a live-machine correspondence; it remains useful for the literature schedule laws.",
+       :detail "Called only by Lean token-schedule modules.",
+       :audit "C-DISP-A 2026-12-07"}},
      :unit-sha256
      "bca56de99fef0c04c73723ba63ebfd7b802bc1aefbe94f2a53c1c38472e2b797"}
     {:repo "mathlib4",
@@ -1075,7 +1324,15 @@
       :against "futon2.aif.cascade-coapply-g/compare-at-horizon",
       :check "clojure -M scripts/wm_alignment_cascade_scoring.clj",
       :note
-      "Read by claude-27 2026-12-07 after mathlib4 7f5e33b692 + 3c69899c39 (WantEffect admits values in [0,1]; a step whose expected want chance is not positive is refused as inadmissibleRisk). The click's want schedule is now a value this Lean accepts and is stated in the same module as clickWantSchedule. Same terms as the click's ranking: want-law G' over the co-application kernel minus total parameter novelty. Same-value check scripts/wm_alignment_cascade_scoring.clj: want term, ambiguity, novelty and total agree within 1e-12 on one two-pattern candidate at H=2. Limits: one candidate; ambiguity is 0 on every click (deterministic class emission; other inputs are refused by production); the zero-chance refusal is not exercised, because with the click's schedule every class a terminal step can emit has a positive want value. CORRECTION 2026-12-07 (C-R4c): this declaration takes one observation kernel for every step. The click's emission depends on the step (class-predictive: not-yet-evaluated before the horizon, the ending class at the horizon). At H = 1 they are the same. At H > 1 no single kernel gives the click's score: a terminal kernel paired with the waiting want has chance 0 at step 1 and Lean refuses. The same-value check at H = 2 supplied two kernels a_1, a_2, which this declaration cannot take. Matches at H = 1 only until Lean has a step-indexed observation."},
+      "Read by claude-27 2026-12-07 after mathlib4 7f5e33b692 + 3c69899c39 (WantEffect admits values in [0,1]; a step whose expected want chance is not positive is refused as inadmissibleRisk). The click's want schedule is now a value this Lean accepts and is stated in the same module as clickWantSchedule. Same terms as the click's ranking: want-law G' over the co-application kernel minus total parameter novelty. Same-value check scripts/wm_alignment_cascade_scoring.clj: want term, ambiguity, novelty and total agree within 1e-12 on one two-pattern candidate at H=2. Limits: one candidate; ambiguity is 0 on every click (deterministic class emission; other inputs are refused by production); the zero-chance refusal is not exercised, because with the click's schedule every class a terminal step can emit has a positive want value. CORRECTION 2026-12-07 (C-R4c): this declaration takes one observation kernel for every step. The click's emission depends on the step (class-predictive: not-yet-evaluated before the horizon, the ending class at the horizon). At H = 1 they are the same. At H > 1 no single kernel gives the click's score: a terminal kernel paired with the waiting want has chance 0 at step 1 and Lean refuses. The same-value check at H = 2 supplied two kernels a_1, a_2, which this declaration cannot take. Matches at H = 1 only until Lean has a step-indexed observation.",
+      :disposition
+      {:kind :superseded-by,
+       :successor "WantFreeEnergyIndexed.scoreCascadeCoNIndexed'",
+       :reason
+       "The matching indexed scorer states the click's step-varying observation family; `scoreCascadeCoNIndexed_const` proves it reduces to this older function for a constant observation kernel.",
+       :detail
+       "H=2 click observation family; old constant A cannot represent it, indexed A can.",
+       :audit "C-DISP-A 2026-12-07"}},
      :unit-sha256
      "2edc07fb231fd6056a2fd98da3555c54b252ae0a6ff7cbfb2a78e73a2ea01088"}
     {:repo "mathlib4",
@@ -1180,7 +1437,14 @@
       :against
       "futon2.aif.wm.family-selection/full-eligible-target-field",
       :note
-      "Both expose a finite cascade menu, but Lean receives an already built list of PolicyKey values; the click constructs occurrence-grain policies and separately records bounds, provenance, inclusion and exclusion reasons."},
+      "Both expose a finite cascade menu, but Lean receives an already built list of PolicyKey values; the click constructs occurrence-grain policies and separately records bounds, provenance, inclusion and exclusion reasons.",
+      :disposition
+      {:kind :restate,
+       :reason
+       "The finite-menu carrier is the right boundary, but receiving only `[PolicyKey]` drops occurrence bounds, provenance, inclusion and exclusion that `full-eligible-target-field` constructs.",
+       :detail
+       "Correct it to return the keyed occurrence menu together with those four audit fields; a duplicate target occurrence is the smallest input that exposes the loss.",
+       :audit "C-DISP-B 2026-12-07"}},
      :unit-sha256
      "b5248599db16c194ac81906219ea0db346ea766695b44d14ca5bb66efb9057bb"}
     {:repo "mathlib4",
@@ -1191,7 +1455,16 @@
      {:verdict :differs,
       :against "futon2.aif.policy/select-action-cascades",
       :note
-      "Both calculate normalized habit/F/G/temperature weights with typed missing-F refusal, but Lean derives counted candidate-model prefix F while the click uses its flight ledger and canonical co-application G; the click records the weights but chooses by strict minimum G."},
+      "Both calculate normalized habit/F/G/temperature weights with typed missing-F refusal, but Lean derives counted candidate-model prefix F while the click uses its flight ledger and canonical co-application G; the click records the weights but chooses by strict minimum G.",
+      :disposition
+      {:kind :superseded-by,
+       :successor
+       "DarkTower.WarMachine.Proof2.PrefixFreeEnergyPosterior.machineWeightsAtPrefixF",
+       :reason
+       "The successor takes the flight-ledger prefix-F values used by the click; the candidate-counted model is a genuinely different F source, and no theorem identifies them.",
+       :detail
+       "One admitted ledger step whose supplied `:f` differs from recomputation; successor `machineWeightsAtPrefixF`.",
+       :audit "C-DISP-B 2026-12-07"}},
      :unit-sha256
      "5f51bdbe33c603b956c1a5efe0ee85a6108d79a8a1d3d16763010bc22fce5a2d"}
     {:repo "mathlib4",
@@ -1211,7 +1484,16 @@
      {:verdict :differs,
       :against "futon2.aif.cascade-selection/selection-posterior",
       :note
-      "The tempered posterior formula agrees, but Lean sources G from machineExpectedFreeEnergy at QReading/belief/preference while the click supplies canonical co-application G; the posterior does not choose the live cascade."},
+      "The tempered posterior formula agrees, but Lean sources G from machineExpectedFreeEnergy at QReading/belief/preference while the click supplies canonical co-application G; the posterior does not choose the live cascade.",
+      :disposition
+      {:kind :superseded-by,
+       :successor
+       "DarkTower.WarMachine.Proof2.PrefixFreeEnergyPosterior.machineWeightsAtPrefixF",
+       :reason
+       "The successor consumes the click's supplied canonical co-application G and prefix F; `machinePosteriorAtG` instead computes G from a `QReading`. No existing theorem equates those inputs.",
+       :detail
+       "Same policy set with canonical G unequal to `machineExpectedFreeEnergy`; successor `machineWeightsAtPrefixF`.",
+       :audit "C-DISP-B 2026-12-07"}},
      :unit-sha256
      "ef6a59f01496b91a193dd436ee97edbf4628e1d299812a7330360a1d28f44cee"}
     {:repo "mathlib4",
@@ -1310,8 +1592,7 @@
        "futon2.aif.cascade-selection/selection-posterior"]},
      :unit-sha256
      "eff3acfa0331b0998ecbc2a9ed5f366169e77739db96970afca0b1c336aa4ca8"}],
-   :hazel
-   [{:room "wm-r6-row-room"}],
+   :hazel [{:room "wm-r6-row-room"}],
    :arxana [],
    :required [:catalogue :lean :clojure :hazel :arxana],
    :todo
@@ -1334,7 +1615,14 @@
      {:verdict :old-path,
       :against "futon2.aif.observation-rates/rates-by-class",
       :note
-      "The raw paired-record counting and n/d rates agree with observation-rates, but the current reading-family selector does not consume those rates in scoring; that consumption belonged to the retired interpreted cascade-lane route. The current click reads the label view for a certificate only."},
+      "The raw paired-record counting and n/d rates agree with observation-rates, but the current reading-family selector does not consume those rates in scoring; that consumption belonged to the retired interpreted cascade-lane route. The current click reads the label view for a certificate only.",
+      :disposition
+      {:kind :dead,
+       :reason
+       "It describes raw paired-record counts consumed by the retired interpreted cascade lane; the current reading-family selector reads labels only for a certificate.",
+       :detail
+       "Unreached consumer: `futon2.aif.wm.cascade-decision/cascade-lane` R7 arm.",
+       :audit "C-DISP-B 2026-12-07"}},
      :unit-sha256
      "092c56b64f181c701d64bc8b0e7216879dd3d90e688092c674372620c86a26fd"}
     {:repo "mathlib4",
@@ -1344,7 +1632,14 @@
      {:verdict :old-path,
       :against "futon2.aif.observation-rates/rates-by-class",
       :note
-      "The raw paired-record counting and n/d rates agree with observation-rates, but the current reading-family selector does not consume those rates in scoring; that consumption belonged to the retired interpreted cascade-lane route. The current click reads the label view for a certificate only."},
+      "The raw paired-record counting and n/d rates agree with observation-rates, but the current reading-family selector does not consume those rates in scoring; that consumption belonged to the retired interpreted cascade-lane route. The current click reads the label view for a certificate only.",
+      :disposition
+      {:kind :dead,
+       :reason
+       "The rate agrees with `observation-rates/rates-by-class`, but no live click scorer consumes it.",
+       :detail
+       "Unreached consumer: retired interpreted `cascade-lane`.",
+       :audit "C-DISP-B 2026-12-07"}},
      :unit-sha256
      "208027e08e19d74945db76d265c8f69cbc477546462da9447dc6dce8a5366c62"}
     {:repo "mathlib4",
@@ -1354,7 +1649,14 @@
      {:verdict :differs,
       :against "futon2.aif.observation-label-reader/read-rates-inputs",
       :note
-      "Both exclude labels whose mechanism name/source is not currently loaded. The click still reads and certifies that filtered population, but its current reading-family scorer does not use it as precision or likelihood input; the Clojure reader also applies store validation, minimum-count and class-coverage rules outside the Lean projection."},
+      "Both exclude labels whose mechanism name/source is not currently loaded. The click still reads and certifies that filtered population, but its current reading-family scorer does not use it as precision or likelihood input; the Clojure reader also applies store validation, minimum-count and class-coverage rules outside the Lean projection.",
+      :disposition
+      {:kind :restate,
+       :reason
+       "Filtering by loaded mechanism is correct but incomplete: `read-rates-inputs` also validates the store, minimum count and class coverage.",
+       :detail
+       "A loaded mechanism with too few records passes this projection and is refused by the reader.",
+       :audit "C-DISP-B 2026-12-07"}},
      :unit-sha256
      "14987e8910f4c46f323031872e8e771758b7ee71490e78242d1a6e2ea4181954"}
     {:repo "mathlib4",
@@ -1364,7 +1666,14 @@
      {:verdict :differs,
       :against "futon2.aif.observation-label-reader/read-rates-inputs",
       :note
-      "Both exclude labels whose mechanism name/source is not currently loaded. The click still reads and certifies that filtered population, but its current reading-family scorer does not use it as precision or likelihood input; the Clojure reader also applies store validation, minimum-count and class-coverage rules outside the Lean projection."},
+      "Both exclude labels whose mechanism name/source is not currently loaded. The click still reads and certifies that filtered population, but its current reading-family scorer does not use it as precision or likelihood input; the Clojure reader also applies store validation, minimum-count and class-coverage rules outside the Lean projection.",
+      :disposition
+      {:kind :restate,
+       :reason
+       "It projects records for one loaded channel but omits the same certificate conditions applied by `read-rates-inputs`.",
+       :detail
+       "A class-incomplete record set; add validation/minimum/coverage to the stated result.",
+       :audit "C-DISP-B 2026-12-07"}},
      :unit-sha256
      "ab5ef97f028eaa5ca4e4654a9285de4c93e2c42f5558934da955da20af64a36d"}
     {:repo "mathlib4",
@@ -1394,7 +1703,16 @@
      {:verdict :differs,
       :against "futon2.aif.precision/update-precision-state",
       :note
-      "This older statement uses centred sample variance over supplied state-prediction errors; production uses a bounded rolling history and prior-regularised uncentred squared error with floor/cap."},
+      "This older statement uses centred sample variance over supplied state-prediction errors; production uses a bounded rolling history and prior-regularised uncentred squared error with floor/cap.",
+      :disposition
+      {:kind :superseded-by,
+       :successor
+       "DarkTower.WarMachine.MachinePrecision.machinePrecision",
+       :reason
+       "The successor exactly states production's bounded window, prior-regularised uncentred squared error and floor/cap; the old centred sample variance is genuinely different.",
+       :detail
+       "Constant nonzero residual history: centred variance is zero while production retains residual error.",
+       :audit "C-DISP-B 2026-12-07"}},
      :unit-sha256
      "0497437890a376714c214d923030a413b98f43f229e9336418812e5493a7c85e"}
     {:repo "mathlib4",
@@ -1404,7 +1722,16 @@
      {:verdict :no-counterpart,
       :against "futon2.aif.precision/update-precision-state",
       :note
-      "It is the candidate counted-likelihood precision posterior, not the judge's evidence-channel precision registry."},
+      "It is the candidate counted-likelihood precision posterior, not the judge's evidence-channel precision registry.",
+      :disposition
+      {:kind :superseded-by,
+       :successor
+       "DarkTower.WarMachine.MachinePrecision.machinePrecisionMap",
+       :reason
+       "The row is evidence-channel precision; this declaration is a counted candidate-likelihood posterior at another grain. The successor states the live channel map; the functions are not identified by a theorem.",
+       :detail
+       "Same channel history with two candidate count tables changes the old value but not production's channel precision.",
+       :audit "C-DISP-B 2026-12-07"}},
      :unit-sha256
      "eae77a2e67ca9bddc6cbd7c9a29981f1a3ee9fff5c4c3f0fefa5aa29bb5f4656"}],
    :clojure
@@ -1486,7 +1813,14 @@
      {:verdict :no-counterpart,
       :against "futon2.aif.full-loop-runner/run-opportunity!",
       :note
-      "No reached step supplies channel prior/posterior beliefs, observation, precision and errors or establishes the stated VFE inequality."},
+      "No reached step supplies channel prior/posterior beliefs, observation, precision and errors or establishes the stated VFE inequality.",
+      :disposition
+      {:kind :clojure-gap,
+       :reason
+       "It states the Laplace/predictive-coding belief update, while `run-opportunity!` supplies no prior/posterior channel beliefs and performs no such update. Buckley says neuronal representations are “continually modified by bottom-up prediction error signals” (`refs/buckley2017.txt`, around lines 269–274).",
+       :detail
+       "One nonzero channel residual with positive precision; `futon2.aif.full-loop-runner/run-opportunity!` would need to carry and update the belief.",
+       :audit "C-DISP-B 2026-12-07"}},
      :unit-sha256
      "7d99e886bc3179193948cd5a2eb3c31af677432719b1eaf901e9d5d059caf9ae"}
     {:repo "mathlib4",
@@ -1496,7 +1830,14 @@
      {:verdict :differs,
       :against "futon2.aif.policy-prefix-evidence/prefix-f",
       :note
-      "Both aggregate historical step F by policy, but Lean reconstructs each step from counted A and candidate B while Clojure verifies chaining then sums admitted numeric :f values."},
+      "Both aggregate historical step F by policy, but Lean reconstructs each step from counted A and candidate B while Clojure verifies chaining then sums admitted numeric :f values.",
+      :disposition
+      {:kind :clojure-gap,
+       :reason
+       "Lean reconstructs categorical variational F from A, B and q; `policy-prefix-evidence/prefix-f` only verifies chaining and sums handed `:f`. The literature defines F as the variational free-energy objective, not an unchecked receipt scalar (Buckley, `refs/buckley2017.txt`: “minimise an upper bound called ‘free energy’”, around lines 164–170).",
+       :detail
+       "A valid chained receipt whose `:f` is altered; `prefix-f` must recompute or verify the step value.",
+       :audit "C-DISP-B 2026-12-07"}},
      :unit-sha256
      "7f44adcc411020719ec21f4074d1b1148a7ee8ebc6433fcf37cbebb4fe90ea88"}
     {:repo "mathlib4",
@@ -1506,7 +1847,14 @@
      {:verdict :differs,
       :against "futon2.aif.policy-prefix-evidence/prefix-f",
       :note
-      "Lean equates each step F to categorical VFE at tokenLikelihood, candidate predicted state and q; prefix-f does not recompute or verify that equation."},
+      "Lean equates each step F to categorical VFE at tokenLikelihood, candidate predicted state and q; prefix-f does not recompute or verify that equation.",
+      :disposition
+      {:kind :clojure-gap,
+       :reason
+       "This theorem is the missing per-step verification: the click admits numeric `:f` without checking it equals categorical VFE.",
+       :detail
+       "One step record with correct chain endpoints and wrong `:f`; change `policy-prefix-evidence/prefix-f`.",
+       :audit "C-DISP-B 2026-12-07"}},
      :unit-sha256
      "28d008c77d118d5f0dc71fb2cd280c03e7d268e2689f2822e6645c892d3242cb"}
     {:repo "mathlib4",
@@ -1526,7 +1874,16 @@
      {:verdict :differs,
       :against "futon2.aif.free-energy/channel-prediction-error",
       :note
-      "Its signed subtraction is the present branch, but it is total over fourteen channels and subtracts a channel belief mean; runtime is typed, covers eight likelihood channels, and subtracts a predicted readout mean."},
+      "Its signed subtraction is the present branch, but it is total over fourteen channels and subtracts a channel belief mean; runtime is typed, covers eight likelihood channels, and subtracts a predicted readout mean.",
+      :disposition
+      {:kind :superseded-by,
+       :successor
+       "DarkTower.WarMachine.MachinePredictionError.machineChannelPredictionError",
+       :reason
+       "The successor states the live typed eight-channel computation and predicted-readout mean; the old total fourteen-channel belief-mean subtraction is a different carrier.",
+       :detail
+       "A channel outside the eight likelihood channels, or predicted readout mean unequal to belief mean.",
+       :audit "C-DISP-B 2026-12-07"}},
      :unit-sha256
      "ccdc816b5036c10ad941f638652a06268ec4d57aa39516ff2a68323448169e00"}
     {:repo "mathlib4",
@@ -1536,7 +1893,14 @@
      {:verdict :no-counterpart,
       :against "futon2.report.war-machine/r3-inner-loop",
       :note
-      "The judge does not compute one-half the mean precision-weighted squared error, and no named downstream consumer reads such a strategic present-fit scalar."},
+      "The judge does not compute one-half the mean precision-weighted squared error, and no named downstream consumer reads such a strategic present-fit scalar.",
+      :disposition
+      {:kind :clojure-gap,
+       :reason
+       "The precision-weighted squared prediction-error objective is literature-backed; the judge computes no scalar F and has no downstream consumer for it. Buckley describes Laplace encoded free energy “as a quadratic sum of prediction errors” (`refs/buckley2017.txt`, around lines 320–329).",
+       :detail
+       "Any nonzero error map; `futon2.report.war-machine/r3-inner-loop` would need to compute and expose the scalar to a named consumer.",
+       :audit "C-DISP-B 2026-12-07"}},
      :unit-sha256
      "e7374cd704a94b35b9749f460b505078241f12db8b52b8b674fa37c62101ce51"}
     {:repo "mathlib4",
@@ -1685,7 +2049,14 @@
      {:verdict :differs,
       :against "futon2.aif.r9-checker/check-independence",
       :note
-      "Compared function with function 2026-12-07 (codex-1, C-R9-pair-report.md; read by claude-27). Lean classifies a witness producer against an optional declared producing part: unknown / self / independent. The Clojure validates an author/reviewer evidence chain in fifteen ordered steps and returns an admission or a typed refusal. Differing input: the valid test fixture with no declaration gives Lean unknown and Clojure :admitted (the Clojure has no declaration field). The one shared case: author equal to reviewer is refused by the Clojure (:r9/author-equals-reviewer), which is Lean's self when the declared part is the author and the witness producer is the reviewer. The Clojure is called by machine-pre-enact-authorization/verify-pre-enact, not on a click's path."},
+      "Compared function with function 2026-12-07 (codex-1, C-R9-pair-report.md; read by claude-27). Lean classifies a witness producer against an optional declared producing part: unknown / self / independent. The Clojure validates an author/reviewer evidence chain in fifteen ordered steps and returns an admission or a typed refusal. Differing input: the valid test fixture with no declaration gives Lean unknown and Clojure :admitted (the Clojure has no declaration field). The one shared case: author equal to reviewer is refused by the Clojure (:r9/author-equals-reviewer), which is Lean's self when the declared part is the author and the witness producer is the reviewer. The Clojure is called by machine-pre-enact-authorization/verify-pre-enact, not on a click's path.",
+      :disposition
+      {:kind :option,
+       :reason
+       "`OPTIONS-wm.md`, “R9 independence: classifier or evidence chain”: Lean's three-way declared-producer classifier and `r9-checker/check-independence`'s 17-stage author/reviewer chain are different, retained alternatives; `EngineeringIndependenceChain.checkIndependence` now states the latter, but no theorem relates it to the classifier.",
+       :detail
+       "Valid evidence-chain fixture with no producer declaration: Clojure admits; Lean returns `unknown`.",
+       :audit "C-DISP-B 2026-12-07"}},
      :unit-sha256
      "d80262c69df128e5d079dcd72078035e0203bd4ac02a7a8952a51f6fb5aaa557"}
     {:repo "mathlib4",
@@ -1695,7 +2066,14 @@
      {:verdict :old-path,
       :against "futon2.aif.wm.cascade-decision/cascade-lane",
       :note
-      "Lean admits only process-sourced evidence. The retired full cascade-lane emitted independent-check-required rather than self-confirmation, but production construction calls it only through :R5 and the current reading-family decision does not reach its R9 certification arm."},
+      "Lean admits only process-sourced evidence. The retired full cascade-lane emitted independent-check-required rather than self-confirmation, but production construction calls it only through :R5 and the current reading-family decision does not reach its R9 certification arm.",
+      :disposition
+      {:kind :dead,
+       :reason
+       "The process-sourced-evidence condition belonged to the retired full `cascade-lane` R9 arm and has no live quantity-producing counterpart.",
+       :detail
+       "Unreached function `futon2.aif.wm.cascade-decision/cascade-lane`.",
+       :audit "C-DISP-B 2026-12-07"}},
      :unit-sha256
      "0814e289083a4a2e4c98515af5319f7568ff9971399450185eb12eb08e03952d"}
     {:repo "mathlib4",
@@ -1738,8 +2116,7 @@
       "claude-27: counted as not reached for R9. The function is called, but only as the constructor's :through :R5 evaluator; that option halts before R9, so its independent-check-required certification is not produced on this live call."},
      :unit-sha256
      "744a1e9decf91f62d0172534c08ea1c23deadb38fcdec328090b06c3d6b5bc24"}],
-   :hazel
-   [{:room "wm-r9-row-room"}],
+   :hazel [{:room "wm-r9-row-room"}],
    :arxana [],
    :required [:catalogue :lean :clojure :hazel :arxana],
    :todo
@@ -1759,7 +2136,14 @@
      {:verdict :no-counterpart,
       :against "futon2.aif.wm.apparatus-certificates/receipt",
       :note
-      "The reached certificate explicitly records before-state, after-state, and reported-live as missing."},
+      "The reached certificate explicitly records before-state, after-state, and reported-live as missing.",
+      :disposition
+      {:kind :not-on-click-by-design,
+       :reason
+       "This is the scheduler observer's input, not a single click's internal result; clicks are currently started by an operator/agent.",
+       :detail
+       "The uninstalled caller is `futon2.aif.combined-wm-entrypoint/execute!`; `apparatus-certificates/receipt` deliberately records these fields missing.",
+       :audit "C-DISP-B 2026-12-07"}},
      :unit-sha256
      "e98c440d308c299836c7b315ae46b6e5efa453d285eeef910c0aea433253d7a6"}
     {:repo "mathlib4",
@@ -1769,7 +2153,14 @@
      {:verdict :no-counterpart,
       :against "futon2.aif.wm.run-output/receipt",
       :note
-      "The runtime classifies grounded outcomes but does not compare one declared authoritative state before and after the tick."},
+      "The runtime classifies grounded outcomes but does not compare one declared authoritative state before and after the tick.",
+      :disposition
+      {:kind :not-on-click-by-design,
+       :reason
+       "Authoritative before/after comparison belongs to the surrounding scheduled observer.",
+       :detail
+       "`run-output/receipt` classifies outcomes but has no authoritative before state.",
+       :audit "C-DISP-B 2026-12-07"}},
      :unit-sha256
      "b3a20f6887bc279e192996dbf3062bf9570ddb6d1810c7a75e7e371a31e14fbb"}
     {:repo "mathlib4",
@@ -1779,7 +2170,14 @@
      {:verdict :no-counterpart,
       :against "futon2.aif.wm.apparatus-certificates/receipt",
       :note
-      "No reached click producer retains a reported-live label that can be checked against authoritative state change."},
+      "No reached click producer retains a reported-live label that can be checked against authoritative state change.",
+      :disposition
+      {:kind :not-on-click-by-design,
+       :reason
+       "Checking a claimed live tick against external state change is a scheduler assurance, not work the click presently claims to perform.",
+       :detail
+       "No installed scheduler retains `reportedLive`; `combined-wm-entrypoint/execute!` is not installed.",
+       :audit "C-DISP-B 2026-12-07"}},
      :unit-sha256
      "1b5b26e76107ea9a176010c88490a12b33753c36d441c9b41ed8a2635f128bd3"}
     {:repo "mathlib4",
@@ -1789,7 +2187,14 @@
      {:verdict :no-counterpart,
       :against "futon2.aif.combined-wm-entrypoint/execute!",
       :note
-      "The adapter neither retains an inert-tick window and scheduler-enabled state nor disables the scheduler after no-change ticks."},
+      "The adapter neither retains an inert-tick window and scheduler-enabled state nor disables the scheduler after no-change ticks.",
+      :disposition
+      {:kind :not-on-click-by-design,
+       :reason
+       "The inert-window and scheduler-disable invariant governs the wrapper around clicks.",
+       :detail
+       "The uninstalled `combined-wm-entrypoint/execute!` would have to own the window and disable action.",
+       :audit "C-DISP-B 2026-12-07"}},
      :unit-sha256
      "c26cb97dfa2f70169753bd8ca39d165ef4bad29c6f2f7b2df497bc519d33685d"}
     {:repo "mathlib4",
@@ -1865,8 +2270,7 @@
       :chain []},
      :unit-sha256
      "fbc19a6abc3e67c33d4da3efcb070d3fa2fec58a488a6230755c1e865939090e"}],
-   :hazel
-   [{:room "wm-r10-row-room"}],
+   :hazel [{:room "wm-r10-row-room"}],
    :arxana [],
    :required [:catalogue :lean :clojure :hazel :arxana],
    :todo
@@ -1886,7 +2290,16 @@
      {:verdict :differs,
       :against "futon2.aif.hierarchical-budget/arbitrate",
       :note
-      "jointAction takes one locally selected joint goal per agent and projects each agent's own part. It has no budget, cost, hierarchy, coordinator, or arbitration result; the paper requires all of those. The separately implemented arbiter is not reached by a click."},
+      "jointAction takes one locally selected joint goal per agent and projects each agent's own part. It has no budget, cost, hierarchy, coordinator, or arbitration result; the paper requires all of those. The separately implemented arbiter is not reached by a click.",
+      :disposition
+      {:kind :superseded-by,
+       :successor
+       "DarkTower.WarMachine.EngineeringBudgetArbiter.arbitrate",
+       :reason
+       "The successor explicitly states the Clojure engineering invariant (hierarchical budgets, exhaustive portfolios, utility/cost and tie rule); joint-goal projection is genuinely different and no theorem relates them.",
+       :detail
+       "Two proposals sharing an ancestor budget; successor `arbitrate`.",
+       :audit "C-DISP-B 2026-12-07"}},
      :unit-sha256
      "8848f227a07e38601e4b059e97198848fd78258019f8913d395984e225bc9b2a"}
     {:repo "mathlib4",
@@ -1896,7 +2309,16 @@
      {:verdict :differs,
       :against "futon2.aif.hierarchical-budget/arbitrate",
       :note
-      "The theorem assumes every agent is certain of one already coherent goal and proves their projected action equals it. The Clojure arbiter instead maximizes utility over costed proposal fields subject to local and ancestor budgets, and no click calls it."},
+      "The theorem assumes every agent is certain of one already coherent goal and proves their projected action equals it. The Clojure arbiter instead maximizes utility over costed proposal fields subject to local and ancestor budgets, and no click calls it.",
+      :disposition
+      {:kind :superseded-by,
+       :successor
+       "DarkTower.WarMachine.EngineeringBudgetArbiter.arbitrate",
+       :reason
+       "Agreement of already-certain goals neither budgets nor selects; the engineering successor is the row's matching click-side quantity.",
+       :detail
+       "Two agreeing agents whose combined cost exceeds the ancestor budget.",
+       :audit "C-DISP-B 2026-12-07"}},
      :unit-sha256
      "051d328ddb4c9002c4c92ed674e094ce02d620e9349cf6a0874d86d751863d4f"}
     {:repo "mathlib4",
@@ -1906,7 +2328,16 @@
      {:verdict :differs,
       :against "futon2.aif.hierarchical-budget/arbitrate",
       :note
-      "The theorem witnesses that two different certain colour goals can yield an incoherent mixed action; it detects a conflict but neither resolves it nor states a resource-conservation or budget invariant. The click computes neither this witness nor budget arbitration."},
+      "The theorem witnesses that two different certain colour goals can yield an incoherent mixed action; it detects a conflict but neither resolves it nor states a resource-conservation or budget invariant. The click computes neither this witness nor budget arbitration.",
+      :disposition
+      {:kind :superseded-by,
+       :successor
+       "DarkTower.WarMachine.EngineeringBudgetArbiter.arbitrate",
+       :reason
+       "The witness detects incoherence but does not resolve it; the successor returns the feasible optimum or typed refusal.",
+       :detail
+       "Two conflicting costed proposals under one-unit capacity.",
+       :audit "C-DISP-B 2026-12-07"}},
      :unit-sha256
      "4975ac5e646785a2cc53670a746fe647946d9cf94b5f12c247329ee95ed8605b"}
     {:repo "mathlib4",
@@ -1931,8 +2362,7 @@
       "The only direct policy boundary is futon2.aif.policy/select-budgeted-actions; PC-N6 found that the click calls neither it nor arbitrate. The production strategic judge has no :R11 route tag and no replacement shared-budget arbiter."},
      :unit-sha256
      "2dbf037753d95c77abfeca1ca845697b7b1747610c169a4676408fd78f1d9276"}],
-   :hazel
-   [{:room "wm-r11-row-room"}],
+   :hazel [{:room "wm-r11-row-room"}],
    :arxana [],
    :required [:catalogue :lean :clojure :hazel :arxana],
    :todo
@@ -1952,7 +2382,14 @@
      {:verdict :differs,
       :against "futon2.report.war-machine/scan-r12-apparatus",
       :note
-      "The census declaration requires persistent state, evidence, update, schedule, and next consumer; the reached R12 function only reads externally produced apparatus state."},
+      "The census declaration requires persistent state, evidence, update, schedule, and next consumer; the reached R12 function only reads externally produced apparatus state.",
+      :disposition
+      {:kind :clojure-gap,
+       :reason
+       "The type requires persistent state, evidence, update, schedule and next consumer; `scan-r12-apparatus` only reads externally produced state. Da Costa states: “After which, the prior beliefs P (A) are updated to the approximate posterior beliefs Q(A) for the subsequent trial” and that the update counts observed state–observation mappings (`refs/dacosta2020.txt`, eq. 21 region, lines 943–960).",
+       :detail
+       "One new eligible observation: the scanner labels unchanged external state; runner work must apply an update and make the next click consume it.",
+       :audit "C-DISP-B 2026-12-07"}},
      :unit-sha256
      "2a87d1e84b83426f8561723f95c925a450281ba335d4e14774edff089163c6e6"}
     {:repo "mathlib4",
@@ -2059,8 +2496,7 @@
       "The click reaches the production selection judge and R12 apparatus admission."},
      :unit-sha256
      "7f27a957f136d8c2e4cc7dde2de2d7935e4ffc6afc99fee54ab348444c080ae2"}],
-   :hazel
-   [{:room "wm-r12-row-room"}],
+   :hazel [{:room "wm-r12-row-room"}],
    :arxana [],
    :required [:catalogue :lean :clojure :hazel :arxana],
    :todo
@@ -2081,7 +2517,14 @@
       :against
       "futon2.aif.cascade-observation-scoring/rank-cascade-actions",
       :note
-      "Both sum per-step risk and ambiguity over a common positive horizon. Lean takes an action sequence Fin T -> U and rolls a ForwardModel under that sequence; the click takes one already-formed cascade candidate and repeatedly applies its fixed precedence model from {#{} 1}. The click's canonical law also subtracts Beta novelty and, under want-free-energy/v1, ranks want term plus ambiguity rather than PolicyHorizon's risk plus ambiguity."},
+      "Both sum per-step risk and ambiguity over a common positive horizon. Lean takes an action sequence Fin T -> U and rolls a ForwardModel under that sequence; the click takes one already-formed cascade candidate and repeatedly applies its fixed precedence model from {#{} 1}. The click's canonical law also subtracts Beta novelty and, under want-free-energy/v1, ranks want term plus ambiguity rather than PolicyHorizon's risk plus ambiguity.",
+      :disposition
+      {:kind :option,
+       :reason
+       "`OPTIONS-wm.md` R13 records the choice: literature action sequences with risk+ambiguity versus the click's fixed cascade repeated over H with want+ambiguity−novelty. Both are retained and are genuinely different functions.",
+       :detail
+       "Depth two with two policies sharing step one: Lean can choose different second actions; the click cannot.",
+       :audit "C-DISP-B 2026-12-07"}},
      :unit-sha256
      "f4da71992d751e42f3e36144ac087b2874cf19bb00d0ccfe91db1ea671781666"}
     {:repo "mathlib4",
@@ -2091,7 +2534,14 @@
      {:verdict :differs,
       :against "futon2.aif.cascade-coapply-g/compare-at-horizon",
       :note
-      "Lean gives two exact depth-two policy values after an equal first step. The click compares fixed cascade candidates at H derived from the field's maximum unit count; it does not construct these two action sequences or compare either with its one-step greedy choice."},
+      "Lean gives two exact depth-two policy values after an equal first step. The click compares fixed cascade candidates at H derived from the field's maximum unit count; it does not construct these two action sequences or compare either with its one-step greedy choice.",
+      :disposition
+      {:kind :option,
+       :reason
+       "This is the concrete witness for the action-sequence alternative in the same R13 option; the click compares fixed cascades instead.",
+       :detail
+       "The fixture's two depth-two policies versus a single repeated cascade candidate.",
+       :audit "C-DISP-B 2026-12-07"}},
      :unit-sha256
      "772842d0ddfb4bf11b06ba8a1e57eb0836993a33eceae627dfde8240eea726be"}
     {:repo "mathlib4",
@@ -2101,7 +2551,14 @@
      {:verdict :differs,
       :against "futon2.aif.cascade-coapply-g/compare-at-horizon",
       :note
-      "Lean proves a ranking reversal under an explicitly step-indexed preference. The click supplies a shared class schedule (not-yet-evaluated before H and terminal at H), and no reached path evaluates the Lean fixture's alternative action sequences and preferences."},
+      "Lean proves a ranking reversal under an explicitly step-indexed preference. The click supplies a shared class schedule (not-yet-evaluated before H and terminal at H), and no reached path evaluates the Lean fixture's alternative action sequences and preferences.",
+      :disposition
+      {:kind :option,
+       :reason
+       "It witnesses an alternative step-indexed preference; the click uses its ruled class schedule (waiting before H, terminal at H). `OPTIONS-wm.md` preserves the modelling choice.",
+       :detail
+       "The fixture's preference reversal versus `clickWantSchedule`.",
+       :audit "C-DISP-B 2026-12-07"}},
      :unit-sha256
      "8dd2c4591cba6586cfae24f9d4008a8f05d00e4b3b98704a239a8df188340860"}
     {:repo "mathlib4",
@@ -2112,7 +2569,16 @@
       :against "futon2.aif.cascade-coapply-g/compare-at-horizon",
       :check "clojure -M scripts/wm_alignment_cascade_scoring.clj",
       :note
-      "Read by claude-27 2026-12-07 after mathlib4 7f5e33b692 + 3c69899c39 (WantEffect admits values in [0,1]; a step whose expected want chance is not positive is refused as inadmissibleRisk). The click's want schedule is now a value this Lean accepts and is stated in the same module as clickWantSchedule. Same terms as the click's ranking: want-law G' over the co-application kernel minus total parameter novelty. Same-value check scripts/wm_alignment_cascade_scoring.clj: want term, ambiguity, novelty and total agree within 1e-12 on one two-pattern candidate at H=2. Limits: one candidate; ambiguity is 0 on every click (deterministic class emission; other inputs are refused by production); the zero-chance refusal is not exercised, because with the click's schedule every class a terminal step can emit has a positive want value. For R13: totalG' sums stepG' over t < T at the prediction after t+1 applications of one fixed transition kernel; the click repeats one cascade's co-application kernel over the common horizon H. Every step before the last has want term 0 (class not-yet-evaluated, want value 1); only the last step contributes a want term; novelty is summed over every step. The witness clause of R13 (multi-step beats greedy) is not addressed by this. CORRECTION 2026-12-07 (C-R4c): this declaration takes one observation kernel for every step. The click's emission depends on the step (class-predictive: not-yet-evaluated before the horizon, the ending class at the horizon). At H = 1 they are the same. At H > 1 no single kernel gives the click's score: a terminal kernel paired with the waiting want has chance 0 at step 1 and Lean refuses. The same-value check at H = 2 supplied two kernels a_1, a_2, which this declaration cannot take. Matches at H = 1 only until Lean has a step-indexed observation."},
+      "Read by claude-27 2026-12-07 after mathlib4 7f5e33b692 + 3c69899c39 (WantEffect admits values in [0,1]; a step whose expected want chance is not positive is refused as inadmissibleRisk). The click's want schedule is now a value this Lean accepts and is stated in the same module as clickWantSchedule. Same terms as the click's ranking: want-law G' over the co-application kernel minus total parameter novelty. Same-value check scripts/wm_alignment_cascade_scoring.clj: want term, ambiguity, novelty and total agree within 1e-12 on one two-pattern candidate at H=2. Limits: one candidate; ambiguity is 0 on every click (deterministic class emission; other inputs are refused by production); the zero-chance refusal is not exercised, because with the click's schedule every class a terminal step can emit has a positive want value. For R13: totalG' sums stepG' over t < T at the prediction after t+1 applications of one fixed transition kernel; the click repeats one cascade's co-application kernel over the common horizon H. Every step before the last has want term 0 (class not-yet-evaluated, want value 1); only the last step contributes a want term; novelty is summed over every step. The witness clause of R13 (multi-step beats greedy) is not addressed by this. CORRECTION 2026-12-07 (C-R4c): this declaration takes one observation kernel for every step. The click's emission depends on the step (class-predictive: not-yet-evaluated before the horizon, the ending class at the horizon). At H = 1 they are the same. At H > 1 no single kernel gives the click's score: a terminal kernel paired with the waiting want has chance 0 at step 1 and Lean refuses. The same-value check at H = 2 supplied two kernels a_1, a_2, which this declaration cannot take. Matches at H = 1 only until Lean has a step-indexed observation.",
+      :disposition
+      {:kind :superseded-by,
+       :successor
+       "DarkTower.WarMachine.WantFreeEnergyIndexed.totalGIndexed'",
+       :reason
+       "The successor accepts the click's step-indexed observation family. `WantFreeEnergyClocked.totalG_clocked_eq_indexed` proves the indexed total equals a fixed likelihood on clock-extended state; the old unclocked single-kernel function genuinely differs for H>1.",
+       :detail
+       "H=2: waiting emission at step 1 and terminal emission at step 2; successor `totalGIndexed'`.",
+       :audit "C-DISP-B 2026-12-07"}},
      :unit-sha256
      "f1d877d785eca6e39e8bd997994d6f6cc299f5b15b7632deaac14b28babfd35a"}
     {:repo "mathlib4",
@@ -2211,8 +2677,7 @@
       "Called once per tau for each candidate, always with n=1, carrying the returned belief into the next iteration."},
      :unit-sha256
      "bd34edab17fcd5b5063fe830a3b79ca62236dd019952a05d8401ca4674885899"}],
-   :hazel
-   [{:room "wm-r13-row-room"}],
+   :hazel [{:room "wm-r13-row-room"}],
    :arxana
    [{:edge "hx:arxana/alignment:common-horizon:0e94058eeeaee9026ac1",
      :recorded-state :stale,
@@ -2347,8 +2812,7 @@
       "Reached for a proposed decision; the gate checks that beta is positive, has an accepted status, and equals the sealed R20 carry. Its magnitude does not choose the policy."},
      :unit-sha256
      "169ae08fbf2da048897cde16d5601175573571caa5c238ab442cc807143835b4"}],
-   :hazel
-   [{:room "wm-r14-row-room"}],
+   :hazel [{:room "wm-r14-row-room"}],
    :arxana [],
    :required [:catalogue :lean :clojure :hazel :arxana],
    :todo
@@ -2515,8 +2979,7 @@
       :chain []},
      :unit-sha256
      "1cfd120e55881ee8222f534aea2293b4bf0b2ec13504480ec036979fc6296623"}],
-   :hazel
-   [{:room "wm-r15-row-room"}],
+   :hazel [{:room "wm-r15-row-room"}],
    :arxana [],
    :required [:catalogue :lean :clojure :hazel :arxana],
    :todo
@@ -2650,8 +3113,7 @@
       "Reached while forming later reading-policy candidates; it reads durable pattern trials and supplies posterior theta/count provenance, defaulting with a typed status when none or unreadable."},
      :unit-sha256
      "2e74258653ccb538cab14508586fa82a00474351fb46e120871d5a3cd435fbe5"}],
-   :hazel
-   [{:room "wm-r16-row-room"}],
+   :hazel [{:room "wm-r16-row-room"}],
    :arxana [],
    :required [:catalogue :lean :clojure :hazel :arxana],
    :todo
@@ -2806,8 +3268,7 @@
       "Reached for a computed selectable family; it consumes the already-folded enactment counts as E over the existing menu, without adding or retiring policies."},
      :unit-sha256
      "b7d1c137aebc145476fafbdbfc75407b6b78c102fad056c122941290350c71c2"}],
-   :hazel
-   [{:room "wm-r17-row-room"}],
+   :hazel [{:room "wm-r17-row-room"}],
    :arxana [],
    :required [:catalogue :lean :clojure :hazel :arxana],
    :todo
@@ -2844,8 +3305,7 @@
      :unit-sha256
      "465b0b362498b907d0966bdecc3e15571d67c5eaffa5f92ceb9ed321977c4575"}],
    :clojure [],
-   :hazel
-   [{:room "wm-r18-row-room"}],
+   :hazel [{:room "wm-r18-row-room"}],
    :arxana [],
    :required [:catalogue :lean :clojure :hazel :arxana],
    :todo
@@ -3222,8 +3682,7 @@
       "the wire is enabled globally and is not named in :tripwire/disabled-wire-ids; its evaluator may still return no witness"},
      :unit-sha256
      "7509ce9511cfa0ebae0382686f514622e98572b8ec200bd9d87ca8e642c35e13"}],
-   :hazel
-   [{:room "wm-r20-row-room"}],
+   :hazel [{:room "wm-r20-row-room"}],
    :arxana [],
    :required [:catalogue :lean :clojure :hazel :arxana],
    :todo
@@ -3425,8 +3884,7 @@
       "Reached after certification with a nonempty ranked union; it consumes controller-score/G ordering to choose or abstain and the judge returns that decision to the runner for enaction."},
      :unit-sha256
      "abd9c5a160c33b57ae9d4375d712a629acf6fc55f592e1af6b8e495cb4182059"}],
-   :hazel
-   [{:room "wm-cascade-scoring-row-room"}],
+   :hazel [{:room "wm-cascade-scoring-row-room"}],
    :arxana [],
    :required [:lean :clojure :arxana],
    :todo
@@ -3579,8 +4037,7 @@
      :ns "futon2.aif.policy",
      :unit-sha256
      "abd9c5a160c33b57ae9d4375d712a629acf6fc55f592e1af6b8e495cb4182059"}],
-   :hazel
-   [{:room "wm-novelty-row-room"}],
+   :hazel [{:room "wm-novelty-row-room"}],
    :arxana [],
    :required [:lean :clojure :arxana],
    :todo
