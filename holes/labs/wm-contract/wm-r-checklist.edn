@@ -1907,7 +1907,27 @@
       :note
       "The census declaration requires persistent state, evidence, update, schedule, and next consumer; the reached R12 function only reads externally produced apparatus state."},
      :unit-sha256
-     "2a87d1e84b83426f8561723f95c925a450281ba335d4e14774edff089163c6e6"}],
+     "2a87d1e84b83426f8561723f95c925a450281ba335d4e14774edff089163c6e6"}
+    {:repo "mathlib4",
+     :module "DarkTower.WarMachine.EngineeringEvidenceLayers",
+     :declaration "checkApparatus",
+     :read-against-click
+     {:verdict :matches,
+      :against "futon2.aif.calibration-cycle/check-apparatus",
+      :note
+      "Read by claude-27 2026-12-07 against calibration_cycle.clj: same decision order (scan not a map; :available? missing; not boolean; false approves as unavailable; per-class not a map; non-numeric alpha or beta; class-count present and unequal). Engineering invariant: no literature passage states it. This is the structural admission only; R12(a), the slower loop's inference, is not stated in Lean and is not done on a click."},
+     :unit-sha256
+     "c34ddb96cbc99d1118a08cf8aec1de83a8e797ad2919337db2159a8d7fd6e301"}
+    {:repo "mathlib4",
+     :module "DarkTower.WarMachine.EngineeringEvidenceLayers",
+     :declaration "layerLabel",
+     :read-against-click
+     {:verdict :matches,
+      :against "futon2.aif.calibration-cycle/apparatus-return",
+      :note
+      "Read by claude-27 2026-12-07: layer 1 is labelled never value evidence for every input (layer-1-label); layer 2 is not-available when no eligible independent pair is observed (layer-2-not-available, a constant in the Clojure). Lean's value-evidence branch for an eligible pair has no Clojure counterpart yet. Engineering invariant; only source is the catalogue sentence R12(b)."},
+     :unit-sha256
+     "849d50a3fd5f20eacff92538dfa97e7201c3e1653f4cb96308a5b0a32b8334f5"}],
    :clojure
    [{:repo "futon2",
      :ns "futon2.report.war-machine",

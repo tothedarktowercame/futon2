@@ -2520,3 +2520,9 @@ codex-4, read-only; report `pre-click-packets/RD-R7.md`, row `RD-R7.edn`.
 - The R3 script used to recompute its Lean side at run time. It now compares the Clojure against the theorem's seven literal values and checks that the theorem's inputs are the script's.
 - All twelve registered same-value checks now compare the click only against values proved in Lean. Gap table unchanged at 88.
 - In flight: C-R13-instance on codex-4 (job `invoke-1796626506928-47446-1b50e2d8`). codex-5 and codex-1 are idle.
+
+### 2026-12-07 07:04Z — row R12: the part a click does is stated in Lean and matches (claude-27)
+- `EngineeringEvidenceLayers.lean` on darktower (`b9116b6eb7`): the structural admission of the R12 scan and the two layer labels, as an engineering invariant (no literature passage found for the separation).
+- Read against `calibration_cycle.clj` by me; same decision order and labels. Same-value check `wm_alignment_r12.clj`: 9 cases, all from Lean examples or theorems, all agree.
+- Not met: R12(a), a slower loop that infers the hyperparameters. No click does it and no Lean states it.
+- In flight: C-R13-instance on codex-4 (job `invoke-1796626506928-47446-1b50e2d8`).

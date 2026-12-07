@@ -38,6 +38,7 @@ VALUE_CHECK = {"R20": "45 cases over 12 of 13 tripwires agree on tripped/clear a
                "R8": "prediction error only: 3 fields agree, each a Lean theorem (wm_alignment_r8.clj); no free-energy scalar is computed",
                "R14": "posterior only: 3 log-ratios agree within 1e-12, each a Lean theorem (wm_alignment_r14.clj); beta does not change the choice",
                "R15": "habit prior only: 3 menus agree within 1e-12, each a Lean theorem with alpha = 1 + count set in its inputs (wm_alignment_r15.clj); nothing else in R15 is reached",
+               "R12": "structural admission and layer labels only: 9 cases agree, each a Lean decide example or theorem (wm_alignment_r12.clj); no slower-loop inference exists to check",
                "R1": "5 values agree (wm_alignment_r1.clj; not through item-r1)",
                "R4": "transition step only: 4 masses agree (wm_alignment_r4.clj; all 4 Lean values are theorems)",
                "R6": "posterior only: 4 weights agree within 1e-12 (wm_alignment_r6.clj); the choice is strict minimum G",
