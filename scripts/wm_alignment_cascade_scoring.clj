@@ -179,11 +179,42 @@
                                      (fn [by-step]
                                        (into {} (map (fn [[k m]] [k (zipmap (keys m) (repeat 0))]) by-step))))))]]))
 
+;; Second accepted candidate (mathlib4 secondCandidate_score): one pattern, H=1, theta 3/4, counts (3,1).
+;; Lean theorems: secondCandidate_chance = 17/40, secondCandidate_ambiguity = 0,
+;; secondCandidate_totalNovelty = 1/8, secondCandidate_score = .ok (log(40/17) - 1/8).
+(def second-result
+  (co/compare-at-horizon
+   {:cascade-belief {#{} 1}}
+   [{:kind :cascade-candidate :id :one-step-three-quarters :target target
+     :precedence {:co-apply {:units [:p] :descent []
+                             :patterns {:p (pattern :p #{} #{y} 3/4)}}}}]
+   {:horizon-steps 1
+    :pattern-counts {:one-step-three-quarters {:p [3 1]}}
+    :observation-model (shape/class-emission-model
+                        target #{x y} #{y} 1 :focused
+                        {:status :synthetic :source "C-R5-second fixture"})
+    :prediction-context {:occurrence-id "C-R5-second" :tau 1}
+    :cascade-spec {:want #{y} :evidence #{} :zeroed #{}}}))
+
+(def second-rows
+  (if (and (vector? second-result) (= :scored (:status (first second-result))))
+    (let [e (first second-result)]
+      (mapv (fn [[term expected actual]]
+              {:term term :lean expected :clojure actual
+               :difference (Math/abs (- (double expected) (double actual)))
+               :agree? (close? expected actual)})
+            [[:second/want-term (Math/log (double 40/17))
+              (reduce + 0.0 (map :want-term (get-in e [:certificate :steps])))]
+             [:second/ambiguity 0.0 (get-in e [:certificate :g-terms :ambiguity])]
+             [:second/novelty 1/8 (get-in e [:certificate :g-terms :expected-information-gain])]
+             [:second/total (- (Math/log (double 40/17)) 1/8) (:G-efe e)]]))
+    [{:term :second/total :lean :scored :clojure second-result :agree? false}]))
+
 (def result
   {:candidate :two-step :horizon 2 :tolerance tolerance
-   :rows rows :refusals refusal-rows :risk-law-total expected-risk-total
+   :rows rows :second-rows second-rows :refusals refusal-rows :risk-law-total expected-risk-total
    :class-predictions (mapv :prediction steps)
-   :all-agree? (and (every? :agree? rows) (every? :agree? refusal-rows))})
+   :all-agree? (and (every? :agree? rows) (every? :agree? second-rows) (every? :agree? refusal-rows))})
 
 (defn print-row [{:keys [term lean clojure agree?]}]
   (println (format "%-16s Lean %-22s Clojure %-22s %s"
@@ -194,6 +225,7 @@
   (pp/pprint result)
   (do
     (doseq [row rows] (print-row row))
+    (doseq [row second-rows] (print-row row))
     (doseq [{:keys [theorem lean clojure same-reason? agree?]} refusal-rows]
       (println (format "%-40s Lean %-24s Clojure %-26s %s"
                        (str theorem) (pr-str lean) (pr-str clojure)

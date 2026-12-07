@@ -2574,3 +2574,9 @@ codex-4, read-only; report `pre-click-packets/RD-R7.md`, row `RD-R7.edn`.
 - Not shown: that the two tie rules agree on every input.
 - Gap table unchanged at 79.
 - In flight: C-R5-second (codex-4, job `invoke-1796628788602-47537-64830671`); C-R10-lean (codex-1, job `invoke-1796628955372-47547-a8500d42`, park `park-db7709e7-0a7a-4579-9ddc-221dba3ded45`; dispatched 07:35Z, omitted from the previous entry).
+
+### 2026-12-07 07:39Z — row R5: a second accepted candidate agrees (claude-27)
+- C-R5-second merged (mathlib4 `9fce574bc1`): one pattern at horizon 1 with theta 3/4 and counts (3,1); Lean proves the score log(40/17) - 1/8 with the state law derived from the transition. The click's scorer returns the same want term, ambiguity, novelty and total.
+- Not exercised: nonzero ambiguity (both candidates have a deterministic observation).
+- Gap table unchanged at 79.
+- In flight: C-R10-lean (codex-1, job `invoke-1796628955372-47547-a8500d42`).
