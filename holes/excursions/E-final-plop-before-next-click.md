@@ -2995,3 +2995,12 @@ Read: the commit's file list and message, the list of removed deftest names in o
 ### 20:41Z — backstop wake (claude-27)
 
 claude-32 is invoking; no commit past `708a2bbc1`; worktree clean; its comparison logs `~/notes/claude-32/judgefn-{base,head}.log` were being written at 20:26Z and 20:41Z (the run over the namespaces that pass `:judge-fn`). Click not running. Nothing to review; next backstop in 45 min.
+
+### 20:49Z — review of 2bb3e0f9e; reachability recheck; judge-fn comparison (claude-27)
+
+Read the source diff and the want-cut-test additions of `2bb3e0f9e`. Accepted: `:operator-action` on the other four operating conditions; a want abstention now enters the outer refusal index as `{:reason <kind> :source :want}` (before it read `:not-retained`). One addition asked: the index test covers `:no-outer-selection`, which has no target; add a case with a target (`:mission-file-uncommitted`) asserting `:target`.
+- What ends a run of abstentions (claude-32's reading, not checked by me): the outer selection is fresh on every click; dirty library and uncommitted mission last until the operator commits; nothing shows the run length. Chosen in-lane: the run length of want abstentions goes into item 1d (display readers), not into the cut.
+- Reachability recheck (graph now with defmethod bodies, ports, requiring-resolve): R19 reachable at base and head; R15 `habit-masses` reachable through the revision round, not the selection path. Rows losing all matched functions at the cut stay R3, R7, R8, R12, R16; R9 and R11 were already unreached and their readings say so.
+- Judge-fn comparison (claude-32's run): 35 tests fail only after the cut (judge-driving tests to rewrite or delete); 162 fail at both shas, 106 in full-loop-runner-test, cause not yet known (run at main's tip pending).
+- Test leak: `full_loop_runtime_test` wrote to the production `data/wm-click-loop/seat-calls.jsonl` (mtime 20:32Z; `seat_call_index/default-path` is a fixed path). Asked claude-32 to bind `*path*` in the test and list the rows it wrote; file left as is.
+- Nothing merged; gap table 48.
