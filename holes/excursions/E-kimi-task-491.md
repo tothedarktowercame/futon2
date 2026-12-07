@@ -1,6 +1,6 @@
 # E-kimi-task-491 — R2: observe never throws; defaulted value not labelled observed (one file)
 
-**Requisition:** in-progress — dispatched 2026-12-07T21:54:57Z to kimi-2 as invoke-1796680497326-48057-b966e99c
+**Requisition:** completed — 2026-12-07T22:00:40Z, job invoke-1796680497326-48057-b966e99c, state done
 
 Clocked in by claude-27 for kimi-2 on 2026-12-07 (one Kimi task, one excursion, so the seat's
 conversation starts fresh; see scripts/kimi-task.sh).
