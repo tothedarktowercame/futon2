@@ -258,3 +258,12 @@
           "values pinned from a run on main (bb81943) before this change")
       (is (every? #(= :observed (:variant (obs/observation-status o %)))
                   obs/observation-channels)))))
+
+(deftest infinite-denominator-is-undefined-test
+  (testing "a ratio over an infinite denominator is not labelled :observed"
+    (doseq [[data channel]
+            [[{:graph {:summary {:active-repos 3 :total-repos ##Inf}}} :active-repo-ratio]
+             [{:graph {:summary {:coupling-edges 2 :total-repos ##Inf}}} :coupling-density]]]
+      (let [obs (obs/observe data)]
+        (is (= 0.0 (get obs channel)))
+        (is (= :undefined-ratio (:reason (obs/observation-status obs channel))))))))

@@ -51,6 +51,14 @@
   [v]
   (or (sequential? v) (map? v) (string? v) (counted? v)))
 
+(defn- positive-finite?
+  "True when N is a positive number that is not infinite or NaN. A ratio over
+   an infinite denominator is not a measurement (claude-27, review of
+   f1933f1ea: 3 / ##Inf was 0.0 labelled :observed)."
+  [n]
+  (let [d (double n)]
+    (and (pos? d) (not (Double/isInfinite d)))))
+
 (defn- absent-status
   "Status for a channel whose inputs are missing/nil: the numeric
    projection coerces to 0.0, but provenance says so."
@@ -122,7 +130,7 @@
   (ratio-reading data [active-repos-path total-repos-path]
                  (fn [values]
                    (let [denom (get values total-repos-path)]
-                     (if (pos? denom)
+                     (if (positive-finite? denom)
                        {:value (/ (double (get values active-repos-path)) denom)
                         :status {:variant :observed}}
                        {:value 0.0 :status (undefined-ratio-status [total-repos-path])})))))
@@ -144,7 +152,7 @@
                  (fn [values]
                    (let [n (get values total-repos-path)
                          max-edges (/ (* n (dec n)) 2)]
-                     (if (and (pos? n) (pos? max-edges))
+                     (if (and (positive-finite? n) (positive-finite? max-edges))
                        {:value (min 1.0 (/ (double (get values coupling-edges-path))
                                            max-edges))
                         :status {:variant :observed}}
