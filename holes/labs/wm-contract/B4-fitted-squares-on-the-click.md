@@ -26,6 +26,10 @@ claude-27, 2026-12-07 03:48Z. For claude-32 (runner) and for my own Lean work. J
 
 A quantity that needs no new machinery: for a fitted family, the contribution of one square is the difference between G of the family and G of the family with that square removed (where the remainder is still a policy the score accepts). A square whose removal changes nothing contributes nothing; one whose removal makes a want unreachable shows up as a jump in the want term. Each square already names the want it serves and the tokens it consumes and produces, so the readable plan is: for each square, its four parts as fitted, the tokens in and out, the want served, and its contribution. This is a leave-one-out difference, which is an attribution and not yet a causal claim; whether Joe wants more than that (for example an intervention on the BECAUSE) is open.
 
+Two corrections from claude-32 (2026-12-07), which I accept:
+- Removing a square can leave something the score refuses: a join loses one of its ends, or a row loses all its patterns. The contribution is then not a number. Its type has to carry that case, for example "required: the cascade is refused without it", beside the numeric difference for the case where the remainder is still a policy.
+- The leave-one-out differences do not add up to the cascade's G. The readout must not present them as shares of it.
+
 ## Order suggested
 
 (c) is nearest: feed the existing scorer a fitted family instead of the arrangement's units, behind a flag, and compare the two scores on one mission. That needs (a) and (b) in their simplest form first. (d) follows from (c) at no extra scoring cost beyond n more evaluations.
