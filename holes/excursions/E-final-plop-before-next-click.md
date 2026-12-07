@@ -2111,3 +2111,13 @@ codex-1, read-only; report `pre-click-packets/RD-R4.md`, row `RD-R4.edn`.
 - Checker caught a wrong name in the seat's row (`futon2.aif.wm.family-pattern-counts`; the namespace is `futon2.aif.cascade-pattern-counts`), corrected. Verdict keyword `:reached-under-condition` mapped to `:conditional`; semicolon lists split.
 - Gap table 154: read-at-all 6, matches 4, Clojure reached 5, same-value 3. Lean owed for R4 (tracker C-R4): the click's outcome model and a `ForwardModel` instance for the click.
 - RD-R2 to codex-1; RD-R8 packet prepared.
+
+### RD-R6 returned: menus and posterior are there; the choice is strict minimum G, by a recorded ruling (04:26Z 12-07)
+codex-5, read-only; report `pre-click-packets/RD-R6.md`, row `RD-R6.edn`.
+- What a click does: builds and audits a finite outer menu (`menu/construct` in `outer-select/select`) and inner field (`family-selection/full-eligible-target-field`), with receipts for admitted, excluded and refused entries; computes `cascade-selection/selection-posterior` (E·exp(−F − G/β)); chooses by `cascade-selection/strict-minimum` over prediction classes in `policy/select-action-cascades`, refusing on an exact tie.
+- Lean: `Proof2.PrefixFreeEnergyPosterior.machineWeightsAtPrefixF` and `Proof2.ContainmentOrderAtMachine.machineContainmentOrder` match; `CascadePolicySet.cascadePolicySet`, `PrefixFreeEnergyPosteriorAtCandidate.machineWeightsAtCandidatePrefixF`, `ExpectedFreeEnergyPosterior.machinePosteriorAtG` differ.
+- Requirement: part (a) met on all three clauses; part (b): posterior computed as a record, choice by sample or posterior maximum not met, abstention met.
+- Found by me in the source: the header of `futon2/src/futon2/aif/policy.clj` records "the enacted policy is the strict G minimum over prediction classes (Joe, 2026-11-01). The posterior at a caller-DECLARED β is recorded and decides nothing." So the requirement sentence for R6(b) that I put in the catalogue on 12-07 from the contract's wording contradicts a standing ruling. Not changed yet; put to Joe (tracker A-R6).
+- Same-value check written and run by me: `scripts/wm_alignment_r6.clj`: `selection-posterior` on the two cases of `ExpectedFreeEnergyPosterior.different_G_changes_normalised_weights` gives 0.5, 0.5 and 0.25, 0.7500000000000001; agreement within 1e-12, not exact (doubles). It checks the recorded posterior, not the choice.
+- Applied as proposed (5 Lean declarations, 6 Clojure vars; the unreached `gap-actions` kept as not reached). Gap table 150: read-at-all 7, matches 5, Clojure reached 6, same-value 4.
+- RD-R8 to codex-5.

@@ -812,46 +812,150 @@
    :lean
    [{:repo "mathlib4",
      :module "DarkTower.WarMachine.Proof2.CascadePolicySet",
+     :declaration "cascadePolicySet",
+     :read-against-click
+     {:verdict :differs,
+      :against
+      "futon2.aif.wm.family-selection/full-eligible-target-field",
+      :note
+      "Both expose a finite cascade menu, but Lean receives an already built list of PolicyKey values; the click constructs occurrence-grain policies and separately records bounds, provenance, inclusion and exclusion reasons."},
      :unit-sha256
-     "6317d4cc3276d5ba9a1866afccecc9cec05ab733c7a7b6362947f3e1fad76850"}
+     "b5248599db16c194ac81906219ea0db346ea766695b44d14ca5bb66efb9057bb"}
     {:repo "mathlib4",
      :module
      "DarkTower.WarMachine.Proof2.PrefixFreeEnergyPosteriorAtCandidate",
+     :declaration "machineWeightsAtCandidatePrefixF",
+     :read-against-click
+     {:verdict :differs,
+      :against "futon2.aif.policy/select-action-cascades",
+      :note
+      "Both calculate normalized habit/F/G/temperature weights with typed missing-F refusal, but Lean derives counted candidate-model prefix F while the click uses its flight ledger and canonical co-application G; the click records the weights but chooses by strict minimum G."},
      :unit-sha256
-     "ab171402dca27c7e11f857e13687ed9dd95fa5a8b9b400d44a31c135c212b540"}
+     "5f51bdbe33c603b956c1a5efe0ee85a6108d79a8a1d3d16763010bc22fce5a2d"}
     {:repo "mathlib4",
      :module "DarkTower.WarMachine.Proof2.PrefixFreeEnergyPosterior",
+     :declaration "machineWeightsAtPrefixF",
+     :read-against-click
+     {:verdict :matches,
+      :against "futon2.aif.cascade-selection/selection-posterior",
+      :note
+      "Same finite menu, positive habit, prefix F, G, temperature, normalized weights, contradiction zero support and missing-F refusal; vector versus id-map representation differs. This matches the computed posterior, not the live choice law."},
      :unit-sha256
-     "be3ed286224a9d3222c1e4c7c910a43546fb5258422584527094e3fc57ed2ea0"}
+     "be4c8caac1ea05b7330ea96e3e9005617f0ef163c0a3be18be8f15c1ec919e91"}
     {:repo "mathlib4",
      :module "DarkTower.WarMachine.Proof2.ExpectedFreeEnergyPosterior",
+     :declaration "machinePosteriorAtG",
+     :read-against-click
+     {:verdict :differs,
+      :against "futon2.aif.cascade-selection/selection-posterior",
+      :note
+      "The tempered posterior formula agrees, but Lean sources G from machineExpectedFreeEnergy at QReading/belief/preference while the click supplies canonical co-application G; the posterior does not choose the live cascade."},
      :unit-sha256
-     "c55864f70cf121889e7bb61db52a329520a3e65890e43890c72433286c55e868"}
+     "ef6a59f01496b91a193dd436ee97edbf4628e1d299812a7330360a1d28f44cee"}
     {:repo "mathlib4",
      :module "DarkTower.WarMachine.Proof2.ContainmentOrderAtMachine",
+     :declaration "machineContainmentOrder",
+     :read-against-click
+     {:verdict :matches,
+      :against "futon2.aif.cascade-shape-g/arranged->candidate",
+      :note
+      "For each authored non-overlap edge a->b, the compiled a produces done(a) and b needs done(a), exactly the Lean produces-intersects-needs relation; self edges are excluded."},
      :unit-sha256
-     "2165ee2722e975c24c488b7334cc3b9656458f1128ae055e93f54fbb273440fb"}],
+     "72268205a9c7b1caec641c73b18ef39edf913793d130d70f2d0a244127d427a7"}],
    :clojure
    [{:repo "futon2",
      :ns "futon2.aif.action-proposer",
      :var "gap-actions",
-     :unit-sha256
-     "20c190cd547b3c4c5d71b04156607cce3d1a9ba49ee5b56f7ee9caa49001d422",
      :reached-from-click
      {:verdict :not-reached,
       :root "futon2.aif.full-loop-runner/run-opportunity!",
-      :audit
-      "PC-N6, codex-1, 2026-12-05; recorded result, not computed",
-      :replacement
-      "futon2.aif.wm.family-selection/full-eligible-target-field",
-      :replacement-covers
-      "Forms the current finite field of eligible reading-policy cascade actions.",
-      :replacement-does-not-cover
-      "Gap-action synthesis from a state map, including the old proposal vocabulary."}}],
+      :chain
+      ["futon2.aif.action-proposer/propose"
+       "futon2.aif.action-proposer/gap-actions"]},
+     :unit-sha256
+     "20c190cd547b3c4c5d71b04156607cce3d1a9ba49ee5b56f7ee9caa49001d422"}
+    {:repo "futon2",
+     :ns "futon2.aif.outer-select",
+     :var "select",
+     :reached-from-click
+     {:verdict :conditional,
+      :root "futon2.aif.full-loop-runner/run-opportunity!",
+      :condition "An ordinary click reaches outer mission selection.",
+      :chain
+      ["futon2.aif.full-loop-runner/run-opportunity!"
+       "futon2.aif.full-loop-runner/run-opportunity-core!"
+       "futon2.aif.full-loop-runtime production selection port"
+       "futon2.aif.outer-select/select"]},
+     :unit-sha256
+     "76c0c070f68c359eedfd5faf27485779302530734657e39939b1bece10d205cf"}
+    {:repo "futon2",
+     :ns "futon2.aif.wm.family-selection",
+     :var "full-eligible-target-field",
+     :reached-from-click
+     {:verdict :conditional,
+      :root "futon2.aif.full-loop-runner/run-opportunity!",
+      :condition
+      "A selected mission reaches inner cascade decision with target source declarations.",
+      :chain
+      ["futon2.aif.full-loop-runner/run-opportunity!"
+       "futon2.aif.wm.cascade-decision/cascade-decision"
+       "futon2.aif.wm.cascade-decision/target-policy-field"
+       "futon2.aif.wm.family-selection/full-eligible-target-field"]},
+     :unit-sha256
+     "081e5b031f4ccd32555442c20da15a1291ade31009cf985892e6075c01add1f1"}
+    {:repo "futon2",
+     :ns "futon2.aif.wm.family-selection",
+     :var "select-over-families",
+     :reached-from-click
+     {:verdict :conditional,
+      :root "futon2.aif.full-loop-runner/run-opportunity!",
+      :condition
+      "The inner target-policy field is formed and reaches scoring/selection.",
+      :chain
+      ["futon2.aif.full-loop-runner/run-opportunity!"
+       "futon2.aif.wm.cascade-decision/cascade-decision"
+       "futon2.aif.wm.family-selection/select-over-families"]},
+     :unit-sha256
+     "e63d2fda5fedfc0ccea50e5a720419f6272cadee1be0fa5578dbac48a44dcb04"}
+    {:repo "futon2",
+     :ns "futon2.aif.policy",
+     :var "select-action-cascades",
+     :reached-from-click
+     {:verdict :conditional,
+      :root "futon2.aif.full-loop-runner/run-opportunity!",
+      :condition
+      "At least one inner policy is constructed, scored, bound and certified.",
+      :chain
+      ["futon2.aif.full-loop-runner/run-opportunity!"
+       "futon2.aif.wm.cascade-decision/cascade-decision"
+       "futon2.aif.wm.family-selection/select-over-families"
+       "futon2.aif.policy/select-action-cascades"]},
+     :unit-sha256
+     "abd9c5a160c33b57ae9d4375d712a629acf6fc55f592e1af6b8e495cb4182059"}
+    {:repo "futon2",
+     :ns "futon2.aif.cascade-selection",
+     :var "selection-posterior",
+     :reached-from-click
+     {:verdict :conditional,
+      :root "futon2.aif.full-loop-runner/run-opportunity!",
+      :condition
+      "select-action-cascades receives a nonempty certified inner policy menu and a positive beta.",
+      :chain
+      ["futon2.aif.full-loop-runner/run-opportunity!"
+       "futon2.aif.wm.cascade-decision/cascade-decision"
+       "futon2.aif.wm.family-selection/select-over-families"
+       "futon2.aif.policy/select-action-cascades"
+       "futon2.aif.cascade-selection/selection-posterior"]},
+     :unit-sha256
+     "eff3acfa0331b0998ecbc2a9ed5f366169e77739db96970afca0b1c336aa4ca8"}],
    :hazel [],
    :arxana [],
    :required [:catalogue :lean :clojure :hazel :arxana],
-   :todo ["add Hazel room; add Arxana edges keyed to this row"]}
+   :todo
+   ["RD-R6 (2026-12-07, codex-5): a click constructs and bounds both menus (outer: menu/construct inside outer-select/select; inner: family-selection/full-eligible-target-field) and records a reason for each inclusion and exclusion; it computes the posterior E·exp(−F − G/β) (cascade-selection/selection-posterior) and then chooses the strict minimum of G over prediction classes (policy/select-action-cascades), refusing on an exact tie. Part (a) met. Part (b): the posterior is computed and recorded; the choice is not a sample from it or its maximum; abstention is met."
+    "The strict minimum is a recorded ruling (policy.clj header: Joe, 2026-11-01). So the requirement sentence for R6(b) in the catalogue, which says selection is by probability proportional to exp(−G/τ), is what is out of step, not the click. To settle with Joe: restate R6(b) as strict minimum of G with the posterior recorded, and state that law in Lean."
+    "Lean: Proof2.PrefixFreeEnergyPosterior.machineWeightsAtPrefixF and Proof2.ContainmentOrderAtMachine.machineContainmentOrder match; CascadePolicySet, PrefixFreeEnergyPosteriorAtCandidate and ExpectedFreeEnergyPosterior.machinePosteriorAtG differ. Same-value check of the posterior: scripts/wm_alignment_r6.clj (weights 1/2, 1/2 and 1/4, 3/4 within 1e-12)."
+    "add Hazel room; add Arxana record"]}
   {:id :wm-r/R7,
    :catalogue
    [{:repo "p4ng",
