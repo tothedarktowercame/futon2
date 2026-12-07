@@ -13,7 +13,7 @@ The census lives in mathlib4 `DarkTower/AIF/`: `Terms.lean` (2026-09-18) and, ad
 | added in `TermsIdentified.lean` | 8 |
 | added in `TermsRemaining.lean` | 9 |
 | left as parameters by stated decision (state space, outcome space, action, realised observation) | 4 |
-| still without an entry (batch G5a-3 in progress: machine depth, ranked cost, interpretation / rates / population, scan family, policy inputs from history) | 5 |
+| added in `TermsMachine.lean` (machine depth, ranked cost, adjudication rates, policy inputs from history, scan posterior, scan accumulation, scan model-reduction choice) | 5 |
 | total | 51 |
 
 ## Decisions for the 22 concepts that had competing definitions
@@ -35,7 +35,7 @@ The census lives in mathlib4 `DarkTower/AIF/`: `Terms.lean` (2026-09-18) and, ad
 | variational free energy F | `AIF.variationalFreeEnergy` | seat |
 | expected free energy G | `AIF.expectedFreeEnergy` (Da Costa 2020 eq. 42); `AIF.wantTerm` marks G′ as a named variant | seat |
 | risk | `PolicyHorizon.stepRisk` | seat |
-| ambiguity | `PolicyHorizon.stepAmbiguity` | seat; a census alias is not yet written |
+| ambiguity | `AIF.ambiguity` = `PolicyHorizon.stepAmbiguity` | seat. Relations proved in `AIF/AmbiguityRelations.lean` (mathlib4 `ecea92a36b`): `PolicyExpectedFreeEnergy.ambiguity` equals it (by `rfl`, likelihood read outcome-first); `CascadeEFE.ambiguity` is the same formula on kernel masses (its zero-skipping entropy equals the plain sum). Not yet related: `Holes.ambiguity`, `GNonPointMassDecomposition.ambiguity`. |
 | novelty | `AIF.parameterNovelty` | seat |
 | policy posterior | both laws in `AIF/Selection.lean` stay | seat |
 | hierarchy | `AIF.TwoLevelModel` (new, Da Costa 2020 App. A.4) | seat found neither candidate general; the two existing ones are not yet shown to be instances |
@@ -45,9 +45,15 @@ The census lives in mathlib4 `DarkTower/AIF/`: `Terms.lean` (2026-09-18) and, ad
 | preference schedules | `AIF.Preference`; adapters from token, class and mission schedules owed | seat |
 | registry `rates` | two quantities under one name; both get entries in G5a-3, and the registry symbol is to be split | seat |
 
+## Left out of the census by decision (03:33Z)
+
+Two items of concept 47 have no entry: the observed interpretation (`Proof2.ObservedInterpretation.observedInterpretation`, an operation that publishes supplied data or refuses) and the channel population (`Proof2.ChannelIdentity.currentPopulation`, a filter of labels against the loaded mechanism map). codex-5 found no quantity in the literature of which either is an instance and left them out as the packet required. They are the machine's bookkeeping and are described where the machine is described.
+
+With that, every one of the 51 concepts has a census entry or a stated decision.
+
 ## What is not done (G5b proper)
 
-For each concept above with other candidates still in the tree, one of: a theorem that the other candidate equals the census entry or is a stated special case; or a header line marking the other module as about an old path. None of these has been written in this pass. Order: ambiguity (4 candidates) and risk (3), because the click's score uses both; then G, the policy grains, C.
+For each concept above with other candidates still in the tree, one of: a theorem that the other candidate equals the census entry or is a stated special case; or a header line marking the other module as about an old path. Written so far: ambiguity, two of four candidates (see the table). Order: ambiguity (4 candidates) and risk (3), because the click's score uses both; then G, the policy grains, C.
 
 ## What I did not verify
 
