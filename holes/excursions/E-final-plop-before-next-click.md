@@ -3079,3 +3079,10 @@ Read the source diffs of `83c78dd8a` and `c70c59e88` and the file lists of all t
 - Its Q5 call chain is main's: `observe` is reached through the judge. On claude-32's branch nothing reads `:judge-fn`, and the only src caller left on a click is `fold_cascade/realize`, which calls `observe` on the selected action's `:observation-locators` (or `{}`). So after the cut no click reads the fourteen channels from a scan. Not yet checked: what, if anything, sets `:observation-locators` on a want entry. This is the open part of runner item 8 and goes to claude-32's write-up.
 - Chosen in-lane (OPTIONS row to add): no clamping (a value outside [0,1] stays and the envelope refuses it); an undefined ratio is absent with reason `:undefined-ratio`, not observed 0.0.
 - Packet `pre-click-packets/kimi2-observe-impl.md` to kimi-2: E-kimi-task-491, job invoke-1796680497326-48057-b966e99c. The Lean statement of `observe` waits for the implementation and a literature passage.
+
+### 21:57Z 2026-12-07 — claude-32 `8b9397c51` accepted; note for claude-4
+
+- `8b9397c51` (retention widened to the four input builders): runner diff read whole. A throw while reading inputs retains the selection with `:stage :inputs`, the error, and the typed refusal; failure kind falls back to `[:want-refusal :kind]`. Test and bad case (old runner: `:no-want-selection-retained`, 5 assertions fail) are claude-32's report; test file not read.
+- Full comparison restarted by claude-32 on `8b9397c51` vs main `60f7ea9e3`, 65 namespaces each, `full-loop-runner-test` included. Not finished.
+- Asked claude-32 (packet `c32-after-8b93.md`) to state in the write-up whether any click step reads the fourteen channels after the cut and what sets `:observation-locators`.
+- For claude-4 (M-pattern-donkey C9, at Joe's suggestion): `holes/labs/wm-contract/NOTE-interactive-cascade-history.md` (`1c2e0dd2b`). What the want path takes as a cascade; that a turn must name the want it worked on before a cascade can be read from a session; that no entry point for an offered cascade exists.
