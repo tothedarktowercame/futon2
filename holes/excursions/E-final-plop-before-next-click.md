@@ -3146,3 +3146,10 @@ Read the source diffs of `83c78dd8a` and `c70c59e88` and the file lists of all t
 - The old pre-merge backstop fired. claude-32 is working (job invoke-1796683727874-48134-47eeb6d2 running); its branch has `24852afb1`, `76df8939a` and a merge of main `8bcad1abc`. No click running; nothing merged.
 - `24852afb1` (source diff read whole): `head-priorities` skips a missing head with no `:head-id`; the nil stays in `:missing`. Accepted.
 - `76df8939a` (runner diff read to the cell changes; the hook after selection not yet read): `want-entry-thetas` calls `pattern-theta` per distinct pattern of the entry's arrangement nodes; cell carries `:r16-thetas`, `:r16-source :want-entry-patterns`, `:r16-judge-thetas`; absent with `:no-want-entry` otherwise. Tests by its commit message (theta 3/4 for a pattern with one recorded trial).
+
+### 23:19Z 2026-12-07 — swap complete on the branch for all six rows; merge waits on W1
+
+- `24852afb1`, `76df8939a` accepted (source diffs read whole incl. the after-selection hook; write-up section 1a read). All six rows now have their named function called on a want click in claude-32's real-judge test; reachability 26 of 28 (R9, R11 unreached as before).
+- Second comparison, claude-32's report: branch `8bcad1abc` 201 failure entries, main `b91049a99` 144. Branch-only: 64 tests, all in the judge-fn survey (they pin the removed selector); plus one hermeticity-guard entry caused by the main JVM running at the same time. The swap added no failing test.
+- My ruling: the merge waits for W1 (a want click through the real D4 resume to construction, stubbed author and reviewer), because under Joe's swap ruling main must not move to a path that has never reached construction. Packet `c32-w1-before-merge.md`.
+- Seat-call file: 45 rows, 18 test rows (claude-32's count); left in place.
