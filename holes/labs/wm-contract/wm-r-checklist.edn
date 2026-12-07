@@ -2966,7 +2966,147 @@
       :note
       "The module feature ledger marks much of this computed outer-state step hot-swapped or pending; it is not the live operational tripwire state."},
      :unit-sha256
-     "018d0f0604a681f4eb784773bf1959cbd97e00078d351329a155b0afe6f0bf43"}],
+     "018d0f0604a681f4eb784773bf1959cbd97e00078d351329a155b0afe6f0bf43"}
+    {:repo "mathlib4",
+     :module "DarkTower.WarMachine.EngineeringTripwires",
+     :declaration "evalT1",
+     :read-against-click
+     {:verdict :matches,
+      :against "futon2.aif.tripwire/evaluate-wire",
+      :note
+      "Read by claude-27 2026-12-07 against tripwire.clj. t1: both counts present and unequal. Engineering invariant: no literature passage states it."},
+     :unit-sha256
+     "b3d92616fa5e9d83c5a39fa080eb66becb666412b30908fd6b7e6c040a3a2c60"}
+    {:repo "mathlib4",
+     :module "DarkTower.WarMachine.EngineeringTripwires",
+     :declaration "evalT2",
+     :read-against-click
+     {:verdict :matches,
+      :against "futon2.aif.tripwire/evaluate-wire",
+      :note
+      "Read by claude-27 2026-12-07 against tripwire.clj. t2: referenced jobs missing from the Agency ledger; referenced commits not present. The git test is an observed field in Lean. Engineering invariant: no literature passage states it."},
+     :unit-sha256
+     "781aff9622e4de1c4fe8e822e2b6fa5b62f1076b41e81221ed70697d0065ef9d"}
+    {:repo "mathlib4",
+     :module "DarkTower.WarMachine.EngineeringTripwires",
+     :declaration "evalT3",
+     :read-against-click
+     {:verdict :matches,
+      :against "futon2.aif.tripwire/evaluate-wire",
+      :note
+      "Read by claude-27 2026-12-07 against tripwire.clj. t3: at opportunity end in cohort mode or forced: outcome not enumerated; or a finding is required and the attempt has no open or superseded finding. Outcome membership, the no-finding exemption and the attempt's statuses are observed fields in Lean. Engineering invariant: no literature passage states it."},
+     :unit-sha256
+     "2baa539184e771e1c13023f14d48dbcf67db18e64759563c85b0d03b7fbc7bec"}
+    {:repo "mathlib4",
+     :module "DarkTower.WarMachine.EngineeringTripwires",
+     :declaration "evalT4",
+     :read-against-click
+     {:verdict :matches,
+      :against "futon2.aif.tripwire/evaluate-wire",
+      :note
+      "Read by claude-27 2026-12-07 against tripwire.clj. t4: runs when events are present: count mismatch, event without a grounding witness, witness without an implementation id. Engineering invariant: no literature passage states it."},
+     :unit-sha256
+     "952db3ac14c5e6a26b3f67a9c3501b0c52b2696c592b4316b35359ee39c9c4b4"}
+    {:repo "mathlib4",
+     :module "DarkTower.WarMachine.EngineeringTripwires",
+     :declaration "evalT5",
+     :read-against-click
+     {:verdict :matches,
+      :against "futon2.aif.tripwire/evaluate-wire",
+      :note
+      "Read by claude-27 2026-12-07 against tripwire.clj. t5: grounded commit, cohort or forced, and the exact sha is not in the reviewer prompt (absent prompt included). The regex test is an observed field in Lean. Engineering invariant: no literature passage states it."},
+     :unit-sha256
+     "9a7f800081bc16f34022eedbba949b21f47baec05a92bfcbf2442c8a53fabd6d"}
+    {:repo "mathlib4",
+     :module "DarkTower.WarMachine.EngineeringTripwires",
+     :declaration "evalT6",
+     :read-against-click
+     {:verdict :matches,
+      :against "futon2.aif.tripwire/evaluate-wire",
+      :note
+      "Read by claude-27 2026-12-07 against tripwire.clj. t6: content sha changed at a path; path deleted; effective status of a repair id (last record carrying it, in directory order) changed by an edge that is not allowed. Corrected 2026-12-07 (mathlib4 c182e483e6) from a per-path status. Engineering invariant: no literature passage states it."},
+     :unit-sha256
+     "1aa46ec3eeb633b6ff665882cb4f1d03278c2b2e484c3f43b0c5574b5b369e9d"}
+    {:repo "mathlib4",
+     :module "DarkTower.WarMachine.EngineeringTripwires",
+     :declaration "evalT7",
+     :read-against-click
+     {:verdict :matches,
+      :against "futon2.aif.tripwire/evaluate-wire",
+      :note
+      "Read by claude-27 2026-12-07 against tripwire.clj. wedge-violations under the opportunity-start gate: last three attempts select the same stop-line, not closed, no fresh commit. Engineering invariant: no literature passage states it."},
+     :unit-sha256
+     "9e4b4a4f955124f111303bcbe4275a0cfbd15871e21c8bd15664e3a518e541eb"}
+    {:repo "mathlib4",
+     :module "DarkTower.WarMachine.EngineeringTripwires",
+     :declaration "evalT8",
+     :read-against-click
+     {:verdict :matches,
+      :against "futon2.aif.tripwire/evaluate-wire",
+      :note
+      "Read by claude-27 2026-12-07 against tripwire.clj. livelock-violations under the same gate: more than two open findings with one signature, newest within 24h or undatable. Lean returns one witness, the Clojure one per group. Engineering invariant: no literature passage states it."},
+     :unit-sha256
+     "70015da8d65191769b9c122a8c50ab308f679204bcbae60d9e3a41489321c79f"}
+    {:repo "mathlib4",
+     :module "DarkTower.WarMachine.EngineeringTripwires",
+     :declaration "evalT9",
+     :read-against-click
+     {:verdict :matches,
+      :against "futon2.aif.tripwire/evaluate-wire",
+      :note
+      "Read by claude-27 2026-12-07 against tripwire.clj. t9: stalled job; or at end, duration more than twice a positive budget. Naturals in Lean, any number in Clojure. Engineering invariant: no literature passage states it."},
+     :unit-sha256
+     "fadaa59cb6eaf10bfed43449984e8e7376156e314ecaa6b01351f5cb406a8274"}
+    {:repo "mathlib4",
+     :module "DarkTower.WarMachine.EngineeringTripwires",
+     :declaration "evalT10",
+     :read-against-click
+     {:verdict :matches,
+      :against "futon2.aif.tripwire/evaluate-wire",
+      :note
+      "Read by claude-27 2026-12-07 against tripwire.clj. t10 under the opportunity-start gate: some loaded tracked namespace has a line divergence or a foreign var root. Both inspections of the JVM image are observed fields in Lean; no same-value case. Engineering invariant: no literature passage states it."},
+     :unit-sha256
+     "638a7fccee3d53e326343cca03df0e65227c25c0543c13dba1ab7d42074f8edb"}
+    {:repo "mathlib4",
+     :module "DarkTower.WarMachine.EngineeringTripwires",
+     :declaration "evalT11",
+     :read-against-click
+     {:verdict :matches,
+      :against "futon2.aif.tripwire/evaluate-wire",
+      :note
+      "Read by claude-27 2026-12-07 against tripwire.clj. t11: a snapshot with a state outside the seven known ones, or with no timestamps or an unparseable one. Parsing is an observed field in Lean. Engineering invariant: no literature passage states it."},
+     :unit-sha256
+     "39df2546c20cd43ddc087859596ff9fb31ff6b3c909d6dd1bcece9461231eaf4"}
+    {:repo "mathlib4",
+     :module "DarkTower.WarMachine.EngineeringTripwires",
+     :declaration "evalT12",
+     :read-against-click
+     {:verdict :matches,
+      :against "futon2.aif.tripwire/evaluate-wire",
+      :note
+      "Read by claude-27 2026-12-07 against tripwire.clj. t12 under the opportunity-start gate: a full window (default 4) of zero-grounding runs on one target. Engineering invariant: no literature passage states it."},
+     :unit-sha256
+     "8a3467643e4b96ec84b5f8675826a977d11bdb3c0e3d75e32bb443719401da60"}
+    {:repo "mathlib4",
+     :module "DarkTower.WarMachine.EngineeringTripwires",
+     :declaration "evalT13",
+     :read-against-click
+     {:verdict :matches,
+      :against "futon2.aif.tripwire/evaluate-wire",
+      :note
+      "Read by claude-27 2026-12-07 against tripwire.clj. t13: fresh author, cohort or forced, reviewer-dispatch start or forced: reviewer commit does not resolve; or it predates the author window by more than two minutes or has no time; or it is a failed predecessor. Git facts are observed fields in Lean. Engineering invariant: no literature passage states it."},
+     :unit-sha256
+     "58a28f1ba8ba38b738397292528b1eae08552f7ddff6a5d97504de5a62a0e6f9"}
+    {:repo "mathlib4",
+     :module "DarkTower.WarMachine.EngineeringTripwires",
+     :declaration "defaultRule",
+     :read-against-click
+     {:verdict :matches,
+      :against "futon2.aif.tripwire/observe!",
+      :note
+      "Read by claude-27 2026-12-07 against tripwire.clj. observe!'s default: the witness is recorded and announced and the run continues unless a debugger is attached. defaultRule_withoutDebugger_doesNotStopAndRecord proves this does not meet the catalogue's stop-and-record sentence; haltRule (FUTON_WM_TRIPWIRE_HALT=1) does. Engineering invariant: no literature passage states it."},
+     :unit-sha256
+     "135b76096f92a02e6a88de722069ad324e3935aec90f8a3c49abca66beb6d819"}],
    :clojure
    [{:repo "futon2",
      :ns "futon2.aif.tripwire",
@@ -3002,7 +3142,7 @@
    :arxana [],
    :required [:catalogue :lean :clojure :hazel :arxana],
    :todo
-   ["Read against the click 2026-12-07 (RD-R20). The click calls tripwire/observe! at every emitted phase boundary and tries wires T1-T13 in order to the first witness; the witness is written to a durable report and by default the run continues. No Lean declaration states T1-T13: the seven R20* modules certify model rows, run carry and habit prior, which the tripwire path does not compute. Requirement clauses not met on a click: measured coverage, map of blind spots, stop on trip (off by default)."]}
+   ["Read against the click 2026-12-07 (RD-R20, C-R20-discovery). The click calls tripwire/observe! at every emitted phase boundary once run-opportunity! has finished initialization, and tries wires T1-T13 in order to the first witness; the witness is written to a durable report and by default the run continues. Lean: DarkTower.WarMachine.EngineeringTripwires states all thirteen predicates and both action rules (mathlib4 c182e483e6); they are engineering invariants with no literature derivation. The seven R20* modules certify model rows, run carry and habit prior, which the tripwire path does not compute. Same-value check scripts/wm_alignment_r20.clj: 45 cases over twelve wires agree on tripped/clear and witness kinds; T10 and T13's git-dependent witnesses are not exercised. Requirement clauses not met on a click: measured coverage, map of blind spots, stop on trip (off by default; OPTIONS-wm.md)."]}
   {:id :wm-r/cascade-scoring,
    :catalogue [],
    :lean

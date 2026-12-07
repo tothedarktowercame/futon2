@@ -2490,3 +2490,13 @@ codex-4, read-only; report `pre-click-packets/RD-R7.md`, row `RD-R7.edn`.
 - Why the same-value check did not catch it: its header wrote the click's two per-step kernels "as the Lean observation kernels" and computed the Lean value by hand from them. The numbers agree with the click, but the Lean function cannot take those inputs. A check that computes the Lean side by hand can agree with code the Lean does not describe.
 - Two bookkeeping faults of mine found on the way: the map reads a checker JSON that I had not been refreshing (stale since 05:19Z; counts were not affected until this change), and I used a verdict word the checker does not know for Lean pointers on row R4. Both corrected; the R4 forward-model pointer now reads differs for the same step-indexing reason.
 - C-R13-indexed dispatched to codex-4: job `invoke-1796625625822-47402-c4ff500e`, park `park-664c05ba-ff46-4981-9d90-a0f4f1772397`. Options row added for the three forms the emission could take.
+
+### All thirteen tripwires in Lean; row R20 matches; three value checks withdrawn (06:43Z 12-07)
+
+- C-R20-lean-d returned from codex-5 (`4ed1017ddc`). Merged as `c182e483e6` with click `running?` false; built in the primary, no `sorry`.
+- T6 corrected: status is compared per repair id, using the last record that carries the id in directory order. Order inside one directory is the snapshot's own, as in the Clojure; no tie rule was added. T3, T10, T13 read against `t3`, `t10`, `t13`: same gates and conditions, with outcome membership, JVM inspection and git facts as observed fields.
+- Row R20 now has 14 Lean pointers that match (`evalT1` to `evalT13`, `defaultRule`). All are engineering invariants; the notes say no literature passage states them.
+- The same-value check now has 45 cases over twelve wires and all agree. This time every case is an instance or absence theorem copied from the Lean file, not a Lean value I worked out. Not exercised: T10 (it inspects the running JVM), T13's two git-dependent witnesses, T3 with findings on disk.
+- Following the finding of 06:40Z, I removed the same-value registrations for R5, R13 and cascade-scoring. That check's Lean side is hand-computed for per-step kernels the Lean function cannot take. They come back when the step-indexed scorer and its proved instance are merged.
+- Gap table: rows with matching Lean 13 to 14; rows with a same-value check 14 to 12; total 88 to 89.
+- Still not met for R20 on a click: measured coverage, the blind-spot map, and stopping on a trip by default.

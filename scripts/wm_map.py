@@ -28,7 +28,11 @@ ON_CLICK = {"R1", "R2", "R3", "R4", "R5", "R6", "R7", "R8", "R13", "R14", "R16",
 AROUND = {"R20"}
 GREY = {"R9", "R10", "R11", "R12", "R15"}
 # Same-value checks that exist (scripts/wm_alignment_*.clj).
-VALUE_CHECK = {"novelty": "8 inputs agree (wm_alignment_novelty.clj)",
+# Removed 2026-12-07: R5, R13 and cascade-scoring. wm_alignment_cascade_scoring.clj computes its Lean side by
+# hand from two per-step observation kernels; WantFreeEnergy.scoreCascadeCoN' takes one. Re-register when a
+# step-indexed scorer with a proved instance is on darktower (C-R13-indexed).
+VALUE_CHECK = {"R20": "45 cases over 12 of 13 tripwires agree on tripped/clear and witness kinds (wm_alignment_r20.clj); T10 and T13's git witnesses not exercised",
+               "novelty": "8 inputs agree (wm_alignment_novelty.clj)",
                "R1": "5 values agree (wm_alignment_r1.clj; not through item-r1)",
                "R4": "transition step only: 4 masses agree, 1 stated by a theorem (wm_alignment_r4.clj)",
                "R6": "posterior only: 4 weights agree within 1e-12 (wm_alignment_r6.clj); the choice is strict minimum G",
@@ -38,9 +42,6 @@ VALUE_CHECK = {"novelty": "8 inputs agree (wm_alignment_novelty.clj)",
                "R8": "prediction error only: 3 fields agree (wm_alignment_r8.clj); no free-energy scalar is computed",
                "R15": "habit prior only: 3 menus agree with R15HabitPrior.policyHabitPrior within 1e-12 (wm_alignment_r15.clj); nothing else in R15 is reached",
                "R16": "success rate only: 3 trial lists agree exactly with PatternTheta.clickReading (wm_alignment_r16.clj); ledger file reading not checked",
-               "cascade-scoring": "whole score: want term, ambiguity, novelty and total agree with WantFreeEnergy.scoreCascadeCoN' within 1e-12 on one candidate at H=2 (wm_alignment_cascade_scoring.clj); ambiguity is 0 on every click",
-               "R13": "horizon sum only: totalG' at H=2 inside the whole-score check (wm_alignment_cascade_scoring.clj); the multi-step-beats-greedy witness is not checked",
-               "R5": "the ranked quantity: whole-score check on one candidate at H=2 (wm_alignment_cascade_scoring.clj); refusal sets and float-vs-real not checked",
                "R19": "risk only: 3 values agree with OutcomeRiskKL (wm_alignment_r19.clj); risk is recorded, the want term is ranked"}
 
 
