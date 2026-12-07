@@ -1693,7 +1693,17 @@
       :note
       "Lean admits only process-sourced evidence. The retired full cascade-lane emitted independent-check-required rather than self-confirmation, but production construction calls it only through :R5 and the current reading-family decision does not reach its R9 certification arm."},
      :unit-sha256
-     "0814e289083a4a2e4c98515af5319f7568ff9971399450185eb12eb08e03952d"}],
+     "0814e289083a4a2e4c98515af5319f7568ff9971399450185eb12eb08e03952d"}
+    {:repo "mathlib4",
+     :module "DarkTower.WarMachine.EngineeringIndependenceChain",
+     :declaration "checkIndependence",
+     :read-against-click
+     {:verdict :matches,
+      :against "futon2.aif.r9-checker/check-independence",
+      :note
+      "Read by claude-27 2026-12-07 against r9_checker.clj: the same seventeen steps in the same order (declared identities, jobs, job agents, author differs from reviewer, two identity joins, artifact binding, request digest, receipt, two trace joins, executed review, review before admission, anchor), each failure giving the Clojure's refusal keyword and failed-join name. checkIndependence_admitted_iff states admission as the conjunction of every step; admitted_author_ne_reviewer follows. wm_alignment_r9.clj: one admission and seventeen refusals (two of them order cases) agree. NOT on a click: nothing calls the checker from a click. Not stated: R9's four validation properties. Hashing, timestamp comparison and anchor validation enter Lean as observed Booleans, so the script checks which refusal follows from which failed step, not those computations. Engineering invariant: the only source is the catalogue sentence for R9. Holes.independenceVerdict remains a different function (see its pointer)."},
+     :unit-sha256
+     "c51b8d60600e44ee0db5cf1f87a841049ad0386ddf66fa3b10149351f12fbbaf"}],
    :clojure
    [{:repo "futon2",
      :ns "futon2.aif.r9-checker",

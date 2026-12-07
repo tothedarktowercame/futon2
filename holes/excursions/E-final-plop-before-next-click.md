@@ -2560,3 +2560,10 @@ codex-4, read-only; report `pre-click-packets/RD-R7.md`, row `RD-R7.edn`.
 - The seat did not write a second accepted candidate. Dispatched as C-R5-second (codex-4, job `invoke-1796628788602-47537-64830671`, park `park-26f125d9-89fe-4219-97ab-0e3a88b7ee81`).
 - Gap table unchanged at 81. A late wake for C-R11-lean arrived; already merged.
 - In flight: C-R5-second (codex-4); C-R11-ties (codex-5, job `invoke-1796628474539-47513-29c10349`); C-R9-lean (codex-1, job `invoke-1796627523853-47484-7757455f`).
+
+### 2026-12-07 07:35Z — row R9: the evidence chain stated in Lean; eighteen cases agree (claude-27)
+- `EngineeringIndependenceChain.lean` on darktower (`1a880e0aa9`): the author/reviewer chain of `r9-checker/check-independence`, step for step; admission proved equal to the conjunction of all steps. Engineering invariant.
+- `wm_alignment_r9.clj`: one admission and seventeen refusals agree with the Clojure.
+- Limits: no click calls the checker; R9's four validation properties are not stated; hashing, timestamp comparison and anchor validation are Booleans supplied to the Lean.
+- Gap table 81 to 79 (matching Lean 18 of 22, same-value checks 18 of 22).
+- In flight: C-R5-second (codex-4, job `invoke-1796628788602-47537-64830671`); C-R11-ties (codex-5, job `invoke-1796628474539-47513-29c10349`).
