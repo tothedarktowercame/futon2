@@ -3112,3 +3112,7 @@ Read the source diffs of `83c78dd8a` and `c70c59e88` and the file lists of all t
 
 - Joe: "Aligned Lean means 'Artifact Exists' not 'Artifact Evaluated', it is a different badge. Both are important." The supplement now has two badges: **[Artifact Exists]** (Lean read as matching code a click reaches today; 18/22 rows) and **[Artifact Evaluated]** (a click's certificate shows the match; 0/22, assembler not built). The same-value script result is a column, not a badge.
 - Public page: https://zone.hyperreal.enterprises/wip/wm-lean-supplement.html (HTTP 200 checked), built by `scripts/wm_supplement_html.sh` from the generated markdown; card added to the wip index (p4ng). Not on a timer: run the two scripts after a checklist change.
+
+### 22:16Z 2026-12-07 — Joe asks why the merge drops code; option recorded
+
+- Joe: "I don't really understand what you are doing when dropping code so you could explain the thought process there." Answered in the reply; the alternative (keep the judge running for its six readings, discard its choice) is now a row in `OPTIONS-wm.md` ("the judge's AIF steps at the cut").
