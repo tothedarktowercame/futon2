@@ -38,6 +38,9 @@ VALUE_CHECK = {"novelty": "8 inputs agree (wm_alignment_novelty.clj)",
                "R8": "prediction error only: 3 fields agree (wm_alignment_r8.clj); no free-energy scalar is computed",
                "R15": "habit prior only: 3 menus agree with R15HabitPrior.policyHabitPrior within 1e-12 (wm_alignment_r15.clj); nothing else in R15 is reached",
                "R16": "success rate only: 3 trial lists agree exactly with PatternTheta.clickReading (wm_alignment_r16.clj); ledger file reading not checked",
+               "cascade-scoring": "whole score: want term, ambiguity, novelty and total agree with WantFreeEnergy.scoreCascadeCoN' within 1e-12 on one candidate at H=2 (wm_alignment_cascade_scoring.clj); ambiguity is 0 on every click",
+               "R13": "horizon sum only: totalG' at H=2 inside the whole-score check (wm_alignment_cascade_scoring.clj); the multi-step-beats-greedy witness is not checked",
+               "R5": "the ranked quantity: whole-score check on one candidate at H=2 (wm_alignment_cascade_scoring.clj); refusal sets and float-vs-real not checked",
                "R19": "risk only: 3 values agree with OutcomeRiskKL (wm_alignment_r19.clj); risk is recorded, the want term is ranked"}
 
 

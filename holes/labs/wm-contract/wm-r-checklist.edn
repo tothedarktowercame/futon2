@@ -931,19 +931,17 @@
    :lean
    [{:repo "mathlib4",
      :module "DarkTower.WarMachine.Proof2.WantFreeEnergyAtCandidate",
-     :unit-sha256
-     "6fecea53d23957bd4f17bd4ce3aead34866836d4c0c4ace8df3e2438e6118234",
      :read-against-click
      {:verdict :differs,
       :against "futon2.aif.cascade-coapply-g/compare-at-horizon",
       :lean-decl "machineTotalG'AtCandidate",
       :note
       "Both score want-based G' at a candidate, but Lean supplies a trajectory belief, counted token likelihood, candidate transition and arbitrary want effects to totalG'; the click starts at {#{} 1}, uses class-emission models, a shared authorized schedule, and subtracts frontier Beta novelty.",
-      :audit "PC-N8, codex-1, 2026-12-05; recorded reading"}}
+      :audit "PC-N8, codex-1, 2026-12-05; recorded reading"},
+     :unit-sha256
+     "6fecea53d23957bd4f17bd4ce3aead34866836d4c0c4ace8df3e2438e6118234"}
     {:repo "mathlib4",
      :module "DarkTower.WarMachine.Proof2.CostAtCandidate",
-     :unit-sha256
-     "3adc7f5259a52fa56acca5c206c659dfbd6f4271d198aafc31eaf2905320c377",
      :read-against-click
      {:verdict :differs,
       :against "futon2.aif.cascade-coapply-g/compare-at-horizon",
@@ -951,22 +949,22 @@
       "machineOutcomeRiskAtCandidate; machineOutcomeRiskAtCandidate_equation",
       :note
       "Both compute KL-style predicted-outcome risk for a candidate, but Lean uses the counted token likelihood and mission preference at one rollout row; the click sums class-emission risk over H and reports it without ranking on it.",
-      :audit "PC-N8, codex-1, 2026-12-05; recorded reading"}}
+      :audit "PC-N8, codex-1, 2026-12-05; recorded reading"},
+     :unit-sha256
+     "3adc7f5259a52fa56acca5c206c659dfbd6f4271d198aafc31eaf2905320c377"}
     {:repo "mathlib4",
      :module "DarkTower.WarMachine.Proof2.AmbiguityAtCandidate",
-     :unit-sha256
-     "dacfa5b340db42a4517db4fc0efd5e1c265f3ae84ca959b248fb36e4776d8069",
      :read-against-click
      {:verdict :differs,
       :against "futon2.aif.cascade-coapply-g/compare-at-horizon",
       :lean-decl "machineAmbiguityAtCandidate",
       :note
       "Both take expected observation entropy under predicted state, but Lean uses a counted token likelihood at one candidate rollout row; the click sums class-emission ambiguity across the comparison horizon.",
-      :audit "PC-N8, codex-1, 2026-12-05; recorded reading"}}
+      :audit "PC-N8, codex-1, 2026-12-05; recorded reading"},
+     :unit-sha256
+     "dacfa5b340db42a4517db4fc0efd5e1c265f3ae84ca959b248fb36e4776d8069"}
     {:repo "mathlib4",
      :module "DarkTower.WarMachine.Proof2.RolloutAtHorizonCandidate",
-     :unit-sha256
-     "3eb88207d214cbf45aa81e674fcd44b49b1c9d8f5bc5aadbe8601943f79666d3",
      :read-against-click
      {:verdict :differs,
       :against "futon2.aif.cascade-coapply-g/compare-at-horizon",
@@ -974,44 +972,44 @@
       "machineRolloutAtCandidate_eq_horizonRows; machineHorizonEFEAtTrajectory_eq_rolloutRows",
       :note
       "Both expose horizon-indexed candidate predictions, but Lean derives rows from the machine trajectory and counted candidate model; the click repeatedly applies the bounded cascade evaluator from a fixed empty-state prior.",
-      :audit "PC-N8, codex-1, 2026-12-05; recorded reading"}}
+      :audit "PC-N8, codex-1, 2026-12-05; recorded reading"},
+     :unit-sha256
+     "3eb88207d214cbf45aa81e674fcd44b49b1c9d8f5bc5aadbe8601943f79666d3"}
     {:repo "mathlib4",
      :module "DarkTower.WarMachine.MachineQ",
-     :unit-sha256
-     "a52826e1a16eee2ecfd74492a75d73284cd32e2b0427272fb3e92fbc15b417e6",
      :read-against-click
      {:verdict :no-counterpart,
       :against "futon2.aif.cascade-coapply-g/compare-at-horizon",
       :lean-decl "QReading; predictedStateMass; predictiveOutcomeMass",
       :note
       "The click records predicted beliefs, but compare-at-horizon is prediction-only and constructs no QReading tying an actual action history and observation history to Q.",
-      :audit "PC-N8, codex-1, 2026-12-05; recorded reading"}}
+      :audit "PC-N8, codex-1, 2026-12-05; recorded reading"},
+     :unit-sha256
+     "a52826e1a16eee2ecfd74492a75d73284cd32e2b0427272fb3e92fbc15b417e6"}
     {:repo "mathlib4",
      :module "DarkTower.WarMachine.Proof2.CostAtMission",
-     :unit-sha256
-     "50f4a0647b700fbce9b6dbf2d18ef8eff552b95a9d4442c16e2472381dc75920",
      :read-against-click
      {:verdict :old-path,
       :against "futon2.aif.cascade-coapply-g/compare-at-horizon",
       :lean-decl "machineOutcomeRiskAtReading; machineLocalDelta",
       :note
       "This binds risk and local preference delta to a mission Reading; the click's class preference comes from the preference registry and does not call the mission-reading diagnostic path.",
-      :audit "PC-N8, codex-1, 2026-12-05; recorded reading"}}
+      :audit "PC-N8, codex-1, 2026-12-05; recorded reading"},
+     :unit-sha256
+     "50f4a0647b700fbce9b6dbf2d18ef8eff552b95a9d4442c16e2472381dc75920"}
     {:repo "mathlib4",
      :module "DarkTower.WarMachine.Proof2.CostAtMissionTokenSchedule",
-     :unit-sha256
-     "a4581fdc94311b4d7e8fb7ae5fef24aee7c6da2a3206bfa744d0731e128e7e88",
      :read-against-click
      {:verdict :old-path,
       :against "futon2.aif.cascade-coapply-g/compare-at-horizon",
       :lean-decl "machineOutcomeRiskAtMissionTokenSchedule",
       :note
       "This consumes a mission-derived token preference schedule and its refusal cases; the click consumes an authorized class-emission schedule.",
-      :audit "PC-N8, codex-1, 2026-12-05; recorded reading"}}
+      :audit "PC-N8, codex-1, 2026-12-05; recorded reading"},
+     :unit-sha256
+     "a4581fdc94311b4d7e8fb7ae5fef24aee7c6da2a3206bfa744d0731e128e7e88"}
     {:repo "mathlib4",
      :module "DarkTower.WarMachine.HorizonEFEAtTokenSchedule",
-     :unit-sha256
-     "70daf40f172e9190ed2a9e127787ea301c77b37e5a5906ce0a4c3fc9b15eaa15",
      :read-against-click
      {:verdict :old-path,
       :against "futon2.aif.cascade-coapply-g/compare-at-horizon",
@@ -1019,22 +1017,22 @@
       "horizonEFEAtTokenSchedule; horizonEFEAtTokenSchedule_eq",
       :note
       "Both sum over a horizon, but Lean scores token outcomes under configurable terminal/every-step placement; the click scores class outcomes under its authorized not-yet-evaluated/terminal schedule.",
-      :audit "PC-N8, codex-1, 2026-12-05; recorded reading"}}
+      :audit "PC-N8, codex-1, 2026-12-05; recorded reading"},
+     :unit-sha256
+     "70daf40f172e9190ed2a9e127787ea301c77b37e5a5906ce0a4c3fc9b15eaa15"}
     {:repo "mathlib4",
      :module "DarkTower.WarMachine.RankedCostBySelection",
-     :unit-sha256
-     "a19860b38abbc79d566f4a90f6317c07880c52e6e3a8a4fb0d13746ecd2b47f0",
      :read-against-click
      {:verdict :differs,
       :against "futon2.aif.cascade-coapply-g/compare-at-horizon",
       :lean-decl "rankedCost; rankedCost_joint",
       :note
       "The joint branch agrees that class-outcome cost, not token cost, ranks the joint field; however Lean uses ordinary horizonEFE, while the click ranks want-term + ambiguity - frontier novelty and only reports risk.",
-      :audit "PC-N8, codex-1, 2026-12-05; recorded reading"}}
+      :audit "PC-N8, codex-1, 2026-12-05; recorded reading"},
+     :unit-sha256
+     "a19860b38abbc79d566f4a90f6317c07880c52e6e3a8a4fb0d13746ecd2b47f0"}
     {:repo "mathlib4",
      :module "DarkTower.WarMachine.Proof2.CostAtTokenSchedule",
-     :unit-sha256
-     "bca56de99fef0c04c73723ba63ebfd7b802bc1aefbe94f2a53c1c38472e2b797",
      :read-against-click
      {:verdict :old-path,
       :against "futon2.aif.cascade-coapply-g/compare-at-horizon",
@@ -1042,7 +1040,31 @@
       "machineOutcomeRiskAtTokenSchedule; machineOutcomeRiskAtTokenSchedule_eq",
       :note
       "This is explicitly a token-scheduled single-row risk consumer and says it is not a live-machine correspondence; the click path uses class emission and horizon accumulation.",
-      :audit "PC-N8, codex-1, 2026-12-05; recorded reading"}}],
+      :audit "PC-N8, codex-1, 2026-12-05; recorded reading"},
+     :unit-sha256
+     "bca56de99fef0c04c73723ba63ebfd7b802bc1aefbe94f2a53c1c38472e2b797"}
+    {:repo "mathlib4",
+     :module "DarkTower.WarMachine.WantFreeEnergy",
+     :declaration "scoreCascadeCoN'",
+     :read-against-click
+     {:verdict :matches,
+      :against "futon2.aif.cascade-coapply-g/compare-at-horizon",
+      :check "clojure -M scripts/wm_alignment_cascade_scoring.clj",
+      :note
+      "Read by claude-27 2026-12-07 after mathlib4 7f5e33b692 + 3c69899c39 (WantEffect admits values in [0,1]; a step whose expected want chance is not positive is refused as inadmissibleRisk). The click's want schedule is now a value this Lean accepts and is stated in the same module as clickWantSchedule. Same terms as the click's ranking: want-law G' over the co-application kernel minus total parameter novelty. Same-value check scripts/wm_alignment_cascade_scoring.clj: want term, ambiguity, novelty and total agree within 1e-12 on one two-pattern candidate at H=2. Limits: one candidate; ambiguity is 0 on every click (deterministic class emission; other inputs are refused by production); the zero-chance refusal is not exercised, because with the click's schedule every class a terminal step can emit has a positive want value."},
+     :unit-sha256
+     "2edc07fb231fd6056a2fd98da3555c54b252ae0a6ff7cbfb2a78e73a2ea01088"}
+    {:repo "mathlib4",
+     :module "DarkTower.WarMachine.WantFreeEnergy",
+     :declaration "clickWantSchedule",
+     :read-against-click
+     {:verdict :matches,
+      :against "futon2.aif.cascade-shape-g/class-emission-model",
+      :check "clojure -M scripts/wm_alignment_cascade_scoring.clj",
+      :note
+      "Read by claude-27 2026-12-07. Before the last step: want value 1 on not-yet-evaluated, 0 elsewhere. At the last step: 11/20, 7/20, 1/20, 1/20 on focused, related, unrelated, stop-the-line and 0 on not-yet-evaluated, the values of cascade-shape-g/terminal-class-preference. click_terminal_chance proves the chance 7/40 that the value check computes from production."},
+     :unit-sha256
+     "7b1e2a7001c3891f1579015d1bb79536d026588eb65fed32e4310418c40f52f5"}],
    :clojure
    [{:repo "futon2",
      :ns "futon2.aif.free-energy",
@@ -1058,7 +1080,28 @@
       :replacement-covers
       "The canonical cascade-grain G used to compare reading policies.",
       :replacement-does-not-cover
-      "The legacy per-channel controller diagnostics and their old flat observation schema."}}],
+      "The legacy per-channel controller diagnostics and their old flat observation schema."}}
+    {:repo "futon2",
+     :ns "futon2.aif.cascade-coapply-g",
+     :var "compare-at-horizon",
+     :reached-from-click
+     {:verdict :conditional,
+      :root "futon2.aif.full-loop-runner/run-opportunity!",
+      :chain
+      ["futon2.aif.full-loop-runner/run-opportunity!"
+       "futon2.aif.full-loop-runner/run-opportunity-core!"
+       "futon2.aif.full-loop-runtime/selection-judge"
+       "futon2.report.war-machine/generate-war-machine"
+       "futon2.report.war-machine/judge"
+       "futon2.aif.wm.cascade-decision/select-and-record-cascade!"
+       "futon2.aif.wm.cascade-decision/cascade-decision"
+       "futon2.aif.wm.family-selection/score-family-field"
+       "futon2.aif.wm.family-canonical-g/rescore"
+       "futon2.aif.cascade-coapply-g/compare-at-horizon"],
+      :condition
+      "Reached when a computed family has at least one canonical eligible candidate; it returns the ranked raw-cumulative score rows."},
+     :unit-sha256
+     "197a009bbb2242de89cd774ccc263f70bb700a5730240caa435c2e7e5534ae45"}],
    :hazel
    [{:room "wm-r5-checklist-room",
      :adapter "wm_r5_checklist_observe.clj",
@@ -1083,11 +1126,10 @@
      "at least one end of this edge has a file hash that no longer matches or a file that is gone (PC-H3, 2026-12-05)"}],
    :required [:catalogue :lean :clojure :hazel :arxana],
    :todo
-   ["PC-N8 (2026-12-05): none of the ten Lean modules on this row states the quantity a click ranks (want term + ambiguity - novelty, in futon2.aif.cascade-observation-scoring/rank-cascade-actions under futon2.aif.cascade-coapply-g/compare-at-horizon). Four differ from it (WantFreeEnergyAtCandidate, AmbiguityAtCandidate, RolloutAtHorizonCandidate, RankedCostBySelection); CostAtCandidate differs and its risk is reported, not ranked; MachineQ has no counterpart; four are about the mission/token path the click does not use."
-    "Candidate ends for the click path, not yet read against each other: Lean DarkTower.WarMachine.WantFreeEnergy (scoreCascadeCoN'), Clojure futon2.aif.cascade-coapply-g/compare-at-horizon. Reading is PC-N9. Ends on this row are unchanged until that reading returns."
-    "Arxana edge keyed to this row: only after the reading."
-    "PC-N9 (2026-12-05): DarkTower.WarMachine.WantFreeEnergy.scoreCascadeCoN' and the click's ranked score agree on ambiguity, the raw sum over H, the co-application transition, the starting belief (point mass on the empty token state) and novelty. They differ in three places: (1) the click passes the class preference distribution as the want effect, and it contains zeros, while WantEffect requires 0 < c(o) <= 1 for every outcome, so the click's schedule is not a value the Lean accepts; (2) the Clojure refuses on more inputs than the Lean's two refusals; (3) the Clojure ranks a floating logarithm with a rational enclosure, the Lean an exact real."
-    "Open, before the ends of this row change: is the click's want effect meant to be the preference distribution (then the Lean needs a want effect that may be zero, with a zero-chance refusal), or a separate strictly positive effect per outcome (then the click's input changes)?"]}
+   ["PC-N8 (2026-12-05): none of the ten older Lean modules on this row states the quantity a click ranks. Four differ from it (WantFreeEnergyAtCandidate, AmbiguityAtCandidate, RolloutAtHorizonCandidate, RankedCostBySelection); CostAtCandidate differs and its risk is reported, not ranked; MachineQ has no counterpart; four are about the mission/token path the click does not use."
+    "2026-12-07: WantFreeEnergy.scoreCascadeCoN' and clickWantSchedule added to this row as the Lean for the quantity a click ranks, with futon2.aif.cascade-coapply-g/compare-at-horizon as the reached Clojure. The Lean admits zero want values since mathlib4 7f5e33b692 and refuses a zero expected chance, as production does. Whole-score value check: scripts/wm_alignment_cascade_scoring.clj (one candidate, H=2)."
+    "Still different (PC-N9): the Clojure refuses on more inputs than the Lean's refusals; the Clojure ranks a floating logarithm with a rational enclosure, the Lean an exact real. Ambiguity is 0 on every click because production accepts only deterministic class emission. The requirement paragraph speaks of risk; the click records risk and ranks the want term."
+    "Arxana edge keyed to this row: not written."]}
   {:id :wm-r/R6,
    :catalogue
    [{:repo "p4ng",
@@ -1977,11 +2019,11 @@
      :module "DarkTower.WarMachine.WantFreeEnergy",
      :declaration "totalG'",
      :read-against-click
-     {:verdict :differs,
+     {:verdict :matches,
       :against "futon2.aif.cascade-coapply-g/compare-at-horizon",
       :check "clojure -M scripts/wm_alignment_cascade_scoring.clj",
       :note
-      "Corrected by claude-27 2026-12-07 05:1xZ: same formula, but the click's want schedule is not a value this Lean accepts. WantEffect requires 0 < c(o) for every outcome; the click's schedule (cascade-shape-g/class-emission-model) gives want value 0 to every class but not-yet-evaluated before the horizon, and 0 to not-yet-evaluated at the horizon. PC-N9 (2026-12-05) had already found this. Lean owed: admit zero want values where the chance stays positive. Until then this is recorded as differs. Added by claude-27 2026-12-07. totalG' sums stepG' (want term + ambiguity) over t < T at the prediction after t+1 applications of one fixed transition kernel; the click repeats one cascade's co-application kernel over the common horizon H and sums the same terms. Checked at H=2 inside the whole-score check. In that check, and on any click, every step before the last emits the class not-yet-evaluated with want value 1, so its want term is 0: the sum's only non-zero want contribution is the last step. Novelty is summed over both steps (1/4 + 5/24). The witness clause of R13 (multi-step beats greedy) is not addressed by this."},
+      "Read by claude-27 2026-12-07 after mathlib4 7f5e33b692 + 3c69899c39 (WantEffect admits values in [0,1]; a step whose expected want chance is not positive is refused as inadmissibleRisk). The click's want schedule is now a value this Lean accepts and is stated in the same module as clickWantSchedule. Same terms as the click's ranking: want-law G' over the co-application kernel minus total parameter novelty. Same-value check scripts/wm_alignment_cascade_scoring.clj: want term, ambiguity, novelty and total agree within 1e-12 on one two-pattern candidate at H=2. Limits: one candidate; ambiguity is 0 on every click (deterministic class emission; other inputs are refused by production); the zero-chance refusal is not exercised, because with the click's schedule every class a terminal step can emit has a positive want value. For R13: totalG' sums stepG' over t < T at the prediction after t+1 applications of one fixed transition kernel; the click repeats one cascade's co-application kernel over the common horizon H. Every step before the last has want term 0 (class not-yet-evaluated, want value 1); only the last step contributes a want term; novelty is summed over every step. The witness clause of R13 (multi-step beats greedy) is not addressed by this."},
      :unit-sha256
      "f1d877d785eca6e39e8bd997994d6f6cc299f5b15b7632deaac14b28babfd35a"}],
    :clojure
@@ -2083,9 +2125,9 @@
    :required [:catalogue :lean :clojure :hazel :arxana],
    :todo
    ["On a click each formed cascade is scored over a common horizon H (largest unit count in the field, clamped 1..10) by repeating its one-step rollout H times and summing raw terms; no length normalisation. Whether any real click had H>1 was not found in retained records."
-    "PolicyHorizon.horizonEFE differs: Lean rolls a freely varying action sequence and sums risk + ambiguity; the click repeats one fixed cascade and ranks want term + ambiguity - novelty. WantFreeEnergy.totalG' has the click's form (fixed kernel, want term + ambiguity over the horizon) but its WantEffect type refuses the click's want schedule, which has zeros; recorded as differs until the Lean admits zeros."
+    "PolicyHorizon.horizonEFE differs: Lean rolls a freely varying action sequence and sums risk + ambiguity; the click repeats one fixed cascade and ranks want term + ambiguity - novelty. WantFreeEnergy.totalG' has the click's form and, since mathlib4 7f5e33b692, accepts the click's want schedule; it is recorded as matching with the whole-score value check at H=2."
     "The witness clause (a multi-step policy beats the greedy one-step choice where they differ) is not met: no reached greedy comparator, and the Lean fixture has equal one-step values so it is not that witness either. rollout/expand-policies is not reached."
-    "scripts/wm_alignment_cascade_scoring.clj agrees with the totalG' formula at H=2, but on a want schedule the Lean type refuses, so it is not registered as a same-value check yet. Before the last step the click's observation model emits not-yet-evaluated with want value 1, so only the last step contributes a want term; novelty is summed over all steps. No check yet at H>2 or of the witness clause."]}
+    "No value check yet at H>2 or of the witness clause. Before the last step the click's observation model emits not-yet-evaluated with want value 1, so only the last step contributes a want term; novelty is summed over all steps."]}
   {:id :wm-r/R14,
    :catalogue
    [{:repo "p4ng",
@@ -3047,12 +3089,24 @@
      :module "DarkTower.WarMachine.WantFreeEnergy",
      :declaration "scoreCascadeCoN'",
      :read-against-click
-     {:verdict :differs,
+     {:verdict :matches,
       :against "futon2.aif.cascade-coapply-g/compare-at-horizon",
+      :check "clojure -M scripts/wm_alignment_cascade_scoring.clj",
       :note
-      "Corrected by claude-27 2026-12-07 05:1xZ: same formula, but the click's want schedule is not a value this Lean accepts. WantEffect requires 0 < c(o) for every outcome; the click's schedule (cascade-shape-g/class-emission-model) gives want value 0 to every class but not-yet-evaluated before the horizon, and 0 to not-yet-evaluated at the horizon. PC-N9 (2026-12-05) had already found this. Lean owed: admit zero want values where the chance stays positive. Until then this is recorded as differs. Added by claude-27 after RD-cascade-scoring. Same terms as the click's ranking: want-law G' over the co-application kernel minus total parameter novelty, with the same two refusals. Read by structure; no same-value check yet."},
+      "Read by claude-27 2026-12-07 after mathlib4 7f5e33b692 + 3c69899c39 (WantEffect admits values in [0,1]; a step whose expected want chance is not positive is refused as inadmissibleRisk). The click's want schedule is now a value this Lean accepts and is stated in the same module as clickWantSchedule. Same terms as the click's ranking: want-law G' over the co-application kernel minus total parameter novelty. Same-value check scripts/wm_alignment_cascade_scoring.clj: want term, ambiguity, novelty and total agree within 1e-12 on one two-pattern candidate at H=2. Limits: one candidate; ambiguity is 0 on every click (deterministic class emission; other inputs are refused by production); the zero-chance refusal is not exercised, because with the click's schedule every class a terminal step can emit has a positive want value."},
      :unit-sha256
-     "2edc07fb231fd6056a2fd98da3555c54b252ae0a6ff7cbfb2a78e73a2ea01088"}],
+     "2edc07fb231fd6056a2fd98da3555c54b252ae0a6ff7cbfb2a78e73a2ea01088"}
+    {:repo "mathlib4",
+     :module "DarkTower.WarMachine.WantFreeEnergy",
+     :declaration "clickWantSchedule",
+     :read-against-click
+     {:verdict :matches,
+      :against "futon2.aif.cascade-shape-g/class-emission-model",
+      :check "clojure -M scripts/wm_alignment_cascade_scoring.clj",
+      :note
+      "Read by claude-27 2026-12-07. Before the last step: want value 1 on not-yet-evaluated, 0 elsewhere. At the last step: 11/20, 7/20, 1/20, 1/20 on focused, related, unrelated, stop-the-line and 0 on not-yet-evaluated, the values of cascade-shape-g/terminal-class-preference. click_terminal_chance proves the chance 7/40 that the value check computes from production."},
+     :unit-sha256
+     "7b1e2a7001c3891f1579015d1bb79536d026588eb65fed32e4310418c40f52f5"}],
    :clojure
    [{:repo "futon2",
      :ns "futon2.aif.cascade-shape-g",
@@ -3119,7 +3173,8 @@
    :arxana [],
    :required [:lean :clojure :arxana],
    :todo
-   ["Read against the click 2026-12-07 (RD-cascade-scoring). On a click the judge builds candidates from arrangement graphs (cascade-shape-g/arranged->candidate), scores them at a common horizon (cascade-coapply-g/compare-at-horizon: want term + ambiguity - novelty) and select-action-cascades takes the ranking. Lean that matches: CascadeTransition (InterpretedPattern, guard), Proof2.ContainmentOrder, WantFreeEnergy.scoreCascadeCoN'. Lean that differs: CascadeCoApplyG, CascadeCoApplyGNovelty and GOverCascades score risk + ambiguity. No counterpart on a click: ThreeHalvesBlend, ThreeHalvesCascadeBridge, FittedSquarePattern, FittedPolicyG (no fitted squares are built). The row has no catalogue sentence."]}
+   ["Read against the click 2026-12-07 (RD-cascade-scoring). On a click the judge builds candidates from arrangement graphs (cascade-shape-g/arranged->candidate), scores them at a common horizon (cascade-coapply-g/compare-at-horizon: want term + ambiguity - novelty) and select-action-cascades takes the ranking. Lean that matches: CascadeTransition (InterpretedPattern, guard), Proof2.ContainmentOrder, WantFreeEnergy.scoreCascadeCoN' and clickWantSchedule (same-value check registered after the Lean admitted zero want values, mathlib4 7f5e33b692). Lean that differs: CascadeCoApplyG, CascadeCoApplyGNovelty and GOverCascades score risk + ambiguity. No counterpart on a click: ThreeHalvesBlend, ThreeHalvesCascadeBridge, FittedSquarePattern, FittedPolicyG (no fitted squares are built). The row has no catalogue sentence."
+    "Still different between scoreCascadeCoN' and compare-at-horizon (PC-N9): the Clojure refuses on more inputs than the Lean's refusals; the Clojure ranks a floating logarithm with a rational enclosure, the Lean an exact real. The value check covers one candidate at H=2."]}
   {:id :wm-r/novelty,
    :about
    "The novelty a click subtracts for one pattern, from that pattern's success and failure counts.",

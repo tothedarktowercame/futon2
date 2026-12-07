@@ -1,9 +1,6 @@
-;; CAVEAT (claude-27, 2026-12-07): the click's want schedule used below has want value 0 for some
-;; outcomes (every class but not-yet-evaluated before the horizon; not-yet-evaluated at the horizon).
-;; Lean's WantFreeEnergy.WantEffect requires 0 < c(o) for every outcome, so this schedule is NOT a
-;; value the Lean definition accepts as typed. The expected numbers are the Lean FORMULA evaluated on
-;; it. Until the Lean admits zero want values this script is a diagnostic, not a registered
-;; same-value check (see holes/labs/wm-contract/OPTIONS-wm.md and the R13 / cascade-scoring rows).
+;; The want schedule used below has want value 0 for some outcomes. Lean's WantFreeEnergy.WantEffect
+;; admits values in [0,1] since mathlib4 7f5e33b692 and states this schedule as clickWantSchedule;
+;; click_terminal_chance proves the 7/40 computed here. The zero-chance refusal is not exercised.
 ;; Same accepted input, same whole score:
 ;; WantFreeEnergy.scoreCascadeCoN' versus production compare-at-horizon.
 ;;
