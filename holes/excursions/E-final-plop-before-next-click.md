@@ -2847,3 +2847,10 @@ codex-4, read-only; report `pre-click-packets/RD-R7.md`, row `RD-R7.edn`.
 - R9: one more change: the assembler gathers author and reviewer identities, an artifact binding and a review receipt and calls `r9-checker/check-independence`; typed refusal if missing. The line can say "the chain check admits", not "Lean independent", because `checkIndependence` and `Holes.independenceVerdict` are not related (OPTIONS R9 (b)/(c)).
 - R14: no new change; PC-R2′ gets a requirement to keep beta and its iteration inputs in the selection record. The line would read as a typed not-met ("beta recorded; commitment is strict-min G, ruling 2026-11-01"). I take that as acceptable for the certificate: it states what the click does, and the alternative is already in OPTIONS-wm.md row R14.
 - Estimate: 10–15 → 12–17 runner changes (R18 +1, R9 +1). With ~3 review fixes that is 15–20 certificate dispatches; overall 36–48. All seven unnamed rows now have a reading. I did not check these readings against the runner.
+
+### 18:31Z 2026-12-07 — Joe: own the dispatch pattern; claude-32 belled to start its first runner item
+
+- Joe asked whether claude-32 is still working and said it is ideal if I own the dispatch pattern. At 18:30Z claude-32 was idle; its only jobs today were replies to my bells; no runner commit has landed today (last commit under `src/futon2/aif/wm` is 2026-11-25). The click was not running.
+- I now sequence claude-32's runner items one at a time, parked. First bell: start the first item (PC-R2′ unless its order differs, with beta kept in the selection record) and send the ordered list of remaining items with an acceptance test each. Job `invoke-1796668278952-47869-f51b695c`, park `park-e58a1156-fd9a-461d-9888-b2418e0d04d6`. I still edit no runner code and run no click.
+- codex-1, codex-4 and codex-5 are on claude-16's jobs at 18:30Z.
+- `*scratch*` now opens with a "Progress today" block.
