@@ -163,8 +163,9 @@
    ],
    "glossary": "Policy prior E and habit",
    "other-definitions": 2,
-   "other-definitions-related": 0,
-   "click": "no reading"
+   "other-definitions-related": 2,
+   "click": "no reading",
+   "other-definitions-note": "mathlib4 DarkTower.AIF.HabitRelations (darktower 21b4e9b9e6). PolicyPriorKernel: its masses are copied into the census Habit, injective on the mass function, and the result is normalised; the census posterior reads the same masses. R20Graph.HabitPrior: its values are copied under a non-negativity hypothesis the source does not carry; injective on values; normalised exactly when the values sum to 1; producer and run id are not carried. R15HabitPrior.policyHabitPrior (count-derived, not in the original count of 2): copied, injective, normalised over the menu; exact instances 3/5, 2/5 and 1/6, 1/6, 2/3 evaluated on the definition."
   },
   {
    "n": 12,

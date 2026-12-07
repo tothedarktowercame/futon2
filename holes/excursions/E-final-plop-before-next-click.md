@@ -2314,3 +2314,12 @@ codex-4, read-only; report `pre-click-packets/RD-R7.md`, row `RD-R7.edn`.
 - The census has two policy entries, a sequence of T actions (the literature's) and the cascade-grain one, and nothing maps one to the other.
 - The packet asked for a list-versus-set statement with an example; none of the structures is a list, so there is none.
 - Counts: Policy 2 of 3, pattern and cascade 0 of 2. Duplicates stay 7 of 24; gap table stays 95. Options recorded in `OPTIONS-wm.md`.
+
+### Habit prior E reconciled (05:44Z 12-07)
+
+- G5b-habit returned from codex-5 (`d4278d0d6a` on `c27/relations-habit`). Read the report and the three adapters; the Friston 2016 and Da Costa 2020 quotations are at the cited lines. Cherry-picked to `darktower` as `21b4e9b9e6` with click `running?` false; built in the primary together with `PolicyRelations`.
+- `PolicyPriorKernel`: masses copied into the census `Habit`; injective on the mass function; normalised; the census posterior reads the same masses.
+- `R20Graph.HabitPrior`: values copied under a non-negativity hypothesis that the source record does not carry; normalised exactly when the values sum to 1; producer and run id are dropped.
+- `policyHabitPrior` (from counts): copied; instances 3/5, 2/5 for counts (2,1) and 1/6, 1/6, 2/3 for counts (0,0,3), evaluated on the definition (alpha is one plus the count).
+- Habit 2 of 2. Duplicates 8 of 24; gap table 94.
+- Dispatched: G5b-update to codex-5 (job `invoke-1796622236006-47313-6e0ea4f0`, park `park-ab1a57a3-05c5-466e-b71f-958b511d717d`); G5b-softmax to codex-4 (job `invoke-1796622236936-47314-676d7319`, park `park-024e5bfb-6b47-47ed-91f3-5d4ce965a57e`).
