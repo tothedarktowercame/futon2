@@ -3066,42 +3066,6 @@
                     loaded)
        :area-corpus (area-focus/load-corpus)})))
 
-(defn- interpretation-needed-refusals
-  "Ask inputs in refusal order, or the selected outer target's declared wants.
-  The ask producer determines which wants lack interpretations; the runner
-  only identifies the target. The ordinary-click ask boundary owns the budget."
-  [decision]
-  (cond
-    (= :abstained (:status decision))
-    (vec (filter #(contains? #{:no-query-time-slice
-                               :no-admitted-interpretation}
-                             (:kind %))
-                 (:refusals decision)))
-
-    (and (= :selected (:status decision))
-         (= :wm/selected-outer-cascade-policy-v1
-            (get-in decision [:selection-certificate :selection-route]))
-         (= :cascade-candidate (get-in decision [:action :kind]))
-         (= :available (get-in decision [:action :declared-wants :status]))
-         (seq (get-in decision [:action :want])))
-    [{:target (get-in decision [:action :target])
-      :stage :outer-policy-effects :kind :no-admitted-interpretation}]))
-
-(defn- interpretable-refusal
-  "The first :no-admitted-interpretation refusal whose target classifies to
-  something other than :unknown (CLASSIFY-FN: target -> class keyword).
-  {:refusal r :skipped-unknown-class [..]}, or — every candidate :unknown —
-  {:all-unknown-class [..]}: no ask, the tick cannot score any of them."
-  [decision classify-fn]
-  (let [refusals (interpretation-needed-refusals decision)]
-    (when (seq refusals)
-      (loop [[r & more] refusals skipped []]
-        (cond
-          (nil? r) {:all-unknown-class skipped}
-          (not= :unknown (classify-fn (:target r)))
-          {:refusal r :skipped-unknown-class skipped}
-          :else (recur more (conj skipped (:target r))))))))
-
 (defn- canonical-f-consumed?
   "Only a canonical Prefix-F receipt may cross selection into enactment: a
   computed Prefix-F of the candidate's own policy, or the certified
@@ -7563,23 +7527,6 @@
 (defn- sorry [kind data]
   {:sorry (assoc data :kind kind)})
 
-(defn- judge-refusal-sorry
-  "The :no-selection sorry cell of a tick whose judge refused the cascade
-  decision typed (judge-refusal); persist-run-record! reads it into the
-  abstention carrier."
-  [jr]
-  (sorry :no-selection {:judge-refusal jr}))
-
-(defn- judge-refusal-abstention
-  "The exception a refused tick closes on: :outcome :abstained, which
-  explicit-failure-kind reads (the judge's own throw carries only :kind, so
-  before 321d82c8 the refusal closed :untyped-failure; the decision gate's
-  likewise, before WM-GATE-REFUSAL-I), with the refusal and the refusing
-  exception as cause."
-  [jr e]
-  (ex-info (str "War Machine abstained: " (ex-message e))
-           {:outcome :abstained :judge-refusal jr} e))
-
 (defn- outcome-from [e]
   (let [raw (or (:outcome (ex-data e)) :incomplete)]
     (cond
@@ -8190,21 +8137,6 @@
         k (or (:kind d) (when (map? (:refusal d)) (:kind (:refusal d))))]
     (when (keyword? k) k)))
 
-(defn- phase-kind-failure
-  "WM-PHASE-KIND-I: an exception reaching the selection phase's catch that
-  its thrower typed with a bare :kind (at any depth of the cause chain) and
-  that carries neither :failure-kind nor :outcome anywhere, re-thrown
-  carrying :failure-kind equal to that kind, ex-data otherwise kept, the
-  original as cause; nil otherwise. explicit-failure-kind reads only the two
-  typed keys, so the eighth flight's :substrate-unreachable
-  (mission_registry.clj) closed :untyped-failure with its kind on the
-  finding as data. Explicit typing wins: nothing is re-thrown when either
-  typed key is present."
-  [e]
-  (when-not (explicit-failure-kind e)
-    (when-let [k (some thrower-kind (cause-chain e))]
-      (ex-info (ex-message e) (assoc (ex-data e) :failure-kind k) e))))
-
 (defn- runner-rethrow?
   "True when T is one of the selection catch's own re-throws around the
   thrower's exception: judge-refusal-abstention ({:outcome :abstained
@@ -8503,8 +8435,7 @@
   (let [phase-events (or (:phase-events/state raw-opts) (atom []))
         d-task-dispatch (atom nil)
         author-dispatch-route (atom nil)
-        {:keys [trigger cohort? semantic-epoch author reviewer repair-reviewer
-                window-days]
+        {:keys [trigger cohort? semantic-epoch author reviewer repair-reviewer]
          :as opts} (assoc (config raw-opts)
                          :phase-events phase-events
                          :d-task-dispatch-state d-task-dispatch
@@ -8719,19 +8650,6 @@
                              checkpoint cell)))
                         (swap! checkpoints assoc checkpoint cell)
                         cell))
-        retain-selection!
-        (fn [judgement]
-          ;; Observation precedes validation: a later refusal does not undo
-          ;; the fact that the selector produced this decision and frontier.
-          (when (= :selected (get-in judgement [:decision :status]))
-            (reset! observed-selection judgement)
-            (let [cell (term {:controller-decision (:decision judgement)
-                             :selected-mission (get-in judgement [:decision :action :target])
-                             :outer-task-selection (:outer-task-selection judgement)}
-                            (decision-ground (:decision judgement)))]
-              (reset! pending-selection cell)
-              (swap! checkpoints assoc :selection cell)))
-          judgement)
         persist-selection!
         (fn [trace-path]
           (when (and @pending-selection (not @selection-persisted?))
@@ -9935,285 +9853,31 @@
                      validation-lines)
             outer-selection (:outer/selection
                              (selected-target-reading/current-options opts))
-            selection-judge (when-not outer-selection
-                              (runtime-default opts :judge-fn))
-            ;; WM-CLICK-REFUSAL-I / WM-GATE-REFUSAL-I, shared by the first
-            ;; decision call and the PROOF-2b re-decision (click 15,
-            ;; tick-run-record-2026-09-30-1790742842: the re-decision's
-            ;; typed refusal bypassed this handling and closed the click
-            ;; :untyped-failure). ASK-RECORD, when the re-decision is the
-            ;; caller, rides the sorry cell so the run record keeps the
-            ;; ask whatever the re-decision did.
-            selection-refusal!
-            (fn [e ask-record]
-              (let [target (get-in opts [:flight :target])
-                    jr (judge-refusal e target)
-                    gr (when-not jr (gate-refusal e target))]
-                (if-let [r (or jr gr)]
-                  (let [cell (cond-> (judge-refusal-sorry r)
-                               ask-record (assoc-in [:sorry :interpretation-ask]
-                                                    ask-record))]
-                    (reset! pending-selection cell)
-                    (swap! checkpoints assoc :selection cell)
-                    (throw (judge-refusal-abstention r e)))
-                  (do
-                    ;; an ex-info that is neither refusal still keeps the ask
-                    (when ask-record
-                      (swap! checkpoints update :selection
-                             (fn [cell]
-                               (assoc-in (or cell (sorry :no-selection {}))
-                                         [:sorry :interpretation-ask] ask-record))))
-                    ;; WM-PHASE-KIND-I: a thrower's own bare :kind becomes
-                    ;; the :failure-kind, not :untyped-failure
-                    (throw (or (phase-kind-failure e) e))))))
-            retain-redecision-failure!
-            (fn [e ask-record]
-              (let [data (if (instance? clojure.lang.ExceptionInfo e)
-                           (ex-data e)
-                           {})
-                    target (or (:target data) (:target ask-record))
-                    failure-kind (failure-kind-from e)
-                    cell (sorry :selection-redecision-failed
-                                {:outcome :incomplete
-                                 :failure-kind failure-kind
-                                 :failure-stage :selection-redecision
-                                 :selected-mission target
-                                 :interpretation-ask ask-record
-                                 :error (ex-message e)
-                                 :error-data data})]
-                ;; The selection did not succeed, but this is still the
-                ;; authoritative selection checkpoint for the terminal path.
-                ;; Put it on the same pending carrier persist-selection! uses;
-                ;; an in-memory checkpoint alone leaves the cohort close to
-                ;; replace the actual error with :required-checkpoints-missing.
-                (reset! pending-selection cell)
-                (swap! checkpoints assoc :selection cell)
-                (throw (ex-info (or (ex-message e)
-                                    "Selection redecision failed")
-                                (merge data
-                                       {:outcome :incomplete
-                                        :failure-kind failure-kind
-                                        :failure-stage :selection-redecision
-                                        :target target
-                                        :interpretation-ask ask-record})
-                                e))))
-            interpretation-ask-fn (or (:interpretation-ask-fn opts)
-                                      (get *runtime-defaults* :interpretation-ask-fn))
-            target-reading-fn (or (:selected-target-reading-fn opts)
-                                  (get *runtime-defaults* :selected-target-reading-fn))
-            square-authoring-fn (or (:occurrence-square-authoring-fn opts)
-                                    (get *runtime-defaults*
-                                         :occurrence-square-authoring-fn))
-            judgement0-base
+            ;; PC-R2' (b1): the click's selection is the outer selection
+            ;; followed by want-execution/after-selection, which recruits,
+            ;; publishes the reading, authors the occurrence squares, scores
+            ;; and binds in one step. With no outer selection there is
+            ;; nothing to execute, so the click abstains
+            ;; (want-operating-conditions). The judge, its selected-target
+            ;; reading and occurrence-square re-decisions and the
+            ;; interpretation ask are no longer on the click path; their
+            ;; records say so.
+            judgement0
             (if outer-selection
               (:judgement (run-phase!
                            opts @phase-context :selection
                            #(run-want-selection opts outer-selection)
                            #(select-keys % [:selection])))
-              ;; PC-R2' (b1): the click's selection is the outer selection
-              ;; followed by want-execution/after-selection. With no outer
-              ;; selection there is nothing to execute, so the click abstains
-              ;; (want-operating-conditions); the judge is no longer called
-              ;; on the click path.
               (run-phase!
                opts @phase-context :selection
                #(want-refusal! :no-outer-selection
                                {:reason :outer-selection-absent})
                nil))
-            ;; The outer selector has already chosen.  If that exact target's
-            ;; current excerpt has no validated reading, issue one immutable
-            ;; request to the designated author, validate and publish it, then
-            ;; re-run only the inner construction against the retained outer
-            ;; receipt installed by full-loop-runtime.
-            {judgement0-reading :judgement
-             selected-target-reading-record :record}
-            (if outer-selection
-              {:judgement judgement0-base
-               :record {:status :not-applicable
-                        :reason :want-execution-completed}}
-              (run-phase!
-             opts @phase-context :selected-target-reading
-             (fn []
-               (selected-target-reading-step
-                (cond-> opts
-                  (:selected-target-reading-reselect-fn opts)
-                  (assoc :window-days window-days
-                         :selected-target-reading-reselect-fn
-                         (fn [refusal _]
-                           (when ((:selected-target-reading-reselect-fn opts) refusal)
-                             ;; Use the same production judge and run-local
-                             ;; timing/configuration as the first selection.
-                             (:judgement (selection-judge window-days)))))) judgement0-base
-                (when (nil? (:flight opts)) target-reading-fn)
-                (fn [record]
-               (try
-                 (run-phase!
-                  opts @phase-context :selected-target-reading-redecision
-                  #(let [generated (selection-judge window-days)
-                         j ((or (:judgement-transform-fn opts) identity)
-                            (:judgement generated))]
-                     (reset! effective-configuration
-                             (or (:effective-run-configuration j)
-                                 (assoc @effective-configuration :evaluation :not-retained)))
-                     j)
-                  nil
-                  #(when (selected-target-redecision-terminal?
-                           opts square-authoring-fn %)
-                     (selection-terminal-condition
-                      :selected-target-reading-redecision %
-                      {:selected-target-reading record})))
-                 (catch Throwable e
-                   (let [failure-data
-                         (selected-target-reading-failure-data
-                          opts record
-                          {:outcome :incomplete
-                           :failure-kind :selected-target-reading-redecision-failed
-                           :failure-stage :selected-target-reading-redecision
-                           :target (:target record)
-                           :selected-target-reading record})]
-                     (throw
-                      (ex-info "Selected-target reading was published but inner construction failed"
-                               failure-data e))))))))
-             (fn [result]
-               {:reading-status (get-in result [:record :status])})))
-            opts (selected-target-reading/current-options opts)
-            {judgement0-squares :judgement
-             occurrence-square-authoring-record :record}
-            (if outer-selection
-              {:judgement judgement0-reading
-               :record {:status :not-applicable
-                        :reason :want-execution-completed}}
-              (run-phase!
-             opts @phase-context :occurrence-square-authoring
-             (fn []
-               (occurrence-square-authoring-step
-                opts judgement0-reading
-                (when (nil? (:flight opts)) square-authoring-fn)
-                (fn [record]
-               (try
-                 (run-phase!
-                  opts @phase-context :occurrence-square-redecision
-                  #(let [generated (selection-judge window-days)
-                         j ((or (:judgement-transform-fn opts) identity)
-                            (:judgement generated))]
-                     (reset! effective-configuration
-                             (or (:effective-run-configuration j)
-                                 (assoc @effective-configuration :evaluation :not-retained)))
-                     j)
-                  nil
-                  #(selection-terminal-condition
-                    :occurrence-square-redecision %
-                    {:occurrence-square-authoring record}))
-                 (catch Throwable e
-                   (throw
-                    (ex-info "Occurrence squares were published but inner construction failed"
-                             {:outcome :incomplete
-                              :failure-kind :occurrence-square-redecision-failed
-                              :failure-stage :occurrence-square-redecision
-                              :occurrence-square-authoring record}
-                             e)))))))
-             (fn [result]
-               {:authoring-status (get-in result [:record :status])})
-             occurrence-square-authoring-terminal-condition))
-            _occurrence-square-authoring-complete
-            (when (and occurrence-square-authoring-record
-                       (not (:published occurrence-square-authoring-record)))
-              (throw
-               (ex-info "Occurrence-square authoring failed before G"
-                        {:outcome :incomplete
-                         :failure-kind (:kind occurrence-square-authoring-record)
-                         :failure-stage :occurrence-square-authoring
-                         :occurrence-square-authoring
-                         occurrence-square-authoring-record
-                         :answer-evidence
-                         (:answer-evidence occurrence-square-authoring-record)})))
-            ;; PROOF-2b: the ordinary click's interpretation ask (D11 ask
-            ;; step inside the tick). Only when the decision abstained
-            ;; refusing at least one target :no-admitted-interpretation, at
-            ;; most once per click, never for a flight (run-flight!'s own
-            ;; ask step already asked). The ask-fn comes from the runner
-            ;; opts (tests stub it) or the composition root
-            ;; (full-loop-runtime installs wm.click-ask/click-ask-fn).
-            interpretation-ask-selection
-            ;; the classifier does a fresh focus read: build it only when
-            ;; there is a refusal to ask about, not on every click
-            (when (and (not outer-selection)
-                       interpretation-ask-fn (nil? (:flight opts))
-                       (seq (interpretation-needed-refusals
-                             (:decision judgement0-squares))))
-              (interpretable-refusal
-               (:decision judgement0-squares)
-               (or (:interpretation-ask-classify-fn opts)
-                   (interpretation-ask-classifier
-                    (pinned-ask-focus-context
-                     (some-> (:selection-record/evidence opts) deref))))))
-            interpretation-ask-record
-            (cond
-              ;; every refused target classifies :unknown: no ask — the
-              ;; tick could never score what the ask would buy (click 17)
-              (:all-unknown-class interpretation-ask-selection)
-              {:status :absent
-               :reason :all-refused-targets-unknown-class
-               :skipped-unknown-class (:all-unknown-class interpretation-ask-selection)}
-              (:refusal interpretation-ask-selection)
-              (let [{:keys [refusal skipped-unknown-class]}
-                    interpretation-ask-selection]
-                (try (cond-> (interpretation-ask-fn opts refusal)
-                       (seq skipped-unknown-class)
-                       (assoc :skipped-unknown-class skipped-unknown-class))
-                     (catch Throwable e
-                       (cond-> {:target (:target refusal)
-                                :outcome :ask-threw
-                                :error (ex-message e)
-                                :published false}
-                         (seq skipped-unknown-class)
-                         (assoc :skipped-unknown-class skipped-unknown-class))))))
-            judgement0
-            (if outer-selection
-              judgement0-squares
-              (if (and interpretation-ask-record (:published interpretation-ask-record))
-              ;; the ask published: re-run the decision ONCE in the same
-              ;; click. The judge merges the published interpretation itself
-              ;; (assemble-cascade-problems-with-published), so the refused
-              ;; target can now be selected. No second ask on this decision.
-              ;; The re-decision gets the SAME typed-refusal handling as the
-              ;; first call (click 15 closed :untyped-failure because it
-              ;; bypassed it), and the ask record reaches the run record on
-              ;; every re-decision path: typed refusal (on the sorry cell),
-              ;; untyped throw (on a bare sorry cell), selection (on the
-              ;; selection cell below).
-              (try
-                (run-phase!
-                 opts @phase-context :selection-redecision
-                 #(let [generated (selection-judge window-days)
-                        j ((or (:judgement-transform-fn opts) identity)
-                           (:judgement generated))
-                        _ (retain-selection! j)
-                        j (if (or (:require-loop-node-exercise? opts)
-                                  (get *runtime-defaults* :require-loop-node-exercise?))
-                            (update j :decision loop-node-exercise/require-complete!)
-                            j)
-                        _ (retain-selection! j)]
-                    (reset! effective-configuration
-                            (or (:effective-run-configuration j)
-                                (assoc @effective-configuration :evaluation :not-retained)))
-                    (when-let [state (:scan-report/state opts)]
-                      (reset! state (assoc (or (:render-data generated) (:data generated))
-                                           :judgement j)))
-                    j)
-                 nil
-                 #(selection-terminal-condition
-                   :selection-redecision %
-                   {:interpretation-ask interpretation-ask-record}))
-                (catch clojure.lang.ExceptionInfo e
-                  (let [target (get-in opts [:flight :target])]
-                    (if (or (judge-refusal e target)
-                            (gate-refusal e target))
-                      (selection-refusal! e interpretation-ask-record)
-                      (retain-redecision-failure! e interpretation-ask-record))))
-                (catch Throwable e
-                  (retain-redecision-failure! e interpretation-ask-record)))
-              judgement0-squares))
+            selected-target-reading-record {:status :not-applicable
+                                            :reason :want-execution-completed}
+            occurrence-square-authoring-record {:status :not-applicable
+                                                :reason :want-execution-completed}
+            interpretation-ask-record nil
             ;; Q2/Q4/Q8 are earned when the selection exists.  Put that exact
             ;; decision and outer receipt on the pending terminal checkpoint
             ;; before selected-reading, cascade resume, dispatch or build can
@@ -10229,23 +9893,8 @@
             ;; the event clock the selected-only reading phase shares.
             selection-clock (monotonic-clock)
             selection-completed-at (selection-clock)
-            meta-algorithm-selected?
-            (= :run-algorithm (get-in (selected-entry judgement0) [:action :type]))
-            {judgement0 :judgement selected-reading-record :record}
-            (if outer-selection
-              {:judgement judgement0
-               :record {:status :not-applicable
-                        :reason :want-execution-completed}}
-              (if meta-algorithm-selected?
-              {:judgement judgement0
-               :record {:status :not-applicable
-                        :reason :meta-algorithm-selected}}
-              (run-phase!
-               opts @phase-context :selected-reading
-               #(selected-reading-phase opts judgement0 selection-clock
-                                        selection-completed-at)
-               (fn [result]
-                 {:reading-status (get-in result [:record :status])}))))
+            selected-reading-record {:status :not-applicable
+                                     :reason :want-execution-completed}
             world-at-selection (capture-selection-world!
                                 (assoc opts :selection-completed-at
                                        (str selection-completed-at))
@@ -10313,9 +9962,12 @@
                   :cascade-evidence-error handled
                   cascade-execution0))
               cascade-execution0)
+            ;; PC-R2' (b1): whenever the execution names the cascade it
+            ;; ran, it is the canonical cascade the selection bound, whatever
+            ;; the execution's status (a held or failed execution that ran
+            ;; another cascade is refused too, not only a ready one)
             _want-execution-canonical
-            (when (and outer-selection
-                       (= :cascade-ready (:status cascade-execution)))
+            (when (contains? cascade-execution :cascade-digest)
               (validate-want-execution! ordinary-entry cascade-execution))
             persisted-cascade-execution
             (some-> cascade-execution
