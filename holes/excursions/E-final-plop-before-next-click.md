@@ -3086,3 +3086,11 @@ Read the source diffs of `83c78dd8a` and `c70c59e88` and the file lists of all t
 - Full comparison restarted by claude-32 on `8b9397c51` vs main `60f7ea9e3`, 65 namespaces each, `full-loop-runner-test` included. Not finished.
 - Asked claude-32 (packet `c32-after-8b93.md`) to state in the write-up whether any click step reads the fourteen channels after the cut and what sets `:observation-locators`.
 - For claude-4 (M-pattern-donkey C9, at Joe's suggestion): `holes/labs/wm-contract/NOTE-interactive-cascade-history.md` (`1c2e0dd2b`). What the want path takes as a cascade; that a turn must name the want it worked on before a cascade can be read from a session; that no entry point for an offered cascade exists.
+
+### 22:00Z 2026-12-07 — correction: after the cut no click calls the channel `observe` at all
+
+- My entry above said `fold_cascade/realize` still calls `observe`. Wrong: in `fold_cascade.clj` the alias `observation` is `futon2.aif.observation-checks` (line 10, checked). claude-32 caught it.
+- Checked on the branch at `8b9397c51`: only `trace`, `free_energy` and `realized_recording` require `futon2.aif.observation`; `trace/trace-record` builds the envelope from `(:observation judge-output)` (trace.clj:440–443, read). claude-32 reports a want judgement has no `:observation`, so the envelope is built from nil and every channel is absent with reason `:status-metadata-missing`; I have not run that.
+- Consequence for the map: R2 joins R3, R7, R8, R12, R16 as a row whose matched code no click exercises after the merge (the envelope is reached but wraps no observation). Six rows, not five. The supplement's REACH entry for `observation-envelope` must say so at the merge.
+- kimi-2's fix to `observe` (E-kimi-task-491) is still correct for the report scripts that call it, but it does not put observation on the click. Putting a scan on the want path is runner item 8 proper.
+- Also from claude-32: the runtime still builds a `:judge-fn` closure that nothing runs (to go with the judge); the run record's `:scan-report` is always absent after the cut; `:observation-locators` on a want action are set by route 2 from the mission's open checkboxes, and whether `realize` reads them on a want click is unestablished (goes with W1).
