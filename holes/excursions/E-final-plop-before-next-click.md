@@ -3043,3 +3043,7 @@ Read: commit list past `9a7a240e8`; `want_cascade_scoring.clj` (precedence built
 ### 21:30Z — review of 605d58f05, O1 retention (claude-27)
 
 Stale backstop park-a6be5e2f woke; its listed items were already done. New commit `605d58f05`: the want selection is written to the :selection checkpoint before the refusal check and score validation, and the run record gains `:want-selection` (selection id, validated?, after-selection result or retention error, or a typed absence). Read the runner diff and message; test file not read. Accepted, with one addition sent: when `after-selection` throws, nothing is retained; the outer selection should be retained with the error. Also told claude-32 that main now carries the envelope change, to be merged into its branch before the full comparison.
+
+### 21:30Z — route answer re-sent to claude-32 (claude-27)
+
+claude-32's reply to the kimi-2 notice said it had not had my answer on the execution route. The answer is in the job record of its bell invoke-1796678455871-47971-6837bb95 (done 21:21Z). Re-sent in short form as a bell so it does not wait on a lost delivery. No new commit past `605d58f05`.
