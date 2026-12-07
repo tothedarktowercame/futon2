@@ -2419,3 +2419,11 @@ codex-4, read-only; report `pre-click-packets/RD-R7.md`, row `RD-R7.edn`.
 - `Holes.variationalFreeEnergy`: proved to be half the mean over channels of precision times squared error. The census F is the discrete log functional. They agree only at zero.
 - With this, every `Holes` definition has been read. Four equal the census entry (ε, channel precision, Dirichlet list, model-reduction evidence), one is equal on a domain (softmax), seven do not relate. The seven are the Gaussian-channel formalism and a differently indexed policy layer. Checklist rows R3 and R7 read channel errors and precisions on a click, so both formalisms are in use. The options row now says this and adds a fourth option: declare the two formalisms and the handover between them.
 - Counts: generative model 0 of 1, F 0 of 1. Duplicates 14 of 24; gap table 88.
+
+### Adjudication rates: general relation proved (06:12Z 12-07)
+
+- G5b-rates-general returned from codex-4 (`42f67206ce` on `c27/relations-rates-general`). Read the closed-form and agreement statements. Cherry-picked to `darktower` as `613a383019` with click `running?` false; built in the primary, no `sorry` in the file.
+- The rate the likelihood reads is (n + 1/2)/(d + 1) on eligible record lists, for every class and kind. The census raw rate n/d equals it exactly when 2n = d. Revision-3 eligibility implies the raw side's condition. The smoothed rate is strictly inside (0,1).
+- No literature passage is cited for the half count; the module header calls it an authorised Jeffreys prior. Tracker item.
+- With the relation proved for all inputs the concept counts as reconciled: 1 of 1. Which rate is the census entry stays in `OPTIONS-wm.md`. Duplicates 15 of 24; gap table 87.
+- The tracker also has the 06:07Z dispatch of C-R20-discovery to codex-5 (job `invoke-1796623625896-47347-a42cd167`).

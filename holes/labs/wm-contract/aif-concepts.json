@@ -661,9 +661,9 @@
    ],
    "glossary": "—",
    "other-definitions": 1,
-   "other-definitions-related": 0,
+   "other-definitions-related": 1,
    "click": "no reading",
-   "other-definitions-note": "mathlib4 DarkTower.AIF.PredictionErrorRatesRelations (darktower d9241e403f). ChannelIdentity.currentPopulation is not a rate: it filters labels by current mechanism and returns a list, upstream of the records the rates are computed from (lengths proved equal). FOUND: the rates that feed Revision3Rates.likelihood are not the census rates. The census adjudicationRates is a raw ratio; Revision3Rates.rate adds a Jeffreys half count. On ten correct records the census false-negative rate is 0 and the Revision-3 rate is 1/12. Only this instance is proved, not the general formula relating the two."
+   "other-definitions-note": "mathlib4 DarkTower.AIF.PredictionErrorRatesRelations (darktower d9241e403f, 613a383019). ChannelIdentity.currentPopulation is not a rate: it filters labels by current mechanism, upstream of the rate records (lengths proved equal). The rate that feeds Revision3Rates.likelihood is the smoothed (n + 1/2)/(d + 1) on eligible records (closed form proved); Revision-3 eligibility (d >= 5 twice) implies the raw side's FullyMeasured; the raw census rate n/d equals the smoothed one exactly when 2n = d; the smoothed rate is strictly between 0 and 1, the raw one reaches both ends. No literature passage is cited for the half count: the module header calls it an authorised Jeffreys prior, and refs/ has no Jeffreys passage. Which of the two is the census entry is in OPTIONS-wm.md."
   },
   {
    "n": 48,
