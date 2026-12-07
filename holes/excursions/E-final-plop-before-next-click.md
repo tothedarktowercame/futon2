@@ -2101,3 +2101,13 @@ codex-4, read-only; report `pre-click-packets/RD-R1.md`, row `RD-R1.edn`.
 - Applied: the seat's semicolon lists split into one pointer each (10 Lean declarations, 8 Clojure vars). `futon3c` added to the checker's repository roots so `item-r1` resolves. Gap table 158: read-at-all 5, matches 3, Clojure reached 4, same-value 2.
 - My observation, recorded in the tracker: `R1ThreeAxes.update` is a Bayes update from readings with stated reliabilities, so it is the nearest thing the machine has to R3's belief update. RD-R3's "no belief update on a click" stands in the sense that the click does not condition on its own observation; the update runs when the records change.
 - RD-R7 to codex-4.
+
+### RD-R4 returned: the click's forward model is the co-application step; requirement met in the data flow (04:24Z 12-07)
+codex-1, read-only; report `pre-click-packets/RD-R4.md`, row `RD-R4.edn`.
+- What a click does: on ordinary canonical comparison, `compare-at-horizon` rolls each candidate with `cascade-model-manifest/rollout-evaluation` (step: `co-apply-kernel`), projects the belief to ending classes with `observation-model/query` under `cascade-shape-g/class-emission-model`, and scores that prediction before selection. All three clauses of the requirement are met in that data flow, conditionally on reaching that path.
+- Lean the row named: `Proof2.RolloutAtCandidate`, `StateRolloutAtCandidate`, `CoApplicationAtMachine`, `RolloutAtHorizonCandidate` differ (starting belief, source of the success chances, outcome type); `TokenObservation` has no counterpart.
+- Added by me: the two modules already read as matching the transition on the cascade-scoring row (`CascadeTransition`, `Proof2.ContainmentOrder`) are now also on R4, with their recorded readings.
+- Same-value check written and run by me: `scripts/wm_alignment_r4.clj`: one co-application step of the Lean fixture (two patterns at 4/5, mutually forbidding) from the empty state. Clojure gives 16/25 for {a, b}, the value `machineKernel_fixture_both` states; the other three masses (4/25, 4/25, 1/25) agree with independence but no theorem states them; total mass 1. This checks the transition step only.
+- Checker caught a wrong name in the seat's row (`futon2.aif.wm.family-pattern-counts`; the namespace is `futon2.aif.cascade-pattern-counts`), corrected. Verdict keyword `:reached-under-condition` mapped to `:conditional`; semicolon lists split.
+- Gap table 154: read-at-all 6, matches 4, Clojure reached 5, same-value 3. Lean owed for R4 (tracker C-R4): the click's outcome model and a `ForwardModel` instance for the click.
+- RD-R2 to codex-1; RD-R8 packet prepared.

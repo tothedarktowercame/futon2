@@ -364,44 +364,277 @@
    :lean
    [{:repo "mathlib4",
      :module "DarkTower.WarMachine.Proof2.RolloutAtCandidate",
+     :declaration "machineRolloutAtCandidate",
+     :read-against-click
+     {:verdict :differs,
+      :against
+      "futon2.aif.cascade-model-manifest/rollout-evaluation; futon2.aif.observation-model/query",
+      :note
+      "Both produce candidate rollouts and outcomes. Lean starts from the counted model's filtered machineTrajectoryAtCandidate, uses machineKernel records and tokenLikelihood over Finset outcomes; the click starts at {#{} 1}, uses family half-count theta plus explicit arrangement descent, and emits ending classes."},
      :unit-sha256
-     "1c45aaefe503e897ec379342f986285cdb41910d0cf0510ce64f83cf76122e48"}
+     "019bbc17de1d7cb01813d9ec93007912b95697de3fde73d2caf7ac6467aa7e2f"}
+    {:repo "mathlib4",
+     :module "DarkTower.WarMachine.Proof2.RolloutAtCandidate",
+     :declaration "machineRolloutAtCandidate_fromTrajectory",
+     :read-against-click
+     {:verdict :differs,
+      :against
+      "futon2.aif.cascade-model-manifest/rollout-evaluation; futon2.aif.observation-model/query",
+      :note
+      "Both produce candidate rollouts and outcomes. Lean starts from the counted model's filtered machineTrajectoryAtCandidate, uses machineKernel records and tokenLikelihood over Finset outcomes; the click starts at {#{} 1}, uses family half-count theta plus explicit arrangement descent, and emits ending classes."},
+     :unit-sha256
+     "9e8702ca40bfdb2659051b0bd766f0409daea63f13ec751b87ae69fa99084a58"}
     {:repo "mathlib4",
      :module "DarkTower.WarMachine.Proof2.StateRolloutAtCandidate",
+     :declaration "machineStateRolloutAtCandidate",
+     :read-against-click
+     {:verdict :differs,
+      :against "futon2.aif.cascade-model-manifest/rollout-evaluation",
+      :note
+      "Both push a state distribution through a co-application transition. Lean starts at the current filtered trajectory and reads plan pi tau; the click starts at {#{} 1} and repeats the candidate's explicit precedence at every comparison step."},
      :unit-sha256
-     "5d5a52abb65bf62060c71e65fd89fe40204d98df0748cd2aa91a0bfb15b004cd"}
+     "45325235ef6f0ec71af2e49a0bebe5eaf79750a9564a67ec9a1fd2c51e5cee23"}
+    {:repo "mathlib4",
+     :module "DarkTower.WarMachine.Proof2.StateRolloutAtCandidate",
+     :declaration "machineStateRolloutAtCandidate_eq",
+     :read-against-click
+     {:verdict :differs,
+      :against "futon2.aif.cascade-model-manifest/rollout-evaluation",
+      :note
+      "Both push a state distribution through a co-application transition. Lean starts at the current filtered trajectory and reads plan pi tau; the click starts at {#{} 1} and repeats the candidate's explicit precedence at every comparison step."},
+     :unit-sha256
+     "f867236a902e419f8ca9cf0e763b95c741278a560c8927a7f8d99a11a53ac8b4"}
     {:repo "mathlib4",
      :module "DarkTower.WarMachine.Proof2.CoApplicationAtMachine",
+     :declaration "machineCoApplyKernel",
+     :read-against-click
+     {:verdict :differs,
+      :against "futon2.aif.cascade-model-manifest/co-apply-kernel",
+      :note
+      "The enabled-frontier independent-theta kernel is alignable, but Lean derives containmentOrder pat while Clojure consumes caller-supplied units/descent/patterns from the arrangement graph; no reached equality check binds those orders."},
      :unit-sha256
-     "d92b7ba1a2a33903347c0a814d74aae52ce6bce73d9c2ffb8b5456af3ed368a4"}
+     "bc64ac2d408199b28054c2f7cbed738978bf2c06530b84f152ddd9a8cc0a09b5"}
+    {:repo "mathlib4",
+     :module "DarkTower.WarMachine.Proof2.CoApplicationAtMachine",
+     :declaration "machineCoApplyKernelAtObservedInterpretation_eq",
+     :read-against-click
+     {:verdict :differs,
+      :against "futon2.aif.cascade-model-manifest/co-apply-kernel",
+      :note
+      "The enabled-frontier independent-theta kernel is alignable, but Lean derives containmentOrder pat while Clojure consumes caller-supplied units/descent/patterns from the arrangement graph; no reached equality check binds those orders."},
+     :unit-sha256
+     "8e05e387480c5961c359ef1871a19c1d5556dd116b7c2e19421a1853fa815958"}
     {:repo "mathlib4",
      :module "DarkTower.WarMachine.Proof2.RolloutAtHorizonCandidate",
+     :declaration "machineRolloutAtCandidate_eq_horizonRows",
+     :read-against-click
+     {:verdict :differs,
+      :against "futon2.aif.cascade-coapply-g/compare-at-horizon",
+      :note
+      "Both score rows produced by their candidate rollout at a horizon. Lean totals token-outcome KL risk plus tokenLikelihood ambiguity from the filtered trajectory; the click ranks class want term plus zero class ambiguity minus frontier Beta novelty from {#{} 1}, while retaining risk only as evidence."},
      :unit-sha256
-     "3eb88207d214cbf45aa81e674fcd44b49b1c9d8f5bc5aadbe8601943f79666d3"}
+     "3e52eea8dae1a5fcc593812d57744cbb44447bcebc8934e42e761638534f3e34"}
+    {:repo "mathlib4",
+     :module "DarkTower.WarMachine.Proof2.RolloutAtHorizonCandidate",
+     :declaration "machineHorizonEFEAtTrajectory_eq_rolloutRows",
+     :read-against-click
+     {:verdict :differs,
+      :against "futon2.aif.cascade-coapply-g/compare-at-horizon",
+      :note
+      "Both score rows produced by their candidate rollout at a horizon. Lean totals token-outcome KL risk plus tokenLikelihood ambiguity from the filtered trajectory; the click ranks class want term plus zero class ambiguity minus frontier Beta novelty from {#{} 1}, while retaining risk only as evidence."},
+     :unit-sha256
+     "fc22750442dafddd3e2c62256d1993437ac9b7215ef07f2726d4c53881f7fc7a"}
     {:repo "mathlib4",
      :module "DarkTower.WarMachine.TokenObservation",
+     :declaration "tokenLikelihood",
+     :read-against-click
+     {:verdict :no-counterpart,
+      :against "futon2.aif.observation-model/query",
+      :note
+      "No reached click function computes false-positive/false-negative token-set adjudication. The live class-emission query deterministically maps token states to ending classes."},
      :unit-sha256
-     "1a3258433259cf77a7d0556697f3fef2a1031d4ed758e73ad83fb3219c7842a3"}],
+     "7b6d41694d33eecbb0265e2ac0d5a698c5926fda4e092ea36e54ad0a6499dbe7"}
+    {:repo "mathlib4",
+     :module "DarkTower.WarMachine.TokenObservation",
+     :declaration "predictedOutcome_eq_rolloutState",
+     :read-against-click
+     {:verdict :no-counterpart,
+      :against "futon2.aif.observation-model/query",
+      :note
+      "No reached click function computes false-positive/false-negative token-set adjudication. The live class-emission query deterministically maps token states to ending classes."},
+     :unit-sha256
+     "6f1b6532ab1c3001fd8d0787891ccbe07ac205b025292b205c952d36a2ba0aab"}
+    {:repo "mathlib4",
+     :module "DarkTower.WarMachine.CascadeTransition",
+     :unit-sha256
+     "a1c2241abdaaece3c7de9602b9e65eac1cbc03881de6b51b16a409520667d192",
+     :read-against-click
+     {:verdict :matches,
+      :against
+      "futon2.aif.cascade-shape-g/arranged->candidate and futon2.aif.cascade-coapply-g/compare-at-horizon",
+      :lean-decl "InterpretedPattern; guard",
+      :note
+      "The candidate supplies consumes as present guard tokens, produces, empty forbids, and theta, which the transition evaluator uses with the same enabled/not-achieved stochastic pattern semantics. The match is to the interpreted-pattern carrier, not to fitted-square meaning.",
+      :audit "PC-N10, codex-1, 2026-12-05; recorded reading"}}
+    {:repo "mathlib4",
+     :module "DarkTower.WarMachine.Proof2.ContainmentOrder",
+     :unit-sha256
+     "0073007d82854bdb1d4ba47a14f115cc3c55ab8e6d58422afb9a1ff9abb504c8",
+     :read-against-click
+     {:verdict :matches,
+      :against
+      "futon2.aif.cascade-shape-g/arranged->candidate and futon2.aif.cascade-coapply-g/compare-at-horizon",
+      :lean-decl "containmentOrder; containmentOrder_token",
+      :note
+      "Every directed arrangement edge is compiled so the source produces a token consumed by the target, exactly the token-intersection containment relation. Overlap edges instead create a shared produced token and are omitted from descent.",
+      :audit "PC-N10, codex-1, 2026-12-05; recorded reading"}}],
    :clojure
    [{:repo "futon2",
      :ns "futon2.aif.forward-model",
      :var "predict",
-     :unit-sha256
-     "2262a989a7e8f24f394ffe38bb728e2429ea28bd949db99a88937d3b381da7bd",
      :reached-from-click
      {:verdict :not-reached,
       :root "futon2.aif.full-loop-runner/run-opportunity!",
-      :audit
-      "PC-N6, codex-1, 2026-12-05; recorded result, not computed",
-      :replacement "futon2.aif.cascade-coapply-g/compare-at-horizon",
-      :replacement-covers
-      "Scores candidate cascades from one co-application transition/observation model at a common horizon.",
-      :replacement-does-not-cover
-      "The older single-action predict return shape and generic live-step kernel wrapper."}}],
+      :chain [],
+      :note
+      "Old action-grain EFE/diagnostic model; not called by the production selection chain."},
+     :unit-sha256
+     "2262a989a7e8f24f394ffe38bb728e2429ea28bd949db99a88937d3b381da7bd"}
+    {:repo "futon2",
+     :ns "futon2.aif.cascade-shape-g",
+     :var "arranged->candidate",
+     :reached-from-click
+     {:verdict :conditional,
+      :root "futon2.aif.full-loop-runner/run-opportunity!",
+      :condition
+      "formed reading-policy family for an ordinary supplied task",
+      :chain
+      ["futon2.aif.wm.cascade-decision/cascade-decision"
+       "futon2.aif.wm.family-selection/full-eligible-target-field"
+       "private futon2.aif.wm.family-selection/reading-action"
+       "futon2.aif.cascade-shape-g/arranged->candidate"]},
+     :unit-sha256
+     "7292931b107197239d2e0cf97082b39a1346f94e0ff493b09a8d940aa94e1791"}
+    {:repo "futon2",
+     :ns "futon2.aif.cascade-coapply-g",
+     :var "compare-at-horizon",
+     :reached-from-click
+     {:verdict :conditional,
+      :root "futon2.aif.full-loop-runner/run-opportunity!",
+      :condition
+      "ordinary supplied task; production judge; earlier gates pass; formed computed family; :g-law :canonical-coapply",
+      :chain
+      ["futon2.aif.full-loop-runner/run-opportunity!"
+       "private futon2.aif.full-loop-runner/run-opportunity-core!"
+       "production :judge-fn from futon2.aif.full-loop-runtime/production-defaults"
+       "private futon2.aif.full-loop-runtime/selection-judge"
+       "futon2.report.war-machine/generate-war-machine"
+       "futon2.report.war-machine/judge"
+       "futon2.aif.wm.cascade-decision/select-and-record-cascade!"
+       "futon2.aif.wm.cascade-decision/cascade-decision"
+       "private futon2.aif.wm.cascade-decision/reading-family-decision"
+       "futon2.aif.wm.family-selection/select-over-families"
+       "futon2.aif.wm.family-selection/score-family-field"
+       "futon2.aif.wm.family-canonical-g/rescore"
+       "futon2.aif.cascade-coapply-g/compare-at-horizon"]},
+     :unit-sha256
+     "197a009bbb2242de89cd774ccc263f70bb700a5730240caa435c2e7e5534ae45"}
+    {:repo "futon2",
+     :ns "futon2.aif.cascade-pattern-counts",
+     :var "family-pattern-counts",
+     :reached-from-click
+     {:verdict :conditional,
+      :root "futon2.aif.full-loop-runner/run-opportunity!",
+      :condition "canonical rescoring of a nonempty family",
+      :chain
+      ["futon2.aif.wm.family-selection/select-over-families"
+       "futon2.aif.wm.family-canonical-g/rescore"
+       "futon2.aif.wm.family-pattern-counts/family-pattern-counts"]},
+     :unit-sha256
+     "b4e900653ea285ae6c24115abc8a28d9faff64f24d77e5b39b9c85f3a74e80ca"}
+    {:repo "futon2",
+     :ns "futon2.aif.cascade-shape-g",
+     :var "class-emission-model",
+     :reached-from-click
+     {:verdict :conditional,
+      :root "futon2.aif.full-loop-runner/run-opportunity!",
+      :condition "canonical rescoring of each candidate",
+      :chain
+      ["futon2.aif.wm.family-selection/select-over-families"
+       "futon2.aif.wm.family-canonical-g/rescore"
+       "futon2.aif.cascade-shape-g/class-emission-model"]},
+     :unit-sha256
+     "aa85af5ade14ae0c47f4b91251f8e05bd0eaf773615466cf60ab1281b3b7ae56"}
+    {:repo "futon2",
+     :ns "futon2.aif.cascade-model-manifest",
+     :var "rollout-evaluation",
+     :reached-from-click
+     {:verdict :conditional,
+      :root "futon2.aif.full-loop-runner/run-opportunity!",
+      :condition
+      "each admitted candidate and horizon step inside a reached canonical comparison",
+      :chain
+      ["futon2.aif.cascade-coapply-g/compare-at-horizon"
+       "private futon2.aif.cascade-coapply-g/score-one"
+       "futon2.aif.cascade-observation-scoring/rank-cascade-actions"
+       "private futon2.aif.cascade-observation-scoring/score-candidate"
+       "futon2.aif.cascade-model-manifest/rollout-evaluation"]},
+     :unit-sha256
+     "bd34edab17fcd5b5063fe830a3b79ca62236dd019952a05d8401ca4674885899"}
+    {:repo "futon2",
+     :ns "futon2.aif.cascade-model-manifest",
+     :var "co-apply-kernel",
+     :reached-from-click
+     {:verdict :conditional,
+      :root "futon2.aif.full-loop-runner/run-opportunity!",
+      :condition
+      "co-application precedence for an admitted canonical candidate",
+      :chain
+      ["futon2.aif.cascade-model-manifest/rollout-evaluation"
+       "private futon2.aif.cascade-model-manifest/rollout*"
+       "private futon2.aif.cascade-model-manifest/push-forward"
+       "private futon2.aif.cascade-model-manifest/evaluate-state"
+       "private futon2.aif.cascade-model-manifest/evaluate-co-apply"
+       "futon2.aif.cascade-model-manifest/co-apply-kernel"]},
+     :unit-sha256
+     "41935946f7dd596130129057049a1e1c0179cc0f64a4bd08ec1d85128cf209e7"}
+    {:repo "futon2",
+     :ns "futon2.aif.observation-model",
+     :var "query",
+     :reached-from-click
+     {:verdict :conditional,
+      :root "futon2.aif.full-loop-runner/run-opportunity!",
+      :condition "after every successful candidate rollout step",
+      :chain
+      ["private futon2.aif.cascade-observation-scoring/score-candidate"
+       "futon2.aif.observation-model/query"
+       "futon2.aif.observation-model/evaluate :exact-enumeration"
+       "private futon2.aif.observation-model/class-predictive"
+       "private futon2.aif.observation-model/class-of-state"]},
+     :unit-sha256
+     "90be20dc9ae6b456815f7b41f77ffa180ad8d1f6b7644dd6633d3d6aaa89436e"}
+    {:repo "futon2",
+     :ns "futon2.aif.policy",
+     :var "select-action-cascades",
+     :reached-from-click
+     {:verdict :conditional,
+      :root "futon2.aif.full-loop-runner/run-opportunity!",
+      :condition
+      "at least one certified admissible candidate remains after canonical scoring",
+      :chain
+      ["futon2.aif.wm.family-selection/select-over-families"
+       "futon2.aif.policy/select-action-cascades"]},
+     :unit-sha256
+     "abd9c5a160c33b57ae9d4375d712a629acf6fc55f592e1af6b8e495cb4182059"}],
    :hazel [],
    :arxana [],
    :required [:catalogue :lean :clojure :hazel :arxana],
-   :todo ["add Hazel room; add Arxana edges keyed to this row"]}
+   :todo
+   ["RD-R4 (2026-12-07, codex-1): on an ordinary click the forward model is the cascade's co-application step (cascade-model-manifest/co-apply-kernel through rollout-evaluation), its prediction is projected to ending classes (observation-model/query), and compare-at-horizon scores that same prediction before anything is chosen. So the requirement sentence is met in the data flow, conditionally on the click reaching canonical comparison."
+    "The five Lean modules this row named differ from that or have no counterpart: they start from a belief conditioned on observations (the click starts from the empty token state), take success chances from adjudication records (the click takes them from the family count table), and predict token outcomes (the click predicts ending classes). TokenObservation has no counterpart."
+    "Lean that does match the transition step was already read on the cascade-scoring row and is now on this row too: CascadeTransition and Proof2.ContainmentOrder. Same-value check of one transition step: scripts/wm_alignment_r4.clj (16/25 as machineKernel_fixture_both states; the other three masses by independence)."
+    "Still false: nothing in Lean states the click's outcome model (state to ending class), and no single ForwardModel value binds the click's A, B and starting belief. Either the Lean gains the click's forward model as an instance of the census ForwardModel, or the click is changed to the trajectory and token model the row's Lean states."
+    "add Hazel room; add Arxana record"]}
   {:id :wm-r/R5,
    :catalogue
    [{:repo "p4ng",

@@ -29,7 +29,8 @@ AROUND = {"R20"}
 GREY = {"R9", "R10", "R11", "R12", "R15"}
 # Same-value checks that exist (scripts/wm_alignment_*.clj).
 VALUE_CHECK = {"novelty": "8 inputs agree (wm_alignment_novelty.clj)",
-               "R1": "5 values agree (wm_alignment_r1.clj; not through item-r1)"}
+               "R1": "5 values agree (wm_alignment_r1.clj; not through item-r1)",
+               "R4": "transition step only: 4 masses agree, 1 stated by a theorem (wm_alignment_r4.clj)"}
 
 
 def place(rid):
