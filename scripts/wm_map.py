@@ -46,7 +46,7 @@ VALUE_CHECK = {"R20": "45 cases over 12 of 13 tripwires agree on tripped/clear a
                "R13": "same candidate: the sum over steps agrees, step 1 contributes zero by theorem (wm_alignment_cascade_scoring.clj)",
                "cascade-scoring": "same candidate: whole score log(40/7) - 11/24 agrees with alignmentCandidate_score (wm_alignment_cascade_scoring.clj)",
                "R1": "5 values agree (wm_alignment_r1.clj; not through item-r1)",
-               "R4": "transition step: 4 masses agree (wm_alignment_r4.clj; all 4 Lean values are theorems); which observation kernel is read at each step of horizon 2: 4 cases agree (wm_alignment_r4_clocked.clj); contents of the terminal emission not compared here",
+               "R4": "transition step: 4 masses agree (wm_alignment_r4.clj; all 4 Lean values are theorems); which observation kernel is read at each step of horizon 2: 4 cases agree (wm_alignment_r4_clocked.clj); contents of the terminal emission not compared here; transition under a declared order: 2 Lean masses agree (wm_alignment_r4_order.clj)",
                "R6": "posterior only: 4 weights agree within 1e-12 (wm_alignment_r6.clj); the choice is strict minimum G",
                "R3": "judge's belief update: 14 posterior values agree with MachineBeliefUpdate (wm_alignment_r3.clj; all 14 Lean values are theorems); not read by the cascade decision",
                "R7": "3 precisions agree with MachinePrecisionWitness (wm_alignment_r7.clj); read by the judge, not by the cascade decision",

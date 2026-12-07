@@ -842,14 +842,17 @@
       :note
       "The enabled-frontier independent-theta kernel is alignable, but Lean derives containmentOrder pat while Clojure consumes caller-supplied units/descent/patterns from the arrangement graph; no reached equality check binds those orders.",
       :disposition
-      {:kind :restate,
+      {:kind :superseded-by,
        :reason
-       "The independent-frontier theta law is right, but it derives `containmentOrder pat` while runtime consumes the construction receipt's `units/descent/patterns`.",
+       "Derives the order from containment; a click reads the order from the construction receipt and never recomputes containment. machineCoApplyKernelWithOrder_containment recovers this definition when the argument is containmentOrder. Docstring marked retired.",
        :detail
        "Correct it to take the declared descent/order as an argument; `machineKernel_differs_at_other_order` already proves a two-pattern other-order counterexample.",
-       :audit "C-DISP-A 2026-12-07"}},
+       :audit
+       "C-DISP-A 2026-12-07 (restate), carried out by C-R4-restate-order, mathlib4 darktower",
+       :successor
+       "DarkTower.WarMachine.Proof2.CoApplicationAtMachine.machineCoApplyKernelWithOrder"}},
      :unit-sha256
-     "bc64ac2d408199b28054c2f7cbed738978bf2c06530b84f152ddd9a8cc0a09b5"}
+     "1f3471931b5ec89c282d877dbdce143fa59519d9a98199a707665299d78f9b3c"}
     {:repo "mathlib4",
      :module "DarkTower.WarMachine.Proof2.CoApplicationAtMachine",
      :declaration "machineCoApplyKernelAtObservedInterpretation_eq",
@@ -859,12 +862,15 @@
       :note
       "The enabled-frontier independent-theta kernel is alignable, but Lean derives containmentOrder pat while Clojure consumes caller-supplied units/descent/patterns from the arrangement graph; no reached equality check binds those orders.",
       :disposition
-      {:kind :restate,
+      {:kind :superseded-by,
        :reason
-       "Its equality inherits the wrong order authority rather than binding the receipt's order.",
+       "Derives the order from containment; a click reads the order from the construction receipt and never recomputes containment. machineCoApplyKernelWithOrder_containment recovers this definition when the argument is containmentOrder. Docstring marked retired.",
        :detail
        "Add equality of declared descent to `containmentOrder`, or parameterise both sides by declared descent.",
-       :audit "C-DISP-A 2026-12-07"}},
+       :audit
+       "C-DISP-A 2026-12-07 (restate), carried out by C-R4-restate-order, mathlib4 darktower",
+       :successor
+       "DarkTower.WarMachine.Proof2.CoApplicationAtMachine.machineCoApplyKernelWithOrder"}},
      :unit-sha256
      "8e05e387480c5961c359ef1871a19c1d5556dd116b7c2e19421a1853fa815958"}
     {:repo "mathlib4",
@@ -997,7 +1003,17 @@
       :note
       "Read by claude-27 2026-12-07. One fixed likelihood on the state extended by a step clock (literature: dacosta2020.txt lines 316-318 and 419-423 give one likelihood matrix A, not one per step). Transition summed over the clock is coKernel; the likelihood at clock t+1 is the waiting kernel when t+1 < H and the terminal kernel when t+1 = H, as class-predictive's terminal? = (>= tau horizon). wm_alignment_r4_clocked.clj: four cases agree on which kernel is read at steps 1 and 2 of H=2. Limits: the waiting and terminal kernels are arguments here, and their equality with clickEndingObservation is not stated in this file (import cycle), so the contents of the terminal emission are not compared by this pointer; the score-level equality is WantFreeEnergyClocked.totalG_clocked_eq_indexed; no click constructs a clocked state, the clock is the Lean's way of writing the step dependence."},
      :unit-sha256
-     "c815e768d0a6604b3057110ed6e95f6a46bbbdfaad963734d7f27cddf6740c73"}],
+     "c815e768d0a6604b3057110ed6e95f6a46bbbdfaad963734d7f27cddf6740c73"}
+    {:repo "mathlib4",
+     :module "DarkTower.WarMachine.Proof2.CoApplicationAtMachine",
+     :declaration "machineCoApplyKernelWithOrder",
+     :read-against-click
+     {:verdict :matches,
+      :against "futon2.aif.cascade-model-manifest/co-apply-kernel",
+      :note
+      "Read by claude-27 2026-12-07. The one-step co-application transition with the declared order as an argument; on a click the order is the receipt's units/descent read at cascade-model-manifest evaluate-co-apply, never recomputed (no containment-order call on the scoring path). wm_alignment_r4_order.clj: the two Lean masses (16/25 with no order, 0 with p above q, both at {a,b}) agree, and a third value of mine (4/5 at {b}) that is not a Lean theorem. Limits: engineering input, no literature passage fixes a within-step order; orientation differs between the sides (Clojure edge [above below] with the edge [:q :p] selecting the frontier Lean's relation pAboveQ selects) and no Lean decoder of the receipt states that conversion; machineCoApplicationWithDeclaredOrder states the missing-order and cyclic-order refusals, which on the Clojure side are raised at the private cascade-coapply-g/candidate! and were not run by me."},
+     :unit-sha256
+     "efec665510a947e051fa7808d5bd8b8d015a7363607c8a12cc165e6b5e1a081d"}],
    :clojure
    [{:repo "futon2",
      :ns "futon2.aif.forward-model",

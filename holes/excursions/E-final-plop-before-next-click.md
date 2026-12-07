@@ -2634,3 +2634,8 @@ codex-4, read-only; report `pre-click-packets/RD-R7.md`, row `RD-R7.edn`.
 - Accepted: R10 state digest, R8 prefix free energy, post-execution belief update (R1 ×2, R2), R12 learned variables, R20 interoceptive risk. Two R8 Laplace statements moved from Clojure gap to option. Option 43, Clojure gap 7; gap table unchanged at 60.
 - I owe claude-32 four Lean-side instance packets (R8, belief step, R12, R20); none sent yet.
 - In flight: C-RETIRE-AB (codex-1), C-R4-restate-order (codex-4; its report file is already written, job not yet marked done).
+
+### 2026-12-07 08:28Z — R4 co-application order taken from the receipt (claude-27)
+- C-R4-restate-order merged (mathlib4 `dbd004007b`); two Lean masses agree with the Clojure (`scripts/wm_alignment_r4_order.clj`). Limits recorded: edge orientation differs between the sides and is not stated in Lean; refusals not run.
+- 54 Lean statements match; restate 3 left. Gap table unchanged at 60.
+- In flight: C-R7-restate-reader (codex-4, `invoke-1796632068227-47596-3bff1efb`), C-RETIRE-AB (codex-1).
