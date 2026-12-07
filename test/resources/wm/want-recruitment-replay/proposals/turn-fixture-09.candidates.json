@@ -1,0 +1,17 @@
+{
+ "for": "M-essay-corpus-substrate#row-14",
+ "by": "war-machine/zai-17",
+ "candidates": [
+  {
+   "however": "    The easy conclusion is that it works. One instance exercises neither the\n    rejection of look-alike inputs nor re-run duplication, and a one-off\n    bridge built for that instance passes everything a general mechanism\n    must be checked against.\n",
+   "conclusion": "An import path is trustworthy only after a focused test suite passes on the",
+   "if": "    A new import path has just completed its first real instance\n    successfully and is about to be relied on for further content.\n",
+   "flexiarg": "@flexiarg translation/importer-earns-trust-by-focused-suite\n@title An Importer Earns Trust by Its Focused Suite, Not Its First Instance\n@keywords test, suite, importer, fixture, idempotence, exclusion, generality, second-instance\n\n! conclusion:\n  An import path is trustworthy only after a focused test suite passes on the\n  first fixture's counts, exclusion of non-matching inputs, idempotence under\n  re-run, and a second fixture. A single successful migration is the path's\n  first real test, not its only test.\n\n  + IF:\n    A new import path has just completed its first real instance\n    successfully and is about to be relied on for further content.\n\n  + HOWEVER:\n    The easy conclusion is that it works. One instance exercises neither the\n    rejection of look-alike inputs nor re-run duplication, and a one-off\n    bridge built for that instance passes everything a general mechanism\n    must be checked against.\n\n  + THEN:\n    Write the focused suite before trusting the path: expected counts on the\n    first fixture, path exclusion for inputs outside the family's shape,\n    idempotence on re-projection, and a second fixture through the unchanged\n    code path. Gate further use on the suite passing.\n\n  + BECAUSE:\n    A single instance cannot distinguish a general mechanism from a bridge\n    built for that instance, and only tests that the wrong implementation\n    would fail supply that discrimination. Without them, every later file\n    imported is an uncontrolled experiment.",
+   "title": "An Importer Earns Trust by Its Focused Suite, Not Its First Instance",
+   "id": "translation/importer-earns-trust-by-focused-suite",
+   "then": "    Write the focused suite before trusting the path: expected counts on the\n    first fixture, path exclusion for inputs outside the family's shape,\n    idempotence on re-projection, and a second fixture through the unchanged\n    code path. Gate further use on the suite passing.\n",
+   "context": "Drafted while recruiting for M-essay-corpus-substrate acceptance row 14: no library or proposed regularity was strong.",
+   "because": "    A single instance cannot distinguish a general mechanism from a bridge\n    built for that instance, and only tests that the wrong implementation\n    would fail supply that discrimination. Without them, every later file\n    imported is an uncontrolled experiment."
+  }
+ ]
+}

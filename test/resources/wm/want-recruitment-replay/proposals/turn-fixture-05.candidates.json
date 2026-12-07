@@ -1,0 +1,17 @@
+{
+ "for": "M-giraffe#row-430",
+ "by": "war-machine/zai-2",
+ "candidates": [
+  {
+   "however": "Much of the machinery is already built (cancelled group, clusters, priority slot), so the section can look nearly done while its exit criterion is unmet; and demanding every item settle now would force premature decisions Joe has deferred.",
+   "conclusion": "The row cannot close by summarising what is built; it closes only when each remaining open position is either settled by a run or explicitly bound to the step and evidence that will settle it.",
+   "if": "The DERIVE exit criterion is implementability from the section alone, and the open positions are exactly the implementability-bearing ones \u2014 application-order edges, state transitions with roles, the wiring diagram, the fidelity contract, cluster design detail \u2014 plus two unrun VERIFY criteria that need later data or Joe's reading.",
+   "flexiarg": "@flexiarg giraffe/derive-exit-needs-each-open-item-bound\n@title DERIVE exit needs each open item bound to its closer\n! conclusion: The row cannot close by summarising what is built; it closes only when each remaining open position is either settled by a run or explicitly bound to the step and evidence that will settle it.\n+ IF: The DERIVE exit criterion is implementability from the section alone, and the open positions are exactly the implementability-bearing ones \u2014 application-order edges, state transitions with roles, the wiring diagram, the fidelity contract, cluster design detail \u2014 plus two unrun VERIFY criteria that need later data or Joe's reading.\n+ HOWEVER: Much of the machinery is already built (cancelled group, clusters, priority slot), so the section can look nearly done while its exit criterion is unmet; and demanding every item settle now would force premature decisions Joe has deferred.\n+ THEN: For each unchecked DERIVE item, record the step that will close it and the check that will witness closure; run the cone-against-history test when ticket states ripen and ask Joe for the defensibility reading in one sitting.\n+ BECAUSE: A design section whose open items are not bound to closers could stay open indefinitely \u2014 each position individually deferrable, the exit criterion structurally unmet \u2014 and deferral without a named closer is indistinguishable from drift, which is the failure the mission's own lifecycle discipline exists to catch.",
+   "title": "DERIVE exit needs each open item bound to its closer",
+   "id": "giraffe/derive-exit-needs-each-open-item-bound",
+   "then": "For each unchecked DERIVE item, record the step that will close it and the check that will witness closure; run the cone-against-history test when ticket states ripen and ask Joe for the defensibility reading in one sitting.",
+   "context": "Drafted while recruiting for M-giraffe acceptance row 430: no library or proposed regularity was strong.",
+   "because": "A design section whose open items are not bound to closers could stay open indefinitely \u2014 each position individually deferrable, the exit criterion structurally unmet \u2014 and deferral without a named closer is indistinguishable from drift, which is the failure the mission's own lifecycle discipline exists to catch."
+  }
+ ]
+}

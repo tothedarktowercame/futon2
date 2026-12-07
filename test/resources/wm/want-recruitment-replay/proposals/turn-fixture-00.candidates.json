@@ -1,0 +1,17 @@
+{
+ "for": "M-webarxana#row-17",
+ "by": "war-machine/zai-22",
+ "candidates": [
+  {
+   "however": "today those connections simply disappear from the view \u2014 no dashed synthetic edge to the container exists \u2014 so a reader sees Nets unconnected where the graph says Nets\u2192Corks,",
+   "conclusion": "a collapsed view that drops edges to its hidden members shows a topology that is not the graph's topology; compression must synthesize an edge to the container or it lies by omission.",
+   "if": "the renderer supports compressing a diagram into a single node and the graph has edges from external nodes into the hidden contents,",
+   "flexiarg": "@flexiarg M-webarxana/compression-preserves-connectivity\n@title Compression preserves connectivity\n! conclusion: a collapsed view that drops edges to its hidden members shows a topology that is not the graph's topology; compression must synthesize an edge to the container or it lies by omission.\n+ IF: the renderer supports compressing a diagram into a single node and the graph has edges from external nodes into the hidden contents,\n+ HOWEVER: today those connections simply disappear from the view \u2014 no dashed synthetic edge to the container exists \u2014 so a reader sees Nets unconnected where the graph says Nets\u2192Corks,\n+ THEN: when a container is folded, aggregate its members' external edges into dashed through-edges on the container node, matching the documented dashed convention, and check the rendered view against the expanded graph's edge set,\n+ BECAUSE: connectivity that exists only in the expanded view makes the compressed view a different graph, and a reader trusting the compressed form silently loses true relations \u2014 the exact loss the dashed-edge spec was written to prevent.",
+   "title": "Compression preserves connectivity",
+   "id": "M-webarxana/compression-preserves-connectivity",
+   "then": "when a container is folded, aggregate its members' external edges into dashed through-edges on the container node, matching the documented dashed convention, and check the rendered view against the expanded graph's edge set,",
+   "context": "Drafted while recruiting for M-webarxana acceptance row 17: no library or proposed regularity was strong.",
+   "because": "connectivity that exists only in the expanded view makes the compressed view a different graph, and a reader trusting the compressed form silently loses true relations \u2014 the exact loss the dashed-edge spec was written to prevent."
+  }
+ ]
+}

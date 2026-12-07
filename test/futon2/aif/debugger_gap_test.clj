@@ -30,47 +30,6 @@
                         {:run-id run-id
                          :run-realized? (realized? running)}))))))
 
-(defn- authoring-result [published?]
-  {:record {:kind (when-not published? :occurrence-square-answer-invalid)
-            :published published?}})
-
-(deftest unpublished-square-authoring-stops-and-retry-reruns-phase
-  (debugger/attach!)
-  (let [run-id "debugger-gap-square-authoring"
-        calls (atom 0)
-        published? (atom false)
-        running
-        (future
-          (runner/run-phase!
-           {:run-id run-id}
-           {:opportunity-id "op-square"}
-           :occurrence-square-authoring
-           #(do (swap! calls inc) (authoring-result @published?))
-           nil
-           runner/occurrence-square-authoring-terminal-condition))
-        stop (wait-for-stop run-id running)]
-    (is (= run-id (:run-id stop)))
-    (is (= :occurrence-square-authoring (:phase stop)))
-    (is (= :occurrence-square-answer-invalid
-           (get-in stop [:condition :kind])))
-    (reset! published? true)
-    (debugger/continue! run-id :retry)
-    (is (= true (get-in (deref running 5000 ::timeout) [:record :published])))
-    (is (= 2 @calls))))
-
-(deftest detached-square-authoring-keeps-existing-terminal-result
-  (let [result (authoring-result false)
-        returned
-        (runner/run-phase!
-         {:run-id "detached-square-authoring"}
-         {:opportunity-id "op-square"}
-         :occurrence-square-authoring
-         (constantly result)
-         nil
-         runner/occurrence-square-authoring-terminal-condition)]
-    (is (= result returned))
-    (is (empty? (debugger/stopped)))))
-
 (defn- exercise-attached-handoff-wait [phase failed-value expected-kind]
   (debugger/attach!)
   (let [run-id (str "debugger-gap-" (name phase))

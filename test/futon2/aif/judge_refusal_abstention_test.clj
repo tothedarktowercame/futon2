@@ -193,8 +193,3 @@
     (is (= {:status :absent :reason :no-selection-decision-recorded}
            (get-in record [:decision :abstention])))))
 
-(deftest a-kind-without-the-judges-message-is-not-read-as-a-refusal
-  (is (nil? (runner/judge-refusal (ex-info "something else" {:kind :x}) "M")))
-  (is (nil? (runner/judge-refusal (ex-info "cascade decision refused" {:status :missing}) "M")))
-  (is (= {:absent :refusal-names-no-target}
-         (:target (runner/judge-refusal (ex-info "cascade decision refused" {:kind :live-c-stale}) nil)))))

@@ -155,7 +155,14 @@
     (is (vector? (get-in @received [:outer/selection :cascade-scores])))
     (is (= "fixture-missions-run"
            (get-in @received [:outer/selection :giraffe/run-id])))
-    (is (nil? (get-in @received [:outer/selection :selection :candidates])))))
+    (is (nil? (get-in @received [:outer/selection :selection :candidates])))
+    ;; PC-R2' b0-1: want execution checks these against its own run and clock
+    (is (= (:run-id @received) (get-in @received [:outer/selection :run-id])))
+    (is (string? (:run-id @received)))
+    (is (inst? (java.time.Instant/parse (get-in @received [:outer/selection :completed-at]))))
+    ;; PC-R2' b0-2: the registry file the selected target was admitted from
+    (is (string? (get-in @received [:outer/selection :selected-source :path])))
+    (is (string? (get-in @received [:outer/selection :selected-source :sha256])))))
 
 (deftest find-out-selection-retains-discovery-mode-at-runner-seam
   (let [received (atom nil)

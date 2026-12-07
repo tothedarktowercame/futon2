@@ -41,9 +41,6 @@
 (def selected-judgement
   (:judgement ((:judge-fn (fixture/isolated-runner-opts)) nil)))
 
-(defn- terminal-selection-condition [judgement]
-  (runner/selection-terminal-condition :selection judgement))
-
 (deftest refused-outer-learning-becomes-a-debugger-condition
   ;; outer_learning_manifest.clj:48-51 is the current refusal boundary;
   ;; full_loop_runner.clj:436-465 turns its typed fault into a debugger stop.
@@ -639,48 +636,6 @@
     (is (= :admitted (deref running 2000 ::timeout)))
     (is (= 2 @calls) "retry reruns admission without restarting the run")))
 
-(deftest recorded-terminal-abstention-stops-with-decision-context
-  (debugger/attach!)
-  (let [running
-        (future
-          (try
-            (runner/run-phase!
-             (phase-opts "recorded-abstention" (atom []))
-             {:opportunity-id "op" :attempt-id "attempt"}
-             :selection (constantly recorded-terminal-abstention)
-             nil terminal-selection-condition)
-            (catch clojure.lang.ExceptionInfo e e)))
-        stop (wait-for-stop "recorded-abstention")]
-    (is (= :wm/selection-terminal-abstention
-           (get-in stop [:condition :kind])))
-    (is (= {:failure-kind :abstained
-            :failure-stage :selection
-            :outcome :abstained
-            :target "E-kimi-task-10"
-            :targets ["E-kimi-task-10"]
-            :refusals [{:target "E-kimi-task-10"
-                        :kind :universe-not-admitted
-                        :missing :universes}]
-            :decision (:decision recorded-terminal-abstention)}
-           (select-keys (:ex-data stop)
-                        [:failure-kind :failure-stage :outcome :target
-                         :targets :refusals :decision])))
-    (debugger/continue! "recorded-abstention" :abort)
-    (let [aborted (deref running 2000 ::timeout)]
-      (is (instance? clojure.lang.ExceptionInfo aborted))
-      (is (= :abstained (:outcome (ex-data aborted)))))))
-
-(deftest recorded-terminal-abstention-is-unchanged-when-detached
-  (let [events (atom [])
-        result (runner/run-phase!
-                (phase-opts "detached-recorded-abstention" events)
-                {:opportunity-id "op" :attempt-id "attempt"}
-                :selection (constantly recorded-terminal-abstention)
-                nil terminal-selection-condition)]
-    (is (identical? recorded-terminal-abstention result))
-    (is (= :ok (:outcome (last @events))))
-    (is (empty? (debugger/stopped)))))
-
 (deftest armed-outer-selection-breakpoint-stops-and-continues-the-same-value
   ;; full_loop_runner.clj:446-452 supplies the restored generic after-phase
   ;; breakpoint; selecting :selection exercises the current outer-choice seam.
@@ -692,7 +647,7 @@
                    (phase-opts "outer-selection-stop" (atom []))
                    {:opportunity-id "op" :attempt-id "attempt"}
                    :selection (constantly judgement)
-                   nil terminal-selection-condition))]
+                   nil))]
     (try
       (let [stop (wait-for-condition "outer-selection-stop"
                                      :wm/phase-breakpoint)]
@@ -703,67 +658,3 @@
       (finally
         (debugger/clear-breakpoint! [:after :selection])))))
 
-(deftest terminal-abstention-retry-reruns-only-the-same-selection-phase
-  (debugger/attach!)
-  (let [calls (atom 0)
-        events (atom [])
-        ledger (debugger/new-dwell-ledger "abstention-retry")
-        running
-        (future
-          (runner/run-phase!
-           (assoc (phase-opts "abstention-retry" events)
-                  :debugger-dwell/state ledger)
-           {:opportunity-id "op" :attempt-id "same-attempt"}
-           :selection
-           #(if (= 1 (swap! calls inc))
-              recorded-terminal-abstention
-              selected-judgement)
-           nil terminal-selection-condition))
-        stop (wait-for-stop "abstention-retry")]
-    (is (= {:attempt-id "same-attempt" :phase :selection}
-           (select-keys stop [:attempt-id :phase])))
-    (debugger/continue! "abstention-retry" :retry)
-    (is (= selected-judgement (deref running 2000 ::timeout)))
-    (is (= 2 @calls))
-    (is (= [{:restart-choice :retry :disposition :unrecorded}]
-           (mapv #(select-keys % [:restart-choice :disposition])
-                 (:receipts @ledger))))
-    (is (= [[:selection :start] [:selection :end]
-            [:selection :start] [:selection :end]]
-           (mapv (juxt :phase :transition) (take-nth 2 @events))))))
-
-(deftest retrying-into-an-uncertified-selection-stops-again-and-is-answered
-  (debugger/attach!)
-  (let [run-id "abstention-retry-uncertified"
-        calls (atom 0)
-        running
-        (future
-          (try
-            (runner/run-phase!
-             (phase-opts run-id (atom []))
-             {:opportunity-id "op" :attempt-id "same-attempt"}
-             :selection
-             #(if (= 1 (swap! calls inc))
-                recorded-terminal-abstention
-                uncertified-selected-judgement)
-             nil terminal-selection-condition)
-            (catch Throwable e e)))]
-    (wait-for-stop run-id running)
-    (debugger/continue! run-id :retry)
-    (let [second-stop
-          (loop [remaining 400]
-            (let [stop (first (filter #(= run-id (:run-id %))
-                                      (debugger/stopped)))]
-              (cond
-                (= :no-selection (get-in stop [:ex-data :failure-kind])) stop
-                (realized? running) nil
-                (pos? remaining) (do (Thread/sleep 5) (recur (dec remaining)))
-                :else nil)))]
-      (is (= :wm/selection-terminal-abstention
-             (get-in second-stop [:ex-data :kind])))
-      (is (= :no-selection (get-in second-stop [:ex-data :failure-kind])))
-      (is (= 2 @calls))
-      (debugger/continue! run-id :abort)
-      (is (instance? Throwable (deref running 2000 ::timeout)))
-      (is (empty? (debugger/stopped))
-          "answering the negative control must not leak a stop"))))

@@ -61,19 +61,6 @@
      "FULL_LOOP_AUTHOR: REFUSE\n"
      "FULL_LOOP_FEATURE_CARD: {:built \"none: the want already holds at the cited base head\" :want-coverage \"already true\" :proof-ref \"" grounded-sha "\"}")})
 
-(deftest selection-entrypoint-replays-the-pinned-selection
-  (testing "strategic-selection! (selection-entrypoint) returns the selector's recorded choice for this click"
-    (let [replayed-selection {:status "selected"
-                              :target target
-                              :actuation {:status "enacted" :authority "runner"}}
-          selection (runner/strategic-selection!
-                      {:strategic-selection-invoke-fn
-                       (fn [_request] {:ok true :selection replayed-selection})}
-                      {:click/id "wm-click-2aef7e0c"})]
-      (is (map? selection))
-      (is (= :selected (:status selection)))
-      (is (= target (:target selection))))))
-
 (deftest required-loop-node-evaluator-annotates-the-decision
   (testing "loop-node-exercise/require-complete! (required-loop-node-evaluator) annotates without vetoing"
     (let [annotated (loop-node-exercise/require-complete! {:selection-certificate {}})

@@ -2,6 +2,7 @@
   (:require [clojure.java.io :as io]
             [clojure.test :refer [deftest is]]
             [futon2.aif.load-identity :as identity]
+            [futon2.aif.selected-mission-contract :as mission-contract]
             [futon2.aif.want-execution :as sut]
             [futon2.aif.want-recruitment-reading :as recruitment]
             [futon2.aif.wm.executable-cascade :as executable]
@@ -108,6 +109,18 @@
                                     :reading-order-edges])))
         "two patterns on one row have only one descriptive precedes join")
     (is (empty? (get-in entry [:canonical-cascade :structural :gluing])))))
+
+(deftest the-entry-carries-the-mission-source-want-contract
+  ;; PC-R2' (b1) route 2: construction's pre-author guard refuses a mission
+  ;; action with no :want; the want path attaches the contract read from the
+  ;; selected text itself
+  (let [f (fixture) action (get-in (run-pipeline f true) [:entry :action])
+        contract (mission-contract/source-contract nil target (str (:mission f)) mission-text)]
+    (is (= 1 (count (:want contract))) "the fixture mission states one open want")
+    (is (= (:want contract) (:want action)))
+    (is (= (:observation-locators contract) (:observation-locators action)))
+    (is (= action (mission-contract/require-before-author! action))
+        "the guard admits the entry after-selection binds")))
 
 (deftest head-excerpt-digest-is-reading-unavailable
   (let [f (fixture)

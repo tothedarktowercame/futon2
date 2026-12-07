@@ -21,7 +21,6 @@
             [clojure.string :as str]
             [futon2.aif.c-vector :as cv]
             [futon2.aif.c2-question :as c2-question]
-            [futon2.aif.area-focus :as area-focus]
             [futon2.aif.cascade-sources :as cascade-sources]
             [futon2.aif.cascade-structure :as cascade-structure]
             [futon2.aif.cascade-feedback :as cascade-feedback]
@@ -76,6 +75,7 @@
             [futon2.aif.d-predecessor-task-authority :as d-task]
             [futon2.aif.full-loop-enactment :as full-loop-enactment]
             [futon2.aif.mission-observation :as mission-observation]
+            [futon2.aif.observation :as wm-observation]
             [futon2.aif.selected-mission-contract :as mission-contract]
             [futon2.aif.ticket-readiness :as ticket-readiness]
             [futon2.aif.receipt-construction :as receipt-construction]
@@ -90,13 +90,19 @@
             [futon2.aif.revision-pattern-use :as revision-pattern-use]
             [futon2.aif.action-identity :as identity]
             [futon2.aif.pattern-registry :as patterns]
-            [futon2.aif.policy-prefix-evidence :as policy-prefix-evidence]
             [futon2.aif.previous-run :as previous-run]
             [futon2.aif.affective-level :as affective-level]
-            [futon2.aif.reading-interpretation-debt :as reading-debt]
-            [futon2.aif.selected-reading :as selected-reading]
+            [futon2.aif.outer-state :as outer-state]
+            [futon2.aif.reading-policy-precision :as reading-precision]
+            [futon2.aif.want-cascade-acceptance :as want-acceptance]
+            [futon2.aif.want-reading-policies :as want-reading-policies]
+            [futon2.aif.want-cascade-testing :as want-testing]
+            [futon2.aif.want-recruitment-search :as recruitment-search]
+            [futon2.aif.want-execution :as want-execution]
+            [futon2.aif.mission-hole-wants :as mission-hole-wants]
+            [futon2.aif.occurrence-square-registry :as square-registry]
+            [futon2.aif.target-reading-registry :as target-readings]
             [futon2.aif.selected-target-reading :as selected-target-reading]
-            [futon2.aif.occurrence-square-authoring :as square-authoring]
             [futon2.aif.run-participants :as participants]
             [futon2.aif.run-record-io :as run-record-io]
             [futon2.aif.write-stamp :as write-stamp]
@@ -122,7 +128,7 @@
             [futon2.aif.tripwire :as tripwire]
             [futon2.aif.terminal-kind-classification :as terminal-kinds]
             [futon2.report.cascade-lane :as cascade])
-  (:import [java.nio.file Files StandardCopyOption]
+  (:import [java.nio.file Files]
            [java.security MessageDigest]
            [java.time Instant]
            [java.util UUID]
@@ -132,10 +138,6 @@
 
 (def default-agency-base "http://127.0.0.1:7070")
 (def default-substrate-base "http://127.0.0.1:7073")
-(def default-phase-replay-input-root
-  (or (System/getenv "FUTON_WM_PHASE_REPLAY_INPUT_ROOT")
-      (data-paths/path "wm-phase-replay-inputs")))
-
 (def ^:dynamic *runtime-defaults*
   "Production functions supplied by futon2.aif.full-loop-runtime. Tests and
   other direct callers may instead pass the same keys in their option map."
@@ -194,21 +196,12 @@
   3)
 (def readiness-wake-poll-delay-ms 1000)
 (def substrate-retry-delay-ms 5000)
-(def strategic-selection-retry-delay-ms 5000)
-
 (def substrate-retry-timeouts-ms
   "Escalating per-attempt preflight timeouts. A busy-but-healthy store (the
   attempt-055 signature: shallow health in single-digit ms, entity route
   queued behind running query portals) passes on a later, more patient
   attempt; a dead store still fails the fast first probe."
   [15000 30000 60000])
-
-(def strategic-selection-retry-timeouts-ms
-  "Escalating per-attempt budgets for reason-bearing strategic selection.
-  The first budget clears the observed 130s loaded success; later attempts
-  tolerate a progressively busier serving JVM. An explicit
-  :strategic-selection-timeout-ms pins all attempts."
-  [150000 210000 270000])
 
 (def default-substrate-health-url "http://127.0.0.1:7072/health")
 (def wm-agent-id "war-machine")
@@ -419,7 +412,6 @@
       (swap! events conj record))
     record))
 
-(declare selection-terminal-condition)
 (declare claim-mode-observation)
 (declare author-infrastructure-failure?)
 
@@ -781,47 +773,6 @@
   (let [d (.digest (MessageDigest/getInstance "SHA-256") b)]
     (apply str (map #(format "%02x" (bit-and 0xff %)) d))))
 
-(defn- selected-target-reading-failure-data
-  "Durably retain RECORD beside the run record before a selected-target
-  reading failure escapes. The returned ex-data carries only the stable file
-  reference, so the bounded terminal projection can retain it."
-  [opts record error-data]
-  (let [error-data (cond-> error-data
-                     (:answer-evidence record)
-                     (assoc :answer-evidence (:answer-evidence record)))]
-    (if (or (nil? record)
-            (contains? error-data :selected-target-reading/failure-record))
-      error-data
-    (let [dir (io/file (or (:run-record-dir opts) default-run-record-dir))
-          target (io/file dir (str (:run-id opts)
-                                   "-selected-target-reading-failure.edn"))
-          tmp (io/file dir (str "." (.getName target) "."
-                                (UUID/randomUUID) ".tmp"))
-          bytes (.getBytes (str (pr-str record) "\n") "UTF-8")]
-      (try
-        (io/make-parents target)
-        (spit tmp (String. bytes "UTF-8"))
-        (Files/move (.toPath tmp) (.toPath target)
-                    (into-array StandardCopyOption
-                                [StandardCopyOption/ATOMIC_MOVE
-                                 StandardCopyOption/REPLACE_EXISTING]))
-        (assoc error-data :selected-target-reading/failure-record
-               {:path (.getCanonicalPath target)
-                :sha256 (sha256-bytes bytes)})
-        (catch Throwable write-error
-          (assoc error-data :selected-target-reading/failure-record-write-error
-                 {:class (.getName (class write-error))
-                  :message (ex-message write-error)}))
-        (finally
-          (when (.isFile tmp) (.delete tmp))))))))
-
-(defn- rethrow-with-selected-target-reading-failure!
-  [opts record throwable]
-  (throw (ex-info (or (ex-message throwable) "Selected-target reading failed")
-                  (selected-target-reading-failure-data
-                   opts record (or (ex-data throwable) {}))
-                  throwable)))
-
 (defn- canonical-runner-bytes
   []
   (try (java.nio.file.Files/readAllBytes
@@ -893,56 +844,6 @@
               #(refuse-on-runner-source-drift!))
   (refuse-on-runner-source-drift!))
 
-(defn judge-refusal
-  "WM-CLICK-REFUSAL-I: the judge's typed refusal of the cascade decision, or
-  nil. The joint decision throws \"cascade decision refused\" with the kind
-  under :kind (war_machine.clj cascade-family-parameters, the live-C checks,
-  and the rethrow of efe's typed :status :missing returns), which
-  explicit-failure-kind does not read, so the fourth flight's
-  :class-unknown-no-scalar-g closed :untyped-failure. Register section D2.2
-  classes these T: the tick abstains. Returns {:kind :target :missing :data}:
-  :target from the refusal, else the flight's target, else a typed absence;
-  :missing from the refusal, else from the kind; :data the ex-data, kept."
-  [e flight-target]
-  (let [d (ex-data e)]
-    (when (and (instance? clojure.lang.ExceptionInfo e)
-               (= "cascade decision refused" (ex-message e))
-               (keyword? (:kind d)))
-      {:source :judge
-       :kind (:kind d)
-       :target (or (:target d) flight-target {:absent :refusal-names-no-target})
-       :missing (or (:missing d)
-                    (case (:kind d)
-                      :class-unknown-no-scalar-g :target-relation
-                      :incommensurable-family (if (contains? d :horizon-steps) :common-horizon :common-beta)
-                      (:live-c-refused :live-c-stale) :live-c
-                      {:absent :kind-names-no-missing-input}))
-       :data d})))
-
-(defn gate-refusal
-  "WM-GATE-REFUSAL-I: the decision gate's refusal of the emitted decision
-  (decision_gate.clj refuse!, ex-data {:error :inadmissible-decision :reason
-  r :detail d}), or nil. explicit-failure-kind reads only :failure-kind and
-  :outcome, so the fifth flight's :missing-observation-locators closed
-  :untyped-failure, and so would each of the gate's reasons. The tick
-  abstains, as for a judge refusal, in the same shape: :kind the gate's
-  :reason, else a typed absence; :target the detail's, else the flight's,
-  else a typed absence; :missing the detail's :missing-tokens, else a typed
-  absence; :data the detail."
-  [e flight-target]
-  (let [d (ex-data e)]
-    (when (and (instance? clojure.lang.ExceptionInfo e)
-               (= :inadmissible-decision (:error d)))
-      (let [detail (:detail d)]
-        {:source :gate
-         :kind (if (keyword? (:reason d)) (:reason d) {:absent :no-reason-given})
-         :target (or (when (map? detail) (:target detail))
-                     flight-target
-                     {:absent :refusal-names-no-target})
-         :missing (or (when (map? detail) (:missing-tokens detail))
-                      {:absent :reason-names-no-missing-input})
-         :data detail}))))
-
 (defn abstention-carrier
   "D8/AR-16 (E-cascade-real): the abstained tick record carries its typed
   declines. Built from the judge's own decision :refusals and the cascade
@@ -983,20 +884,6 @@
       {:status :absent :reason :judge-recorded-no-refusal-list})
 
     :else {:status :not-abstained})))
-
-(defn abstention-record-ok?
-  "D8/AR-16 record check: a tick whose decision abstained with a non-empty
-  refusal list must carry [:decision :abstention] with :status :abstained
-  naming every refused target's typed declines. A record whose carrier is
-  missing or reads :not-abstained against such a decision is a broken
-  record, not an unremarkable one."
-  [decision record]
-  (let [carrier (get-in record [:decision :abstention])]
-    (if (and (= :abstained (:status decision)) (seq (:refusals decision)))
-      (and (= :abstained (:status carrier))
-           (= (set (map :target (:refusals decision)))
-              (set (map :target (:targets carrier)))))
-      (contains? carrier :status))))
 
 (defn chosen-summary
   "The chosen cascade on a tick's DECISION, for the run record: its target,
@@ -1343,6 +1230,24 @@
     (when (and sha (string? sha) (re-matches #"[0-9a-f]{7,40}" sha))
       (cond-> {:sha sha}
         (not (str/blank? (str repo))) (assoc :repo repo)))))
+
+(defn want-selection-record
+  "The run record's :want-selection: the outer selection's id and what
+  want-execution/after-selection returned (or why retaining it failed), read
+  from the :selection checkpoint judgment. A click that never reached a want
+  selection records a typed absence."
+  [judgment]
+  (if (or (contains? judgment :want-execution/after-selection)
+          (contains? judgment :want-selection/retention-error))
+    (cond-> {:schema :wm/want-selection-v1
+             :selection-id (get-in judgment [:outer-task-selection :id])
+             :validated? (true? (:want-selection/validated? judgment))}
+      (contains? judgment :want-execution/after-selection)
+      (assoc :after-selection (:want-execution/after-selection judgment))
+      (contains? judgment :want-selection/retention-error)
+      (assoc :retention-error (:want-selection/retention-error judgment)))
+    {:schema :wm/want-selection-v1 :status :absent
+     :reason :no-want-selection-retained}))
 
 (defn outer-task-selection-record
   "Validate and return the exact outer selection receipt retained at selection.
@@ -1720,6 +1625,18 @@
                         {:schema :wm/effective-run-comparison-v1 :status :not-reached})
                     :answer-delivery answer-delivery
                     :world-at-selection world-at-selection
+                    ;; PC-R2' (b1), O1: what the want selection produced,
+                    ;; retained before validation, so a click that fails
+                    ;; between selection and construction still names it
+                    :want-selection (want-selection-record
+                                     (get-in result [:checkpoints :selection :judgment]))
+                    ;; the readings swap: the judge's readings on this click,
+                    ;; or why there are none; never read by the selection
+                    :aif-readings (or (some-> (:aif-readings/state raw-opts) deref)
+                                      {:schema :wm/aif-readings-v1 :status :not-reached
+                                       :read-by-selection false
+                                       :r16-thetas {:status :absent :reason :no-want-entry}
+                                       :r16-source :want-entry-patterns})
                     :q6 {:predecessor (:q6/predecessor raw-opts)
                          :terminal q6-terminal}
                     :valence-carry valence-carry
@@ -2313,268 +2230,6 @@
                       {:outcome :dispatch-failed :status (:status r)
                        :response parsed})))))
 
-(defn- strategic-selection-http-invoke!
-  [{:keys [agency-base strategic-selection-timeout-ms]} request]
-  (let [url (str agency-base "/api/alpha/war-machine/strategic-selection")
-        response
-        (http/post url
-                   {:headers {"Content-Type" "application/json"}
-                    :body (json/generate-string request)
-                    :timeout strategic-selection-timeout-ms
-                    :throw false})
-        raw-body (str (:body response))
-        body
-        (try
-          (json/parse-string raw-body true)
-          ;; A non-JSON body (the ad038c48 injury: 'futon1b busy (HTTP
-          ;; 503): the read was not served' wrapped in an Agency 500) is
-          ;; downstream evidence, not garbage. Retain it verbatim as :raw so
-          ;; classification and the attempt summaries keep the busy cause.
-          (catch Throwable _ {:raw raw-body}))]
-    (when-not (<= 200 (long (or (:status response) 0)) 299)
-      (throw
-       (ex-info "Reason-bearing strategic selection endpoint failed"
-                {:status (:status response)
-                 :response body
-                 :endpoint url})))
-    body))
-
-(defn- selection-response->selection
-  [response]
-  (when-not (and (true? (:ok response))
-                 (map? (:selection response)))
-    (throw
-     (ex-info "Reason-bearing strategic selection response was invalid"
-              {:selection-response-invalid true :response response})))
-  (let [selection (:selection response)]
-    (cond-> (update selection :status keyword)
-      (get-in selection [:actuation :status])
-      (update-in [:actuation :status] keyword)
-      (get-in selection [:actuation :authority])
-      (update-in [:actuation :authority] keyword)
-      (get-in selection [:calibration :status])
-      (update-in [:calibration :status] keyword))))
-
-(def ^:private credential-key-pattern
-  #"(?i)^(authorization|cookie|credentials?|password|secret|access[-_]?token|refresh[-_]?token|api[-_]?key)$")
-
-(defn- phase-replay-safe-value
-  "Retain phase data recursively, replacing credentials and live capabilities
-  with authority references. The credential value itself is never serialized."
-  [value]
-  (cond
-    (map? value)
-    (into (empty value)
-          (map (fn [[k v]]
-                 [k (if (re-find credential-key-pattern
-                                 (if (or (keyword? k) (symbol? k) (string? k))
-                                   (name k) (str k)))
-                      {:authority-reference k}
-                      (phase-replay-safe-value v))]))
-          value)
-    (vector? value) (mapv phase-replay-safe-value value)
-    (set? value) (set (map phase-replay-safe-value value))
-    (sequential? value) (mapv phase-replay-safe-value value)
-    (or (nil? value) (string? value) (keyword? value) (symbol? value)
-        (number? value) (boolean? value)) value
-    :else {:authority-reference (str (.getName (class value)))}))
-
-(defn- persist-phase-replay-input!
-  [opts record]
-  (let [root (io/file (or (:phase-replay-input-root opts)
-                          default-phase-replay-input-root))
-        bytes (.getBytes (str (pr-str record) "\n") "UTF-8")
-        digest (sha256-bytes bytes)
-        target (io/file root (str digest ".edn"))
-        temporary (io/file root (str "." digest "." (UUID/randomUUID) ".tmp"))]
-    (io/make-parents target)
-    (when-not (.isFile target)
-      (spit temporary (String. bytes "UTF-8"))
-      (try
-        (Files/move (.toPath temporary) (.toPath target)
-                    (into-array StandardCopyOption
-                                [StandardCopyOption/ATOMIC_MOVE
-                                 StandardCopyOption/REPLACE_EXISTING]))
-        (finally
-          (when (.isFile temporary) (.delete temporary)))))
-    {:path (.getCanonicalPath target) :sha256 digest}))
-
-(defn- strategic-selection-attempt
-  [opts attempt-number invoke-fn request]
-  (let [safe-request (phase-replay-safe-value request)
-        request-pin (persist-phase-replay-input!
-                     opts {:schema :wm/phase-replay-request-v1
-                           :phase-id :strategic-selection
-                           :attempt attempt-number
-                           :request safe-request})
-        started (System/nanoTime)]
-    (try
-      (let [response (invoke-fn request)
-            elapsed (- (System/nanoTime) started)
-            safe-response (phase-replay-safe-value response)
-            response-record (merge {:status :returned :timing-nanos elapsed
-                                    :body safe-response}
-                                   safe-response)
-            pin (persist-phase-replay-input!
-                 opts {:schema :wm/phase-replay-input-v1
-                       :phase-id :strategic-selection
-                       :attempt attempt-number
-                       :request-pin request-pin
-                       :request safe-request
-                       :response response-record})]
-        (try
-          {:value (selection-response->selection response)
-           :phase-replay-input-pin pin}
-          (catch Throwable e
-            {:error e :phase-replay-input-pin pin})))
-      (catch Throwable e
-        (let [elapsed (- (System/nanoTime) started)
-              data (ex-data e)
-              safe-response (when (map? (:response data))
-                              (phase-replay-safe-value (:response data)))
-              response-record
-              (merge {:status (or (:status data) :threw)
-                      :timing-nanos elapsed
-                      :error (ex-message e)
-                      :body safe-response}
-                     safe-response)
-              pin (persist-phase-replay-input!
-                   opts {:schema :wm/phase-replay-input-v1
-                         :phase-id :strategic-selection
-                         :attempt attempt-number
-                         :request-pin request-pin
-                         :request safe-request
-                         :response response-record})]
-          {:error e :phase-replay-input-pin pin})))))
-
-(defn- selection-failure-class
-  "Classify a strategic-selection failure for retry eligibility. HTTP 5xx and
-  429 — the serving JVM failing or refusing under load, e.g. attempt-052's
-  projection-cache recheck 503 — and transport-level throws with no HTTP
-  status (connect failures, budget timeouts) are :transient. Any other HTTP
-  status and an invalid response shape are :deterministic: the endpoint will
-  reject the identical request identically, so replaying it burns the whole
-  escalating ladder (up to ~10.5 minutes) reproducing one known failure."
-  [error]
-  (let [{:keys [status] :as data} (ex-data error)]
-    (cond
-      (:selection-response-invalid data) :deterministic
-      (nil? status) :transient
-      (<= 500 (long status) 599) :transient
-      (= 429 (long status)) :transient
-      :else :deterministic)))
-
-(defn- selection-attempt-summary
-  "Small typed record of one failed ladder attempt, kept in the final
-  ex-data so a repair obligation carries the evidence of EVERY attempt
-  rather than only the last throw."
-  [i timeout-ms error]
-  (let [{:keys [status response]} (ex-data error)]
-    (cond-> {:attempt (inc i)
-             :timeout-ms timeout-ms
-             :error (ex-message error)}
-      status (assoc :status status)
-      (:err response) (assoc :err (:err response))
-      (:message response) (assoc :message (:message response))
-      (:raw response) (assoc :raw (:raw response)))))
-
-(defn- bounded-selection-invoke!
-  [invoke-fn request timeout-ms]
-  (let [timeout-sentinel (Object.)
-        task (future (invoke-fn request))
-        result (deref task timeout-ms timeout-sentinel)]
-    (if (identical? timeout-sentinel result)
-      (do
-        (future-cancel task)
-        (throw
-         (ex-info "Injected strategic selection timed out"
-                  {:timeout-ms timeout-ms})))
-      result)))
-
-(defn strategic-selection!
-  "Request the cache-gated reason-bearing selector, with two delayed retries
-   for TRANSIENT failures only (see selection-failure-class): a deterministic
-   rejection fails fast with :failure-detail :deterministic-rejection instead
-   of replaying the identical request across the ladder. Either terminal
-   throw carries :attempt-failures, one typed summary per failed attempt.
-
-   The default bridge uses HTTP so Futon2 keeps no source dependency on
-   Futon3c. :strategic-selection-invoke-fn replaces only that bridge: it is
-   called with the identical request map and returns the parsed endpoint body
-   {:ok true :selection {...}}. Both paths share the retry ladder. A success
-   after the first attempt carries :readiness/selection-transient."
-  [opts request]
-  (when (and (string? (:run-id opts))
-             (not (str/blank? (:run-id opts)))
-             (or (str/blank? (str (:click-id opts)))
-                 (nil? (:registered-run/job-ledger opts))))
-    (throw (ex-info "WM dispatch lacks its run-local job ledger context"
-                    {:failure-kind :wm-job-ledger-unavailable
-                     :run-id (:run-id opts)
-                     :click-id (:click-id opts)})))
-  (let [sleep-fn (or (:strategic-selection-sleep-fn opts)
-                     #(Thread/sleep %))
-        timeout-for (fn [i]
-                      (or (:strategic-selection-timeout-ms opts)
-                          (nth strategic-selection-retry-timeouts-ms i
-                               (peek strategic-selection-retry-timeouts-ms))))
-        invoke-for (fn [i]
-                     (let [attempt-opts
-                           (assoc opts :strategic-selection-timeout-ms
-                                  (timeout-for i))]
-                       (if-let [invoke-fn
-                                (:strategic-selection-invoke-fn opts)]
-                         #(bounded-selection-invoke!
-                           invoke-fn % (:strategic-selection-timeout-ms
-                                        attempt-opts))
-                         #(strategic-selection-http-invoke!
-                           attempt-opts %))))
-        attempt (fn [i]
-                  (strategic-selection-attempt opts (inc i) (invoke-for i) request))]
-    (loop [i 0
-           attempt-failures []
-           input-pins []]
-      (let [result (attempt i)]
-        (if-not (:error result)
-          (cond-> (:value result)
-            (pos? i)
-            (assoc :readiness/selection-transient true))
-          (let [cause (:error result)
-                input-pins (conj input-pins (:phase-replay-input-pin result))
-                failures (conj attempt-failures
-                               (selection-attempt-summary i (timeout-for i)
-                                                          cause))
-                typed-throw
-                (fn [message failure-detail]
-                  (throw
-                   (ex-info message
-                            (merge (ex-data cause)
-                                   {:outcome :incomplete
-                                    :failure-kind
-                                    :strategic-selection-unavailable
-                                    :failure-stage :selection
-                                    :failure-detail failure-detail
-                                    :attempts (inc i)
-                                    :attempt-failures failures
-                                    :phase-replay-input-pin (peek input-pins)
-                                    :phase-replay-input-pins input-pins})
-                            cause)))]
-            (cond
-              (= :deterministic (selection-failure-class cause))
-              (typed-throw
-               "Reason-bearing strategic selection rejected deterministically"
-               :deterministic-rejection)
-
-              (< i (dec (count strategic-selection-retry-timeouts-ms)))
-              (do
-                (sleep-fn strategic-selection-retry-delay-ms)
-                (recur (inc i) failures input-pins))
-
-              :else
-              (typed-throw
-               "Reason-bearing strategic selection failed after retries"
-               :transient-exhausted))))))))
-
 (defn ticket-readiness-refresh-step
   "Resolve the readiness port only after run-local dispatch identities exist.
   Explicit config maps remain supported for callers supplying their own ports."
@@ -3028,103 +2683,6 @@
 
     :else nil))
 
-(defn interpretation-ask-classifier
-  "PROOF-2b (click 17): the target classifier the ask selection uses — the
-  SAME area-focus/classify-target producer the cascade decision scores with,
-  over the same retained focus manifest. A target classifying :unknown can never be scored
-  (click 15/17: the ask bought interpretations, then the decision declined
-  the target :class-unknown-no-scalar-g). Injectable per click via
-  :interpretation-ask-classify-fn (tests stub it); target -> class keyword."
-  ([] (interpretation-ask-classifier {}))
-  ([{:keys [focus-as-of focus-pin area-corpus operator-focus-manifest-dir]}]
-   (let [as-of (or focus-as-of (str (Instant/now)))
-         corpus (or area-corpus (area-focus/load-corpus))
-         pin (or focus-pin (area-focus/newest-retained
-                            (or operator-focus-manifest-dir area-focus/default-manifest-dir) as-of))
-         manifest (or (:manifest pin) {:result {:status :absent :reason :no-recent-operator-turns}})]
-     (fn [target]
-       (:relation-key (area-focus/classify-target (:rows corpus) (:sha256 corpus)
-                                                  manifest (:sha256 pin) target))))))
-
-(defn pinned-ask-focus-context
-  "Load the exact focus manifest already pinned by this click's selection."
-  [selection-evidence]
-  (when-let [pin (get-in selection-evidence [:focus/source :manifest])]
-    (let [loaded (area-focus/verify-pin pin)]
-      {:focus-pin (if (:deferred loaded)
-                    {:manifest {:result {:status :absent :reason :focus-source-changed}}
-                     :sha256 (:sha256 pin) :path (:path pin)}
-                    loaded)
-       :area-corpus (area-focus/load-corpus)})))
-
-(defn- interpretation-needed-refusals
-  "Ask inputs in refusal order, or the selected outer target's declared wants.
-  The ask producer determines which wants lack interpretations; the runner
-  only identifies the target. The ordinary-click ask boundary owns the budget."
-  [decision]
-  (cond
-    (= :abstained (:status decision))
-    (vec (filter #(contains? #{:no-query-time-slice
-                               :no-admitted-interpretation}
-                             (:kind %))
-                 (:refusals decision)))
-
-    (and (= :selected (:status decision))
-         (= :wm/selected-outer-cascade-policy-v1
-            (get-in decision [:selection-certificate :selection-route]))
-         (= :cascade-candidate (get-in decision [:action :kind]))
-         (= :available (get-in decision [:action :declared-wants :status]))
-         (seq (get-in decision [:action :want])))
-    [{:target (get-in decision [:action :target])
-      :stage :outer-policy-effects :kind :no-admitted-interpretation}]))
-
-(defn- interpretable-refusal
-  "The first :no-admitted-interpretation refusal whose target classifies to
-  something other than :unknown (CLASSIFY-FN: target -> class keyword).
-  {:refusal r :skipped-unknown-class [..]}, or — every candidate :unknown —
-  {:all-unknown-class [..]}: no ask, the tick cannot score any of them."
-  [decision classify-fn]
-  (let [refusals (interpretation-needed-refusals decision)]
-    (when (seq refusals)
-      (loop [[r & more] refusals skipped []]
-        (cond
-          (nil? r) {:all-unknown-class skipped}
-          (not= :unknown (classify-fn (:target r)))
-          {:refusal r :skipped-unknown-class skipped}
-          :else (recur more (conj skipped (:target r))))))))
-
-(defn- canonical-f-consumed?
-  "Only a canonical Prefix-F receipt may cross selection into enactment: a
-  computed Prefix-F of the candidate's own policy, or the certified
-  zero-history carrier for a policy the pinned flight ledger proves has never
-  run (policy-prefix-evidence/consumed-canonical-f?), bound to the
-  decision's authoritative census pin.
-
-  The selector rejects a missing prefix today, but this boundary also covers
-  replayed/legacy judgements: a historical reduced-law decision must not be
-  allowed to enact merely because it names a cascade action."
-  [candidate pin]
-  (policy-prefix-evidence/consumed-canonical-f? candidate pin))
-
-(defn reading-interpretation-status
-  "For a decision whose chosen action is a reading policy: whether its
-  interpretation debt is discharged (reading-interpretation-debt/enactment-
-  status), checked against the debt digest the decision recorded for that
-  policy in its family summaries and the post-selection receipts under
-  :selection-certificate :interpretation-discharge. nil for any other action."
-  [decision]
-  (let [action (:action decision)]
-    (when (map? (get-in action [:precedence :co-apply]))
-      (let [cert (:selection-certificate decision)
-            recorded (some (fn [policy]
-                             (when (= (:id action) (:policy-id policy))
-                               (:interpretation-debt-digest policy)))
-                           (mapcat :policies (:target-policy-families cert)))]
-        (reading-debt/enactment-status
-         action recorded
-         (get-in cert [:interpretation-discharge :receipts])
-         (get-in cert [:interpretation-discharge :request]))))))
-
 (defn- monotonic-clock
   "One clock for a selection phase's events: wall-clock Instants, nudged a
   nanosecond forward when the wall clock has not advanced, so successive
@@ -3136,238 +2694,6 @@
                     (let [t (Instant/now)]
                       (if (and prev (not (.isAfter t prev))) (.plusNanos ^Instant prev 1) t)))))))
 
-(defn selected-reading-phase
-  "Q5 step 3a: after the one G selection, ask for the reading the selected
-  reading policy still owes, for exactly its owed occurrences, validate the
-  answer, and append the receipts at [:selection-certificate
-  :interpretation-discharge]. Nothing else on the decision changes: no
-  rescoring, no reselection, no runner-up. A decision that owes nothing, or
-  is not a reading policy, passes through unchanged.
-
-  CLOCK is the selection phase's event clock and SELECTED-AT the instant the
-  selection completed, read from it before this phase. Returns {:judgement
-  :record}; RECORD is the phase's ask record (nil when nothing was owed)."
-  [opts judgement clock selected-at]
-  (let [decision (:decision judgement)
-        status (reading-interpretation-status decision)]
-    (if (not= :interpretation-owed-after-selection (:status status))
-      {:judgement judgement :record nil}
-      (let [library-root (or (:pattern-library-root opts)
-                             (selected-reading/default-library-root))
-            request (selected-reading/request decision {:library-root library-root})
-            ask (or (:selected-reading-ask-fn opts)
-                    (when-let [builder (:selected-reading-ask-builder opts)]
-                      (builder opts)))
-            refused-issue (when (= :refused (:status request)) request)
-            ;; contact happens only for an issued request with an ask to send
-            ;; it to; otherwise there is no interpretation request at all
-            contact? (and ask (nil? refused-issue))
-            requested-at (when contact? (clock))
-            exchange (when contact?
-                       (handoff/exchange
-                         {:contact ask :request request
-                         :decode handoff/response-json-object
-                         :validate #(selected-reading/validate
-                                     request % {:library-root library-root})}))
-            received-at (when contact? (clock))
-            result (cond
-                     ;; an owed pattern with no library file cannot be pinned:
-                     ;; no request is issued and the debt is not asked about
-                     refused-issue
-                     {:status :interpretation-validation-refused
-                      :reasons [{:reason (:kind refused-issue)
-                                 :missing (:missing refused-issue)}]}
-                     (nil? ask)
-                     {:status :interpretation-validation-refused
-                      :reasons [{:reason :selected-reading-ask-not-configured}]}
-                     (and exchange (not= :validated (:status exchange)))
-                     {:status :interpretation-validation-refused
-                      :reasons [{:reason (case (:reason exchange)
-                                           :contact-threw :selected-reading-ask-threw
-                                           :response-invalid :malformed-response
-                                           (:reason exchange))
-                                 :message (:message exchange)}]}
-                     :else
-                     (:value exchange))
-            validated-at (clock)
-            section (fn [prior]
-                      {:schema :wm/interpretation-discharge-v1
-                       :request (when-not refused-issue request)
-                       :issuance (or refused-issue
-                                     {:status :issued :request-id (:request-id request)})
-                       :validation (dissoc result :receipts)
-                       :receipts (into (vec (:receipts prior)) (:receipts result))})
-            decision' (update-in decision [:selection-certificate :interpretation-discharge]
-                                 section)
-            after (reading-interpretation-status decision')
-            eligible-at (clock)
-            events (vec (concat
-                         [{:event :selection-completed :seq 1 :at (str selected-at)}]
-                         (if contact?
-                           [{:event :interpretation-requested :at (str requested-at)}
-                            {:event :interpretation-received :at (str received-at)}
-                            {:event :interpretation-validated :at (str validated-at)
-                             :status (:status result)}]
-                           [{:event :interpretation-not-requested :at (str validated-at)
-                             :reason (get-in result [:reasons 0 :reason])}])
-                         [{:event :enactment-eligibility-checked :at (str eligible-at)
-                           :status (:status after)}]))
-            events (vec (map-indexed (fn [i e] (if (:seq e) e (assoc e :seq (inc i)))) events))
-            decision' (assoc-in decision' [:selection-certificate :interpretation-discharge :events]
-                                events)]
-        {:judgement (assoc judgement :decision decision')
-         :record (if contact?
-                   {:kind :selected-reading
-                    :status (:status result)
-                    :issued-at (str requested-at)
-                    :request-id (:request-id request)
-                    :owed (:owed request)
-                    :discharge (:status after)
-                    :events events}
-                   ;; nothing was asked: the selection-world records no
-                   ;; interpretation instant
-                   {:kind :selected-reading
-                    :status :absent
-                    :reason (get-in result [:reasons 0 :reason])
-                    :discharge (:status after)
-                    :events events})}))))
-
-(defn- selected-target-reading-once
-  "Prepare missing readings, then call REDECIDE once after publication.
-  With a retained outer choice this only reconstructs that target's cascade.
-  With an incomplete pre-choice field, preparation supplies the missing input
-  before the first outer choice. REPAIR-FN owns contact, validation and durable
-  publication; this seam itself never invents a fallback target."
-  [opts judgement repair-fn redecide]
-  (if-not (and repair-fn (selected-target-reading/preparation-needed? judgement))
-    {:judgement judgement :record nil}
-    (let [reading-state (:selected-target-reading/state opts)
-          _ (when reading-state
-              (reset! reading-state {:status :started}))
-          record (try (repair-fn opts judgement)
-                      (catch Throwable e
-                        (if (clock-store-busy-cause? e)
-                          (throw e)
-                          ;; The throwable's class and ex-data ride the record:
-                          ;; repair 1b5608db (held run 6d57248a) reached
-                          ;; close-refusal with :original-kind
-                          ;; :selected-target-reading-repair-threw and nothing
-                          ;; anywhere saying what threw, so the operator
-                          ;; debugger page was causeless.
-                          {:schema :wm/selected-target-reading-request-v1
-                           :status :refused
-                           :kind :selected-target-reading-repair-threw
-                           :published false :message (ex-message e)
-                           :error-class (.getName (class e))
-                           :error-data (ex-data e)})))
-          _ (when reading-state
-              (reset! reading-state {:status :completed :record record}))]
-      (if (:published record)
-        (try
-          {:judgement (-> (redecide record)
-                          (assoc :selected-target-reading-request record)
-                          (assoc-in [:decision :selection-certificate
-                                     :selected-target-reading-request] record))
-           :record record}
-          (catch Throwable e
-            (rethrow-with-selected-target-reading-failure! opts record e)))
-        {:judgement (-> judgement
-                        (assoc :selected-target-reading-request record)
-                        (assoc-in [:decision :selection-certificate
-                                   :selected-target-reading-request] record))
-         :record record}))))
-
-(defn selected-target-reading-step
-  "At most two targets. Only exhausted format correction authorizes removal
-  of the first target; both reading records survive if the second fails."
-  [opts judgement repair-fn redecide]
-  (let [first-result (selected-target-reading-once opts judgement repair-fn redecide)
-        refusal (:record first-result)
-        reselect (:selected-target-reading-reselect-fn opts)]
-    (if-not (and reselect (contains? #{:selected-target-reading-unavailable :selected-target-reading-unchanged-refusal}
-                                  (:kind refusal)))
-      first-result
-      (if-let [next-judgement (reselect refusal (:window-days opts))]
-        (let [second-result (selected-target-reading-once
-                             (selected-target-reading/current-options opts)
-                             next-judgement repair-fn redecide)
-              second-record (:record second-result)
-              _ (when (and (= :refused (:status second-record))
-                           (:reading-reselection/state opts))
-                  (swap! (:reading-reselection/state opts)
-                         update-in [:outer/selection :reading-reselection :refusals]
-                         conj second-record))
-              record (assoc (or second-record {:status :not-required})
-                            :reading-attempts [refusal second-record]
-                            :reselection {:limit 1 :used 1 :excluded-target (:target refusal)})
-              _ (when-let [reading-state (:selected-target-reading/state opts)]
-                  (reset! reading-state {:status :completed :record record}))
-              j (-> (:judgement second-result)
-                    (assoc :selected-target-reading-request record)
-                    (assoc-in [:decision :selection-certificate
-                               :selected-target-reading-request] record))]
-          {:judgement j :record record})
-        (update first-result :record assoc :reselection
-                {:limit 1 :used 1 :reason :no-remaining-candidate})))))
-
-(defn occurrence-square-authoring-step
-  "Publish occurrence squares, then rerun only inner cascade construction
-  once. The REDECIDE argument is historical terminology; outer target choice
-  is outside this seam and must remain pinned."
-  [opts judgement repair-fn redecide]
-  (if-not (and repair-fn (square-authoring/selected-need judgement))
-    {:judgement judgement :record nil}
-    (let [record (try (repair-fn opts judgement)
-                      (catch Throwable e
-                        (if (clock-store-busy-cause? e)
-                          ;; The busy refusal creates no dispatch, so the
-                          ;; phase debugger must own retry; retaining it as
-                          ;; a square-authoring error record loses the typed
-                          ;; ex-data (held run c89e0ead, repair 5aefccdc).
-                          (throw e)
-                          ;; The throwable's class and ex-data ride the
-                          ;; record, mirroring the selected-target-reading
-                          ;; seam (repair 1b5608db: a bare :message leaves
-                          ;; the operator debugger page causeless).
-                          {:schema square-authoring/schema :status :error
-                           :kind :occurrence-square-authoring-threw
-                           :message (ex-message e)
-                           :error-class (.getName (class e))
-                           :error-data (ex-data e)})))]
-      (if (:published record)
-        {:judgement (-> (redecide record)
-                        (assoc :occurrence-square-authoring record)
-                        (assoc-in [:decision :selection-certificate
-                                   :occurrence-square-authoring] record))
-         :record record}
-        {:judgement (-> judgement
-                        (assoc :occurrence-square-authoring record)
-                        (assoc-in [:decision :selection-certificate
-                                   :occurrence-square-authoring] record))
-         :record record}))))
-
-(defn occurrence-square-authoring-terminal-condition
-  "Project an unpublished square-authoring value into the same typed failure
-  that the detached outer boundary throws.  `run-phase!` evaluates this only
-  while the debugger is attached, so detached control flow is unchanged."
-  [result]
-  (let [record (:record result)]
-    (when (and record (not (:published record)))
-      (ex-info "Occurrence-square authoring failed before G"
-               {:outcome :incomplete
-                :failure-kind (:kind record)
-                :failure-stage :occurrence-square-authoring
-                :occurrence-square-authoring record}))))
-
-(defn selected-target-redecision-terminal?
-  "False when the selected-target reading redecision reached the typed missing-
-  square state that the immediately following authoring phase owns.  A debugger
-  must not stop between those two same-click phases."
-  [opts square-authoring-fn judgement]
-  (not (and square-authoring-fn
-            (nil? (:flight opts))
-            (square-authoring/selected-need judgement))))
-
 (defn- selected-entry
   "The tick's selected entry from a cascade-only decision (SPEC
    flat-removal H4, 2026-09-17). A cascade decision yields the chosen
@@ -3375,7 +2701,8 @@
    abstention yields nil — nothing was selected."
   ([judgement] (selected-entry judgement nil))
   ([judgement outer-selection]
-  (let [decision (:decision judgement)
+  (let [bound-entry (:want-execution/entry judgement)
+        decision (:decision judgement)
         direct-task? (= :direct-task-entry (:reason outer-selection))
         enacted-outer? (and outer-selection (not direct-task?))
         outer-pin (when enacted-outer?
@@ -3387,6 +2714,7 @@
                                 :outer-enactment-sha (identity/digest outer-pin)
                                 :outer-enactment-required? true)))]
     (cond
+      bound-entry (retain-outer bound-entry)
       (and (map? decision) (= :abstained (:status decision))) nil
       (and (= :meta-algorithm-selection
               (get-in decision [:selection-law :applied]))
@@ -3396,67 +2724,644 @@
        :rank 1
        :G-efe (:controller-score decision)
        :controller-score (:controller-score decision)})
-      (= :cascade-selection-posterior (get-in decision [:selection-law :applied]))
-      (let [action (:action decision)
-            candidates (get-in decision [:selection-certificate :candidates])
-            candidate (when (sequential? candidates)
-                        (first (filter #(= action (:id %)) candidates)))]
-        (when (and (canonical-f-consumed?
-                    candidate
-                    ;; the decision's own ledger pin, not anything the candidate carries
-                    (get-in decision [:selection-certificate :policy-history-pin]))
-                   ;; Q5: a selected reading policy enacts only once the
-                   ;; interpretation it owes is discharged for this identity
-                   (let [debt (reading-interpretation-status decision)]
-                     (or (nil? debt) (= :discharged (:status debt)))))
-          (retain-outer {:action action
-           ;; Preserve the exact construction pin used by this ranked policy.
-           ;; Packet D3 needs it to bind the occurrence-resolved squares that
-           ;; were already validated before G.
-           :reading-pin (get-in decision
-                                [:selection-certificate :selected-reading-pin])
-           ;; Packet B's exact pre-selector record.  Keep it outside the
-           ;; action (the action is part of selection identity), but carry it
-           ;; through to the post-selection execution seam.
-           :canonical-cascade
-           (get-in decision
-                   [:selection-certificate :selected-canonical-cascade])
-           :rank (or (:rank decision) 1)
-           :G-efe (:controller-score decision)
-           :controller-score (:controller-score decision)
-           ;; ⟨1⟩6: carry the decision's recorded enacted steps onto the entry
-           ;; so construct-selected-action can thread them onto the action.
-           ;; Only this map, not the whole decision: the entry travels into
-           ;; stop-lines and mission lookup, and the action itself must NOT
-           ;; grow a key (its value is digested into the occurrence identity,
-           ;; the trial configuration and the dedup key).
-           :enacted-steps (get-in decision [:selection-law :enacted-steps])})))
       :else nil))))
 
-(defn no-selection-reason
-  "Why a decision that exists named no addressable action (D25). Nothing was
-  enacted, so the run record's :chosen stays absent; this says what the
-  selection weighed and why it stopped. The common case: the policy with the
-  best G is a provisional query-time cascade whose interpretation is owed,
-  which selected-entry refuses."
+(def want-selection-tie-rule
+  "How after-selection orders its menu (want-reading-policies/sort-key): the
+   score's :G ascending, then :cascade-id ascending; refused scores last.
+   The first unrefused policy is the one bound."
+  {:order [[:G :ascending] [:cascade-id :ascending]]
+   :refusals :last
+   :source 'futon2.aif.want-reading-policies/sort-key})
+
+(defn- want-f-status
+  "The row's own F status. A row that states none is :not-supplied when it
+   carries no F and :unstated when it carries a number without saying how it
+   was obtained; neither is :computed (b1: never claim F was computed)."
+  [p f]
+  (or (:f-status p) (get-in p [:score :f-status])
+      (if (number? f) :unstated :not-supplied)))
+
+(defn want-selection-precision
+  "Compute R20 precision from AFTER-SELECTION's exact scored menu. The menu is
+  named in the record (:policy-ids in menu order and their digest) whether or
+  not beta is computed. Missing iterate-precision inputs are recorded as a
+  typed absence, never replaced with neutral values: E or G not a number, or
+  an F that selection-posterior would not admit for its stated status (a
+  :computed F must be a finite number; :zero-support and :not-applicable
+  carry none)."
+  [opts policies]
+  (let [rows (mapv (fn [p]
+                     (let [f (or (:f p) (get-in p [:score :F]))]
+                       {:id (:cascade-id p)
+                        :habit (or (:habit p) (:e p) (get-in p [:score :E]))
+                        :g (or (:g p) (get-in p [:score :G]))
+                        :f f
+                        :f-status (want-f-status p f)}))
+                   policies)
+        menu {:policy-ids (mapv :id rows)
+              :menu-sha256 (identity/sha256
+                            (identity/printed false [:wm/want-beta-menu-v1
+                                                     (identity/canonical (mapv :id rows))]))}
+        ;; the admission rule of cascade-selection/selection-posterior
+        ;; (cascade_selection.clj :invalid-free-energy): :computed needs a
+        ;; finite number; :zero-support (F = +inf, the policy gets no mass)
+        ;; and :not-applicable (certified zero history, no F term) carry no
+        ;; F. Any other status, or a value that disagrees with its status,
+        ;; is :missing-f here rather than a refusal inside iterate-precision.
+        f-ok? (fn [{:keys [f f-status]}]
+                (case f-status
+                  :computed (and (number? f) (Double/isFinite (double f)))
+                  (:zero-support :not-applicable) (nil? f)
+                  false))
+        missing (vec (keep (fn [[reason bad?]]
+                             (when (some bad? rows) reason))
+                           [[:missing-e #(not (number? (:habit %)))]
+                            [:missing-g #(not (number? (:g %)))]
+                            [:missing-f #(not (f-ok? %))]]))]
+    (if (seq missing)
+      {:beta {:status :absent :reason (first missing) :missing missing
+              :menu menu
+              :f-statuses (frequencies (map :f-status rows))}
+       :selection-order want-selection-tie-rule}
+      (let [prior (affective-level/carried-valence-prior
+                   (or (:q6/predecessor opts) previous-run/*predecessor*))
+            makeup (or (:r20/makeup opts)
+                       (outer-state/load-makeup
+                        (or (:outer/makeup-path opts) outer-state/default-makeup-path)))
+            iteration (cascade-selection/iterate-precision
+                       (:beta-prior prior) (:precision-iterations makeup) rows)
+            carry (reading-precision/seal
+                   (merge iteration (:reading-precision/identity opts)
+                          {:schema :wm/r20-reading-precision-v1
+                           :status :computed
+                           :authority :r20-beta-from-valence
+                           :q (:q prior) :level :hesp-level
+                           :source (:source prior)
+                           :makeup-sha256 (:makeup/sha256 makeup)
+                           :menu menu}))]
+        {:reading-precision-carry carry
+         :beta {:value (:beta-posterior carry)
+                :status :r20-computed
+                :menu menu}
+         :selection-order want-selection-tie-rule}))))
+
+(defn validate-want-score!
+  [opts entry]
+  (let [scored (want-acceptance/score (:action entry) (or (:test-history opts) {}))
+        recorded (:controller-score entry)]
+    (when-not (= recorded (:G scored))
+      (throw (ex-info "Want execution score differs from Lean port"
+                      {:failure-kind :want-execution/score-not-lean-port
+                       :recorded recorded :scored (:G scored)
+                       :score-law (:score-law entry)})))
+    ;; the precedence is the producer's (want-cascade-scoring/candidate over
+    ;; the scored nodes and history), not one built here; an action whose
+    ;; precedence was changed after scoring is refused. The canonical digest
+    ;; does not cover the precedence, so this check is what holds it.
+    (let [action (:action entry)
+          produced (want-reading-policies/precedence
+                    {:id (:id action) :nodes (:nodes action)}
+                    (:target action) (or (:test-history opts) {}))]
+      (when-not (= produced (:precedence action))
+        (throw (ex-info "Want execution precedence differs from its producer"
+                        {:failure-kind :want-execution/precedence-not-scored
+                         :cascade-id (:id action)
+                         :recorded (:precedence action) :produced produced}))))
+    entry))
+
+(defn validate-want-execution!
+  [entry execution]
+  ;; execute-selected-cascade! names the cascade it ran in
+  ;; :selected-cascade-digest; its :cascade-digest is the COMPILED record's
+  ;; digest on the open (held) branch and on the routing-error branch. Read
+  ;; :cascade-digest only from an execution that does not say which cascade
+  ;; it ran (a resume handler's own result, an older carrier).
+  (let [canonical (get-in entry [:canonical-cascade :digest])
+        executed (if (contains? execution :selected-cascade-digest)
+                   (:selected-cascade-digest execution)
+                   (:cascade-digest execution))]
+    (when-not (= canonical executed)
+      (throw (ex-info "Executed cascade differs from bound canonical cascade"
+                      {:failure-kind :want-execution/executed-not-canonical
+                       :canonical canonical :executed executed})))
+    execution))
+
+(def want-operating-conditions
+  "Want-path refusals that are ordinary operating conditions, not defects:
+  the operator commits or waits, and the next click goes ahead. They close
+  the click :abstained, so meta-terminal-injury/classify reads them as
+  :ordinary-selection-abstention and no injury or repair opens. Every other
+  want refusal (a missing root, seat or contact, a bad test record, a run
+  or digest mismatch, an incomplete proposal, an authoring failure) keeps
+  its :want-execution/<kind> failure kind and stays an injury: it needs a
+  repair before the next click can do better (PC-R2' (b1), claude-27's
+  question 1)."
+  #{:library-tree-dirty :mission-file-uncommitted
+    :mission-text-changed-since-selection
+    :no-outer-selection :direct-task-has-no-outer-selection})
+
+(defn- want-refusal! [kind data]
+  (let [failure-kind (keyword "want-execution" (name kind))
+        typed (ex-info (str "Want execution input refused: " (name kind))
+                       (assoc data :failure-kind failure-kind))]
+    (throw (if (contains? want-operating-conditions kind)
+             ;; the outer map carries :outcome and no :failure-kind, so
+             ;; explicit-failure-kind reads :abstained; the typed refusal
+             ;; stays in :want-refusal and as the cause
+             (ex-info (str "War Machine abstained: " (ex-message typed))
+                      {:outcome :abstained
+                       :want-refusal (assoc data :kind failure-kind)}
+                      typed)
+             typed))))
+
+(defn- library-commit
+  "HEAD of the pattern library's repository, or nil when git cannot say.
+  Recruitment reads patterns from the working tree, so HEAD names what was
+  read only when the tree under LIBRARY-ROOT is clean; uncommitted changes
+  there are refused, naming the paths (b0-2 review, finding 1)."
+  [library-root]
+  (let [root (str library-root)
+        {:keys [exit out]} (shell/sh "git" "-C" root "rev-parse" "HEAD")]
+    (when (zero? exit)
+      (let [status (shell/sh "git" "-C" root "status" "--porcelain" "--" ".")
+            dirty (when (zero? (:exit status))
+                    (vec (remove str/blank? (str/split-lines (:out status)))))]
+        (cond
+          (not (zero? (:exit status))) nil
+          (seq dirty) (want-refusal! :library-tree-dirty
+                                     {:library-root root :commit (str/trim out)
+                                      :uncommitted (vec (take 20 dirty))
+                                      :uncommitted-count (count dirty)
+                                      :operator-action
+                                      (str "Commit or revert the uncommitted paths under "
+                                           root " (git -C " root " status -- .), then retry the"
+                                           " held click. Every click is refused until the library"
+                                           " tree is clean, because the recorded library commit"
+                                           " must name the patterns that were read.")})
+          :else (str/trim out))))))
+
+(defn want-mission-inputs
+  "The selected mission's inputs to want-execution/after-selection, each from
+  a named source (PC-R2' b0-2). The mission text is read from the HEAD of the
+  registry file the outer selection admitted, and must hash to the registry
+  sha recorded at selection. A missing source is a typed refusal."
+  [opts selection]
+  (let [target (get-in selection [:selection :selected :target])
+        source (:selected-source selection)
+        _ (when-not (and (string? target) (seq target))
+            (want-refusal! :selected-target-absent {:selection-id (:id selection)}))
+        _ (when-not (and (string? (:path source)) (string? (:sha256 source)))
+            (want-refusal! :selected-source-absent {:target target :source source}))
+        code-root (or (:code-root opts) missions/default-code-root)
+        text (:text ((or (:read-mission-fn opts) mission-hole-wants/read-current-mission)
+                     code-root {:path (:path source)}))
+        _ (when-not (string? text)
+            (want-refusal! :mission-text-unavailable {:target target :path (:path source)}))
+        sha (identity/sha256 text)
+        ;; the registry sha is of the working-tree file (mission-registry
+        ;; slurps it) and the text here is HEAD's; when the working tree still
+        ;; matches the selection, the difference is an uncommitted edit, not a
+        ;; change after selection (b0-2 review, finding 2)
+        _ (when-not (= sha (:sha256 source))
+            (let [worktree (try (identity/sha256 (slurp (data-paths/local-path (:path source))))
+                                (catch Exception _ nil))
+                  data {:target target :path (:path source)
+                        :selected-sha256 (:sha256 source) :head-sha256 sha
+                        :worktree-sha256 worktree}]
+              (if (= worktree (:sha256 source))
+                (want-refusal! :mission-file-uncommitted
+                               (assoc data :operator-action
+                                      (str "Commit (or revert) the edit to " (:path source)
+                                           " in its repository. The mission text is read from"
+                                           " HEAD, so every click that selects " target
+                                           " is refused until the working tree and HEAD agree.")))
+                (want-refusal! :mission-text-changed-since-selection
+                               (assoc data :operator-action
+                                      (str "None if the edit to " (:path source) " was meant:"
+                                           " the next click selects again from the current"
+                                           " registry. If this repeats, something is writing"
+                                           " the file between selection and execution; find it."))))))
+        library-root (or (:pattern-library-root opts) (square-registry/default-library-root))
+        commit ((or (:library-commit-fn opts) library-commit) library-root)
+        _ (when-not (and (string? commit) (seq commit))
+            (want-refusal! :library-commit-unavailable {:library-root (str library-root)}))]
+    {:mission-id target
+     :mission-text text
+     :code-root code-root
+     :source-path (:path source)
+     :library-root (str library-root)
+     :library-commit commit
+     :target-reading-root (or (:target-reading-root opts) target-readings/default-root)}))
+
+(def default-want-search
+  "The because_search.py configuration the E-interpret-at-the-click general
+  run used (holes/labs/E-interpret-at-the-click/general-run/run.py, search
+  stage), as named paths. The library root is not here: it is the one
+  want-mission-inputs names, so search and the proposal resolver agree.
+  The storage paths go through `code-path \"storage\"`, which is the
+  ~/code/storage symlink to ~/storage: data-paths has no storage-root
+  function yet, and every other storage default in futon2.aif names it the
+  same way (b0-3 review, finding 2; left as it is, noted)."
+  {:python (data-paths/code-path "futon3a" ".venv" "bin" "python3")
+   :script (data-paths/repo-path "scripts" "because_search.py")
+   :proposal-dirs [(str (io/file (System/getProperty "user.home")
+                                 ".emacs-graph" "session-turn-analysis"))
+                   (data-paths/code-path "storage" "wm-proposals")]
+   :cache (data-paths/code-path "storage" "wm-because-index")})
+
+(def default-want-reader-seat
+  "The recruitment reader seat; read-recruitment! has the same default."
+  "猴-1")
+
+(defn want-search-config
+  "The recruitment search configuration: default-want-search, then
+  (:search opts), with the library root want-mission-inputs named. A
+  missing library root or a search path that does not exist is refused by
+  name."
+  [opts]
+  (let [library-root (:library-root opts)
+        _ (when-not (and (string? library-root) (seq library-root))
+            (want-refusal! :library-root-missing {}))
+        search (merge default-want-search (:search opts) {:library-root library-root})]
+    (doseq [k [:python :script :library-root]]
+      (when-not (some-> (get search k) io/file .exists)
+        (want-refusal! :search-config-unavailable {:missing k :path (get search k)})))
+    (doseq [d (:proposal-dirs search)]
+      (when-not (.isDirectory (io/file (str d)))
+        (want-refusal! :search-config-unavailable {:missing :proposal-dirs :path d})))
+    (when-not (string? (:cache search))
+      (want-refusal! :search-config-unavailable {:missing :cache :path (:cache search)}))
+    search))
+
+(defn want-search-probe
+  "Pre-click probe (b0-3 review, finding 1): ONE real because_search.py
+  call with the configuration a click would use (want-search-config), on
+  TEXT, through the same search-fn after-selection builds. Returns
+  {:status :candidates :count n :patterns [...] :config search} or
+  {:status :no-candidates ...}; a refused configuration or a failed search
+  throws as it would on the click. Run before the first want-path click,
+  not as a unit test (the call takes seconds and reads the live library)."
+  ([opts text] (want-search-probe opts text 10))
+  ([opts text top]
+   (let [search (want-search-config opts)
+         found ((recruitment-search/search-fn search) text top)]
+     {:status (if (seq found) :candidates :no-candidates)
+      :count (count found)
+      :patterns (mapv :pattern found)
+      :config search})))
+
+(defn want-recruitment-inputs
+  "Recruitment's inputs to want-execution/after-selection (PC-R2' b0-3): the
+  reader contact, the search configuration and the manifest and proposal
+  directories, each from a named source. OPTS must already carry
+  :library-root (want-mission-inputs). The contact comes from
+  (:recruitment opts) or from the runtime's
+  :want-recruitment-contact-builder, called with OPTS and the seat; with
+  neither the click is refused rather than run with a nil contact. A search
+  path that does not exist is refused by name."
+  [opts]
+  (let [seat (or (get-in opts [:recruitment :reader-seat]) default-want-reader-seat)
+        contact (or (get-in opts [:recruitment :reader-contact])
+                    (when-let [build (:want-recruitment-contact-builder opts)]
+                      (build opts seat)))
+        _ (when-not (fn? contact)
+            (want-refusal! :reader-contact-missing {:reader-seat seat}))
+        search (want-search-config opts)]
+    {:recruitment (assoc (:recruitment opts) :reader-contact contact :reader-seat seat)
+     :search search
+     :proposal-dirs (:proposal-dirs search)
+     :manifest-dir (str (or (:manifest-dir opts) (data-paths/path "wm-runs" "want-recruitment")))
+     :proposals-dir (str (or (:proposals-dir opts) (data-paths/code-path "storage" "wm-proposals")))}))
+
+(defn want-authoring-inputs
+  "Square authoring's inputs to want-execution/after-selection (PC-R2' b0-4):
+  the author seat (:author, from config's FUTON_WM_AUTHOR_AGENT) and its
+  answer function, built by the runtime's :want-square-author-builder the way
+  :occurrence-square-authoring-fn builds it (designated-agent-answer-fn,
+  square-authoring/prompt, brief), and the occurrence-square root. A missing
+  author or contact is a typed refusal before recruitment starts, not a nil
+  answer-fn found after it."
+  [opts]
+  (let [author (:author opts)
+        _ (when-not (and (string? author) (seq author))
+            (want-refusal! :author-seat-missing {:author author}))
+        answer-fn (or (:occurrence-square-answer-fn opts)
+                      (when-let [build (:want-square-author-builder opts)]
+                        (build opts)))
+        _ (when-not (fn? answer-fn)
+            (want-refusal! :author-contact-missing {:author author}))]
+    {:author author
+     :answer-fn answer-fn
+     :occurrence-square-root (str (or (:occurrence-square-root opts)
+                                      square-registry/default-root))}))
+
+(defn- test-record-sha256
+  "Print-independent digest of a test record: its canonical tree
+   (action-identity/canonical, maps and sets order-free), printed with the
+   fixed printer, tagged with the record kind (b0-5 review, finding 1)."
+  [record]
+  (identity/sha256 (identity/printed false [:wm/want-test-record-v1
+                                            (identity/canonical record)])))
+
+(defn want-test-history
+  "The acceptance score's test history (PC-R2' b0-5), with where it came from.
+  From :test-history-records when given, each first checked with
+  want-cascade-testing/record-defect (the shape check-test-reply keeps; a
+  record that fails is refused, :test-record-invalid, and nothing is
+  counted). The stored records hold neither raw reply nor cascade, so the
+  quotes are not re-read here; the source record says so. With no records a
+  typed absence: the scorer reads an empty history as the Beta(1,1) prior
+  for every pattern, and :test-history-source says the score rests on no
+  tests rather than leaving an empty map to be read as evidence. No
+  production store of test records exists yet (the belief step will supply
+  one)."
+  [opts]
+  (let [records (:test-history-records opts)]
+    (if (seq records)
+      (do
+        (doseq [[i record] (map-indexed vector records)]
+          (when-let [defect (want-testing/record-defect record)]
+            (want-refusal! :test-record-invalid
+                           (assoc defect :record i :cascade-id (:cascade-id record)))))
+        {:test-history (want-testing/test-history records)
+         :test-history-source {:status :present
+                               :records (count records)
+                               :record-sha256s (mapv test-record-sha256 records)
+                               :checked-by {:at-test-time 'futon2.aif.want-cascade-testing/check-test-reply
+                                            :here 'futon2.aif.want-cascade-testing/record-defect
+                                            :quotes-reread? false}}})
+      {:test-history {}
+       :test-history-source {:status :absent :reason :no-test-record-source
+                             :prior :beta-1-1}})))
+
+(def aif-reading-keys
+  "The judge's readings a click keeps after the cut (Joe, 2026-12-07: swap,
+  not deletion; OPTIONS-wm.md, the judge's AIF steps at the cut, option (b)).
+  Only these keys are copied from the judge's judgement. :decision, the
+  judge's choice, is never among them, nor is :wm/route (its hops include the
+  judge's own selection nodes; it is kept in the cell as :judge-route)."
+  [;; R2: the fourteen channels and the scan exposures behind them
+   :observation :scan-exposures
+   ;; R3: the belief update (apply-arena-belief-events)
+   :belief-pre :belief :belief-aggregation-events
+   ;; R7: precision (update-precision-state)
+   :precision-state
+   ;; R8: prediction errors (compute-prediction-error), and the controller
+   ;; diagnostics computed from the same observation
+   :prediction-errors :free-energy
+   ;; the accumulation and scan-learning records over those readings, which
+   ;; write-trace! finalises against its predecessor as on main
+   :accumulation-receipt :accumulation-state :accumulation-update-input
+   :accumulation-initialization
+   :scan-learn-receipt :scan-learn-state :scan-shadow])
+
+(defn- judge-thetas
+  "R16: the pattern thetas the judge read (learning-trial-ledger/pattern-theta,
+  through cascade-shape-g/arranged->candidate) while scoring its candidates.
+  They are taken from the discarded choice's scored candidates and recorded
+  only; nothing reads them back."
   [decision]
-  (let [action (:action decision)
-        receipt-kind (get-in action [:construction-receipt :kind])]
-    (cond
-      (= :abstained (:status decision))
-      {:kind :abstained :reason (:reason decision)}
+  (into (sorted-map)
+        (keep (fn [x]
+                ;; a sorted map keyed by strings would throw on a keyword lookup
+                (when (and (map? x) (not (sorted? x))
+                           (contains? x :theta-record) (some? (:pattern-id x)))
+                  [(str (:pattern-id x)) {:theta (:theta x) :theta-record (:theta-record x)}])))
+        (tree-seq coll? seq decision)))
 
-      (= :query-time-pattern-selection receipt-kind)
-      {:kind :provisional-choice-without-interpretation
-       :target (:target action) :id (:id action)
-       :construction-status (get-in action [:construction-receipt :status])
-       :patterns (get-in action [:construction-receipt :patterns])
-       :controller-score (:controller-score decision)}
+(defn- judge-refusal-kind
+  "The kind of a typed refusal or abstention the judge threw, or nil when the
+  throw is a failure of the readings code."
+  [data]
+  (or (when (keyword? (:refusal data)) (:refusal data))
+      (when (keyword? (:absent data)) (:absent data))
+      (when (contains? #{:abstained :refused} (:outcome data))
+        (or (some #(when (keyword? %) %) [(:failure-kind data) (:kind data)])
+            (:outcome data)))))
 
-      :else
-      {:kind :no-addressable-action
-       :selection-law (get-in decision [:selection-law :applied])
-       :target (:target action)})))
+(def ^:private r16-no-want-entry
+  "R16 before (or without) a want entry: abstention or refusal."
+  {:r16-thetas {:status :absent :reason :no-want-entry}
+   :r16-source :want-entry-patterns})
+
+(defn want-entry-thetas
+  "R16 from the want entry (claude-27, 2026-12-07): learning-trial-ledger/
+  pattern-theta, once per distinct pattern among the entry's arrangement
+  nodes, keyed by pattern id. Read AFTER the want selection has its entry --
+  the one reading that depends on the selection -- and recorded only:
+  :read-by-selection false still holds, since the want score reads the test
+  history (want-test-history), never these thetas. pattern-theta never
+  refuses (an unreadable ledger is its own :defaulted status); a throw is
+  still caught and recorded as a typed absence for that pattern."
+  [opts entry]
+  (let [root (or (:learning-trial-ledger-root opts) learning-ledger/default-root)
+        patterns (distinct (keep :pattern (get-in entry [:action :arrangement :nodes])))]
+    (if (empty? patterns)
+      {:status :absent :reason :no-arrangement-patterns}
+      (into {}
+            (for [p patterns]
+              [p (try (learning-ledger/pattern-theta p root)
+                      (catch Throwable t
+                        {:status :absent :reason :pattern-theta-threw
+                         :error {:class (.getName (class t)) :message (ex-message t)}}))])))))
+
+(defn aif-readings-cell
+  "PC-R2' (b1), the readings swap: the run record's :aif-readings, from what
+  the judge (the runtime's :judge-fn, selection-judge -> generate-war-machine
+  -> judge) returned on this click. The six rows' readings: R2 observation
+  (as its envelope), R3 belief, R7 precision, R8 prediction errors, R12 the
+  apparatus admission (calibration-cycle/check-apparatus and
+  apparatus-return), and R16. R16 is recorded from the want entry's patterns
+  after selection (want-entry-thetas; until then, and with no entry,
+  :r16-thetas is {:status :absent :reason :no-want-entry}); the thetas the
+  judge read while scoring its own candidates, when it reached them, are kept
+  apart as :r16-judge-thetas. R6's three functions (arranged->candidate,
+  families-for-field, policy-family) run only to make the judge's choice,
+  which is discarded: the outer selection is the click's route to an
+  action. :read-by-selection false: the want selection does not read any of
+  this. The judge's choice is recorded only as a digest."
+  [generated]
+  (let [judgement (:judgement generated)
+        decision (:decision judgement)
+        readings (select-keys judgement aif-reading-keys)]
+    (if (and (empty? readings) (#{:abstained :refused} (:status decision)))
+      {:schema :wm/aif-readings-v1 :status :absent :reason :readings-refused
+       :read-by-selection false
+       :r16-judge-thetas {}
+       :r16-thetas (:r16-thetas r16-no-want-entry)
+       :r16-source :want-entry-patterns
+       :refusal (or (some #(when (keyword? %) %)
+                          [(:kind (first (:refusals decision))) (:kind decision)])
+                    (:status decision))}
+      {:schema :wm/aif-readings-v1
+       :status :computed
+       :read-by-selection false
+       :readings (-> readings
+                     (dissoc :observation)
+                     (assoc :observation-envelope
+                            (wm-observation/observation-envelope (:observation judgement))))
+       :r12-admission (get-in generated [:data :r12-admission]
+                              {:status :absent :reason :r12-admission-not-returned})
+       :r16-judge-thetas (judge-thetas decision)
+       :r16-thetas (:r16-thetas r16-no-want-entry)
+       :r16-source :want-entry-patterns
+       :judge-route (vec (:wm/route judgement))
+       :judge-choice {:status :discarded
+                      :reason :outer-selection-is-the-route
+                      :decision-sha256 (sha256 decision)}})))
+
+(defn- run-aif-readings
+  "Call the readings producer once and return {:cell .. :judgement ..}, where
+  :judgement holds only the allow-listed readings. Never throws: a throw is a
+  typed absence (:readings-failed, or :readings-refused when the judge threw a
+  typed refusal or abstention) and the click goes on."
+  [opts window-days]
+  (let [producer (or (:judge-fn opts) (get *runtime-defaults* :judge-fn))
+        base (merge {:schema :wm/aif-readings-v1 :read-by-selection false}
+                    r16-no-want-entry)]
+    (if-not producer
+      {:cell (assoc base :status :absent :reason :readings-producer-absent)}
+      (try
+        (let [generated (producer window-days)
+              cell (aif-readings-cell generated)]
+          (cond-> {:cell cell}
+            (= :computed (:status cell))
+            (assoc :judgement (select-keys (:judgement generated) aif-reading-keys)
+                   :render-data (or (:render-data generated) (:data generated)))))
+        (catch Throwable t
+          (let [data (ex-data t)
+                kind (judge-refusal-kind data)
+                error (cond-> {:class (.getName (class t)) :message (ex-message t)}
+                        ;; where in the producer it threw, for the operator
+                        (some #(re-find #"^futon2\." (.getClassName ^StackTraceElement %))
+                              (.getStackTrace t))
+                        (assoc :at (str (some #(when (re-find #"^futon2\."
+                                                              (.getClassName ^StackTraceElement %))
+                                                 %)
+                                              (.getStackTrace t)))))]
+            {:cell (if kind
+                     (assoc base :status :absent :reason :readings-refused
+                            :refusal kind :error error)
+                     (assoc base :status :absent :reason :readings-failed
+                            :error (assoc error :failure-kind
+                                          (some #(when (keyword? %) %)
+                                                [(:failure-kind data) (:kind data)]))))}))))))
+
+(defn with-aif-readings
+  "The want judgement with the allow-listed readings merged in, marked as the
+  judge's readings so a reader of the trace does not take them for inputs to
+  the want decision. The want judgement's own keys win; :decision is never
+  touched."
+  [judgement readings]
+  (if (and (map? judgement) (seq readings))
+    (merge (select-keys readings aif-reading-keys)
+           judgement
+           {:aif-readings-source :judge-readings})
+    judgement))
+
+(defn- want-selection-cell
+  "The :selection checkpoint cell for a want selection before validation:
+  the outer selection (with its id) and what after-selection returned, the
+  entry or the refusal and the ids of the policies it scored. No
+  :controller-decision: nothing here has been validated yet. The cell the
+  click writes after validation replaces this one."
+  [selection result]
+  (let [after (if-let [t (::threw result)]
+                ;; reading the inputs or after-selection threw (claude-27,
+                ;; review of 605d58f05): the click still held this selection
+                (let [d (ex-data t)]
+                  (cond-> {:status :threw
+                           :stage (::stage result)
+                           :error {:class (.getName (class t)) :message (ex-message t)
+                                   ;; an operating condition carries its kind
+                                   ;; under :want-refusal (want-refusal!)
+                                   :failure-kind (or (:failure-kind d)
+                                                     (get-in d [:want-refusal :kind]))}}
+                    (:want-refusal d) (assoc :refusal (:want-refusal d))))
+                {:status (if (:refusal result) :refused :entry)
+                 :entry (:entry result)
+                 :refusal (:refusal result)
+                 :policy-ids (mapv :cascade-id (:policies result))})]
+    ;; the {:judgment :ground} shape term builds (term is defined below)
+    {:judgment {:outer-task-selection selection
+                :want-execution/after-selection after
+                :want-selection/validated? false}
+     :ground {:kind :content-addressed-after-selection
+              :source [:judgment :want-execution/after-selection]
+              :sha256 (sha256 after)}}))
+
+(defn- retain-want-selection!
+  "PC-R2' (b1), O1: observation precedes validation. Write the outer
+  selection and after-selection's result to the :selection checkpoint
+  before the refusal check and the score validation, so a click that fails
+  between selection and construction still names the selection it made.
+  A failure to retain is recorded in the cell and never replaces the
+  click's own outcome."
+  [opts selection result]
+  (when-let [retain (:want-selection/retain-fn opts)]
+    (try
+      (retain (want-selection-cell selection result))
+      (catch Throwable t
+        (try
+          (retain {:judgment {:outer-task-selection {:id (:id selection)}
+                              :want-selection/retention-error
+                              {:class (.getName (class t)) :message (ex-message t)}}
+                   :ground nil})
+          (catch Throwable _ nil))))))
+
+(defn run-want-selection
+  "Run the single post-outer-selection route and carry its bound entry."
+  [opts selection]
+  (let [;; a direct task names its target itself: there is no outer choice
+        ;; to execute, and no pin to validate (claude-27's ruling: refuse
+        ;; before pin validation)
+        _ (when (= :direct-task-entry (:reason selection))
+            (want-refusal! :direct-task-has-no-outer-selection
+                           {:task (:task selection) :entry (:entry selection)
+                            :operator-action
+                            (str "Send the click without :task, so the outer loop selects."
+                                 " A named task has no outer choice to execute, and every"
+                                 " click that names one is refused.")}))
+        ;; validate-enactment-pin! returns the PIN; after-selection needs the
+        ;; selection itself, identified by the pin's sha of the outer choice
+        pin (outer-select/validate-enactment-pin! selection)
+        selection (assoc selection :id (str "outer-selection/" (:selection-sha pin)))
+        ;; whenever the click held an outer selection, the run record names
+        ;; it (claude-27): a refusal while reading the inputs is retained
+        ;; with the selection, as a throw from after-selection is
+        opts (try
+               (as-> opts o
+                 (merge o (want-mission-inputs o selection))
+                 (merge o (want-recruitment-inputs o))
+                 (merge o (want-authoring-inputs o))
+                 (merge o (want-test-history o)))
+               (catch Throwable t
+                 (retain-want-selection! opts selection {::threw t ::stage :inputs})
+                 (throw t)))
+        result (try
+                 ((or (:want-execution-fn opts) want-execution/after-selection)
+                  opts selection)
+                 (catch Throwable t
+                   (retain-want-selection! opts selection {::threw t ::stage :after-selection})
+                   (throw t)))
+        _ (retain-want-selection! opts selection result)]
+    (when-let [refusal (:refusal result)]
+      (throw (ex-info "Want execution refused"
+                      {:failure-kind (keyword "want-execution" (name (:kind refusal)))
+                       :refusal refusal})))
+    (let [entry (validate-want-score! opts (:entry result))
+          precision (want-selection-precision opts (:policies result))
+          selection (merge selection precision
+                           {:test-history-source (:test-history-source opts)})]
+      {:selection selection
+       :judgement {:outer-task-selection selection
+                   :want-execution/entry entry
+                   :decision {:action (:action entry)
+                              :controller-score (:controller-score entry)
+                              :selection-boundary :outer-selection
+                              :beta (:beta precision)}}
+       :entry entry})))
 
 (defn- no-entry-failure-data
   "Classify the terminal exception when selection produced no enactable entry.
@@ -3517,35 +3422,6 @@
        {:outcome (if (= :abstained (get-in judgement [:decision :status]))
                    :abstained
                    :no-selection)}))))
-
-(defn selection-terminal-condition
-  "Return the debugger condition for a completed selection result that chose
-  no addressable action.  This is only called by run-phase! while the restart
-  debugger is attached; detached selection never evaluates this projection."
-  ([phase judgement]
-   (selection-terminal-condition phase judgement nil))
-  ([phase judgement context]
-   (let [entry (selected-entry judgement)]
-     (cond
-       (nil? entry)
-       (let [decision (:decision judgement)
-             refusals (vec (or (:refusals decision) []))
-             targets (vec (keep :target refusals))
-             outcome (if (= :abstained (:status decision))
-                       :abstained :no-selection)]
-         (ex-info "War Machine selection produced no addressable action"
-                  (cond-> {:kind :wm/selection-terminal-abstention
-                           :failure-kind outcome :failure-stage phase
-                           :outcome outcome :decision decision
-                           :outer-task-selection
-                           (let [outer (:outer-task-selection judgement)]
-                             (cond-> (select-keys outer [:schema :status :reason :chosen])
-                               (:policy outer)
-                               (assoc :policy (select-keys (:policy outer)
-                                                         [:status :reason :branch :absent-terms]))))
-                           :refusals refusals :targets targets}
-                    (= 1 (count targets)) (assoc :target (first targets))
-                    (seq context) (assoc :selection-context context))))))))
 
 ;; resolve-pinned-selection and pinned-refusal! (RUN4) RETIRED with the flat
 ;; decision (SPEC flat-removal H4, 2026-09-17): they validated a pinned flat
@@ -7224,23 +7100,6 @@
 (defn- sorry [kind data]
   {:sorry (assoc data :kind kind)})
 
-(defn- judge-refusal-sorry
-  "The :no-selection sorry cell of a tick whose judge refused the cascade
-  decision typed (judge-refusal); persist-run-record! reads it into the
-  abstention carrier."
-  [jr]
-  (sorry :no-selection {:judge-refusal jr}))
-
-(defn- judge-refusal-abstention
-  "The exception a refused tick closes on: :outcome :abstained, which
-  explicit-failure-kind reads (the judge's own throw carries only :kind, so
-  before 321d82c8 the refusal closed :untyped-failure; the decision gate's
-  likewise, before WM-GATE-REFUSAL-I), with the refusal and the refusing
-  exception as cause."
-  [jr e]
-  (ex-info (str "War Machine abstained: " (ex-message e))
-           {:outcome :abstained :judge-refusal jr} e))
-
 (defn- outcome-from [e]
   (let [raw (or (:outcome (ex-data e)) :incomplete)]
     (cond
@@ -7851,21 +7710,6 @@
         k (or (:kind d) (when (map? (:refusal d)) (:kind (:refusal d))))]
     (when (keyword? k) k)))
 
-(defn- phase-kind-failure
-  "WM-PHASE-KIND-I: an exception reaching the selection phase's catch that
-  its thrower typed with a bare :kind (at any depth of the cause chain) and
-  that carries neither :failure-kind nor :outcome anywhere, re-thrown
-  carrying :failure-kind equal to that kind, ex-data otherwise kept, the
-  original as cause; nil otherwise. explicit-failure-kind reads only the two
-  typed keys, so the eighth flight's :substrate-unreachable
-  (mission_registry.clj) closed :untyped-failure with its kind on the
-  finding as data. Explicit typing wins: nothing is re-thrown when either
-  typed key is present."
-  [e]
-  (when-not (explicit-failure-kind e)
-    (when-let [k (some thrower-kind (cause-chain e))]
-      (ex-info (ex-message e) (assoc (ex-data e) :failure-kind k) e))))
-
 (defn- runner-rethrow?
   "True when T is one of the selection catch's own re-throws around the
   thrower's exception: judge-refusal-abstention ({:outcome :abstained
@@ -8164,8 +8008,7 @@
   (let [phase-events (or (:phase-events/state raw-opts) (atom []))
         d-task-dispatch (atom nil)
         author-dispatch-route (atom nil)
-        {:keys [trigger cohort? semantic-epoch author reviewer repair-reviewer
-                window-days]
+        {:keys [trigger cohort? semantic-epoch author reviewer repair-reviewer]
          :as opts} (assoc (config raw-opts)
                          :phase-events phase-events
                          :d-task-dispatch-state d-task-dispatch
@@ -8380,19 +8223,6 @@
                              checkpoint cell)))
                         (swap! checkpoints assoc checkpoint cell)
                         cell))
-        retain-selection!
-        (fn [judgement]
-          ;; Observation precedes validation: a later refusal does not undo
-          ;; the fact that the selector produced this decision and frontier.
-          (when (= :selected (get-in judgement [:decision :status]))
-            (reset! observed-selection judgement)
-            (let [cell (term {:controller-decision (:decision judgement)
-                             :selected-mission (get-in judgement [:decision :action :target])
-                             :outer-task-selection (:outer-task-selection judgement)}
-                            (decision-ground (:decision judgement)))]
-              (reset! pending-selection cell)
-              (swap! checkpoints assoc :selection cell)))
-          judgement)
         persist-selection!
         (fn [trace-path]
           (when (and @pending-selection (not @selection-persisted?))
@@ -9594,310 +9424,84 @@
             (filterv #(and (= :awaiting-validation (:repair/status %))
                            (map? (:repair/verification %)))
                      validation-lines)
-            selection-judge (runtime-default opts :judge-fn)
-            ;; WM-CLICK-REFUSAL-I / WM-GATE-REFUSAL-I, shared by the first
-            ;; decision call and the PROOF-2b re-decision (click 15,
-            ;; tick-run-record-2026-09-30-1790742842: the re-decision's
-            ;; typed refusal bypassed this handling and closed the click
-            ;; :untyped-failure). ASK-RECORD, when the re-decision is the
-            ;; caller, rides the sorry cell so the run record keeps the
-            ;; ask whatever the re-decision did.
-            selection-refusal!
-            (fn [e ask-record]
-              (let [target (get-in opts [:flight :target])
-                    jr (judge-refusal e target)
-                    gr (when-not jr (gate-refusal e target))]
-                (if-let [r (or jr gr)]
-                  (let [cell (cond-> (judge-refusal-sorry r)
-                               ask-record (assoc-in [:sorry :interpretation-ask]
-                                                    ask-record))]
-                    (reset! pending-selection cell)
-                    (swap! checkpoints assoc :selection cell)
-                    (throw (judge-refusal-abstention r e)))
-                  (do
-                    ;; an ex-info that is neither refusal still keeps the ask
-                    (when ask-record
-                      (swap! checkpoints update :selection
-                             (fn [cell]
-                               (assoc-in (or cell (sorry :no-selection {}))
-                                         [:sorry :interpretation-ask] ask-record))))
-                    ;; WM-PHASE-KIND-I: a thrower's own bare :kind becomes
-                    ;; the :failure-kind, not :untyped-failure
-                    (throw (or (phase-kind-failure e) e))))))
-            retain-redecision-failure!
-            (fn [e ask-record]
-              (let [data (if (instance? clojure.lang.ExceptionInfo e)
-                           (ex-data e)
-                           {})
-                    target (or (:target data) (:target ask-record))
-                    failure-kind (failure-kind-from e)
-                    cell (sorry :selection-redecision-failed
-                                {:outcome :incomplete
-                                 :failure-kind failure-kind
-                                 :failure-stage :selection-redecision
-                                 :selected-mission target
-                                 :interpretation-ask ask-record
-                                 :error (ex-message e)
-                                 :error-data data})]
-                ;; The selection did not succeed, but this is still the
-                ;; authoritative selection checkpoint for the terminal path.
-                ;; Put it on the same pending carrier persist-selection! uses;
-                ;; an in-memory checkpoint alone leaves the cohort close to
-                ;; replace the actual error with :required-checkpoints-missing.
-                (reset! pending-selection cell)
-                (swap! checkpoints assoc :selection cell)
-                (throw (ex-info (or (ex-message e)
-                                    "Selection redecision failed")
-                                (merge data
-                                       {:outcome :incomplete
-                                        :failure-kind failure-kind
-                                        :failure-stage :selection-redecision
-                                        :target target
-                                        :interpretation-ask ask-record})
-                                e))))
-            interpretation-ask-fn (or (:interpretation-ask-fn opts)
-                                      (get *runtime-defaults* :interpretation-ask-fn))
-            target-reading-fn (or (:selected-target-reading-fn opts)
-                                  (get *runtime-defaults* :selected-target-reading-fn))
-            square-authoring-fn (or (:occurrence-square-authoring-fn opts)
-                                    (get *runtime-defaults*
-                                         :occurrence-square-authoring-fn))
-            judgement0-base
-            (try
-            (run-phase!
-             opts @phase-context :selection
-             #(let [_ (swap! effective-configuration assoc :evaluation :started)
-                    generated (selection-judge window-days)
-                    judgement (:judgement generated)
-                    _ (reset! effective-configuration
-                              (or (:effective-run-configuration judgement)
-                                  (assoc @effective-configuration :evaluation :not-retained)))
-                    ;; RULING-selection-precedence-2026-09-19.md: ordinary clicks
-                    ;; always select; repair memory is evidence, never a divert.
-                    judgement ((or (:judgement-transform-fn opts) identity) judgement)
-                    _ (retain-selection! judgement)
-                    judgement (if (or (:require-loop-node-exercise? opts)
-                                      (get *runtime-defaults* :require-loop-node-exercise?))
-                                (update judgement :decision loop-node-exercise/require-complete!)
-                                judgement)
-                    _ (retain-selection! judgement)]
+            outer-selection (:outer/selection
+                             (selected-target-reading/current-options opts))
+            ;; PC-R2' (b1): the click's selection is the outer selection
+            ;; followed by want-execution/after-selection, which recruits,
+            ;; publishes the reading, authors the occurrence squares, scores
+            ;; and binds in one step. With no outer selection there is
+            ;; nothing to execute, so the click abstains
+            ;; (want-operating-conditions). The judge, its selected-target
+            ;; reading and occurrence-square re-decisions and the
+            ;; interpretation ask are no longer on the click path; their
+            ;; records say so.
+            ;; The readings swap (Joe, 2026-12-07; OPTIONS-wm.md, option (b)):
+            ;; the judge still runs once per click, before selection, for its
+            ;; readings only (R2, R3, R7, R8, R12, R16). Its choice is
+            ;; discarded and recorded as such; a failure is a typed absence
+            ;; and never stops the click.
+            aif-readings
+            (run-phase! opts @phase-context :aif-readings
+                        #(run-aif-readings opts (or (:window-days opts) 14))
+                        (fn [r] {:aif-readings
+                                 (select-keys (:cell r) [:status :reason :refusal :error])}))
+            _ (when-let [state (:aif-readings/state opts)]
+                (reset! state (:cell aif-readings)))
+            ;; the scan report renders the readings, never the judge's choice
+            _ (when-let [render-data (:render-data aif-readings)]
                 (when-let [state (:scan-report/state opts)]
-                  ;; Capture exactly the judgement used below, never rescan.
-                  (reset! state (assoc (or (:render-data generated) (:data generated))
-                                       :judgement judgement)))
-                judgement)
-             nil
-             (fn [judgement]
-               ;; An interpretation ask can still turn these two refusal
-               ;; kinds into a selection in this click, so they are not yet
-               ;; terminal. Every other no-entry result is the selection
-               ;; phase's final answer and must be restartable when attached.
-               (when-not (or (and target-reading-fn (nil? (:flight opts))
-                                  (selected-target-reading/preparation-needed? judgement))
-                             (and square-authoring-fn (nil? (:flight opts))
-                                  (square-authoring/selected-need judgement))
-                             (and interpretation-ask-fn (nil? (:flight opts))
-                                  (seq (interpretation-needed-refusals
-                                        (:decision judgement)))))
-                 (selection-terminal-condition :selection judgement))))
-              (catch clojure.lang.ExceptionInfo e
-                ;; WM-CLICK-REFUSAL-I: a typed refusal of the cascade decision
-                ;; is the tick's abstention (as an abstained judgement is,
-                ;; below), carried on the :no-selection sorry cell; so is the
-                ;; decision gate's refusal (WM-GATE-REFUSAL-I); anything
-                ;; else goes on, typed by its thrower's :kind when it has one
-                (selection-refusal! e nil)))
-            ;; The outer selector has already chosen.  If that exact target's
-            ;; current excerpt has no validated reading, issue one immutable
-            ;; request to the designated author, validate and publish it, then
-            ;; re-run only the inner construction against the retained outer
-            ;; receipt installed by full-loop-runtime.
-            {judgement0-reading :judgement
-             selected-target-reading-record :record}
-            (run-phase!
-             opts @phase-context :selected-target-reading
-             (fn []
-               (selected-target-reading-step
-                (cond-> opts
-                  (:selected-target-reading-reselect-fn opts)
-                  (assoc :window-days window-days
-                         :selected-target-reading-reselect-fn
-                         (fn [refusal _]
-                           (when ((:selected-target-reading-reselect-fn opts) refusal)
-                             ;; Use the same production judge and run-local
-                             ;; timing/configuration as the first selection.
-                             (:judgement (selection-judge window-days)))))) judgement0-base
-                (when (nil? (:flight opts)) target-reading-fn)
-                (fn [record]
-               (try
-                 (run-phase!
-                  opts @phase-context :selected-target-reading-redecision
-                  #(let [generated (selection-judge window-days)
-                         j ((or (:judgement-transform-fn opts) identity)
-                            (:judgement generated))]
-                     (reset! effective-configuration
-                             (or (:effective-run-configuration j)
-                                 (assoc @effective-configuration :evaluation :not-retained)))
-                     j)
-                  nil
-                  #(when (selected-target-redecision-terminal?
-                           opts square-authoring-fn %)
-                     (selection-terminal-condition
-                      :selected-target-reading-redecision %
-                      {:selected-target-reading record})))
-                 (catch Throwable e
-                   (let [failure-data
-                         (selected-target-reading-failure-data
-                          opts record
-                          {:outcome :incomplete
-                           :failure-kind :selected-target-reading-redecision-failed
-                           :failure-stage :selected-target-reading-redecision
-                           :target (:target record)
-                           :selected-target-reading record})]
-                     (throw
-                      (ex-info "Selected-target reading was published but inner construction failed"
-                               failure-data e))))))))
-             (fn [result]
-               {:reading-status (get-in result [:record :status])}))
-            opts (selected-target-reading/current-options opts)
-            {judgement0-squares :judgement
-             occurrence-square-authoring-record :record}
-            (run-phase!
-             opts @phase-context :occurrence-square-authoring
-             (fn []
-               (occurrence-square-authoring-step
-                opts judgement0-reading
-                (when (nil? (:flight opts)) square-authoring-fn)
-                (fn [record]
-               (try
-                 (run-phase!
-                  opts @phase-context :occurrence-square-redecision
-                  #(let [generated (selection-judge window-days)
-                         j ((or (:judgement-transform-fn opts) identity)
-                            (:judgement generated))]
-                     (reset! effective-configuration
-                             (or (:effective-run-configuration j)
-                                 (assoc @effective-configuration :evaluation :not-retained)))
-                     j)
-                  nil
-                  #(selection-terminal-condition
-                    :occurrence-square-redecision %
-                    {:occurrence-square-authoring record}))
-                 (catch Throwable e
-                   (throw
-                    (ex-info "Occurrence squares were published but inner construction failed"
-                             {:outcome :incomplete
-                              :failure-kind :occurrence-square-redecision-failed
-                              :failure-stage :occurrence-square-redecision
-                              :occurrence-square-authoring record}
-                             e)))))))
-             (fn [result]
-               {:authoring-status (get-in result [:record :status])})
-             occurrence-square-authoring-terminal-condition)
-            _occurrence-square-authoring-complete
-            (when (and occurrence-square-authoring-record
-                       (not (:published occurrence-square-authoring-record)))
-              (throw
-               (ex-info "Occurrence-square authoring failed before G"
-                        {:outcome :incomplete
-                         :failure-kind (:kind occurrence-square-authoring-record)
-                         :failure-stage :occurrence-square-authoring
-                         :occurrence-square-authoring
-                         occurrence-square-authoring-record
-                         :answer-evidence
-                         (:answer-evidence occurrence-square-authoring-record)})))
-            ;; PROOF-2b: the ordinary click's interpretation ask (D11 ask
-            ;; step inside the tick). Only when the decision abstained
-            ;; refusing at least one target :no-admitted-interpretation, at
-            ;; most once per click, never for a flight (run-flight!'s own
-            ;; ask step already asked). The ask-fn comes from the runner
-            ;; opts (tests stub it) or the composition root
-            ;; (full-loop-runtime installs wm.click-ask/click-ask-fn).
-            interpretation-ask-selection
-            ;; the classifier does a fresh focus read: build it only when
-            ;; there is a refusal to ask about, not on every click
-            (when (and interpretation-ask-fn (nil? (:flight opts))
-                       (seq (interpretation-needed-refusals
-                             (:decision judgement0-squares))))
-              (interpretable-refusal
-               (:decision judgement0-squares)
-               (or (:interpretation-ask-classify-fn opts)
-                   (interpretation-ask-classifier
-                    (pinned-ask-focus-context
-                     (some-> (:selection-record/evidence opts) deref))))))
-            interpretation-ask-record
-            (cond
-              ;; every refused target classifies :unknown: no ask — the
-              ;; tick could never score what the ask would buy (click 17)
-              (:all-unknown-class interpretation-ask-selection)
-              {:status :absent
-               :reason :all-refused-targets-unknown-class
-               :skipped-unknown-class (:all-unknown-class interpretation-ask-selection)}
-              (:refusal interpretation-ask-selection)
-              (let [{:keys [refusal skipped-unknown-class]}
-                    interpretation-ask-selection]
-                (try (cond-> (interpretation-ask-fn opts refusal)
-                       (seq skipped-unknown-class)
-                       (assoc :skipped-unknown-class skipped-unknown-class))
-                     (catch Throwable e
-                       (cond-> {:target (:target refusal)
-                                :outcome :ask-threw
-                                :error (ex-message e)
-                                :published false}
-                         (seq skipped-unknown-class)
-                         (assoc :skipped-unknown-class skipped-unknown-class))))))
+                  (reset! state (assoc render-data :judgement (:judgement aif-readings)))))
             judgement0
-            (if (and interpretation-ask-record (:published interpretation-ask-record))
-              ;; the ask published: re-run the decision ONCE in the same
-              ;; click. The judge merges the published interpretation itself
-              ;; (assemble-cascade-problems-with-published), so the refused
-              ;; target can now be selected. No second ask on this decision.
-              ;; The re-decision gets the SAME typed-refusal handling as the
-              ;; first call (click 15 closed :untyped-failure because it
-              ;; bypassed it), and the ask record reaches the run record on
-              ;; every re-decision path: typed refusal (on the sorry cell),
-              ;; untyped throw (on a bare sorry cell), selection (on the
-              ;; selection cell below).
-              (try
-                (run-phase!
-                 opts @phase-context :selection-redecision
-                 #(let [generated (selection-judge window-days)
-                        j ((or (:judgement-transform-fn opts) identity)
-                           (:judgement generated))
-                        _ (retain-selection! j)
-                        j (if (or (:require-loop-node-exercise? opts)
-                                  (get *runtime-defaults* :require-loop-node-exercise?))
-                            (update j :decision loop-node-exercise/require-complete!)
-                            j)
-                        _ (retain-selection! j)]
-                    (reset! effective-configuration
-                            (or (:effective-run-configuration j)
-                                (assoc @effective-configuration :evaluation :not-retained)))
-                    (when-let [state (:scan-report/state opts)]
-                      (reset! state (assoc (or (:render-data generated) (:data generated))
-                                           :judgement j)))
-                    j)
-                 nil
-                 #(selection-terminal-condition
-                   :selection-redecision %
-                   {:interpretation-ask interpretation-ask-record}))
-                (catch clojure.lang.ExceptionInfo e
-                  (let [target (get-in opts [:flight :target])]
-                    (if (or (judge-refusal e target)
-                            (gate-refusal e target))
-                      (selection-refusal! e interpretation-ask-record)
-                      (retain-redecision-failure! e interpretation-ask-record))))
-                (catch Throwable e
-                  (retain-redecision-failure! e interpretation-ask-record)))
-              judgement0-squares)
+            (if outer-selection
+              (with-aif-readings
+                (:judgement (run-phase!
+                             opts @phase-context :selection
+                             #(run-want-selection
+                               (assoc opts :want-selection/retain-fn
+                                      (fn [cell]
+                                        (reset! pending-selection cell)
+                                        (swap! checkpoints assoc :selection cell)))
+                               outer-selection)
+                             #(select-keys % [:selection])))
+                (:judgement aif-readings))
+              (run-phase!
+               opts @phase-context :selection
+               #(want-refusal! :no-outer-selection
+                               {:reason :outer-selection-absent
+                                :operator-action
+                                (str "Enter through full-loop-runtime/run-opportunity!,"
+                                     " which selects (or carries a direct task) before"
+                                     " calling the runner. Only a direct call to the"
+                                     " runner arrives here without :outer/selection.")})
+               nil))
+            ;; R16 from the want entry, now that there is one (recorded
+            ;; only; nothing reads it back)
+            _ (when-let [state (:aif-readings/state opts)]
+                (when-let [entry (:want-execution/entry judgement0)]
+                  (swap! state assoc
+                         :r16-thetas (want-entry-thetas opts entry)
+                         :r16-source :want-entry-patterns)))
+            selected-target-reading-record {:status :not-applicable
+                                            :reason :want-execution-completed}
+            occurrence-square-authoring-record {:status :not-applicable
+                                                :reason :want-execution-completed}
+            interpretation-ask-record nil
             ;; Q2/Q4/Q8 are earned when the selection exists.  Put that exact
             ;; decision and outer receipt on the pending terminal checkpoint
             ;; before selected-reading, cascade resume, dispatch or build can
             ;; throw.  The richer checkpoint below replaces this on success.
             _selection-carriers-retained
             (when (selected-entry judgement0)
-              (let [cell (term {:controller-decision (:decision judgement0)
-                                :outer-task-selection (:outer-task-selection judgement0)}
+              (let [cell (term (merge
+                                ;; O1: keep what after-selection returned,
+                                ;; now validated
+                                (select-keys (:judgment @pending-selection)
+                                             [:want-execution/after-selection])
+                                {:controller-decision (:decision judgement0)
+                                 :outer-task-selection (:outer-task-selection judgement0)}
+                                (when (contains? (:judgment @pending-selection)
+                                                 :want-execution/after-selection)
+                                  {:want-selection/validated? true}))
                                (decision-ground (:decision judgement0)))]
                 (reset! pending-selection cell)
                 (swap! checkpoints assoc :selection cell)))
@@ -9905,19 +9509,8 @@
             ;; the event clock the selected-only reading phase shares.
             selection-clock (monotonic-clock)
             selection-completed-at (selection-clock)
-            meta-algorithm-selected?
-            (= :run-algorithm (get-in (selected-entry judgement0) [:action :type]))
-            {judgement0 :judgement selected-reading-record :record}
-            (if meta-algorithm-selected?
-              {:judgement judgement0
-               :record {:status :not-applicable
-                        :reason :meta-algorithm-selected}}
-              (run-phase!
-               opts @phase-context :selected-reading
-               #(selected-reading-phase opts judgement0 selection-clock
-                                        selection-completed-at)
-               (fn [result]
-                 {:reading-status (get-in result [:record :status])})))
+            selected-reading-record {:status :not-applicable
+                                     :reason :want-execution-completed}
             world-at-selection (capture-selection-world!
                                 (assoc opts :selection-completed-at
                                        (str selection-completed-at))
@@ -9964,27 +9557,44 @@
             ;; debugger/resume handler may repair and retry this held phase
             ;; now, without another click or selection.  Checkpoints below
             ;; retain only the serializable carrier.
+            cascade-resume-handled
+            (when (and (= :wm/open-cascade-execution-error
+                          (:kind cascade-execution0))
+                       (:open-cascade-resume-fn opts))
+              (let [resume-fn (:open-cascade-resume-fn opts)]
+                (run-phase!
+                 opts @phase-context :cascade-resume
+                 #(try
+                    (resume-fn cascade-execution0 opts)
+                    (catch clojure.lang.ArityException _
+                      ;; Compatibility for explicitly supplied test and
+                      ;; embedding handlers. Production D4 uses two args.
+                      (resume-fn cascade-execution0)))
+                 #(select-keys % [:status :kind :cascade-digest]))))
             cascade-execution
-            (if (and (= :wm/open-cascade-execution-error
-                        (:kind cascade-execution0))
-                     (:open-cascade-resume-fn opts))
-              (let [resume-fn (:open-cascade-resume-fn opts)
-                    handled
-                    (run-phase!
-                     opts @phase-context :cascade-resume
-                     #(try
-                        (resume-fn cascade-execution0 opts)
-                        (catch clojure.lang.ArityException _
-                          ;; Compatibility for explicitly supplied test and
-                          ;; embedding handlers. Production D4 uses two args.
-                          (resume-fn cascade-execution0)))
-                     #(select-keys % [:status :kind :cascade-digest]))]
-                (case (:status handled)
-                  :resumed (:result handled)
-                  :error handled
-                  :cascade-evidence-error handled
-                  cascade-execution0))
+            (case (:status cascade-resume-handled)
+              :resumed (:result cascade-resume-handled)
+              :error cascade-resume-handled
+              :cascade-evidence-error cascade-resume-handled
               cascade-execution0)
+            ;; PC-R2' (b1): whenever an execution names the cascade it ran,
+            ;; it is the canonical cascade the selection bound, whatever its
+            ;; status (a held or failed execution that ran another cascade is
+            ;; refused too, not only a ready one). Checked: the seam's own
+            ;; execution and, after a D4 resume, the retried execution. NOT
+            ;; checked: the D4 handler's refusal (review refused, delivery,
+            ;; binding, requisition), which ran no cascade; its :cascade-digest
+            ;; is the requisition's compiled digest, and comparing it closed a
+            ;; twice-refused review as :want-execution/executed-not-canonical
+            ;; instead of its own kind (W1, 2026-12-07).
+            _want-execution-canonical
+            (doseq [execution (distinct
+                               [cascade-execution0
+                                (when (= :resumed (:status cascade-resume-handled))
+                                  cascade-execution)])
+                    :when (some #(contains? execution %)
+                                [:selected-cascade-digest :cascade-digest])]
+              (validate-want-execution! ordinary-entry execution))
             persisted-cascade-execution
             (some-> cascade-execution
                     wm-cascade-decision/persistable-cascade-execution)
@@ -10075,7 +9685,15 @@
             discrimination (selection-discrimination ranked-for-review)
             selection-cell (if entry
                              (cond->
-                              (term {:selected-mission (str target)
+                              (term (merge
+                                     ;; O1: what after-selection returned and
+                                     ;; that it was validated, from the
+                                     ;; pending cell this one replaces
+                                     (select-keys (:judgment @pending-selection)
+                                                  [:want-execution/after-selection
+                                                   :want-selection/validated?])
+                                     {:selected-mission (str target)
+                                     :selection (:outer-task-selection judgement)
                                      :selected-action (:action entry)
                                      :token-outcome-prediction
                                      (token-outcome/freeze-prediction (:decision judgement))
@@ -10090,7 +9708,7 @@
                                      :trace-persistence (if repair-action?
                                                           :repair-action-not-traced
                                                           :after-construction)
-                                     :outer-enactment (:outer-enactment entry)}
+                                     :outer-enactment (:outer-enactment entry)})
                                     (cond-> (decision-ground (:decision judgement))
                                      (and historical-action? (:run4/requested-pin opts))
                                      (assoc :run4/requested-pin (:run4/requested-pin opts)
@@ -11715,6 +11333,7 @@
                                 (or (:registered-run/job-ledger raw-opts)
                                     (atom {:order [] :jobs {}}))
                                 :scan-report/state (atom nil)
+                                :aif-readings/state (atom nil)
                                 :preference-refresh/state (atom nil)
                                 :outer-repeat-comparison/state (atom nil)
                                 :effective-run-comparison/state (atom nil)

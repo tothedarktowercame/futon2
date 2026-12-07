@@ -1,0 +1,17 @@
+{
+ "for": "M-futonzero-mvp#row-999",
+ "by": "war-machine/zai-21",
+ "candidates": [
+  {
+   "however": "Every checkpoint records test state 'not run' and the next step is still to instantiate code, so no record has ever been appended and no mix has ever been emitted.",
+   "conclusion": "An append-only attempt log and a scheduler mix can only be claimed by code that has run and written; specification prose cannot close this row.",
+   "if": "The mission's rules for deterministic IDs and the due/review/edge/probe mix are complete on paper.",
+   "flexiarg": "@flexiarg futonzero/instantiate-the-loop-before-the-ledger-claims-it\n@title Instantiate the loop before the ledger claims it\n! conclusion: An append-only attempt log and a scheduler mix can only be claimed by code that has run and written; specification prose cannot close this row.\n+ IF: The mission's rules for deterministic IDs and the due/review/edge/probe mix are complete on paper.\n+ HOWEVER: Every checkpoint records test state 'not run' and the next step is still to instantiate code, so no record has ever been appended and no mix has ever been emitted.\n+ THEN: Treat the row as open until a first run of the instantiated code has produced append-only records whose IDs and mix can be inspected.\n+ BECAUSE: Persistence claims are witnessed by durable state on disk, not by the completeness of the rule that specifies them; a rule without a run is a schedule ticking in an empty room.",
+   "title": "Instantiate the loop before the ledger claims it",
+   "id": "futonzero/instantiate-the-loop-before-the-ledger-claims-it",
+   "then": "Treat the row as open until a first run of the instantiated code has produced append-only records whose IDs and mix can be inspected.",
+   "context": "Drafted while recruiting for M-futonzero-mvp acceptance row 999: no library or proposed regularity was strong.",
+   "because": "Persistence claims are witnessed by durable state on disk, not by the completeness of the rule that specifies them; a rule without a run is a schedule ticking in an empty room."
+  }
+ ]
+}

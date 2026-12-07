@@ -1783,7 +1783,9 @@
                                    :journal-append appended}
                                   (fail :cascade-evidence-error
                                         (:kind routing)
-                                        {:cascade-digest cd :saved path
+                                        {:cascade-digest cd
+                                         :selected-cascade-digest d
+                                         :saved path
                                          :routing routing
                                          :journal-append appended})))
 

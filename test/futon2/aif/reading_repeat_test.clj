@@ -8,7 +8,6 @@
             [futon2.aif.outer-refusal-index :as index]
             [futon2.aif.effective-run-history :as effective]
             [futon2.aif.selected-target-reading :as reading]
-            [futon2.aif.full-loop-runner :as runner]
             [futon2.aif.reading-file-delivery-test :as file-test]
             [futon2.aif.selected-target-reading-test :as existing]
             [futon2.aif.target-reading-registry :as registry]
@@ -87,22 +86,6 @@
     (is (= 0 @calls))
     (is (= :selected-target-reading-history-invalid (:kind result))))
   (is (nil? (:reading-inputs (first (outer/reading-index-entries retained "retained" "pin"))))))
-
-(deftest unchanged-refusal-uses-the-existing-one-reselection-boundary
-  (let [calls (atom []) selections (atom 0)
-        result (runner/selected-target-reading-step
-                {:selected-target-reading-reselect-fn
-                 (fn [_ _] (swap! selections inc) (assoc (#'existing/judgement "M-second" "/unused" "pin") :next true))}
-                (#'existing/judgement "M-typed-memories" "/unused" "pin")
-                (fn [_ j]
-                  (swap! calls conj j)
-                  {:status :refused :kind :selected-target-reading-unchanged-refusal
-                   :target (if (:next j) "second" "first")})
-                (fn [_] (throw (ex-info "No published reading" {}))))]
-    (is (= 1 @selections))
-    ;; Both passes go through the same preparation/repair function.
-    (is (= 2 (count @calls)))
-    (is (= 2 (count (get-in result [:record :reading-attempts]))))))
 
 (deftest each-target-refusal-survives-and-terminal-consumers-stay-separate
   (let [first-attempt (first (get-in retained [:selected-target-reading :reading-attempts]))

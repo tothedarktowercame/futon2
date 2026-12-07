@@ -2,7 +2,6 @@
   (:require [clojure.test :refer [deftest is testing]]
             [clojure.edn :as edn]
             [clojure.string :as str]
-            [futon2.aif.full-loop-runner :as flr]
             [futon2.aif.wm.loop-node-exercise :as lne]
             [futon2.aif.wm.terminal-receipt :as tr]))
 
@@ -50,20 +49,6 @@
     (let [annotated (lne/require-complete! {:status "selected" :selection-certificate {} :selection-law {}})]
       (is (map? annotated))
       (is (= :incomplete (:status (lne/receipt annotated)))))))
-
-(deftest t3-repaired-retention-passes-exercise
-  (testing "strategic-selection! with retained evidence yields a complete exercise receipt"
-    (let [result (flr/strategic-selection!
-                  {:strategic-selection-invoke-fn (fn [_request] {:ok true :selection repaired-selection})
-                   :strategic-selection-sleep-fn (fn [_ms] nil)}
-                  {:kind :strategic-selection})
-          decision (or (:selection result) result)
-          r (lne/receipt decision)]
-      (is (map? decision))
-      (is (= :complete (:status r)))
-      (is (= 4 (:present (:counts r))))
-      (is (= 0 (:refused (:counts r))))
-      (is (= :complete (:status (lne/receipt (lne/require-complete! decision))))))))
 
 (deftest t4-terminal-routing-follows-selection-state
   (testing "the injured record terminal-receipts as the typed close failure"

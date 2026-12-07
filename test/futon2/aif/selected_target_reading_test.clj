@@ -58,67 +58,6 @@
     (is (re-find #"status='candidate'" p))
     (is (re-find #"source_sha256" p))))
 
-(deftest exact-outer-target-is-published-by-the-designated-author
-  (let [work (temp-dir "selected-reading-")
-        readings (temp-dir "selected-reading-registry-")
-        source (io/file work "M-selected.md")
-        _ (spit source "# M-selected\n\n## HEAD\nOPEN work.\n")
-        excerpt (registry/excerpt-digest source)
-        contacted (atom [])
-        consumed (atom nil)
-        answer (fn [{:keys [target author request] :as issued}]
-                 (swap! contacted conj [target author (:acceptance-contract issued)])
-                 (let [analysis (analysis-for request)]
-                   {:analysis
-                    (if (= 1 (count @contacted))
-                      ;; Offset arithmetic is projected deterministically now;
-                      ;; use a genuine semantic rejection to exercise correction.
-                      (assoc-in analysis [:sentences 1 :fragments 0 :relations]
-                                ["not-a-relation"])
-                      analysis)}))
-        opts {:run-id "run-one" :author "wm-author"
-              :answer-fn answer :request-root (str work)
-              :target-reading-root (str readings)}
-        step (runner/selected-target-reading-step
-              opts (judgement "M-selected" (.getPath source) excerpt)
-              sut/repair!
-              (fn [_]
-                (reset! consumed
-                        (registry/current-reading (str readings) "M-selected" excerpt))
-                {:task {:id "M-selected"}
-                 :decision {:status :selected :action {:target "M-selected"}}}))
-        result (:record step)]
-    (is (= :published (:status result)))
-    (is (= 2 (count @contacted))
-        "a validator-rejected first answer receives one bounded correction")
-    (is (= ["M-selected" "wm-author"] (subvec (first @contacted) 0 2)))
-    (is (= #{"action" "condition" "context" "contrast" "dependency" "goal" "rationale"}
-           (set (get-in @contacted [0 2 :response :relation_vocabulary])))
-        "the prompt contract comes from the validator's template output")
-    (is (= "exact-source-slice-at-start-end"
-           (get-in @contacted [0 2 :response :fragments :text]))
-        "the live handoff carries the validator's exact fragment rule")
-    (is (= "dropped-and-counted"
-           (get-in @contacted [0 2 :response :rnode_cues :invalid_entries]))
-        "non-fatal normalization rules are disclosed too")
-    (is (= "M-selected" (:target result)))
-    (is (= excerpt (:excerpt-digest result)))
-    (is (= (:request-sha256 result)
-           (registry/source-file-digest (:request-file result)))
-        "the recorded issued request stays byte-identical after validation")
-    (let [dir (.getParentFile (io/file (:request-file result)))]
-      (is (.isFile (io/file dir "analysis-input-attempt-1.json")))
-      (is (.isFile (io/file dir "analysis-input-attempt-2.json")))
-      (is (= ["not-a-relation"]
-             (get-in (json/parse-string
-                      (slurp (io/file dir "analysis-input-attempt-1.json")) true)
-                     [:sentences 1 :fragments 0 :relations]))
-          "the rejected first answer is retained byte-for-meaning, not overwritten"))
-    (is (= :current-candidate (:status @consumed))
-        "the resumed inner decision sees the publication in the same step")
-    (is (= :current-candidate
-           (:status (registry/current-reading (str readings) "M-selected" excerpt))))))
-
 (deftest item-section-reading-uses-the-declared-item-line
   (let [work (temp-dir "selected-item-reading-")
         readings (temp-dir "selected-item-registry-")
@@ -326,33 +265,6 @@
                 :result (json/generate-string payload)}]
     (is (= payload (handoff/response-map answer)))))
 
-(deftest runner-resumes-inner-construction-once-for-the-same-outer-choice
-  (let [target "M-selected"
-        j (judgement target "/source.md" (apply str (repeat 64 "a")))
-        repairs (atom [])
-        redecisions (atom 0)
-        result
-        (runner/selected-target-reading-step
-         {:author "wm-author"} j
-         (fn [_ observed]
-           (swap! repairs conj (get-in observed [:task :id]))
-           {:schema :wm/selected-target-reading-request-v1
-            :status :published :published true :target target
-            :author "wm-author"})
-         (fn [record]
-           (swap! redecisions inc)
-           {:task (:task j)
-            :decision {:status :selected :action {:target (:target record)}}}))]
-    (is (= [target] @repairs))
-    (is (= 1 @redecisions))
-    (is (= target (get-in result [:judgement :task :id])))
-    (is (= target (get-in result [:judgement :decision :action :target])))
-    (is (= "wm-author"
-           (get-in result [:judgement :selected-target-reading-request :author])))
-    (is (= (get-in result [:judgement :selected-target-reading-request])
-           (get-in result [:judgement :decision :selection-certificate
-                           :selected-target-reading-request])))))
-
 (deftest refused-reading-contact-survives-the-terminal-run-record
   (let [dir (temp-dir "selected-reading-record-")
         refusal {:schema :wm/selected-target-reading-request-v1
@@ -420,53 +332,6 @@
         "unfenced prose is still refused")
     (is (nil? (sut/analysis-string nil))
         "absence stays refused")))
-
-(deftest pattern-ref-less-answer-gets-one-correction-round
-  ;; occ-a9c0c166 (2026-10-17): a shape-valid analysis whose fragments carry
-  ;; no pattern_refs passes the python validator (exit 0), so no correction
-  ;; round fired and the refusal surfaced only at publication, leaving the
-  ;; author unaware. The cascade layer must join the correction decision and
-  ;; name the missing citations.
-  (let [work (temp-dir "selected-reading-patref-")
-        readings (temp-dir "selected-reading-registry-patref-")
-        source (io/file work "M-selected.md")
-        _ (spit source "# M-selected\n\n## HEAD\nOPEN work.\n")
-        excerpt (registry/excerpt-digest source)
-        contacted (atom [])
-        answer (fn [{:keys [request] :as issued}]
-                 (swap! contacted conj {:kind (:kind issued)
-                                        :feedback (:validation-feedback issued)})
-                 (let [analysis (analysis-for request)]
-                   (if (= 1 (count @contacted))
-                     (update analysis :sentences
-                             (fn [sentences]
-                               (mapv (fn [s]
-                                       (update s :fragments
-                                               (fn [frags]
-                                                 (mapv #(dissoc % :pattern_refs)
-                                                       frags))))
-                                     sentences)))
-                     analysis)))
-        opts {:run-id "run-patref" :author "wm-author"
-              :answer-fn answer :request-root (str work)
-              :target-reading-root (str readings)}
-        step (runner/selected-target-reading-step
-              opts (judgement "M-selected" (.getPath source) excerpt)
-              sut/repair!
-              (fn [_] {:task {:id "M-selected"}
-                       :decision {:status :selected
-                                  :action {:target "M-selected"}}}))
-        result (:record step)]
-    (is (= :published (:status result)))
-    (is (= 2 (count @contacted))
-        "a citation-less answer receives one bounded correction")
-    (is (= :selected-target-reading (:kind (first @contacted))))
-    (is (= :selected-target-reading-correction (:kind (second @contacted))))
-    (is (re-find #"pattern_refs" (str (:feedback (second @contacted))))
-        "the correction feedback names the missing pattern citations")
-    (is (re-find #"fragment-without-validated-pattern-ref"
-                 (str (:feedback (second @contacted))))
-        "the correction feedback enumerates the failing fragments")))
 
 (deftest offset-resolution-failure-still-enters-the-correction-round
   (let [work (temp-dir "selected-reading-offset-repair-")

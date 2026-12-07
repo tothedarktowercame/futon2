@@ -32,6 +32,12 @@
         (doseq [entry (iterator-seq (.iterator entries))
                 :when (old-entry? entry cutoff-ms)]
           (try (delete-tree! entry)
-               (catch java.nio.file.NoSuchFileException _ nil)))))))
+               (catch java.nio.file.NoSuchFileException _ nil)
+               ;; Files/walk reports an entry that vanished mid-walk as an
+               ;; UncheckedIOException wrapping NoSuchFileException; a second
+               ;; JVM deleting the same fixtures caused it (2026-12-07)
+               (catch java.io.UncheckedIOException e
+                 (when-not (instance? java.nio.file.NoSuchFileException (.getCause e))
+                   (throw e)))))))))
 
 (sweep-old-fixtures!)

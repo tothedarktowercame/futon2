@@ -42,9 +42,6 @@
     {:record record
      :row (history/index-entry record path (index/sha256-file path))}))
 
-(defn- close-and-index [result opts]
-  (:row (close-record-and-index result opts)))
-
 (defn- abstained-result
   ([sorry data] (abstained-result sorry data nil))
   ([sorry data decision]
@@ -55,71 +52,6 @@
     :checkpoints {:selection (cond-> {:sorry sorry}
                                decision (assoc :judgment
                                                {:controller-decision decision}))}}))
-
-(deftest every-abstention-source-reaches-the-compact-index
-  (let [judge (runner/judge-refusal
-               (ex-info "cascade decision refused"
-                        {:kind :class-unknown-no-scalar-g
-                         :missing :target-relation
-                         :target "M-judge"})
-               nil)
-        gate (runner/gate-refusal
-              (ex-info "gate" {:error :inadmissible-decision
-                                :reason :missing-observation-locators
-                                :detail {:target "M-gate"
-                                         :missing-tokens [:locator-file]}})
-              nil)
-        close (fn [carrier]
-                (close-and-index
-                 (abstained-result
-                  {:kind :no-selection :judge-refusal carrier}
-                  {:failure-kind :abstained :failure-stage :selection
-                   :error "typed refusal" :error-data {:judge-refusal carrier}})
-                 {}))]
-    (is (= {:target "M-judge" :reason :class-unknown-no-scalar-g
-            :missing [:target-relation] :source :judge}
-           (:abstention (close judge))))
-    (is (= {:target "M-gate" :reason :missing-observation-locators
-            :missing [:locator-file] :source :gate}
-           (:abstention (close gate)))))
-  (let [decision {:status :abstained :reason :no-acting-cascade-candidate
-                  :refusals [{:target "M-selection"
-                              :kind :target-source-path-absent
-                              :missing [:mission-source]}]}
-        row (close-and-index
-             (abstained-result
-              {:kind :no-selection :decision decision}
-              {:failure-kind :abstained :failure-stage :selection
-               :error "no addressable action"
-               :error-data {:decision decision}}
-              decision)
-             {})]
-    (is (= {:target "M-selection" :reason :target-source-path-absent
-            :decision-reason :no-acting-cascade-candidate
-            :missing [:mission-source] :source :selection}
-           (:abstention row))))
-  (let [reading {:status :refused
-                 :kind :selected-target-reading-answer-invalid
-                 :target "M-reading"
-                 :detail {:answer {:status :refused :reason :response-invalid}}}
-        row (close-and-index
-             (abstained-result
-              {:kind :no-selection}
-              {:failure-kind :abstained :failure-stage :selection-world
-               :error "reading refused"})
-             {:selected-target-reading/state
-              (atom {:status :completed :record reading})})]
-    (is (= {:target "M-reading"
-            :reason :selected-target-reading-answer-invalid
-            :missing [] :source :selected-target-reading}
-           (:abstention row))))
-  (let [row (close-and-index
-             (abstained-result {:kind :no-selection}
-                               {:failure-kind :no-selection
-                                :failure-stage :selection
-                                :error "legacy close"})
-             {})]
-    (is (= {:reason :not-retained} (:abstention row)))))
 
 (deftest certification-abstention-keeps-its-target-and-leaf-cause
   (let [closed (atom nil)]
@@ -204,22 +136,3 @@
              (get-in (ex-data refusal)
                      [:outer-repeat-comparison :inputs]))))))
 
-(deftest gate-missing-tokens-survive-the-close-without-a-checkpoint-copy
-  ;; review (claude-6): the carrier reaches the record only through the close
-  ;; data here, as in production records, where the selection checkpoint holds
-  ;; no decision.  failure-detail used to drop the nested :missing vector.
-  (let [gate (runner/gate-refusal
-              (ex-info "gate" {:error :inadmissible-decision
-                                :reason :missing-observation-locators
-                                :detail {:target "M-gate"
-                                         :missing-tokens [:locator-file :verdict]}})
-              nil)
-        row (close-and-index
-             (abstained-result
-              {:kind :no-selection}
-              {:failure-kind :abstained :failure-stage :selection
-               :error "typed refusal" :error-data {:judge-refusal gate}})
-             {})]
-    (is (= {:target "M-gate" :reason :missing-observation-locators
-            :missing [:locator-file :verdict] :source :gate}
-           (:abstention row)))))

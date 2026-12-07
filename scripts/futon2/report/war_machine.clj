@@ -5513,14 +5513,20 @@
                         :urgency urgency
                         :summary (get-in h [:judgement :summary] (str (:head-id h)))})]
     (concat
-     ;; Missing heads are structural gaps
-     (map (fn [h]
-            {:type :missing-head
-             :id (:head-id h)
-             :note (:note h)
-             :summary (str "No AIF head: " (name (:head-id h))
-                           " — " (:note h))})
-          missing)
+     ;; Missing heads are structural gaps. An unreachable portfolio endpoint
+     ;; leaves scan-aif-heads' portfolio head nil, and that nil stays in
+     ;; :missing (and :missing-count); it names no head, so it yields no
+     ;; priority. (name nil) here used to throw an NPE, which stopped the
+     ;; whole judge -- and the click's readings -- whenever futon3c's
+     ;; portfolio endpoint was down.
+     (keep (fn [h]
+             (when (:head-id h)
+               {:type :missing-head
+                :id (:head-id h)
+                :note (:note h)
+                :summary (str "No AIF head: " (name (:head-id h))
+                              " — " (:note h))}))
+           missing)
      head-signals)))
 
 (defn- mission-priorities

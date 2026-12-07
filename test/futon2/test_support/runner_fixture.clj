@@ -13,6 +13,7 @@
             [futon2.aif.enactment-fold-source :as fold-source]
             [futon2.aif.policy-prefix-admission :as prefix-admission]
             [futon2.aif.policy-prefix-evidence :as prefix-evidence]
+            [futon2.aif.seat-call-index :as seat-call-index]
             [futon2.aif.trace :as trace])
   (:import [java.nio.file Files]
            [java.nio.file.attribute FileAttribute]))
@@ -45,6 +46,33 @@
             (filter #(.isFile ^java.io.File %) (file-seq d)))
       (sorted-map))))
 
+(defn- file-state [path]
+  (let [f (io/file path)]
+    (when (.exists f) [(.length f) (.lastModified f)])))
+
+(defn with-temp-seat-call-index*
+  "Send seat-call-index rows to a temporary file for the run of F, and fail a
+  test if PRODUCTION-PATH changed meanwhile. A full-loop-runtime readiness
+  test appended to the production data/wm-click-loop/seat-calls.jsonl on
+  every run (rows at 2026-11-25 and 2026-12-07 with job-id
+  job-readiness-bounded): index-path fell through to the hard-coded default."
+  [production-path f]
+  (let [tmp (java.io.File/createTempFile "seat-calls-" ".jsonl")
+        before (file-state production-path)]
+    (try
+      (with-redefs-fn {#'seat-call-index/index-path
+                       (fn [] (or seat-call-index/*path* (.getPath tmp)))}
+        f)
+      (is (= before (file-state production-path))
+          (str "the suite must not write the production seat-call index "
+               production-path))
+      (finally (io/delete-file tmp true)))))
+
+(defn with-temp-seat-call-index
+  "use-fixtures form of with-temp-seat-call-index* on the production path."
+  [f]
+  (with-temp-seat-call-index* seat-call-index/default-path f))
+
 (defn with-hermetic-traces
   "Temporary trace, run-record, phase-replay-input, learning-ledger,
   morning-brief and meta-injury roots for a runner test namespace, and a check
@@ -61,33 +89,28 @@
                                   (make-array FileAttribute 0)))
         live-trace @#'trace/default-trace-dir
         live-run-records runner/default-run-record-dir
-        live-phase-replay-inputs runner/default-phase-replay-input-root
         live-brief morning-brief/default-root
         live-injuries meta-injury-store/default-root
         before [(production-file-set live-trace)
                 (production-file-set live-run-records)
-                (production-file-set live-phase-replay-inputs)
                 (production-file-set live-brief)
                 (production-file-set live-injuries)]]
     (try
       (with-redefs-fn {#'trace/default-trace-dir (.getPath root)
                        #'runner/default-run-record-dir (.getPath run-record-root)
-                       #'runner/default-phase-replay-input-root
-                       (str (io/file root "phase-replay-inputs"))
                        #'learning-ledger/default-root
                        (str (io/file root "learning-ledger"))
                        #'morning-brief/default-root
                        (str (io/file root "morning-brief"))
                        #'meta-injury-store/default-root
                        (str (io/file root "meta-injuries"))}
-        f)
+        #(with-temp-seat-call-index f))
       (is (= before [(production-file-set live-trace)
                       (production-file-set live-run-records)
-                      (production-file-set live-phase-replay-inputs)
                       (production-file-set live-brief)
                       (production-file-set live-injuries)])
           (str "the suite must not change production trace, run-record, "
-               "phase-replay-input, morning-brief or meta-injury files"))
+               "morning-brief or meta-injury files"))
       (finally
         (doseq [file (reverse (file-seq root))] (io/delete-file file true))
         (doseq [file (reverse (file-seq run-record-root))]

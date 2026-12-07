@@ -4,6 +4,7 @@
   (:require [clojure.test :refer [deftest is]]
             [futon2.aif.want-cascade :as cascade]
             [futon2.aif.want-cascade-acceptance :as acceptance]
+            [futon2.aif.want-cascade-scoring :as scoring]
             [futon2.aif.want-reading-policies :as sut]))
 
 (defn- entry [pattern relation judgement]
@@ -35,7 +36,14 @@
       (is (= (:id cascade') (:cascade-id policy)))
       (is (= (:wants cascade') (:wants policy)))
       (is (= (:nodes cascade') (:nodes policy)))
-      (is (= (acceptance/score cascade' history) (:score policy))))))
+      (is (= (acceptance/score cascade' history) (:score policy)))
+      ;; PC-R2' (b1): the row carries the precedence its producer builds, so
+      ;; the runner can refuse an action whose precedence was changed after scoring
+      (is (= (:precedence (scoring/candidate
+                           (assoc cascade' :target (:target envelope))
+                           (get (scoring/pattern-counts [cascade'] history) (:id cascade'))))
+             (:precedence policy)))
+      (is (map? (get-in policy [:precedence :co-apply]))))))
 
 (deftest a-lower-G-comes-first-and-the-order-swaps-with-the-history
   (let [history-1 {"a/one" {:stood 100 :refuted 0}

@@ -1,0 +1,18 @@
+{
+ "for": "turn-lsh8hm",
+ "by": "\u8c61-sonnet",
+ "candidates": [
+  {
+   "id": "interface/show-the-source-beside-the-claim",
+   "title": "Show the Source Beside the Claim",
+   "fragment": "s3",
+   "context": "A demo pane lists derived paragraphs with link counts.",
+   "if": "a paragraph reports 'N of M linked'",
+   "however": "the count alone asserts provenance without showing it",
+   "then": "render the linked source passage snippet in the side pane next to the paragraph",
+   "parent": "workshop/records-carry-warrant",
+   "because": "visible source lets the viewer verify the link.",
+   "tried": "translation/bind-to-the-source, cascades/the-slice-is-the-unit-of-use; neither is about display."
+  }
+ ]
+}

@@ -64,12 +64,21 @@
                    (get-in record [:failure :kind]))
     (let [detail (get-in record [:failure :detail])
           typed (get detail :judge-refusal)
+          want (get detail :want-refusal)
           reading (:selected-target-reading record)
           selection-carrier (get-in record [:decision :abstention])
           [selection-target] (:targets selection-carrier)
           refusal (first (:refusals detail))
           selection-reason (get-in detail [:decision :reason])]
       (cond
+        ;; PC-R2' (b1): a want-path operating condition (want-operating-
+        ;; conditions) closes the click as an abstention with its kind here
+        (and (map? want) (keyword? (:kind want)))
+        {:target (target-id (or (:target want) (record-target record)))
+         :reason (:kind want)
+         :missing []
+         :source :want}
+
         (and (map? typed) (keyword? (:kind typed)))
         {:target (target-id (:target typed))
          :reason (:kind typed)

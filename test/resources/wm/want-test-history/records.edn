@@ -1,0 +1,108 @@
+[{:kept
+  [{:row 76,
+    :pattern "snatch/mark-without-force",
+    :outcome "refuted",
+    :observation
+    "The accumulator (pattern-attestation.json) has no consumer that changes any agent's behavior: a repo-wide search finds it read only by the two rendering scripts (mission_carpet.py springs/road ink, mission_efe_field.py road backdrop), and no context surface (boot_context/mission_context or any agent-facing feed) reads it — deleting it would change only the map's ink and geometry, not any agent's later play.",
+    :evidence
+    [{:path "/home/joe/code/futon6/scripts/mission_carpet.py",
+      :quote
+      "ATT = json.load(open(ROOT / \"futon6/data/pattern-attestation.json\")).get(\"by_name\", {})",
+      :sha256
+      "a9f72a9ffdb88adcc353837153da0c7db3a16ca5d26fc869a0220365b4f53d21"}
+     {:path "/home/joe/code/futon6/scripts/mission_efe_field.py",
+      :quote
+      "# faint pattern-road backdrop (attestation-weighted). Ink is RELATIVE to the\n# current economy's strongest road",
+      :sha256
+      "5ad3650254ce8a7e17fb1bb31c13b9660507d2d4a9d7ad9f561646ae07864162"}],
+    :reason nil}
+   {:row 76,
+    :pattern "war-room/wr-6-daily-scan-is-depositing-heartbeat",
+    :outcome "stood",
+    :observation
+    "The map's live overlay does keep a countable external conversation as a distinct layer: recent bells between placed sessions are drawn as cyan coordination threads fading with age, separate from the WM-attention pulses (internal ticks) and the attestation roads, so activity that reaches another party is distinguishable from activity that does not.",
+    :evidence
+    [{:path "/home/joe/code/futon6/scripts/mission_efe_field.py",
+      :quote
+      "function drawCoordination(data, agentPositions) {\n    const edges = (data.coordination && data.coordination.items) || [];",
+      :sha256
+      "5ad3650254ce8a7e17fb1bb31c13b9660507d2d4a9d7ad9f561646ae07864162"}
+     {:path "/home/joe/code/futon6/scripts/mission_efe_field.py",
+      :quote "cyan threads = recent bells between placed sessions",
+      :sha256
+      "5ad3650254ce8a7e17fb1bb31c13b9660507d2d4a9d7ad9f561646ae07864162"}],
+    :reason nil}],
+  :job-id "invoke-1796324126071-38236-a77ecbf8",
+  :raw-sha256
+  "1be3aed4f04de3b4d7e1df869f4647996b5c0086a7bd3fd1bd9472b29a4bfc83",
+  :dropped [],
+  :nodes 2,
+  :cascade-id "M-pheromone-field#76",
+  :recruitment-manifest
+  "/home/joe/storage/cascade-live/concern-graphs/general-run/recruitment-5f2456d9304152a286906e559eedc52926509664656e99cd097ee3e13c2cf80b.edn",
+  :reader-seat "zai-1",
+  :target "M-pheromone-field"}
+ {:kept
+  [{:row 77,
+    :pattern "apparatus/every-wait-has-a-deadline",
+    :outcome "stood",
+    :observation
+    "The field's evidence scrape runs under explicit inner and outer time budgets that fail cleanly, and the attestation signal is a bounded 60-day rolling window, so no unbounded wait and no arbitrarily old deposit can read as current.",
+    :evidence
+    [{:path
+      "/home/joe/code/futon6/scripts/refresh_pattern_attestation.sh",
+      :quote
+      "Budgets: inner HTTP 240s so\n# the report fails cleanly on a genuinely stuck server, outer kill 300s.",
+      :sha256
+      "e89379234eacbb0bc6dd8d75d0807fd8b66ef19a6df3f462376ce2397490f349"}
+     {:path
+      "/home/joe/code/futon6/scripts/refresh_pattern_attestation.sh",
+      :quote
+      "Window: 60 days rolling. top-n 5000 >> 1081 flexiargs, so nothing is\n# silently dropped (the June dump's top-700 was a silent cap).",
+      :sha256
+      "e89379234eacbb0bc6dd8d75d0807fd8b66ef19a6df3f462376ce2397490f349"}]}
+   {:row 77,
+    :pattern "operator/stale-readings-are-unreliable-readings",
+    :outcome "stood",
+    :observation
+    "Staleness is treated as a defect, not a quiescent reading: live C carries a freshness guard that re-reads sources and refuses loudly the moment the corpus moved under the derivation, and the EFE field discounts deposits by age (about a 10-day half-life) rather than accumulating them as current attention.",
+    :evidence
+    [{:path "/home/joe/code/futon2/src/futon2/aif/live_c.clj",
+      :quote
+      "`stale?` re-reads and\n  compares: C is stale the moment the corpus changes after C was derived,\n  and it says so loudly.",
+      :sha256
+      "8427954e6d86d6116580b291c5da27335d41bfa10fcbc586c573959f22423cb4"}
+     {:path "/home/joe/code/futon6/scripts/mission_efe_field.py",
+      :quote
+      "MOM[\"M-\" + base[2:-3]] += math.exp(-((NOW - t) / 86400) / 10.0)  # ~10-day decay",
+      :sha256
+      "5ad3650254ce8a7e17fb1bb31c13b9660507d2d4a9d7ad9f561646ae07864162"}]}],
+  :job-id "invoke-1796325008216-38266-11e0e8d1",
+  :raw-sha256
+  "8e60f5e8e2153769c7702f214530344ce9c0e62d992862ba454d569753e5d199",
+  :dropped
+  [{:entry
+    {:row 77,
+     :pattern "aif/measurement-window-hygiene",
+     :outcome "stood",
+     :observation
+     "Deposit reads are not served on their recorded arithmetic alone: the escrow loader recomputes the claimed delta fresh from the stored answer and rejects a drifted deposit loudly instead of serving it, and snapshot readers were reworked so a transient half-written read can never be mistaken for a settled one.",
+     :evidence
+     [{:path "/home/joe/code/futon2/src/futon2/aif/fold_escrow.clj",
+       :quote
+       "a drifted deposit is rejected, never silently served\n        (silent-wrong-results are this stack's known hazard class)."}
+      {:path
+       "/home/joe/code/futon2/src/futon2/aif/interpretation_request.clj",
+       :quote
+       "a snapshot that is visible at DEST is therefore always\n      COMPLETE, so a thread losing the race (the move finds DEST\n      already present, or on POSIX replaces it with identical bytes)\n      can compare digests on a single read and never sees the winner's\n      half-written file. This replaces a time-bounded re-read, which\n      under load gave up while the winner was still writing and\n      refused :interpretation/source-changed for bytes that matched"}
+      {:path
+       "/home/joe/code/futon2/src/futon2/aif/realized_recording.clj",
+       :quote
+       ":inadmissible (and (:reason o) (:evidence o) (not (contains? o :value)))"}]},
+    :reason :quote-not-found}],
+  :nodes 3,
+  :cascade-id "M-pheromone-field#77",
+  :recruitment-manifest
+  "/home/joe/storage/cascade-live/concern-graphs/general-run/recruitment-5f2456d9304152a286906e559eedc52926509664656e99cd097ee3e13c2cf80b.edn",
+  :reader-seat "zai-1",
+  :target "M-pheromone-field"}]
