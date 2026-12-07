@@ -51,7 +51,7 @@
 
 (defn- receipt [click & [verdict attempts key]]
   (eh/increment {:click click :candidate :cas/a :attempts (or attempts [{:pattern "p/a"}])}
-                (or key @pkey) (or verdict [])))
+                (or key @pkey) (or verdict []) {:use-logged true}))
 
 (defn- write-flight! [dir id receipts]
   (let [f (io/file dir "flights" (str id ".edn"))]

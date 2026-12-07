@@ -17,7 +17,7 @@
 
 (defn- receipt [click key & [verdict attempts]]
   (eh/increment {:click click :candidate :cas/a :attempts (or attempts [{:pattern "p/a"}])}
-                key (or verdict [])))
+                key (or verdict []) {:use-logged true}))
 
 (defn- rows-by-key [decision]
   (into {} (map (fn [c] [(admission/candidate-key (:id c)) c])

@@ -37,10 +37,14 @@
                        increment! (assoc :increment! increment!)))
    {:target "M-t"} (enacted)))
 
-(deftest a-pass-reaches-increment-and-counts-one
+(deftest a-pass-reaches-increment-and-counts-nothing-without-review
+  ;; The flight carries no operator answer and no logged use, so under Lean
+  ;; Record.counts (2026-12-07) a W_c pass alone counts 0. Until a review
+  ;; input reaches wc-verdict-fn, flights add nothing to E.
   (let [r (call (checker-printing "[]"))]
     (is (= [] (get-in r [:wc :verdict])))
-    (is (= 1 (get-in r [:increment :delta])))
+    (is (= 0 (get-in r [:increment :delta])))
+    (is (= {:operator-answer :none :use-logged false} (get-in r [:increment :review])))
     (is (= [:pattern-cascade "M-t" [:p/a :p/b] {}] (get-in r [:increment :policy-key])))))
 
 (deftest a-failure-vector-counts-zero-with-its-failures

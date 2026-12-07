@@ -32,7 +32,7 @@
     (for [i (range n)]
       (eh/increment {:click (str "click-" i) :candidate (:id action)
                      :attempts (mapv (fn [id] {:pattern id :success true}) (nth key 2))}
-                    key verdict))))
+                    key verdict {:use-logged true}))))
 
 (defn- decide [m opts]
   (policy/select-action-cascades (ranked m) (merge {:beta 2} opts)))

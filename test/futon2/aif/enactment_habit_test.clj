@@ -58,6 +58,11 @@
 
 (defn- masses-ab [state] (eh/masses state [(key-a) (key-b)]))
 
+(def used
+  "No operator answer and an independently logged use: the case in which a
+  W_c pass counts (Lean Record.counts)."
+  {:use-logged true})
+
 (deftest live-records-pinned
   (doseq [[name sha] pinned-sha256]
     (is (= sha (sha256 (text name))) (str name " changed since the pin"))))
@@ -83,7 +88,7 @@
            (:reason (key-of (assoc @enactment :candidate :cand/c-absent)))))))
 
 (deftest pass-counts-once
-  (let [r (eh/increment @enactment (key-a) [])
+  (let [r (eh/increment @enactment (key-a) [] used)
         state (eh/fold nil [r])
         [ma mb] (masses-ab state)]
     (is (= 1 (:delta r)))
@@ -98,7 +103,7 @@
 (deftest a-delete-the-only-success-of-a-pattern
   (let [bad (remove-attempt @enactment #(and (= 7 (:n %)) (:success %)))
         verdict [(check-c-no-success bad)]
-        r (eh/increment bad (key-a) verdict)
+        r (eh/increment bad (key-a) verdict used)
         [ma mb] (masses-ab (eh/fold nil [r]))]
     (is (str/includes? (first verdict) ":translation/test-by-reproducing-behaviour"))
     (is (= 0 (:delta r)))
@@ -112,7 +117,7 @@
         one-removed (update doubled :attempts
                             (fn [atts] (let [i (.indexOf ^java.util.List atts n4)]
                                          (vec (concat (subvec atts 0 i) (subvec atts (inc i)))))))
-        r (eh/increment one-removed (key-a) [])]
+        r (eh/increment one-removed (key-a) [] used)]
     (is (= 1 (count (filter #(= n4 %) (:attempts one-removed)))))
     (is (= 1 (:delta r)))))
 
@@ -121,7 +126,7 @@
                     (fn [atts] (mapv #(if (= 5 (:n %)) (dissoc % :check) %) atts)))
         stripped (filter #(and (:success %) (nil? (:check %))) (:attempts bad))
         verdict [(str "W_c: successful attempts with no check: " (vec (map :pattern stripped)))]
-        r (eh/increment bad (key-a) verdict)]
+        r (eh/increment bad (key-a) verdict used)]
     (is (= [:cycle-machine/single-producer] (mapv :pattern stripped)))
     (is (= 0 (:delta r)))
     (is (= verdict (:wc-failures r)))
@@ -133,7 +138,7 @@
                     {:n 8 :pattern outside-pattern :commit "eafd07b7"
                      :produced :one-routing-path :success true
                      :check {:kind :grep :cmd "true"}})
-        r (eh/increment bad (key-a) [])
+        r (eh/increment bad (key-a) [] used)
         state (eh/fold nil [r])]
     (is (some #{outside-pattern} (nth (key-b) 2)) "the pattern is candidate b's")
     (is (= :refused (:status r)))
@@ -143,7 +148,7 @@
     (is (zero? (:samples state)))))
 
 (deftest d-the-same-receipt-twice
-  (let [r (eh/increment @enactment (key-a) [])
+  (let [r (eh/increment @enactment (key-a) [] used)
         state (eh/fold nil [r r])]
     (is (= 1 (get-in state [:counts (key-a)])))
     (is (= 1 (:samples state)))
@@ -152,8 +157,8 @@
 (deftest d-prime-a-whitespace-edited-copy
   (let [edited-text (str/replace (text "click-001-enactment.edn") "\n" "\n\n")
         copy (edn/read-string edited-text)
-        r1 (eh/increment @enactment (key-a) [])
-        r2 (eh/increment copy (key-of copy) [])
+        r1 (eh/increment @enactment (key-a) [] used)
+        r2 (eh/increment copy (key-of copy) [] used)
         state (eh/fold (eh/fold nil [r1]) [r2])]
     (is (not= (sha256 edited-text) (get pinned-sha256 "click-001-enactment.edn")))
     (is (= 1 (get-in state [:counts (key-a)])))
@@ -162,7 +167,7 @@
 (deftest e-the-first-attempt-alone
   (let [first-only (assoc @enactment :attempts [(first (:attempts @enactment))])
         verdict [(check-c-no-success first-only)]
-        r (eh/increment first-only (key-a) verdict)]
+        r (eh/increment first-only (key-a) verdict used)]
     (is (= "8e5c431e" (:commit (first (:attempts first-only)))))
     (is (false? (:success (first (:attempts first-only)))))
     (is (= 0 (:delta r)))
@@ -178,26 +183,43 @@
                                    (assoc % :check {:kind :grain-gate :status :pass :grain grain})
                                    %)
                                 atts)))
-        r (eh/increment with-gc (key-a) [])]
+        r (eh/increment with-gc (key-a) [] used)]
     (is (= 1 (count (filter #(= :grain-gate (get-in % [:check :kind])) (:attempts with-gc)))))
     (is (= 1 (:delta r)))
-    (is (= r (eh/increment @enactment (key-a) [])) "same receipt as without the G_c check")))
+    (is (= r (eh/increment @enactment (key-a) [] used)) "same receipt as without the G_c check")))
 
 (deftest join-unverifiable-verdict-keeps-its-status
   ;; check-c (futon3c 4bc95005) returns {:status :join-unverifiable :failures []}
   ;; when the selection law names no candidate: neither pass nor fail. The
   ;; fold counts it 0 and records THAT status, not :absent.
-  (let [r (eh/increment @enactment (key-a) {:status :join-unverifiable :failures []})]
+  (let [r (eh/increment @enactment (key-a) {:status :join-unverifiable :failures []} used)]
     (is (= 0 (:delta r)))
     (is (= {:status :join-unverifiable} (:wc-verdict r)))
     (is (nil? (:wc-failures r)))))
 
 (deftest missing-verdict-is-not-a-pass
-  (let [r (eh/increment @enactment (key-a) nil)]
+  (let [r (eh/increment @enactment (key-a) nil used)]
     (is (= 0 (:delta r)))
     (is (= {:status :absent} (:wc-verdict r)))))
 
 (deftest fold-uses-cascade-prior-state
-  (let [state (eh/fold nil [(eh/increment @enactment (key-a) [])])]
+  (let [state (eh/fold nil [(eh/increment @enactment (key-a) [] used)])]
     (is (= prior/default-alpha (:alpha state)))
     (is (= state (prior/coerce-state state)))))
+
+(deftest review-rule-follows-lean-record-counts
+  ;; claude-27 C-R17's three one-record cases; Lean gives 1, 0, 1 and the
+  ;; pre-2026-12-07 increment gave 0, 1, 1.
+  (is (= 1 (:delta (eh/increment @enactment (key-a) ["W_c failed"]
+                                 {:operator-answer :accepted})))
+      "operator acceptance outranks a W_c failure")
+  (is (= 0 (:delta (eh/increment @enactment (key-a) [])))
+      "no answer, W_c pass, no logged use: nothing counts")
+  (is (= 1 (:delta (eh/increment @enactment (key-a) [] {:use-logged true})))
+      "no answer, W_c pass, logged use: counts")
+  (is (= 0 (:delta (eh/increment @enactment (key-a) [] {:operator-answer :rejected
+                                                         :use-logged true})))
+      "operator rejection outranks a pass with a logged use")
+  (is (= 0 (:delta (eh/increment @enactment (key-a) [] {:operator-answer {:absent :not-reviewed}
+                                                         :use-logged {:absent :no-use-record}})))
+      "typed absences are no answer and no use"))

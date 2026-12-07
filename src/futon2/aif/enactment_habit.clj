@@ -90,14 +90,33 @@
     (set (map second (get-in key [3 :nodes])))
     (set (nth key 2))))
 
+(defn- wc-pass? [wc-verdict]
+  (and (vector? wc-verdict) (empty? wc-verdict)))
+
+(defn counts?
+  "Lean Proof2.EnactmentHabit.Record.counts (mathlib4 bc5bb5bf7d; Joe,
+   2026-11-30): operator rejection counts nothing; operator acceptance counts
+   whatever the checker said; with no operator answer, only a W_c pass
+   together with an independently logged use counts. OPERATOR-ANSWER is
+   :accepted, :rejected, or anything else for no answer (a typed absence
+   included); USE-LOGGED counts only when it is exactly true."
+  [wc-verdict operator-answer use-logged]
+  (case operator-answer
+    :rejected false
+    :accepted true
+    (and (wc-pass? wc-verdict) (true? use-logged))))
+
 (defn increment
-  "One enactment record -> one increment receipt (H-E-D §3 table).
-   `identity` is policy-key-for's result; `wc-verdict` is check-c's vector of
-   failure strings. An attempt at a pattern outside the candidate refuses;
-   otherwise W_c pass (an empty vector) gives :delta 1, W_c fail :delta 0
-   with the failures, and a missing verdict :delta 0 with its absence typed:
-   no verdict is not a pass."
-  [enactment identity wc-verdict]
+  "One enactment record -> one increment receipt (H-E-D §3 table, revised to
+   the Lean rule `counts?`). `identity` is policy-key-for's result;
+   `wc-verdict` is check-c's vector of failure strings; REVIEW is
+   {:operator-answer :use-logged} (absent means no answer and no logged use).
+   An attempt at a pattern outside the candidate refuses; otherwise :delta is
+   1 exactly when `counts?` holds. A W_c pass alone, with no operator answer
+   and no logged use, counts 0 (until 2026-12-07 it counted 1). The verdict's
+   failures or typed absence, the answer and the use flag ride on the receipt."
+  ([enactment identity wc-verdict] (increment enactment identity wc-verdict nil))
+  ([enactment identity wc-verdict {:keys [operator-answer use-logged]}]
   (let [record-id [(:click enactment) (:candidate enactment)]
         attempts (:attempts enactment)
         in-candidate (when (vector? identity) (key-patterns identity))
@@ -110,7 +129,10 @@
              :outside outside)
       :else
       (cond-> {:record-id record-id
-               :delta (if (and (vector? wc-verdict) (empty? wc-verdict)) 1 0)
+               :delta (if (counts? wc-verdict operator-answer use-logged) 1 0)
+               :review {:operator-answer (if (#{:accepted :rejected} operator-answer)
+                                           operator-answer :none)
+                        :use-logged (true? use-logged)}
                :policy-key identity
                :attempts (count attempts)
                :deviations (mapv :kind (get-in enactment [:conformance :deviations]))
@@ -121,7 +143,7 @@
         (not (vector? wc-verdict)) (assoc :wc-verdict (if (and (map? wc-verdict) (keyword? (:status wc-verdict)))
                                                          (select-keys wc-verdict [:status])
                                                          {:status :absent}))
-        (and (vector? wc-verdict) (seq wc-verdict)) (assoc :wc-failures wc-verdict)))))
+        (and (vector? wc-verdict) (seq wc-verdict)) (assoc :wc-failures wc-verdict))))))
 
 (defn fold
   "Apply increment receipts to a cascade-prior state. A :delta 1 receipt
