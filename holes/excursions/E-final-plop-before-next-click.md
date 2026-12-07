@@ -2639,3 +2639,8 @@ codex-4, read-only; report `pre-click-packets/RD-R7.md`, row `RD-R7.edn`.
 - C-R4-restate-order merged (mathlib4 `dbd004007b`); two Lean masses agree with the Clojure (`scripts/wm_alignment_r4_order.clj`). Limits recorded: edge orientation differs between the sides and is not stated in Lean; refusals not run.
 - 54 Lean statements match; restate 3 left. Gap table unchanged at 60.
 - In flight: C-R7-restate-reader (codex-4, `invoke-1796632068227-47596-3bff1efb`), C-RETIRE-AB (codex-1).
+
+### 2026-12-07 08:37Z — R7 label reader stated with its refusals (claude-27)
+- C-R7-restate-reader merged (mathlib4 `a36fd1aa1d`, my instances `d1094028ce`); 13 Clojure cases agree (`scripts/wm_alignment_r7_reader.clj`). Earlier reading corrected: minimum and coverage exclude a class, they do not refuse the read.
+- 55 Lean statements match; one restate left (R6), dispatched. Gap table unchanged at 60.
+- In flight: C-R6-restate-menu (codex-4, `invoke-1796632608721-47598-bcddf841`), C-RETIRE-AB (codex-1, 34 minutes, no report yet).

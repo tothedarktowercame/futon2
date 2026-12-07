@@ -49,7 +49,7 @@ VALUE_CHECK = {"R20": "45 cases over 12 of 13 tripwires agree on tripped/clear a
                "R4": "transition step: 4 masses agree (wm_alignment_r4.clj; all 4 Lean values are theorems); which observation kernel is read at each step of horizon 2: 4 cases agree (wm_alignment_r4_clocked.clj); contents of the terminal emission not compared here; transition under a declared order: 2 Lean masses agree (wm_alignment_r4_order.clj)",
                "R6": "posterior only: 4 weights agree within 1e-12 (wm_alignment_r6.clj); the choice is strict minimum G",
                "R3": "judge's belief update: 14 posterior values agree with MachineBeliefUpdate (wm_alignment_r3.clj; all 14 Lean values are theorems); not read by the cascade decision",
-               "R7": "3 precisions agree with MachinePrecisionWitness (wm_alignment_r7.clj); read by the judge, not by the cascade decision",
+               "R7": "3 precisions agree with MachinePrecisionWitness (wm_alignment_r7.clj); read by the judge, not by the cascade decision; label reader: 13 cases agree on refusal order and per-class exclusion (wm_alignment_r7_reader.clj; descriptor refusals and the invalid-store refusal not run)",
                "R16": "success rate only: 3 trial lists agree exactly with PatternTheta.clickReading (wm_alignment_r16.clj; all 3 Lean values are theorems); ledger file reading not checked",
                "R19": "risk only: 3 values agree with OutcomeRiskKL (wm_alignment_r19.clj; all 3 Lean values are theorems); risk is recorded, the want term is ranked"}
 

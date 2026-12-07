@@ -1684,14 +1684,17 @@
       :note
       "Both exclude labels whose mechanism name/source is not currently loaded. The click still reads and certifies that filtered population, but its current reading-family scorer does not use it as precision or likelihood input; the Clojure reader also applies store validation, minimum-count and class-coverage rules outside the Lean projection.",
       :disposition
-      {:kind :restate,
+      {:kind :superseded-by,
        :reason
-       "Filtering by loaded mechanism is correct but incomplete: `read-rates-inputs` also validates the store, minimum count and class coverage.",
+       "The mechanism filter only. The click's reader refuses on store, identity, descriptor, code-identity and duplicate-key checks before the filter, and after it leaves out any class with an empty cell or fewer than five labels in a cell. readRatesInputs states all of that and uses this declaration for the filter. Docstring marked partial. Correction to the C-DISP-B reading: minimum count and class coverage exclude a class; they do not refuse the read.",
        :detail
        "A loaded mechanism with too few records passes this projection and is refused by the reader.",
-       :audit "C-DISP-B 2026-12-07"}},
+       :audit
+       "C-DISP-B 2026-12-07 (restate), carried out by C-R7-restate-reader, mathlib4 darktower a36fd1aa1d",
+       :successor
+       "DarkTower.WarMachine.Proof2.ChannelIdentity.readRatesInputs"}},
      :unit-sha256
-     "14987e8910f4c46f323031872e8e771758b7ee71490e78242d1a6e2ea4181954"}
+     "eac6d3f90ecebe48b173742980894fed840b7360ba007a01b4889f33571b8a69"}
     {:repo "mathlib4",
      :module "DarkTower.WarMachine.Proof2.ChannelIdentity",
      :declaration "recordsFor",
@@ -1701,14 +1704,17 @@
       :note
       "Both exclude labels whose mechanism name/source is not currently loaded. The click still reads and certifies that filtered population, but its current reading-family scorer does not use it as precision or likelihood input; the Clojure reader also applies store validation, minimum-count and class-coverage rules outside the Lean projection.",
       :disposition
-      {:kind :restate,
+      {:kind :superseded-by,
        :reason
-       "It projects records for one loaded channel but omits the same certificate conditions applied by `read-rates-inputs`.",
+       "The mechanism filter only. The click's reader refuses on store, identity, descriptor, code-identity and duplicate-key checks before the filter, and after it leaves out any class with an empty cell or fewer than five labels in a cell. readRatesInputs states all of that and uses this declaration for the filter. Docstring marked partial. Correction to the C-DISP-B reading: minimum count and class coverage exclude a class; they do not refuse the read.",
        :detail
        "A class-incomplete record set; add validation/minimum/coverage to the stated result.",
-       :audit "C-DISP-B 2026-12-07"}},
+       :audit
+       "C-DISP-B 2026-12-07 (restate), carried out by C-R7-restate-reader, mathlib4 darktower a36fd1aa1d",
+       :successor
+       "DarkTower.WarMachine.Proof2.ChannelIdentity.readRatesInputs"}},
      :unit-sha256
-     "ab5ef97f028eaa5ca4e4654a9285de4c93e2c42f5558934da955da20af64a36d"}
+     "b0646ae38dfb9e87f6a8c7523464942fbe3a123c6709a28bb506c7120c8e9993"}
     {:repo "mathlib4",
      :module "DarkTower.WarMachine.MachinePrecision",
      :declaration "machinePrecision",
@@ -1766,7 +1772,17 @@
        "Same channel history with two candidate count tables changes the old value but not production's channel precision.",
        :audit "C-DISP-B 2026-12-07"}},
      :unit-sha256
-     "eae77a2e67ca9bddc6cbd7c9a29981f1a3ee9fff5c4c3f0fefa5aa29bb5f4656"}],
+     "eae77a2e67ca9bddc6cbd7c9a29981f1a3ee9fff5c4c3f0fefa5aa29bb5f4656"}
+    {:repo "mathlib4",
+     :module "DarkTower.WarMachine.Proof2.ChannelIdentity",
+     :declaration "readRatesInputs",
+     :read-against-click
+     {:verdict :matches,
+      :against "futon2.aif.observation-label-reader/read-rates-inputs",
+      :note
+      "Read by claude-27 2026-12-07 against observation_label_reader.clj: same order (store result; identities carrying a status passed through; missing mechanism sha; descriptor failure; code identity mismatch; duplicate keys; then the mechanism filter; then per class an empty cell excludes before the five-per-cell minimum). wm_alignment_r7_reader.clj: thirteen cases agree, including two order cases and the three counts named by exclusionReason_zero_cell / _below_minimum / _eligible (added by me, mathlib4 d1094028ce). Limits: each refusal check is a Boolean or optional input to the Lean, which does not compute it from the labels (it does not find duplicate keys or compare identities itself); the three descriptor refusals depend on the loaded code registry and were not run; invalid-label-store needs a file on disk and was not run; the Lean result has the eligible records, the coverage/minimum exclusions and the minimum, and omits the Clojure result's obsolete-mechanism and mechanism-mismatch exclusions, :subjects, :prior, :snapshot-sha256 and :identities, and the Clojure's sorting of labels; the ten refusal instances in Lean are unnamed examples. Engineering checks: dacosta2020.txt 954-961 describes counting observations and gives no minimum or coverage rule."},
+     :unit-sha256
+     "7719aa64682093bbbcb3bf2b88c79f377723dbe0c6a13b4951b6c59d383b7be1"}],
    :clojure
    [{:repo "futon2",
      :ns "futon2.aif.r1-three-axes",
