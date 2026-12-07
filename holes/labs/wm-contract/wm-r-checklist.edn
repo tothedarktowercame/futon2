@@ -2633,13 +2633,34 @@
      :title "Faithfulness of the Quantities",
      :unit-sha256
      "b90003dceaff8c34bc1bd50b1b611ee163350dcf19e39ece67590ffeeb97c8fe"}],
-   :lean [],
+   :lean
+   [{:repo "mathlib4",
+     :module "DarkTower.AIF.TermsRemaining",
+     :declaration "FaithfulOn",
+     :read-against-click
+     {:verdict :no-counterpart,
+      :against "futon2.aif.wm.family-canonical-g/rescore",
+      :note
+      "FaithfulOn compares an implementation and specification on every member of a stated finite input set. rescore computes the implementation-side canonical cascade quantities, but the click does not evaluate them against Lean values or produce a FaithfulOn verdict."},
+     :unit-sha256
+     "0e69264fc4613cd89e858e5f4af1bd65efe9f906adc67966fe4ff160f8d12587"}
+    {:repo "mathlib4",
+     :module "DarkTower.AIF.TermsRemaining",
+     :declaration "not_faithfulOn_of_ne",
+     :read-against-click
+     {:verdict :no-counterpart,
+      :against "futon2.aif.wm.family-canonical-g/rescore",
+      :note
+      "The theorem says one differing worked input refutes faithfulness. The click has no corresponding comparison boundary: it computes and records Clojure values but never reads a formal expected value."},
+     :unit-sha256
+     "465b0b362498b907d0966bdecc3e15571d67c5eaffa5f92ceb9ed321977c4575"}],
    :clojure [],
    :hazel [],
    :arxana [],
    :required [:catalogue :lean :clojure :hazel :arxana],
    :todo
-   ["2026-12-06: R18 is the contract's meta-criterion (faithfulness of the quantities), never a paper pattern or a registry node; audited once in data/r18-badges.edn (2026-07-03). Recommendation to Joe: not a five-end row. See A1-R9-R12-R14-R18-what-happened.md."]}
+   ["2026-12-06: R18 is the contract's meta-criterion (faithfulness of the quantities), never a paper pattern or a registry node; audited once in data/r18-badges.edn (2026-07-03). Recommendation to Joe: not a five-end row. See A1-R9-R12-R14-R18-what-happened.md."
+    "Read against the click 2026-12-07 (RD-R18). A click computes its quantities and records where each comes from, but compares none of them with a Lean value: AIF.TermsRemaining.FaithfulOn and not_faithfulOn_of_ne have no counterpart on a click. The comparison that exists runs outside the click: the scripts/wm_alignment_*.clj same-value checks (11 on 2026-12-07, covering 10 of 22 rows plus novelty), each on a handful of stated inputs. R18 is met for those inputs and not for the rest."]}
   {:id :wm-r/R19,
    :catalogue
    [{:repo "p4ng",

@@ -2204,3 +2204,10 @@ codex-4, read-only; report `pre-click-packets/RD-R7.md`, row `RD-R7.edn`.
 - Option for R12 added to `OPTIONS-wm.md`.
 - **RD-novelty** to codex-1 (`invoke-1796619191279-47258-e4489f7e`, park `park-a106c5f4-6f31-4db3-b43c-c75c43f9752a`). RD-R18 on codex-5 and C-R16 on codex-4 still running.
 
+### RD-R18 applied: all 22 rows read against the click; C3-score dispatched (04:54Z 12-07)
+- **RD-R18** (codex-5): a click computes its quantities with recorded provenance and compares none with a Lean value. `AIF.TermsRemaining.FaithfulOn` (agreement of implementation and specification on each of a stated finite set of inputs) and `not_faithfulOn_of_ne` have no counterpart on a click. The row keeps no Clojure pointer. What does this comparison today is the set of `scripts/wm_alignment_*.clj` checks (11 scripts), outside the click. The earlier 12-06 note on the row is kept.
+- Gap table 108: read-at-all 22 of 22, matches 11, Clojure reached 21, same-value 10.
+- Where the reading leaves the 22 rows: 11 have at least one Lean statement that matches what a click computes; 11 have none (R2, R5, R9, R10, R11, R12, R13, R16, R17, R18, R20; R16 is the one the C-R16 Lean change addresses).
+- Option for R18 added to `OPTIONS-wm.md`.
+- **C3-score** to codex-5 (`invoke-1796619290348-47265-3a1dd542`, park `park-577c8f7e-a522-4a1e-99d9-c00919254641`): one same-value check of the whole cascade score against `WantFreeEnergy.scoreCascadeCoN'`, on a candidate where the want-law and risk-law totals differ; script written to `/tmp/c27/out/` for my review, not into the canonical tree. RD-novelty on codex-1 and C-R16 on codex-4 still running.
+
