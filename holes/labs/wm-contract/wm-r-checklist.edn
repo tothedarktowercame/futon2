@@ -383,9 +383,19 @@
      {:verdict :matches,
       :against "futon2.aif.observation/observation-envelope",
       :note
-      "Read by claude-27 2026-12-07 (discovery C-R2a, Lean C-R2b by codex-1, mathlib4 darktower e8e3b7875b). The judge reaches observe then observation-envelope once selection starts and the preference registry has loaded. The Lean function gives, per channel of the fixed fourteen, the value from the observation map (number 0 when the key is missing; a present nil stays nil) and the status from the metadata (observed; or absent with reason, source paths and coercion record; absent/status-metadata-missing when there is no metadata). wm_alignment_r2_envelope.clj: 8 named theorems agree with the real observation-envelope, four of them through the real observe. Limits: observe itself (fourteen projections from the raw scan, which throw on a non-number in three computed ratios) is not stated; nothing normalises or range-checks a value, so this statement does not deliver the requirement's word 'normalised' (a string or 1.5 is carried as observed; theorems observedNonNumeric, observedOutOfRange); an explicit nil source is tagged coerced-to 0 while its value is nil (explicitNilSourceFieldAbsent); values are rationals and five EDN kinds; the other three observation grains in RD-R2 (predicted eight channels, capture before/after, pattern receipts) are not covered; sense->vector has no production caller and is not stated. Engineering module: dacosta2020.txt 1273-1281 describes outcome modalities and says nothing about a missing value."},
+      "Read by claude-27 2026-12-07; re-read the same day after the envelope change (futon2 509f1d652, 5e4475c5a by kimi-2; mathlib4 darktower f6c8668430). The Lean function gives, per channel of the fixed fourteen, the entry taggedValue builds from the map value (number 0 when the key is missing) and the status from the metadata (absent/status-metadata-missing when there is none). An observed value is kept only when it is a finite number in [0,1]; otherwise the entry is invalid with a reason (not-a-number, not-finite, out-of-range) and no value. An absent channel with a coerced-to value carries that value, so an explicit nil and a missing key give the same entry. taggedValue_observed_in_unit_interval states the range for every entry tagged observed. wm_alignment_r2_envelope.clj: 10 named theorems agree with the real observation-envelope, seven of them through the real observe. Limits: observe itself (fourteen projections from the raw scan, which throw on a non-number in three computed ratios) is not stated; the Lean keeps the refused value where the Clojure keeps its printed form; NaN and the infinities are one Lean value; an absent channel with no coerced-to value keeps whatever the map held, unchecked; the other three observation grains in RD-R2 (predicted eight channels, capture before/after, pattern receipts) are not covered; sense->vector has no production caller and is not stated. Engineering module: dacosta2020.txt 1273-1281 describes outcome modalities and says nothing about a missing value."},
      :unit-sha256
-     "7cec32e78c7275f2738694a40413242ebc49b60328e392319c0e9f465d3d895c"}],
+     "f94f5ffbc43efe8169aa33e9415f22d2bdb6ba7bbd20c441a81f9b11dbe5ba40"}
+    {:repo "mathlib4",
+     :module "DarkTower.WarMachine.EngineeringObservationEnvelope",
+     :declaration "taggedValue",
+     :read-against-click
+     {:verdict :matches,
+      :against "futon2.aif.observation/observation-envelope",
+      :note
+      "Read by claude-27 2026-12-07 with observationEnvelope, which applies it per channel; see that pointer's note for what was compared and the limits."},
+     :unit-sha256
+     "e2ba23392eb97817b7bba70c76d08d99d0c8e4745286f6c1018e77d8db9798c6"}],
    :clojure
    [{:repo "futon2",
      :ns "futon2.aif.observation",
@@ -417,7 +427,7 @@
       ["futon2.report.war-machine/judge"
        "futon2.aif.observation/observation-envelope"]},
      :unit-sha256
-     "e44fed888703f69ff84ce73d33c4a6225c42c75a6c2646daf3d1326b9807efc6"}
+     "3a7b8954a77b003d100820509a33f8fb39df8ceb8c84b5b8ab0986cfa95691ae"}
     {:repo "futon2",
      :ns "futon2.aif.observation",
      :var "sense->vector",
