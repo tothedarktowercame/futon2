@@ -335,8 +335,9 @@
    ],
    "glossary": "Expected free energy G",
    "other-definitions": 3,
-   "other-definitions-related": 0,
-   "click": "no: the click ranks G′"
+   "other-definitions-related": 1,
+   "click": "no: the click ranks G′",
+   "other-definitions-note": "mathlib4 DarkTower.AIF.ExpectedFreeEnergyRelations (d0e1b60faf, d964970cac). WantFreeEnergy stepG'/totalG' is related and different: equal on point predictions, and want_and_risk_concrete_difference gives risk 0 against want term -log(41/50). Holes.expectedFreeEnergy is not related to the census entry: no flattening of the vertex-indexed observation family, no ForwardModel, no policy-to-action-sequence map, no horizon. MachineQ.machineExpectedFreeEnergy is definitionally Holes.expectedFreeEnergy on constructed inputs, so it is not related to the census entry either."
   },
   {
    "n": 25,

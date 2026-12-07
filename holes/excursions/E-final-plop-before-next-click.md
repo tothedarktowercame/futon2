@@ -2243,3 +2243,10 @@ codex-4, read-only; report `pre-click-packets/RD-R7.md`, row `RD-R7.edn`.
 - Not checked by this: the Clojure's larger set of refusals, floating logarithm versus exact real, H>2, the zero-chance refusal (it cannot arise with the click's schedule, since every class a terminal step emits has a positive want value), the R13 witness clause.
 - Gap table 100: matches 14, Clojure reached 22, same-value 14.
 - Still in flight: G5b-G (codex-4), C-R17 discovery (codex-1).
+
+### G's other definitions: one related, two not (05:20Z 12-07)
+
+- G5b-G returned from codex-4 (`7bb3bc44e1` on `c27/relations-g`). Read the file. Cherry-picked to `darktower` as `d0e1b60faf`; it was written before the zero-want change, so one field name needed changing (`d964970cac`, mine). Built in the primary; the five theorems depend only on the three standard axioms.
+- Result per definition: the want variant (`stepG'`/`totalG'`) is related and different, with a concrete example (risk 0, want term −log(41/50)). `Holes.expectedFreeEnergy` is not related to the census entry; the seat states what is missing (a flattening of the vertex-indexed observation family, a `ForwardModel`, a policy-to-action-sequence map, a horizon). `MachineQ.machineExpectedFreeEnergy` is definitionally the Holes definition, so it is not related either.
+- `want_totalG_eq_sum_of_stepwise` is a congruence over the sum (equal steps give equal totals); it is not itself evidence of a relation and I do not count it as one.
+- `aif-concepts.json`: G recorded as 1 of 3 with a note. The duplicates count stays 2 of 24; gap table 100.
