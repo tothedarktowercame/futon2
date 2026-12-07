@@ -274,8 +274,9 @@
    ],
    "glossary": "Precision Π",
    "other-definitions": 1,
-   "other-definitions-related": 0,
-   "click": "no"
+   "other-definitions-related": 1,
+   "click": "no",
+   "other-definitions-note": "mathlib4 DarkTower.AIF.PrecisionRelations (darktower 21548f05ac). AIF.ChannelPrecision abbreviates Holes.PrecisionMap (a non-negative real per channel); round-trips are the identity; zero is admitted."
   },
   {
    "n": 20,
@@ -300,8 +301,9 @@
    ],
    "glossary": "Policy precision γ (new)",
    "other-definitions": 3,
-   "other-definitions-related": 0,
-   "click": "not seen in the click's ranking"
+   "other-definitions-related": 3,
+   "click": "not seen in the click's ranking",
+   "other-definitions-note": "mathlib4 DarkTower.AIF.PrecisionRelations (darktower 21548f05ac). TemperatureOpts maps to the census temperature exactly when its mode is variationalBetaGamma with a finite beta > 0 (an iff); tauMin, spread and gain are dropped (two different opts, same image); instance beta 1/4, gamma 4. R20Graph.PolicyTemperature: value copied under a positivity hypothesis the record does not carry; producer and run id dropped (witness); instance value 2, gamma 1/2. CommitmentTemperature.Temperature: natural tau maps injectively to beta = tau+1. PrecisionFromObservation.TickRecord: a conforming record's betaPosterior is the census beta, gamma its reciprocal; the other fields are dropped. LikelihoodPrecision.PrecisionPrior is likelihood precision zeta, a different quantity."
   },
   {
    "n": 22,

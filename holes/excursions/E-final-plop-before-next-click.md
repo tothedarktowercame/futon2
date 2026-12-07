@@ -2342,3 +2342,12 @@ codex-4, read-only; report `pre-click-packets/RD-R7.md`, row `RD-R7.edn`.
 - Da Costa 2020 line 728 prints σ(− log E − F − G); the Lean uses the habit as a multiplicative weight (+ log E). Noted, not resolved: either a sign convention for E in that footnote or a slip in the source.
 - Policy posterior 2 of 2. Duplicates 9 of 24; gap table 93.
 - Dispatched G5b-dirichlet to codex-4 (job `invoke-1796622609279-47318-6cbc8ecb`, park `park-4d3e3e76-5118-4008-ad04-74c4bb34abf5`).
+
+### Channel precision and policy precision reconciled (05:52Z 12-07)
+
+- G5b-precision returned from codex-5 (`4d3e323295` on `c27/relations-precision`). Read the report; the Friston 2017 quotation is at lines 683-684 and the Buckley 2017 precision sentence is in the file. Cherry-picked to `darktower` as `21548f05ac` with click `running?` false; built in the primary, no `sorry` in the file.
+- Channel precision: the census entry abbreviates `Holes.PrecisionMap`; nothing to convert.
+- Policy precision: `TemperatureOpts` gives a census temperature exactly when its mode is the variational one with a finite β > 0 (stated as an iff); its other three fields are dropped, with two different option records shown to give the same temperature. Instance β = 1/4, γ = 4.
+- The graph record's temperature is copied under a positivity condition the record does not carry; producer and run id are dropped. The commitment temperature (a natural τ) maps to β = τ + 1. The solved-β tick record's posterior β is the census β.
+- Counts: channel precision 1 of 1, policy precision 3 of 3. Duplicates 11 of 24; gap table 91.
+- Dispatched G5b-bmr to codex-5 (job `invoke-1796622739721-47320-8eb4b61e`, park `park-ac5177c1-40a2-4cd2-aa64-7a3813ce7292`).
