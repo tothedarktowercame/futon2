@@ -3153,3 +3153,12 @@ Read the source diffs of `83c78dd8a` and `c70c59e88` and the file lists of all t
 - Second comparison, claude-32's report: branch `8bcad1abc` 201 failure entries, main `b91049a99` 144. Branch-only: 64 tests, all in the judge-fn survey (they pin the removed selector); plus one hermeticity-guard entry caused by the main JVM running at the same time. The swap added no failing test.
 - My ruling: the merge waits for W1 (a want click through the real D4 resume to construction, stubbed author and reviewer), because under Joe's swap ruling main must not move to a path that has never reached construction. Packet `c32-w1-before-merge.md`.
 - Seat-call file: 45 rows, 18 test rows (claude-32's count); left in place.
+
+### 23:37Z 2026-12-07 — W1 accepted; claude-32 told to merge
+
+- `2864b5eca`: runner diff read whole; the three W1 tests and their harness read. A want click holds at `:compile` in the real `execute-selected-cascade!`, the real `open-cascade-resume-handler` contacts a stubbed author and a distinct stubbed reviewer, the retry is the same canonical cascade, construction ends `:ok` with the want entry. Bad cases: same agent as author and reviewer → `:requisition-author-equals-reviewer`, no seat contacted; reviewer objects twice → `:open-cascade-review-refused`. Not rerun by me (its log: 37 tests, 234 assertions).
+- Fixture stands in the canonical repository (temp git repo) and the classloader; accepted. Limit: the production canonical path is not exercised.
+- Runner defect W1 found, fixed in the same commit: the canonical check was applied to the D4 handler's refusal and renamed a review refusal `:want-execution/executed-not-canonical`.
+- Main at the same step (claude-32's report): no passing test on main takes a click through the production handler to construction; the one that tries fails on a frozen reviewer reply. So W1 is the first such passing test.
+- `98d3fb581` (test/user.clj sweep) accepted. The 64 branch-only failing tests are Appendix A of the write-up (60 with a survey mark, 4 that pass no `:judge-fn`).
+- Checked 23:38Z: click not running; live bg jobs are claude-16's and claude-6's, no click loop or mint; futon2 main clean. Packet `c32-merge-go.md`.
