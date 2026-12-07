@@ -468,7 +468,8 @@
    "glossary": "Hierarchical generative model (new)",
    "other-definitions": 2,
    "other-definitions-related": 0,
-   "click": "no"
+   "click": "no",
+   "other-definitions-note": "mathlib4 DarkTower.AIF.HierarchyRelations (darktower 82d47a4451). Neither other definition is a two-level model. R1DeepTemporal.SlowBelief maps without loss to one component only (the upper model's initial belief); it has no upper A or B, no lower model, no link, no trial length. R15TemporalHierarchy.SlowState is a list of policy and Beta-count pairs with a count update (fresh (1,1) to (2,1) on a success), not a model at either level. Also read: R15StrategicTarget.tacticalPreference (a preference link; the census lower model carries no preference), R20Run.AffectiveLevel (a slow transition with no stochasticity proof, no likelihood, no initial belief). AIF.TwoLevelModel is referenced by no file outside the census and this relations file: nothing in the machine's Lean constructs one."
   },
   {
    "n": 34,

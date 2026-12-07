@@ -2386,3 +2386,12 @@ codex-4, read-only; report `pre-click-packets/RD-R7.md`, row `RD-R7.edn`.
 - `Holes.BeliefState` (mean and variance per channel) is not related: no categorical state space, no model from channels to states, no discretisation rule. This is the same boundary as the Laplace update and the other `Holes` definitions.
 - The concept listed 2 other definitions; three were named. Count corrected to 3, related 2. Not reconciled; duplicates stay 13 of 24; gap table 89.
 - Dispatched G5b-eps-rates to codex-4 (job id in the tracker line's packet; park recorded below).
+
+### Hierarchical model: nothing in the machine's Lean is a two-level model (06:01Z 12-07)
+
+- Correction to the entry above: its last bullet did not give the ids. G5b-eps-rates went to codex-4 as job `invoke-1796623168598-47337-58c8da08`, park `park-215ed98a-acfe-46cb-9ac7-01a8d0362318`.
+- G5b-hierarchy returned from codex-5 (`51f566ed14` on `c27/relations-hierarchy`). Read the report table; the Parr 2022 passage is at the cited lines. Cherry-picked to `darktower` as `82d47a4451` with click `running?` false; built in the primary, no `sorry` in the file.
+- `SlowBelief` maps without loss to one component, the upper model's initial belief, and supplies nothing else. `SlowState` is habit counts with a count update, not a model. The seat also read the tactical-preference link and the affective level; neither builds a two-level model.
+- `grep` shows `TwoLevelModel` in the census file and the new relations file only: the census entry has no instance built from machine structures.
+- Hierarchical model 0 of 2. Duplicates stay 13 of 24; gap table 89. Options row added.
+- Dispatched G5b-gm-F to codex-5 (job `invoke-1796623287389-47342-fa837cb9`, park `park-c0caf75d-35c5-4725-810c-36c7e88b7321`): the last two `Holes` definitions, the generative model and F.
