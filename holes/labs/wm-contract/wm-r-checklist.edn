@@ -1479,7 +1479,7 @@
        "Correct it to return the keyed occurrence menu together with those four audit fields; a duplicate target occurrence is the smallest input that exposes the loss.",
        :audit "C-DISP-B 2026-12-07"}},
      :unit-sha256
-     "b5248599db16c194ac81906219ea0db346ea766695b44d14ca5bb66efb9057bb"}
+     "438d9d0376d90d207e83b96433e64d0428741d5f61b6a34fba60d6aa1bfeab43"}
     {:repo "mathlib4",
      :module
      "DarkTower.WarMachine.Proof2.PrefixFreeEnergyPosteriorAtCandidate",
@@ -1538,7 +1538,17 @@
       :note
       "For each authored non-overlap edge a->b, the compiled a produces done(a) and b needs done(a), exactly the Lean produces-intersects-needs relation; self edges are excluded."},
      :unit-sha256
-     "72268205a9c7b1caec641c73b18ef39edf913793d130d70f2d0a244127d427a7"}],
+     "72268205a9c7b1caec641c73b18ef39edf913793d130d70f2d0a244127d427a7"}
+    {:repo "mathlib4",
+     :module "DarkTower.WarMachine.Proof2.CascadePolicySet",
+     :declaration "familiesForField",
+     :read-against-click
+     {:verdict :matches,
+      :against "futon2.aif.wm.family-selection/families-for-field",
+      :note
+      "Read by claude-27 2026-12-07 against family_selection.clj: the top-level cond only, in the same order (graph not loaded; :source-absent present; source kind outside nil/head/item-section; item-section without a positive item line; otherwise computed). One row per declaration, in order, duplicates kept; no whole-field refusal. wm_alignment_r6_field.clj: nine cases agree, including two order cases, item line 0, and two rows for one target. mathlib4 darktower 7130a1ae14, instances added by me c39557b7cb. Limits: the computed branch (digest, current reading, occurrence squares, source contract, policy-family) is an input function in the Lean and is not stated; the graph load result is an input, and seven of the nine cases replace the graph loader with a fixed loaded result, so they test the cond and not the loader; no case entering the computed branch was run (needs files on disk); coverage counts, the source pin digest, deduplication inside a family and the projection to cascadePolicySet are not stated (packets b and c). Engineering checks: friston2017.txt 221-231 gives only a finite set of policies."},
+     :unit-sha256
+     "8e434afbb33263bf77340c4708effce0b64ae09ce2b69e654f3b93023335cbe4"}],
    :clojure
    [{:repo "futon2",
      :ns "futon2.aif.action-proposer",

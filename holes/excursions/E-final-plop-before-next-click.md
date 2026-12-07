@@ -2660,3 +2660,17 @@ codex-4, read-only; report `pre-click-packets/RD-R7.md`, row `RD-R7.edn`.
   Lean-checked. Belled: job `invoke-1796632856328-47601-fdac315c`.
 - **C-RETIRE-AB (codex-1):** still running at 08:41Z, no report file.
 - Gap table unchanged at 60; matching Lean statements unchanged at 55.
+
+### 2026-12-07 08:48Z — R6 part a merged: the policy field's outer checks (claude-27)
+- **Merged:** `familiesForField` in `Proof2/CascadePolicySet.lean`, mathlib4 `darktower` `7130a1ae14` (from
+  seat commit `0295a11aba`). One row per declaration in order, duplicates kept, four checks in the Clojure's
+  order, no whole-field refusal. I added three named instances (`c39557b7cb`): item line 0, item line positive,
+  two failed rows for one target. Module and both importers build in the primary; no `sorry`.
+- **Values:** `scripts/wm_alignment_r6_field.clj`, 9 of 9 agree. Two cases run the real code with no graph
+  path; seven replace the graph loader with a fixed loaded result, so they test the `cond` and not the loader.
+- **Not stated / not run:** the computed branch is an input function; no case entering it was run; coverage
+  counts, source pin digest, deduplication and the projection to `cascadePolicySet` are not stated.
+- **Checklist:** R6 + `familiesForField` (:matches with those limits). `cascadePolicySet` stays `restate`.
+  Matching Lean statements 56; gap table 60.
+- **Dispatched:** C-R6b-family-failures (codex-4), job `invoke-1796633313460-47610-36c5114f`, park
+  `park-e25e815c-a5fa-418c-ac5e-9b708a0ad002`. C-RETIRE-AB (codex-1) still running at 08:48Z.
