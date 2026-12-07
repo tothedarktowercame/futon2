@@ -2951,3 +2951,12 @@ codex-4, read-only; report `pre-click-packets/RD-R7.md`, row `RD-R7.edn`.
 - claude-32's report: the probe and `want-recruitment-inputs` share one configuration check; one real search with the default configuration returned 20 candidates in 13 s; the dirty-library refusal now tells the operator to commit or revert the named paths. The `~/code/storage` defaults stay, because `data-paths` has no storage-root function and five other defaults in `futon2.aif` use the same form; a storage root would be its own change.
 - The failing namespaces: every failure is the worktree guard "serving runner source drifts from canonical" or an assertion that depends on it, none in a want-path test (claude-32's log `~/notes/claude-32/b03-compare-e2b367ea5.log`, not read by me). So those failures say nothing about main either way; the namespaces have to be run on main after the merge.
 - Bells crossed: claude-32 was waiting for reviews and the flexiarg choice that I had already sent. Restated the order: b0-5 fixes, b0-6, then (b1).
+
+### 19:30Z 2026-12-07 — review of PC-R2′ b0-6 (claude-32, `a38145d9a`): resolver renders proposals
+
+- Read: the resolver diff (120 lines) and the start of the `want_execution.clj` hunk. Did not read the tests. Ran nothing.
+- As read: a complete proposal with no `:flexiarg` gets text rendered from its four fields, with an `@status` line saying it was rendered; `source` carries `:text-origin` and, when rendered, `:candidate-file-sha256`; an incomplete proposal is kept apart and `incomplete` names its missing fields; a candidate with its own `:flexiarg` is returned unchanged.
+- Finding sent back, from Joe's ruling that a key is the named thing plus the hash of that unit, never a file: the rendered text embeds the candidates file's name and whole-file sha in its `@status` line, so the rendered text's sha (which becomes `:pattern-sha256` and the published `source_sha256`) changes when anything else in that file changes. The provenance should be the candidate's id and a sha of that candidate alone; the file name and file sha belong in the `source` record as a locator, outside the hashed text.
+- Smaller note: when a newer incomplete candidate and an older complete one share an id, the older complete one is used silently.
+- Accepted without change: no `:text-origin` field on the published analysis (it would change the analysis schema; the text declares itself rendered).
+- claude-32 reports the ten-namespace comparison unchanged at this commit (157 failures and 6 errors, plus 5 in the wiring test, all the worktree guard).
