@@ -12,6 +12,8 @@
             [futon2.aif.full-loop-runtime]
             [futon2.aif.full-loop-runner :as runner]
             [clojure.edn :as edn]
+            [clojure.string :as str]
+            [futon2.aif.outer-refusal-history :as refusal-history]
             [futon2.aif.hermetic-repair-fixture :as hermetic]
             [futon2.aif.meta-terminal-injury :as terminal-injury]
             [futon2.aif.tripwire :as tripwire]
@@ -74,6 +76,13 @@
     (is (= :want-execution/no-outer-selection
            (get-in (run-record result) [:failure :detail :want-refusal :kind]))
         "the typed refusal is kept on the run record")
+    (is (str/includes? (get-in (run-record result)
+                               [:failure :detail :want-refusal :operator-action])
+                       "full-loop-runtime/run-opportunity!"))
+    (is (= {:reason :want-execution/no-outer-selection :source :want :missing []}
+           (select-keys (refusal-history/abstention-entry (run-record result))
+                        [:reason :source :missing]))
+        "the abstention reaches the outer refusal index with its kind, not :not-retained")
     (let [c (classification result)]
       (is (= :non-injury (:classification c)) (pr-str c))
       (is (= :ordinary-selection-abstention (:non-injury-reason c))
@@ -110,6 +119,7 @@
     (is (= :abstained (:outcome d)))
     (is (= :want-execution/direct-task-has-no-outer-selection (get-in d [:want-refusal :kind])))
     (is (= "M-direct" (get-in d [:want-refusal :task])))
+    (is (str/includes? (get-in d [:want-refusal :operator-action]) "without :task"))
     (is (empty? @reached))))
 
 ;; ---------------------------------------------------------------------------

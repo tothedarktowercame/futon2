@@ -2878,8 +2878,18 @@
                         :selected-sha256 (:sha256 source) :head-sha256 sha
                         :worktree-sha256 worktree}]
               (if (= worktree (:sha256 source))
-                (want-refusal! :mission-file-uncommitted data)
-                (want-refusal! :mission-text-changed-since-selection data))))
+                (want-refusal! :mission-file-uncommitted
+                               (assoc data :operator-action
+                                      (str "Commit (or revert) the edit to " (:path source)
+                                           " in its repository. The mission text is read from"
+                                           " HEAD, so every click that selects " target
+                                           " is refused until the working tree and HEAD agree.")))
+                (want-refusal! :mission-text-changed-since-selection
+                               (assoc data :operator-action
+                                      (str "None if the edit to " (:path source) " was meant:"
+                                           " the next click selects again from the current"
+                                           " registry. If this repeats, something is writing"
+                                           " the file between selection and execution; find it."))))))
         library-root (or (:pattern-library-root opts) (square-registry/default-library-root))
         commit ((or (:library-commit-fn opts) library-commit) library-root)
         _ (when-not (and (string? commit) (seq commit))
@@ -3040,7 +3050,11 @@
         ;; before pin validation)
         _ (when (= :direct-task-entry (:reason selection))
             (want-refusal! :direct-task-has-no-outer-selection
-                           {:task (:task selection) :entry (:entry selection)}))
+                           {:task (:task selection) :entry (:entry selection)
+                            :operator-action
+                            (str "Send the click without :task, so the outer loop selects."
+                                 " A named task has no outer choice to execute, and every"
+                                 " click that names one is refused.")}))
         ;; validate-enactment-pin! returns the PIN; after-selection needs the
         ;; selection itself, identified by the pin's sha of the outer choice
         pin (outer-select/validate-enactment-pin! selection)
@@ -9149,7 +9163,12 @@
               (run-phase!
                opts @phase-context :selection
                #(want-refusal! :no-outer-selection
-                               {:reason :outer-selection-absent})
+                               {:reason :outer-selection-absent
+                                :operator-action
+                                (str "Enter through full-loop-runtime/run-opportunity!,"
+                                     " which selects (or carries a direct task) before"
+                                     " calling the runner. Only a direct call to the"
+                                     " runner arrives here without :outer/selection.")})
                nil))
             selected-target-reading-record {:status :not-applicable
                                             :reason :want-execution-completed}

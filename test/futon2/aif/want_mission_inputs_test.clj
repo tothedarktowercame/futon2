@@ -103,6 +103,26 @@
            (refusal {:code-root root :library-commit-fn (constantly "c")}
                     (selection {:path path :sha256 (identity/sha256 edited)}))))))
 
+(defn- want-refusal [opts sel]
+  (try (runner/want-mission-inputs opts sel) nil
+       (catch clojure.lang.ExceptionInfo e (:want-refusal (ex-data e)))))
+
+(deftest both-mission-text-conditions-say-what-the-operator-does
+  ;; claude-27, step-3 review: every operating condition carries
+  ;; :operator-action, not only the dirty library
+  (let [{:keys [root path]} (repo!)
+        changed (want-refusal {:code-root root :library-commit-fn (constantly "c")}
+                              (selection {:path path :sha256 (identity/sha256 "other text")}))]
+    (is (= :want-execution/mission-text-changed-since-selection (:kind changed)))
+    (is (str/includes? (:operator-action changed) "the next click selects again")))
+  (let [{:keys [root path]} (repo!)
+        edited (str mission-text "- [ ] an uncommitted row\n")
+        _ (spit path edited)
+        uncommitted (want-refusal {:code-root root :library-commit-fn (constantly "c")}
+                                  (selection {:path path :sha256 (identity/sha256 edited)}))]
+    (is (= :want-execution/mission-file-uncommitted (:kind uncommitted)))
+    (is (str/includes? (:operator-action uncommitted) (str "Commit (or revert) the edit to " path)))))
+
 (deftest a-library-with-uncommitted-changes-is-refused
   (let [{:keys [root path]} (repo!)
         lib (str root "/futon-x")]
