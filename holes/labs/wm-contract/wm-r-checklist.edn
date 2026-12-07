@@ -2046,7 +2046,17 @@
       :note
       "Read by claude-27 2026-12-07 after mathlib4 7f5e33b692 + 3c69899c39 (WantEffect admits values in [0,1]; a step whose expected want chance is not positive is refused as inadmissibleRisk). The click's want schedule is now a value this Lean accepts and is stated in the same module as clickWantSchedule. Same terms as the click's ranking: want-law G' over the co-application kernel minus total parameter novelty. Same-value check scripts/wm_alignment_cascade_scoring.clj: want term, ambiguity, novelty and total agree within 1e-12 on one two-pattern candidate at H=2. Limits: one candidate; ambiguity is 0 on every click (deterministic class emission; other inputs are refused by production); the zero-chance refusal is not exercised, because with the click's schedule every class a terminal step can emit has a positive want value. For R13: totalG' sums stepG' over t < T at the prediction after t+1 applications of one fixed transition kernel; the click repeats one cascade's co-application kernel over the common horizon H. Every step before the last has want term 0 (class not-yet-evaluated, want value 1); only the last step contributes a want term; novelty is summed over every step. The witness clause of R13 (multi-step beats greedy) is not addressed by this. CORRECTION 2026-12-07 (C-R4c): this declaration takes one observation kernel for every step. The click's emission depends on the step (class-predictive: not-yet-evaluated before the horizon, the ending class at the horizon). At H = 1 they are the same. At H > 1 no single kernel gives the click's score: a terminal kernel paired with the waiting want has chance 0 at step 1 and Lean refuses. The same-value check at H = 2 supplied two kernels a_1, a_2, which this declaration cannot take. Matches at H = 1 only until Lean has a step-indexed observation."},
      :unit-sha256
-     "f1d877d785eca6e39e8bd997994d6f6cc299f5b15b7632deaac14b28babfd35a"}],
+     "f1d877d785eca6e39e8bd997994d6f6cc299f5b15b7632deaac14b28babfd35a"}
+    {:repo "mathlib4",
+     :module "DarkTower.WarMachine.WantFreeEnergyIndexed",
+     :declaration "totalGIndexed'",
+     :read-against-click
+     {:verdict :matches,
+      :against "futon2.aif.cascade-coapply-g/compare-at-horizon",
+      :note
+      "Read by claude-27 2026-12-07. Sum over scored steps 1..H of the want term plus ambiguity, with the observation kernel read per step; with clickObservationFamily every step before the last is zero (clickObservationFamily_step_before_last), as class-predictive emits the waiting class until tau = horizon. alignment_last_stepG proves the last-step term log(40/7) for the state law the alignment script uses, supplied directly. Not shown: that law derived from coKernel; the scorer evaluated on a candidate; the equivalence with one fixed likelihood on a clocked state (no literature passage has a step-indexed A)."},
+     :unit-sha256
+     "4446df6a754e80868095062d40bcd3910efa0931a2b25ed4bf87022bf20bbb88"}],
    :clojure
    [{:repo "futon2",
      :ns "futon2.aif.rollout",

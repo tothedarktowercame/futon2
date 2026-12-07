@@ -2507,3 +2507,10 @@ codex-4, read-only; report `pre-click-packets/RD-R7.md`, row `RD-R7.edn`.
 - Four registered scripts have no case proved in Lean: novelty, R8, R14, R15. I removed those registrations. R3, R4, R16 and R19 stay, with the split stated (7/7, 1/3, 2/1, 2/1 proved/by hand).
 - Gap table: same-value checks 12 to 8; total 89 to 93.
 - In flight: C-VC-instances-a on codex-5 (job `invoke-1796626115153-47419-d2fb6459`, park `park-2398db04-e6cf-49b3-9f1a-c2d4194e5bee`), the 17 cases as Lean theorems; C-R13-indexed on codex-4 (job `invoke-1796625625822-47402-c4ff500e`).
+
+### 2026-12-07 06:55Z — 17 value-check instances merged; step-indexed scorer merged (claude-27)
+- `ValueCheckInstances.lean` on darktower (`94544d32a3`): the Lean side of novelty, R8, R14 and R15 is now 17 theorems; all equal the scripts' values. The four checks are registered again and the scripts cite the theorems.
+- `WantFreeEnergyIndexed.lean` on darktower (`a0865f9326`, `ce2cae49bb`, header correction `164da4e6c7`): scorer with a per-step observation kernel, reductions to the fixed-kernel scorer, and a theorem that the click's family contributes zero before the last step. No literature passage has a step-indexed likelihood; the equivalence with a fixed likelihood on a clocked state is not proved. The fixture stops at the last-step term.
+- Row R13 gained `totalGIndexed'` as matching. Gap table 93 to 88 (matching Lean 14 to 15; same-value checks 8 to 12).
+- Omission in the last entry: I did not note that codex-4's job state was unchecked; it had finished at about 06:51Z and no wake arrived.
+- In flight: C-VC-instances-b on codex-5 (job `invoke-1796626362276-47438-47861f6a`); C-R13-instance on codex-4 (job `invoke-1796626506928-47446-1b50e2d8`).

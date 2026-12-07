@@ -40,7 +40,7 @@
 
 (def result
   {:quantity "novelty of one pattern's success chance, from its counts"
-   :lean "DarkTower.WarMachine.PatternThetaNovelty: novelty, novelty_eq"
+   :lean "PatternThetaNovelty.novelty; each value is a theorem in DarkTower.WarMachine.ValueCheckInstances (novelty_half_half ... novelty_hundred_one), mathlib4 94544d32a3"
    :clojure "futon2.aif.cascade-coapply-g/beta-novelty"
    :rows rows
    :refusals refusals

@@ -15,7 +15,7 @@
   (vec (for [[k lean] [[:error 2.0] [:precision 4.0] [:weighted-error 8.0]]]
          {:field k :lean lean :clojure (get r k) :agree? (and (= :present (:status r)) (= lean (get r k)))})))
 (def result {:quantity "prediction error record for observed 3, predicted mean 1, variance 1/4"
-             :lean "MachinePredictionError.present_eq / presentRecord"
+             :lean "MachinePredictionError.presentRecord; theorems DarkTower.WarMachine.ValueCheckInstances.prediction_error_error, _precision, _weighted, mathlib4 94544d32a3"
              :clojure "futon2.aif.free-energy/compute-prediction-error"
              :rows checked :all-agree? (every? :agree? checked)})
 (if (some #{"--edn"} *command-line-args*)

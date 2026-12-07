@@ -31,7 +31,7 @@
                 :agree? (and (= (count clj) (count lean))
                              (every? true? (map #(< (Math/abs (- (double %1) (double %2))) tolerance) lean clj)))))))
 (def result {:quantity "habit prior E over a duplicate-free menu, default alpha 1"
-             :lean "R15HabitPrior.policyHabitPrior (definition worked by hand)"
+             :lean "R15HabitPrior.policyHabitPrior; theorems DarkTower.WarMachine.ValueCheckInstances.habit_counts_two_one, _two_one_reversed, _zero_zero_three (alpha = 1 + count is set in the theorem inputs), mathlib4 94544d32a3"
              :clojure "futon2.aif.cascade-prior/habit-masses"
              :tolerance tolerance :rows checked :all-agree? (every? :agree? checked)})
 (if (some #{"--edn"} *command-line-args*)

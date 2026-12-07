@@ -7,7 +7,8 @@
 ;;   temperatureScore g tau = -g / tau
 ;;   selectionScore lnE g tau = lnE + temperatureScore g tau
 ;; So for two candidates with habit 1 (lnE = 0), G = 0 and G = 2, the difference of scores is 2 / tau.
-;; These Lean values are read off the two definitions; there is no named Lean theorem for the numbers.
+;; The three Lean values are theorems temperature_gap_half, temperature_gap_one, temperature_gap_eight in
+;; DarkTower.WarMachine.ValueCheckInstances (mathlib4 94544d32a3).
 ;; Clojure: futon2.aif.cascade-selection/selection-posterior with F 0 and tau = beta; the log of the
 ;; ratio of its two weights must equal that difference of scores (reading RD-R14, 2026-12-07).
 ;; What this does NOT show: that beta changes which cascade is enacted. RD-R14 and RD-R6 found that
@@ -26,7 +27,7 @@
          {:beta beta :lean lean :clojure clj
           :agree? (< (Math/abs (- (double lean) clj)) tolerance)})))
 (def result {:quantity "log of the ratio of posterior weights, G = 0 against G = 2, habit 1, F 0"
-             :lean "MachineTemperature.selectionScore / temperatureScore (by definition: 2 / tau)"
+             :lean "MachineTemperature.selectionScore; theorems DarkTower.WarMachine.ValueCheckInstances.temperature_gap_half, _one, _eight, mathlib4 94544d32a3"
              :clojure "futon2.aif.cascade-selection/selection-posterior"
              :tolerance tolerance :rows checked :all-agree? (every? :agree? checked)})
 (if (some #{"--edn"} *command-line-args*)
