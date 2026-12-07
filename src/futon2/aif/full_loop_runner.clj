@@ -97,6 +97,7 @@
             [futon2.aif.reading-policy-precision :as reading-precision]
             [futon2.aif.want-cascade-acceptance :as want-acceptance]
             [futon2.aif.want-cascade-testing :as want-testing]
+            [futon2.aif.want-recruitment-search :as recruitment-search]
             [futon2.aif.want-execution :as want-execution]
             [futon2.aif.mission-hole-wants :as mission-hole-wants]
             [futon2.aif.occurrence-square-registry :as square-registry]
@@ -3485,7 +3486,13 @@
           (seq dirty) (want-refusal! :library-tree-dirty
                                      {:library-root root :commit (str/trim out)
                                       :uncommitted (vec (take 20 dirty))
-                                      :uncommitted-count (count dirty)})
+                                      :uncommitted-count (count dirty)
+                                      :operator-action
+                                      (str "Commit or revert the uncommitted paths under "
+                                           root " (git -C " root " status -- .), then retry the"
+                                           " held click. Every click is refused until the library"
+                                           " tree is clean, because the recorded library commit"
+                                           " must name the patterns that were read.")})
           :else (str/trim out))))))
 
 (defn want-mission-inputs
@@ -3534,7 +3541,11 @@
   "The because_search.py configuration the E-interpret-at-the-click general
   run used (holes/labs/E-interpret-at-the-click/general-run/run.py, search
   stage), as named paths. The library root is not here: it is the one
-  want-mission-inputs names, so search and the proposal resolver agree."
+  want-mission-inputs names, so search and the proposal resolver agree.
+  The storage paths go through `code-path \"storage\"`, which is the
+  ~/code/storage symlink to ~/storage: data-paths has no storage-root
+  function yet, and every other storage default in futon2.aif names it the
+  same way (b0-3 review, finding 2; left as it is, noted)."
   {:python (data-paths/code-path "futon3a" ".venv" "bin" "python3")
    :script (data-paths/repo-path "scripts" "because_search.py")
    :proposal-dirs [(str (io/file (System/getProperty "user.home")
@@ -3545,6 +3556,43 @@
 (def default-want-reader-seat
   "The recruitment reader seat; read-recruitment! has the same default."
   "猴-1")
+
+(defn want-search-config
+  "The recruitment search configuration: default-want-search, then
+  (:search opts), with the library root want-mission-inputs named. A
+  missing library root or a search path that does not exist is refused by
+  name."
+  [opts]
+  (let [library-root (:library-root opts)
+        _ (when-not (and (string? library-root) (seq library-root))
+            (want-refusal! :library-root-missing {}))
+        search (merge default-want-search (:search opts) {:library-root library-root})]
+    (doseq [k [:python :script :library-root]]
+      (when-not (some-> (get search k) io/file .exists)
+        (want-refusal! :search-config-unavailable {:missing k :path (get search k)})))
+    (doseq [d (:proposal-dirs search)]
+      (when-not (.isDirectory (io/file (str d)))
+        (want-refusal! :search-config-unavailable {:missing :proposal-dirs :path d})))
+    (when-not (string? (:cache search))
+      (want-refusal! :search-config-unavailable {:missing :cache :path (:cache search)}))
+    search))
+
+(defn want-search-probe
+  "Pre-click probe (b0-3 review, finding 1): ONE real because_search.py
+  call with the configuration a click would use (want-search-config), on
+  TEXT, through the same search-fn after-selection builds. Returns
+  {:status :candidates :count n :patterns [...] :config search} or
+  {:status :no-candidates ...}; a refused configuration or a failed search
+  throws as it would on the click. Run before the first want-path click,
+  not as a unit test (the call takes seconds and reads the live library)."
+  ([opts text] (want-search-probe opts text 10))
+  ([opts text top]
+   (let [search (want-search-config opts)
+         found ((recruitment-search/search-fn search) text top)]
+     {:status (if (seq found) :candidates :no-candidates)
+      :count (count found)
+      :patterns (mapv :pattern found)
+      :config search})))
 
 (defn want-recruitment-inputs
   "Recruitment's inputs to want-execution/after-selection (PC-R2' b0-3): the
@@ -3562,18 +3610,7 @@
                       (build opts seat)))
         _ (when-not (fn? contact)
             (want-refusal! :reader-contact-missing {:reader-seat seat}))
-        library-root (:library-root opts)
-        _ (when-not (and (string? library-root) (seq library-root))
-            (want-refusal! :library-root-missing {}))
-        search (merge default-want-search (:search opts) {:library-root library-root})
-        _ (doseq [k [:python :script :library-root]]
-            (when-not (some-> (get search k) io/file .exists)
-              (want-refusal! :search-config-unavailable {:missing k :path (get search k)})))
-        _ (doseq [d (:proposal-dirs search)]
-            (when-not (.isDirectory (io/file (str d)))
-              (want-refusal! :search-config-unavailable {:missing :proposal-dirs :path d})))
-        _ (when-not (string? (:cache search))
-            (want-refusal! :search-config-unavailable {:missing :cache :path (:cache search)}))]
+        search (want-search-config opts)]
     {:recruitment (assoc (:recruitment opts) :reader-contact contact :reader-seat seat)
      :search search
      :proposal-dirs (:proposal-dirs search)

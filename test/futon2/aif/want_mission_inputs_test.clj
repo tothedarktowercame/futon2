@@ -103,7 +103,8 @@
                  nil
                  (catch clojure.lang.ExceptionInfo e (ex-data e)))]
       (is (= :want-execution/library-tree-dirty (:failure-kind d)))
-      (is (= ["?? pattern.flexiarg"] (:uncommitted d))))))
+      (is (= ["?? pattern.flexiarg"] (:uncommitted d)))
+      (is (str/includes? (:operator-action d) "Commit or revert")))))
 
 (deftest a-clean-library-gives-its-head-commit
   (let [{:keys [root path]} (repo!)

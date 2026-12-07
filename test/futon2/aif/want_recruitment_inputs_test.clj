@@ -98,6 +98,36 @@
     (is (.exists (io/file (get runner/default-want-search k))) (str k)))
   (is (every? #(.isDirectory (io/file %)) (:proposal-dirs runner/default-want-search))))
 
+(deftest the-search-probe-calls-the-configured-search
+  (let [calls (atom [])
+        reply (fn [results]
+                (fn [argv stdin]
+                  (swap! calls conj {:argv argv :stdin stdin})
+                  {:exit 0 :err ""
+                   :out (json/generate-string {:results [results]})}))
+        opts (base-opts)]
+    (testing "candidates found"
+      (let [out (runner/want-search-probe
+                 (assoc-in opts [:search :run]
+                           (reply [{:pattern "p/a" :score 0.9 :pool "library" :because "x"}]))
+                 "mission text")]
+        (is (= :candidates (:status out)))
+        (is (= ["p/a"] (:patterns out)))
+        (is (= (:library-root opts)
+               (second (drop-while #(not= "--library" %) (:argv (first @calls))))))
+        (is (= ["mission text"] (:queries (json/parse-string (:stdin (first @calls)) true))))))
+    (testing "an empty reply is named, not passed"
+      (is (= :no-candidates
+             (:status (runner/want-search-probe
+                       (assoc-in opts [:search :run] (reply [])) "mission text")))))
+    (testing "a refused configuration is refused before any call"
+      (reset! calls [])
+      (is (= :want-execution/search-config-unavailable
+             (:failure-kind (refusal #(runner/want-search-probe
+                                       (assoc-in opts [:search :script] "/nonexistent")
+                                       "t")))))
+      (is (empty? @calls)))))
+
 ;; ---------------------------------------------------------------------------
 ;; Replay through the real path
 
