@@ -171,6 +171,27 @@ def main():
     w(f"| **Gaps left** | | | **{total}** |")
     w(f"| Requirement rows complete (all of the above for a row) | {done} | {len(rows)} | {len(rows) - done} |")
     w("")
+    # Not in the count above: the table counts a row as matching when ANY one Lean pointer matches. A row is
+    # aligned only when none of its pointers disagrees, and the Arxana record builder refuses a row otherwise.
+    lp = [p for r in rows for p in r["ends"]["lean"]["pointers"]]
+    cp = [p for r in rows for p in r["ends"]["clojure"]["pointers"]]
+    nread = lambda v: sum(1 for p in lp if p.get("reading") == v)
+    lean_rows_clean = sum(1 for r in rows if r["ends"]["lean"]["pointers"]
+                          and all(p.get("reading") == "matches" for p in r["ends"]["lean"]["pointers"]))
+    w("### Under the table: pointers that do not match (not in the count above)")
+    w("")
+    w("The table counts a row as having matching Lean when any one of its Lean statements matches. "
+      "The other statements listed against the row are still there:")
+    w("")
+    w("| | count |")
+    w("|---|---:|")
+    w(f"| Lean statements that match what a click does | {nread('matches')} |")
+    w(f"| Lean statements that differ from what a click does | {nread('differs')} |")
+    w(f"| Lean statements with no counterpart on a click | {nread('no-counterpart')} |")
+    w(f"| Lean statements about code a click no longer runs | {nread('old-path')} |")
+    w(f"| Rows where every Lean statement matches | {lean_rows_clean} of {len(rows)} |")
+    w(f"| Clojure functions named by a row that no click reaches | {sum(1 for p in cp if p.get('reach') == 'not-reached')} |")
+    w("")
     w(f"{len(con) - len(dup)} of the {len(con)} concepts have only one definition in the Lean and need no reconciling.")
     w("")
     org = ["|  | done | of | left |", "|---+---+---+---|"]

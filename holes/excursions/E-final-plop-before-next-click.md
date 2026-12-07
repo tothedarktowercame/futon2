@@ -2600,3 +2600,8 @@ codex-4, read-only; report `pre-click-packets/RD-R7.md`, row `RD-R7.edn`.
 - Also missing: a publisher, and a futon1b route change so hyperedge endpoints keep their role labels.
 - The checker does not read the store, so the "valid Arxana record" column checks a pointer and digest in the checklist, not a stored record.
 - No write made. Gap table unchanged at 60. In flight: nothing.
+
+### 2026-12-07 08:02Z — the table counts rows, and 95 Lean statements under it do not match (claude-27)
+- Found while reading why no Arxana record can be built: a row counts as matching when one Lean statement matches. Under that, 50 statements differ from the click, 29 have no counterpart on a click, 16 are about code a click no longer runs. Only the novelty row has every statement matching.
+- The map now prints these counts under the table. The 60 is unchanged.
+- Dispatched three reading jobs (C-DISP-A, B, C; codex-1, codex-4, codex-5) to give each of the 95 one disposition. C is queued behind another job on codex-5; I sent it without waiting for the seat to be idle.
