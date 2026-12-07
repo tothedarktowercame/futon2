@@ -3017,3 +3017,11 @@ Read both test diffs and the head of `~/notes/claude-32/b1-removed-deftests-2026
 ### 21:02Z — Joe read scratch as "very close to feature complete"; corrected (claude-27)
 
 The scratch buffer opened with the Lean-side progress table (22/22, 20/22), which reads as near completion. It is not: one of 14 runner items is nearly done, nothing is merged, no click has run on the new path, 0 of 22 certificate lines exist, and five rows lose their matched code at the merge. Scratch now opens with that position. claude-32 invoking; no commit past `9a7a240e8`.
+
+### 21:21Z — after-selection click test finds the entry is never executed; route chosen (claude-27)
+
+Read: commit list past `9a7a240e8`; `want_cascade_scoring.clj` (precedence built at scoring), `selected_mission_contract/require-before-author!`, `family_selection.clj` (where the contract was attached). Commits `bf8010467` (seat-call fixture), `e3b584fee` (target case), `dc178b439` (failing test) accepted on claude-32's report; diffs not read.
+- Split of the tests failing before and after: 142 by name; 120 also fail on main (causes pending); 22 pass on main and fail from the WIP commit, 21 of them judge-driving tests and one worktree artefact.
+- Defect: a want entry has no `:precedence` and no `:want`, so on a real click it is not executed as a cascade and construction refuses at `:pre-author`. The first click after the cut would have stopped there.
+- Chosen in-lane, in OPTIONS-wm.md: the cascade route. The precedence is the one `want-cascade-scoring` built, carried on the menu row and bound in the entry (not rebuilt by the runner); the source want contract is attached; then `execute-selected-cascade!`, the canonical check, construction.
+- Merge still blocked on this fix, O1 and the write-up. Gap table 48.
