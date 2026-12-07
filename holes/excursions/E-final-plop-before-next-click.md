@@ -2821,3 +2821,9 @@ codex-4, read-only; report `pre-click-packets/RD-R7.md`, row `RD-R7.edn`.
 - Recorded: `SlowBelief` under the existing option row "hierarchical model: the census entry has no instance"; `Holes.Cascade` under "what a click scores vs the census cascade and policy"; `PeripheralCascadePolicies.Cascade` set aside as an exemplar carrier, with a header note in the module (mathlib4 `0b1b079e93`, comment only, module and `PolicyRelations` build). New JSON field `other-definitions-set-aside`. Map: 15 by theorem, 8 by option or set aside (11 definitions), 1 open. Gap table 49.
 - Open: Policy (`CascadeCoApplyG.Candidate`). Packet C-G5c-candidate-adapter to codex-4 for the lossy projection to `AIF.CascadePolicy`: job `invoke-1796666599430-47802-e4715034`, park `park-54d7c496-3cc2-491a-875d-a65618e287ea`. It will not state the click's compiler `arranged->candidate`; that is larger and not dispatched.
 - R2 findings belled to claude-32 (nil tagged coerced-to 0; no range check), with a question about the seven rows its estimate does not name: job `invoke-1796666615039-47803-83f7ff99`, park `park-01803aa5-19f2-434f-b3a0-1563651b6204`.
+
+### 18:06Z 2026-12-07 — claude-32 on the R2 findings and the seven unnamed rows
+
+- claude-32 took both R2 findings onto its R2 runner item (value and status must agree for an explicit nil; a typed refusal for out-of-range or non-number values). It has not checked either against the code itself. They may make that item 2 changes; its 10–15 total stands.
+- The seven rows its estimate did not name: cascade scoring and novelty need the assembler only (PC-R1′ already records the score law on the click); R11 and R15 get a typed certificate line "not a click requirement (A2)"; R9, R14 and R18 it has not read. If each needs a carrier on the click, the range becomes 10–18 runner changes (dispatch total 34–49). I did not check these claims against the runner.
+- C-G5c-candidate-adapter (codex-4) still running at 18:06Z; park stands.
