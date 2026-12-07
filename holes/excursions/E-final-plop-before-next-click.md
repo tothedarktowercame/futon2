@@ -2447,3 +2447,12 @@ codex-4, read-only; report `pre-click-packets/RD-R7.md`, row `RD-R7.edn`.
 - C-R4-lean returned from codex-4 (`a67840b862`). Cherry-picked as `14674d5871`, built in the primary, no `sorry`. The click's starting belief, transition and observation kernel are now one value of the census forward model, and its predicted outcome is proved equal to the row the scorer evaluates. Pointer added to row R4 with verdict conditional.
 - What that file does not do: the observation kernel is a field of the candidate. The click's own rule from token state to one of five ending classes is still not stated in Lean; the fixture uses a stand-in kernel. Tracker item C-R4b.
 - Gap table unchanged at 87.
+
+### Tripwires T7, T8, T12 merged; T2, T4, T5, T6 out (06:27Z 12-07)
+
+- C-R20-lean-b returned from codex-5 (`4ed1ca710f` on `c27/tripwires-b`). Read the three conditions against `wedge-violations`, `livelock-violations` and `t12` in `tripwire.clj`: the same, including that a group with no datable finding counts as live and that the grounded-commit reference must be exactly false. Cherry-picked to `darktower` as `9844b1f798` with click `running?` false; built in the primary, no `sorry`; the diff adds lines only.
+- Two notes. For T8 the Lean returns one witness where the Clojure returns one per group; whether the wire trips is the same. `evalT7_nonempty_iff` is stated through the name `T7Condition` rather than the record's fields; packet c adds the field-level statement.
+- 6 of 13 wires are stated. Row R20's pointers still wait for all thirteen.
+- C-R20-lean-c dispatched to codex-5 for T2, T4, T5, T6: job `invoke-1796624834195-47387-706fbd11`, park `park-f4cc7be9-9b28-412b-8cc0-f5e51cfc03ae`. Git, the prompt regex and file hashes enter as observed fields.
+- Also in flight: C-R4b on codex-4, job `invoke-1796624494981-47376-3b82b32f`, park `park-795ce3dc-6294-4c67-85f1-91a5df7bbf01` (dispatched 06:22Z; in the tracker).
+- Gap table unchanged at 87.
