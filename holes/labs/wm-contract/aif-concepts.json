@@ -416,8 +416,9 @@
    ],
    "glossary": "Novelty (new)",
    "other-definitions": 2,
-   "other-definitions-related": 0,
-   "click": "yes; same values as the Clojure on 8 inputs"
+   "other-definitions-related": 2,
+   "click": "yes; same values as the Clojure on 8 inputs",
+   "other-definitions-note": "mathlib4 DarkTower.AIF.NoveltyRelations (eb616b7bfc). PatternThetaNovelty.novelty is the census entry itself. expectedNovelty is its state-mass-weighted sum over the enabled patterns, totalNovelty the sum of that over the horizon, RepairCascadeG.cascadeNovelty its sum along a guarded repair cascade; each proved by unfolding, since each is built from the census quantity. Exact one-pattern totals 1/4 and 1/6 are proved on a model; 11/24 is proved as arithmetic only, not on a two-pattern model (the Clojure value check covers that case)."
   },
   {
    "n": 31,

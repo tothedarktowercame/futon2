@@ -2251,10 +2251,18 @@ codex-4, read-only; report `pre-click-packets/RD-R7.md`, row `RD-R7.edn`.
 - `want_totalG_eq_sum_of_stepwise` is a congruence over the sum (equal steps give equal totals); it is not itself evidence of a relation and I do not count it as one.
 - `aif-concepts.json`: G recorded as 1 of 3 with a note. The duplicates count stays 2 of 24; gap table 100.
 
-### Preferences: adapters written, none counted; the census carrier cannot hold a zero mass (05:26Z 12-07)
+### Preferences: adapters written, none counted; the census carrier cannot hold a zero mass (05:25Z 12-07)
 
 - G5b-pref returned from codex-5 (`837bcd3fc4` on `c27/relations-pref`), reporting four definitions RELATED-EQUAL. Read the file. Each "equal" theorem is `rfl` on an adapter the same file defines as "log of the mass". That is exact only where the mass is positive. `PreferenceSpec` has ruled-zero outcomes ("mass exactly 0, never smoothed"), the schedule's waiting member is zero on them, and `classPreference` is zero on four of five classes before the terminal step.
 - I added `ofClassPreference_loses_zero` (`c3c201afac`): before the terminal step, focused (mass 0) and not-yet-evaluated (mass 1) get the same census log value, 0. So the census carrier `AIF.Preference` cannot tell a ruled-zero outcome from a certain one.
 - Counted honestly: C and C_τ stay 0 of 3 other definitions reconciled. Note added to `aif-concepts.json`; options for the census carrier in `OPTIONS-wm.md`.
 - Proved and useful: `click_schedule_eq_classPreference`, by cases over all five classes: the click's want schedule and `CTauClassPreference.classPreference` have the same numbers at every step.
 - Cherry-picked to `darktower` as `892576ab40`, `c3c201afac` with click `running?` false; built in the primary. Gap table 100.
+
+### Novelty's other definitions related (05:27Z 12-07)
+
+- Correction: the previous entry's heading and its tracker line said 05:26Z; the clock read 05:25Z. Both now say 05:25Z.
+- G5b-novelty returned from codex-4 (`f81618889a` on `c27/relations-novelty`). Read the file. `PatternThetaNovelty.novelty` is what the census entry is defined as. `expectedNovelty`, `totalNovelty` and `RepairCascadeG.cascadeNovelty` are each built from it; the theorems restate each as an explicit sum of the census quantity (the repair one by induction over the cascade). These are statements by unfolding, which is what the relation is here: there is one novelty formula and three ways of summing it.
+- Weaker than asked: 11/24 is proved as arithmetic, not as `totalNovelty` on a two-pattern model. The one-pattern totals 1/4 and 1/6 are on a model. The Clojure value check covers the two-pattern case.
+- Two quotations machine-checked against `dacosta2020.txt`. Cherry-picked to `darktower` as `eb616b7bfc` with click `running?` false; built in the primary; standard axioms only.
+- Duplicates: 3 of 24 concepts reconciled. Gap table 99.
