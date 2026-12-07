@@ -4,6 +4,7 @@
    the outer choice was made, so after-selection's own selection checks run."
   (:require [clojure.test :refer [deftest is]]
             [futon2.aif.full-loop-runner :as runner]
+            [futon2.aif.action-identity :as identity]
             [futon2.aif.outer-select :as outer-select]
             [futon2.aif.want-recruitment-reading :as recruitment]))
 
@@ -13,6 +14,8 @@
               :chosen-class {:id "chosen"}
               :selection {:selected {:target "M-test"}}}]
     (assoc base
+           :selected-source {:path "/code/futon2/holes/missions/M-test.md"
+                             :sha256 (identity/sha256 "text")}
            :run-id run-id
            :completed-at completed-at
            :enactment {:mode :implementation
@@ -21,23 +24,29 @@
 
 (def made-at "2026-12-07T18:00:00Z")
 
+(def inputs
+  "Mission and library sources replaced by recorded values (b0-2 tests the
+   real ones)."
+  {:read-mission-fn (fn [_ _] {:text "text"})
+   :library-commit-fn (constantly "fixture-commit")})
+
 (defn- failure-kind [opts selection]
   (try (runner/run-want-selection opts selection) nil
        (catch clojure.lang.ExceptionInfo e (:failure-kind (ex-data e)))))
 
 (deftest a-selection-from-another-run-is-refused
   (is (= :want-execution/selection-from-another-run
-         (failure-kind {:run-id "run-B"} (outer-selection "run-A" made-at)))))
+         (failure-kind (merge inputs {:run-id "run-B"}) (outer-selection "run-A" made-at)))))
 
 (deftest recruitment-may-not-start-before-the-outer-choice
   (is (= :want-execution/recruitment-before-selection
-         (failure-kind {:run-id "run-A"
-                        :clock (constantly (java.time.Instant/parse "2026-12-07T17:59:59Z"))}
+         (failure-kind (assoc inputs :run-id "run-A"
+                        :clock (constantly (java.time.Instant/parse "2026-12-07T17:59:59Z")))
                        (outer-selection "run-A" made-at)))))
 
 (deftest a-selection-without-its-completion-time-is-refused
   (is (= :want-execution/recruitment-before-selection
-         (failure-kind {:run-id "run-A"} (outer-selection "run-A" nil)))))
+         (failure-kind (assoc inputs :run-id "run-A") (outer-selection "run-A" nil)))))
 
 (deftest a-current-selection-passes-both-checks-and-reaches-recruitment
   ;; Only the recruitment step (downstream of the checks under test) is
@@ -46,7 +55,8 @@
     (with-redefs [recruitment/read-recruitment!
                   (fn [ropts] (reset! seen ropts) (throw (ex-info "stop" {::stop true})))]
       (let [e (try (runner/run-want-selection
-                    {:run-id "run-A" :mission-id "M-test" :mission-text "text"
+                    {:run-id "run-A" :read-mission-fn (:read-mission-fn inputs)
+                     :library-commit-fn (:library-commit-fn inputs)
                      :search {:script "scripts/because_search.py" :library-root "test"}
                      :clock (constantly (java.time.Instant/parse "2026-12-07T18:00:01Z"))}
                     (outer-selection "run-A" made-at))
@@ -60,7 +70,7 @@
 (deftest an-altered-outer-choice-is-refused-before-want-execution
   (is (= :outer-selection/enactment-pin-invalid
          (try (runner/run-want-selection
-               {:run-id "run-A"}
+               (assoc inputs :run-id "run-A")
                (assoc-in (outer-selection "run-A" made-at) [:selection :selected :target] "M-other"))
               nil
               (catch clojure.lang.ExceptionInfo e (:kind (ex-data e)))))))

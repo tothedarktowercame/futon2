@@ -97,6 +97,9 @@
             [futon2.aif.reading-policy-precision :as reading-precision]
             [futon2.aif.want-cascade-acceptance :as want-acceptance]
             [futon2.aif.want-execution :as want-execution]
+            [futon2.aif.mission-hole-wants :as mission-hole-wants]
+            [futon2.aif.occurrence-square-registry :as square-registry]
+            [futon2.aif.target-reading-registry :as target-readings]
             [futon2.aif.reading-interpretation-debt :as reading-debt]
             [futon2.aif.selected-reading :as selected-reading]
             [futon2.aif.selected-target-reading :as selected-target-reading]
@@ -3460,6 +3463,49 @@
                        :canonical canonical :executed executed})))
     execution))
 
+(defn- want-refusal! [kind data]
+  (throw (ex-info (str "Want execution input refused: " (name kind))
+                  (assoc data :failure-kind (keyword "want-execution" (name kind))))))
+
+(defn- library-commit
+  "HEAD of the pattern library's repository, or nil when git cannot say."
+  [library-root]
+  (let [{:keys [exit out]} (shell/sh "git" "-C" (str library-root) "rev-parse" "HEAD")]
+    (when (zero? exit) (str/trim out))))
+
+(defn want-mission-inputs
+  "The selected mission's inputs to want-execution/after-selection, each from
+  a named source (PC-R2' b0-2). The mission text is read from the HEAD of the
+  registry file the outer selection admitted, and must hash to the registry
+  sha recorded at selection. A missing source is a typed refusal."
+  [opts selection]
+  (let [target (get-in selection [:selection :selected :target])
+        source (:selected-source selection)
+        _ (when-not (and (string? target) (seq target))
+            (want-refusal! :selected-target-absent {:selection-id (:id selection)}))
+        _ (when-not (and (string? (:path source)) (string? (:sha256 source)))
+            (want-refusal! :selected-source-absent {:target target :source source}))
+        code-root (or (:code-root opts) missions/default-code-root)
+        text (:text ((or (:read-mission-fn opts) mission-hole-wants/read-current-mission)
+                     code-root {:path (:path source)}))
+        _ (when-not (string? text)
+            (want-refusal! :mission-text-unavailable {:target target :path (:path source)}))
+        sha (identity/sha256 text)
+        _ (when-not (= sha (:sha256 source))
+            (want-refusal! :mission-text-changed-since-selection
+                           {:target target :path (:path source)
+                            :selected-sha256 (:sha256 source) :read-sha256 sha}))
+        library-root (or (:pattern-library-root opts) (square-registry/default-library-root))
+        commit ((or (:library-commit-fn opts) library-commit) library-root)
+        _ (when-not (and (string? commit) (seq commit))
+            (want-refusal! :library-commit-unavailable {:library-root (str library-root)}))]
+    {:mission-id target
+     :mission-text text
+     :source-path (:path source)
+     :library-root (str library-root)
+     :library-commit commit
+     :target-reading-root (or (:target-reading-root opts) target-readings/default-root)}))
+
 (defn run-want-selection
   "Run the single post-outer-selection route and carry its bound entry."
   [opts selection]
@@ -3467,6 +3513,7 @@
         ;; selection itself, identified by the pin's sha of the outer choice
         pin (outer-select/validate-enactment-pin! selection)
         selection (assoc selection :id (str "outer-selection/" (:selection-sha pin)))
+        opts (merge opts (want-mission-inputs opts selection))
         result ((or (:want-execution-fn opts) want-execution/after-selection)
                 opts selection)]
     (when-let [refusal (:refusal result)]

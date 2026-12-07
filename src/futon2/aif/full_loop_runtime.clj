@@ -1917,6 +1917,10 @@
               selection-completed-at (str (Instant/now))
               retained-selection (-> selection
                                      (assoc :completed-at selection-completed-at)
+                                     (assoc :selected-source
+                                            (when-let [target (get-in selection
+                                                                      [:selection :selected :target])]
+                                              (get-in observation [:source-by-target target])))
                                      (assoc :world-census @(:selection-record/census opts))
                                      (assoc :outer-field/admitted
                                             (:outer-score/admitted selection))

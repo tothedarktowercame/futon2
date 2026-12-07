@@ -362,6 +362,13 @@
              facts (into {} (map (juxt :target :fact)) admitted)]
          (validate-field! enumerated (mapv :target admitted) excluded)
          {:field (mapv :candidate admitted) :facts facts
+          ;; the registry file each admitted target was read from; want
+          ;; execution reads the selected target's text from it (PC-R2' b0-2)
+          :source-by-target
+          (into {} (keep (fn [{:keys [target]}]
+                           (when-let [source (get-in registry [target :source])]
+                             [target (select-keys source [:path :sha256])])))
+                admitted)
           :mission-source-sha256-by-target
           (into {} (keep (fn [{:keys [target]}]
                            (let [sha (get-in registry [target :source :sha256])]

@@ -139,6 +139,11 @@
         started ((or (:clock opts) #(Instant/now)))
         completed (instant (:completed-at selection))]
     (cond
+      ;; whole-text-digest and recruitment both need the text; a missing one
+      ;; was an NPE before (PC-R2' b0-2)
+      (not (string? (:mission-text opts)))
+      (refuse :mission-text-missing {:mission-id (:mission-id opts)})
+
       (not= run-id selection-run-id)
       (refuse :selection-from-another-run {:expected run-id :actual selection-run-id})
 
