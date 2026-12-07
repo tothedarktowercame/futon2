@@ -26,7 +26,8 @@
    "glossary": "Generative model",
    "other-definitions": 1,
    "other-definitions-related": 0,
-   "click": "no reading"
+   "click": "no reading",
+   "other-definitions-note": "mathlib4 DarkTower.AIF.HolesModelRelations (darktower 301183d141). Holes.GenerativeModel is NOT the census ForwardModel: its observation and transition kernels correspond to A and B (a ForwardModel's kernels determine its A and B), but it has no initial-state prior q0, and it carries a policy prior and a vertex-indexed outcome family that the census model does not. Two forward models differing only in q0 give the same kernels."
   },
   {
    "n": 3,
@@ -319,7 +320,8 @@
    "glossary": "Variational free energy F",
    "other-definitions": 1,
    "other-definitions-related": 0,
-   "click": "no"
+   "click": "no",
+   "other-definitions-note": "mathlib4 DarkTower.AIF.HolesModelRelations (darktower 301183d141). Holes.variationalFreeEnergy is a different quantity: one half of the mean over channels of precision times squared error (Gaussian form, Buckley 2017), proved as a formula. The census F is the discrete log functional (Parr 2022 B.2). They agree only in the zero case shown; no discrete model is given that makes them equal."
   },
   {
    "n": 23,

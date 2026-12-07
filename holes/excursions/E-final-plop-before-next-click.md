@@ -2410,3 +2410,12 @@ codex-4, read-only; report `pre-click-packets/RD-R7.md`, row `RD-R7.edn`.
 - ε: `Holes.predictionError` is the census ε for the identity observation map, same sign. The machine channel error has the census ε as its raw error when its inputs are present, and refuses when the variance is missing (census 2, machine refused, on observation 3 and mean 1).
 - Rates: `currentPopulation` filters labels and returns a list; it is upstream of the rate records, not a rate. The rate the likelihood reads (`Revision3Rates.rate`) adds a Jeffreys half count; the census entry is the raw ratio. Ten correct records: 0 against 1/12. Only the instance is proved.
 - Counts: ε 1 of 1; adjudication rates 0 of 1. Duplicates 14 of 24; gap table 88. Options row added.
+
+### The last two `Holes` definitions: generative model and F (06:06Z 12-07)
+
+- Not recorded in the entry above: at 06:05Z I dispatched G5b-rates-general to codex-4 (job `invoke-1796623550027-47346-19bd3142`, park `park-31ce671e-7bb9-4bfe-a622-fca12d5b7e91`) for the general formula relating the raw and the smoothed adjudication rate.
+- G5b-gm-F returned from codex-5 (`4af95fb5a3` on `c27/relations-gm-f`). Read the report tables and theorem statements. Cherry-picked to `darktower` as `301183d141` with click `running?` false; built in the primary, no `sorry` in the file.
+- `Holes.GenerativeModel`: its two kernels correspond to the census A and B, it has no initial-state prior, and it carries a policy prior and a vertex-indexed outcome family the census model lacks. Not the same structure in either direction.
+- `Holes.variationalFreeEnergy`: proved to be half the mean over channels of precision times squared error. The census F is the discrete log functional. They agree only at zero.
+- With this, every `Holes` definition has been read. Four equal the census entry (ε, channel precision, Dirichlet list, model-reduction evidence), one is equal on a domain (softmax), seven do not relate. The seven are the Gaussian-channel formalism and a differently indexed policy layer. Checklist rows R3 and R7 read channel errors and precisions on a click, so both formalisms are in use. The options row now says this and adds a fourth option: declare the two formalisms and the handover between them.
+- Counts: generative model 0 of 1, F 0 of 1. Duplicates 14 of 24; gap table 88.
