@@ -11,7 +11,9 @@
   (:require [clojure.test :refer [deftest is use-fixtures]]
             [futon2.aif.full-loop-runtime]
             [futon2.aif.full-loop-runner :as runner]
+            [clojure.edn :as edn]
             [futon2.aif.hermetic-repair-fixture :as hermetic]
+            [futon2.aif.meta-terminal-injury :as terminal-injury]
             [futon2.aif.tripwire :as tripwire]
             [futon2.aif.wm.debugger :as debugger]
             [futon2.test-support.runner-fixture :as fixture]))
@@ -33,26 +35,67 @@
   (try (f) nil
        (catch clojure.lang.ExceptionInfo e (ex-data e))))
 
-(deftest no-outer-selection-is-refused-and-the-judge-is-not-called
-  (let [judged (atom 0)
-        dispatched (atom 0)
-        opts (merge (fixture/isolated-runner-opts)
-                    {:run-id "want-cut-no-outer"
+(defn- click-without-outer-selection [run-id judged dispatched]
+  (let [opts (merge (fixture/isolated-runner-opts)
+                    {:run-id run-id
                      :judge-fn (fn [_] (swap! judged inc)
                                  (throw (ex-info "the judge must not be called" {})))
                      :dispatch-fn (fn [& _] (swap! dispatched inc)
-                                    (throw (ex-info "no dispatch" {})))})
-        result (deref (future (try (runner/run-opportunity! opts)
-                                   (catch Throwable t {:thrown (or (ex-data t) (str t))})))
-                      120000 ::timeout)]
+                                    (throw (ex-info "no dispatch" {})))})]
+    (deref (future (try (runner/run-opportunity! opts)
+                        (catch Throwable t {:thrown (or (ex-data t) (str t))})))
+           120000 ::timeout)))
+
+(defn- run-record [result]
+  (edn/read-string {:default tagged-literal} (slurp (:run-record result))))
+
+(defn- classification
+  "meta-terminal-injury/classify on the click's durable run record, the
+   reading the terminal injury ingest makes. The fixture opts carry no
+   click id (with one, the ingest would write the fixture's injury store,
+   which the suite guard forbids), so the record is given one here; the
+   classifier refuses a record without it."
+  [result]
+  (terminal-injury/classify
+   (assoc (run-record result) :click/id "wm-click-want-cut")
+   {:path (:run-record result) :sha256 (apply str (repeat 64 "0"))}))
+
+(deftest no-outer-selection-abstains-and-the-judge-is-not-called
+  (let [judged (atom 0)
+        dispatched (atom 0)
+        result (click-without-outer-selection "want-cut-no-outer" judged dispatched)
+        failure (get-in result [:morning-brief-ref :failure])]
     (is (not= ::timeout result))
     (is (zero? @judged) "the judge fallback is gone from the click path")
     (is (zero? @dispatched))
+    (is (= :abstained (:outcome result)) (pr-str failure))
+    (is (= {:kind :abstained :stage :selection} (select-keys failure [:kind :stage])))
     (is (= :want-execution/no-outer-selection
-           (get-in result [:morning-brief-ref :failure :kind]))
-        (pr-str (get-in result [:morning-brief-ref :failure])))
-    (is (= :selection (get-in result [:morning-brief-ref :failure :stage])))
-    (is (= :incomplete (:outcome result)))))
+           (get-in (run-record result) [:failure :detail :want-refusal :kind]))
+        "the typed refusal is kept on the run record")
+    (let [c (classification result)]
+      (is (= :non-injury (:classification c)) (pr-str c))
+      (is (= :ordinary-selection-abstention (:non-injury-reason c))
+          "an operating condition opens no injury and no repair"))))
+
+(deftest a-want-refusal-outside-the-operating-conditions-stays-an-injury
+  ;; the bad case: the same click with the condition taken out of the set
+  ;; closes on its typed kind, and the classifier opens an injury
+  (with-redefs [runner/want-operating-conditions #{}]
+    (let [result (click-without-outer-selection "want-cut-injury" (atom 0) (atom 0))]
+      (is (= :want-execution/no-outer-selection
+             (get-in result [:morning-brief-ref :failure :kind])))
+      (is (= :incomplete (:outcome result)))
+      (is (= :injury (:classification (classification result)))))))
+
+(deftest operating-conditions-abstain-and-other-want-refusals-stay-typed
+  (is (= #{:library-tree-dirty :mission-file-uncommitted
+           :mission-text-changed-since-selection
+           :no-outer-selection :direct-task-has-no-outer-selection}
+         runner/want-operating-conditions))
+  (let [d (refusal #(runner/want-search-config {}))]
+    (is (= :want-execution/library-root-missing (:failure-kind d)))
+    (is (not (contains? d :outcome)) "a missing root is a defect, not an abstention")))
 
 (deftest a-direct-task-is-refused-before-pin-validation
   ;; No pin at all: if pin validation ran first, the refusal would be the
@@ -63,8 +106,9 @@
                        {}
                        {:task "M-direct" :status :not-exercised :reason :direct-task-entry
                         :entry {:kind :api}})))]
-    (is (= :want-execution/direct-task-has-no-outer-selection (:failure-kind d)))
-    (is (= "M-direct" (:task d)))
+    (is (= :abstained (:outcome d)))
+    (is (= :want-execution/direct-task-has-no-outer-selection (get-in d [:want-refusal :kind])))
+    (is (= "M-direct" (get-in d [:want-refusal :task])))
     (is (empty? @reached))))
 
 ;; ---------------------------------------------------------------------------

@@ -3499,9 +3499,33 @@
                        :canonical canonical :executed executed})))
     execution))
 
+(def want-operating-conditions
+  "Want-path refusals that are ordinary operating conditions, not defects:
+  the operator commits or waits, and the next click goes ahead. They close
+  the click :abstained, so meta-terminal-injury/classify reads them as
+  :ordinary-selection-abstention and no injury or repair opens. Every other
+  want refusal (a missing root, seat or contact, a bad test record, a run
+  or digest mismatch, an incomplete proposal, an authoring failure) keeps
+  its :want-execution/<kind> failure kind and stays an injury: it needs a
+  repair before the next click can do better (PC-R2' (b1), claude-27's
+  question 1)."
+  #{:library-tree-dirty :mission-file-uncommitted
+    :mission-text-changed-since-selection
+    :no-outer-selection :direct-task-has-no-outer-selection})
+
 (defn- want-refusal! [kind data]
-  (throw (ex-info (str "Want execution input refused: " (name kind))
-                  (assoc data :failure-kind (keyword "want-execution" (name kind))))))
+  (let [failure-kind (keyword "want-execution" (name kind))
+        typed (ex-info (str "Want execution input refused: " (name kind))
+                       (assoc data :failure-kind failure-kind))]
+    (throw (if (contains? want-operating-conditions kind)
+             ;; the outer map carries :outcome and no :failure-kind, so
+             ;; explicit-failure-kind reads :abstained; the typed refusal
+             ;; stays in :want-refusal and as the cause
+             (ex-info (str "War Machine abstained: " (ex-message typed))
+                      {:outcome :abstained
+                       :want-refusal (assoc data :kind failure-kind)}
+                      typed)
+             typed))))
 
 (defn- library-commit
   "HEAD of the pattern library's repository, or nil when git cannot say.
@@ -9986,11 +10010,11 @@
                            opts @phase-context :selection
                            #(run-want-selection opts outer-selection)
                            #(select-keys % [:selection])))
-              ;; PC-R2' (b1): the click selects only through the outer
-              ;; selection and want-execution/after-selection. With no outer
-              ;; selection there is nothing to execute; the judge fallback
-              ;; that used to run here has no Lean statement and is removed
-              ;; from the click path (Joe: the specification is in Lean).
+              ;; PC-R2' (b1): the click's selection is the outer selection
+              ;; followed by want-execution/after-selection. With no outer
+              ;; selection there is nothing to execute, so the click abstains
+              ;; (want-operating-conditions); the judge is no longer called
+              ;; on the click path.
               (run-phase!
                opts @phase-context :selection
                #(want-refusal! :no-outer-selection

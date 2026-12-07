@@ -5,6 +5,7 @@
    HEAD, here a throwaway repository."
   (:require [clojure.java.io :as io]
             [clojure.java.shell :as sh]
+            [clojure.set :as set]
             [clojure.string :as str]
             [clojure.test :refer [deftest is]]
             [futon2.aif.action-identity :as identity]
@@ -32,9 +33,18 @@
    :selection {:selected {:target "M-test"}}
    :selected-source source})
 
+(defn- refusal-data
+  "The typed refusal's data. An operating condition (runner/
+   want-operating-conditions) throws an :abstained ex-info carrying it
+   under :want-refusal; every other refusal throws it directly."
+  [d]
+  (if (= :abstained (:outcome d))
+    (set/rename-keys (:want-refusal d) {:kind :failure-kind})
+    d))
+
 (defn- refusal [opts sel]
   (try (runner/want-mission-inputs opts sel) nil
-       (catch clojure.lang.ExceptionInfo e (:failure-kind (ex-data e)))))
+       (catch clojure.lang.ExceptionInfo e (:failure-kind (refusal-data (ex-data e))))))
 
 (deftest inputs-come-from-the-selected-registry-file-and-library
   (let [{:keys [root path]} (repo!)
@@ -102,9 +112,12 @@
                   (selection {:path path :sha256 (identity/sha256 mission-text)}))
                  nil
                  (catch clojure.lang.ExceptionInfo e (ex-data e)))]
-      (is (= :want-execution/library-tree-dirty (:failure-kind d)))
-      (is (= ["?? pattern.flexiarg"] (:uncommitted d)))
-      (is (str/includes? (:operator-action d) "Commit or revert")))))
+      (is (= :abstained (:outcome d))
+          "a dirty library is an operating condition: the click abstains")
+      (is (not (contains? d :failure-kind)))
+      (is (= :want-execution/library-tree-dirty (get-in d [:want-refusal :kind])))
+      (is (= ["?? pattern.flexiarg"] (get-in d [:want-refusal :uncommitted])))
+      (is (str/includes? (get-in d [:want-refusal :operator-action]) "Commit or revert")))))
 
 (deftest a-clean-library-gives-its-head-commit
   (let [{:keys [root path]} (repo!)
