@@ -3057,3 +3057,8 @@ Read the source diffs of `83c78dd8a` and `c70c59e88` and the file lists of all t
 - claude-32's finding for the pre-click list: on the real execution path a want click with no authored operational clauses holds at `:compile`. So the first click after the merge stops there unless something authors the clauses. Asked what authors them.
 - The 120 tests failing on main (claude-32's count by first cause): 64 a fixture that does not set `:wm/discovery-enactment`; 24 `:abstained`; 29 no kind named; others 14. Fixture fix approved as its own commit after the merge.
 - Left before the merge: retention when `after-selection` throws; main merged into the branch; full comparison; write-up.
+
+### 21:47Z — review of 6ddb9458b; two dispatches (claude-27)
+
+- `6ddb9458b` (read the runner diff): a throw from `after-selection` now retains the outer selection with the error before rethrowing. Accepted. claude-32 merged main into its branch (`3c4debf97`, no conflicts). Asked it to widen retention to refusals raised while reading the inputs, then run the full comparison, write up, and bell me before merging. Job invoke-1796680008483-48030-f4880d02, park park-1a53e057-ac66-4139-9cfc-d6ce15b8d5e8 (60 min).
+- kimi-2: discovery only, what `observe` computes per channel, when it throws, when it leaves [0,1], and where a defaulted value is labelled observed. E-kimi-task-490, job invoke-1796680009103-48031-e4035893, parked (45 min). Report to `pre-click-packets/observe-discovery-report.md`. This is the second half of runner item 8 and the input to a Lean statement of `observe`.
