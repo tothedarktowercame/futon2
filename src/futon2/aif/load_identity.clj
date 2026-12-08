@@ -90,6 +90,7 @@
    'futon2.aif.delivery-qa "/home/joe/code/futon2/src/futon2/aif/delivery_qa.clj"
    'futon2.aif.full-loop-cohort "/home/joe/code/futon2/src/futon2/aif/full_loop_cohort.clj"
    'futon2.aif.g-term-decomposition "/home/joe/code/futon2/src/futon2/aif/g_term_decomposition.clj"
+   'futon2.aif.choice-facts "/home/joe/code/futon2/src/futon2/aif/choice_facts.clj"
    'futon2.aif.limb-evidence "/home/joe/code/futon2/src/futon2/aif/limb_evidence.clj"
    'futon2.aif.interpretation-evidence "/home/joe/code/futon2/src/futon2/aif/interpretation_evidence.clj"
    'futon2.aif.interpretation-job "/home/joe/code/futon2/src/futon2/aif/interpretation_job.clj"

@@ -63,6 +63,7 @@
             [futon2.aif.fold :as fold]
             [futon2.aif.delivery-qa :as delivery-qa]
             [futon2.aif.full-loop-cohort :as cohort]
+            [futon2.aif.choice-facts :as choice-facts]
             [futon2.aif.g-term-decomposition :as decomposition]
             [futon2.aif.handoff-contract :as handoff]
             [futon2.aif.limb-evidence :as limb-evidence]
@@ -3514,7 +3515,17 @@
                    :decision {:action (:action entry)
                               :controller-score (:controller-score entry)
                               :selection-boundary :outer-selection
-                              :beta (:beta precision)}}
+                              :beta (:beta precision)
+                              ;; shot 5 (box S1, part 1): every scored
+                              ;; policy, read by choice-facts/facts. Ids and
+                              ;; :score only; the rule is the same def
+                              ;; :selection-order is (one source)
+                              choice-facts/scored-menu-key
+                              {:target (:target entry)
+                               :rule want-selection-tie-rule
+                               :score-law (:score-law entry)
+                               :policies (mapv #(select-keys % [:cascade-id :score])
+                                               (:policies result))}}}
                     ;; item 26 slice A: row-id -> hole id for close's join,
                     ;; beside the action so its digests are unchanged
                     (contains? result :want-holes)

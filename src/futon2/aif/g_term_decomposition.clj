@@ -9,6 +9,7 @@
    than one candidate: a verdict that could not come out the other way
    (stop-the-line finding, STOP-THE-LINE-2026-09-20.md)."
   (:require [futon2.aif.cascade-model-manifest :as model]
+            [futon2.aif.choice-facts :as choice-facts]
             [futon2.aif.conditioned-trajectory :as trajectory]
             [futon2.aif.load-identity :as load-identity]))
 
@@ -233,13 +234,43 @@
      :status (if complete? :present :missing)
      :policies policies}))
 
+(defn- want-decomposition
+  "The record's decomposition for a want choice, from choice-facts: every
+  scored policy with its G and its terms in the want score law's own names
+  (:score-law says which), never the census terms :A..:Q. A want decision
+  whose scored menu was not kept is a named absence with no :policies, so
+  it cannot read as \"no candidates\"."
+  [facts]
+  (if (not= :present (:status facts))
+    {:schema :wm/g-term-decomposition-v1 :status :missing
+     :choice :want-selection :reason (:reason facts)}
+    (let [chosen (:chosen facts)
+          scored? (some #(and (= chosen (:id %)) (number? (:G %)))
+                        (:candidates facts))]
+      (cond-> {:schema :wm/g-term-decomposition-v1
+               :status (if scored? :present :missing)
+               :choice :want-selection
+               :chosen chosen
+               :rule (:rule facts)
+               :score-law (:score-law facts)
+               :posterior (:posterior facts)
+               :policies (:candidates facts)}
+        (not scored?) (assoc :reason :chosen-policy-not-scored-in-kept-menu)))))
+
 (defn from-result
   "Read the decision retained by the runner's selection checkpoint. No
-   selection (including an operator/repair bypass) is explicit missing data."
+   selection (including an operator/repair bypass) is explicit missing data.
+   A want choice (shot 5, box S1) is read through choice-facts/facts; every
+   other decision is read exactly as before."
   [result]
-  (or (get-in result [:checkpoints :selection :judgment :controller-decision
-                     :selection-certificate :g-term-decomposition])
-      (get-in result [:checkpoints :selection :judgment :decision
-                     :selection-certificate :g-term-decomposition])
-      {:schema :wm/g-term-decomposition-v1 :status :missing
-       :reason :no-recorded-cascade-selection :policies []}))
+  (let [decision (or (get-in result [:checkpoints :selection :judgment :controller-decision])
+                     (get-in result [:checkpoints :selection :judgment :decision]))
+        facts (choice-facts/facts decision)]
+    (if (= :want-selection (:choice facts))
+      (want-decomposition facts)
+      (or (get-in result [:checkpoints :selection :judgment :controller-decision
+                         :selection-certificate :g-term-decomposition])
+          (get-in result [:checkpoints :selection :judgment :decision
+                         :selection-certificate :g-term-decomposition])
+          {:schema :wm/g-term-decomposition-v1 :status :missing
+           :reason :no-recorded-cascade-selection :policies []}))))

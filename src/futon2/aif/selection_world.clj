@@ -7,6 +7,7 @@
   (:require [clojure.java.io :as io]
             [clojure.set :as set]
             [clojure.string :as str]
+            [futon2.aif.choice-facts :as choice-facts]
             [futon2.aif.enumeration-completeness :as enumeration]
             [futon2.aif.mission-registry :as registry]
             [futon2.aif.task-requisition :as task-requisition])
@@ -108,20 +109,20 @@
   cascade selector retains these under :selection-certificate/:candidates;
   :controller-ranking is the legacy action-ranking carrier and is absent on
   production cascade clicks.  Reading only it produced the impossible receipt
-  `0 enumerated` beside a selected policy."
+  `0 enumerated` beside a selected policy.
+
+  Both are read through choice-facts/facts (shot 5, box S1). A want choice's
+  candidates are its scored menu; a want decision whose menu was not kept
+  returns choice-facts' named absence (a map), never an empty list."
   [decision]
-  (let [legacy (mapcat (fn [kind]
+  (let [facts (choice-facts/facts decision)
+        legacy (mapcat (fn [kind]
                          (enumeration/enumerated-targets kind
                                                          (:controller-ranking decision)))
-                       [:mission :excursion :ticket])
-        policies (get-in decision [:selection-certificate :candidates])
-        live (keep (fn [candidate]
-                     (or (:target candidate)
-                         (get-in candidate [:policy :target])
-                         (get-in candidate [:f-prefix :policy :target])
-                         (get-in candidate [:action :target])))
-                   policies)]
-    (distinct (concat legacy live))))
+                       [:mission :excursion :ticket])]
+    (if (and (= :want-selection (:choice facts)) (not= :present (:status facts)))
+      facts
+      (distinct (concat legacy (keep :target (:candidates facts)))))))
 
 (defn- outer-task-population
   "Return the exact task field retained by either outer-selector generation.
@@ -163,7 +164,7 @@
 
 (defn- q1-diagnostic [task-carrier enumerated-carrier retained-outer-population?]
   (when (and (not= :failed (:status task-carrier))
-             (not= :failed (:status enumerated-carrier)))
+             (not (#{:failed :absent} (:status enumerated-carrier))))
     (let [open-ids (set (mapcat :ids (vals task-carrier)))
           enumerated-ids (set (:ids enumerated-carrier))
           missing (vec (sort (set/difference open-ids enumerated-ids)))]
@@ -212,7 +213,7 @@
                                     (throw (ex-info "Agency roster unavailable" {}))))
         task-carrier (if (= :failed (:status task-sets)) task-sets
                        (into {} (map (fn [[k ids]] [k (id-set ids)]) task-sets)))
-        enumerated-carrier (if (= :failed (:status enumerated)) enumerated
+        enumerated-carrier (if (map? enumerated) enumerated
                                (id-set enumerated))
         q1-diagnostic-carrier (q1-diagnostic task-carrier enumerated-carrier
                                              retained-outer-population?)
