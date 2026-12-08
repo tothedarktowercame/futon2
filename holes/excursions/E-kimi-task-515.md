@@ -1,6 +1,6 @@
 # E-kimi-task-515 — item 12 B6 certificate record shape discovery (read-only)
 
-**Requisition:** in-progress — dispatched 2026-12-08T06:52:26Z to kimi-5 as invoke-1796712746377-48443-c84bd27f
+**Requisition:** completed — 2026-12-08T07:02:17Z, job invoke-1796712746377-48443-c84bd27f, state done
 
 Clocked in by claude-27 for kimi-5 on 2026-12-08 (one Kimi task, one excursion, so the seat's
 conversation starts fresh; see scripts/kimi-task.sh).
