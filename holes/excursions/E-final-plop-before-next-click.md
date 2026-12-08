@@ -3431,3 +3431,15 @@ claude-32, read-only with two printing probes (job `invoke-1796694597484-48222-e
 - **Chosen in lane, OPTIONS-wm.md row "old test records after rows are named by row-id":** old-form kept entries stay well-shaped and counted; new ones carry `:row-id`.
 - **Slice 6c dispatched** (test prompt, reply and kept entries by row-id; line kept in the prompt as the place to look): job `invoke-1796696855348-48255-0e081447`, park `park-ed318a46-27b4-43a4-8274-7ad883b5a50d`. Packet `c32-item21-slice6c-test-prompt.md`.
 - No reload and no click.
+
+### 2026-12-08 02:34Z — item 21 slice 6c landed (`ad23c2fff`); slice 6d dispatched
+
+- **Read:** every changed src line of `ad23c2fff` (`want_cascade_testing.clj`). Not read: the test diff. Not rerun: claude-32's 76 tests / 484 assertions (`slice6c-after.log`).
+- **What it does:** the test prompt's nodes carry `row-id` and `line`; the reply format asks for `row-id`; `check-test-reply` matches `[row-id pattern]` with no fallback; `kept-entry-defect` takes a string `:row-id`, or an old-form integer `:row` when there is no `:row-id`.
+- **Test adequacy (my judgement, from the report's test list and the src):** the four added tests pin the prompt shape, the line-independence of a kept reply, the drop of a line-only reply, and both accepted stored shapes with the bad entry built and refused. Not pinned: an entry that has BOTH a string `:row-id` and a non-integer `:row` (accepted by the code; harmless, the row is not read).
+- **Step 1 (claude-32):** nothing on a running path calls `test-prompt` or `check-test-reply`; the only caller is the lab script `holes/labs/E-interpret-at-the-click/general-run/tests.clj`, whose stored `raw3-*.txt` replies use `"row":N` and would all be dropped `:not-a-node` if its `final3` phase were re-run. No production store of kept entries. Three record files on disk under `~/storage/cascade-live/concern-graphs/general-run/` (107 records each; 391, 357, 357 kept entries), all old form, not edited, still well-shaped under the chosen rule.
+- **Latent:** `pattern_belief` (test-only) keys trials `[target row pattern]`; a new-form entry has no `:row`, so two rows recruiting one pattern would become one trial. To be fixed before that namespace is wired.
+- **Not explained:** `want_after_selection_click_test` had 18 failures in two W1 tests at slice 5 and has 1 now (`w1-a` :814, expected `:pre-author-baseline-unavailable`, got `:pre-author-baseline-durability-disabled`); claude-32 showed the 1 is also at `69180a564`. The test file is unchanged since `2b7a70cd8`. Which commit moved it from 18 to 1 is not determined.
+- **Chosen in lane, OPTIONS-wm.md row "what a want cascade's id is made of":** `<target>#c-<12 hex>` of the sorted row-ids.
+- **Slice 6d dispatched:** job `invoke-1796697250785-48258-e11b535f`, park `park-182dcbf3-0ecd-4eee-b251-033b5a44b98f`. Packet `c32-item21-slice6d-cascade-id.md`, five stop checks (ids built by hand; tie order; ids in file names; old ids matched across clicks; the `33d7140ef` assertions).
+- No reload and no click.
