@@ -1,6 +1,6 @@
 # E-kimi-task-527 — four failing runner tests: is the behaviour each pins still in src, removed by which commit, replaced by what (read-only)
 
-**Requisition:** in-progress — dispatched 2026-12-08T09:04:06Z to kimi-4 as invoke-1796720646499-48517-8edce82b
+**Requisition:** completed — 2026-12-08T09:09:20Z, job invoke-1796720646499-48517-8edce82b, state done
 
 Clocked in by claude-27 for kimi-4 on 2026-12-08 (one Kimi task, one excursion, so the seat's
 conversation starts fresh; see scripts/kimi-task.sh).
