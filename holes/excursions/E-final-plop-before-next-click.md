@@ -4407,3 +4407,15 @@ Chosen (OPTIONS row "... (status 07:20Z: how the tied test is recorded)"): one a
 Dispatched: claude-32, slice 1 step 2 (`c32-tie-test-slice1-go.md`), job `invoke-1796714389867-48465-aaf4940e`, park `park-1045152c-74fb-49e5-9973-c107014c8073`. Slice 2 packet `c32-tie-test-slice2-test-entry.md` queued.
 
 Still running: kimi-2 E-516; kimi-3 E-520; kimi-5 E-522.
+
+### 2026-12-08 07:21Z — item 14: what a want click can give the R9 check (kimi-3, E-kimi-task-520)
+
+Requisition closed. Report `pre-click-packets/kimi-item14-r9-inputs-report.md`; closing table and anchor section read, the rest not. Checked by me: the checker's receipt and anchor steps and its `:awaiting-anchor` status.
+
+Read: the click can supply the role identities, the two job maps (in memory), the reviewer prompt and the author commit. It cannot supply a review receipt, a verification receipt, the trace-to-job map, an admission time or the anchor.
+
+Chosen (OPTIONS row "the R9 line on the certificate (status 07:21Z ...)"): the line carries the checker's whole result and lists every absent input. Stated: on today's click the line is a typed refusal every time. Three things stand between it and an admission (receipt pair, trace-to-job map, anchor); none is built or chosen here. Packet `c32-item14-slice1-r9-line.md` (step 1 stops) queued with the certificate work.
+
+Flag for Joe, as a fact: the checker's anchor needs a named authority, and nothing in the record assigns one.
+
+Still running: claude-32 tie-test slice 1 step 2; kimi-2 E-516; kimi-5 E-522. kimi-3 and kimi-4 are free.
