@@ -1,6 +1,6 @@
 # E-kimi-task-492 — G8: what freeze-prediction needs from a want decision (read-only)
 
-**Requisition:** in-progress — dispatched 2026-12-08T00:09:30Z to kimi-2 as invoke-1796688570271-48165-8ca38c74
+**Requisition:** completed — 2026-12-08T00:14:12Z, job invoke-1796688570271-48165-8ca38c74, state done
 
 Clocked in by claude-27 for kimi-2 on 2026-12-08 (one Kimi task, one excursion, so the seat's
 conversation starts fresh; see scripts/kimi-task.sh).
