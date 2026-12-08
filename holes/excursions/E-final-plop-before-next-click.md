@@ -4697,3 +4697,13 @@ What the 14 passing tests show: card handling, cure bounces, the durable baselin
 Not moved: 2 that fail for a reason not yet explained (standing evidence judged insufficient; token outcome prediction refused), and 9 that assert contents of the judge's decision (certificate, selection law, focus receipt, parameter novelty, configuration). The 9 are candidates for further 12-07 losses of the kind found at 09:24Z; none is deleted. I checked two of claude-32's seven batch-3 classifications against the test text and agree with those; five rest on its table.
 
 Dispatched: kimi-2 E-kimi-task-530 (the 2), kimi-3 E-kimi-task-531 (8 of the 9), claude-32 `c32-test-debts-four.md` with a part 6 for the ninth (`lifecycle-census`, one assertion). No click, no reload, no store write.
+
+### 09:43Z the eight judge-decision tests: three can be re-aimed, five stay failing as open behaviours
+
+kimi-3's report read whole; two of its code claims checked by me (the want decision's keys; where the configuration cell is filled).
+
+Re-aimed (packet `c32-decision-content-tests.md`, queued, each part prints first): construction pins what selection chose and the phase list of a click; the run configuration survives a normal and a contained close; the selected entry and kernel example survive close.
+
+Left failing, none deleted: two tests of a receipt saying which model inputs a decision exercised (one gating retention, one recording the gap); the learning receipt (waits on item 7); the novelty receipt; the focus receipt. The first two were marked for deletion on the 12-07 list, which also called them a real loss; the last two were on no 12-07 list. They are recorded as open behaviours in OPTIONS-wm, attached to item 10, the novelty question and a print asked of claude-32.
+
+E-kimi-task-531 closed. No click, no reload, no store write.
