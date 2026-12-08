@@ -4743,3 +4743,7 @@ kimi-3's report read whole (50 rows). Of 24 sites a click reaches: 12 record a t
 kimi-5's report read whole (54 rows); three rows checked by me in code. New: the runner's own target is the cascade id while the action's target is the mission id, and three comparisons never match (the mission registry lookup used for construction, the standing decision, and the subject revision pair at close, which throws). 20 sites work.
 
 With all three first slices read, each misbehaving reader traces to one of four unstated changes of shape: no selection law or certificate on the decision; no kind or type on the action; precedence a map where a vector was; a cascade id where a mission id was. Written at the foot of `STOCKTAKE-selection-readers.md`. Two follow-up slices are still out. Nothing built.
+
+### 14:54Z stocktake, slice b2 read
+
+kimi-4's follow-up read whole; two rows checked by me. New: continuous mode's check that a repeated selection is authorised by learning reads `:outer-learning`, and the runtime writes `:outer/learning`, so the check is never true and continuous running stops on any second selection of the same target (read by me at cli :79-83 and :121, runtime :1869 and :1969). Also: the judge still runs on every click for the readings, and its gate and certificate code runs with its output discarded (kimi's, not checked). The remaining unexamined selection-law files are classified: the learning dataset works on want records under an old key name; two namespaces have no caller at all. Table updated. One slice (a2) still out. Nothing built.

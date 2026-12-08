@@ -38,7 +38,29 @@ Source: `kimi-inv-b-law-trace-report.md` (E-kimi-task-533), read whole 14:43Z. I
 
 Counts for this slice (kimi's): 9 WORKS, 2 REFUSAL, 12 SILENT, 1 CANNOT-FIRE, 3 NOT-REACHED that would throw, 5 not determined.
 
-Not yet classified (slice b2): `selection_rationale.clj` (called from `war_machine.clj`), `meta_outcome_dataset.clj` (called from `outer_learning_manifest.clj`), `evidence_emit.clj` (called from `scripts/wm_scheduled_run.clj`), `decision_gate.clj`, `construction_receipt_lean_adapter.clj`; seven files taken to be producers only, unverified; three rows above marked not determined.
+Classified since in slice b2 (below): `selection_rationale.clj` (called from `war_machine.clj`), `meta_outcome_dataset.clj` (called from `outer_learning_manifest.clj`), `evidence_emit.clj` (called from `scripts/wm_scheduled_run.clj`), `decision_gate.clj`, `construction_receipt_lean_adapter.clj`; seven files taken to be producers only, unverified; three rows above marked not determined.
+
+## Slice b2: the selection-law readers slice b did not examine
+
+Source: `kimi-inv-b2-law-rest-report.md` (E-kimi-task-535), read whole 14:54Z.
+
+A fact several rows depend on (kimi, not checked by me): the judge still runs on every click, as the producer of the readings; its decision still has the old shape; its choice is discarded. So code inside the judge (`decision-gate`, `q4-preference/carrier`, `family-canonical-g`, the judge's pattern-evidence menu) still runs on every click against an old-shape decision and its output is thrown away.
+
+| reader | reads | reached by a click | today | source |
+|---|---|---|---|---|
+| `full-loop-cli/learned-repeat-authorized?` | checkpoint `[:outer-task-selection :outer-learning]` | continuous mode, after each click | SILENT, with a consequence: the key written today is `:outer/learning` (runtime :1869, :1969), so this is never true and continuous running stops on the second selection of the same target | checked (the read, the two writes, the stop at cli :121) |
+| `meta-outcome-dataset/projection` | the action via `enacted-action` | at close when the manifest path is set | WORKS; writes the target under the old key name `:per-policy-argmax` | kimi |
+| `meta-outcome-dataset` row builder :445 | — | same | writes a `:target-source` label naming a path that was not read (label only) | kimi |
+| `cascade-selection/enacted-action` | `:action` first, old keys as fallback | yes | WORKS | checked |
+| `terminal-receipt` (two rows) | certificate scoring; action `:kind` | yes | REFUSAL (as in slice a) | kimi |
+| `scripts/wm_run_facts.clj` Q4 facts | `[:selection-certificate :selection-route]` | script over run records | SILENT (no Q4 row for a want record) | kimi |
+| `decision-gate`, `q4-preference/carrier`, `family-canonical-g` | the judge's own decision | yes, inside the judge | WORK on the judge's decision; output discarded | kimi |
+| `selection-rationale`, `evidence-emit` | a tick record's decision | only from the scheduled-tick scripts; whether those still run is not known | WORK there; never see a want decision | kimi |
+| `construction-receipt-lean-adapter` | run-record decision | no caller outside its test | NOT-REACHED; would throw on a want record, and refuses every record that has `:outer/selection` | kimi |
+| `enact/decision-lane-entry` | — | no caller | NOT-REACHED | kimi |
+| `cascade-feedback/pattern-evidence-prior` | feedback metadata, not the decision | in revision rounds | WORKS | kimi |
+
+Counts (kimi's): 12 WORKS, 2 REFUSAL, 2 SILENT, 2 NOT-REACHED, 1 wrong label.
 
 ## Slice a: the certificate and its parts
 
@@ -118,4 +140,8 @@ Every reader that misbehaves does so because of one of four changes of shape, no
 3. **The action's `:precedence` is a map.** Readers that expect a vector get nothing; readers written for `:co-apply` work.
 4. **The runner's target is the cascade id while the action's `:target` is the mission id.** Three comparisons never match (registry lookup, standing decision, subject revision pair, the last of which throws); obligations, the entity belief and the author prompt are named by the cascade id.
 
-Not settled: rows resting on one report; slice a2 (five scripts, one disputed row, flights) and slice b2 (five more files that read the selection law).
+A fifth, found in slice b2: **a key renamed on one side only.** The learning certificate is written as `:outer/learning` and read by continuous mode as `:outer-learning`; continuous running therefore stops whenever the same target is selected twice.
+
+Also from slice b2: the judge still runs on every click to produce the readings, and code inside it that gates and certifies its choice still runs, with the result discarded.
+
+Not settled: rows resting on one report; slice a2 (five scripts, one disputed row, flights).
