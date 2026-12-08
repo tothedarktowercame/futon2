@@ -32,7 +32,8 @@
         alone (by-id id-3)]
     (is (= (sort [id-12 id-3]) (mapv :id (:cascades result)))
         "the two cascades, listed sorted by id")
-    (is (= [1 2] (:wants joined)))
+    (is (= (mapv #(get-in record [:wants % :row-id]) [0 1]) (:wants joined))
+        "the joined cascade's wants are rows 1 and 2, named by row-id")
     (is (= [{:at {:want "M-x#r1"} :between ["a/one" "a/shared"]}
             {:at {:regularity "a/shared"} :between ["M-x#r1" "M-x#r2"]}]
            (:joins joined)))
@@ -99,3 +100,14 @@
         "another row set")
     (is (not= ["M-y#aaa"] (ids (want 3 "M-y#aaa" "p/one")))
         "a one-row cascade is not named as its row")))
+
+;; item 21 slice 6e: a cascade's :wants lists row-ids
+
+(deftest a-cascade-wants-its-rows-by-row-id-sorted-wherever-they-sit
+  (let [wants-at (fn [a b] (-> (cascade/cascades (one-record (want a "M-y#bbb" "p/shared")
+                                                             (want b "M-y#aaa" "p/shared"))
+                                                 {})
+                               :cascades first :wants))]
+    (is (= ["M-y#aaa" "M-y#bbb"] (wants-at 3 5))
+        "sorted as row-ids, not by line: M-y#bbb sits on the earlier line")
+    (is (= (wants-at 3 5) (wants-at 4 6)) "the same cascade one line lower")))

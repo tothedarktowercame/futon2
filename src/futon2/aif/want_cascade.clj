@@ -18,9 +18,10 @@
 
 (defn- node
   "POOLS is keyed by [row-id pattern] (the manifest keys candidates by row-id,
-  item 21 slice 3). The node names its want by :row (the line, still the
-  join and edge key) and by :row-id, which want-execution matches to the
-  analysis sentence id (item 21 slice 5)."
+  item 21 slice 3). The node names its want by :row-id, the edge key since
+  item 21 slice 6e and the one want-execution matches to the analysis
+  sentence id (slice 5), and keeps :row, the line where the row sits now, as
+  a locator."
   [pools want entry]
   (let [pool (get pools [(:row-id want) (:pattern entry)])]
     {:pattern (:pattern entry)
@@ -43,10 +44,10 @@
           [[row-id (:pattern entry)] (:pool entry)])))
 
 (defn- components
-  "Connected pieces of the graph whose vertices are rows and patterns and whose
-  edges are recruitments."
+  "Connected pieces of the graph whose vertices are rows (by row-id) and
+  patterns and whose edges are recruitments."
   [nodes]
-  (let [edges (map (fn [n] #{[:row (:row n)] [:pattern (:pattern n)]}) nodes)]
+  (let [edges (map (fn [n] #{[:row (:row-id n)] [:pattern (:pattern n)]}) nodes)]
     (reduce (fn [groups edge]
               (let [{touching true apart false} (group-by #(boolean (seq (set/intersection % edge))) groups)]
                 (conj (vec apart) (apply set/union edge touching))))
@@ -74,7 +75,8 @@
   with nothing recruited are listed apart as :unserved: they are not a cascade,
   and whether one carries a drafted flexiarg is said. A cascade's :id is
   row-id/cascade-id of its rows' row-ids (item 21 slice 6d), and cascades are
-  listed sorted by it."
+  listed sorted by it. Its :wants is the sorted vector of those row-ids
+  (slice 6e; before, the lines)."
   [record candidates]
   (let [pools (pools-by-row-pattern candidates)
         nodes (vec (for [want (:wants record) entry (:recruited want)]
@@ -82,8 +84,8 @@
         pieces (components nodes)
         cascade (fn [piece]
                   (let [rows (into (sorted-set) (comp (filter #(= :row (first %))) (map second)) piece)
-                        mine (filterv #(contains? rows (:row %)) nodes)]
-                    {:id (row-id/cascade-id (:target record) (distinct (map :row-id mine)))
+                        mine (filterv #(contains? rows (:row-id %)) nodes)]
+                    {:id (row-id/cascade-id (:target record) (vec rows))
                      :wants (vec rows)
                      :nodes (vec (sort-by (juxt :row :pattern) mine))
                      :joins (joins mine)}))]
@@ -119,7 +121,7 @@
      :nodes (count nodes)
      :explains (count (into #{} (comp (filter strong?)
                                       (remove #(= "bears-against-the-plan" (:relation %)))
-                                      (map :row))
+                                      (map :row-id))
                             nodes))
      :doubts (count (filter #(= "bears-against-the-plan" (:relation %)) nodes))
      :untested (count nodes)

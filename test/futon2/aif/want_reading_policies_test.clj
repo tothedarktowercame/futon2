@@ -77,6 +77,13 @@
     (is (= [id-12 id-3] (ids history-1)))
     (is (= [id-3 id-12] (ids history-2)))))
 
+(deftest a-policy-wants-the-row-ids-its-cascade-wants
+  (let [policy (first (filter #(= id-12 (:cascade-id %))
+                              (:policies (sut/policies {:record record :candidates candidates}))))]
+    (is (= (mapv #(get-in record [:wants % :row-id]) [0 1]) (:wants policy)))
+    (is (= (:wants (first (filter #(= id-12 (:id %)) (:cascades (cascade/cascades record candidates)))))
+           (:wants policy)))))
+
 (deftest unserved-is-carried-through
   (let [envelope (cascade/cascades record candidates)
         result (sut/policies {:record record :candidates candidates})]
