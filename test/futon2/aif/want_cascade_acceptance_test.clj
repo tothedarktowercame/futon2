@@ -3,7 +3,7 @@
             [futon2.aif.want-cascade-acceptance :as sut]))
 
 (defn- cascade [& row-patterns]
-  {:id "c" :nodes (mapv (fn [[r p]] {:row r :pattern p}) row-patterns)})
+  {:id "c" :nodes (mapv (fn [[r p]] {:row r :row-id (str "M#r" r) :pattern p}) row-patterns)})
 
 (deftest one-row-is-served-by-any-one-regularity
   (is (= 1/2 (:acceptance-chance (sut/score (cascade [1 "a"]) {}))))
@@ -68,3 +68,12 @@
     ;; and it scores worse than a one-row cascade at the same horizon
     (is (> (:G at-2) (:G (sut/score-at-horizon (cascade [1 "a"] [1 "b"]) {} 2))))
     (is (= 1/8 (:acceptance-chance (sut/score-at-horizon three {} 3))))))
+
+;; item 21 slice 6b: rows are grouped by row-id, so a cascade whose rows sit
+;; one line lower, with the same row-ids, scores and orders identically
+(deftest the-worked-example-one-line-lower-is-unchanged
+  (let [lower (update warrant-limit-11+46 :nodes (partial mapv #(update % :row inc)))]
+    (is (= (sut/test-order warrant-limit-11+46) (sut/test-order lower)))
+    (is (= (sut/score warrant-limit-11+46 {}) (sut/score lower {})))
+    (is (= (mapv #(sut/score-at-horizon warrant-limit-11+46 {} %) [1 2 3 4])
+           (mapv #(sut/score-at-horizon lower {} %) [1 2 3 4])))))

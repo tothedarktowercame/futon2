@@ -2,8 +2,12 @@
   (:require [clojure.test :refer [deftest is]]
             [futon2.aif.want-cascade-scoring :as scoring]))
 
-(defn node [row pattern]
-  {:row row :pattern pattern :judgement "strong"})
+(defn node
+  "A node at line ROW; its row-id is \"M#r<ROW>\" unless ROW-ID is given
+  (a row moved to another line keeps its row-id)."
+  ([row pattern] (node row (str "M#r" row) pattern))
+  ([row row-id pattern]
+   {:row row :row-id row-id :pattern pattern :judgement "strong"}))
 
 (defn cascade [id nodes]
   {:id id :wants (vec (distinct (map :row nodes))) :nodes nodes :joins []})
@@ -22,7 +26,7 @@
     (is (vector? result) (pr-str result))
     (is (= 1 (count (set (map :G-efe result)))))
     (is (= #{"a" "b"} (set (:g-tie (first result)))))
-    (is (= #{[[1 "p/a"]] [[2 "p/b"]]}
+    (is (= #{[["M#r1" "p/a"]] [["M#r2" "p/b"]]}
            (set (map :bare-prior-units result))))))
 
 (defn- terms [entry]
@@ -68,5 +72,33 @@
            (assoc (cascade "shared" [(node 1 "p/shared") (node 2 "p/shared")])
                   :target "M"))
         units (get-in c [:precedence :co-apply :units])]
-    (is (= [[1 "p/shared"] [2 "p/shared"]] units))
+    (is (= [["M#r1" "p/shared"] ["M#r2" "p/shared"]] units))
     (is (= (count units) (count (distinct units))))))
+
+;; item 21 slice 6b: units and stands tokens name rows by row-id
+
+(deftest a-cascade-one-line-lower-gives-the-same-units-tokens-and-counts
+  (let [at (fn [shift]
+             (cascade "c" [(node (+ 3 shift) "M#aaa" "p/one")
+                           (node (+ 5 shift) "M#bbb" "p/one")
+                           (node (+ 5 shift) "M#bbb" "p/two")]))
+        history {"p/one" {:stood 2 :refuted 1}}
+        ;; node :row and the cascade's :wants (a vector of lines, slice 6c)
+        ;; are the only line-keyed parts
+        strip (fn [c] (-> c (dissoc :wants) (update :nodes (partial mapv #(dissoc % :row)))))
+        candidate (fn [c] (scoring/candidate (assoc c :target "M")
+                                             (get (scoring/pattern-counts [c] history) "c")))]
+    (is (= (strip (at 0)) (strip (at 1))) "the two cascades differ only in node :row and :wants")
+    (is (= (candidate (at 0)) (candidate (at 1)))
+        "units, :produces tokens and theta are the same")
+    (is (= (scoring/pattern-counts [(at 0)] history)
+           (scoring/pattern-counts [(at 1)] history)))
+    (is (= (:bare-prior-units (meta (scoring/pattern-counts [(at 0)] history)))
+           (:bare-prior-units (meta (scoring/pattern-counts [(at 1)] history)))))))
+
+(deftest the-stands-token-names-the-row-by-its-row-id
+  (let [c (scoring/candidate (assoc (cascade "c" [(node 7 "M#abc123def456" "p/one")])
+                                    :target "M"))
+        unit ["M#abc123def456" "p/one"]]
+    (is (= #{["M" :regularity-stands "M#abc123def456" "p/one"]}
+           (get-in c [:precedence :co-apply :patterns unit :produces])))))

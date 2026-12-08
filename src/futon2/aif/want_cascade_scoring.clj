@@ -10,11 +10,15 @@
 
 (def horizon 1)
 
-(defn- unit-id [{:keys [row pattern]}]
-  [row pattern])
+(defn- unit-id
+  "A unit names its want by row-id, not by line (item 21 slice 6b):
+  want-reading-policies/policies refuses a want without one before any
+  cascade exists."
+  [{:keys [row-id pattern]}]
+  [row-id pattern])
 
-(defn- stands-token [target {:keys [row pattern]}]
-  [target :regularity-stands row pattern])
+(defn- stands-token [target {:keys [row-id pattern]}]
+  [target :regularity-stands row-id pattern])
 
 (defn candidate
   "Turn one want cascade (including :target) into a scorer candidate.

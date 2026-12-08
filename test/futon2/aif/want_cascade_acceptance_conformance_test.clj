@@ -18,7 +18,8 @@
 
 (defn- cascade [& row-patterns]
   {:id "conformance"
-   :nodes (mapv (fn [[row pattern]] {:row row :pattern pattern}) row-patterns)})
+   :nodes (mapv (fn [[row pattern]] {:row row :row-id (str "M#r" row) :pattern pattern})
+                row-patterns)})
 
 (defn- history [pattern stood refuted]
   {pattern {:stood stood :refuted refuted}})

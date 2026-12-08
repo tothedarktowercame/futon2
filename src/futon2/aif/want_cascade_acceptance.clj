@@ -61,13 +61,13 @@
   (reduce + (map (fn [[a b]] (coapply-g/beta-novelty [a b])) counts)))
 
 (defn score
-  "CASCADE is {:id .. :nodes [{:row .. :pattern ..}]}; TEST-HISTORY is pattern ->
+  "CASCADE is {:id .. :nodes [{:row-id .. :pattern ..}]}; TEST-HISTORY is pattern ->
   {:stood n :refuted m}. Returns the terms, or {:refusal :too-many-rows} over
   MAX-ROWS rows (the sum has 2^rows terms)."
   ([cascade test-history] (score cascade test-history shape-g/terminal-class-preference))
   ([cascade test-history class-preference]
-   (let [row->patterns (reduce (fn [m {:keys [row pattern]}]
-                                 (update m row (fnil conj #{}) pattern))
+   (let [row->patterns (reduce (fn [m {:keys [row-id pattern]}]
+                                 (update m row-id (fnil conj #{}) pattern))
                                {} (:nodes cascade))
          patterns (apply set/union #{} (vals row->patterns))
          counts (into {} (map (juxt identity #(counts-of test-history %))) patterns)
@@ -98,9 +98,9 @@
   (let [nodes (:nodes cascade)
         patterns (vec (distinct (map :pattern nodes)))
         first-seen (zipmap patterns (range))
-        rows-of (reduce (fn [m {:keys [row pattern]}] (update m pattern (fnil conj #{}) row))
+        rows-of (reduce (fn [m {:keys [row-id pattern]}] (update m pattern (fnil conj #{}) row-id))
                         {} nodes)
-        rows (set (map :row nodes))]
+        rows (set (map :row-id nodes))]
     (loop [order [] depth (zipmap rows (repeat 0)) remaining (set patterns)]
       (if (empty? remaining)
         order
@@ -125,8 +125,8 @@
    (let [order (test-order cascade)
          tested (set (take h order))
          kept (filterv #(tested (:pattern %)) (:nodes cascade))
-         all-rows (set (map :row (:nodes cascade)))
-         reached (set (map :row kept))
+         all-rows (set (map :row-id (:nodes cascade)))
+         reached (set (map :row-id kept))
          full (score (assoc cascade :nodes kept) test-history class-preference)]
      (if (:refusal full)
        full
