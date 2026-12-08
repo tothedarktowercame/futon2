@@ -350,3 +350,20 @@ Placed elsewhere:
 - Not determined: whether a production want click retains an outer population, in which case `capture` does not call `live-enumerated-targets` at all. Asked in part 2a.
 - The judge branch of `facts` pairs candidates with census terms by index; no reader uses that pairing yet.
 - Part 2 is split. 2a: readers that write on every click (rank, candidate, ranked candidates, terminal receipt, the two precision rows if they are the same fact). 2b: scripts, narrative, node exercise, previous-run, route, manifest digest.
+
+## S1 part 2a done (21:40Z)
+
+`78351ebcb` (claude-8's `ad66f73a3`) and my review fix `18fc620cc`. Report `c8-shot5-s1-part2a-report.md` and the src diff read whole. Checked by me in code: `want-reading-policies/sort-key` against the order check in `choice-facts`; `selection-discrimination` and the gate that throws `:policy-nondiscrimination`; `affective-level/valence-carry`'s read of `:beta-posterior`.
+
+- Built: the selection reasons' `:rank`; the record's and flight summary's `:chosen :candidate`; the terminal receipt's G row; the valence carry's precision row (the want beta when computed, else an absence with beta's own reason).
+- `facts` gives each want candidate `:rank`, its position in the kept menu, after checking that the menu is in the rule's order. The order is now stated twice (the sort key and this check); a test with the menu reversed holds them together.
+- My fix: `chosen-candidate` wrote the action's id as the candidate without looking in the menu. It now writes `:candidate` only when that id is a kept policy, else a `:candidate-finding`. Test with the bad case; run by me.
+- Full run on main by me: 19 namespaces, 449 tests, the same 23 failing tests as the baseline.
+- Behaviour that changes on new want clicks: where beta is computed, the valence update runs (before, it always reported no precision row), so the next click's recorded precision prior can move. Beta is recorded and does not choose; the choice is the minimum of G.
+- A production want click keeps an outer population, so `capture` does not call `live-enumerated-targets` there; that reader (part 1) is the fallback when the population part fails (claude-8, READ; not checked by me).
+- Not built, and why:
+  - `ranked-candidates`: with rows and no posterior, `selection-discrimination` says `:passes? false` and the selection checkpoint refuses the click. Answer (part 2b): for a want choice the discrimination compares G, by the rule the decision records.
+  - The terminal receipt's action-kind row: the record does not hold the action's kind. Answer (part 2b): `chosen-summary` writes it.
+  - `apparatus-certificates/precision-row`: reads the class precision carry with a solver, a different fact from the want beta. Class C, part 3.
+- `previous-run`'s `:q6` against the outer repeat comparison: with kimi-2 (E-kimi-task-539).
+- Part 2 is now 2a (done), 2b (rows, discrimination, kind; with claude-8), 2c (narrative, node exercise, scripts, route, manifest digest, previous-run).

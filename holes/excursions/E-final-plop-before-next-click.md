@@ -4883,3 +4883,10 @@ Page: S3 green; top box 15 of 27 not green; S1 checking.
 - `a66c2166e`: scored menu kept on the want decision; `choice-facts/facts`; two readers. Review: report and src diff read whole; one grep of my own; full run of 18 namespaces on main, same 23 failing tests as the baseline.
 - Part 2a packet `c8-shot5-s1-part2a-build.md` to claude-8.
 - No click, no reload; the serving JVM has none of today's changes.
+
+### 21:40Z — shot 5 (S1) part 2a on main with one review fix; part 2b and a Kimi check out (claude-27)
+
+- `78351ebcb` + my fix `18fc620cc` (candidate must be in the kept menu). Report and diff read whole; three code points checked; full run of 19 namespaces on main, same 23 failing tests.
+- Part 2b packet `c8-shot5-s1-part2b-build.md`: candidate rows, discrimination on G, action kind in the record.
+- kimi-2 E-kimi-task-539: is the certificate's `:q6` the same fact as the outer repeat comparison (read-only).
+- No click, no reload.
