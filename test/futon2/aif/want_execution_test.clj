@@ -140,6 +140,10 @@
                                                                  (str (pattern-text "test/one") "\nchanged")))})]
     (is (= :occurrence-square-publication-invalid
            (get-in result [:refusal :kind])))
+    ;; the registry's own refusal, wrapped by repair! then by after-selection
+    (is (some #(= :pattern-bytes-pin-mismatch (:kind %))
+              (get-in result [:refusal :detail :detail :defects]))
+        (pr-str (:refusal result)))
     (is (nil? (:entry result)))))
 
 (deftest recruitment-must-follow-selection
