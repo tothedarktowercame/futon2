@@ -7,9 +7,9 @@
 
 (def cascade
   {:id "M#1+2+3"
-   :nodes [{:row 1 :pattern "p/stood" :test "Look for an implemented adapter."}
-           {:row 2 :pattern "p/refuted" :test "Look for a missing boundary."}
-           {:row 3 :pattern "p/unknown" :test "Look for an external observation."}]})
+   :nodes [{:row 1 :row-id "M#r1" :pattern "p/stood" :test "Look for an implemented adapter."}
+           {:row 2 :row-id "M#r2" :pattern "p/refuted" :test "Look for a missing boundary."}
+           {:row 3 :row-id "M#r3" :pattern "p/unknown" :test "Look for an external observation."}]})
 
 (def files
   {"/repo/stood.clj" "The implemented adapter is present and exercised by an integration test."
@@ -26,11 +26,14 @@
 (defn raw [& entries]
   (json/generate-string {:tests entries}))
 
+(defn row-id [row] (str "M#r" row))
+
 (defn entry
-  "A reply entry whose two observations give OUTCOME: stood as in effect with
-   the predicted trouble not seen, refuted as in effect with it seen."
+  "A reply entry for the node at ROW, named by its row-id, whose two
+   observations give OUTCOME: stood as in effect with the predicted trouble
+   not seen, refuted as in effect with it seen."
   [row pattern outcome path quote]
-  {:row row :pattern pattern
+  {:row-id (row-id row) :pattern pattern
    :in-effect "yes" :predicted ({"stood" "not-seen" "refuted" "seen"} outcome)
    :observation "Observed it."
    :evidence (if path [{:path path :quote quote}] [])})
@@ -80,13 +83,13 @@
     (is (= [:duplicate]
            (reasons (testing-step/check-test-reply cascade (raw base base) opts))))
     (doseq [[entry reason]
-            [[(assoc base :row 2 :pattern "p/refuted" :in-effect "maybe") :unknown-outcome]
-             [(assoc base :row 3 :pattern "p/unknown"
+            [[(assoc base :row-id "M#r2" :pattern "p/refuted" :in-effect "maybe") :unknown-outcome]
+             [(assoc base :row-id "M#r3" :pattern "p/unknown"
                      :evidence [{:path "/repo/short.clj" :quote "tiny quote"}]) :quote-too-short]
-             [(assoc base :row 2 :pattern "p/refuted"
+             [(assoc base :row-id "M#r2" :pattern "p/refuted"
                      :evidence [{:path "/repo/missing.clj"
                                  :quote "A quotation that is sufficiently long."}]) :file-unreadable]
-             [{:row 3 :pattern "p/unknown" :in-effect "unknown" :predicted "seen" :reason " "} :no-reason]]]
+             [{:row-id "M#r3" :pattern "p/unknown" :in-effect "unknown" :predicted "seen" :reason " "} :no-reason]]]
       (is (= [reason]
              (reasons (testing-step/check-test-reply cascade (raw entry) opts))))))
   (is (= {:kept [] :dropped [] :status :unparseable}
@@ -95,7 +98,7 @@
 (deftest valid-outcomes-and-history
   (let [stood (entry 1 "p/stood" "stood" "/repo/stood.clj" (files "/repo/stood.clj"))
         refuted (entry 2 "p/refuted" "refuted" "/repo/refuted.clj" (files "/repo/refuted.clj"))
-        unknown {:row 3 :pattern "p/unknown" :in-effect "no" :predicted "unknown"
+        unknown {:row-id "M#r3" :pattern "p/unknown" :in-effect "no" :predicted "unknown"
                  :observation "No observation can settle it." :evidence []
                  :reason "The proposed condition has no repository trace."}
         checked (testing-step/check-test-reply cascade (raw stood refuted unknown) opts)
@@ -190,7 +193,7 @@
 (deftest a-reader-written-outcome-is-not-used
   (let [not-built (assoc (entry 1 "p/stood" "stood" "/repo/stood.clj" (files "/repo/stood.clj"))
                          :in-effect "no" :predicted "seen" :outcome "refuted")
-        old-style {:row 2 :pattern "p/refuted" :outcome "refuted" :observation "x"
+        old-style {:row-id "M#r2" :pattern "p/refuted" :outcome "refuted" :observation "x"
                    :evidence [{:path "/repo/refuted.clj" :quote (files "/repo/refuted.clj")}]}
         checked (testing-step/check-test-reply cascade (raw not-built old-style) opts)]
     (is (= ["stood"] (mapv :outcome (:kept checked))))
@@ -209,3 +212,54 @@
            (reasons (testing-step/check-test-reply cascade (raw (assoc base :evidence [outside])) opts))))
     (is (= [:quote-not-found]
            (reasons (testing-step/check-test-reply cascade (raw (assoc base :evidence [good missing])) opts))))))
+
+(deftest the-prompt-names-each-node-by-row-id-and-gives-its-line
+  (let [prompt (testing-step/test-prompt "M" cascade "/repo/mission.md")
+        inputs (json/parse-string (subs prompt (+ (str/index-of prompt "TEST INPUTS (JSON):\n")
+                                                  (count "TEST INPUTS (JSON):\n")))
+                                  true)]
+    (is (= [{:row-id "M#r1" :line 1 :pattern "p/stood" :test "Look for an implemented adapter."}
+            {:row-id "M#r2" :line 2 :pattern "p/refuted" :test "Look for a missing boundary."}
+            {:row-id "M#r3" :line 3 :pattern "p/unknown" :test "Look for an external observation."}]
+           (:nodes inputs)))
+    (is (str/includes? prompt "{\"tests\":[{\"row-id\":\"...\",\"pattern\""))
+    (is (not (str/includes? prompt "\"row\":N")))
+    (is (str/includes? prompt "Copy each node's row-id back unchanged"))))
+
+(defn- one-line-lower [c]
+  (update c :nodes (partial mapv #(update % :row inc))))
+
+(deftest a-reply-by-row-id-is-kept-the-same-for-the-cascade-one-line-lower
+  (let [reply (raw (entry 1 "p/stood" "stood" "/repo/stood.clj" (files "/repo/stood.clj"))
+                   (entry 2 "p/refuted" "refuted" "/repo/refuted.clj" (files "/repo/refuted.clj")))
+        here (testing-step/check-test-reply cascade reply opts)
+        lower (testing-step/check-test-reply (one-line-lower cascade) reply opts)]
+    (is (= ["M#r1" "M#r2"] (mapv :row-id (:kept here))))
+    (is (= [] (:dropped here)))
+    (is (= here lower))))
+
+(deftest a-reply-entry-naming-only-its-line-is-not-a-node
+  (let [by-line (-> (entry 3 "p/unknown" "stood" "/repo/stood.clj" (files "/repo/stood.clj"))
+                    (dissoc :row-id)
+                    (assoc :row 3))
+        checked (testing-step/check-test-reply cascade (raw by-line) opts)]
+    (is (= [] (:kept checked)))
+    (is (= [:not-a-node] (reasons checked)))))
+
+(def stored-record
+  {:cascade-id "M#1+2+3" :raw-sha256 (apply str (repeat 64 "a"))
+   :kept [{:row-id "M#r1" :pattern "p/stood" :outcome "stood"
+           :evidence [{:path "/repo/stood.clj" :quote "The implemented adapter is present"
+                       :sha256 (apply str (repeat 64 "b"))}]}]})
+
+(deftest stored-entries-name-their-row-by-row-id-or-are-old-form
+  (is (nil? (testing-step/record-defect stored-record)) "new form")
+  (is (nil? (testing-step/record-defect
+             (update-in stored-record [:kept 0] #(-> % (dissoc :row-id) (assoc :row 76)))))
+      "old form: integer :row, no :row-id")
+  (is (= {:reason :entry-shape :entry 0}
+         (testing-step/record-defect (update-in stored-record [:kept 0] dissoc :row-id)))
+      "neither")
+  (is (= {:reason :entry-shape :entry 0}
+         (testing-step/record-defect (assoc-in stored-record [:kept 0 :row-id] 3)))
+      "a row-id that is not a string"))

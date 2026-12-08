@@ -40,8 +40,17 @@
       (and (= "yes" in-effect) (= "seen" predicted)) "refuted"
       :else "stood")))
 
+(defn- prompt-node
+  "A node as the reader sees it: the row named by its row-id, and the line
+  of the mission file where that row sits now, as the place to look."
+  [node]
+  (cond-> (select-keys node [:row-id :pattern :because :test])
+    (contains? node :row) (assoc :line (:row node))))
+
 (defn test-prompt
-  "Ask for observations of every recruited regularity in CASCADE."
+  "Ask for observations of every recruited regularity in CASCADE. Each node
+  is named by its row-id, which the reply copies back; the line is only
+  where the row is in the mission file today."
   ([target cascade] (test-prompt target cascade nil))
   ([target cascade mission-path]
   (str "Requisition: " target " — War Machine test recruited regularities\n\n"
@@ -56,11 +65,12 @@
        "Something not built yet is in-effect \"no\", which is an ordinary answer. "
        "If the situation the test sentence is about has not arisen yet (nothing has run, "
        "nothing exists to go wrong), predicted is \"unknown\", not \"not-seen\".\n"
-       "Reply with one JSON object: {\"tests\":[{\"row\":N,\"pattern\":\"...\","
+       "Reply with one JSON object: {\"tests\":[{\"row-id\":\"...\",\"pattern\":\"...\","
        "\"in-effect\":\"yes\"|\"no\"|\"unknown\",\"predicted\":\"seen\"|\"not-seen\"|\"unknown\","
        "\"observation\":\"one or two sentences\","
        "\"evidence\":[{\"path\":\"/absolute/path\",\"quote\":\"verbatim text from that file\"}],"
-       "\"reason\":\"required when either answer is unknown\"}]}\n\n"
+       "\"reason\":\"required when either answer is unknown\"}]}\n"
+       "Copy each node's row-id back unchanged; its line is only where to look in the mission file.\n\n"
        "Evidence must come from files other than the mission file, and a quote that also appears "
        "in the mission file does not count. An entry with no unknown "
        "needs at least one evidence item. Use absolute paths and verbatim quotes. "
@@ -68,7 +78,7 @@
        "TEST INPUTS (JSON):\n"
        (json/generate-string
         (cond-> {:target target
-                 :nodes (mapv #(select-keys % [:row :pattern :because :test]) (:nodes cascade))}
+                 :nodes (mapv prompt-node (:nodes cascade))}
           mission-path (assoc :mission-file mission-path))
         {:pretty true}))))
 
@@ -146,19 +156,22 @@
                       (assoc :evidence-not-counted (count (filter outside? results))))}))))))
 
 (defn check-test-reply
-  "Validate RAW-REPLY against CASCADE and evidence-access options."
+  "Validate RAW-REPLY against CASCADE and evidence-access options. A reply
+  entry is matched to a node by [row-id pattern]; an entry that names its
+  row only by line, or by a row-id the cascade does not hold, is dropped
+  :not-a-node. Kept entries carry the :row-id they were matched by."
   [cascade raw-reply {:keys [mission-path read-file allowed-roots]
                       :or {read-file slurp allowed-roots []}}]
   (let [reply (handoff/response-json-object raw-reply)]
     (if-not (and (map? reply) (vector? (:tests reply)))
       {:kept [] :dropped [] :status :unparseable}
-      (let [nodes (set (map (juxt :row :pattern) (:nodes cascade)))
+      (let [nodes (set (map (juxt :row-id :pattern) (:nodes cascade)))
             mission-text (when mission-path
                            (try (normalise-space (read-file (str mission-path)))
                                 (catch Throwable _ nil)))]
         (loop [entries (:tests reply) seen #{} result {:kept [] :dropped []}]
           (if-let [entry (first entries)]
-            (let [key [(:row entry) (:pattern entry)]]
+            (let [key [(:row-id entry) (:pattern entry)]]
               (cond
                 (not (contains? nodes key))
                 (recur (next entries) seen
@@ -184,10 +197,20 @@
   "What check-entry guarantees of an entry it kept, restated for a stored
    record: an outcome from `outcomes`; a not-testable unknown carries a
    reason; any other entry carries evidence, each item with an absolute
-   :path, a quote of at least 20 characters and the file's sha256."
+   :path, a quote of at least 20 characters and the file's sha256.
+
+   The row is named by a string :row-id, as check-test-reply now keeps it.
+   An old-form entry (an integer :row and no :row-id, as in the general
+   run's stored records) is also well-shaped: test-history counts by
+   :pattern only, and an old line cannot be turned into a row-id because it
+   does not say which row text it meant (the same reasoning as the old
+   proposal files, item 21 slice 4). An entry with neither is :entry-shape."
   [entry]
   (cond
-    (not (and (map? entry) (integer? (:row entry))
+    (not (and (map? entry)
+              (if (contains? entry :row-id)
+                (string? (:row-id entry))
+                (integer? (:row entry)))
               (string? (:pattern entry)) (not (str/blank? (:pattern entry)))))
     :entry-shape
     (not (contains? outcomes (:outcome entry))) :unknown-outcome
