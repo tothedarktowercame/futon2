@@ -4387,3 +4387,13 @@ Consequence, stated: on a tied click the refusals that need publishing or author
 Dispatched: claude-32, `c32-tie-test-slice1-record-keeps-nodes.md` step 1 (stops), job `invoke-1796714266882-48462-cb3a286a`, park `park-e152511a-0faf-4b48-b6c0-71a9a3096aa5`.
 
 Still running: kimi-2 E-516; kimi-3 E-520; kimi-4 E-521; kimi-5 E-522.
+
+### 2026-12-08 07:18Z — item 11: counts start now; the risk is recorded beside G (kimi-4, E-kimi-task-521)
+
+Requisition closed. Report `pre-click-packets/kimi-item11-tripwire-reading-report.md`, read in part (the findings lines and the closing table). Checked by me: `observe!` returns the record unchanged on a clear click; `:G` is `want-term` minus `novelty`. Not checked: the trip file counts (363 files, 18 run ids) and the 606 run records.
+
+Chosen (OPTIONS row "the R20 interoceptive risk on a want click (status 07:18Z ...)"): each click writes its tripwire reading on its run record and the count starts from the prior, because the old trip files cannot be joined to runs; the risk is recorded beside G as the Lean's tick record, because it is equal for every cascade. T1, T2 and T11 are reported as not evaluated. Slice 1 packet `c32-item11-slice1-tripwire-reading-on-record.md` (step 1 stops), queued for claude-32.
+
+Flag: the preference values (9/10 clear, 1/10 tripped) are my choice, taken from the Lean's worked example.
+
+Still running: claude-32 tie-test slice 1 step 1; kimi-2 E-516; kimi-3 E-520; kimi-5 E-522. kimi-4 is free.
