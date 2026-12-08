@@ -3495,3 +3495,19 @@ claude-32, read-only with two printing probes (job `invoke-1796694597484-48222-e
   what the falsifier's row observation holds and whether it joins to row-id, for item 19 (b′) and item 26 (b)),
   job `invoke-1796698787128-48272-21355d1c`.
 - Tree clean before this entry; click `running?` false; no reload and no click.
+
+### 03:02Z 2026-12-08 — node order inside a cascade: display order, stays (claude-27)
+
+- claude-32's read-only discovery (job `invoke-1796698786245-48271-97dce78f`, note
+  `~/notes/claude-32/node-order-readers-2026-12-08.md`): nothing hashes the order of a cascade's `:nodes`
+  and no stored record is matched to nodes by position. Its probe swapped two rows' lines: cascade id,
+  `:wants`, joins and G were the same; node order, each node's `:row`, the precedence `:units`,
+  `test-order` and the prompt text differed.
+- I spot-checked two of its readers in code (`want_cascade_scoring.clj:34` units from `:nodes`;
+  `want_cascade_acceptance.clj` `test-order` first-seen tie-break, and that `score-at-horizon` has no
+  caller under `src/` outside its own namespace). I did not rerun the probe or read its other readers.
+- Chosen in-lane and recorded in OPTIONS-wm ("the order of nodes inside a want cascade"): the line sort stays.
+  It is to be looked at again when `score-at-horizon` gets a caller on the click.
+- Item 21 remainder now: `pattern_belief` trial key (test-only namespace) and the lab script's stored old-form replies.
+- kimi-2 E-kimi-task-499 still running at this stamp; its report file is not there yet. Park
+  `park-11b1888d-b828-4d38-b37a-07b9b8988c3a` stands.
