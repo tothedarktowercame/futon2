@@ -1219,7 +1219,7 @@
         artifact-observer-inputs (atom [])
         findings (atom [])
         result
-        (runner/run-opportunity!
+        (want-run
          (merge
           (isolated-runner-opts)
           {:repair-open-fn (constantly [])
@@ -2562,7 +2562,7 @@
         ;; the shared cascade judgement: the failure under test is the
         ;; constructor refusing (construct-fn nil), not the action grain
         gap-judgement judgement
-        result (runner/run-opportunity!
+        result (want-run
                 {:cohort? false :author "zai-5" :reviewer "codex-7" :repair-reviewer "codex-1"
                  :phase-log-fn (fn [_])
                  :repair-open-fn (constantly [])
@@ -2599,7 +2599,7 @@
                :construct-fn (fn [_] {:shown [:P1] :policy-holes []})})
         missing-findings (atom [])
         missing
-        (runner/run-opportunity!
+        (want-run
          (assoc base
                 :construction-wiring-fn
                 (constantly
@@ -2621,7 +2621,7 @@
                  :refusal/class :construction-evidence-unavailable}
         refused-findings (atom [])
         refused
-        (runner/run-opportunity!
+        (want-run
          (assoc base
                 :construction-wiring-fn
                 (constantly refusal)
@@ -2751,7 +2751,7 @@
   (let [queued (atom [])
         findings (atom [])
         result
-        (runner/run-opportunity!
+        (want-run
          {:cohort? false :author "zai-5" :reviewer "codex-7" :repair-reviewer "codex-1"
           :revision-rounds 0
           :phase-log-fn (fn [_])
@@ -2785,7 +2785,10 @@
                         :result-summary
                         "FULL_LOOP_REVIEW: REQUEST_CHANGES fail closed"}))
           :resolve-build-fn (fn [_] {:repo "/repo" :files ["src/real.clj"]})
-          :queue-fn #(swap! queued conj %)})
+          :queue-fn #(swap! queued conj %)
+          ;; bb0a6a9d0: author-enactment-prompt has no default for this;
+          ;; production and runner-fixture set :off.
+          :wm/discovery-enactment :off})
         terminal-item (some #(when (and (map? %) (contains? % :outcome)) %)
                             @queued)]
     (is (= :build-failed (:outcome result)))
@@ -3160,7 +3163,7 @@
                           "attempt-001"))
         findings (atom [])
         result
-        (runner/run-opportunity!
+        (want-run
          (merge
           (isolated-runner-opts)
           {:cohort? true
@@ -3318,7 +3321,7 @@
         resolved (atom nil)
         dispatches (atom [])
         result
-        (runner/run-opportunity!
+        (want-run
          (merge
           (isolated-runner-opts)
           {:repair-open-fn (constantly [])
@@ -3631,7 +3634,7 @@
         author-prompts (atom [])
         findings (atom [])
         result
-        (runner/run-opportunity!
+        (want-run
          (merge
           (isolated-runner-opts)
           {:repair-open-fn (constantly [])
@@ -3679,7 +3682,7 @@
         (with-redefs-fn
           {#'runner/refuse-on-runner-source-drift!
            (constantly {:runner/source-check :fixture-current})}
-          #(runner/run-opportunity!
+          #(want-run
             (merge
              (isolated-runner-opts)
              {:repair-open-fn (constantly [])
@@ -3720,7 +3723,7 @@
         (with-redefs-fn
           {#'runner/refuse-on-runner-source-drift!
            (constantly {:runner/source-check :fixture-current})}
-          #(runner/run-opportunity!
+          #(want-run
             (merge
              (isolated-runner-opts)
              {:repair-open-fn (constantly [])
@@ -4383,11 +4386,12 @@
   (let [phases (atom [])
         idle {:zai-5 {:status "idle" :invoke-ready? true}
               :codex-7 {:status "idle" :invoke-ready? true}}
+        ;; This click is meant to hold no selection; the other two do.
         abstaining (runner/run-opportunity!
                     (assoc (dissoc (readiness-run-opts phases (constantly idle))
                                    :author :reviewer)
                            :substrate-preflight-fn (fn [_] {:route :test})))
-        selecting (runner/run-opportunity!
+        selecting (want-run
                    (merge (dissoc (isolated-runner-opts) :author :reviewer :repair-reviewer)
                           {:repair-open-fn (constantly [])}))]
     (is (= :abstained (:outcome abstaining))
@@ -4396,7 +4400,7 @@
     (is (= {:absent :no-cast-given :roles [:author :reviewer]}
            (get-in selecting [:data :failure-detail]))
         "a selection with no cast records the absence where it would dispatch")
-    (let [named (runner/run-opportunity!
+    (let [named (want-run
                  (assoc (readiness-run-opts phases (constantly idle)) :author "nobody-1"))]
       (is (= :agent-unavailable (:outcome named)))
       (is (= "nobody-1" (get-in named [:data :error-data :author]))
