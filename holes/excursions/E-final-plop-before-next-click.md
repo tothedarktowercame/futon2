@@ -4101,3 +4101,10 @@ Chosen (OPTIONS row "the interpretation ask of the removed selector"): retire. T
 
 Queue for claude-32 (one build at a time): item 7 launcher (running), item 18 tie stop, item 15 retirement.
 
+### 2026-12-08 06:28Z — two more Kimi discoveries on the seats that came free
+
+- kimi-4, E-kimi-task-507, job `invoke-1796711292508-48426-82bb8293`: the thirteen tests carried as known failures (the seven of the 37-set, `w1-a`, the five in the outer-selection wiring test): what each pins, why it fails, whether the behaviour exists under another form. Tests are not run.
+- kimi-5, E-kimi-task-508, job `invoke-1796711293281-48427-ead6770c`: the state of the short open items (1c, 1d, 2, 3, 4, 5, 6, 10, 20, 22, 26 B2): what each is, what was built, whether a test pins it.
+
+Still running: kimi-2 (E-503, the six model steps), kimi-3 (E-504, item 16), claude-32 (item 7 launcher).
+
