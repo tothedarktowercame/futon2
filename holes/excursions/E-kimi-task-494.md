@@ -1,6 +1,6 @@
 # E-kimi-task-494 — Item 21: sites where a want row's line number is used as a key (read-only)
 
-**Requisition:** in-progress — dispatched 2026-12-08T00:41:11Z to kimi-2 as invoke-1796690471488-48186-1b1f6d33
+**Requisition:** completed — 2026-12-08T00:45:13Z, job invoke-1796690471488-48186-1b1f6d33, state done
 
 Clocked in by claude-27 for kimi-2 on 2026-12-08 (one Kimi task, one excursion, so the seat's
 conversation starts fresh; see scripts/kimi-task.sh).
