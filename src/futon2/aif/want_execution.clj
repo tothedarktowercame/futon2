@@ -56,14 +56,10 @@
 (defn- fragments [analysis]
   (vec (occurrence-index/indexed-fragments analysis)))
 
-(defn- row-sentence-id
-  "want-recruitment-analysis names a row's sentence \"row-<line>\"; a policy
-  node names the same row by its line number."
-  [row]
-  (str "row-" row))
-
 (defn- occurrence-nodes [policy published squares]
-  (let [wanted (set (map (juxt (comp row-sentence-id :row) :pattern) (:nodes policy)))
+  ;; want-recruitment-analysis names a row's sentence by its row-id, and a
+  ;; policy node carries the same :row-id (item 21 slice 5)
+  (let [wanted (set (map (juxt :row-id :pattern) (:nodes policy)))
         entries (:entries squares)]
     (vec
      (for [[idx fragment] (fragments (:analysis published))

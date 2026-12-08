@@ -3,6 +3,7 @@
   (:require [clojure.test :refer [deftest is]]
             [futon2.aif.analysis-cascade :as analysis-cascade]
             [futon2.aif.load-identity :as identity]
+            [futon2.aif.row-id :as row-id]
             [futon2.aif.want-recruitment-analysis :as sut]))
 
 (def ^:private mission-text
@@ -23,14 +24,16 @@ Some prose before the first row.
 (def ^:private record
   {:schema :wm/want-recruitment-v1 :target "M-two-rows"
    :mission-sha256 (mission-sha) :library-commit "l"
-   :wants [{:row 5 :recruited [{:pattern "a/one" :relation "explains-why-open"
+   :wants [{:row 5 :row-id (row-id/row-id "M-two-rows" "- [ ] first open row")
+            :recruited [{:pattern "a/one" :relation "explains-why-open"
                                 :judgement "strong" :because "one because"
                                 :why "w" :test "t"}
                                {:pattern "a/two" :relation "bears-against-the-plan"
                                 :judgement "moderate" :because "two because"
                                 :why "w" :test "t"}]}
            {:row 6 :recruited [] :thin true :drafted nil}
-           {:row 7 :recruited [{:pattern "b/alone" :relation "says-why-should-close"
+           {:row 7 :row-id (row-id/row-id "M-two-rows" "- [ ] second open row")
+            :recruited [{:pattern "b/alone" :relation "says-why-should-close"
                                 :judgement "strong" :because "alone because"
                                 :why "w" :test "t"}]}]})
 
@@ -72,7 +75,8 @@ Some prose before the first row.
         rec {:schema :wm/want-recruitment-v1 :target "M-non-ascii"
              :mission-sha256 (identity/sha256 (.getBytes ^String text "UTF-8"))
              :library-commit "l"
-             :wants [{:row 5 :recruited [{:pattern "a/one" :relation "explains-why-open"
+             :wants [{:row 5 :row-id (row-id/row-id "M-non-ascii" "- [ ] the open row")
+                      :recruited [{:pattern "a/one" :relation "explains-why-open"
                                           :judgement "strong" :because "b"
                                           :why "w" :test "t"}]}]}
         result (sut/analysis {:record rec :mission-text text
@@ -107,4 +111,33 @@ Some prose before the first row.
                               :pattern-sha256 (sha-fn)})]
     (is (= 2 (count (mapcat :fragments (:sentences result))))
         "row 6 (empty :recruited) contributes nothing")
-    (is (= ["row-5" "row-7"] (mapv :id (:sentences result))))))
+    (is (= [(row-id/row-id "M-two-rows" "- [ ] first open row")
+            (row-id/row-id "M-two-rows" "- [ ] second open row")]
+           (mapv :id (:sentences result))))))
+
+;; Item 21 slice 5: a sentence is named by its row's row-id, not its line.
+
+(deftest a-rows-sentence-id-is-its-row-id-wherever-the-row-sits
+  (let [row "- [ ] the open row"
+        at (fn [prefix line]
+             (let [text (str "# M-moving\n" prefix "\n- [ ] the open row\n")
+                   rec {:schema :wm/want-recruitment-v1 :target "M-moving"
+                        :mission-sha256 (identity/sha256 (.getBytes ^String text "UTF-8"))
+                        :library-commit "l"
+                        :wants [{:row line :row-id (row-id/row-id "M-moving" row)
+                                 :recruited [{:pattern "a/one" :because "b"}]}]}]
+               (sut/analysis {:record rec :mission-text text :pattern-sha256 (sha-fn)})))
+        at-7 (at "\n\n\n\n" 7)
+        at-8 (at "\n\n\n\n\n" 8)]
+    (is (= [(row-id/row-id "M-moving" row)] (mapv :id (:sentences at-7))))
+    (is (= (mapv :id (:sentences at-7)) (mapv :id (:sentences at-8)))
+        "a line inserted above the row does not change its sentence id")
+    (is (not= (get-in at-7 [:sentences 0 :fragments 0 :start])
+              (get-in at-8 [:sentences 0 :fragments 0 :start]))
+        "the row did move")))
+
+(deftest a-served-want-with-no-row-id-is-refused-not-named-by-line
+  (is (= {:refusal :row-id-absent :row 7}
+         (sut/analysis {:record (update record :wants
+                                        (fn [wants] (update wants 2 dissoc :row-id)))
+                        :mission-text mission-text :pattern-sha256 (sha-fn)}))))

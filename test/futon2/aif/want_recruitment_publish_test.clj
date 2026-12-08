@@ -4,6 +4,7 @@
             [clojure.test :refer [deftest is use-fixtures]]
             [futon2.aif.load-identity :as identity]
             [futon2.aif.occurrence-square-authoring :as authoring]
+            [futon2.aif.row-id :as row-id]
             [futon2.aif.target-reading-registry :as readings]
             [futon2.aif.want-recruitment-publish :as sut]))
 
@@ -21,10 +22,12 @@ Some prose before the first row.
   {:schema :wm/want-recruitment-v1 :target "M-two-rows"
    :mission-sha256 (identity/sha256 (.getBytes ^String mission-text "UTF-8"))
    :library-commit "l"
-   :wants [{:row 5 :recruited [{:pattern "a/one" :relation "explains-why-open"
+   :wants [{:row 5 :row-id (row-id/row-id "M-two-rows" "- [ ] first open row")
+            :recruited [{:pattern "a/one" :relation "explains-why-open"
                                 :judgement "strong" :because "one because"
                                 :why "w" :test "t"}]}
-           {:row 7 :recruited [{:pattern "b/alone" :relation "says-why-should-close"
+           {:row 7 :row-id (row-id/row-id "M-two-rows" "- [ ] second open row")
+            :recruited [{:pattern "b/alone" :relation "says-why-should-close"
                                 :judgement "strong" :because "alone because"
                                 :why "w" :test "t"}]}]})
 

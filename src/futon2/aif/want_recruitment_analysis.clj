@@ -56,6 +56,13 @@
                         (when (nil? row)
                           {:refusal :row-not-in-text :row (:row want)})))
                     served))
+            ;; a sentence is named by its row's row-id (item 21 slice 5),
+            ;; never by its line
+            (first (keep
+                    (fn [want]
+                      (when-not (string? (:row-id want))
+                        {:refusal :row-id-absent :row (:row want)}))
+                    served))
             (first (keep
                     (fn [want]
                       (first (keep
@@ -86,8 +93,10 @@
    library. Returns {:schema :wm/want-recruitment-analysis-v1 :sentences [...]}
    in the analysis-cascade shape — one fragment per open row with a non-empty
    :recruited, in row order, one pattern_ref per recruited pattern — or a
-   typed refusal: :mission-text-changed, :row-not-in-text (with :row), or
-   :pattern-not-in-library (with :pattern)."
+   typed refusal: :mission-text-changed, :row-not-in-text (with :row),
+   :row-id-absent (with :row), or :pattern-not-in-library (with :pattern).
+   A sentence's :id is its want's :row-id, so it does not change when the
+   row moves to another line."
   [{:keys [record mission-text pattern-sha256]}]
   (or (refusals {:record record :mission-text mission-text
                  :pattern-sha256 pattern-sha256})
@@ -100,6 +109,6 @@
          :sentences
          (vec (for [want served
                     :let [row (get by-line (:row want))]]
-                {:id (str "row-" (:line row))
+                {:id (:row-id want)
                  :fragments [(fragment mission-text row (:recruited want)
                                        pattern-sha256)]}))})))

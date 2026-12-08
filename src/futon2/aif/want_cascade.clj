@@ -18,11 +18,14 @@
 
 (defn- node
   "POOLS is keyed by [row-id pattern] (the manifest keys candidates by row-id,
-  item 21 slice 3); the node itself still names its want by :row."
+  item 21 slice 3). The node names its want by :row (the line, still the
+  join and edge key) and by :row-id, which want-execution matches to the
+  analysis sentence id (item 21 slice 5)."
   [pools want entry]
   (let [pool (get pools [(:row-id want) (:pattern entry)])]
     {:pattern (:pattern entry)
      :row (:row want)
+     :row-id (:row-id want)
      :relation (:relation entry)
      :judgement (:judgement entry)
      :because (:because entry)

@@ -162,11 +162,11 @@
   ;; must not pick up the row-5 occurrence.
   (let [published {:analysis
                    {:sentences
-                    [{:id "row-3" :fragments [{:start 0 :end 4
+                    [{:id "M-x#r3" :fragments [{:start 0 :end 4
                                                :pattern_refs [{:id "test/one" :status "candidate"}]}]}
-                     {:id "row-5" :fragments [{:start 5 :end 9
+                     {:id "M-x#r5" :fragments [{:start 5 :end 9
                                                :pattern_refs [{:id "test/one" :status "candidate"}]}]}]}}
         squares {:entries {["test/one" 0] {:square :s3} ["test/one" 1] {:square :s5}}}
-        nodes (#'sut/occurrence-nodes {:nodes [{:row 3 :pattern "test/one"}]} published squares)]
+        nodes (#'sut/occurrence-nodes {:nodes [{:row 3 :row-id "M-x#r3" :pattern "test/one"}]} published squares)]
     (is (= [["test/one" 0]] (mapv :occurrence-id nodes)))
     (is (= [:s3] (mapv :blend-square nodes)))))
