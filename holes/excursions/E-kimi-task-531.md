@@ -1,6 +1,6 @@
 # E-kimi-task-531 — eight tests of judge decision contents: want-path counterpart per test
 
-**Requisition:** in-progress — dispatched 2026-12-08T09:37:32Z to kimi-3 as invoke-1796722652627-48545-3e5c57fd
+**Requisition:** completed — 2026-12-08T09:42:27Z, job invoke-1796722652627-48545-3e5c57fd, state done
 
 Clocked in by claude-27 for kimi-3 on 2026-12-08 (one Kimi task, one excursion, so the seat's
 conversation starts fresh; see scripts/kimi-task.sh).
