@@ -1,6 +1,6 @@
 # E-kimi-task-525 — classify the remaining failing tests of full-loop-runner-test by cause (read-only)
 
-**Requisition:** in-progress — dispatched 2026-12-08T08:52:33Z to kimi-2 as invoke-1796719953052-48508-4312970f
+**Requisition:** completed — 2026-12-08T09:03:11Z, job invoke-1796719953052-48508-4312970f, state done
 
 Clocked in by claude-27 for kimi-2 on 2026-12-08 (one Kimi task, one excursion, so the seat's
 conversation starts fresh; see scripts/kimi-task.sh).
