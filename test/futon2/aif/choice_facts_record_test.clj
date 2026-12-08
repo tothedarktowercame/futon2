@@ -259,10 +259,14 @@
         old-held (assoc-in (pre-part-1 (:record (:one @clicks)))
                            [:decision :selection-certificate] receipt-only)
         no-want-sign (dissoc old-held :want-selection)
-        ;; a held record keeps no carrier (its :want-selection is an
-        ;; absence), so a held record from before part 1 has no want sign
-        old-held-as-kept (assoc-in (pre-part-1 record)
-                                   [:decision :selection-certificate] receipt-only)]
+        ;; a held record written before part 3b2 kept no carrier (its
+        ;; :want-selection was an absence), so a held record from before
+        ;; part 1 has no want sign
+        old-held-as-kept (-> (pre-part-1 record)
+                             (assoc-in [:decision :selection-certificate] receipt-only)
+                             (assoc :want-selection
+                                    {:schema :wm/want-selection-v1 :status :absent
+                                     :reason :no-want-selection-retained}))]
     (println "held record :want-selection ->" (pr-str (:want-selection record)))
     (is (not (choice-facts/judge-decision? (:decision old-held))))
     (let [f (choice-facts/record-facts old-held-as-kept)]

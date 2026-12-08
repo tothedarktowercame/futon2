@@ -1364,6 +1364,19 @@
     {:schema :wm/want-selection-v1 :status :absent
      :reason :no-want-selection-retained}))
 
+(defn want-selection-carried
+  "The keys of a :selection cell's judgment that want-selection-record reads
+  from what the want selection retained (O1): what after-selection returned,
+  whether it was validated, and why retaining it failed. Every cell that
+  replaces the pending one carries them over from the pending cell's
+  judgment, the held open-cascade cell included (shot 5, S1 part 3b2), so
+  the run record names the want selection whichever cell it is written
+  from."
+  [pending-judgment]
+  (select-keys pending-judgment [:want-execution/after-selection
+                                 :want-selection/validated?
+                                 :want-selection/retention-error]))
+
 (defn outer-task-selection-record
   "Validate and return the exact outer selection receipt retained at selection.
   Only explicitly supplied historical receipts are validated. Missing receipts
@@ -10026,10 +10039,10 @@
             _selection-carriers-retained
             (when (selected-entry judgement0)
               (let [cell (term (merge
-                                ;; O1: keep what after-selection returned,
-                                ;; now validated
-                                (select-keys (:judgment @pending-selection)
-                                             [:want-execution/after-selection])
+                                ;; O1: keep what after-selection returned
+                                ;; (now validated, below), or why retaining
+                                ;; it failed
+                                (want-selection-carried (:judgment @pending-selection))
                                 {:controller-decision (:decision judgement0)
                                  :outer-task-selection (:outer-task-selection judgement0)}
                                 (when (contains? (:judgment @pending-selection)
@@ -10230,9 +10243,7 @@
                                      ;; O1: what after-selection returned and
                                      ;; that it was validated, from the
                                      ;; pending cell this one replaces
-                                     (select-keys (:judgment @pending-selection)
-                                                  [:want-execution/after-selection
-                                                   :want-selection/validated?])
+                                     (want-selection-carried (:judgment @pending-selection))
                                      {:selected-mission (str target)
                                      :selection (:outer-task-selection judgement)
                                      :selected-action (:action entry)
@@ -10326,11 +10337,21 @@
                                  ;; measured loop-node exercise on its
                                  ;; decision, so the retained checkpoint is
                                  ;; resumable evidence, not a bare sorry.
+                                 ;; It also keeps what the want selection
+                                 ;; retained and the outer selection, as the
+                                 ;; selected cell does, so the run record's
+                                 ;; :want-selection names it (part 3b2).
                                  (assoc held-cell
                                         :judgment
-                                        {:decision
-                                         (loop-node-exercise/require-complete!
-                                          (:decision judgement))})
+                                        (cond-> (merge
+                                                 (want-selection-carried
+                                                  (:judgment @pending-selection))
+                                                 {:decision
+                                                  (loop-node-exercise/require-complete!
+                                                   (:decision judgement))})
+                                          (some? (:outer-task-selection judgement))
+                                          (assoc :outer-task-selection
+                                                 (:outer-task-selection judgement))))
                                  held-cell)))]
         (let [selection-cell (cond-> (-> selection-cell
                                          (assoc-in [:judgment :effective-run-configuration]
