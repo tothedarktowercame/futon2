@@ -367,3 +367,12 @@ Placed elsewhere:
   - `apparatus-certificates/precision-row`: reads the class precision carry with a solver, a different fact from the want beta. Class C, part 3.
 - `previous-run`'s `:q6` against the outer repeat comparison: with kimi-2 (E-kimi-task-539).
 - Part 2 is now 2a (done), 2b (rows, discrimination, kind; with claude-8), 2c (narrative, node exercise, scripts, route, manifest digest, previous-run).
+
+## S1: the certificate's `:q6` is not the outer repeat comparison (21:41Z)
+
+Source: kimi-2's `kimi-s1-q6-compare-report.md` (read whole; E-kimi-task-539 closed). Checked by me in code: `previous-run/terminal` takes `:input-digest` only from an intact `:q6` and writes `:q6-refusal` only on `:refused`; `typed-outcome`'s branches; the three places `cascade_decision` writes `[:selection-certificate :q6]`; `selection-judge` ends in `reselect-q6-refusal`.
+
+- `:q6` is a sealed record about the judge's choice among policies inside one run: the digest of the judge's selector inputs, what the previous run refused, and the condition to re-arm. The outer repeat comparison is an unsealed status about the task, compared against an index of past refused runs, and it throws before a decision exists.
+- So claude-8's step 1 placing of `previous-run`'s `:q6` reads in class A was wrong. They are class C: named branch in part 3, not a read through `choice-facts`.
+- On a want click the terminal carrier has `:input-digest nil` and no `:q6-refusal`. The next run's exclusion then reports `:not-recomputable`. That exclusion guards the judge's choice, which no longer chooses.
+- The judge is called once per click for its readings, and its Q6 exclusion and the `reselect-q6-refusal` wrapper run each time (kimi-2, caller chain READ; the last link checked by me). This is work done for a choice that is discarded; listed under part 4 (class D), not changed.
