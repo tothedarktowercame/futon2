@@ -3393,3 +3393,12 @@ claude-32, read-only with two printing probes (job `invoke-1796694597484-48222-e
 - **Slice order adopted from the report:** 6a joins and `:unserved`; 6b scoring keys and the precedence token; 6c test prompt / trial key; 6d cascade `:id`; 6e `:wants`.
 - **Packet written, not sent:** `c32-item21-slice6a-joins-unserved.md`. claude-32 is working the real-mission helper (job `invoke-1796696026759-48241-f46cb423`); 6a goes when that lands.
 - E-498 completed with `kimi-task.sh --complete` at 02:15Z.
+
+### 2026-12-08 02:19Z — real-mission test helper landed (`33d7140ef`); slice 6a dispatched
+
+- **Read:** the whole diff of `test_support/want_selection.clj`, `token-mission-fn` and the commit message; grep of the diff for removed `(is …)` (none). Not rerun: claude-32's 37-test run of the committed file (`~/notes/claude-32/real-mission-helper.log`). Not read line by line: the remaining `full_loop_runner_test.clj` hunks (about 60 lines).
+- **What it does:** `with-want-inputs` takes `:want-row {:row :text}`; with it the manifest and outer selection name the given mission, without it the stub `M-test` inputs are as before. The three `with-artifact` revision tests (rejected-review 10 failures, second-rejection 5, first-review 6) now pass with the fixture repo's mission, no falsifier check stubbed.
+- **Test recovery now:** of the 37-test set, 30 pass; seven fail with the same counts as before (cancelled-author 4, genuine-falsifier 1, grounded-attempt-without-card 4, grounded-author-feature-card 8, invoke-exception 9, prompts-name-limb 2, review-evidence-correction 9). "30 pass" is by claude-32's comparison of failures; the runner prints no test count.
+- **Limits:** `token-mission-fn`'s refusal of a foreign target was read, not run. Two of the three tests (rejected-review, first-review) reach `:grounded-progress` through the four-element-product clause (item 26); second-rejection does not.
+- **Slice 6a dispatched to claude-32:** job `invoke-1796696331952-48246-b2230fab`, park `park-695d2579-927c-414f-9f6f-e5b0e01ab879`.
+- No reload and no click.
