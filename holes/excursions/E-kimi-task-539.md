@@ -1,6 +1,6 @@
 # E-kimi-task-539 — S1 part 2: check whether the judge certificate's q6 is the same fact as the want path's outer repeat comparison (read-only)
 
-**Requisition:** in-progress — dispatched 2026-12-08T21:26:35Z to kimi-2 as invoke-1796765195283-48675-e0895b84
+**Requisition:** completed — 2026-12-08T21:31:48Z, job invoke-1796765195283-48675-e0895b84, state done
 
 Clocked in by claude-27 for kimi-2 on 2026-12-08 (one Kimi task, one excursion, so the seat's
 conversation starts fresh; see scripts/kimi-task.sh).
