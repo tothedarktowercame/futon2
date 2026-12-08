@@ -1,6 +1,6 @@
 # E-kimi-task-500 — repair-action reachability under PC-R2' (read-only)
 
-**Requisition:** in-progress — dispatched 2026-12-08T03:58:06Z to kimi-2 as invoke-1796702286915-48305-849120fc
+**Requisition:** completed — 2026-12-08T04:03:19Z, job invoke-1796702286915-48305-849120fc, state done
 
 Clocked in by claude-27 for kimi-2 on 2026-12-08 (one Kimi task, one excursion, so the seat's
 conversation starts fresh; see scripts/kimi-task.sh).
