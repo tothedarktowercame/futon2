@@ -3785,3 +3785,17 @@ claude-32, read-only with two printing probes (job `invoke-1796694597484-48222-e
   OPTIONS-wm; no option chosen; not put ahead of other work on swap-ruling grounds.
 - Consequence: slice B2 (resumed click reads the original hole ids) has nothing to act on in production; parked
   behind this gap. The seven click tests that inject a repair through `:judge-fn` test a path production does not have.
+
+### 2026-12-08 04:18Z — item 19 (b″) on main: a want click's close records its predicted chance beside the observation
+
+claude-32 `d809965f8` (job `invoke-1796702691864-48312-17b2b4a4`). `want-execution/want-outcome-record` is pure; the runner merges `:want-outcome` into the close judgment for every close that meets the B1 marker (now the private `want-click?`, shared with `want-close-for`).
+
+Review (read: the full src diff, the runner-test diff, the absent-prediction test; not read: the other five pure tests, the gate log):
+- `:want-close` path: same conditions, moved into `want-click?`; `classify-grounded-outcome` and the `freeze-prediction` readers not in the diff.
+- `:requested-outcome` is bound before the classification rebinding; `:predicted` is copied from the action's `:score`.
+- Absence: rows write `:absent` for a missing hole id, missing projection row, unadmitted projection, non-boolean observation. Finding, fixed by me in this commit: a `:score` whose `:acceptance-chance` or `:chance` key is present with value nil recorded nil; now `:absent` (two cases added; `want-execution-test` 25 tests, 53 assertions, 0 failures).
+- Tests: three click tests read the record from `007-closed.edn`, one of them a `:build-failed` close; expected ids computed from the mission text.
+- Gates as claude-32 reports (not rerun): want namespaces 107 tests, 1 failure (`w1-a` :814, known); 37-set: the known seven.
+
+Not covered, stated in docstring and commit: the fallback close when `close-core!` throws; resumed clicks. Not loaded; no click.
+

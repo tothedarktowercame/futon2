@@ -243,9 +243,9 @@
                             :after (observed row :after)})
                          {:row-id r :hole-id :absent
                           :before :absent :after :absent})))]
-    {:predicted (if (and (map? score) (contains? score :acceptance-chance))
+    {:predicted (if (and (map? score) (some? (:acceptance-chance score)))
                   {:acceptance-chance (:acceptance-chance score)
-                   :chance (get score :chance :absent)}
+                   :chance (if (some? (:chance score)) (:chance score) :absent)}
                   {:status :absent})
      :requested-outcome requested
      :class class

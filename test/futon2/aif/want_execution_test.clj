@@ -349,12 +349,16 @@
 
 (deftest want-outcome-without-a-score-the-prediction-is-absent
   (let [{:keys [ids holes receipt]} (close-case {0 [false true]})]
-    (doseq [s [nil {} {:chance 17/40}]]
+    (doseq [s [nil {} {:chance 17/40} {:acceptance-chance nil :chance 17/40}]]
       (is (= {:status :absent}
              (:predicted (sut/want-outcome-record [(ids 0)] s holes receipt
                                                   :build-failed :build-failed)))))
     (is (= {:acceptance-chance 3/4 :chance :absent}
            (:predicted (sut/want-outcome-record [(ids 0)] {:acceptance-chance 3/4}
+                                                holes receipt :build-failed :build-failed))))
+    (is (= {:acceptance-chance 3/4 :chance :absent}
+           (:predicted (sut/want-outcome-record [(ids 0)]
+                                                {:acceptance-chance 3/4 :chance nil}
                                                 holes receipt :build-failed :build-failed))))))
 
 (deftest want-outcome-keeps-wants-order-and-both-outcomes
