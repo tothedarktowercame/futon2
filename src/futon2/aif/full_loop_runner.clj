@@ -1003,6 +1003,12 @@
                   :omitted omitted}
                  (contains? #{:refusals :outer-task-selection :fold-findings :judge-refusal} k)
                  {:kept (assoc kept k (bounded-failure-value v 6)) :omitted omitted}
+                 ;; A want refusal's lists and nested maps (a duplicate row's
+                 ;; :lines, a dirty library's :uncommitted paths, a direct
+                 ;; task's :entry) are what the operator edits; the scalar-only
+                 ;; rule below would keep the kind and drop them (item 24).
+                 (and (= :want-refusal k) (map? v))
+                 {:kept (assoc kept k (bounded-failure-value v 6)) :omitted omitted}
                  (and (= :failure-detail k)
                       (map? v)
                       (resume-protocol-violation-detail? error-data v))

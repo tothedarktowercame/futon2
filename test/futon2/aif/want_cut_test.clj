@@ -178,6 +178,30 @@
                (:abstention row))
             "the row the outer selection reads names the refused mission")))))
 
+(deftest a-dirty-library-keeps-its-paths-on-the-record
+  ;; item 24: the run record's failure-detail kept only a nested map's
+  ;; scalars, so a dirty library's :uncommitted paths (the list the operator
+  ;; commits or reverts) reached the close data but not the durable record.
+  ;; The refusal is raised for real by library-commit on a repository with an
+  ;; untracked file, at the runner's one want-refusal! call.
+  (let [{:keys [root]} (repo-with-uncommitted-mission!)
+        lib (str root "/futon-x")
+        _ (spit (io/file lib "pattern.flexiarg") "x")
+        raise @#'runner/want-refusal!]
+    (with-redefs [runner/want-refusal!
+                  (fn [k data]
+                    (if (= k :no-outer-selection)
+                      (#'runner/library-commit lib)
+                      (raise k data)))]
+      (let [result (click-without-outer-selection "want-cut-dirty-library" (atom 0))
+            refusal (get-in (run-record result) [:failure :detail :want-refusal])]
+        (is (= :abstained (:outcome result)))
+        (is (= :want-execution/library-tree-dirty (:kind refusal)) (pr-str refusal))
+        (is (= [" M holes/missions/M-test.md" "?? pattern.flexiarg"]
+               (:uncommitted refusal))
+            "the paths the operator commits or reverts are on the record")
+        (is (= 2 (:uncommitted-count refusal)))))))
+
 (deftest a-want-refusal-outside-the-operating-conditions-stays-an-injury
   ;; the bad case: the same click with the condition taken out of the set
   ;; closes on its typed kind, and the classifier opens an injury
@@ -191,7 +215,8 @@
 (deftest operating-conditions-abstain-and-other-want-refusals-stay-typed
   (is (= #{:library-tree-dirty :mission-file-uncommitted
            :mission-text-changed-since-selection
-           :no-outer-selection :direct-task-has-no-outer-selection}
+           :no-outer-selection :direct-task-has-no-outer-selection
+           :duplicate-want-row-text}
          runner/want-operating-conditions))
   (let [d (refusal #(runner/want-search-config {}))]
     (is (= :want-execution/library-root-missing (:failure-kind d)))

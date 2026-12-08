@@ -66,13 +66,14 @@
 (deftest two-open-rows-with-one-row-id-close-abstained-typed
   (let [{:keys [result dispatches phases]} (click "dup-row" duplicate-text)
         refusal (get-in (run-record result) [:failure :detail :want-refusal])
-        ;; the close data; the run record's bounded projection (failure-detail)
-        ;; keeps only a nested map's scalars, so :lines is not on the record
+        ;; the close data, and the run record's bounded copy of it (item 24)
         closed (get-in result [:data :error-data :want-refusal])]
     (is (= :abstained (:outcome result)) (pr-str (select-keys result [:outcome :data])))
     (is (= :want-execution/duplicate-want-row-text (:kind refusal)) (pr-str refusal))
     (is (= "M-test#48132f908621" (:row-id refusal)))
     (is (= [3 4] (:lines closed)) (str "both line numbers, as locators: " (pr-str closed)))
+    (is (= [3 4] (:lines refusal))
+        (str "the durable record keeps the lines the operator edits: " (pr-str refusal)))
     (is (= :want-execution/duplicate-want-row-text (:kind closed)))
     (is (= [] dispatches) "no author or reviewer is contacted")
     (is (not (contains? phases :cascade-execution)))
