@@ -3937,3 +3937,17 @@ Chosen (OPTIONS row "the stored form of a pattern trial"): system time at `decis
 
 Dispatched (2a): a pure namespace turning records into edges and back, with refusals; no store I/O and no runner change.
 
+### 2026-12-08 05:28Z — item 7 step (2a) built and reviewed: trial records to edges and back, pure
+
+claude-32 job `invoke-1796707517973-48369-75dba930`: `1cbee483a`, new namespace `futon2.aif.pattern-trial-edges` with tests; four `pattern-belief` functions made public (bodies unchanged). No store I/O, no runner change. On main, not loaded.
+
+Read by me: the whole source file, the `pattern_belief` diff, the refusal tests. Not rerun: claude-32's gates (30 tests, 114 assertions over three namespaces).
+
+Review findings, fixed by me in `24b0f42fa` (7 tests, 39 assertions pass; kondo and check-parens clean):
+- An edge's `:id` was required to be a string but not compared with the id derived from its record hash and endpoints. An edge with any other id, or with an endpoint changed under the same id, was accepted. Now `:edge-id-not-derived`.
+- A record with two observed entries for one pattern on one row produced two edges with one id; the reader would refuse them (`:edge-id-conflict`) or, if identical, count one. The writer now refuses `:record-repeats-a-trial`.
+
+Limit not removed: the record hash on an edge cannot be checked from the edges alone.
+
+Next: (2b) discovery only — how the decision instant reaches the runner, the response shape, paging, failure forms. Job `invoke-1796707695143-48372-2c4de7b5`, park `park-1b4f8e87-2e19-474c-abdc-15fbf8c70802`.
+
