@@ -742,6 +742,14 @@
 
 (declare retention-cohort)
 
+;; Opt-in want selection for tests whose behaviour comes after selection
+;; (claude-27 packet, class (iii)): the click holds an outer selection and
+;; the want cascade's execution returns ready, so it goes on to construction,
+;; dispatch, review and close. Callers that do not ask keep their old path.
+(defn- want-run [opts]
+  (want-selection/with-ready-cascade
+    #(runner/run-opportunity! (want-selection/opts opts))))
+
 (defn- run-feature-card-attempt
   [{:keys [author-card author-summary grounded? artifacts? reviewer-execution
            reviewer-events reviewer-result cure-card cure-summary cure-commit build-cure-retries
@@ -753,7 +761,7 @@
            author-response-corrections cure-agent
            initial-author-job operator-actions delivery-qa-fn
            judgement-transform-fn dispatch-observer runner-options
-           isolate-modified-runner?]
+           isolate-modified-runner? want-selection?]
     :or {grounded? true artifacts? false
          cure-observed-commit ::from-artifact-ref}}]
   (let [root (.toFile (java.nio.file.Files/createTempDirectory
@@ -900,22 +908,29 @@
               (when judgement-transform-fn
                 {:judgement-transform-fn judgement-transform-fn})
               runner-options)
-        run #(runner/run-opportunity! opts)
+        run (if want-selection?
+              #(want-run opts)
+              #(runner/run-opportunity! opts))
         ;; Only the correction fixtures opt into worktree/source isolation.
         ;; Existing users of this long-lived helper keep their original gates.
         result (if (or isolate-modified-runner?
                        (some? review-evidence-corrections))
                  (with-redefs-fn
-                   {#'runner/refuse-on-runner-source-drift!
-                    (constantly {:runner/source-check :fixture-current})
-                    #'runner/selected-entry
-                    (fn [j]
-                      (when-let [action (get-in j [:decision :action])]
-                        {:action action
-                         :rank (or (get-in j [:decision :rank]) 1)
-                         :G-efe (get-in j [:decision :controller-score])
-                         :controller-score
-                         (get-in j [:decision :controller-score])}))}
+                   (cond-> {#'runner/refuse-on-runner-source-drift!
+                            (constantly {:runner/source-check :fixture-current})}
+                     ;; On a want selection the entry is the one want
+                     ;; execution bound (selected-entry's 2-arity reads
+                     ;; :want-execution/entry); this judge-decision stand-in
+                     ;; is for the old path only.
+                     (not want-selection?)
+                     (assoc #'runner/selected-entry
+                            (fn [j]
+                              (when-let [action (get-in j [:decision :action])]
+                                {:action action
+                                 :rank (or (get-in j [:decision :rank]) 1)
+                                 :G-efe (get-in j [:decision :controller-score])
+                                 :controller-score
+                                 (get-in j [:decision :controller-score])}))))
                    run)
                  (run))]
     ;; A run can queue an occurrence-square reference before its terminal
@@ -1131,7 +1146,8 @@
 (deftest delivered-commit-cannot-close-without-field-desk-qa
   (let [{:keys [result]}
         (run-feature-card-attempt
-         {:author-card feature-card-claim
+         {:want-selection? true
+          :author-card feature-card-claim
           :delivery-qa-fn
           (fn [& _]
             (throw (ex-info "Field Desk unavailable" {})))})]
@@ -1730,7 +1746,8 @@
 (deftest approving-code-review-without-execution-evidence-is-rejected
   (let [{:keys [result item]}
         (run-feature-card-attempt
-         {:author-card feature-card-claim
+         {:want-selection? true
+          :author-card feature-card-claim
           :reviewer-execution {:executed false :tool-events 0 :command-events 0}})
         gate (get-in result [:checkpoints :build :judgment :validation
                              :review-gate])]
@@ -1755,7 +1772,8 @@
                         (swap! falsifier-calls inc)
                         {:status :verified :receipt/id "correction-scope-passes"})]
           (run-feature-card-attempt
-           {:author-card feature-card-claim
+           {:want-selection? true
+            :author-card feature-card-claim
             :review-evidence-corrections 1
             :reviewer-execution {:executed false :tool-events 0 :command-events 0}
             :reviewer-correction-execution successful-execution}))
@@ -1784,7 +1802,8 @@
   (testing "still missing evidence exhausts without another dispatch"
     (let [{:keys [result dispatches]}
           (run-feature-card-attempt
-           {:author-card feature-card-claim
+           {:want-selection? true
+            :author-card feature-card-claim
             :review-evidence-corrections 1
             :reviewer-execution {:executed false :tool-events 0 :command-events 0}
             :reviewer-correction-execution
@@ -1799,7 +1818,8 @@
   (testing "wrong reviewer provenance refuses explicitly"
     (let [{:keys [result dispatches]}
           (run-feature-card-attempt
-           {:author-card feature-card-claim
+           {:want-selection? true
+            :author-card feature-card-claim
             :review-evidence-corrections 1
             :reviewer-execution {:executed false :tool-events 0 :command-events 0}
             :reviewer-correction-agent "wrong-seat"})]
@@ -1814,7 +1834,8 @@
     (let [observations (atom ["feature123" "feature123" "changed456"])
           {:keys [result]}
           (run-feature-card-attempt
-           {:author-card feature-card-claim
+           {:want-selection? true
+            :author-card feature-card-claim
             :review-evidence-corrections 1
             :reviewer-execution {:executed false :tool-events 0 :command-events 0}
             :runner-options
@@ -1830,7 +1851,8 @@
   (testing "cancelled correction preserves cancellation semantics and record"
     (let [{:keys [result]}
           (run-feature-card-attempt
-           {:author-card feature-card-claim
+           {:want-selection? true
+            :author-card feature-card-claim
             :review-evidence-corrections 1
             :reviewer-execution {:executed false :tool-events 0 :command-events 0}
             :reviewer-correction-state "cancelled"})]
@@ -1999,7 +2021,8 @@
 (deftest corrected-review-request-changes-enters-existing-revision-path
   (let [{:keys [result dispatches]}
         (run-feature-card-attempt
-         {:author-card feature-card-claim
+         {:want-selection? true
+          :author-card feature-card-claim
           :review-evidence-corrections 1
           :reviewer-execution {:executed false :tool-events 0 :command-events 0}
           :reviewer-correction-summary
@@ -5173,7 +5196,8 @@
 (deftest card-failure-not-cured-fails-after-exhausting-retries
   (let [{:keys [result]}
         (run-feature-card-attempt
-         {:author-card nil
+         {:want-selection? true
+          :author-card nil
           :cure-card nil})]
     (is (= :build-failed (:outcome result)))
     (is (= :feature-card-missing-or-invalid
@@ -5191,7 +5215,8 @@
   ;; reviewer gate.
   (let [{:keys [result dispatches]}
         (run-feature-card-attempt
-         {:author-card feature-card-claim
+         {:want-selection? true
+          :author-card feature-card-claim
           :reviewer-execution {:executed false :tool-events 0
                                :command-events 0}})]
     (is (= :build-failed (:outcome result)))
@@ -5204,7 +5229,8 @@
 (deftest build-cure-retries-zero-reproduces-todays-behavior
   (let [{:keys [result dispatches]}
         (run-feature-card-attempt
-         {:author-card nil
+         {:want-selection? true
+          :author-card nil
           :build-cure-retries 0})]
     (is (= :build-failed (:outcome result)))
     (is (= :feature-card-missing-or-invalid
@@ -6363,7 +6389,8 @@
 
 
 (deftest wired-construction-verdicts-and-emitter-deliverable-stage
-  (let [{:keys [result]} (run-feature-card-attempt {:author-card feature-card-claim})
+  (let [{:keys [result]} (run-feature-card-attempt {:want-selection? true
+                                                    :author-card feature-card-claim})
         judgment (edn/read-string (pr-str (get-in result [:checkpoints :construction :judgment])))
         emitter-ns (or (find-ns 'runner-certificate-emitter-control)
                        (create-ns 'runner-certificate-emitter-control))]
