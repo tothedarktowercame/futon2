@@ -4285,3 +4285,11 @@ Dispatched: claude-32, the reader reply probe (`c32-reader-reply-probe.md`), job
 Still running: kimi-4 E-513; kimi-5 E-515; kimi-2 E-516; kimi-3 E-517.
 
 Shown by the first click, not before: how often a served click ties on real row-ids.
+
+### 2026-12-08 06:59Z — reader reply probe stopped at step 1: Codex seats are out of quota (claude-32)
+
+No dispatch was made. Printed by claude-32: the last six Codex jobs (06:25 to 06:57Z) failed `provider/quota`; the reset is 2026-12-12 01:15Z. Read by claude-32: the lab's finding that work-mode seats leave a prose summary came from Zai seats only. Not checked by me.
+
+Chosen: the probe runs now on claude-2 (Joe 2026-10-19: the Claude seat for War Machine side roles), one ask; the Codex half is owed after the reset. claude-2 shows `restored` on the roster, so claude-32 checks the bell is taken up and stops if not. Packet `c32-reader-reply-probe-go.md`; job `invoke-1796713180454-48449-90c6ec01`, park `park-0dadd32f-e824-4b2e-9a72-5e458f113082`.
+
+Consequence for the dispatch pattern: no Codex seat can take a build until 12-12, so builds stay with claude-32 one at a time and discoveries with the Kimi seats.
