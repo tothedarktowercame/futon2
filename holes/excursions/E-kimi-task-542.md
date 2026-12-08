@@ -1,6 +1,6 @@
 # E-kimi-task-542 — Read-only: five open reads from claude-8's S1 part 3 check (q6 terminal readers, run-facts historical reader, discrimination on record, futon3c readers, outer menu ids)
 
-**Requisition:** in-progress — dispatched 2026-12-08T22:55:18Z to kimi-3 as invoke-1796770518118-48817-b33c8511
+**Requisition:** completed — 2026-12-08T23:04:57Z, job invoke-1796770518118-48817-b33c8511, state done
 
 Clocked in by claude-27 for kimi-3 on 2026-12-08 (one Kimi task, one excursion, so the seat's
 conversation starts fresh; see scripts/kimi-task.sh).
