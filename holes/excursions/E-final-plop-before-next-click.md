@@ -3511,3 +3511,20 @@ claude-32, read-only with two printing probes (job `invoke-1796694597484-48222-e
 - Item 21 remainder now: `pattern_belief` trial key (test-only namespace) and the lab script's stored old-form replies.
 - kimi-2 E-kimi-task-499 still running at this stamp; its report file is not there yet. Park
   `park-11b1888d-b828-4d38-b37a-07b9b8988c3a` stands.
+
+### 03:03Z 2026-12-08 — pattern_belief trial key by row-id (claude-27, own edit, `57303ea0e`)
+
+- `pattern_belief.clj` keyed a trial `[target (:row entry) pattern]`. Entries kept since slice 6c carry
+  `:row-id` and no `:row`, so every row of one pattern would have been one trial. Now the key uses the
+  entry's string `:row-id`, or the integer `:row` of an old-form entry (old records stay counted, per the
+  OPTIONS row on old test records). An observed entry with neither refuses the whole update
+  (`:entry-without-row-name`), beside the existing `:record-without-job-time`.
+- Small edit made by me (the namespace has test callers only; it is not runner code). Two tests added:
+  two rows of one pattern give two trials and a history equal to `test-history`; three entry shapes with
+  no row name refuse. Run once: `clojure -X:test :nses '[futon2.aif.pattern-belief-test]'`, 11 tests,
+  28 assertions, 0 failures; clj-kondo 0/0; check-parens OK. My first run failed on my own fixture
+  (`:predicted "seen"` with in-effect yes is a refutation); fixture corrected, no assertion weakened.
+  I did not run the new test against the old key.
+- Limit: the same row seen in an old-form and a new-form record is two trials; a line cannot be turned
+  into a row-id. `real-test-records-have-pinned-trial-counts` (the stored old-form records) still passes.
+- Item 21 remainder: the lab script's stored old-form replies only.
