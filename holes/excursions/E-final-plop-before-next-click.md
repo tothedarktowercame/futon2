@@ -3971,3 +3971,15 @@ Noted for later (OPTIONS): the existing turn read avoids the system-as-of path f
 
 Next: (2b-ii) discovery only — readers of the retained selection that a new key would touch, whether the instant is already carried, resume, the refusal class. Job `invoke-1796708213422-48378-ee30071e`, park `park-b0f4a6c3-ddae-444f-9d69-0953176a5ffb`.
 
+### 2026-12-08 05:42Z — item 7 step (2b-ii) discovery read; one premise of mine corrected; build dispatched
+
+claude-32 job `invoke-1796708213422-48378-ee30071e`, nothing edited (tree clean).
+
+Correction: I had written in OPTIONS that putting the decision instant on the retained selection means the selection pin covers it. It does not. The pin digests four fields and leaves later runtime annotations out (checked by me at `outer_select.clj:170`). Chosen: retain the instant on the selection, not pinned; the alternative changes every pin sha.
+
+Other findings (claude-32, read; not checked by me): no reader or test of the selection breaks on a new key; the instant is not recoverable from anything the runner sees today; a debugger retry of the selection phase runs the history read again; an injury refusal opens a ledger injury with a machine-failure repair class, an operating condition closes the click as abstained.
+
+Chosen (OPTIONS, same row): the store read is on only with `:pattern-trial-store :read`; a busy, slow or error-status store is an operating condition; a malformed response or a refused edge or fold is an injury; no fallback to the prior. Not determined: whether an open injury holds back the next ordinary click.
+
+Dispatched: two commits (runtime instant; runner branch), with a stop-check. Job `invoke-1796708526267-48381-0b32c5e0`, park `park-689719fe-b120-40d0-b63a-7cea7092f9e5`.
+
