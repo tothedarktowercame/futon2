@@ -3997,3 +3997,15 @@ New, not in the known failing set: `outer-selection-wiring-test` has 5 failures 
 
 Where item 7 stands: (1) reader fold done; (2) edges, paged read, runner branch done; nothing writes a trial yet, so with the switch on a click would read zero trials. (3) the dispatcher and writer: discovery only. Job `invoke-1796709421316-48384-81e18f69`, park `park-dcfc1123-5cfc-4fc2-9a1e-a3adc338af3c`.
 
+### 2026-12-08 06:04Z — item 7 step (3) discovery read; eight points chosen; the pure piece dispatched
+
+claude-32 job `invoke-1796709421316-48384-81e18f69`, nothing edited (tree clean).
+
+Findings (claude-32; read or printed, not checked by me unless said): a want click's run record holds the cascade's nodes with row-ids and test sentences; the mission text is not stored, only its path and sha; nothing after a close asks a seat, and nothing marks a test as owed; no production want click has ever run (every want click so far is a test click; the last production run record is from 2026-12-04); the click's default role seats are Zai-backed and the Zai plan has lapsed. Checked by me in code: `check-test-reply` keeps entries by `[row-id pattern]`, so its records would be accepted by `record->edges`. No test chains the two today.
+
+Chosen (OPTIONS row "asking the test after a want click"): the reply is checked against the mission text the click measured, refused if the file has changed; the test runs in a process launched on the click-end event and the click does not wait; the per-click record file marks asked and answered; the writer follows the existing clock writer; the whole step is off unless configured. Stated consequence: a later not-testable answer replaces an earlier stood or refuted for the same trial.
+
+Not checked by me: the existing edge writer (`war_machine.clj` path given by claude-32 did not resolve under `src/futon2/aif/`; to be located before the writer packet).
+
+Dispatched (3a): pure code and the missing chain test. Job `invoke-1796709885622-48387-9114f09d`, park `park-315dab55-59d3-4cd6-8934-19ebfceacc3c`. The last piece (3c) needs a reader seat that answers and a first real want click, which needs Joe's go.
+
