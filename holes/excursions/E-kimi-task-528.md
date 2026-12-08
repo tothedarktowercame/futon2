@@ -1,6 +1,6 @@
 # E-kimi-task-528 — when a click stopped being able to select a repair, why, and what does repair work now (read-only)
 
-**Requisition:** in-progress — dispatched 2026-12-08T09:16:34Z to kimi-2 as invoke-1796721394822-48531-3537530f
+**Requisition:** completed — 2026-12-08T09:22:02Z, job invoke-1796721394822-48531-3537530f, state done
 
 Clocked in by claude-27 for kimi-2 on 2026-12-08 (one Kimi task, one excursion, so the seat's
 conversation starts fresh; see scripts/kimi-task.sh).
