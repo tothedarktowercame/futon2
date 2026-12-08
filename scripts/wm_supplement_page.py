@@ -26,11 +26,30 @@ TOP_LABEL = "The machine is working"
 TOP_TEXT = ("Left alone, a click chooses a want of a mission, has it built and checked, records what "
             "happened, and the next click's choice is different because of it; the run record shows "
             "that each step did what its Lean statement says.")
-# A dependency that has no section on this page yet.
-EXTRA = {"S": ("What follows the choice reads the choice's record",
-               "Everything after selection (construction, close, learning, the trace) reads the record "
-               "the selection leaves. That record changed shape on 2026-12-07; the list of its readers "
-               "is being made. No section yet.")}
+# Dependencies with no section on this page: the five unstated changes of 2026-12-07 found by the stocktake
+# (futon2 holes/labs/wm-contract/STOCKTAKE-selection-readers.md). Kept by hand from that table:
+# (title, readers still to settle, what "settled" means).
+EXTRA = {
+    "S1": ("The choice carries no selection law or certificate", 32,
+           "Each reader of the old law or certificate either gets what it needs from the current choice, or is retired with its replacement named. About 12 now write 'absent' into every run record and about 20 write nothing."),
+    "S2": ("The action has no kind or type", 6,
+           "Readers that branch on the action's kind handle the current action by name, not by falling through."),
+    "S3": ("The action's pattern order is a map", 7,
+           "Readers that look for the action's patterns find them in the map."),
+    "S4": ("The runner's target is a cascade name where a mission name is expected", 6,
+           "The mission registry look-up, the standing-decision read-back and the revision check at close all match."),
+    "S5": ("Continuous running reads the learning certificate under an old key", 1,
+           "A repeated selection that learning authorises does not stop continuous running."),
+}
+# Shots: the box to turn green next, in order. Kept by hand.
+SHOTS = [
+    ("S4", "called", "the three look-ups match on a click's close, each held by a test that fails when given the cascade name"),
+    ("S5", "next", "continuous running continues past a repeat that learning authorises; a test holds it"),
+    ("S2", "queued", ""), ("S3", "queued", ""), ("S1", "queued", ""),
+    ("R2", "queued", "the click's choice reads the observation (yellow to green)"),
+]
+# Stages whose input population has been measured: {box: "n of N <what>"}. Empty until measured.
+POPULATION = {}
 # (needs, needed, reason). Hand-written; see the module docstring.
 EDGES = [
     (TOP, "R16", "a click's result has to come back as an observation, or nothing is closed"),
@@ -38,17 +57,19 @@ EDGES = [
     (TOP, "R10", "it has to run without an operator"),
     (TOP, "R9", "the work has to be checked by someone other than its author"),
     (TOP, "R18", "the recorded quantities have to be the ones the Lean states"),
-    (TOP, "S", "the steps after the choice have to act on the choice that was made"),
     (TOP, "R15", "a click works on one task handed down from a longer-running level"),
     ("R16", "R6", "there has to be a choice to enact"),
+    ("R16", "S4", "construction and close look the chosen mission up by name"),
+    ("R16", "S2", "what was enacted is recorded by the action's kind"),
+    ("R12", "S3", "learning finds the patterns that were used through the action's pattern order"),
+    ("R12", "S1", "readers of run records take a choice without the old law to be no choice"),
+    ("R18", "S1", "the run record's certificates of the choice are written as absent"),
+    ("R10", "S5", "continuous running must survive choosing the same target twice"),
     ("R16", "R2", "the result is read back through the observation"),
-    ("R16", "S", "enacting reads the selected action and target"),
     ("R12", "R3", "what is learned enters through the belief update"),
     ("R12", "R17", "the model's structure is revised on the slower loop"),
     ("R12", "R8", "the slower loop reads the per-click trace"),
-    ("R12", "S", "learning keys what it learns by the selected action"),
     ("R18", "R8", "the comparison is made on what the trace recorded"),
-    ("R18", "S", "the comparison names the selection it is about"),
     ("R10", "R20", "unattended running needs the machine to notice its own faults"),
     ("R10", "R11", "several agents share one budget"),
     ("R6", "R5", "policies are compared by expected free energy"),
@@ -78,10 +99,19 @@ def status(rows):
 
 def graph_svg(st, anchors):
     def node(rid):
+        def green(d):
+            return (d in EXTRA and EXTRA[d][1] == 0) or (d in st and st[d][0] and st[d][1] == "yes")
         if rid == TOP:
-            return f'"{rid}" [label="{TOP_LABEL}", shape=box, style="filled,bold", fillcolor="#222222", fontcolor=white];'
+            deps = {b for _, b, _ in EDGES}
+            notgreen = sum(1 for d in deps if not green(d))
+            fill = "#dff0d8" if notgreen == 0 and len(POPULATION) >= len(st) else "#fde8e8"
+            return (f'"{rid}" [label="{TOP_LABEL}\\n{notgreen} of {len(deps)} boxes below not green\\n'
+                    f'input population measured at {len(POPULATION)} of {len(st)} stages", shape=box, style="filled,bold", fillcolor="{fill}", penwidth=2];')
         if rid in EXTRA:
-            return f'"{rid}" [label="{EXTRA[rid][0]}\\nno section yet", shape=box, style="filled,dashed", fillcolor="#fde8e8", color="#a00000", href="#graph-notes"];'
+            title, left, _ = EXTRA[rid]
+            words = title.split(); mid = (len(words) + 1) // 2
+            return (f'"{rid}" [label="{rid} {" ".join(words[:mid])}\\n{" ".join(words[mid:])}\\nabout {left} readers to settle", shape=box, '
+                    f'style="filled", fillcolor="{"#dff0d8" if left == 0 else "#fde8e8"}", href="#graph-notes"];')
         has, read, n = st[rid]
         title = wm_map.TITLE.get(rid, "")
         name = title if not rid.startswith("R") else f"{rid} {title}"
@@ -91,7 +121,8 @@ def graph_svg(st, anchors):
         else: fill, word = "#fcf3cf", "Lean matches; the choice does not read it"
         style = "filled,dashed" if rid in wm_map.GREY else "filled"
         where = "" if rid not in wm_map.GREY else "\\nnot on a click"
-        return (f'"{rid}" [label="{name}\\n{word}\\n{n} open{where}", shape=box, style="{style}", '
+        pop = f"\\ninputs: {POPULATION[rid]}" if rid in POPULATION else ""
+        return (f'"{rid}" [label="{name}\\n{word}\\n{n} open{where}{pop}", shape=box, style="{style}", '
                 f'fillcolor="{fill}", href="#{anchors[rid]}"];')
     ids = [TOP] + sorted({b for _, b, _ in EDGES} | {a for a, _, _ in EDGES} - {TOP})
     dot = ['digraph g { rankdir=TB; nodesep=0.25; ranksep=0.5; bgcolor="transparent";',
@@ -105,7 +136,7 @@ def graph_svg(st, anchors):
 def graph_block(st, anchors):
     def name(i):
         if i == TOP: return TOP_LABEL
-        if i in EXTRA: return EXTRA[i][0]
+        if i in EXTRA: return f"{i}. {html.escape(EXTRA[i][0])}"
         return f'<a href="#{anchors[i]}">{html.escape(i if i.startswith("R") else wm_map.TITLE.get(i, i))}</a>'
     rows = "".join(f"<tr><td>{name(a)}</td><td>{name(b)}</td><td>{html.escape(r)}</td></tr>" for a, b, r in EDGES)
     missing = sorted(set(st) - {x for e in EDGES for x in e[:2]})
@@ -115,11 +146,19 @@ def graph_block(st, anchors):
         "<p>Read downward: an arrow from A to B says A needs B. Each box links to its section. "
         "Green: a Lean statement matches code a click reaches, and the click's choice reads that code's result. "
         "Yellow: the Lean matches, but the choice does not read the result (or reads part). "
-        "Red: no Lean statement matches code a click reaches. Dashed: not part of a click. "
+        "Red: no Lean statement matches code a click reaches; for S1 to S5, readers are still to settle. Dashed: not part of a click. "
         "\"Open\" counts the row's items not covered. No box is Evaluated: no click has produced a run certificate.</p>"
         f'<div class="graph">{graph_svg(st, anchors)}</div>'
+        "<h3>Shots</h3><p>The box to turn green next, in order. A shot is called before work on it starts, and is done when its box changes colour on this page.</p>"
+        "<table><tr><th>shot</th><th>call</th><th>state</th><th>done when</th></tr>"
+        + "".join(f"<tr><td>{n}</td><td>turn {b if b in EXTRA else name(b)} green</td><td>{html.escape(state)}</td><td>{html.escape(done)}</td></tr>"
+                  for n, (b, state, done) in enumerate(SHOTS, 1)) + "</table>"
+        "<p><strong>Input population.</strong> A stage that runs on a token input is a facade. For the top box to turn green, each stage must also state how many inputs it processed "
+        "out of how many exist (for example missions read of missions on file, patterns recruited of patterns in the library, test records counted of tests run). "
+        f"Measured so far: {len(POPULATION)} of {len(st)} stages.</p>"
         '<details id="graph-notes" open><summary>Why each arrow is there (written by hand; a draft to correct)</summary>'
-        f"<p>{html.escape(EXTRA['S'][0])}: {html.escape(EXTRA['S'][1])}</p>"
+        "<p>Boxes S1 to S5 have no section: they are five changes made to the click's choice on 2026-12-07 that no requirement states. Each is settled when:</p><ul>"
+        + "".join(f"<li><strong>{k}. {html.escape(v[0])}</strong> (about {v[1]} readers): {html.escape(v[2])}</li>" for k, v in EXTRA.items()) + "</ul>"
         f"<table><tr><th>needs</th><th>needed</th><th>because</th></tr>{rows}</table>"
         + (f"<p>Rows with no arrow yet: {', '.join(missing)}.</p>" if missing else "")
         + "</details></section>")

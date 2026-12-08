@@ -16,8 +16,8 @@ th,td{border:1px solid #bbb;padding:.3rem .6rem;text-align:left;vertical-align:t
 th{background:#eee}
 pre{background:#f6f6f6;border:1px solid #ddd;padding:.6rem;overflow-x:auto;font-size:.82rem}
 code{font-size:.9em}
-strong.badge-exists{background:#dff0d8;border:1px solid #3c763d;border-radius:.3rem;padding:0 .3rem;white-space:nowrap}
-strong.badge-evaluated{background:#fcf3cf;border:1px solid #9a7d0a;border-radius:.3rem;padding:0 .3rem;white-space:nowrap}
+strong.badge-exists{background:#fcf3cf;border:1px solid #9a7d0a;border-radius:.3rem;padding:0 .3rem;white-space:nowrap}
+strong.badge-evaluated{background:#dff0d8;border:1px solid #3c763d;border-radius:.3rem;padding:0 .3rem;white-space:nowrap}
 nav#TOC{font-size:.9rem;columns:2}
 </style>
 CSSEOF

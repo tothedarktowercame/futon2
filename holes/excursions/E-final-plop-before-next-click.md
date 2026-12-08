@@ -4757,3 +4757,13 @@ The inventory is whole to the limit stated at the foot of `STOCKTAKE-selection-r
 ### 15:00Z correction to the stocktake totals
 
 The entry above gave about 100 reached sites with 30 recording an absence. Counting each reader once across slices (the token prediction, the terminal receipt, the ranked candidates and the focus receipt each appear in two or three slices), it is about 85 sites: roughly 35 work, 15 record an absence, 25 write nothing, 7 cannot fire, 4 compare against the wrong shape. These are my tallies from the tables, not a mechanical count.
+
+### 15:43Z shots are called from the graph; first shot is S4
+
+Joe: flip the badge colours (they had the opposite sense from the graph's); call shots ("turn R2 green") and work with shots called until the diagram is green; "the machine is working" needs a quantitative fact beside it, that each stage processes a reasonable, ideally full, population of inputs (his point about facades); claude-8 may be dispatched as well as Kimi.
+
+Done on the page: Artifact Exists is now yellow and Artifact Evaluated green. The no-section box is split into five, S1 to S5, one per unstated change from the stocktake, each with its count of readers to settle. The top box is coloured and states how many boxes below are not green (18 of 27) and at how many stages the input population has been measured (0 of 22); it turns green only when both are complete. A shots table sits under the graph.
+
+Order of shots, and why: S4, S5, S2, S3, S1, then R2. The S boxes come first because four R boxes and the top depend on them and they are where the 12-07 change left the click itself wrong; within them, S4 first because it makes every click's registry look-up and close comparisons fail, S5 next because it is one reader and it stops unattended running, S1 last because it is the largest and its answer depends on what S2 and S3 settle.
+
+Shot 1 (turn S4 green), step 1, to claude-8: establish from git history and the 12-07 notes whether the cascade id as target was intended or is a fall-through, and list every consumer of the target; no edit. In parallel kimi-2 (E-kimi-task-537) measures, per stage, how many inputs a click processed of how many exist.
