@@ -3865,3 +3865,13 @@ claude-32 job `invoke-1796704667286-48339-bc05a2f4` stopped at step 1, nothing b
 
 Chosen (OPTIONS): early accounting call for want clicks that are mission closes, reused at :8676; no grant with a typed reason where the accounting is not available. Go packet sent.
 
+### 2026-12-08 04:50Z — B1 grant now requires the accounting's `:reached` (on main, not loaded)
+
+claude-32 `c7653c9cc`, job `invoke-1796704761715-48342-72083a28`. Read by me: the whole src diff. Not read: the 158 lines of click tests and 74 of pure tests (taken from the report), the gate logs.
+
+- Runner: `want-close-for` unchanged, result bound `b1-close`; accounting computed early only when `mission-close?` and `b1-close` grants; reused at the old site by `(or early …)`; both calls share one input builder; a want click that is not a mission close passes `{:absent :not-a-mission-close}`.
+- Pure function: non-grant returned unchanged; nil / typed-absent / unverified accounting -> `:accounting-not-available`; a selected row not `:reached` (or with no accounting row, `:absent`) -> `:selected-row-not-reached`. Join by the hole token.
+- Seen in the diff, same as noted for `want-close-class`: the match uses the token's second element only, not the mission element.
+- When a grant is turned into progress, the reused accounting was built with a demo receipt for the requested class; per claude-32's reading the accounting does not read the field that differs.
+- Gates as reported: `want-execution-test` 33 tests 0 failures; want namespaces 115 tests, 1 failure (`w1-a` :814); 37-set: the known seven.
+
