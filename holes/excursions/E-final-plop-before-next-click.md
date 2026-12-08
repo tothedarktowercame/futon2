@@ -3261,3 +3261,10 @@ OPTIONS-wm.md row "what names a want row": (a) chosen, key by `:row-id`, hole id
 - The ArityException case closed `:untyped-failure` after `:selection-world` with no phase error: a second instance of item 22's signature.
 
 **Dispatch 01:17Z:** claude-32, item 21 step 1b (`:duplicate-want-row-text` returned as a refusal from `after-selection` and added to `want-operating-conditions`, one test and a control). Job `invoke-1796692639439-48200-6426e6db`, park `park-9d7d389d-5889-463c-8037-bf59949f6dc3` (60 min). Packet `pre-click-packets/c32-item21-step1b.md`.
+
+### 01:18Z 2026-12-08: step 1b packet premise was wrong; corrected and re-sent
+
+- My step 1b packet said a `:refusal` returned by `after-selection` becomes `want-refusal!`. It does not: `full_loop_runner.clj` :3349-3352 throws a plain ex-info with `:failure-kind` and `:refusal`, and `want-operating-conditions` is read only inside `want-refusal!` (:2864), which only the input builders call. claude-32 stopped at the packet's step 3 and edited nothing (job `invoke-1796692639439-48200-6426e6db`; notes `~/notes/claude-32/b1-maintip-split-2026-12-08-item21.md`). I read both sites and confirm.
+- Chosen in lane: a returned refusal goes through `want-refusal!`, keeping `:failure-kind` and `:refusal` for kinds outside the set, so returned refusals and input refusals follow one rule. Control: the existing `no-want-served` test must pass unchanged. The ex-message changes; claude-32 greps for readers of the old string.
+- Re-sent as `pre-click-packets/c32-item21-step1b-go.md`.
+- Job `invoke-1796692730678-48203-30dcc632`, park `park-d39df68f-0751-4310-9ef2-530b99fcb4bb` (60 min).
