@@ -3809,3 +3809,11 @@ Earlier today I listed this as a gap with no option chosen. That was wrong in ki
 
 Not checked: whether, after the judge was removed, any production caller can still select a finding explicitly (kimi-2 E-501 says none could before the removal either).
 
+### 2026-12-08 04:22Z — slice B1 changes no reachable discharge
+
+claude-32 discovery, job `invoke-1796703545986-48319-2ce9f0e5`, note `~/notes/claude-32/coordinator-discharge-outcome-2026-12-08.md`. Checked by me in code: the ledger condition (:375-377), the two-class mapping in `meta_terminal_injury.clj` (:55-56, :72), the coordinator's `(or (:outcome retry-payload) :success)` (:996), and that `:meta-repair-ports` appears only in `meta_self_heal_production.clj` (read from opts, no supplier in futon2 or futon3c src). Not checked by me: the futon3c production retry port's return value, the caller chain for a retry child, the tests.
+
+Result: the validator would refuse `:grounded-progress` and accept `:grounded-change`, but no production port hands it a close class; ingestion treats both the same. OPTIONS row added, (a) leave. A want click can be a retry child (claude-32, part inferred); whether one has been is not determined.
+
+Next to claude-32: the owed test for a pattern edited after publish, at the `after-selection` level (from item 23).
+
