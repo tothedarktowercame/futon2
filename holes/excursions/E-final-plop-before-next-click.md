@@ -4635,3 +4635,13 @@ The deletion is the one case here that does not meet the swap rule as written: t
 Not checked by me: kimi-4's readings of `selected-entry` and of the two checkpoint writers; claude-32 will meet both when re-aiming tests 3 and 4, and test 4 stops if an assertion has to change.
 
 Packet `c32-test-debts-four.md`, queued after the group A packets. E-kimi-task-527 closed.
+
+### 09:13Z known failing tests: done except w1-a; group A (direct) sent
+
+claude-32's last three commits reviewed by their assertion lines: `544592c44` adds a comment only; `cac80ea15` removes the singleton test (six assertions, one of them the no-dispatch check that `empty-chosen-cascade-retains-typed-abstention` also holds); `baa4e14cf` changes no assertion. Of the packet's tests only w1-a still fails, by choice.
+
+What the passing tests show and do not: the seven tests now run through the want seam in a test JVM with stubbed seats. They do not show anything about the serving JVM, which has not been reloaded since item 21.
+
+The runner test namespace now stands at 214 failures and 15 errors, all in the 44 tests classified at 09:0xZ.
+
+Sent: group A direct (13 tests), job `invoke-1796721196628-48527-6b26a871`, park `park-48c6bc6a-1cfa-4b3d-a72b-d3a83814fdde`.
