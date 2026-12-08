@@ -262,3 +262,18 @@ Source: claude-8's `c8-shot4-s3-step1-report.md` (read whole). Checked by me in 
 - Full run on main, read by me: 420 tests, 121 failures, 9 errors, the same 23 failing tests as `/tmp/c27/s2-main-failing.txt`.
 - Left for S3: `enacted-step-pattern` at close; ledger `producer-of` and `theta-key`; futon3c `loop-learning/enacted-cascade-pattern`, `first-acting-pattern` (two copies) and the pilot log line, which read the action itself; `scripts/wm_run_facts.clj` on the candidate side.
 - Not settled: the flight's `enact-fn` now gets one step per pattern, keyed by unit id; whether a flight's interpretations are keyed by those ids is unknown without a flight.
+
+## S3 part 2 answered (19:32Z): named, behaviour unchanged; the close's check is placed under R16
+
+Source: claude-8's `c8-shot4-s3-step2b-check-report.md` (read whole). Checked by me in code: the close's reduction of tokens to their second element, the `keyword?` test before the b-update, the `:no-declared-product-measured` branch, `acceptance-criterion-block`. Not re-run: its traces over 76 tests and its constructed close.
+
+- For the judge's vector cascade the enacted step was one pattern per click, the first whose guard holds (PROOF-wm-works ⟨1⟩6). A want click records no enacted step.
+- On the production route one want click asks the author for every compiled step; the prompt lists each step's completion check. No test click reaches the author on that route.
+- The want cascade's units declare `:regularity-stands` tokens. Nothing measures them; the only measured token is the want's checkbox token. The compiled steps' completion checks are a third thing, keyed by occurrence ids, a different set of ids from the units.
+- So reading the units' tokens at the close (first unit, all units, or the enabled ones) makes the produced-results check fail every want close that gets that far, for the form of the tokens, not for the work. Of 97 want closes in the tests none is accepted today, so none would change.
+- The ledger: with the corrected read the update still attributes nothing (the effect it asks about is the checkbox token, which no unit declares; and the runner credits only keyword pattern ids). The update's result goes to a retained file nothing reads. Test want clicks admit no trial rows.
+- Answer: `enacted-step-pattern` returns a named absence for a want cascade (it asks every compiled step); the close record says by name that its declared tokens are not read for a want cascade; the ledger's `producer-of` reads through `patterns-of` with unchanged results. No verdict changes.
+- Placed under R16: what the close of a want click checks. The candidate that agrees with the prompt is the compiled steps' completion checks, measured by the pattern-domain measurement; whether that runs on a production want click is not known.
+- Placed under R12: attribution of an accepted want close to a pattern (token forms, vector ids).
+- Found beside it: on a compiled construction the revision prompt says "ACCEPTANCE CRITERIA: not stated" because the block is handed the action, not the construction. In the build packet as a fix if small.
+- Build: `c8-shot4-s3-step2b-build.md`, with claude-8. After it, S3 has the three futon3c readers left.

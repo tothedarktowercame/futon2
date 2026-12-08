@@ -4849,3 +4849,9 @@ Page: S3 count 7 → 13, "building, part 1 of 2".
 claude-8's commit read and cherry-picked (`7fc7bc224`). Full run on main read by me: 420 tests, 121 failures, 9 errors, the same 23 failing tests. Seven readers that write a record or show a seat get the patterns from one function; the run record of a want click now names its patterns. S3 is not green: six readers are left, two of which change a verdict or start ledger writes when corrected. The check for those (`c8-shot4-s3-step2b-check.md`) asks what the enacted step of a cascade whose patterns apply together is, what the close's check returns once it has declared results, and what the ledger update would write and who would read it.
 
 Page: S3 count 13 → 6, "part 1 done; part 2 checking".
+
+### 19:32Z shot 4 (S3) part 2: check read, answer stated, build sent
+
+claude-8's check read whole; four code points checked by me. The check changed the question. A want click asks the author for every compiled step and the close checks none of them: the tokens the units declare are not measured by anything, and the compiled steps' checks are keyed by different ids. Correcting the read alone would fail every want close that reaches the produced-results check. So part 2 names what these readers do with a want cascade and changes no verdict; what the close of a want click should check is placed under R16, and attribution in the ledger under R12.
+
+Page: S3 "part 1 done; part 2 building"; R16's done-when extended.
