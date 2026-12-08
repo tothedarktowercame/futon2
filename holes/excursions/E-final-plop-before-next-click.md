@@ -4128,3 +4128,20 @@ Recorded in OPTIONS (row "the model steps with no want-path counterpart"): the c
 Follow-up discovery to kimi-2, E-kimi-task-510, job `invoke-1796711539477-48431-0f74ee03`, park `park-d3c4309a-847f-4ad9-8869-dcd63b53eb04`: is `retain-token-outcome!` reached on a want click; where Beta is computed and whether want selection reads E or only the minimum of G; what sets `:observation-locators`; the tripwire default; who writes the enactment record's three fields.
 
 Still running: claude-32 (item 7 launcher), kimi-3 (E-509), kimi-4 (E-507), kimi-5 (E-508). Queue for claude-32 unchanged: 18, 15, 16.
+
+### 2026-12-08 06:35Z — item 7 step (3c-ii) built: the launcher. Item 18 dispatched.
+
+claude-32, job `invoke-1796711187514-48425-5f58b3d5`. futon2 `c19f76c4e`, futon3c `d64bdd3ba`. Not loaded; no click; no store write.
+
+Read by me (both diffs): with the reader variable unset or blank the entry reads, asks and writes nothing and the click end launches only the route check; the launch is logged and is not added to the click's result; the ask passes no target and no run id, runs in work mode, turns a job that is not done, a blank reply, or a throw into a refusal; exit status 0 for outcomes returned as data, 2 for an unreadable run record, 3 for a file that cannot be written. The click's author is passed to the child process because the serving process's environment does not hold it. Tests as reported by claude-32, not rerun by me: futon2 20 tests 127 assertions pass; futon3c five new tests pass, and the 10 failures and 17 errors in that namespace are the same at the commit before.
+
+Those 27 futon3c failures and errors are not in any list I keep. 16 are one cause (`serializable-click-opts`, "executable authority material"). They need an owner; noted here, not opened.
+
+What is left of item 7 before "shown by the first click":
+1. Whether a work-mode seat's job result holds the JSON answer or prose (the lab saw prose and asked for a file). This does not need a click: packet `c32-reader-reply-probe.md` asks one real Codex seat with the store write stubbed. Queued after item 18.
+2. Which seat reads on a served click. The default role seats are Zai (lapsed); a Kimi dispatch needs a requisition and the launcher makes none.
+3. My Lean statement of where the scorer's counts come from.
+
+What the first click must show for item 7 (only a run can): the launch happens after a reload with the variable set; the child's one line lands in the background log; the edges written are read back by the next click's as-of read at its decision instant, and the scorer's `:test-history-source` names them; how long the reader takes.
+
+Item 18 (stop on an exact tie) dispatched to claude-32: job `invoke-1796711713836-48432-8276c9fb`, park `park-1eb052bc-19c6-4e03-8010-8bca3a75cdd8`. Queue after it: reader reply probe, item 15, item 16.
