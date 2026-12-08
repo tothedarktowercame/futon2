@@ -4819,3 +4819,11 @@ Not building yet. A second check is with claude-8: the guard's companion before 
 ### 16:29Z shot 2 (S5): second check read, answer stated, build sent
 
 claude-8's second report read whole; four of its claims checked by me. The risk I raised is not there: exclusion before selection was removed on 11-01 and a passing test pins that finished work does not remove a target. On a production click only the policy id is missing from the run identity. Answer: the policy id of a want entry is its cascade digest; the command-line stop and its dead authorisation are deleted, with the two kinds of repeat the guard does not catch named in the commit. Build packet to claude-8, on a branch; I merge and run the namespace on main as for shot 1.
+
+### 16:58Z shot 2 done: S5 is green. Shot 3 (S2): check read, answer stated, build sent
+
+Shot 2: claude-8's two commits read and cherry-picked (`b1bcf8b76`, `1efc501ce`); full run on main read by me: 270 tests, 120 failures, 9 errors, the same 22 failing tests as after shot 1. Adequacy: the tests hold that an identical run is refused before dispatch, that the fix is what makes it comparable, and that another cascade over the same mission is admitted. Not held: the guard on a production record (first click), and that the Giraffe sha is present in production (read from code by claude-8).
+
+Shot 3: claude-8 traced every read of the action's kind on real test clicks. Answer chosen by me: the want action carries its own kind, `:want-cascade`; each reader gets a named branch that keeps today's behaviour. I did not re-run the probes.
+
+Page: S5 green; top box 17 of 27 not green; S2 building.

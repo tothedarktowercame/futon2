@@ -38,16 +38,16 @@ EXTRA = {
            "Readers that look for the action's patterns find them in the map."),
     "S4": ("The runner's target is the mission; the cascade has its own key", 0,
            "The mission registry look-up, the standing-decision read-back and the revision check at close all match. Done 2026-12-08 (futon2 004350158, d976af792): held by tests over nine readers; full run on main, no test joined the failing set."),
-    "S5": ("Nothing stops a click from repeating identical work", 3,
-           "The runner's duplicate-run guard can fire on a current click and tells two cascades over one mission apart; a mission with open rows is not shut out by it; the unused command-line repeat stop, whose authorisation by learning was deleted on 2026-10-28, is removed."),
+    "S5": ("An identical run is refused; a different cascade is not", 0,
+           "The runner's duplicate-run guard can fire on a current click and tells two cascades over one mission apart; a mission with open rows is not shut out by it; the unused command-line repeat stop, whose authorisation by learning was deleted on 2026-10-28, is removed. Done 2026-12-08 (futon2 b1bcf8b76, 1efc501ce): four tests on a real entry; full run on main, no test joined the failing set."),
 }
 # Boxes whose input is empty by code: never green, whatever the Lean status.
 EMPTY_INPUT = {"R5", "R12"}
 # Shots: the box to turn green next, in order. Kept by hand.
 SHOTS = [
     ("S4", "done 2026-12-08", "the three look-ups match on a click's close, each held by a test that fails when given the cascade name"),
-    ("S5", "building", "an identical run is refused and a different cascade over the same mission is not, each held by a test; the dead command-line stop is removed"),
-    ("S2", "queued", "every reader that branches on the action's kind handles the current action by name"),
+    ("S5", "done 2026-12-08", "an identical run is refused and a different cascade over the same mission is not, each held by a test; the dead command-line stop is removed"),
+    ("S2", "building", "the action carries the kind :want-cascade, and every reader a click reaches that branches on an action's kind has a branch for it by name, each held by a test"),
     ("S3", "queued", "every reader that looks for the action's patterns finds them in the map"),
     ("S1", "queued", "each of about 32 readers of the old law or certificate is supplied from the current choice, or retired with its replacement named"),
     ("R2", "queued", "the click's choice reads the observation. Shared cause with R3, R7, R8: these are computed in the judge's readings, which the choice does not read"),

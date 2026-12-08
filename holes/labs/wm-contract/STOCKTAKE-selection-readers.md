@@ -205,3 +205,19 @@ Source: claude-8's `c8-shot2-s5-step1b-report.md` (read whole; checked by me: `b
 - Named differences: the guard does not catch the same work repeated after an unrelated commit moved the base head, nor a repeat of work whose earlier run was not finished and measured.
 - Found, not placed yet: `:compiled-check-set-sha256` is the hash of an empty list on both paths, so that key tells no runs apart. The repair loop's "identical input" stop reads `:pick-not-below-abstention`, not the duplicate-run refusal.
 - Build: `c8-shot2-s5-step2-build.md`, with claude-8.
+
+## S5 done (16:58Z)
+
+`b1bcf8b76` (identity: `:policy-id` falls to the action's `:cascade-digest`; four runner tests on a real want entry) and `1efc501ce` (command-line repeat stop and its two tests deleted; message names the replacement and the two repeats the guard does not catch). Diff and assertions read by me; the reverted-line bad case was run by claude-8, not by me. Full run on main of the runner and command-line namespaces, read by me: 270 tests, 120 failures, 9 errors; the failing set is the same 22 tests as after shot 1, none joined.
+
+## S2 answered (16:58Z): the want action carries `:kind :want-cascade`
+
+Source: claude-8's `c8-shot3-s2-step1-report.md` (read whole). Its method: a tracing probe that logs every read of `:kind`, `:type`, `:policy-key` on the want action during four real want-path test clicks, and a counterfactual probe with `:kind :cascade-candidate` added. I have not re-run the probes or checked individual rows in code; the answer below rests on its printed tables.
+
+- 18 readers reached on a click, plus the terminal receipt at close. Seven are repair gates on `:type` that are correctly false.
+- Calling the want action a `:cascade-candidate` changes three readers and none then handles it correctly (the old constructor mis-reads the precedence map; revision refuses differently; the habit view gets a nil key).
+- No design document states a kind.
+- Answer: its own kind, `:want-cascade`, set where the action is built; `cascade-over-mission?` tests the kind by name and drops the shape test; each reached `:kind` reader gets a named branch that keeps today's behaviour. Not `:reading-policy`, which already names the judge's keyed reading-policy families.
+- Carried to S1: `previous-run/choice`, the terminal receipt's action kind (the record's decision keeps no action).
+- Found beside it: `construct-selected-action` is not reached in production; no want-path test builds its entry through the production constructor (the test helpers stub both the cascade execution's compiled digest and the construct function); nothing pins the revision step's refusal. The build packet asks for the first of these to be fixed if it is a helper change, and reported if it is more.
+- Build: `c8-shot3-s2-step2-build.md`, with claude-8.
