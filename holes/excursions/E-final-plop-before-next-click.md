@@ -4747,3 +4747,9 @@ With all three first slices read, each misbehaving reader traces to one of four 
 ### 14:54Z stocktake, slice b2 read
 
 kimi-4's follow-up read whole; two rows checked by me. New: continuous mode's check that a repeated selection is authorised by learning reads `:outer-learning`, and the runtime writes `:outer/learning`, so the check is never true and continuous running stops on any second selection of the same target (read by me at cli :79-83 and :121, runtime :1869 and :1969). Also: the judge still runs on every click for the readings, and its gate and certificate code runs with its output discarded (kimi's, not checked). The remaining unexamined selection-law files are classified: the learning dataset works on want records under an old key name; two namespaces have no caller at all. Table updated. One slice (a2) still out. Nothing built.
+
+### 15:00Z stocktake: all five slices read
+
+kimi-3's follow-up read whole; the disputed row checked by me: the predecessor-task context is reached on a want click and records a typed absence (its author marked the earlier row wrong). Also: the report card is generated after every verified close and writes its own absent markers; the run-validity script, run by hand, would call a want record invalid; flights are started only by hand and none has run since 12-07.
+
+The inventory is whole to the limit stated at the foot of `STOCKTAKE-selection-readers.md`: about 100 reached sites, of which roughly 35 work, 30 record an absence, 25 write nothing, 7 cannot fire, 4 compare against the wrong shape. Five causes: no law or certificate on the decision; no kind or type on the action; precedence a map; a cascade id where a mission id was; one key renamed on the writing side. No answer to any of the five is chosen. Build queue remains paused.

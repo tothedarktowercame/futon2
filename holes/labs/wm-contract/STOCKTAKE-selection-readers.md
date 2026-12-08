@@ -97,6 +97,19 @@ Not reached, by the report (rows 23-47): 8 judge-only, 5 flight-only, 1 off-clic
 
 Disputed by me: row 44, `d-predecessor-task-authority/context` (runner ~:10156), is given as not reached because "the want path has no cascade-execution phase". The runner has that phase (:9806) and slice b reports the lines just below :10156 as reached on a want click. Probably reached, reading a nil certificate. Sent back in slice a2, with the question whether flights run over want records (which would make the five flight-only rows reached).
 
+## Slice a2: five scripts, the disputed row, flights
+
+Source: `kimi-inv-a2-certificate-rest-report.md` (E-kimi-task-536), read whole 15:00Z.
+
+| reader | reads | reached | today | source |
+|---|---|---|---|---|
+| `d-predecessor-task-authority/context` (runner :10155) | `[:selection-certificate :token-belief-stage :prospective-carry]`, `:precision-family` | yes, whenever cascade execution returns `:cascade-ready` (slice a's row 44 was wrong; its author corrected it) | REFUSAL: `:prospective-carry-not-retained`, and close records `:prospective-carry-unavailable`; `:precision-family` nil | checked (the reads in `context`); the path conditions are kimi's |
+| `scripts/wm_report_card.clj` cascade section | `[:decision :selection-certificate]` of the run record | yes: futon3c `runner_service` generates the report card after every verified close | writes its own "absent" markers for candidates, scoring, G decomposition, chosen locator | kimi |
+| `scripts/wm_run_validity.bb` | the certificate's `:policies` | manual only | would report a want record invalid, 0 of 5 | kimi |
+| `scripts/futon2/report/war_machine.clj` (two sites) | the judge's own decision and previous judge trace | yes, inside the judge | WORK on the judge's decision | kimi |
+| `scripts/argue_tick_record.bb` | certificate candidates of a tick file | manual | empty argument list | kimi |
+| flight readers (slice a rows 39-43) | certificate of run records | flights are started only by hand (`flight-driver --run`), over the click endpoint; none has run since 2026-12-07 | would be reached by the next flight; not yet fired on want records | kimi |
+
 ## Slice c: the action and the target id
 
 Source: `kimi-inv-c-action-target-report.md` (E-kimi-task-534), read whole 14:51Z. 54 rows. Its grep list covers futon2 src; futon3c and scripts were searched for one name only.
@@ -144,4 +157,6 @@ A fifth, found in slice b2: **a key renamed on one side only.** The learning cer
 
 Also from slice b2: the judge still runs on every click to produce the readings, and code inside it that gates and certifies its choice still runs, with the result discarded.
 
-Not settled: rows resting on one report; slice a2 (five scripts, one disputed row, flights).
+All five slices are read as of 15:00Z. Not settled: rows marked "kimi" rest on one report; the first two reports disagreed on two readers and one row of slice a was wrong, so about one row in thirty of those may be wrong. Not searched: test namespaces (so "no caller" means none in src or scripts), and futon3c beyond the names grepped.
+
+Approximate totals over the slices, for sites a click or its close reaches: 35 work, 30 record a typed refusal or absence, 25 write nothing, 7 cannot fire, 4 compare against the wrong shape (one throws, one stops continuous running).
