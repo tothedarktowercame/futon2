@@ -3875,3 +3875,11 @@ claude-32 `c7653c9cc`, job `invoke-1796704761715-48342-72083a28`. Read by me: th
 - When a grant is turned into progress, the reused accounting was built with a demo receipt for the requested class; per claude-32's reading the accounting does not read the field that differs.
 - Gates as reported: `want-execution-test` 33 tests 0 failures; want namespaces 115 tests, 1 failure (`w1-a` :814); 37-set: the known seven.
 
+### 2026-12-08 04:54Z — the learning ledger has been silent since 2026-09-23
+
+claude-32 discovery, job `invoke-1796705448057-48346-20f03d8d`. Checked by me: `learning_trial.clj` :100 (`(not (boolean? observed)) :observation-missing`); the ledger file has 12 lines, dated 2026-09-23, with hole tokens in it; `producer-of` exists in `learning_trial_ledger.clj` :80. Not checked: the `freeze-prediction` conditions, the probe logs, the count of admitted lines (three, per claude-32).
+
+- A want click's trials are held because nothing was predicted at selection in a form the ledger accepts. Three separate things are missing (OPTIONS row).
+- Mission-trial learning last ran on 2026-09-21/22. The pivot did not stop it. Listed as an older gap under replacement item 7.
+- Literature (read by me, friston2016.txt p.869 and p.872): learning is the accumulation of counts (Dirichlet concentration parameters) for states, transitions and policies, applied at the end of each trial. I have not located a passage that says what to count for an acceptance chance; the next step is to find what counts the click's scorer reads.
+
