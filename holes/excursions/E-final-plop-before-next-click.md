@@ -4807,3 +4807,11 @@ Full run of the runner test namespace on main, read by me (`/tmp/c27/s4-main-ful
 Page: S4 reads "settled", green; top box 18 of 27 not green; shots table: S4 done, S5 called. S4's count is set by hand in the page script from this review.
 
 Shot 2 (turn S5 green), step 1, to claude-8, read-only: what the old learning certificate meant, what the modern one holds and where, whether anything still computes "a repeat is authorised", who calls continuous mode, and what the change of target in shot 1 does to the repeat check (two cascades over one mission now count as the same target).
+
+### 16:26Z shot 2 (S5): the first check changes what the box is
+
+claude-8's report read; its history and caller claims checked by me. Two statements of mine were wrong: (1) "a key renamed on the writing side only": the thing that authorised a repeat was deleted on 10-28 by Joe's ruling, with its reader left behind; (2) "it stops unattended running": the stop is in a command-line mode with no scripted caller; unattended running goes through the repair loop script, which has no such check.
+
+What the box really holds: nothing stops a current click from repeating identical work. The runner's duplicate-run guard needs a policy id and a Giraffe manifest sha, both nil on a current click, so it never compares. The box is retitled on the page and its done-when restated.
+
+Not building yet. A second check is with claude-8: the guard's companion before selection excludes by target alone, and after shot 1 the target is the mission, so making identities comparable might shut a mission out after one finished click. That has to be known first.

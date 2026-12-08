@@ -182,3 +182,14 @@ claude-8's `d017b745f` cherry-picked to main as `004350158`; review fixes by me 
 - Not re-executed by me yet: claude-8's own after-run was in a worktree with the source-drift check stubbed. A full run of the runner test namespace on main is in progress (`/tmp/c27/s4-main-full.log`); S4 stays red on the page until it is read.
 
 Carried to S2 (shot 3): the novelty identity of a run (`effective-run-identity`) takes `:policy-id` from `[:action :policy-key 2]`, which the want action lacks, so it is nil and the novelty guard is `:incomparable` on every want click, before and after this change (a check that cannot fire; printed by claude-8). After S4 the identity's `:target` is the mission, so shot 3 must put the cascade id into the identity (`(:policy-id entry)` holds it) or two cascades over one mission will be told apart only by their check sets. Also carried: `cascade_revision.clj:151` refuses a want action for lacking `:kind`.
+
+## S5 restated (16:26Z): the box is "nothing stops a click from repeating identical work"
+
+Source: claude-8's `c8-shot2-s5-step1-report.md` (read; `6610a532a`, `a04b157d2` and the single caller of `continuous!` checked by me).
+
+- The reader I called "an old key" reads a certificate whose producer (`meta_live_outer_selector`) was deleted on 2026-10-28 under Joe's ruling that removed the outer selection machinery. It is not a renamed key: nothing computes "a repeat is authorised" any more. The modern `:outer/learning` records only that the previous click's ending was consumed. My stocktake line "a key renamed on one side only" was wrong.
+- `continuous!` is called only by the CLI subcommand; unattended running is `futon3c/scripts/wm_click_repair_loop.py --continuous`, which clicks over HTTP and has no repeated-target check (its stops: stall, repeated alert signature, repeated identical-input refusal, budget, STOP file). So the stop I reported as halting unattended running halts a mode nothing scripted uses.
+- After shot 1 that CLI stop would fire on any two grounded clicks on one mission, which is ordinary progress.
+- What protects every caller is the runner's duplicate-run guard (`effective-run-history`), and it is `:incomparable` on every want click (policy id and Giraffe manifest sha nil). That is the real gap.
+- Intended answer, pending the second check: make that guard able to fire on a want click and to tell two cascades over one mission apart; then delete the CLI repeat stop and `learned-repeat-authorized?`, naming the guard as their replacement.
+- Open before building (step 1b, with claude-8): `blocking-rows-for-target` excludes by target alone. Once identities are comparable and index rows carry the mission id, one finished want click might shut the whole mission out of later selections.
