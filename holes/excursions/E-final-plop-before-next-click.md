@@ -3663,3 +3663,18 @@ claude-32, read-only with two printing probes (job `invoke-1796694597484-48222-e
   mission, so the first element is not checked.
 - Not checked by me: the gate result (still running at this stamp); I ran nothing.
 - Finish packet sent (`c32-item26-sliceB1-finish.md`); job and park ids in scratch and the next entry.
+
+### 03:44Z 2026-12-08 — slice B1 gate: one test outside the known set changed result; settle packet sent (claude-27)
+
+- The finish job of the previous entry was `invoke-1796700976440-48295-a33686a1`, park
+  `park-e51bc2ff-af68-4fa7-9423-d00e9bb61e0a`. claude-32 stopped without committing, as told: the gate run
+  (`~/notes/claude-32/sliceB1-gate.log`) shows want namespaces 101 tests, 1 failure (`w1-a`, known); 37-set:
+  the seven known tests plus `rejected-review-is-revised-and-approved-once` (:3012), whose outcome went from
+  `:grounded-progress` to `:grounded-change`. That test passed at slice A.
+- I read the assertion (:3012-3013; its message is "the selected updater want is observed at the grounded
+  revision"). I did not read the gate log. The likely reading is that the rule grants here as in first-review;
+  not confirmed, since nobody has printed that run's `:want-close` or rows.
+- Settle packet (`c32-item26-sliceB1-finish2.md`): print that run's `:want-close` and rows; change :3012 only if
+  it is a grant on the selected row with before false / after true, and add the `:want-close` assertion; else stop.
+  Job `invoke-1796701432289-48298-dba71859`, park `park-68ed9a9f-95dd-45b6-a2a8-3194993be02c` (90 min).
+- Tree: the four B1 files still uncommitted; click `running?` false per claude-32.
