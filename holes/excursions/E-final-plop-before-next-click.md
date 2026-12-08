@@ -4903,3 +4903,9 @@ Page: S3 green; top box 15 of 27 not green; S1 checking.
 - `ddb8be459`: want candidate rows, discrimination on G, the action's kind in the record. Full run of 20 namespaces on main: same 23 failing tests.
 - Part 2c packet `c8-shot5-s1-part2c-build.md`: one function over a run record; narrative, node exercise candidate rows, report card, route, manifest digest.
 - No click, no reload.
+
+### 22:53Z — shot 5 (S1) part 2c on main with one review fix; part 3 check out (claude-27)
+
+- `ba0a70da7` + my fix `4be313aa9` (a judge record that retained a want selection stays the judge's). Report and diff read whole. Full run of 23 namespaces on main: 471 tests, same 23 failing tests.
+- Part 3 check packet `c8-shot5-s1-part3-check.md` to claude-8; its first job ended before the report was written; finish packet `c8-shot5-s1-part3-check-finish.md` sent (job `invoke-1796770214772-48802-a64c2a65`, park `park-64fc3699-9e64-4b1f-835a-bac3030ea7d0`).
+- No click, no reload.

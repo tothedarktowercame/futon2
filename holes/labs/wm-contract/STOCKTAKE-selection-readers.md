@@ -390,3 +390,19 @@ Source: kimi-2's `kimi-s1-q6-compare-report.md` (read whole; E-kimi-task-539 clo
 - claude-8 did not rerun its 37 namespaces after the one-line census fix; my run on main includes that namespace.
 - Not checked: how the CLI's selection text renders want rows (the label has no name, G is shown; claude-8, READ).
 - Next, part 2c: readers that have only a run record get the facts from one function over the record.
+
+## S1 part 2c done (22:53Z)
+
+`ba0a70da7` (claude-8's `cf7a663cd`) and my review fix `4be313aa9`. Report `c8-shot5-s1-part2c-report.md` read whole; the src diff of all seven src files and the report card script read whole; the test file's fixtures and first test read, the other four tests by name only.
+
+- **New function:** `choice-facts/record-facts` gives the `facts` shape from a persisted run record. A want record with no kept menu (written before part 1, or stripped) is the named absence `:want-record-kept-no-menu`. A record with no sign of a want choice and no judge law is `:record-is-neither-judge-law-nor-want-selection`; such a record cannot be told from a record of no selection.
+- **Added to the record:** `:route` (`:outer-selection`) in the want facts and the decomposition. It was the one field the record lacked.
+- **Readers moved:** run-narrative rows (rule order, posterior named not-applicable) and its figure; loop-node-exercise R6 (reads the live decision through `facts`); report card `:why-it-won`; attempt `:selection-review` copies `:ranked-candidates-finding` (read only, no test reaches it); terminal receipt G row through `record-facts`.
+- **Defect fixed on the way (claude-8's own, from 2a):** the terminal G row said `:present` with a nil G when the menu was missing; now `:missing` with the reason.
+- **Review fix (mine):** `record-facts` counted the record's `:want-selection` carrier as a want sign before looking at the decision. A record whose decision holds the judge's law and which also retained a want selection would have been reported as a want record with no menu. The carrier now counts only when the decision is not the judge's. Bad case printed in the test. Whether such a record exists on disk I did not check.
+- **Moved to class C (part 3):** `wm_run_facts` Q4 `:selection-route` and `scoring-input-receipts` `ln-e-source`. The judge's `:selection-route` names which of the judge's routes made the certificate; `:outer-selection` says the judge did not choose. Different questions.
+- **Left out:** `meta-outcome-dataset/projection` digest; it runs every click and nothing reads the projected digest (claude-8's grep of futon2 src, scripts and futon3c src; not repeated by me).
+- **Main run:** 23 namespaces (the 20, the new test, `loop-node-exercise-test`, `wm-report-card-test`): 471 tests, 121 failures, 9 errors; failing tests are the same 23 as `/tmp/c27/s3b-main-failing.txt`.
+- **Not verified:** rendered narrative Markdown and SVG for a want run; whether records from 12-07 to 12-08 all carry `:selection-id`.
+
+Part 3 is out as a check first (`c8-shot5-s1-part3-check.md`): what each class C reader writes on a want click today, who reads it next, and the named branch proposed; plus carriers, T18, T6 and the form of a trace test. The first job ended at 22:49Z before its report was written (probes are in `~/notes/claude-8/s1-part3-check/`); a finish packet is out.
