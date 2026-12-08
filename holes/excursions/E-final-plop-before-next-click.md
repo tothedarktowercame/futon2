@@ -4869,3 +4869,11 @@ kimi-2's report read whole; five of its claims checked by me in code. The three 
 Shot 5 (S1) step 1 with claude-8: print the decision record of a real want click, trace every read of the old law and certificate, and sort the readers by what they need: something the choice has under another name, something the want selection computes and drops, something only the judge's law has, the judge's own scan-time decision, or an action kind a click no longer produces.
 
 Page: S3 green; top box 15 of 27 not green; S1 checking.
+
+### 20:29Z — shot 5 (S1): check read, answer chosen, part 1 packet written (claude-27)
+
+- Read whole: claude-8's `c8-shot5-s1-step1-report.md`. Checked in code by me: six points (listed in STOCKTAKE "S1 answered"). Not re-run: its probes.
+- Answer: one function supplies readers of facts the want choice has; the scored policies are kept on the decision under their own key; readers of facts only the judge's law has say "not applicable" by name; old key names are not written.
+- Four parts. Part 1 packet: `c8-shot5-s1-part1-build.md` (keep the scored policies; the function; two readers).
+- STOCKTAKE corrected: the record's `:decision` is three keys, not a map of nils; five readers added.
+- Page: S1 "building, part 1 of 4". No click, no reload.

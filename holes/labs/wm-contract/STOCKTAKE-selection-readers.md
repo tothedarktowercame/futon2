@@ -301,3 +301,37 @@ Source: kimi-2's `kimi-s3-futon3c-readers-report.md` (read whole; E-kimi-task-53
 - They are wrong on the judge's own decision too if its action has a map precedence (kimi-2, inferred; the endpoint returns 503 today, the scheduler has not ticked in this JVM).
 - So they are not readers of the click's action. They are readers of the judge's law, and are counted under S1 with `scripts/futon2/report/war_machine.clj` :4497 (S1: 32 → 36).
 - S3 as called is done: in futon2, every reader of the click's action that a want click, its close, or a reader of its record reaches gets the patterns from `learning-trial/patterns-of`, or says by name what it does with a want cascade. Left on the list and not reached by a want click: the B16 set (`revision_scanner`, `parameter_novelty`, `selection_rationale`, `decision_gate`, the two pattern-graph views, `strategic_habit`), still vector-only.
+
+## S1 answered (20:29Z)
+
+Source: claude-8's `c8-shot5-s1-step1-report.md` (read whole by me). Checked by me in code on main `d86e53b7d`: `g-term-decomposition/from-result` reads only the certificate's key and otherwise writes `:no-recorded-cascade-selection`; `selection-world/live-enumerated-targets` reads `[:selection-certificate :candidates]`; `chosen-summary` adds `:candidate` only when the law has it; `ranked-candidates` builds rows from the law's posterior; `class-preference-row` reads the certificate's `:scoring`; the runner keeps `(mapv :cascade-id (:policies result))` at :3431. Not re-run by me: claude-8's probes (logs in `~/notes/claude-8/s1-step1/`).
+
+Corrections to earlier rows:
+- "The record's `:decision` is a map of nils" is wrong. The record's `:decision` has three keys (`:abstention`, `:chosen`, `:g-term-decomposition`); the law and certificate keys are not there at all.
+- Readers the stocktake lacked: `chosen-summary`'s `:candidate` read; `previous-run/typed-outcome`; `apparatus-certificates/consumed-target-classes`; `loop-node-exercise/require-complete!`, which writes a partial `:selection-certificate` onto the decision of a held cell; `full_loop_runtime/reselect-q6-refusal` :1251, which reads the certificate of a judge it calls itself.
+- The want entry has keys named `:selection-law` and `:certificate`, but they hold only the cascade digest (from `selection-identity/bind-entry`).
+
+Where the judge's decision goes: `run-aif-readings` calls the judge and keeps its digest and its thetas; the decision is not kept. In tests the judge is a stub.
+
+What the want selection has that corresponds to a certificate: every scored policy with its score terms (`after-selection` `:policies`), the rule (`:selection-order`, strict minimum of G, ties refused), the menu ids and their digest, and the bound entry's score checked against the Lean port. What is dropped before the record: the scores of the policies that were not bound (only their ids are kept). The want selection computes no posterior over cascades and no chosen-action mass.
+
+Readers by what they need (claude-8's classes; counts by primary class):
+- A, 11: the fact is on the choice under another name (rank, candidate id, menu, action kind, route, cascade digest, precision row when beta is computed).
+- B, 5, and half of 3 mixed: the fact is computed by the want selection and dropped (score terms of every scored policy).
+- C, 7, and half of 3 mixed: only the judge's law has it (posterior and mass; class-emission scoring; the strategic focus receipt; the token-belief carry and precision family; Q4 rows).
+- D, about 9: they read the judge's own decision or a tick record, never the click's choice.
+- E, 7: reached only for kinds of action a click no longer produces.
+- Already named or working, 4. Carriers that copy what is there, 2. Not determined, 1 (`retained-reading-frontiers`).
+
+Answer: one function that every A and B reader calls to get the facts of the choice, reading both the judge's shape and the want shape; the want decision keeps the scored policies with their terms under a key of its own; C readers get a named "not applicable: the want choice has no posterior" (or the matching reason), behaviour otherwise unchanged. The old key names are not written on the want decision: with the old law name about 9 gates would pass and then read a posterior and mass that do not exist; filling the posterior would invent a mass (claude-8's bad case: `ranked-candidates` returns a row only when handed a posterior of 1.0).
+
+Parts, smallest first:
+1. Keep the scored policies on the decision; the function; two readers that write into every record or checkpoint today: `g-term-decomposition/from-result` and `selection-world/live-enumerated-targets`. Packet `c8-shot5-s1-part1-build.md`.
+2. The other A and B readers through the function (rank, candidate, the precision rows, terminal receipt, route, scripts, the candidate rows of the three mixed readers). `previous-run`'s `:q6` against the outer repeat comparison is inferred; compare the contents first.
+3. C readers named; the two carriers write a named absence; `require-complete!`'s partial certificate; `retained-reading-frontiers` determined. One trace test that fails when a reader not on the list reads the old keys on a want click.
+4. D: what the futon3c displays and the report script show, given that they read the judge's scan-time decision and not the click's choice. Check first.
+
+Placed elsewhere:
+- `d-predecessor-task-authority/context` (C) feeds the universe the close's measurement filters by, so it is an input to a verdict. Its named branch is part 3; what the universe should be for a want click belongs with R16 (what the close checks).
+- Whether the want choice should have a posterior belongs to R6 (the checklist's R6 row already says the posterior "does not choose the live cascade"). Class-emission preference: R20 (Lean `R20Witness` names `class-preference-row`) and checklist R10. The focus receipt: Lean R15/R20 prose only.
+- E readers are listed and not changed.
