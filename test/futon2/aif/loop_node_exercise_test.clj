@@ -76,3 +76,70 @@
     (is (not (contains? measured :selection-certificate)))
     (is (= (exercise/receipt decision) (:loop-node-exercise measured)))
     (is (= decision (dissoc measured :loop-node-exercise)))))
+
+;; ---------------------------------------------------------------------------
+;; Shot 5, S1 part 3c: a want decision's receipt, read from choice-facts only
+
+(def ^:private want-menu
+  {:target "M-w" :rule {} :score-law {}
+   :policies [{:cascade-id "M-w#a" :score {:G 0.1}}
+              {:cascade-id "M-w#b" :score {:G 0.2}}]})
+
+(def ^:private want
+  {:selection-boundary :outer-selection
+   :action {:id "M-w#a" :kind :want-cascade}
+   :want-selection/scored-menu want-menu})
+
+(def want-reasons
+  {:R13 [:not-applicable :want-policy-is-one-co-application-no-horizon]
+   :R14 [:not-applicable :want-rule-binds-by-minimum-g-not-a-posterior]
+   :CTAU-CLASS [:refused :want-class-preference-not-kept]})
+
+(defn- status-and-reason [node] [(:status node) (:reason node)])
+
+(deftest a-want-receipt-names-what-does-not-apply
+  (let [r (exercise/receipt want)]
+    (println "want receipt ->" (pr-str r))
+    (is (= {:node :R6 :status :present
+            :evidence {:candidate-count 2 :policy-count 2 :choice :want-selection}}
+           (get-in r [:by-node :R6])))
+    (is (= want-reasons (update-vals (dissoc (:by-node r) :R6) status-and-reason)))
+    (is (= {:present 1 :bypassed 0 :refused 1 :not-applicable 2} (:counts r)))
+    (is (= :incomplete (:status r)))))
+
+(deftest a-want-typed-abstention-keeps-its-receipt
+  (let [refusals [{:kind :no-problems :target "E-x"}]
+        r (exercise/receipt (assoc want :status :abstained :refusals refusals))]
+    (println "want typed abstention ->" (pr-str r))
+    (is (= (exercise/receipt {:status :abstained :refusals refusals}) r)
+        "the same receipt a judge-side typed abstention gets, as before part 3c")
+    (is (= {:present 0 :bypassed 4 :refused 0} (:counts r)))
+    (is (= :complete (:status r)))))
+
+(deftest bad-case-a-not-applicable-node-is-not-complete
+  (let [tally @#'exercise/tally
+        present {:node :R6 :status :present :evidence {}}
+        by-node {:R6 present :R13 present :R14 present
+                 :CTAU-CLASS {:node :CTAU-CLASS :status :not-applicable :reason :x}}
+        r (tally by-node {:present 0 :bypassed 0 :refused 0 :not-applicable 0})]
+    (println "bad case 1 ->" (pr-str (select-keys r [:status :counts])))
+    (is (= {:present 3 :bypassed 0 :refused 0 :not-applicable 1} (:counts r)))
+    (is (= :incomplete (:status r)))
+    (is (= :complete (:status (tally (assoc by-node :CTAU-CLASS present)
+                                     {:present 0 :bypassed 0 :refused 0}))))))
+
+(deftest bad-case-a-judge-decision-without-its-posterior-is-still-refused
+  (let [decision (update exercised :selection-certificate dissoc :policy-precision-state)
+        r (exercise/receipt decision)]
+    (println "bad case 2 ->" (pr-str (get-in r [:by-node :R14])))
+    (is (= {:node :R14 :status :refused :reason :selection-posterior-not-retained}
+           (get-in r [:by-node :R14])))
+    (is (not (contains? (:counts r) :not-applicable))
+        "a judge receipt keeps its three counts")))
+
+(deftest bad-case-a-want-decision-without-its-menu-refuses-r6
+  (let [r (exercise/receipt (dissoc want :want-selection/scored-menu))]
+    (println "bad case 3 ->" (pr-str (get-in r [:by-node :R6])))
+    (is (= {:node :R6 :status :refused :reason :want-selection-scored-policies-not-kept}
+           (get-in r [:by-node :R6])))
+    (is (= {:present 0 :bypassed 0 :refused 2 :not-applicable 2} (:counts r)))))

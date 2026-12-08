@@ -63,10 +63,60 @@
                           :candidate (select-keys (first (:candidates facts)) [:id :target])})))
     (refused :R6 (:reason facts))))
 
-(defn receipt [decision]
-  (let [want (let [f (choice-facts/facts decision)]
-               (when (= :want-selection (:choice f)) f))
-        certificate (:selection-certificate decision)
+(defn- not-applicable [node reason]
+  {:node node :status :not-applicable :reason reason})
+
+(defn- typed-abstention? [decision]
+  (boolean (and (= :abstained (:status decision))
+                (seq (:refusals decision)))))
+
+(defn- abstention-by-node [refusals]
+  (into {} (map (fn [node] [node (bypassed node refusals)])
+                [:R6 :R13 :R14 :CTAU-CLASS])))
+
+(defn- want-by-node
+  "R6, R13, R14 and CTAU-CLASS for a want choice (shot 5, S1 part 3c), from
+  choice-facts/facts only: a want decision has no selection law or
+  certificate, and none is read.
+  - R6: the kept menu (part 2c).
+  - R13: a want policy is one co-application of its units (precedence
+    :co-apply, empty :descent) and its score has no horizon, so there is no
+    multi-step rollout to exercise.
+  - R14: the want rule binds the unique minimum G; no posterior over
+    policies selects.
+  - CTAU-CLASS: the want score does weight its two outcomes by the terminal
+    class preference (want-cascade-acceptance/score), but the decision does
+    not keep the preference it used, so exercise cannot be shown: refused,
+    not not-applicable."
+  [decision]
+  {:R6 (want-candidate-space (choice-facts/facts decision))
+   :R13 (not-applicable :R13 :want-policy-is-one-co-application-no-horizon)
+   :R14 (not-applicable :R14 :want-rule-binds-by-minimum-g-not-a-posterior)
+   :CTAU-CLASS (refused :CTAU-CLASS :want-class-preference-not-kept)})
+
+(defn- receipt-status
+  "Complete only when no node is refused and none is not applicable: a
+  not-applicable node is not a claim that the node was exercised."
+  [counts]
+  (if (and (zero? (get counts :refused 0))
+           (zero? (get counts :not-applicable 0)))
+    :complete
+    :incomplete))
+
+(defn- tally
+  "The receipt over BY-NODE. ZEROS are the counts always present: a want
+  receipt also carries :not-applicable; a judge receipt keeps its three."
+  [by-node zeros]
+  (let [counts (frequencies (map :status (vals by-node)))]
+    {:schema schema
+     :status (receipt-status counts)
+     :by-node by-node
+     :counts (merge zeros counts)}))
+
+(def ^:private judge-zeros {:present 0 :bypassed 0 :refused 0})
+
+(defn- judge-receipt [decision]
+  (let [certificate (:selection-certificate decision)
         candidates (or (:candidates certificate) (:candidates decision)
                        (q4-candidate-rows certificate))
         policies (or (:policies certificate) (:policies decision)
@@ -113,8 +163,7 @@
                         (get-in decision [:selection-law :beta])
                         (get-in certificate [:precision-row :beta-prior]))
         abstention (get-in decision [:abstention :status])
-        typed-abstention? (and (= :abstained (:status decision))
-                               (seq (:refusals decision)))
+        abstained? (typed-abstention? decision)
         meta-algorithm? (= :meta-algorithm-selection
                            (get-in decision [:selection-law :applied]))
         by-node
@@ -125,14 +174,11 @@
                        [node (refused node :meta-algorithm-wrong-route)])
                      [:R6 :R13 :R14 :CTAU-CLASS]))
 
-          typed-abstention?
-          (into {} (map (fn [node] [node (bypassed node (:refusals decision))])
-                        [:R6 :R13 :R14 :CTAU-CLASS]))
+          abstained?
+          (abstention-by-node (:refusals decision))
 
           :else
           {:R6 (cond
-                 want (want-candidate-space want)
-
                  (> (count candidates) 1)
                  (present :R6 {:candidate-count (count candidates)
                                :policy-count (count policies)})
@@ -213,12 +259,24 @@
                                :consumption :terminal-class-cost-added-to-G})
 
              :else (refused :CTAU-CLASS
-                            :class-preference-evidence-not-retained)))})
-        counts (frequencies (map :status (vals by-node)))]
-    {:schema schema
-     :status (if (zero? (get counts :refused 0)) :complete :incomplete)
-     :by-node by-node
-     :counts (merge {:present 0 :bypassed 0 :refused 0} counts)}))
+                            :class-preference-evidence-not-retained)))})]
+    (tally by-node judge-zeros)))
+
+(defn receipt
+  "Per-click evidence of R6, R13, R14 and CTAU-CLASS on DECISION.
+
+  A want decision (choice-facts/want-decision?) is read before any binding
+  of the judge's keys, so neither :selection-law nor :selection-certificate
+  of it is read (shot 5, S1 part 3c). A want decision that is a typed
+  abstention keeps the abstention receipt it had before part 3c, byte for
+  byte. Every other decision takes the judge's reading, unchanged."
+  [decision]
+  (cond
+    (not (choice-facts/want-decision? decision)) (judge-receipt decision)
+    (typed-abstention? decision) (tally (abstention-by-node (:refusals decision))
+                                        judge-zeros)
+    :else (tally (want-by-node decision)
+                 (assoc judge-zeros :not-applicable 0))))
 
 (defn require-complete!
   "Compatibility entry point: annotate DECISION with measured node exercise.

@@ -106,17 +106,13 @@
    "futon2.aif.wm.apparatus-certificates/precision-row"
    {:keys #{:selection-certificate} :clicks all-clicks :mark :reads-nil :packet :part-3d}
    "futon2.aif.wm.apparatus-certificates/strategic-focus-row"
-   {:keys #{:selection-certificate} :clicks all-clicks :mark :reads-nil :packet :part-3d}
-   ;; R13/R14/CTAU-CLASS refused for want of the certificate (R6 reads
-   ;; choice-facts since part 2c). Since part 3a require-complete! itself
-   ;; reads and writes no certificate on a want decision; on a held click
-   ;; it reads :selection-law and :selection-certificate only here.
-   "futon2.aif.wm.loop-node-exercise/receipt"
-   {:keys #{:selection-law :selection-certificate} :clicks all-clicks :mark :reads-nil :packet :part-3c}})
+   {:keys #{:selection-certificate} :clicks all-clicks :mark :reads-nil :packet :part-3d}})
+;; loop-node-exercise/receipt left the list in part 3c: it takes its want
+;; branch before reading either key
 
 ;; Today's number of :reads-nil entries. It may only go down: a new reader
 ;; that finds nil on a want decision is a regression (part 3 ends at zero).
-(def reads-nil-ceiling 10)
+(def reads-nil-ceiling 9)
 
 ;; ---------------------------------------------------------------------------
 ;; The census
@@ -249,10 +245,37 @@
         m (mismatch observed readers)]
     (println "census readers ->" (pr-str (into (sorted-map) observed)))
     (is (clean? m) (mismatch-message m))
-    (is (contains? (:clicks (observed "futon2.aif.wm.loop-node-exercise/receipt")) :held)
-        "the held click ran require-complete!")
     (is (not (contains? observed "futon2.aif.wm.loop-node-exercise/require-complete!"))
-        "since part 3a require-complete! reads no key of the judge's on a want decision")))
+        "since part 3a require-complete! reads no key of the judge's on a want decision")
+    (is (not (contains? observed "futon2.aif.wm.loop-node-exercise/receipt"))
+        "since part 3c receipt reads no key of the judge's on a want decision")))
+
+(deftest the-want-receipt-on-the-three-clicks
+  ;; part 3c: the receipt the record keeps beside its decision (part 3a)
+  (let [{:keys [records]} @census
+        r6 {:one {:node :R6 :status :bypassed :because :singleton-admissible-candidate
+                  :evidence {:candidate-count 1 :policy-count 1 :choice :want-selection
+                             :candidate {:id "M-test#c-882df47f8b1c" :target "M-test"}}}
+            :two {:node :R6 :status :present
+                  :evidence {:candidate-count 2 :policy-count 2 :choice :want-selection}}}
+        r6 (assoc r6 :held (:one r6))
+        rest-of {:R13 {:node :R13 :status :not-applicable
+                       :reason :want-policy-is-one-co-application-no-horizon}
+                 :R14 {:node :R14 :status :not-applicable
+                       :reason :want-rule-binds-by-minimum-g-not-a-posterior}
+                 :CTAU-CLASS {:node :CTAU-CLASS :status :refused
+                              :reason :want-class-preference-not-kept}}]
+    (doseq [l [:one :two :held]]
+      (testing (str l)
+        (let [r (:loop-node-exercise (records l))]
+          (println "want receipt" l "->" (pr-str (select-keys r [:status :counts])))
+          (is (= (assoc rest-of :R6 (r6 l)) (:by-node r)))
+          (is (= (if (= :two l)
+                   {:present 1 :bypassed 0 :refused 1 :not-applicable 2}
+                   {:present 0 :bypassed 1 :refused 1 :not-applicable 2})
+                 (:counts r)))
+          (is (= :incomplete (:status r)))
+          (is (nil? (get-in records [l :decision :selection-certificate]))))))))
 
 (deftest no-reader-of-nil-is-added
   (let [n (count (filter #(= :reads-nil (:mark %)) (vals readers)))]

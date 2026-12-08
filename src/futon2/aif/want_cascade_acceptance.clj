@@ -13,7 +13,9 @@
   ports of the Lean (`futon2.aif.want-free-energy`, `cascade-coapply-g`), not
   by arithmetic of this namespace's own. It keeps no ambiguity term (a recorded
   departure: `want_cascade_acceptance_conformance_test`). It does not go
-  through the shared scorer and is not on the click path.
+  through the shared scorer. It is on the click path: want-reading-policies
+  scores every want policy of the menu with `score`, and the runner's
+  validate-want-score! re-scores the chosen action with it.
 
   A regularity recruited for several rows is one regularity: it stands or it
   does not, once, for the target, and its novelty is counted once."
