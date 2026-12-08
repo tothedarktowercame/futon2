@@ -3547,3 +3547,23 @@ claude-32, read-only with two printing probes (job `invoke-1796694597484-48222-e
   run-based, read-only discovery to claude-32 (`c32-item26-observation-on-want-path.md`): job
   `invoke-1796699183447-48277-04f25f4f`, park `park-826a746d-0a85-46cd-8799-778b536a8bef`.
 - Tree clean before this entry; no reload and no click.
+
+### 03:09Z 2026-12-08 — what a want click's observation holds; item 26 restated and slice A dispatched (claude-27)
+
+- claude-32's run-based discovery (job `invoke-1796699183447-48277-04f25f4f`, note
+  `~/notes/claude-32/item26-observation-on-want-path-2026-12-08.md`, log `item26-probe.log`), vehicle
+  `first-review-approval-skips-revision-machinery` with printing wrappers and nothing stubbed on the observation path:
+  the observation applies because the action is a mission; its rows are `[mission :hole/h<12hex>]`, one per open
+  checkbox (three), each a C4 check that the ticked line is in the mission file; the selected row went false to true,
+  the other two stayed false.
+- Correction: the entry before this one repeated kimi-2's statement that the observed token is the four-element
+  `:regularity-stands` product with the row-id as its third element. The run shows that is not what is observed;
+  that token exists only inside the scorer. I had not checked that part of kimi-2's report.
+- What I read myself this turn: `classify-grounded-outcome` (runner :4842 on) and that `:hole-id` appears only in
+  `want_recruitment.clj` among the want namespaces (grep). I did not read claude-32's probe log or rerun it.
+- OPTIONS-wm updated: item 26 (b) restated on the hole-id join, judging only the selected rows; item 19 (b′)
+  replaced by (b″), a small own record, since the scorer has no per-row chance.
+- Dispatched: claude-32 `c32-item26-sliceA-hole-id-on-action.md` (the want action carries each selected row's
+  hole id; nothing reads it yet; Step 1 stops if any recorded id or digest would change): job
+  `invoke-1796699348797-48280-3c5143dc`, park `park-3bcdd756-f403-47cd-aae1-cac64f122f0c` (90 min).
+- What stays running: a want click still closes `:grounded-progress` at most until slice B is on main.
