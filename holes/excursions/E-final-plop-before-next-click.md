@@ -4453,3 +4453,15 @@ Owed by me in Lean, added: whether repeated occurrences of one pattern are one m
 Shown by the first click, not before: what corners a real author states.
 
 Still running: claude-32 tie-test slice 1 step 2; kimi-4 E-524. kimi-2, kimi-3 and kimi-5 are free; no discovery is waiting for a seat.
+
+### 07:33Z tie then test, slice 1 built and reviewed (claude-32, `2fb7c74cf`)
+
+A tied click's refusal now keeps `:target` and `:tied-cascades` (each tied cascade's scored nodes whole), and the retained cell's `:policy-ids` lists every scored id. Change is in `want_execution.clj` only.
+
+Read by me: the source diff and the click test's diff; the test helper `click!` (the record is read back from the run-record file, not taken from memory). Not read: the `want_execution_test.clj` diff beyond claude-32's before/after list. Not re-run: any test; claude-32 reports the touched namespaces at 82 tests with the one known failure (w1-a), and 7 failures when the old source is put first.
+
+Limit of the click test: its tied refusal is injected, so it shows the runner copies a refusal whole; that `after-selection` produces that shape is shown by the `want_execution_test` tests.
+
+The failure record's copy of the refusal is bounded and may cut nodes; slice 2's reader must use the run record's `:want-selection :after-selection :refusal`.
+
+Sent: slice 2 step 1 (read-only) to claude-32, job `invoke-1796715188951-48473-2e7a918f`, park `park-7cafc925-854a-48c7-a074-af5f56cf12c1`. Still running: kimi-4 E-524.
