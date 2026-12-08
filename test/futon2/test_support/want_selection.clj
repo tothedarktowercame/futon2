@@ -42,14 +42,19 @@
 (defn- temp-dir [prefix]
   (.toFile (Files/createTempDirectory prefix (make-array FileAttribute 0))))
 
+(def ^:dynamic *target*
+  "The mission the outer selection names: `target` unless with-want-inputs
+  was given a :want-row, when it is that call's :mission-id."
+  target)
+
 (defn outer-selection
-  "The retained outer selection for TARGET, completed five seconds ago, with
+  "The retained outer selection for *target*, completed five seconds ago, with
   the enactment pin validate-enactment-pin! checks."
   [run-id]
   (let [base {:cascade-id "outer/c1"
               :cascade-digest "outer-digest"
               :chosen-class {:id "chosen"}
-              :selection {:selected {:target target}}
+              :selection {:selected {:target *target*}}
               :run-id run-id
               :completed-at (str (.minusSeconds (Instant/now) 5))}]
     (assoc base :enactment
@@ -101,20 +106,25 @@
      :q6/predecessor {:status :absent :reason :no-earlier-started-run}
      :r20/makeup {:precision-iterations 1 :makeup/sha256 "fixture"}}))
 
-(def ^:private manifest
-  {:manifest
-   {:record {:schema :wm/want-recruitment-v1 :target target
-             :mission-sha256 (identity/sha256 (.getBytes ^String mission-text "UTF-8"))
-             :library-commit "fixture"
-             :wants [{:row 3 :row-id (row-id/row-id target "- [ ] serve this want")
-                      :recruited
-                      (mapv (fn [p] {:pattern p :relation "explains-why-open"
-                                     :judgement "strong" :because "testing resolves it"
-                                     :why "open" :test "run it"})
-                            patterns)}]}
-    :candidates {(row-id/row-id target "- [ ] serve this want") (mapv (fn [p] {:pattern p :pool "library"
-                                  :because "testing resolves it"})
-                         patterns)}}})
+(defn- manifest
+  "The recruitment manifest for one open ROW (its line number) with text
+  ROW-TEXT in mission TARGET, whose text is TEXT; both test patterns
+  recruited strongly."
+  [target text row row-text]
+  (let [id (row-id/row-id target row-text)]
+    {:manifest
+     {:record {:schema :wm/want-recruitment-v1 :target target
+               :mission-sha256 (identity/sha256 (.getBytes ^String text "UTF-8"))
+               :library-commit "fixture"
+               :wants [{:row row :row-id id
+                        :recruited
+                        (mapv (fn [p] {:pattern p :relation "explains-why-open"
+                                       :judgement "strong" :because "testing resolves it"
+                                       :why "open" :test "run it"})
+                              patterns)}]}
+      :candidates {id (mapv (fn [p] {:pattern p :pool "library"
+                                     :because "testing resolves it"})
+                            patterns)}}}))
 
 (defn- answer-fn [{:keys [target analysis-digest occurrences]}]
   {:schema "wm/occurrence-square-maps-v2" :target target
@@ -132,17 +142,31 @@
   "Call F with the want-execution input builders reading fixed inputs (no
   live mission file, recruitment seat, authoring seat or test history).
   OVERRIDES, when given, is merged over the mission inputs (for example a
-  test's own :mission-text)."
+  test's own :mission-text).
+
+  To serve a real mission rather than the stub M-test, OVERRIDES also gives
+  :want-row {:row N :text ROW-TEXT}, the open row the manifest recruits, with
+  :mission-id, :mission-text, :source-path and :code-root for that mission.
+  The outer selection then names :mission-id, and the manifest is keyed by
+  that row's row-id and hashes :mission-text. :source-path must lie under
+  :code-root, so the source contract's locator names the mission's own repo.
+  Without :want-row the stub's manifest and selection are used unchanged."
   ([f] (with-want-inputs {} f))
   ([overrides f]
-  (let [in (merge (inputs) overrides)]
-    (with-redefs [runner/want-mission-inputs (fn [_ _] in)
-                  runner/want-recruitment-inputs (fn [_] {})
-                  runner/want-authoring-inputs
-                  (fn [_] {:author "test-author" :answer-fn answer-fn})
-                  runner/want-test-history (fn [_] {:test-history {}})
-                  recruitment/read-recruitment! (fn [_] manifest)]
-      (f)))))
+  (let [{:keys [want-row]} overrides
+        in (merge (inputs) (dissoc overrides :want-row))
+        recruited (if want-row
+                    (manifest (:mission-id in) (:mission-text in)
+                              (:row want-row) (:text want-row))
+                    (manifest target mission-text 3 "- [ ] serve this want"))]
+    (binding [*target* (if want-row (:mission-id in) target)]
+      (with-redefs [runner/want-mission-inputs (fn [_ _] in)
+                    runner/want-recruitment-inputs (fn [_] {})
+                    runner/want-authoring-inputs
+                    (fn [_] {:author "test-author" :answer-fn answer-fn})
+                    runner/want-test-history (fn [_] {:test-history {}})
+                    recruitment/read-recruitment! (fn [_] recruited)]
+        (f))))))
 
 (defn throwing-after-selection
   "A :want-execution-fn that throws T: the :selection phase fails after the

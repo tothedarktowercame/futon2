@@ -21,6 +21,7 @@
             [futon2.aif.d-predecessor-task-authority :as d-task]
             [futon2.aif.morning-brief :as brief]
             [futon2.aif.mission-registry :as missions]
+            [futon2.aif.mission-hole-wants :as mission-hole-wants]
             [futon2.aif.observation-checks :as observation-checks]
             [futon2.aif.full-loop-cohort :as cohort]
             [futon2.aif.cascade-sources :as cascade-sources]
@@ -746,9 +747,41 @@
 ;; (claude-27 packet, class (iii)): the click holds an outer selection and
 ;; the want cascade's execution returns ready, so it goes on to construction,
 ;; dispatch, review and close. Callers that do not ask keep their old path.
-(defn- want-run [opts]
-  (want-selection/with-ready-cascade
-    #(runner/run-opportunity! (want-selection/opts opts))))
+(defn- want-run
+  "A click on a want selection. MISSION, when given, is want-selection's
+  real-mission override (:want-row and the mission inputs); without it the
+  stub M-test is served."
+  ([opts] (want-run {} opts))
+  ([mission opts]
+   (want-selection/with-ready-cascade
+     mission
+     #(runner/run-opportunity! (want-selection/opts opts)))))
+
+(defn- token-mission
+  "want-selection's override serving the token fixture's own mission at
+  MISSION-PATH (under the fixture root, so its locator names repo
+  \"futon2\") with TEXT, the updater row open."
+  [mission-path text]
+  (let [row (some #(when (str/includes? (:text %) "Mint the shared posterior updater") %)
+                  (mission-hole-wants/current-checkboxes token-fixture/target text))]
+    (assert row "the updater row is open in the fixture mission text")
+    {:mission-id token-fixture/target
+     :mission-text text
+     :source-path (.getPath (io/file mission-path))
+     :code-root observation-checks/repo-root
+     :want-row {:row (:line row) :text (:text row)}}))
+
+(defn- token-mission-fn
+  "A :mission-fn for the token fixture's mission at MISSION-PATH that refuses
+  any target other than that mission or a cascade over its rows
+  (\"<mission>#...\", runner selected-target on the want path)."
+  [mission-path]
+  (fn [target]
+    (when-not (or (= token-fixture/target target)
+                  (str/starts-with? (str target) (str token-fixture/target "#")))
+      (throw (ex-info "mission-fn asked for a target that is not the fixture's mission"
+                      {:target target :fixture token-fixture/target})))
+    (#'missions/mission-doc->entry (.getPath mission-path))))
 
 (defn- run-feature-card-attempt
   [{:keys [author-card author-summary grounded? artifacts? reviewer-execution
@@ -2799,7 +2832,7 @@
     (is (= :request-changes (:review-verdict (first @findings))))))
 
 (defn- run-revision-attempt
-  [review-verdicts & [{:keys [revision-rounds runner-options author-commits]}]]
+  [review-verdicts & [{:keys [revision-rounds runner-options author-commits want-mission]}]]
   (let [cohort (retention-cohort "revision-attempt")
         phases (atom [])
         dispatches (atom [])
@@ -2895,7 +2928,7 @@
           (assoc :revision-rounds revision-rounds))
         ;; Every caller of this harness tests author/review/revision after
         ;; selection, so it always clicks on a want selection (want-run).
-        result (want-run opts)]
+        result (if want-mission (want-run want-mission opts) (want-run opts))]
     {:result result
      :phases @phases
      :dispatches @dispatches
@@ -2913,6 +2946,7 @@
           pre-author-sha (token-fixture/command token-repo "rev-parse" "HEAD~1")
           mission-path (io/file token-repo
                                 "holes/missions/M-aif-policy-conditioned-eig.md")
+          selected-text (slurp mission-path)
           _ (spit mission-path
                   (str/replace
                    (slurp mission-path)
@@ -2940,14 +2974,14 @@
               (run-revision-attempt
                [first-review "FULL_LOOP_REVIEW: APPROVE\nAmendment verified."]
                {:author-commits [initial-sha revised-sha]
+                :want-mission (token-mission mission-path selected-text)
                 :runner-options
                 {:judge-fn
                  (fn [_]
                    {:judgement (assoc judgement :decision
                                       (token-loop-exercised-decision))})
                  :mission-fn
-                 (fn [_]
-                   (#'missions/mission-doc->entry (.getPath mission-path)))
+                 (token-mission-fn mission-path)
                  :construct-fn
                  (fn [entry]
                    {:construction-kind :revision-test
@@ -2992,9 +3026,16 @@
         "approved amendment proceeds through adjudication")
     (is (= (:reviews build) (:reviews (first deliveries)))
         "both verdicts reach the delivery-QA body")
-    (let [revision-prompt (:prompt (nth dispatches 2))]
+    (let [revision-prompt (:prompt (nth dispatches 2))
+          ;; what the click selected, as the selection checkpoint recorded
+          ;; it (runner selected-target); on the want path a cascade over
+          ;; rows of the mission, so read here rather than written out
+          selected (get-in result [:checkpoints :selection :judgment
+                                   :selected-mission])]
+      (is (str/starts-with? (str selected) (str token-fixture/target "#"))
+          "the selected cascade is over rows of the fixture's mission")
       (is (str/includes? revision-prompt
-                         (str "SELECTED TARGET: \"" token-fixture/target "\"")))
+                         (str "SELECTED TARGET: \"" selected "\"")))
       (is (str/includes? revision-prompt
                          "CONSTRUCTION CONTRACT: {:construction-kind :revision-test"))
       (is (str/includes? revision-prompt
@@ -3075,6 +3116,7 @@
            pre-author-sha (token-fixture/command token-repo "rev-parse" "HEAD~1")
            mission-path (io/file token-repo
                                  "holes/missions/M-aif-policy-conditioned-eig.md")
+           selected-text (slurp mission-path)
            _ (spit mission-path
                    (str/replace
                     (slurp mission-path)
@@ -3104,14 +3146,14 @@
                 ["FULL_LOOP_REVIEW: REQUEST_CHANGES first defect"
                  "FULL_LOOP_REVIEW: REJECT amendment still violates the contract"]
                 {:author-commits [initial-sha revised-sha]
+                 :want-mission (token-mission mission-path selected-text)
                  :runner-options
                  {:judge-fn
                   (fn [_]
                     {:judgement (assoc judgement :decision
                                        (token-loop-exercised-decision))})
                   :mission-fn
-                  (fn [_]
-                    (#'missions/mission-doc->entry (.getPath mission-path)))
+                  (token-mission-fn mission-path)
                   :construct-fn
                   (fn [entry]
                     {:construction-kind :revision-test
@@ -3227,6 +3269,7 @@
      (let [token-repo (io/file observation-checks/repo-root "futon2")
            mission-path (io/file token-repo
                                  "holes/missions/M-aif-policy-conditioned-eig.md")
+           selected-text (slurp mission-path)
            _ (spit mission-path
                    (str/replace
                     (slurp mission-path)
@@ -3253,14 +3296,14 @@
                (run-revision-attempt
                 ["FULL_LOOP_REVIEW: APPROVE"]
                 {:author-commits [approved-sha]
+                 :want-mission (token-mission mission-path selected-text)
                  :runner-options
                  {:judge-fn
                   (fn [_]
                     {:judgement (assoc judgement :decision
                                        (token-loop-exercised-decision))})
                   :mission-fn
-                  (fn [_]
-                    (#'missions/mission-doc->entry (.getPath mission-path)))
+                  (token-mission-fn mission-path)
                   :construct-fn
                   (fn [entry]
                     {:construction-kind :revision-test
