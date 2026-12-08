@@ -3799,3 +3799,13 @@ Review (read: the full src diff, the runner-test diff, the absent-prediction tes
 
 Not covered, stated in docstring and commit: the fallback close when `close-core!` throws; resumed clicks. Not loaded; no click.
 
+### 2026-12-08 04:18Z — the late-author item is a ruled state, not a gap
+
+Read this turn: `RULING-selection-precedence-2026-09-19.md` (whole), `RECEIPT-selection-always-2026-09-19.md` (whole), `runs/deferred-completion-2026-09-21/RECEIPT.md` (first 50 lines). Not read: the 207-line review, the register EDN, the README the receipt cites.
+
+Joe ruled Option A on 2026-09-19: every ordinary click runs selection; open repair obligations are evidence on the record and never pre-empt; what the machine does not heal is repaired from outside. Two days later deferred completion was renamed and recorded as dormant, serving only an explicitly selected finding, with zero eligible findings in the store census.
+
+Earlier today I listed this as a gap with no option chosen. That was wrong in kind: the unreachability is what the ruling asked for. OPTIONS row set to (c) with the ruling as authority. Slice B2 stays parked (no production caller). The seven judge-injected repair tests stay; they exercise the dormant route.
+
+Not checked: whether, after the judge was removed, any production caller can still select a finding explicitly (kimi-2 E-501 says none could before the removal either).
+
