@@ -17,8 +17,8 @@
                                (entry "a/shared" "says-why-it-should-close" "moderate")]}
            {:row 2 :row-id "M-x#r2" :recruited [(entry "a/shared" "bears-against-the-plan" "strong")]}
            {:row 3 :row-id "M-x#r3" :recruited [(entry "b/alone" "says-why-it-should-close" "strong")]}
-           {:row 4 :recruited [] :thin true :drafted {:id "m-x/drafted" :text "…"}}
-           {:row 5 :recruited [] :thin false :drafted nil}]})
+           {:row 4 :row-id "M-x#r4" :recruited [] :thin true :drafted {:id "m-x/drafted" :text "…"}}
+           {:row 5 :row-id "M-x#r5" :recruited [] :thin false :drafted nil}]})
 
 (def ^:private candidates
   ;; keyed by row-id since item 21 slice 3
@@ -80,7 +80,7 @@
 
 (deftest a-recruitment-that-serves-no-want-refuses
   (let [empty-record (assoc record
-                            :wants [{:row 1 :recruited [] :thin true :drafted nil}])
+                            :wants [{:row 1 :row-id "M-x#r1" :recruited [] :thin true :drafted nil}])
         result (sut/policies {:record empty-record :candidates candidates})]
     (is (= :no-want-served (:refusal result)))
     (is (not (contains? result :policies)))
@@ -95,8 +95,9 @@
          :mission-sha256 "m" :library-commit "l"
          :wants (vec (concat
                       (for [r (range 1 22)]
-                        {:row r :recruited [(entry "shared" "explains-why-open" "strong")]})
-                      [{:row 22 :recruited [(entry "solo" "explains-why-open" "strong")]}]))}
+                        {:row r :row-id (str "M-limit#r" r)
+                         :recruited [(entry "shared" "explains-why-open" "strong")]})
+                      [{:row 22 :row-id "M-limit#r22" :recruited [(entry "solo" "explains-why-open" "strong")]}]))}
         result (sut/policies {:record limit-record :candidates {}})
         policies (:policies result)
         last-policy (peek (vec policies))
@@ -120,4 +121,16 @@
     (is (= :candidates-keyed-by-line (:refusal result)))
     (is (= [1 3] (:lines result)))
     (is (not (contains? result :policies)))
+    (is (= "M-x" (:target result)))))
+
+(deftest a-want-with-no-row-id-is-refused-before-any-cascade
+  ;; item 21 slice 6a: a cascade names its rows by row-id and never falls
+  ;; back to the line, so a record want without one is refused by its line
+  (let [thin-record (update record :wants
+                            (fn [wants] (update (vec wants) 2 dissoc :row-id)))
+        result (sut/policies {:record thin-record :candidates candidates})]
+    (is (= :row-id-absent (:refusal result)))
+    (is (= [3] (:rows result)))
+    (is (not (contains? result :policies)) "no cascade was scored")
+    (is (not (contains? result :unserved)) "cascades was not reached")
     (is (= "M-x" (:target result)))))

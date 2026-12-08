@@ -206,6 +206,9 @@
           (= :candidates-keyed-by-line (:refusal pre-score))
           (refuse :candidates-keyed-by-line (select-keys pre-score [:target :lines]))
 
+          (= :row-id-absent (:refusal pre-score))
+          (refuse :row-id-absent (select-keys pre-score [:target :rows]))
+
           (:refusal pre-score)
           (refuse :no-want-served {:unserved (:unserved pre-score)})
 

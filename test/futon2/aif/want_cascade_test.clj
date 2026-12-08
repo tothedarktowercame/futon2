@@ -12,8 +12,8 @@
                                (entry "a/shared" "says-why-it-should-close" "moderate")]}
            {:row 2 :row-id "M-x#r2" :recruited [(entry "a/shared" "bears-against-the-plan" "strong")]}
            {:row 3 :row-id "M-x#r3" :recruited [(entry "b/alone" "says-why-it-should-close" "strong")]}
-           {:row 4 :recruited [] :thin true :drafted {:id "m-x/drafted" :text "…"}}
-           {:row 5 :recruited [] :thin false :drafted nil}]})
+           {:row 4 :row-id "M-x#r4" :recruited [] :thin true :drafted {:id "m-x/drafted" :text "…"}}
+           {:row 5 :row-id "M-x#r5" :recruited [] :thin false :drafted nil}]})
 
 (def ^:private candidates
   ;; keyed by row-id since item 21 slice 3
@@ -26,12 +26,13 @@
         [joined alone] (:cascades result)]
     (is (= ["M-x#1+2" "M-x#3"] (mapv :id (:cascades result))))
     (is (= [1 2] (:wants joined)))
-    (is (= [{:at {:want 1} :between ["a/one" "a/shared"]}
-            {:at {:regularity "a/shared"} :between [1 2]}]
+    (is (= [{:at {:want "M-x#r1"} :between ["a/one" "a/shared"]}
+            {:at {:regularity "a/shared"} :between ["M-x#r1" "M-x#r2"]}]
            (:joins joined)))
     (is (= [] (:joins alone)))
     (testing "a want with nothing recruited is not a cascade"
-      (is (= [{:row 4 :thin true :drafted "m-x/drafted"} {:row 5 :thin false :drafted nil}]
+      (is (= [{:row 4 :row-id "M-x#r4" :thin true :drafted "m-x/drafted"}
+              {:row 5 :row-id "M-x#r5" :thin false :drafted nil}]
              (:unserved result))))
     (testing "a pool the manifest did not record is absent, not a default"
       (is (= {:status :absent :reason :pool-not-recorded} (:pool (first (:nodes alone))))))
@@ -44,3 +45,33 @@
 (deftest without-a-shared-regularity-the-wants-stay-apart
   (let [apart (update record :wants (fn [wants] (assoc-in (vec wants) [1 :recruited 0 :pattern] "a/other")))]
     (is (= ["M-x#1" "M-x#2" "M-x#3"] (mapv :id (:cascades (cascade/cascades apart candidates)))))))
+
+;; item 21 slice 6a: joins and :unserved name rows by row-id
+
+(defn- want [line row-id & patterns]
+  {:row line :row-id row-id
+   :recruited (mapv #(entry % "explains-why-open" "strong") patterns)})
+
+(defn- one-record [& wants]
+  {:schema :wm/want-recruitment-v1 :target "M-y" :mission-sha256 "m" :library-commit "l"
+   :wants (vec wants)})
+
+(deftest two-patterns-on-one-row-join-at-its-row-id-wherever-the-row-sits
+  (let [at-line (fn [line]
+                  (-> (cascade/cascades (one-record (want line "M-y#aaa" "p/one" "p/two")) {})
+                      :cascades first :joins))]
+    (is (= [{:at {:want "M-y#aaa"} :between ["p/one" "p/two"]}] (at-line 7)))
+    (is (= (at-line 7) (at-line 8))
+        "the row one line lower is the same row, so the join is the same")))
+
+(deftest one-pattern-on-two-rows-joins-their-row-ids
+  (let [joins (-> (cascade/cascades (one-record (want 3 "M-y#ccc" "p/shared")
+                                                (want 9 "M-y#bbb" "p/shared"))
+                                    {})
+                  :cascades first :joins)]
+    (is (= [{:at {:regularity "p/shared"} :between ["M-y#bbb" "M-y#ccc"]}] joins)
+        "row-ids, sorted as row-ids (not by line)")))
+
+(deftest an-unserved-want-carries-its-row-id-and-its-line
+  (is (= [{:row 4 :row-id "M-y#ddd" :thin false :drafted nil}]
+         (:unserved (cascade/cascades (one-record (want 4 "M-y#ddd")) {})))))

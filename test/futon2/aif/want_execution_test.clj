@@ -157,6 +157,18 @@
   (let [f (fixture) result (run-pipeline f false)]
     (is (= :no-want-served (get-in result [:refusal :kind])))))
 
+(deftest a-want-without-a-row-id-is-refused-under-its-own-kind
+  ;; item 21 slice 6a: want-reading-policies refuses :row-id-absent before
+  ;; any cascade; after-selection passes it on under that kind, not folded
+  ;; into :no-want-served
+  (let [f (fixture)
+        result (with-redefs [recruitment/read-recruitment!
+                             (fn [_] (update-in (manifest true) [:manifest :record :wants 0]
+                                                dissoc :row-id))]
+                 (sut/after-selection (opts f) selection))]
+    (is (= :row-id-absent (get-in result [:refusal :kind])))
+    (is (= [3] (get-in result [:refusal :rows])))))
+
 (deftest only-the-policys-rows-become-occurrences
   ;; The same pattern recruited on rows 3 and 5; a policy arranging row 3 only
   ;; must not pick up the row-5 occurrence.

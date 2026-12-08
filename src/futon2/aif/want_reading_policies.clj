@@ -52,7 +52,10 @@
 (defn policies
   "RECORD is a :wm/want-recruitment-v1 record, CANDIDATES the manifest's map of
    row-id to candidate entries (a manifest keyed by line, written before item 21
-   slice 3, is refused :candidates-keyed-by-line), TEST-HISTORY pattern -> {:stood n :refuted m}
+   slice 3, is refused :candidates-keyed-by-line; a record want with no string
+   :row-id is refused :row-id-absent, with those wants' lines under :rows, before
+   any cascade is built, since a cascade names its rows by row-id and never
+   falls back to the line), TEST-HISTORY pattern -> {:stood n :refuted m}
    (absent means {}). Returns one reading policy per cascade of
    `want-cascade/cascades`, ordered by the score's :G ascending then
    :cascade-id, refusals last; :unserved is carried through unchanged. With no
@@ -69,6 +72,13 @@
      :library-commit (:library-commit record)
      :refusal :candidates-keyed-by-line
      :lines (vec (sort (filter integer? (keys candidates))))}
+  (if-let [rows (seq (keep #(when-not (string? (:row-id %)) (:row %)) (:wants record)))]
+    {:schema schema
+     :target (:target record)
+     :mission-sha256 (:mission-sha256 record)
+     :library-commit (:library-commit record)
+     :refusal :row-id-absent
+     :rows (vec rows)}
   (let [envelope (want-cascade/cascades record candidates)
         history (or test-history {})
         base {:schema schema
@@ -81,4 +91,4 @@
       (assoc base
              :policies (sort-policies
                         (mapv #(policy % (:target envelope) history)
-                              (:cascades envelope))))))))
+                              (:cascades envelope)))))))))

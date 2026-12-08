@@ -53,13 +53,18 @@
             []
             edges)))
 
-(defn- joins [nodes]
-  (let [at-row (for [[row ns] (group-by :row nodes)
+(defn- joins
+  "Where nodes meet: at a want (two regularities on one row) or at a
+  regularity (one regularity on two rows). Rows are named by row-id (item 21
+  slice 6a); want-reading-policies/policies refuses a record want without one
+  before any cascade is built."
+  [nodes]
+  (let [at-row (for [[row-id ns] (group-by :row-id nodes)
                      :when (< 1 (count ns))]
-                 {:at {:want row} :between (vec (sort (map :pattern ns)))})
+                 {:at {:want row-id} :between (vec (sort (map :pattern ns)))})
         at-pattern (for [[pattern ns] (group-by :pattern nodes)
                          :when (< 1 (count ns))]
-                     {:at {:regularity pattern} :between (vec (sort (map :row ns)))})]
+                     {:at {:regularity pattern} :between (vec (sort (map :row-id ns)))})]
     (vec (concat (sort-by (comp :want :at) at-row)
                  (sort-by (comp :regularity :at) at-pattern)))))
 
@@ -88,6 +93,7 @@
      :cascades (vec (sort-by :id (map cascade pieces)))
      :unserved (vec (for [want (:wants record) :when (empty? (:recruited want))]
                       {:row (:row want)
+                       :row-id (:row-id want)
                        :thin (boolean (:thin want))
                        :drafted (when (map? (:drafted want)) (:id (:drafted want)))}))}))
 
