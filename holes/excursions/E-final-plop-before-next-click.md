@@ -4009,3 +4009,15 @@ Not checked by me: the existing edge writer (`war_machine.clj` path given by cla
 
 Dispatched (3a): pure code and the missing chain test. Job `invoke-1796709885622-48387-9114f09d`, park `park-315dab55-59d3-4cd6-8934-19ebfceacc3c`. The last piece (3c) needs a reader seat that answers and a first real want click, which needs Joe's go.
 
+### 2026-12-08 06:10Z — item 7 step (3a) built and reviewed: run record to test inputs, checked reply to trial record
+
+claude-32 job `invoke-1796709885622-48387-9114f09d`: `c0f88539f`, new namespace `futon2.aif.want-click-trial`, fixture captured from a hermetic test click (stated in its header; no production want click exists). On main, not loaded.
+
+Read by me: the whole source file. No finding. Not read: the test file. Not rerun: gates (printed: 25 tests, 124 assertions over three namespaces).
+
+Notes: the run id is at `:run/id`; the run record holds no author seat; the mission source is at `[:outer/selection :selected-source]` in production (the test click's stub had none and the probe added one, so this is read from code, not printed from a real record).
+
+Read by me: the existing edge writer (`scripts/futon2/report/war_machine.clj:1330`), a report script that posts JSON with an `X-Penholder` header and returns ok or the status.
+
+Concern raised by me for the writer: a record written in part would be read as a smaller record with no way to tell. The (3b) packet stops unless the batch route is all-or-nothing. Job `invoke-1796710233837-48390-29f187f0`, park `park-b2f5a876-c704-4777-a395-8cb769734845`.
+
