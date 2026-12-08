@@ -3901,3 +3901,9 @@ kimi-2 E-kimi-task-502 (job `invoke-1796705855122-48353-d0a71d14`, closed), repo
 - Order chosen in OPTIONS: reader fold first, then store and as-of reader, then dispatcher.
 - Owed by me (Lean, literature-led): a statement of where the counts come from; `FittedPolicyG` leaves it unstated. Not started.
 
+### 2026-12-08 05:07Z — item 7 step (1) stopped: the test fixtures are in the reader-chosen form
+
+claude-32 job `invoke-1796706356559-48358-2e11a37b`, nothing built. Printed: flat fold counts four patterns; the belief fold gives none and refuses nothing. Read by me: `outcome-of` and its docstring, `observed-entry?`, `row-name`. Not checked: which general-run files hold observation-form entries (two of three, per claude-32's grep).
+
+Chosen (OPTIONS, new row): refuse an entry that claims stood/refuted without the two observations, inside `advance`; move the fixtures to observation-form records. Go packet sent.
+
