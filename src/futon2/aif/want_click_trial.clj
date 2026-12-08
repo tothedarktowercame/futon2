@@ -192,7 +192,8 @@
   5. test-prompt, then ask; a refusal: state :no-reply.
   6. check-test-reply against the measured mission text; an :unparseable
      reply gets one correction round (a refusal there: :no-reply). Every raw
-     reply's sha is kept in the file; the record takes the last reply's.
+     reply and its sha are kept in the file; the record takes the last reply's
+     sha.
   7. trial-record; a refusal: state :record-refused.
   8. write-edges-fn; state :answered with the record and the write result.
      A write refusal leaves the record as it is: the file shows it is not, or
@@ -248,7 +249,9 @@
                 (if (= :refused (:status first-reply))
                   (stop :no-reply first-reply {})
                   (let [first-checked (check (:raw first-reply))
-                        asks [(-> (select-keys first-reply [:job-id])
+                        ;; the raw reply is kept, not only its sha: the record
+                        ;; can then be checked again from the file alone
+                        asks [(-> (select-keys first-reply [:job-id :raw])
                                   (assoc :raw-sha256 (identity/sha256 (:raw first-reply))))]
                         [reply checked asks]
                         (if (= :unparseable (:status first-checked))
@@ -256,7 +259,7 @@
                             (if (= :refused (:status second-reply))
                               [second-reply nil asks]
                               [second-reply (check (:raw second-reply))
-                               (conj asks (-> (select-keys second-reply [:job-id])
+                               (conj asks (-> (select-keys second-reply [:job-id :raw])
                                               (assoc :raw-sha256 (identity/sha256 (:raw second-reply))
                                                      :format-correction true)))]))
                           [first-reply first-checked asks])]

@@ -208,7 +208,7 @@
     (is (= [{:record record :opts {:base-url "http://store"}}] @wrote))
     (is (= {:schema :wm/click-test-v1 :run-id "probe-3a" :reader-seat "猴-1"
             :at "2026-12-08T07:00:00Z" :state :answered :state-at "2026-12-08T07:00:00Z"
-            :asks [{:job-id "invoke-1000-r0" :raw-sha256 (identity/sha256 reply)}]
+            :asks [{:job-id "invoke-1000-r0" :raw reply :raw-sha256 (identity/sha256 reply)}]
             :record record
             :write {:status :ok :edges 2 :posted? true}}
            file))))
@@ -274,8 +274,8 @@
       (is (= :ok (:status out)))
       (is (= 2 (count @asked)))
       (is (str/ends-with? (:prompt (second @asked)) sut/format-correction))
-      (is (= [{:job-id "invoke-1000-r0" :raw-sha256 (identity/sha256 "no json here")}
-              {:job-id "invoke-1001-r1" :raw-sha256 (identity/sha256 reply) :format-correction true}]
+      (is (= [{:job-id "invoke-1000-r0" :raw "no json here" :raw-sha256 (identity/sha256 "no json here")}
+              {:job-id "invoke-1001-r1" :raw reply :raw-sha256 (identity/sha256 reply) :format-correction true}]
              (:asks file)))
       (is (= (expected-record reply "invoke-1001-r1") (:record file)))
       (is (= "invoke-1001-r1" (get-in (first @wrote) [:record :job-id])))))
