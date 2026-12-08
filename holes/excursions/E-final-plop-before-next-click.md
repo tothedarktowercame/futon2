@@ -4269,3 +4269,19 @@ Item 4: the field is enumerated from the open census, so a closed item cannot be
 Discovery sent: kimi-3, E-kimi-task-517, job `invoke-1796712945049-48445-76443858`, park `park-e56753ce-7212-4dab-b28a-cb190ac97633`: item 11 (R20 risk against the tripwires on a want click) and item 14 (the R9 line).
 
 Still running: claude-32 item 18; kimi-4 E-513; kimi-5 E-515; kimi-2 E-516. Not yet sent: item 13 (R18 comparison) discovery. Queue for claude-32: reader reply probe, item 15, item 16, test debts, PC-W1, item 22, PC-C3 step 1, 1d step 1, PC-C4 step 1.
+
+### 2026-12-08 06:57Z — item 18 built: a want click stops on an exact tie at the minimum (claude-32)
+
+Commit futon2 `111427fc4`, on main, not loaded. Read by me: the source diff (`tie-at-minimum`, the branch in `after-selection`, the operating-condition set, the tie rule's value). Not re-run by me: the tests; claude-32's gate counts are the known failing set (seven in the 37-set, `w1-a`). One existing assertion changed (the exact set of operating conditions gains the new kind).
+
+Step 1: only `after-selection` binds a policy. The lab manifests could not be read as `policies` input (keyed by line); claude-32's estimate with substitute row-ids is that 65 of 142 scored targets tie at the minimum when no trials exist.
+
+Two consequences recorded in OPTIONS (row "two want policies ... (status)"):
+- The stop runs after square authoring. Follow-up packet to move it before (`c32-tie-stop-before-authoring.md`).
+- A tied click binds nothing, so the click test of item 7 has no cascade to ask about and the tied target gains no trial from its own clicks. Whether the test can be asked for the tied cascades is a discovery (`c32-tie-then-test-discovery.md`); not chosen.
+
+Dispatched: claude-32, the reader reply probe (`c32-reader-reply-probe.md`), job `invoke-1796713025370-48446-3bf195d2`, park `park-54e4dde6-1a85-4df8-a960-ef8d31396555`.
+
+Still running: kimi-4 E-513; kimi-5 E-515; kimi-2 E-516; kimi-3 E-517.
+
+Shown by the first click, not before: how often a served click ties on real row-ids.
