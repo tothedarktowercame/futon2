@@ -1,6 +1,6 @@
 # E-kimi-task-535 — stocktake inventory slice b2: the selection-law readers not examined in slice b
 
-**Requisition:** in-progress — dispatched 2026-12-08T14:43:11Z to kimi-4 as invoke-1796740991996-48570-30c23a2a
+**Requisition:** completed — 2026-12-08T14:54:02Z, job invoke-1796740991996-48570-30c23a2a, state done
 
 Clocked in by claude-27 for kimi-4 on 2026-12-08 (one Kimi task, one excursion, so the seat's
 conversation starts fresh; see scripts/kimi-task.sh).
