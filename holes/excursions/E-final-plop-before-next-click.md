@@ -4439,3 +4439,17 @@ Owed by me in Lean (not started): the acceptance chance with its inclusion-exclu
 Dispatched: kimi-4, E-kimi-task-524 (literature passages for those statements), job `invoke-1796714964618-48472-caab8818`, park `park-93bae776-8654-4a9c-bd7c-b30be5fe1cdf`.
 
 Still running: claude-32 tie-test slice 1 step 2; kimi-2 E-516. kimi-3 and kimi-5 are free.
+
+### 2026-12-08 07:31Z — item 5 (B4) tokens and item 6 (kimi-2, E-kimi-task-516)
+
+Requisition closed. Report `pre-click-packets/kimi-b4-stored-squares-report.md`; sections A2, A5, part B and the closing lists read, A3, A4, A6 and A7 not. My own count over the registry: 45 files, 494 squares, no B text equal to an I text, one value of `:maps` throughout. Two greps for part B.
+
+Chosen (OPTIONS rows "fitted squares on the want path (status 07:31Z ...)" and "the prefix-F check (item 6)"):
+- Item 5: no stored square meets another, so tokens cannot come from what is stored. The author is asked which occurrence's THEN supplies which other's IF or HOWEVER; a token is such a stated corner, machine-validated, recorded as authored. Packet `c32-b4-slice-a-corners-authored.md` (step 1 stops).
+- Item 6: add the check that a step's q is the exact posterior. Packet `c32-item6-posterior-check.md` (step 1 stops).
+
+Owed by me in Lean, added: whether repeated occurrences of one pattern are one maker or several under `OneMaker`.
+
+Shown by the first click, not before: what corners a real author states.
+
+Still running: claude-32 tie-test slice 1 step 2; kimi-4 E-524. kimi-2, kimi-3 and kimi-5 are free; no discovery is waiting for a seat.
