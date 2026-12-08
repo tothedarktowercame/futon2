@@ -4835,3 +4835,11 @@ Shot 3: claude-8's commit read (src diff, reader test, per-branch tests) and che
 What the tests hold: each named branch on a real want entry, with the kind removed as the bad case; the revision refusal inside a real rejected-review click; that no unlisted function reads the kind during two test clicks. What they do not hold: that a named branch is not a default in disguise (the reader test cannot tell), and anything about the constructor production uses, which no want-path test reaches. That last gap is placed under R16.
 
 Page: S2 green; top box 16 of 27 not green; S3 checking. Shot 4 step-1 packet `c8-shot4-s3-precedence-step1.md`.
+
+### 18:29Z shot 4 (S3): check read, answer stated, part 1 build sent
+
+claude-8's report read whole; four readers checked by me in code. The stocktake's S3 rows were partly wrong: several readers do not return nothing, they return the whole map as one pattern, and the run record of every want click carries that under the chosen action's precedence. One reader feeds the close: with no declared tokens, the check that produced results were measured has nothing to check.
+
+Answer: one function gives the patterns for both shapes; every reader calls it. Built in two parts. Part 1, sent: readers that write a record or show a seat. Part 2, after its own check: the close's declared tokens and the learning ledger's attribution, because reading those correctly changes a verdict or starts learning.
+
+Page: S3 count 7 → 13, "building, part 1 of 2".
