@@ -4560,3 +4560,16 @@ Not loaded: the serving JVM still has the old install until a reload.
 Two packets written and queued: `c32-item15b-issued-at-without-ask.md`, `c32-item15c-retire-ask-seats.md` (both stop after step 1).
 
 Sent: item 16 to claude-32, job `invoke-1796717715758-48498-58c94717`, park `park-3b8bced0-ba47-404e-b472-be87edd4f54b`.
+
+### 08:21Z item 16: step 1 stopped; my 06:29Z choice corrected; go sent for (ii)
+
+claude-32 stopped before any edit. Two things in my OPTIONS row of 06:29Z were wrong.
+
+1. The registry throws (`:substrate-unreachable`, `:substrate-mission-registry-empty`) do not reach the runner's close on the want path. The outer selection runs in the runtime; a throw there becomes `{:absent :outer-selection-refused :reason <kind>}`. So they are already named by their kind, by another route. What the restored rule names on the want path is `:candidate-row-not-open` and `:outer-selection/enactment-pin-invalid`.
+2. The pin's case (bare kind over a ConnectException in the selection phase) closes today as `:transport-unavailable`, an environmental hold. Restoring the rule as it was would make it a machine failure. I had written that the rule "does not lighten" a failure and missed that it makes this one heavier.
+
+Chosen: (ii). The rule is restored in the selection thunk, but returns nothing when the chain holds a transport class. The pin's assertion at :84 changes from `:substrate-unreachable` to `:transport-unavailable`; its other assertions (the cause is carried) stay. A new test pins where the registry throw lands today. claude-32 is to report whether the ConnectException is kept on that outer-selection refusal's record; `outer-selection-refusal` reads only the ex-data, so I expect not, and that would be a further item.
+
+Checked by me: the pin :75-87, `outer-selection-refusal` :1528-1531, the OPTIONS row. Not checked: claude-32's printed table of six cases.
+
+Sent: job `invoke-1796718070316-48501-eb9c8a63`, park `park-f7755958-700a-4853-8c3d-0de5efb7a87f`.
