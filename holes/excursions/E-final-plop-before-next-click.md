@@ -4775,3 +4775,11 @@ claude-8's report read whole; its history claim, one gate and one refusal checke
 One earlier choice of mine is withdrawn: on 12-08 02:12Z I chose "no src change" when one test showed the revision prompt naming the cascade, and three tests were edited to agree. That settled one reader without looking at the others.
 
 Answer: target is the mission id; the cascade id goes under `:selected-cascade`; prompts name both; one named predicate, no `:kind` added (that is S2's question). Build packet `c8-shot1-s4-step2-build.md` to claude-8: the test from 09-21 is re-aimed at a want entry and is the shot's main check, with bad cases for the registry, the standing decision and the revision check.
+
+### 15:53Z input population per stage: nothing measured, because no click has run on the current path
+
+kimi-2's report read whole; three of its counts re-run by me (1614 pattern files, 3 open rows in the example mission, 12 trial records on disk). The last production click was 2026-12-04, before the change of 12-07, so every "processed" number is what the code bounds the input to, not a count from a run.
+
+By code: one mission is chosen (456 mission files; how many are live is not known without running the census); every open row of that mission is read as a want (no cap); up to 14 patterns per statement from 1614 files; cascades uncapped; two reader dispatches covering all open rows; at close only the chosen rows are observed; the judge reads all 14 observation channels.
+
+Two stages are empty by this measure: the scorer reads 0 test records (12 are on disk, none loaded), and a click's result changes 0 beliefs or counts. Both were already known (item 7); they are now on the page as bounds on R5 and R12 and as queued shots. The page's measured count stays 0 of 22 and says why.

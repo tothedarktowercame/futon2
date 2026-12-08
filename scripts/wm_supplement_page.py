@@ -47,9 +47,20 @@ SHOTS = [
     ("S5", "next", "continuous running continues past a repeat that learning authorises; a test holds it"),
     ("S2", "queued", ""), ("S3", "queued", ""), ("S1", "queued", ""),
     ("R2", "queued", "the click's choice reads the observation (yellow to green)"),
+    ("R5", "queued", "the scorer reads the test records that exist (0 read today, so the chance is a constant)"),
+    ("R12", "queued", "a click's result changes a count that the next click's scorer reads (0 today)"),
 ]
 # Stages whose input population has been measured: {box: "n of N <what>"}. Empty until measured.
 POPULATION = {}
+# What the code bounds each stage's input to, read from the source (no click has run on the current path, so
+# none of these is a measured count). Source: kimi-population-report.md, 2026-12-08; the three N counts re-run.
+BOUNDS = {
+    "R15": "1 mission chosen; 456 mission files, live count not known",
+    "R6": "up to 14 patterns per statement of 1614; cascades uncapped",
+    "R2": "at close, the chosen rows only, of the mission's open rows",
+    "R5": "0 test records read (12 on disk, none loaded)",
+    "R12": "0 beliefs or counts changed by a click's result",
+}
 # (needs, needed, reason). Hand-written; see the module docstring.
 EDGES = [
     (TOP, "R16", "a click's result has to come back as an observation, or nothing is closed"),
@@ -121,7 +132,8 @@ def graph_svg(st, anchors):
         else: fill, word = "#fcf3cf", "Lean matches; the choice does not read it"
         style = "filled,dashed" if rid in wm_map.GREY else "filled"
         where = "" if rid not in wm_map.GREY else "\\nnot on a click"
-        pop = f"\\ninputs: {POPULATION[rid]}" if rid in POPULATION else ""
+        pop = (f"\\ninputs: {POPULATION[rid]}" if rid in POPULATION
+               else f"\\nby code: {BOUNDS[rid]}" if rid in BOUNDS else "")
         return (f'"{rid}" [label="{name}\\n{word}\\n{n} open{where}{pop}", shape=box, style="{style}", '
                 f'fillcolor="{fill}", href="#{anchors[rid]}"];')
     ids = [TOP] + sorted({b for _, b, _ in EDGES} | {a for a, _, _ in EDGES} - {TOP})
@@ -155,7 +167,8 @@ def graph_block(st, anchors):
                   for n, (b, state, done) in enumerate(SHOTS, 1)) + "</table>"
         "<p><strong>Input population.</strong> A stage that runs on a token input is a facade. For the top box to turn green, each stage must also state how many inputs it processed "
         "out of how many exist (for example missions read of missions on file, patterns recruited of patterns in the library, test records counted of tests run). "
-        f"Measured so far: {len(POPULATION)} of {len(st)} stages.</p>"
+        f"Measured so far: {len(POPULATION)} of {len(st)} stages. No click has run since the choice changed on 2026-12-07, so there is nothing to measure yet; "
+        "the lines marked 'by code' in the boxes are what the source bounds each input to, read from the code.</p>"
         '<details id="graph-notes" open><summary>Why each arrow is there (written by hand; a draft to correct)</summary>'
         "<p>Boxes S1 to S5 have no section: they are five changes made to the click's choice on 2026-12-07 that no requirement states. Each is settled when:</p><ul>"
         + "".join(f"<li><strong>{k}. {html.escape(v[0])}</strong> (about {v[1]} readers): {html.escape(v[2])}</li>" for k, v in EXTRA.items()) + "</ul>"
