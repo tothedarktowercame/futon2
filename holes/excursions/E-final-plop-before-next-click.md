@@ -4737,3 +4737,9 @@ Margin now: the short form, its War Machine instance, a hand-written note of whe
 ### 14:47Z stocktake, slice a read: the certificate's readers
 
 kimi-3's report read whole (50 rows). Of 24 sites a click reaches: 12 record a typed refusal, 8 write nothing, 3 work, 1 cannot fire. So a current run record carries about a dozen typed absences on every click, which no one had listed. Three rows checked by me. Two disagreements with slice b (the loop-node receipt records refusals, not silence; the G decomposition has a caller), both settled for slice a by reading. One row disputed by me (the d-task context, probably reached) and five scripts missing; sent back as slice a2 (E-kimi-task-536). Table updated. Nothing built.
+
+### 14:51Z stocktake, slice c read: the action and the target id; the whole reduces to four changes of shape
+
+kimi-5's report read whole (54 rows); three rows checked by me in code. New: the runner's own target is the cascade id while the action's target is the mission id, and three comparisons never match (the mission registry lookup used for construction, the standing decision, and the subject revision pair at close, which throws). 20 sites work.
+
+With all three first slices read, each misbehaving reader traces to one of four unstated changes of shape: no selection law or certificate on the decision; no kind or type on the action; precedence a map where a vector was; a cascade id where a mission id was. Written at the foot of `STOCKTAKE-selection-readers.md`. Two follow-up slices are still out. Nothing built.

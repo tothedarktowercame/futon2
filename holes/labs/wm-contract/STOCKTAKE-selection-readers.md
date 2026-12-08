@@ -76,7 +76,31 @@ Not reached, by the report (rows 23-47): 8 judge-only, 5 flight-only, 1 off-clic
 Disputed by me: row 44, `d-predecessor-task-authority/context` (runner ~:10156), is given as not reached because "the want path has no cascade-execution phase". The runner has that phase (:9806) and slice b reports the lines just below :10156 as reached on a want click. Probably reached, reading a nil certificate. Sent back in slice a2, with the question whether flights run over want records (which would make the five flight-only rows reached).
 
 ## Slice c: the action and the target id
-Running (E-kimi-task-534). Known so far: `standing-decision-readback` compares the click's target (a cascade id) with a standing record's bare mission id: WRONG-MATCH (kimi-2, E-kimi-task-530, printed).
+
+Source: `kimi-inv-c-action-target-report.md` (E-kimi-task-534), read whole 14:51Z. 54 rows. Its grep list covers futon2 src; futon3c and scripts were searched for one name only.
+
+Shape facts (checked by me: `selected-target` :3576, `mission-target-id`, the `subject-` branch of `validate-revision-evidence-role`): the want action's `:id` and `:cascade-id` are the cascade id `<mission>#c-…`; its `:target` is the bare mission id; it has no `:kind` and no `:type`; its `:precedence` is a map `{:co-apply …}`, not a vector. The runner's own `target` (from `selected-target`, which falls through to `:cascade-id` when `:kind` is not `:cascade-candidate`) is the cascade id, and so is the checkpoint's `:selected-mission`.
+
+| reader | reads | today | source |
+|---|---|---|---|
+| `mission-entry` (registry lookup for construction) | runner `target` against registry ids | WRONG-MATCH: `mission-target-id` returns `M-foo#c-…` unchanged, no registry entry equals it | checked (the two functions); the effect on construction is kimi's |
+| `standing-decision-readback` | runner `target` against a standing record's `:entity/id` | WRONG-MATCH (also printed by kimi-2, E-kimi-task-530) | checked |
+| `validate-revision-evidence-role` at close | `:selected-mission` against a `subject-*.edn` record's `:entity/id` | WRONG-MATCH, and THROWS `:subject-entity-mismatch` when such a pair exists | checked (the throw); reachability kimi |
+| Lean adapter `enactment-grounding-input-from-run-record` | action `:kind` against the terminal receipt's `:action-kind` | throws `:adapter/terminal-receipt-mismatch`; whether a click reaches it is inferred | kimi |
+| `selected-entity-belief` `:entity-id` | runner `target` | works, but the entity is named by the cascade id | kimi |
+| author prompt | runner `target` | works; the author is given `<mission>#c-…` as the target's name | kimi |
+| `repair-obligation` `:target` | `:selected-mission` first | works; an obligation from a want click is keyed by the cascade id | kimi |
+| `selected-cascade` (checkpoint `:selected-cascade`) | action `:kind` | SILENT (nil; nothing written) | kimi |
+| `ranked-candidates` | posterior | SILENT (`[]`) | kimi; same as slice a |
+| `previous-run` predecessor targets | earlier runs' ranked rows | SILENT: want runs contribute no targets | kimi |
+| `learning-trial-ledger/producer-of` | `:selected-cascade :precedence` | SILENT | kimi |
+| `selection-world` candidate targets | certificate candidates | SILENT | kimi; same as slice a |
+| `run-narrative`, `cascade-structure`, `flight-runner` | `:precedence` as a vector | SILENT (a map read as a sequence gives nothing useful) | kimi |
+| `:policy-nondiscrimination` check (:10137) | posterior of ranked rows | CANNOT-FIRE (empty ranking passes) | checked earlier |
+| `repair-action?`, `historical-action?`, `stop-line`, trace repair gate, `repair-discharge` | action `:type` | CANNOT-FIRE; these are the repair branches Joe's ruling of 2026-09-19 took out of ordinary clicks | kimi; consistent with the earlier repair-route finding |
+| 20 further sites | `:target`, `:id`, `[:precedence :co-apply]`, arrangement | WORKS: cascade execution, occurrence minting, habit reinforcement event, mission contract, `learning-trial`, `attempt-learning`, compiled construction, resume | kimi |
+
+Counts (kimi's): 20 WORKS, 11 SILENT, 5 CANNOT-FIRE, 3 REFUSAL, 3 WRONG-MATCH (one throws), 2 not determined, 15 judge-only or uncalled.
 
 ## What the slices show so far (facts, no choice made)
 - Readers that take only `:controller-decision`, `:selected-action`, `:selected-mission`, `:selection-reasons` from the checkpoint work unchanged.
@@ -85,3 +109,13 @@ Running (E-kimi-task-534). Known so far: `standing-decision-readback` compares t
 - About a dozen readers of the certificate record a typed refusal on every click (slice a); about twenty readers across both slices write nothing.
 - The two slices disagreed on two readers (the loop-node receipt; the caller of the G decomposition). Rows from one report alone are not settled.
 - One place on the want path already builds a certificate-shaped map for a step that needs one (`want-execution/authoring-judgement`).
+
+## The whole, as of 14:51Z (two follow-up slices still out)
+
+Every reader that misbehaves does so because of one of four changes of shape, none of which was stated anywhere as a change:
+1. **The decision has no selection law and no certificate.** About 12 readers record a typed refusal on every click; about 20 write nothing; several treat a want choice as an abstention.
+2. **The action has no `:kind` and no `:type`.** One refusal, one typed absence, one throw in the Lean adapter, several empty results; the repair branches correctly never fire.
+3. **The action's `:precedence` is a map.** Readers that expect a vector get nothing; readers written for `:co-apply` work.
+4. **The runner's target is the cascade id while the action's `:target` is the mission id.** Three comparisons never match (registry lookup, standing decision, subject revision pair, the last of which throws); obligations, the entity belief and the author prompt are named by the cascade id.
+
+Not settled: rows resting on one report; slice a2 (five scripts, one disputed row, flights) and slice b2 (five more files that read the selection law).
