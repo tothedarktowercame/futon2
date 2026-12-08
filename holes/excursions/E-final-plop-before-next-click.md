@@ -4257,3 +4257,15 @@ Chosen (OPTIONS row "fitted squares on the want path"): the token question comes
 Discovery sent: kimi-2, E-kimi-task-516, job `invoke-1796712830110-48444-4fd3b4ce`, park `park-8619be32-cfc8-4f28-a49d-23ec889263b9`: the stored squares (keys, corner equalities, source shapes, the full authoring prompt, the Lean `ThreeHalvesBlend` on pasting) and one fact for item 6 (whether the prefix-F check tests that q is the posterior).
 
 Still running: claude-32 item 18; kimi-3 E-512; kimi-4 E-513; kimi-5 E-515.
+
+### 2026-12-08 06:55Z — items 22 and 4 (kimi-3, E-kimi-task-512)
+
+Requisition closed. Report `pre-click-packets/kimi-item22-item4-report.md`. Spot-checked: the checkpoint's throws and their ex-data; the unwrapped call site; what `explicit-failure-kind` reads; the field enumeration and `validate-field!`; `excursion-doc->entry`. Counted by me: 19 excursion files with a Parent line.
+
+Item 22: the collision needs one run id and attempt id written twice with different bytes. The trace finds no production path to that. The call does sit on every want click, outside a phase, and its throws close untyped with the stage of the last finished phase. Chosen: the three throws carry a failure kind and the write gets its own phase (packet `c32-item22-checkpoint-kind.md`).
+
+Item 4: the field is enumerated from the open census, so a closed item cannot be in it; a pass row for an item since closed is dropped without a record. The partition law already refuses an open excursion that is neither admitted nor excluded. Excursions have no parent in the registry entry, though 19 files state one. Chosen: dropped rows recorded by name, a refusal only where a caller can supply a field, a test for the excursion case if none exists, the Parent line read and reported (packet `c32-pc-c4-admission.md`, step 1 stops).
+
+Discovery sent: kimi-3, E-kimi-task-517, job `invoke-1796712945049-48445-76443858`, park `park-e56753ce-7212-4dab-b28a-cb190ac97633`: item 11 (R20 risk against the tripwires on a want click) and item 14 (the R9 line).
+
+Still running: claude-32 item 18; kimi-4 E-513; kimi-5 E-515; kimi-2 E-516. Not yet sent: item 13 (R18 comparison) discovery. Queue for claude-32: reader reply probe, item 15, item 16, test debts, PC-W1, item 22, PC-C3 step 1, 1d step 1, PC-C4 step 1.
