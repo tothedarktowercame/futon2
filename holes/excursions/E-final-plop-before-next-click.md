@@ -3598,3 +3598,22 @@ claude-32, read-only with two printing probes (job `invoke-1796694597484-48222-e
   `park-a3b0b35e-65ac-4420-a001-579f5f28362d` (100 min). Step 1 stops if a downstream reader of
   `:grounded-change` would throw or read declared products on a want click.
 - What stays running: a want click closes `:grounded-progress` at most until slice B is on main.
+
+### 03:26Z 2026-12-08 — slice B stopped at step 1: a resumed click cannot read the original hole ids (claude-27)
+
+- claude-32 (job `invoke-1796700094921-48286-9f2a70ad`) stopped before any edit. On a deferred-author resume the
+  click that closes is a repair click: its selection judgment is its own, `selected-action` is the repair action,
+  and only `mission-action` and the observation are the original want click's. The deferred context carries no
+  hole ids. Nothing built or committed. I did not read the runner lines it cites.
+- Its other answers (taken on its reading): no predicate names a want action today; the reason can be kept on
+  `close-judgment-base` as a non-required key outside the projected digest; nothing on the click path throws on a
+  want click closing `:grounded-change`.
+- Readers that behave differently for `:grounded-change`, to be weighed before slice B lands:
+  `meta_injury_ledger` :376 (discharge requires it, so a want click could discharge), `full_loop_cli` :114 (the
+  continuous loop stops unless it), cohort :756-760 (needs a witness; satisfied), tier/summary/brief readers.
+  Off the click path `construction_receipt_lean_adapter` :922 accepts only `:grounded-progress`.
+- Carriers named: (a) deferred context, (b) reread the recruitment record, (c) read the original attempt's
+  persisted `:selection` cell. I lean to (c) (one written copy, and it is what the click selected); not chosen
+  until it is known whether that cell is persisted before dispatch and how it is read.
+- Dispatched, read-only: `c32-item26-sliceB-carrier-discovery.md`; job and park ids in the next entry.
+- What stays running: unchanged; a want click closes `:grounded-progress` at most.
