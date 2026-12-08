@@ -3383,3 +3383,13 @@ claude-32, read-only with two printing probes (job `invoke-1796694597484-48222-e
 - **Noted from its notes:** the running 37-test run started before the step-2 edits, so it measures the step-1 file, not the file to be committed.
 - **Re-sent:** block inside the turn until the runs exit; one run on the final file; commit both files in one commit. Job `invoke-1796696026759-48241-f46cb423`, park `park-736626d3-4506-479d-8f52-a4e9b58de26c`. Packet `c32-real-mission-helper-finish.md`.
 - **For my packets from now on:** say "block inside the turn until the gate run exits" in the gates section; a seat's turn that ends on a wait closes the job.
+
+### 2026-12-08 02:16Z — kimi-2 E-498 closed: readers of the cascade's line-keyed names; slice 6 split in five
+
+- **Read:** the report's proposed slices and not-determined list; its headline table through kimi-2's summary. **Spot-checked in code, three claims, all hold:** `:joins` has no reader in futon2 `src`/`scripts` outside `want_cascade.clj`; `attempt_learning.clj` :118 builds the learning family from `(:id action)`; `pattern_belief` is required only by test namespaces. Not checked by me: the per-file literal counts, the futon3c "zero references" claim, the test-history claims.
+- **Findings (kimi-2):** nothing parses a cascade id; every reader treats it as an opaque name. One real locator use of the line: `want-recruitment-analysis` cuts the row's text out of the mission file by `:row`. Persisted: the run record's `:want-selection` (not read back by a later click); the learning ledger's family digest (old and new ids become different families, with no refusal); test-history records (no production store yet); belief trial keys (test-only namespace).
+- **Not determined (kimi-2):** whether a real want click reaches `attempt-learning/receipt`; whether a report fixture outside `test/` pins an id string.
+- **Chosen in lane, recorded in OPTIONS-wm.md** (new row "old learning-ledger families after the cascade id is renamed"): no migration; old families stay as written. Every such row is `:counted? false`, and an old `#<line>` id does not say which row text it meant.
+- **Slice order adopted from the report:** 6a joins and `:unserved`; 6b scoring keys and the precedence token; 6c test prompt / trial key; 6d cascade `:id`; 6e `:wants`.
+- **Packet written, not sent:** `c32-item21-slice6a-joins-unserved.md`. claude-32 is working the real-mission helper (job `invoke-1796696026759-48241-f46cb423`); 6a goes when that lands.
+- E-498 completed with `kimi-task.sh --complete` at 02:15Z.
