@@ -4073,3 +4073,11 @@ Changed assertions: four exact maps gained the new key (`:incomplete []` or `:in
 
 WHERE ITEM 7 IS (06:23Z). Built and on main, not loaded: the reader fold (1); edges, paged as-of read, runner branch off unless configured (2); run record to test inputs, checked reply to trial record, the writer (3a, 3b). In build: the function that runs a closed click's test with seat and store injected (3c-i), job `invoke-1796710964699-48419-0c7d6b06`, park `park-08ca2ee0-1f9e-49b3-89d9-01d5f840ddb6`. Not started: the launcher on click end (futon3c); the Lean statement of where the scorer's counts come from (mine, literature-led). Shown only by the first click, which waits until all items are finished: a real reader reply, a real store write and read back, the timing of the as-of read.
 
+### 2026-12-08 06:25Z — item 18 (stop on a tie): Kimi discovery read, choice recorded, build packet written
+
+kimi-4, E-kimi-task-505 (closed), job `invoke-1796710848904-48414-95912166`. The new seat did real work: a 188-line report with sources. Spot-checked by me, all three held: the sort key and binding rule; the 10-18 guidance text and its file; the Lean theorem names.
+
+Chosen (OPTIONS row "two want policies with exactly equal G at the minimum"): the click stops on an exact tie at the minimum and abstains, naming the tied cascades. Stated consequence: with no trials, ties at the prior may be common. The build's first step prints how often on the lab's recruitment data.
+
+Not dispatched: claude-32 is on the item 7 build; one build in the shared tree at a time. Packet `c32-want-tie-stop.md` is ready.
+
