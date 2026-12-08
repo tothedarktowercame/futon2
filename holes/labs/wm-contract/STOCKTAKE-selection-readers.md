@@ -159,4 +159,4 @@ Also from slice b2: the judge still runs on every click to produce the readings,
 
 All five slices are read as of 15:00Z. Not settled: rows marked "kimi" rest on one report; the first two reports disagreed on two readers and one row of slice a was wrong, so about one row in thirty of those may be wrong. Not searched: test namespaces (so "no caller" means none in src or scripts), and futon3c beyond the names grepped.
 
-Approximate totals over the slices, for sites a click or its close reaches: 35 work, 30 record a typed refusal or absence, 25 write nothing, 7 cannot fire, 4 compare against the wrong shape (one throws, one stops continuous running).
+Approximate totals over the slices, for sites a click or its close reaches: 35 work, 15 record a typed refusal or absence, 25 write nothing, 7 cannot fire, 4 compare against the wrong shape (one throws, one stops continuous running).

@@ -4753,3 +4753,7 @@ kimi-4's follow-up read whole; two rows checked by me. New: continuous mode's ch
 kimi-3's follow-up read whole; the disputed row checked by me: the predecessor-task context is reached on a want click and records a typed absence (its author marked the earlier row wrong). Also: the report card is generated after every verified close and writes its own absent markers; the run-validity script, run by hand, would call a want record invalid; flights are started only by hand and none has run since 12-07.
 
 The inventory is whole to the limit stated at the foot of `STOCKTAKE-selection-readers.md`: about 100 reached sites, of which roughly 35 work, 30 record an absence, 25 write nothing, 7 cannot fire, 4 compare against the wrong shape. Five causes: no law or certificate on the decision; no kind or type on the action; precedence a map; a cascade id where a mission id was; one key renamed on the writing side. No answer to any of the five is chosen. Build queue remains paused.
+
+### 15:00Z correction to the stocktake totals
+
+The entry above gave about 100 reached sites with 30 recording an absence. Counting each reader once across slices (the token prediction, the terminal receipt, the ranked candidates and the focus receipt each appear in two or three slices), it is about 85 sites: roughly 35 work, 15 record an absence, 25 write nothing, 7 cannot fire, 4 compare against the wrong shape. These are my tallies from the tables, not a mechanical count.
