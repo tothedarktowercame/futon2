@@ -3573,8 +3573,21 @@
 ;; work under its own commission.
 
 
+(defn- cascade-over-mission?
+  "True when ACTION is a cascade chosen over a mission: a judge cascade
+  (`:kind :cascade-candidate`, 05b856f89), or a want-path action, which
+  carries both `:cascade-id` and the mission's `:target` and has no `:kind`
+  (want-execution/build-entry). For such an action the click's target is the
+  mission (`:target`) and the cascade travels under its own name
+  (`selected-cascade`); nothing parses a `#c-` suffix. Shot 1 (box S4,
+  2026-12-08). The want action's `:kind` is shot 3's question (box S2); this
+  predicate is the one place that shot revisits."
+  [action]
+  (or (= :cascade-candidate (:kind action))
+      (and (some? (:cascade-id action)) (some? (:target action)))))
+
 (defn- selected-target [entry]
-  (if (= :cascade-candidate (get-in entry [:action :kind]))
+  (if (cascade-over-mission? (:action entry))
     (get-in entry [:action :target])
     (or (get-in entry [:action :cascade-id])
         (get-in entry [:action :id])
@@ -3583,9 +3596,18 @@
         (get-in entry [:action :type]))))
 
 (defn- selected-cascade [entry]
-  (when (= :cascade-candidate (get-in entry [:action :kind]))
+  (when (cascade-over-mission? (:action entry))
     (or (get-in entry [:action :cascade-id])
         (get-in entry [:action :id]))))
+
+(defn- selected-cascade-line
+  "The prompt line naming the selected cascade, on its own line after
+  SELECTED TARGET, or \"\" when CONSTRUCTION's selected action is not a
+  cascade over a mission."
+  [construction]
+  (if-let [cascade (selected-cascade {:action (:selected-action construction)})]
+    (str "SELECTED CASCADE: " (pr-str cascade) "\n")
+    ""))
 
 (defn epsilon-distinct-count
   "Count numerically distinct finite values modulo epsilon."
@@ -5134,6 +5156,7 @@
        "This is a read-only task: inspect the mission and cited repository evidence, "
        "but make no edits to the target and do not commit target changes.\n\n"
        "SELECTED TARGET: " (pr-str target) "\n"
+       (selected-cascade-line cascade-entry)
        "MISSION RECORD: " (pr-str mission) "\n"
        "PATTERN CASCADE:\n" (cascade-plan/cascade-plan-text cascade-entry)
        "\nFor each item, report what it is in two sentences; why Giraffe could not "
@@ -5363,6 +5386,7 @@
        "real progress but cannot close the enacted step, leave the token false and state "
        "that limitation; the run will record grounded progress rather than closure.\n\n"
        "SELECTED TARGET: " (pr-str target) "\n"
+       (selected-cascade-line cascade-entry)
        "TARGET REPOSITORY: " (pr-str target-repository) "\n"
        "TARGET REPOSITORY BASE HEAD: " (pr-str target-repository-head) "\n"
        "REPOSITORY PLAN (allowed repository and runner-observed base head):\n"
@@ -5514,6 +5538,7 @@
                         author-job stop-lines]
   (str reviewer ": FULL-LOOP INDEPENDENT REVIEW. " author " authored commit " commit
        " for selected target " (pr-str target) ".\n\n"
+       (selected-cascade-line construction)
        "Repository: " repo "\n"
        "CONSTRUCTION CONTRACT: "
        (pr-str (prompt-construction construction)) "\n"
@@ -6167,6 +6192,7 @@
        "changes to your implementation. Amend the same selected target using new "
        "commits in the existing repository.\n\n"
        "SELECTED TARGET: " (pr-str target) "\n"
+       (selected-cascade-line construction)
        "TARGET REPOSITORY: " (pr-str repo) "\n"
        "TARGET REPOSITORY BASE HEAD: " (pr-str base-head) "\n"
        "CONSTRUCTION CONTRACT: " (pr-str (prompt-construction construction)) "\n\n"
@@ -6217,6 +6243,7 @@
        "amendment and whether it resolves your "
        "original findings without regression.\n\n"
        "SELECTED TARGET: " (pr-str target) "\n"
+       (selected-cascade-line construction)
        "Repository: " repo "\n"
        "CONSTRUCTION CONTRACT: " (pr-str (prompt-construction construction)) "\n"
        "PRIOR REVIEWED COMMIT: " prior-commit "\n"

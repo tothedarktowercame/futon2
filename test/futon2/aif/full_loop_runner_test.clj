@@ -777,15 +777,30 @@
 
 (defn- token-mission-fn
   "A :mission-fn for the token fixture's mission at MISSION-PATH that refuses
-  any target other than that mission or a cascade over its rows
-  (\"<mission>#...\", runner selected-target on the want path)."
+  any target other than that mission, as the registry does: a cascade id
+  (\"<mission>#c-...\") handed to it fails here too (shot 1, box S4)."
   [mission-path]
   (fn [target]
-    (when-not (or (= token-fixture/target target)
-                  (str/starts-with? (str target) (str token-fixture/target "#")))
+    (when-not (= token-fixture/target target)
       (throw (ex-info "mission-fn asked for a target that is not the fixture's mission"
                       {:target target :fixture token-fixture/target})))
     (#'missions/mission-doc->entry (.getPath mission-path))))
+
+(defn- assert-target-is-mission-and-cascade-named
+  "Shot 1 (box S4): on a want click the selection names the mission as its
+  target and the want action's cascade id as :selected-cascade, and the
+  author's prompt names both, the cascade on its own line."
+  [result dispatches]
+  (let [selection (get-in result [:checkpoints :selection :judgment])
+        cascade-id (get-in selection [:selected-action :cascade-id])
+        author-prompt (:prompt (first dispatches))]
+    (is (= token-fixture/target (:selected-mission selection)))
+    (is (string? cascade-id))
+    (is (= cascade-id (:selected-cascade selection)))
+    (is (str/includes? author-prompt
+                       (str "SELECTED TARGET: \"" token-fixture/target "\"\n")))
+    (is (str/includes? author-prompt
+                       (str "SELECTED CASCADE: \"" cascade-id "\"\n")))))
 
 (defn- real-mission-runner-options
   "The runner options of the real-mission scaffold (item 26 B1; test debts
@@ -3074,15 +3089,18 @@
     (is (= (:reviews build) (:reviews (first deliveries)))
         "both verdicts reach the delivery-QA body")
     (let [revision-prompt (:prompt (nth dispatches 2))
-          ;; what the click selected, as the selection checkpoint recorded
-          ;; it (runner selected-target); on the want path a cascade over
-          ;; rows of the mission, so read here rather than written out
-          selected (get-in result [:checkpoints :selection :judgment
-                                   :selected-mission])]
-      (is (str/starts-with? (str selected) (str token-fixture/target "#"))
-          "the selected cascade is over rows of the fixture's mission")
+          selection (get-in result [:checkpoints :selection :judgment])
+          ;; the want action's own cascade id (shot 1, box S4): the click's
+          ;; target is the mission; the cascade travels under its own key
+          cascade-id (get-in selection [:selected-action :cascade-id])]
+      (is (= token-fixture/target (:selected-mission selection))
+          "the click's target is the mission, not the cascade over its rows")
+      (is (string? cascade-id))
+      (is (= cascade-id (:selected-cascade selection)))
       (is (str/includes? revision-prompt
-                         (str "SELECTED TARGET: \"" selected "\"")))
+                         (str "SELECTED TARGET: \"" token-fixture/target "\"")))
+      (is (str/includes? revision-prompt
+                         (str "SELECTED CASCADE: \"" cascade-id "\"\n")))
       (is (str/includes? revision-prompt
                          "CONSTRUCTION CONTRACT: {:construction-kind :revision-test"))
       (is (str/includes? revision-prompt
@@ -3234,7 +3252,7 @@
            _ (.mkdirs evidence-root)
            production-complete d-task/complete!
            observed-heads (atom [pre-author-sha initial-sha])
-           {:keys [result deliveries cohort]}
+           {:keys [result deliveries dispatches cohort]}
            (binding [cascade-sources/*code-roots*
                      ["test/fixtures/library-pins/r7fc6a050"
                       "test/fixtures/library-pins/current"]]
@@ -3274,6 +3292,7 @@
                   :d-task-evidence-root (.getPath evidence-root)}})))
            build (get-in result [:checkpoints :build :judgment])]
        (is (= :build-failed (:outcome result)))
+       (assert-target-is-mission-and-cascade-named result dispatches)
        ;; item 19 (b''): a rejected want click still records its prediction
        ;; and the row's observation, beside the class it closed with
        (is (= (updater-want-outcome result selected-text :build-failed :build-failed)
@@ -3430,6 +3449,7 @@
        ;; :grounded-change (before B1 the four-element product clause gave
        ;; :grounded-progress)
        (is (= :grounded-change (:outcome result)))
+       (assert-target-is-mission-and-cascade-named result dispatches)
        ;; item 26 slice A: the selected row's hole id rides beside the
        ;; selected action, keyed by its row-id, and the action has no copy
        (let [judgment (get-in result [:checkpoints :selection :judgment])
@@ -7731,7 +7751,8 @@
         {:keys [result]}
         (run-token-feature-card-attempt
          c (token-loop-exercised-decision)
-         {:dispatch-observer
+         {:real-mission? true
+          :dispatch-observer
           (fn [_ prompt]
             (when (str/includes? prompt "Deposit the standing decision")
               (io/make-parents evidence-file)
@@ -7903,75 +7924,134 @@
 
 
 (deftest cascade-selection-carries-mission-through-readers
-  ;; Exact action copied from the recorded decision's :per-policy-argmax.
-  (let [recorded-action (edn/read-string
-                         (slurp "test/fixtures/narrative-trace/selected-action-1789964661.edn"))
-        action (assoc recorded-action :want (:want token-fixture/declaration))
-        comparator (assoc action
-                          :id :test/mission-reader-comparator
-                          :cascade-id :test/mission-reader-comparator
-                          :precedence (conj (:precedence action)
-                                            :test/mission-reader-followup))
-        decision (-> (runner-fixture/select-with-prefix-history
-                      [(runner-fixture/loop-exercised-ranked-entry action -2.0 1)
-                       (runner-fixture/loop-exercised-ranked-entry comparator -1.0 2)]
-                      {:beta 2.0})
-                     with-token-fixture-carry)
-        mission-id "M-aif-policy-conditioned-eig"
-        entry {:action recorded-action}
-        prompts (atom [])
-        mission-reads (atom [])
-        cohort (retention-cohort "mission-reader")
-        {:keys [docs opts]} (substrate-fixture)
-        {:keys [result item]}
-        (run-token-feature-card-attempt
-         cohort decision
-         {:mission-observer #(swap! mission-reads conj %)
-          :dispatch-fn (fn [_ agent _ _ prompt]
-                         (swap! prompts conj prompt)
-                         {:job-id (if (= agent "zai-5")
-                                    "feature-author" "feature-review")})
-          :ground-fn (fn [& args]
-                       (apply runner/ground-commit!
-                              (concat (butlast args) [(merge (last args) opts)])))})
-        selection (get-in result [:checkpoints :selection :judgment])
-        construction (get-in result [:checkpoints :construction :judgment])
-        implementation (first (filter #(= :implementation/commit (:entity/type %)) (vals @docs)))
-        discharge (first (filter #(= :discharge (:entity/type %)) (vals @docs)))
-        root (.toFile (Files/createTempDirectory "mission-brief-" (make-array FileAttribute 0)))]
-    (is (= mission-id (#'runner/selected-target entry)))
-    (is (= (select-keys recorded-action [:kind :id :target])
-           (select-keys (:action decision) [:kind :id :target])))
-    (is (= (loop-node-exercise/receipt decision)
-           (get-in (loop-node-exercise/require-complete! decision)
-                   [:selection-certificate :loop-node-exercise])))
-    (is (= :grounded-progress (:outcome result))
-        "a grounded commit without mechanically accepted declared products is progress, not closure")
-    (is (= [mission-id] @mission-reads))
-    (is (str/includes? (first @prompts) (str "SELECTED TARGET: " (pr-str mission-id))))
-    (is (str/includes? (first @prompts)
-                       "Mission: Policy-conditioned expected information gain"))
-    (is (not (str/includes? (first @prompts) "SELECTED TARGET: :C1")))
-    (doseq [target [(:selected-mission selection) (:mission construction)
-                    (:implementation/target implementation) (:discharge/mission discharge)
-                    (:selected-target item) (#'cli/selected-target result)
-                    (:delivery/selected-target (edn/read-string (:body (delivery-qa/qa-note item))))]]
-      (is (= mission-id target))
-      (is (not= ":C1" target)))
-    (is (= :C1 (:selected-cascade selection)))
-    (is (= :C1 (:selected-cascade construction)))
-    (is (= :C1 (:implementation/selected-cascade implementation)))
-    (is (= :C1 (:discharge/selected-cascade discharge)))
+  (testing "judge cascade (:kind :cascade-candidate, 05b856f89): the predicate only"
+    ;; The full click on a judge decision no longer reaches construction (the
+    ;; judge path was cut 2026-12-07, 4b34a46ec/9ed6072bd: it abstains), so
+    ;; this shape is held at the two functions that read it.
+    (let [recorded-action (edn/read-string
+                           (slurp "test/fixtures/narrative-trace/selected-action-1789964661.edn"))
+          entry {:action recorded-action}]
+      (is (= :cascade-candidate (:kind recorded-action)))
+      (is (= "M-aif-policy-conditioned-eig" (#'runner/selected-target entry)))
+      (is (= :C1 (#'runner/selected-cascade entry)))))
+  (testing "want entry: no :kind, :cascade-id beside the mission :target (shot 1, box S4)"
+    (let [mission-id "M-aif-policy-conditioned-eig"
+          prompts (atom [])
+          mission-reads (atom [])
+          cohort (retention-cohort "mission-reader-want")
+          {:keys [docs opts]} (substrate-fixture)
+          {:keys [result item]}
+          (run-token-feature-card-attempt
+           cohort (token-loop-exercised-decision)
+           {:real-mission? true
+            :mission-observer #(swap! mission-reads conj %)
+            :dispatch-fn (fn [_ agent _ _ prompt]
+                           (swap! prompts conj prompt)
+                           {:job-id (if (= agent "zai-5")
+                                      "feature-author" "feature-review")})
+            :ground-fn (fn [& args]
+                         (apply runner/ground-commit!
+                                (concat (butlast args) [(merge (last args) opts)])))})
+          selection (get-in result [:checkpoints :selection :judgment])
+          construction (get-in result [:checkpoints :construction :judgment])
+          implementation (first (filter #(= :implementation/commit (:entity/type %)) (vals @docs)))
+          discharge (first (filter #(= :discharge (:entity/type %)) (vals @docs)))
+          action (:selected-action selection)
+          ;; read from the want entry's action, not written out
+          cascade-id (:cascade-id action)]
+      (is (nil? (:kind action)) "the want action carries no :kind")
+      (is (string? cascade-id))
+      (is (not= mission-id cascade-id))
+      (is (= mission-id (:target action)))
+      (is (= mission-id (#'runner/selected-target {:action action})))
+      (is (= [mission-id] @mission-reads))
+      (is (str/includes? (first @prompts) (str "SELECTED TARGET: " (pr-str mission-id) "\n")))
+      (is (str/includes? (first @prompts) (str "SELECTED CASCADE: " (pr-str cascade-id) "\n")))
+      (doseq [target [(:selected-mission selection) (:mission construction)
+                      (:implementation/target implementation) (:discharge/mission discharge)
+                      (:selected-target item) (#'cli/selected-target result)
+                      (:delivery/selected-target (edn/read-string (:body (delivery-qa/qa-note item))))]]
+        (is (= mission-id target))
+        (is (not= cascade-id target)))
+      (is (= cascade-id (:selected-cascade selection)))
+      (is (= cascade-id (:selected-cascade construction)))
+      (is (= cascade-id (:implementation/selected-cascade implementation)))
+      (is (= cascade-id (:discharge/selected-cascade discharge))))))
+
+(defn- want-entry-for
+  "An entry whose action has the want path's shape (want-execution/build-entry):
+  no :kind, :id and :cascade-id the cascade over MISSION-ID's rows, :target
+  the mission. The cascade id is built with row-id/cascade-id, not written out."
+  [mission-id]
+  (let [cascade (row-id/cascade-id mission-id [(row-id/row-id mission-id "a want row")])]
+    {:action {:id cascade :cascade-id cascade :target mission-id
+              :precedence {:co-apply {:units [] :patterns {}}}}}))
+
+(deftest want-entry-registry-lookup-finds-the-mission
+  ;; Shot 1 (box S4), comparison 1: the registry look-up at construction.
+  ;; The census is the registry's own, over the real mission file; only the
+  ;; scan of every repository is narrowed to that file.
+  (let [mission-id "M-aif-policy-conditioned-eig"
+        path (.getAbsolutePath (io/file "holes/missions/M-aif-policy-conditioned-eig.md"))
+        census (missions/open-missions {:missions [(#'missions/mission-doc->entry path)]})
+        entry (want-entry-for mission-id)
+        cascade (get-in entry [:action :cascade-id])
+        target (#'runner/selected-target entry)]
+    (is (= [mission-id] (mapv :id census)) "the fixture mission is open in the census")
+    (is (= mission-id target))
+    (is (= cascade (#'runner/selected-cascade entry)))
+    (with-redefs [missions/open-missions (constantly census)]
+      (is (= mission-id (:id (#'runner/mission-for-decision entry target)))
+          "the want entry's target finds the registry entry")
+      (is (nil? (#'runner/mission-for-decision entry cascade))
+          "bad case: handed the cascade id, the registry finds nothing"))))
+
+(deftest want-entry-revision-subject-names-the-mission
+  ;; Shot 1 (box S4), comparison 3: the revision check at close. A
+  ;; subject-*.edn pair names the selected target by :entity/id.
+  (let [mission-id "M-aif-policy-conditioned-eig"
+        entry (want-entry-for mission-id)
+        cascade (get-in entry [:action :cascade-id])
+        target (#'runner/selected-target entry)
+        record (fn [id] {:schema :wm/target-standing-decision-v1 :entity/id id})]
+    (is (= (record mission-id)
+           (runner/validate-revision-evidence-role "subject-obligation.edn" target
+                                                   (record mission-id)))
+        "a subject pair naming the mission is admitted on a want click")
+    (let [e (try (runner/validate-revision-evidence-role "subject-obligation.edn" target
+                                                         (record cascade))
+                 nil
+                 (catch clojure.lang.ExceptionInfo e e))]
+      (is (= :subject-entity-mismatch (:limb-evidence/refusal (ex-data e)))
+          "bad case: a subject pair naming the cascade id is refused"))))
+
+(deftest want-entry-standing-readback-names-the-mission
+  ;; Shot 1 (box S4), comparison 2: the standing-decision read-back at close
+  ;; compares the click's target with the deposited record's :entity/id.
+  (let [mission-id "M-aif-policy-conditioned-eig"
+        entry (want-entry-for mission-id)
+        cascade (get-in entry [:action :cascade-id])
+        target (#'runner/selected-target entry)
+        dir (.toFile (Files/createTempDirectory "standing-readback-" (make-array FileAttribute 0)))
+        decision {:schema :wm/target-standing-decision-v1
+                  :entity/id mission-id :decision :still-live
+                  :decided-by "codex-7" :implementation-author "zai-5"
+                  :decided-at "2026-09-14T18:00:00Z"
+                  :evidence ["subject-obligation.edn"]
+                  :explanation
+                  (str "This independent review explains how the cited records "
+                       "bear on whether the exact selected target remains live.")}
+        readback (fn [t] (runner/standing-decision-readback
+                          (.getPath dir) t "codex-7" "zai-5" {:requires []}
+                          (constantly nil)))]
     (try
-      (brief/queue-item! (.getPath root) item)
-      (is (= mission-id (:selected-target (first (brief/items (.getPath root))))))
+      (spit (io/file dir "standing.edn") (pr-str decision))
+      (is (= mission-id (:entity/id (readback target)))
+          "the record deposited for the mission is read back on a want click")
+      (is (nil? (readback cascade))
+          "bad case: handed the cascade id, the read-back finds no record")
       (finally
-        (doseq [file (reverse (file-seq root))] (io/delete-file file true))))
-    (is (= mission-id
-           (:target (#'tripwire/record-finding!
-                     {:tripwire/repair-record-fn identity}
-                     {:trip/observation item :trip/wire-id :test :trip/id "mission-test"}
-                     "test-report"))))))
+        (doseq [file (reverse (file-seq dir))] (io/delete-file file true))))))
 
 (deftest mission-baseline-is-durable-before-real-author-dispatch
   (let [recorded-action (edn/read-string
