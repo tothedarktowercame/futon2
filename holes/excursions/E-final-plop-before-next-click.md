@@ -4707,3 +4707,13 @@ Re-aimed (packet `c32-decision-content-tests.md`, queued, each part prints first
 Left failing, none deleted: two tests of a receipt saying which model inputs a decision exercised (one gating retention, one recording the gap); the learning receipt (waits on item 7); the novelty receipt; the focus receipt. The first two were marked for deletion on the 12-07 list, which also called them a real loss; the last two were on no 12-07 list. They are recorded as open behaviours in OPTIONS-wm, attached to item 10, the novelty question and a print asked of claude-32.
 
 E-kimi-task-531 closed. No click, no reload, no store write.
+
+### 14:33Z stocktake; build queue paused
+
+Joe: the findings of this morning show an unclean implementation gap; changing one thing at a time will produce inconsistencies; he wants to take stock.
+
+What the findings share: the 12-07 change replaced the judge's decision (a large map) with a four-key decision, and the click's target with a cascade id, without a list of what read the old ones. The readers fail in five different ways (recorded refusal, silent absence, a check that cannot fire, empty output, a comparison that never matches), which is why they have surfaced one failing test at a time.
+
+Stopped: all build dispatch. Started: one inventory of every reader, three read-only slices on Kimi seats (E-kimi-task-532, 533, 534). No fix is chosen from the inventory until it is whole.
+
+State left as it is: claude-32's six test commits (`4bc21ec74` … `979f01352`) are on main, tree clean; the final namespace run was not done (its login expired); I have read only the assertion lines of those diffs. kimi-2's E-kimi-task-530 is closed: the standing-readback failure is a target-id mismatch, the token prediction failure is the already-listed refusal.
