@@ -4665,3 +4665,13 @@ I allowed one kind of assertion edit beyond made-up commit names: where a test w
 Tests now held back and unchanged: 12 repair-route, 3 judge-choice (`flat-leading-g…`, `early-terminal-selection-trace…`, `cascade-selection-carries-…`), plus the four in `c32-test-debts-four.md`.
 
 Sent: claude-32, job `invoke-1796721494249-48536-0307a87a`, park `park-28d59b42-3e29-4f6d-9727-973b2f1e6bca`. kimi-2 (E-528) and kimi-3 (E-529) still running.
+
+### 09:22Z repair route: the history was already on file; the 12 tests need an injection route, not a behaviour
+
+kimi-2's report read whole. No click has selected a repair since 2026-09-19 (`8b6827da1`, under Joe's ruling of that day). The want-path commits changed nothing about that. So what I wrote at the last entry, that the repair route "may be reachable by no click" as a possible new loss, was already answered in my own OPTIONS row from earlier today (E-kimi-task-500: deferred completion is a dormant capability, choice (c)). I did not look for that row before dispatching, and one Kimi job repeated work on file. New in this report: the per-behaviour list (five behaviours, all behind a repair-typed entry), the stale comments in `wm_click.sh`, and the Lean hits (repair there is a parked state worked from outside, in the APM cycle machine file, not a selectable action).
+
+What 12-07 did break: the 12 tests injected a repair judgement through `:judge-fn`, and the judge's choice no longer selects. Chosen: find out whether a test can inject a repair entry through the want path's own seam (`:want-execution-fn`), tests only. If it cannot without a src change or without stubbing the guards, the tests stay failing and listed, and the dormant capability is recorded as untested.
+
+Not determined (kimi-2 says so): whether the self-heal route calls the repair store's verbs.
+
+Packet `c32-repair-tests-injection-seam.md` (step 1 stops), queued after `c32-test-debts-four.md`. E-kimi-task-528 closed.
