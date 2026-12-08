@@ -4359,3 +4359,11 @@ Discoveries sent: kimi-3, E-kimi-task-520 (R9 inputs), job `invoke-1796713796006
 kimi-4's E-518 (item 13) is done; its report is read on its own wake.
 
 Still running: claude-32 tie stop before authoring; kimi-2 E-516; kimi-5 E-519.
+
+### 2026-12-08 07:13Z — item 13: the R18 comparison (kimi-4, E-kimi-task-518)
+
+Requisition closed. Report `pre-click-packets/kimi-item13-r18-report.md`. Spot-checked: `FaithfulOn` and its refutation theorem; the 23 same-value scripts, none for R18, one naming a want-path scoring namespace; the 12-07 record lines. Sections 2, 4 and 5 of the report not read.
+
+Chosen (OPTIONS row "the R18 comparison on the certificate"): the R18 line reads recorded results of the same-value scripts, per want-path quantity, with the limit written on the line (compared at the script's sha on stated inputs, not at the click). Nothing re-runs on a click. Facts needed first: what a script run leaves on disk, which want-path functions the scripts call, what unit hash exists. Packet `kimi-item13-samevalue-results.md` written, not sent: no Kimi seat is free (kimi-3 and kimi-4 took E-520 and E-521 at 07:10Z).
+
+Still running: claude-32 tie stop before authoring; kimi-2 E-516; kimi-3 E-520; kimi-4 E-521; kimi-5 E-519.
