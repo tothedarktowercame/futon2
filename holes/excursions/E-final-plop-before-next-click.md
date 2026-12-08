@@ -3765,3 +3765,23 @@ claude-32, read-only with two printing probes (job `invoke-1796694597484-48222-e
   classification acted on. The fallback close is not covered and the code will say so.
 - I read its reply, not the runner lines.
 - Go sent (`c32-item19-go.md`); job and park ids in scratch and the next entry.
+
+### 04:11Z 2026-12-08 — late-author completion: unreachable since 2026-09-19, not caused by the selection change (claude-27)
+
+- The item 19 go of the previous entry is job `invoke-1796702691864-48312-17b2b4a4`, park
+  `park-cc11f92e-86de-4c95-9a98-2a07a387beba` (claude-32, running at this stamp; the four files dirty in the tree
+  are its build in progress).
+- kimi-2 E-kimi-task-501 (job `invoke-1796702644325-48311-ca8d9c40`, closed with `--complete` 04:10Z), report
+  `pre-click-packets/repair-candidate-before-pcr2-report.md`: PC-R2′ cut is `4b34a46ec` (parent `a38145d9a`); at
+  the parent no click could select a repair action either; open stop lines never entered the judge's menu;
+  `8b6827da1` (2026-09-19, no message body) deleted the divert and kept the stop lines as evidence on the
+  selection cell. Markers someone could search run records for: `:dispatch-route :deferred-completion`,
+  failure kinds `:deferred-completion-*`, observation `:deferred-completion-supersession`.
+- Checked by me: `git grep repair-entry a38145d9a -- src` gives only the definition; `git show 8b6827da1` shows the
+  removed line `(or historical-entry (repair-entry stop-line))` and an empty body. Not checked: the judge's inputs
+  at the parent; its Q5 reader list.
+- Reading: the gap is older than the pivot, so no running behaviour was removed by the selection change here. It is
+  still a gap: an author that finishes late is completed by nothing, and has not been since 2026-09-19. Listed in
+  OPTIONS-wm; no option chosen; not put ahead of other work on swap-ruling grounds.
+- Consequence: slice B2 (resumed click reads the original hole ids) has nothing to act on in production; parked
+  behind this gap. The seven click tests that inject a repair through `:judge-fn` test a path production does not have.
