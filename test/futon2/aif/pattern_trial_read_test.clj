@@ -71,7 +71,8 @@
         r (sut/history-as-of {:system-as-of as-of :base-url "http://store"
                               :http-get (paged-stub urls [live-empty-body])})]
     ;; changed assertion (2b-ii): :trials 0 added
-    (is (= {:status :ok :history {} :trials 0 :record-hashes #{} :edges 0 :pages 1
+    ;; changed assertion (3b commit 1): :incomplete [] added
+    (is (= {:status :ok :history {} :trials 0 :record-hashes #{} :incomplete [] :edges 0 :pages 1
             :response-sha256s [(identity/sha256 live-empty-body)]
             :system-as-of as-of}
            r))
@@ -150,11 +151,26 @@
             (pattern-belief/advance pattern-belief/empty-state edges-test/records))
            (:history r)))
     (is (= (set (map pattern-belief/record-id edges-test/records)) (:record-hashes r)))
+    (is (= [] (:incomplete r)))
     (is (= 4 (:edges r)))
     (is (= (count (:trials (pattern-belief/advance pattern-belief/empty-state
                                                    edges-test/records)))
            (:trials r)))
     (is (= 2 (:pages r)))))
+
+(deftest a-page-holding-a-record-in-part-leaves-it-out
+  (let [[a b c d] (map ->row edges)
+        dropped (sut/row->edge a)
+        h (get-in dropped [:props :record-hash])
+        r (sut/history-as-of {:system-as-of as-of :base-url "http://store"
+                              :http-get (paged-stub (atom []) [(page-body [b c d] nil)])})]
+    (is (= :ok (:status r)))
+    (is (= [{:record-hash h
+             :declared (get-in dropped [:props :record-edges])
+             :present (dec (get-in dropped [:props :record-edges]))}]
+           (:incomplete r)))
+    (is (not (contains? (:record-hashes r) h)))
+    (is (= 3 (:edges r)))))
 
 (deftest a-non-derived-store-id-is-refused-by-2a
   (let [[a b c d] (map ->row edges)

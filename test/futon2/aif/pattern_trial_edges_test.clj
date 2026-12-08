@@ -29,6 +29,11 @@
     (is (= (count (:trials (pattern-belief/advance pattern-belief/empty-state records)))
            (:trials out)))
     (is (= (set (map pattern-belief/record-id records)) (:record-hashes out)))
+    (is (= [] (:incomplete out)))
+    (testing "every edge declares its record's edge count"
+      (is (= (frequencies (map #(get-in % [:props :record-hash]) edges))
+             (into {} (map (fn [e] [(get-in e [:props :record-hash]) (get-in e [:props :record-edges])]))
+                   edges))))
     (testing "the edge id is the hash of [record-hash pattern row-id]"
       (let [{[p r] :endpoints {h :record-hash} :props id :id} (first edges)]
         (is (= id (sut/edge-id h p r)))))))
@@ -36,8 +41,11 @@
 (deftest shuffled-edges-give-the-same-records-in-the-same-order
   (let [edges (vec (mapcat sut/record->edges records))
         expected (sut/edges->records edges)]
-    (is (vector? expected))
-    (is (= (map :job-id (sort-by pattern-belief/job-ms records)) (map :job-id expected)))
+    ;; changed assertions (3b commit 1): edges->records returns
+    ;; {:records :incomplete}; before: (vector? expected) and (map :job-id expected)
+    (is (vector? (:records expected)))
+    (is (= [] (:incomplete expected)))
+    (is (= (map :job-id (sort-by pattern-belief/job-ms records)) (map :job-id (:records expected))))
     (doseq [seed [1 7 42 1234 99991]]
       (let [rnd (java.util.Random. seed)
             shuffled (let [al (java.util.ArrayList. ^java.util.Collection edges)]
@@ -85,6 +93,9 @@
         e0 (first edges)]
     (doseq [[label bad] [["prop" (update e0 :props dissoc :predicted)]
                          ["record hash" (update e0 :props dissoc :record-hash)]
+                         ["record edge count" (update e0 :props dissoc :record-edges)]
+                         ["record edge count zero" (assoc-in e0 [:props :record-edges] 0)]
+                         ["record edge count a string" (assoc-in e0 [:props :record-edges] "2")]
                          ["endpoint" (assoc e0 :endpoints [(first (:endpoints e0))])]
                          ["nil endpoint" (assoc e0 :endpoints [nil (second (:endpoints e0))])]
                          ["id" (dissoc e0 :id)]]]
@@ -111,7 +122,50 @@
       (is (= {:status :refused :reason :edge-record-disagrees :record-hash h}
              (sut/edges->records [e0 (assoc-in e1 [:props :target] "M-other")])))
       (is (= {:status :refused :reason :edge-record-disagrees :record-hash h}
-             (sut/edges->records [e0 (assoc-in e1 [:props :job-id] "invoke-9-z")]))))))
+             (sut/edges->records [e0 (assoc-in e1 [:props :job-id] "invoke-9-z")])))
+      (is (= {:status :refused :reason :edge-record-disagrees :record-hash h}
+             (sut/edges->records [e0 (update-in e1 [:props :record-edges] inc)]))))))
+
+;; Two small records for the partial-record cases: A gives two edges, B one.
+(def rec-a {:target "M-a" :job-id "invoke-1000-a"
+            :kept [{:row-id "M-a#r1" :pattern "p/x" :in-effect "yes" :predicted "not-seen"}
+                   {:row-id "M-a#r1" :pattern "p/y" :in-effect "yes" :predicted "seen"}]})
+(def rec-b {:target "M-b" :job-id "invoke-2000-b"
+            :kept [{:row-id "M-b#r1" :pattern "p/z" :in-effect "no" :predicted "seen"}]})
+
+(deftest a-record-in-the-store-only-in-part-is-left-out-and-listed
+  (let [ea (sut/record->edges rec-a)
+        eb (sut/record->edges rec-b)
+        ha (pattern-belief/record-id rec-a)
+        hb (pattern-belief/record-id rec-b)]
+    (is (= [2 2] (map #(get-in % [:props :record-edges]) ea)))
+    (is (= [1] (map #(get-in % [:props :record-edges]) eb)))
+    (testing "all edges present: both records fold"
+      (is (= {:history {"p/x" {:stood 1 :refuted 0}
+                        "p/y" {:stood 0 :refuted 1}
+                        "p/z" {:stood 1 :refuted 0}}
+              :trials 3
+              :record-hashes #{ha hb}
+              :incomplete []}
+             (sut/history-of-edges (into ea eb)))))
+    (testing "one of A's two edges missing: A is left out and listed, B folds alone"
+      (doseq [present [[(first ea)] [(second ea)]]]
+        (is (= {:records [{:target "M-b" :job-id "invoke-2000-b"
+                           :kept [{:row-id "M-b#r1" :pattern "p/z" :in-effect "no" :predicted "seen"}]}]
+                :incomplete [{:record-hash ha :declared 2 :present 1}]}
+               (sut/edges->records (into present eb))))
+        (is (= {:history {"p/z" {:stood 1 :refuted 0}}
+                :trials 1
+                :record-hashes #{hb}
+                :incomplete [{:record-hash ha :declared 2 :present 1}]}
+               (sut/history-of-edges (into eb present))))))
+    (testing "an extra edge under a record hash refuses"
+      (let [{[p _] :endpoints props :props} (first eb)
+            extra {:type sut/edge-type :endpoints [p "M-b#r2"]
+                   :id (sut/edge-id hb p "M-b#r2") :props props}]
+        (is (= {:status :refused :reason :record-has-more-edges-than-declared
+                :record-hash hb :declared 1 :present 2}
+               (sut/edges->records (conj (into ea eb) extra))))))))
 
 (deftest history-of-edges-passes-refusals-through
   (let [e0 (first (sut/record->edges (first records)))]

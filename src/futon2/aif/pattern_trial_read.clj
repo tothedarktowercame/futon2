@@ -19,8 +19,6 @@
             [futon2.aif.substrate :as substrate])
   (:import [java.net URLEncoder]))
 
-(def ^:private prop-keys [:target :job-id :in-effect :predicted :record-hash])
-
 (defn- refused [reason & {:as detail}]
   (merge {:status :refused :reason reason} detail))
 
@@ -41,13 +39,14 @@
   "A futon1b hyperedge row as the 2a edge map. Repairs nothing: a row that does
   not map cleanly is passed on as mapped, and pattern-trial-edges refuses it.
   `:hx/type` comes back as a keyword (:wm/pattern-trial); its namespace and name
-  become the string 2a compares with. Only the five 2a props are kept."
+  become the string 2a compares with. Only the six edge props
+  (pattern-trial-edges/prop-keys) are kept."
   [row]
   (let [t (:hx/type row)]
     {:type (if (keyword? t) (subs (str t) 1) t)
      :endpoints (:hx/endpoints row)
      :id (:hx/id row)
-     :props (when (map? (:hx/props row)) (select-keys (:hx/props row) prop-keys))}))
+     :props (when (map? (:hx/props row)) (select-keys (:hx/props row) trial-edges/prop-keys))}))
 
 (defn- page-url [base-url limit system-as-of after]
   (str base-url "/api/alpha/hyperedges?type=" (enc trial-edges/edge-type)
@@ -114,7 +113,8 @@
 
 (defn history-as-of
   "read-trial-edges, then pattern-trial-edges/history-of-edges. A refusal of
-  either is returned unchanged. Zero edges is :ok with history {}, :trials 0 and :edges 0."
+  either is returned unchanged. Zero edges is :ok with history {}, :trials 0 and :edges 0.
+  :incomplete lists the records left out as not yet fully written."
   [opts]
   (let [got (read-trial-edges opts)]
     (if (refused? got)
@@ -126,6 +126,7 @@
            :history (:history folded)
            :trials (:trials folded)
            :record-hashes (:record-hashes folded)
+           :incomplete (:incomplete folded)
            :edges (count (:edges got))
            :pages (:pages got)
            :response-sha256s (:response-sha256s got)

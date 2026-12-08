@@ -3125,6 +3125,10 @@
                              :edges (:edges got)
                              :trials (:trials got)
                              :record-hashes (vec (sort (:record-hashes got)))
+                             ;; records in the store only in part, left out
+                             ;; of the fold (OPTIONS-wm, "a pattern-trial
+                             ;; record that is in the store only in part")
+                             :incomplete-records (vec (sort-by :record-hash (:incomplete got)))
                              :response-sha256s (:response-sha256s got)}}
 
       (contains? trial-store-unavailable-reasons (:reason got))

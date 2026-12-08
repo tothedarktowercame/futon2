@@ -97,6 +97,8 @@
                                   :edges 0
                                   :trials 0
                                   :record-hashes []
+                                  ;; changed assertion (3b commit 1): added
+                                  :incomplete-records []
                                   :response-sha256s [(identity/sha256 live-empty-body)]}}
            out))
     (is (= 1 (count @urls)))
@@ -119,7 +121,20 @@
     (is (= (vec (sort (set (map pattern-belief/record-id edges-test/records))))
            (:record-hashes source)))
     (is (= [(identity/sha256 body1) (identity/sha256 body2)] (:response-sha256s source)))
+    (is (= [] (:incomplete-records source)))
     (is (= as-of (:system-as-of source)))))
+
+(deftest a-partial-record-is-listed-on-the-source
+  (let [[a b c d] (map ->row edges)
+        h (get-in a [:hx/props :record-hash])
+        n (get-in a [:hx/props :record-edges])
+        kept (remove #(= h (get-in % [:props :record-hash])) edges)
+        out (runner/want-test-history (store-opts (atom []) [(page-body [b c d] nil)]))
+        source (:test-history-source out)]
+    (is (= [{:record-hash h :declared n :present (dec n)}] (:incomplete-records source)))
+    (is (= (vec (sort (set (map #(get-in % [:props :record-hash]) kept))))
+           (:record-hashes source)))
+    (is (= (:history (trial-edges/history-of-edges (vec kept))) (:test-history out)))))
 
 (def busy {:status 503 :body "{:ok false :error :expensive-read-busy :retry-after-seconds 1}"})
 

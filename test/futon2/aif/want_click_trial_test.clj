@@ -86,7 +86,9 @@
     ;; held by the fold (:trials 2) and adds no count
     (is (= {:history {"test/one" {:stood 1 :refuted 0}}
             :trials 2
-            :record-hashes #{(pattern-belief/record-id record)}}
+            :record-hashes #{(pattern-belief/record-id record)}
+            ;; changed assertion (3b commit 1): :incomplete [] added
+            :incomplete []}
            out))))
 
 (deftest test-inputs-refusals
