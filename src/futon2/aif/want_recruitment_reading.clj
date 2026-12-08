@@ -7,6 +7,7 @@
             [futon2.aif.action-identity :as identity]
             [futon2.aif.handoff-contract :as handoff]
             [futon2.aif.mission-hole-wants :as mhw]
+            [futon2.aif.row-id :as row-id]
             [futon2.aif.three-halves-square :as square]
             [futon2.aif.want-recruitment :as recruitment])
   (:import [java.time Instant]))
@@ -251,6 +252,25 @@
             {:path (.getCanonicalPath file) :id (get-in record [:candidates 0 :id])}))
         records))
 
+(defn- open-rows!
+  "The open checkbox rows of TARGET's mission text. Item 21, OPTIONS-wm.md
+  \"what names a want row\" option (a): every want-row site keys by
+  row-id/row-id, and a row-id names a row's text, so two open rows with the
+  same text share one row-id and no downstream site could tell them apart.
+  Refuse the mission here, with no ordinal fallback; :lines names the
+  colliding lines as locators only."
+  [target checkboxes]
+  (let [open (filterv #(= :open (:stated %)) checkboxes)
+        by-id (group-by #(row-id/row-id target (:text %)) open)
+        dup (first (filter #(> (count (val %)) 1) by-id))]
+    (when dup
+      (throw (ex-info "two open rows share one row-id"
+                      {:kind :duplicate-want-row-text
+                       :target target
+                       :row-id (key dup)
+                       :lines (mapv :line (val dup))})))
+    open))
+
 (defn read-recruitment!
   [{:keys [target mission-text source library-commit reader-contact reader-seat
            search-fn search-all-fn top manifest-dir proposals-dir as-of statements-raw-reply
@@ -258,7 +278,7 @@
            readings statements-raw-replies statements-job-ids searched]
     :or {reader-seat "猴-1" top 14 readings 1}}]
   (let [checkboxes (mhw/checkbox-rows target mission-text)
-        open-rows (filterv #(= :open (:stated %)) checkboxes)
+        open-rows (open-rows! target checkboxes)
         open-lines (set (map :line open-rows))
         prompt-1 (statements-prompt target mission-text
                                     (mapv #(select-keys % [:line :text]) open-rows))

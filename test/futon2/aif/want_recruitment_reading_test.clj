@@ -4,6 +4,7 @@
             [clojure.java.io :as io]
             [clojure.string :as str]
             [clojure.test :refer [deftest is testing]]
+            [futon2.aif.row-id :as row-id]
             [futon2.aif.want-recruitment :as recruitment]
             [futon2.aif.want-recruitment-reading :as reading]))
 
@@ -268,3 +269,75 @@
     (is (= :search-unavailable (get-in result [:manifest :candidates :reason])))
     (is (= 3 (count (get-in result [:manifest :statements :kept])))
         "statements are retained, as on the per-text failure path")))
+
+;;; ------------------------------------------------------------------
+;;; Item 21 slice 1: two open rows with the same text share one row-id,
+;;; and every want-row site keys by row-id (OPTIONS-wm.md, "what names a
+;;; want row", option (a)), so recruitment refuses the mission.
+
+(defn- dup-test-statements
+  "A statements reply naming each of ROWS, quoting its own line."
+  [text rows]
+  (let [lines (vec (str/split-lines text))]
+    {:wants (mapv (fn [row]
+                    {:row row
+                     :why-open {:text (str "row " row " why-open") :cite [row row]
+                                :quote (nth lines (dec row))}
+                     :why-close {:text (str "row " row " why-close") :cite [row row]
+                                 :quote (nth lines (dec row))}})
+                  rows)}))
+
+(defn- dup-test-opts [text statements]
+  {:target "M-dup" :mission-text text
+   :source {:repo "futon2" :path "holes/missions/M-dup.md"
+            :sha256 (sha256 text)}
+   :reader-seat "猴-1" :search-fn (fn [_ _] [])
+   :manifest-dir (temp-dir)
+   :statements-raw-reply (json/generate-string statements)})
+
+(deftest two-open-rows-with-the-same-text-are-refused
+  (let [text (str "# M-dup\n\n"
+                  "- [ ] the same want\n"
+                  "- [ ] another want\n"
+                  "- [ ] the same want\n")
+        thrown (try
+                 (reading/read-recruitment! (dup-test-opts text {:wants []}))
+                 nil
+                 (catch clojure.lang.ExceptionInfo e e))
+        data (ex-data thrown)]
+    (is (some? thrown) "the duplicate refuses before any reader contact")
+    (is (= :duplicate-want-row-text (:kind data)))
+    (is (= "M-dup" (:target data)))
+    (is (= (row-id/row-id "M-dup" "- [ ] the same want") (:row-id data)))
+    (is (= [3 5] (:lines data)) "the colliding lines are named as locators only")))
+
+(deftest open-and-ticked-rows-with-the-same-text-are-not-refused
+  ;; row-id/row-id strips the checkbox, so the open row at line 3 and the
+  ;; ticked row at line 4 share one row-id; only open rows collide, so this
+  ;; mission recruits the open row unchanged.
+  (let [text (str "# M-dup\n\n"
+                  "- [ ] the same want\n"
+                  "- [x] the same want\n")
+        result (reading/read-recruitment!
+                (assoc (dup-test-opts text (dup-test-statements text [3]))
+                       :judgement-raw-reply (json/generate-string
+                                             {:wants [{:row 3 :recruited []}]})))
+        record (get-in result [:manifest :record])]
+    (is (= [3] (mapv :row (:wants record)))
+        "only the open row becomes a want row")
+    (is (= (row-id/row-id "M-dup" "- [ ] the same want")
+           (get-in record [:wants 0 :row-id]))
+        "the open row carries the row-id the ticked row's text would also hash to")))
+
+(deftest distinct-open-rows-are-unchanged
+  (let [text (str "# M-dup\n\n"
+                  "- [ ] first want\n"
+                  "- [x] done already\n"
+                  "- [ ] second want\n")
+        result (reading/read-recruitment!
+                (assoc (dup-test-opts text (dup-test-statements text [3 5]))
+                       :judgement-raw-reply (json/generate-string
+                                             {:wants [{:row 3 :recruited []}
+                                                      {:row 5 :recruited []}]})))
+        record (get-in result [:manifest :record])]
+    (is (= [3 5] (mapv :row (:wants record))))))
