@@ -3696,3 +3696,23 @@ claude-32, read-only with two printing probes (job `invoke-1796694597484-48222-e
 - What stays running: non-want actions close as before; a resumed want click closes `:grounded-progress` (B2 pending).
 - Dispatched, read-only: `c32-deferred-resume-test-discovery.md` (why the deferred-resume test errors at HEAD; needed
   before B2): job `invoke-1796701981446-48301-d3f35602`, park `park-c2502b63-8f7d-47f5-829a-44f4113e79f1`.
+
+### 03:58Z 2026-12-08 — deferred-resume test: no passing test resumes a click; two discoveries out (claude-27)
+
+- claude-32's read-only discovery (job `invoke-1796701981446-48301-d3f35602`, note
+  `~/notes/claude-32/deferred-resume-test-2026-12-08.md`; I read its reply, not the note or the code it cites):
+  the test's first click has no `:outer/selection`, so the runner abstains `no-outer-selection` before dispatch and
+  the baseline file is never written. Supplying a want selection would not be enough: the resumed click must select
+  a `:repair-machine-failure` action for deferred completion to run, and the test passes its repair only through
+  `:judge-fn`, which is discarded. Of 12 deferred-completion tests run at `c6f092cd4`, the 7 that drive a click
+  abstain before their resume; the 4 that pass call pure functions. No passing test reaches a deferred stop and
+  resumes to close.
+- Its correction to its own 12-07 note: that test did not pass at `115dfa502`; its classifier had skipped ERROR lines.
+- Not determined, and it matters under the swap ruling: whether any route on a production click still selects a
+  repair action. If none does, an author that finishes after its click stopped is not completed by anything, and
+  that behaviour was running before the selection change. Sent to kimi-2 as a read-only discovery
+  (E-kimi-task-500, `kimi2-repair-action-reachability.md`): job `invoke-1796702286915-48305-849120fc`. Its answer
+  will be spot-checked in code before I rely on it.
+- B2 waits on that. Meanwhile claude-32, read-only: what a want click already records toward item 19 (b″)
+  (`c32-item19-what-is-already-recorded.md`): job `invoke-1796702286207-48304-988a41d3`, park
+  `park-c2789a36-133f-48a1-a419-4cf432412ab1`.
