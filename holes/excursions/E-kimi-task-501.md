@@ -1,6 +1,6 @@
 # E-kimi-task-501 — how a repair action was selected before PC-R2' (read-only git history)
 
-**Requisition:** in-progress — dispatched 2026-12-08T04:04:04Z to kimi-2 as invoke-1796702644325-48311-ca8d9c40
+**Requisition:** completed — 2026-12-08T04:10:42Z, job invoke-1796702644325-48311-ca8d9c40, state done
 
 Clocked in by claude-27 for kimi-2 on 2026-12-08 (one Kimi task, one excursion, so the seat's
 conversation starts fresh; see scripts/kimi-task.sh).
