@@ -4225,3 +4225,23 @@ Owed by me in Lean: the want choice as minimum of G and its relation to the poli
 What group 3 still needs built: the R20 risk (item 11), the R18 comparison (13), the R9 line (14), the assembler (12).
 
 Discovery sent: kimi-2, E-kimi-task-514, job `invoke-1796712343008-48442-a6e6959a`, park `park-2a329403-4e95-43da-878d-035e806b19d4`: item 5, fitted squares, the Lean and the write-up against the want path. With it every open item has had a discovery except the assembler's record shape, which goes to the next free Kimi seat.
+
+### 2026-12-08 06:55Z — six located facts for the short items (kimi-5, E-kimi-task-511)
+
+Requisition closed. Report `pre-click-packets/kimi-checksrows-b-report.md`. Spot-checked in code: the `:defer-render? true` merge, `want-effect` / `chance` / `want-term`, the Lean `WantEffect` fields, the `:stale-index` loop, the `:links-unread` refusal. One claim wrong: `prefix-f` has a second caller (`prefix_free_energy_cold_start.clj` :60, commissioning path).
+
+Read, per item:
+- 20: the scan report's state is filled on a want click when the judge's readings run completes; typed absence otherwise.
+- 2: the Clojure refuses a zero want value where the Lean admits it, and returns `Infinity` on a zero chance where the Lean refuses. Checked by me: a want click passes 55/100 and 5/100, so neither case is reached on a click.
+- 3: the benefit read has no retry on a store 503 or timeout; the retry built earlier (futon3c `a513705a7`) is on another path.
+- 1c: the Lean leaves the state type open; the checklist places the comparison with the scheduled observer.
+- 1d: four display readers still key on the posterior marker.
+- 6: prefix F is computed inside the judge's run on every want click.
+
+Chosen (OPTIONS row "the short open items: six located facts"): 20 and 1c need no build; 2 the port conforms to the Lean (packet `c32-pc-w1-zero.md`); 3 one retry in `benefit-partition` after a step-1 check on remembered failures (`c32-pc-c3-benefit-retry.md`); 1d readers move to the want record after a step-1 check of their callers (`c32-item1d-display-readers.md`); 6 not chosen, one fact open.
+
+Shown by the first click, not before: item 20's state being filled on a served click.
+
+Discovery sent: kimi-5, E-kimi-task-515, job `invoke-1796712746377-48443-c84bd27f`, park `park-69da2e0d-1ccd-41ea-8be6-d4caebe763ce`: item 12, what a certificate line holds today and which want-path values would fill the constant absences.
+
+Still running: claude-32 item 18; kimi-3 E-512; kimi-4 E-513; kimi-2 E-514. Queue for claude-32: reader reply probe, item 15, item 16, test debts, PC-W1, PC-C3 step 1, 1d step 1.
