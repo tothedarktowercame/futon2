@@ -4508,3 +4508,19 @@ Review fix by me: claude-32 flagged that `:trial-write-partial` is already `patt
 With this the tie follow-up from item 18 is built as far as it can be without a click. Shown by the first click, not before: a real reply over a real tied record, and whether the test's outcome separates the tied cascades on a later click.
 
 Sent next: item 15 (`c32-item15-retire-interpretation-ask.md`) to claude-32, job `invoke-1796715799862-48483-9a38bc35`, park `park-12a01340-7095-4bbc-99b8-7304a1a5da96`.
+
+### 07:49Z item 15: step 1 stopped; the record must lead to the reader exchange first
+
+claude-32 stopped at step 1 as the packet told it to. Two checks failed as I had worded them.
+
+1a. The judge still runs once per click (the readings swap) and can still produce `:no-admitted-interpretation`. It lands only in `:aif-readings` as `:readings-refused`; the judge's choice is discarded and the click goes on to the outer selection. The old ask fired only when that abstention ended the click. Taken by me: the trigger cannot arise.
+
+1b. Nothing on the run record leads to the recruitment manifest. claude-32's probe planted marker values in the stubbed manifest (path, sha, seat, job ids, replies); none appeared in the run record. The manifest file exists on disk; the record keeps only a reading digest. So the replacement did not yet keep its question and answer on the record. Under the swap rule the pointer is supplied first (item 15a), then the retirement.
+
+A wrong premise of mine: the typed value on the record is `{:status :not-applicable :reason :selection-complete-no-ask-required}`, not the literal my packet named.
+
+Found beside, not fixed: `selection_world/capture` writes `:interpretation-issued-at` on every click though no ask is issued (`wm_run_facts.clj` :524 reads it). A packet for it is owed. Also in step 2's scope now: `m2m_interpretation_seats_test` and `wm_click.sh --ask-seats`.
+
+Checked by me: `full_loop_runner.clj` :1327-1332, `want_execution.clj` :376-390, the `aif-readings-cell` docstring. Not checked: the judge call chain, the readers list in scripts.
+
+Sent: item 15a to claude-32, job `invoke-1796716182761-48488-57804d87`, park `park-9abcf0e7-3c33-4e0d-b206-056e96b6784e`.
