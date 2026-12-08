@@ -343,7 +343,8 @@
         record (recruitment/record {:target target :reader reader-seat
                                     :library-commit library-commit
                                     :mission-sha256 (:sha256 source) :checked checked
-                                    :row-texts (into {} (map (juxt :line :text)) open-rows)})
+                                    :row-texts (into {} (map (juxt :line :text)) open-rows)
+                                    :hole-ids (into {} (map (juxt :line :id)) open-rows)})
         raw-1 (:raw-reply stage-1)
         as-of (or as-of (str (Instant/now)))
         proposed (when proposals-dir

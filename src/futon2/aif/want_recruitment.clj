@@ -108,8 +108,14 @@
   ROW-TEXTS, when given, maps a row's line number to its text; each want then
   carries :text and :row-id, the name a later application event or closure
   observation uses for the same row (D15: a line number does not survive an
-  edit above it, and manifests written before 2026-12-04 hold only that)."
-  [{:keys [target reader library-commit mission-sha256 checked row-texts]}]
+  edit above it, and manifests written before 2026-12-04 hold only that).
+
+  HOLE-IDS, when given, maps a row's line number to its hole id (the :id of
+  mission-hole-wants/checkbox-rows, \"<mission>#<12 hex>\"); each want then
+  carries :hole-id, which close joins on as [target :hole/h…] (item 21, OPTIONS-wm.md
+  \"what names a want row\" (a)). A want with no supplied hole id has no
+  :hole-id key, and manifests written before this hold none."
+  [{:keys [target reader library-commit mission-sha256 checked row-texts hole-ids]}]
   {:schema :wm/want-recruitment-v1
    :mode :record-only
    :target target
@@ -125,7 +131,9 @@
                     (:thin-contradicted want) (assoc :thin-contradicted true)
                     (get row-texts (:row want))
                     (assoc :text (get row-texts (:row want))
-                           :row-id (row-id/row-id target (get row-texts (:row want))))))
+                           :row-id (row-id/row-id target (get row-texts (:row want))))
+                    (get hole-ids (:row want))
+                    (assoc :hole-id (get hole-ids (:row want)))))
                 (:wants checked))})
 
 (defn- strong-patterns [want]

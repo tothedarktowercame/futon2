@@ -4,6 +4,7 @@
             [clojure.java.io :as io]
             [clojure.string :as str]
             [clojure.test :refer [deftest is testing]]
+            [futon2.aif.mission-hole-wants :as mhw]
             [futon2.aif.row-id :as row-id]
             [futon2.aif.want-recruitment :as recruitment]
             [futon2.aif.want-recruitment-reading :as reading]))
@@ -341,3 +342,38 @@
                                                       {:row 5 :recruited []}]})))
         record (get-in result [:manifest :record])]
     (is (= [3 5] (mapv :row (:wants record))))))
+
+(deftest each-want-carries-its-rows-hole-id
+  ;; item 21 slice 2: close joins a want on [target :hole/h…], so the record
+  ;; carries the hole id checkbox-rows gives each open row, keyed by line
+  (let [text (str "# M-dup\n\n"
+                  "- [ ] first want\n"
+                  "- [x] done already\n"
+                  "- [ ] second want\n")
+        ids (into {} (map (juxt :line :id)) (mhw/checkbox-rows "M-dup" text))
+        result (reading/read-recruitment!
+                (assoc (dup-test-opts text (dup-test-statements text [3 5]))
+                       :judgement-raw-reply (json/generate-string
+                                             {:wants [{:row 3 :recruited []}
+                                                      {:row 5 :recruited []}]})))
+        wants (get-in result [:manifest :record :wants])]
+    (is (= [3 5] (mapv :row wants)))
+    (is (= [(get ids 3) (get ids 5)] (mapv :hole-id wants))
+        (pr-str (mapv #(select-keys % [:row :hole-id]) wants)))
+    (is (every? string? (mapv :hole-id wants)))
+    (is (not= (get ids 3) (get ids 5)))))
+
+(deftest a-record-without-hole-ids-has-no-hole-id-key
+  (let [checked (recruitment/check {:open-rows #{3} :candidates {}}
+                                   {:wants [{:row 3 :recruited []}]})
+        base {:target "M-x" :reader "r" :library-commit "l" :mission-sha256 "m"
+              :checked checked :row-texts {3 "- [ ] a want"}}]
+    (is (not (contains? (first (:wants (recruitment/record base))) :hole-id))
+        "no supplied hole id: the key is absent, not nil")
+    (is (not (contains? (first (:wants (recruitment/record
+                                        (assoc base :hole-ids {4 "M-x#000000000000"}))))
+                        :hole-id))
+        "a hole id for another line is not attached")
+    (is (= "M-x#abcdefabcdef"
+           (:hole-id (first (:wants (recruitment/record
+                                     (assoc base :hole-ids {3 "M-x#abcdefabcdef"})))))))))
