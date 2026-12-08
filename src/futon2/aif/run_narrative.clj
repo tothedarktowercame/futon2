@@ -3,6 +3,7 @@
   CLI: clojure -M -m futon2.aif.run-narrative <run-id> [out.md].
   FUTON2_NARRATIVE_ROOT selects the evidence checkout (default current directory)."
   (:require [futon2.aif.cascade-selection :as cascade-selection]
+            [futon2.aif.choice-facts :as choice-facts]
             [futon2.aif.load-identity :as load-identity]
             [clojure.edn :as edn]
             [clojure.java.io :as io]
@@ -110,7 +111,33 @@
 (defn- decision [b] (or (:controller-decision (judgment b :selection))
                         (get-in b [:trace :decision]) (get-in b [:record :decision])))
 
+(declare judge-candidate-rows)
+
+(defn want-facts
+  "The want choice's facts for bundle B (shot 5, S1 part 2c), or nil when B's
+  choice is not a want choice: choice-facts/facts of the checkpoint's live
+  decision when that is a want decision, else choice-facts/record-facts of
+  the run record. Present or a named absence."
+  [b]
+  (let [live (choice-facts/facts (decision b))
+        f (if (= :want-selection (:choice live))
+            live
+            (choice-facts/record-facts (:record b)))]
+    (when (= :want-selection (:choice f)) f)))
+
 (defn candidate-rows [b]
+  (if-let [f (want-facts b)]
+    ;; a want choice: the kept menu in the rule's order; the want selection
+    ;; computes no posterior, so the column names that. An absent menu has
+    ;; no rows; selection-text names why.
+    (if (= :present (:status f))
+      (mapv (fn [c] {:target (:target c) :cascade-id (:id c) :rank (:rank c)
+                     :G (:G c) :posterior :not-applicable})
+            (sort-by :rank (:candidates f)))
+      [])
+    (judge-candidate-rows b)))
+
+(defn- judge-candidate-rows [b]
   (let [d (decision b) certificate (get-in d [:selection-certificate :candidates])
         posterior (get-in d [:selection-law :posterior])
         rows (if (seq certificate)
@@ -522,6 +549,12 @@
          (novelty-text d)
          "\n| Target | Cascade | G (nats) | Posterior | Habit | F consumed |\n|---|---|---:|---:|---:|---:|\n"
          (apply str (for [r rows] (str "| " (str/join " | " (map #(shown (get r %)) [:target :cascade-id :G :posterior :habit :F])) " |\n")))
+         (when-let [f (want-facts b)]
+           (if (= :present (:status f))
+             (str "\nA want selection: candidates in the rule's order (" (shown (get-in f [:rule :binds]))
+                  "); it computes no posterior, so that column is not applicable.\n")
+             (str "\nNot recorded in this run: the want selection's candidates ("
+                  (shown (:reason f)) ").\n")))
          (figure-link b :selection)
          (if (seq (get-in d [:selection-certificate :candidates]))
            "\nG and posterior are read separately from the certificate and selection law; legacy checkpoint G-efe is not treated as G.\n"

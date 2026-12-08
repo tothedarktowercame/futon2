@@ -4,6 +4,7 @@
             [clojure.java.io :as io]
             [clojure.set :as set]
             [clojure.string :as str]
+            [futon2.aif.choice-facts :as choice-facts]
             [futon2.aif.wm.preregistration :as prereg]
             [futon2.data-paths :as data-paths]
             [wm-run-facts :as run-facts]))
@@ -304,6 +305,61 @@
               (absent "participant roles absent"))
      :terminal-receipt (value-at record [:terminal-receipt] "terminal receipt absent")}))
 
+(defn- judge-why-it-won
+  "The judge's comparison, unchanged from before part 2c."
+  [cert scoring gpolicies ranked]
+  (if (seq ranked)
+    {:comparison (mapv (fn [rank]
+                         (if-let [{:keys [index candidate]} (nth ranked rank nil)]
+                           {:rank (inc rank)
+                            :target (candidate-target candidate)
+                            :policy (candidate-id candidate)
+                            :patterns (mapv pattern-id (candidate-patterns candidate))
+                            :G (candidate-g candidate)
+                            :risk (or (get-in candidate [:g-terms :risk])
+                                      (get-in scoring [index :g-terms :risk])
+                                      (absent "risk term absent"))
+                            :ambiguity (or (get-in candidate [:g-terms :ambiguity])
+                                           (get-in scoring [index :g-terms :ambiguity])
+                                           (absent "ambiguity term absent"))
+                            :EIG (or (get-in candidate [:g-terms :expected-information-gain])
+                                     (get-in scoring [index :g-terms :expected-information-gain])
+                                     (absent "EIG term absent"))
+                            :F (let [f (get-in gpolicies [index :terms :F])]
+                                 (if (= :present (:status f)) (:value f)
+                                     (absent (or (:reason f) "F term absent"))))
+                            :tie-group (or (:tie-group candidate)
+                                           (get-in scoring [index :tie-group])
+                                           (absent "tie group absent"))}
+                           (absent (str "rank " (inc rank)
+                                        " policy absent; fewer than four numeric policies recorded"))))
+                       (range 4))
+     :ties-within-resolution (or (get-in cert [:selection-law :ties-within-resolution])
+                                 (get-in cert [:law-applied :ties-within-resolution])
+                                 (absent "tie-resolution carrier absent"))}
+    (absent "numeric candidate comparison absent")))
+
+(defn- want-why-it-won
+  "Why a want choice won, from choice-facts/record-facts (shot 5, S1 part
+  2c): up to four candidates in the want rule's order with their G and the
+  terms in the want score law's names, the rule and the law beside them. The
+  want selection computes no posterior; that is said by name. A want record
+  whose menu was not kept is the facts' named absence."
+  [facts]
+  (if (= :present (:status facts))
+    {:choice :want-selection
+     :rule (:rule facts)
+     :score-law (:score-law facts)
+     :posterior (:posterior facts)
+     :comparison (mapv (fn [rank]
+                         (if-let [c (nth (vec (sort-by :rank (:candidates facts))) rank nil)]
+                           {:rank (:rank c) :target (:target c) :policy (:id c)
+                            :G (:G c) :terms (:terms c)}
+                           (absent (str "rank " (inc rank)
+                                        " policy absent; fewer than four policies in the kept menu"))))
+                       (range 4))}
+    (select-keys facts [:status :choice :reason])))
+
 (defn- cascade-section [record]
   (let [chosen (get-in record [:decision :chosen])
         cert (get-in record [:decision :selection-certificate])
@@ -334,36 +390,10 @@
      :document (if target (document record selected target)
                    (absent "chosen target absent"))
      :why-it-won
-     (if (seq ranked)
-       {:comparison (mapv (fn [rank]
-                            (if-let [{:keys [index candidate]} (nth ranked rank nil)]
-                              {:rank (inc rank)
-                               :target (candidate-target candidate)
-                               :policy (candidate-id candidate)
-                               :patterns (mapv pattern-id (candidate-patterns candidate))
-                               :G (candidate-g candidate)
-                               :risk (or (get-in candidate [:g-terms :risk])
-                                         (get-in scoring [index :g-terms :risk])
-                                         (absent "risk term absent"))
-                               :ambiguity (or (get-in candidate [:g-terms :ambiguity])
-                                              (get-in scoring [index :g-terms :ambiguity])
-                                              (absent "ambiguity term absent"))
-                               :EIG (or (get-in candidate [:g-terms :expected-information-gain])
-                                        (get-in scoring [index :g-terms :expected-information-gain])
-                                        (absent "EIG term absent"))
-                               :F (let [f (get-in gpolicies [index :terms :F])]
-                                    (if (= :present (:status f)) (:value f)
-                                        (absent (or (:reason f) "F term absent"))))
-                               :tie-group (or (:tie-group candidate)
-                                              (get-in scoring [index :tie-group])
-                                              (absent "tie group absent"))}
-                              (absent (str "rank " (inc rank)
-                                           " policy absent; fewer than four numeric policies recorded"))))
-                          (range 4))
-        :ties-within-resolution (or (get-in cert [:selection-law :ties-within-resolution])
-                                    (get-in cert [:law-applied :ties-within-resolution])
-                                    (absent "tie-resolution carrier absent"))}
-       (absent "numeric candidate comparison absent"))
+     (let [facts (choice-facts/record-facts record)]
+       (if (= :want-selection (:choice facts))
+         (want-why-it-won facts)
+         (judge-why-it-won cert scoring gpolicies ranked)))
      :arrangement (if (seq patterns)
                     (mapv (fn [p]
                             {:pattern p

@@ -20,6 +20,7 @@
   `terminal-receipt`, so the receipt's :outcome is the outcome the close
   already recorded, not a new judgement."
   (:require [futon2.aif.cascade-selection :as cascade-selection]
+            [futon2.aif.choice-facts :as choice-facts]
             [clojure.string :as str]))
 
 (defn target-kind
@@ -81,28 +82,32 @@
         scoring (vals (or (get-in record [:decision :selection-certificate
                                          :scoring]) {}))
         matches (filterv #(= selected (:id %)) scoring)
-        recorded (get-in record [:decision :g-term-decomposition])]
+        facts (choice-facts/record-facts record)]
     (cond
-      ;; Shot 5 (S1, part 2a): a want choice has no certificate. The run
-      ;; record keeps choice-facts' reading of it as the decomposition
-      ;; g-term-decomposition/from-result wrote (:choice :want-selection);
-      ;; the receipt can see only the record, so it reads that. Its terms
-      ;; stay in the want score law's names, with the law beside them.
-      (= :want-selection (:choice recorded))
-      (if (= :present (:status recorded))
-        (let [chosen (:chosen recorded)
-              policy (first (filter #(= chosen (:id %)) (:policies recorded)))]
+      ;; Shot 5 (S1): a want choice has no certificate. The receipt sees
+      ;; only the record, so it reads the choice through
+      ;; choice-facts/record-facts (part 2c; part 2a parsed the
+      ;; decomposition here by hand). Its terms stay in the want score law's
+      ;; names, with the law beside them. A kept menu whose chosen policy
+      ;; has no numeric G is missing, never :present with a nil G.
+      (= :want-selection (:choice facts))
+      (let [chosen (:chosen facts)
+            policy (when (= :present (:status facts))
+                     (first (filter #(= chosen (:id %)) (:candidates facts))))]
+        (if (number? (:G policy))
           {:schema :wm/g-term-decomposition-v1
            :status :present
            :choice :want-selection
            :candidate chosen
            :g (:G policy)
            :terms (:terms policy)
-           :score-law (:score-law recorded)})
-        {:schema :wm/g-term-decomposition-v1
-         :status :missing
-         :choice :want-selection
-         :reason (:reason recorded)})
+           :score-law (:score-law facts)}
+          {:schema :wm/g-term-decomposition-v1
+           :status :missing
+           :choice :want-selection
+           :reason (if (= :present (:status facts))
+                     :chosen-policy-not-scored-in-kept-menu
+                     (:reason facts))}))
 
       (empty? scoring)
       {:schema :wm/g-term-decomposition-v1

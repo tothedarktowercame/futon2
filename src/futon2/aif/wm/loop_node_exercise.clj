@@ -1,7 +1,8 @@
 (ns futon2.aif.wm.loop-node-exercise
   "Per-click evidence that selected loop machinery ran, rather than merely
   existing in code or appearing in a declared model."
-  (:require [futon2.aif.load-identity :as load-identity]))
+  (:require [futon2.aif.choice-facts :as choice-facts]
+            [futon2.aif.load-identity :as load-identity]))
 
 (load-identity/register! *ns* *file*)
 
@@ -48,8 +49,24 @@
   (get-in certificate [:selected-outer-cascade-policy
                        :selected-entry :class-emission]))
 
+(defn- want-candidate-space
+  "R6 for a want choice (shot 5, S1 part 2c): the kept menu from
+  choice-facts/facts is the candidate space; a want decision without its
+  menu is refused with the facts' reason."
+  [facts]
+  (if (= :present (:status facts))
+    (let [n (count (:candidates facts))]
+      (if (> n 1)
+        (present :R6 {:candidate-count n :policy-count n :choice :want-selection})
+        (decision-bypass :R6 :singleton-admissible-candidate
+                         {:candidate-count 1 :policy-count 1 :choice :want-selection
+                          :candidate (select-keys (first (:candidates facts)) [:id :target])})))
+    (refused :R6 (:reason facts))))
+
 (defn receipt [decision]
-  (let [certificate (:selection-certificate decision)
+  (let [want (let [f (choice-facts/facts decision)]
+               (when (= :want-selection (:choice f)) f))
+        certificate (:selection-certificate decision)
         candidates (or (:candidates certificate) (:candidates decision)
                        (q4-candidate-rows certificate))
         policies (or (:policies certificate) (:policies decision)
@@ -114,6 +131,8 @@
 
           :else
           {:R6 (cond
+                 want (want-candidate-space want)
+
                  (> (count candidates) 1)
                  (present :R6 {:candidate-count (count candidates)
                                :policy-count (count policies)})

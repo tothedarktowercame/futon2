@@ -40,7 +40,7 @@
       (get-in candidate [:f-prefix :policy :target])
       (get-in candidate [:action :target])))
 
-(defn- judge-facts [decision]
+(defn- judge-facts [decision chosen]
   (let [law (:selection-law decision)
         certificate (:selection-certificate decision)
         census (get-in certificate [:g-term-decomposition :policies])
@@ -53,7 +53,7 @@
     {:schema schema
      :status :present
      :choice :judge-law
-     :chosen (get-in decision [:action :id])
+     :chosen chosen
      :rule (select-keys law [:applied :law :representative-rule])
      :score-law {:law (get-in certificate [:law-applied :law])
                  :terms :wm/g-term-decomposition-v1}
@@ -97,6 +97,9 @@
        :status :present
        :choice :want-selection
        :chosen (get-in decision [:action :id])
+       ;; which selector made the choice: run-want-selection's boundary
+       ;; (part 2c), so a record can say it without the live decision
+       :route (:selection-boundary decision)
        :rule (:rule menu)
        :score-law (:score-law menu)
        ;; :rank is the position in the rule's order (1 = bound), part 2a
@@ -128,12 +131,69 @@
   :score-law, :candidates [{:id :target :G :terms}] with :terms in the score
   law's own names (a want candidate also carries :rank, its position in the
   rule's order; a want menu out of that order is a named absence), and :posterior (the judge's, or :not-applicable for a want
-  choice). A decision that is neither, or a want decision whose scored menu
+  choice) and, for a want choice, :route (the decision's :selection-boundary).
+  A decision that is neither, or a want decision whose scored menu
   was not kept, is a named absence (:status :absent with :reason), never an
   empty candidate list."
   [decision]
   (cond
     (nil? decision) (absent nil :no-decision)
     (want-decision? decision) (want-facts decision)
-    (judge-decision? decision) (judge-facts decision)
+    (judge-decision? decision) (judge-facts decision (get-in decision [:action :id]))
     :else (absent nil :decision-is-neither-judge-law-nor-want-selection)))
+
+(defn- want-record?
+  "A run record of a click the want selection decided, when the record
+  itself can say so: the decomposition from-result wrote names the choice,
+  or the record's :chosen carries the action's :kind :want-cascade (part
+  2b), or the record retained what the want selection produced
+  (:want-selection, since 2026-12-07). A record older than all three cannot
+  be told from a record of no selection."
+  [record]
+  (let [decision (:decision record)
+        retained (:want-selection record)]
+    (or (= :want-selection (get-in decision [:g-term-decomposition :choice]))
+        (= :want-cascade (get-in decision [:chosen :kind]))
+        (and (map? retained) (not= :absent (:status retained))
+             (contains? retained :selection-id)))))
+
+(defn record-facts
+  "The facts of the choice a persisted run RECORD holds, in `facts`' shape,
+  for readers that have only the record (shot 5, S1 part 2c).
+
+  A want record is read from the decomposition g-term-decomposition/
+  from-result wrote at [:decision :g-term-decomposition] (the kept menu as
+  :policies, with :rank and :target per policy, the rule, score law, route
+  and the posterior's :not-applicable). A want record whose decomposition
+  keeps no policies (one written before part 1, or a decision without its
+  menu) is a named absence: the decomposition's own reason when it names
+  the want choice, else :want-record-kept-no-menu. A judge record (a
+  selection law or certificate on the decision) is `facts` of its decision,
+  with the chosen id from the record's :chosen. Anything else is a named
+  absence."
+  [record]
+  (let [decision (when (map? record) (:decision record))
+        recorded (:g-term-decomposition decision)
+        chosen-id (get-in decision [:chosen :id])]
+    (cond
+      (not (map? decision)) (absent nil :no-decision-on-record)
+
+      (want-record? record)
+      (if (and (= :want-selection (:choice recorded))
+               (sequential? (:policies recorded)) (seq (:policies recorded)))
+        {:schema schema
+         :status :present
+         :choice :want-selection
+         :chosen (:chosen recorded)
+         :route (:route recorded)
+         :rule (:rule recorded)
+         :score-law (:score-law recorded)
+         :candidates (vec (:policies recorded))
+         :posterior (:posterior recorded)}
+        (absent :want-selection
+                (if (= :want-selection (:choice recorded))
+                  (or (:reason recorded) :want-record-kept-no-menu)
+                  :want-record-kept-no-menu)))
+
+      (judge-decision? decision) (judge-facts decision chosen-id)
+      :else (absent nil :record-is-neither-judge-law-nor-want-selection))))

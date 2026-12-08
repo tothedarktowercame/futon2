@@ -9008,16 +9008,22 @@
                                                               :implementation-id])}}
                                    :selection-review
                                    (when selection-judgment
-                                     {:question
-                                      "Was this the best available selection?"
-                                      :selected-mission
-                                      (:selected-mission selection-judgment)
-                                      :selected-action
-                                      (:selected-action selection-judgment)
-                                      :ranked-candidates
-                                      (:ranked-candidates selection-judgment)
-                                      :selection-reasons
-                                      (:selection-reasons selection-judgment)})}
+                                     (merge
+                                      {:question
+                                       "Was this the best available selection?"
+                                       :selected-mission
+                                       (:selected-mission selection-judgment)
+                                       :selected-action
+                                       (:selected-action selection-judgment)
+                                       :ranked-candidates
+                                       (:ranked-candidates selection-judgment)
+                                       :selection-reasons
+                                       (:selection-reasons selection-judgment)}
+                                      ;; the checkpoint's named absence when
+                                      ;; a want decision kept no menu (part
+                                      ;; 2b), copied beside the rows' key
+                                      (select-keys selection-judgment
+                                                   [:ranked-candidates-finding])))}
                          (:selected-cascade selection-judgment)
                          (assoc :selected-cascade (:selected-cascade selection-judgment))
 

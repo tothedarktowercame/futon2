@@ -251,6 +251,7 @@
                :status (if scored? :present :missing)
                :choice :want-selection
                :chosen chosen
+               :route (:route facts)
                :rule (:rule facts)
                :score-law (:score-law facts)
                :posterior (:posterior facts)

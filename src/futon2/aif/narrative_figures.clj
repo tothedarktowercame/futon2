@@ -40,6 +40,9 @@
   are labelled, never replaced by zero. Habit E is shown without normalization."
   [{:keys [rows chosen decided-by declines]}]
   (let [rows (sort-by (juxt #(if (finite? (:posterior %)) (- (:posterior %)) Double/POSITIVE_INFINITY)
+                            ;; a want choice's rows carry the rule's :rank
+                            ;; (shot 5, S1 part 2c); the judge's have none
+                            :rank
                             #(str (:target %)) #(str (:cascade-id %))) rows)
         gs (filter finite? (map :G rows)) gmin (when (seq gs) (apply min gs))
         spread (when gmin (- (apply max gs) gmin))
@@ -84,7 +87,10 @@
                                                        "width" (* pw (:posterior r)) "fill" color
                                                        "data-value" (:posterior r)})
                                           (txt px (+ y 34) (number-label (:posterior r))))
-                                     (txt px (+ y 34) "posterior: not recorded / invalid" {"font-size" 11}))
+                                     (txt px (+ y 34) (if (= :not-applicable (:posterior r))
+                                                        "posterior: not applicable (want selection)"
+                                                        "posterior: not recorded / invalid")
+                                          {"font-size" 11}))
                                    (if (mass? (:habit r))
                                      (let [x (+ px (* pw (:habit r)))]
                                        (line x y x (+ y 18) {"class" "habit" "data-value" (:habit r)
