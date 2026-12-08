@@ -53,6 +53,29 @@
     (is (= expected (sut/history (sut/advance sut/empty-state [older newer]))))
     (is (= expected (sut/history (sut/advance sut/empty-state [newer older]))))))
 
+(deftest row-id-entries-are-one-trial-per-row
+  ;; Two rows, same pattern, named by row-id (the form check-test-reply keeps
+  ;; since item 21 slice 6c). Keyed by the absent :row they were one trial.
+  (let [record {:target "M-a" :job-id "invoke-4000-d"
+                :kept [{:row-id "M-a#aaaaaaaaaaaa" :pattern "p/x" :in-effect "yes"
+                        :predicted "not-seen" :outcome "stood"}
+                       {:row-id "M-a#bbbbbbbbbbbb" :pattern "p/x" :in-effect "yes"
+                        :predicted "not-seen" :outcome "stood"}]}
+        state (sut/advance sut/empty-state [record])]
+    (is (= #{["M-a" "M-a#aaaaaaaaaaaa" "p/x"] ["M-a" "M-a#bbbbbbbbbbbb" "p/x"]}
+           (set (keys (:trials state)))))
+    (is (= {"p/x" {:stood 2 :refuted 0}} (sut/history state)))
+    (is (= (wct/test-history [record]) (sut/history state)))))
+
+(deftest observed-entry-naming-no-row-refuses-the-update
+  (doseq [entry [{:pattern "p/x" :in-effect "yes" :predicted "seen" :outcome "stood"}
+                 {:row-id 7 :pattern "p/x" :in-effect "yes" :predicted "seen" :outcome "stood"}
+                 {:row-id nil :row 7 :pattern "p/x" :in-effect "yes" :predicted "seen"
+                  :outcome "stood"}]]
+    (is (= {:status :refused :reason :entry-without-row-name}
+           (sut/advance sut/empty-state
+                        [record-a {:target "M-a" :job-id "invoke-5000-e" :kept [entry]}])))))
+
 (deftest malformed-job-time-refuses-without-partial-update
   (let [bad (assoc record-b :job-id "job-without-time")]
     (is (= {:status :refused :reason :record-without-job-time}
