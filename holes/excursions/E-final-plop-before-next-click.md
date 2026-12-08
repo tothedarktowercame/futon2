@@ -3927,3 +3927,13 @@ Noted, not examined: an entry that carries both observations and a stored `:outc
 
 Next: step (2) discovery only (store shape, write guard, as-of read). Job `invoke-1796707220974-48366-2beee1b5`, park `park-827626ed-8687-4355-a94e-e542c6195895`.
 
+### 2026-12-08 05:25Z — item 7 step (2) discovery read; thirteen points chosen; pure piece dispatched
+
+claude-32 job `invoke-1796707220974-48366-2beee1b5`, nothing edited (tree clean). Finding: none of the three proposed record types exists in code, registry or store. A writer would use the generic hyperedge route; the reserved-namespace guard covers `arxana/*` only. An as-of read exists (valid or system time), ordered by hyperedge id, 1000 per window. Every stored test record names rows by line number.
+
+Spot-checked by me in code: the guard (`futon1b_gates.clj`), the two record hashes, `read-clocks` as the as-of caller, `decision-as-of` at `full_loop_runtime.clj:1839`. Not checked by me: the store and registry GETs, the scan order and window cap, the row-form counts.
+
+Chosen (OPTIONS row "the stored form of a pattern trial"): system time at `decision-as-of`; reader sorts; an incomplete read refuses; edge id derived from record hash, pattern and row-id; line-number records are not loaded, so the store starts with no trials; the writer belongs to step (3). Open on purpose: the writer's penholder.
+
+Dispatched (2a): a pure namespace turning records into edges and back, with refusals; no store I/O and no runner change.
+
