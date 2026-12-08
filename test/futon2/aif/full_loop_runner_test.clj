@@ -4490,27 +4490,39 @@
                                      :kind :beta-not-declared
                                      :missing :beta-by-context}]})})})
 
-(deftest selection-checkpoint-keeps-controller-decision-without-fixture-selector
+(deftest selection-checkpoint-keeps-the-decision-the-want-path-returned
+  ;; Test debts four, part 3 (2026-12-08). Was
+  ;; selection-checkpoint-keeps-controller-decision-without-fixture-selector,
+  ;; which compared the checkpoint with the judge's decision and asserted no
+  ;; fixture selector ran. The selector is deleted (708a2bbc1) and "the judge
+  ;; never selects" is held by
+  ;; want_cut_test/no-outer-selection-abstains-even-when-the-judge-chooses.
+  ;; What stays: the selection checkpoint keeps, whole, the decision the want
+  ;; path returned, captured at run-want-selection.
   (let [seen (atom nil)
-        opts (-> (isolated-runner-opts)
+        returned (atom nil)
+        real-run-want-selection runner/run-want-selection
+        opts (-> (want-selection/opts (isolated-runner-opts))
                  (dissoc :judge-fn)
                  (assoc :repair-open-fn (constantly [])
-                        :strategic-selection-invoke-fn
-                        (fn [_] (throw (Exception. "fixture selector must not run")))
                         :construct-fn (fn [& _] (throw (ex-info "stop after selection"
                                                               {:outcome :incomplete})))))
-        result (with-redefs [wm/generate-war-machine
-                             (fn [_ options]
-                               (reset! seen options)
-                               {:judgement judgement})]
-                 (runner/run-opportunity! opts))]
-    (is (= (dissoc (loop-node-exercise/require-complete! (:decision judgement))
-                   :accumulation :accumulation-bmr)
-           (dissoc (get-in result [:checkpoints :selection :judgment
-                                   :controller-decision])
-                   :accumulation :accumulation-bmr)))
-    (is (false? (:include-advisory-lanes? @seen)))
-    (is (not (contains? @seen :strategic-selection-fn)))))
+        result (want-selection/with-ready-cascade
+                #(with-redefs [wm/generate-war-machine
+                               (fn [_ options]
+                                 (reset! seen options)
+                                 {:judgement judgement})
+                               runner/run-want-selection
+                               (fn [& args]
+                                 (let [r (apply real-run-want-selection args)]
+                                   (reset! returned (get-in r [:judgement :decision]))
+                                   r))]
+                   (runner/run-opportunity! opts)))]
+    (is (map? @returned) "the want path returned a decision")
+    (is (= @returned
+           (get-in result [:checkpoints :selection :judgment
+                           :controller-decision])))
+    (is (false? (:include-advisory-lanes? @seen)))))
 
 (deftest early-terminal-selection-trace-retains-observed-judgement-once
   (with-redefs-fn {#'runner/refuse-on-runner-source-drift!
