@@ -4613,3 +4613,13 @@ Groups: 40 abstain at `:no-outer-selection` (no want seam); 1 expects a refusal 
 Adequacy of the classification: kimi-2 ran nothing and grouped by the first failing assertion in the log. I checked six rows (two from the 40, and all four of the others) against the log and the test source; they agree. Not checked: the other 38 rows. The conversion packets do not depend on each row being right, because each test is run after conversion and sorted by what it then does.
 
 Packets (queued for claude-32 after the current test-debts job): `c32-test-debts-groupA-direct.md` (13 tests), `c32-test-debts-groupA-token.md` (27 tests, step 1 stops). kimi-4 E-kimi-task-527 is finding, for the other four, which commit removed the behaviour and what replaced it: job `invoke-1796720646499-48517-8edce82b`, park `park-d75be456-bd43-4516-ae02-37992477d05b`.
+
+### 09:07Z baseline that observed nothing: kimi-3's report read; choice recorded; packet queued
+
+kimi-3's report read whole. `capture-before` counts rows per want and does not read them, so a baseline whose rows are all `:missing` is `:captured`. Nothing between it and the author dispatch reads the rows. The run is refused only at reviewer measurement, in `project`, after the author has worked. I checked the `capture-before` and `validate-census` text myself; the `project` and `hole-locator` readings are kimi-3's and are re-asked of claude-32 with a printed run.
+
+Chosen: refuse at `capture-before` when a row observed nothing, unless step 1 finds a legitimate unobserved row kind; `hole-locator` refuses a path under no code root. Then the w1-a fixture gets its own repository and its expectation is looked at again.
+
+What this does not show: whether a real click has ever had such a baseline. In a real click the code root is set and the mission is under it, so the locator and the repository agree (kimi-3, inferred). The test fixture is where it happens today.
+
+Packet `c32-baseline-nothing-observed.md` (step 1 stops), queued after item 16b. E-kimi-task-526 closed.
