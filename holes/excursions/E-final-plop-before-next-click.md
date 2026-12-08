@@ -4245,3 +4245,15 @@ Shown by the first click, not before: item 20's state being filled on a served c
 Discovery sent: kimi-5, E-kimi-task-515, job `invoke-1796712746377-48443-c84bd27f`, park `park-69da2e0d-1ccd-41ea-8be6-d4caebe763ce`: item 12, what a certificate line holds today and which want-path values would fill the constant absences.
 
 Still running: claude-32 item 18; kimi-3 E-512; kimi-4 E-513; kimi-2 E-514. Queue for claude-32: reader reply probe, item 15, item 16, test debts, PC-W1, PC-C3 step 1, 1d step 1.
+
+### 2026-12-08 06:58Z — item 5, fitted squares on the want path (kimi-2, E-kimi-task-514)
+
+Requisition closed. Report `pre-click-packets/kimi-item5-b4-report.md`. Spot-checked: the Lean `FittedSquare` and `feeds`; `want-cascade/joins`; the authoring call and `:blend-square` in `want_execution.clj` at HEAD.
+
+Read: a want click does author and store a square per occurrence (text with sources, four roles), and copies it to the node. Nothing reads it afterwards. The cascade is joined by shared row or pattern, not by tokens. G is computed from units with an empty guard and one made-up token. No per-square contribution exists in the Lean or the Clojure.
+
+Chosen (OPTIONS row "fitted squares on the want path"): the token question comes first, since forming and scoring both need it. Not chosen among three token sources until the 45 stored registry files are read for squares that already share a corner. The chance stays item 7's test-history mean. Part (d) waits on my Lean statement; its reading is still unconfirmed by Joe.
+
+Discovery sent: kimi-2, E-kimi-task-516, job `invoke-1796712830110-48444-4fd3b4ce`, park `park-8619be32-cfc8-4f28-a49d-23ec889263b9`: the stored squares (keys, corner equalities, source shapes, the full authoring prompt, the Lean `ThreeHalvesBlend` on pasting) and one fact for item 6 (whether the prefix-F check tests that q is the posterior).
+
+Still running: claude-32 item 18; kimi-3 E-512; kimi-4 E-513; kimi-5 E-515.
