@@ -4319,3 +4319,17 @@ Shown by the first click, not before: a reader's answer on a real mission's rows
 Dispatched: claude-32, the tie discovery (`c32-tie-then-test-discovery.md`, read-only), job `invoke-1796713377771-48452-1186e764`, park `park-4cab2406-1f18-4dea-9ee3-e499c31b44e6`.
 
 Still running: kimi-5 E-515; kimi-2 E-516; kimi-3 E-517; kimi-4 E-518.
+
+### 2026-12-08 07:04Z — item 12: what a certificate line holds today (kimi-5, E-kimi-task-515)
+
+Requisition closed. Report `pre-click-packets/kimi-b6-record-shape-report.md`. Spot-checked: `receipt` and its row constructors; the precision row has no agreeing branch; the call in `persist-run-record!`; 22 checklist row ids; a second reader of the receipt (`medic_disposition.clj`).
+
+Read: the existing receipt has ten rows by Lean node, five of them constant absences. On a want click three more fall to absences because the want decision carries no selection certificate. Thirteen checklist rows have no receipt row. Every absence is `:not-recorded` with a free reason.
+
+Chosen (OPTIONS row "the run certificate's record shape"): a second record, one line per checklist row, built from the checklist as data; four absence kinds (not built, not on the click by disposition, did not run, refused); the receipt stays until replaced. Slice 1 is pure (packet `c32-b6-run-certificate-slice1.md`, step 1 stops).
+
+Noted: the record's two accounts of the rows left unnamed in claude-32's estimate (lines 2788 and 2828) disagree; not reconciled here.
+
+Discovery sent: kimi-5, E-kimi-task-519, job `invoke-1796713459744-48453-edef4e8c`, park `park-17e6c96d-86d3-4788-94e7-ef3756b739fd`: for R3, R4, R6, R7, R13, each checklist declaration's chain placed as judge reading, outer selection, want path or not reached. I edit the checklist from that table.
+
+Still running: claude-32 tie discovery; kimi-2 E-516; kimi-3 E-517; kimi-4 E-518.
