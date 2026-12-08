@@ -3,6 +3,7 @@
             [clojure.test :refer [deftest is]]
             [futon2.aif.load-identity :as identity]
             [futon2.aif.mission-hole-wants :as mhw]
+            [futon2.aif.occurrence-square-registry :as square-registry]
             [futon2.aif.row-id :as row-id]
             [futon2.aif.selected-mission-contract :as mission-contract]
             [futon2.aif.want-execution :as sut]
@@ -180,6 +181,26 @@
     (is (= 1 (count (square-files f))))
     (is (= (get-in first-run [:entry :reading-pin :analysis-digest])
            (get-in second-run [:entry :reading-pin :analysis-digest])))))
+
+(deftest a-pattern-changed-after-square-publish-is-refused-at-current
+  ;; within one after-selection call: the bytes change after repair! has
+  ;; published the square record and before registry/current reads it back;
+  ;; current's validate-record refuses the pin and no entry is built
+  (let [f (fixture) calls (atom 0)
+        changed (io/file (:library f) "test/one.flexiarg")
+        real-publish square-registry/publish!
+        result (with-redefs [square-registry/publish!
+                             (fn [& args]
+                               (let [out (apply real-publish args)]
+                                 (spit changed (str (pattern-text "test/one") "x"))
+                                 out))]
+                 (run-pipeline f true {:answer-fn (counting-answer-fn calls)}))]
+    (is (= :occurrence-squares-invalid (get-in result [:refusal :kind]))
+        (pr-str (:refusal result)))
+    (is (some #(= :pattern-bytes-pin-mismatch (:kind %))
+              (get-in result [:refusal :detail :defects])))
+    (is (= 1 @calls))
+    (is (nil? (:entry result)))))
 
 (deftest recruitment-must-follow-selection
   (let [f (fixture)
