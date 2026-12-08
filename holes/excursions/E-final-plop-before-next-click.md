@@ -4429,3 +4429,13 @@ Two gaps (OPTIONS row "the R18 comparison on the certificate (status 07:23Z ...)
 Dispatched: kimi-3, E-kimi-task-523 (what the Lean already states for each want-scorer function), job `invoke-1796714604125-48468-be4b3236`, park `park-5a2ccd43-b766-47cd-bac8-3a26a3cd1794`.
 
 Still running: claude-32 tie-test slice 1 step 2; kimi-2 E-516. kimi-4 and kimi-5 are free.
+
+### 2026-12-08 07:29Z — item 13: what the Lean states for the want scorer, and what I owe (kimi-3, E-kimi-task-523)
+
+Requisition closed. Report `pre-click-packets/kimi-item13-lean-values-report.md`; closing table read, the rest not. Checked by me in the Lean and the code: `click_terminal_chance`; `wantTerm` with no standalone value theorem; `thetaOf` general in its prior, concrete theorems only at (1/2, 1/2); the want scorer's prior is (1,1); no Lean definition of a cascade's acceptance chance.
+
+Owed by me in Lean (not started): the acceptance chance with its inclusion-exclusion form and two-row values; pattern chance at (1,1) on stated counts; the want term on a two-outcome input; the want score as want term minus novelty; a tie among want scores. Literature first.
+
+Dispatched: kimi-4, E-kimi-task-524 (literature passages for those statements), job `invoke-1796714964618-48472-caab8818`, park `park-93bae776-8654-4a9c-bd7c-b30be5fe1cdf`.
+
+Still running: claude-32 tie-test slice 1 step 2; kimi-2 E-516. kimi-3 and kimi-5 are free.
