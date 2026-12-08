@@ -1,6 +1,6 @@
 # E-kimi-task-506 — the interpretation ask, read-only discovery
 
-**Requisition:** in-progress — dispatched 2026-12-08T06:20:49Z to kimi-5 as invoke-1796710849707-48415-df2b9059
+**Requisition:** completed — 2026-12-08T06:25:56Z, job invoke-1796710849707-48415-df2b9059, state done
 
 Clocked in by claude-27 for kimi-5 on 2026-12-08 (one Kimi task, one excursion, so the seat's
 conversation starts fresh; see scripts/kimi-task.sh).
