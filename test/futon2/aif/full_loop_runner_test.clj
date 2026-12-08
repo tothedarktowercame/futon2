@@ -786,6 +786,25 @@
                       {:target target :fixture token-fixture/target})))
     (#'missions/mission-doc->entry (.getPath mission-path))))
 
+(defn- real-mission-runner-options
+  "The runner options of the real-mission scaffold (item 26 B1; test debts
+  2 and 5): the token fixture's mission served by token-mission-fn, and a
+  construction carrying the entry's :selected-action, without which no
+  mission observation is admitted. MISSION-OBSERVER, when given, sees every
+  target the mission-fn is asked for."
+  ([mission-path] (real-mission-runner-options mission-path nil))
+  ([mission-path mission-observer]
+   (let [mission-fn (token-mission-fn mission-path)]
+     {:mission-fn (fn [target]
+                    (when mission-observer (mission-observer target))
+                    (mission-fn target))
+      :construct-fn (fn [entry]
+                      {:construction-kind :revision-test
+                       :capability-contract {:must :preserve-contract}
+                       :shown [:P1]
+                       :semilattice []
+                       :selected-action (:action entry)})})))
+
 (defn- run-feature-card-attempt
   [{:keys [author-card author-summary grounded? artifacts? reviewer-execution
            reviewer-events reviewer-result cure-card cure-summary cure-commit build-cure-retries
@@ -797,7 +816,7 @@
            author-response-corrections cure-agent
            initial-author-job operator-actions delivery-qa-fn
            judgement-transform-fn dispatch-observer runner-options
-           isolate-modified-runner? want-selection?]
+           isolate-modified-runner? want-selection? want-mission]
     :or {grounded? true artifacts? false
          cure-observed-commit ::from-artifact-ref}}]
   (let [root (.toFile (java.nio.file.Files/createTempDirectory
@@ -945,7 +964,7 @@
                 {:judgement-transform-fn judgement-transform-fn})
               runner-options)
         run (if want-selection?
-              #(want-run opts)
+              #(want-run (or want-mission {}) opts)
               #(runner/run-opportunity! opts))
         ;; Only the correction fixtures opt into worktree/source isolation.
         ;; Existing users of this long-lived helper keep their original gates.
@@ -988,7 +1007,8 @@
                             artifacts? reviewer-execution reviewer-events grounded?
                             cure-card cure-artifact-ref initial-author-card
                             initial-artifact-ref initial-author-job build-files-fn
-                            runner-options artifact-sha occurrence-bound-task?]}]
+                            runner-options artifact-sha occurrence-bound-task?
+                            real-mission?]}]
    ((if artifact-sha
       (fn [f] (f artifact-sha))
       token-fixture/with-artifact)
@@ -1020,7 +1040,10 @@
                            {:source {:path (.getPath record)
                                      :sha256 (digest/sha256 (slurp record))}}))]
            (let [result (run-feature-card-attempt
-                         {:author-card (or initial-author-card
+                         {:want-selection? real-mission?
+                          :want-mission (when real-mission?
+                                          (token-mission mission-path (slurp mission-path)))
+                          :author-card (or initial-author-card
                                            (when-not cure-card feature-card-claim))
                           :grounded? (if (some? grounded?) grounded? true)
                           :author-summary author-summary
@@ -1085,7 +1108,9 @@
                                (and cure-card (= "feature-cure" (:job-id job)))
                                (assoc :commit sha :observed-head sha)))}
                             dispatch-fn (assoc :dispatch-fn dispatch-fn)
-                            ground-fn (assoc :ground-fn ground-fn))
+                            ground-fn (assoc :ground-fn ground-fn)
+                            real-mission?
+                            (merge (real-mission-runner-options mission-path mission-observer)))
                            runner-options)})]
              (cond-> (assoc result :artifact-sha sha)
                artifacts? (assoc :fold-file fold-file
@@ -1217,7 +1242,8 @@
           {:keys [result dispatches]}
           (run-token-feature-card-attempt
            cohort (token-loop-exercised-decision)
-           {:initial-author-card feature-card-claim
+           {:real-mission? true
+            :initial-author-card feature-card-claim
             :cure-card feature-card-claim
             :initial-author-job
             {:job-id "feature-author"
@@ -1238,7 +1264,8 @@
   ;; retrying no-execution-evidence would retry the thing the gate refused.
   (let [{:keys [dispatches]}
         (run-feature-card-attempt
-         {:author-card feature-card-claim
+         {:want-selection? true
+          :author-card feature-card-claim
           :cure-card feature-card-claim
           :initial-author-job
           {:job-id "gate-author"
@@ -1756,7 +1783,7 @@
         decision (token-loop-exercised-decision)
         {:keys [result item fold-file proof-file rendered-feature-acceptance]}
         (run-token-feature-card-attempt
-         cohort decision {:artifacts? true})
+         cohort decision {:artifacts? true :real-mission? true})
         rendered rendered-feature-acceptance
         absent-artifacts
         (:item (run-feature-card-attempt {:author-card feature-card-claim}))]
@@ -3002,29 +3029,22 @@
                {:author-commits [initial-sha revised-sha]
                 :want-mission (token-mission mission-path selected-text)
                 :runner-options
-                {:judge-fn
-                 (fn [_]
-                   {:judgement (assoc judgement :decision
-                                      (token-loop-exercised-decision))})
-                 :mission-fn
-                 (token-mission-fn mission-path)
-                 :construct-fn
-                 (fn [entry]
-                   {:construction-kind :revision-test
-                    :capability-contract {:must :preserve-contract}
-                    :shown [:P1]
-                    :semilattice []
-                    :selected-action (:action entry)})
-                 :target-repo-fn (fn [& _] (.getPath token-repo))
-                 :repo-head-observation-fn
-                 (fn [repo]
-                   (let [head (or (first @observed-heads) initial-sha)]
-                     (swap! observed-heads #(if (next %) (subvec % 1) %))
-                     {:repo repo :head head :observed-at-ms 1000}))
-                 :resolve-build-fn
-                 (fn [_] {:repo (.getPath token-repo)
-                          :files ["unrelated.clj"]})
-                 :d-task-evidence-root (.getPath evidence-root)}})))
+                (merge
+                 (real-mission-runner-options mission-path)
+                 {:judge-fn
+                  (fn [_]
+                    {:judgement (assoc judgement :decision
+                                       (token-loop-exercised-decision))})
+                  :target-repo-fn (fn [& _] (.getPath token-repo))
+                  :repo-head-observation-fn
+                  (fn [repo]
+                    (let [head (or (first @observed-heads) initial-sha)]
+                      (swap! observed-heads #(if (next %) (subvec % 1) %))
+                      {:repo repo :head head :observed-at-ms 1000}))
+                  :resolve-build-fn
+                  (fn [_] {:repo (.getPath token-repo)
+                           :files ["unrelated.clj"]})
+                  :d-task-evidence-root (.getPath evidence-root)})})))
         build (get-in result [:checkpoints :build :judgment])
         revision-phases
         (->> phases
@@ -3140,28 +3160,22 @@
                 :author-commits [initial-sha revised-sha]
                 :want-mission (token-mission mission-path selected-text)
                 :runner-options
-                {:judge-fn
-                 (fn [_]
-                   {:judgement (assoc judgement :decision
-                                      (token-loop-exercised-decision))})
-                 :mission-fn (token-mission-fn mission-path)
-                 :construct-fn
-                 (fn [entry]
-                   {:construction-kind :revision-test
-                    :capability-contract {:must :preserve-contract}
-                    :shown [:P1]
-                    :semilattice []
-                    :selected-action (:action entry)})
-                 :target-repo-fn (fn [& _] (.getPath token-repo))
-                 :repo-head-observation-fn
-                 (fn [repo]
-                   (let [head (or (first @observed-heads) initial-sha)]
-                     (swap! observed-heads #(if (next %) (subvec % 1) %))
-                     {:repo repo :head head :observed-at-ms 1000}))
-                 :resolve-build-fn
-                 (fn [_] {:repo (.getPath token-repo)
-                          :files ["unrelated.clj"]})
-                 :d-task-evidence-root (.getPath evidence-root)}})))
+                (merge
+                 (real-mission-runner-options mission-path)
+                 {:judge-fn
+                  (fn [_]
+                    {:judgement (assoc judgement :decision
+                                       (token-loop-exercised-decision))})
+                  :target-repo-fn (fn [& _] (.getPath token-repo))
+                  :repo-head-observation-fn
+                  (fn [repo]
+                    (let [head (or (first @observed-heads) initial-sha)]
+                      (swap! observed-heads #(if (next %) (subvec % 1) %))
+                      {:repo repo :head head :observed-at-ms 1000}))
+                  :resolve-build-fn
+                  (fn [_] {:repo (.getPath token-repo)
+                           :files ["unrelated.clj"]})
+                  :d-task-evidence-root (.getPath evidence-root)})})))
           build (get-in result [:checkpoints :build :judgment])]
       (is (not= initial-sha revised-sha)
           "the refused and the amended commit are two different commits")
