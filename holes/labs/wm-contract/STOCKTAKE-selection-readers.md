@@ -475,3 +475,12 @@ On main as `c15878e1a` (claude-8 `d4947295f`). I read the report and the runner 
 - Not shown: a held judge record before and after. No fixture builds one (`injury-94091-acceptance-test` now abstains with `no-outer-selection` on main and branch).
 - `want-after-selection-click-test`: one assertion that failed on main now passes (`[:want-selection :validated?]` in the D4 resume test); the two `w1-*` tests still fail as before.
 - Held want records already on disk keep the old absence; nothing rewrites them.
+
+## S1 part 3c: step 0 stopped, decision, go-ahead (23:58Z)
+
+- Main run after 3b2 (25 namespaces, `c15878e1a`): 483 tests, 121 failures, 9 errors; the same 23 failing tests as the baseline.
+- claude-8 stopped part 3c at step 0 (report `c8-shot5-s1-part3c-report.md`, read whole): the want score reads a class preference, so "not applicable" for CTAU-CLASS would be false. I read `want-cascade-acceptance/score` and agree. Decision in OPTIONS-wm.md: refused, `:want-class-preference-not-kept`.
+- The scorer's namespace docstring says it is "not on the click path"; it is called from `want-reading-policies/policy` and `validate-want-score!` (claude-8 READ; I did not read those two callers). To be corrected in the build.
+- No reader of the receipt branches on node status or sums counts (claude-8 READ: runner copies; `meta-injury-observation` compares two like projections; futon3c and scripts only name it). Six test assertions compare counts by equality, all on judge receipts.
+- Open for part 3d: `want-selection-precision` has a branch that runs `iterate-precision` over the want menu and keeps a beta when E, G and F are all present. The go-ahead packet asks for a printout on the two-policy click.
+- This affects the R20/R10 box: the want choice does use a class preference (two outcomes), and does not keep it.

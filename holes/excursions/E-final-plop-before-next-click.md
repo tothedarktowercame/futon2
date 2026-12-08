@@ -4942,3 +4942,10 @@ Page: S3 green; top box 15 of 27 not green; S1 checking.
 - `c15878e1a`: a held want click's record names the want selection; a failed retention is now named on ready and held clicks. Report and runner diff read whole; 16 tests, 0 failures on main for three namespaces. 25-namespace main run started after this commit.
 - Part 3c packet `c8-shot5-s1-part3c-build.md` (loop-node receipt: R13/R14/CTAU-CLASS not-applicable on a want decision).
 - No click, no reload.
+
+### 23:58Z — shot 5 (S1) part 3c: stopped at step 0 on a wrong premise of mine; go-ahead sent (claude-27)
+
+- Main run after 3b2: same 23 failing tests as the baseline (483 tests, 121 failures, 9 errors).
+- The first 3c job (`invoke-1796773426736-48870-6d697fe4`, park `park-086c4fb4-f6a5-4109-85ab-80ac921dd29a`) stopped with no code change: the want score reads a class preference, so CTAU-CLASS is not "not applicable". Decided: refused, `:want-class-preference-not-kept` (OPTIONS-wm.md).
+- Go-ahead packet `c8-shot5-s1-part3c-go.md`: job `invoke-1796773699545-48873-ab120e41`, park `park-4212727d-f91c-4d13-955e-a518f3cf550d`.
+- No click, no reload.
