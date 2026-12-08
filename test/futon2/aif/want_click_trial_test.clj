@@ -428,7 +428,7 @@
         file (read-click-file dir)
         results [refusal {:status :ok :edges 2 :posted? true}]]
     (is (= 2 (count @wrote)) "the second write is attempted after the first refused")
-    (is (= {:status :refused :reason :trial-write-partial :writes results
+    (is (= {:status :refused :reason :tied-writes-refused :writes results
             :state :answered :file (.getPath (click-file dir))}
            out))
     (is (= :answered (:state file)))

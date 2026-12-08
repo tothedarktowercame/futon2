@@ -256,7 +256,7 @@
   before any write. Otherwise every record's write is attempted, none skipped
   for an earlier refusal; the file is :answered with :records and :writes in
   the same order. All writes ok: {:status :ok :state :answered :file :edges
-  <their sum>}; otherwise :trial-write-partial carrying every write result."
+  <their sum>}; otherwise :tied-writes-refused carrying every write result."
   [in reply-meta checked {:keys [asks write-edges-fn write-opts state! stop path]}]
   (let [keys-of (fn [c] (set (map node-key (:nodes c))))
         all-keys (reduce into #{} (map keys-of (:cascades in)))
@@ -290,7 +290,7 @@
           (if all-ok?
             {:status :ok :state :answered :file path
              :edges (reduce + 0 (keep #(when (number? (:edges %)) (:edges %)) writes))}
-            (refused :trial-write-partial :writes writes :state :answered :file path))
+            (refused :tied-writes-refused :writes writes :state :answered :file path))
           (catch Throwable e
             (refused :click-test-file-failed :file path :state :answered
                      :message (.getMessage e) :writes writes)))))))
