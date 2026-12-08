@@ -2,8 +2,9 @@
 """Round out the supplement's HTML page: a dependency graph at the top, and each pattern as a margin note.
 
 Run by wm_supplement_html.sh on the page pandoc wrote. Two additions, both computed:
-  1. Beside each section R1..R20 (and the two rows with no R-number), the row's pattern in flexiarg
-     form: the fields of its file in futon3/library/aif (the one whose @holds-at names the row), or
+  1. Beside each section R1..R20, the row's short pattern from futon3/library/cascade-live/
+     twenty-by-three.md (four lines), its War Machine instance, a hand-written note of where the
+     short and long forms differ, and, folded, the long form: the fields of its file in futon3/library/aif (the one whose @holds-at names the row), or
      the paper's catalogue paragraph split the same way when no file names it. Implementation notes
      and lines naming a person or seat are left out.
   2. At the top, a graph read downward from "the machine is working" to what that needs. Each node
@@ -124,8 +125,63 @@ def graph_block(st, anchors):
         + "</details></section>")
 
 
-def pattern_aside(d, dropped):
-    if not d: return ""
+SHORT = os.path.expanduser("~/code/futon3/library/cascade-live/twenty-by-three.md")
+OWN_WORDS = {"R1", "R2"}  # the two written by the paper's author; the rest are compressions of the long form
+# Where the short and long forms differ in what they say, beyond length. Written by hand from reading both.
+DIFF = {
+    "R1": "The short form is about choosing work from a track record (how likely things are to finish, how likely a way of working is to work). The long form is about keeping a compact map of hypotheses instead of the raw conversation. Different IF, different THEN.",
+    "R2": "The short form starts from not perceiving the world directly. The long form starts from making observations comparable across steps as a typed vector. The typed vector is not in the short form.",
+    "R3": "Same claim. The long form also fixes the rule (mean moved by rate x precision x error; variance with a sensor floor); the short form keeps only 'keep the uncertainty'.",
+    "R4": "Same claim.",
+    "R5": "Same claim. The long form lists six terms; the short form names none.",
+    "R6": "The short form chooses among cascades built from recruited patterns; the long form chooses among single pattern ids.",
+    "R7": "Same claim. The long form adds becoming stricter when outcomes are volatile.",
+    "R8": "Same claim. The long form fixes the formula and keeps F apart from G; the short form does neither.",
+    "R9": "Same claim. The long form says how (tags fixed at the record's birth that the maker cannot forge).",
+    "R10": "Same claim.",
+    "R11": "Same claim. The long form separates a hard limit on the shared total from a soft penalty for predicted exhaustion; the short form has one check.",
+    "R12": "Both are about keeping self-consistency apart from witnessed outcomes. The row's title is 'The slower loop'; neither form says what the slower loop does.",
+    "R13": "The short form asks for a stated horizon only. The long form also asks for a slow loop over a fast one, which is the subject of R15 and R12, and its conclusion cites R15.",
+    "R14": "The long form samples in proportion to exp(-G/tau) with tau tied to pressure signals. The short form asks only for a stated setting. The click takes the strict minimum of G, so neither describes it.",
+    "R15": "Same claim.",
+    "R16": "Same claim.",
+    "R17": "Same claim. The long form names the method and its threshold.",
+    "R18": "No long form exists; the catalogue paragraph is shown in its place.",
+    "R19": "No long form exists; the catalogue paragraph is shown in its place. The short form adds that the operator's focus sets the preferences.",
+    "R20": "Same claim. Unresolved: the library files R20 as tripwires, and an earlier ruling has R20 as the final run certificate.",
+}
+
+
+def short_forms():
+    """{R-id: {code, title, lines, wm}} from twenty-by-three.md."""
+    t = open(SHORT).read(); out = {}
+    for m in re.finditer(r"^### (\w+)\. (.+?) \((R\d+)[^)]*\)\n(.*?)(?=^##)", t, re.M | re.S):
+        code, title, rid, body = m.groups()
+        lines = [(k, " ".join(v.split()).rstrip(",")) for k, v in
+                 re.findall(r"^- (IF|HOWEVER|THEN|BECAUSE),? (.*?)(?=\n- |\n\n)", body, re.M | re.S)]
+        wm = re.search(r"War Machine: (.*?)(?=\s+FUTON:)", body, re.S)
+        out[rid] = {"code": code, "title": title, "lines": lines, "wm": " ".join(wm.group(1).split()) if wm else None}
+    return out
+
+
+def short_block(rid, sf, dropped):
+    s = sf.get(rid)
+    if not s: return ""
+    if len(s["lines"]) != 4: sys.exit(f"short form for {rid} has {len(s['lines'])} of 4 lines")
+    lines = [f"@title {s['code']}. {s['title']}"] + [f"+ {k}: {v}" for k, v in s["lines"]]
+    whose = "as its author wrote it" if rid in OWN_WORDS else "a compression of the long form, not yet corrected by the author"
+    wm = s["wm"] if s["wm"] and not outline.PRIVATE.search(s["wm"]) else None
+    if s["wm"] and not wm: dropped[0] += 1
+    return (f'<div class="src">Short form ({whose}): <code>futon3/library/cascade-live/twenty-by-three.md</code></div>'
+            f'<pre>{html.escape(chr(10).join(lines))}</pre>'
+            + (f'<p class="wm"><em>In the War Machine:</em> {html.escape(wm)}</p>' if wm else "")
+            + (f'<p class="diff"><em>Short against long:</em> {html.escape(DIFF[rid])}</p>' if rid in DIFF else ""))
+
+
+def pattern_aside(d, dropped, rid=None, sf=None):
+    short = short_block(rid, sf or {}, dropped)
+    if not d and not short: return ""
+    if not d: return f'<aside class="pattern">{short}</aside>'
     lines = []
     if d.get("id"): lines.append(f"@flexiarg {d['id']}")
     if d.get("title"): lines.append(f"@title {d['title']}")
@@ -135,8 +191,8 @@ def pattern_aside(d, dropped):
     keep = [l for l in lines if not outline.PRIVATE.search(l)]
     dropped[0] += len(lines) - len(keep)
     src = d["file"] if d.get("id") else f"{d['file']} (catalogue paragraph; no pattern file names this row)"
-    return (f'<aside class="pattern"><div class="src">Pattern: <code>{html.escape(src)}</code></div>'
-            f'<pre>{html.escape(chr(10).join(keep))}</pre></aside>')
+    return (f'<aside class="pattern">{short}<details{"" if short else " open"}><summary class="src">Long form: '
+            f'<code>{html.escape(src)}</code></summary><pre>{html.escape(chr(10).join(keep))}</pre></details></aside>')
 
 
 CSS = """<style>
@@ -145,6 +201,8 @@ aside.pattern{float:right;clear:right;width:62%;margin-right:-68%;margin-top:-2.
  border-left:3px solid #a00;padding-left:.7rem;background:#fffdf5}
 aside.pattern pre{white-space:pre-wrap;background:none;border:0;padding:0;margin:.3rem 0;font-size:.78rem;
  font-family:Consolas,"DejaVu Sans Mono",monospace;overflow:visible}
+aside.pattern p{margin:.35rem 0}aside.pattern p.diff{border-top:1px dotted #a00;padding-top:.3rem}
+aside.pattern details{margin-top:.4rem}
 aside.pattern .src{font-family:Helvetica,Arial,sans-serif;color:#555}
 #graph{width:170%}#graph .graph{overflow-x:auto;border:1px solid #ccc;padding:.5rem;background:#fff}
 #graph table{font-size:.85rem}
@@ -164,10 +222,10 @@ def main():
             if row["id"].lower() == rid: anchors[row["id"]] = m.group(1)
     lost = [r["id"] for r in rows if r["id"] not in anchors]
     if lost: sys.exit(f"no section heading found for {lost}")
-    dropped = [0]; n = 0
+    dropped = [0]; n = 0; sf = short_forms()
     for row in rows:
         d = fx.get(row["id"]) or outline.catalogue(row)
-        aside = pattern_aside(d, dropped)
+        aside = pattern_aside(d, dropped, row["id"], sf)
         if not aside: continue
         pat = re.compile(r'(<h2[^>]*\bid="' + re.escape(anchors[row["id"]]) + r'"[^>]*>.*?</h2>)', re.S)
         text, k = pat.subn(lambda m: m.group(1) + aside, text, count=1); n += k
