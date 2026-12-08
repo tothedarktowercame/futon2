@@ -3841,3 +3841,12 @@ claude-32 discovery, job `invoke-1796704060784-48328-2478f5aa`. Printed on a fir
 
 Seen while checking, not examined: `selected-want-outcome/receipt` (2026-10-25/31, schema `:wm/selected-want-outcome-v1`, classes reached / progressed / blocked / untouched / checkbox-only) is built at close (:8674) and written as `:selected-want-outcomes`. I do not know what it records on a want click today or how it overlaps item 19's `:want-outcome`. That goes into the next discovery, before any reader of `:want-outcome` is designed.
 
+### 2026-12-08 04:34Z — nothing learns from a want click today; two close records, one authority
+
+claude-32 discovery, job `invoke-1796704208608-48332-99ded3bd`, note `~/notes/claude-32/want-outcome-readers-2026-12-08.md`, probe log `wor-probe.log`. Checked by me: `pattern-belief` is referenced nowhere in src outside its own file; `selected-want-outcome` is named in the runner, `reviewer_falsifier` and `ticket_readiness` (the other three readers claude-32 lists take the receipt under another name; not checked); the `:checkbox-only` rule at `selected_want_outcome.clj` :141-146.
+
+- No belief or count changes from a want click's result. Ledger: mission trials held `:observation-missing`; cascade-feedback: no patterns keyed; `pattern-belief/advance`: never called. So the `pattern_belief` key fix I made on 2026-12-08 (`57303ea0e`) changed a function production does not call.
+- `:want-outcome` and the October accounting agree on the observation and differ in scope. The accounting is the authority on "reached" (OPTIONS row, (a)).
+- Open: slice B1 grants `:grounded-change` on the checkbox observation alone. The two-instrument rule of 2026-10-31 says a ticked box with no second instrument is not reached. Whether B1 can grant where the accounting says `:checkbox-only` is the next discovery.
+- Item 7 (what learns): OPTIONS row with three candidates, none chosen.
+
