@@ -3187,3 +3187,9 @@ I approved the merge on the six readings being kept. These further behaviours we
 - G2 has a replacement (`want-refusal!`); its cause chain through the wrapper is untested. G4, G5, G9 still run; their tests stop earlier and are owed a rewrite.
 
 Dispatch: claude-32 fixture commit, job `invoke-1796688569169-48164-8e3462f3`, park `park-1626007e-5b68-4392-848e-f3965d1daac3`; kimi-2 G8 discovery, job `invoke-1796688570271-48165-8ca38c74`.
+
+### 00:14Z 2026-12-08 — item 19 (frozen token prediction): facts from kimi-2, option chosen
+
+kimi-2's read-only report (`pre-click-packets/g8-prediction-discovery-report.md`; E-kimi-task-492 closed). I read the guard in `token_outcome.clj` :136: the first conjunct is `(= :cascade-candidate (:kind action))`, so a want action with no `:kind` is refused there, before the certificate matters. The rest is kimi-2's reading: the want decision has four keys and no certificate; none of the pattern-branch inputs exists on the want entry or selection record; the four readers of the prediction each record a typed absence and none throws. Not traced by kimi-2: test fixtures that override `:want-execution-fn`; every key `bind-entry` adds.
+
+So the merge did not break a click here; it changed what the record holds, from a frozen prediction to a typed refusal. OPTIONS-wm.md has the row; (b) chosen: the want path hands the step its own scorer's model for the selected policy. Next for claude-32 after the fixture commit: discovery of whether `want-cascade-scoring` holds initial belief, horizon, kernel and wanted tokens for the selected policy.
