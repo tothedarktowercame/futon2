@@ -1,6 +1,6 @@
 # E-kimi-task-496 — Item 23: does a want click re-check pinned pattern sources at dispatch (read-only)
 
-**Requisition:** in-progress — dispatched 2026-12-08T01:02:32Z to kimi-2 as invoke-1796691752283-48196-c5b293bb
+**Requisition:** completed — 2026-12-08T01:11:13Z, job invoke-1796691752283-48196-c5b293bb, state done
 
 Clocked in by claude-27 for kimi-2 on 2026-12-08 (one Kimi task, one excursion, so the seat's
 conversation starts fresh; see scripts/kimi-task.sh).
