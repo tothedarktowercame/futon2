@@ -1,22 +1,11 @@
 (ns futon2.aif.m2m-interpretation-seats-test
   (:require [clojure.test :refer [deftest is]]
             [clojure.java.shell :as shell]
-            [clojure.string :as str]
-            [futon2.aif.flight-runner :as flight]
-            [futon2.aif.wm.click-ask :as ask]
-            [futon2.aif.want-interpretation :as wi]))
-(def seats ["zai-4" "zai-5" "zai-6"])
-(deftest explicit-seats-reach-agency-answer-construction
-  (let [seen (atom [])]
-    (with-redefs [flight/agency-answer-fn (fn [opts] (swap! seen conj (:seat opts)) (constantly nil))
-                  wi/unproduced-wants (fn [& _] [:a :b :c])]
-      (with-redefs-fn {#'flight/target-view (fn [& _] {})
-                       #'flight/ask-one (fn [& _] {:outcome :not-answered})}
-        #((ask/click-ask-fn {:interpretation-seats seats :cascade-sources {}
-                            :mission-hole-sources [{:target "M-test" :want [:a :b :c]
-                                                    :holes [{} {} {}]}]})
-          {} {:target "M-test"})))
-    (is (= (sort seats) (sort @seen)))))
+            [clojure.string :as str]))
+;; Item 15: the click ask (wm.click-ask) is retired; wm_click.sh still
+;; accepts --ask-seats and sends interpretation-seats, which futon3c
+;; validates and passes along and nothing on the click path reads. Its
+;; retirement across futon2 and futon3c is a later packet.
 (deftest script-payload-carries-ask-seats
   ;; Execute the script's actual payload builder only: no curl, no click.
   (let [script (slurp "scripts/wm_click.sh")

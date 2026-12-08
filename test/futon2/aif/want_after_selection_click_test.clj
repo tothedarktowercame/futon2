@@ -410,7 +410,13 @@
         w (retained record)]
     (is (= :entry (get-in w [:after-selection :status])) (pr-str (:after-selection w)))
     (is (= probe-recruitment (get-in w [:after-selection :recruitment])))
-    (is (not (str/includes? (pr-str record) "raw-PROBE")) "no raw reply text on the record")))
+    (is (not (str/includes? (pr-str record) "raw-PROBE")) "no raw reply text on the record")
+    ;; item 15: the click ask is retired; the record's typed "no ask" stays
+    (is (= {:status :not-applicable :reason :selection-complete-no-ask-required}
+           (:interpretation-ask record)))
+    ;; the world-at-selection half of the retired a-selecting-tick-never-asks
+    (is (= :wm/world-at-selection-v1 (get-in record [:world-at-selection :schema])))
+    (is (string? (get-in record [:world-at-selection :selection-input-digest])))))
 
 (deftest a-click-whose-recruitment-refused-has-no-recruitment-key
   (let [{:keys [record]}

@@ -49,7 +49,6 @@
             [futon2.aif.ticket-readiness :as ticket-readiness]
             [futon2.aif.ticket-readiness-inputs :as readiness-inputs]
             [futon2.aif.seat-call-index :as seat-call-index]
-            [futon2.aif.wm.click-ask :as click-ask]
             [futon2.aif.wm.open-cascade-resume :as open-resume]
             [futon2.aif.wm.on-prod-history :as on-prod-history]
             [futon2.aif.wm.cascade-continuation :as cascade-continuation]
@@ -1361,7 +1360,6 @@
                    (let [mission-freshness (mission-registry/refresh-mission-substrate!)]
                      (cv/maybe-refresh!)
                      {:freshness mission-freshness}))
-     :interpretation-ask-fn (click-ask/click-ask-fn opts)
      :selected-target-reading-fn
      (fn [runner-opts judgement]
        ;; The runner mints :registered-run/job-ledger after production-defaults
