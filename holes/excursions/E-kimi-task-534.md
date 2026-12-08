@@ -1,6 +1,6 @@
 # E-kimi-task-534 — stocktake inventory slice c: readers of the selection decision (action-target)
 
-**Requisition:** in-progress — dispatched 2026-12-08T14:33:11Z to kimi-5 as invoke-1796740391827-48555-0d0a744c
+**Requisition:** completed — 2026-12-08T14:51:05Z, job invoke-1796740391827-48555-0d0a744c, state done
 
 Clocked in by claude-27 for kimi-5 on 2026-12-08 (one Kimi task, one excursion, so the seat's
 conversation starts fresh; see scripts/kimi-task.sh).
