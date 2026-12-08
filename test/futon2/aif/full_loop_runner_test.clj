@@ -1771,7 +1771,7 @@
     (is (nil? (get-in absent-artifacts [:feature-card :proof-ref])))))
 
 (deftest grounded-attempt-without-author-card-is-an-incomplete-deliverable
-  (let [{:keys [result item]} (run-feature-card-attempt {})]
+  (let [{:keys [result item]} (run-feature-card-attempt {:want-selection? true})]
     (is (= :build-failed (:outcome result)))
     (is (= :feature-card-missing-or-invalid
            (get-in result [:data :failure-kind])))
@@ -1913,7 +1913,7 @@
                             {:status :verified
                              :receipt/id "correction-boundary-passes"})]
               (run-feature-card-attempt
-               (merge {:author-card feature-card-claim} options)))
+               (merge {:want-selection? true :author-card feature-card-claim} options)))
             validation (get-in result [:checkpoints :build :judgment :validation])]
         (is (pos? @falsifier-calls) "the later falsifier seam is still exercised")
         (is (= :verified
@@ -1922,7 +1922,8 @@
   (testing "post-review mechanical falsifier failure cannot dispatch correction"
     (let [{:keys [result dispatches]}
           (run-feature-card-attempt
-           {:author-card feature-card-claim
+           {:want-selection? true
+            :author-card feature-card-claim
             :review-evidence-corrections 1
             ;; This subcase isolates the correction boundary: the deliberately
             ;; wrong prediction must reach the real falsifier and close there,
@@ -4228,7 +4229,7 @@
   (let [dispatches (atom [])
         findings (atom [])
         result
-        (runner/run-opportunity!
+        (want-run
          (no-commit-author-opts
           dispatches findings
           {:job-id "author-job" :state "cancelled"
