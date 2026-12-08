@@ -4345,3 +4345,17 @@ Shown by the first click, not before: whether a real reader's answers separate a
 Dispatched: claude-32, the tie stop before authoring (`c32-tie-stop-before-authoring.md`), job `invoke-1796713653700-48454-a4ecd18b`, park `park-8b5b17f1-fa62-4c72-a476-8498b37d79dd`.
 
 Still running: kimi-2 E-516; kimi-3 E-517; kimi-4 E-518; kimi-5 E-519.
+
+### 2026-12-08 07:10Z — items 11 and 14: what the click has (kimi-3, E-kimi-task-517)
+
+Requisition closed. Report `pre-click-packets/kimi-item11-item14-report.md`. Spot-checked: the Lean tick record and its conformance statement; the trip root and `check!` with no caller; the three files that name `check-independence`. Sections 2 and 3 of the report (the thirteen wires one by one) read in summary only.
+
+Chosen (OPTIONS rows "the R20 interoceptive risk on a want click" and "the R9 line on the certificate"):
+- Item 11: one reading first, the click's tripwire outcome {clear, tripped}, as a tick record of the Lean's shape on the run record. At the want level the risk is the same for every cascade, so it changes no choice; stated. Source of the counts and whether the term enters G: not chosen, waiting on facts.
+- Item 14: the line carries `check-independence`'s outcome, built from the click's own author and reviewer jobs; a missing input is the checker's typed refusal.
+
+Discoveries sent: kimi-3, E-kimi-task-520 (R9 inputs), job `invoke-1796713796006-48455-5ecddf6a`, park `park-039d77f7-1240-4488-8843-5a7b3bac4c28`; kimi-4, E-kimi-task-521 (tripwire outcome as a reading), job `invoke-1796713796853-48456-f676a7e4`, park `park-56e40877-9ad9-4121-b70c-79d7639834d4`.
+
+kimi-4's E-518 (item 13) is done; its report is read on its own wake.
+
+Still running: claude-32 tie stop before authoring; kimi-2 E-516; kimi-5 E-519.
