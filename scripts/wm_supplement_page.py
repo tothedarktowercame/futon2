@@ -41,6 +41,8 @@ EXTRA = {
     "S5": ("Continuous running reads the learning certificate under an old key", 1,
            "A repeated selection that learning authorises does not stop continuous running."),
 }
+# Boxes whose input is empty by code: never green, whatever the Lean status.
+EMPTY_INPUT = {"R5", "R12"}
 # Shots: the box to turn green next, in order. Kept by hand.
 SHOTS = [
     ("S4", "building", "the three look-ups match on a click's close, each held by a test that fails when given the cascade name"),
@@ -111,7 +113,7 @@ def status(rows):
 def graph_svg(st, anchors):
     def node(rid):
         def green(d):
-            return (d in EXTRA and EXTRA[d][1] == 0) or (d in st and st[d][0] and st[d][1] == "yes")
+            return (d in EXTRA and EXTRA[d][1] == 0) or (d in st and st[d][0] and st[d][1] == "yes" and d not in EMPTY_INPUT)
         if rid == TOP:
             deps = {b for _, b, _ in EDGES}
             notgreen = sum(1 for d in deps if not green(d))
@@ -130,6 +132,7 @@ def graph_svg(st, anchors):
         elif read == "yes": fill, word = "#dff0d8", "Lean matches; the click's choice reads it"
         elif read == "partly": fill, word = "#fcf3cf", "Lean matches; the choice reads part"
         else: fill, word = "#fcf3cf", "Lean matches; the choice does not read it"
+        if rid in EMPTY_INPUT and fill == "#dff0d8": fill, word = "#fcf3cf", word + "; input empty"
         style = "filled,dashed" if rid in wm_map.GREY else "filled"
         where = "" if rid not in wm_map.GREY else "\\nnot on a click"
         pop = (f"\\ninputs: {POPULATION[rid]}" if rid in POPULATION
@@ -157,7 +160,7 @@ def graph_block(st, anchors):
         f"<p><strong>{TOP_LABEL}.</strong> {html.escape(TOP_TEXT)}</p>"
         "<p>Read downward: an arrow from A to B says A needs B. Each box links to its section. "
         "Green: a Lean statement matches code a click reaches, and the click's choice reads that code's result. "
-        "Yellow: the Lean matches, but the choice does not read the result (or reads part). "
+        "Yellow: the Lean matches, but the choice does not read the result (or reads part), or the stage's input is empty. "
         "Red: no Lean statement matches code a click reaches; for S1 to S5, readers are still to settle. Dashed: not part of a click. "
         "\"Open\" counts the row's items not covered. No box is Evaluated: no click has produced a run certificate.</p>"
         f'<div class="graph">{graph_svg(st, anchors)}</div>'
