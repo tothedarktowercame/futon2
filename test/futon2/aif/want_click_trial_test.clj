@@ -6,6 +6,7 @@
             [futon2.aif.action-identity :as identity]
             [futon2.aif.pattern-belief :as pattern-belief]
             [futon2.aif.pattern-trial-edges :as edges]
+            [futon2.aif.pattern-trial-write :as trial-write]
             [futon2.aif.want-cascade-testing :as testing]
             [futon2.aif.want-click-trial :as sut]))
 
@@ -152,3 +153,159 @@
                                    checked)]
       (is (= :unparseable (:status record)))
       (is (= [] (edges/record->edges record))))))
+
+;; ---------------------------------------------------------------------------
+;; run-click-test! (step 3c-i): the seat call and the store write injected.
+
+(defn- temp-dir []
+  (str (java.nio.file.Files/createTempDirectory
+        "click-test-" (make-array java.nio.file.attribute.FileAttribute 0))))
+
+(defn- answers
+  "An ask-fn answering REPLIES in turn (a string is a reply with job id
+   invoke-<1000+i>-r<i>, a map is returned as it is); records each call."
+  [calls replies]
+  (fn [seat prompt]
+    (let [i (count @calls)]
+      (swap! calls conj {:seat seat :prompt prompt})
+      (let [r (nth replies i)]
+        (if (string? r)
+          {:status :ok :job-id (str "invoke-" (+ 1000 i) "-r" i) :raw r}
+          r)))))
+
+(defn- writes [calls result]
+  (fn [record opts] (swap! calls conj {:record record :opts opts}) (result record)))
+
+(defn- click-test! [dir asks writes* & {:as more}]
+  (sut/run-click-test! run-record (merge {:reader-seat "猴-1" :author-seat "wm-author"
+                                          :ask-fn asks :read-file read-file
+                                          :allowed-roots ["/fixture-repo"] :record-dir dir
+                                          :write-edges-fn writes* :write-opts {:base-url "http://store"}
+                                          :now-fn (constantly "2026-12-08T07:00:00Z")}
+                                         more)))
+
+(defn- click-file [dir] (java.io.File. ^String dir "probe-3a.edn"))
+(defn- read-click-file [dir] (edn/read-string (slurp (click-file dir))))
+
+(defn- ok-write [record] {:status :ok :edges (count (edges/record->edges record)) :posted? true})
+
+(defn- expected-record [reply job-id]
+  (let [in (inputs)]
+    (sut/trial-record in {:job-id job-id :reader-seat "猴-1" :raw-sha256 (identity/sha256 reply)
+                          :author-seat "wm-author"}
+                      (testing/check-test-reply
+                       (:cascade in) reply (sut/check-options in mission-text read-file ["/fixture-repo"])))))
+
+(deftest the-whole-path-ends-answered
+  (let [dir (temp-dir) asked (atom []) wrote (atom [])
+        out (click-test! dir (answers asked [reply]) (writes wrote ok-write))
+        file (read-click-file dir)
+        record (expected-record reply "invoke-1000-r0")]
+    (is (= {:status :ok :state :answered :file (.getPath (click-file dir)) :edges 2} out))
+    (is (= 1 (count @asked)))
+    (is (= "猴-1" (:seat (first @asked))))
+    (is (= (testing/test-prompt "M-test" (:cascade (inputs)) mission-path) (:prompt (first @asked))))
+    (is (= [{:record record :opts {:base-url "http://store"}}] @wrote))
+    (is (= {:schema :wm/click-test-v1 :run-id "probe-3a" :reader-seat "猴-1"
+            :at "2026-12-08T07:00:00Z" :state :answered :state-at "2026-12-08T07:00:00Z"
+            :asks [{:job-id "invoke-1000-r0" :raw-sha256 (identity/sha256 reply)}]
+            :record record
+            :write {:status :ok :edges 2 :posted? true}}
+           file))))
+
+(deftest a-second-run-asks-nothing-and-leaves-the-file
+  (let [dir (temp-dir) asked (atom []) wrote (atom [])
+        _ (click-test! dir (answers asked [reply]) (writes wrote ok-write))
+        before (java.nio.file.Files/readAllBytes (.toPath (click-file dir)))
+        out (click-test! dir (answers asked [reply reply]) (writes wrote ok-write))]
+    (is (= {:status :refused :reason :click-test-already-started
+            :file (.getPath (click-file dir)) :state :answered}
+           out))
+    (is (= 1 (count @asked)))
+    (is (= 1 (count @wrote)))
+    (is (java.util.Arrays/equals before (java.nio.file.Files/readAllBytes (.toPath (click-file dir)))))))
+
+(deftest nothing-is-asked-before-the-mission-or-the-reader-is-right
+  (testing "the mission changed since the click"
+    (let [dir (temp-dir) asked (atom []) wrote (atom [])
+          edited (str mission-text "- [ ] a row added after the click\n")
+          out (click-test! dir (answers asked [reply]) (writes wrote ok-write)
+                    :read-file (fn [p] (if (= p mission-path) edited (read-file p))))
+          file (read-click-file dir)]
+      (is (= :not-asked (:state file) (:state out)))
+      (is (= :mission-changed-since-click (:reason out) (get-in file [:refusal :reason])))
+      (is (= [] @asked))
+      (is (= [] @wrote))))
+  (testing "the reader is the click's author"
+    (let [dir (temp-dir) asked (atom []) wrote (atom [])
+          out (click-test! dir (answers asked [reply]) (writes wrote ok-write) :author-seat "猴-1")]
+      (is (= {:status :refused :reason :reader-is-the-author :reader-seat "猴-1"
+              :state :not-asked :file (.getPath (click-file dir))}
+             out))
+      (is (= :not-asked (:state (read-click-file dir))))
+      (is (= [] @asked))
+      (is (= [] @wrote)))))
+
+(deftest an-ask-that-gets-no-reply
+  (let [dir (temp-dir) asked (atom []) wrote (atom [])
+        out (click-test! dir (answers asked [{:status :refused :reason :seat-job-timeout}])
+                  (writes wrote ok-write))
+        file (read-click-file dir)]
+    (is (= {:status :refused :reason :seat-job-timeout :state :no-reply
+            :file (.getPath (click-file dir))}
+           out))
+    (is (= :no-reply (:state file)))
+    (is (= {:status :refused :reason :seat-job-timeout} (:refusal file)))
+    (is (= 1 (count @asked)))
+    (is (= [] @wrote)))
+  (testing "an ask-fn that throws is a refusal, not a throw"
+    (let [dir (temp-dir) wrote (atom [])
+          out (click-test! dir (fn [_ _] (throw (ex-info "agency down" {}))) (writes wrote ok-write))]
+      (is (= {:status :refused :reason :ask-failed :message "agency down"
+              :state :no-reply :file (.getPath (click-file dir))}
+             out))
+      (is (= [] @wrote)))))
+
+(deftest one-format-correction-round
+  (testing "unparseable, then parseable: the record is the second reply's"
+    (let [dir (temp-dir) asked (atom []) wrote (atom [])
+          out (click-test! dir (answers asked ["no json here" reply]) (writes wrote ok-write))
+          file (read-click-file dir)]
+      (is (= :ok (:status out)))
+      (is (= 2 (count @asked)))
+      (is (str/ends-with? (:prompt (second @asked)) sut/format-correction))
+      (is (= [{:job-id "invoke-1000-r0" :raw-sha256 (identity/sha256 "no json here")}
+              {:job-id "invoke-1001-r1" :raw-sha256 (identity/sha256 reply) :format-correction true}]
+             (:asks file)))
+      (is (= (expected-record reply "invoke-1001-r1") (:record file)))
+      (is (= "invoke-1001-r1" (get-in (first @wrote) [:record :job-id])))))
+  (testing "unparseable twice: a record with :status :unparseable and no edge"
+    (let [dir (temp-dir) asked (atom []) posted (atom [])
+          out (click-test! dir (answers asked ["no json here" "still none"])
+                    trial-write/write-record-edges!
+                    :write-opts {:http-post (fn [& args] (swap! posted conj args) {:status 500})})
+          file (read-click-file dir)]
+      (is (= {:status :ok :state :answered :file (.getPath (click-file dir)) :edges 0} out))
+      (is (= 2 (count @asked)))
+      (is (= :unparseable (get-in file [:record :status])))
+      (is (= "invoke-1001-r1" (get-in file [:record :job-id])))
+      (is (= {:status :ok :edges 0 :posted? false} (:write file)))
+      (is (= [] @posted)))))
+
+(deftest a-partial-write-is-kept-in-the-file
+  (let [dir (temp-dir) asked (atom []) wrote (atom [])
+        partial {:status :refused :reason :trial-write-partial :written ["a"] :failed [{:id "b" :error "x"}]}
+        out (click-test! dir (answers asked [reply]) (writes wrote (constantly partial)))
+        file (read-click-file dir)]
+    (is (= (assoc partial :state :answered :file (.getPath (click-file dir))) out))
+    (is (= :answered (:state file)))
+    (is (= (expected-record reply "invoke-1000-r0") (:record file)))
+    (is (= partial (:write file)))))
+
+(deftest not-a-want-click-writes-no-file
+  (let [dir (temp-dir) asked (atom [])]
+    (is (= {:status :refused :reason :not-a-want-click}
+           (sut/run-click-test! (dissoc run-record :want-selection)
+                                {:reader-seat "猴-1" :ask-fn (answers asked [reply]) :record-dir dir})))
+    (is (= [] (vec (.list (java.io.File. ^String dir)))))
+    (is (= [] @asked))))
