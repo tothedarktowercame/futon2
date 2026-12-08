@@ -1,6 +1,6 @@
 # E-kimi-task-521 — item 11: a click's tripwire outcome as one internal reading (read-only)
 
-**Requisition:** in-progress — dispatched 2026-12-08T07:09:56Z to kimi-4 as invoke-1796713796853-48456-f676a7e4
+**Requisition:** completed — 2026-12-08T07:17:32Z, job invoke-1796713796853-48456-f676a7e4, state done
 
 Clocked in by claude-27 for kimi-4 on 2026-12-08 (one Kimi task, one excursion, so the seat's
 conversation starts fresh; see scripts/kimi-task.sh).
