@@ -3081,41 +3081,101 @@
       (is (str/includes? revision-prompt "do not force-push")))))))
 
 (deftest genuine-falsifier-refusal-is-amended-once-and-then-closes
-  (let [calls (atom 0)
-        seen-commits (atom [])
-        refusal {:status :refused
-                 :reason :reviewer-falsifier-applicable-check-failed
-                 :failed-checks [:selected-want-accounting]
-                 :receipt {:receipt/id "falsifier-first"}}
-        {:keys [result dispatches grounded]}
-        (with-redefs-fn
-          {#'runner/refuse-on-runner-source-drift! (constantly nil)
-           #'reviewer-falsifier/verify
-           (fn [_candidate inputs]
-             (swap! seen-commits conj (:commit inputs))
-             (if (= 1 (swap! calls inc))
-               refusal
-               {:status :verified :receipt/id "falsifier-amended"}))}
-          #(run-revision-attempt
-            ["FULL_LOOP_REVIEW: APPROVE"
-             "FULL_LOOP_REVIEW: APPROVE\nAmended artifact independently verified."]
-            {:revision-rounds 1
-             :author-commits ["abc123" "def456"]}))
-        build (get-in result [:checkpoints :build :judgment])]
-    (is (= :grounded-change (:outcome result))
-        "a passed amended artifact continues through grounding and close")
-    (is (= 2 @calls) "the falsifier is rerun exactly once after amendment")
-    (is (= ["abc123" "def456"] @seen-commits)
-        "the rerun falsifies the amended commit, not the refused one")
-    (is (= ["abc123" "def456"] (:commits build)))
-    (is (= :verified
-           (get-in build [:validation :reviewer-falsifier-verification :status])))
-    (is (= [:refused :verified]
-           (mapv #(get-in % [:verification :status])
-                 (get-in build [:validation :reviewer-falsifier-attempts]))))
-    (is (= ["zai-5" "codex-7" "zai-5" "codex-7"]
-           (mapv :agent dispatches)))
-    (is (= 1 (count grounded)))))
+  ;; The refused and the amended commit are real shas in the token fixture
+  ;; repo (initial-sha, then revised-sha with the selected updater row
+  ;; marked done): the want path admits a mission observation only over
+  ;; commits that exist there. Same scaffold as
+  ;; rejected-review-is-revised-and-approved-once.
+  (token-fixture/with-artifact
+   (fn [initial-sha]
+    (let [calls (atom 0)
+          seen-commits (atom [])
+          token-repo (io/file observation-checks/repo-root "futon2")
+          pre-author-sha (token-fixture/command token-repo "rev-parse" "HEAD~1")
+          mission-path (io/file token-repo
+                                "holes/missions/M-aif-policy-conditioned-eig.md")
+          selected-text (slurp mission-path)
+          _ (spit mission-path
+                  (str/replace
+                   (slurp mission-path)
+                   "- [ ] **Mint the shared posterior updater, then unify the two paths through"
+                   "- [x] **Mint the shared posterior updater, then unify the two paths through"))
+          _ (token-fixture/command token-repo "add" ".")
+          _ (token-fixture/command
+             token-repo "-c" "user.name=Fixture"
+             "-c" "user.email=fixture@example.invalid"
+             "commit" "-qm" "complete selected updater want")
+          revised-sha (token-fixture/command token-repo "rev-parse" "HEAD")
+          evidence-root (io/file (.getParentFile token-repo)
+                                 "revision-evidence")
+          _ (.mkdirs evidence-root)
+          production-complete d-task/complete!
+          observed-heads (atom [pre-author-sha initial-sha])
+          refusal {:status :refused
+                   :reason :reviewer-falsifier-applicable-check-failed
+                   :failed-checks [:selected-want-accounting]
+                   :receipt {:receipt/id "falsifier-first"}}
+          {:keys [result dispatches grounded]}
+          (binding [cascade-sources/*code-roots*
+                    ["test/fixtures/library-pins/r7fc6a050"
+                     "test/fixtures/library-pins/current"]]
+            (with-redefs [d-task/complete!
+                          (fn [root captured expected data _read-job]
+                            (runner-fixture/complete-occurrence-bound-task!
+                             production-complete root captured expected data))
+                          runner/refuse-on-runner-source-drift! (constantly nil)
+                          reviewer-falsifier/verify
+                          (fn [_candidate inputs]
+                            (swap! seen-commits conj (:commit inputs))
+                            (if (= 1 (swap! calls inc))
+                              refusal
+                              {:status :verified :receipt/id "falsifier-amended"}))]
+              (run-revision-attempt
+               ["FULL_LOOP_REVIEW: APPROVE"
+                "FULL_LOOP_REVIEW: APPROVE\nAmended artifact independently verified."]
+               {:revision-rounds 1
+                :author-commits [initial-sha revised-sha]
+                :want-mission (token-mission mission-path selected-text)
+                :runner-options
+                {:judge-fn
+                 (fn [_]
+                   {:judgement (assoc judgement :decision
+                                      (token-loop-exercised-decision))})
+                 :mission-fn (token-mission-fn mission-path)
+                 :construct-fn
+                 (fn [entry]
+                   {:construction-kind :revision-test
+                    :capability-contract {:must :preserve-contract}
+                    :shown [:P1]
+                    :semilattice []
+                    :selected-action (:action entry)})
+                 :target-repo-fn (fn [& _] (.getPath token-repo))
+                 :repo-head-observation-fn
+                 (fn [repo]
+                   (let [head (or (first @observed-heads) initial-sha)]
+                     (swap! observed-heads #(if (next %) (subvec % 1) %))
+                     {:repo repo :head head :observed-at-ms 1000}))
+                 :resolve-build-fn
+                 (fn [_] {:repo (.getPath token-repo)
+                          :files ["unrelated.clj"]})
+                 :d-task-evidence-root (.getPath evidence-root)}})))
+          build (get-in result [:checkpoints :build :judgment])]
+      (is (not= initial-sha revised-sha)
+          "the refused and the amended commit are two different commits")
+      (is (= :grounded-change (:outcome result))
+          "a passed amended artifact continues through grounding and close")
+      (is (= 2 @calls) "the falsifier is rerun exactly once after amendment")
+      (is (= [initial-sha revised-sha] @seen-commits)
+          "the rerun falsifies the amended commit, not the refused one")
+      (is (= [initial-sha revised-sha] (:commits build)))
+      (is (= :verified
+             (get-in build [:validation :reviewer-falsifier-verification :status])))
+      (is (= [:refused :verified]
+             (mapv #(get-in % [:verification :status])
+                   (get-in build [:validation :reviewer-falsifier-attempts]))))
+      (is (= ["zai-5" "codex-7" "zai-5" "codex-7"]
+             (mapv :agent dispatches)))
+      (is (= 1 (count grounded)))))))
 
 (deftest second-genuine-falsifier-refusal-keeps-terminal-failure
   (let [calls (atom 0)
