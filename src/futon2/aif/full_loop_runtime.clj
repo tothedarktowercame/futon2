@@ -1940,6 +1940,16 @@
                                      (assoc :outer-field/admitted
                                             (:outer-score/admitted selection))
                                      (update :selection #(some-> % (dissoc :candidates)))
+                                     ;; The instant the focus read and the
+                                     ;; observation were given; the want path
+                                     ;; reads the pattern-trial store as of it
+                                     ;; (item 7 step 2b-ii). Always present.
+                                     ;; Retained with the selection record and
+                                     ;; the run record, and NOT covered by the
+                                     ;; enactment pin: enactment-selection-sha
+                                     ;; digests four fields, and this is a later
+                                     ;; runtime annotation outside it.
+                                     (assoc :decision-as-of decision-as-of)
                                      (assoc :giraffe/run-id (:giraffe/run-id observation)
                                             :focus/source (:focus/source observation)
                                             :placement/source (:placement/source observation)

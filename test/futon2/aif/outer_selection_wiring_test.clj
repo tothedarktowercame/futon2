@@ -164,6 +164,35 @@
     (is (string? (get-in @received [:outer/selection :selected-source :path])))
     (is (string? (get-in @received [:outer/selection :selected-source :sha256])))))
 
+(deftest retained-selection-carries-the-decision-instant
+  ;; item 7 step (2b-ii), commit 1: the retained selection carries the same
+  ;; string the focus read and the observation were given; it is retained in
+  ;; the selection record and is not covered by the enactment pin
+  (let [as-of "2026-10-28T12:34:56Z"
+        received (atom nil)
+        focus-as-of (atom ::unset)
+        observation-as-of (atom ::unset)
+        acquire area-focus/acquire-focus!
+        observe outer-observation/outer-observation
+        result (call-ordinary
+                {:decision-as-of as-of}
+                {#'area-focus/acquire-focus!
+                 (fn [o] (reset! focus-as-of (:decision-as-of o)) (acquire o))
+                 #'outer-observation/outer-observation
+                 (fn [o] (reset! observation-as-of (:decision-as-of o)) (observe o))
+                 #'runtime/run-ordinary-opportunity-with-task!
+                 (fn [opts] (reset! received opts) {:ran true})})
+        retained (:outer/selection @received)
+        record (edn/read-string (slurp (get-in result [:selection-record :path])))]
+    (is (= as-of @focus-as-of))
+    (is (= as-of @observation-as-of))
+    (is (= as-of (:decision-as-of retained)))
+    (is (= as-of (get-in record [:outer/selection :decision-as-of]))
+        "the selection record retains the instant")
+    (is (= (outer-select/enactment-selection-sha retained)
+           (outer-select/enactment-selection-sha (dissoc retained :decision-as-of)))
+        "the enactment pin does not digest the instant")))
+
 (deftest find-out-selection-retains-discovery-mode-at-runner-seam
   (let [received (atom nil)
         discovery (assoc makeup
