@@ -4645,3 +4645,13 @@ What the passing tests show and do not: the seven tests now run through the want
 The runner test namespace now stands at 214 failures and 15 errors, all in the 44 tests classified at 09:0xZ.
 
 Sent: group A direct (13 tests), job `invoke-1796721196628-48527-6b26a871`, park `park-48c6bc6a-1cfa-4b3d-a72b-d3a83814fdde`.
+
+### 09:17Z group A (direct): stopped, none converted; the repair route may be reachable by no click
+
+claude-32 moved 11 of the 13 tests to the want seam; all 11 still failed and it stopped as the packet required, restoring the file. Its reading: these tests make the judge select a repair action, and the code they cover (deferred completion, historical verification, the repair stop-line) runs only for a repair-selected click. The want path never selects a repair and nothing in src builds a repair entry.
+
+My packet's premise was wrong for these 11: kimi-2's classification said they fail at `:no-outer-selection`, which is true, and I took that to mean the entry was the only thing wrong. The six rows I spot-checked showed the first failure, not what the test needs after it.
+
+I have not checked the reachability claim. If it holds, behaviours that are still in src and still tested (by failing tests) are run by no click. Whether that is a loss or an earlier, ruled change (repairs handled outside the click) is what kimi-2 is reading the history for. Nothing is converted or deleted meanwhile.
+
+Sent: kimi-2 E-kimi-task-528 (repair route history), job `invoke-1796721394822-48531-3537530f`, park `park-7e2664ce-1f4d-4107-92bf-d1531310c59a`. kimi-3 E-kimi-task-529 (the two judge-choice tests), job `invoke-1796721395499-48532-d6b36c37`, park `park-2fe24151-8ee2-4fc1-a110-acc725442c41`. claude-32, step 1 of the token packet plus a list of which of its 27 tests use a repair judge: job `invoke-1796721396273-48533-3be71769`, park `park-49003e14-1612-4da7-b920-8c78fa8e17b8`.
