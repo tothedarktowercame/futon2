@@ -43,7 +43,7 @@ EXTRA = {
 }
 # Shots: the box to turn green next, in order. Kept by hand.
 SHOTS = [
-    ("S4", "called", "the three look-ups match on a click's close, each held by a test that fails when given the cascade name"),
+    ("S4", "building", "the three look-ups match on a click's close, each held by a test that fails when given the cascade name"),
     ("S5", "next", "continuous running continues past a repeat that learning authorises; a test holds it"),
     ("S2", "queued", ""), ("S3", "queued", ""), ("S1", "queued", ""),
     ("R2", "queued", "the click's choice reads the observation (yellow to green)"),

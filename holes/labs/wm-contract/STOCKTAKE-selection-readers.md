@@ -160,3 +160,14 @@ Also from slice b2: the judge still runs on every click to produce the readings,
 All five slices are read as of 15:00Z. Not settled: rows marked "kimi" rest on one report; the first two reports disagreed on two readers and one row of slice a was wrong, so about one row in thirty of those may be wrong. Not searched: test namespaces (so "no caller" means none in src or scripts), and futon3c beyond the names grepped.
 
 Approximate totals over the slices, for sites a click or its close reaches: 35 work, 15 record a typed refusal or absence, 25 write nothing, 7 cannot fire, 4 compare against the wrong shape (one throws, one stops continuous running).
+
+## S4 answered (15:47Z): the click's target is the mission; the cascade travels under its own key
+
+Source: claude-8's step-1 report `c8-shot1-s4-step1-report.md` (read whole; the three commits, the `selected-cascade` gate, `cascade_revision.clj:151` and my 02:12Z entry checked by me).
+
+- History: `05b856f89` (2026-09-21, "Fix cascade selection to carry the mission target through the full loop") made the target the mission id and put the cascade id under `:selected-cascade`, gated on `:kind :cascade-candidate`, with a test naming seven readers. The want action has no `:kind`, so since 12-07 it takes the older fall-through and the 09-21 fix is undone for it. No 12-07 commit touched the function.
+- No design note says the target should be the cascade id. One entry accepted it for the revision prompt only: mine, 2026-12-08 02:12Z ("no src change"). That choice is withdrawn.
+- 23 consumers of `target` / `:selected-mission` listed; none needs the cascade id under that name. Beyond the three in the stocktake, these also need the mission id: grounding's `:discharge/mission`, `cascade-revision/revise` (`:target-mismatch`), the history check in `receipt_construction` (:342), obligation keying.
+- Answer: for a want entry `target` is the action's `:target`; the cascade id is `:selected-cascade`; nothing parses the `#c-` suffix; prompts name both. Done by one named predicate used by `selected-target` and `selected-cascade`, not by adding `:kind` to the want action (what the want action's kind is belongs to S2).
+- Found beside it, not part of S4: the revision producer refuses a want action for lacking `:kind` (`cascade_revision.clj:151`). Goes to S2.
+- Build: packet `c8-shot1-s4-step2-build.md`, with claude-8.

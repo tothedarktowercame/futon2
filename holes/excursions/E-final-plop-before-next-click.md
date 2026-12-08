@@ -4767,3 +4767,11 @@ Done on the page: Artifact Exists is now yellow and Artifact Evaluated green. Th
 Order of shots, and why: S4, S5, S2, S3, S1, then R2. The S boxes come first because four R boxes and the top depend on them and they are where the 12-07 change left the click itself wrong; within them, S4 first because it makes every click's registry look-up and close comparisons fail, S5 next because it is one reader and it stops unattended running, S1 last because it is the largest and its answer depends on what S2 and S3 settle.
 
 Shot 1 (turn S4 green), step 1, to claude-8: establish from git history and the 12-07 notes whether the cascade id as target was intended or is a fall-through, and list every consumer of the target; no edit. In parallel kimi-2 (E-kimi-task-537) measures, per stage, how many inputs a click processed of how many exist.
+
+### 15:47Z shot 1 (turn S4 green): step 1 read, answer chosen, build sent
+
+claude-8's report read whole; its history claim, one gate and one refusal checked by me. The target was meant to be the mission: a fix of 2026-09-21 arranged exactly that for cascades, with a test over seven readers, and the want action undoes it by lacking the `:kind` the fix tests for. None of 23 consumers needs the cascade id as the target.
+
+One earlier choice of mine is withdrawn: on 12-08 02:12Z I chose "no src change" when one test showed the revision prompt naming the cascade, and three tests were edited to agree. That settled one reader without looking at the others.
+
+Answer: target is the mission id; the cascade id goes under `:selected-cascade`; prompts name both; one named predicate, no `:kind` added (that is S2's question). Build packet `c8-shot1-s4-step2-build.md` to claude-8: the test from 09-21 is re-aimed at a want entry and is the shot's main check, with bad cases for the registry, the standing decision and the revision check.
