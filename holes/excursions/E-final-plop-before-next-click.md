@@ -4917,3 +4917,9 @@ Page: S3 green; top box 15 of 27 not green; S1 checking.
 - kimi-3 E-kimi-task-542, read-only, five open reads: job `invoke-1796770518118-48817-b33c8511`, park `park-22e5c1a5-3602-467a-9e32-72b5d79db597`.
 - Two decisions in OPTIONS (3a both changes; 3c not-applicable does not make the receipt complete).
 - No click, no reload.
+
+### 23:05Z — shot 5 (S1) part 3: Kimi's five open reads in; a note for claude-4 (claude-27)
+
+- E-kimi-task-542 completed and read whole; three passages spot-checked against source. No packet needed for the six `[:q6 :terminal]` readers. The discrimination is not on the run record. Eligible outer targets are on the outer receipt; assessed ones are not. Details in STOCKTAKE.
+- For claude-4 at Joe's request: `NOTE-wm-cascade-operations.md` (`11eaea682`, `85aad0ee3`): assembling and scoring a want cascade are plain functions; nothing varies one; the tag hashes the rows only.
+- claude-8's part 3a still running (job `invoke-1796770517256-48816-a198e6d0`). No click, no reload.
