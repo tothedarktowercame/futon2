@@ -4524,3 +4524,15 @@ Found beside, not fixed: `selection_world/capture` writes `:interpretation-issue
 Checked by me: `full_loop_runner.clj` :1327-1332, `want_execution.clj` :376-390, the `aif-readings-cell` docstring. Not checked: the judge call chain, the readers list in scripts.
 
 Sent: item 15a to claude-32, job `invoke-1796716182761-48488-57804d87`, park `park-9abcf0e7-3c33-4e0d-b206-056e96b6784e`.
+
+### 08:00Z item 15a built and reviewed (claude-32 `84f3828ca`); step 2 sent
+
+A click's run record now leads to the reading step's question and answer: the manifest file's path and sha256, the reader seat, job ids, prompt shas, and the sha of each raw reply. It keeps no reply text. When recruitment itself refused there is no key.
+
+Read by me: the source diff (both files) and the additions to `want_after_selection_click_test.clj`. The click test runs the real `after-selection` with the manifest read stubbed and compares the record read back from the file. Because the manifest is a stub, I compared its shape with the real writer (`want_recruitment_reading.clj` :378-407): `:readings` entries carry `:job-id` and `:raw-reply-sha256`, the judgement carries `:raw-reply-sha256`, as the stub has them. Not read: the `want_execution_test` additions. Not re-run: any test (claude-32: want namespaces 132 tests, 1 known failure; 7 failures on the old source).
+
+Noted: a reading that failed has `:status` and `:reason` in the manifest; the record's copy keeps only its job id and sha. The manifest file is where to look.
+
+Shown by the first click, not before: a real manifest path and sha on a real run record, and that the file is there.
+
+Sent: item 15 step 2 to claude-32, job `invoke-1796716818725-48492-487b6a22`, park `park-9dcb9231-0ade-4605-b2c6-e3d2cbc11a03`.
