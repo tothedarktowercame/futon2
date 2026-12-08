@@ -146,6 +146,41 @@
         (pr-str (:refusal result)))
     (is (nil? (:entry result)))))
 
+(defn- counting-answer-fn [calls]
+  (let [answer (answer-fn)]
+    (fn [request] (swap! calls inc) (answer request))))
+
+(defn- square-files [f]
+  (vec (sort (map #(.getName %) (filter #(.isFile %) (file-seq (:squares f)))))))
+
+(deftest a-pattern-edited-between-clicks-is-re-pinned-and-re-authored
+  ;; OPTIONS-wm "a pattern edited between two want clicks", choice (a): the
+  ;; second click republishes the reading over the current bytes (a new
+  ;; analysis digest), contacts the author again and publishes a second
+  ;; square record; nothing is refused
+  (let [f (fixture) calls (atom 0)
+        first-run (run-pipeline f true {:answer-fn (counting-answer-fn calls)})
+        _ (is (some? (:entry first-run)) (pr-str (:refusal first-run)))
+        _ (is (= 1 @calls))
+        _ (spit (io/file (:library f) "test/one.flexiarg")
+                (str (pattern-text "test/one") "x"))
+        second-run (run-pipeline f true {:answer-fn (counting-answer-fn calls)})]
+    (is (some? (:entry second-run)) (pr-str (:refusal second-run)))
+    (is (= 2 @calls) "the author is contacted again")
+    (is (= 2 (count (square-files f))))
+    (is (not= (get-in first-run [:entry :reading-pin :analysis-digest])
+              (get-in second-run [:entry :reading-pin :analysis-digest]))))
+  ;; control: without an edit the second click still contacts the author,
+  ;; and republishes the one record under the same analysis digest
+  (let [f (fixture) calls (atom 0)
+        first-run (run-pipeline f true {:answer-fn (counting-answer-fn calls)})
+        second-run (run-pipeline f true {:answer-fn (counting-answer-fn calls)})]
+    (is (some? (:entry second-run)) (pr-str (:refusal second-run)))
+    (is (= 2 @calls))
+    (is (= 1 (count (square-files f))))
+    (is (= (get-in first-run [:entry :reading-pin :analysis-digest])
+           (get-in second-run [:entry :reading-pin :analysis-digest])))))
+
 (deftest recruitment-must-follow-selection
   (let [f (fixture)
         result (run-pipeline f true {:clock (constantly (Instant/parse
