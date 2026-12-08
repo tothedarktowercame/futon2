@@ -102,6 +102,13 @@
       (is (= :judge-law (:choice f)))
       (is (= (get-in @judge-decision [:action :id]) (:chosen f)))
       (is (= (dissoc (choice-facts/facts @judge-decision) :chosen) (dissoc f :chosen)))))
+  (testing "a judge record that also retained a want selection stays the judge's"
+    (let [f (choice-facts/record-facts
+             (assoc @judge-record :want-selection
+                    {:schema :wm/want-selection-v1 :selection-id "s" :validated? true}))]
+      (println "record-facts, judge decision + want carrier ->" (pr-str (select-keys f [:status :choice])))
+      (is (= :judge-law (:choice f)))
+      (is (= :present (:status f)))))
   (testing "bad cases"
     (let [one (:record (:one @clicks))
           removed (choice-facts/record-facts (policies-removed one))

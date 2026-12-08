@@ -154,8 +154,11 @@
         retained (:want-selection record)]
     (or (= :want-selection (get-in decision [:g-term-decomposition :choice]))
         (= :want-cascade (get-in decision [:chosen :kind]))
+        ;; the carrier says a want selection ran, not that it decided: a
+        ;; record whose decision holds the judge's law is the judge's
         (and (map? retained) (not= :absent (:status retained))
-             (contains? retained :selection-id)))))
+             (contains? retained :selection-id)
+             (not (judge-decision? decision))))))
 
 (defn record-facts
   "The facts of the choice a persisted run RECORD holds, in `facts`' shape,
