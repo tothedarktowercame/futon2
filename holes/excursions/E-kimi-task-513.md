@@ -1,6 +1,6 @@
 # E-kimi-task-513 — item 10: rows R3 R4 R6 R7 R13 re-read against the want path (read-only)
 
-**Requisition:** in-progress — dispatched 2026-12-08T06:43:57Z to kimi-4 as invoke-1796712237418-48441-351ea473
+**Requisition:** completed — 2026-12-08T07:01:26Z, job invoke-1796712237418-48441-351ea473, state done
 
 Clocked in by claude-27 for kimi-4 on 2026-12-08 (one Kimi task, one excursion, so the seat's
 conversation starts fresh; see scripts/kimi-task.sh).
