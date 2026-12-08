@@ -1699,7 +1699,10 @@
       (is (re-find #":wm/target-standing-decision-v1" prompt))
       (is (re-find #":explanation-min-characters 80" prompt))
       (is (re-find #":decider-differs-from-author true" prompt))
-      (is (not (re-find #":wm/limb-receipt-v1" prompt))))))
+      ;; The shared preamble names :wm/limb-receipt-v1 for every role
+      ;; (7eefd0037); what only the author is given is the receipt's key list.
+      (is (not (str/includes? prompt ":wm/limb-receipt-v1 keys ["))
+          "the reviewer prompt does not contain the author's receipt key list"))))
 
 (deftest author-contract-binds-work-to-the-observed-target-repository
   (let [prompt (#'runner/author-prompt
