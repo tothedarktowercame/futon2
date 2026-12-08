@@ -1,6 +1,6 @@
 # E-kimi-task-522 — item 13: what the same-value scripts leave on disk and which want-path functions they call (read-only)
 
-**Requisition:** in-progress — dispatched 2026-12-08T07:14:09Z to kimi-5 as invoke-1796714049082-48459-2041ac5c
+**Requisition:** completed — 2026-12-08T07:22:45Z, job invoke-1796714049082-48459-2041ac5c, state done
 
 Clocked in by claude-27 for kimi-5 on 2026-12-08 (one Kimi task, one excursion, so the seat's
 conversation starts fresh; see scripts/kimi-task.sh).
