@@ -1,108 +1,116 @@
+;; Records 0 and 11 of :tests in
+;; /home/joe/storage/cascade-live/concern-graphs/general-run/tests-1bfa165bb0aaa257.edn
+;; (sha256 8b94896243cdf18b3cf28820328db14e65e806bde0ec798ae1ccbd0012589052),
+;; copied verbatim 2026-12-08. Every kept entry carries :in-effect and :predicted.
 [{:kept
   [{:row 76,
     :pattern "snatch/mark-without-force",
-    :outcome "refuted",
+    :in-effect "no",
+    :predicted "seen",
     :observation
-    "The accumulator (pattern-attestation.json) has no consumer that changes any agent's behavior: a repo-wide search finds it read only by the two rendering scripts (mission_carpet.py springs/road ink, mission_efe_field.py road backdrop), and no context surface (boot_context/mission_context or any agent-facing feed) reads it — deleting it would change only the map's ink and geometry, not any agent's later play.",
+    "The durable server-side accumulator for designed deposits does not exist anywhere in the field machinery: the live EFE-map namespace is an explicitly read-only projection over already-derived surfaces (agent registry, invoke jobs, wm-tick evidence, attestation) and contains no accumulator, deposit semantics, or decay law, so there is no persistent mark for later behavior to respond to.",
     :evidence
-    [{:path "/home/joe/code/futon6/scripts/mission_carpet.py",
+    [{:path "/home/joe/code/futon3c/src/futon3c/live_efe_map.clj",
       :quote
-      "ATT = json.load(open(ROOT / \"futon6/data/pattern-attestation.json\")).get(\"by_name\", {})",
+      "Read-only live EFE-map projection for M-live-efe-map VERIFY.\n\n   This namespace joins already-existing live surfaces: agent registry,\n   invoke jobs, durable clock-lineage, wm-tick evidence, and the static\n   June-12 EFE coordinate set. It never writes substrate state and never\n   feeds agent selection.",
       :sha256
-      "a9f72a9ffdb88adcc353837153da0c7db3a16ca5d26fc869a0220365b4f53d21"}
-     {:path "/home/joe/code/futon6/scripts/mission_efe_field.py",
+      "848c803002c4612674bf4d14c56e55265f6f284ab988a0a504fe7989c9a3fa52"}
+     {:path "/home/joe/code/futon3c/src/futon3c/live_efe_map.clj",
       :quote
-      "# faint pattern-road backdrop (attestation-weighted). Ink is RELATIVE to the\n# current economy's strongest road",
+      "(defn- wm-ticks\n  [evidence-store limit]\n  (try\n    (->> (estore/query* evidence-store\n                        {:query/author \"war-machine\"\n                         :query/tags [:wm-tick]",
       :sha256
-      "5ad3650254ce8a7e17fb1bb31c13b9660507d2d4a9d7ad9f561646ae07864162"}],
-    :reason nil}
+      "848c803002c4612674bf4d14c56e55265f6f284ab988a0a504fe7989c9a3fa52"}],
+    :reason nil,
+    :outcome "stood"}
    {:row 76,
     :pattern "war-room/wr-6-daily-scan-is-depositing-heartbeat",
-    :outcome "stood",
+    :in-effect "no",
+    :predicted "seen",
     :observation
-    "The map's live overlay does keep a countable external conversation as a distinct layer: recent bells between placed sessions are drawn as cyan coordination threads fading with age, separate from the WM-attention pulses (internal ticks) and the attestation roads, so activity that reaches another party is distinguishable from activity that does not.",
-    :evidence
-    [{:path "/home/joe/code/futon6/scripts/mission_efe_field.py",
-      :quote
-      "function drawCoordination(data, agentPositions) {\n    const edges = (data.coordination && data.coordination.items) || [];",
-      :sha256
-      "5ad3650254ce8a7e17fb1bb31c13b9660507d2d4a9d7ad9f561646ae07864162"}
-     {:path "/home/joe/code/futon6/scripts/mission_efe_field.py",
-      :quote "cyan threads = recent bells between placed sessions",
-      :sha256
-      "5ad3650254ce8a7e17fb1bb31c13b9660507d2d4a9d7ad9f561646ae07864162"}],
-    :reason nil}],
-  :job-id "invoke-1796324126071-38236-a77ecbf8",
-  :raw-sha256
-  "1be3aed4f04de3b4d7e1df869f4647996b5c0086a7bd3fd1bd9472b29a4bfc83",
-  :dropped [],
-  :nodes 2,
-  :cascade-id "M-pheromone-field#76",
-  :recruitment-manifest
-  "/home/joe/storage/cascade-live/concern-graphs/general-run/recruitment-5f2456d9304152a286906e559eedc52926509664656e99cd097ee3e13c2cf80b.edn",
-  :reader-seat "zai-1",
-  :target "M-pheromone-field"}
- {:kept
-  [{:row 77,
-    :pattern "apparatus/every-wait-has-a-deadline",
-    :outcome "stood",
-    :observation
-    "The field's evidence scrape runs under explicit inner and outer time budgets that fail cleanly, and the attestation signal is a bounded 60-day rolling window, so no unbounded wait and no arbitrarily old deposit can read as current.",
+    "The field counts derived signals — wm ticks, agent presence, retrievals — with no mechanism distinguishing a designed deposit from activity that never reaches another party: the attestation 'deposits' are one entry per A->B context-retrieval turn scraped into a density report, i.e. retrievals that happen anyway, and the map joins them as signal.",
     :evidence
     [{:path
       "/home/joe/code/futon6/scripts/refresh_pattern_attestation.sh",
       :quote
-      "Budgets: inner HTTP 240s so\n# the report fails cleanly on a genuinely stuck server, outer kill 300s.",
+      "# context-retrieval evidence (one entry per A->B turn; body :results = the",
       :sha256
       "e89379234eacbb0bc6dd8d75d0807fd8b66ef19a6df3f462376ce2397490f349"}
      {:path
       "/home/joe/code/futon6/scripts/refresh_pattern_attestation.sh",
       :quote
-      "Window: 60 days rolling. top-n 5000 >> 1081 flexiargs, so nothing is\n# silently dropped (the June dump's top-700 was a silent cap).",
+      "'window_days': 60, 'source': 'futon0.report.pattern-density via refresh_pattern_attestation.sh'",
       :sha256
-      "e89379234eacbb0bc6dd8d75d0807fd8b66ef19a6df3f462376ce2397490f349"}]}
-   {:row 77,
-    :pattern "operator/stale-readings-are-unreliable-readings",
-    :outcome "stood",
-    :observation
-    "Staleness is treated as a defect, not a quiescent reading: live C carries a freshness guard that re-reads sources and refuses loudly the moment the corpus moved under the derivation, and the EFE field discounts deposits by age (about a 10-day half-life) rather than accumulating them as current attention.",
-    :evidence
-    [{:path "/home/joe/code/futon2/src/futon2/aif/live_c.clj",
-      :quote
-      "`stale?` re-reads and\n  compares: C is stale the moment the corpus changes after C was derived,\n  and it says so loudly.",
-      :sha256
-      "8427954e6d86d6116580b291c5da27335d41bfa10fcbc586c573959f22423cb4"}
-     {:path "/home/joe/code/futon6/scripts/mission_efe_field.py",
-      :quote
-      "MOM[\"M-\" + base[2:-3]] += math.exp(-((NOW - t) / 86400) / 10.0)  # ~10-day decay",
-      :sha256
-      "5ad3650254ce8a7e17fb1bb31c13b9660507d2d4a9d7ad9f561646ae07864162"}]}],
-  :job-id "invoke-1796325008216-38266-11e0e8d1",
+      "e89379234eacbb0bc6dd8d75d0807fd8b66ef19a6df3f462376ce2397490f349"}],
+    :reason nil,
+    :outcome "stood"}],
+  :job-id "invoke-1796335592315-39218-85a6b145",
   :raw-sha256
-  "8e60f5e8e2153769c7702f214530344ce9c0e62d992862ba454d569753e5d199",
-  :dropped
-  [{:entry
-    {:row 77,
-     :pattern "aif/measurement-window-hygiene",
-     :outcome "stood",
-     :observation
-     "Deposit reads are not served on their recorded arithmetic alone: the escrow loader recomputes the claimed delta fresh from the stored answer and rejects a drifted deposit loudly instead of serving it, and snapshot readers were reworked so a transient half-written read can never be mistaken for a settled one.",
-     :evidence
-     [{:path "/home/joe/code/futon2/src/futon2/aif/fold_escrow.clj",
-       :quote
-       "a drifted deposit is rejected, never silently served\n        (silent-wrong-results are this stack's known hazard class)."}
-      {:path
-       "/home/joe/code/futon2/src/futon2/aif/interpretation_request.clj",
-       :quote
-       "a snapshot that is visible at DEST is therefore always\n      COMPLETE, so a thread losing the race (the move finds DEST\n      already present, or on POSIX replaces it with identical bytes)\n      can compare digests on a single read and never sees the winner's\n      half-written file. This replaces a time-bounded re-read, which\n      under load gave up while the winner was still writing and\n      refused :interpretation/source-changed for bytes that matched"}
-      {:path
-       "/home/joe/code/futon2/src/futon2/aif/realized_recording.clj",
-       :quote
-       ":inadmissible (and (:reason o) (:evidence o) (not (contains? o :value)))"}]},
-    :reason :quote-not-found}],
-  :nodes 3,
-  :cascade-id "M-pheromone-field#77",
+  "75c9f9ca2d400beac4a9df45a1a5e687092ae0479fbea93078a9347a4337d5e4",
+  :dropped [],
+  :nodes 2,
+  :cascade-id "M-pheromone-field#76",
   :recruitment-manifest
   "/home/joe/storage/cascade-live/concern-graphs/general-run/recruitment-5f2456d9304152a286906e559eedc52926509664656e99cd097ee3e13c2cf80b.edn",
-  :reader-seat "zai-1",
-  :target "M-pheromone-field"}]
+  :reader-seat "zai-2",
+  :target "M-pheromone-field"}
+ {:kept
+  [{:row 16,
+    :pattern "apparatus/derived-views-cached-by-sidecar",
+    :in-effect "yes",
+    :predicted "seen",
+    :observation
+    "The Emacs essay catalog holds a disposable cached projection of XTDB (a defvar with an :unset sentinel, re-derived on query), and a non-dry-run import of essay manifests clears it automatically — a write through the import path invalidates the cached view with no operator action. The invalidation hooks live only on the Emacs-side import/refresh paths; a JVM-side watcher write to XTDB cannot clear the Emacs defvar, which is why the explicit refresh step remains for that path.",
+    :evidence
+    [{:path "/home/joe/code/futon4/dev/arxana-browser-essays.el",
+      :quote
+      "(defconst arxana-browser-essays--xtdb-catalog-cache-unset\n  :unset\n  \"Sentinel marking an uncached XTDB essay catalog projection.\")",
+      :sha256
+      "373d1a86b90d63bc10cf6a99ad32334222ddd95393f8864e4e69371df57211c5"}
+     {:path "/home/joe/code/futon4/dev/arxana-browser-essays.el",
+      :quote
+      "(defun arxana-browser-essays--clear-catalog-cache ()\n  \"Invalidate the cached XTDB essay catalog projection.\"\n  (setq arxana-browser-essays--xtdb-catalog-cache\n        arxana-browser-essays--xtdb-catalog-cache-unset))",
+      :sha256
+      "373d1a86b90d63bc10cf6a99ad32334222ddd95393f8864e4e69371df57211c5"}
+     {:path "/home/joe/code/futon4/dev/arxana-browser-essays.el",
+      :quote
+      "    (unless dry-run\n      (arxana-browser-essays--clear-catalog-cache))",
+      :sha256
+      "373d1a86b90d63bc10cf6a99ad32334222ddd95393f8864e4e69371df57211c5"}],
+    :reason nil,
+    :outcome "refuted"}
+   {:row 16,
+    :pattern "futon-theory/micro-suite-from-prelim-problems",
+    :in-effect "yes",
+    :predicted "not-seen",
+    :observation
+    "The essay projector has a focused test suite that explicitly requires a second instance beyond the Operator's Foreword (a second-essay fixture test and an idempotent re-run test), and the convention is now generalised across many essays under futon4/futon5a/futon7a — so first-instance success is not the only accepted proof.",
+    :evidence
+    [{:path
+      "/home/joe/code/futon3c/test/futon3c/watcher/projections/essay_test.clj",
+      :quote "(deftest collect-file-projects-a-second-essay-fixture",
+      :sha256
+      "3b8863b2986bf18fa2a63a882d80aec6e8d7c4fac1498c6c5c3ceede7375f8a5"}
+     {:path
+      "/home/joe/code/futon3c/test/futon3c/watcher/projections/essay_test.clj",
+      :quote
+      "(let [second-result (run!)]\n          (is (= :essay (:status second-result)))",
+      :sha256
+      "3b8863b2986bf18fa2a63a882d80aec6e8d7c4fac1498c6c5c3ceede7375f8a5"}
+     {:path
+      "/home/joe/code/futon3c/src/futon3c/watcher/projections/essay.clj",
+      :quote
+      "(def ^:private essay-home-rx\n  #\"(?:^|.*/)futon[^/]+/essays/([^/]+)/([^/]+)\\.md$\")",
+      :sha256
+      "3a1a7f58f15855b4b4010236e85308e6e3fbf5c30234c95e96680448568e3c73"}],
+    :reason nil,
+    :outcome "stood"}],
+  :job-id "invoke-1796335925984-39259-20c9873a",
+  :raw-sha256
+  "7ad158bff63ec00b262e04649150e6006ef622d2347f18124904e048d79015de",
+  :dropped [],
+  :nodes 2,
+  :cascade-id "M-essay-corpus-substrate#16",
+  :recruitment-manifest
+  "/home/joe/storage/cascade-live/concern-graphs/general-run/recruitment-1183d92e02a0663848ea5e8d6998d5596dfb81d287c2da44df1935ee53ff95cf.edn",
+  :reader-seat "zai-22",
+  :target "M-essay-corpus-substrate"}]

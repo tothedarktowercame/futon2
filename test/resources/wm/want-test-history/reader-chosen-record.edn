@@ -1,0 +1,49 @@
+;; Record 0 of :tests in
+;; /home/joe/storage/cascade-live/concern-graphs/general-run/tests-f9d301ce3c75d76c.edn
+;; (sha256 89c8fb13e5da50e3460418b31477cf54be397918d71c60965eebca3c7582cdcb),
+;; copied verbatim 2026-12-08. Its kept entries are reader-chosen: :outcome
+;; without :in-effect and :predicted.
+{:kept
+ [{:row 76,
+   :pattern "snatch/mark-without-force",
+   :outcome "refuted",
+   :observation
+   "The accumulator (pattern-attestation.json) has no consumer that changes any agent's behavior: a repo-wide search finds it read only by the two rendering scripts (mission_carpet.py springs/road ink, mission_efe_field.py road backdrop), and no context surface (boot_context/mission_context or any agent-facing feed) reads it — deleting it would change only the map's ink and geometry, not any agent's later play.",
+   :evidence
+   [{:path "/home/joe/code/futon6/scripts/mission_carpet.py",
+     :quote
+     "ATT = json.load(open(ROOT / \"futon6/data/pattern-attestation.json\")).get(\"by_name\", {})",
+     :sha256
+     "a9f72a9ffdb88adcc353837153da0c7db3a16ca5d26fc869a0220365b4f53d21"}
+    {:path "/home/joe/code/futon6/scripts/mission_efe_field.py",
+     :quote
+     "# faint pattern-road backdrop (attestation-weighted). Ink is RELATIVE to the\n# current economy's strongest road",
+     :sha256
+     "5ad3650254ce8a7e17fb1bb31c13b9660507d2d4a9d7ad9f561646ae07864162"}],
+   :reason nil}
+  {:row 76,
+   :pattern "war-room/wr-6-daily-scan-is-depositing-heartbeat",
+   :outcome "stood",
+   :observation
+   "The map's live overlay does keep a countable external conversation as a distinct layer: recent bells between placed sessions are drawn as cyan coordination threads fading with age, separate from the WM-attention pulses (internal ticks) and the attestation roads, so activity that reaches another party is distinguishable from activity that does not.",
+   :evidence
+   [{:path "/home/joe/code/futon6/scripts/mission_efe_field.py",
+     :quote
+     "function drawCoordination(data, agentPositions) {\n    const edges = (data.coordination && data.coordination.items) || [];",
+     :sha256
+     "5ad3650254ce8a7e17fb1bb31c13b9660507d2d4a9d7ad9f561646ae07864162"}
+    {:path "/home/joe/code/futon6/scripts/mission_efe_field.py",
+     :quote "cyan threads = recent bells between placed sessions",
+     :sha256
+     "5ad3650254ce8a7e17fb1bb31c13b9660507d2d4a9d7ad9f561646ae07864162"}],
+   :reason nil}],
+ :job-id "invoke-1796324126071-38236-a77ecbf8",
+ :raw-sha256
+ "1be3aed4f04de3b4d7e1df869f4647996b5c0086a7bd3fd1bd9472b29a4bfc83",
+ :dropped [],
+ :nodes 2,
+ :cascade-id "M-pheromone-field#76",
+ :recruitment-manifest
+ "/home/joe/storage/cascade-live/concern-graphs/general-run/recruitment-5f2456d9304152a286906e559eedc52926509664656e99cd097ee3e13c2cf80b.edn",
+ :reader-seat "zai-1",
+ :target "M-pheromone-field"}

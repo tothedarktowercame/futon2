@@ -97,6 +97,7 @@
             [futon2.aif.want-cascade-acceptance :as want-acceptance]
             [futon2.aif.want-reading-policies :as want-reading-policies]
             [futon2.aif.want-cascade-testing :as want-testing]
+            [futon2.aif.pattern-belief :as pattern-belief]
             [futon2.aif.want-recruitment-search :as recruitment-search]
             [futon2.aif.want-execution :as want-execution]
             [futon2.aif.mission-hole-wants :as mission-hole-wants]
@@ -3080,7 +3081,12 @@
   From :test-history-records when given, each first checked with
   want-cascade-testing/record-defect (the shape check-test-reply keeps; a
   record that fails is refused, :test-record-invalid, and nothing is
-  counted). The stored records hold neither raw reply nor cascade, so the
+  counted), then folded by pattern-belief/advance (newest job per trial
+  [target row pattern]) and counted by pattern-belief/history. A refusal of
+  the fold (no job time, an observed entry naming no row, a reader-chosen
+  entry) is :test-record-invalid with the fold's :reason, and nothing is
+  counted; there is no fallback to the flat want-testing/test-history. The
+  stored records hold neither raw reply nor cascade, so the
   quotes are not re-read here; the source record says so. With no records a
   typed absence: the scorer reads an empty history as the Beta(1,1) prior
   for every pattern, and :test-history-source says the score rests on no
@@ -3095,13 +3101,20 @@
           (when-let [defect (want-testing/record-defect record)]
             (want-refusal! :test-record-invalid
                            (assoc defect :record i :cascade-id (:cascade-id record)))))
-        {:test-history (want-testing/test-history records)
-         :test-history-source {:status :present
-                               :records (count records)
-                               :record-sha256s (mapv test-record-sha256 records)
-                               :checked-by {:at-test-time 'futon2.aif.want-cascade-testing/check-test-reply
-                                            :here 'futon2.aif.want-cascade-testing/record-defect
-                                            :quotes-reread? false}}})
+        (let [state (pattern-belief/advance pattern-belief/empty-state records)]
+          (when (= :refused (:status state))
+            (want-refusal! :test-record-invalid
+                           {:reason (:reason state) :refusal state
+                            :folded-by 'futon2.aif.pattern-belief/advance}))
+          {:test-history (pattern-belief/history state)
+           :test-history-source {:status :present
+                                 :records (count records)
+                                 :record-sha256s (mapv test-record-sha256 records)
+                                 :checked-by {:at-test-time 'futon2.aif.want-cascade-testing/check-test-reply
+                                              :here 'futon2.aif.want-cascade-testing/record-defect
+                                              :quotes-reread? false}
+                                 :folded-by 'futon2.aif.pattern-belief/advance
+                                 :trials (count (:trials state))}}))
       {:test-history {}
        :test-history-source {:status :absent :reason :no-test-record-source
                              :prior :beta-1-1}})))
