@@ -47,10 +47,23 @@ EMPTY_INPUT = {"R5", "R12"}
 SHOTS = [
     ("S4", "building", "the three look-ups match on a click's close, each held by a test that fails when given the cascade name"),
     ("S5", "next", "continuous running continues past a repeat that learning authorises; a test holds it"),
-    ("S2", "queued", ""), ("S3", "queued", ""), ("S1", "queued", ""),
-    ("R2", "queued", "the click's choice reads the observation (yellow to green)"),
-    ("R5", "queued", "the scorer reads the test records that exist (0 read today, so the chance is a constant)"),
+    ("S2", "queued", "every reader that branches on the action's kind handles the current action by name"),
+    ("S3", "queued", "every reader that looks for the action's patterns finds them in the map"),
+    ("S1", "queued", "each of about 32 readers of the old law or certificate is supplied from the current choice, or retired with its replacement named"),
+    ("R2", "queued", "the click's choice reads the observation. Shared cause with R3, R7, R8: these are computed in the judge's readings, which the choice does not read"),
+    ("R3", "queued", "the click's choice reads the updated belief (same cause as R2)"),
+    ("R7", "queued", "the click's choice reads the per-channel precision (same cause as R2)"),
+    ("R8", "queued", "the click's choice reads the prediction errors, and a free-energy number is computed (same cause as R2)"),
     ("R12", "queued", "a click's result changes a count that the next click's scorer reads (0 today)"),
+    ("R5", "queued", "the scorer reads the test records that exist (0 read today, so the chance is a constant)"),
+    ("R16", "queued", "what a click changed outside is read back by the next click's choice; needs S1, S2, S4 and R12"),
+    ("R4", "queued", "the choice reads the whole of the forward model the Lean states (it reads part)"),
+    ("R6", "queued", "the Lean states the strict minimum of G that the click uses, and the choice reads all of it (it reads part)"),
+    ("cascade-scoring", "queued", "the click's cascade score and the Lean score refuse on the same inputs (the choice reads part)"),
+    ("R17", "queued", "two steps, red to yellow to green: model reduction is called by something a click or its slower loop reaches; then its result is read"),
+    ("R18", "queued", "two steps: the run certificate compares each recorded quantity with its Lean value; then a click writes it"),
+    ("R9", "queued", "two steps; not on a click: the validation properties are computed from run records"),
+    ("R11", "queued", "two steps; not on a click: a shared budget is checked among agents"),
 ]
 # Stages whose input population has been measured: {box: "n of N <what>"}. Empty until measured.
 POPULATION = {}
@@ -165,7 +178,8 @@ def graph_block(st, anchors):
         "Red: no Lean statement matches code a click reaches; for S1 to S5, readers are still to settle. Dashed: not part of a click. "
         "\"Open\" counts the row's items not covered. No box is Evaluated: no click has produced a run certificate.</p>"
         f'<div class="graph">{graph_svg(st, anchors)}</div>'
-        "<h3>Shots</h3><p>The box to turn green next, in order. A shot is called before work on it starts, and is done when its box changes colour on this page.</p>"
+        "<h3>Shots</h3><p>One shot per box that is not green, in the order they will be called. A shot is called before work on it starts, and is done when its box changes colour on this page. "
+        "The done-when text of a queued shot is a first statement; it is fixed when the shot is called.</p>"
         "<table><tr><th>shot</th><th>call</th><th>state</th><th>done when</th></tr>"
         + "".join(f"<tr><td>{n}</td><td>turn {b if b in EXTRA else name(b)} green</td><td>{html.escape(state)}</td><td>{html.escape(done)}</td></tr>"
                   for n, (b, state, done) in enumerate(SHOTS, 1)) + "</table>"

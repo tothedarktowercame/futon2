@@ -4787,3 +4787,7 @@ Two stages are empty by this measure: the scorer reads 0 test records (12 are on
 ### 15:58Z correction: the mission population is Giraffe's, and it is on file
 
 Joe: "no saved census" is unrealistic; Giraffe is a whole subsystem that deals with this. He is right, and I relayed a seat's "found none" without looking. Giraffe (`futon3c/src/futon3c/giraffe`) writes a run directory under `~/storage/giraffe/` (955 of them); the outer selection reads the run's manifest, input and field (`outer_observation.clj`, `outer_select/giraffe-ordered`). Latest run, `20261208T062015.527Z-bc7bea22`, report head read by me: 435 open items (missions, excursions, tickets), 277 ready, 50 held, 0 open and not read. The earlier "456 mission files" was a raw file count and is replaced on the page. Not yet read by me: how many of the 277 ready items the selection admits after its benefit and focus conditions.
+
+### 16:00Z the full list of shots
+
+Joe: 10 yellow and 10 red, so 20 or 30 shots. Counted from the page's data: 10 yellow boxes (R2, R3, R4, R5, R6, R7, R8, R12, R16, cascade scoring), 9 red below the top (S1 to S5, R9, R11, R17, R18) and the top box itself. One shot per box, 19, now all on the page in calling order with a first done-when each. The four red R boxes take two colour changes each, so 23 changes in all. They are not 19 separate problems: R2, R3, R7 and R8 are yellow for one reason (they are computed in the judge's readings, which the choice does not read), and R5 and R12 are the same empty history seen from its two ends.
