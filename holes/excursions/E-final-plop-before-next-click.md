@@ -4377,3 +4377,13 @@ Edited by me, click `running?` false: `wm-r-checklist.edn` gains a `:place` map 
 Dispatched: kimi-5, E-kimi-task-522 (item 13: what the same-value scripts leave on disk), job `invoke-1796714049082-48459-2041ac5c`, park `park-0bf112cf-9dda-4172-9a05-7d631e597b24`.
 
 Still running: claude-32 tie stop before authoring (its edits to `want_execution.clj` are in the tree, uncommitted, not mine); kimi-2 E-516; kimi-3 E-520; kimi-4 E-521.
+
+### 2026-12-08 07:18Z — the tie stop runs before authoring (claude-32, futon2 `ce54c1db9`)
+
+Reviewed from the diff: tie computed on the first scoring; publishing skipped when tied; refusal map unchanged; the later check removed. The new test's author function throws, and it asserts 0 author calls, nothing published, no square. Not re-run by me: the gates, and the run of the new test against the previous source (reported to error).
+
+Consequence, stated: on a tied click the refusals that need publishing or authoring no longer appear; the tie comes first.
+
+Dispatched: claude-32, `c32-tie-test-slice1-record-keeps-nodes.md` step 1 (stops), job `invoke-1796714266882-48462-cb3a286a`, park `park-e152511a-0faf-4b48-b6c0-71a9a3096aa5`.
+
+Still running: kimi-2 E-516; kimi-3 E-520; kimi-4 E-521; kimi-5 E-522.
