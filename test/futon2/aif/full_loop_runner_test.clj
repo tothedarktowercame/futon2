@@ -41,6 +41,7 @@
             [futon2.aif.tripwire :as tripwire]
             [futon2.aif.trace :as trace]
             [futon2.test-support.runner-fixture :as runner-fixture]
+            [futon2.test-support.want-selection :as want-selection]
             [futon2.report.cascade-lane :as cascade]
             [futon2.report.war-machine :as wm])
   (:import [java.nio.file Files]
@@ -6443,6 +6444,15 @@
                            :implementation-id "retained"
                            :discharge-id "retained-discharge"})}))
 
+;; Opt-in (claude-27, 2026-12-08): retention-success-opts with an outer
+;; selection. Since e8c237186 a click selects only through :outer/selection;
+;; these tests took the default judge's choice and abstained at
+;; :no-outer-selection. Callers wrap the click in
+;; want-selection/with-ready-cascade. retention-success-opts itself is
+;; unchanged, so its other callers do not pass through a selection.
+(defn- want-retention-success-opts [cohort]
+  (want-selection/opts (retention-success-opts cohort)))
+
 (deftest cohort-machinery-stamps-every-attempt-file-once
   (let [{:keys [base root] :as c} (stamped-retention-cohort
                                    "runner-machinery-stamps")
@@ -6469,8 +6479,9 @@
                                    "runner-machinery-foreign")
         click-id "wm-click-machinery-foreign"
         foreign (atom nil)
-        opts (retention-success-opts c)
-        result (#'runner/run-opportunity-core!
+        opts (want-retention-success-opts c)
+        result (want-selection/with-ready-cascade
+                 (fn [] (#'runner/run-opportunity-core!
                 (assoc opts :click-id click-id
                        :dispatch-fn
                        (fn [& args]
@@ -6480,7 +6491,7 @@
                            (io/make-parents f)
                            (spit f "not machinery")
                            (reset! foreign (.getCanonicalPath f)))
-                         (apply (:dispatch-fn opts) args))))
+                         (apply (:dispatch-fn opts) args))))))
         rows (with-open [reader (io/reader (io/file base "wm-write-stamps"
                                                     (str click-id ".jsonl")))]
                (mapv #(json/parse-string % true) (line-seq reader)))]
@@ -6496,7 +6507,8 @@
 
 (deftest selected-runner-action-is-minted-once-and-returned-from-writer
   (let [{:keys [root path] :as c} (retention-cohort "runner-retention-success")
-        result (runner/run-opportunity! (retention-success-opts c))
+        result (want-selection/with-ready-cascade
+                #(runner/run-opportunity! (want-retention-success-opts c)))
         close-event (cohort/read-edn (io/file root "test-cohort-exhaustion"
                                               (:attempt-id result) "007-closed.edn"))
         retained (:close-retention result)
@@ -6563,7 +6575,7 @@
   (let [{:keys [root] :as c} (retention-cohort "runner-manifest-unreadable")
         close-path (io/file root "test-cohort-exhaustion" "attempt-001"
                             "007-closed.edn")
-        opts (retention-success-opts c)
+        opts (want-retention-success-opts c)
         result (with-redefs-fn
                  {#'runner/checkpoint-evidence-manifest
                   (fn [& _]
@@ -6571,7 +6583,8 @@
                                     {:evidence-manifest/refusal
                                      :source-unavailable
                                      :source-path "003-construction.edn"})))}
-                 #(runner/run-opportunity! opts))
+                 #(want-selection/with-ready-cascade
+                   (fn [] (runner/run-opportunity! opts))))
         close (cohort/read-edn close-path)]
     (is (= :build-failed (:outcome result)))
     (is (= :source-unavailable
@@ -7018,7 +7031,7 @@
 
 (deftest attempt-limb-evidence-follows-checkpoints-in-manifest
   (let [{:keys [root] :as c} (retention-cohort "runner-limb-evidence")
-        opts (assoc (retention-success-opts c)
+        opts (assoc (want-retention-success-opts c)
                     :delivery-qa-fn
                     (fn [_ item]
                       (spit (doto (io/file root "test-cohort-exhaustion" "attempt-001"
@@ -7038,7 +7051,7 @@
                         (write-attempt-evidence! root filename value))
                       {:morning-brief/addendum-id
                        (str "qa-" (:attempt-id item))}))
-        result (runner/run-opportunity! opts)
+        result (want-selection/with-ready-cascade #(runner/run-opportunity! opts))
         manifest (:close-evidence-manifest result)
         ids (mapv :evidence/id (:entries manifest))]
     ;; + retained/route-attestation.edn (improve-4a) and retained/kernel-example.edn
@@ -7062,7 +7075,7 @@
         bad-receipt (assoc (second (first valid-attempt-evidence))
                            :stdout-sha256 limb-sha-a
                            :stdout-file "00-command.stdout")
-        opts (assoc (retention-success-opts c)
+        opts (assoc (want-retention-success-opts c)
                     :delivery-qa-fn
                     (fn [_ item]
                       (let [file (io/file root "test-cohort-exhaustion" "attempt-001"
@@ -7072,7 +7085,7 @@
                       (write-attempt-evidence! root "01-receipt.edn" bad-receipt)
                       {:morning-brief/addendum-id
                        (str "qa-" (:attempt-id item))}))
-        result (runner/run-opportunity! opts)
+        result (want-selection/with-ready-cascade #(runner/run-opportunity! opts))
         close (cohort/read-edn close-path)]
     (is (= :build-failed (:outcome result)))
     (is (= :output-digest-mismatch
@@ -7104,7 +7117,7 @@
     (let [{:keys [root] :as c} (retention-cohort (str "runner-limb-" (name label)))
           close-path (io/file root "test-cohort-exhaustion" "attempt-001"
                               "007-closed.edn")
-          opts (assoc (retention-success-opts c)
+          opts (assoc (want-retention-success-opts c)
                       :delivery-qa-fn
                       (fn [_ item]
                         (let [file (io/file root "test-cohort-exhaustion"
@@ -7113,7 +7126,7 @@
                           (spit file content))
                         {:morning-brief/addendum-id
                          (str "qa-" (:attempt-id item))}))
-          result (runner/run-opportunity! opts)
+          result (want-selection/with-ready-cascade #(runner/run-opportunity! opts))
           close (cohort/read-edn close-path)]
       (is (= :build-failed (:outcome result)))
       (is (= expected (get-in close [:payload :judgment :sorry :kind])))
@@ -7126,7 +7139,7 @@
   (let [{:keys [root] :as c} (retention-cohort "runner-failure-receipts")
         close-path (io/file root "test-cohort-exhaustion" "attempt-001"
                             "007-closed.edn")
-        opts (assoc (retention-success-opts c)
+        opts (assoc (want-retention-success-opts c)
                     :delivery-qa-fn
                     (fn [_ item]
                       (write-attempt-evidence!
@@ -7141,7 +7154,7 @@
                                    :explanation "nested, therefore invalid"}})
                       {:morning-brief/addendum-id
                        (str "qa-" (:attempt-id item))}))
-        result (runner/run-opportunity! opts)
+        result (want-selection/with-ready-cascade #(runner/run-opportunity! opts))
         close (cohort/read-edn close-path)
         judgment (get-in close [:payload :judgment])
         receipt (:run-ending-classification judgment)
@@ -7473,15 +7486,16 @@
   ;; mission has no pinned source) must be refused before build approval.
   (let [{:as c} (retention-cohort "effective-config-bare")
         ;; Keep this missing-want control bare while other fixtures own a want.
-        base (retention-success-opts (assoc c :mission-source-text "# Test mission\n"))
-        result (runner/run-opportunity!
+        base (want-retention-success-opts (assoc c :mission-source-text "# Test mission\n"))
+        result (want-selection/with-ready-cascade
+                #(runner/run-opportunity!
                 (assoc base
                        :author-artifact-observer-fn
                        (fn [repo before job]
                          (assoc (synthetic-artifact-binding repo before job) :repo repo))
                        :poll-fn (fn [o id] (cond-> ((:poll-fn base) o id)
                                             (= id "retention-author")
-                                            (assoc :feature-card feature-card-claim)))))
+                                            (assoc :feature-card feature-card-claim))))))
         falsifier (get-in result [:data :error-data :reviewer-falsifier])]
     ;; Re-pinned 2026-11-03 (claude-2, F12b-b2 review). Since 5712b9067 the
     ;; want contract refuses a bare selection at require-before-author!, ahead
@@ -7739,7 +7753,7 @@
            decision (token-loop-exercised-decision)
            record (io/file root "d-task.edn")
            _ (spit record (pr-str {:after-token-evidence (token-fixture/measurements sha)}))
-           opts (assoc (retention-success-opts c)
+           opts (assoc (want-retention-success-opts c)
                        :author-artifact-observer-fn
                        (fn [r before job]
                          (assoc (synthetic-artifact-binding r before job) :repo root))
@@ -7760,7 +7774,7 @@
            result (with-redefs [d-task/complete!
                                (fn [& _] {:source {:path (.getPath record)
                                                    :sha256 (digest/sha256 (slurp record))}})]
-                    (runner/run-opportunity! opts))]
+                    (want-selection/with-ready-cascade #(runner/run-opportunity! opts)))]
        (is (= :build-failed (:outcome result))
            "one byte of drift in the owned pin bytes still fails the build")
        (is (= "cascade-sources: interpretation-source-hash-mismatch"

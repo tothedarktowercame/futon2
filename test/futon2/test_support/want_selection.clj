@@ -13,6 +13,9 @@
   - `with-want-inputs`: the want-execution input builders that read live
     sources (mission file, recruitment, authoring, test history) replaced by
     fixed inputs, as want-after-selection-click-test does;
+  - `with-ready-cascade`: those inputs, and the cascade execution
+    returning ready for the canonical cascade the selection bound, so the
+    click goes on to construction, dispatch, build and close;
   - `throwing-after-selection`: a :want-execution-fn that throws, which is
     where a test that threw from :judge-fn to fail the :selection phase now
     throws.
@@ -25,7 +28,8 @@
             [futon2.aif.full-loop-runner :as runner]
             [futon2.aif.load-identity :as identity]
             [futon2.aif.outer-select :as outer-select]
-            [futon2.aif.want-recruitment-reading :as recruitment])
+            [futon2.aif.want-recruitment-reading :as recruitment]
+            [futon2.aif.wm.cascade-decision :as wm-cascade-decision])
   (:import [java.nio.file Files]
            [java.nio.file.attribute FileAttribute]
            [java.time Instant]))
@@ -54,10 +58,16 @@
 
 (defn opts
   "EXTRA with an outer selection for RUN-ID (EXTRA's :run-id, else
-  \"want-selected\")."
+  \"want-selected\"), and a fresh :on-prod-history-root. A want cascade's
+  precedence carries a :co-apply map, so the click checkpoints its selection
+  there under run-id and attempt-id; tests that share a run-id in one JVM
+  would otherwise collide (\"on-production history checkpoint collision\")."
   [extra]
   (let [run-id (or (:run-id extra) "want-selected")]
-    (merge {:run-id run-id :outer/selection (outer-selection run-id)} extra)))
+    (merge {:run-id run-id
+            :outer/selection (outer-selection run-id)
+            :on-prod-history-root (str (temp-dir "want-selected-on-prod-"))}
+           extra)))
 
 (defn- pattern-text [id]
   (str "@flexiarg " id "\n@title " id "\n! conclusion: test\n"
@@ -135,3 +145,15 @@
   now throws."
   [t]
   (fn [_ _] (throw t)))
+
+(defn with-ready-cascade
+  "with-want-inputs, and execute-selected-cascade! returning ready for the
+  canonical cascade the selection bound (as want-after-selection-click-test's
+  ready executions do), so the click goes on past execution."
+  [f]
+  (with-want-inputs
+    #(with-redefs [wm-cascade-decision/execute-selected-cascade!
+                   (fn [entry _]
+                     {:status :cascade-ready
+                      :cascade-digest (get-in entry [:canonical-cascade :digest])})]
+       (f))))
