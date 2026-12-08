@@ -4397,3 +4397,13 @@ Chosen (OPTIONS row "the R20 interoceptive risk on a want click (status 07:18Z .
 Flag: the preference values (9/10 clear, 1/10 tripped) are my choice, taken from the Lean's worked example.
 
 Still running: claude-32 tie-test slice 1 step 1; kimi-2 E-516; kimi-3 E-520; kimi-5 E-522. kimi-4 is free.
+
+### 2026-12-08 07:20Z — tie-test slice 1, step 1 read; go sent
+
+claude-32's step 1 (note `~/notes/claude-32/tie-slice1-step1-2026-12-08.md`), read in its report, not re-traced by me: tied nodes carry what the test prompt needs; only `record-defect` uses a trial record's `:cascade-id`; no reader lists the refusal's keys.
+
+Chosen (OPTIONS row "... (status 07:20Z: how the tied test is recorded)"): one ask over the tied cascades' rows, one trial record per tied cascade; no trial reader changes. The refusal keeps full scored nodes.
+
+Dispatched: claude-32, slice 1 step 2 (`c32-tie-test-slice1-go.md`), job `invoke-1796714389867-48465-aaf4940e`, park `park-1045152c-74fb-49e5-9973-c107014c8073`. Slice 2 packet `c32-tie-test-slice2-test-entry.md` queued.
+
+Still running: kimi-2 E-516; kimi-3 E-520; kimi-5 E-522.
