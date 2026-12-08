@@ -4465,3 +4465,26 @@ Limit of the click test: its tied refusal is injected, so it shows the runner co
 The failure record's copy of the refusal is bounded and may cut nodes; slice 2's reader must use the run record's `:want-selection :after-selection :refusal`.
 
 Sent: slice 2 step 1 (read-only) to claude-32, job `invoke-1796715188951-48473-2e7a918f`, park `park-7cafc925-854a-48c7-a074-af5f56cf12c1`. Still running: kimi-4 E-524.
+
+### 07:37Z Lean for the want scorer written (item 13); kimi-4 E-524 closed
+
+kimi-4's report (`kimi-lean-lit-want-scorer-report.md`) read whole. Passages opened by me in `refs/`: parr2022 lines 7221-7265 (eq 7.10, counts over total), dacosta2020 1483-1487 (eq 50, risk over outcomes), dacosta2020 1555-1562 (eq 58, novelty). They say what the report says. Not opened by me: the B passages (factorisation), the E passages (softmax over -G), friston2016.
+
+No passage was found by kimi-4 for three things, and I did not search further: acceptance as "every row has a standing pattern, patterns independent"; the prior (1,1); what an exact tie should do. The Lean header names these as the model's own choices.
+
+Lean: mathlib4 darktower `6369d2d167` (worktree `~/worktrees/mathlib4-want-acceptance`, branch `want-acceptance`, cherry-picked with click `running?` false), `DarkTower/WarMachine/WantCascadeAcceptance.lean`:
+- `acceptanceChance`: sum of `standMass` over the standing sets under which every row has a standing pattern.
+- `acceptanceChance_eq_inclusion_exclusion`: equals the sum over sets of rows the Clojure computes (general, any finite rows and patterns).
+- bounds 0 and 1; a row with no pattern gives 0.
+- `acceptance_chance_value`: chance of the want is `1/20 + q/2` under 55/100 and 5/100; the want term falls strictly as q rises.
+- `wantScore` = want term minus novelty; `wantScore_twoRowsApart_untested` = `-log(7/40) - 1/2`.
+- `theta_control`: at prior (1,1), `(1 + stood) / (2 + n)`; values 1/2, 3/4, 1/3.
+- worked acceptance chances 1/4, 1/2, 3/8, 3/8; `tie_instance`.
+
+Checked: `lake env lean` on the file elaborates it (no olean replay), 0 errors and 0 warnings, in the worktree and again in the primary after the cherry-pick. Axioms: the general theorems use `propext`, `Classical.choice`, `Quot.sound`; the four worked acceptance values use `native_decide`. A wrong value (1/2 for 1/4) is rejected.
+
+Not checked: that the Clojure gives these values. My bb attempt could not load the namespace's dependencies; the same-value script (packet `c32-item13-want-scorer-samevalue-script.md`, queued for claude-32) is that check. The novelty in Lean is `1/(2(a+b))`; how that relates to the printed `½(a⁻¹ − a₀⁻¹)` is not printed in the refs (kimi-4) and is not settled here.
+
+Not done: checklist and supplement entries for the new module; no olean was built for it in the primary.
+
+Still running: claude-32 tie-test slice 2 step 1 (`invoke-1796715188951-48473-2e7a918f`). All four Kimi seats are free.
