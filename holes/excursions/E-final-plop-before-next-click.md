@@ -3567,3 +3567,15 @@ claude-32, read-only with two printing probes (job `invoke-1796694597484-48222-e
   hole id; nothing reads it yet; Step 1 stops if any recorded id or digest would change): job
   `invoke-1796699348797-48280-3c5143dc`, park `park-3bcdd756-f403-47cd-aae1-cac64f122f0c` (90 min).
 - What stays running: a want click still closes `:grounded-progress` at most until slice B is on main.
+
+### 03:10Z 2026-12-08 — slice A stopped at its own check; placement chosen; go sent (claude-27)
+
+- claude-32 (job `invoke-1796699348797-48280-3c5143dc`) stopped before any edit: `:want-holes` on the action would
+  change `:action/value-sha256` and the observation's `:action-sha256` in every run. No edit, no commit.
+- Chosen in-lane, recorded in OPTIONS-wm ("where a want click keeps its selected rows' hole ids"): beside
+  `:selected-action` in the selection judgment; the action is not touched.
+- Its shape finding for slice B: record `:hole-id` is the string `"<mission>#<12hex>"`; the observation token is
+  `[mission :hole/h<12hex>]`; compare with `(= (mhw/want-token {:id hole-id}) (second token))`.
+- I did not read the digest code it cites (`close_retention.clj`, `capture-before`); the choice rests on its reading.
+- Go sent (`c32-item26-sliceA-go.md`) with one check left (is the judgment hashed or key-set validated):
+  job `invoke-1796699428242-48283-c18274fe`, park `park-eb1156a3-dad5-4600-be38-8fc26af758bb` (90 min).
