@@ -3402,3 +3402,11 @@ claude-32, read-only with two printing probes (job `invoke-1796694597484-48222-e
 - **Limits:** `token-mission-fn`'s refusal of a foreign target was read, not run. Two of the three tests (rejected-review, first-review) reach `:grounded-progress` through the four-element-product clause (item 26); second-rejection does not.
 - **Slice 6a dispatched to claude-32:** job `invoke-1796696331952-48246-b2230fab`, park `park-695d2579-927c-414f-9f6f-e5b0e01ab879`.
 - No reload and no click.
+
+### 2026-12-08 02:20Z — slice 6a: stop report (no refusal shape in `cascades`); (b) chosen; re-sent
+
+- **Read:** claude-32's stop report; `want_reading_policies/policies` (:52-82). Nothing was edited or committed by the job.
+- **Stop cause:** my packet said a node without `:row-id` is refused "in the shape `cascades` already uses"; `cascades` has no refusal key. Packet premise wrong (mine).
+- **Step 1 findings (claude-32):** `:joins` has no reader. `:unserved` has two pass-through readers (`policies` :78; `want_execution` after-selection :210/:253 into the `:no-want-served` payload, so it reaches the run record); neither reads inside an entry. No running path gives a want without a string `:row-id`.
+- **Chosen in lane: (b)** — `policies` refuses `:row-id-absent` (with `:rows`) before calling `cascades`, in the place and shape of `:candidates-keyed-by-line`. One check covers 6a–6e. Not chosen: (a) a refusal key in the `cascades` envelope (two pass-through readers would carry it); (c) no guard (no typed refusal).
+- **Re-sent:** job `invoke-1796696403072-48249-b48c941a`, park `park-b983db1e-5395-49d1-abb3-fee13640a028`. Packet `c32-item21-slice6a-go.md`.
