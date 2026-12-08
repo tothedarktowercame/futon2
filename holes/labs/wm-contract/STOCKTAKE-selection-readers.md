@@ -438,3 +438,17 @@ claude-8's `c8-shot5-s1-part3-check-report.md` read whole. No src change in it. 
 3. **The discrimination is not on the run record.** It stays on the selection checkpoint, and reaches a record only inside failure data when the check throws. So the run narrative (which reads the record) cannot quote it. For packet 3h: the narrative states the rule and the kept G values from `record-facts`, and does not restate a pass or fail it cannot read. Whether to persist the discrimination is left open; no reader needs it yet.
 4. **futon3c readers** (part 4 input): `aif/loop_learning` `enacted-cascade-pattern` (nil on a want judgement: no enacted-pattern row), `aif/live_recommendation` `project` (`:authoritative-decision-unavailable`, actuation withheld), `peripheral/war_machine_pilot` `judgement->dT` (empty) and its "no admissible cascade decision in live judgement" error, `wm/scheduler` (display only). All key on `[:selection-law :applied]`. Whether futon3c is still served judgements of this kind was not determined.
 5. **The outer selection's menu.** The retained receipt (`[:outer/selection]` on the record) keeps the eligible ids (`:outer-field/admitted`), the excluded rows and the census; the candidates' own rows are dropped on purpose. Assessed ids are not on the receipt; they are written only by `retained-reading-frontiers` from a preparation record. So for T6 on a want click the eligible ids exist under another name (class A for that half) and the assessed ids do not (named absence). Kimi's printed record is from 12-04 and predates the want path, so the key names are from the code, not from a want click's record.
+
+## S1 part 3a done (23:29Z)
+
+`515a2d36e` (claude-8's `a2c102a7b`). Report `c8-shot5-s1-part3a-report.md` and the src diff (two functions) read whole; test files by name only.
+
+- `require-complete!` on a want decision writes the loop-node receipt at `:loop-node-exercise` beside the decision; other decisions unchanged. `judge-decision?` does not count a certificate whose only key is that receipt.
+- Held want click, before and after (claude-8 PRINTED): `judge-decision?` true → false on the checkpoint decision and on the record's `:decision`; the record's `:decision` no longer has a `:selection-certificate` key. Judge output byte-identical.
+- No reader had to follow: the only reader of the receipt inside a certificate is the runner's copy for a nil retained decision, which a held cell does not take.
+- Side effect: a decision that is neither want nor judge, after `require-complete!`, now reads as neither (was `:judge-law`). Whether one reaches the held cell was not determined.
+- **Found: a held click's record keeps no `:want-selection` carrier** (`:absent :no-want-selection-retained`). READ by me: the held cell replaces the checkpoint judgment with `{:decision …}`, so `:want-execution/after-selection` is gone before `want-selection-record` reads it. This is against that function's stated purpose ("a click that fails between selection and construction still names it"). Next packet but one (3b2).
+- Main run: 23 namespaces, 474 tests, 121 failures, 9 errors; the same 23 failing tests as the baseline.
+- Not verified: whether held want records with a receipt-only certificate exist on disk; claude-8 did not rerun its 45 namespaces after fixing its own test (src unchanged in between); my run covers 23 of them.
+
+Part 3b (census test, test files only) is out: `c8-shot5-s1-part3b-build.md`.

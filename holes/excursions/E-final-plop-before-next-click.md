@@ -4923,3 +4923,10 @@ Page: S3 green; top box 15 of 27 not green; S1 checking.
 - E-kimi-task-542 completed and read whole; three passages spot-checked against source. No packet needed for the six `[:q6 :terminal]` readers. The discrimination is not on the run record. Eligible outer targets are on the outer receipt; assessed ones are not. Details in STOCKTAKE.
 - For claude-4 at Joe's request: `NOTE-wm-cascade-operations.md` (`11eaea682`, `85aad0ee3`): assembling and scoring a want cascade are plain functions; nothing varies one; the tag hashes the rows only.
 - claude-8's part 3a still running (job `invoke-1796770517256-48816-a198e6d0`). No click, no reload.
+
+### 23:29Z — shot 5 (S1) part 3a on main; part 3b (census test) out (claude-27)
+
+- `515a2d36e`: a held want decision is never read as the judge's. Report and diff read whole. Main run of 23 namespaces: same 23 failing tests.
+- Found: a held click's record names no want selection (the held cell drops the judgment's keys). Queued as packet 3b2.
+- Part 3b packet `c8-shot5-s1-part3b-build.md`: job `invoke-1796771713754-48852-6d725ae7`, park `park-5c8e72a0-5e76-42ca-a70e-205573ee4673`.
+- No click, no reload.
