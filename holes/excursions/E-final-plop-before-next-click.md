@@ -4293,3 +4293,17 @@ No dispatch was made. Printed by claude-32: the last six Codex jobs (06:25 to 06
 Chosen: the probe runs now on claude-2 (Joe 2026-10-19: the Claude seat for War Machine side roles), one ask; the Codex half is owed after the reset. claude-2 shows `restored` on the roster, so claude-32 checks the bell is taken up and stops if not. Packet `c32-reader-reply-probe-go.md`; job `invoke-1796713180454-48449-90c6ec01`, park `park-0dadd32f-e824-4b2e-9a72-5e458f113082`.
 
 Consequence for the dispatch pattern: no Codex seat can take a build until 12-12, so builds stay with claude-32 one at a time and discoveries with the Kimi seats.
+
+### 2026-12-08 07:02Z — item 10: rows R3, R4, R6, R7, R13 against the want path (kimi-4, E-kimi-task-513)
+
+Requisition closed. Report `pre-click-packets/kimi-item10-rows-report.md` (headings, table and decisions list read by me; the per-row sections read in part). Spot-checked: the outer selection reaches `compare-at-horizon` through `selection-canonical-g`; `score-at-horizon` has no caller under `src`; OPTIONS rows 32 and 33.
+
+Read: R3 and R7 run only inside the judge's readings run and selection does not read them. R6's posterior is computed there and discarded. R4 and R13 are reached and read at the outer selection (which mission); the want level (which cascade) scores one step.
+
+Chosen (OPTIONS row "the five rows ... (item 10)"): each row is stated for what runs, naming the level and whether selection reads it. No runner build. R3 gets a second grain: the belief the want choice reads is item 7's test history.
+
+Owed by me: the checklist chains and value-check headers for the five rows re-worded; Lean for R3 at the want grain; a greedy-versus-multi-step witness for R13.
+
+Discovery sent: kimi-4, E-kimi-task-518, job `invoke-1796713335401-48451-d51fb07d`, park `park-dbd938c4-006e-48d5-8a3e-d7d12f165bf8`: item 13, the R18 comparison.
+
+Still running: claude-32 reader reply probe on claude-2; kimi-5 E-515; kimi-2 E-516; kimi-3 E-517.
