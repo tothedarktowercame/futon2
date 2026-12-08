@@ -4031,3 +4031,23 @@ Chosen (new OPTIONS row "a pattern-trial record that is in the store only in par
 
 Dispatched: two commits (edge count and reader; then the writer against a stub). Job `invoke-1796710332371-48393-64007606`, park `park-ac0137fb-b7ae-4304-a932-e3916b0648ba`.
 
+### 2026-12-08 06:16Z — Joe: no click until all of these items are finished
+
+Joe asked what plan I am working to. I answered: his 12-07 direction, one replacement item at a time, currently item 7; and that my next step after the writer would be a pre-click list for a first want click. His reply: "there is really no point running a click until all of these items are finished".
+
+What changes:
+- No pre-click list, no go request, no planning toward a first click while items are open.
+- Item 7's last part (the process that asks a reader seat when a click ends) is built as far as a stub and a hermetic test click can test it, then parked as "shown by the first click".
+- The same for every item whose last part only a run can show (20 scan retention; timings; the raw authoring reply pin). My reading, not his words: such an item counts as finished when everything short of the run is built and tested, and what the run must show is written down.
+
+First ordering of what remains (a draft; reasons to be filled per item as each is opened):
+1. Item 7, to the end of what can be tested without a click. In build.
+2. Items where a click today would do something wrong or untyped: 16 (a store or registry error closes as an untyped machine failure), 18 (a tie picks one and goes on; ruling 10-18 says a tie means missing ingest), 15 (the interpretation ask is installed and unread).
+3. Items where the model's step has no running counterpart on the want path: 8 (R2 observation), 9 (R12 and the R17 habit rule), 11 (R20 risk), 13 (R18 comparison), 14 (R9 chain check), 12 (B6 certificate assembler, which needs the others).
+4. Checks and rows: 1c, 1d, 2 PC-W1, 3 PC-C3, 4 PC-C4, 5 B4, 6 R8 prefix F, 10 B2 rows, 22, 26 B2 (parked with the dormant deferred-completion capability; to be confirmed as finished-by-ruling or built).
+5. Test debts: the seven failing tests of the 37-set, `w1-a`, the five in `outer-selection-wiring-test`, the uncertain and thrower classes.
+6. Lean owed for the above, literature-led, with each item.
+7. Only then: reload from main, drift probe, and the list of what the first click must show.
+
+Decision points inside this order: whether 26 B2 and 20 are finished by ruling or need a build; whether group 3 is one design (one observation and comparison on the want path) or five separate ones, which a discovery will show before any build.
+
