@@ -239,3 +239,71 @@
     (is (= {(row-id/row-id target (:text this)) (:id this)} (:want-holes result)))
     (is (not (contains? action :want-holes))
         "the action, whose digest the occurrence and the baseline keep, is unchanged")))
+
+;; item 26 slice B: the close class from the selected rows' observation
+
+(def ^:private three-row-text
+  "# M-test\n\n- [ ] serve this want\n- [ ] serve that want\n- [ ] serve another want\n")
+
+(defn- close-case
+  "Three mission rows; each id and token is computed from the text. OBSERVED
+  maps a row index to [before after] (nil drops the row from the receipt)."
+  [observed]
+  (let [rows (mhw/checkbox-rows target three-row-text)
+        ids (mapv #(row-id/row-id target (:text %)) rows)
+        holes (into {} (map (fn [r row] [r (:id row)]) ids rows))
+        receipt {:status :admitted
+                 :rows (vec (for [[i row] (map-indexed vector rows)
+                                  :let [[b a] (get observed i [false false])]
+                                  :when (contains? observed i)]
+                              {:token [target (mhw/want-token row)]
+                               :before {:observed b} :after {:observed a}}))}]
+    {:rows rows :ids ids :holes holes :receipt receipt}))
+
+(deftest want-close-grants-when-every-selected-row-went-false-to-true
+  (let [{:keys [ids holes receipt]} (close-case {0 [false true] 1 [false true] 2 [false false]})
+        out (sut/want-close-class [(ids 0) (ids 1)] holes receipt)]
+    (is (= {:class :grounded-change :reason nil :rows [(ids 0) (ids 1)]} out))))
+
+(deftest want-close-an-unselected-row-false-after-does-not-block
+  (let [{:keys [ids holes receipt]} (close-case {0 [false true] 1 [false false] 2 [false false]})]
+    (is (= :grounded-change (:class (sut/want-close-class [(ids 0)] holes receipt))))))
+
+(deftest want-close-refused-projection-keeps-its-refusal
+  (let [{:keys [ids holes]} (close-case {0 [false true]})
+        refused {:status :refused :reason :before-authority-mismatch :details {:k 1}}]
+    (is (= {:class :grounded-progress :reason :mission-observation-not-admitted
+            :rows [(ids 0)]
+            :refusal {:status :refused :reason :before-authority-mismatch :details {:k 1}}}
+           (sut/want-close-class [(ids 0)] holes refused)))
+    (is (= {:status :absent} (:refusal (sut/want-close-class [(ids 0)] holes nil))))))
+
+(deftest want-close-a-selected-row-without-a-hole-id
+  (let [{:keys [ids holes receipt]} (close-case {0 [false true] 1 [false true]})
+        out (sut/want-close-class [(ids 0) (ids 1)] (dissoc holes (ids 1)) receipt)]
+    (is (= [:grounded-progress :selected-row-without-hole-id [(ids 1)]]
+           ((juxt :class :reason :rows) out))
+        "the other row's true observation is not borrowed for it")))
+
+(deftest want-close-a-hole-id-with-no-projection-row
+  (let [{:keys [ids holes receipt]} (close-case {0 [false true]})
+        out (sut/want-close-class [(ids 0) (ids 1)] holes receipt)]
+    (is (= [:grounded-progress :selected-row-not-observed [(ids 1)]]
+           ((juxt :class :reason :rows) out)))))
+
+(deftest want-close-a-selected-row-true-before
+  (let [{:keys [ids holes receipt]} (close-case {0 [true true] 1 [false true]})
+        out (sut/want-close-class [(ids 0) (ids 1)] holes receipt)]
+    (is (= [:grounded-progress :selected-row-true-before [(ids 0)]]
+           ((juxt :class :reason :rows) out)))))
+
+(deftest want-close-a-selected-row-false-after
+  (let [{:keys [ids holes receipt]} (close-case {0 [false true] 1 [false false]})
+        out (sut/want-close-class [(ids 0) (ids 1)] holes receipt)]
+    (is (= [:grounded-progress :selected-row-not-true-after [(ids 1)]]
+           ((juxt :class :reason :rows) out)))))
+
+(deftest want-close-no-selected-rows-is-not-a-grant
+  (let [{:keys [holes receipt]} (close-case {0 [false true]})]
+    (is (= {:class :grounded-progress :reason :no-selected-rows :rows []}
+           (sut/want-close-class [] holes receipt)))))

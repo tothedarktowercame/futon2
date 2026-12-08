@@ -2931,6 +2931,7 @@
         ;; selection, so it always clicks on a want selection (want-run).
         result (if want-mission (want-run want-mission opts) (want-run opts))]
     {:result result
+     :cohort cohort
      :phases @phases
      :dispatches @dispatches
      :queued @queued
@@ -2964,7 +2965,7 @@
           _ (.mkdirs evidence-root)
           production-complete d-task/complete!
           observed-heads (atom [pre-author-sha initial-sha])
-          {:keys [result phases dispatches deliveries grounded]}
+          {:keys [result phases dispatches deliveries grounded cohort]}
           (binding [cascade-sources/*code-roots*
                     ["test/fixtures/library-pins/r7fc6a050"
                      "test/fixtures/library-pins/current"]]
@@ -3008,8 +3009,19 @@
                               :re-review-dispatch :re-review-wait}
                             (:phase %))))
              (mapv :phase))]
-    (is (= :grounded-progress (:outcome result))
-        "the selected updater want is observed at the grounded revision")
+    ;; item 26 slice B1: the selected updater row's mission observation went
+    ;; false -> true at the approved revision, so the want click closes
+    ;; :grounded-change (before B1 the four-element product clause gave
+    ;; :grounded-progress)
+    (is (= :grounded-change (:outcome result))
+        "the selected updater row went false -> true at the approved revision")
+    (let [row (some #(when (str/includes? (:text %) "Mint the shared posterior updater") %)
+                    (mission-hole-wants/current-checkboxes token-fixture/target selected-text))
+          selected-row-id (row-id/row-id token-fixture/target (:text row))]
+      (is (= {:class :grounded-change :reason nil :rows [selected-row-id]}
+             (get-in (cohort/read-edn (io/file (:root cohort) "test-cohort-exhaustion"
+                                               (:attempt-id result) "007-closed.edn"))
+                     [:payload :judgment :want-close]))))
     (is (= 2 (get-in build [:revision :round])))
     (is (= [initial-sha revised-sha] (get-in build [:revision :commits])))
     (is (= :approve (get-in build [:revision :review :verdict])))
@@ -3286,7 +3298,7 @@
                                   "first-approval-evidence")
            _ (.mkdirs evidence-root)
            production-complete d-task/complete!
-           {:keys [result phases dispatches]}
+           {:keys [result phases dispatches cohort]}
            (binding [cascade-sources/*code-roots*
                      ["test/fixtures/library-pins/r7fc6a050"
                       "test/fixtures/library-pins/current"]]
@@ -3321,18 +3333,37 @@
                            :files ["unrelated.clj"]})
                   :d-task-evidence-root (.getPath evidence-root)}})))
            build (get-in result [:checkpoints :build :judgment])]
-       ;; the token-exercised selection judges the observed want as progress,
-       ;; as in the revision sibling — the first-approval path is identical
-       ;; from the falsifier on; only the revision round is skipped
-       (is (= :grounded-progress (:outcome result)))
+       ;; item 26 slice B1: the selected row's mission observation went
+       ;; false -> true at the approved commit, so the want click closes
+       ;; :grounded-change (before B1 the four-element product clause gave
+       ;; :grounded-progress)
+       (is (= :grounded-change (:outcome result)))
        ;; item 26 slice A: the selected row's hole id rides beside the
        ;; selected action, keyed by its row-id, and the action has no copy
        (let [judgment (get-in result [:checkpoints :selection :judgment])
              row (some #(when (str/includes? (:text %) "Mint the shared posterior updater") %)
-                       (mission-hole-wants/current-checkboxes token-fixture/target selected-text))]
-         (is (= {(row-id/row-id token-fixture/target (:text row)) (:id row)}
+                       (mission-hole-wants/current-checkboxes token-fixture/target selected-text))
+             selected-row-id (row-id/row-id token-fixture/target (:text row))
+             action (:selected-action judgment)
+             receipt (get-in result [:checkpoints :build :judgment :validation
+                                     :mission-observation])]
+         (is (= {selected-row-id (:id row)}
                 (:want-holes judgment)))
-         (is (not (contains? (:selected-action judgment) :want-holes))))
+         (is (not (contains? (:selected-action judgment) :want-holes)))
+         ;; item 26 slice B1: the rule's whole output is on the close judgment
+         (is (= {:class :grounded-change :reason nil :rows [selected-row-id]}
+                (get-in (cohort/read-edn (io/file (:root cohort) "test-cohort-exhaustion"
+                                                  (:attempt-id result) "007-closed.edn"))
+                        [:payload :judgment :want-close])))
+         ;; a judgment whose :selected-action is not the action being closed
+         ;; leaves the old path in force: no want-close, and the old classifier
+         ;; on the judgment's action gives :grounded-progress
+         (let [other (assoc action :wants ["M-aif-policy-conditioned-eig#000000000000"])]
+           (is (map? (#'runner/want-close-for :grounded-change judgment action action receipt))
+               "the same inputs with the closed action equal to the selected one do apply")
+           (is (nil? (#'runner/want-close-for :grounded-change judgment action other receipt)))
+           (is (= :grounded-progress
+                  (runner/classify-grounded-outcome :grounded-change action {})))))
        (is (= [approved-sha] (:commits build)))
        (is (not (contains? build :revision)))
        (is (= :verified

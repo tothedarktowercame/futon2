@@ -4843,6 +4843,24 @@
          :produced (vec (mapcat #(vec (or (:produces %) []))
                                 (vals (:patterns co-apply))))}))))
 
+(defn- want-close-for
+  "Item 26 slice B1: the want rule's output for this close, or nil when the
+  old classification applies. The rule applies only to a requested
+  :grounded-change whose SELECTION-JUDGMENT carries :want-holes and whose
+  :selected-action is the closed MISSION-ACTION by identity digest; it never
+  infers a want action from token shape. A resumed click's judgment is the
+  repair click's, so it returns nil there (slice B2)."
+  [requested selection-judgment selected-action mission-action receipt]
+  (when (and (= :grounded-change requested)
+             (contains? selection-judgment :want-holes)
+             (map? selected-action)
+             (map? mission-action)
+             (= (identity/digest selected-action)
+                (identity/digest mission-action)))
+    (want-execution/want-close-class (:wants mission-action)
+                                     (:want-holes selection-judgment)
+                                     receipt)))
+
 (defn classify-grounded-outcome
   "Distinguish a reviewed, grounded increment from closure of the enacted
    step's declared products.  `:grounded-change` is retained for a change
@@ -8361,10 +8379,23 @@
                                            (:mission-observation data))
                        mission-view (when mission-close?
                                       (reviewed-mission-observation mission-action mission-receipt))
+                       ;; Item 26 slice B1: a want click is one whose selection
+                       ;; judgment carries :want-holes AND whose selected action
+                       ;; is the action being closed (same identity digest).
+                       ;; Its close class comes from the selected rows' mission
+                       ;; observation. A resumed click's judgment is the repair
+                       ;; click's, so it fails the digest test and keeps the old
+                       ;; path below (no :want-close); slice B2 reads the
+                       ;; originating attempt's selection for that case.
+                       want-close (want-close-for outcome selection-judgment
+                                                  selected-action mission-action
+                                                  mission-receipt)
                        ;; The caller knows that a reviewed commit was grounded;
                        ;; the located declarations decide whether that commit
                        ;; closed the enacted step or only progressed it.
-                       outcome (classify-grounded-outcome outcome selected-action data)
+                       outcome (if want-close
+                                 (:class want-close)
+                                 (classify-grounded-outcome outcome selected-action data))
                        selected-entry (when selected-action
                                         {:action selected-action
                                          :controller-score
@@ -8893,7 +8924,10 @@
                               (select-keys data
                                            [:witness :effective-run-configuration
                                             :standing-readback :failure-kind
-                                            :grounded-commit]))
+                                            :grounded-commit])
+                              ;; item 26 slice B1: the want rule's whole output,
+                              ;; outside run-ending's declared projection
+                              (when want-close {:want-close want-close}))
                        run-ending-result
                        ;; Record-only classification needs no action
                        ;; occurrence: a completed dispatch failure before

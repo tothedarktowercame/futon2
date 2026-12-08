@@ -1,6 +1,7 @@
 (ns futon2.aif.want-execution
   "Off-click pre-execution pipeline for a selected mission's recruited wants."
   (:require [futon2.aif.load-identity :as identity]
+            [futon2.aif.mission-hole-wants :as mission-hole-wants]
             [futon2.aif.occurrence-index :as occurrence-index]
             [futon2.aif.occurrence-square-authoring :as square-authoring]
             [futon2.aif.occurrence-square-registry :as square-registry]
@@ -154,6 +155,52 @@
                                      [(:row-id want) (:hole-id want)])))
                         (:wants record))]
     (into {} (keep (fn [r] (when-let [h (get by-row-id r)] [r h]))) row-ids)))
+
+(defn want-close-class
+  "Item 26 slice B: the close class of a want click whose requested outcome
+  is :grounded-change, from the selected rows' mission observation.
+
+  ROW-IDS are the closed action's :wants, WANT-HOLES the selection judgment's
+  row-id -> hole id map (slice A), RECEIPT the mission-observation projection
+  (rows of {:token [target :hole/h…] :before {:observed} :after {:observed}}).
+  :grounded-change when every selected row's projection row went false ->
+  true; otherwise :grounded-progress with the first reason that applies and
+  the row-ids it applies to. A row is found only by its hole id's token
+  (mission-hole-wants/want-token); nothing falls back to a line, a text match
+  or any other row. Mission rows the cascade did not select are not judged."
+  [row-ids want-holes receipt]
+  (let [row-ids (vec row-ids)
+        progress (fn [reason rows & [extra]]
+                   (merge {:class :grounded-progress :reason reason :rows (vec rows)}
+                          extra))
+        admitted? (and (map? receipt) (= :admitted (:status receipt)))
+        hole-of (fn [r] (get want-holes r))
+        row-of (fn [r]
+                 (let [token (mission-hole-wants/want-token {:id (hole-of r)})]
+                   (first (filter #(and (vector? (:token %))
+                                        (= token (second (:token %))))
+                                  (:rows receipt)))))
+        observed (fn [row k] (get-in row [k :observed]))
+        no-hole (filterv #(not (string? (hole-of %))) row-ids)
+        unobserved (filterv #(let [row (row-of %)]
+                               (not (and row
+                                         (boolean? (observed row :before))
+                                         (boolean? (observed row :after)))))
+                            row-ids)
+        true-before (filterv #(true? (observed (row-of %) :before)) row-ids)
+        not-true-after (filterv #(not (true? (observed (row-of %) :after))) row-ids)]
+    (cond
+      (empty? row-ids) (progress :no-selected-rows [])
+      (not admitted?)
+      (progress :mission-observation-not-admitted row-ids
+                {:refusal (if (map? receipt)
+                            (select-keys receipt [:status :reason :details])
+                            {:status :absent})})
+      (seq no-hole) (progress :selected-row-without-hole-id no-hole)
+      (seq unobserved) (progress :selected-row-not-observed unobserved)
+      (seq true-before) (progress :selected-row-true-before true-before)
+      (seq not-true-after) (progress :selected-row-not-true-after not-true-after)
+      :else {:class :grounded-change :reason nil :rows row-ids})))
 
 (defn- read-recruitment
   "recruitment/read-recruitment!, with the one throw that is an operating
