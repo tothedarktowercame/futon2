@@ -22,6 +22,7 @@
             [futon2.aif.morning-brief :as brief]
             [futon2.aif.mission-registry :as missions]
             [futon2.aif.mission-hole-wants :as mission-hole-wants]
+            [futon2.aif.row-id :as row-id]
             [futon2.aif.observation-checks :as observation-checks]
             [futon2.aif.full-loop-cohort :as cohort]
             [futon2.aif.cascade-sources :as cascade-sources]
@@ -769,7 +770,7 @@
      :mission-text text
      :source-path (.getPath (io/file mission-path))
      :code-root observation-checks/repo-root
-     :want-row {:row (:line row) :text (:text row)}}))
+     :want-row {:row (:line row) :text (:text row) :hole-id (:id row)}}))
 
 (defn- token-mission-fn
   "A :mission-fn for the token fixture's mission at MISSION-PATH that refuses
@@ -3324,6 +3325,14 @@
        ;; as in the revision sibling — the first-approval path is identical
        ;; from the falsifier on; only the revision round is skipped
        (is (= :grounded-progress (:outcome result)))
+       ;; item 26 slice A: the selected row's hole id rides beside the
+       ;; selected action, keyed by its row-id, and the action has no copy
+       (let [judgment (get-in result [:checkpoints :selection :judgment])
+             row (some #(when (str/includes? (:text %) "Mint the shared posterior updater") %)
+                       (mission-hole-wants/current-checkboxes token-fixture/target selected-text))]
+         (is (= {(row-id/row-id token-fixture/target (:text row)) (:id row)}
+                (:want-holes judgment)))
+         (is (not (contains? (:selected-action judgment) :want-holes))))
        (is (= [approved-sha] (:commits build)))
        (is (not (contains? build :revision)))
        (is (= :verified

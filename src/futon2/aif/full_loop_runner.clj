@@ -3368,12 +3368,16 @@
           selection (merge selection precision
                            {:test-history-source (:test-history-source opts)})]
       {:selection selection
-       :judgement {:outer-task-selection selection
+       :judgement (cond-> {:outer-task-selection selection
                    :want-execution/entry entry
                    :decision {:action (:action entry)
                               :controller-score (:controller-score entry)
                               :selection-boundary :outer-selection
                               :beta (:beta precision)}}
+                    ;; item 26 slice A: row-id -> hole id for close's join,
+                    ;; beside the action so its digests are unchanged
+                    (contains? result :want-holes)
+                    (assoc :want-holes (:want-holes result)))
        :entry entry})))
 
 (defn- no-entry-failure-data
@@ -9721,7 +9725,11 @@
                                      :trace-persistence (if repair-action?
                                                           :repair-action-not-traced
                                                           :after-construction)
-                                     :outer-enactment (:outer-enactment entry)})
+                                     :outer-enactment (:outer-enactment entry)}
+                                     ;; item 26 slice A: beside :selected-action,
+                                     ;; never in it
+                                     (when (contains? judgement :want-holes)
+                                       {:want-holes (:want-holes judgement)}))
                                     (cond-> (decision-ground (:decision judgement))
                                      (and historical-action? (:run4/requested-pin opts))
                                      (assoc :run4/requested-pin (:run4/requested-pin opts)

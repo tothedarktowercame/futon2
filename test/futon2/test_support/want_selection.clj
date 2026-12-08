@@ -109,22 +109,25 @@
 (defn- manifest
   "The recruitment manifest for one open ROW (its line number) with text
   ROW-TEXT in mission TARGET, whose text is TEXT; both test patterns
-  recruited strongly."
-  [target text row row-text]
+  recruited strongly. HOLE-ID, when given, is the row's checkbox id, carried
+  on the want as read-recruitment! carries it (item 26 slice A)."
+  ([target text row row-text] (manifest target text row row-text nil))
+  ([target text row row-text hole-id]
   (let [id (row-id/row-id target row-text)]
     {:manifest
      {:record {:schema :wm/want-recruitment-v1 :target target
                :mission-sha256 (identity/sha256 (.getBytes ^String text "UTF-8"))
                :library-commit "fixture"
-               :wants [{:row row :row-id id
-                        :recruited
-                        (mapv (fn [p] {:pattern p :relation "explains-why-open"
-                                       :judgement "strong" :because "testing resolves it"
-                                       :why "open" :test "run it"})
-                              patterns)}]}
+               :wants [(cond-> {:row row :row-id id
+                                :recruited
+                                (mapv (fn [p] {:pattern p :relation "explains-why-open"
+                                               :judgement "strong" :because "testing resolves it"
+                                               :why "open" :test "run it"})
+                                      patterns)}
+                         hole-id (assoc :hole-id hole-id))]}
       :candidates {id (mapv (fn [p] {:pattern p :pool "library"
                                      :because "testing resolves it"})
-                            patterns)}}}))
+                            patterns)}}})))
 
 (defn- answer-fn [{:keys [target analysis-digest occurrences]}]
   {:schema "wm/occurrence-square-maps-v2" :target target
@@ -145,7 +148,8 @@
   test's own :mission-text).
 
   To serve a real mission rather than the stub M-test, OVERRIDES also gives
-  :want-row {:row N :text ROW-TEXT}, the open row the manifest recruits, with
+  :want-row {:row N :text ROW-TEXT}, the open row the manifest recruits
+  (optionally with :hole-id, the row's checkbox id, put on its want), with
   :mission-id, :mission-text, :source-path and :code-root for that mission.
   The outer selection then names :mission-id, and the manifest is keyed by
   that row's row-id and hashes :mission-text. :source-path must lie under
@@ -157,7 +161,7 @@
         in (merge (inputs) (dissoc overrides :want-row))
         recruited (if want-row
                     (manifest (:mission-id in) (:mission-text in)
-                              (:row want-row) (:text want-row))
+                              (:row want-row) (:text want-row) (:hole-id want-row))
                     (manifest target mission-text 3 "- [ ] serve this want"))]
     (binding [*target* (if want-row (:mission-id in) target)]
       (with-redefs [runner/want-mission-inputs (fn [_ _] in)

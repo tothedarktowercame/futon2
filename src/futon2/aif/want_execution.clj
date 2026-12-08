@@ -139,6 +139,22 @@
                                                         :action (get-in entry [:action :cascade-digest])})
           {:entry entry})))))
 
+(defn want-holes
+  "Row-id -> hole id for each of ROW-IDS whose want in the recruitment RECORD
+  carries :hole-id (item 26 slice A), the hole id exactly as the record holds
+  it (\"<mission>#<12 hex>\", mission-hole-wants/checkbox-rows :id). A row
+  whose want has no :hole-id (a manifest written before item 21 slice 2) has
+  no entry: nothing here derives one from a line or a row-id. Close joins
+  these to the mission observation's [target :hole/h…] tokens. They travel
+  beside the selected action, never in it, so the action's digests stay what
+  they were."
+  [record row-ids]
+  (let [by-row-id (into {} (keep (fn [want]
+                                   (when (and (:row-id want) (:hole-id want))
+                                     [(:row-id want) (:hole-id want)])))
+                        (:wants record))]
+    (into {} (keep (fn [r] (when-let [h (get by-row-id r)] [r h]))) row-ids)))
+
 (defn- read-recruitment
   "recruitment/read-recruitment!, with the one throw that is an operating
   condition returned as a refusal: two open rows sharing one row-id
@@ -256,5 +272,7 @@
                   (refuse :no-want-served {:unserved (:unserved result)})
 
                   :else
+                  ;; :want-holes rides beside :entry, not in its :action
                   (assoc (build-entry opts selection policy published squares)
-                         :policies (:policies result)))))))))))
+                         :policies (:policies result)
+                         :want-holes (want-holes record (:wants policy))))))))))))

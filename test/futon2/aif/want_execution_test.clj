@@ -2,6 +2,7 @@
   (:require [clojure.java.io :as io]
             [clojure.test :refer [deftest is]]
             [futon2.aif.load-identity :as identity]
+            [futon2.aif.mission-hole-wants :as mhw]
             [futon2.aif.row-id :as row-id]
             [futon2.aif.selected-mission-contract :as mission-contract]
             [futon2.aif.want-execution :as sut]
@@ -182,3 +183,59 @@
         nodes (#'sut/occurrence-nodes {:nodes [{:row 3 :row-id "M-x#r3" :pattern "test/one"}]} published squares)]
     (is (= [["test/one" 0]] (mapv :occurrence-id nodes)))
     (is (= [:s3] (mapv :blend-square nodes)))))
+
+;; item 26 slice A: the hole id of each selected row rides beside the entry,
+;; never in its action
+
+(def ^:private two-row-text "# M-test\n\n- [ ] serve this want\n- [ ] serve that want\n")
+
+(defn- two-row-manifest
+  "Both rows recruit the same patterns, so they form one cascade; only the
+  first row's want carries the hole id its checkbox has today."
+  []
+  (let [rows (mhw/checkbox-rows target two-row-text)
+        [this that] rows
+        want (fn [row]
+               {:row (:line row) :text (:text row)
+                :row-id (row-id/row-id target (:text row))
+                :recruited (mapv (fn [p] {:pattern p :relation "explains-why-open"
+                                          :judgement "strong" :because "testing resolves it"
+                                          :why "open" :test "run it"}) patterns)})]
+    {:rows rows
+     :manifest
+     {:manifest
+      {:record {:schema :wm/want-recruitment-v1 :target target
+                :mission-sha256 (identity/sha256 (.getBytes two-row-text "UTF-8"))
+                :library-commit "fixture"
+                :wants [(assoc (want this) :hole-id (:id this)) (want that)]}
+       :candidates (into {} (for [row [this that]]
+                              [(row-id/row-id target (:text row))
+                               (mapv (fn [p] {:pattern p :pool "library"
+                                              :because "testing resolves it"}) patterns)]))}}}))
+
+(deftest want-holes-names-only-rows-whose-record-want-has-a-hole-id
+  (let [{:keys [rows manifest]} (two-row-manifest)
+        [this that] rows
+        record (get-in manifest [:manifest :record])
+        this-id (row-id/row-id target (:text this))
+        that-id (row-id/row-id target (:text that))]
+    (is (= {this-id (:id this)} (sut/want-holes record [this-id that-id]))
+        "the row without :hole-id has no entry, and none is made up for it")
+    (is (string? (:id this)) "stored as the record holds it, not as a token")
+    (is (= {} (sut/want-holes record [])))))
+
+(deftest a-selected-cascade-over-two-rows-carries-one-hole-id-beside-the-action
+  (let [f (fixture)
+        _ (spit (:mission f) two-row-text)
+        {:keys [rows manifest]} (two-row-manifest)
+        [this that] rows
+        result (with-redefs [recruitment/read-recruitment! (fn [_] manifest)]
+                 (sut/after-selection (assoc (opts f) :mission-text two-row-text) selection))
+        action (get-in result [:entry :action])]
+    (is (nil? (:refusal result)) (pr-str (:refusal result)))
+    (is (= (sort [(row-id/row-id target (:text this)) (row-id/row-id target (:text that))])
+           (:wants action))
+        "the selected cascade holds both rows")
+    (is (= {(row-id/row-id target (:text this)) (:id this)} (:want-holes result)))
+    (is (not (contains? action :want-holes))
+        "the action, whose digest the occurrence and the baseline keep, is unchanged")))
