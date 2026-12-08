@@ -8621,7 +8621,7 @@
            (token-loop-exercised-decision)
            (focus-receipt/read-inputs) {:as-of "2026-09-21T18:00:00Z"})
         {:keys [result]}
-        (run-token-feature-card-attempt c d)
+        (run-token-feature-card-attempt c d {:real-mission? true})
         close-file (io/file root "test-cohort-exhaustion" (:attempt-id result) "007-closed.edn")
         close (cohort/read-edn close-file)
         receipt (get-in close [:payload :judgment :run-ending-classification])
@@ -8654,7 +8654,7 @@
                         (if (<= (swap! reads inc) 2)
                           (apply production-artifact-tokens args)
                           []))]
-          (run-token-feature-card-attempt c d))]
+          (run-token-feature-card-attempt c d {:real-mission? true}))]
     (is (< 2 @reads) "the post-build measurement was read and came back empty")
     (is (= :build-failed (:outcome result)))
     (is (= :reviewer-falsifier-failed (get-in result [:data :failure-kind])))
