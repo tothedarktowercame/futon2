@@ -114,7 +114,7 @@
 
 (defn history-as-of
   "read-trial-edges, then pattern-trial-edges/history-of-edges. A refusal of
-  either is returned unchanged. Zero edges is :ok with history {} and :edges 0."
+  either is returned unchanged. Zero edges is :ok with history {}, :trials 0 and :edges 0."
   [opts]
   (let [got (read-trial-edges opts)]
     (if (refused? got)
@@ -124,6 +124,7 @@
           folded
           {:status :ok
            :history (:history folded)
+           :trials (:trials folded)
            :record-hashes (:record-hashes folded)
            :edges (count (:edges got))
            :pages (:pages got)

@@ -128,8 +128,8 @@
 
 (defn history-of-edges
   "pattern-belief/history of advance from the empty state over the records
-  rebuilt from EDGES, with :record-hashes, the set of source record hashes
-  read (for the click mark). Any refusal, of the rebuild or of advance, is
+  rebuilt from EDGES, with :trials, the count of trials the fold holds, and
+  :record-hashes, the set of source record hashes read (for the click mark). Any refusal, of the rebuild or of advance, is
   returned unchanged."
   [edges]
   (let [records (edges->records edges)]
@@ -139,4 +139,5 @@
         (if (refused? state)
           state
           {:history (pattern-belief/history state)
+           :trials (count (:trials state))
            :record-hashes (set (map #(get-in % [:props :record-hash]) edges))})))))

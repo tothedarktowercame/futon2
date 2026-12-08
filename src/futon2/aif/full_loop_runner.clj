@@ -98,6 +98,7 @@
             [futon2.aif.want-reading-policies :as want-reading-policies]
             [futon2.aif.want-cascade-testing :as want-testing]
             [futon2.aif.pattern-belief :as pattern-belief]
+            [futon2.aif.pattern-trial-read :as pattern-trial-read]
             [futon2.aif.want-recruitment-search :as recruitment-search]
             [futon2.aif.want-execution :as want-execution]
             [futon2.aif.mission-hole-wants :as mission-hole-wants]
@@ -349,10 +350,24 @@
                          :response/body body})))
       body)))
 
+(def pattern-trial-store-env
+  "Env default for opts :pattern-trial-store (item 7 step 2b-ii). \"read\"
+  turns the store read of pattern trials on; unset leaves it off and adds no
+  key; any other value is carried as given and refused by want-test-history."
+  "FUTON_WM_PATTERN_TRIAL_STORE")
+
+(defn pattern-trial-store-default
+  "{:pattern-trial-store ...} from the env, or nil when it is unset."
+  ([] (pattern-trial-store-default #(System/getenv %)))
+  ([getenv]
+   (when-let [v (getenv pattern-trial-store-env)]
+     {:pattern-trial-store (if (= "read" v) :read v)})))
+
 (defn config
   ([] (config {}))
   ([opts]
-   (merge {:agency-base (or (System/getenv "FUTON_WM_AGENCY_BASE")
+   (merge (pattern-trial-store-default)
+          {:agency-base (or (System/getenv "FUTON_WM_AGENCY_BASE")
                             default-agency-base)
            :author (System/getenv "FUTON_WM_AUTHOR_AGENT")
            :reviewer (System/getenv "FUTON_WM_REVIEWER_AGENT")
@@ -2867,11 +2882,17 @@
 
   :duplicate-want-row-text (item 21) is returned by after-selection when two
   open rows of the mission share one row-id: the operator edits the mission
-  and the next click goes ahead."
+  and the next click goes ahead.
+
+  :trial-store-unavailable (item 7 step 2b-ii) is a pattern-trial store read
+  that failed because the store was busy, slow or answered an error status;
+  it clears when the store answers again. A read whose answer was wrong
+  (:trial-store-invalid) is not here: it stays an injury."
   #{:library-tree-dirty :mission-file-uncommitted
     :mission-text-changed-since-selection
     :no-outer-selection :direct-task-has-no-outer-selection
-    :duplicate-want-row-text})
+    :duplicate-want-row-text
+    :trial-store-unavailable})
 
 (defn- want-refusal! [kind data]
   (let [failure-kind (keyword "want-execution" (name kind))
@@ -3076,6 +3097,44 @@
   (identity/sha256 (identity/printed false [:wm/want-test-record-v1
                                             (identity/canonical record)])))
 
+(def trial-store-unavailable-reasons
+  "pattern-trial-read refusals that the store answering again clears."
+  #{:trial-store-busy :trial-read-timeout :trial-read-failed})
+
+(defn- pattern-trial-store-history
+  "want-test-history's store branch: history-as-of at the selection's
+  instant (:selection/decision-as-of), refusals classed by what clears them."
+  [opts]
+  (let [as-of (:selection/decision-as-of opts)
+        got (pattern-trial-read/history-as-of
+             (cond-> {:system-as-of as-of
+                      :base-url (:substrate-url opts)}
+               (:pattern-trial-store/http-get opts)
+               (assoc :http-get (:pattern-trial-store/http-get opts))
+               (:pattern-trial-store/sleep-fn opts)
+               (assoc :sleep-fn (:pattern-trial-store/sleep-fn opts))))]
+    (cond
+      (not= :refused (:status got))
+      {:test-history (:history got)
+       :test-history-source {:status :present
+                             :source :pattern-trial-store
+                             :read-by 'futon2.aif.pattern-trial-read/history-as-of
+                             :folded-by 'futon2.aif.pattern-belief/advance
+                             :system-as-of (:system-as-of got)
+                             :pages (:pages got)
+                             :edges (:edges got)
+                             :trials (:trials got)
+                             :record-hashes (vec (sort (:record-hashes got)))
+                             :response-sha256s (:response-sha256s got)}}
+
+      (contains? trial-store-unavailable-reasons (:reason got))
+      (want-refusal! :trial-store-unavailable
+                     {:refusal got :system-as-of as-of})
+
+      :else
+      (want-refusal! :trial-store-invalid
+                     {:refusal got :system-as-of as-of}))))
+
 (defn want-test-history
   "The acceptance score's test history (PC-R2' b0-5), with where it came from.
   From :test-history-records when given, each first checked with
@@ -3092,10 +3151,42 @@
   for every pattern, and :test-history-source says the score rests on no
   tests rather than leaving an empty map to be read as evidence. No
   production store of test records exists yet (the belief step will supply
-  one)."
+  one).
+
+  The pattern-trial store (item 7 step 2b-ii), off unless opts
+  :pattern-trial-store is :read (env default FUTON_WM_PATTERN_TRIAL_STORE,
+  the request wins). Any other non-nil value is refused,
+  :pattern-trial-store-config-invalid; records given as well is refused,
+  :two-test-record-sources; neither source is picked over the other. On,
+  the trials are read from :substrate-url by pattern-trial-read/history-as-of
+  as of :selection/decision-as-of, which run-want-selection sets from the
+  retained selection's :decision-as-of. The instant is taken from the
+  retained selection, not from the clock, so a debugger :retry of the
+  selection phase, which re-runs this with the same selection, reads again
+  at the same instant. A read the store could not answer (busy, timeout, an
+  error status) is the operating condition :trial-store-unavailable: the
+  click abstains and nothing is counted. A read whose answer is wrong (an
+  unparseable body, the page cap, a stuck cursor, no instant) and every
+  refusal of the edges or the fold is the injury :trial-store-invalid. No
+  fallback to the prior on either. Zero edges is :present with zeros. With
+  the switch unset, the result is as before this branch existed."
   [opts]
-  (let [records (:test-history-records opts)]
-    (if (seq records)
+  (let [records (:test-history-records opts)
+        switch (:pattern-trial-store opts)]
+    (cond
+      (and (some? switch) (not= :read switch))
+      (want-refusal! :pattern-trial-store-config-invalid
+                     {:value switch :expected :read
+                      :env pattern-trial-store-env})
+
+      (and (= :read switch) (some? records))
+      (want-refusal! :two-test-record-sources
+                     {:sources [:test-history-records :pattern-trial-store]})
+
+      (= :read switch)
+      (pattern-trial-store-history opts)
+
+      (seq records)
       (do
         (doseq [[i record] (map-indexed vector records)]
           (when-let [defect (want-testing/record-defect record)]
@@ -3115,6 +3206,7 @@
                                               :quotes-reread? false}
                                  :folded-by 'futon2.aif.pattern-belief/advance
                                  :trials (count (:trials state))}}))
+      :else
       {:test-history {}
        :test-history-source {:status :absent :reason :no-test-record-source
                              :prior :beta-1-1}})))
@@ -3359,7 +3451,11 @@
                  (merge o (want-mission-inputs o selection))
                  (merge o (want-recruitment-inputs o))
                  (merge o (want-authoring-inputs o))
-                 (merge o (want-test-history o)))
+                 ;; the instant is passed in for this call only: the merged
+                 ;; opts after-selection sees do not gain the key
+                 (merge o (want-test-history
+                           (assoc o :selection/decision-as-of
+                                  (:decision-as-of selection)))))
                (catch Throwable t
                  (retain-want-selection! opts selection {::threw t ::stage :inputs})
                  (throw t)))

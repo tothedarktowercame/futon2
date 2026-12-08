@@ -70,7 +70,8 @@
   (let [urls (atom [])
         r (sut/history-as-of {:system-as-of as-of :base-url "http://store"
                               :http-get (paged-stub urls [live-empty-body])})]
-    (is (= {:status :ok :history {} :record-hashes #{} :edges 0 :pages 1
+    ;; changed assertion (2b-ii): :trials 0 added
+    (is (= {:status :ok :history {} :trials 0 :record-hashes #{} :edges 0 :pages 1
             :response-sha256s [(identity/sha256 live-empty-body)]
             :system-as-of as-of}
            r))
@@ -150,6 +151,9 @@
            (:history r)))
     (is (= (set (map pattern-belief/record-id edges-test/records)) (:record-hashes r)))
     (is (= 4 (:edges r)))
+    (is (= (count (:trials (pattern-belief/advance pattern-belief/empty-state
+                                                   edges-test/records)))
+           (:trials r)))
     (is (= 2 (:pages r)))))
 
 (deftest a-non-derived-store-id-is-refused-by-2a

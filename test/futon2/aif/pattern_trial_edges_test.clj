@@ -26,6 +26,8 @@
     (is (= 4 (count edges)))
     (is (every? #(= "wm/pattern-trial" (:type %)) edges))
     (is (= (fold records) (:history out)))
+    (is (= (count (:trials (pattern-belief/advance pattern-belief/empty-state records)))
+           (:trials out)))
     (is (= (set (map pattern-belief/record-id records)) (:record-hashes out)))
     (testing "the edge id is the hash of [record-hash pattern row-id]"
       (let [{[p r] :endpoints {h :record-hash} :props id :id} (first edges)]

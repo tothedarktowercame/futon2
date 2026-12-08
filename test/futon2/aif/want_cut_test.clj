@@ -213,10 +213,12 @@
       (is (= :injury (:classification (classification result)))))))
 
 (deftest operating-conditions-abstain-and-other-want-refusals-stay-typed
+  ;; changed assertion (item 7 step 2b-ii): :trial-store-unavailable added
   (is (= #{:library-tree-dirty :mission-file-uncommitted
            :mission-text-changed-since-selection
            :no-outer-selection :direct-task-has-no-outer-selection
-           :duplicate-want-row-text}
+           :duplicate-want-row-text
+           :trial-store-unavailable}
          runner/want-operating-conditions))
   (let [d (refusal #(runner/want-search-config {}))]
     (is (= :want-execution/library-root-missing (:failure-kind d)))
