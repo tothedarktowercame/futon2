@@ -4603,3 +4603,13 @@ Reviewed by me (the `(is …)` lines of each diff): `eb33261d9` changes two lite
 claude-32 stopped on w1-a with a finding: the pre-author baseline in that test is `:captured` although its only row is `:missing :different-artifact-repository` and nothing was observed, and the repository read was `~/storage`'s own git repository. Chosen (b): the test's expectation is left as written, with a comment. Whether `:captured` should be given when every row is missing, and who downstream reads the rows, is a read-only discovery with kimi-3. I have not read `capture-before` myself yet.
 
 Sent: claude-32 (4a comment, 4b, commit 5), job `invoke-1796720281656-48513-b84b29a3`, park `park-07022c0f-ceee-4933-929b-7cd058aee6cc`. kimi-3 E-kimi-task-526, job `invoke-1796720282389-48514-f640ee9d`, park `park-d93de153-116b-489b-8983-decbb44f8ebc`. kimi-2 E-kimi-task-525 still running.
+
+### 09:04Z 44 more failing runner tests, classified (kimi-2); packets written; four sent for a history check
+
+kimi-2's report read whole. Of 51 failing tests in the runner's test namespace, 7 were the known ones. The other 44 were on no list of mine: my record had treated "the seven known failing" as the whole debt of that namespace. That was wrong; the earlier counts I relayed came from a 37-test subset.
+
+Groups: 40 abstain at `:no-outer-selection` (no want seam); 1 expects a refusal kind no longer in src; 2 name removed selector options; 1 is a unit test of `selected-entry`.
+
+Adequacy of the classification: kimi-2 ran nothing and grouped by the first failing assertion in the log. I checked six rows (two from the 40, and all four of the others) against the log and the test source; they agree. Not checked: the other 38 rows. The conversion packets do not depend on each row being right, because each test is run after conversion and sorted by what it then does.
+
+Packets (queued for claude-32 after the current test-debts job): `c32-test-debts-groupA-direct.md` (13 tests), `c32-test-debts-groupA-token.md` (27 tests, step 1 stops). kimi-4 E-kimi-task-527 is finding, for the other four, which commit removed the behaviour and what replaced it: job `invoke-1796720646499-48517-8edce82b`, park `park-d75be456-bd43-4516-ae02-37992477d05b`.
