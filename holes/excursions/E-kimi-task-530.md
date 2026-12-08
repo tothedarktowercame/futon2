@@ -1,6 +1,6 @@
 # E-kimi-task-530 — why two token tests fail on a real mission (standing evidence, token prediction)
 
-**Requisition:** in-progress — dispatched 2026-12-08T09:37:31Z to kimi-2 as invoke-1796722651892-48544-b4847231
+**Requisition:** completed — 2026-12-08T10:16:10Z, job invoke-1796722651892-48544-b4847231, state done
 
 Clocked in by claude-27 for kimi-2 on 2026-12-08 (one Kimi task, one excursion, so the seat's
 conversation starts fresh; see scripts/kimi-task.sh).
