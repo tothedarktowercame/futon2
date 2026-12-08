@@ -36,8 +36,8 @@ EXTRA = {
            "Readers that branch on the action's kind handle the current action by name, not by falling through."),
     "S3": ("The action's pattern order is a map", 7,
            "Readers that look for the action's patterns find them in the map."),
-    "S4": ("The runner's target is a cascade name where a mission name is expected", 6,
-           "The mission registry look-up, the standing-decision read-back and the revision check at close all match."),
+    "S4": ("The runner's target is the mission; the cascade has its own key", 0,
+           "The mission registry look-up, the standing-decision read-back and the revision check at close all match. Done 2026-12-08 (futon2 004350158, d976af792): held by tests over nine readers; full run on main, no test joined the failing set."),
     "S5": ("Continuous running reads the learning certificate under an old key", 1,
            "A repeated selection that learning authorises does not stop continuous running."),
 }
@@ -45,8 +45,8 @@ EXTRA = {
 EMPTY_INPUT = {"R5", "R12"}
 # Shots: the box to turn green next, in order. Kept by hand.
 SHOTS = [
-    ("S4", "building", "the three look-ups match on a click's close, each held by a test that fails when given the cascade name"),
-    ("S5", "next", "continuous running continues past a repeat that learning authorises; a test holds it"),
+    ("S4", "done 2026-12-08", "the three look-ups match on a click's close, each held by a test that fails when given the cascade name"),
+    ("S5", "called", "continuous running continues past a repeat that learning authorises; a test holds it"),
     ("S2", "queued", "every reader that branches on the action's kind handles the current action by name"),
     ("S3", "queued", "every reader that looks for the action's patterns finds them in the map"),
     ("S1", "queued", "each of about 32 readers of the old law or certificate is supplied from the current choice, or retired with its replacement named"),
@@ -137,7 +137,7 @@ def graph_svg(st, anchors):
         if rid in EXTRA:
             title, left, _ = EXTRA[rid]
             words = title.split(); mid = (len(words) + 1) // 2
-            return (f'"{rid}" [label="{rid} {" ".join(words[:mid])}\\n{" ".join(words[mid:])}\\nabout {left} readers to settle", shape=box, '
+            return (f'"{rid}" [label="{rid} {" ".join(words[:mid])}\\n{" ".join(words[mid:])}\\n{"settled" if left == 0 else f"about {left} readers to settle"}", shape=box, '
                     f'style="filled", fillcolor="{"#dff0d8" if left == 0 else "#fde8e8"}", href="#graph-notes"];')
         has, read, n = st[rid]
         title = wm_map.TITLE.get(rid, "")

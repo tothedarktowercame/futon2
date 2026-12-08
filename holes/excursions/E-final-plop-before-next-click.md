@@ -4799,3 +4799,11 @@ claude-8's build read in the diff and cherry-picked (`004350158`). It had stoppe
 Review fixes by me (`d976af792`): two readers of the 09-21 test (morning-brief item, tripwire finding) had been dropped from the re-aimed test and were not in the report's before/after; restored. Adequacy: the tests hold the three comparisons and seven-plus-two readers on a want entry, and each new test fails if the fall-through returns. Not held by any test: obligation keying and the receipt-construction history check (claude-8's rows 3 and 18).
 
 The box stays red until the full namespace run on main is read.
+
+### 16:21Z shot 1 done: S4 is green. Shot 2 called: S5
+
+Full run of the runner test namespace on main, read by me (`/tmp/c27/s4-main-full.log`): 255 tests, 1556 assertions, 120 failures, 9 errors; 22 failing tests. Against this morning's last full run (161 failures, 12 errors, 30 failing tests): no test joined the failing set; eight left it, six from claude-32's six test commits of 09:40-09:46Z (which had never had a final run) and two from this shot (`cascade-selection-carries-mission-through-readers`, `measured-close-persists-standing-readback`). The two commits I made during the run did not show as stale-source failures.
+
+Page: S4 reads "settled", green; top box 18 of 27 not green; shots table: S4 done, S5 called. S4's count is set by hand in the page script from this review.
+
+Shot 2 (turn S5 green), step 1, to claude-8, read-only: what the old learning certificate meant, what the modern one holds and where, whether anything still computes "a repeat is authorised", who calls continuous mode, and what the change of target in shot 1 does to the repeat check (two cascades over one mission now count as the same target).
