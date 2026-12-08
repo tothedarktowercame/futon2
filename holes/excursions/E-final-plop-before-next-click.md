@@ -3969,5 +3969,5 @@ Read by me: the whole source file and `get-page-with-retry`. The read sends one 
 
 Noted for later (OPTIONS): the existing turn read avoids the system-as-of path for speed; a job-time filter on the ordinary read is a faster, weaker alternative. Not chosen.
 
-Next: (2b-ii) discovery only — readers of the retained selection that a new key would touch, whether the instant is already carried, resume, the refusal class. Job and park ids in the reply of this time.
+Next: (2b-ii) discovery only — readers of the retained selection that a new key would touch, whether the instant is already carried, resume, the refusal class. Job `invoke-1796708213422-48378-ee30071e`, park `park-b0f4a6c3-ddae-444f-9d69-0953176a5ffb`.
 
