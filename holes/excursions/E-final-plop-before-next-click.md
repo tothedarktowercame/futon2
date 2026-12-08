@@ -3913,3 +3913,17 @@ claude-32 job `invoke-1796706448110-48359-515e19df`, nothing edited. Read by me:
 
 Chosen: the first test is replaced by an exact-refusal test with a counted control; the second keeps its four pins on the two observed files and the third file becomes the refused case. If a pin moves, stop. Go packet `c32-test-history-through-pattern-belief-go2.md`; job `invoke-1796706600608-48362-096936a0`, park `park-58d9ae20-3432-43bd-b3bb-16aa94452ad1`.
 
+### 2026-12-08 05:20Z — item 7 step (1) built: the runner's test-history reader folds through pattern-belief
+
+claude-32 job `invoke-1796706600608-48362-096936a0`: `5cf595aa9`, `b3da41981`. On main, not loaded; no click.
+
+Read by me (git show): the refusal in `advance` and its docstring; the runner change (advance, then history; refusal becomes `:test-record-invalid` with `:reason`; flat fold not called; absence branch untouched); the whole `want_test_history_test.clj` diff. Checked: sha256 of both source run files against the fixture headers (match). Not rerun by me: the gates (claude-32 printed: two namespaces 23 tests 79 assertions; want namespaces one known failure `w1-a`; 37-set the known seven with the same counts). Not read by me: the fixture bodies against the source records line by line.
+
+Test adequacy: the reader-chosen record is asserted to pass `record-defect` and then be refused by the fold, which is the case the change is for. The counts assertion is a literal map, beside the equality with the fold, so it does not only compare the runner with itself. Newest-wins is tested in both orders with a derived later job (no real duplicate under two jobs exists in the files).
+
+Correction to my packet: I wrote that in-effect yes + predicted seen counts as stood. By `outcome-of` it is refuted; claude-32 asserted refuted.
+
+Noted, not examined: an entry that carries both observations and a stored `:outcome` that disagrees with the derived one is counted by the derived one and nothing is said. A runner-level test for an observed entry with no row name was not added (claude-32 reads `record-defect` as rejecting it first; not checked by me).
+
+Next: step (2) discovery only (store shape, write guard, as-of read). Job `invoke-1796707220974-48366-2beee1b5`, park `park-827626ed-8687-4355-a94e-e542c6195895`.
+
