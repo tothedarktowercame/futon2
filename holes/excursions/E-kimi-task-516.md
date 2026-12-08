@@ -1,6 +1,6 @@
 # E-kimi-task-516 — item 5 B4 stored squares corner sharing + item 6 posterior check fact (read-only)
 
-**Requisition:** in-progress — dispatched 2026-12-08T06:53:50Z to kimi-2 as invoke-1796712830110-48444-4fd3b4ce
+**Requisition:** completed — 2026-12-08T07:29:27Z, job invoke-1796712830110-48444-4fd3b4ce, state done
 
 Clocked in by claude-27 for kimi-2 on 2026-12-08 (one Kimi task, one excursion, so the seat's
 conversation starts fresh; see scripts/kimi-task.sh).
