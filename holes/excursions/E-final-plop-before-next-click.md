@@ -3859,3 +3859,9 @@ claude-32 discovery, job `invoke-1796704464960-48336-9390d69d`, note `~/notes/cl
 - Nothing at close reconciles class and accounting.
 - Choice (OPTIONS, (ii)): `want-close-class` grants only when the accounting classes every selected row `:reached`. Build packet to claude-32 with a step-1 stop on ordering (the accounting is computed after the class today).
 
+### 2026-12-08 04:39Z — B1/accounting ordering: step-1 stop, ordering chosen
+
+claude-32 job `invoke-1796704667286-48339-bc05a2f4` stopped at step 1, nothing built. The accounting takes two inputs made after the class. For a mission close neither affects its value (read by claude-32; not checked by me). The join key exists: accounting row `:want [target :hole/h…]`, the same join `want-close-class` uses.
+
+Chosen (OPTIONS): early accounting call for want clicks that are mission closes, reused at :8676; no grant with a typed reason where the accounting is not available. Go packet sent.
+
