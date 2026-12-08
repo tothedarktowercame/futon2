@@ -4496,3 +4496,15 @@ claude-32's step 1 (read-only): per-cascade trial records from one job give the 
 Settled in the go packet (`c32-tie-test-slice2-go.md`): read the run record's copy; de-duplicate the union before asking; an entry goes to every tied cascade holding its node; untied file unchanged, tied file has `:records` and `:writes`; all writes attempted, and a partial failure returns `:trial-write-partial` with every result.
 
 Sent: job `invoke-1796715469363-48480-4082978f`, park `park-cdcbb9df-d879-4eb2-9f50-46faa09ccf2a`.
+
+### 07:43Z tie then test, slice 2 built and reviewed (claude-32 `a37fb820e`; my fix `8577c85cc`)
+
+A click that stopped on a tie now gets one ask over its tied cascades' rows (a shared row once) and one trial record per tied cascade. An untied click's inputs, file and return are unchanged.
+
+Read by me: the whole source diff of `want_click_trial.clj`, and `trial-record` (no kept entry is a record with no edge, not a refusal, so a tied cascade whose entries were all dropped does not stop the others). Not read: the test diff; I rely on claude-32's list of the four new tests and on my own run.
+
+Review fix by me: claude-32 flagged that `:trial-write-partial` is already `pattern-trial-write`'s name for one batch landing in part. Such a result can sit inside the tied refusal's `:writes`, so I renamed the tied-level refusal `:tied-writes-refused` (two source lines, one test line). No futon3c reader of the old name. Run after the fix: `futon2.aif.want-click-trial-test`, 16 tests, 104 assertions, 0 failures.
+
+With this the tie follow-up from item 18 is built as far as it can be without a click. Shown by the first click, not before: a real reply over a real tied record, and whether the test's outcome separates the tied cascades on a later click.
+
+Sent next: item 15 (`c32-item15-retire-interpretation-ask.md`) to claude-32, job `invoke-1796715799862-48483-9a38bc35`, park `park-12a01340-7095-4bbc-99b8-7304a1a5da96`.
