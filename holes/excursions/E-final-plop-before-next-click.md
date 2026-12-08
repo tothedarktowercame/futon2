@@ -4116,3 +4116,15 @@ Chosen (OPTIONS row "a selection-phase failure that carries only a bare :kind"):
 
 Queue for claude-32: item 7 launcher (running), item 18, item 15, item 16. All three packets are written. Discoveries still out: kimi-2 (six model steps), kimi-4 (known failing tests), kimi-5 (short open items).
 
+
+### 2026-12-08 06:32Z — group 3 (items 8, 9, 11, 13, 14, 12): Kimi discovery read; follow-up discovery sent; no build packet yet
+
+kimi-2, E-kimi-task-503 (closed), job `invoke-1796710847362-48412-99e5dfa2`, report `kimi-group3-report.md`. Spot-checked by me, all held: `want-outcome-record` has no reader; the habit fold reaches the runner only as an input receipt; the R9 checker has one caller and no want file names it or any of the other five steps.
+
+What the report says (read by kimi-2, not checked by me beyond the above): R9, R12, R18 and the R20 risk have nothing on the want path. R2 has the `:want-outcome` map written at close. R17's trial recording is still in the runner but the report did not determine whether a want click reaches it. The six form one chain: close observation, habit and learned variables, R20 risk, R18 comparison, B6 assembler; the R9 chain check attaches at B6.
+
+Recorded in OPTIONS (row "the model steps with no want-path counterpart"): the choices that recorded rulings already give (habit rule as the Lean has it; R18 and R9 as certificate lines). My reading, owed as Lean: item 7's per-pattern trial counts are one R12 learned variable with all five parts. Not chosen: which observation is R2 on the want path, and the build order. Both depend on five facts the report could not determine, so no build packet was written from it.
+
+Follow-up discovery to kimi-2, E-kimi-task-510, job `invoke-1796711539477-48431-0f74ee03`, park `park-d3c4309a-847f-4ad9-8869-dcd63b53eb04`: is `retain-token-outcome!` reached on a want click; where Beta is computed and whether want selection reads E or only the minimum of G; what sets `:observation-locators`; the tripwire default; who writes the enactment record's three fields.
+
+Still running: claude-32 (item 7 launcher), kimi-3 (E-509), kimi-4 (E-507), kimi-5 (E-508). Queue for claude-32 unchanged: 18, 15, 16.
