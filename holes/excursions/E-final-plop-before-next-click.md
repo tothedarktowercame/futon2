@@ -3835,3 +3835,9 @@ Old test `close-refuses-when-owned-pin-bytes-drift` (`full_loop_runner_test.clj`
 
 `:refused-sources` stays: it is written and tested; nothing in src reads it, so a dropped cascade is visible only in that return value.
 
+### 2026-12-08 04:30Z — the positional read in `pattern-receipt` is not reachable with a hole token
+
+claude-32 discovery, job `invoke-1796704060784-48328-2478f5aa`. Printed on a first-review want click: `pattern-receipt` receives `{:status :refused :reason :prediction-unavailable}` and returns `:held` with `:trials []`. Checked by me: one caller in src (:7390); `pattern-token?` requires three elements. Not checked: the `supply` and `compare-supplied-outcomes` conditions (claude-32 read them). OPTIONS row added, (a) leave.
+
+Seen while checking, not examined: `selected-want-outcome/receipt` (2026-10-25/31, schema `:wm/selected-want-outcome-v1`, classes reached / progressed / blocked / untouched / checkbox-only) is built at close (:8674) and written as `:selected-want-outcomes`. I do not know what it records on a want click today or how it overlaps item 19's `:want-outcome`. That goes into the next discovery, before any reader of `:want-outcome` is designed.
+
