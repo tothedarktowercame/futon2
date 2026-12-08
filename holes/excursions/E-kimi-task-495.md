@@ -1,6 +1,6 @@
 # E-kimi-task-495 — Item 21 slice 1: recruitment refuses two open rows with the same text (worktree)
 
-**Requisition:** in-progress — dispatched 2026-12-08T00:52:48Z to kimi-2 as invoke-1796691168562-48192-cf041d76
+**Requisition:** completed — 2026-12-08T01:01:40Z, job invoke-1796691168562-48192-cf041d76, state done
 
 Clocked in by claude-27 for kimi-2 on 2026-12-08 (one Kimi task, one excursion, so the seat's
 conversation starts fresh; see scripts/kimi-task.sh).
