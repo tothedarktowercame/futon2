@@ -128,16 +128,19 @@
 
 (defn with-want-inputs
   "Call F with the want-execution input builders reading fixed inputs (no
-  live mission file, recruitment seat, authoring seat or test history)."
-  [f]
-  (let [in (inputs)]
+  live mission file, recruitment seat, authoring seat or test history).
+  OVERRIDES, when given, is merged over the mission inputs (for example a
+  test's own :mission-text)."
+  ([f] (with-want-inputs {} f))
+  ([overrides f]
+  (let [in (merge (inputs) overrides)]
     (with-redefs [runner/want-mission-inputs (fn [_ _] in)
                   runner/want-recruitment-inputs (fn [_] {})
                   runner/want-authoring-inputs
                   (fn [_] {:author "test-author" :answer-fn answer-fn})
                   runner/want-test-history (fn [_] {:test-history {}})
                   recruitment/read-recruitment! (fn [_] manifest)]
-      (f))))
+      (f)))))
 
 (defn throwing-after-selection
   "A :want-execution-fn that throws T: the :selection phase fails after the
@@ -149,11 +152,14 @@
 (defn with-ready-cascade
   "with-want-inputs, and execute-selected-cascade! returning ready for the
   canonical cascade the selection bound (as want-after-selection-click-test's
-  ready executions do), so the click goes on past execution."
-  [f]
-  (with-want-inputs
-    #(with-redefs [wm-cascade-decision/execute-selected-cascade!
-                   (fn [entry _]
-                     {:status :cascade-ready
-                      :cascade-digest (get-in entry [:canonical-cascade :digest])})]
-       (f))))
+  ready executions do), so the click goes on past execution. OVERRIDES as
+  in with-want-inputs."
+  ([f] (with-ready-cascade {} f))
+  ([overrides f]
+   (with-want-inputs
+     overrides
+     #(with-redefs [wm-cascade-decision/execute-selected-cascade!
+                    (fn [entry _]
+                      {:status :cascade-ready
+                       :cascade-digest (get-in entry [:canonical-cascade :digest])})]
+        (f)))))

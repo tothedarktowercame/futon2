@@ -143,6 +143,21 @@
                                                         :action (get-in entry [:action :cascade-digest])})
           {:entry entry})))))
 
+(defn- read-recruitment
+  "recruitment/read-recruitment!, with the one throw that is an operating
+  condition returned as a refusal: two open rows sharing one row-id
+  (item 21, open-rows!). The operator edits the mission; nothing in the
+  machine needs repair. Any other throw passes through unchanged."
+  [opts selection started]
+  (try
+    (recruitment/read-recruitment!
+     (recruitment-opts opts selection (instant started)))
+    (catch clojure.lang.ExceptionInfo e
+      (let [data (ex-data e)]
+        (if (= :duplicate-want-row-text (:kind data))
+          (refuse :duplicate-want-row-text (select-keys data [:target :row-id :lines]))
+          (throw e))))))
+
 (defn after-selection
   "Recruit, publish, author, score and bind the selected mission's want policy."
   [opts selection]
@@ -172,22 +187,26 @@
       :else
       (let [resolver-inputs [(:library-root opts) (:proposal-dirs opts)]
             resolver (proposed/resolver (first resolver-inputs) (second resolver-inputs))
-            manifest (recruitment/read-recruitment!
-                      (recruitment-opts opts selection (instant started)))
+            manifest (read-recruitment opts selection started)
             record (assoc (get-in manifest [:manifest :record])
                           :selection-record-id (:id selection)
                           :recruitment-started-at (str started))
-            pre-score (reading-policies/policies
-                       {:record record
-                        :candidates (get-in manifest [:manifest :candidates])
-                        :test-history (:test-history opts)})
-            published (when-not (:refusal pre-score)
+            ;; a returned recruitment refusal reaches nothing below
+            pre-score (when-not (:refusal manifest)
+                        (reading-policies/policies
+                         {:record record
+                          :candidates (get-in manifest [:manifest :candidates])
+                          :test-history (:test-history opts)}))
+            published (when-not (or (:refusal manifest) (:refusal pre-score))
                         (publish/publish!
                        (:target-reading-root opts)
                        {:record record :mission-text (:mission-text opts)
                         :source-path (:source-path opts)
                         :pattern-sha256 #(some-> (proposed/source resolver-inputs %) :sha256)}))]
         (cond
+          (:refusal manifest)
+          manifest
+
           (:refusal pre-score)
           (refuse :no-want-served {:unserved (:unserved pre-score)})
 

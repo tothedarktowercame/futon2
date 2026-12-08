@@ -2856,10 +2856,15 @@
   or digest mismatch, an incomplete proposal, an authoring failure) keeps
   its :want-execution/<kind> failure kind and stays an injury: it needs a
   repair before the next click can do better (PC-R2' (b1), claude-27's
-  question 1)."
+  question 1).
+
+  :duplicate-want-row-text (item 21) is returned by after-selection when two
+  open rows of the mission share one row-id: the operator edits the mission
+  and the next click goes ahead."
   #{:library-tree-dirty :mission-file-uncommitted
     :mission-text-changed-since-selection
-    :no-outer-selection :direct-task-has-no-outer-selection})
+    :no-outer-selection :direct-task-has-no-outer-selection
+    :duplicate-want-row-text})
 
 (defn- want-refusal! [kind data]
   (let [failure-kind (keyword "want-execution" (name kind))
@@ -3346,10 +3351,12 @@
                    (retain-want-selection! opts selection {::threw t ::stage :after-selection})
                    (throw t)))
         _ (retain-want-selection! opts selection result)]
+    ;; A returned refusal takes the same typed route as the inputs' refusals:
+    ;; a kind in want-operating-conditions closes :abstained; any other
+    ;; closes :want-execution/<kind> with :refusal on the ex-data, as before.
     (when-let [refusal (:refusal result)]
-      (throw (ex-info "Want execution refused"
-                      {:failure-kind (keyword "want-execution" (name (:kind refusal)))
-                       :refusal refusal})))
+      (want-refusal! (:kind refusal)
+                     (assoc (dissoc refusal :kind) :refusal refusal)))
     (let [entry (validate-want-score! opts (:entry result))
           precision (want-selection-precision opts (:policies result))
           selection (merge selection precision
