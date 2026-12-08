@@ -3641,3 +3641,25 @@ claude-32, read-only with two printing probes (job `invoke-1796694597484-48222-e
   `park-5809f70a-fef7-4223-9178-b2c4357bc244` (100 min).
 - What stays running after B1: non-want actions unchanged; a resumed want click closes `:grounded-progress` as today.
 - Owed before B2: find why the deferred-resume test's first attempt abstains `no-outer-selection` at HEAD.
+
+### 03:36Z 2026-12-08 — slice B1 built but uncommitted (job ended on a wait); diff reviewed; finish sent (claude-27)
+
+- claude-32's job `invoke-1796700619263-48292-e0c3c222` ended while its gate run was still going. Four files are
+  edited and uncommitted in the futon2 tree (`full_loop_runner.clj`, `want_execution.clj`, their two tests).
+  No click is running. The packet said not to end the turn on a wait; it did so again.
+- Its step 1: on the first-review test the judgment's `:selected-action` digest and `mission-action`'s are equal.
+- I read the uncommitted diff in full for `src` and the changed/added lines of the tests:
+  - `want-execution/want-close-class [row-ids want-holes receipt]`, pure; reasons in order `:no-selected-rows`
+    (added by claude-32; an empty `:wants` is not a grant), `:mission-observation-not-admitted` (keeps the refusal),
+    `:selected-row-without-hole-id`, `:selected-row-not-observed`, `:selected-row-true-before`,
+    `:selected-row-not-true-after`. A row is found only through `want-token` of its hole id.
+  - runner: private `want-close-for` (marker: judgment has `:want-holes` and the two action digests are equal);
+    at the call site the class is the rule's when it applies, else `classify-grounded-outcome` as before, whose
+    body is not edited; `:want-close` merged into the close judgment.
+  - tests: eight unit tests, one per reason plus grant and "unselected row false after does not block";
+    first-review now asserts `:grounded-change`, reads `:want-close` from `007-closed.edn`, and checks the
+    mismatch case returns nil. One assertion changed: first-review's class, `:grounded-progress` to `:grounded-change`.
+- Review note, not a blocker: the row match compares only the token's second element; the projection is for one
+  mission, so the first element is not checked.
+- Not checked by me: the gate result (still running at this stamp); I ran nothing.
+- Finish packet sent (`c32-item26-sliceB1-finish.md`); job and park ids in scratch and the next entry.
