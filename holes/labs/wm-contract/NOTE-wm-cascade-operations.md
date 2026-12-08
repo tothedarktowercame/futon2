@@ -50,7 +50,7 @@ So G depends on three things only: which rows, which patterns on which rows, and
 
 ## 3. Vary
 
-**There is no operation that takes a cascade and returns a neighbour.** I grepped for swap, drop, vary, neighbour, mutate and perturb in the want files and found none, and I read the three want-cascade files whole.
+**In the want path there is no operation that takes a cascade and returns a neighbour.** I grepped for swap, neighbour, mutate, perturb, vary, variant and drop in the want files (no hits) and read the three want-cascade files whole. Outside the want path there is one: `cascade-policy/organise` (below).
 
 What there is:
 
@@ -59,6 +59,8 @@ What there is:
 - **`score-at-horizon` is the nearest thing to a built-in variation:** it drops all but the first h patterns in `test-order` and rescores. Unused.
 - **The one place a variant is built is a test:** `choice_facts_record_test` `with-second-policy` makes a "-one-node" copy of the first policy to have two candidates.
 - **`cascade-revision/revise` and `revise-from-blocker`** (NOT READ; docstring: "Typed, append-only revision of a provisional cascade after a mid-run blocker … may propose a different cascade, but never installs a declaration") are revision after a failure during a run, for the judge-era cascade shape. `cascade-equivalence/equivalent?` says when two of those are the same. Neither is a neighbourhood search.
+
+- **`cascade-policy/organise [previous-cascade candidate-space repository admitted opts]`** (READ: lines 100–158) is a real before-and-after operation, for a different cascade shape. A cascade there is `{:nodes :edges :precedence}` over library patterns, with edges taken from the library's `:stands-on` relation. `organise` takes the previous cascade, a newly selected pattern set, the repository and a map of explicitly admitted patterns; it adds the up-closure under stands-on if the temperament says so, rebuilds the edges, and returns a diff: `:selected`, `:added-by-organise`, `:admitted-by`, `:organised-edges`, `:precedence-before/-after`, `:acting-order-before/-after`, `:score-before/-after`. The score and the acting order come from functions the caller passes in (`:score-fn`, `:acting-order-fn`), and `validate-cascade-diff!` refuses a precedence change that changes neither. It mirrors Lean `F12RuledCarrier`. **Callers: see the line added under "Not verified".** It knows nothing of rows or wants, so it does not apply to a want cascade as built in section 1; it is the nearest existing design for "change the pattern set, rebuild, compare scores".
 
 Compared: want cascades on a click are compared by G, under the rule "unique minimum of G, a tie refused" (`want-execution/tie-at-minimum`). They are not compared by name. But with one cascade per connected piece and untested patterns, the comparison is between pieces of different size, not between alternative arrangements of the same rows.
 
@@ -96,7 +98,8 @@ To call them you need each attachment as a (row-id, pattern) pair. `row-id/row-i
 ## Not verified
 
 - `read-recruitment!` beyond its signature; how long a real recruitment takes.
-- The judge-era assembly path (`cascade-shape-g`, `selection-cascade-identity`, `cascade-policy/organise`, `candidate-space`); I listed names only. `cascade-policy` has `organise`, `validate-cascade-diff!` and `select-over-cascades`, which by name are closer to "vary" than anything in the want path; I did not read them and they are not on the want click path.
+- The judge-era assembly path (`cascade-shape-g`, `selection-cascade-identity`, `cascade-policy/candidate-space`, `select-over-cascades`); I listed names only.
+- `cascade-policy/organise` has one caller in src, `receipt_construction.clj` :597 (grep); I did not read that caller, so I cannot say whether a current click reaches it.
 - Whether any stored recruitment manifest exists from a real click.
 - `session_cascade.py`; I answered from your description of it.
 - The timings are from synthetic records on a cold JVM, one run each.
