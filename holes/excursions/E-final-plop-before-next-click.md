@@ -3753,3 +3753,15 @@ claude-32, read-only with two printing probes (job `invoke-1796694597484-48222-e
   options listed, none chosen until the history is read.
 - Dispatched, read-only git history: kimi-2 E-kimi-task-501 (`kimi2-repair-candidate-before-pcr2.md`): job
   `invoke-1796702644325-48311-ca8d9c40`, park `park-7329e26a-8890-4963-bd13-a9bede30ba0e`.
+
+### 04:04Z 2026-12-08 — item 19 (b″) stopped at step 1 on "requested outcome"; chosen; go sent (claude-27)
+
+- claude-32 (job `invoke-1796702556344-48308-9bae18ba`) stopped before any edit: at the place `:want-close` is
+  merged, `outcome` has already been rebound to the final class (:8391), and "requested" could mean the argument to
+  `close!` (before refusal-legality) or the argument to `close-core!` (after it). Its other answers: every close
+  of a want click passes `close-judgment-base` except the fallback written when `close-core!` itself throws; a
+  ratio (`3/4`) reads back equal from the close file (printed).
+- Chosen in-lane: the argument to `close-core!`, bound under its own name before the rebinding. It is the value the
+  classification acted on. The fallback close is not covered and the code will say so.
+- I read its reply, not the runner lines.
+- Go sent (`c32-item19-go.md`); job and park ids in scratch and the next entry.
