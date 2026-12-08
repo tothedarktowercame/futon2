@@ -4687,3 +4687,13 @@ kimi-3's report read whole.
 This is a second case, after the interpretation ask, of a 12-07 removal found only because a failing test was looked at closely. The 12-07 list of behaviours (Appendix A) filed this test as "machinery still done after a want selection".
 
 Packets: `c32-early-trace-observed-selection.md` (step 1 stops), and part 5 added to `c32-test-debts-four.md`. E-kimi-task-529 closed.
+
+### 09:38Z 14 of the 25 token-helper tests moved to a real mission; 11 not
+
+claude-32's three commits (`7f95aa093`, `493d3649f`, `41a2870c4`) reviewed: I read every changed line; each adds the real-mission option and no assertion line changed. Runner test namespace: 161 failures, 12 errors (was 214, 15).
+
+What the 14 passing tests show: card handling, cure bounces, the durable baseline before the author, cohort grounding, the run-ending receipt and the reviewer falsifier all run after a want selection on a real mission, with the assertions written for the judge path unchanged. What they do not show: anything about the selection's contents, since none of the 14 asserts them.
+
+Not moved: 2 that fail for a reason not yet explained (standing evidence judged insufficient; token outcome prediction refused), and 9 that assert contents of the judge's decision (certificate, selection law, focus receipt, parameter novelty, configuration). The 9 are candidates for further 12-07 losses of the kind found at 09:24Z; none is deleted. I checked two of claude-32's seven batch-3 classifications against the test text and agree with those; five rest on its table.
+
+Dispatched: kimi-2 E-kimi-task-530 (the 2), kimi-3 E-kimi-task-531 (8 of the 9), claude-32 `c32-test-debts-four.md` with a part 6 for the ninth (`lifecycle-census`, one assertion). No click, no reload, no store write.
