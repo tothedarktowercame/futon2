@@ -532,8 +532,8 @@
                                    [{:pattern p :pool "library" :because "testing resolves it"}]])
                                 rows row-patterns))}}))
 
-(defn- tie-run [row-patterns history & {:keys [wrap-policies]}]
-  (let [f (fixture)
+(defn- tie-run [row-patterns history & {:keys [wrap-policies answer-fn fixture-dir]}]
+  (let [f (or fixture-dir (fixture))
         _ (spit (:mission f) tie-text)
         _ (spit (io/file (:library f) "test/three.flexiarg") (pattern-text "test/three"))
         policies reading-policies/policies]
@@ -541,9 +541,10 @@
                   reading-policies/policies (if wrap-policies
                                               (comp wrap-policies policies)
                                               policies)]
-      (sut/after-selection (assoc (opts f) :mission-text tie-text :test-history history
-                                  :test-history-source {:status :absent
-                                                        :reason :no-test-record-source})
+      (sut/after-selection (cond-> (assoc (opts f) :mission-text tie-text :test-history history
+                                          :test-history-source {:status :absent
+                                                                :reason :no-test-record-source})
+                             answer-fn (assoc :answer-fn answer-fn))
                            selection))))
 
 (def ^:private this-cascade "M-test#c-882df47f8b1c")
@@ -599,6 +600,27 @@
   (let [result (tie-run ["test/one"] {})]
     (is (nil? (:refusal result)) (pr-str (:refusal result)))
     (is (= this-cascade (get-in result [:entry :action :id])))))
+
+(deftest a-tie-stops-before-publishing-and-authoring
+  ;; item 18 follow-up: the tie is known from the first scoring, so the
+  ;; author seat is never asked and no target reading is published
+  (let [f (fixture)
+        calls (atom 0)
+        result (tie-run ["test/one" "test/two"] {}
+                        :fixture-dir f
+                        :answer-fn (fn [_] (swap! calls inc)
+                                     (throw (ex-info "author called on a tied click" {}))))]
+    (is (= {:refusal {:kind :want-tie-at-minimum
+                      :tied-cascade-ids [that-cascade this-cascade]
+                      :G prior-G
+                      :unrefused 2
+                      :test-history-source {:status :absent
+                                            :reason :no-test-record-source}}}
+           result))
+    (is (zero? @calls) "the author function was not called")
+    (is (empty? (filter #(.isFile ^java.io.File %) (file-seq (:readings f))))
+        "no target reading was published")
+    (is (empty? (square-files f)) "no square was written")))
 
 (deftest tie-at-minimum-is-exact
   (is (nil? (sut/tie-at-minimum [{:cascade-id "a" :score {:G 0.5}}

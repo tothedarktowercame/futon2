@@ -377,7 +377,12 @@
                          {:record record
                           :candidates (get-in manifest [:manifest :candidates])
                           :test-history (:test-history opts)}))
-            published (when-not (or (:refusal manifest) (:refusal pre-score))
+            ;; item 18 follow-up: policies is pure and the binding point
+            ;; scores the same record, candidates and history, so a tie is
+            ;; known here, before publishing and before the author seat works
+            tied (when-not (or (:refusal manifest) (:refusal pre-score))
+                   (tie-at-minimum (:policies pre-score)))
+            published (when-not (or (:refusal manifest) (:refusal pre-score) tied)
                         (publish/publish!
                        (:target-reading-root opts)
                        {:record record :mission-text (:mission-text opts)
@@ -395,6 +400,12 @@
 
           (:refusal pre-score)
           (refuse :no-want-served {:unserved (:unserved pre-score)})
+
+          ;; item 18: an exact tie at the minimum binds nothing; the
+          ;; :cascade-id order of the menu is display order only
+          tied
+          (refuse :want-tie-at-minimum
+                  (assoc tied :test-history-source (:test-history-source opts)))
 
           ;; b0-6: a recruited proposal missing an IF/HOWEVER/THEN/BECAUSE
           ;; field has no text to render; the refusal names the field.
@@ -430,8 +441,7 @@
                              :candidates (get-in manifest [:manifest :candidates])
                              :test-history (:test-history opts)})
                     policy (first (remove #(contains? (:score %) :refusal)
-                                          (:policies result)))
-                    tied (tie-at-minimum (:policies result))]
+                                          (:policies result)))]
                 (cond
                   (not= square-registry/schema (:schema squares))
                   (refuse (or (:kind squares) :occurrence-squares-unavailable)
@@ -439,12 +449,6 @@
 
                   (not policy)
                   (refuse :no-want-served {:unserved (:unserved result)})
-
-                  ;; item 18: an exact tie at the minimum binds nothing; the
-                  ;; :cascade-id order of the menu is display order only
-                  tied
-                  (refuse :want-tie-at-minimum
-                          (assoc tied :test-history-source (:test-history-source opts)))
 
                   :else
                   ;; :want-holes rides beside :entry, not in its :action
