@@ -3951,3 +3951,13 @@ Limit not removed: the record hash on an edge cannot be checked from the edges a
 
 Next: (2b) discovery only — how the decision instant reaches the runner, the response shape, paging, failure forms. Job `invoke-1796707695143-48372-2c4de7b5`, park `park-1b4f8e87-2e19-474c-abdc-15fbf8c70802`.
 
+### 2026-12-08 05:34Z — item 7 step (2b) discovery read; ten points chosen; the paged read dispatched
+
+claude-32 job `invoke-1796707695143-48372-2c4de7b5`, nothing edited (tree clean). Findings: the click's decision instant is a local in the runtime and never reaches the runner; the store derives an edge id from type and endpoints unless the writer sends one (so the writer must send the 2a id, and the 2a check `:edge-id-not-derived` catches a store-made one); an as-of read is slow (printed: 3.65 s empty, 12.6 s for 261 edges) and takes one of four expensive-read permits.
+
+Spot-checked by me in code: the instant at `full_loop_runtime.clj:1839` and the keys of `retained-selection`; `read-clocks`' failure forms; the cursor rule. Not checked: the timings, the permit limiter, the id rule on write.
+
+Chosen (OPTIONS row "reading pattern trials from the store on a click"): failed reads are typed refusals, never partial; zero edges is a present source with zero, apart from "no source"; two sources configured is a refusal; the runner reads the store only when a store source is configured, so an unconfigured click is as today. Limit stated: a transaction indexed between two pages is not detected.
+
+Dispatched (2b-i): the paged read with an injected http-get; no runner change. Job `invoke-1796708033362-48375-2002adb6`, park `park-c883bc33-17eb-470f-a945-d125a8a6a332`.
+
