@@ -12,6 +12,7 @@
             [futon2.aif.full-loop-cli :as cli]
             [futon2.aif.c-fold-config :as digest]
             [futon2.aif.delivery-qa :as delivery-qa]
+            [futon2.aif.effective-run-history :as effective-run-history]
             [futon2.aif.token-outcome-test :as token-fixture]
             [futon2.aif.kernel-example-test :as kernel-fixture]
             [futon2.aif.token-outcome :as token-outcome]
@@ -764,16 +765,19 @@
 (defn- token-mission
   "want-selection's override serving the token fixture's own mission at
   MISSION-PATH (under the fixture root, so its locator names repo
-  \"futon2\") with TEXT, the updater row open."
-  [mission-path text]
-  (let [row (some #(when (str/includes? (:text %) "Mint the shared posterior updater") %)
+  \"futon2\") with TEXT, the updater row open. ROW-MATCH, when given, picks
+  another open row by a substring of its text."
+  ([mission-path text]
+   (token-mission mission-path text "Mint the shared posterior updater"))
+  ([mission-path text row-match]
+  (let [row (some #(when (str/includes? (:text %) row-match) %)
                   (mission-hole-wants/current-checkboxes token-fixture/target text))]
-    (assert row "the updater row is open in the fixture mission text")
+    (assert row "the chosen row is open in the fixture mission text")
     {:mission-id token-fixture/target
      :mission-text text
      :source-path (.getPath (io/file mission-path))
      :code-root observation-checks/repo-root
-     :want-row {:row (:line row) :text (:text row) :hole-id (:id row)}}))
+     :want-row {:row (:line row) :text (:text row) :hole-id (:id row)}})))
 
 (defn- token-mission-fn
   "A :mission-fn for the token fixture's mission at MISSION-PATH that refuses
@@ -1022,7 +1026,7 @@
                             cure-card cure-artifact-ref initial-author-card
                             initial-artifact-ref initial-author-job build-files-fn
                             runner-options artifact-sha occurrence-bound-task?
-                            real-mission?]}]
+                            real-mission? want-row-match]}]
    ((if artifact-sha
       (fn [f] (f artifact-sha))
       token-fixture/with-artifact)
@@ -1056,7 +1060,10 @@
            (let [result (run-feature-card-attempt
                          {:want-selection? real-mission?
                           :want-mission (when real-mission?
-                                          (token-mission mission-path (slurp mission-path)))
+                                          (if want-row-match
+                                            (token-mission mission-path (slurp mission-path)
+                                                           want-row-match)
+                                            (token-mission mission-path (slurp mission-path))))
                           :author-card (or initial-author-card
                                            (when-not cure-card feature-card-claim))
                           :grounded? (if (some? grounded?) grounded? true)
@@ -8065,6 +8072,115 @@
           "bad case: handed the cascade id, the read-back finds no record")
       (finally
         (doseq [file (reverse (file-seq dir))] (io/delete-file file true))))))
+
+;; Shot 2 (box S5): the runner's duplicate-run guard on want clicks. Two
+;; real want clicks over the token fixture's mission share one run-record
+;; directory, one fixture repository (so one base head) and one Giraffe
+;; field; the identity each compares is the runner's own, never built here.
+
+(def ^:private want-giraffe-sha (apply str (repeat 64 "a")))
+
+(defn- want-click-into
+  "One real want click over the token fixture's mission, at ARTIFACT-SHA, into
+  RECORD-DIR as RUN-ID, its outer selection carrying a Giraffe manifest sha so
+  the effective-run identity is comparable. EXTRA merges over the harness
+  options (for :want-row-match). Returns the harness map, plus :comparisons:
+  every effective-run comparison the click made, observed unchanged."
+  [record-dir run-id artifact-sha & [extra]]
+  (let [seen (atom [])
+        compare-index effective-run-history/compare-index
+        out (with-redefs [effective-run-history/compare-index
+                          (fn [dir identity]
+                            (let [c (compare-index dir identity)]
+                              (swap! seen conj c)
+                              c))]
+              (run-token-feature-card-attempt
+               (retention-cohort (str "dup-" run-id))
+               (token-loop-exercised-decision)
+               (merge {:real-mission? true
+                       :artifact-sha artifact-sha
+                       :runner-options
+                       {:run-record-dir record-dir :run-id run-id
+                        :outer/selection
+                        (assoc (binding [want-selection/*target* token-fixture/target]
+                                 (want-selection/outer-selection run-id))
+                               :giraffe/manifest-sha256 want-giraffe-sha)}}
+                      extra)))]
+    (assoc out :comparisons @seen)))
+
+(defn- index-rows-of [record-dir]
+  (filterv #(= :wm/outer-refusal-index-entry-v1 (:schema %))
+           (effective-run-history/index-rows record-dir)))
+
+(deftest want-click-index-row-names-the-mission-with-a-comparable-identity
+  (token-fixture/with-artifact
+   (fn [sha]
+     (let [dir (.getPath (.toFile (Files/createTempDirectory "want-dup-row-" (make-array FileAttribute 0))))
+           first-click (want-click-into dir "2026-12-08-want-dup-row-1" sha)
+           action (get-in first-click [:result :checkpoints :selection :judgment :selected-action])
+           [row] (index-rows-of dir)]
+       (is (string? (:cascade-digest action)))
+       (is (= token-fixture/target (:target row)))
+       (is (true? (:finished-work? row)))
+       (is (effective-run-history/comparable? (:effective-run-identity row)))
+       (is (= (:cascade-digest action) (get-in row [:effective-run-identity :policy-id]))
+           "a want click's policy is its bound canonical cascade")))))
+
+(deftest want-click-repeating-identical-work-is-refused-before-dispatch
+  (token-fixture/with-artifact
+   (fn [sha]
+     (let [dir (.getPath (.toFile (Files/createTempDirectory "want-dup-" (make-array FileAttribute 0))))
+           first-click (want-click-into dir "2026-12-08-want-dup-1" sha)
+           second-click (want-click-into dir "2026-12-08-want-dup-2" sha)
+           comparison (last (:comparisons second-click))
+           result (:result second-click)]
+       (is (true? (:finished-work? (first (index-rows-of dir)))))
+       (is (= (get-in (first (:comparisons first-click)) [:identity])
+              (:identity comparison))
+           "same mission source, base head, field and cascade")
+       (is (= :duplicate-effective-run (:status comparison)))
+       ;; the guard's :refused closes as :guardrail-refusal (outcome-from,
+       ;; pinned by duplicate-run-refusal-close-test)
+       (is (= :guardrail-refusal (:outcome result)))
+       (is (= :outer/duplicate-effective-run (get-in result [:data :failure-kind])))
+       (is (= :effective-run-comparison (get-in result [:data :failure-stage])))
+       (is (empty? (:dispatches second-click)) "no author or reviewer was contacted")))))
+
+(deftest want-click-without-a-policy-id-is-incomparable-and-not-refused
+  ;; The bad case for the :policy-id line: the same second click compared
+  ;; under the identity minus :policy-id (as before shot 2) is not refused.
+  (token-fixture/with-artifact
+   (fn [sha]
+     (let [dir (.getPath (.toFile (Files/createTempDirectory "want-dup-nil-" (make-array FileAttribute 0))))
+           _ (want-click-into dir "2026-12-08-want-dup-nil-1" sha)
+           compare-index effective-run-history/compare-index
+           second-click (with-redefs [effective-run-history/compare-index
+                                      (fn [d identity]
+                                        (compare-index d (assoc identity :policy-id nil)))]
+                          (want-click-into dir "2026-12-08-want-dup-nil-2" sha))
+           comparison (last (:comparisons second-click))]
+       (is (= :incomparable (:status comparison)))
+       (is (= [:policy-id] (:missing comparison)))
+       (is (not= :outer/duplicate-effective-run
+                 (get-in second-click [:result :data :failure-kind])))
+       (is (seq (:dispatches second-click)) "the author was contacted again")))))
+
+(deftest want-click-on-another-cascade-of-the-same-mission-is-not-a-duplicate
+  (token-fixture/with-artifact
+   (fn [sha]
+     (let [dir (.getPath (.toFile (Files/createTempDirectory "want-dup-other-" (make-array FileAttribute 0))))
+           first-click (want-click-into dir "2026-12-08-want-dup-other-1" sha)
+           second-click (want-click-into dir "2026-12-08-want-dup-other-2" sha
+                                         {:want-row-match "Give the risk consumer a typed"})
+           a (:identity (first (:comparisons first-click)))
+           b (:identity (last (:comparisons second-click)))]
+       (is (true? (:finished-work? (first (index-rows-of dir)))))
+       (is (= (:target a) (:target b) token-fixture/target) "one mission")
+       (is (= (dissoc a :policy-id) (dissoc b :policy-id)) "the rest of the identity is equal")
+       (is (not= (:policy-id a) (:policy-id b)) "a different cascade")
+       (is (= :no-duplicate (:status (last (:comparisons second-click)))))
+       (is (not= :outer/duplicate-effective-run
+                 (get-in second-click [:result :data :failure-kind])))))))
 
 (deftest mission-baseline-is-durable-before-real-author-dispatch
   (let [recorded-action (edn/read-string

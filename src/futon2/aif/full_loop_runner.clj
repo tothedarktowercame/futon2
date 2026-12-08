@@ -10578,7 +10578,12 @@
                  :target target
                  :giraffe-manifest-sha256
                  (get-in (selected-target-reading/current-options opts) [:outer/selection :giraffe/manifest-sha256])
-                 :policy-id (get-in entry [:action :policy-key 2])
+                 ;; Shot 2 (box S5): a want action has no :policy-key; its
+                 ;; policy is the bound canonical cascade, named by its
+                 ;; digest (rows and structure), so a different cascade over
+                 ;; the same mission is a different run.
+                 :policy-id (or (get-in entry [:action :policy-key 2])
+                                (get-in entry [:action :cascade-digest]))
                  :compiled-check-set-sha256
                  (sha256
                   (->> (tree-seq coll? seq construction)
