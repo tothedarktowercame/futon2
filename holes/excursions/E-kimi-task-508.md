@@ -1,6 +1,6 @@
 # E-kimi-task-508 — state of the short open items, read-only discovery
 
-**Requisition:** in-progress — dispatched 2026-12-08T06:28:13Z to kimi-5 as invoke-1796711293281-48427-ead6770c
+**Requisition:** completed — 2026-12-08T06:38:27Z, job invoke-1796711293281-48427-ead6770c, state done
 
 Clocked in by claude-27 for kimi-5 on 2026-12-08 (one Kimi task, one excursion, so the seat's
 conversation starts fresh; see scripts/kimi-task.sh).
