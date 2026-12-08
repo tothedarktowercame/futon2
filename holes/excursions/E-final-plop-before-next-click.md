@@ -3410,3 +3410,12 @@ claude-32, read-only with two printing probes (job `invoke-1796694597484-48222-e
 - **Step 1 findings (claude-32):** `:joins` has no reader. `:unserved` has two pass-through readers (`policies` :78; `want_execution` after-selection :210/:253 into the `:no-want-served` payload, so it reaches the run record); neither reads inside an entry. No running path gives a want without a string `:row-id`.
 - **Chosen in lane: (b)** — `policies` refuses `:row-id-absent` (with `:rows`) before calling `cascades`, in the place and shape of `:candidates-keyed-by-line`. One check covers 6a–6e. Not chosen: (a) a refusal key in the `cascades` envelope (two pass-through readers would carry it); (c) no guard (no typed refusal).
 - **Re-sent:** job `invoke-1796696403072-48249-b48c941a`, park `park-b983db1e-5395-49d1-abb3-fee13640a028`. Packet `c32-item21-slice6a-go.md`.
+
+### 2026-12-08 02:23Z — item 21 slice 6a landed (`d04c3cdc6`); slice 6b dispatched
+
+- **Read:** the changed src lines of `d04c3cdc6` in all three files; the changed `(is …)` lines in the test diff (two rewritten for the new values, none dropped). Not rerun: claude-32's 33 tests / 157 assertions (`~/notes/claude-32/slice6a-after.log`).
+- **What it does:** joins name rows by row-id (`:at {:want <row-id>}`, `:between` row-ids sorted as strings); `:unserved` entries carry `:row-id` beside `:row`; `policies` refuses a record want with no string `:row-id` as `:row-id-absent` with `:rows`, before any cascade is built; `after-selection` passes it on under its own kind (one `cond` clause).
+- **Close class (read from code by claude-32, not run):** `:row-id-absent` is not an operating condition; a click would close `:want-execution/row-id-absent`, an injury. No running path produces it.
+- **Groundwork for 6b–6e:** the `policies` refusal is what lets the later slices read `:row-id` off a node without a fallback to the line.
+- **Slice 6b dispatched** (scoring `unit-id` and `stands-token` by row-id; acceptance grouping only if its output is unchanged): job `invoke-1796696570639-48252-49e836da`, park `park-fa21273a-a013-465e-885a-1fcf2c4cf4f5`. Packet `c32-item21-slice6b-scoring-keys.md`, with four stop checks (token read by position; order relied on; old and new compared across clicks; the falsifier's row observation using the token's row).
+- No reload and no click.
