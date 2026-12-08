@@ -4488,3 +4488,11 @@ Not checked: that the Clojure gives these values. My bb attempt could not load t
 Not done: checklist and supplement entries for the new module; no olean was built for it in the primary.
 
 Still running: claude-32 tie-test slice 2 step 1 (`invoke-1796715188951-48473-2e7a918f`). All four Kimi seats are free.
+
+### 07:37Z tie then test, slice 2: step 1 read, go sent
+
+claude-32's step 1 (read-only): per-cascade trial records from one job give the same history as one record; an entry placed in two records is counted once (trial key is target, row, pattern); the per-click file assumes one record and one write. Checked by me: `want_click_trial.clj` :216 and :268-281 read as quoted. Not checked: the printed history probe, `pattern-belief/add-record`.
+
+Settled in the go packet (`c32-tie-test-slice2-go.md`): read the run record's copy; de-duplicate the union before asking; an entry goes to every tied cascade holding its node; untied file unchanged, tied file has `:records` and `:writes`; all writes attempted, and a partial failure returns `:trial-write-partial` with every result.
+
+Sent: job `invoke-1796715469363-48480-4082978f`, park `park-cdcbb9df-d879-4eb2-9f50-46faa09ccf2a`.
