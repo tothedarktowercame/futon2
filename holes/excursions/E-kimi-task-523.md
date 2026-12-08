@@ -1,6 +1,6 @@
 # E-kimi-task-523 — item 13: Lean concrete-value theorems for the want click's own scorer (read-only)
 
-**Requisition:** in-progress — dispatched 2026-12-08T07:23:24Z to kimi-3 as invoke-1796714604125-48468-be4b3236
+**Requisition:** completed — 2026-12-08T07:28:30Z, job invoke-1796714604125-48468-be4b3236, state done
 
 Clocked in by claude-27 for kimi-3 on 2026-12-08 (one Kimi task, one excursion, so the seat's
 conversation starts fresh; see scripts/kimi-task.sh).
