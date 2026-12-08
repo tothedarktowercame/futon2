@@ -1,6 +1,6 @@
 # E-kimi-task-503 — model steps without a want-path counterpart (R2 R9 R12 R17 R18 R20, B6), read-only discovery
 
-**Requisition:** in-progress — dispatched 2026-12-08T06:20:47Z to kimi-2 as invoke-1796710847362-48412-99e5dfa2
+**Requisition:** completed — 2026-12-08T06:28:30Z, job invoke-1796710847362-48412-99e5dfa2, state done
 
 Clocked in by claude-27 for kimi-2 on 2026-12-08 (one Kimi task, one excursion, so the seat's
 conversation starts fresh; see scripts/kimi-task.sh).
