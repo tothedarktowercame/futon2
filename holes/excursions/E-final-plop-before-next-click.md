@@ -4573,3 +4573,15 @@ Chosen: (ii). The rule is restored in the selection thunk, but returns nothing w
 Checked by me: the pin :75-87, `outer-selection-refusal` :1528-1531, the OPTIONS row. Not checked: claude-32's printed table of six cases.
 
 Sent: job `invoke-1796718070316-48501-eb9c8a63`, park `park-f7755958-700a-4853-8c3d-0de5efb7a87f`.
+
+### 08:36Z item 16 built and reviewed; item 16b opened; test debts sent
+
+claude-32 built option (ii): futon2 `eb5b08955`. A selection-phase throw with only a bare `:kind` closes with that kind, unless the cause chain holds a transport class, which keeps `:transport-unavailable` and the hold.
+
+Reviewed by me: the source diff whole (`phase-kind-failure`, the `try` in the `:selection` thunk, the docstring fix), the changed assertion at :84, the text of the four new tests. The reading-step test calls the real thrower. claude-32 reports two bad cases run by redefining the function (today's behaviour fails the new named test; the rule without the transport guard fails the pin and the transport assertion). I did not rerun anything. The outer-selection test and the `:ration-admission` rows pin current behaviour only.
+
+Not shown without a click: that a live reading step's row throw closes with its kind on a real run record. Shown by the first click.
+
+Finding (claude-32, printed): on an outer-selection refusal the thrower's message and the ConnectException are on no record. Opened as item 16b: the refusal function adds both. Packet `c32-item16b-outer-refusal-keeps-cause.md`, step 1 stops. Queued next after the test debts.
+
+Sent: test debts (`c32-test-debts.md`), job `invoke-1796718951071-48504-302faf69`, park `park-d4588255-dc5c-442b-87e1-7fdeed97fb48`.
