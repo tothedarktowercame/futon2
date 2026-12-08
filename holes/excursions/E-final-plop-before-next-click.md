@@ -4203,3 +4203,25 @@ Discoveries sent since the last entry:
 - kimi-4, E-kimi-task-513, job `invoke-1796712237418-48441-351ea473`: item 10, rows R3, R4, R6, R7, R13 re-read against the want path.
 
 Not yet opened by any discovery: item 5 (fitted squares).
+
+### 2026-12-08 06:46Z — group 3: the five facts read; habit, R2 and order chosen; fitted-squares discovery sent
+
+kimi-2, E-kimi-task-510 (closed), job `invoke-1796711539477-48431-0f74ee03`, report `kimi-group3b-report.md`. Spot-checked by me, all held: the `:missing-e` rule; the three constant absences on the enactment record; the prediction freeze reads a key the want decision does not carry; a want cascade's id is made from its target and rows.
+
+The five facts, as reported:
+1. The old trial recording is reached on a completed want click and always writes a held receipt with zero trials.
+2. The want choice is the minimum of G alone. The precision is computed, comes out absent for lack of a habit, is recorded, and is read by nothing.
+3. Observation locators are set on the want entry and read at close for the per-row before and after. The 14-channel observation does not run on a want click.
+4. All 13 tripwires are on by default and evaluated at every phase event. The R20 admission check has no caller.
+5. The enactment record's three habit inputs are constant absences; two have no producer anywhere.
+
+Chosen (OPTIONS row "the model steps with no want-path counterpart: the five facts"):
+- Habit (item 9): not used in the want choice; stated, not built. Reasons in the row. It sits against Joe's 2026-09-27 word that a knob is learned, not fixed; my reading of why it does not apply is in the row.
+- R2 (item 8): stated per grain; the want path's observation is the per-row before and after plus the test record.
+- Order: the certificate's record shape (B6) first.
+
+Owed by me in Lean: the want choice as minimum of G and its relation to the policy posterior with a flat habit; R2 for the want path's observation; the R12 learned variable of item 7.
+
+What group 3 still needs built: the R20 risk (item 11), the R18 comparison (13), the R9 line (14), the assembler (12).
+
+Discovery sent: kimi-2, E-kimi-task-514, job `invoke-1796712343008-48442-a6e6959a`, park `park-2a329403-4e95-43da-878d-035e806b19d4`: item 5, fitted squares, the Lean and the write-up against the want path. With it every open item has had a discovery except the assembler's record shape, which goes to the next free Kimi seat.
