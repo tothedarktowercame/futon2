@@ -863,6 +863,16 @@
                       (#{:cascade-execution :cascade-resume :construction} (:phase %)))
                 events)))
 
+;; Known failing (test debts 4a, claude-32, 2026-12-08): the pre-author
+;; baseline here is taken by the real mission-observation/capture-before,
+;; with nothing stubbed. It reads the git repository /home/joe/storage (the
+;; fixture directory sits under it), its one row is {:status :missing :kind
+;; :different-artifact-repository} with :observed nil, and its status is still
+;; :captured, so the click passes the baseline guard and stops at
+;; :pre-author-baseline-durability-disabled instead of the
+;; :pre-author-baseline-unavailable asserted below. The expectation is left as
+;; written until the item on whether an all-:missing baseline is :captured
+;; (and on the fixture's repository) is decided.
 (deftest w1-a-want-cascade-resumes-through-d4-to-construction
   (let [{:keys [result record executed contacts events constructed]}
         (d4-click! "want-w1" {:author "w1-author" :reviewer "w1-reviewer"
