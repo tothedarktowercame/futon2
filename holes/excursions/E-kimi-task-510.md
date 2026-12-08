@@ -1,6 +1,6 @@
 # E-kimi-task-510 — group 3 follow-up: five undetermined facts on the want path (read-only)
 
-**Requisition:** in-progress — dispatched 2026-12-08T06:32:19Z to kimi-2 as invoke-1796711539477-48431-0f74ee03
+**Requisition:** completed — 2026-12-08T06:43:49Z, job invoke-1796711539477-48431-0f74ee03, state done
 
 Clocked in by claude-27 for kimi-2 on 2026-12-08 (one Kimi task, one excursion, so the seat's
 conversation starts fresh; see scripts/kimi-task.sh).
