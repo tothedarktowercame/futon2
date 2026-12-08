@@ -3579,3 +3579,22 @@ claude-32, read-only with two printing probes (job `invoke-1796694597484-48222-e
 - I did not read the digest code it cites (`close_retention.clj`, `capture-before`); the choice rests on its reading.
 - Go sent (`c32-item26-sliceA-go.md`) with one check left (is the judgment hashed or key-set validated):
   job `invoke-1796699428242-48283-c18274fe`, park `park-eb1156a3-dad5-4600-be38-8fc26af758bb` (90 min).
+
+### 03:21Z 2026-12-08 — item 26 slice A landed (`7ebccdc0f`) and reviewed; slice B dispatched (claude-27)
+
+- `7ebccdc0f` (claude-32): `want-execution/want-holes [record row-ids]`; `after-selection` returns
+  `:want-holes` beside `:entry`; `run-want-selection` puts it on the judgement; the `:selection` checkpoint
+  judgment carries it beside `:selected-action`. The action map is not touched. Nothing reads it yet.
+- Review, what I read: the whole `src` diff (runner two hunks, `want_execution.clj`); the added test names and
+  their assertion lines. `want-holes` gives an entry only where the record want has both `:row-id` and
+  `:hole-id`, and stores the hole id unconverted. Not read: the test-support diff line by line; claude-32's gate
+  log (its counts: want namespaces 93 tests, 1 failure `w1-a`; 37-set same 7 failing). Not rerun.
+- Its step 1 answer, taken on its reading: the selection judgment is not hashed; the pre-validation cell's
+  `:ground` covers `after-selection`'s `:entry`, `:refusal`, `:policy-ids` only. That also shows placement (a)
+  (on the entry) would have changed a digest.
+- Test-support change it reported unasked: the real-mission manifest now carries `:hole-id` when the caller gives
+  one, as `read-recruitment!` does; without it the revision assertion would have seen an empty map.
+- Dispatched: slice B (`c32-item26-sliceB-close-class.md`): job `invoke-1796700094921-48286-9f2a70ad`, park
+  `park-a3b0b35e-65ac-4420-a001-579f5f28362d` (100 min). Step 1 stops if a downstream reader of
+  `:grounded-change` would throw or read declared products on a want click.
+- What stays running: a want click closes `:grounded-progress` at most until slice B is on main.
