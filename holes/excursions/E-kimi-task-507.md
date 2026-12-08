@@ -1,6 +1,6 @@
 # E-kimi-task-507 — the thirteen known failing tests, read-only discovery
 
-**Requisition:** in-progress — dispatched 2026-12-08T06:28:12Z to kimi-4 as invoke-1796711292508-48426-82bb8293
+**Requisition:** completed — 2026-12-08T06:42:53Z, job invoke-1796711292508-48426-82bb8293, state done
 
 Clocked in by claude-27 for kimi-4 on 2026-12-08 (one Kimi task, one excursion, so the seat's
 conversation starts fresh; see scripts/kimi-task.sh).
