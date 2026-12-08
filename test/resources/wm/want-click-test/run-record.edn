@@ -1,0 +1,48 @@
+;; A TEST click's run record, not a production click (no production want click
+;; has run; 2026-12-08). Produced by claude-32 with the print-only probe
+;; /tmp/c32/probe-3a-record.clj: one hermetic click through
+;; want_after_selection_click_test's click! helper (stubbed mission inputs, as
+;; a-successful-want-selection-reaches-cascade-execution), whose stubbed
+;; :outer/selection was given a :selected-source naming a committed copy of
+;; the fixture mission text (mission.md beside this file; the path is the
+;; probe's temporary file and does not exist now). The click ended
+;; :incomplete at :construction (:pre-author-baseline-durability-disabled),
+;; after the want selection. Kept verbatim: :run/id,
+;; [:outer/selection :run-id :selected-source :selection], and
+;; [:want-selection :after-selection :entry :action :target :cascade-id :wants
+;; :nodes]; every other key of the record is left out.
+{:run/id "probe-3a",
+ :outer/selection
+ {:run-id "probe-3a",
+  :selected-source
+  {:path
+   "/home/joe/storage/test-fixtures/want-uncommitted-17146503204624875350/futon-x/holes/missions/M-test.md",
+   :sha256
+   "a08d498cc655f58f46cd2a07b405062ef8c5890827e6b8b545e0c5143e60d23f"},
+  :selection {:selected {:target "M-test"}}},
+ :want-selection
+ {:after-selection
+  {:entry
+   {:action
+    {:target "M-test",
+     :cascade-id "M-test#c-882df47f8b1c",
+     :wants ["M-test#48132f908621"],
+     :nodes
+     [{:pool {:status :known, :value "library"},
+       :why "open",
+       :judgement "strong",
+       :row-id "M-test#48132f908621",
+       :relation "explains-why-open",
+       :because "testing resolves it",
+       :test "run it",
+       :row 3,
+       :pattern "test/one"}
+      {:pool {:status :known, :value "library"},
+       :why "open",
+       :judgement "strong",
+       :row-id "M-test#48132f908621",
+       :relation "explains-why-open",
+       :because "testing resolves it",
+       :test "run it",
+       :row 3,
+       :pattern "test/two"}]}}}}}
