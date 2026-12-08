@@ -3983,3 +3983,17 @@ Chosen (OPTIONS, same row): the store read is on only with `:pattern-trial-store
 
 Dispatched: two commits (runtime instant; runner branch), with a stop-check. Job `invoke-1796708526267-48381-0b32c5e0`, park `park-689719fe-b120-40d0-b63a-7cea7092f9e5`.
 
+### 2026-12-08 05:57Z — item 7 step (2b-ii) built and reviewed: the runner can read trials from the store, off unless configured
+
+claude-32 job `invoke-1796708526267-48381-0b32c5e0`: `39c274f9c`, `ca23a25ad`. On main, not loaded; no click; no store write.
+
+Read by me (git show): the runtime line and its comment; the whole runner diff (env default, the seventh operating condition, the store branch with its two refusal classes, the branch order in `want-test-history`, the call site). No finding. Not read by me: the new test file `want_trial_store_test.clj` (221 lines). Not rerun: gates (printed by claude-32: touched namespaces 32 tests 196 assertions; want namespaces the one known failure; 37-set the known seven with counts 4, 1, 4, 8, 9, 2, 9).
+
+Changed assertions (two, both expected): the operating set's exact contents gain `:trial-store-unavailable`; a 2b-i exact map gains `:trials 0`.
+
+Correction to OPTIONS: a served click cannot turn the store read on from its POST body; only the env var does.
+
+New, not in the known failing set: `outer-selection-wiring-test` has 5 failures at the parent commit as well, all in `singleton-posterior-retains-abstention-without-author-dispatch` (`select` refuses `:outer-selection/enactment-mode-unmapped`). Printed by claude-32 in a separate worktree; not examined by me. Needs an owner.
+
+Where item 7 stands: (1) reader fold done; (2) edges, paged read, runner branch done; nothing writes a trial yet, so with the switch on a click would read zero trials. (3) the dispatcher and writer: discovery only. Job `invoke-1796709421316-48384-81e18f69`, park `park-dcfc1123-5cfc-4fc2-9a1e-a3adc338af3c`.
+
