@@ -4063,3 +4063,13 @@ Each seat has one read-only discovery from the ordering above, through `kimi-tas
 
 Division of work: Kimi seats read; claude-32 builds in the shared tree, one build at a time; I review each report against the code before relying on it and review each commit. What this speeds up: the discovery half of each item runs in parallel with claude-32's build. What it does not: builds and my reviews stay serial.
 
+### 2026-12-08 06:23Z — item 7 step (3b) built and reviewed: edge count, reader leaves out partial records, the writer
+
+claude-32 job `invoke-1796710332371-48393-64007606`: `0248adc62`, `7f6aa44bf`. On main, not loaded. No live request.
+
+Read by me: the `pattern_trial_edges.clj` diff (count on every edge, required as a positive integer; fewer present: left out and listed; more: refused; disagreement on the count: refused) and the whole writer source (one batch request; classification of the reply; no retry, no delete). Grep of the three test files for a live URL or an unstubbed http call: none found (one comment naming where an envelope was printed). No finding. Not read: the test files themselves. Not rerun: gates (printed: commit-1 namespaces 53 tests 304 assertions; want namespaces the known `w1-a`; 37-set the known seven 4, 1, 4, 8, 9, 2, 9; commit-2 namespaces 44 tests 293 assertions).
+
+Changed assertions: four exact maps gained the new key (`:incomplete []` or `:incomplete-records []`); one shuffle test reads `:records` of the new return shape.
+
+WHERE ITEM 7 IS (06:23Z). Built and on main, not loaded: the reader fold (1); edges, paged as-of read, runner branch off unless configured (2); run record to test inputs, checked reply to trial record, the writer (3a, 3b). In build: the function that runs a closed click's test with seat and store injected (3c-i), job `invoke-1796710964699-48419-0c7d6b06`, park `park-08ca2ee0-1f9e-49b3-89d9-01d5f840ddb6`. Not started: the launcher on click end (futon3c); the Lean statement of where the scorer's counts come from (mine, literature-led). Shown only by the first click, which waits until all items are finished: a real reader reply, a real store write and read back, the timing of the as-of read.
+
