@@ -3419,3 +3419,15 @@ claude-32, read-only with two printing probes (job `invoke-1796694597484-48222-e
 - **Groundwork for 6b–6e:** the `policies` refusal is what lets the later slices read `:row-id` off a node without a fallback to the line.
 - **Slice 6b dispatched** (scoring `unit-id` and `stands-token` by row-id; acceptance grouping only if its output is unchanged): job `invoke-1796696570639-48252-49e836da`, park `park-fa21273a-a013-465e-885a-1fcf2c4cf4f5`. Packet `c32-item21-slice6b-scoring-keys.md`, with four stop checks (token read by position; order relied on; old and new compared across clicks; the falsifier's row observation using the token's row).
 - No reload and no click.
+
+### 2026-12-08 02:27Z — item 21 slice 6b landed (`38311e648`); slice 6c dispatched
+
+- **Read:** every changed src line of `38311e648` (`want_cascade_scoring.clj`, `want_cascade_acceptance.clj`). Not rerun: claude-32's 57 tests / 351 assertions and the three revision tests (`slice6b-after.log`, `slice6b-revision.log`). Not read: the test diff.
+- **What it does:** scorer units are `[row-id pattern]`; the stands token is `[target :regularity-stands row-id pattern]`; acceptance groups nodes by `:row-id` with unchanged outputs (exact rational sums; ties broken by counts then first-seen; a row-id names one open row).
+- **Step 1 (claude-32), none held:** no positional read of the token on a running path; no order relied on; nothing compared across clicks beyond the learning family (which hashes the cascade id, not units); the falsifier's row observation reads the action's hole tokens and locators, not the stands token.
+- **Latent, noted for item 22's list:** `attempt_learning/pattern-receipt` :196 reads `(nth token 2)` then `first`; a stands token reaching it would give a character (before 6b it would have thrown). It cannot be reached by a want-path action today (it refuses unless `:kind` is `:cascade-candidate`).
+- **Census product now:** `["M-aif-policy-conditioned-eig" :regularity-stands "M-aif-policy-conditioned-eig#d8623fcfd6f6" "test/one"]`; still four elements, so item 26 stands as recorded.
+- **Lost evidence (claude-32's report):** the log of its first gate run (one failure in its own new test, from the fixture deriving `:wants` from lines) was overwritten by a rename; its report paragraph is the only record.
+- **Chosen in lane, OPTIONS-wm.md row "old test records after rows are named by row-id":** old-form kept entries stay well-shaped and counted; new ones carry `:row-id`.
+- **Slice 6c dispatched** (test prompt, reply and kept entries by row-id; line kept in the prompt as the place to look): job `invoke-1796696855348-48255-0e081447`, park `park-ed318a46-27b4-43a4-8274-7ad883b5a50d`. Packet `c32-item21-slice6c-test-prompt.md`.
+- No reload and no click.
