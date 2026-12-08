@@ -4167,3 +4167,19 @@ kimi-5, E-kimi-task-508 (closed), job `invoke-1796711293281-48427-ead6770c`, rep
 Follow-up to kimi-5: E-kimi-task-511, job `invoke-1796711947100-48435-aa23cc14`, park `park-727699a9-cf67-460f-abd2-28c883e743ec`.
 
 Out: claude-32 (item 18 build), kimi-2 (E-510), kimi-3 (E-509), kimi-4 (E-507), kimi-5 (E-511).
+
+### 2026-12-08 06:42Z — what still closes untyped after item 16: Kimi discovery read; two sites added to the item 16 packet
+
+kimi-3, E-kimi-task-509 (closed), job `invoke-1796711380139-48428-fb85ba80`, report `kimi-untyped-residual-report.md`. Four throw sites spot-checked by me, all as reported.
+
+One correction by me: the report lists the registry load during outer selection as untyped. It is not. The outer selection's caller catches every exception and returns an absence that carries the thrower's kind as its reason.
+
+Counts from the report (sites, not checked beyond the four): 2 named by the restoration; 10 with no kind; 12 with a kind outside the selection phase (10 once the registry pair is taken out by the correction above); 5 already converted by a catch; 6 not determined.
+
+Chosen (OPTIONS row "what still closes `:untyped-failure` on a want click after the item 16 restoration"):
+- The two want-path throws in the selection phase that carry no kind (a malformed reading reply; a failed search) get a kind, so they are named at close. Their repair class does not change. Added to the item 16 packet as a separate commit.
+- The sites outside selection stay as they are. None was changed by the merge; the thrower's kind is on the close record in the error data; an unclassified failure keeps the heaviest repair class.
+
+Item 22 (checkpoint collision) was traced by neither report. It stays open under its number.
+
+Out: claude-32 (item 18 build), kimi-2 (E-510), kimi-4 (E-507), kimi-5 (E-511). kimi-3 is free.
