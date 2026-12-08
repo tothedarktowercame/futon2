@@ -3883,3 +3883,12 @@ claude-32 discovery, job `invoke-1796705448057-48346-20f03d8d`. Checked by me: `
 - Mission-trial learning last ran on 2026-09-21/22. The pivot did not stop it. Listed as an older gap under replacement item 7.
 - Literature (read by me, friston2016.txt p.869 and p.872): learning is the accumulation of counts (Dirichlet concentration parameters) for states, transitions and policies, applied at the end of each trial. I have not located a passage that says what to count for an acceptance chance; the next step is to find what counts the click's scorer reads.
 
+### 2026-12-08 04:57Z — a want click's chance cannot change between clicks; the chain meant to change it is unwired
+
+claude-32 discovery, job `invoke-1796705659864-48350-64cf1803`. Checked by me: `counts-of` and `acceptance-chance` in `want_cascade_acceptance.clj` :24-42; `:test-history-records` is read at one place in the runner (:3091) and set nowhere in src; `want_cascade_testing.clj` and `pattern_belief.clj` have the functions named. Not checked: the preference constant, the arithmetic for 17/40 (printed by claude-32's probe), the citations.
+
+- First-review's 3/4 is the Beta(1,1) prior on two patterns for one row: 1 - (1/2)(1/2).
+- The scorer reads per-pattern stood/refuted counts; nothing supplies them in production.
+- Route for item 7 chosen (OPTIONS): wire the existing test-then-belief chain. This makes my `pattern_belief` key fix of today relevant after all.
+- Next: kimi-2 reads the chain end to end (what each function takes and returns, what a click would have to supply), report spot-checked before any packet to claude-32.
+
