@@ -44,12 +44,28 @@
                 (:trials state) (:kept record))]
     (assoc state :trials trials :consumed (conj (:consumed state) id))))
 
+(defn- reader-chosen-entry?
+  "An entry that claims stood or refuted but lacks the two observations the
+   outcome is derived from (want-cascade-testing/outcome-of). This is the form
+   kept before the reader reported in-effect and predicted separately, when the
+   reader chose the outcome itself (see outcome-of's docstring). Its :outcome
+   is never read by this fold, so skipping it would drop a claimed result in
+   silence."
+  [entry]
+  (and (contains? #{"stood" "refuted"} (:outcome entry))
+       (not (observed-entry? entry))))
+
 (defn advance
   "Consume unseen checked test RECORDS, retaining the newest job per trial.
 
   An unseen record without a parseable invoke epoch refuses the whole update.
   So does an unseen record with an observed entry that names no row: keyed
-  under nil, every row of one pattern would count as a single trial."
+  under nil, every row of one pattern would count as a single trial. So does
+  an unseen record with a reader-chosen entry (an :outcome of stood or
+  refuted without :in-effect and :predicted): its outcome is the reader's
+  choice, not one derived from the observations, and the fold counts only
+  derived outcomes. An entry with neither an outcome claim nor the
+  observations is skipped."
   [state records]
   (let [unseen (remove #(contains? (:consumed state) (record-id %)) records)]
     (cond
@@ -57,6 +73,8 @@
       {:status :refused :reason :record-without-job-time}
       (some #(and (observed-entry? %) (nil? (row-name %))) (mapcat :kept unseen))
       {:status :refused :reason :entry-without-row-name}
+      (some reader-chosen-entry? (mapcat :kept unseen))
+      {:status :refused :reason :entry-outcome-without-observation}
       :else (reduce add-record state unseen))))
 
 (defn history
