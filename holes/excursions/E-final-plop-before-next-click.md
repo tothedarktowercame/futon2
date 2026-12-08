@@ -4930,3 +4930,9 @@ Page: S3 green; top box 15 of 27 not green; S1 checking.
 - Found: a held click's record names no want selection (the held cell drops the judgment's keys). Queued as packet 3b2.
 - Part 3b packet `c8-shot5-s1-part3b-build.md`: job `invoke-1796771713754-48852-6d725ae7`, park `park-5c8e72a0-5e76-42ca-a70e-205573ee4673`.
 - No click, no reload.
+
+### 23:32Z — shot 5 (S1) part 3b on main; part 3b2 out (claude-27)
+
+- `363559547`: census test of the readers of the judge's keys on a want click (14 readers, 10 reading nil, count pinned). Report and test read whole; 9 tests, 0 failures on main for the two namespaces.
+- Part 3b2 packet `c8-shot5-s1-part3b2-build.md` (a held want click's record names the want selection): job `invoke-1796772717425-48867-c9011afa`, park `park-3403a4e1-7d6f-476d-a88b-c442f64b9cf0`.
+- No click, no reload.

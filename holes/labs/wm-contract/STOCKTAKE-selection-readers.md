@@ -452,3 +452,14 @@ claude-8's `c8-shot5-s1-part3-check-report.md` read whole. No src change in it. 
 - Not verified: whether held want records with a receipt-only certificate exist on disk; claude-8 did not rerun its 45 namespaces after fixing its own test (src unchanged in between); my run covers 23 of them.
 
 Part 3b (census test, test files only) is out: `c8-shot5-s1-part3b-build.md`.
+
+## S1 part 3b done (23:32Z)
+
+Census test on main as `363559547` (claude-8 `7bcf7b7cc`, test only): `test/futon2/aif/want_decision_judge_keys_census_test.clj`. I read the report and the test file whole; my run on main of this namespace with `want-cascade-kind-readers-test`: 9 tests, 94 assertions, 0 failures. No full run (no src change).
+
+- 14 functions read the judge's keys of a want decision across three clicks (one policy, two policies, held). The list is keyed by function name; the comparison is exact on name, keys and clicks, both ways.
+- Marks: 2 name the want case (`freeze-prediction`, close-core's enacted-steps fallback), 2 copy (`persist-run-record!`, `trace/strip-decision`), 10 read nil. The nil count is pinned at 10; each names the part 3 packet that removes it (3c: 1, 3d: 4, 3e: 1, 3f: 2, 3i: 2).
+- Three bad cases print the reader by name (unlisted reader, entry removed, entry that does not read).
+- Record side: `record-facts` reads none of the judge's keys on a want record. The three readers parts 2a-2c moved (terminal G row, narrative candidate rows, report card why-it-won) still read the old keys before taking the want branch; the nil does not reach the want answer. Pinned in the test as they are. Open: whether `want-facts` should ask `record-facts` first.
+- Not seen by the census: readers of the saved record that no test names; cohort close, the D4 resume handler, a real author and close; reads through a copied plain map.
+- Probe correction: the check's probe kept only `futon*` frames, so a read by `scripts/wm_report_card.clj` was credited to the next futon frame. The click census is unchanged by the fix.
