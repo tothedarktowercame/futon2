@@ -214,15 +214,34 @@
 
 (deftest operating-conditions-abstain-and-other-want-refusals-stay-typed
   ;; changed assertion (item 7 step 2b-ii): :trial-store-unavailable added
+  ;; changed assertion (item 18): :want-tie-at-minimum added
   (is (= #{:library-tree-dirty :mission-file-uncommitted
            :mission-text-changed-since-selection
            :no-outer-selection :direct-task-has-no-outer-selection
            :duplicate-want-row-text
-           :trial-store-unavailable}
+           :trial-store-unavailable
+           :want-tie-at-minimum}
          runner/want-operating-conditions))
   (let [d (refusal #(runner/want-search-config {}))]
     (is (= :want-execution/library-root-missing (:failure-kind d)))
     (is (not (contains? d :outcome)) "a missing root is a defect, not an abstention")))
+
+;; item 18: the tie stop takes run-want-selection's route for a returned
+;; refusal and closes :abstained with its map; the iteration above classes
+;; every kind in the set as a non-injury
+(deftest a-tie-at-the-minimum-abstains-carrying-its-map
+  (let [stop {:kind :want-tie-at-minimum
+                 :tied-cascade-ids ["M#a" "M#b"] :G 0.95 :unrefused 2
+                 :test-history-source {:status :absent :reason :no-test-record-source}}
+        d (refusal #(#'runner/want-refusal! (:kind stop)
+                                             (assoc (dissoc stop :kind) :refusal stop)))]
+    (is (= :abstained (:outcome d)))
+    (is (not (contains? d :failure-kind)))
+    (is (= {:kind :want-execution/want-tie-at-minimum
+            :tied-cascade-ids ["M#a" "M#b"] :G 0.95 :unrefused 2
+            :test-history-source {:status :absent :reason :no-test-record-source}
+            :refusal stop}
+           (:want-refusal d)))))
 
 (deftest a-direct-task-is-refused-before-pin-validation
   ;; No pin at all: if pin validation ran first, the refusal would be the

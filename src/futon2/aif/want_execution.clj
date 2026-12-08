@@ -321,6 +321,23 @@
           (refuse :duplicate-want-row-text (select-keys data [:target :row-id :lines]))
           (throw e))))))
 
+(defn tie-at-minimum
+  "Item 18: when two or more unrefused POLICIES have a :G exactly equal to the
+  minimum :G, {:tied-cascade-ids [sorted] :G <the common G> :unrefused <count>};
+  otherwise nil. Exact equality as want-reading-policies/sort-key compares
+  (compare = 0), no margin. A refused policy is never one of the tied, whatever
+  its score holds. Joe, 2026-10-18: a tie at selection is symptomatic of
+  incomplete ingest, and a tie-breaker, if any, is a G comparison, not an
+  arbitrary order; Lean SelectionDraw: tie_without_sealed_draw_invalid."
+  [policies]
+  (let [scored (remove #(contains? (:score %) :refusal) policies)
+        g-min (first (sort (map #(get-in % [:score :G]) scored)))
+        tied (filter #(zero? (compare (get-in % [:score :G]) g-min)) scored)]
+    (when (< 1 (count tied))
+      {:tied-cascade-ids (vec (sort (map :cascade-id tied)))
+       :G g-min
+       :unrefused (count scored)})))
+
 (defn after-selection
   "Recruit, publish, author, score and bind the selected mission's want policy."
   [opts selection]
@@ -413,7 +430,8 @@
                              :candidates (get-in manifest [:manifest :candidates])
                              :test-history (:test-history opts)})
                     policy (first (remove #(contains? (:score %) :refusal)
-                                          (:policies result)))]
+                                          (:policies result)))
+                    tied (tie-at-minimum (:policies result))]
                 (cond
                   (not= square-registry/schema (:schema squares))
                   (refuse (or (:kind squares) :occurrence-squares-unavailable)
@@ -421,6 +439,12 @@
 
                   (not policy)
                   (refuse :no-want-served {:unserved (:unserved result)})
+
+                  ;; item 18: an exact tie at the minimum binds nothing; the
+                  ;; :cascade-id order of the menu is display order only
+                  tied
+                  (refuse :want-tie-at-minimum
+                          (assoc tied :test-history-source (:test-history-source opts)))
 
                   :else
                   ;; :want-holes rides beside :entry, not in its :action

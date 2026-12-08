@@ -2749,11 +2749,17 @@
       :else nil))))
 
 (def want-selection-tie-rule
-  "How after-selection orders its menu (want-reading-policies/sort-key): the
-   score's :G ascending, then :cascade-id ascending; refused scores last.
-   The first unrefused policy is the one bound."
+  "How after-selection orders and binds its menu. :order is the menu's order
+   (want-reading-policies/sort-key): the score's :G ascending, then
+   :cascade-id ascending, refused scores last; :cascade-id is display order
+   only and never decides which policy is bound. :binds: the unrefused policy
+   with the unique minimum :G. Two or more unrefused policies at exactly the
+   minimum :G bind nothing: the click abstains under the operating condition
+   :want-tie-at-minimum (item 18; want-execution/tie-at-minimum)."
   {:order [[:G :ascending] [:cascade-id :ascending]]
    :refusals :last
+   :binds :unique-minimum-G
+   :tie-at-minimum :want-tie-at-minimum
    :source 'futon2.aif.want-reading-policies/sort-key})
 
 (defn- want-f-status
@@ -2887,12 +2893,17 @@
   :trial-store-unavailable (item 7 step 2b-ii) is a pattern-trial store read
   that failed because the store was busy, slow or answered an error status;
   it clears when the store answers again. A read whose answer was wrong
-  (:trial-store-invalid) is not here: it stays an injury."
+  (:trial-store-invalid) is not here: it stays an injury.
+
+  :want-tie-at-minimum (item 18) is returned by after-selection when two or
+  more unrefused policies have exactly the minimum :G: nothing is bound. It
+  clears when more is known (a trial that separates them), not by a repair."
   #{:library-tree-dirty :mission-file-uncommitted
     :mission-text-changed-since-selection
     :no-outer-selection :direct-task-has-no-outer-selection
     :duplicate-want-row-text
-    :trial-store-unavailable})
+    :trial-store-unavailable
+    :want-tie-at-minimum})
 
 (defn- want-refusal! [kind data]
   (let [failure-kind (keyword "want-execution" (name kind))

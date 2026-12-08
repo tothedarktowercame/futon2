@@ -7,6 +7,7 @@
             [futon2.aif.row-id :as row-id]
             [futon2.aif.selected-mission-contract :as mission-contract]
             [futon2.aif.want-execution :as sut]
+            [futon2.aif.want-reading-policies :as reading-policies]
             [futon2.aif.want-recruitment-reading :as recruitment]
             [futon2.aif.wm.executable-cascade :as executable]
             [futon2.aif.wm.selection-cascade-identity :as selection-identity])
@@ -503,3 +504,111 @@
     (is (= [[true false] [false true]] (mapv (juxt :before :after) (:rows out))))
     (is (= [:grounded-change :grounded-progress]
            ((juxt :requested-outcome :class) out)))))
+
+;; ---------------------------------------------------------------------------
+;; item 18: an exact tie at the minimum G binds nothing
+
+(def ^:private tie-text
+  "# M-test\n\n- [ ] serve this want\n- [ ] serve that want\n- [ ] serve the third want\n")
+
+(defn- tie-manifest
+  "One pattern per row, disjoint, so each row is its own single-pattern
+  cascade: with equal histories their G is exactly equal."
+  [row-patterns]
+  (let [rows (take (count row-patterns) (mhw/checkbox-rows target tie-text))
+        want (fn [row p]
+               {:row (:line row) :text (:text row)
+                :row-id (row-id/row-id target (:text row))
+                :recruited [{:pattern p :relation "explains-why-open"
+                             :judgement "strong" :because "testing resolves it"
+                             :why "open" :test "run it"}]})]
+    {:manifest
+     {:record {:schema :wm/want-recruitment-v1 :target target
+               :mission-sha256 (identity/sha256 (.getBytes tie-text "UTF-8"))
+               :library-commit "fixture"
+               :wants (mapv want rows row-patterns)}
+      :candidates (into {} (map (fn [row p]
+                                  [(row-id/row-id target (:text row))
+                                   [{:pattern p :pool "library" :because "testing resolves it"}]])
+                                rows row-patterns))}}))
+
+(defn- tie-run [row-patterns history & {:keys [wrap-policies]}]
+  (let [f (fixture)
+        _ (spit (:mission f) tie-text)
+        _ (spit (io/file (:library f) "test/three.flexiarg") (pattern-text "test/three"))
+        policies reading-policies/policies]
+    (with-redefs [recruitment/read-recruitment! (fn [_] (tie-manifest row-patterns))
+                  reading-policies/policies (if wrap-policies
+                                              (comp wrap-policies policies)
+                                              policies)]
+      (sut/after-selection (assoc (opts f) :mission-text tie-text :test-history history
+                                  :test-history-source {:status :absent
+                                                        :reason :no-test-record-source})
+                           selection))))
+
+(def ^:private this-cascade "M-test#c-882df47f8b1c")
+(def ^:private that-cascade "M-test#c-10e85b0ed01c")
+(def ^:private third-cascade "M-test#c-4a473d229f06")
+(def ^:private prior-G 0.9539728043259361)
+
+(deftest two-policies-at-exactly-equal-minimum-g-bind-nothing
+  (let [result (tie-run ["test/one" "test/two"] {})]
+    (is (= {:refusal {:kind :want-tie-at-minimum
+                      :tied-cascade-ids [that-cascade this-cascade]
+                      :G prior-G
+                      :unrefused 2
+                      :test-history-source {:status :absent
+                                            :reason :no-test-record-source}}}
+           result))
+    (is (not (contains? result :entry)))))
+
+(deftest a-trial-that-separates-the-tied-binds-the-lower-g
+  ;; the bound cascade sorts after the other by :cascade-id: the trial, not
+  ;; the id order, decides
+  (let [result (tie-run ["test/one" "test/two"] {"test/one" {:stood 1 :refuted 0}})]
+    (is (nil? (:refusal result)) (pr-str (:refusal result)))
+    (is (= this-cascade (get-in result [:entry :action :id])))
+    (is (pos? (compare this-cascade that-cascade)))))
+
+(deftest a-tie-above-a-unique-minimum-does-not-stop
+  (let [result (tie-run ["test/one" "test/two" "test/three"] {"test/three" {:stood 1 :refuted 0}})
+        gs (mapv #(get-in % [:score :G]) (:policies result))]
+    (is (nil? (:refusal result)) (pr-str (:refusal result)))
+    (is (= third-cascade (get-in result [:entry :action :id])))
+    (is (= [prior-G prior-G] (subvec gs 1)) "the other two are tied, above the minimum")))
+
+(deftest a-tie-at-the-minimum-below-a-third-policy-stops
+  (let [result (tie-run ["test/one" "test/two" "test/three"] {"test/three" {:stood 0 :refuted 1}})]
+    (is (= :want-tie-at-minimum (get-in result [:refusal :kind])))
+    (is (= [that-cascade this-cascade] (get-in result [:refusal :tied-cascade-ids])))
+    (is (= 3 (get-in result [:refusal :unrefused])))))
+
+(deftest a-refused-policy-at-the-minimum-g-is-not-tied
+  ;; the lower-id policy keeps its :G but is refused: the other binds
+  (let [result (tie-run ["test/one" "test/two"] {}
+                        :wrap-policies
+                        (fn [r] (update r :policies
+                                        (fn [ps] (mapv #(cond-> %
+                                                          (= that-cascade (:cascade-id %))
+                                                          (assoc-in [:score :refusal] :fixture-refused))
+                                                       ps)))))]
+    (is (nil? (:refusal result)) (pr-str (:refusal result)))
+    (is (= this-cascade (get-in result [:entry :action :id])))))
+
+(deftest a-single-unrefused-policy-binds
+  (let [result (tie-run ["test/one"] {})]
+    (is (nil? (:refusal result)) (pr-str (:refusal result)))
+    (is (= this-cascade (get-in result [:entry :action :id])))))
+
+(deftest tie-at-minimum-is-exact
+  (is (nil? (sut/tie-at-minimum [{:cascade-id "a" :score {:G 0.5}}
+                                 {:cascade-id "b" :score {:G (Math/nextUp 0.5)}}]))
+      "no margin: the next double up is not a tie")
+  (is (nil? (sut/tie-at-minimum [{:cascade-id "a" :score {:G 0.5}}])))
+  (is (nil? (sut/tie-at-minimum [])))
+  (is (= {:tied-cascade-ids ["a" "c"] :G 0.25 :unrefused 4}
+         (sut/tie-at-minimum [{:cascade-id "c" :score {:G 0.25}}
+                              {:cascade-id "b" :score {:G 0.5}}
+                              {:cascade-id "d" :score {:G 0.5}}
+                              {:cascade-id "z" :score {:G 0.25 :refusal :x}}
+                              {:cascade-id "a" :score {:G 0.25}}]))))
