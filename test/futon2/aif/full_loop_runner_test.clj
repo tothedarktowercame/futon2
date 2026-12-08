@@ -4925,51 +4925,15 @@
     (is (= healthy substrate-result))
     (is (= 1 @substrate-calls))))
 
-(deftest flat-leading-g-stops-before-spending-an-agent-turn
-  "Cascade grain, same claim: candidates the posterior cannot discriminate
-   stop the tick before an agent turn is spent (SPEC flat-removal H4)."
-  (let [dispatches (atom [])
-        findings (atom [])
-        flat-judgement
-        (assoc judgement
-               :decision
-               (runner-fixture/select-with-prefix-history
-                ;; 2 units of G apart: a strict minimum exists, which identical
-                ;; G now refuses before this stop, and the posterior still
-                ;; cannot discriminate (masses within discrimination-epsilon)
-                [(runner-fixture/loop-exercised-ranked-entry
-                  selected-action 4.0 1)
-                 (runner-fixture/loop-exercised-ranked-entry
-                  (assoc selected-action
-                         :cascade-id "M-flat-b" :id "M-flat-b"
-                         :precedence [:test/other-pattern])
-                  4.000002 2)]
-                {:beta 2.0}))
-        result
-        (runner/run-opportunity!
-         {:cohort? false :author "zai-5" :reviewer "codex-7" :repair-reviewer "codex-1"
-          :phase-log-fn (fn [_])
-          :repair-open-fn (constantly [])
-          :repair-system-record-fn
-          (fn [finding]
-            (swap! findings conj finding)
-            (assoc finding :repair/id "repair-flat" :repair/status :open))
-          :roster-fn (fn [_] {:zai-5 {:status "idle" :invoke-ready? true}
-                              :codex-7 {:status "idle" :invoke-ready? true}})
-          :judge-fn (fn [_] {:judgement flat-judgement})
-          :refresh-fn (fn [])
-          :substrate-preflight-fn (fn [_] {:route :test})
-          :code-state-fn (fn [] {:repo "/futon2" :git-sha "head"
-                                 :git-dirty? false :repo-heads {}})
-          :mode-flags-fn (fn [] {})
-          :version-stamp-fn identity
-          :dispatch-fn (fn [& args] (swap! dispatches conj args))
-          :queue-fn identity})]
-    (is (= :incomplete (:outcome result)))
-    (is (= :policy-nondiscrimination
-           (get-in result [:data :failure-kind])))
-    (is (empty? @dispatches))
-    (is (= :machine-failure (:repair-class (first @findings))))))
+;; DELETED (test debts, 2026-12-08): flat-leading-g-stops-before-spending-
+;; an-agent-turn. The :policy-nondiscrimination stop it pinned reads
+;; [:decision :selection-law :posterior], which a want decision does not
+;; carry, so it cannot fire on any click. Its replacement is the tie stop
+;; want-execution/tie-at-minimum (:want-tie-at-minimum), held by
+;; want_execution_test two-policies-at-exactly-equal-minimum-g-bind-nothing
+;; and a-tie-stops-before-publishing-and-authoring. The old stop came before
+;; any agent turn; the tie stop comes after the reader seat's turns and
+;; before the author's, because the scores it compares come from the reading.
 
 (deftest discharge-contracts-declare-backward-compatible-artifact-shape
   (doseq [repair-class [:machine-failure :environmental-hold
