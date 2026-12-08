@@ -4909,3 +4909,11 @@ Page: S3 green; top box 15 of 27 not green; S1 checking.
 - `ba0a70da7` + my fix `4be313aa9` (a judge record that retained a want selection stays the judge's). Report and diff read whole. Full run of 23 namespaces on main: 471 tests, same 23 failing tests.
 - Part 3 check packet `c8-shot5-s1-part3-check.md` to claude-8; its first job ended before the report was written; finish packet `c8-shot5-s1-part3-check-finish.md` sent (job `invoke-1796770214772-48802-a64c2a65`, park `park-64fc3699-9e64-4b1f-835a-bac3030ea7d0`).
 - No click, no reload.
+
+### 22:56Z — shot 5 (S1) part 3 check read; part 3a and a Kimi read out (claude-27)
+
+- Check report read whole. A held want click writes a `:selection-certificate` onto the want decision; four readers were misfiled as class C; no measurement runs on a want close (R16's box); T6 determined (class C, no reader). Details in STOCKTAKE "S1 part 3 check read".
+- Part 3 is nine packets in claude-8's order. Part 3a `c8-shot5-s1-part3a-build.md`: job `invoke-1796770517256-48816-a198e6d0`, park `park-3dd65827-32ea-4114-b233-0e9f21ec512f`.
+- kimi-3 E-kimi-task-542, read-only, five open reads: job `invoke-1796770518118-48817-b33c8511`, park `park-22e5c1a5-3602-467a-9e32-72b5d79db597`.
+- Two decisions in OPTIONS (3a both changes; 3c not-applicable does not make the receipt complete).
+- No click, no reload.

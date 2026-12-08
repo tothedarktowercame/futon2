@@ -406,3 +406,25 @@ Source: kimi-2's `kimi-s1-q6-compare-report.md` (read whole; E-kimi-task-539 clo
 - **Not verified:** rendered narrative Markdown and SVG for a want run; whether records from 12-07 to 12-08 all carry `:selection-id`.
 
 Part 3 is out as a check first (`c8-shot5-s1-part3-check.md`): what each class C reader writes on a want click today, who reads it next, and the named branch proposed; plus carriers, T18, T6 and the form of a trace test. The first job ended at 22:49Z before its report was written (probes are in `~/notes/claude-8/s1-part3-check/`); a finish packet is out.
+
+## S1 part 3 check read (22:55Z)
+
+claude-8's `c8-shot5-s1-part3-check-report.md` read whole. No src change in it. I read `require-complete!` and its one caller myself; the rest below is claude-8's, tagged as it tagged it.
+
+**Findings that change the plan:**
+- **A held want click writes a `:selection-certificate` onto the want decision** (PRINTED by claude-8; READ by me: `require-complete!` is one `assoc-in` to `[:selection-certificate :loop-node-exercise]`, called only from the held open-cascade cell). `judge-decision?` is then true on a want decision and on its record. Current readers still answer correctly because the want test comes first. Built first, as part 3a.
+- **No measurement runs on a want close** (PRINTED on the fixture; INFERRED for a real close, since the fixture stops before the author). `d-predecessor-task-authority/context` finds no prospective carry, so `complete!` returns `:prospective-carry-unavailable` before it looks at the commit. No producer runs and no artifact tokens are compared. The record's `:d-task-enactment` is then read by `cascade_feedback` and `pattern_graph_diff` as "not enacted". This is R16's box, not S1's: a named not-applicable in S1 would say why, and would not make a comparison happen.
+- **Four readers were misfiled as class C** (the want selection does have the fact): the apparatus precision row (the want `:beta`), the narrative's policy comparison (the want rule and part 2b's discrimination), the narrative's G spread (already works), the report card's `:document` (the want carrier keeps the chosen action's locators).
+- **T6 determined:** `retained-reading-frontiers` writes `:selection-frontier :unavailable :target-policy-field-not-retained` under the record's `:reading-frontiers`. No reader in futon2 src, scripts or futon3c src. Class C: a want selection chooses among cascades for one target.
+- **`:q6` on a want previous run:** the nil digest is never reached; the `:foreign` choice is tested first and gives `:previous-choice-foreign` or `:not-triggered`. This corrects the earlier wording that named `:previous-input-digest-absent`.
+- **Carriers need no named absence.** Adding `:selection-law {:status :not-applicable}` would make `judge-decision?` true.
+- **`wm_run_validity` `check-posterior`** reads the absent `:selection-law` as `:verdict :missing` on a want record; to become `:not-applicable`.
+- **Census test is buildable:** a recording proxy on the want decision saw 15 readers of the old keys (14 on non-held clicks). Two were not on my list and already name the want case: `token-outcome/freeze-prediction`, close-core's `:enacted-steps` fallback. The proxy cannot see readers of the saved record; those need a record-side wrap per packet.
+
+**Build order (claude-8's, taken):** 3a held want decision never the judge's; 3b census test; 3c loop-node not-applicable nodes; 3d apparatus rows; 3e run-ending focus receipt; 3f the D task context and `complete!`; 3g the three scripts; 3h run-narrative; 3i `previous-run` exclusion. T6 rides with 3f or 3g.
+
+**Decided for 3c (mine):** a not-applicable node is counted on its own in `:counts`, not as refused, and the receipt's `:status` stays `:incomplete` unless every node is present or bypassed. A want receipt would read 0 refused, 3 not applicable, incomplete. Saying complete would claim the rollout, posterior and class-preference steps ran.
+
+**Waiting on other boxes (named, not designed):** R6 the posterior; R16 the measurement universe for a want close and the habit fold's ln E; R20/R10 class-emission preference; R15/R20 the focus receipt.
+
+**Out for reading (kimi-3, E-kimi-task-542):** the six record-level `[:q6 :terminal]` readers on a `:foreign` choice; `wm_run_facts`' historical reader; whether the discrimination reaches the record; futon3c readers of the old keys; whether the outer menu keeps eligible and assessed ids.
