@@ -4595,3 +4595,11 @@ Commit 2 stopped as the packet required. Chosen (a): the two literal commit name
 claude-32 also reports that the baseline of `full-loop-runner-test` has 51 other failing tests, and that every other caller of the token helper fails. I have not checked that count. kimi-2 is classifying them from the baseline log (read-only).
 
 Sent: claude-32 go, job `invoke-1796719952357-48507-4beba07e`, park `park-31a0d082-dc25-458c-b3ca-f2e93e599fa5`. kimi-2 E-kimi-task-525, job `invoke-1796719953052-48508-4312970f`, park `park-641ced8e-457f-4eb5-b4d8-7f681618a45c`.
+
+### 08:58Z test debts: commits 2 and 3 reviewed; w1-a left failing by choice; baseline question to kimi-3
+
+Reviewed by me (the `(is …)` lines of each diff): `eb33261d9` changes two literal comparisons to the real shas and adds `not=`; the other seven assertions are the same text, re-indented. `56a9684e7` changes one assertion. Not rerun.
+
+claude-32 stopped on w1-a with a finding: the pre-author baseline in that test is `:captured` although its only row is `:missing :different-artifact-repository` and nothing was observed, and the repository read was `~/storage`'s own git repository. Chosen (b): the test's expectation is left as written, with a comment. Whether `:captured` should be given when every row is missing, and who downstream reads the rows, is a read-only discovery with kimi-3. I have not read `capture-before` myself yet.
+
+Sent: claude-32 (4a comment, 4b, commit 5), job `invoke-1796720281656-48513-b84b29a3`, park `park-07022c0f-ceee-4933-929b-7cd058aee6cc`. kimi-3 E-kimi-task-526, job `invoke-1796720282389-48514-f640ee9d`, park `park-d93de153-116b-489b-8983-decbb44f8ebc`. kimi-2 E-kimi-task-525 still running.
