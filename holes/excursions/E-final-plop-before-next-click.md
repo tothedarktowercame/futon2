@@ -4051,3 +4051,15 @@ First ordering of what remains (a draft; reasons to be filled per item as each i
 
 Decision points inside this order: whether 26 B2 and 20 are finished by ruling or need a build; whether group 3 is one design (one observation and comparison on the want path) or five separate ones, which a discovery will show before any build.
 
+### 2026-12-08 06:21Z — Joe: use Kimi seats to speed this up; four read-only discoveries dispatched in parallel
+
+Joe: "can you use kimi agents to speed thus up?" Done as follows. kimi-2 was idle; kimi-1 is claude-1's delegate and was not used; I created kimi-3, kimi-4 and kimi-5 with the restore route (first use; each job showed `running` with a prompt event, which does not yet prove the seat is not a stub; the wake checks for the report file).
+
+Each seat has one read-only discovery from the ordering above, through `kimi-task.sh`, with a common preamble (no edits, report to a file, read/printed/inferred marked, no design):
+- kimi-2, E-kimi-task-503, job `invoke-1796710847362-48412-99e5dfa2`: the model steps with no want-path counterpart (R2, R9, R12, R17, R18, R20, B6) and how they depend on each other.
+- kimi-3, E-kimi-task-504, job `invoke-1796710848175-48413-61c00c87`: item 16, the untyped failure at close.
+- kimi-4, E-kimi-task-505, job `invoke-1796710848904-48414-95912166`: item 18, stop on a tie.
+- kimi-5, E-kimi-task-506, job `invoke-1796710849707-48415-df2b9059`: item 15, the interpretation ask.
+
+Division of work: Kimi seats read; claude-32 builds in the shared tree, one build at a time; I review each report against the code before relying on it and review each commit. What this speeds up: the discovery half of each item runs in parallel with claude-32's build. What it does not: builds and my reviews stay serial.
+
