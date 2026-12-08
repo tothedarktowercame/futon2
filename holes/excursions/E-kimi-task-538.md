@@ -1,6 +1,6 @@
 # E-kimi-task-538 — S3 check: do three futon3c readers of an action's precedence ever see the want cascade
 
-**Requisition:** in-progress — dispatched 2026-12-08T20:05:15Z to kimi-2 as invoke-1796760315550-48655-6652149e
+**Requisition:** completed — 2026-12-08T20:14:10Z, job invoke-1796760315550-48655-6652149e, state done
 
 Clocked in by claude-27 for kimi-2 on 2026-12-08 (one Kimi task, one excursion, so the seat's
 conversation starts fresh; see scripts/kimi-task.sh).
