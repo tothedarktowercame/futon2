@@ -3375,3 +3375,11 @@ claude-32, read-only with two printing probes (job `invoke-1796694597484-48222-e
 - **Noted:** the rejected-review test reaches `:grounded-progress` through the 4-element-product clause (item 26).
 - **Re-sent to claude-32** (commit step 1, then the other two tests): job `invoke-1796695916377-48238-9de77b79`, park `park-12257dad-ec6f-4026-a64d-b5aedbc90072`. Packet `c32-real-mission-helper-go.md`.
 - **State of the tree:** two test files are modified and uncommitted in futon2 (claude-32's, in progress). kimi-2 E-498 still running.
+
+### 2026-12-08 02:13Z — real-mission helper: job ended mid-wait a second time; re-sent with "finish within the turn"
+
+- **What happened:** job `invoke-1796695916377-48238-9de77b79` closed while claude-32 was waiting on two background runs. Nothing committed; the two test files are still modified in the tree. The job before it ended the same way. At 02:13Z the seat was idle and its test JVM (pid 3767530) was still running.
+- **Read:** the tail of claude-32's notes. It has the handle for the assertion (`[:checkpoints :selection :judgment :selected-mission]`, the value the prompt is built from), has applied step 2 to the other two tests, and wrote `token-mission-fn` (refuses a target that is neither the mission nor `"<mission>#…"`). None of this is verified by a finished run yet.
+- **Noted from its notes:** the running 37-test run started before the step-2 edits, so it measures the step-1 file, not the file to be committed.
+- **Re-sent:** block inside the turn until the runs exit; one run on the final file; commit both files in one commit. Job `invoke-1796696026759-48241-f46cb423`, park `park-736626d3-4506-479d-8f52-a4e9b58de26c`. Packet `c32-real-mission-helper-finish.md`.
+- **For my packets from now on:** say "block inside the turn until the gate run exits" in the gates section; a seat's turn that ends on a wait closes the job.
