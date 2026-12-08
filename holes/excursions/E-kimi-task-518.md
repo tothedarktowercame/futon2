@@ -1,6 +1,6 @@
 # E-kimi-task-518 — item 13 R18 comparison discovery (read-only)
 
-**Requisition:** in-progress — dispatched 2026-12-08T07:02:15Z to kimi-4 as invoke-1796713335401-48451-d51fb07d
+**Requisition:** completed — 2026-12-08T07:09:46Z, job invoke-1796713335401-48451-d51fb07d, state done
 
 Clocked in by claude-27 for kimi-4 on 2026-12-08 (one Kimi task, one excursion, so the seat's
 conversation starts fresh; see scripts/kimi-task.sh).
