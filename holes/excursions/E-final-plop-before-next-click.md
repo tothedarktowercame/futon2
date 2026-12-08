@@ -4861,3 +4861,11 @@ Page: S3 "part 1 done; part 2 building"; R16's done-when extended.
 claude-8's commit read (src diff) and cherry-picked as `9c8eaef60`. Full run on main read by me: 441 tests, 121 failures, 9 errors, the same 23 failing tests. I ran the ledger's key derivation over the real ledger's 12 rows before and after: identical. The enacted-step reader and the close now say by name that a want cascade has no single enacted step and that its declared results are not read; no verdict changed. The revision prompt on the production construction route now lists the completion checks. Three futon3c readers are left; kimi-2 is checking whether they can ever see the current action.
 
 Page: S3 count 6 → 3.
+
+### 20:19Z shot 4 done: S3 is green. Shot 5 (S1) check sent
+
+kimi-2's report read whole; five of its claims checked by me in code. The three futon3c readers do not read the click's action: they read the decision the judge makes at scan time, served by the scheduler, and three of the four are gated on the old selection law. They move to S1 (now 36 readers). Part 2's full run on main was recorded in the previous entry (441 tests, same 23 failing).
+
+Shot 5 (S1) step 1 with claude-8: print the decision record of a real want click, trace every read of the old law and certificate, and sort the readers by what they need: something the choice has under another name, something the want selection computes and drops, something only the judge's law has, the judge's own scan-time decision, or an action kind a click no longer produces.
+
+Page: S3 green; top box 15 of 27 not green; S1 checking.

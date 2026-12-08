@@ -292,3 +292,12 @@ Source: claude-8's `c8-shot4-s3-step2b-check-report.md` (read whole). Checked by
 - Full run on main, read by me: 441 tests, 121 failures, 9 errors, the same 23 failing tests as `/tmp/c27/s3a-main-failing.txt`.
 - Not checked by claude-8 or me: that a real revision keeps the construction's kind and plan, which the revision prompt fix relies on.
 - Left for S3: the three futon3c readers; check with kimi-2 (E-kimi-task-538).
+
+## S3 done (20:19Z); three futon3c readers moved to S1
+
+Source: kimi-2's `kimi-s3-futon3c-readers-report.md` (read whole; E-kimi-task-538 closed). Checked by me in code: 10 `:precedence` lines in futon3c/src in three files; the `:selection-law :applied` gate in `loop-learning` and in the pilot's `judgement->dT`; `live-judgement` reads `GET /api/alpha/war-machine`; no code caller of the pilot's begin/close cycle; `cascade-shape-g` builds the judge's candidates with a map precedence.
+
+- The four futon3c sites (`loop-learning/enacted-cascade-pattern`, `live-recommendation/first-acting-pattern`, the pilot's `first-acting-pattern` and its log line) read the scheduler snapshot's judgement, which is the judge's decision made at scan time. No path puts the click's choice there. Three of the four are also gated on `:selection-law :applied`, which the click's decision does not carry.
+- They are wrong on the judge's own decision too if its action has a map precedence (kimi-2, inferred; the endpoint returns 503 today, the scheduler has not ticked in this JVM).
+- So they are not readers of the click's action. They are readers of the judge's law, and are counted under S1 with `scripts/futon2/report/war_machine.clj` :4497 (S1: 32 → 36).
+- S3 as called is done: in futon2, every reader of the click's action that a want click, its close, or a reader of its record reaches gets the patterns from `learning-trial/patterns-of`, or says by name what it does with a want cascade. Left on the list and not reached by a want click: the B16 set (`revision_scanner`, `parameter_novelty`, `selection_rationale`, `decision_gate`, the two pattern-graph views, `strategic_habit`), still vector-only.

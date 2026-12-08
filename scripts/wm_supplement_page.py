@@ -30,12 +30,12 @@ TOP_TEXT = ("Left alone, a click chooses a want of a mission, has it built and c
 # (futon2 holes/labs/wm-contract/STOCKTAKE-selection-readers.md). Kept by hand from that table:
 # (title, readers still to settle, what "settled" means).
 EXTRA = {
-    "S1": ("The choice carries no selection law or certificate", 32,
+    "S1": ("The choice carries no selection law or certificate", 36,
            "Each reader of the old law or certificate either gets what it needs from the current choice, or is retired with its replacement named. About 12 now write 'absent' into every run record and about 20 write nothing."),
     "S2": ("The action names its kind: a want cascade", 0,
            "Readers that branch on the action's kind handle the current action by name, not by falling through. Done 2026-12-08 (futon2 1e59debfc, de3d528f4): six readers branch on the kind by name, each held by a test with the kind removed as its bad case; a further test fails when a reader not on its list reads the kind during two test clicks; full run on main, no test joined the failing set."),
-    "S3": ("The action's pattern order is a map", 3,
-           "Readers that look for the action's patterns find them in the map. Checked 2026-12-08: of 13 reached readers, some return nothing and some return the whole map as if it were one pattern; one of those leaves the close's check of produced results with nothing to check. Part 1 done 2026-12-08 (futon2 7fc7bc224): seven readers that write a record or show a seat now get the patterns from one function. Part 2 done 2026-12-08 (futon2 9c8eaef60): the enacted step at close and the ledger's readers say by name what they do with a want cascade; no verdict changed. Left: three readers in futon3c, being checked."),
+    "S3": ("One function reads the action's patterns", 0,
+           "Readers that look for the action's patterns find them in the map. Checked 2026-12-08: of 13 reached readers, some return nothing and some return the whole map as if it were one pattern; one of those leaves the close's check of produced results with nothing to check. Part 1 done 2026-12-08 (futon2 7fc7bc224): seven readers that write a record or show a seat now get the patterns from one function. Part 2 done 2026-12-08 (futon2 9c8eaef60): the enacted step at close and the ledger's readers say by name what they do with a want cascade; no verdict changed. The three futon3c readers never see the click's action: they read a decision the judge makes at scan time, so they are counted under S1."),
     "S4": ("The runner's target is the mission; the cascade has its own key", 0,
            "The mission registry look-up, the standing-decision read-back and the revision check at close all match. Done 2026-12-08 (futon2 004350158, d976af792): held by tests over nine readers; full run on main, no test joined the failing set."),
     "S5": ("An identical run is refused; a different cascade is not", 0,
@@ -48,8 +48,8 @@ SHOTS = [
     ("S4", "done 2026-12-08", "the three look-ups match on a click's close, each held by a test that fails when given the cascade name"),
     ("S5", "done 2026-12-08", "an identical run is refused and a different cascade over the same mission is not, each held by a test; the dead command-line stop is removed"),
     ("S2", "done 2026-12-08", "the action carries the kind :want-cascade, and every reader a click reaches that branches on an action's kind has a branch for it by name, each held by a test"),
-    ("S3", "parts 1 and 2 done; three futon3c readers checking", "every reader that looks for the action's patterns gets them from one function that reads both shapes. Part 1: readers that write a record or show a seat. Part 2: the close's check of produced results and the learning ledger, each after its own check"),
-    ("S1", "queued", "each of about 32 readers of the old law or certificate is supplied from the current choice, or retired with its replacement named"),
+    ("S3", "done 2026-12-08", "every reader that looks for the action's patterns gets them from one function that reads both shapes. Part 1: readers that write a record or show a seat. Part 2: the close's check of produced results and the learning ledger, each after its own check"),
+    ("S1", "checking", "each of about 32 readers of the old law or certificate is supplied from the current choice, or retired with its replacement named"),
     ("R2", "queued", "the click's choice reads the observation. Shared cause with R3, R7, R8: these are computed in the judge's readings, which the choice does not read"),
     ("R3", "queued", "the click's choice reads the updated belief (same cause as R2)"),
     ("R7", "queued", "the click's choice reads the per-channel precision (same cause as R2)"),
