@@ -1,6 +1,6 @@
 # E-kimi-task-520 — item 14: which R9 chain inputs a want click can supply (read-only)
 
-**Requisition:** in-progress — dispatched 2026-12-08T07:09:55Z to kimi-3 as invoke-1796713796006-48455-5ecddf6a
+**Requisition:** completed — 2026-12-08T07:21:04Z, job invoke-1796713796006-48455-5ecddf6a, state done
 
 Clocked in by claude-27 for kimi-3 on 2026-12-08 (one Kimi task, one excursion, so the seat's
 conversation starts fresh; see scripts/kimi-task.sh).
