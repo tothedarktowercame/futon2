@@ -4093,3 +4093,11 @@ Limit noted in OPTIONS, not fixed: a process that dies while waiting for the rep
 
 Next, the last build of item 7: the launcher (futon2 entry point, futon3c launch on click end, off unless a reader seat is configured). Job `invoke-1796711187514-48425-5f58b3d5`, park `park-148450d2-fe49-4246-a86e-52b821ef2bb0`. After it: item 18 (packet ready).
 
+### 2026-12-08 06:27Z — item 15 (interpretation ask): Kimi discovery read, choice recorded, build packet written
+
+kimi-5, E-kimi-task-506 (closed), job `invoke-1796710849707-48415-df2b9059`. Spot-checked by me, all held: the install with no reader; the Q5 docstring; and (my own check, not in the report) that a want click contacts a reader seat after selection.
+
+Chosen (OPTIONS row "the interpretation ask of the removed selector"): retire. The old ask answered an abstention the want path cannot produce; what it was for is done by the reading step after selection. The build has two stop-checks: nothing still produces the old refusal kind; the reader's exchange is reachable from a want click's run record. Eleven failing tests would be deleted with a stated reason each, and one test added for the behaviour that is running.
+
+Queue for claude-32 (one build at a time): item 7 launcher (running), item 18 tie stop, item 15 retirement.
+
