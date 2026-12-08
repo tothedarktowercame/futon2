@@ -376,3 +376,17 @@ Source: kimi-2's `kimi-s1-q6-compare-report.md` (read whole; E-kimi-task-539 clo
 - So claude-8's step 1 placing of `previous-run`'s `:q6` reads in class A was wrong. They are class C: named branch in part 3, not a read through `choice-facts`.
 - On a want click the terminal carrier has `:input-digest nil` and no `:q6-refusal`. The next run's exclusion then reports `:not-recomputable`. That exclusion guards the judge's choice, which no longer chooses.
 - The judge is called once per click for its readings, and its Q6 exclusion and the `reselect-q6-refusal` wrapper run each time (kimi-2, caller chain READ; the last link checked by me). This is work done for a choice that is discarded; listed under part 4 (class D), not changed.
+
+## S1 part 2b done (22:15Z)
+
+`ddb8be459` (claude-8's `0781feed3`). Report `c8-shot5-s1-part2b-report.md` read whole; the src diff read whole in the worktree before it was committed, and the commit compared against that; the new test's assertions read.
+
+- `ranked-candidates` on a want choice: the kept menu in the rule's order, each row with rank, G, the want terms and the score law. No posterior, mass or F key. A want decision without its menu gives the named absence, written under `:ranked-candidates-finding` so the CLI does not count the absence's keys as candidates.
+- `selection-discrimination`: its caller passes the choice's facts. For a want choice it compares G under the recorded rule and names that as its basis: passes with one unrefused candidate, or when the bound G is strictly below the next; refused policies are not rivals; an absent menu fails by name. The judge's rows take the unchanged posterior check.
+- The gate at the selection checkpoint is unchanged. It could not fire on a want click before (empty list); now it fires on a tie at the minimum or a missing menu. A click cannot reach either today: ties are refused upstream, and the runner keeps the menu (claude-8, INFERRED; bad cases printed by direct call).
+- `chosen-summary` writes the action's `:kind` into the record; the terminal receipt's action-kind row reads it. The census test of readers of a want action's kind caught this as a new reader; it is registered as a copy, not a branch.
+- `progress_read` `needs-for` names a want record (`:want-selection-record-has-no-certificate`).
+- Full run on main by me: 20 namespaces, 454 tests, the same 23 failing tests as the baseline.
+- claude-8 did not rerun its 37 namespaces after the one-line census fix; my run on main includes that namespace.
+- Not checked: how the CLI's selection text renders want rows (the label has no name, G is shown; claude-8, READ).
+- Next, part 2c: readers that have only a run record get the facts from one function over the record.

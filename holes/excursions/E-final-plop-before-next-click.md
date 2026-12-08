@@ -4897,3 +4897,9 @@ Page: S3 green; top box 15 of 27 not green; S1 checking.
 - I read the uncommitted diff whole: want rows from `choice-facts` with no posterior key; the discrimination on G with its basis named, told the kind of choice by its caller; the action's kind in the record's `:chosen`. Nothing to change.
 - Finish packet `c8-shot5-s1-part2b-finish.md`: wait for the run in-turn, compare, commit, report.
 - kimi-2's `:q6` verdict recorded in STOCKTAKE (`0c8edcf63`). No click, no reload.
+
+### 22:15Z — shot 5 (S1) part 2b on main; part 2c dispatched (claude-27)
+
+- `ddb8be459`: want candidate rows, discrimination on G, the action's kind in the record. Full run of 20 namespaces on main: same 23 failing tests.
+- Part 2c packet `c8-shot5-s1-part2c-build.md`: one function over a run record; narrative, node exercise candidate rows, report card, route, manifest digest.
+- No click, no reload.
