@@ -3353,3 +3353,15 @@ claude-32, read-only with two printing probes (job `invoke-1796694597484-48222-e
 - **Difference from the packet, accepted:** no `:row-ids` map is passed; the want already carries `:row-id`.
 - **Slice 5 dispatched** (analysis sentence ids `"row-N"` → row-id; policy node gains `:row-id`; join keys untouched): job `invoke-1796695290497-48231-50ceafbd`, park `park-65522909-c1c4-49b0-b61e-7e43cdb08dd8`. Packet `c32-item21-slice5-sentence-ids.md`, with a check-then-stop step (parsed ids; ids persisted across clicks; wants without row-id; shared non-want path).
 - No reload and no click.
+
+### 2026-12-08 02:07Z — item 21 slice 5 landed (`0b6a686eb`); two dispatches
+
+- **Read:** the whole src diff of `0b6a686eb` (three files) and the removed test lines. Not rerun: claude-32's 34 tests / 144 assertions (`~/notes/claude-32/slice5-after.log`).
+- **What it does:** a served row's analysis sentence `:id` is the want's `:row-id`; a served want without one is refused `:row-id-absent`; cascade nodes carry `:row-id` beside `:row`; `occurrence-nodes` matches `[row-id pattern]`; `row-sentence-id` is deleted. `:row` and the join keys are unchanged. One `(is …)` rewritten (`["row-5" "row-7"]` → the two row-ids).
+- **Side effect (claude-32's finding, read from code, not run):** the analysis digest changes, and occurrence squares are filed by target and analysis digest, so each mission's squares are authored again once on its next want click (one authoring-seat call per mission).
+- **`:row-id-absent`** is not in the operating-conditions set; on a click it would close as an injury. No running path produces it.
+- **Click test:** 18 failures before and after, the same two W1 tests. The "before" count is from the run at `2b7a70cd8`, not `0e8a43706`.
+- **My packet missed** `want_recruitment_publish_test` as a holder of hand-built wants; claude-32 found it from the first gate run and added `:row-id` to the fixture.
+- **Dispatched, claude-32:** test helper that serves the fixture repo's real mission to the want path, one test first (the three `with-artifact` revision tests). Job `invoke-1796695624990-48234-18c5ef1a`, park `park-7a52349a-18a6-4916-afaa-6b1646dd4361`. Packet `c32-real-mission-test-helper.md`.
+- **Dispatched, kimi-2 (E-498), read-only:** map of every reader of the cascade's line-keyed names (`:id` `"<target>#<line>+…"`, `:wants`, joins, `:unserved`), what is persisted across clicks, what is parsed; proposed split. Job `invoke-1796695625905-48235-d4609a1f`. Packet `kimi2-slice6-cascade-id-readers.md`. Slice 6 is held for this map because the cascade id is read by selection, the runner and the falsifier.
+- No reload and no click.
