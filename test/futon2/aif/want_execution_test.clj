@@ -749,7 +749,7 @@
     (is (= :want-cascade (get-in entry [:action :kind])))
     (is (= (get-in entry [:canonical-cascade :digest])
            (get-in entry [:action :cascade-digest]))
-        "the kind is set before the action is bound, so its digest covers it")))
+        "the cascade digest is computed from the cascade, not the action map, so naming the kind leaves it unchanged")))
 
 (deftest a-want-cascade-is-a-cascade-over-its-mission-by-name
   (let [entry (want-entry)
