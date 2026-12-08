@@ -4419,3 +4419,13 @@ Chosen (OPTIONS row "the R9 line on the certificate (status 07:21Z ...)"): the l
 Flag for Joe, as a fact: the checker's anchor needs a named authority, and nothing in the record assigns one.
 
 Still running: claude-32 tie-test slice 1 step 2; kimi-2 E-516; kimi-5 E-522. kimi-3 and kimi-4 are free.
+
+### 2026-12-08 07:23Z — item 13: the scripts record nothing and cover one want-path quantity (kimi-5, E-kimi-task-522)
+
+Requisition closed. Report `pre-click-packets/kimi-item13-samevalue-results-report.md`; closing table read, the rest not. Checked by me: the cascade scoring script calls `compare-at-horizon`, not the want click's scorer; the novelty script calls the click's own `beta-novelty`; scripts end on an exit code and write no file; `var-pointer/resolve-var` exists.
+
+Two gaps (OPTIONS row "the R18 comparison on the certificate (status 07:23Z ...)"): no result is recorded anywhere durable; and the want click's own chance, want term, G, acceptance chance, test-history mean and tie stop have no same-value comparison. Packet `c32-item13-slice1-samevalue-results-recorded.md` (step 1 stops) queued. The missing comparisons need Lean concrete-value theorems, owed by me.
+
+Dispatched: kimi-3, E-kimi-task-523 (what the Lean already states for each want-scorer function), job `invoke-1796714604125-48468-be4b3236`, park `park-5a2ccd43-b766-47cd-bac8-3a26a3cd1794`.
+
+Still running: claude-32 tie-test slice 1 step 2; kimi-2 E-516. kimi-4 and kimi-5 are free.
