@@ -4717,3 +4717,9 @@ What the findings share: the 12-07 change replaced the judge's decision (a large
 Stopped: all build dispatch. Started: one inventory of every reader, three read-only slices on Kimi seats (E-kimi-task-532, 533, 534). No fix is chosen from the inventory until it is whole.
 
 State left as it is: claude-32's six test commits (`4bc21ec74` … `979f01352`) are on main, tree clean; the final namespace run was not done (its login expired); I have read only the assertion lines of those diffs. kimi-2's E-kimi-task-530 is closed: the standing-readback failure is a target-id mismatch, the token prediction failure is the already-listed refusal.
+
+### 14:41Z the supplement page: patterns in the margin, and a graph back from a working machine
+
+Joe: any plan is to be made backward from a working machine, not forward from here; the supplement page is to carry the 20 patterns in flexiarg form as margin notes, and at the top a graph from "the machine is working" to its dependencies, each linking to its section.
+
+Built: `scripts/wm_supplement_page.py`, run by `wm_supplement_html.sh` after pandoc. Margin notes beside 20 of 22 sections (the two rows with no R-number have no pattern), text from the pattern files or the catalogue paragraph. Graph: 30 arrows over R1 to R20, the two unnumbered rows, and one box with no section ("what follows the choice reads the choice's record", the stocktake). Box colours are computed from the checklist (run 2026-12-07 23:46Z, so before today's findings). The arrows are my reading, written by hand in the script's EDGES table with a reason each, and printed under the graph to be corrected.

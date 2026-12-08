@@ -26,6 +26,7 @@ pandoc "$SRC" -s --toc --toc-depth=2 -H "$CSS" \
   --metadata lang=en -t html -o "$OUT.tmp"
 sed -i -e 's|<strong>\[Artifact Exists\]</strong>|<strong class="badge-exists">Artifact Exists</strong>|g' \
        -e 's|<strong>\[Artifact Evaluated\]</strong>|<strong class="badge-evaluated">Artifact Evaluated</strong>|g' "$OUT.tmp"
+python3 "$ROOT/scripts/wm_supplement_page.py" "$OUT.tmp"
 mv "$OUT.tmp" "$OUT"
 rm -f "$CSS"
 echo "wrote $OUT"
