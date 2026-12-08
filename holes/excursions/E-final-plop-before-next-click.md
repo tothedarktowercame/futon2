@@ -3365,3 +3365,13 @@ claude-32, read-only with two printing probes (job `invoke-1796694597484-48222-e
 - **Dispatched, claude-32:** test helper that serves the fixture repo's real mission to the want path, one test first (the three `with-artifact` revision tests). Job `invoke-1796695624990-48234-18c5ef1a`, park `park-7a52349a-18a6-4916-afaa-6b1646dd4361`. Packet `c32-real-mission-test-helper.md`.
 - **Dispatched, kimi-2 (E-498), read-only:** map of every reader of the cascade's line-keyed names (`:id` `"<target>#<line>+…"`, `:wants`, joins, `:unserved`), what is persisted across clicks, what is parsed; proposed split. Job `invoke-1796695625905-48235-d4609a1f`. Packet `kimi2-slice6-cascade-id-readers.md`. Slice 6 is held for this map because the cascade id is read by selection, the runner and the falsifier.
 - No reload and no click.
+
+### 2026-12-08 02:12Z — real-mission test helper: stop at step 1, one assertion; rule chosen; re-sent
+
+- **Read:** claude-32's notes (`b1-maintip-split-2026-12-08-item21.md`, real-mission helper section), runner `selected-target` (:3446), the failing assertion (`full_loop_runner_test.clj` :3019). Not read: the uncommitted test diff itself (77 lines added, 30 removed in two test files; review is at the commit).
+- **Probe (claude-32, rejected-review test only):** with the fixture repo's mission served to the want path, the locator repo is `"futon2"`, the falsifier is `:verified` on all seven checks in both rounds, no check stubbed. Failures in that test went from 10 to 1.
+- **The one left:** the test expects the revision prompt to say `SELECTED TARGET: "<mission>"`; on the want path the runner gives the action's `:cascade-id`, `"<mission>#195"`.
+- **Chosen in lane:** no src change. A want click selects a cascade over rows of a mission, and the prompt names it. The assertion keeps its job and reads its expected value from the run's own selection, plus one assertion that the id starts with the mission id. No literal `#195`, because slice 6 changes that form.
+- **Noted:** the rejected-review test reaches `:grounded-progress` through the 4-element-product clause (item 26).
+- **Re-sent to claude-32** (commit step 1, then the other two tests): job `invoke-1796695916377-48238-9de77b79`, park `park-12257dad-ec6f-4026-a64d-b5aedbc90072`. Packet `c32-real-mission-helper-go.md`.
+- **State of the tree:** two test files are modified and uncommitted in futon2 (claude-32's, in progress). kimi-2 E-498 still running.
