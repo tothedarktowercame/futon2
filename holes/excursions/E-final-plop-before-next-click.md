@@ -4623,3 +4623,15 @@ Chosen: refuse at `capture-before` when a row observed nothing, unless step 1 fi
 What this does not show: whether a real click has ever had such a baseline. In a real click the code root is set and the mission is under it, so the locator and the repository agree (kimi-3, inferred). The test fixture is where it happens today.
 
 Packet `c32-baseline-nothing-observed.md` (step 1 stops), queued after item 16b. E-kimi-task-526 closed.
+
+### 09:10Z the four runner tests of groups B, C, D: kimi-4's report read; one grep of mine corrected; choices and packet
+
+Correction: at 09:0xZ I recorded that `git grep selected-want-contract-missing src` prints nothing. It prints one hit. My command piped two patterns through `head`, which cut the list before that file. kimi-4 caught it. The guard is in src and is held by three other tests.
+
+Choices (OPTIONS row of this time): the bare-selection test and the enactment-pin test keep every assertion and get a route or fixture that reaches the code. The selection-checkpoint test is re-aimed: its "keeps the decision" claim now compares against the want-path decision by whole-map equality. The judgement-transform test is deleted.
+
+The deletion is the one case here that does not meet the swap rule as written: the hook is gone and nothing replaces it. My reason for deleting anyway: it was an option only tests passed, into the judge's decision, and that decision no longer selects anything. It is recorded as a removal without replacement so it is not mistaken for a swap.
+
+Not checked by me: kimi-4's readings of `selected-entry` and of the two checkpoint writers; claude-32 will meet both when re-aiming tests 3 and 4, and test 4 stops if an assertion has to change.
+
+Packet `c32-test-debts-four.md`, queued after the group A packets. E-kimi-task-527 closed.
