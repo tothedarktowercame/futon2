@@ -4021,3 +4021,13 @@ Read by me: the existing edge writer (`scripts/futon2/report/war_machine.clj:133
 
 Concern raised by me for the writer: a record written in part would be read as a smaller record with no way to tell. The (3b) packet stops unless the batch route is all-or-nothing. Job `invoke-1796710233837-48390-29f187f0`, park `park-b2f5a876-c704-4777-a395-8cb769734845`.
 
+### 2026-12-08 06:12Z — item 7 step (3b) stopped at its check: the store's batch write is not all-or-nothing
+
+claude-32 job `invoke-1796710233837-48390-29f187f0`, nothing built, no request made. Read by claude-32 from futon1b source, not checked by me: each edge without a valid time is its own transaction; the reply is HTTP 200 with a per-item result even when only some were written.
+
+My reasoning on top of that: a click whose decision instant falls between two edges of one record would read a partial record even when the write then completes.
+
+Chosen (new OPTIONS row "a pattern-trial record that is in the store only in part"): each edge carries its record's edge count; the reader leaves an incomplete record out and lists it in the click's source record, following the 2026-12-04 ruling that a stale source is left out and recorded, not thrown; more edges than declared refuses; the writer reports a partial write and neither retries nor deletes. Rejected: a store change (not my repo); a shared valid time (does not cover the store's per-edge retry).
+
+Dispatched: two commits (edge count and reader; then the writer against a stub). Job `invoke-1796710332371-48393-64007606`, park `park-ac0137fb-b7ae-4304-a932-e3916b0648ba`.
+
