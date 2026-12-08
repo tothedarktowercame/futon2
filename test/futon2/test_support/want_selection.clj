@@ -1,0 +1,137 @@
+(ns futon2.test-support.want-selection
+  "Opt-in: a click that holds an outer selection, for tests whose behaviour
+  comes after selection. Since the merge of PC-R2' (b1), e8c237186, a click
+  selects through :outer/selection and want-execution/after-selection; the
+  judge runs only for its readings, its choice is discarded and its throw is
+  a typed absence that never stops the click. A test that supplied its
+  selection (or its failure) through :judge-fn now abstains at
+  :no-outer-selection before reaching what it tests.
+
+  What this gives a test:
+  - `opts`: :outer/selection in the shape full-loop-runtime retains (with a
+    valid enactment pin), merged over EXTRA;
+  - `with-want-inputs`: the want-execution input builders that read live
+    sources (mission file, recruitment, authoring, test history) replaced by
+    fixed inputs, as want-after-selection-click-test does;
+  - `throwing-after-selection`: a :want-execution-fn that throws, which is
+    where a test that threw from :judge-fn to fail the :selection phase now
+    throws.
+
+  Deliberately NOT a default in isolated-runner-opts: a test that does not
+  ask for a selection must not pass through one. The inputs mirror
+  want-after-selection-click-test (claude-27's W1 harness); that file keeps
+  its own copy."
+  (:require [clojure.java.io :as io]
+            [futon2.aif.full-loop-runner :as runner]
+            [futon2.aif.load-identity :as identity]
+            [futon2.aif.outer-select :as outer-select]
+            [futon2.aif.want-recruitment-reading :as recruitment])
+  (:import [java.nio.file Files]
+           [java.nio.file.attribute FileAttribute]
+           [java.time Instant]))
+
+(def target "M-test")
+(def mission-text "# M-test\n\n- [ ] serve this want\n")
+(def patterns ["test/one" "test/two"])
+
+(defn- temp-dir [prefix]
+  (.toFile (Files/createTempDirectory prefix (make-array FileAttribute 0))))
+
+(defn outer-selection
+  "The retained outer selection for TARGET, completed five seconds ago, with
+  the enactment pin validate-enactment-pin! checks."
+  [run-id]
+  (let [base {:cascade-id "outer/c1"
+              :cascade-digest "outer-digest"
+              :chosen-class {:id "chosen"}
+              :selection {:selected {:target target}}
+              :run-id run-id
+              :completed-at (str (.minusSeconds (Instant/now) 5))}]
+    (assoc base :enactment
+           {:mode :implementation
+            :outer-cascade-id "outer/c1"
+            :selection-sha (outer-select/enactment-selection-sha base)})))
+
+(defn opts
+  "EXTRA with an outer selection for RUN-ID (EXTRA's :run-id, else
+  \"want-selected\")."
+  [extra]
+  (let [run-id (or (:run-id extra) "want-selected")]
+    (merge {:run-id run-id :outer/selection (outer-selection run-id)} extra)))
+
+(defn- pattern-text [id]
+  (str "@flexiarg " id "\n@title " id "\n! conclusion: test\n"
+       "  + IF: the mission is open\n"
+       "  + HOWEVER: evidence is incomplete\n"
+       "  + THEN: test the regularity\n"
+       "  + BECAUSE: testing resolves it\n"))
+
+(defn- inputs []
+  (let [root (temp-dir "want-selected-")
+        library (io/file root "library")
+        proposals (io/file root "proposals")
+        mission (io/file root "M-test.md")
+        script (io/file root "because_search.py")]
+    (.mkdirs proposals)
+    (spit mission mission-text)
+    (spit script "# stub\n")
+    (doseq [p patterns]
+      (let [f (io/file library (str p ".flexiarg"))]
+        (.mkdirs (.getParentFile f))
+        (spit f (pattern-text p))))
+    {:mission-id target :mission-text mission-text
+     :source-path (str mission) :library-commit "fixture"
+     :library-root library :proposal-dirs [proposals]
+     :manifest-dir (io/file root "manifests") :proposals-dir proposals
+     :target-reading-root (io/file root "readings")
+     :occurrence-square-root (io/file root "squares")
+     :search {:script script :library-root library :proposal-dirs [proposals]}
+     :test-history {}
+     :q6/predecessor {:status :absent :reason :no-earlier-started-run}
+     :r20/makeup {:precision-iterations 1 :makeup/sha256 "fixture"}}))
+
+(def ^:private manifest
+  {:manifest
+   {:record {:schema :wm/want-recruitment-v1 :target target
+             :mission-sha256 (identity/sha256 (.getBytes ^String mission-text "UTF-8"))
+             :library-commit "fixture"
+             :wants [{:row 3 :recruited
+                      (mapv (fn [p] {:pattern p :relation "explains-why-open"
+                                     :judgement "strong" :because "testing resolves it"
+                                     :why "open" :test "run it"})
+                            patterns)}]}
+    :candidates {3 (mapv (fn [p] {:pattern p :pool "library"
+                                  :because "testing resolves it"})
+                         patterns)}}})
+
+(defn- answer-fn [{:keys [target analysis-digest occurrences]}]
+  {:schema "wm/occurrence-square-maps-v2" :target target
+   :analysis_digest analysis-digest
+   :entries
+   (mapv (fn [{:keys [occurrence-id]}]
+           {:occurrence_id occurrence-id
+            :I1 {:element "open mission" :source "mission row"}
+            :I2 {:element "incomplete evidence" :source "mission row"}
+            :G {:element "testing regularity" :source "pattern ground"}
+            :B {:element "resolved want" :source "pattern then"}})
+         occurrences)})
+
+(defn with-want-inputs
+  "Call F with the want-execution input builders reading fixed inputs (no
+  live mission file, recruitment seat, authoring seat or test history)."
+  [f]
+  (let [in (inputs)]
+    (with-redefs [runner/want-mission-inputs (fn [_ _] in)
+                  runner/want-recruitment-inputs (fn [_] {})
+                  runner/want-authoring-inputs
+                  (fn [_] {:author "test-author" :answer-fn answer-fn})
+                  runner/want-test-history (fn [_] {:test-history {}})
+                  recruitment/read-recruitment! (fn [_] manifest)]
+      (f))))
+
+(defn throwing-after-selection
+  "A :want-execution-fn that throws T: the :selection phase fails after the
+  outer selection is held, which is where a test that threw from :judge-fn
+  now throws."
+  [t]
+  (fn [_ _] (throw t)))

@@ -5,12 +5,19 @@
   The eighth flight (flight-ada87008) recorded the registry read's outer
   message and {:kind :substrate-unreachable} and nothing of the throwable
   beneath; live pin: that finding (test/fixtures/phase-kind, header: path and
-  sha). Thrown through the runner seam phase-kind-test uses (:judge-fn)."
+  sha). Thrown through the runner seam phase-kind-test uses (:judge-fn).
+
+  Since e8c237186 the judge's throw no longer fails a click (it runs only
+  for its readings), so the same throwables are thrown from the :selection
+  phase after an outer selection is held (want-selection/opts and
+  throwing-after-selection), which is where a selection failure now
+  happens."
   (:require [clojure.edn :as edn]
             [clojure.test :refer [deftest is use-fixtures]]
             [futon2.aif.full-loop-runner :as runner]
             [futon2.aif.full-loop-runner-test :as fixture]
-            [futon2.aif.hermetic-repair-fixture :as hermetic]))
+            [futon2.aif.hermetic-repair-fixture :as hermetic]
+            [futon2.test-support.want-selection :as want-selection]))
 
 (use-fixtures :once hermetic/with-hermetic-stores fixture/with-hermetic-traces)
 (use-fixtures :each (fn [f] (binding [runner/*wm-status-reporting?* false] (f))))
@@ -19,13 +26,15 @@
 
 (defn- run [judge-throws]
   (let [findings (atom [])
-        result (runner/run-opportunity!
-                (merge (fixture/isolated-runner-opts)
-                       {:judge-fn (fn [_] (throw judge-throws))
-                        :repair-system-record-fn (fn [m] (swap! findings conj m)
-                                                   {:repair/id (str "repair-test-" (count @findings))
-                                                    :repair/class (:repair-class m)})
-                        :dispatch-fn (fn [& _] (throw (ex-info "Unexpected dispatch" {})))}))]
+        result (want-selection/with-want-inputs
+                 #(runner/run-opportunity!
+                   (merge (fixture/isolated-runner-opts)
+                          (want-selection/opts
+                           {:want-execution-fn (want-selection/throwing-after-selection judge-throws)
+                            :repair-system-record-fn (fn [m] (swap! findings conj m)
+                                                       {:repair/id (str "repair-test-" (count @findings))
+                                                        :repair/class (:repair-class m)})
+                            :dispatch-fn (fn [& _] (throw (ex-info "Unexpected dispatch" {})))}))))]
     {:result result :finding (first @findings)}))
 
 (defn- chain
@@ -106,11 +115,15 @@
 (deftest the-durable-finding-keeps-it
   ;; through the real writer (repair/record-system-failure!, hermetic store):
   ;; its record is built key by key, so the key must be carried there too
-  (let [result (runner/run-opportunity!
-                (merge (fixture/isolated-runner-opts)
-                       {:judge-fn (fn [_] (throw (ex-info (:failure-error live) (:failure-data live)
-                                                          (java.net.ConnectException. "Connection refused"))))
-                        :dispatch-fn (fn [& _] (throw (ex-info "Unexpected dispatch" {})))}))
+  (let [result (want-selection/with-want-inputs
+                 #(runner/run-opportunity!
+                   (merge (fixture/isolated-runner-opts)
+                          (want-selection/opts
+                           {:want-execution-fn
+                            (want-selection/throwing-after-selection
+                             (ex-info (:failure-error live) (:failure-data live)
+                                      (java.net.ConnectException. "Connection refused")))
+                            :dispatch-fn (fn [& _] (throw (ex-info "Unexpected dispatch" {})))}))))
         stored (get-in result [:data :repair-obligation])]
     (is (string? (:repair/id stored)))
     (is (= {:cause [{:class "java.net.ConnectException" :message "Connection refused"}]}
