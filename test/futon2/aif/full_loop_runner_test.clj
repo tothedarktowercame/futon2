@@ -8716,12 +8716,20 @@
     (doseq [n (range 20)]
       (let [id (format "environment-%02d" n)]
         (write! "findings" (finding id :environmental-hold))))
-    (let [{:keys [result]}
+    (let [returned (atom nil)
+          real-run-want-selection runner/run-want-selection
+          {:keys [result]}
           (with-redefs-fn {#'runner/refuse-on-runner-source-drift!
-                            (constantly {:runner/source-check :fixture-current})}
+                            (constantly {:runner/source-check :fixture-current})
+                            #'runner/run-want-selection
+                            (fn [& args]
+                              (let [r (apply real-run-want-selection args)]
+                                (reset! returned (get-in r [:judgement :decision]))
+                                r))}
             #(run-token-feature-card-attempt
               cohort (token-loop-exercised-decision)
-              {:runner-options
+              {:real-mission? true
+               :runner-options
                (merge store-opts
                       {:repair-open-fn (constantly [])
                        :repair-lifecycle-fn (partial repair/lifecycle-census root)})}))
@@ -8729,13 +8737,16 @@
                                  :repair-lifecycle-census])]
       ;; Reporting cannot turn an empty operational stop-line input into a
       ;; repair route. Until a04b157d25 the judge abstained here (:no-selection);
-      ;; the caller now supplies the decision, so the claim is that the supplied
-      ;; ordinary action is what ran.
+      ;; then the caller supplied the decision. On the want path no caller
+      ;; supplies an action, so the claim is that the action the want path
+      ;; selected (captured at run-want-selection) is what ran, and that it is
+      ;; not a repair action.
       (is (= :grounded-progress (:outcome result)))
       (is (not (contains? #{:repair-machine-failure :revalidate-historical-repair}
                           (get-in result [:checkpoints :selection :judgment
                                           :selected-action :type]))))
-      (is (= (select-keys (:action (token-loop-exercised-decision)) [:id :target])
+      (is (map? @returned) "the want path returned a decision")
+      (is (= (select-keys (:action @returned) [:id :target])
              (select-keys (get-in result [:checkpoints :selection :judgment
                                           :selected-action])
                           [:id :target])))
