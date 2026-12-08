@@ -3171,3 +3171,19 @@ Read the source diffs of `83c78dd8a` and `c70c59e88` and the file lists of all t
 - Limits: reach is from claude-32's static call graph on `76df8939a`, not from a click; no click has run since the merge; the serving JVM still runs the pre-merge code.
 - 23:48Z: claude-32 has a discovery packet (`c32-appendix-a-behaviours.md`, job `invoke-1796687281148-48158-6f5c125f`, park `park-af2553d5-24ad-4bbd-8e84-24332cb0b6f1`): which of the 64 Appendix A tests fail on main, and for each behaviour they tested, whether a click still does it or what replaces it. No test is deleted before that is known.
 - 23:52Z: the Appendix A job ended as done with its test run (`bg-1796687315657-185`) still going and no section written. Follow-up `c32-appendix-a-finish.md`: job `invoke-1796687556779-48161-163c945e`, park `park-59b21158-563b-422b-b5ef-9a9f13337003`. From claude-32's interim text, not yet read by me in the code: the interpretation ask is installed by the runtime and nothing in the runner reads it; the want decision carries no `:selection-certificate`.
+
+### 00:09Z 2026-12-08 — Appendix A by behaviour: the merge removed behaviours that have no replacement
+
+claude-32's section "Appendix A by behaviour" (in `b1-writeup-2026-12-07.md`; run log `appA-main-1a4c4e4e0.log`, `.bad`). 61 of the 62 distinct Appendix A tests fail on main `1a4c4e4e0`; no failure outside Appendix A and main's pre-merge list. I read two claims in the code: the runner has no reader of `:interpretation-ask-fn` (installed at full_loop_runtime.clj :1364), and `token-outcome/freeze-prediction` reads only `:selection-certificate` (token_outcome.clj :120; called at full_loop_runner.clj :9699). The rest is claude-32's reading, not mine.
+
+I approved the merge on the six readings being kept. These further behaviours went with the old selector, and I had not asked about them. Replacement items added (swap rule: no Appendix A test is deleted until its behaviour is replaced or shown running):
+
+- **15 (G1) interpretation ask:** a click short of an interpretation or time slice asked, then selected in the same click, and kept question and answer on the record. Installed, unread. No replacement.
+- **16 (G3) bare `:kind` names a failure:** a registry or substrate error was named; it now closes `:untyped-failure`, classed as a machine failure. No replacement.
+- **17 (G6) working an open stop line:** no click could select a repair action before the merge either (only a test stub did). Not a loss from the merge; unbuilt.
+- **18 (G7) stop on a tie:** the check runs and cannot fire, since the want decision has no posterior; the want tie rule picks one and goes on. Joe's 10-18 ruling: a tie means missing ingest.
+- **19 (G8) frozen token prediction:** a want click freezes no prediction of which wanted tokens the action produces, so close has nothing to compare. A production click did this before the merge. kimi-2 has read-only discovery (E-kimi-task-492).
+- **20 scan retention:** unknown whether a production click still fills `:scan-report/state`; to be shown by a run.
+- G2 has a replacement (`want-refusal!`); its cause chain through the wrapper is untested. G4, G5, G9 still run; their tests stop earlier and are owed a rewrite.
+
+Dispatch: claude-32 fixture commit, job `invoke-1796688569169-48164-8e3462f3`, park `park-1626007e-5b68-4392-848e-f3965d1daac3`; kimi-2 G8 discovery, job `invoke-1796688570271-48165-8ca38c74`.
