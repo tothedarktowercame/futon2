@@ -3961,3 +3961,13 @@ Chosen (OPTIONS row "reading pattern trials from the store on a click"): failed 
 
 Dispatched (2b-i): the paged read with an injected http-get; no runner change. Job `invoke-1796708033362-48375-2002adb6`, park `park-c883bc33-17eb-470f-a945-d125a8a6a332`.
 
+### 2026-12-08 05:36Z — item 7 step (2b-i) built and reviewed: the paged as-of read
+
+claude-32 job `invoke-1796708033362-48375-2002adb6`: `cb4dedc3f`, new namespace `futon2.aif.pattern-trial-read` with tests against a stubbed http function. No runner or runtime change, no store call in tests. On main, not loaded.
+
+Read by me: the whole source file and `get-page-with-retry`. The read sends one instant on every page, ends on a response without a cursor, and returns a refusal with no `:edges` on every failure branch. No finding. Not read by me: the test file (claude-32 printed 13 tests, 82 assertions over two namespaces; each refusal asserted as an exact map). Not rerun.
+
+Noted for later (OPTIONS): the existing turn read avoids the system-as-of path for speed; a job-time filter on the ordinary read is a faster, weaker alternative. Not chosen.
+
+Next: (2b-ii) discovery only — readers of the retained selection that a new key would touch, whether the instant is already carried, resume, the refusal class. Job and park ids in the reply of this time.
+
