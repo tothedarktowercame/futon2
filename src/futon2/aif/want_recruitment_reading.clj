@@ -215,27 +215,38 @@
 (defn proposal-records
   "The flexiargs the reader drafted for thin wants, as proposal records in the
   shape 象 writes for operator turns (id, title, context, if, however, then,
-  because), so one search and one ladder serve both generators."
+  because), so one search and one ladder serve both generators.
+
+  :for is the want's row-id (item 21 slice 4), taken from the record want
+  (recruitment/record sets it from the row's text), so the record and its
+  file name stay the same when the row moves to another line. A drafted
+  want with no :row-id is returned as {:refusal {:kind
+  :proposal-row-id-absent ...}}, never written under a line number."
   [{:keys [target reader as-of]} checked-wants]
   (into []
         (keep (fn [want]
                 (let [drafted (:drafted want)]
                   (when (and (:thin want) (map? drafted) (string? (:text drafted))
                              (not (:status drafted)))
-                    (let [text (:text drafted) parts (square/pattern-parts text)
-                          line (fn [re] (some-> (re-find re text) second str/trim))]
-                      {:for (str target "#row-" (:row want))
-                       :by (str "war-machine/" reader)
-                       :at as-of
-                       :candidates
-                       [{:id (:id drafted)
-                         :title (line #"(?m)^@title[ \t]+(.*)$")
-                         :context (str "Drafted while recruiting for " target " acceptance row "
-                                       (:row want) ": no library or proposed regularity was strong.")
-                         :if (get parts "IF") :however (get parts "HOWEVER")
-                         :then (get parts "THEN") :because (get parts "BECAUSE")
-                         :conclusion (line #"(?mi)^!\s+conclusion:\s*(.*)$")
-                         :flexiarg text}]})))))
+                    (if-not (string? (:row-id want))
+                      {:refusal {:kind :proposal-row-id-absent :target target
+                                 :row (:row want) :id (:id drafted)}}
+                      (let [text (:text drafted) parts (square/pattern-parts text)
+                            line (fn [re] (some-> (re-find re text) second str/trim))]
+                        {:for (:row-id want)
+                         :by (str "war-machine/" reader)
+                         :at as-of
+                         :candidates
+                         [{:id (:id drafted)
+                           :title (line #"(?m)^@title[ \t]+(.*)$")
+                           ;; the line number stays here as a locator for a
+                           ;; human reader of this reading; :for names the row
+                           :context (str "Drafted while recruiting for " target " acceptance row "
+                                         (:row want) ": no library or proposed regularity was strong.")
+                           :if (get parts "IF") :however (get parts "HOWEVER")
+                           :then (get parts "THEN") :because (get parts "BECAUSE")
+                           :conclusion (line #"(?mi)^!\s+conclusion:\s*(.*)$")
+                           :flexiarg text}]}))))))
         checked-wants))
 
 (defn proposal-file-name
@@ -252,15 +263,66 @@
                0 12)
          ".candidates.json")))
 
-(defn- write-proposals! [dir records]
-  (mapv (fn [record]
-          (let [file (io/file dir (proposal-file-name record))]
-            (.mkdirs (.getParentFile file))
-            ;; the first writing stands, with its :at
-            (when-not (.exists file)
-              (spit file (str (json/generate-string record {:pretty true}) "\n")))
-            {:path (.getCanonicalPath file) :id (get-in record [:candidates 0 :id])}))
-        records))
+(def ^:private old-form-for #"^(.*)#row-\d+$")
+
+(defn- draft-key [record]
+  (let [candidate (first (:candidates record))]
+    [(:by record) (:id candidate) (:flexiarg candidate)]))
+
+(defn- existing-proposals
+  "The turn-wm-*.candidates.json files already in DIR, read once per write:
+  {:records [[file record] ...] :unreadable [path ...]}. A file that does
+  not parse as a record with a :candidates vector is skipped for the
+  comparison and named, never a reason to fail the write."
+  [dir]
+  (reduce (fn [acc ^java.io.File f]
+            (let [record (try (json/parse-string (slurp f) true) (catch Exception _ nil))]
+              (if (and (map? record) (vector? (:candidates record))
+                       (map? (first (:candidates record))))
+                (update acc :records conj [f record])
+                (update acc :unreadable conj (.getCanonicalPath f)))))
+          {:records [] :unreadable []}
+          (sort-by #(.getName ^java.io.File %)
+                   (filter #(let [n (.getName ^java.io.File %)]
+                              (and (.isFile ^java.io.File %) (str/starts-with? n "turn-wm-")
+                                   (str/ends-with? n ".candidates.json")))
+                           (or (.listFiles (io/file dir)) [])))))
+
+(defn- written-before?
+  "Whether OLD is an earlier writing of RECORD's draft: the same :by, first
+  candidate :id and :flexiarg, and either the same :for, or an old-form
+  :for (\"<mission>#row-N\", before item 21 slice 4) naming the same
+  mission. A new-form :for (a row-id) for another row is another proposal.
+  Known limit: an old-form file cannot say which row of today's text it was
+  for, so the same draft text proposed for a different row of that mission
+  is taken as already written. It is not resolved from the line number."
+  [old record]
+  (and (= (draft-key old) (draft-key record))
+       (or (= (:for old) (:for record))
+           (when-let [[_ mission] (and (string? (:for old)) (re-matches old-form-for (:for old)))]
+             (= mission (first (str/split (str (:for record)) #"#" 2)))))))
+
+(defn- write-proposals!
+  "Write each record under proposal-file-name unless it, or an earlier
+  writing of the same draft (written-before?), is already in DIR; the first
+  writing stands, with its :for and :at. Returns {:written [{:path :id}]
+  :unreadable [path]}."
+  [dir records]
+  (let [{existing :records unreadable :unreadable} (existing-proposals dir)]
+    {:written
+     (mapv (fn [record]
+             (let [file (io/file dir (proposal-file-name record))
+                   earlier (some (fn [[f old]] (when (written-before? old record) f)) existing)]
+               (cond
+                 earlier nil
+                 ;; the first writing stands, with its :at
+                 (.exists file) nil
+                 :else (do (.mkdirs (.getParentFile file))
+                           (spit file (str (json/generate-string record {:pretty true}) "\n"))))
+               {:path (.getCanonicalPath ^java.io.File (or earlier file))
+                :id (get-in record [:candidates 0 :id])}))
+           records)
+     :unreadable unreadable}))
 
 (defn- open-rows!
   "The open checkbox rows of TARGET's mission text. Item 21, OPTIONS-wm.md
@@ -357,14 +419,16 @@
                                     :hole-ids (into {} (map (juxt :line :id)) open-rows)})
         raw-1 (:raw-reply stage-1)
         as-of (or as-of (str (Instant/now)))
+        drafts (when proposals-dir
+                 (group-by #(contains? % :refusal)
+                           (proposal-records {:target target :reader reader-seat
+                                              :as-of as-of}
+                                             (:wants record))))
         proposed (when proposals-dir
-                   (write-proposals! proposals-dir
-                                     (proposal-records {:target target :reader reader-seat
-                                                        :as-of as-of}
-                                                       (:wants record))))
+                   (write-proposals! proposals-dir (vec (get drafts false))))
         manifest {:schema :wm/want-recruitment-manifest-v1
                   :as-of as-of
-                  :proposals-written (or proposed [])
+                  :proposals-written (or (:written proposed) [])
                   ;; what SEARCH-FN searched, as its builder describes it
                   ;; (want-recruitment-search/searched)
                   :searched (or searched {:status :absent :reason :not-described})
@@ -388,7 +452,12 @@
                            :job-ids (vec (keep :job-id (conj stages stage-2)))
                            :prompt-sha256s (cond-> {:statements (identity/sha256 prompt-1)}
                                              prompt-2 (assoc :judgement (identity/sha256 prompt-2)))}}]
-    (write-manifest! manifest-dir manifest)))
+    (write-manifest! manifest-dir
+                     (cond-> manifest
+                       (seq (get drafts true))
+                       (assoc :proposals-refused (mapv :refusal (get drafts true)))
+                       (seq (:unreadable proposed))
+                       (assoc :proposals-unreadable (:unreadable proposed))))))
 
 (defn replay [path]
   (:record (edn/read-string (slurp path))))

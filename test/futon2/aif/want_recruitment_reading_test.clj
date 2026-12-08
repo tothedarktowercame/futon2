@@ -163,7 +163,9 @@
       (is (some #(= "P1b as a general rule" (first %)) @search-calls)))
     (testing "only the complete draft is written, in the shape of a turn proposal"
       (is (= ["m-typed-memories/facet-split-moves-edges"] (mapv :id written)))
-      (is (= "M-typed-memories#row-88" (:for record)))
+      (is (= (row-id/row-id "M-typed-memories" (nth (str/split-lines mission-text) 87))
+             (:for record)))
+      (is (not (str/includes? (:for record) "#row-")))
       (is (= "war-machine/猴-1" (:by record)))
       (is (= "Facet refinement moves edges" (:title candidate)))
       (is (= "membership in revisable edges leaves bodies immutable" (:because candidate)))
@@ -430,3 +432,87 @@
       (is (= {3 {:status :known :value "library"} 5 {:status :known :value "proposed"}}
              (into {} (map (juxt :row :pool)) nodes))
           "each row's pool is found by its row-id"))))
+
+;; Item 21 slice 4: a proposal record's :for is its row's row-id, and an
+;; earlier writing of the same draft for the same mission is not written again.
+
+(def ^:private draft
+  {:id "m-x/same-draft"
+   :text (str "@flexiarg m-x/same-draft\n@title Same draft\n"
+              "+ IF: a\n+ HOWEVER: b\n+ THEN: c\n+ BECAUSE: d\n! conclusion: e\n")})
+
+(defn- proposals-for
+  "Proposal records for thin wants drafted with DRAFT, through
+  recruitment/record with ROW-TEXTS (line -> text) as read-recruitment! passes."
+  [target row-texts]
+  (let [record (recruitment/record
+                {:target target :reader "猴-1" :library-commit "c" :mission-sha256 "s"
+                 :checked {:wants (mapv (fn [row] {:row row :kept [] :thin true :drafted draft})
+                                        (sort (keys row-texts)))}
+                 :row-texts row-texts})]
+    (reading/proposal-records {:target target :reader "猴-1" :as-of "2026-12-08T00:00:00Z"}
+                              (:wants record))))
+
+(defn- write! [dir records] (#'reading/write-proposals! dir records))
+
+(defn- old-form-file! [dir name for-value]
+  (spit (io/file dir name)
+        (json/generate-string
+         {:for for-value :by "war-machine/猴-1" :at "2026-12-03T00:00:00Z"
+          :candidates [{:id (:id draft) :flexiarg (:text draft)}]})))
+
+(defn- files [dir] (sort (map #(.getName ^java.io.File %) (.listFiles (io/file dir)))))
+
+(deftest a-proposal-names-its-row-by-row-id-wherever-the-row-sits
+  (let [text "- [ ] serve this want"
+        [at-7] (proposals-for "M-x" {7 text})
+        [at-8] (proposals-for "M-x" {8 text})]
+    (is (= (row-id/row-id "M-x" text) (:for at-7)))
+    (is (not (str/includes? (:for at-7) "#row-")))
+    (is (= (:for at-7) (:for at-8)) "a line inserted above the row moves it, not its :for")
+    (is (= (reading/proposal-file-name at-7) (reading/proposal-file-name at-8)))
+    (is (str/includes? (get-in at-8 [:candidates 0 :context]) "acceptance row 8")
+        "the line stays in :context as a locator")))
+
+(deftest a-drafted-want-with-no-row-id-is-refused-not-named-by-line
+  (let [out (reading/proposal-records {:target "M-x" :reader "猴-1" :as-of "t"}
+                                      [{:row 9 :thin true :drafted draft}])]
+    (is (= [{:refusal {:kind :proposal-row-id-absent :target "M-x" :row 9 :id (:id draft)}}] out))))
+
+(deftest an-old-form-file-for-the-same-draft-and-mission-is-not-written-again
+  (let [dir (temp-dir)
+        _ (old-form-file! dir "turn-wm-000000000old.candidates.json" "M-x#row-5")
+        {:keys [written unreadable]} (write! dir (proposals-for "M-x" {7 "- [ ] serve this want"}))]
+    (is (= ["turn-wm-000000000old.candidates.json"] (files dir)) "no second file")
+    (is (= [(.getCanonicalPath (io/file dir "turn-wm-000000000old.candidates.json"))]
+           (mapv :path written)) "the returned path is the old file")
+    (is (= [] unreadable))))
+
+(deftest an-old-form-file-for-another-mission-does-not-hide-a-new-proposal
+  (let [dir (temp-dir)
+        _ (old-form-file! dir "turn-wm-000000000old.candidates.json" "M-other#row-5")
+        records (proposals-for "M-x" {7 "- [ ] serve this want"})
+        {:keys [written]} (write! dir records)]
+    (is (= 2 (count (files dir))))
+    (is (= [(.getCanonicalPath (io/file dir (reading/proposal-file-name (first records))))]
+           (mapv :path written)))))
+
+(deftest the-same-draft-for-two-rows-of-one-mission-is-two-proposals
+  (let [dir (temp-dir)
+        records (proposals-for "M-x" {7 "- [ ] one want" 9 "- [ ] another want"})
+        first-write (write! dir records)
+        again (write! dir records)]
+    (is (= 2 (count records)))
+    (is (= 2 (count (distinct (map :for records)))))
+    (is (= 2 (count (files dir))))
+    (is (= (:written first-write) (:written again)) "a rerun finds both and writes neither again")
+    (is (= 2 (count (files dir))))))
+
+(deftest an-unreadable-file-is-named-and-does-not-stop-the-write
+  (let [dir (temp-dir)
+        _ (spit (io/file dir "turn-wm-0000000000bad.candidates.json") "{not json")
+        records (proposals-for "M-x" {7 "- [ ] serve this want"})
+        {:keys [written unreadable]} (write! dir records)]
+    (is (= [(.getCanonicalPath (io/file dir "turn-wm-0000000000bad.candidates.json"))] unreadable))
+    (is (.isFile (io/file (:path (first written)))))
+    (is (= 2 (count (files dir))))))
