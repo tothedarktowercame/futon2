@@ -3277,3 +3277,11 @@ OPTIONS-wm.md row "what names a want row": (a) chosen, key by `:row-id`, hole id
 - `want_after_selection_click_test`: 18 failures at HEAD and after, all in two W1 tests, cause `:cascade-resume :hot-load-failed` (authored namespace not on the classpath). Not from this change; the `no-want-served` control passes. Added to the test-recovery list.
 - **Item 24 (new):** the run record's `failure-detail` keeps only scalars of a nested map, so `:want-refusal` on the record has `:kind :target :row-id` and loses `:lines`; the operator's locator is only on the in-memory close data. Likely the same for other operating conditions' lists. Dispatched to claude-32: keep `:want-refusal` through `bounded-failure-value`. Packet `pre-click-packets/c32-item24-want-refusal-detail.md`.
 - Job `invoke-1796693447020-48206-ddbdf1bf`, park `park-91ec74a1-d665-40bf-9c7f-061ba0bf0787` (60 min).
+
+### 01:35Z 2026-12-08: item 24 on main (`fd4450ff3`); token-fixture revision tests dispatched
+
+- `fd4450ff3` read whole: one clause in `failure-detail` keeps a `:want-refusal` map through `bounded-failure-value` at depth 6 (as `:refusals`, `:judge-refusal`); 0 removed `(is …)`. `want_duplicate_row_test` now asserts lines [3 4] on the run record. New `want_cut_test/a-dirty-library-keeps-its-paths-on-the-record`: the refusal is raised by the real `library-commit` on a repository with one modified and one untracked file, and both paths are asserted on the record; claude-32's before run on HEAD: `:uncommitted` nil. I did not rerun.
+- Before item 24 the record of `:library-tree-dirty` lost its path list and `:direct-task-has-no-outer-selection` lost `:entry` (the latter read from code by claude-32; no test writes that record).
+- A miss in `a2148e748`, mine in review as well as claude-32's: `want_cut_test/operating-conditions-abstain-and-other-want-refusals-stay-typed` compares against a written-out set, which was not updated, so it failed from `a2148e748` until `fd4450ff3`. For later reviews of a change to a set: grep the tests for the set's members.
+- Item 24 closed. Item 21 step 1b closed.
+- Dispatch: claude-32, the 4 token-fixture revision tests. Job `invoke-1796693754960-48209-23a94b17`, park `park-2c5aadc7-e55f-4b6d-aaee-c2a968ea8c48` (75 min). Packet `pre-click-packets/c32-token-revision-four.md`.
