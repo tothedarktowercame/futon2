@@ -3821,7 +3821,7 @@
   (let [dispatches (atom [])
         findings (atom [])
         result
-        (runner/run-opportunity!
+        (want-run
          (no-commit-author-opts
           dispatches findings
           {:job-id "author-job" :state "done" :artifact-ref nil
@@ -3854,7 +3854,7 @@
   (let [dispatches (atom [])
         findings (atom [])
         result
-        (runner/run-opportunity!
+        (want-run
          (no-commit-author-opts
           dispatches findings
           {:job-id "author-job" :state "done" :artifact-ref nil
@@ -3891,7 +3891,7 @@
                       (fn [& _]
                         (reset! built true)
                         {:repo "/repo" :files ["unrelated-document.md"]}))
-          result (runner/run-opportunity! opts)]
+          result (want-run opts)]
       (is (= expected (:outcome result)))
       (is (false? @observed) "refusal is resolved before artifact observation")
       (is (false? @built) "no build is resolved for unrelated HEAD movement")
@@ -3925,7 +3925,7 @@
   (let [dispatches (atom [])
         findings (atom [])
         result
-        (runner/run-opportunity!
+        (want-run
          (no-commit-author-opts
           dispatches findings
           {:job-id "author-job" :state "done" :artifact-ref nil
@@ -3939,7 +3939,7 @@
   (let [dispatches (atom [])
         findings (atom [])
         result
-        (runner/run-opportunity!
+        (want-run
          (no-commit-author-opts
           dispatches findings
           {:job-id "author-job" :state "failed"
