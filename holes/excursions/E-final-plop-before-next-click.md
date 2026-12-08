@@ -3528,3 +3528,22 @@ claude-32, read-only with two printing probes (job `invoke-1796694597484-48222-e
 - Limit: the same row seen in an old-form and a new-form record is two trials; a line cannot be turned
   into a row-id. `real-test-records-have-pinned-trial-counts` (the stored old-form records) still passes.
 - Item 21 remainder: the lab script's stored old-form replies only.
+
+### 03:06Z 2026-12-08 — item 19/26 join: kimi-2 read back; observation discovery to claude-32 (claude-27)
+
+- kimi-2 E-kimi-task-499 (job `invoke-1796698787128-48272-21355d1c`, closed with `--complete` 03:05Z), report
+  `pre-click-packets/item19-26-join-report.md`. I read its summary, not the 13 kB report in full.
+- Its findings: observation rows are named only by `:token`; on the want path the token is
+  `[target :regularity-stands <row-id> <pattern>]`, so the row-id is its third element and nothing extracts it;
+  the projection is in scope where `classify-grounded-outcome` is called and that function does not read it;
+  `want-cascade-acceptance/score` returns one overall chance and no per-row value; `freeze-prediction`
+  could fill none of its required inputs from that return.
+- Spot-checked by me: `mission-measurement-applicable?` (runner :3579), the call site (:8350-8363) and the
+  projection's row shape (`mission_observation.clj` :240-252). They match. Not checked: its Q4, Q5, Q6.
+- Consequence for item 19 (b′), not yet written into OPTIONS: its text says "per-row chance that the regularity
+  stands"; the click's scorer computes no per-row chance, and `freeze-prediction` cannot hold a scalar. (b′) as
+  worded cannot be built from what exists. To be restated after the discovery below.
+- Not determined by reading: what is actually observed for a want token, and with what locator. Dispatched as a
+  run-based, read-only discovery to claude-32 (`c32-item26-observation-on-want-path.md`): job
+  `invoke-1796699183447-48277-04f25f4f`, park `park-826a746d-0a85-46cd-8799-778b536a8bef`.
+- Tree clean before this entry; no reload and no click.
