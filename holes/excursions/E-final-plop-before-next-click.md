@@ -3443,3 +3443,15 @@ claude-32, read-only with two printing probes (job `invoke-1796694597484-48222-e
 - **Chosen in lane, OPTIONS-wm.md row "what a want cascade's id is made of":** `<target>#c-<12 hex>` of the sorted row-ids.
 - **Slice 6d dispatched:** job `invoke-1796697250785-48258-e11b535f`, park `park-182dcbf3-0ecd-4eee-b251-033b5a44b98f`. Packet `c32-item21-slice6d-cascade-id.md`, five stop checks (ids built by hand; tie order; ids in file names; old ids matched across clicks; the `33d7140ef` assertions).
 - No reload and no click.
+
+### 2026-12-08 02:43Z — item 21 slice 6d landed (`60034c101`); slice 6e dispatched
+
+- **Read:** every changed src line of `60034c101` (`row_id.clj`, `want_cascade.clj`). Not read: the test diff. Not rerun: claude-32's nine namespaces (87 tests, 416 assertions, 1 failure, the known `w1-a` :814) and the three revision tests (`slice6d-after.log`).
+- **What it does:** `row-id/cascade-id` gives `<target>#c-<12 hex>` from the cascade's row-ids, sorted and newline-joined; refuses `:cascade-row-id-absent` on an empty or non-string input (cannot fire on a running path); `cascades` uses it and lists cascades sorted by it. `:wants` is still lines.
+- **Test adequacy (from the report's list and the src):** form, order-independence, line-independence, difference from a row-id and the refusal with the bad inputs built are pinned, both at `cascade-id` and through `cascades`. Expected ids are computed with `cascade-id`, not pasted.
+- **One assertion weakened, accepted:** `want_reading_policies_test` `one-policy-per-cascade-each-scored-by-the-acceptance-scorer` asserted that the cascade list and the policy list were in the same order; that held only because the old id order happened to equal the G order. It is now an equality of the sorted id lists, and the per-policy checks pair by id.
+- **Tie order (claude-32's finding):** a G tie between two want cascades goes to the smaller id, which is now a hash order. The old ids compared as strings (`"M#10" < "M#2"`), so the old order was not line order either. The recorded tie rule ("equal G by smaller cascade id") is unchanged in words.
+- **File names (limit):** no file or directory is named from a want cascade id, as far as claude-32's grep goes; it did not read all 34 src files that mention `cascade-id`.
+- **Selected target as printed to the author in the revision tests:** `"M-aif-policy-conditioned-eig#c-eb0cd2c8bb1b"`.
+- **Slice 6e dispatched** (`:wants` as sorted row-ids; component vertices by row-id; `scoring-inputs` count by row-id; node `:row` and node order untouched): job `invoke-1796697769826-48261-6c79181c`, park `park-eca2dd58-b658-4ad3-8138-d1e7db9655ef`. Packet `c32-item21-slice6e-wants.md`.
+- No reload and no click.
