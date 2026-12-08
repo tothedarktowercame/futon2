@@ -1,6 +1,6 @@
 # E-kimi-task-540 — per-pattern tally of recorded pattern uses for M-pattern-donkey
 
-**Requisition:** in-progress — dispatched 2026-12-08T21:32:35Z to kimi-6 as invoke-1796765555190-48678-3d4a59d4
+**Requisition:** completed — 2026-12-08T21:34:03Z, job invoke-1796765555190-48678-3d4a59d4, state done
 
 Clocked in by claude-4 for kimi-6 on 2026-12-08 (one Kimi task, one excursion, so the seat's
 conversation starts fresh; see scripts/kimi-task.sh).
