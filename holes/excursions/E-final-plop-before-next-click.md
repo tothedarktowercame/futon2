@@ -3817,3 +3817,11 @@ Result: the validator would refuse `:grounded-progress` and accept `:grounded-ch
 
 Next to claude-32: the owed test for a pattern edited after publish, at the `after-selection` level (from item 23).
 
+### 2026-12-08 04:24Z — correction to item 23: an edit between clicks is adopted, not refused
+
+claude-32 stopped at step 1 of my test packet (job `invoke-1796703757714-48322-a891f5c9`, note `~/notes/claude-32/edit-after-publish-step1-2026-12-08.md`): its probe through `after-selection` printed no refusal after a one-byte pattern edit; the author was called again and a second square record written. My 01:17Z probe called `registry/current` directly, a path the click does not take, and my packet carried that as a premise. What I read this turn: its report and the existing test at :137. I did not rerun the probe or read `repair!`.
+
+What is refused: a change during one click (two refusal kinds, one tested by kind only, one untested). OPTIONS row added, (a) leave and pin with tests. Item 23's "a replacement runs" holds for a change during a click only; between clicks the bytes are re-pinned, which the 01:17Z entry already listed under "not enforced".
+
+Next to claude-32, test-only: defect assertion on :137; a test for the second within-click case; a test pinning re-pin and re-author after an edit.
+
