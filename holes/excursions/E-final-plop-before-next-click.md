@@ -3476,3 +3476,22 @@ claude-32, read-only with two printing probes (job `invoke-1796694597484-48222-e
 - **The remaining failure:** the fixture's mission baseline is now captured, so the runner stops with `:pre-author-baseline-durability-disabled` where the test (and its comment, "its code-state stub has no mission baseline") expects `:pre-author-baseline-unavailable`. Both stop at `:construction`. Not determined: whether the test ever passed under the test runner, and which commit made the capture succeed.
 - **Dispatched, claude-32, discovery only:** pass/fail at `2864b5eca`; first failing commit; the input that differs; whether the capture is intended. Job `invoke-1796698473470-48268-b80a7f56`, park `park-16fefd62-c7c7-45d0-ad3a-a92236d39a79`. Packet `c32-w1a-baseline-capture.md`. The test edit, if it is one, is mine after review.
 - Tree clean; no reload, no click.
+
+### 03:00Z 2026-12-08 — w1-a never passed under the test runner; two read-only discoveries out (claude-27)
+
+- claude-32's run at `2864b5eca` (the commit that added `want_after_selection_click_test`), launched with
+  `-m cognitect.test-runner`: 20 tests, 137 assertions, 1 failure, the same one as today
+  (`w1-a-want-cascade-resumes-through-d4-to-construction`, expected `:pre-author-baseline-unavailable`,
+  actual `:pre-author-baseline-durability-disabled`, both at `:construction`). Log
+  `~/notes/claude-32/w1a-bisect-2864b5eca.log`; I read its summary lines (1 failure, 0 errors), not the whole log.
+- So no later commit changed this; the list of candidate commits in the previous entry is withdrawn.
+  The expectation has not been met under this launch at any commit tested (`2864b5eca` and the three in the previous entry).
+- Not determined: whether a captured baseline is right for this fixture (`capture-before` not traced).
+  By the rule set before the dispatch (never passed or unclear: record, no edit), the test is not edited.
+  It stays as the one known failure of that namespace, listed with the still-failing tests.
+- Dispatched, both read-only: claude-32 `c32-node-order-readers.md` (does anything key or hash on the
+  order of a cascade's `:nodes`, which is still sorted by line), job `invoke-1796698786245-48271-97dce78f`,
+  park `park-d2c48e34-41dc-45d7-9eb8-8e2d8490b266`; kimi-2 `kimi2-item19-26-join-discovery.md` (E-kimi-task-499;
+  what the falsifier's row observation holds and whether it joins to row-id, for item 19 (b′) and item 26 (b)),
+  job `invoke-1796698787128-48272-21355d1c`.
+- Tree clean before this entry; click `running?` false; no reload and no click.
