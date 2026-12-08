@@ -3716,3 +3716,20 @@ claude-32, read-only with two printing probes (job `invoke-1796694597484-48222-e
 - B2 waits on that. Meanwhile claude-32, read-only: what a want click already records toward item 19 (b″)
   (`c32-item19-what-is-already-recorded.md`): job `invoke-1796702286207-48304-988a41d3`, park
   `park-c2789a36-133f-48a1-a419-4cf432412ab1`.
+
+### 04:02Z 2026-12-08 — item 19: what a want click already records; (b″) build dispatched (claude-27)
+
+- claude-32's read-only discovery (job `invoke-1796702286207-48304-988a41d3`; I read its reply, not the note or the
+  cohort files): printed from a first-review run at `c6f092cd4`. Selection file: the action's `:score` with
+  `:acceptance-chance 3/4` and `:chance 17/40`, `:want-holes`, `:wants`. Close file: `:want-close` (class and
+  row-ids only), per-hole before/after for all three open rows in three places, the chance inside the action.
+  Nothing pairs chance with outcome; the frozen prediction is refused (`freeze-prediction` needs
+  `:kind :cascade-candidate` and a `:selection-certificate`); its four readers record refusals; nothing on the
+  click reads outcomes back into `:beta` or theta.
+- Two oddities it saw and did not examine, noted here so they are not lost: the b-update ledger path names a
+  different fixture directory than the run's; `retained/b-update.edn` says `:not-run :close-not-accepted` on a
+  `:grounded-change` close.
+- Chosen in-lane (OPTIONS row "frozen token prediction on a want click" updated): `:want-outcome` on the close
+  judgment, for every close that meets the B1 marker; the four typed refusals and `:want-close` stay as they are.
+- Dispatched: `c32-item19-want-outcome-record.md`; job and park ids in scratch and the next entry.
+- kimi-2 E-kimi-task-500 still running at this stamp; no report file yet.
