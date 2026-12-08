@@ -4675,3 +4675,15 @@ What 12-07 did break: the 12 tests injected a repair judgement through `:judge-f
 Not determined (kimi-2 says so): whether the self-heal route calls the repair store's verbs.
 
 Packet `c32-repair-tests-injection-seam.md` (step 1 stops), queued after `c32-test-debts-four.md`. E-kimi-task-528 closed.
+
+### 09:24Z the two judge-choice tests: one is replaced by the tie stop; the other shows a loss from 12-07
+
+kimi-3's report read whole.
+
+`flat-leading-g…`: replaced. Indistinguishable leading policies now stop the click as a tie at the minimum G (item 18). The stop is later than it was: the reader seat has already been asked, because the scores compared come from the reading. The author is not asked and nothing is published; a passing test holds that. The test is to be deleted with that replacement named. The old throw is still in the runner and cannot fire.
+
+`early-terminal-selection-trace…`: a loss. Since 2026-10-19 a click that selected and then ended early published its selection trace once. The function that recorded the selection for that purpose was deleted on 12-07 with the judge path, and nothing on the want path does the same. I confirmed the two commits by git. Today such a click's run record says no selection judgement was observed. Whether any reader of the trace depends on those rows I have not checked; three functions read the trace.
+
+This is a second case, after the interpretation ask, of a 12-07 removal found only because a failing test was looked at closely. The 12-07 list of behaviours (Appendix A) filed this test as "machinery still done after a want selection".
+
+Packets: `c32-early-trace-observed-selection.md` (step 1 stops), and part 5 added to `c32-test-debts-four.md`. E-kimi-task-529 closed.
