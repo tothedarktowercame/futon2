@@ -1,6 +1,6 @@
 # E-kimi-task-519 — item 10 checklist chains per declaration for R3 R4 R6 R7 R13 (read-only)
 
-**Requisition:** in-progress — dispatched 2026-12-08T07:04:19Z to kimi-5 as invoke-1796713459744-48453-edef4e8c
+**Requisition:** completed — 2026-12-08T07:13:00Z, job invoke-1796713459744-48453-edef4e8c, state done
 
 Clocked in by claude-27 for kimi-5 on 2026-12-08 (one Kimi task, one excursion, so the seat's
 conversation starts fresh; see scripts/kimi-task.sh).
