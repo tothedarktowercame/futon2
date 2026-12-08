@@ -4546,3 +4546,17 @@ Chosen: retire the ask now (install, `click_ask.clj`, its tests) and leave the f
 Before the removal (claude-32, printed): the three ask namespaces have 21 tests, 94 assertions, 39 failures (10 failing tests in `click_interpretation_ask_test`, 2 in `m2l_outer_selection_ask_test`).
 
 Sent: job `invoke-1796717039338-48495-b74e5d2c`, park `park-f79f5ca7-549a-40ed-8048-f3edb95e3504`.
+
+### 08:15Z item 15 retired (claude-32 `a366a49cf`), reviewed; item 16 sent
+
+The old interpretation ask is removed from the runtime: the install and `src/futon2/aif/wm/click_ask.clj`. Thirteen tests are deleted (ten failing tests of the removed ask, three that passed only through `click_ask.clj` or duplicated a check kept elsewhere, the whole `m2l_outer_selection_ask_test` namespace, one m2m test), each with claude-32's one-line reason. Kept: the record key `:interpretation-ask` with its `:not-applicable` value, now asserted on the want click.
+
+Checked by me: the commit's file list (6 paths, 633 lines removed); the two removed lines in `full_loop_runtime.clj`; grep of src and scripts for `click-ask` and `interpretation-ask-fn` (one comment in `mission_hole_wants.clj` :252 only); that `critical-source-registration-is-exact-and-substitution-refuses` exists in `judge_refusal_abstention_test` and `gate_refusal_abstention_test`; the commit message's `--ask-seats` paragraph. Not read: the deleted tests, the kept tests. Not re-run: any test (claude-32: touched namespaces 26 tests, 1 known failure; the three ask namespaces had 39 failing assertions before).
+
+Appendix A, per claude-32: 13 of its 64 rows were in these namespaces and are gone; 12 of them were failing.
+
+Not loaded: the serving JVM still has the old install until a reload.
+
+Two packets written and queued: `c32-item15b-issued-at-without-ask.md`, `c32-item15c-retire-ask-seats.md` (both stop after step 1).
+
+Sent: item 16 to claude-32, job `invoke-1796717715758-48498-58c94717`, park `park-3b8bced0-ba47-404e-b472-be87edd4f54b`.
