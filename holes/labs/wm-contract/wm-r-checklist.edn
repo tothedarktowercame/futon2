@@ -685,6 +685,9 @@
    [{:repo "futon2",
      :ns "futon2.report.war-machine",
      :var "r3-inner-loop",
+     :place
+      {:at [:judge-recorded-reading], :selection-reads? false,
+       :audit "E-kimi-task-519 2026-12-08; three placements followed by claude-27"},
      :reached-from-click
      {:verdict :conditional,
       :root "futon2.aif.full-loop-runner/run-opportunity!",
@@ -703,6 +706,9 @@
     {:repo "futon2",
      :ns "futon2.aif.belief",
      :var "predict-observation",
+     :place
+      {:at [:judge-recorded-reading], :selection-reads? false,
+       :audit "E-kimi-task-519 2026-12-08; three placements followed by claude-27"},
      :reached-from-click
      {:verdict :conditional,
       :root "futon2.aif.full-loop-runner/run-opportunity!",
@@ -721,6 +727,9 @@
     {:repo "futon2",
      :ns "futon2.aif.belief",
      :var "r3d-aggregate-driver",
+     :place
+      {:at [:judge-recorded-reading], :selection-reads? false,
+       :audit "E-kimi-task-519 2026-12-08; three placements followed by claude-27"},
      :reached-from-click
      {:verdict :conditional,
       :root "futon2.aif.full-loop-runner/run-opportunity!",
@@ -740,6 +749,9 @@
     {:repo "futon2",
      :ns "futon2.report.war-machine",
      :var "apply-arena-belief-events",
+     :place
+      {:at [:judge-recorded-reading], :selection-reads? false,
+       :audit "E-kimi-task-519 2026-12-08; three placements followed by claude-27"},
      :reached-from-click
      {:verdict :conditional,
       :root "futon2.aif.full-loop-runner/run-opportunity!",
@@ -759,6 +771,9 @@
     {:repo "futon2",
      :ns "futon2.aif.belief",
      :var "categorical-filter-step",
+     :place
+      {:at [:judge-recorded-reading], :selection-reads? false,
+       :audit "E-kimi-task-519 2026-12-08; three placements followed by claude-27"},
      :reached-from-click
      {:verdict :conditional,
       :root "futon2.aif.full-loop-runner/run-opportunity!",
@@ -1047,6 +1062,9 @@
    [{:repo "futon2",
      :ns "futon2.aif.forward-model",
      :var "predict",
+     :place
+      {:at [], :selection-reads? false,
+       :audit "E-kimi-task-519 2026-12-08; three placements followed by claude-27"},
      :reached-from-click
      {:verdict :not-reached,
       :root "futon2.aif.full-loop-runner/run-opportunity!",
@@ -1058,6 +1076,9 @@
     {:repo "futon2",
      :ns "futon2.aif.cascade-shape-g",
      :var "arranged->candidate",
+     :place
+      {:at [:judge-recorded-reading], :selection-reads? false,
+       :audit "E-kimi-task-519 2026-12-08; three placements followed by claude-27"},
      :reached-from-click
      {:verdict :conditional,
       :root "futon2.aif.full-loop-runner/run-opportunity!",
@@ -1073,6 +1094,11 @@
     {:repo "futon2",
      :ns "futon2.aif.cascade-coapply-g",
      :var "compare-at-horizon",
+     :place
+      {:at [:judge-recorded-reading :outer-selection], :selection-reads? true,
+       :selecting-leg
+       "futon2.aif.outer-select/select -> futon2.aif.selection-canonical-g/score -> futon2.aif.cascade-coapply-g/compare-at-horizon; the chain below is the judge leg only",
+       :audit "E-kimi-task-519 2026-12-08; three placements followed by claude-27"},
      :reached-from-click
      {:verdict :conditional,
       :root "futon2.aif.full-loop-runner/run-opportunity!",
@@ -1098,6 +1124,9 @@
     {:repo "futon2",
      :ns "futon2.aif.cascade-pattern-counts",
      :var "family-pattern-counts",
+     :place
+      {:at [:judge-recorded-reading], :selection-reads? false,
+       :audit "E-kimi-task-519 2026-12-08; three placements followed by claude-27"},
      :reached-from-click
      {:verdict :conditional,
       :root "futon2.aif.full-loop-runner/run-opportunity!",
@@ -1105,12 +1134,17 @@
       :chain
       ["futon2.aif.wm.family-selection/select-over-families"
        "futon2.aif.wm.family-canonical-g/rescore"
-       "futon2.aif.wm.family-pattern-counts/family-pattern-counts"]},
+       "futon2.aif.cascade-pattern-counts/family-pattern-counts"]},
      :unit-sha256
      "b4e900653ea285ae6c24115abc8a28d9faff64f24d77e5b39b9c85f3a74e80ca"}
     {:repo "futon2",
      :ns "futon2.aif.cascade-shape-g",
      :var "class-emission-model",
+     :place
+      {:at [:judge-recorded-reading :outer-selection], :selection-reads? true,
+       :selecting-leg
+       "futon2.aif.outer-select/select -> futon2.aif.selection-canonical-g/score -> futon2.aif.cascade-coapply-g/compare-at-horizon; the chain below is the judge leg only",
+       :audit "E-kimi-task-519 2026-12-08; three placements followed by claude-27"},
      :reached-from-click
      {:verdict :conditional,
       :root "futon2.aif.full-loop-runner/run-opportunity!",
@@ -1124,6 +1158,11 @@
     {:repo "futon2",
      :ns "futon2.aif.cascade-model-manifest",
      :var "rollout-evaluation",
+     :place
+      {:at [:judge-recorded-reading :outer-selection], :selection-reads? true,
+       :selecting-leg
+       "futon2.aif.outer-select/select -> futon2.aif.selection-canonical-g/score -> futon2.aif.cascade-coapply-g/compare-at-horizon; the chain below is the judge leg only",
+       :audit "E-kimi-task-519 2026-12-08; three placements followed by claude-27"},
      :reached-from-click
      {:verdict :conditional,
       :root "futon2.aif.full-loop-runner/run-opportunity!",
@@ -1140,6 +1179,11 @@
     {:repo "futon2",
      :ns "futon2.aif.cascade-model-manifest",
      :var "co-apply-kernel",
+     :place
+      {:at [:judge-recorded-reading :outer-selection], :selection-reads? true,
+       :selecting-leg
+       "futon2.aif.outer-select/select -> futon2.aif.selection-canonical-g/score -> futon2.aif.cascade-coapply-g/compare-at-horizon; the chain below is the judge leg only",
+       :audit "E-kimi-task-519 2026-12-08; three placements followed by claude-27"},
      :reached-from-click
      {:verdict :conditional,
       :root "futon2.aif.full-loop-runner/run-opportunity!",
@@ -1157,6 +1201,11 @@
     {:repo "futon2",
      :ns "futon2.aif.observation-model",
      :var "query",
+     :place
+      {:at [:judge-recorded-reading :outer-selection], :selection-reads? true,
+       :selecting-leg
+       "futon2.aif.outer-select/select -> futon2.aif.selection-canonical-g/score -> futon2.aif.cascade-coapply-g/compare-at-horizon; the chain below is the judge leg only",
+       :audit "E-kimi-task-519 2026-12-08; three placements followed by claude-27"},
      :reached-from-click
      {:verdict :conditional,
       :root "futon2.aif.full-loop-runner/run-opportunity!",
@@ -1172,6 +1221,9 @@
     {:repo "futon2",
      :ns "futon2.aif.policy",
      :var "select-action-cascades",
+     :place
+      {:at [:judge-recorded-reading], :selection-reads? false,
+       :audit "E-kimi-task-519 2026-12-08; three placements followed by claude-27"},
      :reached-from-click
      {:verdict :conditional,
       :root "futon2.aif.full-loop-runner/run-opportunity!",
@@ -1627,6 +1679,9 @@
    [{:repo "futon2",
      :ns "futon2.aif.action-proposer",
      :var "gap-actions",
+     :place
+      {:at [], :selection-reads? false,
+       :audit "E-kimi-task-519 2026-12-08; three placements followed by claude-27"},
      :reached-from-click
      {:verdict :not-reached,
       :root "futon2.aif.full-loop-runner/run-opportunity!",
@@ -1638,6 +1693,9 @@
     {:repo "futon2",
      :ns "futon2.aif.outer-select",
      :var "select",
+     :place
+      {:at [:outer-selection], :selection-reads? true,
+       :audit "E-kimi-task-519 2026-12-08; three placements followed by claude-27"},
      :reached-from-click
      {:verdict :conditional,
       :root "futon2.aif.full-loop-runner/run-opportunity!",
@@ -1652,6 +1710,9 @@
     {:repo "futon2",
      :ns "futon2.aif.wm.family-selection",
      :var "full-eligible-target-field",
+     :place
+      {:at [:judge-recorded-reading], :selection-reads? false,
+       :audit "E-kimi-task-519 2026-12-08; three placements followed by claude-27"},
      :reached-from-click
      {:verdict :conditional,
       :root "futon2.aif.full-loop-runner/run-opportunity!",
@@ -1667,6 +1728,9 @@
     {:repo "futon2",
      :ns "futon2.aif.wm.family-selection",
      :var "select-over-families",
+     :place
+      {:at [:judge-recorded-reading], :selection-reads? false,
+       :audit "E-kimi-task-519 2026-12-08; three placements followed by claude-27"},
      :reached-from-click
      {:verdict :conditional,
       :root "futon2.aif.full-loop-runner/run-opportunity!",
@@ -1681,6 +1745,9 @@
     {:repo "futon2",
      :ns "futon2.aif.policy",
      :var "select-action-cascades",
+     :place
+      {:at [:judge-recorded-reading], :selection-reads? false,
+       :audit "E-kimi-task-519 2026-12-08; three placements followed by claude-27"},
      :reached-from-click
      {:verdict :conditional,
       :root "futon2.aif.full-loop-runner/run-opportunity!",
@@ -1696,6 +1763,9 @@
     {:repo "futon2",
      :ns "futon2.aif.cascade-selection",
      :var "selection-posterior",
+     :place
+      {:at [:judge-recorded-reading], :selection-reads? false,
+       :audit "E-kimi-task-519 2026-12-08; three placements followed by claude-27"},
      :reached-from-click
      {:verdict :conditional,
       :root "futon2.aif.full-loop-runner/run-opportunity!",
@@ -1871,6 +1941,9 @@
    [{:repo "futon2",
      :ns "futon2.aif.r1-three-axes",
      :var "axis-reading",
+     :place
+      {:at [:outer-selection], :selection-reads? true,
+       :audit "E-kimi-task-519 2026-12-08; three placements followed by claude-27"},
      :reached-from-click
      {:verdict :conditional,
       :root "futon2.aif.full-loop-runner/run-opportunity!",
@@ -1889,6 +1962,9 @@
     {:repo "futon2",
      :ns "futon2.aif.precision",
      :var "update-precision-state",
+     :place
+      {:at [:judge-recorded-reading], :selection-reads? false,
+       :audit "E-kimi-task-519 2026-12-08; three placements followed by claude-27"},
      :reached-from-click
      {:verdict :conditional,
       :root "futon2.aif.full-loop-runner/run-opportunity!",
@@ -1908,6 +1984,9 @@
     {:repo "futon2",
      :ns "futon2.aif.precision",
      :var "weighted-error",
+     :place
+      {:at [:judge-recorded-reading], :selection-reads? false,
+       :audit "E-kimi-task-519 2026-12-08; three placements followed by claude-27"},
      :reached-from-click
      {:verdict :conditional,
       :root "futon2.aif.full-loop-runner/run-opportunity!",
@@ -2748,6 +2827,9 @@
    [{:repo "futon2",
      :ns "futon2.aif.rollout",
      :var "expand-policies",
+     :place
+      {:at [], :selection-reads? false,
+       :audit "E-kimi-task-519 2026-12-08; three placements followed by claude-27"},
      :reached-from-click
      {:verdict :not-reached,
       :root "futon2.aif.full-loop-runner/run-opportunity!",
@@ -2759,6 +2841,9 @@
     {:repo "futon2",
      :ns "futon2.aif.wm.family-canonical-g",
      :var "rescore",
+     :place
+      {:at [:judge-recorded-reading], :selection-reads? false,
+       :audit "E-kimi-task-519 2026-12-08; three placements followed by claude-27"},
      :reached-from-click
      {:verdict :conditional,
       :root "futon2.aif.full-loop-runner/run-opportunity!",
@@ -2776,6 +2861,11 @@
     {:repo "futon2",
      :ns "futon2.aif.cascade-coapply-g",
      :var "compare-at-horizon",
+     :place
+      {:at [:judge-recorded-reading :outer-selection], :selection-reads? true,
+       :selecting-leg
+       "futon2.aif.outer-select/select -> futon2.aif.selection-canonical-g/score -> futon2.aif.cascade-coapply-g/compare-at-horizon; the chain below is the judge leg only",
+       :audit "E-kimi-task-519 2026-12-08; three placements followed by claude-27"},
      :reached-from-click
      {:verdict :conditional,
       :root "futon2.aif.full-loop-runner/run-opportunity!",
@@ -2794,6 +2884,11 @@
     {:repo "futon2",
      :ns "futon2.aif.cascade-observation-scoring",
      :var "rank-cascade-actions",
+     :place
+      {:at [:judge-recorded-reading :outer-selection], :selection-reads? true,
+       :selecting-leg
+       "futon2.aif.outer-select/select -> futon2.aif.selection-canonical-g/score -> futon2.aif.cascade-coapply-g/compare-at-horizon; the chain below is the judge leg only",
+       :audit "E-kimi-task-519 2026-12-08; three placements followed by claude-27"},
      :reached-from-click
      {:verdict :conditional,
       :root "futon2.aif.full-loop-runner/run-opportunity!",
@@ -2813,6 +2908,11 @@
     {:repo "futon2",
      :ns "futon2.aif.cascade-model-manifest",
      :var "rollout-evaluation",
+     :place
+      {:at [:judge-recorded-reading :outer-selection], :selection-reads? true,
+       :selecting-leg
+       "futon2.aif.outer-select/select -> futon2.aif.selection-canonical-g/score -> futon2.aif.cascade-coapply-g/compare-at-horizon; the chain below is the judge leg only",
+       :audit "E-kimi-task-519 2026-12-08; three placements followed by claude-27"},
      :reached-from-click
      {:verdict :conditional,
       :root "futon2.aif.full-loop-runner/run-opportunity!",

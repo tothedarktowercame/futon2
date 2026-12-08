@@ -4367,3 +4367,13 @@ Requisition closed. Report `pre-click-packets/kimi-item13-r18-report.md`. Spot-c
 Chosen (OPTIONS row "the R18 comparison on the certificate"): the R18 line reads recorded results of the same-value scripts, per want-path quantity, with the limit written on the line (compared at the script's sha on stated inputs, not at the click). Nothing re-runs on a click. Facts needed first: what a script run leaves on disk, which want-path functions the scripts call, what unit hash exists. Packet `kimi-item13-samevalue-results.md` written, not sent: no Kimi seat is free (kimi-3 and kimi-4 took E-520 and E-521 at 07:10Z).
 
 Still running: claude-32 tie stop before authoring; kimi-2 E-516; kimi-3 E-520; kimi-4 E-521; kimi-5 E-519.
+
+### 2026-12-08 07:14Z — item 10: the checklist says where each of the 28 declarations runs (kimi-5, E-kimi-task-519)
+
+Requisition closed. Report `pre-click-packets/kimi-item10-checklist-chains-report.md`; the summary table read in full, the per-row sections not. Three placements followed by me in source (one outer leg, one judge leg, one not reached). One of the report's side notes was wrong (`score-one` exists, private); one was right (a misnamed namespace in an R4 chain, corrected).
+
+Edited by me, click `running?` false: `wm-r-checklist.edn` gains a `:place` map on each of the 28 entries (15 judge's recorded reading only; 8 judge and outer selection; 2 outer selection only; 3 not reached; none on the want path). EDN reads; 22 rows. `scripts/wm_map.py`: five same-value lines re-worded. MAP-wm.md, SUPPLEMENT-wm.md, the public supplement page and the outline regenerated. Checker not re-run.
+
+Dispatched: kimi-5, E-kimi-task-522 (item 13: what the same-value scripts leave on disk), job `invoke-1796714049082-48459-2041ac5c`, park `park-0bf112cf-9dda-4172-9a05-7d631e597b24`.
+
+Still running: claude-32 tie stop before authoring (its edits to `want_execution.clj` are in the tree, uncommitted, not mine); kimi-2 E-516; kimi-3 E-520; kimi-4 E-521.

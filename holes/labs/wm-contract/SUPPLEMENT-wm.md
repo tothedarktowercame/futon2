@@ -225,7 +225,7 @@ This is the reached machine map: a precision-weighted multichannel driver determ
 
 ### Same-value check
 
-Judge's belief update: 14 posterior values agree with MachineBeliefUpdate (wm_alignment_r3.clj; all 14 Lean values are theorems); not read by the cascade decision.
+Judge's belief update: 14 posterior values agree with MachineBeliefUpdate (wm_alignment_r3.clj; all 14 Lean values are theorems); the compared function runs in the judge's recorded reading, and no selection reads it.
 
 ### Other Lean named for this row
 
@@ -395,7 +395,7 @@ Read by claude-27 2026-12-07. The one-step co-application transition with the de
 
 ### Same-value check
 
-Transition step: 4 masses agree (wm_alignment_r4.clj; all 4 Lean values are theorems); which observation kernel is read at each step of horizon 2: 4 cases agree (wm_alignment_r4_clocked.clj); contents of the terminal emission not compared here; transition under a declared order: 2 Lean masses agree (wm_alignment_r4_order.clj).
+Transition step: 4 masses agree (wm_alignment_r4.clj; all 4 Lean values are theorems); which observation kernel is read at each step of horizon 2: 4 cases agree (wm_alignment_r4_clocked.clj); contents of the terminal emission not compared here; transition under a declared order: 2 Lean masses agree (wm_alignment_r4_order.clj); the compared kernel is read by the outer selection (which mission), not by the want choice (which cascade).
 
 ### Other Lean named for this row
 
@@ -627,7 +627,7 @@ Read by claude-27 2026-12-07: composes keptPolicies and excludedRetractionIds in
 
 ### Same-value check
 
-Posterior only: 4 weights agree within 1e-12 (wm_alignment_r6.clj); the choice is strict minimum G; policy field: 9 cases agree on the outer checks and row-per-declaration, 7 on the order of reads before the family is built, 13 on the family row's failure order and status, 8 on which policies are kept, 1 whole row, with reads and helpers replaced by fixed results (wm_alignment_r6_field.clj; no real family built).
+Posterior only: 4 weights agree within 1e-12 (wm_alignment_r6.clj); that posterior is computed in the judge's recorded reading and no selection reads it; the choice is strict minimum G; policy field: 9 cases agree on the outer checks and row-per-declaration, 7 on the order of reads before the family is built, 13 on the family row's failure order and status, 8 on which policies are kept, 1 whole row, with reads and helpers replaced by fixed results (wm_alignment_r6_field.clj; no real family built).
 
 ### Other Lean named for this row
 
@@ -700,7 +700,7 @@ Read by claude-27 2026-12-07 against observation_label_reader.clj: same order (s
 
 ### Same-value check
 
-3 precisions agree with MachinePrecisionWitness (wm_alignment_r7.clj); read by the judge, not by the cascade decision; label reader: 13 cases agree on refusal order and per-class exclusion (wm_alignment_r7_reader.clj; descriptor refusals and the invalid-store refusal not run).
+3 precisions agree with MachinePrecisionWitness (wm_alignment_r7.clj); the compared function runs in the judge's recorded reading, and no selection reads it; label reader: 13 cases agree on refusal order and per-class exclusion (wm_alignment_r7_reader.clj; descriptor refusals and the invalid-store refusal not run).
 
 ### Other Lean named for this row
 
@@ -997,7 +997,7 @@ Read by claude-27 2026-12-07. Sum over scored steps 1..H of the want term plus a
 
 ### Same-value check
 
-Same candidate: the sum over steps agrees, step 1 contributes zero by theorem (wm_alignment_cascade_scoring.clj).
+Same candidate: the sum over steps agrees, step 1 contributes zero by theorem (wm_alignment_cascade_scoring.clj); the multi-step sum is read by the outer selection, and the want choice scores one step.
 
 ### Other Lean named for this row
 
