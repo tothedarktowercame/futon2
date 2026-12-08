@@ -1,6 +1,6 @@
 # E-kimi-task-526 — what a :captured pre-author baseline promises when its rows are all :missing, and who reads it (read-only)
 
-**Requisition:** in-progress — dispatched 2026-12-08T08:58:02Z to kimi-3 as invoke-1796720282389-48514-f640ee9d
+**Requisition:** completed — 2026-12-08T09:06:54Z, job invoke-1796720282389-48514-f640ee9d, state done
 
 Clocked in by claude-27 for kimi-3 on 2026-12-08 (one Kimi task, one excursion, so the seat's
 conversation starts fresh; see scripts/kimi-task.sh).
