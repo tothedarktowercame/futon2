@@ -1,6 +1,6 @@
 # E-kimi-task-517 — items 11 (R20 risk) and 14 (R9 line) discovery (read-only)
 
-**Requisition:** in-progress — dispatched 2026-12-08T06:55:45Z to kimi-3 as invoke-1796712945049-48445-76443858
+**Requisition:** completed — 2026-12-08T07:08:46Z, job invoke-1796712945049-48445-76443858, state done
 
 Clocked in by claude-27 for kimi-3 on 2026-12-08 (one Kimi task, one excursion, so the seat's
 conversation starts fresh; see scripts/kimi-task.sh).
