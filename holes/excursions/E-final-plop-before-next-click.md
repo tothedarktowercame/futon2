@@ -4145,3 +4145,25 @@ What is left of item 7 before "shown by the first click":
 What the first click must show for item 7 (only a run can): the launch happens after a reload with the variable set; the child's one line lands in the background log; the edges written are read back by the next click's as-of read at its decision instant, and the scorer's `:test-history-source` names them; how long the reader takes.
 
 Item 18 (stop on an exact tie) dispatched to claude-32: job `invoke-1796711713836-48432-8276c9fb`, park `park-1eb052bc-19c6-4e03-8010-8bca3a75cdd8`. Queue after it: reader reply probe, item 15, item 16.
+
+### 2026-12-08 06:39Z — the short open items: Kimi discovery read; one finished by ruling; six sent back for a located producer
+
+kimi-5, E-kimi-task-508 (closed), job `invoke-1796711293281-48427-ead6770c`, report `kimi-checksrows-report.md`. Spot-checked by me, all held: the readings producer (the old judge, kept as a recorded reading that selection does not use) still runs before want selection; the R10 certificate row still lists before-state and after-state as missing; the want term is computed from a two-outcome effect; outer selection has none of the three admission checks.
+
+| Item | State per the report | What I did |
+|---|---|---|
+| 26 B2 resumed close | parked on the 2026-09-19 ruling; no production caller | finished by ruling; nothing to build |
+| 22 checkpoint collision | never traced | covered by kimi-3's E-509 |
+| 2 PC-W1 want effect | written before the Lean admitted zeros | asked: does the Clojure refuse where the Lean refuses (E-511) |
+| 20 scan retention | writer reachable on a want click | asked: does the producer return render data (E-511); may not need a run |
+| 3 PC-C3 retry | not built; "benefit read" not located | asked: locate it (E-511) |
+| 1c R10 state digest | Lean done; checklist and tracker disagree on whether runner work is owed | asked: what the Lean's before and after state are (E-511) |
+| 1d display readers | not built; scope in claude-32's earlier report | asked: list them and what they read now (E-511) |
+| 6 R8 prefix F | value check on error fields only | asked: callers and the instance's check (E-511) |
+| 4 PC-C4 admission checks | not built | not opened; needs a discovery of where the field is built |
+| 10 five rows | read and corrected against the removed judge path | not opened; needs a re-read per row |
+| 5 B4 fitted squares | decided by Joe 12-07, nothing built | not opened; the largest item here |
+
+Follow-up to kimi-5: E-kimi-task-511, job `invoke-1796711947100-48435-aa23cc14`, park `park-727699a9-cf67-460f-abd2-28c883e743ec`.
+
+Out: claude-32 (item 18 build), kimi-2 (E-510), kimi-3 (E-509), kimi-4 (E-507), kimi-5 (E-511).
