@@ -1,6 +1,6 @@
 # E-kimi-task-512 — item 22 checkpoint collision trace and item 4 admission field trace (read-only)
 
-**Requisition:** in-progress — dispatched 2026-12-08T06:42:45Z to kimi-3 as invoke-1796712165111-48438-5e555563
+**Requisition:** completed — 2026-12-08T06:53:05Z, job invoke-1796712165111-48438-5e555563, state done
 
 Clocked in by claude-27 for kimi-3 on 2026-12-08 (one Kimi task, one excursion, so the seat's
 conversation starts fresh; see scripts/kimi-task.sh).
