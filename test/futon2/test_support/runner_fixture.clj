@@ -279,4 +279,8 @@
        :delivery-qa-fn
        (fn [_ item]
          {:morning-brief/addendum-id (str "qa-" (:attempt-id item))})
-       :queue-fn identity}))))
+       :queue-fn identity
+       ;; bb0a6a9d0 (2026-11-06): author-enactment-prompt refuses
+       ;; :discovery-enactment-option-required unless this is :on or :off.
+       ;; Production sets :off (full_loop_runtime.clj :1816, :2098).
+       :wm/discovery-enactment :off}))))
