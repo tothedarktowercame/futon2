@@ -2,6 +2,7 @@
   (:require [clojure.java.io :as io]
             [clojure.test :refer [deftest is]]
             [futon2.aif.load-identity :as identity]
+            [futon2.aif.row-id :as row-id]
             [futon2.aif.selected-mission-contract :as mission-contract]
             [futon2.aif.want-execution :as sut]
             [futon2.aif.want-recruitment-reading :as recruitment]
@@ -45,7 +46,8 @@
   {:schema :wm/want-recruitment-v1 :target target
    :mission-sha256 (identity/sha256 (.getBytes mission-text "UTF-8"))
    :library-commit "fixture"
-   :wants [{:row 3 :recruited
+   :wants [{:row 3 :row-id (row-id/row-id target "- [ ] serve this want")
+            :recruited
             (if served?
               (mapv (fn [p] {:pattern p :relation "explains-why-open"
                              :judgement "strong" :because "testing resolves it"
@@ -54,7 +56,7 @@
 
 (defn- manifest [served?]
   {:manifest {:record (record served?)
-              :candidates {3 (mapv (fn [p] {:pattern p :pool "library"
+              :candidates {(row-id/row-id target "- [ ] serve this want") (mapv (fn [p] {:pattern p :pool "library"
                                             :because "testing resolves it"}) patterns)}}})
 
 (defn- answer-fn

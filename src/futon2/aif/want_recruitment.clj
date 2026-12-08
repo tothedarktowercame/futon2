@@ -178,19 +178,37 @@
   put in front of it. Per sealed want: the sealed strong regularities, which of
   them were among the row's candidates (:shown), which were not (:not-shown),
   and which of the shown ones the run recruited. CANDIDATES is the manifest's
-  map of row to candidate entries."
+  map of row-id to candidate entries (item 21 slice 3).
+
+  A seal names its rows by line, like a seat's reply, and is translated where
+  it enters, against the record of the same read: the sealed line finds the
+  record's want for that line (as agrees-with-seal? does), and the candidates
+  are looked up by that want's :row-id. A sealed row the record has no want
+  for gives {:row :sealed-strong :status :not-judged}: the run has no row for
+  it, so it was neither shown nor hidden, and there is no :shown, :not-shown
+  or :recruited-of-shown. A record want without :row-id (a record written
+  before row-ids) gives {:row :sealed-strong :status :row-id-absent}."
   [candidates record sealed]
   (let [by-row (into {} (map (juxt :row identity)) (:wants record))]
     (mapv (fn [sealed-want]
             (let [row (:row sealed-want)
                   strong (strong-patterns sealed-want)
-                  listed (get candidates row)
-                  among (into #{} (map :pattern) (when (sequential? listed) listed))
-                  shown (into #{} (filter among) strong)
-                  recruited (into #{} (map :pattern) (:recruited (get by-row row)))]
-              {:row row
-               :sealed-strong strong
-               :shown shown
-               :not-shown (into #{} (remove among) strong)
-               :recruited-of-shown (into #{} (filter recruited) shown)}))
+                  want (get by-row row)]
+              (cond
+                (nil? want)
+                {:row row :sealed-strong strong :status :not-judged}
+
+                (not (contains? want :row-id))
+                {:row row :sealed-strong strong :status :row-id-absent}
+
+                :else
+                (let [listed (get candidates (:row-id want))
+                      among (into #{} (map :pattern) (when (sequential? listed) listed))
+                      shown (into #{} (filter among) strong)
+                      recruited (into #{} (map :pattern) (:recruited want))]
+                  {:row row
+                   :sealed-strong strong
+                   :shown shown
+                   :not-shown (into #{} (remove among) strong)
+                   :recruited-of-shown (into #{} (filter recruited) shown)}))))
           (:wants sealed))))

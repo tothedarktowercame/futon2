@@ -16,10 +16,13 @@
 
 (def schema :wm/want-cascades-v1)
 
-(defn- node [pools row entry]
-  (let [pool (get pools [row (:pattern entry)])]
+(defn- node
+  "POOLS is keyed by [row-id pattern] (the manifest keys candidates by row-id,
+  item 21 slice 3); the node itself still names its want by :row."
+  [pools want entry]
+  (let [pool (get pools [(:row-id want) (:pattern entry)])]
     {:pattern (:pattern entry)
-     :row row
+     :row (:row want)
      :relation (:relation entry)
      :judgement (:judgement entry)
      :because (:because entry)
@@ -30,11 +33,11 @@
 
 (defn- pools-by-row-pattern [candidates]
   (into {}
-        (for [[row entries] candidates
+        (for [[row-id entries] candidates
               :when (sequential? entries)
               entry entries
               :when (:pool entry)]
-          [[row (:pattern entry)] (:pool entry)])))
+          [[row-id (:pattern entry)] (:pool entry)])))
 
 (defn- components
   "Connected pieces of the graph whose vertices are rows and patterns and whose
@@ -59,13 +62,13 @@
 
 (defn cascades
   "RECORD is a :wm/want-recruitment-v1 record; CANDIDATES the manifest's map of
-  row to candidate entries (for the pool each regularity came from). Wants
+  row-id to candidate entries (for the pool each regularity came from). Wants
   with nothing recruited are listed apart as :unserved: they are not a cascade,
   and whether one carries a drafted flexiarg is said."
   [record candidates]
   (let [pools (pools-by-row-pattern candidates)
         nodes (vec (for [want (:wants record) entry (:recruited want)]
-                     (node pools (:row want) entry)))
+                     (node pools want entry)))
         pieces (components nodes)
         cascade (fn [piece]
                   (let [rows (into (sorted-set) (comp (filter #(= :row (first %))) (map second)) piece)

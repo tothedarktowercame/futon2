@@ -207,6 +207,9 @@
           (:refusal manifest)
           manifest
 
+          (= :candidates-keyed-by-line (:refusal pre-score))
+          (refuse :candidates-keyed-by-line (select-keys pre-score [:target :lines]))
+
           (:refusal pre-score)
           (refuse :no-want-served {:unserved (:unserved pre-score)})
 

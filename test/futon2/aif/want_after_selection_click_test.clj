@@ -36,6 +36,7 @@
             [futon2.aif.precision]
             [futon2.report.war-machine]
             [futon2.aif.action-identity :as action-identity]
+            [futon2.aif.row-id :as row-id]
             [futon2.aif.full-loop-runtime :as runtime]
             [futon2.aif.full-loop-runner :as runner]
             [futon2.aif.hermetic-repair-fixture :as hermetic]
@@ -111,12 +112,13 @@
    {:record {:schema :wm/want-recruitment-v1 :target target
              :mission-sha256 (identity/sha256 (.getBytes mission-text "UTF-8"))
              :library-commit "fixture"
-             :wants [{:row 3 :recruited
+             :wants [{:row 3 :row-id (row-id/row-id target "- [ ] serve this want")
+                      :recruited
                       (mapv (fn [p] {:pattern p :relation "explains-why-open"
                                      :judgement "strong" :because "testing resolves it"
                                      :why "open" :test "run it"})
                             patterns)}]}
-    :candidates {3 (mapv (fn [p] {:pattern p :pool "library"
+    :candidates {(row-id/row-id target "- [ ] serve this want") (mapv (fn [p] {:pattern p :pool "library"
                                   :because "testing resolves it"})
                          patterns)}}})
 

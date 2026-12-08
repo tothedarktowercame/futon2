@@ -28,6 +28,7 @@
             [futon2.aif.full-loop-runner :as runner]
             [futon2.aif.load-identity :as identity]
             [futon2.aif.outer-select :as outer-select]
+            [futon2.aif.row-id :as row-id]
             [futon2.aif.want-recruitment-reading :as recruitment]
             [futon2.aif.wm.cascade-decision :as wm-cascade-decision])
   (:import [java.nio.file Files]
@@ -105,12 +106,13 @@
    {:record {:schema :wm/want-recruitment-v1 :target target
              :mission-sha256 (identity/sha256 (.getBytes ^String mission-text "UTF-8"))
              :library-commit "fixture"
-             :wants [{:row 3 :recruited
+             :wants [{:row 3 :row-id (row-id/row-id target "- [ ] serve this want")
+                      :recruited
                       (mapv (fn [p] {:pattern p :relation "explains-why-open"
                                      :judgement "strong" :because "testing resolves it"
                                      :why "open" :test "run it"})
                             patterns)}]}
-    :candidates {3 (mapv (fn [p] {:pattern p :pool "library"
+    :candidates {(row-id/row-id target "- [ ] serve this want") (mapv (fn [p] {:pattern p :pool "library"
                                   :because "testing resolves it"})
                          patterns)}}})
 

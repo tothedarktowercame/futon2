@@ -13,17 +13,18 @@
 
 (def ^:private record
   {:schema :wm/want-recruitment-v1 :target "M-x" :mission-sha256 "m" :library-commit "l"
-   :wants [{:row 1 :recruited [(entry "a/one" "explains-why-open" "strong")
+   :wants [{:row 1 :row-id "M-x#r1" :recruited [(entry "a/one" "explains-why-open" "strong")
                                (entry "a/shared" "says-why-it-should-close" "moderate")]}
-           {:row 2 :recruited [(entry "a/shared" "bears-against-the-plan" "strong")]}
-           {:row 3 :recruited [(entry "b/alone" "says-why-it-should-close" "strong")]}
+           {:row 2 :row-id "M-x#r2" :recruited [(entry "a/shared" "bears-against-the-plan" "strong")]}
+           {:row 3 :row-id "M-x#r3" :recruited [(entry "b/alone" "says-why-it-should-close" "strong")]}
            {:row 4 :recruited [] :thin true :drafted {:id "m-x/drafted" :text "…"}}
            {:row 5 :recruited [] :thin false :drafted nil}]})
 
 (def ^:private candidates
-  {1 [{:pattern "a/one" :pool "library"} {:pattern "a/shared" :pool "proposed"}]
-   2 [{:pattern "a/shared" :pool "proposed"}]
-   3 [{:pattern "b/alone"}]})
+  ;; keyed by row-id since item 21 slice 3
+  {"M-x#r1" [{:pattern "a/one" :pool "library"} {:pattern "a/shared" :pool "proposed"}]
+   "M-x#r2" [{:pattern "a/shared" :pool "proposed"}]
+   "M-x#r3" [{:pattern "b/alone"}]})
 
 (deftest one-policy-per-cascade-each-scored-by-the-acceptance-scorer
   (let [envelope (cascade/cascades record candidates)
@@ -108,3 +109,15 @@
         "the solo row is still scored")
     (is (every? #(not (contains? (:score %) :refusal)) scored))
     (is (number? (get-in (first scored) [:score :G])))))
+
+(deftest a-manifest-keyed-by-line-is-refused-by-name
+  ;; item 21 slice 3: a manifest written before candidates were keyed by
+  ;; row-id would find no pool by row-id and read every node as
+  ;; :pool-not-recorded; it is refused instead, naming the lines
+  (let [by-line {1 [{:pattern "a/one" :pool "library"}]
+                 3 [{:pattern "b/alone"}]}
+        result (sut/policies {:record record :candidates by-line})]
+    (is (= :candidates-keyed-by-line (:refusal result)))
+    (is (= [1 3] (:lines result)))
+    (is (not (contains? result :policies)))
+    (is (= "M-x" (:target result)))))

@@ -7,6 +7,7 @@
             [futon2.aif.mission-hole-wants :as mhw]
             [futon2.aif.row-id :as row-id]
             [futon2.aif.want-recruitment :as recruitment]
+            [futon2.aif.want-reading-policies :as policies]
             [futon2.aif.want-recruitment-reading :as reading]))
 
 (def ^:private mission-text (slurp "test/resources/concern-graph/M-typed-memories.md"))
@@ -205,9 +206,28 @@
     (is (:agrees? (recruitment/agrees-with-seal? (:record manifest) sealed)))
     (testing "coverage separates what the run was shown from what it recruited"
       (let [coverage (recruitment/seal-coverage (:candidates manifest) (:record manifest) sealed)
-            hidden (recruitment/seal-coverage {86 [] 88 [] 89 []} (:record manifest) sealed)]
+            ;; the same three rows with nothing listed, keyed by the record
+            ;; wants' row-ids (item 21 slice 3)
+            hidden (recruitment/seal-coverage
+                    (into {} (map (fn [w] [(:row-id w) []])) (:wants (:record manifest)))
+                    (:record manifest) sealed)
+            unjudged (recruitment/seal-coverage
+                      (:candidates manifest)
+                      (update (:record manifest) :wants #(vec (remove (comp #{86} :row) %)))
+                      sealed)]
         (is (every? #(= (:sealed-strong %) (:shown %) (:recruited-of-shown %)) coverage))
-        (is (every? #(and (empty? (:shown %)) (= (:sealed-strong %) (:not-shown %))) hidden))))))
+        (is (every? #(and (empty? (:shown %)) (= (:sealed-strong %) (:not-shown %))) hidden))
+        (is (= {:row 86 :sealed-strong (:sealed-strong (first (filter (comp #{86} :row) coverage)))
+                :status :not-judged}
+               (first (filter (comp #{86} :row) unjudged)))
+            "a sealed row the record has no want for is not judged, not hidden")
+        (is (= :row-id-absent
+               (:status (first (recruitment/seal-coverage
+                                (:candidates manifest)
+                                (update (:record manifest) :wants
+                                        #(mapv (fn [w] (dissoc w :row-id)) %))
+                                sealed))))
+            "a record written before row-ids says so, not an empty :shown")))))
 
 (deftest manifest-records-what-was-searched
   (let [replies [(json/generate-string statements-reply)
@@ -377,3 +397,36 @@
     (is (= "M-x#abcdefabcdef"
            (:hole-id (first (:wants (recruitment/record
                                      (assoc base :hole-ids {3 "M-x#abcdefabcdef"})))))))))
+
+(deftest manifest-candidates-are-keyed-by-row-id
+  ;; item 21 slice 3: the manifest keys candidates by each want's row-id, no
+  ;; key is a line number, and the policy step finds each row's pool by it
+  (let [text (str "# M-dup\n\n"
+                  "- [ ] first want\n"
+                  "- [x] done already\n"
+                  "- [ ] second want\n")
+        found {"row 3" {:pattern "p/three" :score 1.0 :pool "library" :because "b3"}
+               "row 5" {:pattern "p/five" :score 1.0 :pool "proposed" :because "b5"}}
+        search (fn [t _] (vec (keep (fn [[k v]] (when (str/includes? t k) v)) found)))
+        recruit (fn [row p b] {:row row :recruited [{:pattern p :relation "explains-why-open"
+                                                     :judgement "strong" :because b
+                                                     :why "w" :test "t"}]})
+        result (reading/read-recruitment!
+                (assoc (dup-test-opts text (dup-test-statements text [3 5]))
+                       :search-fn search
+                       :judgement-raw-reply (json/generate-string
+                                             {:wants [(recruit 3 "p/three" "b3")
+                                                      (recruit 5 "p/five" "b5")]})))
+        {:keys [record candidates]} (:manifest result)
+        row-ids (mapv :row-id (:wants record))]
+    (is (= [3 5] (mapv :row (:wants record))))
+    (is (= (set row-ids) (set (keys candidates))) (pr-str (keys candidates)))
+    (is (not-any? integer? (keys candidates)))
+    (is (= [(row-id/row-id "M-dup" "- [ ] first want")
+            (row-id/row-id "M-dup" "- [ ] second want")]
+           row-ids))
+    (let [nodes (mapcat :nodes (:policies (policies/policies {:record record
+                                                               :candidates candidates})))]
+      (is (= {3 {:status :known :value "library"} 5 {:status :known :value "proposed"}}
+             (into {} (map (juxt :row :pool)) nodes))
+          "each row's pool is found by its row-id"))))

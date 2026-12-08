@@ -184,12 +184,22 @@
           (map (juxt :pattern :because))
           (mapcat #(if (vector? %) % []) (vals candidates)))))
 
-(defn- candidate-manifest [candidates]
+(defn- candidate-manifest
+  "The manifest's candidates, keyed by each row's row-id (item 21 slice 3):
+  the in-click map is keyed by line, because the reader seat replies \"row N\",
+  and a line number does not survive an edit above it. ROW-IDS maps an open
+  row's line to its row-id; every searched row is an open row (check-statements
+  keeps only open lines), so a line without one is refused, never written
+  under its line."
+  [candidates row-ids]
   (if (= :absent (:status candidates))
     candidates
     (into {}
           (map (fn [[row rows]]
-                 [row (if (vector? rows)
+                 [(or (get row-ids row)
+                      (throw (ex-info "a searched row is not an open row"
+                                      {:kind :candidate-row-not-open :row row})))
+                  (if (vector? rows)
                         (mapv #(-> (select-keys % [:pattern :score :pool])
                                    (assoc :because-sha256 (identity/sha256 (str (:because %))))) rows)
                         rows)]))
@@ -362,7 +372,10 @@
                   :statements (merge statements-part
                                      {:raw-reply raw-1
                                       :raw-reply-sha256 (when raw-1 (identity/sha256 raw-1))})
-                  :candidates (candidate-manifest candidates)
+                  :candidates (candidate-manifest
+                               candidates
+                               (into {} (map (juxt :line #(row-id/row-id target (:text %))))
+                                     open-rows))
                   :judgement (merge judgement-part
                                     {:raw-reply (:raw-reply stage-2)
                                      :raw-reply-sha256
