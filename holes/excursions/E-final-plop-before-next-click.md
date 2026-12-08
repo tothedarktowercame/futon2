@@ -3850,3 +3850,12 @@ claude-32 discovery, job `invoke-1796704208608-48332-99ded3bd`, note `~/notes/cl
 - Open: slice B1 grants `:grounded-change` on the checkbox observation alone. The two-instrument rule of 2026-10-31 says a ticked box with no second instrument is not reached. Whether B1 can grant where the accounting says `:checkbox-only` is the next discovery.
 - Item 7 (what learns): OPTIONS row with three candidates, none chosen.
 
+### 2026-12-08 04:37Z — slice B1 can grant a change the two-instrument rule would not call reached
+
+claude-32 discovery, job `invoke-1796704464960-48336-9390d69d`, note `~/notes/claude-32/b1-vs-two-instrument-2026-12-08.md`. Read by me: its report; `selected_want_outcome.clj` :139-146 (corroboration is a retained C8 locator or a demo receipt at the measured revision). Not read: `run-output/receipt`, the feature-card check, the probes' logs.
+
+- Printed: with the demo receipt withheld in a probe, the click closes `:grounded-change` and the accounting says `:checkbox-only`. The old rule gave `:grounded-progress`. So this grant came in with B1 (`c6f092cd4`), which I reviewed and merged without comparing it to the October rule.
+- Production: not reached in either fixture; one route not ruled out (demo pointer sha differs from the measured sha).
+- Nothing at close reconciles class and accounting.
+- Choice (OPTIONS, (ii)): `want-close-class` grants only when the accounting classes every selected row `:reached`. Build packet to claude-32 with a step-1 stop on ordering (the accounting is computed after the class today).
+
