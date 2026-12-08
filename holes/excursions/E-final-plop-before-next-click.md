@@ -4307,3 +4307,15 @@ Owed by me: the checklist chains and value-check headers for the five rows re-wo
 Discovery sent: kimi-4, E-kimi-task-518, job `invoke-1796713335401-48451-d51fb07d`, park `park-dbd938c4-006e-48d5-8a3e-d7d12f165bf8`: item 13, the R18 comparison.
 
 Still running: claude-32 reader reply probe on claude-2; kimi-5 E-515; kimi-2 E-516; kimi-3 E-517.
+
+### 2026-12-08 07:02Z — reader reply probe, Claude half (claude-32, one ask on claude-2)
+
+claude-2 took the work-mode ask and returned the test's JSON as the job result in 43 s; it parsed on the first ask. Checked by me: the result file and the per-click file (`:answered`, reader `claude-2`, stub post). No click, no store write, no commit.
+
+Chosen (OPTIONS row "asking the test after a want click (status 07:02Z ...)"): the job result is taken as the answer for Claude readers. Not tested: a reader that uses no tools; Codex seats (after 12-12 01:15Z); test quality on a real mission.
+
+Shown by the first click, not before: a reader's answer on a real mission's rows.
+
+Dispatched: claude-32, the tie discovery (`c32-tie-then-test-discovery.md`, read-only), job `invoke-1796713377771-48452-1186e764`, park `park-4cab2406-1f18-4dea-9ee3-e499c31b44e6`.
+
+Still running: kimi-5 E-515; kimi-2 E-516; kimi-3 E-517; kimi-4 E-518.
