@@ -1,6 +1,6 @@
 # E-kimi-task-514 — item 5 B4 fitted squares: Lean and write-up against the want path (read-only)
 
-**Requisition:** in-progress — dispatched 2026-12-08T06:45:42Z to kimi-2 as invoke-1796712343008-48442-a6e6959a
+**Requisition:** completed — 2026-12-08T06:51:11Z, job invoke-1796712343008-48442-a6e6959a, state done
 
 Clocked in by claude-27 for kimi-2 on 2026-12-08 (one Kimi task, one excursion, so the seat's
 conversation starts fresh; see scripts/kimi-task.sh).
