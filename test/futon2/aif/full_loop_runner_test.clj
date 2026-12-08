@@ -815,7 +815,7 @@
            reviewer-correction-summary reviewer-correction-state
            author-response-corrections cure-agent
            initial-author-job operator-actions delivery-qa-fn
-           judgement-transform-fn dispatch-observer runner-options
+           dispatch-observer runner-options
            isolate-modified-runner? want-selection? want-mission]
     :or {grounded? true artifacts? false
          cure-observed-commit ::from-artifact-ref}}]
@@ -960,8 +960,6 @@
                 {:author-response-corrections author-response-corrections})
               (when delivery-qa-fn
                 {:delivery-qa-fn delivery-qa-fn})
-              (when judgement-transform-fn
-                {:judgement-transform-fn judgement-transform-fn})
               runner-options)
         run (if want-selection?
               #(want-run (or want-mission {}) opts)
@@ -1003,7 +1001,7 @@
    (run-token-feature-card-attempt cohort decision {}))
   ([cohort decision {:keys [mission-observer dispatch-fn ground-fn
                             dispatch-observer reviewer-result
-                            judgement-transform-fn author-summary author-result
+                            author-summary author-result
                             artifacts? reviewer-execution reviewer-events grounded?
                             cure-card cure-artifact-ref initial-author-card
                             initial-artifact-ref initial-author-job build-files-fn
@@ -1055,7 +1053,6 @@
                           :reviewer-events reviewer-events
                           :reviewer-result reviewer-result
                           :dispatch-observer dispatch-observer
-                          :judgement-transform-fn judgement-transform-fn
                           :initial-author-job
                           (or initial-author-job
                               (cond->
@@ -1187,23 +1184,11 @@
 ;; asserted operator gates queued from the judgement's :operator-actions,
 ;; a flat-candidate field that can no longer be produced.
 
-(deftest opt-in-judgement-transform-runs-inside-the-selection-phase
-  (let [seen (atom nil)
-        cohort (retention-cohort "judgement-transform")
-        decision (token-loop-exercised-decision)
-        {:keys [result]}
-        (run-token-feature-card-attempt
-         cohort decision
-         {:judgement-transform-fn
-          (fn [incoming]
-            (reset! seen incoming)
-            (assoc incoming :instrumented/campaign? true))})]
-    (is (= (:action decision) (get-in @seen [:decision :action])))
-    (is (= (:action decision)
-           (get-in result [:checkpoints :selection :judgment
-                           :controller-decision :action])))
-    (is (= :complete (:status (loop-node-exercise/receipt decision))))
-    (is (= :grounded-progress (:outcome result)))))
+;; DELETED (test debts, 2026-12-08):
+;; opt-in-judgement-transform-runs-inside-the-selection-phase. It pinned
+;; :judgement-transform-fn, a hook into the judge's decision, removed from
+;; src in 4b34a46ec and 9ed6072bd; the judge's decision no longer selects.
+;; Nothing replaces it and nothing is meant to.
 
 (deftest delivered-commit-cannot-close-without-field-desk-qa
   (let [{:keys [result]}
