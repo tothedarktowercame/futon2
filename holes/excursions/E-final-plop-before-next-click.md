@@ -3678,3 +3678,21 @@ claude-32, read-only with two printing probes (job `invoke-1796694597484-48222-e
   it is a grant on the selected row with before false / after true, and add the `:want-close` assertion; else stop.
   Job `invoke-1796701432289-48298-dba71859`, park `park-68ed9a9f-95dd-45b6-a2a8-3194993be02c` (90 min).
 - Tree: the four B1 files still uncommitted; click `running?` false per claude-32.
+
+### 03:53Z 2026-12-08 — item 26 slice B1 landed (`c6f092cd4`) and reviewed (claude-27)
+
+- claude-32 (job `invoke-1796701432289-48298-dba71859`) printed the rejected-review run before editing: selected row
+  `…#d8623fcfd6f6`, hole `h8f60df9fb404` false before / true after, the two unselected holes false / false,
+  `:want-close {:class :grounded-change :reason nil :rows [that row-id]}`. Log `sliceB1-rejected-probe.log` (not read by me).
+- `c6f092cd4`: the four files I reviewed uncommitted (src line counts unchanged: runner 38, want_execution 47), plus
+  the rejected-review assertions, which I read: outcome `:grounded-change` and the `:want-close` equality with a
+  computed row-id, read from `007-closed.edn`.
+- Assertions changed (two, both class `:grounded-progress` to `:grounded-change`): first-review and rejected-review.
+  Each now also pins the rule's output, so the change is a stricter statement, not a looser one.
+- Gates as claude-32 reports (`sliceB1-gate2.log`, not read or rerun by me): want namespaces 101 tests, 1 failure
+  (`w1-a`); 37-set 37 tests, the seven known failing, 0 errors.
+- Not loaded: no reload since these merges; the serving JVM still has the code from before item 21. A click today
+  would run the old code. Reload from main and the drift probe are on the pre-click list.
+- What stays running: non-want actions close as before; a resumed want click closes `:grounded-progress` (B2 pending).
+- Dispatched, read-only: `c32-deferred-resume-test-discovery.md` (why the deferred-resume test errors at HEAD; needed
+  before B2): job `invoke-1796701981446-48301-d3f35602`, park `park-c2502b63-8f7d-47f5-829a-44f4113e79f1`.
