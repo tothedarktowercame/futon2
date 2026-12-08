@@ -5543,7 +5543,8 @@
         {:keys [result artifact-sha]}
         (run-token-feature-card-attempt
          cohort (token-loop-exercised-decision)
-         {:cure-card feature-card-claim
+         {:real-mission? true
+          :cure-card feature-card-claim
           :cure-artifact-ref "/eoi_network_test.clj"
           :artifacts? true})]
     (is (= :grounded-progress (:outcome result)))
@@ -5604,7 +5605,8 @@
         {:keys [result]}
         (run-token-feature-card-attempt
          cohort (token-loop-exercised-decision)
-         {:initial-author-card feature-card-claim
+         {:real-mission? true
+          :initial-author-card feature-card-claim
           :initial-artifact-ref "bad-commit"
           :cure-card feature-card-claim
           :artifacts? true
@@ -7792,7 +7794,8 @@
         {:keys [result]}
         (run-token-feature-card-attempt
          c (token-loop-exercised-decision)
-         {:runner-options
+         {:real-mission? true
+          :runner-options
           {:measured-acquisition? true
            :repair-resolution-read-fn (constantly nil)}})
         close (cohort/read-edn (io/file root "test-cohort-exhaustion"
@@ -8011,7 +8014,8 @@
         observed (atom nil)
         result (run-token-feature-card-attempt
                 cohort decision
-                {:isolate-modified-runner? true
+                {:real-mission? true
+                 :isolate-modified-runner? true
                  :dispatch-observer
                  (fn [agent _]
                    (when (= agent "zai-5")
@@ -8032,7 +8036,8 @@
                                                  {:failure-kind :fixture-write-failure})))]
                    (run-token-feature-card-attempt
                     (retention-cohort "mission-baseline-write-failure") decision
-                    {:isolate-modified-runner? true
+                    {:real-mission? true
+                     :isolate-modified-runner? true
                      :dispatch-fn (fn [& _] (swap! calls inc) {:job-id "must-not-send"})}))]
       (is (zero? @calls))
       (is (= :incomplete (get-in failed [:result :outcome])))
@@ -8056,7 +8061,8 @@
         {:keys [result item]}
         (run-token-feature-card-attempt
          cohort decision
-         {:runner-options
+         {:real-mission? true
+          :runner-options
           {:cohort? true :execution-cohort binding :run-id "cohort-discharge-run"
            ;; The recorded start event, not this caller-supplied hint, owns it.
            :cohort-id :wrong-caller-hint
