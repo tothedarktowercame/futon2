@@ -8212,7 +8212,16 @@
                      {:mode :discovery
                       :outer-cascade-id :find-out-before-building
                       :selection-sha (outer-select/enactment-selection-sha base)})
-        entry (#'runner/selected-entry {:decision decision} outer)
+        ;; The judgement shape the want path passes (run-want-selection):
+        ;; the bound entry under :want-execution/entry, selected-entry's
+        ;; first branch. The judge's decision no longer selects.
+        entry (#'runner/selected-entry
+               {:want-execution/entry
+                {:action (:action decision)
+                 :rank 1
+                 :G-efe (:controller-score decision)
+                 :controller-score (:controller-score decision)}}
+               outer)
         construction (runner/construct-selected-action entry)]
     (is (= (:enactment outer) (:outer-enactment entry)))
     (is (= (:enactment outer) (:outer-enactment construction)))
