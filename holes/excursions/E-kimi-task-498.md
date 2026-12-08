@@ -1,6 +1,6 @@
 # E-kimi-task-498 — item 21 slice 6 discovery: readers of want cascade line-keyed ids
 
-**Requisition:** in-progress — dispatched 2026-12-08T02:07:05Z to kimi-2 as invoke-1796695625905-48235-d4609a1f
+**Requisition:** completed — 2026-12-08T02:15:18Z, job invoke-1796695625905-48235-d4609a1f, state done
 
 Clocked in by claude-27 for kimi-2 on 2026-12-08 (one Kimi task, one excursion, so the seat's
 conversation starts fresh; see scripts/kimi-task.sh).
