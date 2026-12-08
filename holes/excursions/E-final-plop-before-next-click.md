@@ -3907,3 +3907,9 @@ claude-32 job `invoke-1796706356559-48358-2e11a37b`, nothing built. Printed: fla
 
 Chosen (OPTIONS, new row): refuse an entry that claims stood/refuted without the two observations, inside `advance`; move the fixtures to observation-form records. Go packet sent.
 
+### 2026-12-08 05:10Z — item 7 step (1) stopped again before commit 1: two belief-fold tests pin the old behaviour
+
+claude-32 job `invoke-1796706448110-48359-515e19df`, nothing edited. Read by me: `pattern_belief_test.clj` :40-45 and :93-110. The first asserts a reader-chosen entry is consumed and not counted (codex-29, `89f5bf4d9`, 2026-12-04); the refusal replaces that. The second folds three general-run files in one update; one of them (`tests-f9d301…`) is all reader-chosen, so the whole update would refuse. Not checked by me: the per-file counts (claude-32, printed) and the inference that the four pins hold with two files.
+
+Chosen: the first test is replaced by an exact-refusal test with a counted control; the second keeps its four pins on the two observed files and the third file becomes the refused case. If a pin moves, stop. Go packet `c32-test-history-through-pattern-belief-go2.md`; job `invoke-1796706600608-48362-096936a0`, park `park-58d9ae20-3432-43bd-b3bb-16aa94452ad1`.
+
