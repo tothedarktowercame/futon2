@@ -1,6 +1,6 @@
 # E-kimi-task-541 — M-pattern-donkey E1: no pattern in headers of turns without an operator side
 
-**Requisition:** in-progress — dispatched 2026-12-08T22:29:07Z to kimi-6 as invoke-1796768947708-48770-dc7bf3cb
+**Requisition:** completed — 2026-12-08T22:40:11Z, job invoke-1796768947708-48770-dc7bf3cb, state done
 
 Clocked in by claude-4 for kimi-6 on 2026-12-08 (one Kimi task, one excursion, so the seat's
 conversation starts fresh; see scripts/kimi-task.sh).
