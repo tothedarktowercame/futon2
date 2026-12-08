@@ -4536,3 +4536,13 @@ Noted: a reading that failed has `:status` and `:reason` in the manifest; the re
 Shown by the first click, not before: a real manifest path and sha on a real run record, and that the file is there.
 
 Sent: item 15 step 2 to claude-32, job `invoke-1796716818725-48492-487b6a22`, park `park-9dcb9231-0ade-4605-b2c6-e3d2cbc11a03`.
+
+### 08:04Z item 15 step 2: stopped on the `--ask-seats` callers; go sent for the retirement without the flag
+
+claude-32 stopped as the packet said: `--ask-seats` and the `:interpretation-seats` payload field have callers (futon3c `http.clj` :10706 validation, two futon3c tests, `wm_click_prepare_test.py` :221, one futon2 m2m test, the flight code). I did not check the list.
+
+Chosen: retire the ask now (install, `click_ask.clj`, its tests) and leave the flag. After that the flag's value is validated, passed along and read by nothing on the click path. Owed: a packet retiring the flag across futon2 and futon3c together.
+
+Before the removal (claude-32, printed): the three ask namespaces have 21 tests, 94 assertions, 39 failures (10 failing tests in `click_interpretation_ask_test`, 2 in `m2l_outer_selection_ask_test`).
+
+Sent: job `invoke-1796717039338-48495-b74e5d2c`, park `park-f79f5ca7-549a-40ed-8048-f3edb95e3504`.
