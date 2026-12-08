@@ -4081,3 +4081,15 @@ Chosen (OPTIONS row "two want policies with exactly equal G at the minimum"): th
 
 Not dispatched: claude-32 is on the item 7 build; one build in the shared tree at a time. Packet `c32-want-tie-stop.md` is ready.
 
+### 2026-12-08 06:26Z — item 7 step (3c-i) built and reviewed: one function runs a closed click's test
+
+claude-32 job `invoke-1796710964699-48419-0c7d6b06`: `37ff8e7e0`. On main, not loaded. Seat call and store write are injected; nothing live was called.
+
+Read by me: all the added source. The marker file is created only if absent, before anything is asked; a second run asks nothing; the mission text is read once before the ask and reused for the check; one correction round; every stop writes its state into the file; a write refusal keeps the record in the file.
+
+Review finding, fixed by me in `0fa6bbf20` (12 tests, 75 assertions pass; kondo, check-parens clean): the file kept only the sha of each raw reply. The lab kept the raw text; without it a record cannot be checked again. The raw text is now kept in the file. Three exact-map assertions updated for it.
+
+Limit noted in OPTIONS, not fixed: a process that dies while waiting for the reply leaves the marker in `:asked-pending` with no job id; nothing asks again.
+
+Next, the last build of item 7: the launcher (futon2 entry point, futon3c launch on click end, off unless a reader seat is configured). Job `invoke-1796711187514-48425-5f58b3d5`, park `park-148450d2-fe49-4246-a86e-52b821ef2bb0`. After it: item 18 (packet ready).
+
