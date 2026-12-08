@@ -1,6 +1,6 @@
 # E-kimi-task-537 — input population per stage of a click: n processed of N existing
 
-**Requisition:** in-progress — dispatched 2026-12-08T15:42:50Z to kimi-2 as invoke-1796744570124-48597-0aac11b5
+**Requisition:** completed — 2026-12-08T15:53:01Z, job invoke-1796744570124-48597-0aac11b5, state done
 
 Clocked in by claude-27 for kimi-2 on 2026-12-08 (one Kimi task, one excursion, so the seat's
 conversation starts fresh; see scripts/kimi-task.sh).
