@@ -223,7 +223,15 @@
 (defn require-complete!
   "Compatibility entry point: annotate DECISION with measured node exercise.
   Under the 2026-10-19 frontier ruling, missing evidence is not a veto.
-  :refused counts remain evidence of absence, never a claim of exercise."
+  :refused counts remain evidence of absence, never a claim of exercise.
+
+  A want decision (choice-facts/want-decision?) has no selection
+  certificate, and a certificate made here only to hold the receipt would
+  read as the judge's: its receipt is kept at :loop-node-exercise beside
+  the decision, the key the run record keeps the same receipt under (shot
+  5, S1 part 3a). Any other decision keeps it in its certificate."
   [decision]
-  (assoc-in decision [:selection-certificate :loop-node-exercise]
-            (receipt decision)))
+  (if (choice-facts/want-decision? decision)
+    (assoc decision :loop-node-exercise (receipt decision))
+    (assoc-in decision [:selection-certificate :loop-node-exercise]
+              (receipt decision))))

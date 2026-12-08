@@ -67,3 +67,12 @@
                     [:selection-certificate :loop-node-exercise])]
       (is (= (if (seq refusals) :complete :incomplete) (:status r)))
       (is (= 4 (get-in r [:counts (if (seq refusals) :bypassed :refused)]))))))
+
+(deftest a-want-decision-keeps-its-receipt-beside-it
+  ;; shot 5, S1 part 3a: no certificate is made for a want decision
+  (let [decision {:selection-boundary :outer-selection
+                  :action {:id "M-w#c-1" :kind :want-cascade}}
+        measured (exercise/require-complete! decision)]
+    (is (not (contains? measured :selection-certificate)))
+    (is (= (exercise/receipt decision) (:loop-node-exercise measured)))
+    (is (= decision (dissoc measured :loop-node-exercise)))))

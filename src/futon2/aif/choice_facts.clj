@@ -120,10 +120,19 @@
   [decision]
   (and (map? decision) (= :outer-selection (:selection-boundary decision))))
 
+(defn- judge-certificate?
+  "A selection certificate the judge wrote. A certificate holding only the
+  loop-node receipt is not one: loop-node-exercise/require-complete! made
+  it on a held want decision before shot 5 S1 part 3a, and on any decision
+  that had none."
+  [certificate]
+  (and (map? certificate)
+       (not= #{:loop-node-exercise} (set (keys certificate)))))
+
 (defn judge-decision? [decision]
   (and (map? decision)
        (or (map? (:selection-law decision))
-           (map? (:selection-certificate decision)))))
+           (judge-certificate? (:selection-certificate decision)))))
 
 (defn facts
   "The facts of the choice DECISION records, in one shape for both kinds:

@@ -208,3 +208,83 @@
       (is (= {:schema :wm/g-term-decomposition-v1 :status :missing
               :reason :selected-candidate-g-not-recorded}
              (terminal-receipt/selected-g-decomposition @judge-record))))))
+
+;; ---------------------------------------------------------------------------
+;; Part 3a: a held want decision, and its record, is never the judge's.
+
+(defn- held [entry]
+  {:status :cascade-enactment-open :kind :wm/open-cascade-execution-error
+   :cascade-digest (canonical entry) :open-cascade true :repairable true})
+
+(def ^:private held-clicks
+  (delay {:stub (click! "record-held-stub" held)
+          :real (click! "record-held-real" nil (@#'click-test/temp-roots))}))
+
+(defn- held-decision
+  "The held open-cascade cell's decision: the one require-complete! measured."
+  [click]
+  (get-in click [:result :checkpoints :selection :judgment :decision]))
+
+(deftest a-held-want-decision-is-not-the-judges
+  (doseq [[label click] @held-clicks]
+    (testing (str label)
+      (let [d (held-decision click)
+            plain (get-in click [:result :checkpoints :selection :sorry :decision])
+            record (:record click)
+            rd (:decision record)]
+        (is (get-in click [:result :checkpoints :selection :sorry :held-phase])
+            "the click is held, so require-complete! ran")
+        (is (choice-facts/want-decision? d))
+        (println "held" label "checkpoint decision keys ->" (pr-str (sort (keys d))))
+        (println "held" label "record :decision keys ->" (pr-str (sort (keys rd))))
+        (is (not (choice-facts/judge-decision? d)))
+        (is (not (choice-facts/judge-decision? rd)))
+        (is (not (contains? d :selection-certificate)))
+        (is (not (contains? rd :selection-certificate)))
+        (is (= (loop-node-exercise/receipt plain) (:loop-node-exercise d))
+            "the receipt is kept beside the decision")
+        (is (= (:loop-node-exercise d) (:loop-node-exercise record))
+            "and it is the receipt the record keeps at its top level")
+        (is (= {:status :present :choice :want-selection :route :outer-selection}
+               (select-keys (choice-facts/facts d) [:status :choice :route])))
+        (is (= {:status :present :choice :want-selection :route :outer-selection}
+               (select-keys (choice-facts/record-facts record) [:status :choice :route])))))))
+
+(deftest a-receipt-only-certificate-is-not-the-judges
+  (let [record (:record (:stub @held-clicks))
+        receipt-only {:loop-node-exercise (:loop-node-exercise record)}
+        ;; a want record written before part 1, with the :want-selection
+        ;; carrier and the receipt-only certificate require-complete! made
+        ;; before part 3a
+        old-held (assoc-in (pre-part-1 (:record (:one @clicks)))
+                           [:decision :selection-certificate] receipt-only)
+        no-want-sign (dissoc old-held :want-selection)
+        ;; a held record keeps no carrier (its :want-selection is an
+        ;; absence), so a held record from before part 1 has no want sign
+        old-held-as-kept (assoc-in (pre-part-1 record)
+                                   [:decision :selection-certificate] receipt-only)]
+    (println "held record :want-selection ->" (pr-str (:want-selection record)))
+    (is (not (choice-facts/judge-decision? (:decision old-held))))
+    (let [f (choice-facts/record-facts old-held-as-kept)]
+      (println "record-facts, pre-part-1 held record as a held click keeps it ->" (pr-str f))
+      (is (= {:status :absent :reason :record-is-neither-judge-law-nor-want-selection}
+             (select-keys f [:status :reason]))
+          "not the judge's"))
+    (let [f (choice-facts/record-facts old-held)]
+      (println "record-facts, pre-part-1 held want record ->" (pr-str f))
+      (is (= {:status :absent :choice :want-selection :reason :want-record-kept-no-menu}
+             (select-keys f [:status :choice :reason]))))
+    (let [f (choice-facts/record-facts no-want-sign)]
+      (println "record-facts, receipt-only certificate, no want sign ->" (pr-str f))
+      (is (= {:status :absent :reason :record-is-neither-judge-law-nor-want-selection}
+             (select-keys f [:status :reason]))))
+    (testing "a judge certificate that also holds the receipt is still the judge's"
+      (let [judge {:action {:id :C1}
+                   :selection-certificate {:policies [{:id :C1} {:id :C2}]
+                                           :loop-node-exercise (:loop-node-exercise record)}}]
+        (is (choice-facts/judge-decision? judge))
+        (is (choice-facts/judge-decision? (loop-node-exercise/require-complete! @judge-decision)))
+        (is (= (loop-node-exercise/receipt @judge-decision)
+               (get-in (loop-node-exercise/require-complete! @judge-decision)
+                       [:selection-certificate :loop-node-exercise]))
+            "a judge decision keeps the receipt in its certificate")))))
