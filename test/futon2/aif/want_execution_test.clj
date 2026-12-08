@@ -552,16 +552,52 @@
 (def ^:private third-cascade "M-test#c-4a473d229f06")
 (def ^:private prior-G 0.9539728043259361)
 
+(defn- tie-node
+  "A node as reading-policies scores it from tie-manifest: the full node an
+  untied entry's :action :nodes holds."
+  [row-id row pattern]
+  {:pool {:status :known :value "library"} :why "open" :judgement "strong"
+   :row-id row-id :relation "explains-why-open" :because "testing resolves it"
+   :test "run it" :row row :pattern pattern})
+
+(def ^:private tied-two-refusal
+  "The refusal for rows test/one (line 3) and test/two (line 4) at the prior."
+  {:kind :want-tie-at-minimum
+   :tied-cascade-ids [that-cascade this-cascade]
+   :G prior-G
+   :unrefused 2
+   :target target
+   :tied-cascades [{:cascade-id that-cascade
+                    :nodes [(tie-node "M-test#bed85d980b2f" 4 "test/two")]}
+                   {:cascade-id this-cascade
+                    :nodes [(tie-node "M-test#48132f908621" 3 "test/one")]}]
+   :test-history-source {:status :absent :reason :no-test-record-source}})
+
 (deftest two-policies-at-exactly-equal-minimum-g-bind-nothing
   (let [result (tie-run ["test/one" "test/two"] {})]
-    (is (= {:refusal {:kind :want-tie-at-minimum
-                      :tied-cascade-ids [that-cascade this-cascade]
-                      :G prior-G
-                      :unrefused 2
-                      :test-history-source {:status :absent
-                                            :reason :no-test-record-source}}}
-           result))
+    (is (= tied-two-refusal (:refusal result)))
+    (is (= [that-cascade this-cascade] (mapv :cascade-id (:policies result)))
+        "the scored policies ride beside the refusal")
+    (is (= #{:refusal :policies} (set (keys result))))
     (is (not (contains? result :entry)))))
+
+(deftest the-tied-cascades-keep-every-node-with-a-row-id
+  (let [result (tie-run ["test/one" "test/two" "test/three"] {"test/three" {:stood 0 :refuted 1}})
+        tied (get-in result [:refusal :tied-cascades])]
+    (is (= [that-cascade this-cascade] (mapv :cascade-id tied))
+        "only the tied cascades, in :tied-cascade-ids order; the third is not one")
+    (is (= (get-in result [:refusal :tied-cascade-ids]) (mapv :cascade-id tied)))
+    (is (every? (fn [{:keys [nodes]}]
+                  (and (seq nodes)
+                       (every? #(and (string? (:row-id %))
+                                     (every? (partial contains? %) [:pattern :because :test :row]))
+                               nodes)))
+                tied))
+    (let [scored (into {} (map (juxt :cascade-id :nodes)) (:policies result))]
+      (doseq [{:keys [cascade-id nodes]} tied]
+        (is (= (get scored cascade-id) nodes)
+            (str cascade-id ": the nodes are the scored policy's, whole"))))
+    (is (= 3 (count (:policies result))))))
 
 (deftest a-trial-that-separates-the-tied-binds-the-lower-g
   ;; the bound cascade sorts after the other by :cascade-id: the trial, not
@@ -610,13 +646,7 @@
                         :fixture-dir f
                         :answer-fn (fn [_] (swap! calls inc)
                                      (throw (ex-info "author called on a tied click" {}))))]
-    (is (= {:refusal {:kind :want-tie-at-minimum
-                      :tied-cascade-ids [that-cascade this-cascade]
-                      :G prior-G
-                      :unrefused 2
-                      :test-history-source {:status :absent
-                                            :reason :no-test-record-source}}}
-           result))
+    (is (= tied-two-refusal (:refusal result)))
     (is (zero? @calls) "the author function was not called")
     (is (empty? (filter #(.isFile ^java.io.File %) (file-seq (:readings f))))
         "no target reading was published")

@@ -343,6 +343,41 @@
     (is (= {:status :refused :refusal {:kind :no-want-served :unserved [3]}}
            (select-keys (:after-selection w) [:status :refusal])))))
 
+(defn- tied-node [i]
+  {:pool {:status :known :value "library"} :why "open" :judgement "strong"
+   :row-id (str "M-test#row" i) :relation "explains-why-open"
+   :because "testing resolves it" :test "run it" :row (+ 3 i)
+   :pattern (str "test/p" i)})
+
+(def ^:private tied-refusal
+  "A :want-tie-at-minimum refusal as after-selection returns it (tie then
+   test, slice 1): two tied cascades with their scored nodes, nested deeply
+   enough that the failure record's bounded copy cuts them."
+  {:kind :want-tie-at-minimum
+   :tied-cascade-ids ["want/c1" "want/c2"]
+   :G 0.95 :unrefused 3 :target target
+   :tied-cascades [{:cascade-id "want/c1" :nodes (mapv tied-node [0 1 2])}
+                   {:cascade-id "want/c2" :nodes (mapv tied-node [3 4])}]
+   :test-history-source {:status :absent :reason :no-test-record-source}})
+
+(deftest a-tied-click-keeps-the-tied-cascades-nodes-on-its-run-record
+  (let [{:keys [result record]}
+        (click! "want-retained-tie" (constantly nil)
+                {:want-execution-fn
+                 (fn [_ _] {:refusal tied-refusal
+                            :policies [{:cascade-id "want/c1"} {:cascade-id "want/c2"}
+                                       {:cascade-id "want/c3"}]})})
+        w (retained record)]
+    (is (= :abstained (:outcome result)) (pr-str (select-keys result [:outcome])))
+    (is (= outer-id (:selection-id w)) (pr-str w))
+    (is (= :refused (get-in w [:after-selection :status])))
+    (is (= tied-refusal (get-in w [:after-selection :refusal]))
+        "the run record's copy of the refusal is whole, nodes included")
+    (is (every? #(string? (:row-id %))
+                (mapcat :nodes (get-in w [:after-selection :refusal :tied-cascades]))))
+    (is (= ["want/c1" "want/c2" "want/c3"] (get-in w [:after-selection :policy-ids]))
+        "every scored policy's id, not []")))
+
 (deftest a-failing-retention-does-not-replace-the-failure
   ;; the bad case: building the cell throws; the click still fails on the
   ;; score, and the record says retention failed

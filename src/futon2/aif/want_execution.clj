@@ -338,6 +338,15 @@
        :G g-min
        :unrefused (count scored)})))
 
+(defn- tied-cascades
+  "The tied POLICIES named by TIED's :tied-cascade-ids, in that (sorted) order,
+  each as {:cascade-id :nodes} with the nodes as scored: the full node an
+  untied entry's :action :nodes holds."
+  [policies tied]
+  (let [by-id (into {} (map (juxt :cascade-id identity)) policies)]
+    (mapv (fn [id] {:cascade-id id :nodes (vec (:nodes (by-id id)))})
+          (:tied-cascade-ids tied))))
+
 (defn after-selection
   "Recruit, publish, author, score and bind the selected mission's want policy."
   [opts selection]
@@ -402,10 +411,18 @@
           (refuse :no-want-served {:unserved (:unserved pre-score)})
 
           ;; item 18: an exact tie at the minimum binds nothing; the
-          ;; :cascade-id order of the menu is display order only
+          ;; :cascade-id order of the menu is display order only. The tied
+          ;; cascades keep their scored nodes, so the click's test can be
+          ;; asked over them (tie then test, slice 1), and the scored
+          ;; policies ride beside the refusal, so the retained cell records
+          ;; their ids as it does for a bound entry.
           tied
-          (refuse :want-tie-at-minimum
-                  (assoc tied :test-history-source (:test-history-source opts)))
+          (assoc (refuse :want-tie-at-minimum
+                         (assoc tied
+                                :target (:target record)
+                                :tied-cascades (tied-cascades (:policies pre-score) tied)
+                                :test-history-source (:test-history-source opts)))
+                 :policies (:policies pre-score))
 
           ;; b0-6: a recruited proposal missing an IF/HOWEVER/THEN/BECAUSE
           ;; field has no text to render; the refusal names the field.
