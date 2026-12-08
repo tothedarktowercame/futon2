@@ -309,3 +309,138 @@
                                 {:reader-seat "猴-1" :ask-fn (answers asked [reply]) :record-dir dir})))
     (is (= [] (vec (.list (java.io.File. ^String dir)))))
     (is (= [] @asked))))
+
+;; ---------------------------------------------------------------------------
+;; Tie then test, slice 2: a click that stopped :want-tie-at-minimum is asked
+;; once over the union of its tied cascades' nodes, and its kept entries
+;; become one trial record per tied cascade.
+
+(def ^:private row-two "M-test#9a1c0e2b5d77")
+
+(defn- tie-node [row-id row pattern]
+  {:pool {:status :known :value "library"} :why "open" :judgement "strong"
+   :row-id row-id :relation "explains-why-open" :because "testing resolves it"
+   :test "run it" :row row :pattern pattern})
+
+(def ^:private cascade-a "M-test#c-aaaaaaaaaaaa")
+(def ^:private cascade-b "M-test#c-bbbbbbbbbbbb")
+
+(def ^:private tied-cascades
+  "Two tied cascades that share the node [row-two test/shared]."
+  [{:cascade-id cascade-a :nodes [(tie-node row-id 3 "test/one") (tie-node row-two 4 "test/shared")]}
+   {:cascade-id cascade-b :nodes [(tie-node row-id 3 "test/two") (tie-node row-two 4 "test/shared")]}])
+
+(def ^:private tied-run-record
+  (assoc run-record :want-selection
+         {:schema :wm/want-selection-v1 :selection-id "outer-selection/x" :validated? false
+          :after-selection {:status :refused :entry nil
+                            :refusal {:kind :want-tie-at-minimum
+                                      :tied-cascade-ids [cascade-a cascade-b]
+                                      :G 0.95 :unrefused 2 :target "M-test"
+                                      :tied-cascades tied-cascades
+                                      :test-history-source {:status :absent}}
+                            :policy-ids [cascade-a cascade-b]}}))
+
+(def ^:private tied-reply
+  (json/generate-string
+   {:tests [{:row-id row-id :pattern "test/one" :in-effect "yes" :predicted "not-seen"
+             :observation "serve runs the test sentence"
+             :evidence [{:path "/fixture-repo/src/serve.clj"
+                         :quote "the want is served by running the test sentence"}]}
+            {:row-id row-id :pattern "test/two" :in-effect "unknown" :predicted "unknown"
+             :observation "nothing has run" :reason "no click has reached this row"}
+            {:row-id row-two :pattern "test/shared" :in-effect "yes" :predicted "seen"
+             :observation "the trouble remains"
+             :evidence [{:path "/fixture-repo/src/serve.clj"
+                         :quote "the want is served by running the test sentence"}]}
+            ;; a row of neither cascade: dropped :not-a-node, as today
+            {:row-id "M-test#000000000000" :pattern "test/one" :in-effect "yes" :predicted "seen"
+             :observation "x" :evidence []}]}))
+
+(defn- tied-click! [dir asks writes* & {:as more}]
+  (sut/run-click-test! tied-run-record
+                       (merge {:reader-seat "猴-1" :author-seat "wm-author"
+                               :ask-fn asks :read-file read-file
+                               :allowed-roots ["/fixture-repo"] :record-dir dir
+                               :write-edges-fn writes* :write-opts {:base-url "http://store"}
+                               :now-fn (constantly "2026-12-08T07:00:00Z")}
+                              more)))
+
+(deftest a-tied-record-gives-test-inputs-over-the-union
+  (let [in (sut/test-inputs tied-run-record)]
+    (is (= {:status :ok :tied? true :run-id "probe-3a" :target "M-test"
+            :cascades tied-cascades
+            :cascade {:nodes [(tie-node row-id 3 "test/one") (tie-node row-two 4 "test/shared")
+                              (tie-node row-id 3 "test/two")]}
+            :mission (select-keys (get-in run-record [:outer/selection :selected-source])
+                                  [:path :sha256])}
+           in)
+        "the shared [row-id pattern] node is in the union once"))
+  (testing "a tie refusal from before :tied-cascades were kept"
+    (is (= {:status :refused :reason :tied-without-nodes}
+           (sut/test-inputs (update-in tied-run-record [:want-selection :after-selection :refusal]
+                                       dissoc :tied-cascades :target))))
+    (is (= {:status :refused :reason :tied-without-nodes}
+           (sut/test-inputs (assoc-in tied-run-record
+                                      [:want-selection :after-selection :refusal :tied-cascades] [])))))
+  (testing "a tied node without a row-id"
+    (is (= {:status :refused :reason :node-without-row-id :cascade 1 :node 0}
+           (sut/test-inputs (update-in tied-run-record
+                                       [:want-selection :after-selection :refusal :tied-cascades 1 :nodes 0]
+                                       dissoc :row-id)))))
+  (testing "any other refusal is still not a want click"
+    (is (= {:status :refused :reason :not-a-want-click}
+           (sut/test-inputs (assoc-in tied-run-record [:want-selection :after-selection :refusal :kind]
+                                      :no-want-served))))))
+
+(deftest a-tied-click-is-asked-once-and-gives-one-record-per-cascade
+  (let [dir (temp-dir) asked (atom []) wrote (atom [])
+        out (tied-click! dir (answers asked [tied-reply]) (writes wrote ok-write))
+        file (read-click-file dir)
+        in (sut/test-inputs tied-run-record)
+        [ra rb] (:records file)]
+    (is (= 1 (count @asked)) "one ask for the tie")
+    (is (= (testing/test-prompt "M-test" (:cascade in) mission-path) (:prompt (first @asked))))
+    (is (= {:status :ok :state :answered :file (.getPath (click-file dir)) :edges 4} out))
+    (is (= :answered (:state file)))
+    (is (not (contains? file :record)))
+    (is (not (contains? file :write)))
+    (is (= [cascade-a cascade-b] (mapv :cascade-id (:records file))) "the :tied-cascades order")
+    (is (= [[row-id "test/one"] [row-two "test/shared"]] (mapv (juxt :row-id :pattern) (:kept ra))))
+    (is (= [[row-id "test/two"] [row-two "test/shared"]] (mapv (juxt :row-id :pattern) (:kept rb))))
+    (is (= [:not-a-node :not-a-node] (mapv (comp :reason first :dropped) [ra rb]))
+        "a row of neither cascade is dropped as today, and kept in view on each record")
+    (is (every? #(= "invoke-1000-r0" (:job-id %)) (:records file)))
+    (is (= (mapv :record @wrote) (:records file)) "every record written, in order")
+    (is (= [{:status :ok :edges 2 :posted? true} {:status :ok :edges 2 :posted? true}] (:writes file)))
+    (testing "the shared node is in both records and the fold counts it once"
+      (let [h (edges/history-of-edges (vec (mapcat edges/record->edges (:records file))))]
+        (is (= {"test/one" {:stood 1 :refuted 0} "test/shared" {:stood 0 :refuted 1}} (:history h)))
+        (is (= 3 (:trials h)))))))
+
+(deftest one-of-two-tied-writes-refusing-keeps-both-results
+  (let [dir (temp-dir) asked (atom []) wrote (atom [])
+        refusal {:status :refused :reason :trial-write-timeout :edges 2}
+        out (tied-click! dir (answers asked [tied-reply])
+                         (writes wrote (fn [record] (if (= cascade-a (:cascade-id record))
+                                                      refusal
+                                                      (ok-write record)))))
+        file (read-click-file dir)
+        results [refusal {:status :ok :edges 2 :posted? true}]]
+    (is (= 2 (count @wrote)) "the second write is attempted after the first refused")
+    (is (= {:status :refused :reason :trial-write-partial :writes results
+            :state :answered :file (.getPath (click-file dir))}
+           out))
+    (is (= :answered (:state file)))
+    (is (= results (:writes file)))
+    (is (= 2 (count (:records file))))))
+
+(deftest a-tied-trial-record-refusal-stops-before-any-write
+  (let [dir (temp-dir) asked (atom []) wrote (atom [])
+        out (tied-click! dir (answers asked [tied-reply]) (writes wrote ok-write)
+                         :author-seat "猴-1" :reader-seat "猴-2"
+                         :ask-fn (fn [_ _] {:status :ok :job-id "job-without-time" :raw tied-reply}))]
+    (is (= :record-refused (:state out)))
+    (is (= :record-without-job-time (:reason out)))
+    (is (= cascade-a (:cascade-id out)))
+    (is (= [] @wrote))))
