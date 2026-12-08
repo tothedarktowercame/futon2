@@ -3293,3 +3293,11 @@ OPTIONS-wm.md row "what names a want row": (a) chosen, key by `:row-id`, hole id
 - Untraced by claude-32: why `:mission-standing` refuses on the want path; why `genuine-falsifier-refusal-is-amended-once-and-then-closes` closes `:grounded-progress` where `:grounded-change` is expected.
 - **Item 25 (new):** claude-32's reading implies a real want click that reaches review could be refused by the falsifier on `:selected-want-accounting` unless its target goes the `:mission-observation` route. Not verified. Read-only discovery to kimi-2 (E-kimi-task-497), job `invoke-1796693913258-48213-bdb59173`, park `park-e1f5ba14-5ba6-4be8-a457-57adfd79b2b9` (45 min). Packet `pre-click-packets/kimi2-item25-falsifier-on-want.md`.
 - **Dispatch:** claude-32, item 21 slice 2 (the recruitment record carries each row's hole id; additive). Job `invoke-1796693912326-48212-22aa5a5c`, park `park-b7d3ea5d-1e31-47a4-9f24-c18d160b1839` (60 min). Packet `pre-click-packets/c32-item21-slice2-hole-id.md`.
+
+### 01:41Z 2026-12-08: item 21 slice 2 on main (`61ffada7b`); slice 3 dispatched
+
+- `61ffada7b` read whole: `recruitment/record` takes an optional `:hole-ids` map (line -> hole id) beside `:row-texts` and adds `:hole-id` to a want only when one is supplied; `read-recruitment!` supplies it from the open rows. `:row` and `:candidates` untouched. 0 removed `(is …)`.
+- Tests: on a mission with open rows at lines 3 and 5 the wants carry the `checkbox-rows` ids for those lines, distinct strings; `record` without the input, or with a hole id for another line, has no `:hole-id` key. claude-32 ran 5 namespaces, 37 tests, 0 failures; no before run (stated). I did not rerun.
+- No validator or pinned digest covers `:wm/want-recruitment-v1` (claude-32's grep). Newly written manifests get new content-hash file names; nothing pins one.
+- The hole id (`"<mission>#<12 hex of the trimmed line>"`) and the row-id (hash of mission + normal text) are different values; the record now carries both, which is what the join at close (item 19 b′) needs.
+- **Dispatch:** claude-32, slice 3 (the manifest's `:candidates` keyed by `:row-id`; stop if a reader holds only a line number). Job `invoke-1796694067516-48216-ac5c235c`, park `park-10e625ca-8dd4-41e8-a053-cc1ad21f2cc2` (75 min). Packet `pre-click-packets/c32-item21-slice3-candidates.md`.
