@@ -4333,3 +4333,15 @@ Noted: the record's two accounts of the rows left unnamed in claude-32's estimat
 Discovery sent: kimi-5, E-kimi-task-519, job `invoke-1796713459744-48453-edef4e8c`, park `park-17e6c96d-86d3-4788-94e7-ef3756b739fd`: for R3, R4, R6, R7, R13, each checklist declaration's chain placed as judge reading, outer selection, want path or not reached. I edit the checklist from that table.
 
 Still running: claude-32 tie discovery; kimi-2 E-516; kimi-3 E-517; kimi-4 E-518.
+
+### 2026-12-08 07:08Z — how a tie clears (claude-32's tie discovery, read-only)
+
+Note `~/notes/claude-32/tie-then-test-discovery-2026-12-08.md`. Checked by me in source: `test-inputs` reads the run id, the bound entry's action and the mission source, nothing of an enactment; `:policy-ids` comes from `(:policies result)`. Read in the probe output, not re-run: a tied click's record keeps only the tied ids; the test entry refuses it `:not-a-want-click`; 64 of the 65 tied lab targets have a pattern that separates their tied cascades and is in another target's minimum cascade (upper bound: `not-testable` replies count for nothing).
+
+Chosen (OPTIONS row "two want policies ... (status 07:08Z: how a tie clears)"): a click that stops on a tie asks the test once over the union of the tied cascades' rows. Slice 1 packet `c32-tie-test-slice1-record-keeps-nodes.md` (step 1 stops), queued after the stop moves before authoring.
+
+Shown by the first click, not before: whether a real reader's answers separate a real tie.
+
+Dispatched: claude-32, the tie stop before authoring (`c32-tie-stop-before-authoring.md`), job `invoke-1796713653700-48454-a4ecd18b`, park `park-8b5b17f1-fa62-4c72-a476-8498b37d79dd`.
+
+Still running: kimi-2 E-516; kimi-3 E-517; kimi-4 E-518; kimi-5 E-519.
