@@ -7976,7 +7976,20 @@
       (is (= cascade-id (:selected-cascade selection)))
       (is (= cascade-id (:selected-cascade construction)))
       (is (= cascade-id (:implementation/selected-cascade implementation)))
-      (is (= cascade-id (:discharge/selected-cascade discharge))))))
+      (is (= cascade-id (:discharge/selected-cascade discharge)))
+      ;; two readers the 05b856f89 test also held; kept on the want entry
+      ;; (restored at review, claude-27)
+      (let [root (.toFile (Files/createTempDirectory "mission-reader-brief-" (make-array FileAttribute 0)))]
+        (try
+          (brief/queue-item! (.getPath root) item)
+          (is (= mission-id (:selected-target (first (brief/items (.getPath root))))))
+          (finally
+            (doseq [file (reverse (file-seq root))] (io/delete-file file true)))))
+      (is (= mission-id
+             (:target (#'tripwire/record-finding!
+                       {:tripwire/repair-record-fn identity}
+                       {:trip/observation item :trip/wire-id :test :trip/id "mission-test"}
+                       "test-report")))))))
 
 (defn- want-entry-for
   "An entry whose action has the want path's shape (want-execution/build-entry):
@@ -8101,9 +8114,14 @@
       (is (= :fixture-write-failure
              (get-in failed [:result :data :error-data :failure-kind]))))))
 
-(deftest non-cascade-target-precedence-is-unchanged
+(deftest target-precedence-for-actions-that-are-not-cascades-over-a-target
   (doseq [[action target] [[{:type :repair-machine-failure :target "repair-1"} "repair-1"]
-                           [{:cascade-id :old-cascade :id :old-id :target "mission"} :old-cascade]
+                           ;; an action with a :cascade-id beside a :target is a cascade over
+                           ;; that target (shot 1, box S4, 2026-12-08): the want action's shape.
+                           ;; Before, this row expected :old-cascade; no src producer has this
+                           ;; shape other than the want path (claude-8's grep).
+                           [{:cascade-id :old-cascade :id :old-id :target "mission"} "mission"]
+                           [{:cascade-id :old-cascade :id :old-id} :old-cascade]
                            [{:id :old-id :target "mission"} :old-id]
                            [{:target-class :class} :class]
                            [{:type :action} :action]]]
