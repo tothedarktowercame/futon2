@@ -72,44 +72,6 @@
     (is (= :agent-unavailable
            (get-in (ex-data failure) [:last-result :outcome])))))
 
-(deftest continuous-stops-after-consecutive-repeated-target
-  (let [calls (atom 0)
-        targets ["M-one" "M-one" "M-two"]
-        failure (with-redefs [runtime/run-opportunity!
-                              (fn [_opts]
-                                {:outcome :grounded-change
-                                 :checkpoints
-                                 {:selection
-                                  {:judgment
-                                   {:selected-mission
-                                    (nth targets (dec (swap! calls inc)))}}}})]
-                  (try
-                    (with-out-str
-                      (#'cli/continuous! {:count "3" :interval-seconds "0"}))
-                    nil
-                    (catch clojure.lang.ExceptionInfo e e)))]
-    (is (= 2 @calls) "the opportunity after a repeated target must not be emitted")
-    (is (= :repeated-selection (:reason (ex-data failure))))
-    (is (= "M-one" (:repeated-target (ex-data failure))))))
-
-(deftest consumed-live-learning-can-explicitly-authorize-a-repeat
-  (let [calls (atom 0)]
-    (with-redefs [runtime/run-opportunity!
-                  (fn [_opts]
-                    (swap! calls inc)
-                    {:outcome :grounded-change
-                     :checkpoints
-                     {:selection
-                      {:judgment
-                       {:selected-mission "M-one"
-                        :outer-task-selection
-                        {:outer-learning
-                         {:status :live-consumed
-                          :repeat-authorized? true}}}}}})]
-      (with-out-str
-        (#'cli/continuous! {:count "3" :interval-seconds "0"})))
-    (is (= 3 @calls))))
-
 (deftest batch-brief-is-one-ordered-surface
   (with-redefs [brief/items
                 (fn [] [{:attempt-id "attempt-7" :batch-id "night"

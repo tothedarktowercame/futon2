@@ -73,14 +73,11 @@
       (println (render-attempt-brief (attempt-brief (:attempt-id result)))))
     result))
 
+;; No src caller since the repeated-selection stop went (shot 2, box S5);
+;; full-loop-runner-test reads it through the var.
+#_{:clj-kondo/ignore [:unused-private-var]}
 (defn- selected-target [result]
   (get-in result [:checkpoints :selection :judgment :selected-mission]))
-
-(defn- learned-repeat-authorized? [result]
-  (let [certificate (get-in result [:checkpoints :selection :judgment
-                                    :outer-task-selection :outer-learning])]
-    (and (= :live-consumed (:status certificate))
-         (true? (:repeat-authorized? certificate)))))
 
 (defn- normalize-brief-item [item]
   (assoc item
@@ -108,7 +105,7 @@
                                       (get flags :interval-seconds "0"))
         count-limit (when-let [count-value (:count flags)]
                       (parse-long! :count count-value))]
-    (loop [n 0 previous-target nil]
+    (loop [n 0]
       (when (or (nil? count-limit) (< n count-limit))
         (let [result (run-once! :duree-click-continuous flags)]
           (when-not (= :grounded-change (:outcome result))
@@ -116,19 +113,10 @@
                             {:outcome :continuous-stopped
                              :completed-clicks (inc n)
                              :last-result result})))
-          (let [target (selected-target result)]
-            (when (and target (= previous-target target)
-                       (not (learned-repeat-authorized? result)))
-              (throw (ex-info "Continuous full loop stopped after repeated selection"
-                              {:outcome :continuous-stopped
-                               :reason :repeated-selection
-                               :completed-clicks (inc n)
-                               :repeated-target target
-                               :last-result result})))
           (when (and (pos? interval-seconds)
                      (or (nil? count-limit) (< (inc n) count-limit)))
             (Thread/sleep (* 1000 interval-seconds)))
-            (recur (inc n) target)))))))
+          (recur (inc n)))))))
 
 (defn- batch-brief [batch-id]
   (let [all-reviews (brief/reviews)
