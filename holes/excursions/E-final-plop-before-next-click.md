@@ -4827,3 +4827,11 @@ Shot 2: claude-8's two commits read and cherry-picked (`b1bcf8b76`, `1efc501ce`)
 Shot 3: claude-8 traced every read of the action's kind on real test clicks. Answer chosen by me: the want action carries its own kind, `:want-cascade`; each reader gets a named branch that keeps today's behaviour. I did not re-run the probes.
 
 Page: S5 green; top box 17 of 27 not green; S2 building.
+
+### 18:21Z shot 3 done: S2 is green. Shot 4 (S3) check sent
+
+Shot 3: claude-8's commit read (src diff, reader test, per-branch tests) and cherry-picked as `1e59debfc`; one review fix by me, `de3d528f4` (an assertion message said the cascade digest covers the kind; it does not). Full run on main read by me: 362 tests, 121 failures, 9 errors; 23 failing tests, the earlier 22 plus one from a namespace I had not run before, which already failed in claude-8's baseline at the same place. I did not re-run claude-8's probes or bad cases.
+
+What the tests hold: each named branch on a real want entry, with the kind removed as the bad case; the revision refusal inside a real rejected-review click; that no unlisted function reads the kind during two test clicks. What they do not hold: that a named branch is not a default in disguise (the reader test cannot tell), and anything about the constructor production uses, which no want-path test reaches. That last gap is placed under R16.
+
+Page: S2 green; top box 16 of 27 not green; S3 checking. Shot 4 step-1 packet `c8-shot4-s3-precedence-step1.md`.

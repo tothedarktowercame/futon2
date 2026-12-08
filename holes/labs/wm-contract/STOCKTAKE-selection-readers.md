@@ -221,3 +221,17 @@ Source: claude-8's `c8-shot3-s2-step1-report.md` (read whole). Its method: a tra
 - Carried to S1: `previous-run/choice`, the terminal receipt's action kind (the record's decision keeps no action).
 - Found beside it: `construct-selected-action` is not reached in production; no want-path test builds its entry through the production constructor (the test helpers stub both the cascade execution's compiled digest and the construct function); nothing pins the revision step's refusal. The build packet asks for the first of these to be fixed if it is a helper change, and reported if it is more.
 - Build: `c8-shot3-s2-step2-build.md`, with claude-8.
+
+## S2 done (18:21Z)
+
+`1e59debfc` (claude-8's `046f9a9c2`) and my review fix `de3d528f4`. Report `c8-shot3-s2-step2-report.md` read whole; src diff, the reader test and the per-branch tests read by me. I did not re-run claude-8's probes or bad cases.
+
+- The kind is set in one place, `want-execution/build-entry`. `cascade-over-mission?` tests the kind by name; the shape test is gone.
+- Named branches, behaviour unchanged: `freeze-prediction` (same refusal, plus `:action-kind`), `revise-from-blocker` (`:want-cascade-is-bound-not-provisional`), `policy-view` (nil), `selection-event` (`:want-cascade-habit-not-kept`).
+- One difference from the packet: `construct-selected-action` throws a typed construction failure for a want cascade instead of returning a refusal map, because the construction phase does not read a returned map's `:status` (claude-8's first gate run: the refusal map passed as a construction).
+- One reached reader is left unnamed and listed: `d-predecessor-task-authority/context`, a guard that refuses only `:algorithm`.
+- `want_cascade_kind_readers_test`: fails when a function not on its list reads the want action's `:kind` during two real test clicks. It cannot tell a named branch from a default.
+- Identity: the cascade digest is unchanged by the kind (claude-8's print; this corrects the step-1 report and my assertion message). The whole-action digest, `candidate-identity` and the d-predecessor identity change. No sealed record on disk held one.
+- Full run on main, read by me: 362 tests, 121 failures, 9 errors, 23 failing tests: the 22 of `/tmp/c27/s5-main-failing.txt` plus `w1-a-want-cascade-resumes-through-d4-to-construction`, which is in a namespace my earlier runs did not include, fails in claude-8's baseline at `1efc501ce`, and fails at the same place (`:pre-author-baseline-durability-disabled`). `w1-a-reviewer-objecting-twice-holds-the-click-typed` failed in claude-8's worktree runs (base and branch) and passes on main; not looked into.
+- Not closed, placed under R16: no want-path test builds its work through `compiled-cascade-construction`. The tests' stubbed executions carry no compiled digest, so a new helper `with-lane-construction` sends them through the old lane constructor, which production now refuses for a want cascade. About 15 runner tests assert on that lane construction.
+- Carried to S1: `previous-run/choice` (`:foreign`), the terminal receipt's `:action-kind`, what a want cascade predicts, whether a habit is kept, the construction phase ignoring a refusal map's `:status`.
