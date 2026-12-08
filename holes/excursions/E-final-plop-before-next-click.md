@@ -3617,3 +3617,27 @@ claude-32, read-only with two printing probes (job `invoke-1796694597484-48222-e
   until it is known whether that cell is persisted before dispatch and how it is read.
 - Dispatched, read-only: `c32-item26-sliceB-carrier-discovery.md`; job and park ids in the next entry.
 - What stays running: unchanged; a want click closes `:grounded-progress` at most.
+
+### 03:30Z 2026-12-08 — slice B carrier read back; B split into B1 (go sent) and B2 (claude-27)
+
+- The carrier discovery of the previous entry was job `invoke-1796700379963-48289-baa9f066`, park
+  `park-393a5846-2b0f-4ed7-a9f7-55c2a99825a2`; answers in claude-32's note under "Slice B carrier".
+  I read its reply, not the note or the runner lines it cites.
+- Its findings: the selection cell with `:want-holes` is written to the attempt's `NNN-selection.edn` before
+  dispatch (printed from a kept fixture: same map as in memory); nothing in the close's scope names the original
+  attempt; the event files have no digest of their own; no passing test resumes a want click.
+- Injury discharge (its Q5): the click-side producer discharges only an enacted repair whose retry click is this
+  click, and writes `:success`; both close classes already map to a successful task outcome there. So the swap
+  does not change that route. Not determined: `meta_repair_coordinator` :992 writes the retry payload's outcome;
+  if that were `:grounded-progress` the validator refuses the discharge today and would accept
+  `:grounded-change`. Left open, noted here.
+- Continuous loop (its Q6): besides the outcome stop it stops on the count limit and when the same target is
+  selected twice running; that process entry is the one retired for clicks. Stops inside `run-opportunity!` not read.
+- Chosen in-lane, recorded in OPTIONS-wm ("how a resumed click reads the original selection's hole ids"): carrier
+  (c), as slice B2. Slice B1 first: the want rule applies only when the closing click's own selection judgment has
+  `:want-holes` and its `:selected-action` digest equals the action being closed; otherwise the old path runs
+  unchanged. Reason kept at `:want-close` on the close judgment.
+- Dispatched B1 (`c32-item26-sliceB1-go.md`): job `invoke-1796700619263-48292-e0c3c222`, park
+  `park-5809f70a-fef7-4223-9178-b2c4357bc244` (100 min).
+- What stays running after B1: non-want actions unchanged; a resumed want click closes `:grounded-progress` as today.
+- Owed before B2: find why the deferred-resume test's first attempt abstains `no-outer-selection` at HEAD.
