@@ -1,6 +1,6 @@
 # E-kimi-task-511 — short items follow-up: six producers to locate (read-only)
 
-**Requisition:** in-progress — dispatched 2026-12-08T06:39:07Z to kimi-5 as invoke-1796711947100-48435-aa23cc14
+**Requisition:** completed — 2026-12-08T06:49:41Z, job invoke-1796711947100-48435-aa23cc14, state done
 
 Clocked in by claude-27 for kimi-5 on 2026-12-08 (one Kimi task, one excursion, so the seat's
 conversation starts fresh; see scripts/kimi-task.sh).
