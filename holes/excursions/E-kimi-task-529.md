@@ -1,6 +1,6 @@
 # E-kimi-task-529 — two runner tests whose expectation came from the judge's choice: what the want path does instead (read-only)
 
-**Requisition:** in-progress — dispatched 2026-12-08T09:16:35Z to kimi-3 as invoke-1796721395499-48532-d6b36c37
+**Requisition:** completed — 2026-12-08T09:23:02Z, job invoke-1796721395499-48532-d6b36c37, state done
 
 Clocked in by claude-27 for kimi-3 on 2026-12-08 (one Kimi task, one excursion, so the seat's
 conversation starts fresh; see scripts/kimi-task.sh).
