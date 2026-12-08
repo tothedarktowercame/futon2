@@ -4585,3 +4585,13 @@ Not shown without a click: that a live reading step's row throw closes with its 
 Finding (claude-32, printed): on an outer-selection refusal the thrower's message and the ConnectException are on no record. Opened as item 16b: the refusal function adds both. Packet `c32-item16b-outer-refusal-keeps-cause.md`, step 1 stops. Queued next after the test debts.
 
 Sent: test debts (`c32-test-debts.md`), job `invoke-1796718951071-48504-302faf69`, park `park-d4588255-dc5c-442b-87e1-7fdeed97fb48`.
+
+### 08:52Z test debts: commit 1 reviewed, commit 2 stop answered with (a); failing runner tests sent for classification
+
+claude-32 `4adc38ce0` (reviewed by me: the diff is four call-site changes in the test file, no assertion touched): three of the five commit-1 tests pass on the want seam. Two still fail when converted, because the want selection is the stub mission while the token fixture serves a real one; they were left unconverted.
+
+Commit 2 stopped as the packet required. Chosen (a): the two literal commit names become the real shas, with a `not=` added; nothing else in the test changes. Commits 3 and 4 as written; a fifth commit gives the two left-over tests the real mission.
+
+claude-32 also reports that the baseline of `full-loop-runner-test` has 51 other failing tests, and that every other caller of the token helper fails. I have not checked that count. kimi-2 is classifying them from the baseline log (read-only).
+
+Sent: claude-32 go, job `invoke-1796719952357-48507-4beba07e`, park `park-31a0d082-dc25-458c-b3ca-f2e93e599fa5`. kimi-2 E-kimi-task-525, job `invoke-1796719953052-48508-4312970f`, park `park-641ced8e-457f-4eb5-b4d8-7f681618a45c`.
