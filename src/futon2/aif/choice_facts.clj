@@ -68,22 +68,46 @@
                   {:status :present :value (:posterior law)}
                   {:status :absent :reason :judge-law-recorded-no-posterior})}))
 
+(defn- refused? [policy] (contains? (:score policy) :refusal))
+
+(defn- in-rule-order?
+  "Whether the kept menu is in the order the want rule states
+  (want-selection-tie-rule: :G ascending, then :cascade-id ascending,
+  refusals last). after-selection sorts it so (want-reading-policies
+  sort-key); this only checks, so a rank is a position in that order."
+  [policies]
+  (let [key-of (fn [p] (if (refused? p)
+                         [1 0.0 (str (:cascade-id p))]
+                         [0 (double (get-in p [:score :G])) (str (:cascade-id p))]))]
+    (and (every? #(or (refused? %) (number? (get-in % [:score :G]))) policies)
+         (every? (fn [[a b]] (not (pos? (compare (key-of a) (key-of b)))))
+                 (partition 2 1 policies)))))
+
 (defn- want-facts [decision]
   (let [menu (get decision scored-menu-key)]
-    (if-not (and (map? menu) (seq (:policies menu)))
+    (cond
+      (not (and (map? menu) (seq (:policies menu))))
       (absent :want-selection :want-selection-scored-policies-not-kept)
+
+      (not (in-rule-order? (:policies menu)))
+      (absent :want-selection :want-menu-not-in-rule-order)
+
+      :else
       {:schema schema
        :status :present
        :choice :want-selection
        :chosen (get-in decision [:action :id])
        :rule (:rule menu)
        :score-law (:score-law menu)
-       :candidates (mapv (fn [{:keys [cascade-id score]}]
+       ;; :rank is the position in the rule's order (1 = bound), part 2a
+       :candidates (vec (map-indexed
+                         (fn [i {:keys [cascade-id score]}]
                            {:id cascade-id
                             :target (:target menu)
+                            :rank (inc i)
                             :G (:G score)
                             :terms (dissoc score :G :cascade-id)})
-                         (:policies menu))
+                         (:policies menu)))
        :posterior {:status :not-applicable
                    :reason :want-selection-computes-no-posterior}})))
 
@@ -102,7 +126,8 @@
   "The facts of the choice DECISION records, in one shape for both kinds:
   :choice (:judge-law or :want-selection), :chosen (the chosen id), :rule,
   :score-law, :candidates [{:id :target :G :terms}] with :terms in the score
-  law's own names, and :posterior (the judge's, or :not-applicable for a want
+  law's own names (a want candidate also carries :rank, its position in the
+  rule's order; a want menu out of that order is a named absence), and :posterior (the judge's, or :not-applicable for a want
   choice). A decision that is neither, or a want decision whose scored menu
   was not kept, is a named absence (:status :absent with :reason), never an
   empty candidate list."

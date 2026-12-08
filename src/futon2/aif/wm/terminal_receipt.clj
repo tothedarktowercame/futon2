@@ -80,8 +80,30 @@
   (let [selected (cascade-selection/enacted-action (:decision record))
         scoring (vals (or (get-in record [:decision :selection-certificate
                                          :scoring]) {}))
-        matches (filterv #(= selected (:id %)) scoring)]
+        matches (filterv #(= selected (:id %)) scoring)
+        recorded (get-in record [:decision :g-term-decomposition])]
     (cond
+      ;; Shot 5 (S1, part 2a): a want choice has no certificate. The run
+      ;; record keeps choice-facts' reading of it as the decomposition
+      ;; g-term-decomposition/from-result wrote (:choice :want-selection);
+      ;; the receipt can see only the record, so it reads that. Its terms
+      ;; stay in the want score law's names, with the law beside them.
+      (= :want-selection (:choice recorded))
+      (if (= :present (:status recorded))
+        (let [chosen (:chosen recorded)
+              policy (first (filter #(= chosen (:id %)) (:policies recorded)))]
+          {:schema :wm/g-term-decomposition-v1
+           :status :present
+           :choice :want-selection
+           :candidate chosen
+           :g (:G policy)
+           :terms (:terms policy)
+           :score-law (:score-law recorded)})
+        {:schema :wm/g-term-decomposition-v1
+         :status :missing
+         :choice :want-selection
+         :reason (:reason recorded)})
+
       (empty? scoring)
       {:schema :wm/g-term-decomposition-v1
        :status :missing

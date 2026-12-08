@@ -917,6 +917,71 @@
       {:precedence (:ids r)}
       {:precedence-finding r})))
 
+(defn- want-facts-absence [facts]
+  (select-keys facts [:schema :status :choice :reason]))
+
+(defn chosen-candidate
+  "The decision's candidate for a click's :chosen (WM-CHOSEN-CANDIDATE-I):
+  the judge's selection law's :candidate, or for a want choice the chosen
+  policy's id from choice-facts/facts (its :cascade-id, the id the want
+  entry is bound by). A want decision whose facts are absent writes them
+  under :candidate-finding, never under :candidate, so no reader takes the
+  absence for an id. A judge's law with no :candidate adds nothing. Shared
+  by chosen-summary and flight-runner/click-summary (shot 5, S1 part 2a)."
+  [decision]
+  (let [facts (choice-facts/facts decision)]
+    (cond
+      (= :want-selection (:choice facts))
+      (if (= :present (:status facts))
+        {:candidate (:chosen facts)}
+        {:candidate-finding (want-facts-absence facts)})
+
+      (contains? (:selection-law decision) :candidate)
+      {:candidate (get-in decision [:selection-law :candidate])}
+
+      :else {})))
+
+(defn want-choice-rank
+  "The selection reasons' :rank for a want choice: the chosen policy's
+  position in the want rule's order, from choice-facts/facts. {} for any
+  other decision, whose :rank is its own. A want decision whose facts are
+  absent gets the named absence as its :rank."
+  [decision]
+  (let [facts (choice-facts/facts decision)]
+    (cond
+      (not= :want-selection (:choice facts)) {}
+      (not= :present (:status facts)) {:rank (want-facts-absence facts)}
+      :else (if-let [c (first (filter #(= (:chosen facts) (:id %)) (:candidates facts)))]
+              {:rank (:rank c)}
+              {:rank {:status :absent :choice :want-selection
+                      :reason :chosen-policy-not-in-kept-menu}}))))
+
+(defn choice-precision-row
+  "The precision row the Q6 valence carry reads. The judge's decision keeps
+  it as [:selection-certificate :precision-row]. A want choice's beta is the
+  same R20 quantity (reading-policy-precision over iterate-precision, from
+  the same carried valence prior; want-selection-precision), kept on the
+  decision as :beta: its value is the row's :beta-posterior when it was
+  computed, and otherwise the :beta-posterior is an absence carrying beta's
+  own reason (or choice-facts' reason when the want facts are absent)."
+  [decision]
+  (let [facts (choice-facts/facts decision)
+        beta (:beta decision)]
+    (cond
+      (not= :want-selection (:choice facts))
+      (get-in decision [:selection-certificate :precision-row])
+
+      (not= :present (:status facts))
+      {:beta-posterior (want-facts-absence facts)}
+
+      (and (= :r20-computed (:status beta)) (number? (:value beta)))
+      {:beta-posterior (:value beta) :source :want-selection-beta}
+
+      :else
+      {:beta-posterior {:status :absent :choice :want-selection
+                        :reason (or (:reason beta) :want-beta-not-recorded)
+                        :beta-status (:status beta)}})))
+
 (defn chosen-summary
   "The chosen cascade on a tick's DECISION, for the run record: its target,
   the SELECTION LAW's :candidate, the chosen action's :id, the pattern order
@@ -936,16 +1001,16 @@
 
   A decision whose selection law names no candidate OMITS :candidate rather
   than putting the action id in its place; the enactment step then records a
-  typed absence (flight-runner/enact-fn)."
+  typed absence (flight-runner/enact-fn). A want choice's candidate comes
+  from choice-facts (`chosen-candidate`)."
   [decision]
   (if-let [action (:action decision)]
-    (cond-> (merge {:target (:target action)
-                    :id (:id action)}
-                   (chosen-precedence action)
-                   {:unreached-wants (vec (get-in action [:construction-receipt :unreached-wants]))
-                    :construction-kind (get-in action [:construction-receipt :kind])})
-      (contains? (:selection-law decision) :candidate)
-      (assoc :candidate (get-in decision [:selection-law :candidate])))
+    (merge {:target (:target action)
+            :id (:id action)}
+           (chosen-precedence action)
+           {:unreached-wants (vec (get-in action [:construction-receipt :unreached-wants]))
+            :construction-kind (get-in action [:construction-receipt :kind])}
+           (chosen-candidate decision))
     {:status :absent :reason :no-chosen-action}))
 
 (defn- bounded-failure-value
@@ -1522,8 +1587,7 @@
             ;; its own terminal carrier, which closes it in the run stream
             valence-carry (affective-level/valence-carry
                            (:q6/predecessor raw-opts)
-                           (get-in (or decision (:decision selection-sorry))
-                                   [:selection-certificate :precision-row]))
+                           (choice-precision-row (or decision (:decision selection-sorry))))
             q6-terminal (previous-run/terminal
                          {:run-id run-id :started-at started-at
                           :decision (or decision (:decision selection-sorry))
@@ -10083,9 +10147,11 @@
                                      :ranked-candidates ranked-for-review
                                      :selection-reasons
                                      (assoc
-                                      (select-keys (:decision judgement)
-                                                   [:rank :controller-score
-                                                    :selection-boundary :beta])
+                                      (merge
+                                       (select-keys (:decision judgement)
+                                                    [:rank :controller-score
+                                                     :selection-boundary :beta])
+                                       (want-choice-rank (:decision judgement)))
                                       :discrimination discrimination)
                                      :trace-persistence (if repair-action?
                                                           :repair-action-not-traced
