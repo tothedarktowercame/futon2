@@ -1,6 +1,6 @@
 # E-kimi-task-509 — what still closes untyped on a want click, read-only discovery
 
-**Requisition:** in-progress — dispatched 2026-12-08T06:29:40Z to kimi-3 as invoke-1796711380139-48428-fb85ba80
+**Requisition:** completed — 2026-12-08T06:41:27Z, job invoke-1796711380139-48428-fb85ba80, state done
 
 Clocked in by claude-27 for kimi-3 on 2026-12-08 (one Kimi task, one excursion, so the seat's
 conversation starts fresh; see scripts/kimi-task.sh).
