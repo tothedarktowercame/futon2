@@ -132,8 +132,18 @@
               :action (if pattern? (select-keys action [:kind :id :target :precedence]) action)
               :model-id (:model-id (if pattern? input family))
               :prediction-rule :positive-marginal-support}
-        step (precedence-step (:precedence action))]
-    (if-not (and (= :cascade-candidate (:kind action))
+        step (precedence-step (:precedence action))
+        refused (cond-> (assoc base :status :refused :reason :prediction-input-unavailable)
+                  (and (map? step) (contains? step :status))
+                  (assoc :precedence-finding step))]
+    (cond
+      ;; A want cascade (want-execution/build-entry) carries no selection
+      ;; certificate, so there is no model to roll out; it refuses here by
+      ;; name, with the same refusal the generic gate below gives it. What a
+      ;; want cascade predicts is box S1's question (shot 3, box S2).
+      (= :want-cascade (:kind action))
+      (assoc refused :action-kind :want-cascade)
+      (not (and (= :cascade-candidate (:kind action))
                  (if pattern?
                    (and (= pattern-input-schema (:schema input)) (= :present (:status input))
                         (pattern-input-valid? target input)
@@ -142,10 +152,9 @@
                  (map? q0) (seq q0) (model/normalized-exact? q0)
                  (every? set? (keys q0))
                  (integer? horizon) (<= 0 horizon)
-                 step (not (contains? step :status)))
-      (cond-> (assoc base :status :refused :reason :prediction-input-unavailable)
-        (and (map? step) (contains? step :status))
-        (assoc :precedence-finding step))
+                 step (not (contains? step :status))))
+      refused
+      :else
       (let [result (model/rollout-evaluation (constantly step) q0 horizon)
             belief (:belief result)]
         (if (contains? belief :status)

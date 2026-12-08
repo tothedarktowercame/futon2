@@ -3574,17 +3574,17 @@
 
 
 (defn- cascade-over-mission?
-  "True when ACTION is a cascade chosen over a mission: a judge cascade
-  (`:kind :cascade-candidate`, 05b856f89), or a want-path action, which
-  carries both `:cascade-id` and the mission's `:target` and has no `:kind`
-  (want-execution/build-entry). For such an action the click's target is the
-  mission (`:target`) and the cascade travels under its own name
-  (`selected-cascade`); nothing parses a `#c-` suffix. Shot 1 (box S4,
-  2026-12-08). The want action's `:kind` is shot 3's question (box S2); this
-  predicate is the one place that shot revisits."
+  "True when ACTION is a cascade chosen over a mission, read by name from its
+  `:kind`: a judge cascade (`:kind :cascade-candidate`, 05b856f89) or a want
+  cascade (`:kind :want-cascade`, set in want-execution/build-entry). For such
+  an action the click's target is the mission (`:target`) and the cascade
+  travels under its own name (`selected-cascade`); nothing parses a `#c-`
+  suffix. Shot 1 (box S4) recognised the want action by shape (`:cascade-id`
+  plus `:target`) because it had no kind; shot 3 (box S2, 2026-12-08) gave it
+  one and removed the shape test, so an action with no kind is not a cascade
+  over a mission."
   [action]
-  (or (= :cascade-candidate (:kind action))
-      (and (some? (:cascade-id action)) (some? (:target action)))))
+  (contains? #{:cascade-candidate :want-cascade} (:kind action)))
 
 (defn- selected-target [entry]
   (if (cascade-over-mission? (:action entry))
@@ -3762,8 +3762,8 @@
   recorded precedence and receipts, not a lane reconstruction."
   (fn [entry]
     (let [action (:action entry)]
-      (if (= :cascade-candidate (:kind action))
-        :cascade-candidate
+      (if (contains? #{:cascade-candidate :want-cascade} (:kind action))
+        (:kind action)
         (:type action)))))
 
 (defmethod construct-selected-action :cascade-candidate
@@ -3941,6 +3941,25 @@
      :verification-artifact (:verification-artifact admission)
      :effect :awaiting-validation
      :production-successor-required? true}))
+
+(defmethod construct-selected-action :want-cascade
+  ;; A want cascade is constructed from its compiled digest
+  ;; (construct-for-decision -> compiled-cascade-construction/construct): a
+  ;; want click's :cascade-ready always carries :compiled-digest
+  ;; (cascade-decision), so the runner attaches :compiled-cascade before
+  ;; construction. Reaching this method means that digest is missing; before
+  ;; shot 3 (box S2) such an entry fell to :default and was built from the
+  ;; mission's lane patterns, none of them the bound cascade's. It throws, as
+  ;; the construction phase's other guards do: the phase does not read a
+  ;; returned map's :status, so a refusal map would pass as a construction.
+  [entry]
+  (throw (ex-info "A want cascade is constructed from its compiled digest"
+                  {:outcome :construction-failed
+                   :failure-stage :construction
+                   :failure-kind :want-cascade-is-constructed-from-its-compiled-digest
+                   :required-route :compiled-cascade-construction
+                   :target (get-in entry [:action :target])
+                   :cascade-id (get-in entry [:action :cascade-id])})))
 
 (defmethod construct-selected-action :default
   [entry]

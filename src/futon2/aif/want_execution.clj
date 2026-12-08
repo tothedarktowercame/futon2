@@ -121,8 +121,18 @@
         ;; and that refusal stands.
         contract (mission-contract/source-contract
                   (:code-root opts) target (:source-path opts) (:mission-text opts))
+        ;; The action names its own kind here, where it is made.
+        ;; want-cascade-scoring/candidate builds this cascade with
+        ;; :kind :cascade-candidate, but want-reading-policies/precedence keeps
+        ;; only its :precedence, so the policy arrives with no kind. That
+        ;; producer is left alone: :cascade-candidate would send a want action
+        ;; through the judge's readers (construct-selected-action's
+        ;; :selected-cascade method, revise-from-blocker's construction,
+        ;; policy-view's reading-policy branch), none written for it. Every
+        ;; reader of an action's :kind branches on :want-cascade by name.
         action (mission-contract/attach
-                (assoc policy :id (:cascade-id policy) :target target
+                (assoc policy :kind :want-cascade
+                       :id (:cascade-id policy) :target target
                        :arrangement (arrangement policy published squares))
                 contract)
         score (get-in policy [:score :G])

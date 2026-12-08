@@ -3081,6 +3081,12 @@
     (is (= 2 (get-in build [:revision :round])))
     (is (= [initial-sha revised-sha] (get-in build [:revision :commits])))
     (is (= :approve (get-in build [:revision :review :verdict])))
+    ;; the cascade step of the round refuses the want cascade by name; the
+    ;; author revision and re-review above still run (shot 3, box S2)
+    (is (= :want-cascade-is-bound-not-provisional
+           (get-in build [:revision :cascade-revision :kind]))
+        (pr-str (select-keys (get-in build [:revision :cascade-revision])
+                             [:status :kind :proposal-production])))
     (is (= :verified
            (get-in build [:validation :reviewer-falsifier-verification :status])))
     (is (= [:request-changes :approve]
@@ -7941,7 +7947,7 @@
       (is (= :cascade-candidate (:kind recorded-action)))
       (is (= "M-aif-policy-conditioned-eig" (#'runner/selected-target entry)))
       (is (= :C1 (#'runner/selected-cascade entry)))))
-  (testing "want entry: no :kind, :cascade-id beside the mission :target (shot 1, box S4)"
+  (testing "want entry: :kind :want-cascade, :cascade-id beside the mission :target (shots 1 and 3, boxes S4, S2)"
     (let [mission-id "M-aif-policy-conditioned-eig"
           prompts (atom [])
           mission-reads (atom [])
@@ -7966,7 +7972,7 @@
           action (:selected-action selection)
           ;; read from the want entry's action, not written out
           cascade-id (:cascade-id action)]
-      (is (nil? (:kind action)) "the want action carries no :kind")
+      (is (= :want-cascade (:kind action)) "the want action names its kind (shot 3, box S2)")
       (is (string? cascade-id))
       (is (not= mission-id cascade-id))
       (is (= mission-id (:target action)))
@@ -8000,11 +8006,12 @@
 
 (defn- want-entry-for
   "An entry whose action has the want path's shape (want-execution/build-entry):
-  no :kind, :id and :cascade-id the cascade over MISSION-ID's rows, :target
-  the mission. The cascade id is built with row-id/cascade-id, not written out."
+  :kind :want-cascade, :id and :cascade-id the cascade over MISSION-ID's rows,
+  :target the mission. The cascade id is built with row-id/cascade-id, not
+  written out."
   [mission-id]
   (let [cascade (row-id/cascade-id mission-id [(row-id/row-id mission-id "a want row")])]
-    {:action {:id cascade :cascade-id cascade :target mission-id
+    {:action {:kind :want-cascade :id cascade :cascade-id cascade :target mission-id
               :precedence {:co-apply {:units [] :patterns {}}}}}))
 
 (deftest want-entry-registry-lookup-finds-the-mission
@@ -8232,11 +8239,13 @@
 
 (deftest target-precedence-for-actions-that-are-not-cascades-over-a-target
   (doseq [[action target] [[{:type :repair-machine-failure :target "repair-1"} "repair-1"]
-                           ;; an action with a :cascade-id beside a :target is a cascade over
-                           ;; that target (shot 1, box S4, 2026-12-08): the want action's shape.
-                           ;; Before, this row expected :old-cascade; no src producer has this
-                           ;; shape other than the want path (claude-8's grep).
-                           [{:cascade-id :old-cascade :id :old-id :target "mission"} "mission"]
+                           ;; a cascade over a target is read from :kind by name (shot 3,
+                           ;; box S2, 2026-12-08). With no kind, a :cascade-id beside a
+                           ;; :target is not one: this row expects the cascade id again, as
+                           ;; before shot 1 (which expected "mission", reading the shape).
+                           [{:cascade-id :old-cascade :id :old-id :target "mission"} :old-cascade]
+                           [{:kind :want-cascade :cascade-id :old-cascade :id :old-id
+                             :target "mission"} "mission"]
                            [{:cascade-id :old-cascade :id :old-id} :old-cascade]
                            [{:id :old-id :target "mission"} :old-id]
                            [{:target-class :class} :class]

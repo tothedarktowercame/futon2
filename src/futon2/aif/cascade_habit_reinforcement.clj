@@ -18,13 +18,25 @@
                :not-predicted-observed :neither :observation-missing}})
 
 (defn selection-event [decision]
-  (if-not decision
+  (cond
+    (not decision)
     {:status :absent :reason :selection-not-reached :reinforcement :none}
+
+    ;; a want cascade has no habit view (store/policy-view), so no policy key;
+    ;; the event says so by name (shot 3, box S2)
+    (= :want-cascade (get-in decision [:action :kind]))
+    {:event :cascade-selected
+     :target (get-in decision [:action :target])
+     :cascade-id (get-in decision [:action :cascade-id])
+     :policy-key nil
+     :reinforcement :none :reason :want-cascade-habit-not-kept}
+
+    :else
     {:event (if (:action decision) :cascade-selected :selection-abstained)
-   :target (get-in decision [:action :target])
-   :cascade-id (get-in decision [:action :cascade-id])
-   :policy-key (some-> (:action decision) store/policy-view prior/policy-key)
-   :reinforcement :none :reason :selection-is-not-outcome}))
+     :target (get-in decision [:action :target])
+     :cascade-id (get-in decision [:action :cascade-id])
+     :policy-key (some-> (:action decision) store/policy-view prior/policy-key)
+     :reinforcement :none :reason :selection-is-not-outcome}))
 
 (defn- probability? [x]
   (and (number? x) (Double/isFinite (double x)) (<= 0 x 1)))

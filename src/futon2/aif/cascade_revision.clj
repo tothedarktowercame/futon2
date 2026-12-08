@@ -148,6 +148,16 @@
         whole (whole-mission-context mission)]
     (try
       (let [produced (cond
+                       ;; A want cascade is bound to its canonical digest at
+                       ;; selection (want-execution/build-entry) and checked
+                       ;; against its recomputed precedence; it is not a
+                       ;; provisional cascade, so there is nothing here to
+                       ;; revise. The author revision and re-review that
+                       ;; follow in run-revision-round still run (shot 3,
+                       ;; box S2).
+                       (= :want-cascade (:kind original))
+                       {:status :refused :kind :want-cascade-is-bound-not-provisional}
+
                        (not= :cascade-candidate (:kind original))
                        {:status :refused :kind :selected-action-not-provisional-cascade}
 

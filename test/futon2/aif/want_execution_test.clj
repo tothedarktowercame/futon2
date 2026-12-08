@@ -1,7 +1,7 @@
 (ns futon2.aif.want-execution-test
   (:require [clojure.java.io :as io]
             [clojure.string :as str]
-            [clojure.test :refer [deftest is]]
+            [clojure.test :refer [deftest is testing]]
             [futon2.aif.load-identity :as identity]
             [futon2.aif.mission-hole-wants :as mhw]
             [futon2.aif.occurrence-square-registry :as square-registry]
@@ -11,7 +11,12 @@
             [futon2.aif.want-reading-policies :as reading-policies]
             [futon2.aif.want-recruitment-reading :as recruitment]
             [futon2.aif.wm.executable-cascade :as executable]
-            [futon2.aif.wm.selection-cascade-identity :as selection-identity])
+            [futon2.aif.wm.selection-cascade-identity :as selection-identity]
+            [futon2.aif.full-loop-runner :as runner]
+            [futon2.aif.token-outcome :as token-outcome]
+            [futon2.aif.cascade-revision :as cascade-revision]
+            [futon2.aif.cascade-habit-store :as habit-store]
+            [futon2.aif.cascade-habit-reinforcement :as habit-reinforcement])
   (:import [java.time Instant]))
 
 (def mission-text "# M-test\n\n- [ ] serve this want\n")
@@ -724,3 +729,95 @@
     (is (= {:refusal {:kind :reader-contact-missing}} returned))
     (is (= :duplicate-want-row-text (get-in thrown [:refusal :kind])))
     (is (not (contains? thrown :recruitment)))))
+
+;; ---------------------------------------------------------------------------
+;; Shot 3 (box S2, 2026-12-08): the want action says what it is. Each reader of
+;; an action's :kind that a want click reaches has a branch naming
+;; :want-cascade. Each test holds one branch on a real want entry (built by
+;; after-selection above) and, as its bad case, the same entry with :kind
+;; removed, which must take the reader's generic path.
+
+(defn- want-entry []
+  (let [result (run-pipeline (fixture) true)]
+    (is (some? (:entry result)) (pr-str (:refusal result)))
+    (:entry result)))
+
+(defn- without-kind [entry] (update entry :action dissoc :kind))
+
+(deftest the-want-action-names-its-kind
+  (let [entry (want-entry)]
+    (is (= :want-cascade (get-in entry [:action :kind])))
+    (is (= (get-in entry [:canonical-cascade :digest])
+           (get-in entry [:action :cascade-digest]))
+        "the kind is set before the action is bound, so its digest covers it")))
+
+(deftest a-want-cascade-is-a-cascade-over-its-mission-by-name
+  (let [entry (want-entry)
+        cascade (get-in entry [:action :cascade-id])]
+    (is (= target (#'runner/selected-target entry)))
+    (is (= cascade (#'runner/selected-cascade entry)))
+    (testing "bad case: the same entry with :kind removed"
+     (is (= cascade (#'runner/selected-target (without-kind entry)))
+         "with no kind, a :cascade-id beside a :target is not read as a cascade over it")
+     (is (nil? (#'runner/selected-cascade (without-kind entry)))))))
+
+(deftest freeze-prediction-refuses-a-want-cascade-by-name
+  (let [entry (want-entry)
+        named (token-outcome/freeze-prediction {:action (:action entry)})
+        bare (token-outcome/freeze-prediction {:action (:action (without-kind entry))})]
+    (is (= {:status :refused :reason :prediction-input-unavailable :action-kind :want-cascade}
+           (select-keys named [:status :reason :action-kind])))
+    (testing "bad case: the same entry with :kind removed"
+     (is (= {:status :refused :reason :prediction-input-unavailable}
+            (select-keys bare [:status :reason :action-kind]))
+         "the generic gate gives the same refusal, without naming the kind"))))
+
+(defn- revise [entry f]
+  (cascade-revision/revise-from-blocker
+   {:mission {:id target :path (str (:mission f))}
+    :construction {:selected-action (:action entry)}
+    :blocker (cascade-revision/blocker target :reviewer-verdict
+                                       :review-request-changes {})
+    :proposals-fn (fn [_] (throw (ex-info "the producer must not be asked" {})))}))
+
+(deftest cascade-revision-refuses-a-want-cascade-as-bound
+  (let [f (fixture)
+        entry (with-redefs [recruitment/read-recruitment! (fn [_] (manifest true))]
+                (:entry (sut/after-selection (opts f) selection)))]
+    (is (= {:status :refused :kind :want-cascade-is-bound-not-provisional}
+           (select-keys (revise entry f) [:status :kind])))
+    (testing "bad case: the same entry with :kind removed"
+     (is (= {:status :refused :kind :selected-action-not-provisional-cascade}
+            (select-keys (revise (without-kind entry) f) [:status :kind]))))))
+
+(deftest a-want-cascade-keeps-no-habit-and-its-selection-event-says-so
+  (let [entry (want-entry)
+        decision {:action (:action entry)}]
+    (is (nil? (habit-store/policy-view (:action entry))) "no habit view, so no policy key")
+    (is (= {:event :cascade-selected :target target
+            :cascade-id (get-in entry [:action :cascade-id])
+            :policy-key nil :reinforcement :none :reason :want-cascade-habit-not-kept}
+           (habit-reinforcement/selection-event decision)))
+    (testing "bad case: the same entry with :kind removed"
+     (is (= :selection-is-not-outcome
+            (:reason (habit-reinforcement/selection-event
+                      {:action (:action (without-kind entry))})))
+         "with no kind the event takes the generic branch")
+     ;; policy-view returns nil for the bare action too (no branch matches);
+     ;; the judge's kind instead sends it into the reading-policy branch
+     (is (= {:reading-policy-key nil}
+            (habit-store/policy-view (assoc (:action entry) :kind :cascade-candidate)))))))
+
+(deftest a-want-cascade-is-not-built-by-the-lane-constructor
+  (let [entry (want-entry)
+        named (try (runner/construct-selected-action entry)
+                   (catch clojure.lang.ExceptionInfo e (ex-data e)))
+        bare (runner/construct-selected-action (without-kind entry))]
+    (is (= {:outcome :construction-failed
+            :failure-kind :want-cascade-is-constructed-from-its-compiled-digest
+            :required-route :compiled-cascade-construction
+            :target target}
+           (select-keys named [:outcome :failure-kind :required-route :target])))
+    (testing "bad case: the same entry with :kind removed"
+     (is (= :selected-policy (:construction-kind bare))
+         "with no kind the entry falls to :default and is built from lane patterns"))))

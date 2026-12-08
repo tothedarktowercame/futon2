@@ -39,6 +39,7 @@
             [futon2.aif.row-id :as row-id]
             [futon2.aif.full-loop-runtime :as runtime]
             [futon2.aif.full-loop-runner :as runner]
+            [futon2.test-support.want-selection :as want-selection]
             [futon2.aif.hermetic-repair-fixture :as hermetic]
             [futon2.aif.load-identity :as identity]
             [futon2.aif.mission-registry :as mission-registry]
@@ -167,7 +168,11 @@
                                                     {:failure-kind :test/dispatch-stop})))}
                     extra)
         real-execute wm-cascade-decision/execute-selected-cascade!
-        result (with-redefs [runner/want-mission-inputs
+        ;; a stubbed ready execution carries no :compiled-digest, so the entry
+        ;; is built through the lane (want-selection/with-lane-construction);
+        ;; through the real seam (EXECUTION nil) the compiled route is taken
+        result (want-selection/with-lane-construction
+                #(with-redefs [runner/want-mission-inputs
                              (if real-inputs?
                                real-mission-inputs
                                (fn [_ _] (dissoc in :author)))
@@ -184,7 +189,7 @@
                                (if execution (execution entry) (real-execute entry o)))]
                  (deref (future (try (runner/run-opportunity! opts)
                                      (catch Throwable t {:thrown (or (ex-data t) (str t))})))
-                        120000 ::timeout))]
+                        120000 ::timeout)))]
     {:result result
      :record (when-let [p (:run-record result)]
                (edn/read-string {:default tagged-literal} (slurp p)))

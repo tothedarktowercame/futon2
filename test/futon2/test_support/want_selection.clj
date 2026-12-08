@@ -179,11 +179,40 @@
   [t]
   (fn [_ _] (throw t)))
 
+(defn with-lane-construction
+  "Call F with construct-selected-action building a want entry through the
+  :default lane method, as it did before the want action had a kind.
+
+  For tests whose stubbed cascade execution returns :cascade-ready without
+  :compiled-digest. Production's :cascade-ready always carries one, and the
+  runner builds the entry through compiled-cascade-construction from the
+  compiled record; an entry without it reaches construct-selected-action's
+  :want-cascade method, which refuses (shot 3, box S2). An entry with
+  :compiled-cascade still takes the compiled route (construct-for-decision
+  never calls construct-selected-action for it), so a click through the real
+  execution seam is unaffected. Redefined at construct-selected-action, not
+  construct-for-decision, because several tests capture
+  runner/construct-for-decision as :construct-fn before this is in place."
+  [f]
+  (let [construct runner/construct-selected-action
+        lane (get-method runner/construct-selected-action :default)]
+    (with-redefs [runner/construct-selected-action
+                  (fn [entry]
+                    (if (= :want-cascade (get-in entry [:action :kind]))
+                      (lane entry)
+                      (construct entry)))]
+      (f))))
+
 (defn with-ready-cascade
   "with-want-inputs, and execute-selected-cascade! returning ready for the
   canonical cascade the selection bound (as want-after-selection-click-test's
   ready executions do), so the click goes on past execution. OVERRIDES as
-  in with-want-inputs."
+  in with-want-inputs.
+
+  Not production's construction route: the ready execution carries no
+  :compiled-digest (no compiled record exists for the stub cascade), so the
+  entry is built through with-lane-construction. No want-path test through
+  this helper exercises the production constructor."
   ([f] (with-ready-cascade {} f))
   ([overrides f]
    (with-want-inputs
@@ -192,4 +221,4 @@
                     (fn [entry _]
                       {:status :cascade-ready
                        :cascade-digest (get-in entry [:canonical-cascade :digest])})]
-        (f)))))
+        (with-lane-construction f)))))

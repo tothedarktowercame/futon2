@@ -26,6 +26,12 @@
    is retained. A flat precedence contributes no invented topology."
   [candidate]
   (cond
+    ;; a want cascade (want-execution/build-entry): no habit is kept for it,
+    ;; so it has no view and no policy key, as before it had a kind. Whether
+    ;; one should be kept is box S1's question (shot 3, box S2).
+    (= :want-cascade (:kind candidate))
+    nil
+
     ;; a reading policy: its structural history key, the one Prefix-F, the
     ;; history census and the flight writer use (nil when it does not check)
     (and (= :cascade-candidate (:kind candidate))
