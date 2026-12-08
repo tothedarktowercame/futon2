@@ -1154,7 +1154,7 @@
   (let [cohort (retention-cohort "r16-surfacing-success")
         {:keys [result item]}
         (run-token-feature-card-attempt
-         cohort (token-loop-exercised-decision))]
+         cohort (token-loop-exercised-decision) {:real-mission? true})]
     (is (= :grounded-progress (:outcome result))
         "the real increment is grounded progress, not declared closure")
     (is (= :verified
@@ -1170,7 +1170,8 @@
         {:keys [result item]}
         (run-token-feature-card-attempt
          cohort (token-loop-exercised-decision)
-         {:reviewer-execution {:executed false
+         {:real-mission? true
+          :reviewer-execution {:executed false
                                :tool-events 0
                                :command-events 0}})
         discharge (:lifecycle/discharge item)]
@@ -1350,7 +1351,7 @@
         decision (token-loop-exercised-decision)
         {:keys [result item]}
         (run-token-feature-card-attempt
-         cohort decision {:author-summary durable-prefix})]
+         cohort decision {:real-mission? true :author-summary durable-prefix})]
     (is (<= (count (first (str/split-lines summary))) 200))
     (is (= :complete (:status (loop-node-exercise/receipt decision))))
     (is (= :grounded-progress (:outcome result)))
@@ -1375,7 +1376,7 @@
         decision (token-loop-exercised-decision)
         {:keys [result item]}
         (run-token-feature-card-attempt
-         cohort decision {:author-summary squashed})]
+         cohort decision {:real-mission? true :author-summary squashed})]
     (is (= 200 (count squashed)))
     (is (str/ends-with? squashed "Repaired the Agency "))
     (is (= :complete (:status (loop-node-exercise/receipt decision))))
@@ -1494,7 +1495,8 @@
         {:keys [result item dispatches]}
         (run-token-feature-card-attempt
          cohort decision
-         {:author-summary (subs reply 0 200)
+         {:real-mission? true
+          :author-summary (subs reply 0 200)
           :author-result reply})]
     (is (= :complete (:status (loop-node-exercise/receipt decision))))
     (is (= :grounded-progress (:outcome result)))
@@ -2107,7 +2109,7 @@
         {:keys [result item]}
         (run-token-feature-card-attempt
          cohort decision
-         {
+         {:real-mission? true
           :reviewer-execution {:executed false :tool-events 0 :command-events 0}
           :reviewer-events [{:seq 4 :type "text" :text "Inspecting."}
                             {:seq 5 :type "tool_use" :tools ["Bash"]
@@ -2135,7 +2137,7 @@
         decision (token-loop-exercised-decision)
         {:keys [result item rendered-feature-acceptance]}
         (run-token-feature-card-attempt
-         cohort decision {:grounded? false :artifacts? true})
+         cohort decision {:real-mission? true :grounded? false :artifacts? true})
         rendered rendered-feature-acceptance]
     (is (= :complete (:status (loop-node-exercise/receipt decision))))
     (is (= :grounded-no-change (:outcome result)))
@@ -5496,7 +5498,7 @@
         {:keys [result]}
         (run-token-feature-card-attempt
          cohort (token-loop-exercised-decision)
-         {:cure-card feature-card-claim :artifacts? true})]
+         {:real-mission? true :cure-card feature-card-claim :artifacts? true})]
     (is (= :grounded-progress (:outcome result)))
     (is (= :feature-card-missing-or-invalid
            (get-in result [:data :build-retries 0 :failure-kind])))
