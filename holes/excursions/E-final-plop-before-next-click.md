@@ -3892,3 +3892,12 @@ claude-32 discovery, job `invoke-1796705659864-48350-64cf1803`. Checked by me: `
 - Route for item 7 chosen (OPTIONS): wire the existing test-then-belief chain. This makes my `pattern_belief` key fix of today relevant after all.
 - Next: kimi-2 reads the chain end to end (what each function takes and returns, what a click would have to supply), report spot-checked before any packet to claude-32.
 
+### 2026-12-08 05:05Z — the test-then-belief chain, as designed and as missing
+
+kimi-2 E-kimi-task-502 (job `invoke-1796705855122-48353-d0a71d14`, closed), report `pre-click-packets/test-belief-chain-report.md`. Checked by me in code: `want-test-history` (:3078-3108) checks each record with `record-defect` and folds with the flat `test-history`; `pattern-belief/advance` keeps the newest job per `[target row-name pattern]` and refuses a record without a job time or an observed entry without a row name; `history` gives the scorer's shape. Read by me: the handoff's store proposal, lines 112-124. Not checked: its Q1 examples, Q3 (who is asked), Q6 (Lean names).
+
+- Design: a reader seat is asked after the click; the outcome is derived, not chosen. Proposed store: immutable `wm/pattern-trial` edges keyed by row-id (not built).
+- The "belief step (R1, R2)" elsewhere in this record is a different thing (the machine-state update); kimi-2 flagged the name clash. This one is the pattern-trial belief.
+- Order chosen in OPTIONS: reader fold first, then store and as-of reader, then dispatcher.
+- Owed by me (Lean, literature-led): a statement of where the counts come from; `FittedPolicyG` leaves it unstated. Not started.
+
