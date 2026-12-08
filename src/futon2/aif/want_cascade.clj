@@ -12,7 +12,7 @@
   candidate policy: 'work on these wants, on the supposition that these
   regularities are in effect'. Pure; no reader call, nothing written."
   (:require [clojure.set :as set]
-            [clojure.string]))
+            [futon2.aif.row-id :as row-id]))
 
 (def schema :wm/want-cascades-v1)
 
@@ -72,7 +72,9 @@
   "RECORD is a :wm/want-recruitment-v1 record; CANDIDATES the manifest's map of
   row-id to candidate entries (for the pool each regularity came from). Wants
   with nothing recruited are listed apart as :unserved: they are not a cascade,
-  and whether one carries a drafted flexiarg is said."
+  and whether one carries a drafted flexiarg is said. A cascade's :id is
+  row-id/cascade-id of its rows' row-ids (item 21 slice 6d), and cascades are
+  listed sorted by it."
   [record candidates]
   (let [pools (pools-by-row-pattern candidates)
         nodes (vec (for [want (:wants record) entry (:recruited want)]
@@ -81,7 +83,7 @@
         cascade (fn [piece]
                   (let [rows (into (sorted-set) (comp (filter #(= :row (first %))) (map second)) piece)
                         mine (filterv #(contains? rows (:row %)) nodes)]
-                    {:id (str (:target record) "#" (clojure.string/join "+" rows))
+                    {:id (row-id/cascade-id (:target record) (distinct (map :row-id mine)))
                      :wants (vec rows)
                      :nodes (vec (sort-by (juxt :row :pattern) mine))
                      :joins (joins mine)}))]

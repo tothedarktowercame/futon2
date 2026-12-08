@@ -1,5 +1,6 @@
 (ns futon2.aif.want-cascade-test
   (:require [clojure.test :refer [deftest is testing]]
+            [futon2.aif.row-id :as row-id]
             [futon2.aif.want-cascade :as cascade]))
 
 (defn- entry [pattern relation judgement]
@@ -21,10 +22,16 @@
    "M-x#r2" [{:pattern "a/shared" :pool "proposed"}]
    "M-x#r3" [{:pattern "b/alone"}]})
 
+(def ^:private id-12 (row-id/cascade-id "M-x" ["M-x#r1" "M-x#r2"]))
+(def ^:private id-3 (row-id/cascade-id "M-x" ["M-x#r3"]))
+
 (deftest a-shared-regularity-pastes-two-wants-into-one-cascade
   (let [result (cascade/cascades record candidates)
-        [joined alone] (:cascades result)]
-    (is (= ["M-x#1+2" "M-x#3"] (mapv :id (:cascades result))))
+        by-id (into {} (map (juxt :id identity)) (:cascades result))
+        joined (by-id id-12)
+        alone (by-id id-3)]
+    (is (= (sort [id-12 id-3]) (mapv :id (:cascades result)))
+        "the two cascades, listed sorted by id")
     (is (= [1 2] (:wants joined)))
     (is (= [{:at {:want "M-x#r1"} :between ["a/one" "a/shared"]}
             {:at {:regularity "a/shared"} :between ["M-x#r1" "M-x#r2"]}]
@@ -37,14 +44,15 @@
     (testing "a pool the manifest did not record is absent, not a default"
       (is (= {:status :absent :reason :pool-not-recorded} (:pool (first (:nodes alone))))))
     (testing "scoring inputs are counts read off the nodes"
-      (is (= {:id "M-x#1+2" :wants 2 :nodes 3 :explains 1 :doubts 1 :untested 3 :proposed 2 :pool-unknown 0}
+      (is (= {:id id-12 :wants 2 :nodes 3 :explains 1 :doubts 1 :untested 3 :proposed 2 :pool-unknown 0}
              (cascade/scoring-inputs joined)))
-      (is (= {:id "M-x#3" :wants 1 :nodes 1 :explains 1 :doubts 0 :untested 1 :proposed 0 :pool-unknown 1}
+      (is (= {:id id-3 :wants 1 :nodes 1 :explains 1 :doubts 0 :untested 1 :proposed 0 :pool-unknown 1}
              (cascade/scoring-inputs alone))))))
 
 (deftest without-a-shared-regularity-the-wants-stay-apart
   (let [apart (update record :wants (fn [wants] (assoc-in (vec wants) [1 :recruited 0 :pattern] "a/other")))]
-    (is (= ["M-x#1" "M-x#2" "M-x#3"] (mapv :id (:cascades (cascade/cascades apart candidates)))))))
+    (is (= (sort (map #(row-id/cascade-id "M-x" [%]) ["M-x#r1" "M-x#r2" "M-x#r3"]))
+           (mapv :id (:cascades (cascade/cascades apart candidates)))))))
 
 ;; item 21 slice 6a: joins and :unserved name rows by row-id
 
@@ -75,3 +83,19 @@
 (deftest an-unserved-want-carries-its-row-id-and-its-line
   (is (= [{:row 4 :row-id "M-y#ddd" :thin false :drafted nil}]
          (:unserved (cascade/cascades (one-record (want 4 "M-y#ddd")) {})))))
+
+;; item 21 slice 6d: a cascade's id is made from its rows' row-ids
+
+(deftest a-cascade-id-names-its-rows-not-their-lines
+  (let [ids (fn [& wants] (mapv :id (:cascades (cascade/cascades (apply one-record wants) {}))))
+        two (ids (want 3 "M-y#aaa" "p/shared") (want 5 "M-y#bbb" "p/shared"))]
+    (is (re-matches #"M-y#c-[0-9a-f]{12}" (first two)))
+    (is (= [(row-id/cascade-id "M-y" ["M-y#aaa" "M-y#bbb"])] two))
+    (is (= two (ids (want 4 "M-y#aaa" "p/shared") (want 6 "M-y#bbb" "p/shared")))
+        "the same rows at other lines")
+    (is (= two (ids (want 5 "M-y#bbb" "p/shared") (want 3 "M-y#aaa" "p/shared")))
+        "the same rows listed in another order")
+    (is (not= two (ids (want 3 "M-y#aaa" "p/shared") (want 5 "M-y#ccc" "p/shared")))
+        "another row set")
+    (is (not= ["M-y#aaa"] (ids (want 3 "M-y#aaa" "p/one")))
+        "a one-row cascade is not named as its row")))

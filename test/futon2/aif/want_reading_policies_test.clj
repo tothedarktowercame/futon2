@@ -2,6 +2,7 @@
   "PC-C1a: one scored reading policy per want cascade. The record and
    candidates fixture is copied from want_cascade_test.clj (not edited)."
   (:require [clojure.test :refer [deftest is]]
+            [futon2.aif.row-id :as row-id]
             [futon2.aif.want-cascade :as cascade]
             [futon2.aif.want-cascade-acceptance :as acceptance]
             [futon2.aif.want-cascade-scoring :as scoring]
@@ -31,9 +32,13 @@
         history {"a/one" {:stood 3 :refuted 0}}
         result (sut/policies {:record record :candidates candidates
                               :test-history history})]
-    (is (= (mapv :id (:cascades envelope))
-           (mapv :cascade-id (:policies result))))
-    (doseq [[policy cascade'] (map vector (:policies result) (:cascades envelope))]
+    ;; one policy per cascade; policies are listed by G and cascades by id
+    ;; (item 21 slice 6d), so they are paired by id, not by position
+    (is (= (sort (map :id (:cascades envelope)))
+           (sort (map :cascade-id (:policies result)))))
+    (doseq [:let [by-id (into {} (map (juxt :id identity)) (:cascades envelope))]
+            policy (:policies result)
+            :let [cascade' (by-id (:cascade-id policy))]]
       (is (= (:id cascade') (:cascade-id policy)))
       (is (= (:wants cascade') (:wants policy)))
       (is (= (:nodes cascade') (:nodes policy)))
@@ -45,6 +50,9 @@
                            (get (scoring/pattern-counts [cascade'] history) (:id cascade'))))
              (:precedence policy)))
       (is (map? (get-in policy [:precedence :co-apply]))))))
+
+(def ^:private id-12 (row-id/cascade-id "M-x" ["M-x#r1" "M-x#r2"]))
+(def ^:private id-3 (row-id/cascade-id "M-x" ["M-x#r3"]))
 
 (deftest a-lower-G-comes-first-and-the-order-swaps-with-the-history
   (let [history-1 {"a/one" {:stood 100 :refuted 0}
@@ -58,7 +66,7 @@
                     (:policies (sut/policies {:record record :candidates candidates
                                               :test-history history}))))]
     (is (apply < (map (fn [history]
-                        (get-in (first (filter #(= "M-x#1+2" (:cascade-id %))
+                        (get-in (first (filter #(= id-12 (:cascade-id %))
                                                (:policies (sut/policies
                                                            {:record record
                                                             :candidates candidates
@@ -66,8 +74,8 @@
                                           [:score :G]))
                       [history-1 history-2]))
         "the joined cascade's G is strictly lower under history-1")
-    (is (= ["M-x#1+2" "M-x#3"] (ids history-1)))
-    (is (= ["M-x#3" "M-x#1+2"] (ids history-2)))))
+    (is (= [id-12 id-3] (ids history-1)))
+    (is (= [id-3 id-12] (ids history-2)))))
 
 (deftest unserved-is-carried-through
   (let [envelope (cascade/cascades record candidates)
@@ -103,10 +111,10 @@
         last-policy (peek (vec policies))
         scored (pop (vec policies))]
     (is (= :too-many-rows (get-in last-policy [:score :refusal])))
-    (is (= "M-limit#1+2+3+4+5+6+7+8+9+10+11+12+13+14+15+16+17+18+19+20+21"
+    (is (= (row-id/cascade-id "M-limit" (map #(str "M-limit#r" %) (range 1 22)))
            (:cascade-id last-policy))
         "the 21-row shared cascade is the refused one")
-    (is (= ["M-limit#22"] (mapv :cascade-id scored))
+    (is (= [(row-id/cascade-id "M-limit" ["M-limit#r22"])] (mapv :cascade-id scored))
         "the solo row is still scored")
     (is (every? #(not (contains? (:score %) :refusal)) scored))
     (is (number? (get-in (first scored) [:score :G])))))
