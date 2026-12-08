@@ -4226,7 +4226,7 @@ What group 3 still needs built: the R20 risk (item 11), the R18 comparison (13),
 
 Discovery sent: kimi-2, E-kimi-task-514, job `invoke-1796712343008-48442-a6e6959a`, park `park-2a329403-4e95-43da-878d-035e806b19d4`: item 5, fitted squares, the Lean and the write-up against the want path. With it every open item has had a discovery except the assembler's record shape, which goes to the next free Kimi seat.
 
-### 2026-12-08 06:55Z — six located facts for the short items (kimi-5, E-kimi-task-511)
+### 2026-12-08 06:52Z — six located facts for the short items (kimi-5, E-kimi-task-511)
 
 Requisition closed. Report `pre-click-packets/kimi-checksrows-b-report.md`. Spot-checked in code: the `:defer-render? true` merge, `want-effect` / `chance` / `want-term`, the Lean `WantEffect` fields, the `:stale-index` loop, the `:links-unread` refusal. One claim wrong: `prefix-f` has a second caller (`prefix_free_energy_cold_start.clj` :60, commissioning path).
 
@@ -4246,7 +4246,7 @@ Discovery sent: kimi-5, E-kimi-task-515, job `invoke-1796712746377-48443-c84bd27
 
 Still running: claude-32 item 18; kimi-3 E-512; kimi-4 E-513; kimi-2 E-514. Queue for claude-32: reader reply probe, item 15, item 16, test debts, PC-W1, PC-C3 step 1, 1d step 1.
 
-### 2026-12-08 06:58Z — item 5, fitted squares on the want path (kimi-2, E-kimi-task-514)
+### 2026-12-08 06:54Z — item 5, fitted squares on the want path (kimi-2, E-kimi-task-514)
 
 Requisition closed. Report `pre-click-packets/kimi-item5-b4-report.md`. Spot-checked: the Lean `FittedSquare` and `feeds`; `want-cascade/joins`; the authoring call and `:blend-square` in `want_execution.clj` at HEAD.
 
