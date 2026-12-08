@@ -202,6 +202,55 @@
       (seq not-true-after) (progress :selected-row-not-true-after not-true-after)
       :else {:class :grounded-change :reason nil :rows row-ids})))
 
+(defn want-outcome-record
+  "Item 19 (b''): one record pairing a want click's predicted chance with
+  what its close observed. Pure; nothing reads it yet.
+
+  ROW-IDS are the closed action's :wants, SCORE its :score, WANT-HOLES the
+  selection judgment's row-id -> hole id map, RECEIPT the mission-observation
+  projection (as for want-close-class). REQUESTED is the outcome as
+  close-core! received it, after refusal-legality and before the close
+  classification; CLASS is the final close class.
+
+  :predicted copies :acceptance-chance and :chance from SCORE (not
+  recomputed); with no :score or no :acceptance-chance it is
+  {:status :absent}. :rows has one entry per selected row in :wants order;
+  a row's :hole-id, :before or :after that cannot be read is :absent (a row
+  without a hole id, a hole with no projection row, a projection that was
+  not admitted, or an observation that is not a boolean), never false and
+  never left out.
+
+  Not covered: the fallback close that close! writes from sorry-data when
+  close-core! itself throws never builds the close judgment, so it carries
+  no :want-outcome."
+  [row-ids score want-holes receipt requested class]
+  (let [admitted? (and (map? receipt) (= :admitted (:status receipt)))
+        row-of (fn [hole]
+                 (when admitted?
+                   (let [token (mission-hole-wants/want-token {:id hole})]
+                     (first (filter #(and (vector? (:token %))
+                                          (= token (second (:token %))))
+                                    (:rows receipt))))))
+        observed (fn [row k]
+                   (let [v (get-in row [k :observed])]
+                     (if (boolean? v) v :absent)))
+        row-record (fn [r]
+                     (let [hole (get want-holes r)]
+                       (if (string? hole)
+                         (let [row (row-of hole)]
+                           {:row-id r :hole-id hole
+                            :before (observed row :before)
+                            :after (observed row :after)})
+                         {:row-id r :hole-id :absent
+                          :before :absent :after :absent})))]
+    {:predicted (if (and (map? score) (contains? score :acceptance-chance))
+                  {:acceptance-chance (:acceptance-chance score)
+                   :chance (get score :chance :absent)}
+                  {:status :absent})
+     :requested-outcome requested
+     :class class
+     :rows (mapv row-record row-ids)}))
+
 (defn- read-recruitment
   "recruitment/read-recruitment!, with the one throw that is an operating
   condition returned as a refusal: two open rows sharing one row-id

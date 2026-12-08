@@ -307,3 +307,61 @@
   (let [{:keys [holes receipt]} (close-case {0 [false true]})]
     (is (= {:class :grounded-progress :reason :no-selected-rows :rows []}
            (sut/want-close-class [] holes receipt)))))
+
+;; item 19 (b''): the want click's predicted chance beside what was observed
+
+(def ^:private score {:acceptance-chance 3/4 :chance 17/40})
+
+(deftest want-outcome-grant-copies-the-score-and-the-row
+  (let [{:keys [ids holes receipt]} (close-case {0 [false true] 1 [false false]})]
+    (is (= {:predicted {:acceptance-chance 3/4 :chance 17/40}
+            :requested-outcome :grounded-change
+            :class :grounded-change
+            :rows [{:row-id (ids 0) :hole-id (get holes (ids 0))
+                    :before false :after true}]}
+           (sut/want-outcome-record [(ids 0)] score holes receipt
+                                    :grounded-change :grounded-change)))))
+
+(deftest want-outcome-a-row-without-a-hole-id-is-absent
+  (let [{:keys [ids holes receipt]} (close-case {0 [false true] 1 [false true]})
+        out (sut/want-outcome-record [(ids 0) (ids 1)] score (dissoc holes (ids 1))
+                                     receipt :grounded-change :grounded-progress)]
+    (is (= {:row-id (ids 1) :hole-id :absent :before :absent :after :absent}
+           (second (:rows out)))
+        "the other row's observation is not borrowed for it")
+    (is (= [false true] ((juxt :before :after) (first (:rows out)))))))
+
+(deftest want-outcome-a-hole-with-no-projection-row-is-absent
+  (let [{:keys [ids holes receipt]} (close-case {0 [false true]})
+        out (sut/want-outcome-record [(ids 0) (ids 1)] score holes receipt
+                                     :grounded-change :grounded-progress)]
+    (is (= {:row-id (ids 1) :hole-id (get holes (ids 1)) :before :absent :after :absent}
+           (second (:rows out))))))
+
+(deftest want-outcome-a-refused-projection-leaves-every-row-absent
+  (let [{:keys [ids holes]} (close-case {0 [false true]})
+        refused {:status :refused :reason :before-authority-mismatch
+                 :rows [{:token [target "x"] :before {:observed false} :after {:observed true}}]}]
+    (doseq [receipt [refused nil]]
+      (is (= [{:row-id (ids 0) :hole-id (get holes (ids 0)) :before :absent :after :absent}]
+             (:rows (sut/want-outcome-record [(ids 0)] score holes receipt
+                                             :review-rejected :review-rejected)))))))
+
+(deftest want-outcome-without-a-score-the-prediction-is-absent
+  (let [{:keys [ids holes receipt]} (close-case {0 [false true]})]
+    (doseq [s [nil {} {:chance 17/40}]]
+      (is (= {:status :absent}
+             (:predicted (sut/want-outcome-record [(ids 0)] s holes receipt
+                                                  :build-failed :build-failed)))))
+    (is (= {:acceptance-chance 3/4 :chance :absent}
+           (:predicted (sut/want-outcome-record [(ids 0)] {:acceptance-chance 3/4}
+                                                holes receipt :build-failed :build-failed))))))
+
+(deftest want-outcome-keeps-wants-order-and-both-outcomes
+  (let [{:keys [ids holes receipt]} (close-case {0 [false true] 2 [true false]})
+        out (sut/want-outcome-record [(ids 2) (ids 0)] score holes receipt
+                                     :grounded-change :grounded-progress)]
+    (is (= [(ids 2) (ids 0)] (mapv :row-id (:rows out))))
+    (is (= [[true false] [false true]] (mapv (juxt :before :after) (:rows out))))
+    (is (= [:grounded-change :grounded-progress]
+           ((juxt :requested-outcome :class) out)))))

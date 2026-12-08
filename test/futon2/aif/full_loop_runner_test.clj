@@ -2938,6 +2938,24 @@
      :deliveries @deliveries
      :grounded @grounded}))
 
+;; item 19 (b''): the :want-outcome a want click on the updater row should
+;; record, with every id computed from the mission text and the prediction
+;; copied from the selection's own :score
+(defn- updater-want-outcome [result selected-text requested class]
+  (let [row (some #(when (str/includes? (:text %) "Mint the shared posterior updater") %)
+                  (mission-hole-wants/current-checkboxes token-fixture/target selected-text))
+        score (get-in result [:checkpoints :selection :judgment :selected-action :score])]
+    {:predicted (select-keys score [:acceptance-chance :chance])
+     :requested-outcome requested
+     :class class
+     :rows [{:row-id (row-id/row-id token-fixture/target (:text row))
+             :hole-id (:id row) :before false :after true}]}))
+
+(defn- closed-want-outcome [cohort result]
+  (get-in (cohort/read-edn (io/file (:root cohort) "test-cohort-exhaustion"
+                                    (:attempt-id result) "007-closed.edn"))
+          [:payload :judgment :want-outcome]))
+
 (deftest rejected-review-is-revised-and-approved-once
   (token-fixture/with-artifact
    (fn [initial-sha]
@@ -3022,6 +3040,8 @@
              (get-in (cohort/read-edn (io/file (:root cohort) "test-cohort-exhaustion"
                                                (:attempt-id result) "007-closed.edn"))
                      [:payload :judgment :want-close]))))
+    (is (= (updater-want-outcome result selected-text :grounded-change :grounded-change)
+           (closed-want-outcome cohort result)))
     (is (= 2 (get-in build [:revision :round])))
     (is (= [initial-sha revised-sha] (get-in build [:revision :commits])))
     (is (= :approve (get-in build [:revision :review :verdict])))
@@ -3146,7 +3166,7 @@
            _ (.mkdirs evidence-root)
            production-complete d-task/complete!
            observed-heads (atom [pre-author-sha initial-sha])
-           {:keys [result deliveries]}
+           {:keys [result deliveries cohort]}
            (binding [cascade-sources/*code-roots*
                      ["test/fixtures/library-pins/r7fc6a050"
                       "test/fixtures/library-pins/current"]]
@@ -3186,6 +3206,10 @@
                   :d-task-evidence-root (.getPath evidence-root)}})))
            build (get-in result [:checkpoints :build :judgment])]
        (is (= :build-failed (:outcome result)))
+       ;; item 19 (b''): a rejected want click still records its prediction
+       ;; and the row's observation, beside the class it closed with
+       (is (= (updater-want-outcome result selected-text :build-failed :build-failed)
+              (closed-want-outcome cohort result)))
        (is (true? (get-in result [:data :artifact-binding :fresh-author?])))
        (is (= (get-in build [:validation :artifact-binding])
               (get-in result [:data :artifact-binding])))
@@ -3355,6 +3379,13 @@
                 (get-in (cohort/read-edn (io/file (:root cohort) "test-cohort-exhaustion"
                                                   (:attempt-id result) "007-closed.edn"))
                         [:payload :judgment :want-close])))
+         ;; item 19 (b''): the prediction and the observation in one record;
+         ;; the ratio survives the close file's EDN round trip
+         (let [recorded (closed-want-outcome cohort result)]
+           (is (= (updater-want-outcome result selected-text
+                                        :grounded-change :grounded-change)
+                  recorded))
+           (is (ratio? (get-in recorded [:predicted :acceptance-chance]))))
          ;; a judgment whose :selected-action is not the action being closed
          ;; leaves the old path in force: no want-close, and the old classifier
          ;; on the judgment's action gives :grounded-progress
