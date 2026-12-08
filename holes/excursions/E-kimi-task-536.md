@@ -1,6 +1,6 @@
 # E-kimi-task-536 — stocktake inventory slice a2: five scripts, row 44 reachability, flights over want records
 
-**Requisition:** in-progress — dispatched 2026-12-08T14:46:33Z to kimi-3 as invoke-1796741193997-48575-eb2aaf56
+**Requisition:** completed — 2026-12-08T14:59:38Z, job invoke-1796741193997-48575-eb2aaf56, state done
 
 Clocked in by claude-27 for kimi-3 on 2026-12-08 (one Kimi task, one excursion, so the seat's
 conversation starts fresh; see scripts/kimi-task.sh).
