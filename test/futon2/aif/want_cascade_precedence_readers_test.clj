@@ -39,10 +39,7 @@
    "futon2.aif.full-loop-runner/retain-kernel-example!" :whole-value
    "futon2.aif.full-loop-runner/retain-run-ending!" :whole-value
    "futon2.aif.full-loop-runner/storable-grounding-value" :whole-value
-   "futon2.aif.wm.on-prod-history/checkpoint!" :whole-value
-   ;; still reads the map as a vector; its result decides :declared-tokens
-   ;; at the close and so conjunct (b) of the acceptance check (shot 4, 2b)
-   "futon2.aif.full-loop-runner/enacted-step-pattern" :shot-2b})
+   "futon2.aif.wm.on-prod-history/checkpoint!" :whole-value})
 
 (defn- frame-fn
   "The futon function a stack frame belongs to, or nil."

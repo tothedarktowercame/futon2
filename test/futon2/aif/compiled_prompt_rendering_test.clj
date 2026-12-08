@@ -73,6 +73,26 @@
                            (pr-str (get-in step [:clause :completion-check])))
             "completion check must appear VERBATIM")))))
 
+(deftest revision-prompt-lists-the-same-completion-checks-as-the-author-prompt
+  ;; Shot 4 (S3) 2b item 6: the revision prompt handed the block the
+  ;; construction's action, not the construction, so a compiled construction
+  ;; rendered "ACCEPTANCE CRITERIA: not stated (no-renderable-criteria)".
+  (let [c @frozen-construction
+        target (get-in c [:selected-action :target])
+        block (#'runner/acceptance-criterion-block {:action c})
+        author (#'runner/author-prompt {:author "A" :reviewer "R"
+                                        :repository-plan {:allowed []}}
+                                       target {:id target} c [])
+        revision (#'runner/revision-author-prompt "A" "R" "/tmp/evidence" "repo"
+                                                  "base-head" target c ["sha"]
+                                                  "findings")]
+    (is (string? block))
+    (is (str/includes? author block) "the author prompt carries the compiled block")
+    (is (str/includes? revision block) "the revision prompt carries the same block")
+    (is (not (str/includes? revision "ACCEPTANCE CRITERIA: not stated")))
+    (doseq [step (frozen-steps)]
+      (is (str/includes? revision (pr-str (get-in step [:clause :completion-check])))))))
+
 (deftest production-prompt-plan-text-renders-all-compiled-steps
   (let [plan (cascade-plan/cascade-plan-text @frozen-construction)
         steps (frozen-steps)]

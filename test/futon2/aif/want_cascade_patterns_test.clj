@@ -12,6 +12,8 @@
             [futon2.aif.flight-runner :as flight-runner]
             [futon2.aif.full-loop-runner :as runner]
             [futon2.aif.learning-trial :as learning-trial]
+            [futon2.aif.learning-trial-ledger]
+            [futon2.aif.cascade-sources]
             [futon2.aif.run-narrative]
             [futon2.aif.surprise :as surprise]
             [futon2.aif.want-execution-test :as wet])
@@ -119,3 +121,75 @@
       (let [c (construction bad)]
         (is (nil? (:precedence c)))
         (is (held? (:precedence-finding c)))))))
+
+;; ---------------------------------------------------------------------------
+;; Shot 4 (S3) 2b: the readers left after 2a say what they do with a want
+;; cascade, and decide nothing new.
+;; ---------------------------------------------------------------------------
+
+(deftest enacted-step-pattern-names-the-want-cascades-absence
+  (let [{:keys [want bad]} (shapes)
+        esp @#'runner/enacted-step-pattern]
+    (is (= {:pattern nil
+            :enacted-step {:status :absent
+                           :source :want-cascade
+                           :reason :want-cascade-asks-every-compiled-step
+                           :units ids}}
+           (esp want)))
+    (is (= (esp want) (esp {:selected-action want}))
+        "a construction entry wrapping the action reads the same")
+    (is (held? (get-in (esp bad) [:enacted-step :units]))
+        "a malformed map names its held value, not an empty unit list")
+    (testing "bad case: without its kind the action falls back to the chain head as before"
+      (is (= {:id nil :source :chain-head-fallback :reason :no-recorded-enacted-steps}
+             (:enacted-step (esp (dissoc want :kind))))))
+    (testing "run-revision-round compares the enacted steps of the revised and
+              dispatched actions: on the same want action they still match"
+      (is (= (:enacted-step (esp want)) (:enacted-step (esp want)))))))
+
+(deftest the-lane-criterion-block-names-the-want-cascades-absence
+  (let [{:keys [want]} (shapes)
+        block @#'runner/acceptance-criterion-block]
+    (testing "no acceptance declared for the target: a named absence, not
+              :no-renderable-criteria"
+      (is (= {:status :absent :reason :want-cascade-asks-every-compiled-step}
+             (block {:action want}))))
+    (testing "an acceptance declared: the block says no produced tokens were
+              read, and why, rather than rendering an empty step"
+      (with-redefs [futon2.aif.cascade-sources/acceptance-of
+                    (fn [_] {:token :hole/h1
+                             :locator {:class :C4 :path "holes/missions/M-test.md"
+                                       :decl "- [x] h1"}})]
+        (let [text (block {:action want})]
+          (is (string? text))
+          (is (re-find #"Criterion step: \{:status :absent, :source :want-cascade" text))
+          (is (re-find #"Declared produced tokens: none read" text))
+          (is (not (re-find #"declared produced tokens, measured" text)))
+          (is (re-find #"The target's own acceptance declaration" text)))))))
+
+(deftest producer-of-reads-the-want-cascades-units
+  (let [{:keys [want legacy bad]} (shapes)
+        producer-of futon2.aif.learning-trial-ledger/producer-of
+        hole ["M-test" :hole/h4ed88754b02d]
+        regularity ["M-test" :regularity-stands "M-test#48132f908621" "test/two"]]
+    (testing "the want's :hole effect: no unit declares it, as before"
+      (is (= {:status :no-declared-producer :effect hole}
+             (producer-of (:precedence want) hole))))
+    (testing "a :regularity-stands effect: the unit that declares it"
+      (is (= (second ids) (producer-of (:precedence want) regularity))))
+    (testing "the same patterns as a vector: the same answers"
+      (is (= (second ids) (producer-of (:precedence legacy) regularity)))
+      (is (= {:status :no-declared-producer :effect hole}
+             (producer-of (:precedence legacy) hole))))
+    (testing "a precedence that cannot be read is named, not :no-declared-producer"
+      (let [r (producer-of (:precedence bad) regularity)]
+        (is (= :precedence-not-read (:status r)))
+        (is (held? (:precedence r))))
+      (is (= {:status :precedence-not-read :effect regularity
+              :precedence {:status :absent :reason :no-precedence}}
+             (producer-of nil regularity))))
+    (testing "theta-key on a want row reads the same"
+      (is (= (second ids)
+             (futon2.aif.learning-trial-ledger/theta-key
+              {:trial {:selected-cascade {:precedence (:precedence want)}
+                       :effect regularity}}))))))

@@ -237,7 +237,17 @@
                (select-keys [:selection-id :validated?])
                (assoc :status (get-in record [:want-selection :after-selection :status]))))
         "the record names the outer selection and the validated entry")
-    (is (some? failure) "dispatch throws, so the click closes after execution")))
+    (is (some? failure) "dispatch throws, so the click closes after execution")
+    ;; shot 4 (box S3, 2b): the close record says by name why (b) has no
+    ;; declared tokens on a want click, and the verdict is unchanged
+    (let [ai (:accepted-increment result)]
+      (is (= {:status :not-read :reason :want-cascade-close-checks-not-settled :box "R16"}
+             (:declared-tokens-finding ai)))
+      (is (= :want-cascade-asks-every-compiled-step (get-in ai [:criterion-step :reason])))
+      (is (empty? (:declared-tokens ai)))
+      (is (= {:accepted? :no-acceptance-declared
+              :reason :target-has-no-mechanical-acceptance-declaration}
+             (select-keys ai [:accepted? :reason]))))))
 
 (deftest a-held-execution-of-another-cascade-is-refused
   ;; executed = canonical on any status (9ed6072bd): a held execution that ran

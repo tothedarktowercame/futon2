@@ -12,6 +12,7 @@
             [clojure.string :as str]
             [futon2.aif.action-identity :as action-identity]
             [futon2.aif.cascade-selection :as cascade-selection]
+            [futon2.aif.learning-trial :as learning-trial]
             [futon2.aif.load-identity :as load-identity]
             [futon2.aif.mission-registry :as registry]
             [futon2.aif.policy-prefix-evidence :as policy-prefix-evidence]
@@ -255,9 +256,15 @@
                 candidate-id (or (:candidate candidate) (:candidate id)
                                  (when-not (map? id) id) (:id id))
                 raw-precedence (or (:precedence candidate) (:precedence id))
+                ;; read through learning-trial/pattern-ids-of, so a want
+                ;; cascade's co-apply map gives its unit ids rather than
+                ;; map entries (shot 4, S3, 2b); a precedence it cannot
+                ;; read is its typed value, which matches no chosen
+                ;; precedence
                 candidate-precedence
                 (when raw-precedence
-                  (mapv #(if (map? %) (:id %) %) raw-precedence))]
+                  (let [ids (learning-trial/pattern-ids-of raw-precedence)]
+                    (if (= :present (:status ids)) (:ids ids) ids)))]
             (and (= target candidate-target)
                  (or (nil? local-id) (= local-id candidate-id))
                  (or (nil? precedence) (= precedence candidate-precedence)))))

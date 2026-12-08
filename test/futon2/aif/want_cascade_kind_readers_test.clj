@@ -25,6 +25,9 @@
    ;; cascade, named by kind (shot 4, box S3; was a test of the precedence
    ;; map's shape)
    "futon2.aif.full-loop-runner/run-opportunity-core!" :named-branch
+   ;; a want cascade has no enacted step: a named absence, not the chain
+   ;; head of a vector (shot 4, box S3, 2b)
+   "futon2.aif.full-loop-runner/enacted-step-pattern" :named-branch
    ;; copy :kind into an identity; no branch
    "futon2.aif.cascade-revision/candidate-identity" :identity
    "futon2.aif.d-predecessor-task-authority/capture" :identity
@@ -95,6 +98,7 @@
                "futon2.aif.token-outcome/freeze-prediction"
                "futon2.aif.cascade-revision/revise-from-blocker"
                "futon2.aif.cascade-habit-reinforcement/selection-event"
-               "futon2.aif.full-loop-runner/run-opportunity-core!"}
+               "futon2.aif.full-loop-runner/run-opportunity-core!"
+               "futon2.aif.full-loop-runner/enacted-step-pattern"}
              (set (filter #(= :named-branch (known-readers %)) seen)))
           "the named branches these clicks reach"))))

@@ -4844,17 +4844,11 @@
          "Any invalid deposit refuses the whole close: deposit carefully or not at all.\n"
          "EVERY non-EDN file must be referenced by exactly one record's :file/:stdout-file/:stderr-file field; an unreferenced byproduct (cohort-55 attempt-003: a stray derived.stderr) is parsed as EDN, fails, and refuses the whole close.\n"))))
 
-(defn- enacted-step-pattern
-  "⟨1⟩6 (dispatch reads the ENACTED step): the pattern in ACTION's
-   :precedence whose :id equals the enacted-step id the DECISION recorded
-   for this candidate's chain head — read from the recorded
-   :enacted-steps, never recomputed here. Falls back to the chain head
-   with a typed reason when the decision carries no entry for this head or
-   names a step outside this candidate's precedence. Never throws, never
-   gates."
+(defn- vector-enacted-step-pattern
+  "enacted-step-pattern on an action whose precedence is read as the legacy
+   vector of patterns (every action but a want cascade)."
   [action]
-  (let [action (or (:selected-action action) action)
-        precedence (vec (:precedence action))
+  (let [precedence (vec (:precedence action))
         head (first precedence)
         head-id (:id head)
         enacted-steps (get-in action [:enacted-steps])
@@ -4874,6 +4868,34 @@
                                 ;; enabled (policy/enacted-step-of)
                                 (:absent recorded) (:absent recorded)
                                 :else :recorded-step-not-in-precedence)}})))
+
+(defn- enacted-step-pattern
+  "⟨1⟩6 (dispatch reads the ENACTED step): the pattern in ACTION's
+   :precedence whose :id equals the enacted-step id the DECISION recorded
+   for this candidate's chain head — read from the recorded
+   :enacted-steps, never recomputed here. Falls back to the chain head
+   with a typed reason when the decision carries no entry for this head or
+   names a step outside this candidate's precedence. Never throws, never
+   gates.
+
+   A want cascade (:kind :want-cascade) has no enacted step: its click asks
+   the author for every compiled step at once, and which tokens its close
+   checks is not settled (box R16). Its precedence is a co-apply map, not a
+   vector with a head, so it gets no pattern and a named absence listing its
+   units (shot 4, box S3, 2b). vector-enacted-step-pattern still iterates
+   :precedence directly: reading it through learning-trial/patterns-of would
+   change it for a nil precedence (typed absent instead of []) and for a
+   map precedence on any other kind of action."
+  [action]
+  (let [action (or (:selected-action action) action)]
+    (if (= :want-cascade (:kind action))
+      (let [units (learning-trial/pattern-ids-of (:precedence action))]
+        {:pattern nil
+         :enacted-step {:status :absent
+                        :source :want-cascade
+                        :reason :want-cascade-asks-every-compiled-step
+                        :units (if (= :present (:status units)) (:ids units) units)}})
+      (vector-enacted-step-pattern action))))
 
 (defn- selected-want-locator-block
   "UNTICKED-WORK-UNSEEN (runs d5b9b513, c5590f95): the author prompt showed
@@ -4962,16 +4984,29 @@
                                     " — LOCATOR NOT DECLARED: the token has no locator in the source"))))
           acceptance (cascade-sources/acceptance-of target)
           acceptance-line (when acceptance
-                            (render-locator [target (:token acceptance)] (:locator acceptance)))]
-      (if (or (seq produced-lines) acceptance-line)
+                            (render-locator [target (:token acceptance)] (:locator acceptance)))
+          ;; A want cascade has no enacted step and so no declared products
+          ;; here (enacted-step-pattern); say so by name rather than render
+          ;; it as a step that declared nothing.
+          want-cascade? (= :want-cascade (:source enacted-step))]
+      (cond
+        (and want-cascade? (not acceptance-line))
+        {:status :absent :reason (:reason enacted-step)}
+
+        (or (seq produced-lines) acceptance-line)
         (str "ACCEPTANCE CRITERIA (the tests your work will be measured against):\n"
              ;; the step this criterion belongs to, and where it came from
              "Criterion step: " (pr-str enacted-step) "\n"
+             (when want-cascade?
+               (str "Declared produced tokens: none read. A want cascade has no single "
+                    "enacted step; which tokens its close checks is not settled (box R16).\n"))
              (when (seq produced-lines)
                (str "Your action's declared produced tokens, measured at the after-revision:\n"
                     (clojure.string/join "\n" produced-lines) "\n"))
              (when acceptance-line
                (str "The target's own acceptance declaration:\n" acceptance-line "\n")))
+
+        :else
         {:status :absent :reason :no-renderable-criteria}))))
     (catch Exception e
       {:status :absent :reason :criterion-rendering-failed :message (.getMessage e)})))
@@ -6233,9 +6268,16 @@
        ;; ⟨1⟩6: the retry knows the test it must satisfy — the same block the
        ;; first dispatch stated, rendered from the candidate's own
        ;; declarations (carried on the construction record).
+       ;; A compiled construction's criteria are its compiled completion
+       ;; checks, which acceptance-criterion-block reads from the
+       ;; construction, not from the action: hand it the construction, as
+       ;; the author prompt does (shot 4, S3, 2b item 6).
        (let [action (:selected-action construction)]
          (if (map? action)
-           (let [block (acceptance-criterion-block {:action action})]
+           (let [block (acceptance-criterion-block
+                        {:action (if (cascade-plan/compiled-cascade? construction)
+                                   construction
+                                   action)})]
              (if (map? block)
                (str "ACCEPTANCE CRITERIA: not stated (" (name (:reason block)) ")\n")
                block))
@@ -9021,7 +9063,8 @@
                                        ;; predicate reads
                                        ;; [:measurement :after-locator]
                                        :measurement row})))]
-                        (assoc
+                        (cond->
+                         (assoc
                          (accepted-increment/evaluate-close
                         {:binding (get-in @checkpoints [:build :judgment :validation :artifact-binding])
                          ;; ⟨1⟩6 ruling: conjunct (b) reads the SELECTED
@@ -9059,7 +9102,16 @@
                          ;; measured rather than falling through to (c)
                          :declared-tokens (vec (sort-by pr-str declared))})
                          :criterion-step enacted-step
-                         :measured-tokens (vec (sort-by pr-str (map :token measured-rows)))))
+                         :measured-tokens (vec (sort-by pr-str (map :token measured-rows))))
+                         ;; shot 4 (S3) 2b: a want cascade has no enacted
+                         ;; step, so :declared-tokens is empty and (b) has no
+                         ;; tokens to compare. Say so by name next to it: what
+                         ;; a want click's close checks is not settled (R16).
+                         (= :want-cascade (:source enacted-step))
+                         (assoc :declared-tokens-finding
+                                {:status :not-read
+                                 :reason :want-cascade-close-checks-not-settled
+                                 :box "R16"})))
                        ;; Production-to-construction feedback is not a
                        ;; declaration of a reusable cascade.  It records this
                        ;; run's provisional selection and only calls a pattern

@@ -7,6 +7,7 @@
             [clojure.edn :as edn]
             [clojure.java.io :as io]
             [futon2.aif.action-identity :as identity]
+            [futon2.aif.learning-trial :as learning-trial]
             [futon2.aif.load-identity :as load-identity])
   (:import [java.io RandomAccessFile PushbackReader StringReader]))
 
@@ -89,14 +90,25 @@
    that declared the effect, not the pattern that can be shown to have
    produced it. With two declaring patterns the record genuinely does not
    say which fired, so it contributes to nothing and says so (claude-2's
-   grain ruling, 2026-09-23)."
+   grain ruling, 2026-09-23).
+
+   PRECEDENCE is read through learning-trial/patterns-of, so the co-apply
+   map a want cascade carries is read by its units, like the legacy vector
+   (shot 4, box S3, 2b). A precedence that cannot be read (absent, or held
+   as malformed) is not evidence that no pattern declared the effect: it
+   gives {:status :precedence-not-read :effect … :precedence <the typed
+   value>}, never :no-declared-producer."
   [precedence effect]
-  (let [producers (filter #(contains? (set (:produces %)) effect) precedence)]
-    (cond
-      (= 1 (count producers)) (:id (first producers))
-      (empty? producers) {:status :no-declared-producer :effect effect}
-      :else {:status :ambiguous-producer :effect effect
-             :candidates (mapv :id producers)})))
+  (let [read (learning-trial/patterns-of precedence)]
+    (if-not (= :present (:status read))
+      {:status :precedence-not-read :effect effect :precedence read}
+      (let [producers (filter #(contains? (set (:produces %)) effect)
+                              (:patterns read))]
+        (cond
+          (= 1 (count producers)) (:id (first producers))
+          (empty? producers) {:status :no-declared-producer :effect effect}
+          :else {:status :ambiguous-producer :effect effect
+                 :candidates (mapv :id producers)})))))
 
 (defn theta-key
   "The parameter key a recorded trial contributes to: the pattern that
