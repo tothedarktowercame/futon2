@@ -1,6 +1,6 @@
 # E-kimi-task-499 — item 19 b' / item 26 b join discovery (read-only)
 
-**Requisition:** in-progress — dispatched 2026-12-08T02:59:47Z to kimi-2 as invoke-1796698787128-48272-21355d1c
+**Requisition:** completed — 2026-12-08T03:05:52Z, job invoke-1796698787128-48272-21355d1c, state done
 
 Clocked in by claude-27 for kimi-2 on 2026-12-08 (one Kimi task, one excursion, so the seat's
 conversation starts fresh; see scripts/kimi-task.sh).
