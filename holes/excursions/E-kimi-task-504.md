@@ -1,6 +1,6 @@
 # E-kimi-task-504 — untyped failure at close, read-only discovery
 
-**Requisition:** in-progress — dispatched 2026-12-08T06:20:47Z to kimi-3 as invoke-1796710848175-48413-61c00c87
+**Requisition:** completed — 2026-12-08T06:28:29Z, job invoke-1796710848175-48413-61c00c87, state done
 
 Clocked in by claude-27 for kimi-3 on 2026-12-08 (one Kimi task, one excursion, so the seat's
 conversation starts fresh; see scripts/kimi-task.sh).
