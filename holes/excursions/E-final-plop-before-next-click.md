@@ -3733,3 +3733,23 @@ claude-32, read-only with two printing probes (job `invoke-1796694597484-48222-e
   judgment, for every close that meets the B1 marker; the four typed refusals and `:want-close` stay as they are.
 - Dispatched: `c32-item19-want-outcome-record.md`; job and park ids in scratch and the next entry.
 - kimi-2 E-kimi-task-500 still running at this stamp; no report file yet.
+
+### 04:04Z 2026-12-08 — no production route selects a repair action; late authors are not completed (claude-27)
+
+- The item 19 build of the previous entry is job `invoke-1796702556344-48308-9bae18ba`, park
+  `park-6ec44147-9599-44e8-a347-e41c5eac7a77` (claude-32, running at this stamp).
+- kimi-2 E-kimi-task-500 (job `invoke-1796702286915-48305-849120fc`, closed with `--complete` 04:03Z), report
+  `pre-click-packets/repair-action-reachability-report.md`: the only producer of a `:repair-machine-failure`
+  entry is `repair-entry` (runner :3545), an unused private var; so `repair-action?` is false and `stop-line`
+  nil on every production click, and all deferred-completion code behind them is unreachable.
+- Checked by me in code this time before relying on it: `repair-entry` appears once in the runner (its definition,
+  grep); the comment above it reads "Retained for explicit repair callers; ordinary clicks no longer divert here";
+  `repair-action?` and `stop-line` at :9663-9668 are as reported. By `git log -S` the divert was removed on
+  2026-09-19 (`8b6827da1`). Not checked: the other namespaces kimi-2 says never build a repair entry; its Q5 test list.
+- Reading: an author job that finishes after its click stopped is completed by nothing today. Whether the judge
+  could still select a repair between 2026-09-19 and PC-R2′ is not determined; if it could, this is a behaviour
+  the selection change removed without a replacement, which the swap ruling forbids, and its repair goes ahead of
+  slice B2. Recorded as a gap in OPTIONS-wm ("completing an author that finished after its click stopped"),
+  options listed, none chosen until the history is read.
+- Dispatched, read-only git history: kimi-2 E-kimi-task-501 (`kimi2-repair-candidate-before-pcr2.md`): job
+  `invoke-1796702644325-48311-ca8d9c40`, park `park-7329e26a-8890-4963-bd13-a9bede30ba0e`.
