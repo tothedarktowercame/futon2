@@ -6,14 +6,14 @@
 (def empty-state
   {:schema :wm/pattern-belief-v1 :trials {} :consumed #{}})
 
-(defn- record-id [record]
+(defn record-id [record]
   (identity/sha256 (identity/printed false (identity/canonical record))))
 
-(defn- job-ms [record]
+(defn job-ms [record]
   (some->> (:job-id record)
            (re-matches #"invoke-(\d+)-.+") second parse-long))
 
-(defn- observed-entry? [entry]
+(defn observed-entry? [entry]
   (and (contains? entry :in-effect) (contains? entry :predicted)))
 
 (defn- row-name
@@ -44,7 +44,7 @@
                 (:trials state) (:kept record))]
     (assoc state :trials trials :consumed (conj (:consumed state) id))))
 
-(defn- reader-chosen-entry?
+(defn reader-chosen-entry?
   "An entry that claims stood or refuted but lacks the two observations the
    outcome is derived from (want-cascade-testing/outcome-of). This is the form
    kept before the reader reported in-effect and predicted separately, when the
