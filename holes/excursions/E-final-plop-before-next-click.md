@@ -4791,3 +4791,11 @@ Joe: "no saved census" is unrealistic; Giraffe is a whole subsystem that deals w
 ### 16:00Z the full list of shots
 
 Joe: 10 yellow and 10 red, so 20 or 30 shots. Counted from the page's data: 10 yellow boxes (R2, R3, R4, R5, R6, R7, R8, R12, R16, cascade scoring), 9 red below the top (S1 to S5, R9, R11, R17, R18) and the top box itself. One shot per box, 19, now all on the page in calling order with a first done-when each. The four red R boxes take two colour changes each, so 23 changes in all. They are not 19 separate problems: R2, R3, R7 and R8 are yellow for one reason (they are computed in the judge's readings, which the choice does not read), and R5 and R12 are the same empty history seen from its two ends.
+
+### 16:10Z shot 1 (S4): built, on main, reviewed; full run in progress
+
+claude-8's build read in the diff and cherry-picked (`004350158`). It had stopped twice without merging, correctly: (1) a 09-21 test row expected the cascade id for an action of exactly the want shape; chosen by me: the row expects the mission, since the want path is that shape's only producer in src (claude-8's grep, not a proof). (2) with the target now the mission, a run's novelty identity no longer contains the cascade id; it is not a regression today because that guard cannot fire on a want click at all (its policy id is nil); recorded under S2 for shot 3.
+
+Review fixes by me (`d976af792`): two readers of the 09-21 test (morning-brief item, tripwire finding) had been dropped from the re-aimed test and were not in the report's before/after; restored. Adequacy: the tests hold the three comparisons and seven-plus-two readers on a want entry, and each new test fails if the fall-through returns. Not held by any test: obligation keying and the receipt-construction history check (claude-8's rows 3 and 18).
+
+The box stays red until the full namespace run on main is read.

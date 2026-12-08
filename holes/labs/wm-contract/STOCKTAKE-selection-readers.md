@@ -171,3 +171,14 @@ Source: claude-8's step-1 report `c8-shot1-s4-step1-report.md` (read whole; the 
 - Answer: for a want entry `target` is the action's `:target`; the cascade id is `:selected-cascade`; nothing parses the `#c-` suffix; prompts name both. Done by one named predicate used by `selected-target` and `selected-cascade`, not by adding `:kind` to the want action (what the want action's kind is belongs to S2).
 - Found beside it, not part of S4: the revision producer refuses a want action for lacking `:kind` (`cascade_revision.clj:151`). Goes to S2.
 - Build: packet `c8-shot1-s4-step2-build.md`, with claude-8.
+
+## S4 built (16:10Z); full run pending
+
+claude-8's `d017b745f` cherry-picked to main as `004350158`; review fixes by me `d976af792`. Report `c8-shot1-s4-step2-report.md`.
+
+- Source: one predicate `cascade-over-mission?` (judge cascade by `:kind`, or an action with both `:cascade-id` and `:target`), used by `selected-target` and `selected-cascade`; a `SELECTED CASCADE` line in five prompts. `build-entry` untouched. Read by me in the diff.
+- Tests: the 09-21 readers test runs a want entry (seven readers hold the mission id, four hold the cascade id under `:selected-cascade`); new tests for the registry look-up, the standing read-back and the revision subject, each with the cascade id as its bad case; the three 02:12Z tests back to the mission id; the test helper's `<mission>#…` allowance removed.
+- Review findings fixed by me: two readers from the 09-21 test (the morning-brief queue item and the tripwire finding's target) had been dropped from the re-aimed test without being reported; restored on the want entry. One row of a 09-21 precedence test expected the cascade id for exactly the want action's shape; it now expects the mission, with a new row for an action with no `:target`.
+- Not re-executed by me yet: claude-8's own after-run was in a worktree with the source-drift check stubbed. A full run of the runner test namespace on main is in progress (`/tmp/c27/s4-main-full.log`); S4 stays red on the page until it is read.
+
+Carried to S2 (shot 3): the novelty identity of a run (`effective-run-identity`) takes `:policy-id` from `[:action :policy-key 2]`, which the want action lacks, so it is nil and the novelty guard is `:incomparable` on every want click, before and after this change (a check that cannot fire; printed by claude-8). After S4 the identity's `:target` is the mission, so shot 3 must put the cascade id into the identity (`(:policy-id entry)` holds it) or two cascades over one mission will be told apart only by their check sets. Also carried: `cascade_revision.clj:151` refuses a want action for lacking `:kind`.
