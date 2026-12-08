@@ -4360,7 +4360,7 @@ kimi-4's E-518 (item 13) is done; its report is read on its own wake.
 
 Still running: claude-32 tie stop before authoring; kimi-2 E-516; kimi-5 E-519.
 
-### 2026-12-08 07:13Z — item 13: the R18 comparison (kimi-4, E-kimi-task-518)
+### 2026-12-08 07:11Z — item 13: the R18 comparison (kimi-4, E-kimi-task-518)
 
 Requisition closed. Report `pre-click-packets/kimi-item13-r18-report.md`. Spot-checked: `FaithfulOn` and its refutation theorem; the 23 same-value scripts, none for R18, one naming a want-path scoring namespace; the 12-07 record lines. Sections 2, 4 and 5 of the report not read.
 
