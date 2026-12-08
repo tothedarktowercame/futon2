@@ -4108,3 +4108,11 @@ Queue for claude-32 (one build at a time): item 7 launcher (running), item 18 ti
 
 Still running: kimi-2 (E-503, the six model steps), kimi-3 (E-504, item 16), claude-32 (item 7 launcher).
 
+### 2026-12-08 06:29Z — item 16 (untyped failure): Kimi discovery read, choice recorded, build packet written
+
+kimi-3, E-kimi-task-504 (closed), job `invoke-1796710848175-48413-61c00c87`. Spot-checked by me, all held: the close classifier does not read `:kind`; the refresh wrapper still does; the pin asserts the old rule.
+
+Chosen (OPTIONS row "a selection-phase failure that carries only a bare :kind"): restore the removed rule at the selection catch only. Putting it in the classifier for all phases was rejected because it would change the repair class of transport failures elsewhere.
+
+Queue for claude-32: item 7 launcher (running), item 18, item 15, item 16. All three packets are written. Discoveries still out: kimi-2 (six model steps), kimi-4 (known failing tests), kimi-5 (short open items).
+
