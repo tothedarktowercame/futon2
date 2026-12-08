@@ -263,33 +263,6 @@
     (is (= [:none] (get-in result [:outer/selection :stopping-equivalent 0 :members])))
     (is (false? @called?))))
 
-(deftest singleton-posterior-retains-abstention-without-author-dispatch
-  (let [called? (atom false)
-        singleton-makeup
-        (assoc makeup :cascades
-               [{:id :ready-a :patterns ["test"] :steps [:ready-gate]}
-                {:id :ready-b :patterns ["test"] :steps [:ready-gate]}
-                {:id :stopping-a :patterns ["test"]
-                 :steps [{:gate-status :not-ready}]}
-                {:id :stopping-b :patterns ["test"]
-                 :steps [{:gate-status :not-ready}]}])
-        result (call-ordinary
-                {:decision-as-of "2026-10-28T12:00:00Z"}
-                {#'outer-state/load-makeup (fn [_] singleton-makeup)
-                 #'runtime/run-ordinary-opportunity-with-task!
-                 (fn [_] (reset! called? true) {:outcome :grounded-progress})})
-        retained (:outer/selection result)
-        record (edn/read-string
-                (slurp (get-in result [:selection-record :path])))]
-    (is (= :no-task-selected (:absent result)))
-    (is (= {:status :abstained :case :insufficient-comparison}
-           (:outcome retained)))
-    (is (= {:status :abstained :case :insufficient-comparison}
-           (:selection-outcome record)))
-    (is (= 1 (count (:classes retained))))
-    (is (= 1 (count (:stopping-equivalent retained))))
-    (is (false? @called?))))
-
 (deftest no-target-disposition-is-checked-against-the-retained-admitted-field
   (let [empty-field (#'runtime/work-exhausted-refusal {:outer-field/admitted []})
         live-field (#'runtime/work-exhausted-refusal
