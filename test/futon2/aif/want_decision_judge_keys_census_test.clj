@@ -1,0 +1,365 @@
+(ns futon2.aif.want-decision-judge-keys-census-test
+  "Shot 5, box S1, part 3b: who reads the judge's keys, :selection-law and
+  :selection-certificate, of a want decision during a want click.
+
+  The decision run-want-selection returns is wrapped in a map that records
+  the function reading either key (the proxy of
+  want-cascade-kind-readers-test). Three clicks run: one policy, two
+  policies, and a held cascade execution. The readers seen must equal
+  `readers` below exactly, both ways, with the keys each reads and the
+  clicks that reach it: a reader not listed fails, and a listed reader that
+  no longer reads fails, so a packet that branches a reader on
+  choice-facts/want-decision? before the read updates the list.
+
+  Each entry is marked:
+  - :names-the-want-case: it reads the absent key, then answers a want
+    click by name (the value is quoted in a comment);
+  - :carrier: it copies whatever is there;
+  - :reads-nil: it finds nil and writes a nil, a refusal naming a judge-side
+    loss, or falls through. :packet names the part 3 packet that will change
+    it. The number of :reads-nil entries may only go down.
+
+  The proxy sees the decision in memory only. Readers of the saved record
+  get a fresh map; `record-readers` wraps a record's :decision the same way
+  for a given function, for the record readers later packets move."
+  (:require [clojure.set :as set]
+            [clojure.string :as str]
+            [clojure.test :refer [deftest is testing use-fixtures]]
+            [futon2.aif.choice-facts :as choice-facts]
+            [futon2.aif.full-loop-runner :as runner]
+            [futon2.aif.hermetic-repair-fixture :as hermetic]
+            [futon2.aif.run-narrative :as narrative]
+            [futon2.aif.tripwire :as tripwire]
+            [futon2.aif.want-after-selection-click-test :as click-test]
+            [futon2.aif.want-cascade-acceptance :as acceptance]
+            [futon2.aif.want-execution :as want-execution]
+            [futon2.aif.wm.debugger :as debugger]
+            [futon2.aif.wm.terminal-receipt :as terminal-receipt]
+            [futon2.test-support.runner-fixture :as fixture]
+            [wm-report-card]))
+
+(use-fixtures :once hermetic/with-hermetic-stores fixture/with-hermetic-traces)
+
+(use-fixtures
+ :each
+ (fn [f]
+   (debugger/detach!)
+   (try
+     (binding [runner/*wm-status-reporting?* false]
+       (with-redefs [tripwire/observe! (fn [& _])
+                     runner/refuse-on-runner-source-drift! (fn [] nil)]
+         (f)))
+     (finally (debugger/detach!)))))
+
+;; ---------------------------------------------------------------------------
+;; The list
+
+(def all-clicks #{:one :two :held})
+(def ready-clicks #{:one :two})
+
+(def readers
+  {;; --- :names-the-want-case
+   ;; reads [:selection-certificate …] before its want branch, then refuses
+   ;; by name: {:status :refused :reason :prediction-input-unavailable
+   ;;           :action-kind :want-cascade} (want_execution_test)
+   "futon2.aif.token-outcome/freeze-prediction"
+   {:keys #{:selection-certificate} :clicks ready-clicks :mark :names-the-want-case}
+   ;; close-core's fallback reads [:controller-decision :selection-law
+   ;; :enacted-steps] when the action has none (a want action has none);
+   ;; enacted-step-pattern then answers by name: :enacted-step
+   ;; {:status :absent :source :want-cascade
+   ;;  :reason :want-cascade-asks-every-compiled-step :units …}
+   "futon2.aif.full-loop-runner/run-opportunity-core!/close-core!"
+   {:keys #{:selection-law} :clicks ready-clicks :mark :names-the-want-case}
+
+   ;; --- :carrier
+   ;; select-keys of the retained decision into the record's :decision
+   "futon2.aif.full-loop-runner/persist-run-record!"
+   {:keys #{:selection-law :selection-certificate} :clicks all-clicks :mark :carrier}
+   ;; the trace's persisted decision
+   "futon2.aif.trace/strip-decision"
+   {:keys #{:selection-law} :clicks ready-clicks :mark :carrier}
+
+   ;; --- :reads-nil
+   ;; T2: no certificate, so no carry: complete! answers
+   ;; :unavailable :prospective-carry-unavailable before produce!
+   "futon2.aif.d-predecessor-task-authority/context"
+   {:keys #{:selection-certificate} :clicks ready-clicks :mark :reads-nil :packet :part-3f}
+   ;; T6: :target-policy-field :unavailable :target-policy-field-not-retained
+   "futon2.aif.full-loop-runner/retained-reading-frontiers"
+   {:keys #{:selection-certificate} :clicks #{:held} :mark :reads-nil :packet :part-3f}
+   ;; T9: :focus-receipt {:status :absent :reason :focus-receipt-unavailable}
+   "futon2.aif.full-loop-runner/terminal-run-ending-classification"
+   {:keys #{:selection-certificate} :clicks all-clicks :mark :reads-nil :packet :part-3e}
+   ;; reads [:selection-certificate :q6]: :input-digest nil on the terminal
+   "futon2.aif.previous-run/terminal"
+   {:keys #{:selection-certificate} :clicks all-clicks :mark :reads-nil :packet :part-3i}
+   ;; [:selection-certificate :q6 :status] nil: falls through to the
+   ;; downstream, abstained or close branches
+   "futon2.aif.previous-run/typed-outcome"
+   {:keys #{:selection-certificate} :clicks ready-clicks :mark :reads-nil :packet :part-3i}
+   ;; T15/T16/T14: refusals naming a judge-side loss
+   "futon2.aif.wm.apparatus-certificates/class-preference-row"
+   {:keys #{:selection-certificate} :clicks all-clicks :mark :reads-nil :packet :part-3d}
+   "futon2.aif.wm.apparatus-certificates/consumed-target-classes"
+   {:keys #{:selection-certificate} :clicks all-clicks :mark :reads-nil :packet :part-3d}
+   "futon2.aif.wm.apparatus-certificates/precision-row"
+   {:keys #{:selection-certificate} :clicks all-clicks :mark :reads-nil :packet :part-3d}
+   "futon2.aif.wm.apparatus-certificates/strategic-focus-row"
+   {:keys #{:selection-certificate} :clicks all-clicks :mark :reads-nil :packet :part-3d}
+   ;; R13/R14/CTAU-CLASS refused for want of the certificate (R6 reads
+   ;; choice-facts since part 2c). Since part 3a require-complete! itself
+   ;; reads and writes no certificate on a want decision; on a held click
+   ;; it reads :selection-law and :selection-certificate only here.
+   "futon2.aif.wm.loop-node-exercise/receipt"
+   {:keys #{:selection-law :selection-certificate} :clicks all-clicks :mark :reads-nil :packet :part-3c}})
+
+;; Today's number of :reads-nil entries. It may only go down: a new reader
+;; that finds nil on a want decision is a regression (part 3 ends at zero).
+(def reads-nil-ceiling 10)
+
+;; ---------------------------------------------------------------------------
+;; The census
+
+(def ^:private watched #{:selection-law :selection-certificate})
+(def ^:private this-ns "futon2.aif.want-decision-judge-keys-census-test")
+
+(defn- frame-fn
+  "The futon function (or wm-* script function, e.g. wm-report-card) a stack
+  frame belongs to, or nil. Anonymous-fn and
+  reify suffixes are dropped, and the gensym suffix of a named local fn
+  (close-core!--45895) is stripped, since it moves with every edit above
+  it in its file."
+  [^StackTraceElement frame]
+  (let [c (.getClassName frame)]
+    (when (re-find #"^futon[0-9a-z]*\.|^wm_[a-z_]+\$" c)
+      (-> c
+          (str/replace #"\$fn__\d+.*|\$reify__\d+.*|\$proxy.*" "")
+          (str/replace "$" "/")
+          (str/replace "_QMARK_" "?")
+          (str/replace "_BANG_" "!")
+          (str/replace "_" "-")
+          (str/replace #"--\d+" "")))))
+
+(defn- census-frame? [f]
+  (or (str/starts-with? f (str this-ns "/recording"))
+      (str/starts-with? f (str this-ns "/reader"))
+      (str/starts-with? f (str this-ns ".proxy"))))
+
+(defn- reader []
+  (->> (.getStackTrace (Throwable.))
+       (keep frame-fn)
+       (remove census-frame?)
+       first))
+
+(defn- recording
+  "M wrapped so that every read of a watched key calls (NOTE reader key)."
+  [m note]
+  (letfn [(seen [k] (when (watched k) (note (reader) k)))
+          (wrap [m]
+            (proxy [clojure.lang.APersistentMap clojure.lang.IObj] []
+              (valAt ([k] (seen k) (get m k)) ([k nf] (seen k) (get m k nf)))
+              (entryAt [k] (seen k) (find m k))
+              (containsKey [k] (seen k) (contains? m k))
+              (assoc [k v] (wrap (assoc m k v)))
+              (assocEx [k v] (wrap (assoc m k v)))
+              (without [k] (wrap (dissoc m k)))
+              (iterator [] (.iterator ^java.lang.Iterable m))
+              (count [] (count m))
+              (seq [] (seq m))
+              (empty [] {})
+              (meta [] (meta m))
+              (withMeta [md] (wrap (with-meta m md)))))]
+    (wrap m)))
+
+(def ^:private click! @#'click-test/click!)
+(def ^:private canonical @#'click-test/canonical)
+(defn- ready [entry] {:status :cascade-ready :cascade-digest (canonical entry)})
+(defn- held [entry]
+  {:status :cascade-enactment-open :kind :wm/open-cascade-execution-error
+   :cascade-digest (canonical entry) :open-cascade true :repairable true})
+
+(defn- with-second-policy [opts selection]
+  (let [result (want-execution/after-selection opts selection)
+        p (first (:policies result))
+        variant {:id (str (:cascade-id p) "-one-node")
+                 :wants (:wants p) :nodes [(first (:nodes p))]}]
+    (update result :policies conj {:cascade-id (:id variant) :wants (:wants p)
+                                   :nodes (:nodes variant)
+                                   :score (acceptance/score variant {})})))
+
+(def ^:private click-specs
+  [[:one ready nil]
+   [:two ready {:want-execution-fn with-second-policy}]
+   [:held held nil]])
+
+(defn- run-census
+  "Run SPECS ([label execution extra]) with the want decision wrapped.
+  Returns {:observed {reader {:keys #{…} :clicks #{…}}} :records {label record}}."
+  [specs]
+  (let [seen (atom {})
+        label (atom nil)
+        records (atom {})
+        run-want-selection runner/run-want-selection
+        note (fn [r k] (swap! seen update r
+                              (fn [e] (-> (or e {:keys #{} :clicks #{}})
+                                          (update :keys conj k)
+                                          (update :clicks conj @label)))))]
+    (with-redefs [runner/run-want-selection
+                  (fn [& args]
+                    (let [r (apply run-want-selection args)]
+                      (if (map? (get-in r [:judgement :decision]))
+                        (update-in r [:judgement :decision] recording note)
+                        r)))]
+      (doseq [[l execution extra] specs]
+        (reset! label l)
+        (let [c (click! (str "census-" (name l)) execution extra)]
+          (swap! records assoc l (:record c)))))
+    {:observed @seen :records @records}))
+
+(defn mismatch
+  "How OBSERVED differs from the LISTED readers: :unlisted readers, listed
+  readers :not-reading, and readers whose keys or clicks :changed."
+  [observed listed]
+  (let [o (set (keys observed)) l (set (keys listed))]
+    {:unlisted (into (sorted-map) (select-keys observed (set/difference o l)))
+     :not-reading (vec (sort (set/difference l o)))
+     :changed (into (sorted-map)
+                    (for [r (set/intersection o l)
+                          :let [want (select-keys (listed r) [:keys :clicks])]
+                          :when (not= want (observed r))]
+                      [r {:listed want :observed (observed r)}]))}))
+
+(defn mismatch-message [m]
+  (str "want-decision judge-key census: "
+       (when (seq (:unlisted m))
+         (str "not listed (look at it, then list it): " (pr-str (:unlisted m)) "; "))
+       (when (seq (:not-reading m))
+         (str "listed but no longer reads (update the list): " (pr-str (:not-reading m)) "; "))
+       (when (seq (:changed m))
+         (str "keys or clicks changed: " (pr-str (:changed m))))))
+
+(defn- clean? [m]
+  (and (empty? (:unlisted m)) (empty? (:not-reading m)) (empty? (:changed m))))
+
+(def ^:private census (delay (run-census click-specs)))
+
+(deftest the-readers-of-the-judges-keys-on-a-want-click-are-the-listed-ones
+  (let [{:keys [observed]} @census
+        m (mismatch observed readers)]
+    (println "census readers ->" (pr-str (into (sorted-map) observed)))
+    (is (clean? m) (mismatch-message m))
+    (is (contains? (:clicks (observed "futon2.aif.wm.loop-node-exercise/receipt")) :held)
+        "the held click ran require-complete!")
+    (is (not (contains? observed "futon2.aif.wm.loop-node-exercise/require-complete!"))
+        "since part 3a require-complete! reads no key of the judge's on a want decision")))
+
+(deftest no-reader-of-nil-is-added
+  (let [n (count (filter #(= :reads-nil (:mark %)) (vals readers)))]
+    (is (<= n reads-nil-ceiling)
+        (str n " :reads-nil readers; the ceiling is " reads-nil-ceiling
+             " and may only go down"))
+    (is (every? :packet (filter #(= :reads-nil (:mark %)) (vals readers)))
+        "every :reads-nil reader names the packet that will change it")
+    (is (every? #{:names-the-want-case :carrier :reads-nil} (map :mark (vals readers))))))
+
+;; ---------------------------------------------------------------------------
+;; Bad cases
+
+(defn injected-reader
+  "Bad case 1: a read of :selection-law put on the click path."
+  [decision]
+  (:selection-law decision))
+
+(deftest bad-case-an-unlisted-reader-fails-the-census
+  (let [chosen-summary runner/chosen-summary
+        {:keys [observed]}
+        (with-redefs [runner/chosen-summary (fn [d] (injected-reader d) (chosen-summary d))]
+          (run-census [[:one ready nil]]))
+        listed-for-one (into {} (for [[r e] readers :when (contains? (:clicks e) :one)]
+                                  [r (assoc e :clicks #{:one})]))
+        m (mismatch observed listed-for-one)]
+    (println "bad case 1 ->" (mismatch-message m))
+    (is (= [(str this-ns "/injected-reader")] (keys (:unlisted m))))
+    (is (empty? (:not-reading m)))))
+
+(deftest bad-case-a-reader-removed-from-the-list-fails-the-census
+  (let [{:keys [observed]} @census
+        r "futon2.aif.previous-run/terminal"
+        m (mismatch observed (dissoc readers r))]
+    (println "bad case 2 ->" (mismatch-message m))
+    (is (= [r] (keys (:unlisted m))))))
+
+(deftest bad-case-a-listed-reader-that-does-not-read-fails-the-census
+  (let [{:keys [observed]} @census
+        r "futon2.aif.choice-facts/facts"
+        m (mismatch observed (assoc readers r {:keys #{:selection-law} :clicks all-clicks
+                                               :mark :carrier}))]
+    (println "bad case 3 ->" (mismatch-message m))
+    (is (= [r] (:not-reading m)))))
+
+;; ---------------------------------------------------------------------------
+;; Record side
+
+(defn record-readers
+  "The readers of :selection-law or :selection-certificate of RECORD's
+  :decision while (F record) runs: {reader #{keys}}. For later packets'
+  record readers, which the click census cannot see."
+  [record f]
+  (let [seen (atom {})
+        note (fn [r k] (swap! seen update r (fnil conj #{}) k))]
+    (f (update record :decision recording note))
+    @seen))
+
+(defn reads-old-candidates
+  "A record reader that reads the judge's certificate."
+  [record]
+  (get-in record [:decision :selection-certificate :candidates]))
+
+(def ^:private why-it-won (comp :why-it-won @#'wm-report-card/cascade-section))
+
+(def record-reads
+  "What the record readers parts 2a-2c moved read of the judge's keys on a
+  want record (the one- and two-policy click records). Each reads before
+  taking its want branch; none of the nils reaches its want answer."
+  {;; reads none
+   :record-facts {}
+   ;; selected-g-decomposition reads [:decision :selection-certificate
+   ;; :scoring] and enacted-action reads [:selection-certificate :candidates]
+   ;; then [:selection-law :per-policy-argmax]: all nil, bound to `selected`,
+   ;; `scoring` and `matches`, which the want branch (taken on record-facts)
+   ;; does not use
+   :terminal-g-row {"futon2.aif.cascade-selection/enacted-action"
+                    #{:selection-law :selection-certificate}
+                    "futon2.aif.wm.terminal-receipt/selected-g-decomposition"
+                    #{:selection-certificate}}
+   ;; want-facts first asks choice-facts/facts of the record's :decision (no
+   ;; :selection-boundary on a record), whose judge-decision? finds both nil;
+   ;; facts is then a named absence and want-facts falls to record-facts
+   :narrative-candidate-rows {"futon2.aif.choice-facts/judge-decision?"
+                              #{:selection-law :selection-certificate}}
+   ;; cascade-section binds cert nil (candidates [], selected nil) before
+   ;; :why-it-won takes its want branch; the nil `selected` is what
+   ;; :document reads (the check's misfiled report-card :document)
+   :report-card-why-it-won {"wm-report-card/cascade-section" #{:selection-certificate}}})
+
+(deftest record-readers-moved-in-parts-2a-to-2c
+  (let [{:keys [records]} @census]
+    (doseq [l [:one :two]]
+      (testing (str l)
+        (let [record (records l)
+              seen (into (sorted-map)
+                         (for [[n f] [[:record-facts choice-facts/record-facts]
+                                      [:terminal-g-row terminal-receipt/selected-g-decomposition]
+                                      [:narrative-candidate-rows
+                                       #(narrative/candidate-rows {:record % :record-path "r"})]
+                                      [:report-card-why-it-won why-it-won]
+                                      [:reads-old-candidates reads-old-candidates]]]
+                           [n (record-readers record f)]))]
+          (println "record side" l "->" (pr-str seen))
+          (is (= :want-selection (:choice (choice-facts/record-facts record))))
+          (is (= {(str this-ns "/reads-old-candidates") #{:selection-certificate}}
+                 (:reads-old-candidates seen))
+              "the helper sees a reader of the old keys")
+          (is (= {} (:record-facts seen)) "record-facts reads no key of the judge's on a want record")
+          (is (= record-reads (dissoc seen :reads-old-candidates))))))))
