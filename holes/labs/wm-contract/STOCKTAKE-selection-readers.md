@@ -463,3 +463,15 @@ Census test on main as `363559547` (claude-8 `7bcf7b7cc`, test only): `test/futo
 - Record side: `record-facts` reads none of the judge's keys on a want record. The three readers parts 2a-2c moved (terminal G row, narrative candidate rows, report card why-it-won) still read the old keys before taking the want branch; the nil does not reach the want answer. Pinned in the test as they are. Open: whether `want-facts` should ask `record-facts` first.
 - Not seen by the census: readers of the saved record that no test names; cohort close, the D4 resume handler, a real author and close; reads through a copied plain map.
 - Probe correction: the check's probe kept only `futon*` frames, so a read by `scripts/wm_report_card.clj` was credited to the next futon frame. The click census is unchanged by the fix.
+
+## S1 part 3b2 done (23:43Z)
+
+On main as `c15878e1a` (claude-8 `d4947295f`). I read the report and the runner diff whole; on main `want-held-selection-record-test`, the census and `choice-facts-record-test`: 16 tests, 162 assertions, 0 failures. The 25-namespace main run was started after this entry.
+
+- One helper, `want-selection-carried`, takes the after-selection result, `:validated?` and the retention error from the pending cell's judgment. The cell built right after selection, the selected cell and the held cell all use it. The held cell also keeps the outer selection receipt in its judgment.
+- A held want click's record `:want-selection` now has the selection id, `:validated? true` and `:after-selection`, as the ready click's has. Before: `:no-want-selection-retained`.
+- Found by claude-8: a retention error was dropped on the ready path as well as the held one, so a failed retention read as "no want selection retained". Now the record names the error.
+- `record-facts` on a held record already answered `:want-selection` (through the part 1 decomposition), so that answer is unchanged.
+- Not shown: a held judge record before and after. No fixture builds one (`injury-94091-acceptance-test` now abstains with `no-outer-selection` on main and branch).
+- `want-after-selection-click-test`: one assertion that failed on main now passes (`[:want-selection :validated?]` in the D4 resume test); the two `w1-*` tests still fail as before.
+- Held want records already on disk keep the old absence; nothing rewrites them.
