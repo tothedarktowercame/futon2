@@ -2890,7 +2890,9 @@
           runner-options)
           (some? revision-rounds)
           (assoc :revision-rounds revision-rounds))
-        result (runner/run-opportunity! opts)]
+        ;; Every caller of this harness tests author/review/revision after
+        ;; selection, so it always clicks on a want selection (want-run).
+        result (want-run opts)]
     {:result result
      :phases @phases
      :dispatches @dispatches
