@@ -932,9 +932,18 @@
   (let [facts (choice-facts/facts decision)]
     (cond
       (= :want-selection (:choice facts))
-      (if (= :present (:status facts))
+      (cond
+        (not= :present (:status facts))
+        {:candidate-finding (want-facts-absence facts)}
+        ;; the candidate is the kept menu's entry, not the action's id by
+        ;; itself: an action id the menu does not hold is a finding
+        ;; (claude-27, review of ad66f73a3)
+        (some #(= (:chosen facts) (:id %)) (:candidates facts))
         {:candidate (:chosen facts)}
-        {:candidate-finding (want-facts-absence facts)})
+        :else
+        {:candidate-finding {:schema (:schema facts) :status :absent
+                             :choice :want-selection
+                             :reason :chosen-policy-not-in-kept-menu}})
 
       (contains? (:selection-law decision) :candidate)
       {:candidate (get-in decision [:selection-law :candidate])}

@@ -108,6 +108,11 @@
         (is (not (contains? s :candidate)) "never the absence under :candidate")
         (is (= absence (:candidate-finding s)))
         (is (not (contains? (:chosen c) :candidate)))))
+    (testing "bad case: the action's id is not in the kept menu"
+      (let [s (runner/chosen-summary
+               (assoc-in (decision-of one) [:action :id] "M-test#not-in-menu"))]
+        (is (not (contains? s :candidate)) "the action id alone is not a candidate")
+        (is (= :chosen-policy-not-in-kept-menu (get-in s [:candidate-finding :reason])))))
     (testing "judge: unchanged"
       (let [d @judge-decision
             with-law (assoc-in d [:selection-law :candidate] :test/law-candidate)]
