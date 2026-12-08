@@ -1,6 +1,6 @@
 # E-kimi-task-502 — read the test-then-belief chain meant to feed the want scorer (item 7)
 
-**Requisition:** in-progress — dispatched 2026-12-08T04:57:35Z to kimi-2 as invoke-1796705855122-48353-d0a71d14
+**Requisition:** completed — 2026-12-08T05:05:01Z, job invoke-1796705855122-48353-d0a71d14, state done
 
 Clocked in by claude-27 for kimi-2 on 2026-12-08 (one Kimi task, one excursion, so the seat's
 conversation starts fresh; see scripts/kimi-task.sh).
