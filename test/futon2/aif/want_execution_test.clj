@@ -368,6 +368,80 @@
     (is (= {:class :grounded-progress :reason :no-selected-rows :rows []}
            (sut/want-close-class [] holes receipt)))))
 
+;; B1 follow-up (OPTIONS-wm, "which record says a selected want was
+;; reached", (ii)): a grant stands only when the close-time accounting
+;; classes every selected row :reached
+
+(defn- accounting
+  "A :verified selected-want-outcome receipt over CLASSES, a row index ->
+  classification map; each :want is the row's [target token]."
+  [rows classes]
+  {:schema :wm/selected-want-outcome-v1 :status :verified :target target
+   :outcomes (vec (for [[i class] (sort classes)]
+                    {:target target :want [target (mhw/want-token (rows i))]
+                     :classification class}))})
+
+(deftest want-accounting-grants-when-every-selected-row-is-reached
+  (let [{:keys [rows ids holes receipt]} (close-case {0 [false true] 1 [false true]})
+        close (sut/want-close-class [(ids 0) (ids 1)] holes receipt)
+        out (sut/want-close-accounting close [(ids 0) (ids 1)] holes
+                                       (accounting rows {0 :reached 1 :reached}))]
+    (is (= :grounded-change (:class close)))
+    (is (= close out) "the grant is returned unchanged")))
+
+(deftest want-accounting-a-checkbox-only-row-is-progress
+  (let [{:keys [rows ids holes receipt]} (close-case {0 [false true] 1 [false true]})
+        close (sut/want-close-class [(ids 0) (ids 1)] holes receipt)
+        out (sut/want-close-accounting close [(ids 0) (ids 1)] holes
+                                       (accounting rows {0 :reached 1 :checkbox-only}))]
+    (is (= {:class :grounded-progress :reason :selected-row-not-reached
+            :rows [(ids 1)] :accounting {(ids 1) :checkbox-only}}
+           out))))
+
+(deftest want-accounting-a-selected-row-with-no-accounting-row-is-absent
+  (let [{:keys [rows ids holes receipt]} (close-case {0 [false true] 1 [false true]})
+        close (sut/want-close-class [(ids 0) (ids 1)] holes receipt)
+        out (sut/want-close-accounting close [(ids 0) (ids 1)] holes
+                                       (accounting rows {0 :reached}))]
+    (is (= {:class :grounded-progress :reason :selected-row-not-reached
+            :rows [(ids 1)] :accounting {(ids 1) :absent}}
+           out))))
+
+(deftest want-accounting-absent-or-unverified-is-not-a-grant
+  (let [{:keys [ids holes receipt]} (close-case {0 [false true]})
+        close (sut/want-close-class [(ids 0)] holes receipt)
+        base {:class :grounded-progress :reason :accounting-not-available
+              :rows [(ids 0)]}]
+    (is (= (assoc base :missing {:status :absent :reason :absent})
+           (sut/want-close-accounting close [(ids 0)] holes nil)))
+    (is (= (assoc base :missing {:status :absent :reason :not-a-mission-close})
+           (sut/want-close-accounting close [(ids 0)] holes
+                                      {:absent :not-a-mission-close})))
+    (is (= (assoc base :missing {:status :refused
+                                 :reason :selected-want-census-mismatch})
+           (sut/want-close-accounting close [(ids 0)] holes
+                                      {:status :refused
+                                       :reason :selected-want-census-mismatch})))
+    (is (= (assoc base :missing {:status :absent :reason :absent})
+           (sut/want-close-accounting close [(ids 0)] holes {:outcomes []}))
+        "a map with no :status is not :verified; absence is written")))
+
+(deftest want-accounting-an-unselected-untouched-want-does-not-block
+  (let [{:keys [rows ids holes receipt]} (close-case {0 [false true] 2 [false false]})
+        close (sut/want-close-class [(ids 0)] holes receipt)]
+    (is (= close (sut/want-close-accounting
+                  close [(ids 0)] holes
+                  (accounting rows {0 :reached 2 :untouched}))))))
+
+(deftest want-accounting-leaves-a-non-grant-unchanged
+  (let [{:keys [rows ids holes receipt]} (close-case {0 [false true] 1 [false false]})
+        close (sut/want-close-class [(ids 0) (ids 1)] holes receipt)]
+    (is (= :selected-row-not-true-after (:reason close)))
+    (is (= close (sut/want-close-accounting close [(ids 0) (ids 1)] holes nil)))
+    (is (= close (sut/want-close-accounting
+                  close [(ids 0) (ids 1)] holes
+                  (accounting rows {0 :checkbox-only 1 :untouched}))))))
+
 ;; item 19 (b''): the want click's predicted chance beside what was observed
 
 (def ^:private score {:acceptance-chance 3/4 :chance 17/40})

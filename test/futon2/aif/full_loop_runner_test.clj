@@ -23,6 +23,8 @@
             [futon2.aif.mission-registry :as missions]
             [futon2.aif.mission-hole-wants :as mission-hole-wants]
             [futon2.aif.row-id :as row-id]
+            [futon2.aif.selected-want-outcome :as selected-want-outcome]
+            [futon2.aif.wm.run-output :as run-output]
             [futon2.aif.observation-checks :as observation-checks]
             [futon2.aif.full-loop-cohort :as cohort]
             [futon2.aif.cascade-sources :as cascade-sources]
@@ -3405,6 +3407,162 @@
                               :re-review-dispatch :re-review-wait}
                             (:phase %))
                            phases)))))))
+
+;; B1 follow-up (OPTIONS-wm, "which record says a selected want was
+;; reached", (ii), ordering (1)): the want close's grant is checked against
+;; the close-time accounting, computed once before the class on a mission
+;; close and reused for the record
+
+(defn- first-review-want-click
+  "The first-review want click of first-review-approval-skips-revision-
+  machinery, with every call of selected-want-outcome/receipt and
+  run-output/receipt recorded in order as {:in :out}. WITHHOLD-DEMO? drops
+  :demo-receipt from the accounting's input (a test-local redef)."
+  [withhold-demo?]
+  (token-fixture/with-artifact
+   (fn [pre-author-sha]
+     (let [token-repo (io/file observation-checks/repo-root "futon2")
+           mission-path (io/file token-repo
+                                 "holes/missions/M-aif-policy-conditioned-eig.md")
+           selected-text (slurp mission-path)
+           _ (spit mission-path
+                   (str/replace
+                    (slurp mission-path)
+                    "- [ ] **Mint the shared posterior updater, then unify the two paths through"
+                    "- [x] **Mint the shared posterior updater, then unify the two paths through"))
+           _ (token-fixture/command token-repo "add" ".")
+           _ (token-fixture/command
+              token-repo "-c" "user.name=Fixture"
+              "-c" "user.email=fixture@example.invalid"
+              "commit" "-qm" "complete selected updater want")
+           approved-sha (token-fixture/command token-repo "rev-parse" "HEAD")
+           evidence-root (io/file (.getParentFile token-repo)
+                                  "first-approval-evidence")
+           _ (.mkdirs evidence-root)
+           production-complete d-task/complete!
+           production-accounting selected-want-outcome/receipt
+           production-run-output run-output/receipt
+           accounting-calls (atom [])
+           run-output-calls (atom [])
+           run (binding [cascade-sources/*code-roots*
+                         ["test/fixtures/library-pins/r7fc6a050"
+                          "test/fixtures/library-pins/current"]]
+                 (with-redefs [d-task/complete!
+                               (fn [root captured expected data _read-job]
+                                 (runner-fixture/complete-occurrence-bound-task!
+                                  production-complete root captured expected data))
+                               selected-want-outcome/receipt
+                               (fn [input]
+                                 (let [input (if withhold-demo?
+                                               (dissoc input :demo-receipt)
+                                               input)
+                                       out (production-accounting input)]
+                                   (swap! accounting-calls conj {:in input :out out})
+                                   out))
+                               run-output/receipt
+                               (fn [result commit]
+                                 (let [out (production-run-output result commit)]
+                                   (swap! run-output-calls conj
+                                          {:in [result commit] :out out})
+                                   out))]
+                   (run-revision-attempt
+                    ["FULL_LOOP_REVIEW: APPROVE"]
+                    {:author-commits [approved-sha]
+                     :want-mission (token-mission mission-path selected-text)
+                     :runner-options
+                     {:judge-fn
+                      (fn [_]
+                        {:judgement (assoc judgement :decision
+                                           (token-loop-exercised-decision))})
+                      :mission-fn
+                      (token-mission-fn mission-path)
+                      :construct-fn
+                      (fn [entry]
+                        {:construction-kind :revision-test
+                         :capability-contract {:must :preserve-contract}
+                         :shown [:P1]
+                         :semilattice []
+                         :selected-action (:action entry)})
+                      :target-repo-fn (fn [& _] (.getPath token-repo))
+                      :repo-head-observation-fn
+                      (fn [repo]
+                        {:repo repo :head pre-author-sha :observed-at-ms 1000})
+                      :resolve-build-fn
+                      (fn [_] {:repo (.getPath token-repo)
+                               :files ["unrelated.clj"]})
+                      :d-task-evidence-root (.getPath evidence-root)}})))
+           row (some #(when (str/includes? (:text %) "Mint the shared posterior updater") %)
+                     (mission-hole-wants/current-checkboxes token-fixture/target selected-text))]
+       (assoc run
+              :selected-row-id (row-id/row-id token-fixture/target (:text row))
+              :accounting-calls @accounting-calls
+              :run-output-calls @run-output-calls
+              :production-accounting production-accounting)))))
+
+(defn- closed-judgment [cohort result]
+  (get-in (cohort/read-edn (io/file (:root cohort) "test-cohort-exhaustion"
+                                    (:attempt-id result) "007-closed.edn"))
+          [:payload :judgment]))
+
+(deftest want-click-accounting-is-computed-once-before-the-class
+  (let [{:keys [result cohort accounting-calls run-output-calls selected-row-id
+                production-accounting]}
+        (first-review-want-click false)
+        judgment (closed-judgment cohort result)
+        ;; the early call is the one accounting call that carries a demo
+        ;; receipt (the review-time call carries none)
+        close-calls (filterv #(contains? (:in %) :demo-receipt) accounting-calls)
+        early (first close-calls)
+        early-demo (get-in early [:in :demo-receipt])
+        ;; the demo receipt the run record's :run-output projection builds
+        ;; from the final outcome is the run-output call after the early one
+        final-demo (:out (second run-output-calls))
+        ;; what today's call at the old site would compute: the early input
+        ;; plus the token comparison and the final demo receipt
+        recomputed (production-accounting
+                    (assoc (:in early)
+                           :token-comparison (:token-outcome-comparison result)
+                           :demo-receipt final-demo))]
+    (println "PROBE accounting-calls"
+             (pr-str (mapv #(select-keys (:out %) [:status :by-class]) accounting-calls)))
+    (println "PROBE early-has-token-comparison" (contains? (:in early) :token-comparison))
+    (println "PROBE run-output-calls"
+             (pr-str (mapv #(select-keys (:out %) [:status :demo]) run-output-calls)))
+    (println "PROBE early" (pr-str (select-keys (:out early) [:status :by-class :receipt/id])))
+    (println "PROBE recomputed" (pr-str (select-keys recomputed [:status :by-class :receipt/id])))
+    (println "PROBE want-close" (pr-str (:want-close judgment)))
+    (is (= :grounded-change (:outcome result)))
+    (is (= 1 (count close-calls)) "one close-time accounting call, reused for the record")
+    (is (not (contains? (:in early) :token-comparison)))
+    (is (= (:out early) recomputed)
+        "on a mission close the accounting does not depend on the token comparison or the final outcome")
+    (is (= (:out early) (:selected-want-outcomes judgment)))
+    (is (= ((juxt :status #(get-in % [:demo :pointer])) early-demo)
+           ((juxt :status #(get-in % [:demo :pointer])) final-demo)))
+    (is (= :present (:status final-demo)))
+    (is (= [[["M-aif-policy-conditioned-eig" :hole/h8f60df9fb404]]]
+           [(get-in (:out early) [:by-class :reached])]))
+    (is (= {:class :grounded-change :reason nil :rows [selected-row-id]}
+           (:want-close judgment)))))
+
+(deftest want-click-with-a-checkbox-only-row-closes-progress
+  (let [{:keys [result cohort accounting-calls selected-row-id]}
+        (first-review-want-click true)
+        judgment (closed-judgment cohort result)]
+    (println "PROBE outcome" (:outcome result))
+    (println "PROBE want-close" (pr-str (:want-close judgment)))
+    (println "PROBE accounting"
+             (pr-str (select-keys (:selected-want-outcomes judgment) [:status :by-class])))
+    (println "PROBE accounting-calls" (count accounting-calls))
+    (is (= :grounded-progress (:outcome result)))
+    (is (= {:class :grounded-progress :reason :selected-row-not-reached
+            :rows [selected-row-id] :accounting {selected-row-id :checkbox-only}}
+           (:want-close judgment)))
+    (is (= [["M-aif-policy-conditioned-eig" :hole/h8f60df9fb404]]
+           (get-in judgment [:selected-want-outcomes :by-class :checkbox-only])))
+    (is (= :grounded-progress (get-in judgment [:want-outcome :class]))
+        ":want-outcome's class follows the final class")
+    (is (= :grounded-change (get-in judgment [:want-outcome :requested-outcome])))))
 
 (deftest negative-review-without-findings-does-not-spend-revision-round
   ;; RED-SUITES-2-C (claude-6, 2026-11-05): this fixture's artifact also

@@ -4855,6 +4855,23 @@
        (= (identity/digest selected-action)
           (identity/digest mission-action))))
 
+(defn- want-accounting-input
+  "The input of selected-want-outcome/receipt at close, less :token-comparison
+  (the caller adds it where it has one). OUTCOME builds the demo receipt: the
+  second instrument for the two-instrument rule, the run's own demo receipt at
+  the grounded commit, computed exactly as the run record's :run-output
+  projection computes it (MISSION-TEXT-ONLY-WANT-LOCATORS). Nil-handled: its
+  absence can only demote to :checkbox-only, never refuse."
+  [mission-close? mission-action selected-action data outcome mission-receipt]
+  (cond->
+   {:selected-action (if mission-close? mission-action selected-action)
+    :progress-evidence (:want-progress-evidence data)
+    :blockers (:want-blockers data)
+    :demo-receipt
+    (run-output/receipt {:outcome outcome :data data}
+                        (grounded-commit-for {:data data}))}
+    mission-close? (assoc :mission-observation mission-receipt)))
+
 (defn- want-close-for
   "Item 26 slice B1: the want rule's output for this close, or nil when the
   old classification applies. The rule applies only to a requested
@@ -8392,9 +8409,35 @@
                        ;; click's, so it fails the digest test and keeps the old
                        ;; path below (no :want-close); slice B2 reads the
                        ;; originating attempt's selection for that case.
-                       want-close (want-close-for outcome selection-judgment
-                                                  selected-action mission-action
-                                                  mission-receipt)
+                       b1-close (want-close-for outcome selection-judgment
+                                                selected-action mission-action
+                                                mission-receipt)
+                       ;; B1 follow-up (OPTIONS-wm, "which record says a
+                       ;; selected want was reached", (ii), ordering (1)): a
+                       ;; grant stands only if the close-time want accounting
+                       ;; classes every selected row :reached. That accounting
+                       ;; is computed here, once, for a mission close whose B1
+                       ;; rule grants, and reused below. It omits
+                       ;; :token-comparison (a mission close reads its rows from
+                       ;; the mission observation, not the comparison) and
+                       ;; builds the demo receipt from the requested outcome,
+                       ;; which differs from the final one only in
+                       ;; [:summary :outcome], a field the accounting does not
+                       ;; read.
+                       early-want-accounting
+                       (when (and mission-close?
+                                  (= :grounded-change (:class b1-close)))
+                         (selected-want-outcome/receipt
+                          (want-accounting-input mission-close? mission-action
+                                                 selected-action data outcome
+                                                 mission-receipt)))
+                       want-close (when b1-close
+                                    (want-execution/want-close-accounting
+                                     b1-close (:wants mission-action)
+                                     (:want-holes selection-judgment)
+                                     (if mission-close?
+                                       early-want-accounting
+                                       {:absent :not-a-mission-close})))
                        ;; item 19 (b''): the outcome as close-core! received
                        ;; it (after refusal-legality), before the rebinding
                        ;; below classifies it
@@ -8672,24 +8715,14 @@
                              (machinery-stamp! "retain-token-outcome!"
                                                (:source-path entry))))
                        want-outcome-accounting
-                       (when selected-action
-                         (selected-want-outcome/receipt
-                          (cond->
-                           {:selected-action (if mission-close? mission-action selected-action)
-                            :token-comparison (:receipt token-comparison)
-                            :progress-evidence (:want-progress-evidence data)
-                            :blockers (:want-blockers data)
-                            ;; Second instrument for the two-instrument rule:
-                            ;; the run's own demo receipt at the grounded
-                            ;; commit, computed exactly as the run record's
-                            ;; :run-output projection computes it (MISSION-
-                            ;; TEXT-ONLY-WANT-LOCATORS). Nil-handled: its
-                            ;; absence can only demote to :checkbox-only,
-                            ;; never refuse.
-                            :demo-receipt
-                            (run-output/receipt {:outcome outcome :data data}
-                                                (grounded-commit-for {:data data}))}
-                            mission-close? (assoc :mission-observation mission-receipt))))
+                       (or early-want-accounting
+                           (when selected-action
+                             (selected-want-outcome/receipt
+                              (assoc (want-accounting-input
+                                      mission-close? mission-action
+                                      selected-action data outcome
+                                      mission-receipt)
+                                     :token-comparison (:receipt token-comparison)))))
                        route-account
                        (route-attestation/retain!
                         (if attempt-evidence-dir

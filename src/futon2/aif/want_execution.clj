@@ -202,6 +202,61 @@
       (seq not-true-after) (progress :selected-row-not-true-after not-true-after)
       :else {:class :grounded-change :reason nil :rows row-ids})))
 
+(defn want-close-accounting
+  "B1 follow-up (OPTIONS-wm, \"which record says a selected want was reached\",
+  option (ii)): a want close's grant stands only when the close-time want
+  accounting (selected-want-outcome/receipt) classes every selected row
+  :reached.
+
+  CLOSE is want-close-class's output, ROW-IDS the closed action's :wants,
+  WANT-HOLES the selection judgment's row-id -> hole id map, ACCOUNTING the
+  accounting receipt, nil, or a typed absence {:absent reason}. A CLOSE that
+  is not a grant is returned unchanged. A grant becomes :grounded-progress
+  with reason :accounting-not-available (and :missing {:status :reason}) when
+  the accounting is absent or not :verified, and with reason
+  :selected-row-not-reached, the :rows not reached and :accounting
+  {row-id class} for them when some selected row is not :reached. A row's
+  accounting row is found only by its hole id's token
+  (mission-hole-wants/want-token) against the second element of the row's
+  :want; a row without a hole id or without an accounting row has class
+  :absent. Wants the cascade did not select are not judged."
+  [close row-ids want-holes accounting]
+  (if-not (= :grounded-change (:class close))
+    close
+    (let [row-ids (vec row-ids)
+          unavailable (fn [missing]
+                        {:class :grounded-progress :reason :accounting-not-available
+                         :rows row-ids :missing missing})]
+      (cond
+        (not (map? accounting))
+        (unavailable {:status :absent :reason :absent})
+
+        (contains? accounting :absent)
+        (unavailable {:status :absent :reason (:absent accounting)})
+
+        (not= :verified (:status accounting))
+        (unavailable {:status (get accounting :status :absent)
+                      :reason (get accounting :reason :absent)})
+
+        :else
+        (let [class-of
+              (fn [r]
+                (let [hole (get want-holes r)
+                      token (when (string? hole)
+                              (mission-hole-wants/want-token {:id hole}))
+                      row (when token
+                            (first (filter #(and (vector? (:want %))
+                                                 (= token (second (:want %))))
+                                           (:outcomes accounting))))]
+                  (or (:classification row) :absent)))
+              classes (mapv (juxt identity class-of) row-ids)
+              not-reached (filterv #(not= :reached (second %)) classes)]
+          (if (seq not-reached)
+            {:class :grounded-progress :reason :selected-row-not-reached
+             :rows (mapv first not-reached)
+             :accounting (into {} not-reached)}
+            close))))))
+
 (defn want-outcome-record
   "Item 19 (b''): one record pairing a want click's predicted chance with
   what its close observed. Pure; nothing reads it yet.
