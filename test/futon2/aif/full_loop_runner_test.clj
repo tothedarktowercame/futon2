@@ -7840,9 +7840,10 @@
   ;; RUNNER-SUITE-F: the recorded decision's interpretation receipts pin
   ;; futon3 flexiarg bytes (sha256 42371c5d...); resolve them against the
   ;; copy this suite owns (test/fixtures/library-pins, see its README), not
-  ;; the live sibling checkout -- the pin check keeps its force (see
-  ;; close-refuses-when-owned-pin-bytes-drift below) without the result
-  ;; depending on futon3's HEAD.
+  ;; the live sibling checkout -- so the result does not depend on futon3's HEAD.
+  ;; A stale pin is left out and recorded under :refused-sources (Joe,
+  ;; 2026-12-04; cascade_sources_test); on the want path a pattern whose
+  ;; bytes change during a click is refused (want_execution_test).
   (binding [cascade-sources/*code-roots* ["test/fixtures/library-pins/r7fc6a050" "test/fixtures/library-pins/current"]]
     (let [{:keys [root] :as c} (retention-cohort "runner-token-outcome")
           decision (token-loop-exercised-decision)
@@ -7883,50 +7884,6 @@
     (doseq [name ["token-outcome.edn" "surprises.edn"]]
       (is (not (.exists (io/file retained name)))
           (str "selection refusal precedes retained/" name)))))
-
-
-(deftest close-refuses-when-owned-pin-bytes-drift
-  ;; RUNNER-SUITE-F falsifier: same fixture, code roots bound to
-  ;; test/fixtures/library-pins-tampered (one byte flipped in the CURRENT
-  ;; generation's one-authority-per-question flexiarg, which the declared
-  ;; sources pin and the dispatch path re-reads). The close must STILL
-  ;; refuse through the same pin gate -- owning the bytes never weakens
-  ;; the sha256 check. (The recorded decision's own r7fc6a050 receipts
-  ;; are not re-read at close; a falsifier aimed at them could not fail.)
-  (binding [cascade-sources/*code-roots* ["test/fixtures/library-pins-tampered/r7fc6a050" "test/fixtures/library-pins-tampered/current"]]
-  (token-fixture/with-artifact
-   (fn [sha]
-     (let [{:keys [root] :as c} (retention-cohort "runner-token-outcome")
-           decision (token-loop-exercised-decision)
-           record (io/file root "d-task.edn")
-           _ (spit record (pr-str {:after-token-evidence (token-fixture/measurements sha)}))
-           opts (assoc (want-retention-success-opts c)
-                       :author-artifact-observer-fn
-                       (fn [r before job]
-                         (assoc (synthetic-artifact-binding r before job) :repo root))
-                       :ground-fn (fn [& _] {:before {:implementation-entity nil}
-                                             :after {:implementation-entity {:id "retained"}}
-                                             :resolved? true :dial-moved? true
-                                             :implementation-id "retained"
-                                             :discharge-id "retained-discharge"})
-                       :judge-fn (fn [_] {:judgement (assoc judgement :decision decision)})
-                       :poll-fn (fn [_ id]
-                                  (if (= id "retention-author")
-                                    {:job-id id :state "done" :artifact-ref sha
-                                     :result-summary (str "FULL_LOOP_AUTHOR: DONE " sha)
-                                     :feature-card feature-card-claim
-                                     :execution successful-execution}
-                                    {:job-id id :state "done" :execution successful-execution
-                                     :result-summary "FULL_LOOP_REVIEW: APPROVE"})))
-           result (with-redefs [d-task/complete!
-                               (fn [& _] {:source {:path (.getPath record)
-                                                   :sha256 (digest/sha256 (slurp record))}})]
-                    (want-selection/with-ready-cascade #(runner/run-opportunity! opts)))]
-       (is (= :build-failed (:outcome result))
-           "one byte of drift in the owned pin bytes still fails the build")
-       (is (= "cascade-sources: interpretation-source-hash-mismatch"
-              (get-in result [:data :error]))
-           "the refusal kind is the sha256 pin gate, :interpretation-source-hash-mismatch"))))))
 
 
 (deftest token-comparison-bytes-are-admitted-and-source-tampering-refuses

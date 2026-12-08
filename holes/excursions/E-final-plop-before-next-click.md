@@ -3825,3 +3825,13 @@ What is refused: a change during one click (two refusal kinds, one tested by kin
 
 Next to claude-32, test-only: defect assertion on :137; a test for the second within-click case; a test pinning re-pin and re-author after an edit.
 
+### 2026-12-08 04:27Z — pattern-bytes tests on main; one superseded test removed
+
+claude-32, job `invoke-1796703873538-48325-eea5e713`: `22017527b` (defect assertion on the existing test), `8ecf4ea5d` (edit between clicks: re-pinned, re-authored, two records; control without edit), `1edbd86e3` (bytes change after the square publish within one call: `:occurrence-squares-invalid`, one author call, no entry). Read by me: the stat of all three (test file only) and the full diff of the second and third. Its run: 27 tests, 68 assertions, 0 failures; not rerun.
+
+Printed by the control: with no edit, the second click still contacts the author and rewrites the one record. So every want click re-authors its squares. The pre-click list's line "first want click per mission re-authors once" is wrong and is corrected here: it is every click.
+
+Old test `close-refuses-when-owned-pin-bytes-drift` (`full_loop_runner_test.clj`): removed by me in this commit. It asserted that `load-declared` throws on a stale pin. Joe's 2026-12-04 ruling (`b2a6019b4`) replaced the throw with a recorded refusal under `:refused-sources`, pinned by `cascade_sources_test`; the want path's within-click refusals are pinned by the tests above. Run alone today (`clojure -X:test :vars`), it failed on its error-text assertion with "Revision completed without a verifiable new commit". The comment that cited it is reworded. The fixture directory `test/fixtures/library-pins-tampered` now has no reader and is left in place. check-parens OK; clj-kondo: same three warnings as before the edit.
+
+`:refused-sources` stays: it is written and tested; nothing in src reads it, so a dropped cascade is visible only in that return value.
+
