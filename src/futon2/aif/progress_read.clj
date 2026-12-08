@@ -59,6 +59,10 @@
           {:absent :no-chosen-action}
           (not (contains? chosen :candidate))
           {:absent :no-candidate-on-run-record}
+          ;; a want selection keeps no certificate; its needs are not read
+          ;; here yet (shot 5, S1 part 2b)
+          (= :want-selection (get-in record [:decision :g-term-decomposition :choice]))
+          {:absent :want-selection-record-has-no-certificate}
           :else
           (let [candidate-id (:candidate chosen)
                 candidate (first

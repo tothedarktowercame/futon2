@@ -1016,6 +1016,9 @@
   (if-let [action (:action decision)]
     (merge {:target (:target action)
             :id (:id action)}
+           ;; the action's kind, for the terminal receipt's action-kind
+           ;; row (shot 5, S1 part 2b)
+           (when (contains? action :kind) {:kind (:kind action)})
            (chosen-precedence action)
            {:unreached-wants (vec (get-in action [:construction-receipt :unreached-wants]))
             :construction-kind (get-in action [:construction-receipt :kind])}
@@ -3721,17 +3724,23 @@
            []
            values)))
 
-(defn ranked-candidates
-  "All recorded policy candidates, descending by posterior mass. Certificate
-  quantities join on the full action, since cascade IDs repeat across targets.
-  Equal masses use the declared action-name rule on the first acting pattern
-  (as in policy/select-action-cascades); equal first actions then use the full
-  printed candidate for deterministic display order. This is a policy ranking,
-  not the action marginal that selects the enacted action.
+(defn- want-ranked-candidates
+  "A want choice's ranked rows: one per candidate of choice-facts/facts, in
+  the want rule's order (its :rank). Each row names the score law its :terms
+  are in. There is no posterior, mass or F column: the want selection
+  computes none, so the row has no such key. :G-efe is :G's alias, as on the
+  judge's rows, for the CLI's candidate label. FACTS absent gives that named
+  absence, not []."
+  [facts]
+  (if (= :present (:status facts))
+    (mapv (fn [{:keys [id target rank G terms]}]
+            {:rank rank :cascade-id id :target target
+             :G G :G-efe G :terms terms :score-law (:score-law facts)})
+          (:candidates facts))
+    (select-keys facts [:schema :status :choice :reason])))
 
-  :G-efe remains an alias of :G for existing CLI readers. Missing certificate
-  quantities remain nil, with :f-status :not-recorded; never infer them from
-  posterior mass."
+(defn- judge-ranked-candidates
+  "The judge's rows for `ranked-candidates`, unchanged from before part 2b."
   [judgement]
   (let [decision (:decision judgement)
         posterior (get-in decision [:selection-law :posterior])
@@ -3764,28 +3773,95 @@
                :posterior probability})))
          vec)))
 
+(defn ranked-candidates
+  "All recorded policy candidates, descending by posterior mass. Certificate
+  quantities join on the full action, since cascade IDs repeat across targets.
+  Equal masses use the declared action-name rule on the first acting pattern
+  (as in policy/select-action-cascades); equal first actions then use the full
+  printed candidate for deterministic display order. This is a policy ranking,
+  not the action marginal that selects the enacted action.
+
+  :G-efe remains an alias of :G for existing CLI readers. Missing certificate
+  quantities remain nil, with :f-status :not-recorded; never infer them from
+  posterior mass.
+
+  A want choice (choice-facts :choice :want-selection) has no posterior: its
+  rows are `want-ranked-candidates` (shot 5, S1 part 2b), or the facts' named
+  absence when its scored menu was not kept."
+  [judgement]
+  (let [facts (choice-facts/facts (:decision judgement))]
+    (if (= :want-selection (:choice facts))
+      (want-ranked-candidates facts)
+      (judge-ranked-candidates judgement))))
+
+(defn- judge-discrimination
+  "`selection-discrimination` on posterior masses, unchanged from before
+  part 2b."
+  [ranked top-k epsilon]
+  (let [leading (vec (take top-k ranked))
+        values (mapv :posterior leading)
+        valid (filterv #(and (number? %) (Double/isFinite (double %))) values)
+        distinct-values (epsilon-distinct-count valid epsilon)]
+    {:candidate-count (count leading)
+     :valid-posterior-count (count valid)
+     :distinct-posterior distinct-values
+     :epsilon epsilon
+     :top-k top-k
+     :posterior-values values
+     :passes? (and (= (count valid) (count leading))
+                   (or (< (count leading) 2)
+                       (>= distinct-values 2)))}))
+
+(defn- want-discrimination
+  "Whether a want choice's leading candidates are told apart by the quantity
+  it was made on. The want rule (want-selection-tie-rule) binds the unrefused
+  policy with the unique minimum G, so this compares G by that rule and names
+  the rule as its :basis; there is no posterior to look at. Passes when there
+  is exactly one unrefused candidate, or the bound policy's G (first in the
+  rule's order) is strictly less than the next unrefused one's. Refused
+  policies are not rivals. RANKED being the facts' absence is a failure that
+  names it, never \"0 candidates, passes\"."
+  [ranked facts top-k]
+  (let [basis {:quantity :G :choice :want-selection :rule (:rule facts)}]
+    (if-not (sequential? ranked)
+      {:basis basis :status :absent
+       :reason (or (:reason ranked) (:reason facts))
+       :passes? false}
+      (let [rivals (filterv #(not (contains? (:terms %) :refusal)) ranked)
+            gs (mapv :G rivals)
+            finite? (every? #(and (number? %) (Double/isFinite (double %))) gs)
+            leading (vec (take top-k gs))]
+        {:basis basis :status :present
+         :candidate-count (count ranked)
+         :unrefused-count (count rivals)
+         :refused-count (- (count ranked) (count rivals))
+         :bound (:cascade-id (first rivals))
+         :leading-G leading
+         :top-k top-k
+         :passes? (boolean
+                   (and finite?
+                        (or (= 1 (count rivals))
+                            (and (>= (count rivals) 2)
+                                 (< (double (first gs)) (double (second gs)))))))}))))
+
 (defn selection-discrimination
   "Diagnostic on the leading posterior masses. Retains the existing epsilon
   and top-k rule: all masses must be finite and two or more candidates need
   at least two epsilon-distinct masses. G is not the quantity this diagnostic
-  compares. Near-tie attribution is separate work (narrative fix-7)."
+  compares. Near-tie attribution is separate work (narrative fix-7).
+
+  The caller says which kind of choice the rows are from by passing the
+  choice's facts as :choice-facts (choice-facts/facts of the decision); the
+  rows are never sniffed. For a want choice (:choice :want-selection) the
+  check is `want-discrimination`, on G by the want rule. Any other facts, or
+  none, leave this function's output as it was (shot 5, S1 part 2b)."
   ([ranked] (selection-discrimination ranked {}))
-  ([ranked {:keys [top-k epsilon]
+  ([ranked {:keys [top-k epsilon choice-facts]
             :or {top-k discrimination-top-k
                  epsilon discrimination-epsilon}}]
-   (let [leading (vec (take top-k ranked))
-         values (mapv :posterior leading)
-         valid (filterv #(and (number? %) (Double/isFinite (double %))) values)
-         distinct-values (epsilon-distinct-count valid epsilon)]
-     {:candidate-count (count leading)
-      :valid-posterior-count (count valid)
-      :distinct-posterior distinct-values
-      :epsilon epsilon
-      :top-k top-k
-      :posterior-values values
-      :passes? (and (= (count valid) (count leading))
-                    (or (< (count leading) 2)
-                        (>= distinct-values 2)))})))
+   (if (= :want-selection (:choice choice-facts))
+     (want-discrimination ranked choice-facts top-k)
+     (judge-discrimination ranked top-k epsilon))))
 
 ;; Retained for explicit repair callers; ordinary clicks no longer divert here.
 #_{:clj-kondo/ignore [:unused-private-var]}
@@ -10137,7 +10213,11 @@
                        :belief (:belief judgement)
                        :run-id (:run/id judgement)})
             ranked-for-review (ranked-candidates judgement)
-            discrimination (selection-discrimination ranked-for-review)
+            ;; the choice's kind comes from its facts, not the rows'
+            ;; shape (shot 5, S1 part 2b)
+            discrimination (selection-discrimination
+                            ranked-for-review
+                            {:choice-facts (choice-facts/facts (:decision judgement))})
             selection-cell (if entry
                              (cond->
                               (term (merge
@@ -10153,7 +10233,14 @@
                                      :token-outcome-prediction
                                      (token-outcome/freeze-prediction (:decision judgement))
                                      :controller-decision (:decision judgement)
-                                     :ranked-candidates ranked-for-review
+                                     ;; a want decision without its kept
+                                     ;; menu: the named absence beside the
+                                     ;; rows' key, so no reader counts its
+                                     ;; keys as candidates (part 2b)
+                                     (if (sequential? ranked-for-review)
+                                       :ranked-candidates
+                                       :ranked-candidates-finding)
+                                     ranked-for-review
                                      :selection-reasons
                                      (assoc
                                       (merge

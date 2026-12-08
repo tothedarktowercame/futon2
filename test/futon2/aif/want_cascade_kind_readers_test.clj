@@ -31,6 +31,9 @@
    ;; copy :kind into an identity; no branch
    "futon2.aif.cascade-revision/candidate-identity" :identity
    "futon2.aif.d-predecessor-task-authority/capture" :identity
+   ;; copies the action's :kind into the run record's :chosen, for the
+   ;; terminal receipt's action-kind row (shot 5, S1 part 2b); no branch
+   "futon2.aif.full-loop-runner/chosen-summary" :identity
    ;; a guard against one other kind (:algorithm refuses, every other kind
    ;; proceeds); a :want-cascade branch would restate the default
    "futon2.aif.d-predecessor-task-authority/context" :guard-for-another-kind})

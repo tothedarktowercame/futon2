@@ -143,7 +143,11 @@
    :click-id (or (:click/id record) {:absent :no-click-id})
    :target (selected-target record)
    :target-kind (target-kind (selected-target record))
+   ;; the enacted action's kind, else the kind chosen-summary wrote into
+   ;; the record's :chosen (a want decision keeps no certificate to find
+   ;; the action in; shot 5, S1 part 2b)
    :action-kind (or (:kind (cascade-selection/enacted-action (:decision record)))
+                    (get-in record [:decision :chosen :kind])
                     {:absent :no-recorded-action-kind})
    :G (selected-g-decomposition record)
    :outcome (or (:outcome record) {:absent :no-recorded-outcome})
