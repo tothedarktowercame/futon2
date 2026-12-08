@@ -33,6 +33,41 @@
          :patterns (mapv :pattern entries)
          :pattern-entries entries}))))
 
+(defn patterns-of
+  "The patterns of an action's PRECEDENCE in declared order, for both shapes:
+  the legacy vector (old records, judge-side actions) and the co-apply map a
+  want cascade carries (patterns in :units order). The one reader of an
+  action's patterns (shot 4, box S3): a record or prompt that names the
+  cascade's patterns reads them here, never by iterating :precedence itself.
+
+  {:status :present :patterns [...]} — an empty vector is a declared empty
+  precedence; otherwise a typed value, never []:
+  {:status :absent :reason :no-precedence} when there is none, or
+  {:status :held :reason … :finding …} from precedence-analysis when it is
+  malformed."
+  [precedence]
+  (if (nil? precedence)
+    {:status :absent :reason :no-precedence}
+    (let [analysis (precedence-analysis precedence)]
+      (if (= :present (:status analysis))
+        {:status :present :patterns (:patterns analysis)}
+        (select-keys analysis [:status :reason :finding])))))
+
+(defn pattern-id
+  "A precedence element's id: the :id of a pattern map, or the element itself
+  (a bare id, as old records and chosen-summary write them)."
+  [pattern]
+  (if (map? pattern) (:id pattern) pattern))
+
+(defn pattern-ids-of
+  "patterns-of, with each pattern reduced to its id: {:status :present :ids
+  [...]} or the same typed absent/held value."
+  [precedence]
+  (let [r (patterns-of precedence)]
+    (if (= :present (:status r))
+      {:status :present :ids (mapv pattern-id (:patterns r))}
+      r)))
+
 (defn- produces-of [pattern]
   (or (:produces pattern) (get-in pattern [:transition :produces]) #{}))
 

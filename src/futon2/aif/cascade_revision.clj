@@ -6,6 +6,7 @@
             [clojure.set :as set]
             [futon2.aif.action-identity :as identity]
             [futon2.aif.cascade-feedback :as feedback]
+            [futon2.aif.learning-trial :as learning-trial]
             [futon2.aif.load-identity :as load-identity])
   (:import [java.nio.file Files]))
 
@@ -52,10 +53,23 @@
   {:schema blocker-schema :status :present :target target
    :stage stage :kind kind :evidence evidence})
 
-(defn- pattern-ids [candidate]
-  (->> (:precedence candidate)
-       (map #(if (map? %) (:id %) %))
-       (remove nil?) vec))
+(defn- pattern-ids
+  "CANDIDATE's pattern ids in declared order, read through
+  learning-trial/pattern-ids-of (a want cascade's co-apply map or a legacy
+  vector). A precedence that cannot be read gives its typed absent/held
+  value, which the receipts carry under :patterns in place of a list."
+  [candidate]
+  (let [r (learning-trial/pattern-ids-of (:precedence candidate))]
+    (if (= :present (:status r))
+      (vec (remove nil? (:ids r)))
+      r)))
+
+(defn- pattern-set
+  "The set of CANDIDATE's pattern ids, or nil when its precedence cannot be
+  read (see pattern-ids)."
+  [candidate]
+  (let [ids (pattern-ids candidate)]
+    (when (vector? ids) (set ids))))
 
 (defn revise
   "Choose a blocker-responsive proposal using recorded pattern evidence.
@@ -93,8 +107,8 @@
                       ;; revision before this (2026-10-02-1790901017: same
                       ;; four patterns, empty :added/:removed). The pattern
                       ;; SET must differ for a revision to count.
-                      (remove #(= (set (pattern-ids original))
-                                  (set (pattern-ids %))))
+                      (remove #(= (pattern-set original)
+                                  (pattern-set %)))
                       vec))]
     (if (or invalid (empty? viable))
       {:schema revision-schema :status :refused
@@ -117,8 +131,8 @@
                         first)
             revised (:candidate chosen)
             revised-id (candidate-identity revised)
-            before (set (pattern-ids original))
-            after (set (pattern-ids revised))]
+            before (pattern-set original)
+            after (pattern-set revised)]
         {:schema revision-schema
          :status :revised
          :target (:target original)

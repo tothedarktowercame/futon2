@@ -58,8 +58,8 @@
              ;; path; record-summary is http-click-fn's). Fixing one and not
              ;; the other would leave the wire whole on one path only.
              :chosen (when (and action (= target (:target action)))
-                       (cond-> {:id (:id action)
-                                :precedence (mapv #(or (:id %) %) (:precedence action))}
+                       (cond-> (merge {:id (:id action)}
+                                      (runner/chosen-precedence action))
                          (contains? (:selection-law decision) :candidate)
                          (assoc :candidate (get-in decision [:selection-law :candidate]))))
              :unreached-wants (vec (when (= target (:target action))

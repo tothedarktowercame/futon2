@@ -21,6 +21,10 @@
    "futon2.aif.cascade-habit-reinforcement/selection-event" :named-branch
    "futon2.aif.cascade-habit-store/policy-view" :named-branch
    "futon2.aif.full-loop-runner/construct-selected-action" :named-branch
+   ;; on-prod-history checkpoint and cascade execution run for a want
+   ;; cascade, named by kind (shot 4, box S3; was a test of the precedence
+   ;; map's shape)
+   "futon2.aif.full-loop-runner/run-opportunity-core!" :named-branch
    ;; copy :kind into an identity; no branch
    "futon2.aif.cascade-revision/candidate-identity" :identity
    "futon2.aif.d-predecessor-task-authority/capture" :identity
@@ -90,6 +94,7 @@
       (is (= #{"futon2.aif.full-loop-runner/cascade-over-mission?"
                "futon2.aif.token-outcome/freeze-prediction"
                "futon2.aif.cascade-revision/revise-from-blocker"
-               "futon2.aif.cascade-habit-reinforcement/selection-event"}
+               "futon2.aif.cascade-habit-reinforcement/selection-event"
+               "futon2.aif.full-loop-runner/run-opportunity-core!"}
              (set (filter #(= :named-branch (known-readers %)) seen)))
           "the named branches these clicks reach"))))

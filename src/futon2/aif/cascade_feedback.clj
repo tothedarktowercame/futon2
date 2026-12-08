@@ -9,6 +9,7 @@
             [clojure.java.io :as io]
             [clojure.set :as set]
             [futon2.aif.action-identity :as identity]
+            [futon2.aif.learning-trial :as learning-trial]
             [futon2.aif.load-identity :as load-identity])
   (:import [clojure.lang LineNumberingPushbackReader]
            [java.io RandomAccessFile]))
@@ -20,8 +21,15 @@
 (def default-path
   (data-paths/path "wm-pattern-feedback" "events.edn"))
 
-(defn- selected-patterns [action]
-  (->> (:precedence action) (keep :id) distinct vec))
+(defn- selected-patterns
+  "The selected cascade's pattern ids in declared order, read through
+  learning-trial/pattern-ids-of (a want cascade's co-apply map or a legacy
+  vector): {:status :present :ids [...]}, or its typed absent/held value."
+  [action]
+  (let [r (learning-trial/pattern-ids-of (:precedence action))]
+    (if (= :present (:status r))
+      (update r :ids #(vec (distinct (remove nil? %))))
+      r)))
 
 (defn- verified-application? [d-task]
   (let [join (or (get-in d-task [:verification :candidate-to-minted-join])
@@ -44,7 +52,10 @@
   [{:keys [run-id target selected-action outcome failure accepted-increment
            d-task-enactment cascade-revision artifact want-outcome-accounting]}]
   (let [target (or target (:target selected-action))
-        selected (selected-patterns selected-action)
+        selected-read (selected-patterns selected-action)
+        ;; a precedence that cannot be read credits no pattern; the receipt
+        ;; names why under :precedence-finding instead of :selected []
+        selected (if (= :present (:status selected-read)) (:ids selected-read) [])
         step (get-in accepted-increment [:criterion-step :id])
         enacted? (verified-application? d-task-enactment)
         exact-step? (and enacted?
@@ -136,7 +147,8 @@
                                            (get-in want-outcome-accounting [:by-class :blocked])
                                            (get-in want-outcome-accounting [:by-class :untouched])))
                               :terminal-outcome outcome}
-              :patterns {:selected selected
+              :patterns {(if (= :present (:status selected-read)) :selected :precedence-finding)
+                         (if (= :present (:status selected-read)) selected selected-read)
                          :applications applications
                          :selected-only selected-only
                          :positive-reinforcement

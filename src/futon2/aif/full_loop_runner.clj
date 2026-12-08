@@ -52,6 +52,7 @@
             [futon2.aif.wm.debugger :as debugger]
             [futon2.aif.kernel-example :as kernel-example]
             [futon2.aif.attempt-learning :as attempt-learning]
+            [futon2.aif.learning-trial :as learning-trial]
             [futon2.aif.learning-trial-ledger :as learning-ledger]
             [futon2.aif.evidence-manifest :as evidence-manifest]
             [futon2.aif.fold-classical :as fold-classical]
@@ -901,6 +902,20 @@
 
     :else {:status :not-abstained})))
 
+(defn chosen-precedence
+  "The :precedence a summary of the chosen ACTION records: its pattern ids in
+  declared order, read through learning-trial/pattern-ids-of (a want
+  cascade's co-apply map or a legacy vector). An action whose precedence
+  cannot be read records no :precedence and names why under
+  :precedence-finding (the typed absent/held value), never []. Shared by
+  chosen-summary and flight-runner's in-process click summary, the two
+  writers of a click's :chosen (shot 4, box S3)."
+  [action]
+  (let [r (learning-trial/pattern-ids-of (:precedence action))]
+    (if (= :present (:status r))
+      {:precedence (:ids r)}
+      {:precedence-finding r})))
+
 (defn chosen-summary
   "The chosen cascade on a tick's DECISION, for the run record: its target,
   the SELECTION LAW's :candidate, the chosen action's :id, the pattern order
@@ -923,11 +938,11 @@
   typed absence (flight-runner/enact-fn)."
   [decision]
   (if-let [action (:action decision)]
-    (cond-> {:target (:target action)
-             :id (:id action)
-             :precedence (mapv #(or (:id %) %) (:precedence action))
-             :unreached-wants (vec (get-in action [:construction-receipt :unreached-wants]))
-             :construction-kind (get-in action [:construction-receipt :kind])}
+    (cond-> (merge {:target (:target action)
+                    :id (:id action)}
+                   (chosen-precedence action)
+                   {:unreached-wants (vec (get-in action [:construction-receipt :unreached-wants]))
+                    :construction-kind (get-in action [:construction-receipt :kind])})
       (contains? (:selection-law decision) :candidate)
       (assoc :candidate (get-in decision [:selection-law :candidate])))
     {:status :absent :reason :no-chosen-action}))
@@ -9827,8 +9842,12 @@
             ;; Capture the exact production value before cascade execution can
             ;; throw.  A failed run must remain resumable without selection;
             ;; the terminal record historically retained only the exception.
+            ;; A want cascade is named by its kind (want-execution/build-entry
+            ;; sets :kind :want-cascade), not by the shape of its precedence
+            ;; (shot 4, box S3, as shot 3 did for cascade-over-mission?).
+            want-cascade-entry? (= :want-cascade (get-in ordinary-entry [:action :kind]))
             on-prod-history-checkpoint
-            (when (map? (get-in ordinary-entry [:action :precedence :co-apply]))
+            (when want-cascade-entry?
               (on-prod-history/checkpoint!
                (or (:on-prod-history-root opts) on-prod-history/default-root)
                {:run-id (:run-id opts)
@@ -9847,7 +9866,7 @@
             ;; abstention, refusal, or no-selection, and never a rerun of
             ;; selection); the entry stays retained on the run record.
             cascade-execution0
-            (when (map? (get-in ordinary-entry [:action :precedence :co-apply]))
+            (when want-cascade-entry?
               (run-phase!
                opts @phase-context :cascade-execution
                #(wm-cascade-decision/execute-selected-cascade! ordinary-entry opts)

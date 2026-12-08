@@ -2,6 +2,7 @@
   "Record-only mismatches to selection-frozen positive-support expectations.
    Incidents without this expectation/comparison carrier are not surprises."
   (:require [futon2.aif.action-identity :as identity]
+            [futon2.aif.learning-trial :as learning-trial]
             [clojure.edn :as edn]
             [clojure.java.io :as io]
             [clojure.string :as str]
@@ -71,7 +72,15 @@
           _ (when-not (.isDirectory root-file)
               (throw (ex-info "Surprise store is not a directory"
                               {:path (.getAbsolutePath root-file)})))
-          tokens (into #{} (mapcat :produces) (:precedence action))
+          ;; the selected action's patterns as learning-trial/patterns-of
+          ;; reads them (a want cascade's co-apply map or a legacy vector);
+          ;; a precedence that cannot be read is named below, never looked
+          ;; up as an empty token set
+          precedence-read (learning-trial/patterns-of (:precedence action))
+          _ (when-not (= :present (:status precedence-read))
+              (throw (ex-info "Selected precedence unreadable"
+                              {::precedence-finding precedence-read})))
+          tokens (into #{} (mapcat :produces) (:patterns precedence-read))
           files (filter #(and (.isFile ^java.io.File %)
                               (str/ends-with? (.getPath ^java.io.File %)
                                               (str java.io.File/separator
@@ -96,7 +105,11 @@
                        vec)]
       {:status :ok :records matches})
     (catch Throwable e
-      {:status :unavailable
-       :kind :surprise-store-unreadable
-       :path (some-> root io/file .getAbsolutePath)
-       :exception-class (.getName (class e))})))
+      (if-let [finding (::precedence-finding (ex-data e))]
+        {:status :unavailable
+         :kind :selected-precedence-unreadable
+         :precedence-finding finding}
+        {:status :unavailable
+         :kind :surprise-store-unreadable
+         :path (some-> root io/file .getAbsolutePath)
+         :exception-class (.getName (class e))}))))

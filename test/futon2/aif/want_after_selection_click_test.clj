@@ -210,7 +210,14 @@
     (let [entry (first executed)]
       (is (string? (canonical entry)) "the entry carries the canonical cascade it bound")
       (is (= target (get-in entry [:action :target]))
-          "the executed entry is the outer selection's target"))
+          "the executed entry is the outer selection's target")
+      ;; shot 4 (box S3): the run record names the cascade's patterns, in
+      ;; declared order, read from the action's co-apply map
+      (let [{:keys [units patterns]} (get-in entry [:action :precedence :co-apply])]
+        (is (= 2 (count units)))
+        (is (= (mapv (comp :id patterns) units)
+               (get-in record [:decision :chosen :precedence]))
+            (pr-str (get-in record [:decision :chosen])))))
     (is (not= :selection (get-in result [:morning-brief-ref :failure :stage]))
         (pr-str (get-in result [:morning-brief-ref :failure])))
     ;; reaching execution is not enough: construction refused every want

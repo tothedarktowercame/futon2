@@ -9,6 +9,7 @@
             [clojure.string :as str]
             [futon2.aif.cascade-plan :as plan]
             [futon2.aif.cascade-structure :as structure]
+            [futon2.aif.learning-trial :as learning-trial]
             [futon2.aif.route-attestation :as route-attestation]
             [futon2.aif.narrative-figures :as figures]))
 
@@ -121,13 +122,27 @@
     (sort-by (juxt #(if (number? (:posterior %)) (- (:posterior %)) Double/POSITIVE_INFINITY)
                    #(str (:target %)) #(str (:cascade-id %))) rows)))
 
+(defn- declared-produces
+  "The tokens ACTION's patterns declare they produce, its patterns read
+  through learning-trial/patterns-of (a want cascade's co-apply map or a
+  legacy vector): {:produces #{...}}, or {:produces #{} :precedence-finding
+  <typed absent/held value>} when the precedence cannot be read."
+  [action]
+  (let [r (learning-trial/patterns-of (:precedence action))]
+    (if (= :present (:status r))
+      {:produces (into #{} (mapcat :produces) (:patterns r))}
+      {:produces #{} :precedence-finding r})))
+
 (defn- construction [b]
   (let [j (judgment b :construction) a (or (get-in j [:cascade :selected-action])
-                                           (:selected-action (judgment b :selection)))]
-    (merge (:cascade j) {:precedence (:precedence a) :selected-action a
+                                           (:selected-action (judgment b :selection)))
+        r (learning-trial/patterns-of (:precedence a))]
+    (merge (:cascade j) {:precedence (when (= :present (:status r)) (:patterns r))
+                         :selected-action a
                          :interpretation-receipts (:interpretation-receipts a)
                          :wiring (:wiring j) :fold-output (:fold-output j)
-                         :shown (:patterns j)})))
+                         :shown (:patterns j)}
+           (when-not (= :present (:status r)) {:precedence-finding r}))))
 
 (defn- jobs [b]
   (->> checkpoint-order (mapcat #(get-in b [:checkpoints % :judgment :job-texts]))
@@ -239,7 +254,7 @@
         action (selected-action b) target (:target action)
         domains (get-in (decision b) [:selection-certificate :token-belief-stage :domain-inputs])
         wanted (some #(when (= target (:target %)) (get-in % [:declaration :want])) domains)
-        produces (into #{} (mapcat :produces (:precedence action)))
+        {:keys [produces precedence-finding]} (declared-produces action)
         artifact (get-in d [:revision-pair :after])
         rows (:after-token-evidence d)]
     (cond
@@ -250,7 +265,8 @@
       (throw (ex-info "D-task record identifies a different selected action" {:path (:path ref)}))
       (nil? wanted) {:missing "selected target's wanted tokens" :source ref}
       :else
-      {:source ref :artifact artifact :measurements rows
+      (cond->
+       {:source ref :artifact artifact :measurements rows
        :tokens (for [want (sort-by pr-str wanted)
                      :let [token [target want] measurements (filter #(= token (:token %)) rows)
                            measurement (first measurements)
@@ -260,7 +276,8 @@
                  {:token token :predicted (contains? produces token)
                   :observed (if valid? (:observed result)
                                 {:status :missing :kind :missing-ambiguous-or-unpinned-measurement})
-                  :measurement measurement})})))
+                  :measurement measurement})}
+        precedence-finding (assoc :precedence-finding precedence-finding)))))
 
 (defn- outcome-text [b]
   (let [[receipt path keys] (outcome-receipt b)
@@ -392,7 +409,7 @@
             (throw (ex-info "Token comparison identifies a different selected target" {})))
         wanted (some #(when (= target (:target %)) (get-in % [:declaration :want]))
                      (get-in d [:selection-certificate :token-belief-stage :domain-inputs]))
-        produces (into #{} (mapcat :produces (:precedence a)))
+        {:keys [produces precedence-finding]} (declared-produces a)
         outcomes (or (seq (if receipt (:tokens receipt) (:tokens old)))
                      (for [w wanted] {:token [target w] :predicted (if receipt
                                                       (some #(when (= [target w] (:token %)) (:predicted %))
@@ -407,14 +424,17 @@
                  :decided-by (or (get-in d [:selection-law :action-comparison :decided-by])
                                  (get-in d [:selection-law :policy-comparison :decided-by]))
                  :declines (filterv #(or (:candidate %) (= :candidate-admission (:stage %))) declines)}
-     :cascade {:target target :patterns (:precedence c)
+     :cascade (cond->
+              {:target target :patterns (:precedence c)
                :need-edges (or (:need-edges c) (:need-edges a))
                :wires (get-in c [:wiring :wires])
                :shape (or (get-in c [:cascade-structure :shape]) (get-in c [:order-structure :shape]) (:shape c))
                :shape-caption (when (:cascade-structure c) (structure/description (:cascade-structure c)))
                :semilattice (:semilattice c)
                :prediction-source (if receipt "retained comparison receipt" "declared produces (reconstructed)")
-               :outcomes (filter #(= target (first (:token %))) outcomes)}}))
+               :outcomes (filter #(= target (first (:token %))) outcomes)}
+               (or (:precedence-finding c) precedence-finding)
+               (assoc :precedence-finding (or (:precedence-finding c) precedence-finding)))}))
 
 (defn- figure-link [b kind]
   (if-let [path (get-in b [:figure-refs kind])]
@@ -518,7 +538,9 @@
       (let [c (construction b) patterns (:precedence c) wires (get-in c [:wiring :wires])
             receipt (get-in c [:selected-action :construction-receipt])]
         (str "The cascade contains " (if (some? patterns) (count patterns) "an unrecorded number of") " pattern(s), in precedence order: "
-             (str/join ", " (map #(shown (if (map? %) (:id %) %)) patterns)) ". "
+             (str/join ", " (map #(shown (learning-trial/pattern-id %)) patterns)) ". "
+             (when-let [finding (:precedence-finding c)]
+               (str "Its precedence could not be read: " (shown (:reason finding)) ". "))
              "Its recorded construction method is " (shown (:kind receipt))
              "; retrieval method: "
              (shown (or (:retrieval-method c) (:retrieval receipt)
