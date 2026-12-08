@@ -335,3 +335,18 @@ Placed elsewhere:
 - `d-predecessor-task-authority/context` (C) feeds the universe the close's measurement filters by, so it is an input to a verdict. Its named branch is part 3; what the universe should be for a want click belongs with R16 (what the close checks).
 - Whether the want choice should have a posterior belongs to R6 (the checklist's R6 row already says the posterior "does not choose the live cascade"). Class-emission preference: R20 (Lean `R20Witness` names `class-preference-row`) and checklist R10. The focus receipt: Lean R15/R20 prose only.
 - E readers are listed and not changed.
+
+## S1 part 1 done (21:05Z)
+
+`a66c2166e` (claude-8's `ba48f34ca`). Report `c8-shot5-s1-part1-report.md` read whole; src diff read whole; the test file's first 60 lines read. Checked by me: `:selection-boundary :outer-selection` is written at one place in src (runner :3516), which is what `choice-facts/want-decision?` keys on.
+
+- The want decision carries `:want-selection/scored-menu`: the target, the tie rule (the same def `:selection-order` uses), the score law, and every scored policy's id and score. No posterior, mass or rank.
+- `futon2.aif.choice-facts/facts` returns one shape for the judge's decision and the want decision: kind of choice, chosen id, rule, score law, candidates with G and terms in their own law's names, and the posterior (the judge's, or `:not-applicable`). A want decision without its menu, nil, or neither shape is a named absence with no candidate list.
+- `g-term-decomposition/from-result` and `selection-world/live-enumerated-targets` read through it. On the test click the record's decomposition is present with the chosen policy's terms (was `:no-recorded-cascade-selection`), and the enumerated targets hold the mission (was empty).
+- Bad cases printed by claude-8, not re-run by me: menu removed gives the named absence in both readers; keeping ids only fails the two-policy test; the stub judge's output is identical before and after.
+- `capture` no longer counts an absent enumeration as zero tasks.
+- Full run on main by me: the 17 namespaces plus the new one; the same 23 failing tests as `/tmp/c27/s3b-main-failing.txt`.
+- Changes outside the two readers: `wm_run_validity`'s g-terms check will read `:ok` on new want records; the selection cell's ground hash now covers the menu.
+- Not determined: whether a production want click retains an outer population, in which case `capture` does not call `live-enumerated-targets` at all. Asked in part 2a.
+- The judge branch of `facts` pairs candidates with census terms by index; no reader uses that pairing yet.
+- Part 2 is split. 2a: readers that write on every click (rank, candidate, ranked candidates, terminal receipt, the two precision rows if they are the same fact). 2b: scripts, narrative, node exercise, previous-run, route, manifest digest.

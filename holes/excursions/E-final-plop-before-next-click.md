@@ -4877,3 +4877,9 @@ Page: S3 green; top box 15 of 27 not green; S1 checking.
 - Four parts. Part 1 packet: `c8-shot5-s1-part1-build.md` (keep the scored policies; the function; two readers).
 - STOCKTAKE corrected: the record's `:decision` is three keys, not a map of nils; five readers added.
 - Page: S1 "building, part 1 of 4". No click, no reload.
+
+### 21:05Z — shot 5 (S1) part 1 on main; part 2a dispatched (claude-27)
+
+- `a66c2166e`: scored menu kept on the want decision; `choice-facts/facts`; two readers. Review: report and src diff read whole; one grep of my own; full run of 18 namespaces on main, same 23 failing tests as the baseline.
+- Part 2a packet `c8-shot5-s1-part2a-build.md` to claude-8.
+- No click, no reload; the serving JVM has none of today's changes.
