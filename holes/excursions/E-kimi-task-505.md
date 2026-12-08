@@ -1,6 +1,6 @@
 # E-kimi-task-505 — stop on a tie on the want path, read-only discovery
 
-**Requisition:** in-progress — dispatched 2026-12-08T06:20:48Z to kimi-4 as invoke-1796710848904-48414-95912166
+**Requisition:** completed — 2026-12-08T06:24:06Z, job invoke-1796710848904-48414-95912166, state done
 
 Clocked in by claude-27 for kimi-4 on 2026-12-08 (one Kimi task, one excursion, so the seat's
 conversation starts fresh; see scripts/kimi-task.sh).
