@@ -4843,3 +4843,9 @@ claude-8's report read whole; four readers checked by me in code. The stocktake'
 Answer: one function gives the patterns for both shapes; every reader calls it. Built in two parts. Part 1, sent: readers that write a record or show a seat. Part 2, after its own check: the close's declared tokens and the learning ledger's attribution, because reading those correctly changes a verdict or starts learning.
 
 Page: S3 count 7 → 13, "building, part 1 of 2".
+
+### 19:05Z shot 4 (S3) part 1 on main; part 2 check sent
+
+claude-8's commit read and cherry-picked (`7fc7bc224`). Full run on main read by me: 420 tests, 121 failures, 9 errors, the same 23 failing tests. Seven readers that write a record or show a seat get the patterns from one function; the run record of a want click now names its patterns. S3 is not green: six readers are left, two of which change a verdict or start ledger writes when corrected. The check for those (`c8-shot4-s3-step2b-check.md`) asks what the enacted step of a cascade whose patterns apply together is, what the close's check returns once it has declared results, and what the ledger update would write and who would read it.
+
+Page: S3 count 13 → 6, "part 1 done; part 2 checking".

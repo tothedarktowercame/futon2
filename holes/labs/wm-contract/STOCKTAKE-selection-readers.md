@@ -248,3 +248,17 @@ Source: claude-8's `c8-shot4-s3-step1-report.md` (read whole). Checked by me in 
 - Answer: (a) one function, built on `precedence-analysis`; no per-reader map branch. Part 1 (packet `c8-shot4-s3-step2a-build.md`): readers that write a record or show something: cascade feedback, the run record's chosen summary and the flight summary, surprises in the author prompt, the revision receipt, the run narrative; the two runner lines that test the map shape to mean "want cascade" test the kind instead. Part 2, after its own check: the close's declared tokens (changes a verdict: a want close accepted today can then fail (b)) and the ledger's `producer-of` / `theta-key` (starts attribution, so the b-update would write the ledger).
 - Open for part 2: which pattern is "the enacted step" of a co-apply cascade. Unit order's first is not the same as the enabled frontier (`policy/enacted-step-of`).
 - Not followed: on the compiled route the construction has no `:precedence` key of its own; four readers of that key get nil.
+
+## S3 part 1 done (19:05Z)
+
+`7fc7bc224` (claude-8's `9725b5141`). Report `c8-shot4-s3-step2a-report.md` and the src diff read by me; I ran `pattern-ids-of` on a vector of bare ids, a vector of maps and `[]` (all `:present`). Not re-run: claude-8's prints and bad case.
+
+- `learning-trial/patterns-of` (on `precedence-analysis`): `:present` with patterns, `:absent :no-precedence`, or `:held` with the finding. `pattern-ids-of` reduces to ids.
+- Readers now calling it: cascade feedback, `chosen-summary` and the flight click summary (shared `runner/chosen-precedence`), `surprise/records-for-action`, `cascade-revision/pattern-ids`, three places in `run-narrative`. Each passes a held or absent value on under a name (`:precedence-finding`, or `:unavailable :selected-precedence-unreadable`).
+- The two runner lines that tested the map shape to mean "want cascade" test `:kind :want-cascade`.
+- Tests: each reader on the map, on a vector of the same patterns, on a map without `:units`; a click-level assertion that the run record's chosen precedence holds the unit ids; a test that fails when a function off its list iterates the want precedence map during two clicks. Its list marks one entry `:shot-2b`: `enacted-step-pattern`.
+- Changed beyond the packet: an action with no precedence now records `:precedence-finding` in place of `:precedence []` in the chosen summary; in cascade revision, two unreadable precedences compare equal, so such a proposal is dropped as no change.
+- No run record on disk holds the map entry (claude-8's search).
+- Full run on main, read by me: 420 tests, 121 failures, 9 errors, the same 23 failing tests as `/tmp/c27/s2-main-failing.txt`.
+- Left for S3: `enacted-step-pattern` at close; ledger `producer-of` and `theta-key`; futon3c `loop-learning/enacted-cascade-pattern`, `first-acting-pattern` (two copies) and the pilot log line, which read the action itself; `scripts/wm_run_facts.clj` on the candidate side.
+- Not settled: the flight's `enact-fn` now gets one step per pattern, keyed by unit id; whether a flight's interpretations are keyed by those ids is unknown without a flight.
