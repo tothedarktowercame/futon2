@@ -277,3 +277,18 @@ Source: claude-8's `c8-shot4-s3-step2b-check-report.md` (read whole). Checked by
 - Placed under R12: attribution of an accepted want close to a pattern (token forms, vector ids).
 - Found beside it: on a compiled construction the revision prompt says "ACCEPTANCE CRITERIA: not stated" because the block is handed the action, not the construction. In the build packet as a fix if small.
 - Build: `c8-shot4-s3-step2b-build.md`, with claude-8. After it, S3 has the three futon3c readers left.
+
+## S3 part 2 done (20:18Z)
+
+`9c8eaef60` (claude-8's `1b4d9faad`). Src diff read by me; summary read; the report file not read whole this turn. Run by me: the ledger's derived keys over the 12 rows of the real ledger, before and after (identical: five pattern families, all attributed).
+
+- `enacted-step-pattern`: for `:kind :want-cascade`, no pattern and `{:status :absent :source :want-cascade :reason :want-cascade-asks-every-compiled-step :units […]}`; every other action takes the unchanged vector path.
+- The close record carries `:declared-tokens-finding {:status :not-read :reason :want-cascade-close-checks-not-settled :box "R16"}`; `evaluate-close` untouched.
+- The lane-route prompt block names the absence.
+- `producer-of` reads through `patterns-of`; an unreadable precedence gives `:precedence-not-read` where it gave `:no-declared-producer`. Ledger readers treat any map-valued key as unattributed, so counts do not move.
+- `scripts/wm_run_facts.clj` reads candidate precedences through `pattern-ids-of`.
+- The revision prompt on a compiled construction is handed the construction and lists its completion checks; test on the frozen construction, bad case caught (claude-8).
+- A `:cascade-candidate` action with a map precedence (the retained 10-22 construction) still takes the vector path and falls back as before; no producer of one is reachable on a click.
+- Full run on main, read by me: 441 tests, 121 failures, 9 errors, the same 23 failing tests as `/tmp/c27/s3a-main-failing.txt`.
+- Not checked by claude-8 or me: that a real revision keeps the construction's kind and plan, which the revision prompt fix relies on.
+- Left for S3: the three futon3c readers; check with kimi-2 (E-kimi-task-538).

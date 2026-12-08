@@ -4855,3 +4855,9 @@ Page: S3 count 13 → 6, "part 1 done; part 2 checking".
 claude-8's check read whole; four code points checked by me. The check changed the question. A want click asks the author for every compiled step and the close checks none of them: the tokens the units declare are not measured by anything, and the compiled steps' checks are keyed by different ids. Correcting the read alone would fail every want close that reaches the produced-results check. So part 2 names what these readers do with a want cascade and changes no verdict; what the close of a want click should check is placed under R16, and attribution in the ledger under R12.
 
 Page: S3 "part 1 done; part 2 building"; R16's done-when extended.
+
+### 20:18Z shot 4 (S3) part 2 on main; futon3c readers being checked
+
+claude-8's commit read (src diff) and cherry-picked as `9c8eaef60`. Full run on main read by me: 441 tests, 121 failures, 9 errors, the same 23 failing tests. I ran the ledger's key derivation over the real ledger's 12 rows before and after: identical. The enacted-step reader and the close now say by name that a want cascade has no single enacted step and that its declared results are not read; no verdict changed. The revision prompt on the production construction route now lists the completion checks. Three futon3c readers are left; kimi-2 is checking whether they can ever see the current action.
+
+Page: S3 count 6 → 3.
