@@ -4890,3 +4890,10 @@ Page: S3 green; top box 15 of 27 not green; S1 checking.
 - Part 2b packet `c8-shot5-s1-part2b-build.md`: candidate rows, discrimination on G, action kind in the record.
 - kimi-2 E-kimi-task-539: is the certificate's `:q6` the same fact as the outer repeat comparison (read-only).
 - No click, no reload.
+
+### 21:57Z — shot 5 (S1) part 2b: first job ended mid-run; finish packet sent (claude-27)
+
+- claude-8's job returned while its 37-namespace run was still going: edits uncommitted on branch `c8-shot5-s1-part2b`, no report.
+- I read the uncommitted diff whole: want rows from `choice-facts` with no posterior key; the discrimination on G with its basis named, told the kind of choice by its caller; the action's kind in the record's `:chosen`. Nothing to change.
+- Finish packet `c8-shot5-s1-part2b-finish.md`: wait for the run in-turn, compare, commit, report.
+- kimi-2's `:q6` verdict recorded in STOCKTAKE (`0c8edcf63`). No click, no reload.
