@@ -55,9 +55,10 @@ SHOTS = [
 # Stages whose input population has been measured: {box: "n of N <what>"}. Empty until measured.
 POPULATION = {}
 # What the code bounds each stage's input to, read from the source (no click has run on the current path, so
-# none of these is a measured count). Source: kimi-population-report.md, 2026-12-08; the three N counts re-run.
+# none of the processed numbers is a measured count). Source: kimi-population-report.md, 2026-12-08, three N counts
+# re-run; R15's population is from the Giraffe run the outer selection reads (~/storage/giraffe/<run>/report.md).
 BOUNDS = {
-    "R15": "1 mission chosen; 456 mission files, live count not known",
+    "R15": "1 item chosen; Giraffe run 2026-12-08 06:20Z: 435 open items, 277 ready, 50 held",
     "R6": "up to 14 patterns per statement of 1614; cascades uncapped",
     "R2": "at close, the chosen rows only, of the mission's open rows",
     "R5": "0 test records read (12 on disk, none loaded)",
