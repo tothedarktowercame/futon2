@@ -39,7 +39,9 @@
   record without a parseable job time (:record-without-job-time); a
   reader-chosen entry (:entry-outcome-without-observation, the fold's own
   reason); an observed entry named only by an integer :row
-  (:entry-without-row-id: a line number is not a key)."
+  (:entry-without-row-id: a line number is not a key); a record with two
+  observed entries for one pattern on one row (:record-repeats-a-trial: they
+  would be one edge id, and the reader would refuse it)."
   [record]
   (let [kept (:kept record)]
     (cond
@@ -51,6 +53,10 @@
 
       (some #(and (pattern-belief/observed-entry? %) (not (string? (:row-id %)))) kept)
       (refused :entry-without-row-id)
+
+      (let [trials (map (juxt :pattern :row-id) (filter pattern-belief/observed-entry? kept))]
+        (not= (count trials) (count (distinct trials))))
+      (refused :record-repeats-a-trial)
 
       :else
       (let [record-hash (pattern-belief/record-id record)]
@@ -76,7 +82,9 @@
       :edge-incomplete
       (not (and (map? props) (every? #(some? (get props %)) prop-keys)))
       :edge-incomplete
-      (nil? (pattern-belief/job-ms props)) :record-without-job-time)))
+      (nil? (pattern-belief/job-ms props)) :record-without-job-time
+      (not= (:id edge) (edge-id (:record-hash props) (first endpoints) (second endpoints)))
+      :edge-id-not-derived)))
 
 (defn edges->records
   "Records rebuilt from EDGES, in the order the fold must see them: by job
@@ -86,7 +94,8 @@
   An edge given twice with the same content is one edge. Refuses: an edge
   missing a prop or endpoint (:edge-incomplete), not of this type
   (:not-a-pattern-trial-edge), or with an unparseable job id
-  (:record-without-job-time); two edges with one :id and different content
+  (:record-without-job-time); an edge whose :id is not the one derived from
+  its record hash and endpoints (:edge-id-not-derived); two edges with one :id and different content
   (:edge-id-conflict); edges of one record hash that disagree on :target or
   :job-id (:edge-record-disagrees)."
   [edges]

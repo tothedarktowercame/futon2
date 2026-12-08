@@ -67,6 +67,12 @@
            (sut/record->edges (update good :kept conj {:row-id "M-a#r9" :pattern "p/z" :outcome "stood"}))))
     (is (= {:status :refused :reason :entry-without-row-id}
            (sut/record->edges (update-in good [:kept 0] #(-> % (dissoc :row-id) (assoc :row 76))))))
+    (testing "two observed entries for one pattern on one row"
+      (is (= {:status :refused :reason :record-repeats-a-trial}
+             (sut/record->edges (update good :kept conj
+                                        (assoc (first (:kept good)) :predicted "not-seen")))))
+      (is (= {:status :refused :reason :record-repeats-a-trial}
+             (sut/record->edges (update good :kept conj (first (:kept good)))))))
     (testing "a stored record (integer rows) refuses"
       (is (= {:status :refused :reason :entry-without-row-id}
              (sut/record->edges (first (edn/read-string
@@ -87,6 +93,12 @@
            (sut/edges->records [(assoc e0 :type "wm/other")])))
     (is (= {:status :refused :reason :record-without-job-time :id (:id e0)}
            (sut/edges->records [(assoc-in e0 [:props :job-id] "no-time")])))
+    (testing "an id that is not the one derived from record hash and endpoints"
+      (is (= {:status :refused :reason :edge-id-not-derived :id "abc"}
+             (sut/edges->records [(assoc e0 :id "abc")])))
+      (let [moved (assoc e0 :endpoints [(first (:endpoints e0)) "M-other#row"])]
+        (is (= {:status :refused :reason :edge-id-not-derived :id (:id e0)}
+               (sut/edges->records [moved])))))
     (is (= {:status :refused :reason :edge-id-conflict :id (:id e0)}
            (sut/edges->records [e0 (assoc-in e0 [:props :in-effect] "yes")])))
     (is (= (sut/edges->records edges) (sut/edges->records (conj edges e0)))
