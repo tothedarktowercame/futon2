@@ -43,6 +43,7 @@
             [futon2.aif.repair-obligation :as repair]
             [futon2.aif.reviewer-falsifier :as reviewer-falsifier]
             [futon2.aif.tripwire :as tripwire]
+            [futon2.aif.want-recruitment-reading :as recruitment]
             [futon2.aif.trace :as trace]
             [futon2.test-support.runner-fixture :as runner-fixture]
             [futon2.test-support.want-selection :as want-selection]
@@ -7824,15 +7825,30 @@
   (let [{:as c} (retention-cohort "effective-config-bare")
         ;; Keep this missing-want control bare while other fixtures own a want.
         base (want-retention-success-opts (assoc c :mission-source-text "# Test mission\n"))
+        ;; The route of want_after_selection_click_test's
+        ;; a-mission-whose-source-states-no-want-is-refused-before-the-author:
+        ;; the selected mission's only row is already checked, so the
+        ;; selected action carries no :want and construction's guard refuses.
+        ;; As that test's click! does, the recruitment manifest hashes the
+        ;; mission text served.
+        no-want-text "# M-test\n\n- [x] serve this want\n"
         result (want-selection/with-ready-cascade
-                #(runner/run-opportunity!
-                (assoc base
-                       :author-artifact-observer-fn
-                       (fn [repo before job]
-                         (assoc (synthetic-artifact-binding repo before job) :repo repo))
-                       :poll-fn (fn [o id] (cond-> ((:poll-fn base) o id)
-                                            (= id "retention-author")
-                                            (assoc :feature-card feature-card-claim))))))
+                {:mission-text no-want-text}
+                #(let [stub-recruitment recruitment/read-recruitment!]
+                   (with-redefs [recruitment/read-recruitment!
+                                 (fn [in]
+                                   (assoc-in (stub-recruitment in)
+                                             [:manifest :record :mission-sha256]
+                                             (load-identity/sha256
+                                              (.getBytes ^String no-want-text "UTF-8"))))]
+                     (runner/run-opportunity!
+                      (assoc base
+                             :author-artifact-observer-fn
+                             (fn [repo before job]
+                               (assoc (synthetic-artifact-binding repo before job) :repo repo))
+                             :poll-fn (fn [o id] (cond-> ((:poll-fn base) o id)
+                                                   (= id "retention-author")
+                                                   (assoc :feature-card feature-card-claim))))))))
         falsifier (get-in result [:data :error-data :reviewer-falsifier])]
     ;; Re-pinned 2026-11-03 (claude-2, F12b-b2 review). Since 5712b9067 the
     ;; want contract refuses a bare selection at require-before-author!, ahead
