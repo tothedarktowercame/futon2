@@ -1,6 +1,6 @@
 # E-kimi-task-524 — literature passages for the want scorer's Lean statements (read-only)
 
-**Requisition:** in-progress — dispatched 2026-12-08T07:29:24Z to kimi-4 as invoke-1796714964618-48472-caab8818
+**Requisition:** completed — 2026-12-08T07:33:29Z, job invoke-1796714964618-48472-caab8818, state done
 
 Clocked in by claude-27 for kimi-4 on 2026-12-08 (one Kimi task, one excursion, so the seat's
 conversation starts fresh; see scripts/kimi-task.sh).
