@@ -7893,11 +7893,31 @@
         k (or (:kind d) (when (map? (:refusal d)) (:kind (:refusal d))))]
     (when (keyword? k) k)))
 
+(defn- phase-kind-failure
+  "WM-PHASE-KIND-I (reinstated, item 16): an exception reaching the
+  :selection phase's thunk that its thrower typed with a bare :kind (at any
+  depth of the cause chain) and that carries neither :failure-kind nor
+  :outcome anywhere, re-thrown carrying :failure-kind equal to that kind,
+  ex-data otherwise kept, the original as cause; nil otherwise. Explicit
+  typing wins: nothing is re-thrown when either typed key is present.
+
+  One change from the body 9ed6072bd removed: nil when transport-failure-kind
+  finds a transport class anywhere in the chain. A refused connection is an
+  environmental hold, not a code fault; naming it by the thrower's kind would
+  make it a :machine-failure (repair-class-for names none of these kinds),
+  demanding a repair commit for a network condition. failure-kind-from then
+  types it by transport as it does in every other phase."
+  [e]
+  (when-not (or (explicit-failure-kind e) (transport-failure-kind e))
+    (when-let [k (some thrower-kind (cause-chain e))]
+      (ex-info (ex-message e) (assoc (ex-data e) :failure-kind k) e))))
+
 (defn- runner-rethrow?
   "True when T is one of the selection catch's own re-throws around the
-  thrower's exception: judge-refusal-abstention ({:outcome :abstained
-  :judge-refusal ...}) or phase-kind-failure (the cause's message and
-  ex-data, plus :failure-kind)."
+  thrower's exception: phase-kind-failure (the cause's message and ex-data,
+  plus :failure-kind), or the judge-refusal abstention shape ({:outcome
+  :abstained :judge-refusal ...}) that the removed judge path (9ed6072bd)
+  threw and no source throws today."
   [t]
   (let [c (ex-cause t) d (ex-data t)]
     (boolean
@@ -9685,12 +9705,17 @@
               (with-aif-readings
                 (:judgement (run-phase!
                              opts @phase-context :selection
-                             #(run-want-selection
-                               (assoc opts :want-selection/retain-fn
-                                      (fn [cell]
-                                        (reset! pending-selection cell)
-                                        (swap! checkpoints assoc :selection cell)))
-                               outer-selection)
+                             #(try
+                                (run-want-selection
+                                 (assoc opts :want-selection/retain-fn
+                                        (fn [cell]
+                                          (reset! pending-selection cell)
+                                          (swap! checkpoints assoc :selection cell)))
+                                 outer-selection)
+                                ;; WM-PHASE-KIND-I: a thrower's own bare :kind
+                                ;; becomes the :failure-kind, not :untyped-failure
+                                (catch Throwable e
+                                  (throw (or (phase-kind-failure e) e))))
                              #(select-keys % [:selection])))
                 (:judgement aif-readings))
               (run-phase!

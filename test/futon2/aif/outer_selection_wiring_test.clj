@@ -603,3 +603,20 @@
           retained (edn/read-string (slurp (get-in result [:selection-record :path])))]
       (is (= :refused (get-in retained [:selection-outcome :status])))
       (is (= (dissoc learning :state) (get-in retained [:outer/selection :outer/learning]))))))
+
+(deftest the-registry-throw-ends-in-the-outer-selection
+  ;; item 16: where the eighth flight's throw lands today. The registry load
+  ;; (mission_registry.clj, load-missions-from-substrate) runs inside
+  ;; outer-observation, before the runner; its bare :kind names the absence.
+  (let [result (call-ordinary
+                {:decision-as-of "2026-10-28T12:00:00Z"}
+                {#'outer-observation/outer-observation
+                 (fn [_]
+                   (throw (ex-info "substrate-2 mission registry unreachable"
+                                   {:kind :substrate-unreachable}
+                                   (java.net.ConnectException. "Connection refused"))))
+                 #'runtime/run-ordinary-opportunity-with-task!
+                 (fn [_] (throw (ex-info "the runner must not run" {})))})]
+    (is (= :outer-selection-refused (:absent result)) (pr-str result))
+    (is (= :substrate-unreachable (:reason result)))
+    (is (= {} (:details result)) "outer-selection-refusal reads only the ex-data")))

@@ -17,6 +17,7 @@
             [futon2.aif.full-loop-runner :as runner]
             [futon2.aif.full-loop-runner-test :as fixture]
             [futon2.aif.hermetic-repair-fixture :as hermetic]
+            [futon2.aif.want-recruitment-reading :as recruitment]
             [futon2.test-support.want-selection :as want-selection]))
 
 (use-fixtures :once hermetic/with-hermetic-stores fixture/with-hermetic-traces)
@@ -81,7 +82,8 @@
     (is (= {:cause [{:class "java.net.ConnectException" :message "Connection refused"}]}
            (:failure-cause finding)))
     (is (= (:failure-cause finding) (get-in result [:data :cause])) "the close map carries it")
-    (is (= :substrate-unreachable (:failure-kind finding)) "J1 unaffected")
+    (is (= :transport-unavailable (:failure-kind finding))
+        "item 16 (ii): a bare :kind over a transport cause keeps the transport kind and the environmental hold")
     (is (= (:failure-error live) (:error finding)) "the outer message kept")
     (is (= (:failure-data live) (dissoc (:failure-data finding) :failure-kind))
         "the outer ex-data kept (J1 adds :failure-kind)")))
@@ -133,3 +135,68 @@
 (deftest an-old-finding-reads-typed-absent
   (is (= {:absent :cause-not-on-record} (runner/finding-failure-cause live)))
   (is (= {:absent :no-cause} (runner/finding-failure-cause {:failure-cause {:absent :no-cause}}))))
+
+;; Item 16 (WM-PHASE-KIND-I reinstated, option (ii)): at the :selection
+;; thunk a thrower's bare :kind names the failure, unless a transport class
+;; is in the chain, which keeps its transport kind and environmental hold.
+
+(defn- close
+  "Run one hermetic want click with EXTRA opts, inside WRAP; the finding's
+  :failure-kind and :repair-class, and the close map's :failure-kind."
+  ([extra] (close extra (fn [f] (f))))
+  ([extra wrap]
+   (let [findings (atom [])
+         result (want-selection/with-want-inputs
+                  #(wrap
+                    (fn []
+                      (runner/run-opportunity!
+                       (merge (fixture/isolated-runner-opts)
+                              (want-selection/opts
+                               (merge {:repair-system-record-fn
+                                       (fn [m] (swap! findings conj m)
+                                         {:repair/id (str "repair-test-" (count @findings))
+                                          :repair/class (:repair-class m)})
+                                       :dispatch-fn (fn [& _] (throw (ex-info "Unexpected dispatch" {})))}
+                                      extra)))))))
+         f (first @findings)]
+     {:kind (:failure-kind f) :class (:repair-class f) :stage (:failure-stage f)
+      :close-kind (get-in result [:data :failure-kind])})))
+
+(defn- after-selection [t]
+  {:want-execution-fn (want-selection/throwing-after-selection t)})
+
+(defn- refused [] (java.net.ConnectException. "Connection refused"))
+
+(deftest the-reading-steps-row-throw-is-named-by-its-kind
+  ;; the real thrower: a searched row with no open row-id
+  (let [r (close {} (fn [f]
+                      (with-redefs [recruitment/read-recruitment!
+                                    (fn [_] (#'recruitment/candidate-manifest {5 []} {}))]
+                        (f))))]
+    (is (= {:kind :candidate-row-not-open :class :machine-failure
+            :stage :selection :close-kind :candidate-row-not-open}
+           r))))
+
+(deftest what-the-selection-rethrow-leaves-alone
+  (is (= {:kind :already-typed :class :machine-failure}
+         (select-keys (close (after-selection (ex-info "typed" {:failure-kind :already-typed :kind :other})))
+                      [:kind :class]))
+      "explicit typing wins over a bare :kind")
+  (is (= {:kind :untyped-failure :class :machine-failure}
+         (select-keys (close (after-selection (ex-info "plain" {:x 1}))) [:kind :class]))
+      "no :kind stays untyped")
+  (is (= {:kind :transport-unavailable :class :environmental-hold}
+         (select-keys (close (after-selection (ex-info "registry" {:kind :substrate-unreachable} (refused))))
+                      [:kind :class]))
+      "a bare :kind over a transport cause keeps the transport kind"))
+
+(deftest other-phases-are-unchanged
+  (is (= {:kind :transport-unavailable :class :environmental-hold :stage :ration-admission}
+         (select-keys (close {:readiness-admitted-fn
+                              #(throw (ex-info "admit" {:kind :substrate-unreachable} (refused)))})
+                      [:kind :class :stage])))
+  (is (= {:kind :untyped-failure :class :machine-failure :stage :ration-admission}
+         (select-keys (close {:readiness-admitted-fn
+                              #(throw (ex-info "admit" {:kind :substrate-unreachable}))})
+                      [:kind :class :stage]))
+      "the rule is the selection phase's only"))
