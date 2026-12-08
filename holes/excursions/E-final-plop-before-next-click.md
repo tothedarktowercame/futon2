@@ -4183,3 +4183,23 @@ Chosen (OPTIONS row "what still closes `:untyped-failure` on a want click after 
 Item 22 (checkpoint collision) was traced by neither report. It stays open under its number.
 
 Out: claude-32 (item 18 build), kimi-2 (E-510), kimi-4 (E-507), kimi-5 (E-511). kimi-3 is free.
+
+### 2026-12-08 06:44Z — the known failing tests: Kimi discovery read, choices recorded, build packet written; two more discoveries out
+
+kimi-4, E-kimi-task-507 (closed), job `invoke-1796711292508-48426-82bb8293`, report `kimi-testdebts-report.md`. Spot-checked by me, all held: one of the five tests calls the runner without the want seam; the old abstention kind is gone from the source; the shared prompt preamble names the author's receipt schema; the order of the two baseline guards.
+
+| Test | Cause per the report | Chosen |
+|---|---|---|
+| five of the 37-set | fixture not moved to the want seam when the judge path was deleted | move to the seam, assertions unchanged; a test that still fails is a finding |
+| `genuine-falsifier…` | no real mission, so the close class cannot be `:grounded-change` | give it a real mission |
+| `prompts-name-role…` | one shared sentence added 2026-11-12 names the author's schema | narrow one assertion to the author's key list |
+| `w1-a` | the fixture's baseline captures, so the next guard fires | expect the guard that fires, if the capture is real |
+| wiring test (5 assertions) | behaviour replaced 2026-11-13; stale fixture | delete; replacement and remaining abstention are pinned by passing tests |
+
+Build packet `c32-test-debts.md` (four commits, test files only). Queue for claude-32: item 18 (running), reader reply probe, item 15, item 16, test debts.
+
+Discoveries sent since the last entry:
+- kimi-3, E-kimi-task-512, job `invoke-1796712165111-48438-5e555563`, park `park-6061b250-3cb5-415b-8eb5-c157ddff0e90`: item 22 (trace the checkpoint collision) and item 4 (where the candidate field is built, for the admission checks).
+- kimi-4, E-kimi-task-513, job `invoke-1796712237418-48441-351ea473`: item 10, rows R3, R4, R6, R7, R13 re-read against the want path.
+
+Not yet opened by any discovery: item 5 (fitted squares).
