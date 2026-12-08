@@ -193,3 +193,15 @@ Source: claude-8's `c8-shot2-s5-step1-report.md` (read; `6610a532a`, `a04b157d2`
 - What protects every caller is the runner's duplicate-run guard (`effective-run-history`), and it is `:incomparable` on every want click (policy id and Giraffe manifest sha nil). That is the real gap.
 - Intended answer, pending the second check: make that guard able to fire on a want click and to tell two cascades over one mission apart; then delete the CLI repeat stop and `learned-repeat-authorized?`, naming the guard as their replacement.
 - Open before building (step 1b, with claude-8): `blocking-rows-for-target` excludes by target alone. Once identities are comparable and index rows carry the mission id, one finished want click might shut the whole mission out of later selections.
+
+## S5 answered (16:29Z)
+
+Source: claude-8's `c8-shot2-s5-step1b-report.md` (read whole; checked by me: `blocking-rows-for-target` has no caller in src or scripts, commit `1cbe9f55b` of 2026-11-01, the pinning test exists, the identity map at runner :10576-10581).
+
+- My worry was unfounded: exclusion of a target before selection was removed on 2026-11-01 (audit decision, "Inner `require-novel!` unchanged"), and `completed-inner-work-does-not-remove-open-tasks` pins that finished work does not remove a target from outer selection. One finished click cannot shut a mission out.
+- The only guard is the post-construction `require-novel!`: it refuses when target, Giraffe manifest, policy id, check set, mission source (and base head when both have one) all equal an earlier finished, measured run.
+- On a production want click only `:policy-id` is nil (the Giraffe sha was nil only in test fixtures). Index: 322 rows, 50 comparable, 33 finished work; last comparable row 2026-11-07 (claude-8's print).
+- Answer: for a want entry `:policy-id` is the action's `:cascade-digest`. The command-line repeat stop and `learned-repeat-authorized?` are deleted with the guard named as replacement. Finished work still does not remove a mission from selection.
+- Named differences: the guard does not catch the same work repeated after an unrelated commit moved the base head, nor a repeat of work whose earlier run was not finished and measured.
+- Found, not placed yet: `:compiled-check-set-sha256` is the hash of an empty list on both paths, so that key tells no runs apart. The repair loop's "identical input" stop reads `:pick-not-below-abstention`, not the duplicate-run refusal.
+- Build: `c8-shot2-s5-step2-build.md`, with claude-8.

@@ -46,7 +46,7 @@ EMPTY_INPUT = {"R5", "R12"}
 # Shots: the box to turn green next, in order. Kept by hand.
 SHOTS = [
     ("S4", "done 2026-12-08", "the three look-ups match on a click's close, each held by a test that fails when given the cascade name"),
-    ("S5", "called; second check under way", "an identical run is refused and a different cascade over the same mission is not, each held by a test; the dead command-line stop is removed"),
+    ("S5", "building", "an identical run is refused and a different cascade over the same mission is not, each held by a test; the dead command-line stop is removed"),
     ("S2", "queued", "every reader that branches on the action's kind handles the current action by name"),
     ("S3", "queued", "every reader that looks for the action's patterns finds them in the map"),
     ("S1", "queued", "each of about 32 readers of the old law or certificate is supplied from the current choice, or retired with its replacement named"),

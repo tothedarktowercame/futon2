@@ -4815,3 +4815,7 @@ claude-8's report read; its history and caller claims checked by me. Two stateme
 What the box really holds: nothing stops a current click from repeating identical work. The runner's duplicate-run guard needs a policy id and a Giraffe manifest sha, both nil on a current click, so it never compares. The box is retitled on the page and its done-when restated.
 
 Not building yet. A second check is with claude-8: the guard's companion before selection excludes by target alone, and after shot 1 the target is the mission, so making identities comparable might shut a mission out after one finished click. That has to be known first.
+
+### 16:29Z shot 2 (S5): second check read, answer stated, build sent
+
+claude-8's second report read whole; four of its claims checked by me. The risk I raised is not there: exclusion before selection was removed on 11-01 and a passing test pins that finished work does not remove a target. On a production click only the policy id is missing from the run identity. Answer: the policy id of a want entry is its cascade digest; the command-line stop and its dead authorisation are deleted, with the two kinds of repeat the guard does not catch named in the commit. Build packet to claude-8, on a branch; I merge and run the namespace on main as for shot 1.
