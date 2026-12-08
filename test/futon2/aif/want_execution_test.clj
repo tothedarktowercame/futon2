@@ -1,5 +1,6 @@
 (ns futon2.aif.want-execution-test
   (:require [clojure.java.io :as io]
+            [clojure.string :as str]
             [clojure.test :refer [deftest is]]
             [futon2.aif.load-identity :as identity]
             [futon2.aif.mission-hole-wants :as mhw]
@@ -532,12 +533,37 @@
                                    [{:pattern p :pool "library" :because "testing resolves it"}]])
                                 rows row-patterns))}}))
 
-(defn- tie-run [row-patterns history & {:keys [wrap-policies answer-fn fixture-dir]}]
+(defn- marked
+  "MANIFEST as read-recruitment! returns it after writing the file (:status
+  :ok :path :sha256), with marker values for the reader block and both
+  stages' raw replies, so a test can see which of them a result keeps."
+  [manifest]
+  (-> manifest
+      (assoc :status :ok :path "/probe/recruitment-SHAPROBE.edn" :sha256 "SHAPROBE")
+      (assoc-in [:manifest :reader]
+                {:seat "seat-PROBE" :job-ids ["job-PROBE-1" "job-PROBE-2"]
+                 :prompt-sha256s {:statements "psha-PROBE-1" :judgement "psha-PROBE-2"}})
+      (assoc-in [:manifest :statements]
+                {:kept [] :dropped []
+                 :readings [{:job-id "job-PROBE-1" :raw-reply-sha256 "rawsha-PROBE-1"}]
+                 :raw-reply "raw-PROBE-1 text" :raw-reply-sha256 "rawsha-PROBE-1"})
+      (assoc-in [:manifest :judgement]
+                {:raw-reply "raw-PROBE-2 text" :raw-reply-sha256 "rawsha-PROBE-2"})))
+
+(def ^:private marked-recruitment
+  {:manifest {:path "/probe/recruitment-SHAPROBE.edn" :sha256 "SHAPROBE"}
+   :reader {:seat "seat-PROBE" :job-ids ["job-PROBE-1" "job-PROBE-2"]
+            :prompt-sha256s {:statements "psha-PROBE-1" :judgement "psha-PROBE-2"}}
+   :reply-sha256s {:statements [{:job-id "job-PROBE-1" :raw-reply-sha256 "rawsha-PROBE-1"}]
+                   :judgement "rawsha-PROBE-2"}})
+
+(defn- tie-run [row-patterns history & {:keys [wrap-policies answer-fn fixture-dir wrap-manifest]}]
   (let [f (or fixture-dir (fixture))
         _ (spit (:mission f) tie-text)
         _ (spit (io/file (:library f) "test/three.flexiarg") (pattern-text "test/three"))
         policies reading-policies/policies]
-    (with-redefs [recruitment/read-recruitment! (fn [_] (tie-manifest row-patterns))
+    (with-redefs [recruitment/read-recruitment! (fn [_] ((or wrap-manifest identity)
+                                                         (tie-manifest row-patterns)))
                   reading-policies/policies (if wrap-policies
                                               (comp wrap-policies policies)
                                               policies)]
@@ -578,7 +604,7 @@
     (is (= tied-two-refusal (:refusal result)))
     (is (= [that-cascade this-cascade] (mapv :cascade-id (:policies result)))
         "the scored policies ride beside the refusal")
-    (is (= #{:refusal :policies} (set (keys result))))
+    (is (= #{:refusal :policies :recruitment} (set (keys result))))
     (is (not (contains? result :entry)))))
 
 (deftest the-tied-cascades-keep-every-node-with-a-row-id
@@ -664,3 +690,37 @@
                               {:cascade-id "d" :score {:G 0.5}}
                               {:cascade-id "z" :score {:G 0.25 :refusal :x}}
                               {:cascade-id "a" :score {:G 0.25}}]))))
+
+(deftest a-tied-result-leads-to-the-recruitment-manifest
+  ;; item 15a: the tie refusal keeps where the reader exchange is, the
+  ;; reply shas and job ids, and no reply text
+  (let [result (tie-run ["test/one" "test/two"] {} :wrap-manifest marked)]
+    (is (= :want-tie-at-minimum (get-in result [:refusal :kind])))
+    (is (= marked-recruitment (:recruitment result)))
+    (is (not (str/includes? (pr-str result) "raw-PROBE")) "no raw reply text")))
+
+(deftest a-bound-entry-leads-to-the-recruitment-manifest
+  (let [result (tie-run ["test/one" "test/two"] {"test/one" {:stood 1 :refuted 0}}
+                        :wrap-manifest marked)]
+    (is (some? (:entry result)) (pr-str (:refusal result)))
+    (is (= marked-recruitment (:recruitment result)))))
+
+(deftest a-refusal-after-reading-keeps-the-recruitment
+  (let [f (fixture)
+        result (with-redefs [recruitment/read-recruitment! (fn [_] (marked (manifest false)))]
+                 (sut/after-selection (opts f) selection))]
+    (is (= :no-want-served (get-in result [:refusal :kind])))
+    (is (= marked-recruitment (:recruitment result)))))
+
+(deftest a-recruitment-refusal-has-no-recruitment-key
+  (let [f (fixture)
+        returned (with-redefs [recruitment/read-recruitment!
+                               (fn [_] {:refusal {:kind :reader-contact-missing}})]
+                   (sut/after-selection (opts f) selection))
+        thrown (with-redefs [recruitment/read-recruitment!
+                             (fn [_] (throw (ex-info "dup" {:kind :duplicate-want-row-text
+                                                            :target target :row-id "r" :lines [3 4]})))]
+                 (sut/after-selection (opts f) selection))]
+    (is (= {:refusal {:kind :reader-contact-missing}} returned))
+    (is (= :duplicate-want-row-text (get-in thrown [:refusal :kind])))
+    (is (not (contains? thrown :recruitment)))))

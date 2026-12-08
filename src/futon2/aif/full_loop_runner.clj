@@ -3410,10 +3410,12 @@
                                    :failure-kind (or (:failure-kind d)
                                                      (get-in d [:want-refusal :kind]))}}
                     (:want-refusal d) (assoc :refusal (:want-refusal d))))
-                {:status (if (:refusal result) :refused :entry)
-                 :entry (:entry result)
-                 :refusal (:refusal result)
-                 :policy-ids (mapv :cascade-id (:policies result))})]
+                (cond-> {:status (if (:refusal result) :refused :entry)
+                         :entry (:entry result)
+                         :refusal (:refusal result)
+                         :policy-ids (mapv :cascade-id (:policies result))}
+                  ;; item 15a: where the reader exchange is kept
+                  (:recruitment result) (assoc :recruitment (:recruitment result))))]
     ;; the {:judgment :ground} shape term builds (term is defined below)
     {:judgment {:outer-task-selection selection
                 :want-execution/after-selection after

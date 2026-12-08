@@ -347,6 +347,25 @@
     (mapv (fn [id] {:cascade-id id :nodes (vec (:nodes (by-id id)))})
           (:tied-cascade-ids tied))))
 
+(defn- recruitment-ref
+  "Item 15a: what the run record keeps of one recruitment read, so it leads
+  to the reader exchange: the manifest file's :path and :sha256 (the file holds
+  the prompts' and replies' text), the manifest's :reader as it stands
+  ({:seat :job-ids :prompt-sha256s}), and the sha256 of each raw reply with its
+  job id, never the reply text."
+  [manifest]
+  (let [m (:manifest manifest)
+        statements (get-in m [:statements :readings])
+        judgement (:judgement m)]
+    (cond-> {:manifest (select-keys manifest [:path :sha256])}
+      (contains? m :reader) (assoc :reader (:reader m))
+      (or (seq statements) (:raw-reply-sha256 judgement))
+      (assoc :reply-sha256s
+             (cond-> {:statements (mapv #(select-keys % [:job-id :raw-reply-sha256])
+                                        statements)}
+               (:raw-reply-sha256 judgement)
+               (assoc :judgement (:raw-reply-sha256 judgement)))))))
+
 (defn after-selection
   "Recruit, publish, author, score and bind the selected mission's want policy."
   [opts selection]
@@ -377,6 +396,9 @@
       (let [resolver-inputs [(:library-root opts) (:proposal-dirs opts)]
             resolver (proposed/resolver (first resolver-inputs) (second resolver-inputs))
             manifest (read-recruitment opts selection started)
+            ;; item 15a: the run record leads to the reader exchange; only
+            ;; when recruitment itself did not refuse (no manifest then)
+            retained (when-not (:refusal manifest) (recruitment-ref manifest))
             record (assoc (get-in manifest [:manifest :record])
                           :selection-record-id (:id selection)
                           :recruitment-started-at (str started))
@@ -397,7 +419,8 @@
                        {:record record :mission-text (:mission-text opts)
                         :source-path (:source-path opts)
                         :pattern-sha256 #(some-> (proposed/source resolver-inputs %) :sha256)}))]
-        (cond
+        (cond->
+         (cond
           (:refusal manifest)
           manifest
 
@@ -471,4 +494,5 @@
                   ;; :want-holes rides beside :entry, not in its :action
                   (assoc (build-entry opts selection policy published squares)
                          :policies (:policies result)
-                         :want-holes (want-holes record (:wants policy))))))))))))
+                         :want-holes (want-holes record (:wants policy))))))))
+          retained (assoc :recruitment retained))))))

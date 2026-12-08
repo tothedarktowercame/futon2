@@ -360,11 +360,21 @@
                    {:cascade-id "want/c2" :nodes (mapv tied-node [3 4])}]
    :test-history-source {:status :absent :reason :no-test-record-source}})
 
+(def ^:private probe-recruitment
+  "What after-selection keeps of a recruitment read whose manifest carries
+   marker values (item 15a)."
+  {:manifest {:path "/probe/recruitment-SHAPROBE.edn" :sha256 "SHAPROBE"}
+   :reader {:seat "seat-PROBE" :job-ids ["job-PROBE-1" "job-PROBE-2"]
+            :prompt-sha256s {:statements "psha-PROBE-1" :judgement "psha-PROBE-2"}}
+   :reply-sha256s {:statements [{:job-id "job-PROBE-1" :raw-reply-sha256 "rawsha-PROBE-1"}]
+                   :judgement "rawsha-PROBE-2"}})
+
 (deftest a-tied-click-keeps-the-tied-cascades-nodes-on-its-run-record
   (let [{:keys [result record]}
         (click! "want-retained-tie" (constantly nil)
                 {:want-execution-fn
                  (fn [_ _] {:refusal tied-refusal
+                            :recruitment probe-recruitment
                             :policies [{:cascade-id "want/c1"} {:cascade-id "want/c2"}
                                        {:cascade-id "want/c3"}]})})
         w (retained record)]
@@ -376,7 +386,39 @@
     (is (every? #(string? (:row-id %))
                 (mapcat :nodes (get-in w [:after-selection :refusal :tied-cascades]))))
     (is (= ["want/c1" "want/c2" "want/c3"] (get-in w [:after-selection :policy-ids]))
-        "every scored policy's id, not []")))
+        "every scored policy's id, not []")
+    (is (= probe-recruitment (get-in w [:after-selection :recruitment]))
+        "a tied click's record leads to the reader exchange too")))
+
+(deftest a-want-click-record-leads-to-the-reader-exchange
+  ;; item 15a: the real after-selection, its manifest read stubbed with
+  ;; marker values; the run record keeps the manifest's path and sha, the
+  ;; reader block, the reply shas, and none of the reply text
+  (let [marked (-> manifest
+                   (assoc :status :ok :path "/probe/recruitment-SHAPROBE.edn" :sha256 "SHAPROBE")
+                   (assoc-in [:manifest :reader] (:reader probe-recruitment))
+                   (assoc-in [:manifest :statements]
+                             {:kept [] :dropped []
+                              :readings [{:job-id "job-PROBE-1" :raw-reply-sha256 "rawsha-PROBE-1"}]
+                              :raw-reply "raw-PROBE-1 text" :raw-reply-sha256 "rawsha-PROBE-1"})
+                   (assoc-in [:manifest :judgement]
+                             {:raw-reply "raw-PROBE-2 text" :raw-reply-sha256 "rawsha-PROBE-2"}))
+        {:keys [record]}
+        (with-redefs [manifest marked]
+          (click! "want-retained-recruitment"
+                  (fn [entry] {:status :cascade-ready :cascade-digest (canonical entry)})))
+        w (retained record)]
+    (is (= :entry (get-in w [:after-selection :status])) (pr-str (:after-selection w)))
+    (is (= probe-recruitment (get-in w [:after-selection :recruitment])))
+    (is (not (str/includes? (pr-str record) "raw-PROBE")) "no raw reply text on the record")))
+
+(deftest a-click-whose-recruitment-refused-has-no-recruitment-key
+  (let [{:keys [record]}
+        (click! "want-retained-recruitment-refusal" (constantly nil)
+                {:want-execution-fn (fn [_ _] {:refusal {:kind :reader-contact-missing}})})
+        w (retained record)]
+    (is (= :refused (get-in w [:after-selection :status])) (pr-str (:after-selection w)))
+    (is (not (contains? (:after-selection w) :recruitment)))))
 
 (deftest a-failing-retention-does-not-replace-the-failure
   ;; the bad case: building the cell throws; the click still fails on the
