@@ -80,6 +80,13 @@
 
 (def cache-schema :wm/want-selection-census-cache-v1)
 
+(def classifier-version
+  "Raise this when `classify` or `policy-key-form` changes what they return
+  for the same record. A cache written under another version holds
+  classifications this code would not make, so it counts as unreadable and
+  every file is read again (review fix, claude-27 2026-12-09)."
+  1)
+
 (defn- record-files [^java.io.File dir]
   (->> (.listFiles dir)
        (filter #(and (.isFile ^java.io.File %)
@@ -166,6 +173,10 @@
             (not (and (map? v) (= cache-schema (:schema v))))
             {:status :unreadable :why :not-a-cache :entries {}}
 
+            (not= classifier-version (:classifier-version v))
+            {:status :unreadable :why :other-classifier-version
+             :cached-version (:classifier-version v) :entries {}}
+
             (not= dir-path (:dir v))
             {:status :unreadable :why :other-dir :cached-dir (:dir v) :entries {}}
 
@@ -187,7 +198,8 @@
                        (str "." (.getName target) "." (java.util.UUID/randomUUID) ".tmp"))]
       (io/make-parents target)
       (binding [*print-namespace-maps* true *print-length* nil *print-level* nil]
-        (spit tmp (str (pr-str {:schema cache-schema :dir dir-path :entries entries}) "\n")))
+        (spit tmp (str (pr-str {:schema cache-schema :classifier-version classifier-version
+                              :dir dir-path :entries entries}) "\n")))
       (java.nio.file.Files/move
        (.toPath tmp) (.toPath target)
        (into-array java.nio.file.CopyOption

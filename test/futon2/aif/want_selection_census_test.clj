@@ -383,3 +383,44 @@
         (is (= :complete (:status first-run) (:status second-run)))
         (is (= [3 0] [(get-in first-run [:cache :read]) (get-in second-run [:cache :read])]))
         (is (= (:digest first-run) (:digest second-run) (:digest (census/census dir))))))))))
+
+;; Review additions (claude-27, 2026-12-09).
+
+(deftest c1-a-cache-from-another-classifier-version-is-read-again
+  (with-dir (fn [dir]
+    (with-dir (fn [cdir]
+      (three-records! dir)
+      (let [cache-file (io/file cdir "cache.edn")
+            _ (cached dir cache-file)
+            v (edn/read-string {:default tagged-literal} (slurp cache-file))
+            ;; a cache that says the chosen cascade's record was no selection,
+            ;; written under an older classifier
+            forged (-> v
+                       (assoc :classifier-version (dec census/classifier-version))
+                       (update :entries
+                               (fn [es] (mapv #(if (= :selections (:kind %))
+                                                 (assoc % :kind :not-selections
+                                                        :item {:file (first (:key %))
+                                                               :why :no-want-selection})
+                                                 %)
+                                              es))))
+            _ (spit cache-file (pr-str forged))
+            again (cached dir cache-file)]
+        (is (= census/classifier-version (:classifier-version v)))
+        (is (= {:status :unreadable :why :other-classifier-version :read 3}
+               (select-keys (:cache again) [:status :why :read])))
+        (is (nil? (census/certified-zero-history again cascade-a))
+            "the stale classification is not used")))))))
+
+(deftest c2-cold-over-the-limit-certifies-nothing-and-reads-nothing
+  (with-dir (fn [dir]
+    (with-dir (fn [cdir]
+      (three-records! dir)
+      (lock! dir)
+      (let [cache-file (io/file cdir "cache.edn")
+            cold (cached dir cache-file 10)]
+        (is (= [:incomplete :cache-cold] [(:status cold) (:reason cold)]))
+        (is (= 3 (get-in cold [:uncached :files])))
+        (is (= [] (:unreadable cold)) "no locked file was touched")
+        (is (nil? (census/certified-zero-history cold cascade-b)))
+        (is (not (.exists cache-file)))))))))
