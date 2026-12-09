@@ -5215,3 +5215,11 @@ Page: S3 green; top box 15 of 27 not green; S1 checking.
 - Page: R8 added to the boxes that also need data from a click.
 - Open list: census counts a re-fired selection twice (inferred by claude-8, not checked); a validated selection whose click failed at construction is history with no observation (piece 3 settles it); `:cascade-id` hashes row ids only.
 - No click, no reload, no store write.
+
+### 2026-12-09 06:18Z — R8 piece 1: Lean module WantStep on darktower (d4ae2a058e)
+- Written by me from the passages located first (friston2017.txt 364-372; dacosta2020.txt 264-271; Parr 7.10 as already cited in WantCascadeAcceptance). `DarkTower/WarMachine/WantStep.lean`: `readerKernel`, `stay`, `prior`, `verdictChance`, `wantStep` (an instance of the existing `Step` with supply `measured fn fp`), `wantStep_F` (the step's F is minus the log of the chance the model gave the reader's answer), `verdictChance_exact_reader` (with a reader never wrong the chance is θ or 1 − θ), `prefixF_wantStep_singleton` (one such step passes every admission check and gives the cascade that F).
+- Compiled with `lake env lean` in my worktree (branch `c27/want-step`, commit c93573dc1e); no sorry; axioms propext, Classical.choice, Quot.sound. Not run: `lake build` in the primary checkout.
+- The module header says no passage was found for two choices: that one reader answer about one pattern is the unit of observation, and that the pattern's state does not move between the choice and the reading.
+- Not stated: a cascade's F over several clicks in general (only the one-step case is proved; the general sum is the existing `prefixF`, which also requires each step's prior to equal the previous step's posterior — `chainBroken`; whether want steps on different patterns form such a chain is open and belongs to piece 3).
+- No checklist entry yet: there is no Clojure function to read it against until piece 5.
+- The primary mathlib4 checkout had another agent's uncommitted BusinessModels edits; my cherry-pick added one new file and touched none of them.
