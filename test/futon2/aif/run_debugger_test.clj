@@ -14,26 +14,6 @@
 (defn repairable-callee []
   (throw (ex-info "selection broke" {:kind :test/selection-broke :detail :bad-wire})))
 
-(defn repairable-judge [_]
-  (throw (ex-info "selection broke" {:kind :test/selection-broke :detail :bad-wire})))
-
-(def repaired-judgement
-  {:decision {:status :abstained :refusals []}
-   :belief {} :belief-pre {} :observation {} :free-energy {}
-   :prediction-errors {} :precision-state {} :micro-step-trace [] :mode :maintain})
-
-(def recorded-terminal-abstention
-  {:decision
-   {:status :abstained
-    :refusals [{:target "E-kimi-task-10"
-                :kind :universe-not-admitted
-                :missing :universes}]}})
-
-(def uncertified-selected-judgement
-  {:decision {:status :selected
-              :selection-law {:applied :cascade-selection-posterior}
-              :action {:id :C1 :target "M-self-documenting-stack"}}})
-
 (deftest refused-outer-learning-becomes-a-debugger-condition
   ;; outer_learning_manifest.clj:48-51 is the current refusal boundary;
   ;; full_loop_runner.clj:436-465 turns its typed fault into a debugger stop.
