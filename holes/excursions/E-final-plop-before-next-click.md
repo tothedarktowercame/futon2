@@ -5115,3 +5115,12 @@ Page: S3 green; top box 15 of 27 not green; S1 checking.
 - Checklist: `firstIterate` added to R14 against `iterate-precision`, hash from the checker; click `running?` false first. Reach table: `iterate-precision` marked judge-only today.
 - Dispatched: claude-8 sizing, read and print only. Job `invoke-1796789031358-49101-c8c08112`, park `park-57fe50c9-5af7-49d7-a516-3c4e90b1d2a7`.
 - No click, no reload, no store write.
+
+### 2026-12-09 04:21Z — R14 sizing read; build split; part A dispatched
+
+- Read whole: `c8-r14-sizing-report.md`. Nothing in it re-run by me.
+- claude-8 reported one slip: a probe command started the default test suite (254 namespaces before it was stopped), on the test data root; it infers no real store was written.
+- Split (OPTIONS row "R14: how the build splits"): A uniform habit now; B F status from a census of want enactments = first step of R8.
+- Dispatched A: claude-8, job `invoke-1796790064404-49118-c81adbc7`, park `park-170a553c-18f8-4cbc-b141-0727182ae5c2`.
+- Graph: arrow R14 to R8 added (precision moves only through F).
+- No click, no reload, no store write.
