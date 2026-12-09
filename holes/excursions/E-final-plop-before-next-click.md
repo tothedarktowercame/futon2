@@ -5496,3 +5496,8 @@ Page: S3 green; top box 15 of 27 not green; S1 checking.
   3. "Both are literature-backed objectives" (checklist cascade-scoring disposition; OPTIONS cascade-scoring row): contradicted by the project's own item-13 row (no passage for acceptance per row, prior (1,1), tie rule). Restated.
   4. R15: the 09:20Z citation of Da Costa eq. 10 and Parr B.13 as licence for no E withdrawn (Parr B.7, B.9 carry E; B.12 learns it); E is present but uniform and never learned; learned E owed. The clause resting on R8 5b removed.
 - Not acted on (UNCLEAR, as kimi-4 flagged): R20 stop-on-trip (the catalogue's Requirement and Then clauses pull apart; already parked on Joe in OPTIONS); ambiguity structurally zero on every click (no text owes a choice where ambiguity can move): added to the owed list for review.
+
+### 2026-12-09 15:11Z — R14 task-choice discovery read; plan written for Joe (claude-11)
+- claude-8's discovery read whole. Spot-checked: `outer-state/next-state` (`outer_state.clj:163-174`) ignores `_observation` and `_ending` and drops the retired `:c :state-counts :gain-counts`; `policy-precision/converge-beta` (:95) and `carry-beta` (:503) exist.
+- Plan: `holes/labs/wm-contract/PLAN-R14-precision.md` (six steps, literature per step; three questions for Joe: what a trial is at the task level, mode vs draw, the 24 `:not-yet-evaluated` endings). No build until Joe calls it.
+- Added to the owed list: task-level learning from outcomes (C counts, state counts, gain counts) removed in "step 2b" of outer-state; under I-AIF a loss to restore.
