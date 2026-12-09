@@ -14,11 +14,9 @@
             [futon2.aif.full-loop-runtime :as runtime]
             [futon2.aif.meta-repair-coordinator :as coordinator]
             [futon2.aif.meta-self-heal-production :as meta-self-heal]
-            [futon2.aif.meta-field-observation :as meta-field]
             [futon2.aif.outer-observation :as outer-observation]
             [futon2.aif.outer-state :as outer-state]
             [futon2.aif.placement-adapter :as placement-adapter]
-            [futon2.aif.preference-registry :as preference-registry]
             [futon2.aif.ticket-readiness-inputs :as readiness-inputs]
             [futon2.aif.ticket-readiness :as ticket-readiness]
             [futon2.aif.seat-call-index :as seat-call-index]
@@ -31,7 +29,6 @@
             [futon2.aif.reading-policy-precision :as reading-precision]
             [futon2.aif.wm.cascade-decision :as cascade-decision]
             [futon2.aif.wm.open-cascade-resume :as open-resume]
-            [futon2.report.war-machine :as wm]
             [futon2.test-support.runner-fixture :as runner-fixture]))
 
 ;; contacted-readiness-retains-bounded-prompt-measurement goes through the
@@ -612,46 +609,20 @@
     ;; the child contract is its final EDN form.
     (is (= false (edn/read-string (last (str/split-lines out)))))))
 
-(deftest runtime-supplies-the-report-backed-judge
-  (let [seen (atom nil)
-        opts {:run-id "runtime-test" :flight {:target "T"}
-              :cascade-feedback-path "/tmp/runtime-test-feedback.edn"}
-        expected {:judgement :selected}]
-    (with-redefs [wm/accumulation-config (constantly {:accumulation :configured})
-                  wm/generate-war-machine
-                  (fn [days judge-opts]
-                    (reset! seen [days judge-opts])
-                    expected)]
-      (let [defaults (runtime/production-defaults opts)]
-        (is (fn? (:cascade-revision-proposals-fn defaults)))
-        (is (= expected ((:judge-fn defaults) 17))))
-      (is (= 17 (first @seen)))
-      (let [actual (dissoc (second @seen) :outer-task-selection-fn)
-            observation (:meta-field-observation actual)
-            source-pin (:meta-field-source-pin actual)]
-        (is (= (merge {:accumulation :configured
-              :run-id "runtime-test"
-              :flight {:target "T"}
-              :cascade-feedback-path "/tmp/runtime-test-feedback.edn"
-              :factorized-preference (preference-registry/load!)
-              :trace? false
-              :include-advisory-lanes? false
-              :defer-render? true}
-                      {:meta-field-observation observation
-                       :meta-field-source-pin source-pin})
-               actual))
-        (is (= :verified
-               (:status (meta-field/verify
-                         observation {:expected-snapshot-pin source-pin}))))
-        (is (= :external-snapshot-pin-mismatch
-               (:reason (meta-field/verify
-                         observation
-                         {:expected-snapshot-pin
-                          (assoc source-pin :sha256 (apply str (repeat 64 "0")))}))))
-        (is (= :external-snapshot-authority-invalid
-               (:reason (meta-field/verify observation
-                                           {:expected-snapshot-pin nil})))))
-      (is (nil? (:outer-task-selection-fn (second @seen)))))))
+(deftest production-defaults-carry-no-judge-and-no-revision-port
+  ;; S6 piece 2: nothing on the production path can call the judge. With no
+  ;; :cascade-revision-proposals-fn, cascade-revision/revise-from-blocker
+  ;; gets no proposals and refuses typed; a click never reaches it, since its
+  ;; chosen action is a :want-cascade
+  (let [dir (f32-root)
+        defaults (runtime/production-defaults
+                  {:run-id "runtime-test" :flight {:target "T"}
+                   :meta-injury-ledger-path (str dir "/ledger.edn")
+                   :meta-repair-transaction-path (str dir "/transaction.edn")})]
+    (is (map? defaults))
+    (is (contains? defaults :scan-render-fn) "the defaults are the production map")
+    (is (not (contains? defaults :judge-fn)))
+    (is (not (contains? defaults :cascade-revision-proposals-fn)))))
 
 (deftest selected-target-reading-contacts-only-the-designated-author
   (let [captured (atom nil)]
@@ -841,12 +812,12 @@
 (deftest runner-refuses-an-absent-runtime-default
   (binding [runner/*runtime-defaults* nil]
     (let [failure (try
-                    (runner/runtime-default {} :judge-fn)
+                    (runner/runtime-default {} :scan-render-fn)
                     nil
                     (catch clojure.lang.ExceptionInfo e e))]
       (is (some? failure))
       (is (= {:failure-kind :missing-runtime-default
-              :missing-default :judge-fn
+              :missing-default :scan-render-fn
               :supplied-by 'futon2.aif.full-loop-runtime}
              (ex-data failure))))))
 
@@ -867,47 +838,36 @@
       (is (= runtime/default-pattern-graph-diff-dir (:pattern-graph-diff-dir @seen)))
       (is (map? (:cascade-feedback-metadata @seen))))))
 
-(deftest production-composition-shares-one-selection-timing-collector
+(deftest production-composition-supplies-a-selection-timing-collector
+  ;; S6 piece 2: was production-composition-shares-one-selection-timing-
+  ;; collector, which also asserted the judge saw the same collector; the
+  ;; production defaults no longer have a judge
   (let [dir (f32-root)
         isolated {:meta-injury-ledger-path (str dir "/ledger.edn")
                   :meta-repair-transaction-path (str dir "/transaction.edn")}
-        runner-opts (atom nil)
-        judge-opts (atom nil)]
+        runner-opts (atom nil)]
     (with-redefs [runner/run-opportunity!
                   (fn [opts]
                     (reset! runner-opts opts)
-                    ((:judge-fn runner/*runtime-defaults*) 1)
-                    {:status :ran})
-                  wm/generate-war-machine
-                  (fn [_ opts]
-                    (reset! judge-opts opts)
-                    {:judgement {}})]
+                    {:status :ran})]
       (is (= :ran (:status (run-supplied-task!
                             (assoc isolated :run-id "timing-state")))))
       (is (instance? clojure.lang.IAtom
-                     (:selection-timing/state @runner-opts)))
-      (is (identical? (:selection-timing/state @runner-opts)
-                      (:selection-timing/state @judge-opts))))))
+                     (:selection-timing/state @runner-opts))))))
 
-(deftest production-mints-run-identity-before-closing-over-the-judge
+(deftest production-mints-run-identity
+  ;; S6 piece 2: was production-mints-run-identity-before-closing-over-the-
+  ;; judge, which also asserted the judge received the same run id
   (let [runner-opts (atom nil)
-        judge-opts (atom nil)
         dir (f32-root)
         isolated {:meta-injury-ledger-path (str dir "/ledger.edn")
                   :meta-repair-transaction-path (str dir "/transaction.edn")}]
     (with-redefs [runner/run-opportunity!
                   (fn [opts]
                     (reset! runner-opts opts)
-                    ((:judge-fn runner/*runtime-defaults*) 1)
-                    {:status :ran})
-                  wm/generate-war-machine
-                  (fn [_ opts]
-                    (reset! judge-opts opts)
-                    {:judgement {}})]
+                    {:status :ran})]
       (is (= :ran (:status (run-supplied-task! isolated))))
-      (is (string? (:run-id @runner-opts)))
-      (is (= (:run-id @runner-opts) (:run-id @judge-opts))
-          "accumulation and the durable run record must receive one identity"))))
+      (is (string? (:run-id @runner-opts))))))
 
 (deftest outer-selection-reader-contact-carries-the-run-ledger
   ;; Held run 2026-11-13-dc01c06b (click wm-click-0d1dca09): the operator-focus

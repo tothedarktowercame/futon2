@@ -9,7 +9,6 @@
             [futon2.aif.scan-shadow :as scan-shadow]
             [futon2.aif.load-identity :as identity]
             [futon2.aif.full-loop-runner :as runner]
-            [futon2.aif.full-loop-runtime :as runtime]
             [futon2.run-tick-once :as tick]
             [futon2.report.war-machine :as wm])
   (:import [java.nio.file Files] [java.nio.file.attribute FileAttribute]))
@@ -184,27 +183,6 @@
   (publish (judged (assoc (inputs) :tick-id "b" :enabled? false)))
   (is (= :accumulation-migration-required
          (get-in (judged (assoc (inputs) :tick-id "c")) [:accumulation-receipt :reason]))))
-
-(deftest default-flight-judge-forwards-configuration-with-one-publisher
-  (let [captured (atom nil)]
-    (with-redefs [wm/accumulation-config (constantly {:accumulation-entity-id entity
-                                                    :accumulation-initialization init})
-                  wm/generate-war-machine (fn [days opts] (reset! captured [days opts]))]
-      ((:judge-fn (runtime/production-defaults
-                   {:trace-dir (str *dir*) :run-id "flight" :flight {:target "m"}})) 3)
-      (is (= 3 (first @captured)))
-      (let [forwarded (second @captured)]
-        ;; futon2 a04b157d2 (2026-10-28) removed the outer selection options
-        ;; from the judge; selection now runs in full-loop-runtime through
-        ;; outer-select/select, so the judge forwards neither of them.
-        (is (= {:accumulation-entity-id entity :accumulation-initialization init
-                :trace-dir (str *dir*) :run-id "flight" :flight {:target "m"}
-                :trace? false :include-advisory-lanes? false :defer-render? true}
-               (select-keys forwarded
-                            [:accumulation-entity-id :accumulation-initialization
-                             :trace-dir :run-id :flight :trace?
-                             :include-advisory-lanes? :defer-render?
-                             :outer-task-policy :outer-task-selection-fn])))))))
 
 (deftest unreadable-configuration-is-a-recorded-absence
   (with-redefs-fn {#'wm/accumulation-config-path (str (io/file *dir* "no-config.edn"))}

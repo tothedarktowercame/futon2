@@ -1,7 +1,6 @@
 (ns futon2.aif.full-loop-runner-want-execution-test
   (:require [clojure.test :refer [deftest is testing]]
             [futon2.aif.full-loop-runner :as runner]
-            [futon2.aif.full-loop-runtime :as runtime]
             [futon2.aif.outer-select :as outer-select]
             [futon2.aif.want-cascade-acceptance :as acceptance]
             [futon2.aif.want-reading-policies :as reading-policies]))
@@ -48,9 +47,9 @@
                             {:entry entry :policies precision-menu}))]
     ;; the input builders (b0-2..b0-4) read live sources; their own tests
     ;; cover them, so they are stubbed here
-    (with-redefs [runtime/selection-judge
-                  (fn [& _] (throw (ex-info "old judge called" {})))
-                  runner/want-mission-inputs (fn [_ _] {})
+    ;; S6 piece 2: runtime/selection-judge, redefined here to throw if
+    ;; called, is deleted; nothing can call it
+    (with-redefs [runner/want-mission-inputs (fn [_ _] {})
                   runner/want-recruitment-inputs (fn [_] {})
                   runner/want-authoring-inputs (fn [_] {})]
       (let [result (runner/run-want-selection local-opts (outer-selection))

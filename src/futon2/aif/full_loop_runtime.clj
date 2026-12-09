@@ -14,7 +14,6 @@
             [futon2.aif.area-focus :as area-focus]
             [futon2.aif.operator-focus :as operator-focus]
             [futon2.aif.action-identity :as action-identity]
-            [futon2.aif.cascade-revision-producer :as cascade-revision-producer]
             [futon2.aif.effective-run-history :as effective-run-history]
             [futon2.aif.c1-exclusion :as c1-exclusion]
             [futon2.aif.full-loop-runner :as runner]
@@ -34,7 +33,6 @@
             [futon2.aif.selection-record :as selection-record]
             [futon2.aif.selection-world :as selection-world]
             [futon2.aif.outer-state :as outer-state]
-            [futon2.aif.preference-registry :as preference-registry]
             [futon2.aif.outer-pending-observation :as pending-observation]
             [futon2.aif.c-vector :as cv]
             [futon2.aif.mission-registry :as mission-registry]
@@ -1241,84 +1239,10 @@
                 (assoc-in [:result :answer-delivery :claim-defects-acknowledgment]
                           defect-acknowledgment))))))))
 
-(defn reselect-q6-refusal
-  "Run the inner judge, reusing the single click-local reading reselection port
-  when Q6 removes the entire family. No port means no new selection authority.
-  The port owns the shared one-reselection budget (including reading failures)."
-  [opts judge]
-  (let [current (selected-target-reading/current-options opts)
-        generated (judge current)
-        q6 (get-in generated [:judgement :decision :selection-certificate :q6])
-        target (get-in current [:task :id])]
-    (if (and (= :refused (:status q6))
-             (= :repeat-choice-after-refusal (:kind q6))
-             target (:selected-target-reading-reselect-fn opts))
-      (let [refusal {:target target :kind :repeat-choice-after-refusal
-                     :scope :this-click
-                     :predecessor-run-id (get-in q6 [:predecessor :previous-run/id])
-                     :digest (:input-digest q6) :q6 q6}
-            replacement ((:selected-target-reading-reselect-fn opts) refusal)
-            after (selected-target-reading/current-options opts)]
-        (cond
-          (:target replacement) (judge after)
-          (nil? (get-in after [:task :id]))
-          {:absent :no-task-selected
-           :outer/selection (:outer/selection after)
-           :judgement {:decision {:status :absent :kind :no-task-selected
-                                  :refusals (:outer-field/excluded (:outer/selection after))}}}
-          :else generated))
-      generated)))
-
-(defn- selection-judge
-  [opts days]
-  (let [loaded (try
-                 {:carrier (if-let [pending (::preference-carrier opts)]
-                             @pending
-                             (preference-registry/load! (:preference-registry-path opts)))}
-                 (catch clojure.lang.ExceptionInfo e
-                   {:refusal (ex-data e)}))]
-    (if-let [refusal (:refusal loaded)]
-      {:judgement {:decision {:status :abstained
-                              :refusals [(assoc refusal :stage :factorized-preference
-                                                :kind (if (= :preference-registry-unconfigured
-                                                             (:kind refusal))
-                                                        :production-registries-unconfigured
-                                                        (:kind refusal)))]}}}
-      (reselect-q6-refusal (assoc opts :factorized-preference (:carrier loaded))
-    (fn [opts]
-     (wm/generate-war-machine
-    days
-    (merge (wm/accumulation-config)
-           (select-keys opts [:g-law :accumulate-strategic-habit? :run-id
-                              :loaded-code-identity :cascade-habit-path
-                              :cascade-feedback-path :cascade-feedback-metadata
-                              :observation-labels-path :flight :trace-dir
-                              :task
-                              ;; the reading-policy class model reads the
-                              ;; selected target's class from this retained
-                              ;; relation (Lean outcomeClass; held run
-                              ;; 2026-11-06-05f4bdcd abstained with
-                              ;; :target-class-required without it)
-                              :outer/selection
-                              :selection-timing/state :nano-time-fn
-                              ;; the decision forms every target's policy
-                              ;; family against this pinned graph
-                              :pattern-graph-path :target-reading-root
-                              :occurrence-square-root :pattern-library-root
-                              :require-occurrence-squares?
-                              :q6/predecessor :r20/makeup :outer/makeup-path :factorized-preference])
-           (select-keys opts [:meta-field-observation :meta-field-source-pin])
-           ;; Construction publishes below. Do not publish twice.
-           {:trace? false :include-advisory-lanes? false :defer-render? true})))))))
-
 (defn production-defaults
   "Build the report-backed functions for one production invocation."
   [opts]
-  (let [;; One realization (including a retained failure) per click, reused by
-        ;; judge retries/reselection; never accept a caller's replacement carrier.
-        opts (assoc opts ::preference-carrier
-                    (delay (preference-registry/load! (:preference-registry-path opts))))
-        injury-authority (or (:meta-injury-authority opts)
+  (let [injury-authority (or (:meta-injury-authority opts)
                              (injury-store/load-authority
                               (or (:meta-injury-root opts)
                                   injury-store/default-root)))
@@ -1332,25 +1256,11 @@
         opts (cond-> opts
                meta-observation
                (assoc :meta-field-observation meta-observation
-                      :meta-field-source-pin (:source-pin meta-observation)))
-        selected-judgment (atom nil)]
+                      :meta-field-source-pin (:source-pin meta-observation)))]
     {:ticket-readiness-refresh
      (or (:ticket-readiness-refresh opts)
          (fn [runner-opts]
            (ticket-readiness-refresh-config (merge opts runner-opts))))
-     :judge-fn (fn [days]
-                 (try
-                   (let [generated (selection-judge opts days)]
-                     (reset! selected-judgment (:judgement generated))
-                     generated)
-                   (catch Throwable e
-                     (selection-timing/abort! (:selection-timing/state opts)
-                                              (:nano-time-fn opts)
-                                              :selection-judge-threw)
-                     (throw e))))
-     :cascade-revision-proposals-fn
-     (cascade-revision-producer/make-proposals-fn
-      {:judgment-fn #(deref selected-judgment)})
      :refresh-required? true
      ;; Stop before dispatch when a selection merely names machinery that this
      ;; click did not exercise. The stop is inside the restartable selection
