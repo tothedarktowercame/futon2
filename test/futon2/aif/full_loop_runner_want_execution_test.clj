@@ -59,11 +59,9 @@
         (is (= (assoc (outer-selection) :id (str "outer-selection/"
                                                  (get-in (outer-selection) [:enactment :selection-sha])))
                (dissoc selection :reading-precision-carry :beta :selection-order
-                       :test-history-source)))
-        ;; R8 piece 5b: F is common at the choice, no census is run and the
-        ;; selection carries no census pin
-        (is (not (contains? selection :f-census)))
-        (is (= :f-common-at-choice (get-in selection [:beta :f-term :reason])))
+                       :test-history-source :f-census)))
+        ;; R14 B2b: no census is configured here, and the selection says so
+        (is (= {:status :absent :reason :census-not-configured} (:f-census selection)))
         (is (= :r20-computed (get-in selection [:beta :status])))
         (is (number? (get-in selection [:beta :value])))
         (testing "the selection record names its menu, tie rule and test-history source"
@@ -120,12 +118,10 @@
                  (catch clojure.lang.ExceptionInfo e e))]
       (is (= :want-execution/precedence-not-scored (:failure-kind (ex-data e))) label))))
 
-(deftest a-row-without-f-computes-beta
-  ;; re-pointed from missing-f-records-typed-beta-absence (R8 piece 5b): a
-  ;; row with no F is no longer missing anything
+(deftest missing-f-records-typed-beta-absence
   (let [beta (:beta (runner/want-selection-precision
                      opts [{:cascade-id "want/c1" :habit 1.0 :score {:G (:G score)}}]))]
-    (is (= :r20-computed (:status beta)))
-    (is (= 1.25 (:value beta)))
-    (is (not (contains? beta :f-statuses)))
+    (is (= :absent (:status beta)))
+    (is (= :missing-f (:reason beta)))
+    (is (= {:not-supplied 1} (:f-statuses beta)))
     (is (= ["want/c1"] (get-in beta [:menu :policy-ids])))))

@@ -102,6 +102,7 @@
             [futon2.aif.pattern-trial-read :as pattern-trial-read]
             [futon2.aif.want-recruitment-search :as recruitment-search]
             [futon2.aif.want-execution :as want-execution]
+            [futon2.aif.want-selection-census :as want-census]
             [futon2.aif.mission-hole-wants :as mission-hole-wants]
             [futon2.aif.occurrence-square-registry :as square-registry]
             [futon2.aif.target-reading-registry :as target-readings]
@@ -2905,27 +2906,22 @@
   {:source :uniform :reason :want-model-has-no-habit-term
    :lean "DarkTower.WarMachine.PrecisionFromObservation.uniform_habit_prior"})
 
-(def want-f-term
-  "Why a want beta record has no F term, as data: at the choice F is common
-  to every candidate and cancels (R8 piece 5b; OPTIONS-wm.md, \"The status of
-  F at a want choice\")."
-  {:status :not-applicable :reason :f-common-at-choice
-   :lean "DarkTower.WarMachine.WantFCommon/precisionTerm_eq_zero"})
+(defn- want-f-status
+  "The row's own F status. A row that states none is :not-supplied when it
+   carries no F and :unstated when it carries a number without saying how it
+   was obtained; neither is :computed (b1: never claim F was computed)."
+  [p f]
+  (or (:f-status p) (get-in p [:score :f-status])
+      (if (number? f) :unstated :not-supplied)))
 
 (defn want-selection-precision
   "Compute R20 precision from AFTER-SELECTION's exact scored menu. The menu is
   named in the record (:policy-ids in menu order and their digest) whether or
   not beta is computed. Missing iterate-precision inputs are recorded as a
-  typed absence, never replaced with neutral values: E or G not a number.
-
-  F is not read. Every candidate is scored before any of this click's
-  observations, so the policy free energy F is common to them all and
-  cancels in pi = sigma(ln E - F - gamma G) (Parr 2022 B.4; Friston 2017
-  eq. 2.7): the posterior over policies equals the prior, the update term is
-  0 and beta is its carried value (Lean DarkTower.WarMachine.WantFCommon,
-  posteriorF_eq_posterior and precisionTerm_eq_zero). Each row goes to
-  iterate-precision as {:id :habit :g :f-status :not-applicable}, with no :f,
-  and the beta record carries want-f-term saying why. No F = 0 is written.
+  typed absence, never replaced with neutral values: E or G not a number, or
+  an F that selection-posterior would not admit for its stated status (a
+  :computed F must be a finite number; :zero-support and :not-applicable
+  carry none).
 
   The habit E. The want model has no habit term, so when NO row supplies a
   habit (:habit, :e or [:score :E]) every row takes E = 1.0, recorded as
@@ -2949,25 +2945,38 @@
                                          (map vector policies supplied)))})
         uniform? (= :uniform (:source habit-source))
         rows (mapv (fn [p e]
-                     {:id (:cascade-id p)
-                      :habit (if uniform? 1.0 e)
-                      :g (or (:g p) (get-in p [:score :G]))
-                      ;; F common at the choice: no per-policy F term
-                      :f-status :not-applicable})
+                     (let [f (or (:f p) (get-in p [:score :F]))]
+                       {:id (:cascade-id p)
+                        :habit (if uniform? 1.0 e)
+                        :g (or (:g p) (get-in p [:score :G]))
+                        :f f
+                        :f-status (want-f-status p f)}))
                    policies supplied)
         menu {:policy-ids (mapv :id rows)
               :menu-sha256 (identity/sha256
                             (identity/printed false [:wm/want-beta-menu-v1
                                                      (identity/canonical (mapv :id rows))]))}
+        ;; the admission rule of cascade-selection/selection-posterior
+        ;; (cascade_selection.clj :invalid-free-energy): :computed needs a
+        ;; finite number; :zero-support (F = +inf, the policy gets no mass)
+        ;; and :not-applicable (certified zero history, no F term) carry no
+        ;; F. Any other status, or a value that disagrees with its status,
+        ;; is :missing-f here rather than a refusal inside iterate-precision.
+        f-ok? (fn [{:keys [f f-status]}]
+                (case f-status
+                  :computed (and (number? f) (Double/isFinite (double f)))
+                  (:zero-support :not-applicable) (nil? f)
+                  false))
         missing (vec (keep (fn [[reason bad?]]
                              (when (some bad? rows) reason))
                            [[:missing-e #(not (number? (:habit %)))]
-                            [:missing-g #(not (number? (:g %)))]]))]
+                            [:missing-g #(not (number? (:g %)))]
+                            [:missing-f #(not (f-ok? %))]]))]
     (if (seq missing)
       {:beta {:status :absent :reason (first missing) :missing missing
               :menu menu
               :habit habit-source
-              :f-term want-f-term}
+              :f-statuses (frequencies (map :f-status rows))}
        :selection-order want-selection-tie-rule}
       (let [prior (affective-level/carried-valence-prior
                    (or (:q6/predecessor opts) previous-run/*predecessor*))
@@ -2989,8 +2998,7 @@
          :beta {:value (:beta-posterior carry)
                 :status :r20-computed
                 :menu menu
-                :habit habit-source
-                :f-term want-f-term}
+                :habit habit-source}
          :selection-order want-selection-tie-rule}))))
 
 (defn validate-want-score!
@@ -3488,6 +3496,51 @@
                    :ground nil})
           (catch Throwable _ nil))))))
 
+(defn- want-f-statuses
+  "Each scored POLICY's F status from the census of validated want selections
+  (want-selection-census), and the census's pin for the selection record.
+
+  Configured from OPTS only, `:want-selection-census {:dir :cache-file
+  :max-uncached-bytes}`; there is no default here. Not configured: no census
+  is run, the policies are returned as they are (each row's F stays
+  :not-supplied) and the pin is {:status :absent :reason
+  :census-not-configured}.
+
+  Configured: a policy is keyed by its after-selection
+  :policy-arrangements entry ({:target :arrangement}). It is :not-applicable,
+  with its certificate as :f-certificate, only when the census is complete
+  and holds no validated selection of its key (Lean CertifiedZeroHistory).
+  Every other row is :not-supplied: one with history (counted :with-history;
+  it is not given F = 0), one with no key (no entry, a refused entry, or a
+  key want-census/policy-key refuses; :no-key), and every keyed row of an
+  incomplete or refused census (:census-incomplete). A census that throws is
+  a defect of the census and is not caught here."
+  [opts policies policy-arrangements]
+  (if-let [{:keys [dir] :as config} (:want-selection-census opts)]
+    (let [c (want-census/census dir (select-keys config [:cache-file :max-uncached-bytes]))
+          complete? (= :complete (:status c))
+          rows (mapv (fn [p]
+                       (let [v (get policy-arrangements (:cascade-id p))
+                             keyed (when (and (map? v) (not= :refused (:status v)))
+                                     (merge p (select-keys v [:target :arrangement])))
+                             k (when keyed (want-census/policy-key keyed))
+                             cert (when (string? k) (want-census/certified-zero-history c keyed))]
+                         (cond
+                           cert [:certified (assoc p :f-status :not-applicable :f-certificate cert)]
+                           (not (string? k)) [:no-key (assoc p :f-status :not-supplied)]
+                           (not complete?) [:census-incomplete (assoc p :f-status :not-supplied)]
+                           :else [:with-history (assoc p :f-status :not-supplied)])))
+                     policies)
+          counts (frequencies (map first rows))]
+      {:policies (mapv second rows)
+       :f-census (merge (select-keys c [:status :reason :digest :dir :records :cache :uncached])
+                        {:certified (get counts :certified 0)
+                         :with-history (get counts :with-history 0)
+                         :no-key (get counts :no-key 0)
+                         :census-incomplete (get counts :census-incomplete 0)})})
+    {:policies policies
+     :f-census {:status :absent :reason :census-not-configured}}))
+
 (defn run-want-selection
   "Run the single post-outer-selection route and carry its bound entry."
   [opts selection]
@@ -3535,11 +3588,13 @@
       (want-refusal! (:kind refusal)
                      (assoc (dissoc refusal :kind) :refusal refusal)))
     (let [entry (validate-want-score! opts (:entry result))
-          ;; R8 piece 5b: F is common at the choice and is not read, so no
-          ;; census is run here (want-selection-precision)
-          precision (want-selection-precision opts (:policies result))
+          ;; R14 B2b: each row's F status from the census; the rules of
+          ;; want-selection-precision are unchanged
+          f (want-f-statuses opts (:policies result) (:policy-arrangements result))
+          precision (want-selection-precision opts (:policies f))
           selection (merge selection precision
-                           {:test-history-source (:test-history-source opts)})]
+                           {:test-history-source (:test-history-source opts)
+                            :f-census (:f-census f)})]
       {:selection selection
        :judgement (cond-> {:outer-task-selection selection
                    :want-execution/entry entry

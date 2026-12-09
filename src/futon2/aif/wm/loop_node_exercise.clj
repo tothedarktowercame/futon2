@@ -97,11 +97,10 @@
     :co-apply, empty :descent) and its score has no horizon, so there is no
     multi-step rollout to exercise.
   - R14: the want selection computes a precision beta over its menu
-    (want-selection-precision) when every row has E and G; F is common at
-    the choice and is not read (R8 piece 5b). The receipt keeps that beta
-    when it is :r20-computed; otherwise R14 is refused with the beta's own
-    reason (:missing-g when a row's G is not a number), or
-    :want-beta-not-recorded when the decision keeps no beta.
+    (want-selection-precision, R14 B2b) when every row has E, G and F.
+    The receipt keeps that beta when it is :r20-computed; otherwise R14 is
+    refused with the beta's own reason (:missing-f when a row's F is not
+    supplied), or :want-beta-not-recorded when the decision keeps no beta.
   - CTAU-CLASS: the want score does weight its two outcomes by the terminal
     class preference (want-cascade-acceptance/score), but the decision does
     not keep the preference it used, so exercise cannot be shown: refused,
