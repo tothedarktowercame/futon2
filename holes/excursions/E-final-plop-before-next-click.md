@@ -5501,3 +5501,14 @@ Page: S3 green; top box 15 of 27 not green; S1 checking.
 - claude-8's discovery read whole. Spot-checked: `outer-state/next-state` (`outer_state.clj:163-174`) ignores `_observation` and `_ending` and drops the retired `:c :state-counts :gain-counts`; `policy-precision/converge-beta` (:95) and `carry-beta` (:503) exist.
 - Plan: `holes/labs/wm-contract/PLAN-R14-precision.md` (six steps, literature per step; three questions for Joe: what a trial is at the task level, mode vs draw, the 24 `:not-yet-evaluated` endings). No build until Joe calls it.
 - Added to the owed list: task-level learning from outcomes (C counts, state counts, gain counts) removed in "step 2b" of outer-state; under I-AIF a loss to restore.
+
+## 2026-12-09 15:15Z — kimi-3 drift audit (E-kimi-task-567, R1–R3, R5–R12) checked and corrected (claude-11)
+
+Read `kimi-drift-audit-a-report.md` whole. Each DILUTED finding opened at the quoted line and against the paper:
+- **R8 / WantFCommon prior-notes** (checklist, three entries): kimi read the old "F constant … no F needed" text as a standing claim. It was the `:prior-note` under a `:restate` disposition, but untagged. Now each opens "WITHDRAWN 2026-12-09 (Joe); kept as history, not a claim".
+- **R3** (page): verified. Da Costa 2020 eq. 21 (`a = a + Σ o⊗s`, dacosta2020.txt:950) is learning of A's counts, not the state-belief update; the state update is the free-energy gradient (Da Costa eq. 8, :590-600; Friston 2017 :710, ε = −∂F/∂s). Row restated: the count fold is R12's learning; the prediction-error state update is owed on the live path (the judge computed it; S6 removed it). Stale "R8 5b" premise removed.
+- **R5** (checklist + page): verified against dacosta2020 :772-785 ("policy selection minimises risk and ambiguity"). Owed: G = risk + ambiguity from a forward model, ranked, reported apart. Today ambiguity is 0 by construction, risk is not ranked, the scorer is a closed-form acceptance chance. Row is not met while either is missing.
+- **R6** (checklist :1990, OPTIONS R6(b)/R14): verified. The note that the requirement sentence was "out of step" and should be restated to fit the click is struck; OPTIONS option (a) struck. Joe's 2026-11-01 strict-minimum ruling is read as R6(b)'s "maximum as a stated mode"; the maximum is of π with F, E, γ (dacosta :714-718 WTA as the high-precision limit). Mode vs draw stays Joe's (PLAN-R14 q2).
+- **R7** (page): stale "R8 5b" premise removed; the per-channel registry is owed again on the live path.
+- **R1** (checklist :283, kimi UNCLEAR): the option to narrow the requirement to the categorical posterior is struck under I-AIF; explicit mean and precision are owed.
+- Not changed: R2's predicted-operation schema (UNCLEAR; left on the open list), R9–R12 (OWED, honest).

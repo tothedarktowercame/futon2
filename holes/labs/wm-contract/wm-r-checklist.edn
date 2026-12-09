@@ -280,7 +280,7 @@
    :todo
    ["RD-R1 (2026-12-07, codex-4): outer selection reads a per-benefit belief over 15 states (availability, habit, reach) rebuilt from persistent records by futon3c.cascade.live-r1/item-r1; R1ThreeAxes matches it (same states, uniform prior, Bayes update over reading likelihoods, same marginals). Cascade scoring separately starts from a point mass on the empty token state. The trajectory modules and R1DeepTemporal have no counterpart on a click."
     "Requirement clauses: a distribution, met (conditionally: when outer selection runs); carried across steps, met by rebuilding from durable records, not by passing the posterior on; explicit mean, not met; explicit precision, not met. So R1 is not met as written."
-    "To make the row true: either the Lean and Clojure give the chosen belief an explicit mean and precision and the census names it, or the requirement sentence is narrowed to the categorical posterior and its marginals. Same-value check: scripts/wm_alignment_r1.clj (5 values agree; does not go through item-r1)."
+    "To make the row true: the Lean and Clojure give the chosen belief an explicit mean and precision and the census names it. (The option of narrowing the requirement sentence to the categorical posterior and its marginals is struck 2026-12-09 under futon2 CLAUDE.md I-AIF: the specification is sharpened toward the literature, not narrowed to the click.) Same-value check: scripts/wm_alignment_r1.clj (5 values agree; does not go through item-r1)."
     "add Hazel room; add Arxana record"]}
   {:id :wm-r/R2,
    :catalogue
@@ -1617,7 +1617,7 @@
    :todo
    ["PC-N8 (2026-12-05): none of the ten older Lean modules on this row states the quantity a click ranks. Four differ from it (WantFreeEnergyAtCandidate, AmbiguityAtCandidate, RolloutAtHorizonCandidate, RankedCostBySelection); CostAtCandidate differs and its risk is reported, not ranked; MachineQ has no counterpart; four are about the mission/token path the click does not use."
     "2026-12-07: WantFreeEnergy.scoreCascadeCoN' and clickWantSchedule added to this row as the Lean for the quantity a click ranks, with futon2.aif.cascade-coapply-g/compare-at-horizon as the reached Clojure. The Lean admits zero want values since mathlib4 7f5e33b692 and refuses a zero expected chance, as production does. Whole-score value check: scripts/wm_alignment_cascade_scoring.clj (one candidate, H=2)."
-    "Still different (PC-N9): the Clojure refuses on more inputs than the Lean's refusals; the Clojure ranks a floating logarithm with a rational enclosure, the Lean an exact real. Ambiguity is 0 on every click because production accepts only deterministic class emission. The requirement paragraph speaks of risk; the click records risk and ranks the want term."
+    "Still different (PC-N9): the Clojure refuses on more inputs than the Lean's refusals; the Clojure ranks a floating logarithm with a rational enclosure, the Lean an exact real. Ambiguity is 0 on every click because production accepts only deterministic class emission. The requirement paragraph speaks of risk; the click records risk and ranks the want term." "Owed (claude-11 2026-12-09, from kimi-3 audit E-kimi-task-567, checked against dacosta2020 :772-785, \"policy selection minimises risk and ambiguity\", and parr2022 :1781-1786): the ranked quantity is G = risk + ambiguity computed from a forward model, each term reported separately, with engineering terms beside it, never folded in. Today ambiguity is 0 by construction and the scorer (want-cascade-acceptance/score) is a closed-form acceptance chance with no forward model, so neither named term of G is what a click ranks. An ambiguity that can move and a ranked risk against C (R19) are owed; this row is not met while either is missing."
     "Arxana edge keyed to this row: not written."]}
   {:id :wm-r/R6,
    :catalogue
@@ -1863,7 +1863,7 @@
        "Any two rival policies with one observed outcome that one predicts and the other does not: F differs, pi departs from pi_0, beta moves. Owed: F per policy, pi with F and gamma by friston2017 eq. 2.7 at the task choice. OPTIONS-wm.md row 'F at a choice, overturned'; futon2 CLAUDE.md I-AIF.",
        :audit "claude-11 2026-12-09 on Joe's ruling"},
       :prior-note
-      "claude-11 2026-12-09: with F common to the candidates (the choice precedes every observation of its click), the strict minimiser of G is strictly the most likely candidate under pi = sigma(-F - gamma G), so the choice reads every term of the posterior (E uniform) and is the strict minimum of G that tie-at-minimum gives. Hypothesis hF is the modelling step, not derived. Literature: parr2022 B.4, B.9; friston2017 eq. 2.7. OPTIONS row 'The status of F at a want choice'."},
+      "WITHDRAWN 2026-12-09 (Joe); kept as history, not a claim: claude-11 2026-12-09: with F common to the candidates (the choice precedes every observation of its click), the strict minimiser of G is strictly the most likely candidate under pi = sigma(-F - gamma G), so the choice reads every term of the posterior (E uniform) and is the strict minimum of G that tie-at-minimum gives. Hypothesis hF is the modelling step, not derived. Literature: parr2022 B.4, B.9; friston2017 eq. 2.7. OPTIONS row 'The status of F at a want choice'."},
      :unit-sha256
      "2b95d49df9e91e7a7bbf4d550a1bd0fec60490965e63277762ea36ebdbab9657"}],
    :clojure
@@ -1987,7 +1987,7 @@
    :required [:catalogue :lean :clojure :hazel :arxana],
    :todo
    ["RD-R6 (2026-12-07, codex-5): a click constructs and bounds both menus (outer: menu/construct inside outer-select/select; inner: family-selection/full-eligible-target-field) and records a reason for each inclusion and exclusion; it computes the posterior E·exp(−F − G/β) (cascade-selection/selection-posterior) and then chooses the strict minimum of G over prediction classes (policy/select-action-cascades), refusing on an exact tie. Part (a) met. Part (b): the posterior is computed and recorded; the choice is not a sample from it or its maximum; abstention is met."
-    "The strict minimum is a recorded ruling (policy.clj header: Joe, 2026-11-01). So the requirement sentence for R6(b) in the catalogue, which says selection is by probability proportional to exp(−G/τ), is what is out of step, not the click. To settle with Joe: restate R6(b) as strict minimum of G with the posterior recorded, and state that law in Lean."
+    "The strict minimum is a recorded ruling (policy.clj header: Joe, 2026-11-01); it is read as R6(b)'s \"by maximum as a stated mode\". RESTATED 2026-12-09 (claude-11, kimi-3 audit E-kimi-task-567, I-AIF): an earlier note here said the requirement sentence was out of step and proposed restating R6(b) to fit the click; that is struck. R6(b) stands. The maximum is of the posterior over policies pi = sigma(ln E - F - gamma G) (parr2022 B.7/B.9, friston2017 eq. 2.7; dacosta2020 :714-718, winner take-all as the high-precision limit of that softmax), and the minimum of G alone equals it only when F and E do not discriminate. Owed: the choice reads pi with F, E and gamma (PLAN-R14-precision.md step 5); whether the stated mode is the maximum of pi or a draw is Joe's (PLAN-R14 question 2)."
     "Lean: Proof2.PrefixFreeEnergyPosterior.machineWeightsAtPrefixF and Proof2.ContainmentOrderAtMachine.machineContainmentOrder match; CascadePolicySet, PrefixFreeEnergyPosteriorAtCandidate and ExpectedFreeEnergyPosterior.machinePosteriorAtG differ. Same-value check of the posterior: scripts/wm_alignment_r6.clj (weights 1/2, 1/2 and 1/4, 3/4 within 1e-12)."
     "add Hazel room; add Arxana record"]}
   {:id :wm-r/R7,
@@ -2438,7 +2438,7 @@
        "Any two rival policies with one observed outcome that one predicts and the other does not: F differs, pi departs from pi_0, beta moves. Owed: F per policy, pi with F and gamma by friston2017 eq. 2.7 at the task choice. OPTIONS-wm.md row 'F at a choice, overturned'; futon2 CLAUDE.md I-AIF.",
        :audit "claude-11 2026-12-09 on Joe's ruling"},
       :prior-note
-      "claude-11 2026-12-09: F constant on the candidates leaves the posterior unchanged at every gamma, so the want choice needs no per-cascade F. The click computes no F at the choice; this states why none is needed. The cross-click surprise (R8 piece 5c) is a different quantity, read by R9 and R17, not by the choice."},
+      "WITHDRAWN 2026-12-09 (Joe); kept as history, not a claim: claude-11 2026-12-09: F constant on the candidates leaves the posterior unchanged at every gamma, so the want choice needs no per-cascade F. The click computes no F at the choice; this states why none is needed. The cross-click surprise (R8 piece 5c) is a different quantity, read by R9 and R17, not by the choice."},
      :unit-sha256
      "4868ac0fd7d6b517be4962e429034c300924e39c178b1a1b9f765df8fee6c6ca"}],
    :clojure
@@ -3373,7 +3373,7 @@
        "Any two rival policies with one observed outcome that one predicts and the other does not: F differs, pi departs from pi_0, beta moves. Owed: F per policy, pi with F and gamma by friston2017 eq. 2.7 at the task choice. OPTIONS-wm.md row 'F at a choice, overturned'; futon2 CLAUDE.md I-AIF.",
        :audit "claude-11 2026-12-09 on Joe's ruling"},
       :prior-note
-      "claude-11 2026-12-09: with F common the precision update term (pi - pi_0).G is 0, so beta stays at its prior (friston2017 eq. 2.7). Since R8 piece 5b (futon2 fee27e9c0) the click does the same: want-selection-precision passes every row to iterate-precision with :f-status :not-applicable and no F, runs no census, and records want-f-term {:status :not-applicable :reason :f-common-at-choice}; beta equals the carried prior (want_cut_test a-..., b-... with differing F values). Was :differs until then (the :missing-f gate)."},
+      "WITHDRAWN 2026-12-09 (Joe); kept as history, not a claim: claude-11 2026-12-09: with F common the precision update term (pi - pi_0).G is 0, so beta stays at its prior (friston2017 eq. 2.7). Since R8 piece 5b (futon2 fee27e9c0) the click does the same: want-selection-precision passes every row to iterate-precision with :f-status :not-applicable and no F, runs no census, and records want-f-term {:status :not-applicable :reason :f-common-at-choice}; beta equals the carried prior (want_cut_test a-..., b-... with differing F values). Was :differs until then (the :missing-f gate)."},
      :unit-sha256
      "b5b0107c9a9fbbb91e091685b0fbb478c10fb5fe120fe734be23ee3095fa910a"}],
    :clojure
