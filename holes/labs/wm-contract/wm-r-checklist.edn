@@ -3050,7 +3050,17 @@
       :note
       "The theorem says the controller-head law does not let temperature reach choice while a full-score-posterior law would. Current production likewise records the posterior but chooses by strict minimum G, so beta magnitude does not sharpen the enacted choice."},
      :unit-sha256
-     "7646225bd98fcb06bc95885965b8a824b46e8b1c56c5f69557da42bd8a4752b2"}],
+     "7646225bd98fcb06bc95885965b8a824b46e8b1c56c5f69557da42bd8a4752b2"}
+    {:repo "mathlib4",
+     :module "DarkTower.WarMachine.PrecisionFromObservation",
+     :declaration "firstIterate",
+     :read-against-click
+     {:verdict :matches,
+      :against "futon2.aif.cascade-selection/iterate-precision",
+      :note
+      "claude-27 2026-12-09, both read whole: each pass sets beta to betaPrior plus the sum over candidates of (posterior - prior) times G, the prior being the posterior with F set to 0, which is firstIterate (Friston 2017 eq. 2.7: beta = beta + (pi - pi0) . G, pi0 = sigma(-gamma . G)). Limits: the click repeats the pass a fixed number of times and does not check that the precision error is zero, which the module names as the conformance target (IsPosteriorTemperature); on a want click the function is called only when every candidate carries a habit mass and an F status, and no want menu does today, so beta is recorded as absent (:missing-e)."},
+     :unit-sha256
+     "4ed43fd6e4d27b79ef69b98688c9d9c1be171b30e1f18b2fcc83b8c4f5c324cb"}],
    :clojure
    [{:repo "futon2",
      :ns "futon2.aif.affective-level",
