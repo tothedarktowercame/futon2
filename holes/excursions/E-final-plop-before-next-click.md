@@ -5197,3 +5197,10 @@ Page: S3 green; top box 15 of 27 not green; S1 checking.
 - Dispatched a discovery read (no edit): what observations a past want click leaves about its chosen cascade, whether the prediction is kept beside each, whether they can be attributed to the census key, and how many real keys were chosen more than once. claude-8, job `invoke-1796796574701-49215-de79f04f`, park `park-f379e337-458d-463f-ad04-2c6a5be64a5a`, invoking. Packet `c8-r8-sizing.md`.
 - R8's piece list is not frozen yet; it will be frozen once the Lean statement and the sizing report are both in hand.
 - No click, no reload, no store write.
+
+### 2026-12-09 06:12Z — five sizing reads in parallel on Kimi seats (Joe: parallel dispatches where boxes do not depend on each other)
+- Boxes with no arrow to R8 or to each other on the page: R15, R4, cascade-scoring, R17, R9, R11. Not sent: R16 and R18 (each has an arrow to R8 or R2), R11 (five idle seats; kimi-1 is not used).
+- Each packet is a read-only sizing with the same seven questions (checklist row and reach entries; callers on the want path; what the path computes today; the literature passage; the gap; what a build must decide; what needs a click). Packets `kimi-size-<box>.md`.
+- kimi-2 R15 E-kimi-task-549 `invoke-1796796714731-49224-c2e75d4e`; kimi-3 R4 E-kimi-task-550 `invoke-1796796715408-49225-3670eaaf`; kimi-4 cascade-scoring E-kimi-task-551 `invoke-1796796716103-49226-b65f8cc1`; kimi-5 R17 E-kimi-task-552 `invoke-1796796716808-49227-3c8ae5f9`; kimi-6 R9 E-kimi-task-553 `invoke-1796796717625-49228-9a0cfc8c`. One park on all five: `park-1c55493f-e678-4b24-bcb7-fb8644d4b489`. All five seats invoking.
+- These are reads. Builds still go to claude-8 one at a time; each box's piece list is frozen when its shot is called.
+- No click, no reload, no store write.
