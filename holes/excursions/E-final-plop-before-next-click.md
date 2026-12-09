@@ -5133,3 +5133,12 @@ Page: S3 green; top box 15 of 27 not green; S1 checking.
 - Read by me before the next packet: Lean `Proof2/PrefixFreeEnergyPosterior.lean`, section "Certified zero history" (`historyOf`, `CertifiedZeroHistory`, `PrefixApplicability`, `prefixApplicability`, `consumedF`).
 - Dispatched: claude-8, a pure namespace `want-enactment-census` with eight tests, no runner change. Decisions in the packet: enactment = validated selection whose click executed; complete = every file read and classified; key = hash of target, patterns and precedence (the Lean's PolicyKey), not the cascade id; an incomplete census certifies nothing. Job `invoke-1796790331665-49125-e9d48ecd`, park `park-1f7fde0a-2843-4932-ade1-28e382afbaff`.
 - No click, no reload, no store write.
+
+### 2026-12-09 04:41Z — census packet stopped at step 0; decision; go-ahead sent
+
+- claude-8 stopped: premise P1 (a run-record key that says the chosen cascade was executed) is false. Report `c8-r8-step1-census-report.md` read whole. Nothing built.
+- My premise was wrong; I had not checked the run record for such a key before writing the packet.
+- Decision (OPTIONS row "R8 step 1 / R14 B1: what the census counts"): count validated selections, a superset of executions; key from structure only; top-level run-record files only.
+- What "executed" means for a want click stays open and is R16's.
+- Go-ahead: job `invoke-1796791271676-49137-9922bf46`, park `park-37b4f740-7b2f-43f0-9420-fa7d9b456bbc`. It also asks for the wall time of one census over the real run-record directory, read only.
+- No click, no reload, no store write.
