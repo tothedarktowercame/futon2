@@ -5124,3 +5124,12 @@ Page: S3 green; top box 15 of 27 not green; S1 checking.
 - Dispatched A: claude-8, job `invoke-1796790064404-49118-c81adbc7`, park `park-170a553c-18f8-4cbc-b141-0727182ae5c2`.
 - Graph: arrow R14 to R8 added (precision moves only through F).
 - No click, no reload, no store write.
+
+### 2026-12-09 04:40Z — R14 part A on main; R8 step 1 (census of want enactments) dispatched
+
+- claude-8's part A: report read via its bell summary, src diff read whole. Only `want-selection-precision` changed in src (plus one new def, `want-uniform-habit`). Uniform when no row supplies a habit; supplied when every row does; a mixed menu stays absent with `:missing-e` and lists the rows without one (that record shape is claude-8's). No computed beta without an F status.
+- Cherry-picked as `d403d656f`; click `running?` false first. Main run, 30 namespaces: 527 tests, 3299 assertions, 121 failures, 9 errors; failing tests are the same 23 as the baseline (`comm -3` empty).
+- A want click now records beta absent with `:missing-f` only (was `:missing-e` and `:missing-f`).
+- Read by me before the next packet: Lean `Proof2/PrefixFreeEnergyPosterior.lean`, section "Certified zero history" (`historyOf`, `CertifiedZeroHistory`, `PrefixApplicability`, `prefixApplicability`, `consumedF`).
+- Dispatched: claude-8, a pure namespace `want-enactment-census` with eight tests, no runner change. Decisions in the packet: enactment = validated selection whose click executed; complete = every file read and classified; key = hash of target, patterns and precedence (the Lean's PolicyKey), not the cascade id; an incomplete census certifies nothing. Job `invoke-1796790331665-49125-e9d48ecd`, park `park-1f7fde0a-2843-4932-ade1-28e382afbaff`.
+- No click, no reload, no store write.
