@@ -5344,3 +5344,8 @@ Page: S3 green; top box 15 of 27 not green; S1 checking.
 - R8 piece 5 restated: 5a on main; 5b = precision reads no F and no census (removes the census from the click's precision path); 5c = the cross-trial surprise from run records. Piece 6 = Lean: F common at the choice and the precision term 0 (mine, as Lean owner).
 - The R14 rule "absent with F missing" is withdrawn. Page restated (R14 BUILD_OPEN and done-sentence, R8 state) and rebuilt. Pre-click items "warm the census cache" and "census opts" go once 5b lands.
 - 5b is a runner src change for claude-8, sent after S6 piece 1 (one build at a time).
+
+### 2026-12-09 07:14Z — five Kimi sizing reads in parallel (Joe: use Kimi in parallel)
+- Joe (07:12Z): "I don't see any reason to avoid using multiple kimi agents in parallel as long as there is Kimi usage and it can be applied fruitfully to this problem". Codex is exhausted; claude-8 stays the one builder.
+- Dispatched (preamble `kimi-common-c11.md`; job list `c11-kimi-jobs-0712.txt`): kimi-2 R16 (E-kimi-task-557), kimi-3 R18+R20 (558), kimi-5 R10+R11 (559), kimi-6 R1, R13, R19, novelty (560), kimi-4 S1's remaining readers after S6 (561). One park on all five: `park-23086f91-be55-4a15-b348-755bfa0bc3b8`, deadline 45 min.
+- Purpose: every unsized box gets its list ready to freeze, so claude-8 never waits for a sizing read.
