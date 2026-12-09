@@ -5067,3 +5067,7 @@ Page: S3 green; top box 15 of 27 not green; S1 checking.
 - "Stood raises G" (OPTIONS row) is what the Lean states: the novelty credit falls by more than the want term gains. Not a code/Lean difference.
 - Page: R5 no longer listed as open on the part needing no click; it is marked as also needing data from a click.
 - Click `running?` false before the checklist edit. No click, no reload, no store write.
+
+### 2026-12-09 02:36Z — shot called: R12, check first
+
+- kimi-4 E-kimi-task-547, job `invoke-1796783808061-49036-655ecf2b`, park `park-e5992609-e7d9-4a44-a4b0-e8d5b069bfd1`: is the round trip (a click's test writes a trial, the next click's scorer reads the changed count) held by a test, and what Lean states the count update.
