@@ -18,9 +18,11 @@ CHECK = os.path.expanduser("~/storage/cascade-live/wm-r-checklist.json")
 
 # Whether a click reaches each function a matching Lean statement was read against, and how:
 #   (reached, None)        a click reaches it and the selection reads its result
-#   (reached, "unread")    a click runs it in the :aif-readings phase (or, for R16, after selection) and
-#                          records the result in the run record; the selection does not read it
+#   (reached, "unread")    a click runs it (R16: after selection, for the run record's
+#                          :want-entry-thetas) and records the result; the selection does not read it
 #   (reached, "discarded") reached only inside the judge's own choice, which the click discards
+#                          (no entry has this since S6 piece 1, futon2 d940f8b7c: a click no longer
+#                          calls the judge; the label stays for the record below)
 # From claude-32's static call graph on futon2 76df8939a (merged to main as e8c237186, 2026-12-07;
 # ~/notes/claude-32/b1-reach-r16-76df8939a.tsv): clj-kondo over src + scripts, from
 # full-loop-runtime/run-opportunity!, with defmethod bodies, production-default ports and
@@ -28,28 +30,28 @@ CHECK = os.path.expanduser("~/storage/cascade-live/wm-r-checklist.json")
 # function's name; a function not listed here is shown as "not checked".
 REACH = {
     "futon3c.cascade.live-r1/item-r1": (True, None),
-    "futon2.aif.observation/observation-envelope": (True, "unread"),
-    "futon2.report.war-machine/apply-arena-belief-events": (True, "unread"),
+    # S6p1 "futon2.aif.observation/observation-envelope": (True, "unread"),
+    # S6p1 "futon2.report.war-machine/apply-arena-belief-events": (True, "unread"),
     "futon2.aif.observation-model/class-of-state": (True, None),
     "futon2.aif.observation-model/query": (True, None),
     "futon2.aif.cascade-model-manifest/co-apply-kernel": (True, None),
     "futon2.aif.cascade-shape-g/class-emission-model": (True, None),
     "futon2.aif.cascade-coapply-g/compare-at-horizon": (True, None),
-    "futon2.aif.cascade-selection/selection-posterior": (True, "discarded"),  # corrected 2026-12-09: judge only (kimi-5 re-check; callers grepped by claude-27)
-    "futon2.aif.cascade-shape-g/arranged->candidate": (True, "discarded"),
-    "futon2.aif.wm.family-selection/families-for-field": (True, "discarded"),
-    "futon2.aif.target-policy-family/policy-family": (True, "discarded"),
-    "futon2.aif.precision/update-precision-state": (True, "unread"),
-    "futon2.aif.observation-label-reader/read-rates-inputs": (True, "discarded"),  # corrected 2026-12-09: judge only, and not among the recorded readings
-    "futon2.aif.free-energy/channel-prediction-error": (True, "unread"),
-    "futon2.aif.free-energy/compute-prediction-error": (True, "unread"),
+    # S6p1 "futon2.aif.cascade-selection/selection-posterior": (True, "discarded"),  # corrected 2026-12-09: judge only (kimi-5 re-check; callers grepped by claude-27)
+    # S6p1 "futon2.aif.cascade-shape-g/arranged->candidate": (True, "discarded"),
+    # S6p1 "futon2.aif.wm.family-selection/families-for-field": (True, "discarded"),
+    # S6p1 "futon2.aif.target-policy-family/policy-family": (True, "discarded"),
+    # S6p1 "futon2.aif.precision/update-precision-state": (True, "unread"),
+    # S6p1 "futon2.aif.observation-label-reader/read-rates-inputs": (True, "discarded"),  # corrected 2026-12-09: judge only, and not among the recorded readings
+    # S6p1 "futon2.aif.free-energy/channel-prediction-error": (True, "unread"),
+    # S6p1 "futon2.aif.free-energy/compute-prediction-error": (True, "unread"),
     "futon2.aif.r9-checker/check-independence": (False, None),
     "futon2.aif.wm.run-output/receipt": (True, None),
     "futon2.aif.hierarchical-budget/arbitrate": (False, None),
-    "futon2.aif.calibration-cycle/check-apparatus": (True, "unread"),
-    "futon2.aif.calibration-cycle/apparatus-return": (True, "unread"),
-    "futon2.aif.policy/select-action-cascades": (True, "discarded"),  # corrected 2026-12-09: judge only (kimi-5 re-check; callers grepped by claude-27)
-    "futon2.aif.cascade-prior/habit-masses": (True, "discarded"),  # corrected 2026-12-09: judge only (kimi-5 re-check; callers grepped by claude-27)
+    # S6p1 "futon2.aif.calibration-cycle/check-apparatus": (True, "unread"),
+    # S6p1 "futon2.aif.calibration-cycle/apparatus-return": (True, "unread"),
+    # S6p1 "futon2.aif.policy/select-action-cascades": (True, "discarded"),  # corrected 2026-12-09: judge only (kimi-5 re-check; callers grepped by claude-27)
+    # S6p1 "futon2.aif.cascade-prior/habit-masses": (True, "discarded"),  # corrected 2026-12-09: judge only (kimi-5 re-check; callers grepped by claude-27)
     "futon2.aif.learning-trial-ledger/pattern-theta": (True, "unread"),
     "futon2.aif.cascade-model-manifest/outcome-risk": (True, None),
     "futon2.aif.tripwire/evaluate-wire": (True, None),
@@ -70,6 +72,11 @@ REACH = {
     # which returns a typed absence before calling it on a want menu (no habit mass, no F status).
     # R14 B2b (2026-12-09): the want selection computes it when the census certifies every scored cascade
     "futon2.aif.cascade-selection/iterate-precision": (True, None),
+    # S6 piece 1 (futon2 d940f8b7c, 2026-12-09): a click no longer calls the judge, so the
+    # entries marked "# S6p1" above, reached only through the judge's readings phase or its
+    # discarded choice, are no longer reached that way. Their other callers have not been traced
+    # from run-opportunity!, so they show as "not checked" until a new call graph is read.
+    # learning-trial-ledger/pattern-theta stays: want-entry-thetas calls it after selection.
 }
 
 MAX_SOURCE_LINES = 40  # a longer declaration is cut, with a note saying how much is left out
@@ -202,7 +209,9 @@ def main():
         "## Summary\n",
         f"| | rows | of |\n|---|---|---|\n| **[Artifact Exists]** | {counts['match']} | {len(rows)} |\n"
         f"| same-value script agrees | {counts['value']} | {len(rows)} |\n| **[Artifact Evaluated]** | 0 | {len(rows)} |\n",
-        f"The selection change is merged (futon2 `e8c237186`, 2026-12-07) and no row lost **[Artifact Exists]**. "
+        f"The selection change is merged (futon2 `e8c237186`, 2026-12-07). Since S6 piece 1 (futon2 `d940f8b7c`, "
+        "2026-12-09) a click no longer calls the judge, so a row whose only reached functions were the judge's "
+        "readings has lost **[Artifact Exists]** until its Lean is read against the want path. "
         f"For {counts['lost']} of the rows that have it, the code runs on every click and its result is recorded, "
         "but the selection does not read that result. Each is to be replaced, one at a time, by a step the "
         "selection reads. They are marked in their sections. No click has run since the merge.\n",
