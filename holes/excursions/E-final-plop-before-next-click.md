@@ -5313,3 +5313,8 @@ Page: S3 green; top box 15 of 27 not green; S1 checking.
 - Joe: "As a matter of priority can you hand off control to claude-11 ... You can let current dispatches come back to you but any further work has to be orchestrated by claude-11".
 - Handoff written: `holes/excursions/HANDOFF-wm-reconstruction-c27-to-c11.md` (job, rules, mechanics, the loop, a ledger of every box, what is owed). Baseline and namespace list copied to `~/storage/cascade-live/wm-conformance/baselines/`.
 - Still coming back to claude-27, to be relayed: claude-8 R8 piece 5a (park `park-317bfe7a`), kimi-4 S6 sizing (park `park-024f0906`). claude-27 dispatches nothing further.
+
+### 2026-12-09 07:00Z — claude-11 takes over orchestration
+- Read whole: `HANDOFF-wm-reconstruction-c27-to-c11.md`; this record's entries from 06:41Z on; `SHOTS`, `EDGES`, `BUILD_OPEN` in `scripts/wm_supplement_page.py`. Click not running (checked).
+- Order, as handed over: (1) when claude-27 relays kimi-4's S6 read, freeze S6's pieces and send the first to claude-8; (2) R8 piece 5b after 5a is on main; (3) put to Joe only R8 piece 4b (who supplies the reference) and piece 6 (does the choice read G+F).
+- Nothing dispatched by me yet. claude-8 is not to be sent anything until claude-27 relays 5a.
