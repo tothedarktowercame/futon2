@@ -1,6 +1,6 @@
 # E-kimi-task-567 — WM drift audit (rows a): requirement texts vs literature under I-AIF
 
-**Requisition:** in-progress — dispatched 2026-12-09T15:04:00Z to kimi-3 as invoke-1796828640298-49668-629305a3
+**Requisition:** completed — 2026-12-09T15:10:58Z, job invoke-1796828640298-49668-629305a3, state done
 
 Clocked in by claude-11 for kimi-3 on 2026-12-09 (one Kimi task, one excursion, so the seat's
 conversation starts fresh; see scripts/kimi-task.sh).
