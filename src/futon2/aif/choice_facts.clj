@@ -28,6 +28,14 @@
   want decision. Its own key: not :selection-law, not :selection-certificate."
   :want-selection/scored-menu)
 
+(def want-class-preference-not-kept
+  "The reason a want choice's class-preference evidence is refused, in the
+  loop-node receipt (CTAU-CLASS) and the R20 certificate (class-preference
+  row) alike (shot 5, S1 parts 3c, 3d): want-cascade-acceptance/score weights
+  the accepted and not-accepted outcomes by the terminal class preference,
+  and the want decision does not keep the preference it used."
+  :want-class-preference-not-kept)
+
 (defn- absent [choice reason]
   {:schema schema :status :absent :choice choice :reason reason})
 

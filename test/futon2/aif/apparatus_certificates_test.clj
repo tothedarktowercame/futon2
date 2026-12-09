@@ -3,6 +3,7 @@
             [clojure.test :refer [deftest is testing]]
             [futon2.aif.cascade-observation-scoring :as scoring]
             [futon2.aif.cascade-policy :as cascade-policy]
+            [futon2.aif.choice-facts :as choice-facts]
             [futon2.aif.focus-receipt :as focus]
             [futon2.aif.run-participants :as participants]
             [futon2.aif.wm.apparatus-certificates :as apparatus]))
@@ -234,3 +235,109 @@
       (let [none {:status :complete :input-tokens 0 :output-tokens 0 :total-tokens 0 :jobs []}]
         (is (= :mostly-choosing (:case (cost-of {:model-usage none :timing (timing 5 1)}))))
         (is (= :even (:case (cost-of {:model-usage none :timing (timing 3 3)}))))))))
+
+;; ---------------------------------------------------------------------------
+;; Shot 5, S1 part 3d: the three decision rows on a want decision
+
+(def ^:private want-beta-absent
+  {:status :absent :reason :missing-e :missing [:missing-e :missing-f]
+   :menu {:policy-ids ["M-w#a" "M-w#b"] :menu-sha256 "x"}
+   :f-statuses {:not-supplied 2}})
+
+(def ^:private want-score-law {:scorer :futon2.aif.want-cascade-acceptance/score})
+
+(def ^:private want-decision
+  {:selection-boundary :outer-selection
+   :action {:id "M-w#a" :kind :want-cascade}
+   :beta want-beta-absent
+   :want-selection/scored-menu
+   {:target "M-w" :rule {} :score-law want-score-law
+    :policies [{:cascade-id "M-w#a" :score {:G 0.1}}
+               {:cascade-id "M-w#b" :score {:G 0.2}}]}})
+
+(defn- decision-rows [decision]
+  (let [r (apparatus/receipt {:decision decision :participants {}})]
+    (into {} (for [n [:precision :class-preference :strategic-focus]] [n (row r n)]))))
+
+(def want-class-preference-row
+  {:node :class-preference :verdict :not-recorded :missing [:class-preference]
+   :reason :want-class-preference-not-kept
+   :checked {:source [:want-selection/scored-menu :score-law] :score-law want-score-law}})
+
+(def want-strategic-focus-row
+  {:node :strategic-focus :verdict :not-recorded
+   :missing [:previous-focus :focus :scored-class]
+   :reason :want-selection-keeps-no-focus-receipt})
+
+(deftest a-want-decision-answers-from-its-own-facts
+  (let [rows (decision-rows want-decision)]
+    (println "want rows ->" (pr-str rows))
+    (is (= {:node :precision :verdict :not-recorded :missing [:update]
+            :reason :want-precision-not-computed
+            :checked {:source [:beta] :carry want-beta-absent}}
+           (:precision rows)))
+    (is (= want-class-preference-row (:class-preference rows)))
+    (is (= want-strategic-focus-row (:strategic-focus rows)))))
+
+(deftest a-computed-want-beta-is-reported-and-still-not-recorded
+  (let [beta {:value 0.7 :status :r20-computed :menu (:menu want-beta-absent)}
+        rows (decision-rows (assoc want-decision :beta beta))
+        without (decision-rows (dissoc want-decision :beta))]
+    (println "want computed beta ->" (pr-str (:precision rows)))
+    (is (= {:node :precision :verdict :not-recorded :missing [:beta-prior :prior :posterior]
+            :reason :want-precision-distributions-not-kept
+            :checked {:source [:beta] :beta 0.7 :carry beta}}
+           (:precision rows)))
+    (is (= {:node :precision :verdict :not-recorded :missing [:update]
+            :reason :want-precision-not-kept}
+           (:precision without)))))
+
+(deftest bad-case-a-judge-decision-without-a-precision-update
+  (let [rows (decision-rows {:selection-certificate
+                             {:policy-precision-state {:status :computed}}})]
+    (println "bad case 1 ->" (pr-str (:precision rows)))
+    (is (= :precision-update-not-retained (:reason (:precision rows))))
+    (is (= [:selection-certificate :policy-precision-state]
+           (get-in rows [:precision :checked :source])))))
+
+(deftest bad-case-a-judge-decision-without-class-emission-scoring
+  (let [rows (decision-rows {:selection-certificate {:candidates [{:id :C1}]}})]
+    (println "bad case 2 ->" (pr-str (:class-preference rows)))
+    (is (= {:node :class-preference :verdict :not-recorded
+            :missing [:class-emission-scoring]
+            :reason :no-scored-class-emission-candidate
+            :checked {:source [:selection-certificate :scoring]}}
+           (:class-preference rows)))))
+
+;; A hand-built class-emission score (class-scoring-decision's scorer output
+;; no longer carries an observation model): risks are the Lean class risk.
+(defn- agreeing-judge-decision []
+  (let [focus (focus-decision)
+        recorded (get-in focus [:selection-certificate :focus-receipt :candidates 0 :class])]
+    (-> focus
+        (assoc :action :C1)
+        (assoc-in [:selection-certificate :scoring]
+                  {0 {:id :C1
+                      :observation-model
+                      {:kind :class-emission :horizon 2
+                       :class-preference {1 {:ending/not-yet-evaluated 1} 2 terminal-preference}
+                       :target-class {focus-target (get lean-scorer-class recorded :unknown)}}
+                      :g-terms {:normalization :none}
+                      :steps [{:tau 1 :prediction {:ending/not-yet-evaluated 1} :risk 0.0}
+                              {:tau 2 :prediction {:focused 1}
+                               :risk (Math/log (/ 1.0 0.55))}]}}))))
+
+(deftest bad-case-a-want-decision-never-agrees-from-a-stray-certificate
+  (let [judge (agreeing-judge-decision)
+        stray (merge judge want-decision)
+        judge-rows (decision-rows judge)
+        rows (decision-rows stray)]
+    (println "bad case 3: judge ->" (pr-str (update-vals judge-rows :verdict))
+             "stray want ->" (pr-str (update-vals rows (juxt :verdict :reason))))
+    (is (= {:class-preference :agrees :strategic-focus :agrees}
+           (update-vals (dissoc judge-rows :precision) :verdict))
+        "the stray certificate agrees on a judge decision, so the case is not vacuous")
+    (is (and (choice-facts/want-decision? stray) (choice-facts/judge-decision? stray))
+        "both kind tests are true of it")
+    (is (= (decision-rows want-decision) rows) "want-decision? wins: the want rows")
+    (is (not-any? #(= :agrees (:verdict %)) (vals rows)))))

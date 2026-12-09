@@ -97,22 +97,16 @@
    ;; [:selection-certificate :q6 :status] nil: falls through to the
    ;; downstream, abstained or close branches
    "futon2.aif.previous-run/typed-outcome"
-   {:keys #{:selection-certificate} :clicks ready-clicks :mark :reads-nil :packet :part-3i}
-   ;; T15/T16/T14: refusals naming a judge-side loss
-   "futon2.aif.wm.apparatus-certificates/class-preference-row"
-   {:keys #{:selection-certificate} :clicks all-clicks :mark :reads-nil :packet :part-3d}
-   "futon2.aif.wm.apparatus-certificates/consumed-target-classes"
-   {:keys #{:selection-certificate} :clicks all-clicks :mark :reads-nil :packet :part-3d}
-   "futon2.aif.wm.apparatus-certificates/precision-row"
-   {:keys #{:selection-certificate} :clicks all-clicks :mark :reads-nil :packet :part-3d}
-   "futon2.aif.wm.apparatus-certificates/strategic-focus-row"
-   {:keys #{:selection-certificate} :clicks all-clicks :mark :reads-nil :packet :part-3d}})
+   {:keys #{:selection-certificate} :clicks ready-clicks :mark :reads-nil :packet :part-3i}})
+;; the four apparatus-certificates readers (class-preference-row,
+;; consumed-target-classes, precision-row, strategic-focus-row) left the list in
+;; part 3d: receipt takes the want rows before any reading of the judge's keys
 ;; loop-node-exercise/receipt left the list in part 3c: it takes its want
 ;; branch before reading either key
 
 ;; Today's number of :reads-nil entries. It may only go down: a new reader
 ;; that finds nil on a want decision is a regression (part 3 ends at zero).
-(def reads-nil-ceiling 9)
+(def reads-nil-ceiling 5)
 
 ;; ---------------------------------------------------------------------------
 ;; The census
@@ -248,7 +242,40 @@
     (is (not (contains? observed "futon2.aif.wm.loop-node-exercise/require-complete!"))
         "since part 3a require-complete! reads no key of the judge's on a want decision")
     (is (not (contains? observed "futon2.aif.wm.loop-node-exercise/receipt"))
-        "since part 3c receipt reads no key of the judge's on a want decision")))
+        "since part 3c receipt reads no key of the judge's on a want decision")
+    (is (not-any? #(str/starts-with? % "futon2.aif.wm.apparatus-certificates/") (keys observed))
+        "since part 3d no apparatus-certificates row reads a key of the judge's on a want decision")))
+
+(deftest the-r20-decision-rows-on-the-three-clicks
+  ;; part 3d: the rows the record keeps under :apparatus-certificates
+  (let [{:keys [records]} @census]
+    (doseq [l [:one :two :held]]
+      (testing (str l)
+        (let [rows (into {} (for [r (get-in records [l :apparatus-certificates :rows])
+                                  :when (#{:precision :class-preference :strategic-focus} (:node r))]
+                              [(:node r) r]))
+              n (if (= :two l) 2 1)]
+          (println "r20 rows" l "->" (pr-str (update-vals rows (juxt :verdict :reason :missing))))
+          (is (= {:node :precision :verdict :not-recorded :missing [:update]
+                  :reason :want-precision-not-computed}
+                 (dissoc (:precision rows) :checked)))
+          (is (= [:beta] (get-in rows [:precision :checked :source])))
+          (is (= {:status :absent :reason :missing-e :missing [:missing-e :missing-f]
+                  :f-statuses {:not-supplied n}}
+                 (dissoc (get-in rows [:precision :checked :carry]) :menu)))
+          (is (= n (count (get-in rows [:precision :checked :carry :menu :policy-ids]))))
+          (is (= {:node :class-preference :verdict :not-recorded :missing [:class-preference]
+                  :reason :want-class-preference-not-kept}
+                 (dissoc (:class-preference rows) :checked)))
+          (is (= [:want-selection/scored-menu :score-law]
+                 (get-in rows [:class-preference :checked :source])))
+          (is (= :futon2.aif.want-cascade-acceptance/score
+                 (get-in rows [:class-preference :checked :score-law :scorer])))
+          (is (= {:node :strategic-focus :verdict :not-recorded
+                  :missing [:previous-focus :focus :scored-class]
+                  :reason :want-selection-keeps-no-focus-receipt}
+                 (:strategic-focus rows)))
+          (is (false? (get-in records [l :apparatus-certificates :certified?]))))))))
 
 (deftest the-want-receipt-on-the-three-clicks
   ;; part 3c: the receipt the record keeps beside its decision (part 3a)

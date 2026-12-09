@@ -92,7 +92,7 @@
   {:R6 (want-candidate-space (choice-facts/facts decision))
    :R13 (not-applicable :R13 :want-policy-is-one-co-application-no-horizon)
    :R14 (not-applicable :R14 :want-rule-binds-by-minimum-g-not-a-posterior)
-   :CTAU-CLASS (refused :CTAU-CLASS :want-class-preference-not-kept)})
+   :CTAU-CLASS (refused :CTAU-CLASS choice-facts/want-class-preference-not-kept)})
 
 (defn- receipt-status
   "Complete only when no node is refused and none is not applicable: a

@@ -1,6 +1,7 @@
 (ns futon2.aif.wm.apparatus-certificates
   "Fail-closed projection of retained run inputs into the R20 certificate."
-  (:require [futon2.aif.focus-receipt :as focus-receipt]))
+  (:require [futon2.aif.choice-facts :as choice-facts]
+            [futon2.aif.focus-receipt :as focus-receipt]))
 
 (def schema :wm/r20-certificate-v1)
 (def lean-authority {:module "DarkTower.WarMachine.R20Certificate" :mathlib4 "de33cabb48"})
@@ -237,12 +238,65 @@
                    (seq total-mismatches) (assoc :total-mismatches total-mismatches))
                  (when-not agrees? :cost-total-is-not-the-sum-of-its-jobs))))))
 
+;; ---------------------------------------------------------------------------
+;; A want decision (shot 5, S1 part 3d). It carries no selection law or
+;; certificate, so the three rows built from the decision read its own facts
+;; and never the judge's keys. Each stays :not-recorded: no verdict is
+;; computed from a want decision here.
+
+(def ^:private want-beta-path
+  "Where run-want-selection keeps the want choice's precision fact
+  (want-selection-precision's :beta): {:status :absent :reason …} when an
+  input is missing, {:value β :status :r20-computed :menu …} when computed."
+  [:beta])
+
+(defn- want-beta [decision] (get-in decision want-beta-path))
+
+(defn- want-precision-row [decision]
+  (let [beta (want-beta decision)]
+    (cond
+      ;; computed: β is kept, the prior β and the policy distributions are not
+      (= :r20-computed (:status beta))
+      (absent :precision [:beta-prior :prior :posterior] :want-precision-distributions-not-kept
+              {:source want-beta-path :beta (:value beta) :carry beta})
+
+      (map? beta)
+      (absent :precision [:update] :want-precision-not-computed
+              {:source want-beta-path :carry beta})
+
+      :else (absent :precision [:update] :want-precision-not-kept))))
+
+(defn- want-class-preference-row [decision]
+  (let [path [choice-facts/scored-menu-key :score-law]]
+    (absent :class-preference [:class-preference] choice-facts/want-class-preference-not-kept
+            (when (map? (get-in decision path))
+              {:source path :score-law (get-in decision path)}))))
+
+(defn- want-strategic-focus-row [_decision]
+  (absent :strategic-focus [:previous-focus :focus :scored-class]
+          :want-selection-keeps-no-focus-receipt))
+
+(defn- decision-rows
+  "The precision, class-preference and strategic-focus rows of DECISION. A
+  want decision (choice-facts/want-decision?) is read from its own facts,
+  before any reading of the judge's keys, also when it carries a stray
+  certificate; every other decision takes the judge's rows, unchanged."
+  [decision]
+  (if (choice-facts/want-decision? decision)
+    {:precision (want-precision-row decision)
+     :class-preference (want-class-preference-row decision)
+     :strategic-focus (want-strategic-focus-row decision)}
+    {:precision (precision-row decision)
+     :class-preference (class-preference-row decision)
+     :strategic-focus (strategic-focus-row decision)}))
+
 (defn receipt [{:keys [decision participants model-usage timing]}]
-  (let [rows [(precision-row decision)
+  (let [from-decision (decision-rows decision)
+        rows [(:precision from-decision)
               (constant-row :evidence [:likelihood])
               (constant-row :habit [:counts-after :next-consumed])
-              (class-preference-row decision)
-              (strategic-focus-row decision)
+              (:class-preference from-decision)
+              (:strategic-focus from-decision)
               (constant-row :liveness [:before-state :after-state :reported-live])
               (independence-row participants)
               (constant-row :joint-action [:ownership])
