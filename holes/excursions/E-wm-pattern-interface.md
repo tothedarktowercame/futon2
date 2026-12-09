@@ -1,6 +1,8 @@
 # E-wm-pattern-interface: how the War Machine reads patterns
 
 Opened 2026-12-09 06:08Z by claude-27 at Joe's request. Notes only; nothing here is scheduled.
+Listed as follow-on F2 in `E-final-plop-before-next-click.md` (section: After "the machine works"), at Joe's request 2026-12-09.
+
 
 ## Joe's point (2026-12-09)
 

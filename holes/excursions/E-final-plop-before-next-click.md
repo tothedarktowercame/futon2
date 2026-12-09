@@ -74,6 +74,17 @@ literature, and is not written to describe the Clojure.
 15. Data: 17 companion documents still "proposed"; `M-joe-reflection` and `M-latex-wysiwyg`
     accepted, not loaded.
 
+## After "the machine works": follow-on actions (Joe, 2026-12-09)
+
+Opened at Joe's request. These are not shots and do not gate the graph turning green. Each has its own
+note. They are taken up once the graph is green and clicks are running. An item is added here only
+when Joe names it.
+
+| item | note | the hole it records | needs |
+|---|---|---|---|
+| F1 | `holes/excursions/E-is-F-typically-supplied.md` | A cascade's F is withheld by any of eleven causes, and one occurrence without a verdict withholds it from then on. Whether F is supplied on most clicks is not known. | Counts from real clicks: F status per scored cascade by cause, test outcomes per occurrence. Then a choice among the note's four options, with a passage. |
+| F2 | `holes/excursions/E-wm-pattern-interface.md` | The want click has its own pattern search with its own parser and cache, beside futon3a's index and the ingest filter. Four parsers, two caches; two of the parsers are not checked to agree. | The ingest filter and the substrate-2 admission rule located (not found on 2026-12-09), then one access point chosen. |
+
 ## Review of the Lean statements and their literature (Joe, 2026-12-04)
 
 Joe: "regarding the statements and literature supporting them, yes, it would be good to review
@@ -5256,3 +5267,14 @@ Page: S3 green; top box 15 of 27 not green; S1 checking.
 - Five OPTIONS-wm.md rows added (cascade-scoring, R4, R15, R17, R9). R15, R9, R4 not called.
 - claude-8 R8 piece 2 still running (job `invoke-1796796941365-49235-1e9e020e`). No click, no reload, no store write.
 - 06:24Z piece 1 of cascade-scoring done: three WantCascadeAcceptance entries copied onto the row (16 Lean entries now), note added; EDN read back by Clojure.
+
+### 2026-12-09 06:41Z — R8 piece 2 on main; piece 3 dispatched; R17 second read; note E-is-F-typically-supplied
+- R8 piece 2: read `c8-r8-p2-report.md` whole and the src diff whole (40 lines, `full_loop_runner.clj`: `want-scored-from`, `retain-want-selection!`, `want-selection-carried`, `want-selection-record`). Counts copied from the options the scorer was given; no second store read. Test file not read by me. Cherry-picked `10fb8835c` as `7bf839cfc` at 06:25Z, click not running.
+- Full main run after piece 2 (34 namespaces, `/tmp/c27/r8p2-main.log`): Ran 567 tests containing 3495 assertions. 121 failures, 9 errors; failing set equals the 23-test baseline exactly.
+- claude-8 withdrew a sizing claim: a held click keeps its want selection.
+- R8 piece 3 dispatched to claude-8 (packet `c8-r8-p3-step-record.md`): job `invoke-1796797551092-49251-00d2045c`, park `park-6735955a-05d9-45f9-8991-b3836f292f1b`.
+- Joe (06:27Z): "I question whether we should build a system with holes like this in it, but this is a crucial follow up item to look at when we run clicks, please make a note E-is-F-typically-supplied". Written: `holes/excursions/E-is-F-typically-supplied.md` (eleven causes that stop F, what to measure, four options, none chosen).
+- R17: kimi-2's read (E-kimi-task-554, completed) read whole. A want click's append reaches the model-reduction score; stored records show it `:absent`, `:proposal-family-unavailable`. Checked by me: the family loads from the futon2 directory; the path in `trace.clj` is relative. OPTIONS row added; page sentence restated. Not called.
+- No click, no reload, no store write.
+- 06:41Z R8 piece 3: read `c8-r8-p3-report.md` whole and `want_step_record.clj` whole (211 lines; pure, one require; counts copied from `:scored-from`; step named by policy key, run id, row and pattern). Test file not read by me. Cherry-picked `c61e4b2ca` (two new files) after the main run ended, click not running. claude-8's choices beyond the packet: a run id that appears in two census files gives no step for either; "dropped" and "no reader entry" are separate reasons. About ten reasons are coded and untested (its list).
+- Follow-on list opened at Joe's request (section: After "the machine works"): F1 E-is-F-typically-supplied, F2 E-wm-pattern-interface.
