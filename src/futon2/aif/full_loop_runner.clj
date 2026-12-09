@@ -1361,7 +1361,10 @@
       (contains? judgment :want-execution/after-selection)
       (assoc :after-selection (:want-execution/after-selection judgment))
       (contains? judgment :want-selection/retention-error)
-      (assoc :retention-error (:want-selection/retention-error judgment)))
+      (assoc :retention-error (:want-selection/retention-error judgment))
+      ;; R8 piece 2: what the want scorer read
+      (contains? judgment :want-selection/scored-from)
+      (assoc :scored-from (:want-selection/scored-from judgment)))
     {:schema :wm/want-selection-v1 :status :absent
      :reason :no-want-selection-retained}))
 
@@ -1376,7 +1379,8 @@
   [pending-judgment]
   (select-keys pending-judgment [:want-execution/after-selection
                                  :want-selection/validated?
-                                 :want-selection/retention-error]))
+                                 :want-selection/retention-error
+                                 :want-selection/scored-from]))
 
 (defn outer-task-selection-record
   "Validate and return the exact outer selection receipt retained at selection.
@@ -3590,6 +3594,33 @@
               :source [:judgment :want-execution/after-selection]
               :sha256 (sha256 after)}}))
 
+(defn- want-scored-from
+  "R8 piece 2: what the want scorer read to score RESULT's policies, from
+  the OPTS after-selection was given: the test history's source as
+  want-test-history returned it, the instant the pattern-trial store was read
+  as of (the selection's :decision-as-of, passed to the store read as
+  :selection/decision-as-of), and for every pattern of a scored policy's
+  nodes the counts the scorer was given. A pattern with no entry in the
+  history is {:stood 0 :refuted 0}, which is what
+  want-cascade-acceptance/counts-of reads it as (Beta(1,1)). Nothing is
+  re-read or recomputed. Nil when no policy was scored (a refusal before
+  scoring, a throw): no :scored-from is recorded then."
+  [opts selection result]
+  (let [scored (remove #(contains? (:score %) :refusal) (:policies result))
+        history (:test-history opts)
+        source (:test-history-source opts)]
+    (when (and (not (::threw result)) (seq scored))
+      {:test-history-source source
+       :decision-as-of (if (= :pattern-trial-store (:source source))
+                         (:decision-as-of selection)
+                         {:status :absent :reason :pattern-trial-store-not-read})
+       :counts (into (sorted-map)
+                     (for [p scored
+                           pattern (distinct (map :pattern (:nodes p)))
+                           :let [h (get history pattern)]]
+                       [pattern {:stood (or (:stood h) 0)
+                                 :refuted (or (:refuted h) 0)}]))})))
+
 (defn- retain-want-selection!
   "PC-R2' (b1), O1: observation precedes validation. Write the outer
   selection and after-selection's result to the :selection checkpoint
@@ -3600,7 +3631,10 @@
   [opts selection result]
   (when-let [retain (:want-selection/retain-fn opts)]
     (try
-      (retain (want-selection-cell selection result))
+      (retain (let [cell (want-selection-cell selection result)]
+                (if-let [sf (want-scored-from opts selection result)]
+                  (assoc-in cell [:judgment :want-selection/scored-from] sf)
+                  cell)))
       (catch Throwable t
         (try
           (retain {:judgment {:outer-task-selection {:id (:id selection)}
