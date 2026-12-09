@@ -5204,3 +5204,14 @@ Page: S3 green; top box 15 of 27 not green; S1 checking.
 - kimi-2 R15 E-kimi-task-549 `invoke-1796796714731-49224-c2e75d4e`; kimi-3 R4 E-kimi-task-550 `invoke-1796796715408-49225-3670eaaf`; kimi-4 cascade-scoring E-kimi-task-551 `invoke-1796796716103-49226-b65f8cc1`; kimi-5 R17 E-kimi-task-552 `invoke-1796796716808-49227-3c8ae5f9`; kimi-6 R9 E-kimi-task-553 `invoke-1796796717625-49228-9a0cfc8c`. One park on all five: `park-1c55493f-e678-4b24-bcb7-fb8644d4b489`. All five seats invoking.
 - These are reads. Builds still go to claude-8 one at a time; each box's piece list is frozen when its shot is called.
 - No click, no reload, no store write.
+
+### 2026-12-09 06:16Z — R8 inventory read; R8 frozen at six pieces; piece 2 dispatched
+- Read whole: `c8-r8-sizing-report.md`. claude-8 changed nothing (worktree clean).
+- Printed by claude-8, not re-run by me: cold census of the real `data/wm-runs`: 640 records, 0 validated want selections (91.6 s, 2.77 GB, own JVM). No click test has run on a real click. So no cascade has a history and none has an F today.
+- From the fixtures: the record keeps the chosen action's score (acceptance chance 3/4, G) but not the per-pattern counts, the history source or the as-of instant. Verdicts are in a per-click file and trial edges keyed by target, row and pattern. A held click keeps no want selection. The census counts files, not selection ids.
+- Read by me: the Lean `Step` (policy, occurrence, supply, o, A, B, sPrev, q), `checkStep` (refuses an unmeasured supply), `prefixF`, `stepF_eq_negLogEvidence`; Friston 2017 lines 355-372; Da Costa 2020 lines 264-271.
+- Statement chosen (OPTIONS row "R8 proper"): a want step is one reader verdict on one pattern occurrence of the chosen cascade; its F is minus the log of the chance the model gave that verdict; the cascade's F sums its own past clicks. The existing Lean refuses a step with unmeasured reader rates; none are measured for the want test (`:observation-labels` is `:no-label-store-configured` on every fixture record).
+- R8 list frozen at six (page). Piece 1 (Lean, mine) not started. Piece 2 dispatched: claude-8, job `invoke-1796796941365-49235-1e9e020e`, park `park-00bbc304-972f-4ca6-8a67-166c47d57228`. Packet `c8-r8-p2-prediction-kept.md`.
+- Page: R8 added to the boxes that also need data from a click.
+- Open list: census counts a re-fired selection twice (inferred by claude-8, not checked); a validated selection whose click failed at construction is history with no observation (piece 3 settles it); `:cascade-id` hashes row ids only.
+- No click, no reload, no store write.
