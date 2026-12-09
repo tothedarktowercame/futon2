@@ -1,6 +1,6 @@
 # E-kimi-task-558 — WM boxes R18 R20 sizing read (run certificate, fault noticing)
 
-**Requisition:** in-progress — dispatched 2026-12-09T07:14:34Z to kimi-3 as invoke-1796800474213-49369-b955418a
+**Requisition:** completed — 2026-12-09T07:20:48Z, job invoke-1796800474213-49369-b955418a, state done
 
 Clocked in by claude-11 for kimi-3 on 2026-12-09 (one Kimi task, one excursion, so the seat's
 conversation starts fresh; see scripts/kimi-task.sh).
