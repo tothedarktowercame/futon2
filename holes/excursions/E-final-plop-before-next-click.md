@@ -5502,7 +5502,7 @@ Page: S3 green; top box 15 of 27 not green; S1 checking.
 - Plan: `holes/labs/wm-contract/PLAN-R14-precision.md` (six steps, literature per step; three questions for Joe: what a trial is at the task level, mode vs draw, the 24 `:not-yet-evaluated` endings). No build until Joe calls it.
 - Added to the owed list: task-level learning from outcomes (C counts, state counts, gain counts) removed in "step 2b" of outer-state; under I-AIF a loss to restore.
 
-## 2026-12-09 15:15Z — kimi-3 drift audit (E-kimi-task-567, R1–R3, R5–R12) checked and corrected (claude-11)
+## 2026-12-09 15:14Z — kimi-3 drift audit (E-kimi-task-567, R1–R3, R5–R12) checked and corrected (claude-11)
 
 Read `kimi-drift-audit-a-report.md` whole. Each DILUTED finding opened at the quoted line and against the paper:
 - **R8 / WantFCommon prior-notes** (checklist, three entries): kimi read the old "F constant … no F needed" text as a standing claim. It was the `:prior-note` under a `:restate` disposition, but untagged. Now each opens "WITHDRAWN 2026-12-09 (Joe); kept as history, not a claim".
