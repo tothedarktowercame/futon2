@@ -1,6 +1,5 @@
 (ns futon2.aif.run-debugger-test
-  (:require [clojure.edn :as edn]
-            [clojure.test :refer [deftest is use-fixtures]]
+  (:require [clojure.test :refer [deftest is use-fixtures]]
             [futon2.aif.full-loop-runtime]
             [futon2.aif.full-loop-runner :as runner]
             [futon2.aif.hermetic-repair-fixture :as hermetic]
@@ -34,12 +33,6 @@
   {:decision {:status :selected
               :selection-law {:applied :cascade-selection-posterior}
               :action {:id :C1 :target "M-self-documenting-stack"}}})
-
-;; Use the same canonical Prefix-F producer as full-loop-runner-test's
-;; `judgement` fixture. A nominal :selected map without this certificate is
-;; deliberately not enactable since 40fb107f3.
-(def selected-judgement
-  (:judgement ((:judge-fn (fixture/isolated-runner-opts)) nil)))
 
 (deftest refused-outer-learning-becomes-a-debugger-condition
   ;; outer_learning_manifest.clj:48-51 is the current refusal boundary;
@@ -329,67 +322,6 @@
       (is (= expected (deref running 2000 ::timeout)))
       (is (= 2 @calls)))))
 
-(deftest retry-continues-the-real-run-with-one-attempt-and-one-terminal-receipt
-  (let [original @#'repairable-judge
-        calls (atom {:roster 0 :code-state 0 :judge 0})
-        run-id "debug-real-run"
-        base (fixture/isolated-runner-opts)
-        opts (assoc base
-                    :run-id run-id
-                    :outer/selection {:outer-field/admitted []}
-                    :roster-fn (fn [agency-base]
-                                 (swap! calls update :roster inc)
-                                 ((:roster-fn base) agency-base))
-                    :code-state-fn (fn []
-                                     (swap! calls update :code-state inc)
-                                     ((:code-state-fn base))))
-        _ (debugger/attach!)
-        running (future (runner/run-opportunity! opts))]
-    (try
-      (let [stop (wait-for-stop run-id running)]
-        (is (= :selection (:phase stop)))
-        (is (string? (:attempt-id stop)))
-        (alter-var-root #'repairable-judge
-                        (constantly
-                         (fn [_]
-                           (throw
-                            (ex-info "the retained scored field is empty"
-                                     {:outcome :abstained
-                                      :failure-kind :empty-field
-                                      :failure-stage :selection})))))
-        ;; The retry itself is the behavior under test.  Let its repaired,
-        ;; Lean-legal terminal pass through the ordinary detached close rather
-        ;; than introducing a second operator stop for the deliberate terminal.
-        (debugger/detach!)
-        (debugger/continue! run-id :retry)
-        (let [;; This includes terminal-receipt persistence, not merely the
-              ;; debugger resume.  Six warrant JVMs can legitimately make the
-              ;; old five-second wall-clock guess expire on a healthy run.
-              result (deref running 15000 ::timeout)
-              record (when-not (= ::timeout result)
-                       (edn/read-string (slurp (:run-record result))))]
-          (is (not= ::timeout result))
-          (is (= :abstained (:outcome result)))
-          (is (= (:attempt-id stop) (:attempt-id result)))
-          (is (= :failure (get-in record [:terminal-receipt :kind])))
-          (is (string? (:terminal-receipt-digest record))
-              "the completed run record has exactly one attached terminal receipt")
-          (is (= {:roster 2 :code-state 1 :judge 2} @calls)
-              ;; claude-6 review: the two roster reads are the serving
-              ;; envelope at run start (full_loop_runner.clj ~11023) and
-              ;; agent readiness (~2042), both before the stop; the retry
-              ;; adds none. Not a terminal-path roster read.
-              (str "retry repeats selection only; roster is read once for the "
-                   "serving envelope and once for readiness"))))
-      (finally
-        (alter-var-root #'repairable-judge (constantly original))
-        (debugger/detach!)
-        (when-not (realized? running)
-          (when (some #(= run-id (:run-id %)) (debugger/stopped))
-            (debugger/continue! run-id :abort))
-          (deref running 2000 nil))
-        (future-cancel running)))))
-
 (deftest abort-preserves-the-detached-failure
   (let [original @#'repairable-callee
         detached (miniature-run "detached" (atom {}) (atom []))
@@ -638,7 +570,8 @@
   ;; breakpoint; selecting :selection exercises the current outer-choice seam.
   (debugger/attach!)
   (debugger/arm-breakpoint! [:after :selection])
-  (let [judgement selected-judgement
+  ;; any value: the test compares it with identical? only
+  (let [judgement {:decision {:status :selected :action {:id :C1}}}
         running (future
                   (runner/run-phase!
                    (phase-opts "outer-selection-stop" (atom []))

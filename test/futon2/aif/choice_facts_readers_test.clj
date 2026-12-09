@@ -64,9 +64,6 @@
   {:schema :wm/choice-facts-v1 :status :absent :choice :want-selection
    :reason :want-selection-scored-policies-not-kept})
 
-(def ^:private judge-decision
-  (delay (get-in ((:judge-fn (fixture/isolated-runner-opts)) nil) [:judgement :decision])))
-
 (deftest rank-is-the-chosen-policys-position-in-the-rule-order
   (let [{:keys [one two]} @clicks]
     (doseq [[label click] [[:one one] [:two two]]]
@@ -85,9 +82,7 @@
             f (choice-facts/facts d)]
         (println "facts, menu reversed ->" (pr-str f))
         (is (= :want-menu-not-in-rule-order (:reason f)))
-        (is (= :absent (get-in (runner/want-choice-rank d) [:rank :status])))))
-    (testing "judge: :rank stays the decision's own"
-      (is (= {} (runner/want-choice-rank @judge-decision))))))
+        (is (= :absent (get-in (runner/want-choice-rank d) [:rank :status])))))))
 
 (deftest the-chosen-candidate-is-the-want-policy-id
   (let [{:keys [one]} @clicks
@@ -112,13 +107,7 @@
       (let [s (runner/chosen-summary
                (assoc-in (decision-of one) [:action :id] "M-test#not-in-menu"))]
         (is (not (contains? s :candidate)) "the action id alone is not a candidate")
-        (is (= :chosen-policy-not-in-kept-menu (get-in s [:candidate-finding :reason])))))
-    (testing "judge: unchanged"
-      (let [d @judge-decision
-            with-law (assoc-in d [:selection-law :candidate] :test/law-candidate)]
-        (is (not (contains? (runner/chosen-summary d) :candidate)))
-        (is (= :test/law-candidate (:candidate (runner/chosen-summary with-law))))
-        (is (not (contains? (runner/chosen-summary d) :candidate-finding)))))))
+        (is (= :chosen-policy-not-in-kept-menu (get-in s [:candidate-finding :reason])))))))
 
 (deftest the-terminal-receipt-g-row-is-the-want-policys
   (let [{:keys [one two]} @clicks]
@@ -166,7 +155,4 @@
                    {:status :absent :reason :no-earlier-started-run} row)]
         (println "valence carry, menu removed ->" (pr-str (select-keys carry [:beta-posterior :update])))
         (is (= absence (:beta-posterior row)))
-        (is (= {:status :not-performed :reason :beta-posterior-absent} (:update carry)))))
-    (testing "judge: the certificate's row, as before"
-      (is (= (get-in @judge-decision [:selection-certificate :precision-row])
-             (runner/choice-precision-row @judge-decision))))))
+        (is (= {:status :not-performed :reason :beta-posterior-absent} (:update carry)))))))

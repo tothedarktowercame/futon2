@@ -69,9 +69,9 @@
    {:path (:run-record result) :sha256 (apply str (repeat 64 "0"))}))
 
 (deftest no-outer-selection-abstains-even-when-the-judge-chooses
-  ;; S6 piece 1: the click no longer calls the judge. The fixture's judge
-  ;; returns a decision that selects an action; with no outer selection the
-  ;; click still abstains, and the run record has no judge readings
+  ;; S6 piece 1: the click no longer calls the judge. With no outer
+  ;; selection the click abstains, and the run record has no judge readings
+  ;; (the fixture judgement went with the judge's tests, S6)
   (let [dispatched (atom 0)
         result (click-without-outer-selection "want-cut-no-outer" dispatched)
         failure (get-in result [:morning-brief-ref :failure])
@@ -79,8 +79,6 @@
     (is (not= ::timeout result))
     (is (nil? (ns-resolve 'futon2.aif.full-loop-runner 'strategic-selection!))
         "the judge fallback is gone from the click path")
-    (is (some? (get-in (fixture/isolated-runner-opts) [:judge-fn]))
-        "the fixture's judge is present and chooses")
     (is (not (contains? record :aif-readings)) "no judge readings on the run record")
     (is (zero? @dispatched) "the judge's choice dispatched nothing")
     (is (= :abstained (:outcome result)) (pr-str failure))

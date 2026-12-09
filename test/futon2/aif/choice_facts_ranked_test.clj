@@ -58,9 +58,6 @@
   (runner/selection-discrimination (ranked decision)
                                    {:choice-facts (choice-facts/facts decision)}))
 
-(def ^:private judge-judgement
-  (delay (:judgement ((:judge-fn (fixture/isolated-runner-opts)) nil))))
-
 (deftest want-rows-are-the-kept-menu-in-rule-order
   (let [{:keys [one two]} @clicks]
     (doseq [[label click] [[:one one] [:two two]]]
@@ -124,18 +121,7 @@
         (is (= 2 (count (ranked d))))
         (is (= 1 (:unrefused-count disc)))
         (is (= 1 (:refused-count disc)))
-        (is (true? (:passes? disc)))))
-    (testing "judge rows: the posterior check as before"
-      (let [j @judge-judgement
-            rows (runner/ranked-candidates j)
-            flat (mapv #(assoc % :posterior 0.5) rows)]
-        (is (= (runner/selection-discrimination rows)
-               (runner/selection-discrimination
-                rows {:choice-facts (choice-facts/facts (:decision j))})))
-        (is (true? (:passes? (runner/selection-discrimination rows))))
-        (is (false? (:passes? (runner/selection-discrimination
-                               flat {:choice-facts (choice-facts/facts (:decision j))})))
-            "a flat posterior fails")))))
+        (is (true? (:passes? disc)))))))
 
 (deftest both-want-clicks-reach-the-close
   (doseq [[label click] (sort-by key @clicks)]
@@ -155,13 +141,7 @@
                                (assoc-in record [:decision :chosen] chosen)))]
         (println "receipt action-kind, kind removed ->" (pr-str row))
         (is (not (contains? chosen :kind)))
-        (is (= {:absent :no-recorded-action-kind} row))))
-    (testing "judge: the receipt reads the enacted action first, as before"
-      (let [d (:decision @judge-judgement)]
-        (is (= (get-in d [:action :kind]) (:kind (runner/chosen-summary d))))
-        (is (= (get-in d [:action :kind])
-               (:action-kind (terminal-receipt/action-receipt
-                              {:decision (assoc d :chosen (runner/chosen-summary d))}))))))))
+        (is (= {:absent :no-recorded-action-kind} row))))))
 
 (deftest progress-read-names-the-want-record
   (let [{:keys [one]} @clicks
@@ -173,9 +153,4 @@
                (spit (io/file dir (str "tick-run-record-" id ".edn")) (pr-str record)))]
     (put! "want" (:record one))
     (is (= {:absent :want-selection-record-has-no-certificate}
-           (needs-for (.getPath dir) "want" "M-test")))
-    (testing "judge record: unchanged"
-      (let [d (:decision @judge-judgement)]
-        (put! "judge" {:decision (assoc d :chosen (runner/chosen-summary d))})
-        (is (= {:absent :no-candidate-on-run-record}
-               (needs-for (.getPath dir) "judge" "M-selected")))))))
+           (needs-for (.getPath dir) "want" "M-test")))))

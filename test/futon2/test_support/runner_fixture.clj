@@ -3,7 +3,6 @@
   (:require [clojure.java.io :as io]
             [clojure.test :refer [is]]
             [futon2.aif.full-loop-runner :as runner]
-            [futon2.aif.selected-mission-contract :as mission-contract]
             [futon2.aif.hermetic-repair-fixture :as hermetic]
             [futon2.aif.learning-trial-ledger :as learning-ledger]
             [futon2.aif.meta-injury-store :as meta-injury-store]
@@ -116,15 +115,6 @@
         (doseq [file (reverse (file-seq run-record-root))]
           (io/delete-file file true))))))
 
-(def ^:private selected-action
-  {:kind :cascade-candidate :cascade-id :test/selected :id :test/selected
-   :target "M-selected"
-   :precedence [:test/selected-pattern :test/selected-followup]
-   :construction-receipt {:cascade/id :test/selected :moves 1
-                          :family-searched :unit :coverage 1}
-   :interpretation-receipts [{:pattern :test/selected-pattern
-                              :admitted-by :test-suite}]})
-
 (defn loop-exercised-ranked-entry
   "Build a selector entry with the retained evidence required at the real
   full-loop launch gate. Tests may vary the malformed evidence downstream,
@@ -195,25 +185,6 @@
       (finally
         (doseq [f (reverse (file-seq root))] (io/delete-file f true))))))
 
-(defn- judgement-for-action [action]
-  {:decision (assoc-in
-              (select-with-prefix-history
-               [(loop-exercised-ranked-entry action -2.0 1)
-                (loop-exercised-ranked-entry
-                 (assoc action
-                        :cascade-id "M-rank-head" :id "M-rank-head"
-                        :precedence [:test/other-pattern :test/other-followup])
-                 -1.0 2)]
-               {:beta 2.0})
-              [:selection-certificate :token-belief-stage :prospective-carry]
-              {:schema :wm/prospective-token-carry-v1
-               :conditioning-status :not-wired
-               :occurrence-id "test-selection-carry"
-               :universe #{}})
-   :belief {} :belief-pre {} :observation {} :free-energy {}
-   :prediction-errors {} :precision-state {} :micro-step-trace []
-   :mode :maintain})
-
 (defn- synthetic-artifact-binding [_repo before author-job]
   {:fresh-author? true
    :repo "/repo"
@@ -245,13 +216,7 @@
          code-root (:repair-root repair-opts)
          mission-file (io/file code-root "futon2/holes/missions/M-selected.md")
          _ (io/make-parents mission-file)
-         _ (spit mission-file mission-source-text)
-         ;; 5712b9067 requires the selected want to come from mission bytes.
-         contract (mission-contract/source-contract
-                   code-root "M-selected" (.getPath mission-file) (slurp mission-file))
-         ;; Rebuild selection with the same action in its certificate and decision.
-         mission-judgement (judgement-for-action
-                            (mission-contract/attach selected-action contract))]
+         _ (spit mission-file mission-source-text)]
      (merge
       repair-opts
       {:cohort? false
@@ -260,7 +225,6 @@
        :roster-fn (fn [_] {:zai-5 {:status "idle" :invoke-ready? true}
                            :codex-7 {:status "idle" :invoke-ready? true}
                            :codex-1 {:status "idle" :invoke-ready? true}})
-       :judge-fn (fn [_] {:judgement mission-judgement})
        :refresh-fn (fn [])
        :substrate-preflight-fn (fn [_] {:route :test})
        :code-state-fn (fn [] {:repo "/futon2" :git-sha "head"

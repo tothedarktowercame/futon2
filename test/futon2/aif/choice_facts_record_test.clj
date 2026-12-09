@@ -12,7 +12,6 @@
             [clojure.test :refer [deftest is testing use-fixtures]]
             [futon2.aif.choice-facts :as choice-facts]
             [futon2.aif.full-loop-runner :as runner]
-            [futon2.aif.g-term-decomposition :as decomposition]
             [futon2.aif.hermetic-repair-fixture :as hermetic]
             [futon2.aif.run-narrative :as narrative]
             [futon2.aif.tripwire :as tripwire]
@@ -76,19 +75,6 @@
                  :reason :no-recorded-cascade-selection :policies []})
       (update-in [:decision :chosen] dissoc :kind :candidate)))
 
-(def ^:private judge-decision
-  (delay (:decision (:judgement ((:judge-fn (fixture/isolated-runner-opts)) nil)))))
-
-(def ^:private judge-record
-  (delay
-    (let [d @judge-decision]
-      {:run/id "judge"
-       :decision (merge (select-keys d [:selection-law :selection-certificate])
-                        {:chosen (runner/chosen-summary d)
-                         :g-term-decomposition
-                         (decomposition/from-result
-                          {:checkpoints {:selection {:judgment {:controller-decision d}}}})})})))
-
 (deftest record-facts-equal-the-decisions-facts
   (doseq [[label click] (sort-by key @clicks)]
     (let [live (choice-facts/facts (decision-of click))
@@ -97,18 +83,6 @@
         (is (= (get live k) (get kept k)) (str label " " k)))
       (is (= :outer-selection (:route kept)) "the route is on the record")))
   (is (= 2 (count (:candidates (choice-facts/record-facts (:record (:two @clicks)))))))
-  (testing "a judge record: facts of its decision, the chosen id from :chosen"
-    (let [f (choice-facts/record-facts @judge-record)]
-      (is (= :judge-law (:choice f)))
-      (is (= (get-in @judge-decision [:action :id]) (:chosen f)))
-      (is (= (dissoc (choice-facts/facts @judge-decision) :chosen) (dissoc f :chosen)))))
-  (testing "a judge record that also retained a want selection stays the judge's"
-    (let [f (choice-facts/record-facts
-             (assoc @judge-record :want-selection
-                    {:schema :wm/want-selection-v1 :selection-id "s" :validated? true}))]
-      (println "record-facts, judge decision + want carrier ->" (pr-str (select-keys f [:status :choice])))
-      (is (= :judge-law (:choice f)))
-      (is (= :present (:status f)))))
   (testing "bad cases"
     (let [one (:record (:one @clicks))
           removed (choice-facts/record-facts (policies-removed one))
@@ -147,13 +121,7 @@
           (println "narrative," label "->"
                    (re-find #"Not recorded in this run: the want selection's candidates[^\n]*" text))
           (is (= [] (narrative/candidate-rows (bundle record))))
-          (is (str/includes? text "want-record-kept-no-menu")))))
-    (testing "judge: the old rows"
-      (let [rows (narrative/candidate-rows (bundle @judge-record))]
-        (is (= [[:test/selected -2.0 0.6224593312018546] ["M-rank-head" -1.0 0.3775406687981454]]
-               (mapv (juxt :cascade-id :G :posterior) rows)))
-        (is (not-any? #(contains? % :rank) rows))
-        (is (not (str/includes? (selection-text (bundle @judge-record)) "want selection")))))))
+          (is (str/includes? text "want-record-kept-no-menu")))))))
 
 (deftest loop-node-r6-reads-the-kept-menu
   (let [{:keys [one two]} @clicks]
@@ -165,10 +133,7 @@
     (testing "bad case: a want decision without its menu"
       (let [r (r6 (dissoc (decision-of one) choice-facts/scored-menu-key))]
         (println "R6, menu removed ->" (pr-str r))
-        (is (= {:node :R6 :status :refused :reason :want-selection-scored-policies-not-kept} r))))
-    (testing "judge: as before"
-      (is (= {:node :R6 :status :present :evidence {:candidate-count 2 :policy-count 2}}
-             (r6 @judge-decision))))))
+        (is (= {:node :R6 :status :refused :reason :want-selection-scored-policies-not-kept} r))))))
 
 (deftest report-card-why-it-won-reads-record-facts
   (let [{:keys [one two]} @clicks
@@ -183,11 +148,7 @@
                               [:pre-part-1 (pre-part-1 (:record one))]]]
         (let [w (why-it-won record)]
           (println "report card why-it-won," label "->" (pr-str w))
-          (is (= {:status :absent :choice :want-selection :reason :want-record-kept-no-menu} w)))))
-    (testing "judge: the old comparison"
-      (let [w (why-it-won @judge-record)]
-        (is (= [-2.0 -1.0] (mapv :G (take 2 (:comparison w)))))
-        (is (not (contains? w :choice)))))))
+          (is (= {:status :absent :choice :want-selection :reason :want-record-kept-no-menu} w)))))))
 
 (deftest terminal-g-row-reads-record-facts
   (let [{:keys [one two]} @clicks]
@@ -203,11 +164,7 @@
           (is (= {:schema :wm/g-term-decomposition-v1 :status :missing
                   :choice :want-selection :reason :want-record-kept-no-menu}
                  row)
-              "never :present with a nil G"))))
-    (testing "judge: as before"
-      (is (= {:schema :wm/g-term-decomposition-v1 :status :missing
-              :reason :selected-candidate-g-not-recorded}
-             (terminal-receipt/selected-g-decomposition @judge-record))))))
+              "never :present with a nil G"))))))
 
 ;; ---------------------------------------------------------------------------
 ;; Part 3a: a held want decision, and its record, is never the judge's.
@@ -281,14 +238,4 @@
     (let [f (choice-facts/record-facts no-want-sign)]
       (println "record-facts, receipt-only certificate, no want sign ->" (pr-str f))
       (is (= {:status :absent :reason :record-is-neither-judge-law-nor-want-selection}
-             (select-keys f [:status :reason]))))
-    (testing "a judge certificate that also holds the receipt is still the judge's"
-      (let [judge {:action {:id :C1}
-                   :selection-certificate {:policies [{:id :C1} {:id :C2}]
-                                           :loop-node-exercise (:loop-node-exercise record)}}]
-        (is (choice-facts/judge-decision? judge))
-        (is (choice-facts/judge-decision? (loop-node-exercise/require-complete! @judge-decision)))
-        (is (= (loop-node-exercise/receipt @judge-decision)
-               (get-in (loop-node-exercise/require-complete! @judge-decision)
-                       [:selection-certificate :loop-node-exercise]))
-            "a judge decision keeps the receipt in its certificate")))))
+             (select-keys f [:status :reason]))))))

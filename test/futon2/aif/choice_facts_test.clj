@@ -6,8 +6,8 @@
 
   T1 and T2 run a real want click (want-after-selection-click-test's click!:
   the real run-want-selection and want-execution/after-selection, recruitment
-  and execution stubbed). T3 reads the fixture judge's decision (the stub
-  runner-fixture hands every click's judge). T4 is the function alone."
+  and execution stubbed). T4 is the function alone. (T3 read the fixture
+  judge's decision; it went with the judge, S6.)"
   (:require [clojure.test :refer [deftest is testing use-fixtures]]
             [futon2.aif.choice-facts :as choice-facts]
             [futon2.aif.full-loop-runner :as runner]
@@ -121,23 +121,6 @@
     (is (= (:chosen g) (key (apply min-key val gs)))
         "the bound policy has the smaller G")
     (is (< (gs (:chosen g)) (gs (str (:chosen g) "-one-node"))))))
-
-(deftest t3-the-judge-decision-reads-as-before
-  (let [decision (get-in ((:judge-fn (fixture/isolated-runner-opts)) nil)
-                         [:judgement :decision])
-        certified (get-in decision [:selection-certificate :g-term-decomposition])]
-    (is (map? certified))
-    (is (= certified (decomposition/from-result (with-decision {} decision)))
-        "from-result returns the certificate's decomposition, as on main")
-    (is (= certified (decomposition/from-result
-                      {:checkpoints {:selection {:judgment {:decision decision}}}})))
-    (is (= ["M-selected"] (vec (enumerated decision))) "as on main")
-    (let [f (choice-facts/facts decision)]
-      (is (= :judge-law (:choice f)))
-      (is (= (:id (:action decision)) (:chosen f)))
-      (is (= [-2.0 -1.0] (mapv :G (:candidates f))))
-      (is (= (get-in decision [:selection-law :posterior]) (get-in f [:posterior :value]))
-          "the judge's posterior is the judge's own"))))
 
 (deftest t4-a-decision-of-neither-shape-is-a-named-absence
   (doseq [[decision reason] [[{:action {:id :x :target "M-x"}}
