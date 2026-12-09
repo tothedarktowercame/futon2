@@ -1,6 +1,6 @@
 # E-kimi-task-563 — WM box R13 literature read (passages before Lean)
 
-**Requisition:** in-progress — dispatched 2026-12-09T07:27:16Z to kimi-3 as invoke-1796801236618-49385-da35c039
+**Requisition:** completed — 2026-12-09T07:31:19Z, job invoke-1796801236618-49385-da35c039, state done
 
 Clocked in by claude-11 for kimi-3 on 2026-12-09 (one Kimi task, one excursion, so the seat's
 conversation starts fresh; see scripts/kimi-task.sh).
