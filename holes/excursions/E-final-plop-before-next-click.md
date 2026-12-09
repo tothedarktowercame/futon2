@@ -5189,3 +5189,11 @@ Page: S3 green; top box 15 of 27 not green; S1 checking.
 - Not covered (from the report): the two-cascade menu in the tests is made by redefinition; no run of the wired census on the real record directory; `:node-without-occurrence` not reached by a test.
 - Pre-click list: warm the census cache out of process; serving click opts `:want-selection-census`; restart with the two trial-store settings.
 - No click, no reload, no store write.
+
+### 2026-12-09 06:09Z — R8 proper opened: sizing read dispatched; pattern-interface notes saved
+- Joe: do not worry now about where patterns are sourced; save notes as E-wm-pattern-interface; then "R8 proper please".
+- Notes: `holes/excursions/E-wm-pattern-interface.md` (what the want click reads today, what futon3a's sidecar index already holds, four parsers of the four parts, four questions). Not located by me: the watcher's ingest filter and the substrate-2 admission rule.
+- R8 as it stands: the Lean has F over a policy's recorded steps (`PrefixFreeEnergyAtMachine` `Step`, `stepF`, `prefixF`; at the exact posterior a step's F is −ln P(o)). No Lean statement says what a Step is for a want cascade. That statement is mine and comes from the literature before any build.
+- Dispatched a discovery read (no edit): what observations a past want click leaves about its chosen cascade, whether the prediction is kept beside each, whether they can be attributed to the census key, and how many real keys were chosen more than once. claude-8, job `invoke-1796796574701-49215-de79f04f`, park `park-f379e337-458d-463f-ad04-2c6a5be64a5a`, invoking. Packet `c8-r8-sizing.md`.
+- R8's piece list is not frozen yet; it will be frozen once the Lean statement and the sizing report are both in hand.
+- No click, no reload, no store write.
