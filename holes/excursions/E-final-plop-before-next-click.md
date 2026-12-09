@@ -5142,3 +5142,13 @@ Page: S3 green; top box 15 of 27 not green; S1 checking.
 - What "executed" means for a want click stays open and is R16's.
 - Go-ahead: job `invoke-1796791271676-49137-9922bf46`, park `park-37b4f740-7b2f-43f0-9420-fa7d9b456bbc`. It also asks for the wall time of one census over the real run-record directory, read only.
 - No click, no reload, no store write.
+
+### 2026-12-09 04:47Z — census (B1) on main; cache piece (B2a) dispatched; R14's list frozen
+
+- claude-8's `c8-r8-step1-census-report-2.md` read via its bell summary; the new src file read whole (178 lines). Cherry-picked as `e45c093f3`; click `running?` false first. New namespace on main: 11 tests, 50 assertions, 0 failures.
+- Bad cases built by me in `/tmp/c27/census-bad` with two of claude-8's saved records: chosen cascade not certified, a different structure certified; after adding an unparseable matching file, incomplete and neither certified; absent directory incomplete; a non-matching name and a subdirectory file ignored.
+- Noted: two cascades on one target with the same patterns in the same order share a key even if their rows differ (the key has no rows, as the Lean PolicyKey has none); the error goes toward history.
+- Measured by claude-8 on the real run-record directory: 57.6 s and about 10.9 GB for one census. Decision in OPTIONS ("R14 B2: how the click may call the census"): a cache, a cold guard, an out-of-process warm-up.
+- R14's list is frozen at four pieces: A (main), B1 (main), B2a (dispatched), B2b (wiring). Anything else found goes on the open list under the box it belongs to.
+- Dispatched B2a: claude-8, job `invoke-1796791647272-49145-19dfe5e9`, park `park-862e62cb-c7d5-403f-b79e-a4d9ce2aac6a`.
+- No click, no reload, no store write.
