@@ -1,6 +1,6 @@
 # E-kimi-task-556 — S6: size the deletion of the judge from a click (read only)
 
-**Requisition:** in-progress — dispatched 2026-12-09T06:55:46Z to kimi-4 as invoke-1796799346949-49316-8eff6512
+**Requisition:** completed — 2026-12-09T07:03:12Z, job invoke-1796799346949-49316-8eff6512, state done
 
 Clocked in by claude-27 for kimi-4 on 2026-12-09 (one Kimi task, one excursion, so the seat's
 conversation starts fresh; see scripts/kimi-task.sh).
