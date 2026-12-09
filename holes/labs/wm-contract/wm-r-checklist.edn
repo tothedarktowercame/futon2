@@ -2192,7 +2192,7 @@
       ["futon2.aif.full-loop-runner/run-opportunity!"
        "futon2.aif.full-loop-runner/persist-run-record!"]},
      :unit-sha256
-     "0b9c59e3c37932c7e1f85e4bfc3df7f08f99e21ba56892252143b9f8a39b1138"}
+     "89511220ecec5bbf007e829ac80cdca9434279085b11546f00b56d379d5781d7"}
     {:repo "futon2",
      :ns "futon2.aif.free-energy",
      :var "channel-prediction-error",
@@ -2446,7 +2446,7 @@
       :condition
       "The invocation reaches the runner's terminal-result persistence boundary."},
      :unit-sha256
-     "0b9c59e3c37932c7e1f85e4bfc3df7f08f99e21ba56892252143b9f8a39b1138"}
+     "89511220ecec5bbf007e829ac80cdca9434279085b11546f00b56d379d5781d7"}
     {:repo "futon2",
      :ns "futon2.aif.wm.run-output",
      :var "receipt",
@@ -2476,7 +2476,7 @@
       :condition
       "The invocation reaches terminal run-record persistence."},
      :unit-sha256
-     "9488493c1500c872ca2573ae10e0147184f68214e88dab7865a4a0753caca9b4"}
+     "a58cfeea5a05fee7a87651880dc63a5d460565104fde76ea186f2aa99264e80a"}
     {:repo "futon2",
      :ns "futon2.aif.combined-wm-entrypoint",
      :var "execute!",
