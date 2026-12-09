@@ -1684,7 +1684,7 @@
       :note
       "claude-27 2026-12-09, function body read: tie-at-minimum returns a map exactly when two or more unrefused policies have :G equal to the least :G (compare = 0, no margin), which is IsTie on the set of unrefused policies. Limits: Lean G is a real, the click's a double; refused policies are outside the Lean set; Lean states a predicate, not the returned map."},
      :unit-sha256
-     "0000000000000000000000000000000000000000000000000000000000000000"}
+     "2238dc004708c7420059ba0c8c648236f9c95204a413db7b542fadb3c1f6c9fb"}
     {:repo "mathlib4",
      :module "DarkTower.WarMachine.WantChoice",
      :declaration "IsChosen",
@@ -1694,7 +1694,7 @@
       :note
       "claude-27 2026-12-09: when tie-at-minimum returns nil on a nonempty set of unrefused policies, the first policy in want-reading-policies/sort-key order has :G strictly below every other, which is IsChosen (isChosen_or_isTie). Limits: the binding of that policy is in want-execution/after-selection, read by me only at the tie branch, not at the bind; the want G has no ln E and no per-policy F, and the module says so. Literature: Da Costa 2020 eq. (10) and section 6.3."},
      :unit-sha256
-     "0000000000000000000000000000000000000000000000000000000000000000"}],
+     "520f5a7bbde56f8678fb5b5f9786a04efd639b229388e07491b7bb5d105d0b35"}],
    :clojure
    [{:repo "futon2",
      :ns "futon2.aif.action-proposer",
