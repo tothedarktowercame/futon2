@@ -5020,3 +5020,12 @@ Page: S3 green; top box 15 of 27 not green; S1 checking.
 - Dispatched: claude-8 part A, one test, no src (job `invoke-1796781957986-48997-b980b56f`, park `park-ed2dfdae-069c-4fbe-ba24-b8ffcdb48d54`); kimi-2 E-kimi-task-545, read-only check whether the old records can be given row-ids (job `invoke-1796781958935-48998-06093a2d`, park `park-cc2e4818-55f8-4b59-ac72-94d8a5f558d3`).
 - Open, outside S1: the 13 Lean entries on the R5 row are read against functions the click no longer uses for the want score.
 - No click, no reload, no store write.
+
+### 2026-12-09 02:09Z — R5 part A on main
+
+- claude-8's `c8-r5-flip-test-report.md` read whole; the test file read whole. One new file, no src change. Cherry-picked as `280fbed4f`; run by me on main: 5 tests, 28 assertions, 0 failures. Printed G: no records A 0.356, B 0.954 (A chosen); A's patterns refuted three times A 1.270 (B chosen); stood three times A 0.435 (A chosen).
+- Checked in the diff: `want-test-history` is wrapped to record its return and the real one runs; records use string `:row-id`; a record without `:raw-sha256` throws the typed refusal and the scoring function is called 0 times.
+- The test does not run the real `after-selection`; it passes its own function at the runner's seam that does the same three steps. It does not show records arriving on a served click.
+- Two cascades with disjoint patterns cannot share a row on the click path (a cascade is a connected piece of the row/pattern graph), so the two sit on two rows of one mission.
+- New OPTIONS row, undecided: records in which a pattern stood raise the cascade's G slightly.
+- R5 box unchanged (yellow): input on a click is still 0. No click, no reload, no store write.
