@@ -5178,3 +5178,14 @@ Page: S3 green; top box 15 of 27 not green; S1 checking.
 - Not read yet: the test file; P3, P4, P5 answers (no report).
 - Finish bell: claude-8, job `invoke-1796792728095-49164-3ccee358`, park `park-aba668ff-39a1-4e8f-b60a-87d3e82c840c`, invoking.
 - No click, no reload, no store write.
+
+### 2026-12-09 06:01Z — R14 B2b on main; R14's frozen list is complete; box stays yellow on R8
+- Read whole: `c8-r14-b2b-report-2.md`; src of both commits (commit 1 = the diff read at 05:07Z, same line counts; commit 2 changes only `want-precision` / R14 in `wm/loop_node_exercise.clj`); the new test file (247 lines, 9 tests).
+- Cherry-picked (click `running?` false): `ace239bda` (src + tests), `d03a35e76` (R14 wording + pins).
+- Full main run (33 namespaces, log `/tmp/c27/r14b2b-main.log`): 560 tests, 3465 assertions, 122 failures, 9 errors. Failing set = the 23-test baseline plus one: `outer-selection-runs-want-execution-once-without-the-judge` compared the selection whole and did not know `:f-census`. claude-8's P4 ("no test compares the selection whole") missed it. My fix: the test leaves `:f-census` out of the whole comparison and asserts it is `{:status :absent :reason :census-not-configured}`; that namespace alone: 6 tests, 22 assertions, 0 failures. The full run was not repeated after the fix.
+- My wait loop matched its own shell and ran 35 minutes past the end of the run (the run ended 05:25Z).
+- Page: reach entry for `iterate-precision` is now read by the selection; R14 is in `BUILD_OPEN` with the reason (a cascade chosen before has no F; R8). 16 of 27 not green, unchanged.
+- P5 (claude-8, READ): the chosen arrangement drops an occurrence whose pattern lacks one of IF/HOWEVER/BECAUSE/THEN. Joe, 06:00Z: patterns were to be admitted to substrate-2 only with all four parts, so reading through it guarantees completeness. What I read: the want click does not read patterns from substrate-2; it reads library `.flexiarg` files and the proposal pool. But its candidates come from `scripts/because_search.py` `index` (:41-62), which leaves out any library pattern that does not state all four parts, and `proposals` (:80) does the same. So a candidate reaching the arrangement was four-part complete when recruited. Rough count: 6 of 1614 library files lack one of the four headers. Remaining gap: the search (Python) and the square authoring (Clojure `pattern-parts`) parse the parts separately, and the library could change between recruitment and authoring. Not verified: the substrate-2 admission rule itself.
+- Not covered (from the report): the two-cascade menu in the tests is made by redefinition; no run of the wired census on the real record directory; `:node-without-occurrence` not reached by a test.
+- Pre-click list: warm the census cache out of process; serving click opts `:want-selection-census`; restart with the two trial-store settings.
+- No click, no reload, no store write.

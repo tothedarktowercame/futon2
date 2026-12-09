@@ -33,7 +33,7 @@ A badge says nothing about the parts of the requirement the row's notes list as 
 | same-value script agrees | 18 | 22 |
 | **[Artifact Evaluated]** | 0 | 22 |
 
-The selection change is merged (futon2 `e8c237186`, 2026-12-07) and no row lost **[Artifact Exists]**. For 7 of the rows that have it, the code runs on every click and its result is recorded, but the selection does not read that result. Each is to be replaced, one at a time, by a step the selection reads. They are marked in their sections. No click has run since the merge.
+The selection change is merged (futon2 `e8c237186`, 2026-12-07) and no row lost **[Artifact Exists]**. For 6 of the rows that have it, the code runs on every click and its result is recorded, but the selection does not read that result. Each is to be replaced, one at a time, by a step the selection reads. They are marked in their sections. No click has run since the merge.
 
 ## Status by row
 
@@ -54,7 +54,7 @@ One line per requirement, for tracking. *Items* counts Lean statements: those ca
 | R11 | Composition of agents | no | no | no | 0 / 1 / 4 | no badge |
 | R12 | The slower loop | yes | yes | no | 3 / 3 / 4 | partly |
 | R13 | Temporal depth of policies | yes | yes | no | 1 / 1 / 5 | yes |
-| R14 | Precision over policies | yes | yes | no | 3 / 3 / 4 | no: runs, recorded only |
+| R14 | Precision over policies | yes | yes | no | 3 / 3 / 4 | partly |
 | R15 | Hierarchy | yes | yes | no | 1 / 1 / 5 | no: runs, recorded only |
 | R16 | Closed loop | yes | yes | no | 4 / 4 / 5 | no: runs, recorded only |
 | R17 | Structure learning | no | no | no | 0 / 0 / 4 | no badge |
@@ -1092,8 +1092,6 @@ Same candidate: the sum over steps agrees, step 1 contributes zero by theorem (w
 
 Badges: **[Artifact Exists]**. Place: on the click.
 
-*Every function this row's matching Lean was read against runs on a click, and its result is recorded in the run record; the selection does not read it. The step stays until one the selection reads is on the click, and is removed only after that.*
-
 **Requirement.** The agent carries a precision $\gamma$ over policies (temperature $\tau = 1/\gamma$) that sets how sharply it commits to the best one, and $\gamma$ is inferred from outcomes.
 
 ### Lean that matches the click
@@ -1121,7 +1119,7 @@ theorem selectionLawControlsTemperatureChannel :
 
 The theorem says the controller-head law does not let temperature reach choice while a full-score-posterior law would. Current production likewise records the posterior but chooses by strict minimum G, so beta magnitude does not sharpen the enacted choice.
 
-**[Artifact Exists]** **`DarkTower.WarMachine.PrecisionFromObservation/firstIterate`** read against `futon2.aif.cascade-selection/iterate-precision` (reached only inside the judge's own choice, which the click discards).
+**[Artifact Exists]** **`DarkTower.WarMachine.PrecisionFromObservation/firstIterate`** read against `futon2.aif.cascade-selection/iterate-precision` (a click reaches it).
 
 ```lean
 /-- First numerical pass only, never the conformance target. -/

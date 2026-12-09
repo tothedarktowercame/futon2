@@ -68,7 +68,8 @@ REACH = {
     "futon2.aif.pattern-belief/history": (True, None),                      # runner/want-test-history, both branches
     # Callers grepped 2026-12-09: the judge (wm/cascade_decision), and runner/want-selection-precision,
     # which returns a typed absence before calling it on a want menu (no habit mass, no F status).
-    "futon2.aif.cascade-selection/iterate-precision": (True, "discarded"),
+    # R14 B2b (2026-12-09): the want selection computes it when the census certifies every scored cascade
+    "futon2.aif.cascade-selection/iterate-precision": (True, None),
 }
 
 MAX_SOURCE_LINES = 40  # a longer declaration is cut, with a note saying how much is left out
