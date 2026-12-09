@@ -1,6 +1,6 @@
 # E-kimi-task-546 — R6: Lean statement of selection vs the want rule (read only)
 
-**Requisition:** in-progress — dispatched 2026-12-09T02:12:32Z to kimi-3 as invoke-1796782352257-49005-a5fdf9cf
+**Requisition:** completed — 2026-12-09T02:18:45Z, job invoke-1796782352257-49005-a5fdf9cf, state done
 
 Clocked in by claude-27 for kimi-3 on 2026-12-09 (one Kimi task, one excursion, so the seat's
 conversation starts fresh; see scripts/kimi-task.sh).
