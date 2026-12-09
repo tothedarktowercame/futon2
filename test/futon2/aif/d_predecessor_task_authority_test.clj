@@ -4,6 +4,8 @@
             [clojure.string :as str]
             [clojure.test :refer [deftest is]]
             [futon2.aif.action-identity :as action-identity]
+            [futon2.aif.cascade-feedback :as cascade-feedback]
+            [futon2.aif.wm.pattern-graph-diff :as pattern-graph-diff]
             [futon2.aif.close-retention :as retention]
             [futon2.aif.d-predecessor-task-authority :as task]
             [futon2.aif.interpretation-evidence :as evidence]
@@ -269,6 +271,126 @@
          (spit (get-in capture-input [:declaration-reads 0 :path]) "{:changed true}")
          (is (= :declaration-changed-before-dispatch
                 (:kind (task/capture-result capture-input)))))))))
+
+;; shot 5, S1 part 3f: a want decision's D task
+
+(def ^:private want-receipt
+  {:schema :wm/prospective-carry-receipt-v1 :status :not-applicable
+   :reason :want-selection-keeps-no-prospective-carry})
+
+(defn- want-decision [action]
+  {:action action :beta {:status :absent :reason :missing-e}
+   :controller-score 0.4 :selection-boundary :outer-selection
+   :want-selection/scored-menu {:target (:target action)
+                                :policies [{:cascade-id (:id action) :score 0.4}]}})
+
+(defn- files-under [root]
+  (vec (filter #(.isFile ^java.io.File %) (file-seq (io/file root)))))
+
+(defn- capture-and-complete [context inputs expected jobs root commit]
+  (let [captured (task/capture-result
+                  (assoc context :declaration-reads (:declaration-pins expected)
+                         :before (get-in inputs [:dispatch :before])))]
+    [captured
+     (task/complete! root captured context
+                     (assoc inputs :dispatch-route :fresh-author :commit commit) jobs)]))
+
+(deftest a-want-decision-carries-a-not-applicable-carry-and-no-measurement-runs
+  (let [action {:kind :want-cascade :id "M-w/policy-1" :target "M-w"}]
+    (with-artifact
+     {:target "M-w" :action action}
+     (fn [{:keys [inputs expected jobs root commit]}]
+       (let [context (task/context (want-decision action)
+                                   (:occurrence expected) (:declaration-pins expected))
+             [captured completed]
+             (capture-and-complete context inputs expected jobs (str root "/want") commit)]
+         (println "want context ->" (pr-str (dissoc context :occurrence :declaration-pins)))
+         (println "want complete! ->" (pr-str (select-keys completed [:status :kind :prospective-carry])))
+         (is (= want-receipt (:prospective-carry context)))
+         ;; the want :beta is not a precision family; the judge's key is left out
+         (is (not (contains? context :precision-family)))
+         (is (not-any? #(contains? context %) [:carry-occurrence-id :universe]))
+         (is (= {:selected-action action :candidate-id nil
+                 :candidate-to-minted-join :not-established
+                 :declaration-pins (:declaration-pins expected)}
+                (select-keys context [:selected-action :candidate-id
+                                      :candidate-to-minted-join :declaration-pins])))
+         ;; capture admits the receipt, so the author dispatch is not refused
+         (is (= :captured (:status captured)))
+         (is (= want-receipt (get-in captured [:dispatch :prospective-carry])))
+         (is (= {:status :unavailable :kind :prospective-carry-not-applicable
+                 :prospective-carry want-receipt}
+                (select-keys completed [:status :kind :prospective-carry])))
+         (is (not (contains? completed :verification)))
+         (is (empty? (files-under (str root "/want"))))
+         ;; the two record readers still read it as not enacted
+         (is (false? (#'cascade-feedback/verified-application? completed)))
+         (is (false? (#'pattern-graph-diff/verified-enactment? completed))))))))
+
+(deftest bad-case-a-judge-decision-without-a-carry-is-still-unavailable
+  (let [action {:kind :cascade-candidate :id "M-j/policy-1" :target "M-j"}]
+    (with-artifact
+     {:target "M-j" :action action}
+     (fn [{:keys [inputs expected jobs root commit]}]
+       (doseq [decision [{:action action :selection-certificate {}}
+                         {:action action :selection-law {:kind :judge}}
+                         {:action action}]]
+         (let [context (task/context decision (:occurrence expected)
+                                     (:declaration-pins expected))
+               [captured completed]
+               (capture-and-complete context inputs expected jobs (str root "/judge") commit)]
+           (is (= :captured (:status captured)))
+           (is (contains? context :precision-family))
+           (is (= {:status :unavailable :kind :prospective-carry-unavailable
+                   :prospective-carry {:schema :wm/prospective-carry-receipt-v1
+                                       :status :absent
+                                       :reason :prospective-carry-not-retained}}
+                  (select-keys completed [:status :kind :prospective-carry])))))))))
+
+(deftest bad-case-a-want-decision-with-a-stray-carry-takes-the-want-branch
+  ;; the stray certificate's carry is valid, and a judge decision with it is
+  ;; measured (the L2 test); on a want decision it is not read
+  (let [action {:kind :want-cascade :id "M-w/policy-1" :target "M-w"}]
+    (with-artifact
+     {:target "M-w" :action action}
+     (fn [{:keys [inputs expected jobs root commit]}]
+       (let [stray {:token-belief-stage
+                    {:prospective-carry {:occurrence-id "stray-carry"
+                                         :universe (:universe expected)}}}
+             judge-context (task/context {:action action :selection-certificate stray}
+                                         (:occurrence expected) (:declaration-pins expected))
+             context (task/context (assoc (want-decision action) :selection-certificate stray)
+                                   (:occurrence expected) (:declaration-pins expected))
+             [_ completed]
+             (capture-and-complete context inputs expected jobs (str root "/stray") commit)]
+         (is (= :present (get-in judge-context [:prospective-carry :status])))
+         (is (= want-receipt (:prospective-carry context)))
+         (is (not-any? #(contains? context %) [:carry-occurrence-id :universe :precision-family]))
+         (is (= :prospective-carry-not-applicable (:kind completed)))
+         (is (empty? (files-under (str root "/stray")))))))))
+
+(deftest bad-case-the-algorithm-refusal-holds-for-both-kinds
+  (let [action {:kind :algorithm :id "A-self-heal" :target "A-self-heal"}
+        refusal {:status :refused :reason :meta-algorithm-wrong-route
+                 :required-route :dedicated-meta-self-heal}]
+    (is (= refusal (task/context {:action action :selection-certificate {}} {:action/id "a"} [])))
+    (is (= refusal (task/context (want-decision action) {:action/id "a"} [])))))
+
+(deftest bad-case-capture-refuses-a-malformed-not-applicable-carry
+  (let [action {:kind :want-cascade :id "M-w/policy-1" :target "M-w"}]
+    (with-artifact
+     {:target "M-w" :action action}
+     (fn [{:keys [inputs expected]}]
+       (let [context (task/context (want-decision action)
+                                   (:occurrence expected) (:declaration-pins expected))]
+         (doseq [carry [(assoc want-receipt :reason "a string")
+                        (dissoc want-receipt :reason)
+                        (assoc want-receipt :status :not-applied)]]
+           (is (= :prospective-carry-receipt-invalid
+                  (:kind (task/capture-result
+                          (assoc context :prospective-carry carry
+                                 :declaration-reads (:declaration-pins expected)
+                                 :before (get-in inputs [:dispatch :before]))))))))))))
 
 (deftest missing-selected-declaration-does-not-mask-enactment-authority
   (let [schedule {:status :held :reason :observation-placement-not-declared}]

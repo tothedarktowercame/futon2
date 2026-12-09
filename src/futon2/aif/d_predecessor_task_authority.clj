@@ -10,6 +10,7 @@
             [clojure.java.io :as io]
             [clojure.java.shell :as shell]
             [clojure.string :as str]
+            [futon2.aif.choice-facts :as choice-facts]
             [futon2.aif.close-retention :as retention]
             [futon2.aif.action-identity :as identity]
             [futon2.aif.cascade-sources :as cascade-sources]
@@ -53,11 +54,17 @@
     {:schema prospective-carry-schema :status :absent
      :reason :prospective-carry-incomplete}))
 
+(def ^:private want-carry-receipt
+  "The carry receipt of a want decision's dispatch: not an absent judge carry
+  but a carry the want selection does not have (shot 5, S1 part 3f)."
+  {:schema prospective-carry-schema :status :not-applicable
+   :reason choice-facts/want-selection-keeps-no-prospective-carry})
+
 (defn- valid-prospective-carry-receipt? [carry]
   (and (= prospective-carry-schema (:schema carry))
        (case (:status carry)
          :present (and (string? (:occurrence-id carry)) (set? (:universe carry)))
-         :absent (keyword? (:reason carry))
+         (:absent :not-applicable) (keyword? (:reason carry))
          false)))
 (defn- read-one [bytes]
   (with-open [r (PushbackReader. (StringReader. (String. ^bytes bytes "UTF-8")))]
@@ -401,22 +408,41 @@
     (require! (= 200 (:status r)) :agency-job-unavailable {:job-id job-id})
     (:job (json/parse-string (:body r) true))))
 
-(defn context [decision occurrence declaration-reads]
-  (let [carry (get-in decision [:selection-certificate :token-belief-stage :prospective-carry])
-        algorithm? (= :algorithm (get-in decision [:action :kind]))]
-    (if algorithm?
+(defn context
+  "The D-task context of DECISION's selected action. A meta-algorithm action is
+   refused first (it reads only the action). A want decision is answered next,
+   before any judge key is read: its carry receipt is `want-carry-receipt`
+   and it has no :precision-family (the want :beta is not a precision family
+   binding). A judge decision reads its certificate's prospective carry and
+   precision family as before."
+  [decision occurrence declaration-reads]
+  (let [candidate-id (or (:r6-candidate-occurrence decision)
+                         (:selected/occurrence-id decision))
+        pins (vec (distinct (map #(select-keys % [:path :sha256]) declaration-reads)))]
+    (cond
+      (= :algorithm (get-in decision [:action :kind]))
       {:status :refused :reason :meta-algorithm-wrong-route
        :required-route :dedicated-meta-self-heal}
-      (let [carry-receipt (prospective-carry-receipt carry)]
+
+      (choice-facts/want-decision? decision)
+      {:occurrence occurrence :selected-action (:action decision)
+       :prospective-carry want-carry-receipt
+       :candidate-id candidate-id
+       :candidate-to-minted-join :not-established
+       :declaration-pins pins}
+
+      :else
+      (let [carry-receipt (prospective-carry-receipt
+                           (get-in decision [:selection-certificate :token-belief-stage
+                                             :prospective-carry]))]
+        ;; key order as before part 3f, so a judge context prints identically
         (cond->
          {:occurrence occurrence :selected-action (:action decision)
           :prospective-carry carry-receipt
-       :precision-family (get-in decision [:selection-certificate :precision-family])
-       :candidate-id (or (:r6-candidate-occurrence decision)
-                         (:selected/occurrence-id decision))
-       :candidate-to-minted-join :not-established
-       :declaration-pins
-       (vec (distinct (map #(select-keys % [:path :sha256]) declaration-reads)))}
+          :precision-family (get-in decision [:selection-certificate :precision-family])
+          :candidate-id candidate-id
+          :candidate-to-minted-join :not-established
+          :declaration-pins pins}
           (= :present (:status carry-receipt))
           (assoc :carry-occurrence-id (:occurrence-id carry-receipt)
                  :universe (:universe carry-receipt)))))))
@@ -441,9 +467,16 @@
     (if-not (= :captured (:status captured))
       (or captured {:status :refused :authority authority :scope scope
                     :kind :dispatch-evidence-unavailable})
-      (if (= :absent (get-in captured [:dispatch :prospective-carry :status]))
+      (case (get-in captured [:dispatch :prospective-carry :status])
+        :absent
         {:status :unavailable :authority authority :scope scope
          :kind :prospective-carry-unavailable
+         :prospective-carry (get-in captured [:dispatch :prospective-carry])}
+        ;; a want dispatch: no measurement runs, as before part 3f, but the
+        ;; kind says the carry does not apply rather than that it was lost
+        :not-applicable
+        {:status :unavailable :authority authority :scope scope
+         :kind :prospective-carry-not-applicable
          :prospective-carry (get-in captured [:dispatch :prospective-carry])}
         (let [inputs {:dispatch (:dispatch captured)
                     :artifact-binding (:artifact-binding data)

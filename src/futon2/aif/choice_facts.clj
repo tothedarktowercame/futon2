@@ -44,6 +44,15 @@
   per-target focus relation."
   :want-selection-keeps-no-focus-receipt)
 
+(def want-selection-keeps-no-prospective-carry
+  "The reason a want choice's D-task dispatch has no prospective carry
+  (shot 5, S1 part 3f). The judge's carry is the token-belief stage's
+  [:selection-certificate :token-belief-stage :prospective-carry]: the
+  selection occurrence id and the [target token] universe the next
+  selection's token belief starts from. The want selection builds no token
+  belief stage, so it has no such occurrence or universe to carry."
+  :want-selection-keeps-no-prospective-carry)
+
 (defn- absent [choice reason]
   {:schema schema :status :absent :choice choice :reason reason})
 

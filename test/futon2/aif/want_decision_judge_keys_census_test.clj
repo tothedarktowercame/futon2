@@ -82,10 +82,8 @@
    {:keys #{:selection-law} :clicks ready-clicks :mark :carrier}
 
    ;; --- :reads-nil
-   ;; T2: no certificate, so no carry: complete! answers
-   ;; :unavailable :prospective-carry-unavailable before produce!
-   "futon2.aif.d-predecessor-task-authority/context"
-   {:keys #{:selection-certificate} :clicks ready-clicks :mark :reads-nil :packet :part-3f}
+   ;; T2 (d-predecessor-task-authority/context) left the list in part 3f:
+   ;; context answers a want decision before reading the judge's keys
    ;; T6: :target-policy-field :unavailable :target-policy-field-not-retained
    "futon2.aif.full-loop-runner/retained-reading-frontiers"
    {:keys #{:selection-certificate} :clicks #{:held} :mark :reads-nil :packet :part-3f}
@@ -106,7 +104,7 @@
 
 ;; Today's number of :reads-nil entries. It may only go down: a new reader
 ;; that finds nil on a want decision is a regression (part 3 ends at zero).
-(def reads-nil-ceiling 4)
+(def reads-nil-ceiling 3)
 
 ;; ---------------------------------------------------------------------------
 ;; The census
@@ -268,6 +266,24 @@
                    :focus-receipt-sha256 nil
                    :outer-selection-sha256 (get-in r [:sources :outer-selection :sha256])})
                  (:input-sha256 r))))))))
+
+(deftest the-d-task-enactment-on-the-ready-clicks
+  ;; part 3f: the D task's context names the want case, and complete! still
+  ;; runs no measurement; the held click reaches no D task (nil, as printed
+  ;; before the change)
+  (let [{:keys [records]} @census
+        receipt {:schema :wm/prospective-carry-receipt-v1
+                 :status :not-applicable
+                 :reason :want-selection-keeps-no-prospective-carry}]
+    (doseq [l [:one :two]]
+      (testing (str l)
+        (let [d (get-in records [l :d-task-enactment])]
+          (println "d-task" l "->" (pr-str (select-keys d [:status :kind :prospective-carry])))
+          (is (= {:status :unavailable :kind :prospective-carry-not-applicable
+                  :prospective-carry receipt}
+                 (select-keys d [:status :kind :prospective-carry])))
+          (is (not (contains? d :source))))))
+    (is (nil? (get-in records [:held :d-task-enactment])))))
 
 (deftest the-shared-focus-input-of-both-classifier-callers
   ;; terminal-run-ending-classification and the cohort-close
