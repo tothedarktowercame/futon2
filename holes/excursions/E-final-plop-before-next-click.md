@@ -5010,3 +5010,13 @@ Page: S3 green; top box 15 of 27 not green; S1 checking.
 - OPTIONS-wm.md: first step is applicability only (zero history certified), after R5. Not called.
 - claude-8's R5 check still out (job `invoke-1796781369258-48987-b5be9379`).
 - No click, no reload.
+
+### 2026-12-09 02:06Z — R5 check read; R5 is not a small build
+
+- Read whole: `c8-r5-check-report.md`. Spot-checked in code: integer `:row` accepted by `pattern_belief.clj`, refused by `pattern_trial_edges.clj`; the writer and store read are on main. Not checked by me: the env of the serving process, the record counts, the printed G table.
+- Corrected on the page: "12 on disk" was a count of attempt-count lines, not test records. There are 321 test records in three files, 208 usable. "The chance is a constant" was wrong: with no history it still differs by cascade (17/40 and 3/10 on the census).
+- A click reads none because `want-test-history` is given no source; the store read is switched off on the serving process and the store holds no trials; no click has run a test.
+- Decision (OPTIONS row "R5: where the want score gets its test records"): no file loader (it would key by row number). The store route needs Joe's restart with two settings and then clicks. So R5 and R12 cannot go green by building alone.
+- Dispatched: claude-8 part A, one test, no src (job `invoke-1796781957986-48997-b980b56f`, park `park-ed2dfdae-069c-4fbe-ba24-b8ffcdb48d54`); kimi-2 E-kimi-task-545, read-only check whether the old records can be given row-ids (job `invoke-1796781958935-48998-06093a2d`, park `park-cc2e4818-55f8-4b59-ac72-94d8a5f558d3`).
+- Open, outside S1: the 13 Lean entries on the R5 row are read against functions the click no longer uses for the want score.
+- No click, no reload, no store write.

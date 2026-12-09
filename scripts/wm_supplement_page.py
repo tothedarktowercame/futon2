@@ -55,7 +55,7 @@ SHOTS = [
     ("R2", "with R8", "the choice's F reads the observation"),
     ("R3", "with R8", "the choice's F reads the updated belief"),
     ("R7", "with R8", "the choice's F is weighted by the per-channel precision"),
-    ("R5", "called 2026-12-09 02:00Z, check first (read and print only): why the scorer reads none of the test records on disk", "the scorer reads the test records that exist, and a pattern refuted in them changes the ranking of two cascades in a test (0 read today, so the chance is a constant)"),
+    ("R5", "check read 2026-12-09 02:06Z; not a small build. Part A (a test, with claude-8) and a read-only check of the old records (kimi-2) are out. The box itself waits on a restart of the serving process with two settings, which is Joe's, and then on clicks", "the scorer reads test records on a live click, and a test holds that a pattern refuted in the records changes which of two cascades is chosen. Today a click reads none: the function that supplies them is given no source, the setting that turns the store read on is off on the serving process, and the store holds no trials. 321 test records are on disk in three files (2026-12-03); 208 of them pass the shape check and give 357 trials over 198 patterns, but they name mission rows by number, which the store refuses by ruling"),
     ("R12", "queued", "a click's result changes a count that the next click's scorer reads (0 today)"),
     ("R16", "queued", "what a click changed outside is read back by the next click's choice; needs S1, S2, S4 and R12; and a test click that builds its work through the constructor production uses (today none does); and a settled answer to what the close of a click checks: today the author is asked for every compiled step, and the close checks none of them"),
     ("R4", "queued", "the choice reads the whole of the forward model the Lean states (it reads part)"),
@@ -75,7 +75,7 @@ BOUNDS = {
     "R15": "1 item chosen; Giraffe run 2026-12-08 06:20Z: 435 open items, 277 ready, 50 held",
     "R6": "up to 14 patterns per statement of 1614; cascades uncapped",
     "R2": "at close, the chosen rows only, of the mission's open rows",
-    "R5": "0 test records read (12 on disk, none loaded)",
+    "R5": "0 test records read on a click (321 on disk in 3 files, 208 usable, none loaded; the earlier figure of 12 counted a different kind of record)",
     "R12": "0 beliefs or counts changed by a click's result",
 }
 # (needs, needed, reason). Hand-written; see the module docstring.
