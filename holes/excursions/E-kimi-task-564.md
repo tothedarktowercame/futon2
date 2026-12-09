@@ -1,6 +1,6 @@
 # E-kimi-task-564 — WM box R19 literature read (passages before Lean)
 
-**Requisition:** in-progress — dispatched 2026-12-09T07:27:17Z to kimi-6 as invoke-1796801237361-49386-09a20ede
+**Requisition:** completed — 2026-12-09T07:31:30Z, job invoke-1796801237361-49386-09a20ede, state done
 
 Clocked in by claude-11 for kimi-6 on 2026-12-09 (one Kimi task, one excursion, so the seat's
 conversation starts fresh; see scripts/kimi-task.sh).
