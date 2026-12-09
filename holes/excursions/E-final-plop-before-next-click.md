@@ -4949,3 +4949,10 @@ Page: S3 green; top box 15 of 27 not green; S1 checking.
 - The first 3c job (`invoke-1796773426736-48870-6d697fe4`, park `park-086c4fb4-f6a5-4109-85ab-80ac921dd29a`) stopped with no code change: the want score reads a class preference, so CTAU-CLASS is not "not applicable". Decided: refused, `:want-class-preference-not-kept` (OPTIONS-wm.md).
 - Go-ahead packet `c8-shot5-s1-part3c-go.md`: job `invoke-1796773699545-48873-ab120e41`, park `park-4212727d-f91c-4d13-955e-a518f3cf550d`.
 - No click, no reload.
+
+### 00:14Z — shot 5 (S1) parts 3c and 3d on main; part 3e out (claude-27)
+
+- 3c `16b60b05d` (job `invoke-1796773699545-48873-ab120e41`): loop-node receipt on a want decision. Main run after it: same 23 failing tests.
+- 3d (job `invoke-1796774407686-48876-0078b20e`, park `park-c0355ad3-d8e5-43cf-b97b-fd09bf6f0dfb`): R20 certificate rows on a want decision. Diff read whole. Census now 9 readers, 5 reading nil.
+- Part 3e packet `c8-shot5-s1-part3e-build.md` (run-ending classification's focus source).
+- No click, no reload.

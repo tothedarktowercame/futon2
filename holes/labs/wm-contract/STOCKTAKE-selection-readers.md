@@ -484,3 +484,18 @@ On main as `c15878e1a` (claude-8 `d4947295f`). I read the report and the runner 
 - No reader of the receipt branches on node status or sums counts (claude-8 READ: runner copies; `meta-injury-observation` compares two like projections; futon3c and scripts only name it). Six test assertions compare counts by equality, all on judge receipts.
 - Open for part 3d: `want-selection-precision` has a branch that runs `iterate-precision` over the want menu and keeps a beta when E, G and F are all present. The go-ahead packet asks for a printout on the two-policy click.
 - This affects the R20/R10 box: the want choice does use a class preference (two outcomes), and does not keep it.
+
+## S1 parts 3c and 3d done (00:14Z)
+
+**3c** on main as `16b60b05d` (claude-8 `14e64b4ee`). Report build section and the whole `loop_node_exercise.clj` diff read. Main run of 25 namespaces after it: 489 tests, 121 failures, 9 errors; the same 23 failing tests as the baseline.
+- `receipt` takes a want decision before any judge binding. R6 from the kept menu; R13 and R14 `:not-applicable`; CTAU-CLASS `:refused :want-class-preference-not-kept`. A want typed abstention keeps its old receipt.
+- `:complete` needs zero refused and zero not-applicable. The not-applicable count is on want receipts only.
+- Two-policy fixture click: the want `:beta` is `{:status :absent :reason :missing-e :missing [:missing-e :missing-f]}`. The computed branch of `want-selection-precision` is not reached by the fixture; whether a live click reaches it is not checked.
+- Census: 13 readers, 9 reading nil.
+
+**3d** on main as the cherry-pick of claude-8 `c6ef02b3c`. Report and the whole `apparatus_certificates.clj` diff read.
+- The R20 certificate's precision, class-preference and strategic-focus rows take a want decision before any judge row. All stay `:not-recorded` (no new verdict; `:certified?` false): precision carries the want `:beta` map (`:want-precision-not-computed`, or `:want-precision-distributions-not-kept` when a beta was computed, or `:want-precision-not-kept`); class preference `:want-class-preference-not-kept` (one def in `choice-facts`, shared with CTAU-CLASS); strategic focus `:want-selection-keeps-no-focus-receipt`.
+- claude-8 printed the fixture clicks: no focus is kept on the want decision or its outer selection. I then read `persist-run-record!`, which reads `[:policy :focus-receipt]` of the outer selection for the Q6 terminal; I found no writer of that key in `outer_select.clj`. The 3e packet asks for a printout.
+- Both `want-decision?` and `judge-decision?` are true of a want decision that carries a stray certificate; the want branch is taken first in both receipts.
+- Found, not fixed: `apparatus-certificates-test` has three tests failing on main before this change (its judge fixture no longer gets a class-emission score). They are outside my 25 namespaces.
+- Census: 9 readers, 5 reading nil (3e: 1, 3f: 2, 3i: 2).
