@@ -4970,3 +4970,9 @@ Page: S3 green; top box 15 of 27 not green; S1 checking.
 - Graph: was shrunk from 3,600 points to the column, unreadable at any zoom. Now natural size, 14 point, left to right, labels wrapped (about 2,050 points wide), and a standalone file `wip/wm-lean-supplement-graph.svg`.
 - Joe asked what S1 settles and why R12 and R18 need it. Plain statement added to the page's S1 note; said in reply that S1 turns no R box green by itself.
 - No click, no reload.
+
+### 00:51Z — S1 justified from the literature, at Joe's request (claude-27)
+
+- `NOTE-s1-in-aif-terms.md`: S1 is the outgoing side of R6. After selection the action, the state estimate and the learning update are weighted by Q(π) (Da Costa 2020 eqs 11, 12, 21); policy counts need the policy pursued (Friston 2017); picking the best policy is the high-precision case of Q(π) (Da Costa 2020 section 6.3).
+- Consequence: the "no posterior" reasons written in parts 3c and 3d are doubtful; row added to OPTIONS-wm.md, undecided.
+- No click, no reload.
