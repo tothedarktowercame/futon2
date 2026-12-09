@@ -12,10 +12,13 @@
   and theorem `wantStep_F` proves F = -log(verdictChance) for ONE step, under
   0 <= θ, fn, fp <= 1 and 0 < verdictChance.
 
-  NOT PROVED: that a cascade's F is the SUM of its steps' F. That is option (a)
-  of OPTIONS-wm.md row \"R8 proper\"; the Lean for more than one step is owed
-  by claude-27 and does not exist. `prefix-f` takes the sum on that unproved
-  reading.
+  Where it is used. Not at the want choice: every candidate is scored before
+  any of the click's observations, so F is common to them all and cancels
+  (Lean `DarkTower.WarMachine.WantFCommon`, darktower f6a8929e09). Off the
+  click, for R9 and R17: one F over all the verdicts the machine has had, the
+  sum of each verdict's -log chance (R8 piece 5c). NOT PROVED: that this F is
+  the sum of the single-verdict F of `wantStep_F`; the Lean for more than one
+  verdict is owed by claude-11. `prefix-f` takes the sum on that reading.
 
   θ for a step is the want scorer's own chance that the pattern stands, from
   the counts the scorer read on that click: (stood + 1) / (stood + refuted + 2).

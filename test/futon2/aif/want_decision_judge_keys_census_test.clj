@@ -351,13 +351,17 @@
                               [(:node r) r]))
               n (if (= :two l) 2 1)]
           (println "r20 rows" l "->" (pr-str (update-vals rows (juxt :verdict :reason :missing))))
-          (is (= {:node :precision :verdict :not-recorded :missing [:update]
-                  :reason :want-precision-not-computed}
+          ;; re-pointed (R8 piece 5b): beta is now computed on every click
+          ;; (F is not read at the choice); the row is still not recorded,
+          ;; now because the want decision keeps no prior/posterior
+          (is (= {:node :precision :verdict :not-recorded :missing [:beta-prior :prior :posterior]
+                  :reason :want-precision-distributions-not-kept}
                  (dissoc (:precision rows) :checked)))
           (is (= [:beta] (get-in rows [:precision :checked :source])))
-          (is (= {:status :absent :reason :missing-f :missing [:missing-f]
+          (is (= {:value 1.25 :status :r20-computed
                   :habit runner/want-uniform-habit
-                  :f-statuses {:not-supplied n}}
+                  :f-term {:status :not-applicable :reason :f-common-at-choice
+                           :lean "DarkTower.WarMachine.WantFCommon/precisionTerm_eq_zero"}}
                  (dissoc (get-in rows [:precision :checked :carry]) :menu)))
           (is (= n (count (get-in rows [:precision :checked :carry :menu :policy-ids]))))
           (is (= {:node :class-preference :verdict :not-recorded :missing [:class-preference]
@@ -384,17 +388,27 @@
         r6 (assoc r6 :held (:one r6))
         rest-of {:R13 {:node :R13 :status :not-applicable
                        :reason :want-policy-is-one-co-application-no-horizon}
-                 :R14 {:node :R14 :status :refused :reason :missing-f}
+                 ;; re-pointed (R8 piece 5b): beta is computed on every click
+                 :R14 {:node :R14 :status :present
+                       :evidence {:beta 1.25 :beta-status :r20-computed
+                                  :habit :uniform :choice :want-selection}}
                  :CTAU-CLASS {:node :CTAU-CLASS :status :refused
                               :reason :want-class-preference-not-kept}}]
     (doseq [l [:one :two :held]]
       (testing (str l)
         (let [r (:loop-node-exercise (records l))]
           (println "want receipt" l "->" (pr-str (select-keys r [:status :counts])))
-          (is (= (assoc rest-of :R6 (r6 l)) (:by-node r)))
+          (is (= (assoc rest-of :R6 (r6 l))
+                 (update-in (:by-node r) [:R14 :evidence] dissoc :menu-sha256)))
+          (is (= (some #(when (= :precision (:node %))
+                          (get-in % [:checked :carry :menu :menu-sha256]))
+                       (get-in records [l :apparatus-certificates :rows]))
+                 (get-in r [:by-node :R14 :evidence :menu-sha256]))
+              "R14 names the beta's own menu")
+          (is (re-matches #"[0-9a-f]{64}" (str (get-in r [:by-node :R14 :evidence :menu-sha256]))))
           (is (= (if (= :two l)
-                   {:present 1 :bypassed 0 :refused 2 :not-applicable 1}
-                   {:present 0 :bypassed 1 :refused 2 :not-applicable 1})
+                   {:present 2 :bypassed 0 :refused 1 :not-applicable 1}
+                   {:present 1 :bypassed 1 :refused 1 :not-applicable 1})
                  (:counts r)))
           (is (= :incomplete (:status r)))
           (is (nil? (get-in records [l :decision :selection-certificate]))))))))

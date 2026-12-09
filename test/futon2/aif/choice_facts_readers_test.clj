@@ -148,9 +148,18 @@
       (let [carry (get-in two [:record :valence-carry])]
         (is (= (get-in (decision-of two) [:beta :value]) (:beta-posterior carry)))
         (is (= :performed (get-in carry [:update :status])) (pr-str carry))))
+    ;; re-pointed (R8 piece 5b): the one-policy click no longer has an absent
+    ;; beta (F is not read at the choice), so the absent case is a decision
+    ;; whose beta is absent for a reason that remains, :missing-g
+    (testing "beta computed on the one-policy click as well"
+      (is (= (get-in (decision-of one) [:beta :value])
+             (get-in one [:record :valence-carry :beta-posterior])))
+      (is (number? (get-in one [:record :valence-carry :beta-posterior]))))
     (testing "beta absent: the carry names beta's own reason"
-      (is (= {:status :absent :choice :want-selection :reason :missing-f :beta-status :absent}
-             (get-in one [:record :valence-carry :beta-posterior]))))
+      (is (= {:status :absent :choice :want-selection :reason :missing-g :beta-status :absent}
+             (:beta-posterior
+              (runner/choice-precision-row
+               (assoc (decision-of one) :beta {:status :absent :reason :missing-g}))))))
     (testing "bad case: menu removed"
       (let [row (runner/choice-precision-row (stripped two))
             carry (affective-level/valence-carry

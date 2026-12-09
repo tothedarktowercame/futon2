@@ -14,6 +14,7 @@
             [clojure.java.shell :as sh]
             [futon2.aif.action-identity :as identity]
             [futon2.aif.affective-level :as affective-level]
+            [futon2.aif.cascade-selection :as cascade-selection]
             [futon2.aif.full-loop-runtime]
             [futon2.aif.full-loop-runner :as runner]
             [clojure.edn :as edn]
@@ -254,57 +255,99 @@
     (is (empty? @reached))))
 
 ;; ---------------------------------------------------------------------------
-;; The beta record names its menu; F is never claimed computed
+;; The beta record names its menu; F is not read at the choice (R8 piece 5b)
 
 (def scored-policies
   ;; the shape want-reading-policies/policies returns: no :E and no :F
   [{:cascade-id "M#1" :score {:G -0.4}} {:cascade-id "M#2" :score {:G -0.1}}])
 
-(deftest beta-without-e-or-f-is-a-typed-absence-naming-its-menu
-  (let [out (runner/want-selection-precision {} scored-policies)
+(def ^:private cold {:status :absent :reason :no-earlier-started-run})
+(def ^:private serving-makeup {:precision-iterations 16 :makeup/sha256 "fixture-makeup"})
+(defn- precision [rows]
+  ;; the carried prior is pinned through :q6/predecessor (cold start)
+  (runner/want-selection-precision {:q6/predecessor cold :r20/makeup serving-makeup} rows))
+(defn- with-status [rows status] (mapv #(assoc % :f-status status) rows))
+
+(def ^:private f-term
+  ;; D2 of R8 piece 5b, written out here rather than read from the runner
+  {:status :not-applicable :reason :f-common-at-choice
+   :lean "DarkTower.WarMachine.WantFCommon/precisionTerm_eq_zero"})
+
+(defn- rows-seen
+  "The rows want-selection-precision hands iterate-precision, and its result."
+  [rows]
+  (let [seen (atom nil)
+        real cascade-selection/iterate-precision]
+    (with-redefs [cascade-selection/iterate-precision
+                  (fn [b n candidates] (reset! seen candidates) (real b n candidates))]
+      (let [out (precision rows)]
+        {:out out :rows @seen}))))
+
+(deftest a-a-menu-with-no-f-computes-beta-at-the-carried-prior
+  ;; no row carries F or an F status, and opts name no :want-selection-census
+  (let [{:keys [out rows]} (rows-seen scored-policies)
+        beta (:beta out)
+        prior (:beta-prior (affective-level/carried-valence-prior cold))]
+    (println "R8 5b (a):" (pr-str (dissoc beta :menu)) "prior" prior)
+    (is (= :r20-computed (:status beta)) (pr-str beta))
+    (is (= 1.25 prior))
+    (is (= prior (:value beta)) "F common at the choice: beta is its carried value")
+    (is (= 16 (get-in out [:reading-precision-carry :iterations])))
+    (is (every? #(= prior (:beta %)) (get-in out [:reading-precision-carry :trace]))
+        "every iterate stays at the prior")
+    (is (= runner/want-uniform-habit (:habit beta)))
+    (is (= [{:id "M#1" :habit 1.0 :g -0.4 :f-status :not-applicable}
+            {:id "M#2" :habit 1.0 :g -0.1 :f-status :not-applicable}]
+           rows)
+        "each row is {:id :habit :g} with :f-status :not-applicable and no :f")))
+
+(deftest b-differing-f-values-on-the-rows-do-not-change-beta
+  (let [plain (:beta (precision scored-policies))]
+    (doseq [[label rows] {"top-level :f, :computed"
+                          (-> scored-policies
+                              (assoc-in [0 :f] 0.3) (assoc-in [0 :f-status] :computed)
+                              (assoc-in [1 :f] 5.0) (assoc-in [1 :f-status] :computed))
+                          "[:score :F] and [:score :f-status]"
+                          (-> scored-policies
+                              (assoc-in [0 :score :F] 2.0) (assoc-in [0 :score :f-status] :computed)
+                              (assoc-in [1 :score :F] 0.01) (assoc-in [1 :score :f-status] :computed))
+                          "F with no status"
+                          (-> scored-policies (assoc-in [0 :f] 1.0) (assoc-in [1 :f] 9.0))}]
+      (let [{:keys [out rows]} (rows-seen rows)]
+        (is (= plain (:beta out)) label)
+        (is (= 1.25 (get-in out [:beta :value])) label)
+        (is (not-any? #(contains? % :f) rows) (str label ": no F reaches iterate-precision"))))))
+
+(deftest c-the-beta-record-carries-the-f-term-and-no-census
+  (let [computed (precision scored-policies)
+        absent (precision [(first scored-policies) {:cascade-id "M#2" :score {}}])]
+    (is (= :r20-computed (get-in computed [:beta :status])))
+    (is (= :absent (get-in absent [:beta :status])))
+    (doseq [[label out] {"computed" computed "absent" absent}]
+      (is (= f-term (get-in out [:beta :f-term])) label)
+      (is (not (contains? (:beta out) :f-statuses)) label)
+      (is (not (contains? out :f-census)) label)
+      (is (not (contains? (:beta out) :f-census)) label))
+    (is (not (contains? (:reading-precision-carry computed) :f-census)))))
+
+(deftest d-a-row-with-no-g-is-absent-missing-g-naming-its-menu
+  ;; re-pointed from beta-without-e-or-f-is-a-typed-absence-naming-its-menu:
+  ;; a menu with no F is no longer absent, so the absent branch is reached
+  ;; by a row with no G
+  (let [rows [(first scored-policies) {:cascade-id "M#2" :score {}}]
+        out (precision rows)
         beta (:beta out)]
     (is (= :absent (:status beta)))
-    ;; R14 part A: no row supplies a habit, so the uniform habit is used and
-    ;; only F is missing
-    (is (= :missing-f (:reason beta)))
-    (is (= [:missing-f] (:missing beta)))
+    (is (= :missing-g (:reason beta)))
+    (is (= [:missing-g] (:missing beta)))
     (is (= runner/want-uniform-habit (:habit beta)))
     (is (= ["M#1" "M#2"] (get-in beta [:menu :policy-ids])))
     (is (re-matches #"[0-9a-f]{64}" (get-in beta [:menu :menu-sha256])))
-    (is (= {:not-supplied 2} (:f-statuses beta)) "an absent F is not :computed")
     (is (= runner/want-selection-tie-rule (:selection-order out)))
+    (is (not (contains? out :reading-precision-carry)))
     (is (not= (get-in beta [:menu :menu-sha256])
-              (get-in (runner/want-selection-precision {} (reverse scored-policies))
-                      [:beta :menu :menu-sha256]))
+              (get-in (precision (reverse rows)) [:beta :menu :menu-sha256]))
         "the menu digest is of the menu in its order")))
-
-(deftest an-f-the-row-does-not-state-as-computed-is-not-used
-  (let [rows (mapv #(assoc-in % [:score :E] 0.5) scored-policies)
-        unstated (runner/want-selection-precision {} (mapv #(assoc-in % [:score :F] 0.0) rows))]
-    (is (= [:missing-f] (get-in unstated [:beta :missing])))
-    (is (= {:unstated 2} (get-in unstated [:beta :f-statuses])))))
-
-(defn- with-f [status f]
-  (mapv #(cond-> (-> % (assoc-in [:score :E] 0.5) (assoc-in [:score :f-status] status))
-           (some? f) (assoc-in [:score :F] f))
-        scored-policies))
-
-(deftest f-must-be-what-selection-posterior-admits-for-its-status
-  (doseq [[label status f] [["computed, no F" :computed nil]
-                            ["computed, NaN" :computed ##NaN]
-                            ["computed, infinite" :computed ##Inf]
-                            ["computed, not a number" :computed "0.0"]
-                            ["zero-support with a value" :zero-support 0.0]
-                            ["not-applicable with a value" :not-applicable 0.0]
-                            ["a status selection-posterior refuses" :not-supplied nil]]]
-    (is (= [:missing-f] (get-in (runner/want-selection-precision {} (with-f status f))
-                                [:beta :missing]))
-        label))
-  (let [opts {:r20/makeup {:precision-iterations 1 :makeup/sha256 "fixture-makeup"}}]
-    (doseq [[status f] [[:computed 0.0] [:not-applicable nil]]]
-      (is (= :r20-computed (get-in (runner/want-selection-precision opts (with-f status f))
-                                   [:beta :status]))
-          (str status " is admitted")))))
 
 (deftest the-tie-rule-on-the-record-is-the-order-policies-uses
   ;; sort-policies is the ordering want-reading-policies/policies returns its
@@ -339,37 +382,9 @@
     (is (= ["M#1" "M#2"] (get-in out [:beta :menu :policy-ids])))
     (is (= (get-in out [:beta :menu]) (get-in out [:reading-precision-carry :menu])))))
 
+
 ;; ---------------------------------------------------------------------------
 ;; R14 part A: the want menu states its uniform habit
-
-(def ^:private cold {:status :absent :reason :no-earlier-started-run})
-(def ^:private serving-makeup {:precision-iterations 16 :makeup/sha256 "fixture-makeup"})
-(defn- precision [rows]
-  (runner/want-selection-precision {:q6/predecessor cold :r20/makeup serving-makeup} rows))
-(defn- with-status [rows status] (mapv #(assoc % :f-status status) rows))
-
-(deftest no-habit-no-f-status-is-absent-for-f-only
-  (let [beta (:beta (precision scored-policies))]
-    (is (= :absent (:status beta)))
-    (is (= :missing-f (:reason beta)))
-    (is (= [:missing-f] (:missing beta)))
-    (is (= {:not-supplied 2} (:f-statuses beta)))
-    (is (= {:source :uniform :reason :want-model-has-no-habit-term
-            :lean "DarkTower.WarMachine.PrecisionFromObservation.uniform_habit_prior"}
-           (:habit beta)))))
-
-(deftest uniform-habit-with-certified-zero-history-computes-the-carried-prior
-  ;; the cold case part B will produce; the F status is stubbed on the
-  ;; policies here, as choice_facts_readers_test's two-policy click does
-  (let [out (precision (with-status scored-policies :not-applicable))
-        beta (:beta out)
-        prior (:beta-prior (affective-level/carried-valence-prior cold))]
-    (println "R14 A test 2: prior" prior "beta" (pr-str (select-keys beta [:value :status :habit])))
-    (is (= :r20-computed (:status beta)) (pr-str beta))
-    (is (= prior (:value beta)) "a uniform habit and no F term leave beta at the prior")
-    (is (= 1.25 prior))
-    (is (= 16 (get-in out [:reading-precision-carry :iterations])))
-    (is (= :uniform (get-in beta [:habit :source])))))
 
 (deftest bad-case-a-menu-where-only-some-rows-supply-a-habit-is-missing-e
   (let [rows (with-status [(assoc (first scored-policies) :habit 0.5) (second scored-policies)]
@@ -380,25 +395,21 @@
     (is (= [:missing-e] (:missing beta)))
     (is (= {:source :partly-supplied :rows-without-habit ["M#2"]} (:habit beta)))))
 
-(deftest a-habit-every-row-supplies-is-used-as-supplied
-  (let [computed (fn [rows] (-> rows
-                                (assoc-in [0 :f] 0.7) (assoc-in [0 :f-status] :computed)
-                                (assoc-in [1 :f-status] :not-applicable)))
-        supplied (precision (computed [(assoc (first scored-policies) :habit 0.2)
-                                       (assoc-in (second scored-policies) [:score :E] 0.8)]))
-        uniform (precision (computed (vec scored-policies)))
-        b-supplied (get-in supplied [:beta :value])
-        b-uniform (get-in uniform [:beta :value])]
-    (println "R14 A test 4: supplied" b-supplied "uniform" b-uniform)
-    (is (= :r20-computed (get-in supplied [:beta :status])) (pr-str (:beta supplied)))
-    (is (= {:source :supplied} (get-in supplied [:beta :habit])))
-    (is (= :r20-computed (get-in uniform [:beta :status])))
-    (is (= :uniform (get-in uniform [:beta :habit :source])))
-    (is (not= b-supplied b-uniform) "the supplied habits are read")))
 
-(deftest bad-case-an-f-with-no-status-stays-unstated-under-the-uniform-habit
-  (let [beta (:beta (precision (mapv #(assoc-in % [:score :F] 0.0) scored-policies)))]
-    (is (= :absent (:status beta)))
-    (is (= [:missing-f] (:missing beta)))
-    (is (= {:unstated 2} (:f-statuses beta)))
-    (is (= :uniform (get-in beta [:habit :source])))))
+(deftest a-habit-every-row-supplies-reaches-iterate-precision-as-supplied
+  ;; re-pointed from a-habit-every-row-supplies-is-used-as-supplied: with F
+  ;; common at the choice the posterior equals the prior for ANY habit, so a
+  ;; supplied habit no longer moves beta; that it is read is shown on the
+  ;; rows iterate-precision receives
+  (let [supplied (rows-seen [(assoc (first scored-policies) :habit 0.2)
+                             (assoc-in (second scored-policies) [:score :E] 0.8)])
+        uniform (rows-seen (vec scored-policies))]
+    (println "R14 A test 4 (5b):" (get-in supplied [:out :beta :value])
+             (get-in uniform [:out :beta :value]))
+    (is (= :r20-computed (get-in supplied [:out :beta :status])) (pr-str (:out supplied)))
+    (is (= {:source :supplied} (get-in supplied [:out :beta :habit])))
+    (is (= [0.2 0.8] (mapv :habit (:rows supplied))) "the supplied habits are read")
+    (is (= :uniform (get-in uniform [:out :beta :habit :source])))
+    (is (= [1.0 1.0] (mapv :habit (:rows uniform))))
+    (is (= 1.25 (get-in supplied [:out :beta :value]) (get-in uniform [:out :beta :value]))
+        "and beta is the carried prior either way")))
