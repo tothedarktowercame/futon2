@@ -1463,20 +1463,33 @@
            {:status :absent
             :reason :selection-checkpoint-without-request})))))
 
+(defn- selection-checkpoint-decision
+  "The selection checkpoint's decision, found where the close reads it: the
+  judgment's :controller-decision or :decision, else the sorry's :decision."
+  [result]
+  (or (get-in result [:checkpoints :selection :judgment :controller-decision])
+      (get-in result [:checkpoints :selection :judgment :decision])
+      (get-in result [:checkpoints :selection :sorry :decision])))
+
 (defn- retained-reading-frontiers
   "Keep the current menu measurement separate from bounded preparation work.
-  Preparation's pending count is never a selection verdict."
+  Preparation's pending count is never a selection verdict.
+  On a want click (shot 5, S1 part 3f2) the judge's certificate is not read:
+  with no preparation frontier and no field on the outer selection, the
+  selection frontier is a named not-applicable."
   ([result outer-task-selection]
    (retained-reading-frontiers nil result outer-task-selection))
   ([reading-state result outer-task-selection]
    (let [preparation (retained-selected-target-reading reading-state result)
         prepared-frontier (:frontier preparation)
+        want? (choice-facts/want-decision? (selection-checkpoint-decision result))
         field (or (get-in outer-task-selection [:policy :policy-field])
                   (get-in outer-task-selection [:policy-field])
-                  (get-in result [:checkpoints :selection :judgment
-                                  :decision :selection-certificate :target-policy-field])
-                  (get-in result [:checkpoints :selection :sorry
-                                  :decision :selection-certificate :target-policy-field]))
+                  (when-not want?
+                    (or (get-in result [:checkpoints :selection :judgment
+                                        :decision :selection-certificate :target-policy-field])
+                        (get-in result [:checkpoints :selection :sorry
+                                        :decision :selection-certificate :target-policy-field]))))
         families (:families field)
         reading-absent? #(some (fn [f] (contains? #{:no-current-target-reading
                                                     :stale-target-reading} (:kind f)))
@@ -1501,7 +1514,10 @@
                                             (let [ks (vec (remove #(contains? #{:no-current-target-reading :stale-target-reading}
                                                                          (:kind %)) (:failures f)))]
                                               (when (seq ks) [(:target-id f) ks]))) families))}
-       {:status :unavailable :reason :target-policy-field-not-retained}))
+       (if want?
+         {:status :not-applicable
+          :reason choice-facts/want-selection-reads-no-target-policy-field}
+         {:status :unavailable :reason :target-policy-field-not-retained})))
      :preparation-backlog
       (select-keys preparation [:schema :status :reason :deadline-ms :field-source-pin
                                 :frontier :records :pending :other-failures])})))

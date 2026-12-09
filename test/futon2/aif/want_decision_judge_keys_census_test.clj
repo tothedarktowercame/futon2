@@ -84,9 +84,8 @@
    ;; --- :reads-nil
    ;; T2 (d-predecessor-task-authority/context) left the list in part 3f:
    ;; context answers a want decision before reading the judge's keys
-   ;; T6: :target-policy-field :unavailable :target-policy-field-not-retained
-   "futon2.aif.full-loop-runner/retained-reading-frontiers"
-   {:keys #{:selection-certificate} :clicks #{:held} :mark :reads-nil :packet :part-3f}
+   ;; T6 (full-loop-runner/retained-reading-frontiers) left the list in part
+   ;; 3f2: a want checkpoint decision is answered before the certificate paths
    ;; T9 (full-loop-runner/terminal-run-ending-classification) left the list
    ;; in part 3e: run-ending-focus-input answers a want decision first
    ;; reads [:selection-certificate :q6]: :input-digest nil on the terminal
@@ -104,7 +103,7 @@
 
 ;; Today's number of :reads-nil entries. It may only go down: a new reader
 ;; that finds nil on a want decision is a regression (part 3 ends at zero).
-(def reads-nil-ceiling 3)
+(def reads-nil-ceiling 2)
 
 ;; ---------------------------------------------------------------------------
 ;; The census
@@ -266,6 +265,22 @@
                    :focus-receipt-sha256 nil
                    :outer-selection-sha256 (get-in r [:sources :outer-selection :sha256])})
                  (:input-sha256 r))))))))
+
+(deftest the-reading-frontiers-on-the-three-clicks
+  ;; part 3f2: no preparation frontier and no field on the outer selection on
+  ;; any click (printed before the change), so the selection frontier is the
+  ;; named not-applicable; the preparation backlog is unchanged
+  (let [{:keys [records]} @census]
+    (doseq [l [:one :two :held]]
+      (testing (str l)
+        (let [r (get-in records [l :reading-frontiers])]
+          (println "reading frontiers" l "->" (pr-str r))
+          (is (= {:selection-frontier
+                  {:status :not-applicable
+                   :reason :want-selection-reads-no-target-policy-field}
+                  :preparation-backlog
+                  {:status :not-applicable :reason :want-execution-completed}}
+                 r)))))))
 
 (deftest the-d-task-enactment-on-the-ready-clicks
   ;; part 3f: the D task's context names the want case, and complete! still

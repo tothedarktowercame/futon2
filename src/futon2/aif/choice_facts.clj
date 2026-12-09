@@ -53,6 +53,15 @@
   belief stage, so it has no such occurrence or universe to carry."
   :want-selection-keeps-no-prospective-carry)
 
+(def want-selection-reads-no-target-policy-field
+  "The reason a want click's run record has no selection frontier (shot 5,
+  S1 part 3f2). The judge's frontier is the target policy field it read:
+  every eligible target and which of them it assessed. The want selection
+  chooses among cascades for the one target the outer selection gave it; it
+  reads no target policy field, and its outer selection keeps only the
+  selected target, not the admitted ones."
+  :want-selection-reads-no-target-policy-field)
+
 (defn- absent [choice reason]
   {:schema schema :status :absent :choice choice :reason reason})
 
