@@ -124,3 +124,13 @@ Read `SHOTS` in `wm_supplement_page.py` for the exact sentences; this is the sho
 
 Durable copies made at handoff: `~/storage/cascade-live/wm-conformance/baselines/` holds `s3b-main-failing.txt`
 (the 23-test baseline), `r8p2-nses.txt` (the namespace list) and `kimi-common.md` (the Kimi packet preamble).
+
+## Added 07:02Z: Lean ownership, and the two returns
+
+Joe, 2026-12-09: "You will be out of usages shortly so claude-11 will take over ownership of the Lean". claude-11
+owns the War Machine Lean model from now. If claude-27 has not relayed a return, take it directly:
+- claude-8 R8 piece 5a: job `invoke-1796799450915-49321-f8b36817`, report `c8-r8-p5a-report.md`, branch
+  `c8/r8-p5a-prefix-f`, packet `c8-r8-p5a-prefix-f.md` (its D1-D5 are the review checklist).
+- kimi-4 S6 sizing: task E-kimi-task-556, job `invoke-1796799346949-49316-8eff6512`, report
+  `kimi-size-s6-judge-report.md`; run `kimi-task.sh --complete E-kimi-task-556 <job>` if its state is not done.
+All under `~/storage/cascade-live/wm-conformance/pre-click-packets/`.

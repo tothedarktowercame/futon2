@@ -5318,3 +5318,4 @@ Page: S3 green; top box 15 of 27 not green; S1 checking.
 - Read whole: `HANDOFF-wm-reconstruction-c27-to-c11.md`; this record's entries from 06:41Z on; `SHOTS`, `EDGES`, `BUILD_OPEN` in `scripts/wm_supplement_page.py`. Click not running (checked).
 - Order, as handed over: (1) when claude-27 relays kimi-4's S6 read, freeze S6's pieces and send the first to claude-8; (2) R8 piece 5b after 5a is on main; (3) put to Joe only R8 piece 4b (who supplies the reference) and piece 6 (does the choice read G+F).
 - Nothing dispatched by me yet. claude-8 is not to be sent anything until claude-27 relays 5a.
+- 07:02Z Joe: "You will be out of usages shortly so claude-11 will take over ownership of the Lean". Handoff amended; claude-11 belled. If I do not relay the two returns, claude-11 takes them directly (ids in the handoff).
