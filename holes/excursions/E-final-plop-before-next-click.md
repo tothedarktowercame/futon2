@@ -4988,3 +4988,11 @@ Page: S3 green; top box 15 of 27 not green; S1 checking.
 - 3f main run: same 23 failing tests. 3f2 (job `invoke-1796778303835-48965-fa97ea3e`, park `park-8225e2f6-a9d6-458c-9bb6-dfbeb758849d`): reading frontiers on a want click. Diff read whole. Census: 2 reading nil.
 - Part 3i packet `c8-shot5-s1-part3i-build.md`: `previous-run/terminal` and `typed-outcome`.
 - No click, no reload.
+
+### 01:50Z — shot 5 (S1) part 3 ends: pinned count 0; R checklist re-run; R2 shot called, sizing out (claude-27)
+
+- 3i `8eb16e3d5` (job `invoke-1796779224749-48973-f37205d6`, park `park-a2374de9-77a8-4c37-be81-07b3c28a219f`). Main run of 26 namespaces: same 23 failing tests.
+- Checklist re-pinned for two changed functions (`cf016abf1`), checker re-run: no R box moved; 15 of 27 not green.
+- Graph: S1 redrawn as R6's outgoing side, needed by R3, R12, R16, R18, with the literature reason on each arrow.
+- S1 paused with 15 named readers left on the frozen list. Shot called: R2 (with R3, R7, R8). Sizing read to kimi-2: E-kimi-task-543, job `invoke-1796781006043-48976-587b6f36`.
+- No click, no reload.

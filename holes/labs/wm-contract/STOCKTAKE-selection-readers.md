@@ -529,3 +529,16 @@ On main as the cherry-pick of claude-8 `5ce0083dd`. Report and the whole runner 
 - Nothing reads `:reading-frontiers` or `:selection-frontier` (claude-8 READ).
 - **Open list (not S1's frozen list):** claude-8 reports the `outer-task-selection` passed to this function is `{:status :absent :reason :receipt-schema-invalid :observed-schema nil}` on every want click, because the want selection has no `:schema :wm/outer-task-selection-v1`. This disagrees with its part 3b2 report (the record's `:outer-task-selection` printed whole). The 3i packet asks for a printout of which is on the record.
 - Census: 6 readers, 2 reading nil (both 3i).
+
+## S1 part 3i done; part 3 ends; S1 paused (01:50Z)
+
+On main as `8eb16e3d5` (claude-8 `f2fde984d`). Report and the whole `previous_run.clj` diff read. Main runs: after 3f2, 494 tests; after 3i, 500 tests (26 namespaces); both 121 failures, 9 errors and the same 23 failing tests as the baseline.
+- `previous-run/terminal` and `typed-outcome` answer a want decision before reading `[:selection-certificate :q6]`. A want terminal keeps `:input-digest nil`, has no `:q6-refusal`, gains `:input-digest-absence {:status :not-applicable :reason :want-repeat-rule-reads-outer-repeat-inputs}`, and a not-applicable focus when none is passed.
+- A want click's repeat rule is the runner's outer repeat comparison (`outer-refusal-history`, before author dispatch): target, selection-input digest at selection, the outer selection's identities, the run's artefact digests (claude-8 READ; I did not read it).
+- **Census: 4 readers, 0 reading nil.** The four left either name the want case (2) or copy (2).
+- Not confirmed by a passing test here: the focus reader in `focus_receipt` on a want terminal (`c5-focus-carry-test` fails on main for missing test data).
+- **Open list:** the record's top-level `:outer-task-selection` is `{:status :absent :reason :receipt-schema-invalid}` on every census click, because the want selection has no `:schema :wm/outer-task-selection-v1` (claude-8 PRINTED; its 3b2 printout shows the same). Whether a real click's outer selection has the schema is not checked.
+
+**R checklist re-run** (01:50Z, checklist `cf016abf1`): two pointers had changed bodies after S1 (`persist-run-record!`, `apparatus-certificates/receipt`); their call sites are unchanged and I re-pinned them. After that no R box changed state from the 12-07 run: 15 of 27 boxes not green, as before. The checker compares pinned function bodies and recorded readings; it cannot register what S1 changed.
+
+**S1 is paused here.** Left on the frozen list: 9 named readers of the saved record (3g: `wm_run_validity` check-posterior, `wm_run_facts` Q4, `ln-e-source`, report card `:document`; 3h: four run-narrative items; 3i: `decide-exclusion` wording, unchanged by the build) and 6 names in part 4. Each is done when an R shot needs it.
