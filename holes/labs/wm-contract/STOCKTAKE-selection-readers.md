@@ -509,3 +509,14 @@ On main as `1254cddb7` (claude-8 `d416678cf`). Report and the whole src diff rea
 - Nothing reads `[:sources :focus-receipt]` (claude-8 READ).
 - Test-order effect: `run-ending-failure-close-classification-test` reloads the runner and restores the real drift check, so later runner clicks in the same run refuse with `:stale-runner-source` in a worktree whose runner differs from `~/code/futon2`.
 - Census: 8 readers, 4 reading nil (3f: 2, 3i: 2). Part 3f is split: the D task `context` now, `retained-reading-frontiers` after it.
+
+## S1 part 3f done (01:05Z)
+
+On main as `9d753509d` (claude-8 `c4afa0ec7`). Report and the whole src diff read. Main run of 25 namespaces after 3e: 492 tests, 121 failures, 9 errors; same 23 failing tests. On main after 3f the census and `d-predecessor-task-authority-test`: 32 tests, 221 assertions, 0 failures.
+- `context` refuses a meta-algorithm action first, then answers a want decision before any judge key: its carry receipt is `{:status :not-applicable :reason :want-selection-keeps-no-prospective-carry}`, and it has no `:precision-family`.
+- The carry validator in `capture` gained the `:not-applicable` case; without it a want click would close `:incomplete` at author dispatch (claude-8).
+- `complete!` answers `:unavailable :prospective-carry-not-applicable`. A want close still runs no measurement; `verified-application?` and `verified-enactment?` are false on it, before and after.
+- The judge's carry is the selection's occurrence id and the `[target token]` universe the next selection's token belief starts from (`token-belief-carry/stage`); the want selection builds no token-belief stage (claude-8 READ).
+- On main before this, a want decision carrying a stray valid carry went into `produce!` and tried a measurement; now the want branch is taken. Whether a present carry should be ignored is open; claude-8 infers the runner never builds such a decision.
+- **For R16:** all eight `:d-task-enactment` readers conclude "not enacted" or "no source" for a want close (list in `c8-shot5-s1-part3f-report.md`). Making a want close measurable needs a `complete!` path without a carry and a decision on what `verify-execution!` checks in place of the carry's occurrence id and universe.
+- Census: 7 readers, 3 reading nil (3f2: 1, 3i: 2).

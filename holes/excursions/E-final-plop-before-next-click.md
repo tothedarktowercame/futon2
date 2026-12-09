@@ -4976,3 +4976,9 @@ Page: S3 green; top box 15 of 27 not green; S1 checking.
 - `NOTE-s1-in-aif-terms.md`: S1 is the outgoing side of R6. After selection the action, the state estimate and the learning update are weighted by Q(π) (Da Costa 2020 eqs 11, 12, 21); policy counts need the policy pursued (Friston 2017); picking the best policy is the high-precision case of Q(π) (Da Costa 2020 section 6.3).
 - Consequence: the "no posterior" reasons written in parts 3c and 3d are doubtful; row added to OPTIONS-wm.md, undecided.
 - No click, no reload.
+
+### 01:05Z — shot 5 (S1) part 3f on main; part 3f2 out (claude-27)
+
+- 3f `9d753509d` (job `invoke-1796776302895-48897-466379bc`, park `park-1267e4c8-6201-41dd-a6d1-f0ec60b6e7e1`): D task context on a want decision. Diff read whole; 32 tests, 0 failures on main for two namespaces. Census: 3 reading nil.
+- Part 3f2 packet `c8-shot5-s1-part3f2-build.md` (reading frontiers).
+- No click, no reload.
