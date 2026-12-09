@@ -5049,3 +5049,12 @@ Page: S3 green; top box 15 of 27 not green; S1 checking.
 - Not done: the Lean does not cover the bind step in `after-selection`; the rule still reads no ln E and no F (R8 shot). R6's box stays yellow.
 - Correction: Lean does derive the pattern chance from counts (`WantCascadeAcceptance.theta_control`); that module is not on the checklist's R5 row yet.
 - No click, no reload, no store write.
+
+### 2026-12-09 02:34Z — Joe's answers on R5 applied: archive, realistic green, restart later
+
+- Joe: "We can restart when you think that's a good idea, "green" should be realistic (some of the criteria need observed data from a click and some do not); I think we should move the old records to an archive and start over in the new epoch."
+- Archive: `tests-1bfa165bb0aaa257.edn`, `tests-4af93782f3d50da5.edn`, `tests-f9d301ce3c75d76c.edn` moved from `concern-graphs/general-run/` to `concern-graphs/archive-epoch-1/general-run/`, hashes compared before and after, README written. Click `running?` false at the time. The `recruitment-*.edn` files stay (other tests read them). No other reader found outside futon2 tests (grep of futon0, 1b, 2, 3, 3c, 4, 5 for clj, py, sh, bb, el).
+- Tests repointed: `pattern_belief_test`, `want_score_flip_test`, and the comment line of two resource files. Run by me: those two namespaces and `want-test-history-test`, 28 tests, 107 assertions, 0 failures.
+- Page: boxes that need a click's data carry that as a second line and are counted on the top box; they may turn green on the part needing no click. R5 stays yellow on that part (the scorer's Lean is not yet on the row), R12 is unchecked.
+- Restart: deferred to just before the first click.
+- Not touched: `data/wm-learning-trials/attempts.edn` (12 attempt counts of 2026-09, a different record); the trial store (not read or written by me).

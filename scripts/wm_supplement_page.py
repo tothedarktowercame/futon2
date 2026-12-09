@@ -42,8 +42,19 @@ EXTRA = {
     "S5": ("An identical run is refused; a different cascade is not", 0,
            "The runner's duplicate-run guard can fire on a current click and tells two cascades over one mission apart; a mission with open rows is not shut out by it; the unused command-line repeat stop, whose authorisation by learning was deleted on 2026-10-28, is removed. Done 2026-12-08 (futon2 b1bcf8b76, 1efc501ce): four tests on a real entry; full run on main, no test joined the failing set."),
 }
-# Boxes whose input is empty by code: never green, whatever the Lean status.
-EMPTY_INPUT = {"R5", "R12"}
+# Joe, 2026-12-09: "green" should be realistic (some of the criteria need observed data
+# from a click and some do not). A box named here has two parts. The part that needs no
+# click can turn the box green; the part that needs a click's data is shown on the box
+# and counted on the top box until a click supplies it.
+NEEDS_CLICK = {
+    "R5": "test records read on a live click (0 until the serving process is restarted with the two settings and a click closes)",
+    "R12": "a count changed by one click's result and read by the next (0 until two clicks have run)",
+}
+# The no-click part of such a box, while it is still open. Kept by hand.
+BUILD_OPEN = {
+    "R5": "the Lean for the want score is not yet read against the scorer",
+    "R12": "not yet checked",
+}
 # Shots: the box to turn green next, in order. Kept by hand.
 SHOTS = [
     ("S4", "done 2026-12-08", "the three look-ups match on a click's close, each held by a test that fails when given the cascade name"),
@@ -55,7 +66,7 @@ SHOTS = [
     ("R2", "with R8", "the choice's F reads the observation"),
     ("R3", "with R8", "the choice's F reads the updated belief"),
     ("R7", "with R8", "the choice's F is weighted by the per-channel precision"),
-    ("R5", "check read 2026-12-09 02:06Z; not a small build. Part A done 02:09Z: a test on main holds that three records refuting one cascade's patterns, read through the click's own record reader, move the choice to the other cascade, and that records in which the patterns stood do not. The 214 old records in the two usable files can be given proper row names (checked read-only 02:12Z: each names its mission and a hash of the mission text, and all 20 mission files still match); converting and writing them to the store is not started, because a store write cannot be removed. The box itself waits on a restart of the serving process with two settings, which is Joe's, and then on clicks", "the scorer reads test records on a live click, and a test holds that a pattern refuted in the records changes which of two cascades is chosen. Today a click reads none: the function that supplies them is given no source, the setting that turns the store read on is off on the serving process, and the store holds no trials. 321 test records are on disk in three files (2026-12-03); 208 of them pass the shape check and give 357 trials over 198 patterns, but they name mission rows by number, which the store refuses by ruling"),
+    ("R5", "two parts since 2026-12-09 02:34Z. Without a click: a test on main holds that refuting records change the choice (done); the Lean for the want score read against the scorer (open, next). With a click: restart with the two settings just before the first click, then count", "without a click: the scorer's Lean is read against the function the click uses, and a test holds that a pattern refuted in the records changes which of two cascades is chosen. With a click: the scorer reads test records written by earlier clicks. The 321 old records were moved to an archive on 2026-12-09 (they name rows by number) and the store starts empty"),
     ("R12", "queued", "a click's result changes a count that the next click's scorer reads (0 today)"),
     ("R16", "queued", "what a click changed outside is read back by the next click's choice; needs S1, S2, S4 and R12; and a test click that builds its work through the constructor production uses (today none does); and a settled answer to what the close of a click checks: today the author is asked for every compiled step, and the close checks none of them"),
     ("R4", "queued", "the choice reads the whole of the forward model the Lean states (it reads part)"),
@@ -75,7 +86,7 @@ BOUNDS = {
     "R15": "1 item chosen; Giraffe run 2026-12-08 06:20Z: 435 open items, 277 ready, 50 held",
     "R6": "up to 14 patterns per statement of 1614; cascades uncapped",
     "R2": "at close, the chosen rows only, of the mission's open rows",
-    "R5": "0 test records read on a click (321 on disk in 3 files, 208 usable, none loaded; the earlier figure of 12 counted a different kind of record)",
+    "R5": "0 test records read on a click; the store starts empty (the 321 old records were archived 2026-12-09)",
     "R12": "0 beliefs or counts changed by a click's result",
 }
 # (needs, needed, reason). Hand-written; see the module docstring.
@@ -143,12 +154,13 @@ def graph_svg(st, anchors):
 
     def node0(rid):
         def green(d):
-            return (d in EXTRA and EXTRA[d][1] == 0) or (d in st and st[d][0] and st[d][1] == "yes" and d not in EMPTY_INPUT)
+            return (d in EXTRA and EXTRA[d][1] == 0) or (d in st and st[d][0] and st[d][1] == "yes" and d not in BUILD_OPEN)
         if rid == TOP:
             deps = {b for _, b, _ in EDGES}
             notgreen = sum(1 for d in deps if not green(d))
             fill = "#dff0d8" if notgreen == 0 and len(POPULATION) >= len(st) else "#fde8e8"
-            return (f'"{rid}" [label="{TOP_LABEL}\\n{notgreen} of {len(deps)} boxes below not green\\n'
+            waiting = sum(1 for d in deps if d in NEEDS_CLICK)
+            return (f'"{rid}" [label="{TOP_LABEL}\\n{notgreen} of {len(deps)} boxes below not green\\n{waiting} boxes also need data from a click\\n'
                     f'input population measured at {len(POPULATION)} of {len(st)} stages", shape=box, style="filled,bold", fillcolor="{fill}", penwidth=2];')
         if rid in EXTRA:
             title, left, _ = EXTRA[rid]
@@ -162,7 +174,8 @@ def graph_svg(st, anchors):
         elif read == "yes": fill, word = "#dff0d8", "Lean matches; the click's choice reads it"
         elif read == "partly": fill, word = "#fcf3cf", "Lean matches; the choice reads part"
         else: fill, word = "#fcf3cf", "Lean matches; the choice does not read it"
-        if rid in EMPTY_INPUT and fill == "#dff0d8": fill, word = "#fcf3cf", word + "; input empty"
+        if rid in BUILD_OPEN and fill == "#dff0d8": fill, word = "#fcf3cf", word + "; part needing no click still open"
+        if rid in NEEDS_CLICK: word += "\\nalso needs data from a click"
         style = "filled,dashed" if rid in wm_map.GREY else "filled"
         where = "" if rid not in wm_map.GREY else "\\nnot on a click"
         pop = (f"\\ninputs: {POPULATION[rid]}" if rid in POPULATION
@@ -193,7 +206,7 @@ def graph_block(st, anchors):
         f"<p><strong>{TOP_LABEL}.</strong> {html.escape(TOP_TEXT)}</p>"
         "<p>Read left to right: an arrow from A to B says A needs B. Each box links to its section. "
         "Green: a Lean statement matches code a click reaches, and the click's choice reads that code's result. "
-        "Yellow: the Lean matches, but the choice does not read the result (or reads part), or the stage's input is empty. "
+        "Yellow: the Lean matches, but the choice does not read the result (or reads part), or the part of the box that needs no click is still open. Some boxes also need data that only a click can supply (marked 'also needs data from a click'); such a box can turn green on its other part, and the top box counts how many are still waiting for a click. "
         "Red: no Lean statement matches code a click reaches; for S1 to S5, readers are still to settle. Dashed: not part of a click. "
         "The graph is drawn at full size; scroll the box if it is wider than the window, or <a href=\"" + GRAPH_FILE + "\">open the graph alone</a>. \"Open\" counts the row's items not covered. No box is Evaluated: no click has produced a run certificate.</p>"
         f'<div class="graph">{graph_svg(st, anchors)}</div>'

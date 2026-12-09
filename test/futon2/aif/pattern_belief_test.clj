@@ -114,11 +114,11 @@
   "The general-run test files whose entries carry the observations. The third
    file, tests-f9d301ce3c75d76c.edn, holds reader-chosen entries only and is
    folded separately (reader-chosen-real-file-refuses)."
-  ["/home/joe/storage/cascade-live/concern-graphs/general-run/tests-1bfa165bb0aaa257.edn"
-   "/home/joe/storage/cascade-live/concern-graphs/general-run/tests-4af93782f3d50da5.edn"])
+  ["/home/joe/storage/cascade-live/concern-graphs/archive-epoch-1/general-run/tests-1bfa165bb0aaa257.edn"
+   "/home/joe/storage/cascade-live/concern-graphs/archive-epoch-1/general-run/tests-4af93782f3d50da5.edn"])
 
 (def reader-chosen-file
-  "/home/joe/storage/cascade-live/concern-graphs/general-run/tests-f9d301ce3c75d76c.edn")
+  "/home/joe/storage/cascade-live/concern-graphs/archive-epoch-1/general-run/tests-f9d301ce3c75d76c.edn")
 
 (deftest real-test-records-have-pinned-trial-counts
   (let [manifests (mapv #(edn/read-string (slurp %)) real-files)

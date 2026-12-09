@@ -169,8 +169,8 @@
       (is (nil? (:policies out))))))
 
 (def real-files
-  ["/home/joe/storage/cascade-live/concern-graphs/general-run/tests-1bfa165bb0aaa257.edn"
-   "/home/joe/storage/cascade-live/concern-graphs/general-run/tests-4af93782f3d50da5.edn"])
+  ["/home/joe/storage/cascade-live/concern-graphs/archive-epoch-1/general-run/tests-1bfa165bb0aaa257.edn"
+   "/home/joe/storage/cascade-live/concern-graphs/archive-epoch-1/general-run/tests-4af93782f3d50da5.edn"])
 
 (deftest real-defect-free-v2-records-through-the-runner-reader
   ;; pattern_belief_test pins 357 trials with pattern-belief/advance directly
