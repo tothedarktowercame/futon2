@@ -5038,3 +5038,14 @@ Page: S3 green; top box 15 of 27 not green; S1 checking.
 - R5 as it stands: part A on main; box yellow; waits on the restart with two settings and on clicks.
 - Shot called: R6, check first. kimi-3 E-kimi-task-546, job `invoke-1796782352257-49005-a5fdf9cf`.
 - No click, no reload, no store write.
+
+### 2026-12-09 02:22Z — R6: the want rule's choice stated in Lean
+
+- Read whole: `kimi-r6-check-report.md` (E-kimi-task-546). Read by me: `tie-at-minimum`, the tie branch of `after-selection`, the header of `WantCascadeAcceptance.lean`, dacosta2020.txt 670-676 and 708-721.
+- Passage first: Da Costa 2020 eq. (10), "the most likely (i.e., best) policies minimise expected free energy", and section 6.3 on precision turning averaging into selection.
+- Written by me: `DarkTower/WarMachine/WantChoice.lean`, mathlib4 darktower `27eb7d1ad0` (worktree branch `c27/want-choice`). `IsChosen`, `IsTie`, `posterior`; theorems `IsChosen.unique`, `IsTie.not_isChosen`, `isChosen_or_isTie`, `posterior_eq_of_G_eq`, `IsChosen.posterior_lt`, `IsTie.no_strictly_most_likely`, `IsChosen.posterior_tendsto_one`. Compiled with `lake env lean` in the worktree: no errors, no sorry; axioms propext, Classical.choice, Quot.sound. Not built with `lake build` in the primary.
+- A first draft of the tie theorem was false for negative gamma (a third candidate with the highest G is then the most likely); the hypothesis is now gamma >= 0.
+- Checklist: two entries added to the R6 row, read against `tie-at-minimum`. The first checklist commit (`c4101b03b`) carried placeholder hashes because a script of mine failed before pinning them; the next commit pins the hashes the checker printed.
+- Not done: the Lean does not cover the bind step in `after-selection`; the rule still reads no ln E and no F (R8 shot). R6's box stays yellow.
+- Correction: Lean does derive the pattern chance from counts (`WantCascadeAcceptance.theta_control`); that module is not on the checklist's R5 row yet.
+- No click, no reload, no store write.
