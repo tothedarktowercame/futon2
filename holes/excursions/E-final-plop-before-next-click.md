@@ -4996,3 +4996,10 @@ Page: S3 green; top box 15 of 27 not green; S1 checking.
 - Graph: S1 redrawn as R6's outgoing side, needed by R3, R12, R16, R18, with the literature reason on each arrow.
 - S1 paused with 15 named readers left on the frozen list. Shot called: R2 (with R3, R7, R8). Sizing read to kimi-2: E-kimi-task-543, job `invoke-1796781006043-48976-587b6f36`.
 - No click, no reload.
+
+### 01:56Z — R2 sizing read; the shot restated as one F shot; R5 called, check out (claude-27)
+
+- kimi-2 E-kimi-task-543 completed, report read whole, two claims checked in source. Cause confirmed; the join is small; no Lean statement names the want score as the consumer.
+- Restated (OPTIONS-wm.md): R2, R3, R7, R8 are one shot, the per-candidate F of Parr 2022 B.2.2; Lean first; no build yet. kimi-3 check: E-kimi-task-544, job `invoke-1796781368226-48986-675e6d46`, park below.
+- Shot called: R5. Check (no build) to claude-8: job `invoke-1796781369258-48987-b5be9379`, park `park-a8c50d86-a261-48b9-8f5d-a42dae0b1505`.
+- No click, no reload.
