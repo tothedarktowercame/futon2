@@ -520,3 +520,12 @@ On main as `9d753509d` (claude-8 `c4afa0ec7`). Report and the whole src diff rea
 - On main before this, a want decision carrying a stray valid carry went into `produce!` and tried a measurement; now the want branch is taken. Whether a present carry should be ignored is open; claude-8 infers the runner never builds such a decision.
 - **For R16:** all eight `:d-task-enactment` readers conclude "not enacted" or "no source" for a want close (list in `c8-shot5-s1-part3f-report.md`). Making a want close measurable needs a `complete!` path without a carry and a decision on what `verify-execution!` checks in place of the carry's occurrence id and universe.
 - Census: 7 readers, 3 reading nil (3f2: 1, 3i: 2).
+
+## S1 part 3f2 done (01:20Z)
+
+On main as the cherry-pick of claude-8 `5ce0083dd`. Report and the whole runner diff read. Main run of 25 namespaces after 3f: 493 tests, 121 failures, 9 errors; same 23 failing tests.
+- `retained-reading-frontiers` finds the selection checkpoint's decision (`:controller-decision`, then the judgment's and the sorry's `:decision`); on a want decision it does not read the certificate's `:target-policy-field`, and with no preparation frontier and no field on the outer selection the frontier is `{:status :not-applicable :reason :want-selection-reads-no-target-policy-field}`.
+- The want selection the runner holds keeps only its selected target: no admitted, eligible or assessed ids (claude-8 PRINTED). `:outer-score/admitted` exists in `outer_select`'s evidence but is not kept on that selection. So no ids are given; my earlier plan to take eligible ids from the outer receipt had nothing to read.
+- Nothing reads `:reading-frontiers` or `:selection-frontier` (claude-8 READ).
+- **Open list (not S1's frozen list):** claude-8 reports the `outer-task-selection` passed to this function is `{:status :absent :reason :receipt-schema-invalid :observed-schema nil}` on every want click, because the want selection has no `:schema :wm/outer-task-selection-v1`. This disagrees with its part 3b2 report (the record's `:outer-task-selection` printed whole). The 3i packet asks for a printout of which is on the record.
+- Census: 6 readers, 2 reading nil (both 3i).

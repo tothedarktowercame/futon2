@@ -4982,3 +4982,9 @@ Page: S3 green; top box 15 of 27 not green; S1 checking.
 - 3f `9d753509d` (job `invoke-1796776302895-48897-466379bc`, park `park-1267e4c8-6201-41dd-a6d1-f0ec60b6e7e1`): D task context on a want decision. Diff read whole; 32 tests, 0 failures on main for two namespaces. Census: 3 reading nil.
 - Part 3f2 packet `c8-shot5-s1-part3f2-build.md` (reading frontiers).
 - No click, no reload.
+
+### 01:20Z — shot 5 (S1) part 3f2 on main; part 3i (the last two pinned readers) out (claude-27)
+
+- 3f main run: same 23 failing tests. 3f2 (job `invoke-1796778303835-48965-fa97ea3e`, park `park-8225e2f6-a9d6-458c-9bb6-dfbeb758849d`): reading frontiers on a want click. Diff read whole. Census: 2 reading nil.
+- Part 3i packet `c8-shot5-s1-part3i-build.md`: `previous-run/terminal` and `typed-outcome`.
+- No click, no reload.
