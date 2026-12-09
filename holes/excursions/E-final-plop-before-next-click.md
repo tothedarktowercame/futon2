@@ -5223,3 +5223,9 @@ Page: S3 green; top box 15 of 27 not green; S1 checking.
 - Not stated: a cascade's F over several clicks in general (only the one-step case is proved; the general sum is the existing `prefixF`, which also requires each step's prior to equal the previous step's posterior — `chainBroken`; whether want steps on different patterns form such a chain is open and belongs to piece 3).
 - No checklist entry yet: there is no Clojure function to read it against until piece 5.
 - The primary mathlib4 checkout had another agent's uncommitted BusinessModels edits; my cherry-pick added one new file and touched none of them.
+
+### 2026-12-09 06:18Z — R15 sizing read back (kimi-2, E-kimi-task-549, completed); four reads still out
+- Read whole: `kimi-size-r15-report.md`. Checked by me: parr2022.txt 10722-10729 (habits cached from successful policies) and the `R15HabitPrior.lean` header (follows Parr, successes, over Friston 2016, occurrences).
+- From kimi-2, not checked by me: the row has five Lean entries, one `:matches` (`policyHabitPrior` against `cascade-prior/habit-masses`, judge only); no want-path producer supplies a habit; the outer selection hands down a target and no prior over cascades.
+- The box's sentence has two halves. Kimi-2's facts: the "states why this rule has none" half has its passages already in a docstring (Parr B.13, Da Costa eq. 10) but not on the page; the "reads a prior from what was done before" half has no count source that matches the Lean (the Lean counts successes; the census counts validated selections; a want click has no settled "success", R16).
+- Not decided yet: I will call R15 after the other four reads are in.
