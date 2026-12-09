@@ -355,7 +355,8 @@
                   :reason :want-precision-not-computed}
                  (dissoc (:precision rows) :checked)))
           (is (= [:beta] (get-in rows [:precision :checked :source])))
-          (is (= {:status :absent :reason :missing-e :missing [:missing-e :missing-f]
+          (is (= {:status :absent :reason :missing-f :missing [:missing-f]
+                  :habit runner/want-uniform-habit
                   :f-statuses {:not-supplied n}}
                  (dissoc (get-in rows [:precision :checked :carry]) :menu)))
           (is (= n (count (get-in rows [:precision :checked :carry :menu :policy-ids]))))

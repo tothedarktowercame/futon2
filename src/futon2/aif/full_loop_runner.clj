@@ -2897,6 +2897,13 @@
    :tie-at-minimum :want-tie-at-minimum
    :source 'futon2.aif.want-reading-policies/sort-key})
 
+(def want-uniform-habit
+  "The habit source want-selection-precision records when no row of a want
+  menu supplies a habit: the want model has no habit term, so E = 1.0 on
+  every row (a constant E drops out of both beliefs)."
+  {:source :uniform :reason :want-model-has-no-habit-term
+   :lean "DarkTower.WarMachine.PrecisionFromObservation.uniform_habit_prior"})
+
 (defn- want-f-status
   "The row's own F status. A row that states none is :not-supplied when it
    carries no F and :unstated when it carries a number without saying how it
@@ -2912,16 +2919,37 @@
   typed absence, never replaced with neutral values: E or G not a number, or
   an F that selection-posterior would not admit for its stated status (a
   :computed F must be a finite number; :zero-support and :not-applicable
-  carry none)."
+  carry none).
+
+  The habit E. The want model has no habit term, so when NO row supplies a
+  habit (:habit, :e or [:score :E]) every row takes E = 1.0, recorded as
+  (:habit beta) = want-uniform-habit. That is the want model's own E, not a
+  neutral value standing in for a missing input: a constant E drops out of
+  both the prior and the posterior over policies
+  (PrecisionFromObservation.uniform_habit_prior and uniform_habit_posterior),
+  as in Parr 2022 B.13 (no E) and Da Costa 2020 eq. 10, Q(pi) = sigma(-G(pi)).
+  When EVERY row supplies one, those values are used ({:source :supplied}).
+  A menu where only some rows supply one is not uniform: those without stay
+  missing and beta is absent with :missing-e ({:source :partly-supplied})."
   [opts policies]
-  (let [rows (mapv (fn [p]
+  (let [supplied (mapv (fn [p] (or (:habit p) (:e p) (get-in p [:score :E])))
+                       policies)
+        habit-source (cond
+                       (every? nil? supplied) want-uniform-habit
+                       (every? some? supplied) {:source :supplied}
+                       :else {:source :partly-supplied
+                              :rows-without-habit
+                              (vec (keep (fn [[p e]] (when (nil? e) (:cascade-id p)))
+                                         (map vector policies supplied)))})
+        uniform? (= :uniform (:source habit-source))
+        rows (mapv (fn [p e]
                      (let [f (or (:f p) (get-in p [:score :F]))]
                        {:id (:cascade-id p)
-                        :habit (or (:habit p) (:e p) (get-in p [:score :E]))
+                        :habit (if uniform? 1.0 e)
                         :g (or (:g p) (get-in p [:score :G]))
                         :f f
                         :f-status (want-f-status p f)}))
-                   policies)
+                   policies supplied)
         menu {:policy-ids (mapv :id rows)
               :menu-sha256 (identity/sha256
                             (identity/printed false [:wm/want-beta-menu-v1
@@ -2945,6 +2973,7 @@
     (if (seq missing)
       {:beta {:status :absent :reason (first missing) :missing missing
               :menu menu
+              :habit habit-source
               :f-statuses (frequencies (map :f-status rows))}
        :selection-order want-selection-tie-rule}
       (let [prior (affective-level/carried-valence-prior
@@ -2966,7 +2995,8 @@
         {:reading-precision-carry carry
          :beta {:value (:beta-posterior carry)
                 :status :r20-computed
-                :menu menu}
+                :menu menu
+                :habit habit-source}
          :selection-order want-selection-tie-rule}))))
 
 (defn validate-want-score!

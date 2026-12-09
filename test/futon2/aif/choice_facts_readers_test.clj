@@ -149,7 +149,7 @@
         (is (= (get-in (decision-of two) [:beta :value]) (:beta-posterior carry)))
         (is (= :performed (get-in carry [:update :status])) (pr-str carry))))
     (testing "beta absent: the carry names beta's own reason"
-      (is (= {:status :absent :choice :want-selection :reason :missing-e :beta-status :absent}
+      (is (= {:status :absent :choice :want-selection :reason :missing-f :beta-status :absent}
              (get-in one [:record :valence-carry :beta-posterior]))))
     (testing "bad case: menu removed"
       (let [row (runner/choice-precision-row (stripped two))

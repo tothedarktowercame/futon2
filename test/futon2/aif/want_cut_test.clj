@@ -13,6 +13,7 @@
             [clojure.java.io :as io]
             [clojure.java.shell :as sh]
             [futon2.aif.action-identity :as identity]
+            [futon2.aif.affective-level :as affective-level]
             [futon2.aif.full-loop-runtime]
             [futon2.aif.full-loop-runner :as runner]
             [clojure.edn :as edn]
@@ -269,7 +270,11 @@
   (let [out (runner/want-selection-precision {} scored-policies)
         beta (:beta out)]
     (is (= :absent (:status beta)))
-    (is (= [:missing-e :missing-f] (:missing beta)))
+    ;; R14 part A: no row supplies a habit, so the uniform habit is used and
+    ;; only F is missing
+    (is (= :missing-f (:reason beta)))
+    (is (= [:missing-f] (:missing beta)))
+    (is (= runner/want-uniform-habit (:habit beta)))
     (is (= ["M#1" "M#2"] (get-in beta [:menu :policy-ids])))
     (is (re-matches #"[0-9a-f]{64}" (get-in beta [:menu :menu-sha256])))
     (is (= {:not-supplied 2} (:f-statuses beta)) "an absent F is not :computed")
@@ -339,3 +344,67 @@
     (is (number? (get-in out [:beta :value])))
     (is (= ["M#1" "M#2"] (get-in out [:beta :menu :policy-ids])))
     (is (= (get-in out [:beta :menu]) (get-in out [:reading-precision-carry :menu])))))
+
+;; ---------------------------------------------------------------------------
+;; R14 part A: the want menu states its uniform habit
+
+(def ^:private cold {:status :absent :reason :no-earlier-started-run})
+(def ^:private serving-makeup {:precision-iterations 16 :makeup/sha256 "fixture-makeup"})
+(defn- precision [rows]
+  (runner/want-selection-precision {:q6/predecessor cold :r20/makeup serving-makeup} rows))
+(defn- with-status [rows status] (mapv #(assoc % :f-status status) rows))
+
+(deftest no-habit-no-f-status-is-absent-for-f-only
+  (let [beta (:beta (precision scored-policies))]
+    (is (= :absent (:status beta)))
+    (is (= :missing-f (:reason beta)))
+    (is (= [:missing-f] (:missing beta)))
+    (is (= {:not-supplied 2} (:f-statuses beta)))
+    (is (= {:source :uniform :reason :want-model-has-no-habit-term
+            :lean "DarkTower.WarMachine.PrecisionFromObservation.uniform_habit_prior"}
+           (:habit beta)))))
+
+(deftest uniform-habit-with-certified-zero-history-computes-the-carried-prior
+  ;; the cold case part B will produce; the F status is stubbed on the
+  ;; policies here, as choice_facts_readers_test's two-policy click does
+  (let [out (precision (with-status scored-policies :not-applicable))
+        beta (:beta out)
+        prior (:beta-prior (affective-level/carried-valence-prior cold))]
+    (println "R14 A test 2: prior" prior "beta" (pr-str (select-keys beta [:value :status :habit])))
+    (is (= :r20-computed (:status beta)) (pr-str beta))
+    (is (= prior (:value beta)) "a uniform habit and no F term leave beta at the prior")
+    (is (= 1.25 prior))
+    (is (= 16 (get-in out [:reading-precision-carry :iterations])))
+    (is (= :uniform (get-in beta [:habit :source])))))
+
+(deftest bad-case-a-menu-where-only-some-rows-supply-a-habit-is-missing-e
+  (let [rows (with-status [(assoc (first scored-policies) :habit 0.5) (second scored-policies)]
+               :not-applicable)
+        beta (:beta (precision rows))]
+    (is (= :absent (:status beta)))
+    (is (= :missing-e (:reason beta)))
+    (is (= [:missing-e] (:missing beta)))
+    (is (= {:source :partly-supplied :rows-without-habit ["M#2"]} (:habit beta)))))
+
+(deftest a-habit-every-row-supplies-is-used-as-supplied
+  (let [computed (fn [rows] (-> rows
+                                (assoc-in [0 :f] 0.7) (assoc-in [0 :f-status] :computed)
+                                (assoc-in [1 :f-status] :not-applicable)))
+        supplied (precision (computed [(assoc (first scored-policies) :habit 0.2)
+                                       (assoc-in (second scored-policies) [:score :E] 0.8)]))
+        uniform (precision (computed (vec scored-policies)))
+        b-supplied (get-in supplied [:beta :value])
+        b-uniform (get-in uniform [:beta :value])]
+    (println "R14 A test 4: supplied" b-supplied "uniform" b-uniform)
+    (is (= :r20-computed (get-in supplied [:beta :status])) (pr-str (:beta supplied)))
+    (is (= {:source :supplied} (get-in supplied [:beta :habit])))
+    (is (= :r20-computed (get-in uniform [:beta :status])))
+    (is (= :uniform (get-in uniform [:beta :habit :source])))
+    (is (not= b-supplied b-uniform) "the supplied habits are read")))
+
+(deftest bad-case-an-f-with-no-status-stays-unstated-under-the-uniform-habit
+  (let [beta (:beta (precision (mapv #(assoc-in % [:score :F] 0.0) scored-policies)))]
+    (is (= :absent (:status beta)))
+    (is (= [:missing-f] (:missing beta)))
+    (is (= {:unstated 2} (:f-statuses beta)))
+    (is (= :uniform (get-in beta [:habit :source])))))
