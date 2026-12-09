@@ -35,12 +35,12 @@ REACH = {
     "futon2.aif.cascade-model-manifest/co-apply-kernel": (True, None),
     "futon2.aif.cascade-shape-g/class-emission-model": (True, None),
     "futon2.aif.cascade-coapply-g/compare-at-horizon": (True, None),
-    "futon2.aif.cascade-selection/selection-posterior": (True, None),
+    "futon2.aif.cascade-selection/selection-posterior": (True, "discarded"),  # corrected 2026-12-09: judge only (kimi-5 re-check; callers grepped by claude-27)
     "futon2.aif.cascade-shape-g/arranged->candidate": (True, "discarded"),
     "futon2.aif.wm.family-selection/families-for-field": (True, "discarded"),
     "futon2.aif.target-policy-family/policy-family": (True, "discarded"),
     "futon2.aif.precision/update-precision-state": (True, "unread"),
-    "futon2.aif.observation-label-reader/read-rates-inputs": (True, "unread"),
+    "futon2.aif.observation-label-reader/read-rates-inputs": (True, "discarded"),  # corrected 2026-12-09: judge only, and not among the recorded readings
     "futon2.aif.free-energy/channel-prediction-error": (True, "unread"),
     "futon2.aif.free-energy/compute-prediction-error": (True, "unread"),
     "futon2.aif.r9-checker/check-independence": (False, None),
@@ -48,13 +48,18 @@ REACH = {
     "futon2.aif.hierarchical-budget/arbitrate": (False, None),
     "futon2.aif.calibration-cycle/check-apparatus": (True, "unread"),
     "futon2.aif.calibration-cycle/apparatus-return": (True, "unread"),
-    "futon2.aif.policy/select-action-cascades": (True, None),
-    "futon2.aif.cascade-prior/habit-masses": (True, None),
+    "futon2.aif.policy/select-action-cascades": (True, "discarded"),  # corrected 2026-12-09: judge only (kimi-5 re-check; callers grepped by claude-27)
+    "futon2.aif.cascade-prior/habit-masses": (True, "discarded"),  # corrected 2026-12-09: judge only (kimi-5 re-check; callers grepped by claude-27)
     "futon2.aif.learning-trial-ledger/pattern-theta": (True, "unread"),
     "futon2.aif.cascade-model-manifest/outcome-risk": (True, None),
     "futon2.aif.tripwire/evaluate-wire": (True, None),
     "futon2.aif.tripwire/observe!": (True, None),
     "futon2.aif.cascade-coapply-g/beta-novelty": (True, None),
+    # Re-checked 2026-12-09 (kimi-5, E-kimi-task-548): 21 of the 28 entries above stand; four are
+    # corrected in place. Three are left as they were: wm.run-output/receipt, tripwire/evaluate-wire
+    # and tripwire/observe! run on every click and their results are recorded, not read by the
+    # choice. A receipt and a tripwire are not inputs to a choice, so "read by the selection" is
+    # the wrong test for them; they stay (True, None) until the page has a test that fits them.
     # Added 2026-12-09 by claude-27, by reading call sites on main (not from the graph above):
     # the want selection, the click's route to an action since 2026-12-07.
     "futon2.aif.want-cascade-acceptance/score": (True, None),               # want-reading-policies/policy

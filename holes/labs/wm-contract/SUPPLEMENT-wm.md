@@ -33,7 +33,7 @@ A badge says nothing about the parts of the requirement the row's notes list as 
 | same-value script agrees | 18 | 22 |
 | **[Artifact Evaluated]** | 0 | 22 |
 
-The selection change is merged (futon2 `e8c237186`, 2026-12-07) and no row lost **[Artifact Exists]**. For 5 of the rows that have it, the code runs on every click and its result is recorded, but the selection does not read that result. Each is to be replaced, one at a time, by a step the selection reads. They are marked in their sections. No click has run since the merge.
+The selection change is merged (futon2 `e8c237186`, 2026-12-07) and no row lost **[Artifact Exists]**. For 7 of the rows that have it, the code runs on every click and its result is recorded, but the selection does not read that result. Each is to be replaced, one at a time, by a step the selection reads. They are marked in their sections. No click has run since the merge.
 
 ## Status by row
 
@@ -54,8 +54,8 @@ One line per requirement, for tracking. *Items* counts Lean statements: those ca
 | R11 | Composition of agents | no | no | no | 0 / 1 / 4 | no badge |
 | R12 | The slower loop | yes | yes | no | 3 / 3 / 4 | partly |
 | R13 | Temporal depth of policies | yes | yes | no | 1 / 1 / 5 | yes |
-| R14 | Precision over policies | yes | yes | no | 2 / 2 / 3 | yes |
-| R15 | Hierarchy | yes | yes | no | 1 / 1 / 5 | yes |
+| R14 | Precision over policies | yes | yes | no | 2 / 2 / 3 | no: runs, recorded only |
+| R15 | Hierarchy | yes | yes | no | 1 / 1 / 5 | no: runs, recorded only |
 | R16 | Closed loop | yes | yes | no | 4 / 4 / 5 | no: runs, recorded only |
 | R17 | Structure learning | no | no | no | 0 / 0 / 4 | no badge |
 | R18 | Faithfulness of the quantities | no | no | no | 0 / 0 / 2 | no badge |
@@ -516,7 +516,7 @@ Badges: **[Artifact Exists]**. Place: on the click.
 
 ### Lean that matches the click
 
-**[Artifact Exists]** **`DarkTower.WarMachine.Proof2.PrefixFreeEnergyPosterior/machineWeightsAtPrefixF`** read against `futon2.aif.cascade-selection/selection-posterior` (a click reaches it).
+**[Artifact Exists]** **`DarkTower.WarMachine.Proof2.PrefixFreeEnergyPosterior/machineWeightsAtPrefixF`** read against `futon2.aif.cascade-selection/selection-posterior` (reached only inside the judge's own choice, which the click discards).
 
 ```lean
 /-- **The machine's posterior weights with `F` the observed-prefix free energy.**
@@ -744,7 +744,7 @@ noncomputable def machinePrecisionMap (p : PrecisionParameters)
 
 Both form a named per-channel precision map from each channel's own history. Runtime covers the eight channels with likelihood models rather than all fourteen declared Channel values.
 
-**[Artifact Exists]** **`DarkTower.WarMachine.Proof2.ChannelIdentity/readRatesInputs`** read against `futon2.aif.observation-label-reader/read-rates-inputs` (a click runs it; the selection does not read its result).
+**[Artifact Exists]** **`DarkTower.WarMachine.Proof2.ChannelIdentity/readRatesInputs`** read against `futon2.aif.observation-label-reader/read-rates-inputs` (reached only inside the judge's own choice, which the click discards).
 
 ```lean
 /-- Total model of `observation-label-reader/read-rates-inputs`. Store and
@@ -1092,11 +1092,13 @@ Same candidate: the sum over steps agrees, step 1 contributes zero by theorem (w
 
 Badges: **[Artifact Exists]**. Place: on the click.
 
+*Every function this row's matching Lean was read against runs on a click, and its result is recorded in the run record; the selection does not read it. The step stays until one the selection reads is on the click, and is removed only after that.*
+
 **Requirement.** The agent carries a precision $\gamma$ over policies (temperature $\tau = 1/\gamma$) that sets how sharply it commits to the best one, and $\gamma$ is inferred from outcomes.
 
 ### Lean that matches the click
 
-**[Artifact Exists]** **`DarkTower.WarMachine.MachineTemperature/selectionScore`** read against `futon2.aif.cascade-selection/selection-posterior` (a click reaches it).
+**[Artifact Exists]** **`DarkTower.WarMachine.MachineTemperature/selectionScore`** read against `futon2.aif.cascade-selection/selection-posterior` (reached only inside the judge's own choice, which the click discards).
 
 ```lean
 /-- `selection-scores`: the habit prior enters UNSCALED and `G` is divided
@@ -1107,7 +1109,7 @@ noncomputable def selectionScore (lnE g tau : ℝ) : ℝ := lnE + temperatureSco
 
 The current posterior uses ln E minus F minus G/beta; with tau=beta, selectionScore is its ln E minus G/tau part. The posterior is recorded, but select-action-cascades enacts the strict G minimum rather than its mode.
 
-**[Artifact Exists]** **`DarkTower.WarMachine.MachineTemperature/selectionLawControlsTemperatureChannel`** read against `futon2.aif.policy/select-action-cascades` (a click reaches it).
+**[Artifact Exists]** **`DarkTower.WarMachine.MachineTemperature/selectionLawControlsTemperatureChannel`** read against `futon2.aif.policy/select-action-cascades` (reached only inside the judge's own choice, which the click discards).
 
 ```lean
 /-- The τ-to-action channel is severed under the head law and live under the
@@ -1137,11 +1139,13 @@ Posterior only: 3 log-ratios agree within 1e-12, each a Lean theorem (wm_alignme
 
 Badges: **[Artifact Exists]**. Place: not on the click (grey in the figure).
 
+*Every function this row's matching Lean was read against runs on a click, and its result is recorded in the run record; the selection does not read it. The step stays until one the selection reads is on the click, and is removed only after that.*
+
 **Requirement.** Generative models are nested across timescales: the upper level's state is a prior for the lower, the lower level's witnessed outcomes are evidence for the upper, and longer policies use their own named discount.
 
 ### Lean that matches the click
 
-**[Artifact Exists]** **`DarkTower.WarMachine.R15HabitPrior/policyHabitPrior`** read against `futon2.aif.cascade-prior/habit-masses` (a click reaches it).
+**[Artifact Exists]** **`DarkTower.WarMachine.R15HabitPrior/policyHabitPrior`** read against `futon2.aif.cascade-prior/habit-masses` (reached only inside the judge's own choice, which the click discards).
 
 ```lean
 /-- The habit prior E over a menu of policies. Callers establish a nonempty, duplicate-free

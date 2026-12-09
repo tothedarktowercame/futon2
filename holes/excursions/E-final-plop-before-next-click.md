@@ -5097,3 +5097,11 @@ Page: S3 green; top box 15 of 27 not green; S1 checking.
 - Not yet checked: the 28 older entries. Some mark judge-path functions as read by the selection (for example `compare-at-horizon`, `selection-posterior`, `select-action-cascades`); since the swap the judge's choice is discarded on a want click, though the outer selection still calls `compare-at-horizon`. R5's green before today rested on those entries. A read-only re-check of all 28 is the next dispatch.
 - 02:46Z dispatched: kimi-5 E-kimi-task-548, read-only re-check of the 28 older entries. Job `invoke-1796784404140-49048-374abfef`, park `park-fc8cbd9b-dca9-43bc-b112-e35a9fe24263`.
 - After adding the four functions: R5 5 of 5 matching entries reached and read; R6 9 of 9 reached, "partly"; R12 3 of 3 reached, "partly" (its two calibration entries are run and not read). R12's box stays yellow on that count. 14 of 27 boxes not green.
+
+### 2026-12-09 03:02Z — reach table re-checked; R14 and R15 were green on stale entries
+
+- Read whole: `kimi-reach-recheck-report.md` (E-kimi-task-548, completed). 21 of 28 stand, 7 differ.
+- Grepped by me: callers of `select-action-cascades`, `selection-posterior`, `habit-masses`, `read-rates-inputs`, `tripwire/observe!`, `run-output/receipt`. Two callers kimi-5 did not list sit in namespaces nothing requires.
+- Corrected four entries to judge-only. Left three (receipt, two tripwire functions) with a comment: recorded by design, the test does not fit them.
+- Effect on the page: R14 and R15 green to yellow. 16 of 27 boxes not green (was 14). R5 unchanged (5 of 5 entries reached and read), R6 unchanged (partly).
+- No click, no reload, no store write.
