@@ -5171,3 +5171,10 @@ Page: S3 green; top box 15 of 27 not green; S1 checking.
 - New step-0 premise P5 (report only): can a chosen entry be built today with an occurrence dropped for lack of a square? If so, its run record carries a smaller key than a later complete click of the same cascade.
 - Dispatched: claude-8, job `invoke-1796792292939-49158-19145c4c`, park `park-05e4da0a-9a54-4d8c-85e4-b8930b55cf1b`, running. Packet `c8-r14-b2b-go.md`.
 - No click, no reload, no store write.
+
+### 2026-12-09 05:05Z — R14 B2b: claude-8's turn ended mid gate run; diff read; finish bell sent
+- The job `invoke-1796792292939-49158-19145c4c` closed with no report file and no commit: two src files modified and one new test file (247 lines) uncommitted in the worktree, gate run still going.
+- I read the uncommitted src diff whole. `want_execution.clj`: new private `arrangement-refusal` and `policy-arrangements`; `after-selection` adds `:policy-arrangements` only when the entry was built; `occurrence-nodes`, `arrangement`, `build-entry` untouched. `full_loop_runner.clj`: new private `want-f-statuses`, called before `want-selection-precision` (unchanged); `:f-census` pinned on the selection with counts certified / with-history / no-key / census-incomplete. A row is `:not-applicable` only with a certificate; every other row `:not-supplied`. I checked `certified-zero-history` returns a certificate or nil, nothing else. No change asked.
+- Not read yet: the test file; P3, P4, P5 answers (no report).
+- Finish bell: claude-8, job `invoke-1796792728095-49164-3ccee358`, park `park-aba668ff-39a1-4e8f-b60a-87d3e82c840c`, invoking.
+- No click, no reload, no store write.
