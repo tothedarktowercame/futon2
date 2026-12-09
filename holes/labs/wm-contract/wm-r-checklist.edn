@@ -2688,7 +2688,17 @@
       :note
       "Read by claude-27 2026-12-07: layer 1 is labelled never value evidence for every input (layer-1-label); layer 2 is not-available when no eligible independent pair is observed (layer-2-not-available, a constant in the Clojure). Lean's value-evidence branch for an eligible pair has no Clojure counterpart yet. Engineering invariant; only source is the catalogue sentence R12(b)."},
      :unit-sha256
-     "849d50a3fd5f20eacff92538dfa97e7201c3e1653f4cb96308a5b0a32b8334f5"}],
+     "849d50a3fd5f20eacff92538dfa97e7201c3e1653f4cb96308a5b0a32b8334f5"}
+    {:repo "mathlib4",
+     :module "DarkTower.WarMachine.PatternTheta",
+     :declaration "thetaOf",
+     :read-against-click
+     {:verdict :matches,
+      :against "futon2.aif.pattern-belief/history",
+      :note
+      "claude-27 2026-12-09, both read whole: history gives each pattern its numbers of stood and refuted trials; the scorer adds 1 to each and takes a / (a + b), which is thetaOf at the reading (1, 1) (WantCascadeAcceptance.theta_control). Literature as the module cites: Friston 2017 Q(B) = Dir(b); Da Costa 2020 Appendix A.1 and eq. (21). Limits: Lean takes the list of admitted outcomes as given; the click decides admission in pattern-belief/advance (derived outcomes only, one trial per target, row and pattern, the newest job kept), which Lean does not state; the write to and read from the store between two clicks is not in the Lean."},
+     :unit-sha256
+     "1ad994813af0fc181078d3580753cee57636b59bb2db7530f59898861a205cdd"}],
    :clojure
    [{:repo "futon2",
      :ns "futon2.report.war-machine",
