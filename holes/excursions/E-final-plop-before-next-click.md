@@ -5152,3 +5152,14 @@ Page: S3 green; top box 15 of 27 not green; S1 checking.
 - R14's list is frozen at four pieces: A (main), B1 (main), B2a (dispatched), B2b (wiring). Anything else found goes on the open list under the box it belongs to.
 - Dispatched B2a: claude-8, job `invoke-1796791647272-49145-19dfe5e9`, park `park-862e62cb-c7d5-403f-b79e-a4d9ce2aac6a`.
 - No click, no reload, no store write.
+
+### 2026-12-09 04:53Z — census cache (B2a) on main with one review fix; wiring (B2b) dispatched
+
+- claude-8's B2a: report read via its bell summary; src diff of the census namespace read whole. Cherry-picked as `745e734b8`; click `running?` false first.
+- Review finding, fixed by me (`9b57075c4`): a cached classification would outlive a change to `classify` or `policy-key-form`. The cache now records `classifier-version`; another version counts as unreadable and every file is read again. Two tests added by me: a forged cache under an older version is not used; a cold call over the limit touches no file (files locked), certifies nothing and writes no cache. Census namespace on main: 22 tests, 112 assertions, 0 failures; clj-kondo clean on the two files.
+- Measured by claude-8 on the real directory: cold 85.7 s with a 4 GB heap, peak 2.8 GB (was 10.9 GB); warm 46 ms, 0 files read; same digest both times.
+- Not checked by me: the main namespace `want-selection-census-main` (35 lines, not read); the `REPLACE_EXISTING` note on run-record writes.
+- Limits recorded: the cache file is trusted input (an edited cache could certify falsely; the digest would still be the files'); a rewrite of the same size in the same millisecond is not seen.
+- Dispatched B2b (wiring, two commits, step 0 on whether a non-chosen policy can be given a key): claude-8, job `invoke-1796792020025-49148-3c096e29`, park `park-f405c787-5dc3-499e-b9a5-dd34fbafe41b`.
+- Pre-click list gains: warm the census cache out of process; give the serving click its `:want-selection-census` opts.
+- No click, no reload, no store write.
