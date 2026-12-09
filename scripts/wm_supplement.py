@@ -55,6 +55,12 @@ REACH = {
     "futon2.aif.tripwire/evaluate-wire": (True, None),
     "futon2.aif.tripwire/observe!": (True, None),
     "futon2.aif.cascade-coapply-g/beta-novelty": (True, None),
+    # Added 2026-12-09 by claude-27, by reading call sites on main (not from the graph above):
+    # the want selection, the click's route to an action since 2026-12-07.
+    "futon2.aif.want-cascade-acceptance/score": (True, None),               # want-reading-policies/policy
+    "futon2.aif.want-cascade-acceptance/acceptance-chance": (True, None),   # called by score
+    "futon2.aif.want-execution/tie-at-minimum": (True, None),               # want-execution/after-selection
+    "futon2.aif.pattern-belief/history": (True, None),                      # runner/want-test-history, both branches
 }
 
 MAX_SOURCE_LINES = 40  # a longer declaration is cut, with a note saying how much is left out

@@ -33,7 +33,7 @@ A badge says nothing about the parts of the requirement the row's notes list as 
 | same-value script agrees | 18 | 22 |
 | **[Artifact Evaluated]** | 0 | 22 |
 
-The selection change is merged (futon2 `e8c237186`, 2026-12-07) and no row lost **[Artifact Exists]**. For 6 of the rows that have it, the code runs on every click and its result is recorded, but the selection does not read that result. Each is to be replaced, one at a time, by a step the selection reads. They are marked in their sections. No click has run since the merge.
+The selection change is merged (futon2 `e8c237186`, 2026-12-07) and no row lost **[Artifact Exists]**. For 5 of the rows that have it, the code runs on every click and its result is recorded, but the selection does not read that result. Each is to be replaced, one at a time, by a step the selection reads. They are marked in their sections. No click has run since the merge.
 
 ## Status by row
 
@@ -45,14 +45,14 @@ One line per requirement, for tracking. *Items* counts Lean statements: those ca
 | R2 | Observation vector | yes | yes | no | 2 / 2 / 7 | no: runs, recorded only |
 | R3 | Belief update | yes | yes | no | 1 / 1 / 7 | no: runs, recorded only |
 | R4 | Forward model | yes | yes | no | 5 / 5 / 16 | partly |
-| R5 | Expected free energy | yes | yes | no | 2 / 5 / 16 | yes |
-| R6 | Policies and their selection | yes | yes | no | 7 / 9 / 12 | partly |
+| R5 | Expected free energy | yes | yes | no | 5 / 5 / 16 | yes |
+| R6 | Policies and their selection | yes | yes | no | 9 / 9 / 12 | partly |
 | R7 | Precision | yes | yes | no | 3 / 3 / 9 | no: runs, recorded only |
 | R8 | Free energy and the trace | yes | yes | no | 2 / 2 / 7 | no: runs, recorded only |
 | R9 | Validation | no | no | no | 0 / 1 / 3 | no badge |
 | R10 | Live operation | yes | yes | no | 1 / 1 / 5 | yes |
 | R11 | Composition of agents | no | no | no | 0 / 1 / 4 | no badge |
-| R12 | The slower loop | yes | yes | no | 2 / 3 / 4 | no: runs, recorded only |
+| R12 | The slower loop | yes | yes | no | 3 / 3 / 4 | partly |
 | R13 | Temporal depth of policies | yes | yes | no | 1 / 1 / 5 | yes |
 | R14 | Precision over policies | yes | yes | no | 2 / 2 / 3 | yes |
 | R15 | Hierarchy | yes | yes | no | 1 / 1 / 5 | yes |
@@ -443,7 +443,7 @@ def scoreCascadeCoNIndexed' {ι V : Type*} [Fintype ι] [DecidableEq ι]
 
 Read by claude-27 2026-12-07. Same refusals as scoreCascadeCoN' (missing interpretation, cyclic containment, zero chance), want term plus ambiguity summed over steps 1..H with the observation kernel read per step, minus totalNovelty (novelty subtracted at every step, as compare-at-horizon does). alignmentCandidate_score proves the value log(40/7) - 11/24 for the candidate wm_alignment_cascade_scoring.clj scores, and the click returns the same number. A second accepted candidate (one pattern, horizon 1, theta 3/4, counts (3,1); secondCandidate_score = log(40/17) - 1/8, mathlib4 9fce574bc1) also agrees term by term. Refusals run through compare-at-horizon (mathlib4 c76b89a01f): the cyclic candidate is refused by both with the same reason; the candidate with no interpretation is refused by both, Lean as missingInterpretation and the Clojure earlier as :invalid-co-application; an all-zero want schedule is refused by Lean as inadmissibleRisk and by the Clojure at model validation as :invalid-class-preference, so no compare-at-horizon input reaches the Clojure scorer's zero-chance branch. The reason names for the last two differ. The G part equals the fixed-kernel totalG' with one likelihood on a clocked state (WantFreeEnergyClocked.totalG_clocked_eq_indexed, mathlib4 6d903ec3d9). Not proved: the same for the outer scorer with its refusals, because scoreWithKernel' requires a state of the form Finset V and the clocked state is a product.
 
-*(no badge)* **`DarkTower.WarMachine.WantCascadeAcceptance/wantScore`** read against `futon2.aif.want-cascade-acceptance/score` (not checked whether a click reaches it).
+**[Artifact Exists]** **`DarkTower.WarMachine.WantCascadeAcceptance/wantScore`** read against `futon2.aif.want-cascade-acceptance/score` (a click reaches it).
 
 ```lean
 /-- The want score: the want term minus the novelty credit. The scorer keeps no ambiguity
@@ -454,7 +454,7 @@ def wantScore (q : ℝ) (h0 : 0 ≤ q) (h1 : q ≤ 1) (novelty : ℝ) : ℝ :=
 
 claude-27 2026-12-09, both read whole: :G is want-term minus novelty with no ambiguity term, as wantScore; with the preference 55/100 and 5/100 the Lean value is -log(1/20 + q/2) - novelty (wantScore_value). Checked by number against want_score_flip_test on main: q = 3/4, two untested patterns gives 0.3556661100577202; q = 1/2, one gives 0.9539728043259361; q = 24/25 with two patterns at counts (4,1) gives 0.43488; all as printed by the test. Limits: Lean takes q and the novelty as arguments; the click's G is a double; the refusal over 20 rows is not in the Lean.
 
-*(no badge)* **`DarkTower.WarMachine.WantCascadeAcceptance/acceptanceChance_eq_inclusion_exclusion`** read against `futon2.aif.want-cascade-acceptance/acceptance-chance` (not checked whether a click reaches it).
+**[Artifact Exists]** **`DarkTower.WarMachine.WantCascadeAcceptance/acceptanceChance_eq_inclusion_exclusion`** read against `futon2.aif.want-cascade-acceptance/acceptance-chance` (a click reaches it).
 
 ```lean
 /-- **Inclusion and exclusion over rows.** The acceptance chance is the sum, over sets `t` of
@@ -477,7 +477,7 @@ theorem acceptanceChance_eq_inclusion_exclusion (rs : Finset R) (rows : R → Fi
 
 claude-27 2026-12-09, both read whole: the function is the sum over sets of rows of (-1)^|S| times the product of (1 - theta) over the union of their patterns, the right-hand side of the theorem. Limits: Lean theta is rational and total on patterns; the click's is a map of ratios.
 
-*(no badge)* **`DarkTower.WarMachine.WantCascadeAcceptance/theta_control`** read against `futon2.aif.want-cascade-acceptance/score` (not checked whether a click reaches it).
+**[Artifact Exists]** **`DarkTower.WarMachine.WantCascadeAcceptance/theta_control`** read against `futon2.aif.want-cascade-acceptance/score` (a click reaches it).
 
 ```lean
 open PatternTheta in
@@ -673,7 +673,7 @@ def policyFamily [DecidableEq Identity] (identity : Policy → Identity)
 
 Read by claude-27 2026-12-07: composes keptPolicies and excludedRetractionIds into policyFamilyLedger as policy-family does. wm_alignment_r6_field.clj part c3: the whole-row instance (reported duplicate, retained twin, one retraction-only policy, one void citation) agrees on status, target, kept policy with provenance, failure kinds, excluded id, distinct-count and failure-count, run through the real policy-family; 38 of 38 cases in the file agree. General theorems: status computed iff a policy is kept; the empty-policy failure is last iff none is kept (given that marker is not among the supplied failures); failure count formula; failed rows have no policies (policyFamilyLedger_wellFormed, added by me acf4e2e371); cascadePolicySet_fieldKeys. Limits: the reported policies, retained revisions, retraction policies and every failure group are inputs, and the case replaces the helpers that produce them with fixed results; structural identity, stable id and the policy-to-key function are input functions; no real family was built from a reading on disk; field coverage counts and the source pin digest are not stated. Engineering checks: friston2017.txt 221-231 gives only a finite set of policies.
 
-*(no badge)* **`DarkTower.WarMachine.WantChoice/IsTie`** read against `futon2.aif.want-execution/tie-at-minimum` (not checked whether a click reaches it).
+**[Artifact Exists]** **`DarkTower.WarMachine.WantChoice/IsTie`** read against `futon2.aif.want-execution/tie-at-minimum` (a click reaches it).
 
 ```lean
 /-- A tie at the minimum: two distinct candidates share the least `G`. -/
@@ -683,7 +683,7 @@ def IsTie (G : ι → ℝ) (s : Finset ι) : Prop :=
 
 claude-27 2026-12-09, function body read: tie-at-minimum returns a map exactly when two or more unrefused policies have :G equal to the least :G (compare = 0, no margin), which is IsTie on the set of unrefused policies. Limits: Lean G is a real, the click's a double; refused policies are outside the Lean set; Lean states a predicate, not the returned map.
 
-*(no badge)* **`DarkTower.WarMachine.WantChoice/IsChosen`** read against `futon2.aif.want-execution/tie-at-minimum` (not checked whether a click reaches it).
+**[Artifact Exists]** **`DarkTower.WarMachine.WantChoice/IsChosen`** read against `futon2.aif.want-execution/tie-at-minimum` (a click reaches it).
 
 ```lean
 /-- `p` is the chosen candidate: it is in the set and its `G` is strictly below every
@@ -989,8 +989,6 @@ One accepted hierarchy, nine refusals, four ties, one three-level hierarchy and 
 
 Badges: **[Artifact Exists]**. Place: not on the click (grey in the figure).
 
-*Every function this row's matching Lean was read against runs on a click, and its result is recorded in the run record; the selection does not read it. The step stays until one the selection reads is on the click, and is removed only after that.*
-
 **Requirement.** (a) A second, slower loop treats the inner loop's hyperparameters (preference priors, learning rates, the weights in $G$) as hidden state and infers them. (b) Its evidence keeps two layers apart: the model against its own later scores, which never counts as evidence of value, and the model against outcomes it did not produce, which alone does. The pattern below addresses part (b).
 
 ### Lean that matches the click
@@ -1033,7 +1031,7 @@ def layerLabel (o : ObservedApparatus) : EvidenceLayer → EvidenceLabel
 
 Read by claude-27 2026-12-07: layer 1 is labelled never value evidence for every input (layer-1-label); layer 2 is not-available when no eligible independent pair is observed (layer-2-not-available, a constant in the Clojure). Lean's value-evidence branch for an eligible pair has no Clojure counterpart yet. Engineering invariant; only source is the catalogue sentence R12(b).
 
-*(no badge)* **`DarkTower.WarMachine.PatternTheta/thetaOf`** read against `futon2.aif.pattern-belief/history` (not checked whether a click reaches it).
+**[Artifact Exists]** **`DarkTower.WarMachine.PatternTheta/thetaOf`** read against `futon2.aif.pattern-belief/history` (a click reaches it).
 
 ```lean
 /-- Posterior mean; outcomes are admitted, witnessed fires of this pattern. -/

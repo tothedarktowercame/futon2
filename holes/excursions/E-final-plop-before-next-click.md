@@ -5089,3 +5089,11 @@ Page: S3 green; top box 15 of 27 not green; S1 checking.
 - Not covered: futon1b itself (id derivation, batch semantics, as-of index, paging); the real `after-selection`; the futon3c launch after a real close; how a served click sets the decision instant. These are for the first two clicks after the restart.
 - Page: R12 no longer listed as open on the part needing no click.
 - No click, no reload, no store write.
+
+### 2026-12-09 02:46Z — the page's "reaches / reads" table dates from before the swap
+
+- Found while checking why R12 stayed yellow: the supplement decides "a click reaches it and the selection reads it" from a table (`REACH` in `scripts/wm_supplement.py`) built from a static call graph of 2026-12-07 on `76df8939a`. A function not in the table counts as not checked, so the six Lean entries I added today (R5, R6, R12) changed no box.
+- Added four functions to the table, each call site read by me on main: `want-cascade-acceptance/score`, `acceptance-chance`, `want-execution/tie-at-minimum`, `pattern-belief/history`.
+- Not yet checked: the 28 older entries. Some mark judge-path functions as read by the selection (for example `compare-at-horizon`, `selection-posterior`, `select-action-cascades`); since the swap the judge's choice is discarded on a want click, though the outer selection still calls `compare-at-horizon`. R5's green before today rested on those entries. A read-only re-check of all 28 is the next dispatch.
+- 02:46Z dispatched: kimi-5 E-kimi-task-548, read-only re-check of the 28 older entries. Job `invoke-1796784404140-49048-374abfef`, park `park-fc8cbd9b-dca9-43bc-b112-e35a9fe24263`.
+- After adding the four functions: R5 5 of 5 matching entries reached and read; R6 9 of 9 reached, "partly"; R12 3 of 3 reached, "partly" (its two calibration entries are run and not read). R12's box stays yellow on that count. 14 of 27 boxes not green.
