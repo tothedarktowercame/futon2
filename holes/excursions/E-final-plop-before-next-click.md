@@ -5349,3 +5349,8 @@ Page: S3 green; top box 15 of 27 not green; S1 checking.
 - Joe (07:12Z): "I don't see any reason to avoid using multiple kimi agents in parallel as long as there is Kimi usage and it can be applied fruitfully to this problem". Codex is exhausted; claude-8 stays the one builder.
 - Dispatched (preamble `kimi-common-c11.md`; job list `c11-kimi-jobs-0712.txt`): kimi-2 R16 (E-kimi-task-557), kimi-3 R18+R20 (558), kimi-5 R10+R11 (559), kimi-6 R1, R13, R19, novelty (560), kimi-4 S1's remaining readers after S6 (561). One park on all five: `park-23086f91-be55-4a15-b348-755bfa0bc3b8`, deadline 45 min.
 - Purpose: every unsized box gets its list ready to freeze, so claude-8 never waits for a sizing read.
+
+### 2026-12-09 07:28Z — five Kimi reads in; OPTIONS rows added; nothing called
+- All five completed (557-561; 560's job ended `failed` but its report is complete). One claim checked in code per read where I could: R16 :9436 bypass (yes); run_certificate.clj absent (yes); no wm timer or crontab (yes); `score-at-horizon` uncalled (yes). kimi-4's S1 finding not checked.
+- Read whole: R16. Read in part: R1/R13/R19/novelty (Q2-Q4 of each). Read the bellback only: R18/R20, R10/R11, S1. Each is read whole when its box is called (saving Claude usage now).
+- OPTIONS rows added for each. No box called; S6 piece 1 is still with claude-8, so nothing is dispatched to it.
