@@ -5356,3 +5356,8 @@ Page: S3 green; top box 15 of 27 not green; S1 checking.
 - OPTIONS rows added for each. No box called; S6 piece 1 is still with claude-8, so nothing is dispatched to it.
 - 07:31Z Three Kimi literature reads (passages before Lean): kimi-2 R16 (E-kimi-task-562), kimi-3 R13 (563), kimi-6 R19 (564); jobs in `c11-kimi-lit-jobs-0730.txt`.
 - 07:33Z Literature reads 562-564 completed. Read whole: R16. Bellback only: R13, R19. One passage of each checked at the stated lines. OPTIONS row "R16, R13, R19: literature located". R16 finding: no text has a per-policy success observation; the want path's per-pattern verdict counts are the end-of-trial Dirichlet form (Da Costa eq. 21). Doubt recorded on kimi-6's one-hot-C inference for R19.
+
+### 2026-12-09 07:34Z — R8 piece 6 Lean done (claude-11, Lean owner)
+- mathlib4 darktower `f6a8929e09`, module `WantFCommon` (worktree `~/worktrees/mathlib4-c27-r9`, branch `c11/want-f-common`): `posteriorF_eq_posterior` (F constant on the candidates leaves sigma(-F - gamma G) equal to sigma(-gamma G)), `precisionTerm_eq_zero` ((pi - pi_0).G = 0), `IsChosen.posteriorF_lt`. Compiled with `lake env lean`; standard axioms only (printed); no sorry. Hypothesis hF (F common) is the modelling step, stated in the docstring with Parr B.4/B.9 and Friston 2017 eq. 2.7.
+- Checklist: three entries added and pinned (R6 :matches tie-at-minimum; R8 :matches tie-at-minimum; R14 :differs want-selection-precision until 5b removes the F gate). Read back: only these three added (compared as data with the previous file; pprint rewrapped 75 lines).
+- SUPPLEMENT, MAP and the page regenerated.
