@@ -5229,3 +5229,9 @@ Page: S3 green; top box 15 of 27 not green; S1 checking.
 - From kimi-2, not checked by me: the row has five Lean entries, one `:matches` (`policyHabitPrior` against `cascade-prior/habit-masses`, judge only); no want-path producer supplies a habit; the outer selection hands down a target and no prior over cascades.
 - The box's sentence has two halves. Kimi-2's facts: the "states why this rule has none" half has its passages already in a docstring (Parr B.13, Da Costa eq. 10) but not on the page; the "reads a prior from what was done before" half has no count source that matches the Lean (the Lean counts successes; the census counts validated selections; a want click has no settled "success", R16).
 - Not decided yet: I will call R15 after the other four reads are in.
+
+### 2026-12-09 06:19Z — R17 sizing read back (kimi-5, E-kimi-task-552, completed); its main claim is incomplete
+- Read whole: `kimi-size-r17-report.md`. Its main claim: `bmr/bayesian-model-reduction` has no caller on a click; callers are `token_a_bmr` and `a4a` only.
+- Checked by me (grep across futon2 src, scripts, futon3c src): there is a third caller the report does not list, `futon2.aif.accumulation-bmr` (:170), and `trace.clj` (:686-710) calls `accumulation-bmr/receipt-for-record` under the trace append lock and writes the result at `[:decision :accumulation-bmr]`; `full_loop_runner.clj` (:1743, :8589) reads and writes that path. So a model reduction may already run when a click's trace record is appended. Not yet read by me: whether a want click reaches that append with a family that has counts, and what reads the receipt.
+- From kimi-5, not checked: the row's four Lean entries (two `:old-path` against `r17-offline/run`, two `:differs`); the only between-clicks runner is the after-close click test.
+- R17 is not called until I have read `accumulation-bmr` and the trace append myself.
