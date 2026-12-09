@@ -52,7 +52,6 @@ NEEDS_CLICK = {
 }
 # The no-click part of such a box, while it is still open. Kept by hand.
 BUILD_OPEN = {
-    "R5": "the Lean for the want score is not yet read against the scorer",
     "R12": "not yet checked",
 }
 # Shots: the box to turn green next, in order. Kept by hand.
@@ -66,7 +65,7 @@ SHOTS = [
     ("R2", "with R8", "the choice's F reads the observation"),
     ("R3", "with R8", "the choice's F reads the updated belief"),
     ("R7", "with R8", "the choice's F is weighted by the per-channel precision"),
-    ("R5", "two parts since 2026-12-09 02:34Z. Without a click: a test on main holds that refuting records change the choice (done); the Lean for the want score read against the scorer (open, next). With a click: restart with the two settings just before the first click, then count", "without a click: the scorer's Lean is read against the function the click uses, and a test holds that a pattern refuted in the records changes which of two cascades is chosen. With a click: the scorer reads test records written by earlier clicks. The 321 old records were moved to an archive on 2026-12-09 (they name rows by number) and the store starts empty"),
+    ("R5", "part needing no click done 2026-12-09 02:36Z; part needing a click waits for the restart and the first clicks", "without a click (done): the Lean for the want score is read against the scorer the click uses, three entries, and agrees with the numbers a test on main prints; a test holds that a pattern refuted in the records changes which of two cascades is chosen. With a click (open): the scorer reads test records written by earlier clicks. The 321 old records were moved to an archive on 2026-12-09 and the store starts empty. The row's 13 older Lean entries are about the judge's scoring, which a click still runs and does not use"),
     ("R12", "queued", "a click's result changes a count that the next click's scorer reads (0 today)"),
     ("R16", "queued", "what a click changed outside is read back by the next click's choice; needs S1, S2, S4 and R12; and a test click that builds its work through the constructor production uses (today none does); and a settled answer to what the close of a click checks: today the author is asked for every compiled step, and the close checks none of them"),
     ("R4", "queued", "the choice reads the whole of the forward model the Lean states (it reads part)"),

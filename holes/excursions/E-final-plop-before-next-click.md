@@ -5058,3 +5058,12 @@ Page: S3 green; top box 15 of 27 not green; S1 checking.
 - Page: boxes that need a click's data carry that as a second line and are counted on the top box; they may turn green on the part needing no click. R5 stays yellow on that part (the scorer's Lean is not yet on the row), R12 is unchecked.
 - Restart: deferred to just before the first click.
 - Not touched: `data/wm-learning-trials/attempts.edn` (12 attempt counts of 2026-09, a different record); the trial store (not read or written by me).
+
+### 2026-12-09 02:36Z — R5: the scorer's Lean read against the scorer; R5 green on the part needing no click
+
+- Read whole by me: the scorer (`want_cascade_acceptance.clj` through `score`), `beta-novelty`, `terminal-class-preference`; in Lean `acceptanceChance_eq_inclusion_exclusion`, `wantScore`, `wantScore_value`, `theta_control` and the worked values.
+- Three checklist entries added to the R5 row, each `:matches`, hashes from the checker.
+- Number check: the Lean value reproduces the three G values the flip test prints on main (0.35567, 0.95397, 0.43488).
+- "Stood raises G" (OPTIONS row) is what the Lean states: the novelty credit falls by more than the want term gains. Not a code/Lean difference.
+- Page: R5 no longer listed as open on the part needing no click; it is marked as also needing data from a click.
+- Click `running?` false before the checklist edit. No click, no reload, no store write.
