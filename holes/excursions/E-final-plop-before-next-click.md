@@ -5241,3 +5241,9 @@ Page: S3 green; top box 15 of 27 not green; S1 checking.
 - From kimi-6, not checked: three Lean entries on the row (one `:matches`, against `r9-checker/check-independence`, which nothing the runner loads calls); no Lean on the row states the four properties; no function computes any of them.
 - So R9's two steps are larger than the page sentence suggests: the four properties need definitions over run-record keys, a Lean statement each, and a computer; and it is undetermined whether run records carry belief variance, F and the two G terms per step. For a want click F does not exist until R8.
 - R9 is not called yet. It depends on R8 in fact (F falls on average needs F), which the page's arrows do not show; the arrow is to be added when R9 is called.
+
+### 2026-12-09 06:20Z — cascade-scoring sizing read back (kimi-4, E-kimi-task-551, completed)
+- Read whole: `kimi-size-cascade-scoring-report.md`. Checked by me: the four refusal keywords in `want_cascade_acceptance.clj` (:67, :78) and `want_reading_policies.clj` (:55-90).
+- From kimi-4, not checked: the row's 13 Lean entries are all read against `compare-at-horizon` or `arranged->candidate`, which the want choice does not call; `want-cascade-scoring/compare-cascades` has no caller; the Lean refusals on the row (`missingInterpretation`, `cyclicContainment`, `inadmissibleRisk`) cannot arise from the want scorer; `WantCascadeAcceptance` defines no refusal.
+- The gap as it stands: the scorer the choice reads has its Lean on R5, not on this row. The two sides differ on one input: more than 20 rows, where the Clojure refuses (`:too-many-rows`, the sum has 2^rows terms) and the Lean gives a value. The other three Clojure refusals are about a malformed manifest, which the Lean's types exclude.
+- No part needs a click. This looks like the smallest of the five boxes read. Not called until the R4 read is in.
