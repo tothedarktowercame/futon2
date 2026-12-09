@@ -424,3 +424,55 @@
         (is (= [] (:unreadable cold)) "no locked file was touched")
         (is (nil? (census/certified-zero-history cold cascade-b)))
         (is (not (.exists cache-file)))))))))
+
+;; ---------------------------------------------------------------------------
+;; Sidecars written beside a run record under its name are not run records:
+;; <record>.learning.edn (outer-learning-manifest), <record>.edn.requirements.edn
+;; (scripts/wm_click.sh) and <record>.scan.md (scan-report).
+
+(def old-record-file-pattern
+  "The pattern before this change, kept here as the bad case."
+  #"tick-run-record-.*\.edn")
+
+(defn- record-and-sidecars! [dir]
+  (write-record! dir "2026-12-09-r1" (record "2026-12-09-r1" true cascade-a))
+  ;; the sidecars carry a validated selection too: the worst case, a second count
+  (write! dir "tick-run-record-2026-12-09-r1.learning.edn" (record "2026-12-09-r1" true cascade-a))
+  (write! dir "tick-run-record-2026-12-09-r1.edn.requirements.edn" {:verdict :pass})
+  (spit (io/file dir "tick-run-record-2026-12-09-r1.scan.md") "# scan\n"))
+
+(deftest s1-a-run-record-and-its-sidecars-are-one-record
+  (with-dir (fn [dir]
+    (record-and-sidecars! dir)
+    (let [c (census/census dir)
+          names (map #(.getName ^java.io.File %) (.listFiles ^java.io.File dir))]
+      (is (= :complete (:status c)) (pr-str (select-keys c [:status :unreadable :unattributed])))
+      (is (= 1 (:records c)))
+      (is (= 1 (count (:selections c))))
+      (is (= 1 (census/history-count c (census/policy-key cascade-a))))
+      (testing "the bad case: the old pattern lists the record and two sidecars"
+        (is (= 3 (count (filter #(re-matches old-record-file-pattern %) names))))
+        (is (= 1 (count (filter #(re-matches census/record-file-pattern %) names)))))))))
+
+(deftest s2-a-cached-sidecar-entry-is-no-longer-listed
+  (with-dir (fn [dir]
+    (with-dir (fn [cdir]
+      (record-and-sidecars! dir)
+      (let [cache-file (io/file cdir "cache.edn")
+            first-run (cached dir cache-file)
+            sidecar (io/file dir "tick-run-record-2026-12-09-r1.learning.edn")
+            ;; a cache written under the old pattern held an entry for the sidecar
+            v (edn/read-string {:default tagged-literal} (slurp cache-file))
+            stale {:key [(.getName sidecar) (.length sidecar) (.lastModified sidecar)]
+                   :sha256 "0000" :kind :selections
+                   :item {:file (.getName sidecar) :run-id "2026-12-09-r1"
+                          :cascade-id "x" :policy-key "stale"}}
+            _ (binding [*print-namespace-maps* true]
+                (spit cache-file (pr-str (update v :entries conj stale))))
+            second-run (cached dir cache-file)]
+        (is (= 1 (:records first-run)))
+        (is (= (the-census first-run) (the-census second-run)) "the stale entry is not listed")
+        (is (= {:status :loaded :hit 1 :read 0 :written true}
+               (select-keys (:cache second-run) [:status :hit :read :written])))
+        (is (= #{"tick-run-record-2026-12-09-r1.edn"} (cache-names cache-file))
+            "the rewritten cache drops it")))))))

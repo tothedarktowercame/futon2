@@ -35,8 +35,18 @@
 
 (def record-file-pattern
   "Run-record file names the census reads: `tick-run-record-<run-id>.edn`,
-  as full_loop_runner writes them. Other names are not read and not listed."
-  #"tick-run-record-.*\.edn")
+  as full_loop_runner writes them (persist-run-record!; run-record-io), with
+  a run id that has no dot. Other names are not read and not listed.
+
+  The run id excludes a dot because three sidecars are written beside a run
+  record under its name plus a suffix, and `.*` matched two of them:
+  `<record>.learning.edn` (outer-learning-manifest/record!'s projection),
+  `<record>.edn.requirements.edn` (scripts/wm_click.sh's requirements
+  verdict) and `<record>.scan.md` (scan-report). None is a run record. The
+  runner's own ids are `<date>-<uuid>` (full-loop-runner's default run id)
+  or a caller's id; flight-runner and registered-run-telemetry read run
+  records with this same pattern."
+  #"tick-run-record-[^.]+\.edn")
 
 ;; ---------------------------------------------------------------------------
 ;; The key
