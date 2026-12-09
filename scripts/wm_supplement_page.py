@@ -30,7 +30,8 @@ TOP_TEXT = ("Left alone, a click chooses a want of a mission, has it built and c
 # (futon2 holes/labs/wm-contract/STOCKTAKE-selection-readers.md). Kept by hand from that table:
 # (title, readers still to settle, what "settled" means).
 EXTRA = {
-    "S1": ("The choice carries no selection law or certificate", 36,
+    "S1": ("The choice carries no selection law or certificate", 19,
+           "What this is: until the swap, a click's choice was made by a judge, which wrote two things onto the choice: a law (the rule it applied, with a probability for each candidate) and a certificate (the candidates, their scores, the focus, the precision). The choice is now made by picking the lowest-scoring want cascade, and it writes neither. About 36 functions that run after the choice still looked for those two things; finding nothing, they wrote 'no choice', 'not retained' or 'unavailable' into the run record, though a choice was made and its facts were kept under other names. S1 is done when none of them writes a false statement about the current choice. It turns no R box green by itself: it is needed so that the record of a click says true things, which R12 (later runs learn from the record) and R18 (the record's quantities are the ones computed) both read. "
            "Each reader of the old law or certificate either gets what it needs from the current choice, or is retired with its replacement named. Checked 2026-12-08: the current selection keeps the rule, the menu and the chosen cascade's score, and drops the scores of the cascades it did not choose; it computes no probability over cascades. 11 readers need a fact the choice has under another name, 5 need the dropped scores, 7 need something only the old judge's law has, about 9 read the judge's own decision and never the click's choice, 7 are not reachable from a click. Answer: one function supplies the first two groups, the third says by name that it does not apply, and the old key names are not written (that would let about 9 readers go on to read a probability that does not exist). Four parts. Part 1 done 2026-12-08 (futon2 a66c2166e): every scored cascade's score is kept on the choice, and two readers that wrote 'missing' or nothing into every run record now write the chosen cascade's score terms and the mission. Part 2a done 2026-12-08 (futon2 78351ebcb, 18fc620cc): the rank, the candidate id, the terminal receipt's score row and the precision row read by the valence update now come from the choice. Found on the way: the check that the choice told its candidates apart compares probabilities, and on a current click it has only ever seen an empty list, which passes; part 2b (done 2026-12-08, futon2 ddb8be459) makes it compare G, which is what the choice is made on, so it can now fail; the candidate rows of a click are the scored cascades, and the record names the kind of action chosen. Part 2c done 2026-12-08 (futon2 ba0a70da7, 4be313aa9): readers that have only the saved run record (the run narrative, the report card, the terminal receipt, one loop-node row) get the choice from one function over the record; a record that kept no scores says so by name. Part 3 checked 2026-12-08 before building: about 15 readers ask the current choice for something only the old judge had; four of them turned out to have the fact under another name; the rest will say by name that it does not apply. Found on the way: when a click is held, a piece of the old certificate is written onto the current choice, so it can be mistaken for the judge's (fixed 2026-12-08, futon2 515a2d36e); the saved record of a held click does not name the choice that was made (queued); and on a close of the current kind no measurement of the work is run at all, which belongs to R16."),
     "S2": ("The action names its kind: a want cascade", 0,
            "Readers that branch on the action's kind handle the current action by name, not by falling through. Done 2026-12-08 (futon2 1e59debfc, de3d528f4): six readers branch on the kind by name, each held by a test with the kind removed as its bad case; a further test fails when a reader not on its list reads the kind during two test clicks; full run on main, no test joined the failing set."),
@@ -49,7 +50,7 @@ SHOTS = [
     ("S5", "done 2026-12-08", "an identical run is refused and a different cascade over the same mission is not, each held by a test; the dead command-line stop is removed"),
     ("S2", "done 2026-12-08", "the action carries the kind :want-cascade, and every reader a click reaches that branches on an action's kind has a branch for it by name, each held by a test"),
     ("S3", "done 2026-12-08", "every reader that looks for the action's patterns gets them from one function that reads both shapes. Part 1: readers that write a record or show a seat. Part 2: the close's check of produced results and the learning ledger, each after its own check"),
-    ("S1", "building, part 3 of 4 (parts 1 and 2 done; part 3: 6 of 11 pieces done)", "each reader of the old law or certificate is supplied from the current choice through one function, or says by name that the fact does not apply. Part 1: keep every scored cascade's score on the choice, and two readers. Part 2: the other readers of facts the choice has. Part 3: readers of facts only the judge's law has (whether the choice should have a probability over cascades is R6's question). Part 4: displays that show the judge's decision, not the click's"),
+    ("S1", "building, part 3 of 4. Left on a list frozen 2026-12-09 00:40Z: 4 functions that read the old keys on a click and get nothing (a test on main pins this number; it may only go down), 9 named readers of the saved record, 6 named readers in part 4 (not yet sized)", "each reader of the old law or certificate is supplied from the current choice through one function, or says by name that the fact does not apply. Part 1: keep every scored cascade's score on the choice, and two readers. Part 2: the other readers of facts the choice has. Part 3: readers of facts only the judge's law has (whether the choice should have a probability over cascades is R6's question). Part 4: displays that show the judge's decision, not the click's"),
     ("R2", "queued", "the click's choice reads the observation. Shared cause with R3, R7, R8: these are computed in the judge's readings, which the choice does not read"),
     ("R3", "queued", "the click's choice reads the updated belief (same cause as R2)"),
     ("R7", "queued", "the click's choice reads the per-channel precision (same cause as R2)"),
@@ -124,8 +125,21 @@ def status(rows):
     return out
 
 
+GRAPH_FILE = "wm-lean-supplement-graph.svg"   # the graph alone, written beside the page
+GRAPH_DIR = [None]
+
+
+def wrap_label(text, width=34):
+    import textwrap
+    return "\\n".join("\\n".join(textwrap.wrap(line, width)) or "" for line in text.split("\\n"))
+
+
 def graph_svg(st, anchors):
     def node(rid):
+        out = node0(rid)
+        return re.sub(r'label="([^"]*)"', lambda m: f'label="{wrap_label(m.group(1))}"', out, count=1)
+
+    def node0(rid):
         def green(d):
             return (d in EXTRA and EXTRA[d][1] == 0) or (d in st and st[d][0] and st[d][1] == "yes" and d not in EMPTY_INPUT)
         if rid == TOP:
@@ -154,12 +168,15 @@ def graph_svg(st, anchors):
         return (f'"{rid}" [label="{name}\\n{word}\\n{n} open{where}{pop}", shape=box, style="{style}", '
                 f'fillcolor="{fill}", href="#{anchors[rid]}"];')
     ids = [TOP] + sorted({b for _, b, _ in EDGES} | {a for a, _, _ in EDGES} - {TOP})
-    dot = ['digraph g { rankdir=TB; nodesep=0.25; ranksep=0.5; bgcolor="transparent";',
-           'node [fontname="Helvetica", fontsize=10, margin="0.08,0.05"]; edge [color="#555555", arrowsize=0.7];']
+    dot = ['digraph g { rankdir=LR; nodesep=0.15; ranksep=0.6; bgcolor="transparent";',
+           'node [fontname="Helvetica", fontsize=14, margin="0.12,0.08"]; edge [color="#555555", arrowsize=0.7];']
     dot += [node(i) for i in ids] + [f'"{a}" -> "{b}";' for a, b, _ in EDGES] + ["}"]
     svg = subprocess.run(["dot", "-Tsvg"], input="\n".join(dot), text=True, capture_output=True, check=True).stdout
+    if GRAPH_DIR[0]:
+        open(os.path.join(GRAPH_DIR[0], GRAPH_FILE), "w").write(svg.replace('xlink:href="#', 'xlink:href="wm-lean-supplement.html#'))
     svg = svg[svg.index("<svg"):]
-    return re.sub(r'<svg width="[^"]*" height="[^"]*"', '<svg style="max-width:100%;height:auto"', svg, count=1)
+    # natural size: the box scrolls sideways; shrinking to the column made the text unreadable at any zoom
+    return svg
 
 
 def graph_block(st, anchors):
@@ -172,11 +189,11 @@ def graph_block(st, anchors):
     return (
         '<section id="graph"><h2>From a working machine back to what it needs</h2>'
         f"<p><strong>{TOP_LABEL}.</strong> {html.escape(TOP_TEXT)}</p>"
-        "<p>Read downward: an arrow from A to B says A needs B. Each box links to its section. "
+        "<p>Read left to right: an arrow from A to B says A needs B. Each box links to its section. "
         "Green: a Lean statement matches code a click reaches, and the click's choice reads that code's result. "
         "Yellow: the Lean matches, but the choice does not read the result (or reads part), or the stage's input is empty. "
         "Red: no Lean statement matches code a click reaches; for S1 to S5, readers are still to settle. Dashed: not part of a click. "
-        "\"Open\" counts the row's items not covered. No box is Evaluated: no click has produced a run certificate.</p>"
+        "The graph is drawn at full size; scroll the box if it is wider than the window, or <a href=\"" + GRAPH_FILE + "\">open the graph alone</a>. \"Open\" counts the row's items not covered. No box is Evaluated: no click has produced a run certificate.</p>"
         f'<div class="graph">{graph_svg(st, anchors)}</div>'
         "<h3>Shots</h3><p>One shot per box that is not green, in the order they will be called. A shot is called before work on it starts, and is done when its box changes colour on this page. "
         "The done-when text of a queued shot is a first statement; it is fixed when the shot is called.</p>"
@@ -283,6 +300,7 @@ aside.pattern .src{font-family:Helvetica,Arial,sans-serif;color:#555}
 
 def main():
     page = sys.argv[1]
+    GRAPH_DIR[0] = os.path.dirname(os.path.abspath(page))
     text = open(page).read()
     chk = json.load(open(sup.CHECK)); rows = chk["rows"]; fx = outline.flexiargs()
     anchors = {}

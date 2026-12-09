@@ -4962,3 +4962,11 @@ Page: S3 green; top box 15 of 27 not green; S1 checking.
 - 3d main run: same 23 failing tests. 3e `1254cddb7` (job `invoke-1796775339611-48886-68901eea`, park `park-d0bcb34a-0c5b-47a5-876c-c6e5edb7cda7`): run-ending classification's focus source. Diff read whole; 30 tests, 0 failures on main for three namespaces.
 - Part 3f packet `c8-shot5-s1-part3f-build.md`: the D task's `context` on a want decision. It does not decide whether a measurement runs on a want close (R16).
 - No click, no reload.
+
+### 00:48Z — Joe: mission creep? graph unreadable; what is S1 for (claude-27)
+
+- 3e main run: 492 tests, 121 failures, 9 errors; same 23 failing tests.
+- Joe asked how he knows S1 halts. Answer given: the census count (10 to 4, pinned) is a real measure; the piece counts were mine; saved-record readers and part 4 have no mechanical count. S1's list frozen at 4 + 9 + 6; new findings go to other boxes. R checklist to be re-run when part 3 is on main; part 4 sized by a read-only check before any build.
+- Graph: was shrunk from 3,600 points to the column, unreadable at any zoom. Now natural size, 14 point, left to right, labels wrapped (about 2,050 points wide), and a standalone file `wip/wm-lean-supplement-graph.svg`.
+- Joe asked what S1 settles and why R12 and R18 need it. Plain statement added to the page's S1 note; said in reply that S1 turns no R box green by itself.
+- No click, no reload.
