@@ -2,8 +2,8 @@
   "What the run record keeps under :interpretation-ask. The click's own
   interpretation ask (PROOF-2b, wm.click-ask) is retired (item 15): it fired
   when the judge's decision abstained :no-admitted-interpretation and ended
-  the click, and the judge's choice is now discarded (aif-readings-cell), so
-  that cannot happen. The reading step after selection reads the mission on
+  the click, and the click no longer calls the judge (S6), so that cannot
+  happen. The reading step after selection reads the mission on
   every want click, and the run record leads to that exchange under
   [:want-selection :after-selection :recruitment]
   (want-after-selection-click-test). retained-interpretation-ask stays: it

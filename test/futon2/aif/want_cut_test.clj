@@ -68,25 +68,19 @@
    {:path (:run-record result) :sha256 (apply str (repeat 64 "0"))}))
 
 (deftest no-outer-selection-abstains-even-when-the-judge-chooses
-  ;; the readings swap: the judge runs once per click for its readings. The
-  ;; fixture's judge returns a decision that selects an action; with no outer
-  ;; selection the click still abstains, and the judge's choice is recorded
-  ;; only as discarded
+  ;; S6 piece 1: the click no longer calls the judge. The fixture's judge
+  ;; returns a decision that selects an action; with no outer selection the
+  ;; click still abstains, and the run record has no judge readings
   (let [dispatched (atom 0)
         result (click-without-outer-selection "want-cut-no-outer" dispatched)
         failure (get-in result [:morning-brief-ref :failure])
-        readings (:aif-readings (run-record result))]
+        record (run-record result)]
     (is (not= ::timeout result))
     (is (nil? (ns-resolve 'futon2.aif.full-loop-runner 'strategic-selection!))
         "the judge fallback is gone from the click path")
     (is (some? (get-in (fixture/isolated-runner-opts) [:judge-fn]))
         "the fixture's judge is present and chooses")
-    (is (= {:status :computed :read-by-selection false
-            :judge-choice-status :discarded :reason :outer-selection-is-the-route}
-           {:status (:status readings) :read-by-selection (:read-by-selection readings)
-            :judge-choice-status (get-in readings [:judge-choice :status])
-            :reason (get-in readings [:judge-choice :reason])})
-        (pr-str readings))
+    (is (not (contains? record :aif-readings)) "no judge readings on the run record")
     (is (zero? @dispatched) "the judge's choice dispatched nothing")
     (is (= :abstained (:outcome result)) (pr-str failure))
     (is (= {:kind :abstained :stage :selection} (select-keys failure [:kind :stage])))

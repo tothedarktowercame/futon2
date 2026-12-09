@@ -28,12 +28,6 @@
             [clojure.java.shell :as sh]
             [clojure.string :as str]
             [clojure.test :refer [deftest is testing use-fixtures]]
-            [babashka.http-client]
-            [futon2.aif.calibration-cycle]
-            [futon2.aif.free-energy]
-            [futon2.aif.learning-trial-ledger]
-            [futon2.aif.observation]
-            [futon2.aif.precision]
             [futon2.report.war-machine]
             [futon2.aif.action-identity :as action-identity]
             [futon2.aif.row-id :as row-id]
@@ -42,9 +36,7 @@
             [futon2.test-support.want-selection :as want-selection]
             [futon2.aif.hermetic-repair-fixture :as hermetic]
             [futon2.aif.load-identity :as identity]
-            [futon2.aif.mission-registry :as mission-registry]
             [futon2.aif.outer-select :as outer-select]
-            [futon2.aif.pattern-graph-pin :as graph-pin]
             [futon2.aif.tripwire :as tripwire]
             [futon2.aif.want-recruitment-reading :as recruitment]
             [futon2.aif.wm.cascade-decision :as wm-cascade-decision]
@@ -528,7 +520,7 @@
            (select-keys (get-in w [:after-selection :refusal]) [:kind :path])))
     ;; no want entry, so no R16 reading from one
     (is (= {:status :absent :reason :no-want-entry}
-           (get-in record [:aif-readings :r16-thetas])))))
+           (get-in record [:want-entry-thetas :thetas])))))
 
 (deftest a-click-without-a-want-selection-records-its-absence
   (is (= {:schema :wm/want-selection-v1 :status :absent
@@ -536,204 +528,70 @@
          (runner/want-selection-record nil))))
 
 ;; ---------------------------------------------------------------------------
-;; The readings swap (Joe, 2026-12-07: swap, not deletion; OPTIONS-wm.md, the
-;; judge's AIF steps at the cut, option (b)). The judge still runs once per
-;; click for its readings; its choice is discarded.
+;; S6 piece 1 (Joe, 2026-12-09: the judge is dead code): the click no longer
+;; runs the judge's readings phase. R16, the pattern thetas of the want
+;; entry's patterns, is want-path data and stays, recorded only, under the
+;; run record's :want-entry-thetas.
 
-(def ^:private reading-fns
-  "The six rows' matched functions (b1-reachability), each wrapped by a
-   counting spy around the production function."
-  {:R2 [#'futon2.aif.observation/observe]
-   :R3 [#'futon2.report.war-machine/apply-arena-belief-events]
-   :R7 [#'futon2.aif.precision/update-precision-state]
-   :R8 [#'futon2.aif.free-energy/compute-prediction-error
-        #'futon2.aif.free-energy/channel-prediction-error]
-   :R12 [#'futon2.aif.calibration-cycle/check-apparatus
-         #'futon2.aif.calibration-cycle/apparatus-return]
-   :R16 [#'futon2.aif.learning-trial-ledger/pattern-theta]})
-
-(defn- pinned-graph
-  "A pinned pattern graph naming the fixture's two patterns, as production
-   supplies full-loop-runtime/default-pattern-graph-path; without one the
-   judge abstains :graph-path-not-supplied before it forms a family."
+(defn- ledger-root
+  "A private learning-trial ledger holding one recorded trial for test/one."
   []
-  (let [file (io/file (temp-dir "want-aif-graph-") "graph.json")]
-    (spit file (json/generate-string
-                {:records 0 :patterns (count patterns)
-                 :pattern_ids patterns
-                 :summary [{:through "why" :edges 0} {:through "how" :edges 0}]
-                 :edges []}))
-    (graph-pin/pin! file)
-    (str file)))
+  (let [root (str (temp-dir "want-entry-thetas-ledger-"))]
+    (spit (io/file root "attempts.edn")
+          (pr-str {:schema :wm/attempt-learning-count-v1
+                   :identity "fixture/trial-1" :pattern-key "test/one"
+                   :observed true}))
+    root))
 
-(defn- real-judge-click!
-  "One want click whose readings come from the REAL runtime :judge-fn
-   (full-loop-runtime/production-defaults: selection-judge ->
-   generate-war-machine -> judge) over hermetic inputs. Stubbed: the network
-   (every HTTP call answers 503, except one valid portfolio state) and the
-   registry's reads, which read a fixture code root holding M-test instead
-   of substrate-2 and ~/code. A first click publishes the target's reading
-   and squares; the second click's readings, taken before its selection, see
-   them, as a click after an earlier selection of the target would. Returns
-   the second click, the spy counts and the judge's (discarded) decision.
-   With :portfolio? false the portfolio endpoint answers 503 as well, as it
-   does during a futon3c hiccup. The learning-trial ledger is a private root
-   holding one recorded (successful) trial for test/one."
-  [run-id & {:keys [portfolio?] :or {portfolio? true}}]
-  (let [calls (atom {})
-        ledger-root (str (temp-dir "want-aif-ledger-"))
-        _ (spit (io/file ledger-root "attempts.edn")
-                (pr-str {:schema :wm/attempt-learning-count-v1
-                         :identity "fixture/trial-1" :pattern-key "test/one"
-                         :observed true}))
-        {:keys [root path]} (mission-repo!)
-        spies (into {}
-                    (for [v (mapcat val reading-fns)]
-                      (let [f @v]
-                        [v (fn [& args]
-                             (swap! calls update (symbol v) (fnil inc 0))
-                             (apply f args))])))]
-    (with-redefs-fn
-      (merge spies
-             {#'mission-registry/load-missions-from-substrate
-              (fn [& _] (mission-registry/load-missions-from-files root))
-              #'mission-registry/default-code-root root
-              #'babashka.http-client/get
-              (fn [url & _]
-                ;; one valid portfolio state, unless :portfolio? false
-                (if (and portfolio? (re-find #"/api/alpha/portfolio/state" (str url)))
-                  {:status 200
-                   :body "{\"ok\":true,\"state\":{\"mu\":{\"mode\":\"BUILD\",\"urgency\":0.1},\"tau\":1.0,\"step-count\":1}}"}
-                  {:status 503 :body ""}))
-              #'babashka.http-client/post (fn [& _] {:status 503 :body ""})})
-      (fn []
-        (let [in (assoc (inputs) :source-path path)
-              judge0 (:judge-fn (runtime/production-defaults
-                                 (merge (fixture/isolated-runner-opts)
-                                        {:task {:id target}}
-                                        (select-keys in [:target-reading-root
-                                                         :occurrence-square-root])
-                                        {:pattern-library-root (str (:library-root in))
-                                         :pattern-graph-path (pinned-graph)})))
-              last-decision (atom nil)
-              judge (fn [days] (let [g (judge0 days)]
-                                 (reset! last-decision (get-in g [:judgement :decision]))
-                                 g))
-              ready (fn [entry] {:status :cascade-ready :cascade-digest (canonical entry)})
-              extra {:judge-fn judge ::inputs in :learning-trial-ledger-root ledger-root}
-              _first (click! (str run-id "-first") ready extra)
-              _ (reset! calls {})]
-          (assoc (click! run-id ready extra)
-                 :calls @calls
-                 :judge-decision (select-keys @last-decision [:status :kind :refusals])))))))
+(deftest a-click-never-calls-the-judge
+  (let [judge-calls (atom 0)
+        events (atom [])
+        {:keys [result record executed]}
+        (click! "want-no-judge"
+                (fn [entry] {:status :cascade-ready :cascade-digest (canonical entry)})
+                {:phase-log-fn #(swap! events conj %)
+                 :judge-fn (fn [_]
+                             (swap! judge-calls inc)
+                             (throw (ex-info "the judge was called" {:failure-kind :test/judge-called})))})]
+    (is (not= ::timeout result))
+    (is (= 0 @judge-calls) "the click did not call :judge-fn")
+    (is (= 1 (count executed)) "the click made its want choice and reached cascade execution")
+    (is (= target (get-in (first executed) [:action :target])))
+    (is (true? (:validated? (retained record))) (pr-str (retained record)))
+    (is (some #(= :selection (:phase %)) @events) "the phase log was read")
+    (is (not-any? #(= :aif-readings (:phase %)) @events) "no :aif-readings phase ran")))
 
-(defn- called? [calls row]
-  (some #(pos? (get calls (symbol %) 0)) (get reading-fns row)))
-
-(deftest the-real-judge-still-produces-the-six-readings-on-a-want-click
-  (let [{:keys [result record executed calls judge-decision]} (real-judge-click! "want-aif-readings")
-        cell (:aif-readings record)
-        readings (:readings cell)]
-    (is (= 1 (count executed)) "the want click still reaches cascade execution")
-    (is (= :computed (:status cell)) (pr-str (dissoc cell :readings :r12-admission)))
-    (is (false? (:read-by-selection cell)))
-    (testing "R2: the fourteen channels, from observation/observe"
-      (is (called? calls :R2) (pr-str calls))
-      (is (= 14 (count (get-in readings [:observation-envelope :channels]))))
-      (is (= :futon2.aif/tagged-observation (get-in readings [:observation-envelope :type]))))
-    (testing "R3: the belief update, from apply-arena-belief-events"
-      (is (called? calls :R3) (pr-str calls))
-      (is (map? (:belief readings)))
-      (is (contains? readings :belief-pre)))
-    (testing "R7: precision, from update-precision-state"
-      (is (called? calls :R7) (pr-str calls))
-      (is (map? (:precision-state readings))))
-    (testing "R8: prediction errors, from compute-prediction-error"
-      (is (called? calls :R8) (pr-str calls))
-      (is (map? (:prediction-errors readings))))
-    (testing "R12: the apparatus admission, from check-apparatus and apparatus-return"
-      (is (called? calls :R12) (pr-str calls))
-      (is (contains? (:r12-admission cell) :check) (pr-str (:r12-admission cell))))
-    (testing "R16: pattern-theta for each of the want entry's patterns"
-      ;; claude-27's ruling: R16 is read from the want entry after selection.
-      (let [entry-patterns (set (keep :pattern (get-in (first executed)
-                                                       [:action :arrangement :nodes])))
-            thetas (:r16-thetas cell)]
-        (is (= (set patterns) entry-patterns) "the fixture's entry arranges both patterns")
-        (is (= (count entry-patterns)
-               (get calls 'futon2.aif.learning-trial-ledger/pattern-theta))
-            (pr-str calls))
-        (is (= :want-entry-patterns (:r16-source cell)))
-        (is (= entry-patterns (set (keys thetas))) (pr-str thetas))
-        (is (= {:status :recorded-trials :theta 3/4 :trials-count 1}
-               (select-keys (get thetas "test/one") [:status :theta :trials-count])))
-        (is (= :no-recorded-trials (get-in thetas ["test/two" :status]))))
-      ;; The judge's own thetas stay empty: it looks for a target reading at
-      ;; the current excerpt's digest, the want path publishes under the
-      ;; whole mission text's sha, so the judge abstains
-      ;; :stale-target-reading before it forms a family.
-      (is (= :stale-target-reading
-             (get-in judge-decision [:refusals 0 :failure-kind]))
-          (pr-str judge-decision))
-      (is (= {} (:r16-judge-thetas cell))))
-    (testing "the judge's choice is discarded"
-      (is (= {:status :discarded :reason :outer-selection-is-the-route}
-             (select-keys (:judge-choice cell) [:status :reason])))
-      (is (= target (get-in (first executed) [:action :target]))))
-    (is (not= ::timeout result))))
-
-(deftest the-readings-survive-an-unavailable-portfolio-endpoint
-  ;; With futon3c's portfolio endpoint down, scan-aif-heads leaves a nil head
-  ;; in :missing; head-priorities used to throw an NPE on it, and every click
-  ;; during the outage recorded :readings-failed.
-  (let [{:keys [record executed]} (real-judge-click! "want-aif-readings-no-portfolio"
-                                                     :portfolio? false)
-        cell (:aif-readings record)]
+(deftest the-run-record-carries-want-entry-thetas-not-aif-readings
+  (let [{:keys [record executed]}
+        (click! "want-entry-thetas"
+                (fn [entry] {:status :cascade-ready :cascade-digest (canonical entry)})
+                {:learning-trial-ledger-root (ledger-root)})
+        entry-patterns (set (keep :pattern (get-in (first executed)
+                                                   [:action :arrangement :nodes])))
+        cell (:want-entry-thetas record)
+        thetas (:thetas cell)]
     (is (= 1 (count executed)))
-    (is (= :computed (:status cell)) (pr-str (select-keys cell [:status :reason :error])))
-    (is (= 14 (count (get-in cell [:readings :observation-envelope :channels]))))))
+    (is (not (contains? record :aif-readings)))
+    (is (= (set patterns) entry-patterns) "the fixture's entry arranges both patterns")
+    (is (= :want-entry-patterns (:source cell)))
+    (is (= entry-patterns (set (keys thetas))) (pr-str thetas))
+    (is (= {:status :recorded-trials :theta 3/4 :trials-count 1}
+           (select-keys (get thetas "test/one") [:status :theta :trials-count])))
+    (is (= :no-recorded-trials (get-in thetas ["test/two" :status])))))
+
+(deftest a-click-with-no-want-entry-records-the-typed-absence
+  (let [{:keys [result record executed]}
+        (click! "want-entry-thetas-no-entry"
+                (fn [entry] {:status :cascade-ready :cascade-digest (canonical entry)})
+                {:outer/selection nil})]
+    (is (= [] executed))
+    (is (some? record) (pr-str result))
+    (is (not (contains? record :aif-readings)))
+    (is (= {:thetas {:status :absent :reason :no-want-entry} :source :want-entry-patterns}
+           (:want-entry-thetas record)))))
 
 (deftest a-nil-missing-head-yields-no-priority
   (is (= [] (vec (#'futon2.report.war-machine/head-priorities {:missing [nil] :heads []})))))
-
-(deftest the-allow-list-keeps-only-the-readings
-  (let [judge {:decision {:status :selected :action {:id "judge/choice" :target "M-other"}}
-               :made-up/extra 42
-               :belief {"M-test" {:a 1.0}}
-               :precision-state {:ch {:pi 1.0}}}
-        cell (runner/aif-readings-cell {:judgement judge})
-        want {:decision {:action {:id "want/c1"}} :outer-task-selection {:id "o"}}
-        merged (runner/with-aif-readings want (select-keys judge runner/aif-reading-keys))]
-    (is (= {:action {:id "want/c1"}} (:decision merged)) "the want decision is untouched")
-    (is (not (contains? merged :made-up/extra)))
-    (is (= :judge-readings (:aif-readings-source merged)))
-    (is (= {"M-test" {:a 1.0}} (:belief merged)))
-    (is (not (contains? (:readings cell) :decision)))
-    (is (not (contains? (:readings cell) :made-up/extra)))
-    (is (= #{:belief :precision-state :observation-envelope} (set (keys (:readings cell)))))
-    (is (= :discarded (get-in cell [:judge-choice :status])))))
-
-(deftest a-failing-readings-producer-does-not-stop-the-click
-  (let [{:keys [record executed]}
-        (click! "want-aif-readings-failed"
-                (fn [entry] {:status :cascade-ready :cascade-digest (canonical entry)})
-                {:judge-fn (fn [_] (throw (NullPointerException. "scan blew up")))})]
-    (is (= 1 (count executed)) "the click went on to cascade execution")
-    (is (= {:status :absent :reason :readings-failed}
-           (select-keys (:aif-readings record) [:status :reason])))
-    (is (= {:class "java.lang.NullPointerException" :message "scan blew up" :failure-kind nil}
-           (select-keys (get-in record [:aif-readings :error]) [:class :message :failure-kind])))
-    (is (string? (get-in record [:aif-readings :error :at])) "the throw site is named")))
-
-(deftest a-judge-refusal-is-recorded-as-refused-readings
-  (let [{:keys [record executed]}
-        (click! "want-aif-readings-refused"
-                (fn [entry] {:status :cascade-ready :cascade-digest (canonical entry)})
-                {:judge-fn (fn [_] (throw (ex-info "No task selection policy"
-                                                   {:absent :no-task-selection-policy})))})]
-    (is (= 1 (count executed)))
-    (is (= {:status :absent :reason :readings-refused :refusal :no-task-selection-policy}
-           (select-keys (:aif-readings record) [:status :reason :refusal])))))
 
 ;; ---------------------------------------------------------------------------
 ;; W1 (claude-27, 2026-12-07): a want cascade through the D4 resume to

@@ -4555,7 +4555,10 @@
     (is (= @returned
            (get-in result [:checkpoints :selection :judgment
                            :controller-decision])))
-    (is (false? (:include-advisory-lanes? @seen)))))
+    ;; S6 piece 1: the click no longer runs the judge's readings phase, so
+    ;; generate-war-machine is not called (was: called with
+    ;; :include-advisory-lanes? false)
+    (is (nil? @seen) "the judge (generate-war-machine) is not called")))
 
 (deftest early-terminal-selection-trace-retains-observed-judgement-once
   (with-redefs-fn {#'runner/refuse-on-runner-source-drift!
