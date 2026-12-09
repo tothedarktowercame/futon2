@@ -3349,10 +3349,10 @@
      :module "DarkTower.WarMachine.WantFCommon",
      :declaration "precisionTerm_eq_zero",
      :read-against-click
-     {:verdict :differs,
+     {:verdict :matches,
       :against "futon2.aif.full-loop-runner/want-selection-precision",
       :note
-      "claude-11 2026-12-09: with F common the precision update term (pi - pi_0).G is 0, so beta stays at its prior (friston2017 eq. 2.7). The click instead makes precision absent (:missing-f) unless every scored cascade's F status is settled from a census of past selections (full_loop_runner.clj want-selection-precision, the f-ok? check). Turns :matches when R8 piece 5b removes that gate."},
+      "claude-11 2026-12-09: with F common the precision update term (pi - pi_0).G is 0, so beta stays at its prior (friston2017 eq. 2.7). Since R8 piece 5b (futon2 fee27e9c0) the click does the same: want-selection-precision passes every row to iterate-precision with :f-status :not-applicable and no F, runs no census, and records want-f-term {:status :not-applicable :reason :f-common-at-choice}; beta equals the carried prior (want_cut_test a-..., b-... with differing F values). Was :differs until then (the :missing-f gate)."},
      :unit-sha256
      "b5b0107c9a9fbbb91e091685b0fbb478c10fb5fe120fe734be23ee3095fa910a"}],
    :clojure

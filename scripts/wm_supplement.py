@@ -72,6 +72,10 @@ REACH = {
     # which returns a typed absence before calling it on a want menu (no habit mass, no F status).
     # R14 B2b (2026-12-09): the want selection computes it when the census certifies every scored cascade
     "futon2.aif.cascade-selection/iterate-precision": (True, None),
+    # Added 2026-12-09 by claude-11 after R8 piece 5b (futon2 fee27e9c0): run-want-selection calls it on
+    # every want click and the record keeps its beta; the choice does not read beta (the strict minimum
+    # of G is chosen at every gamma > 0, Lean WantFCommon IsChosen.posteriorF_lt), so "unread".
+    "futon2.aif.full-loop-runner/want-selection-precision": (True, "unread"),
     # S6 piece 1 (futon2 d940f8b7c, 2026-12-09): a click no longer calls the judge, so the
     # entries marked "# S6p1" above, reached only through the judge's readings phase or its
     # discarded choice, are no longer reached that way. Their other callers have not been traced
