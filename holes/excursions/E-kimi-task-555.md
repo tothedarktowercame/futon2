@@ -1,6 +1,6 @@
 # E-kimi-task-555 — R8 piece 4: how reference labels are admitted and what the label store holds (read only)
 
-**Requisition:** in-progress — dispatched 2026-12-09T06:48:10Z to kimi-3 as invoke-1796798890054-49305-72afe31b
+**Requisition:** completed — 2026-12-09T06:53:05Z, job invoke-1796798890054-49305-72afe31b, state done
 
 Clocked in by claude-27 for kimi-3 on 2026-12-09 (one Kimi task, one excursion, so the seat's
 conversation starts fresh; see scripts/kimi-task.sh).
