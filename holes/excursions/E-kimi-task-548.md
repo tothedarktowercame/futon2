@@ -1,6 +1,6 @@
 # E-kimi-task-548 — re-check the supplement's reach table against main (read only)
 
-**Requisition:** in-progress — dispatched 2026-12-09T02:46:44Z to kimi-5 as invoke-1796784404140-49048-374abfef
+**Requisition:** completed — 2026-12-09T03:01:25Z, job invoke-1796784404140-49048-374abfef, state done
 
 Clocked in by claude-27 for kimi-5 on 2026-12-09 (one Kimi task, one excursion, so the seat's
 conversation starts fresh; see scripts/kimi-task.sh).
