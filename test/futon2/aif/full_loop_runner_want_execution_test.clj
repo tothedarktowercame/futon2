@@ -60,7 +60,9 @@
         (is (= (assoc (outer-selection) :id (str "outer-selection/"
                                                  (get-in (outer-selection) [:enactment :selection-sha])))
                (dissoc selection :reading-precision-carry :beta :selection-order
-                       :test-history-source)))
+                       :test-history-source :f-census)))
+        ;; R14 B2b: no census is configured here, and the selection says so
+        (is (= {:status :absent :reason :census-not-configured} (:f-census selection)))
         (is (= :r20-computed (get-in selection [:beta :status])))
         (is (number? (get-in selection [:beta :value])))
         (testing "the selection record names its menu, tie rule and test-history source"
