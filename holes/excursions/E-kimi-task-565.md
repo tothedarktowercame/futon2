@@ -1,6 +1,6 @@
 # E-kimi-task-565 — S6 piece 3: want-path counterparts for rows that lost the judge
 
-**Requisition:** in-progress — dispatched 2026-12-09T08:52:53Z to kimi-2 as invoke-1796806373149-49571-168ebe5a
+**Requisition:** completed — 2026-12-09T09:08:38Z, job invoke-1796806373149-49571-168ebe5a, state failed
 
 Clocked in by claude-11 for kimi-2 on 2026-12-09 (one Kimi task, one excursion, so the seat's
 conversation starts fresh; see scripts/kimi-task.sh).
