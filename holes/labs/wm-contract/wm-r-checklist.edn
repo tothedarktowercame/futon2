@@ -1853,9 +1853,16 @@
      :module "DarkTower.WarMachine.WantFCommon",
      :declaration "IsChosen.posteriorF_lt",
      :read-against-click
-     {:verdict :matches,
-      :against "futon2.aif.want-execution/tie-at-minimum",
-      :note
+     {:verdict :differs,
+      :prior-verdict :matches,
+      :disposition
+      {:kind :restate,
+       :reason
+       "Withdrawn as evidence of conformance (Joe, 2026-12-09). The hypothesis hF (F constant on the candidates) misreads the model: F_pi is the free energy of each policy given observed outcomes (parr2022 B.4); rival policies are scored on the same observations and differ through B_pi, so F differs once anything is observed. With F constant, pi = pi_0 and the precision update is zero, contradicting R14 (gamma inferred from outcomes). The want step's cascades are also disjoint pieces of one mission, not rival policies. R8 5b, which this entry was used to justify, is reverted.",
+       :detail
+       "Any two rival policies with one observed outcome that one predicts and the other does not: F differs, pi departs from pi_0, beta moves. Owed: F per policy, pi with F and gamma by friston2017 eq. 2.7 at the task choice. OPTIONS-wm.md row 'F at a choice, overturned'; futon2 CLAUDE.md I-AIF.",
+       :audit "claude-11 2026-12-09 on Joe's ruling"},
+      :prior-note
       "claude-11 2026-12-09: with F common to the candidates (the choice precedes every observation of its click), the strict minimiser of G is strictly the most likely candidate under pi = sigma(-F - gamma G), so the choice reads every term of the posterior (E uniform) and is the strict minimum of G that tie-at-minimum gives. Hypothesis hF is the modelling step, not derived. Literature: parr2022 B.4, B.9; friston2017 eq. 2.7. OPTIONS row 'The status of F at a want choice'."},
      :unit-sha256
      "2b95d49df9e91e7a7bbf4d550a1bd0fec60490965e63277762ea36ebdbab9657"}],
@@ -2421,9 +2428,16 @@
      :module "DarkTower.WarMachine.WantFCommon",
      :declaration "posteriorF_eq_posterior",
      :read-against-click
-     {:verdict :matches,
-      :against "futon2.aif.want-execution/tie-at-minimum",
-      :note
+     {:verdict :differs,
+      :prior-verdict :matches,
+      :disposition
+      {:kind :restate,
+       :reason
+       "Withdrawn as evidence of conformance (Joe, 2026-12-09). The hypothesis hF (F constant on the candidates) misreads the model: F_pi is the free energy of each policy given observed outcomes (parr2022 B.4); rival policies are scored on the same observations and differ through B_pi, so F differs once anything is observed. With F constant, pi = pi_0 and the precision update is zero, contradicting R14 (gamma inferred from outcomes). The want step's cascades are also disjoint pieces of one mission, not rival policies. R8 5b, which this entry was used to justify, is reverted.",
+       :detail
+       "Any two rival policies with one observed outcome that one predicts and the other does not: F differs, pi departs from pi_0, beta moves. Owed: F per policy, pi with F and gamma by friston2017 eq. 2.7 at the task choice. OPTIONS-wm.md row 'F at a choice, overturned'; futon2 CLAUDE.md I-AIF.",
+       :audit "claude-11 2026-12-09 on Joe's ruling"},
+      :prior-note
       "claude-11 2026-12-09: F constant on the candidates leaves the posterior unchanged at every gamma, so the want choice needs no per-cascade F. The click computes no F at the choice; this states why none is needed. The cross-click surprise (R8 piece 5c) is a different quantity, read by R9 and R17, not by the choice."},
      :unit-sha256
      "4868ac0fd7d6b517be4962e429034c300924e39c178b1a1b9f765df8fee6c6ca"}],
@@ -3349,9 +3363,16 @@
      :module "DarkTower.WarMachine.WantFCommon",
      :declaration "precisionTerm_eq_zero",
      :read-against-click
-     {:verdict :matches,
-      :against "futon2.aif.full-loop-runner/want-selection-precision",
-      :note
+     {:verdict :differs,
+      :prior-verdict :matches,
+      :disposition
+      {:kind :restate,
+       :reason
+       "Withdrawn as evidence of conformance (Joe, 2026-12-09). The hypothesis hF (F constant on the candidates) misreads the model: F_pi is the free energy of each policy given observed outcomes (parr2022 B.4); rival policies are scored on the same observations and differ through B_pi, so F differs once anything is observed. With F constant, pi = pi_0 and the precision update is zero, contradicting R14 (gamma inferred from outcomes). The want step's cascades are also disjoint pieces of one mission, not rival policies. R8 5b, which this entry was used to justify, is reverted.",
+       :detail
+       "Any two rival policies with one observed outcome that one predicts and the other does not: F differs, pi departs from pi_0, beta moves. Owed: F per policy, pi with F and gamma by friston2017 eq. 2.7 at the task choice. OPTIONS-wm.md row 'F at a choice, overturned'; futon2 CLAUDE.md I-AIF.",
+       :audit "claude-11 2026-12-09 on Joe's ruling"},
+      :prior-note
       "claude-11 2026-12-09: with F common the precision update term (pi - pi_0).G is 0, so beta stays at its prior (friston2017 eq. 2.7). Since R8 piece 5b (futon2 fee27e9c0) the click does the same: want-selection-precision passes every row to iterate-precision with :f-status :not-applicable and no F, runs no census, and records want-f-term {:status :not-applicable :reason :f-common-at-choice}; beta equals the carried prior (want_cut_test a-..., b-... with differing F values). Was :differs until then (the :missing-f gate)."},
      :unit-sha256
      "b5b0107c9a9fbbb91e091685b0fbb478c10fb5fe120fe734be23ee3095fa910a"}],

@@ -7,6 +7,14 @@ This document is the contract for agent behavior in **clj-ants-aif**. It lets yo
 - The ant's *attributes* (dir, species, brain, latent AIF state) live in the **cell map** at that location: `@(place loc) => {:ant {...} :food ... :pher ... :home ...}`.
 - A brain is a function that receives `loc` and returns the *next* `loc`, while mutating the world inside a `dosync` transaction using helpers (`move`, `turn`, `take-food`, `drop-food`).
 
+## The War Machine is a complete AIF implementation (Joe, 2026-12-09)
+
+Every named variable and equation of active inference is implemented on the
+live path; F (free energy of each policy given observed outcomes) is what makes
+the inference active and is never removed or proved away. Specification
+changes sharpen toward the literature, never work around it. Full statement:
+`CLAUDE.md`, section I-AIF.
+
 ## Species & Brains
 
 - **Classic (black)**: rule-based `behave-classic` (Rich Hickey’s original).

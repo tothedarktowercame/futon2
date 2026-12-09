@@ -3,6 +3,47 @@
 (For the clj-ants-aif agent contract see AGENTS.md; this file carries
 cross-repo operational invariants that apply when working in futon2.)
 
+## I-AIF: The War Machine is a complete implementation of active inference (Joe, 2026-12-09)
+
+Read this before changing anything in the War Machine (runner, want path,
+checklist, supplement page, Lean in mathlib4 `DarkTower.WarMachine`).
+
+- **Every named variable and equation of the theory is implemented.** A named
+  quantity (F, G, E, gamma/beta, pi, pi_0, A, B, C, D, prediction errors,
+  belief updates) with no implementation on the live path is a failure of
+  the work, not an option. Joe: "If there is a named variable, a named
+  equation, and no implementation, we have failed in our work."
+- **G is the heart of active inference; F is what makes it active** (Joe).
+  F_pi is the free energy of each policy given the outcomes already observed
+  (Parr et al. 2022, eq. B.4), and it is the only route by which outcomes reach
+  the posterior over policies pi = sigma(ln E - F - gamma G) and the precision
+  update beta = beta_prior + (pi - pi_0).G (Friston et al. 2017, eq. 2.7/2.8).
+  All rival policies are scored on the same observations; they differ through
+  their transitions B_pi. A reading under which F is the same for every policy
+  makes pi = pi_0 and freezes precision; it contradicts R14 ("gamma is inferred
+  from outcomes") and is wrong.
+- **Changes to the specification sharpen it toward the literature.** Never
+  remove, gate to `:not-applicable`, or "prove away" a quantity because you do
+  not see in the moment where it matters, and never write Lean that certifies
+  the absence. If a quantity seems to cancel, the reading is wrong: find which
+  choice has rival policies over the same outcomes (for precision, the task
+  choice, `outer-select/select`) and implement it there. When dead code is
+  deleted, list every named quantity it computed and owe a live implementation.
+- **Know what a choice selects between before modelling it.** Name the
+  candidate producer (file:line) and say whether the candidates are rival
+  policies over the same outcomes. The want step's cascades
+  (`want-cascade/cascades`) are disjoint pieces of one mission, not rival
+  policies.
+- The literature is stored: `holes/labs/wm-contract/refs/` (friston2017.txt,
+  parr2022.txt, dacosta2020.txt, ...). The requirement patterns are in futon3
+  `library/aif/` (R14: `policy-precision-commitment-temperature.flexiarg`).
+
+What happened (2026-12-09, claude-11): R8 5b (`fee27e9c0`) removed F from the
+want-step precision and mathlib4 `WantFCommon` (`f6a8929e09`) proved F cancels
+under a hypothesis that misread a click as a whole trial scored before any
+observation. Joe ruled it a mistake; 5b is reverted and the module is not
+evidence of conformance.
+
 ## I-0: One Serving JVM (inherited from futon3c — binding here too)
 
 **There is exactly one serving JVM on this machine (the futon3c omni-JVM),
