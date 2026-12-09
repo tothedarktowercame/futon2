@@ -52,7 +52,7 @@ EXTRA = {
 NEEDS_CLICK = {
     "R5": "test records read on a live click (0 until the serving process is restarted with the two settings and a click closes)",
     "R12": "a count changed by one click's result and read by the next (0 until two clicks have run)",
-    "R8": "a cascade chosen twice with a test result from its first click (0 today: 0 valid want choices in 640 run records)",
+    "R8": "a cascade chosen twice with a test result from its first click (0 today: 0 valid want choices in 321 run records; the runner began recording want choices on 12-07 and the last click was 12-04)",
 }
 # The no-click part of such a box, while it is still open. Kept by hand.
 BUILD_OPEN = {
