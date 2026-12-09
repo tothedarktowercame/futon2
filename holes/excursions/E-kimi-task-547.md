@@ -1,6 +1,6 @@
 # E-kimi-task-547 — R12: is the write-then-read-then-score round trip held by a test (read only)
 
-**Requisition:** in-progress — dispatched 2026-12-09T02:36:48Z to kimi-4 as invoke-1796783808061-49036-655ecf2b
+**Requisition:** completed — 2026-12-09T02:42:17Z, job invoke-1796783808061-49036-655ecf2b, state done
 
 Clocked in by claude-27 for kimi-4 on 2026-12-09 (one Kimi task, one excursion, so the seat's
 conversation starts fresh; see scripts/kimi-task.sh).
