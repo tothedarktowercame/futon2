@@ -1,6 +1,6 @@
 # E-kimi-task-543 — Read-only sizing: what joins the judge's readings (R2, R3, R7, R8) to the click's choice
 
-**Requisition:** in-progress — dispatched 2026-12-09T01:50:06Z to kimi-2 as invoke-1796781006043-48976-587b6f36
+**Requisition:** completed — 2026-12-09T01:54:58Z, job invoke-1796781006043-48976-587b6f36, state done
 
 Clocked in by claude-27 for kimi-2 on 2026-12-09 (one Kimi task, one excursion, so the seat's
 conversation starts fresh; see scripts/kimi-task.sh).
