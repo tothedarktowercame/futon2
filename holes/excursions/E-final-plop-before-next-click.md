@@ -5079,3 +5079,13 @@ Page: S3 green; top box 15 of 27 not green; S1 checking.
 - Checklist: `PatternTheta.thetaOf` added to the R12 row against `pattern-belief/history`, hash from the checker, click `running?` false first.
 - Dispatched: claude-8, one test of the round trip, no src. Job `invoke-1796784172884-49045-ca7fa6b7`, park `park-e2aa6481-ec81-46c1-8ad2-99b312caaccf`.
 - No click, no reload, no store write.
+
+### 2026-12-09 02:45Z — R12 round-trip test on main; R12's part needing no click done
+
+- claude-8's `c8-r12-roundtrip-test-report.md` read via its bell summary and the test file read whole (225 lines). One new file, no src change. Cherry-picked as `68bdd264e`; run by me on main: 4 tests, 26 assertions, 0 failures.
+- Real on the path: `run-click-test!`, `write-record-edges!`, `run-want-selection`, `want-test-history` (store branch), `history-as-of`, the edge fold, `policies` and `score`. Stubbed: the reader's reply, HTTP post and get, the three input builders.
+- Printed G: empty store 0.35567; after one refutation 0.54218; written twice 0.54218; one of two edges dropped 0.35567; read as of before the write 0.35567.
+- Number check by me: the Lean value with counts (1,2) and (1,1) on one row gives 0.5421836796262843.
+- Not covered: futon1b itself (id derivation, batch semantics, as-of index, paging); the real `after-selection`; the futon3c launch after a real close; how a served click sets the decision instant. These are for the first two clicks after the restart.
+- Page: R12 no longer listed as open on the part needing no click.
+- No click, no reload, no store write.
