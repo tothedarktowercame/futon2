@@ -5163,3 +5163,11 @@ Page: S3 green; top box 15 of 27 not green; S1 checking.
 - Dispatched B2b (wiring, two commits, step 0 on whether a non-chosen policy can be given a key): claude-8, job `invoke-1796792020025-49148-3c096e29`, park `park-f405c787-5dc3-499e-b9a5-dd34fbafe41b`.
 - Pre-click list gains: warm the census cache out of process; give the serving click its `:want-selection-census` opts.
 - No click, no reload, no store write.
+
+### 2026-12-09 04:58Z — R14 B2b stopped at step 0; go-ahead sent with one more file
+- claude-8 stopped at P1 (report `c8-r14-b2b-report.md`, read whole): a scored policy carries no target or arrangement; `policy-key` refuses it with `:no-target`. The arrangement is built by private `want-execution/arrangement` from two locals of `after-selection` (`published`, `squares`) that its result does not carry. No edit, no commit.
+- I read `want_execution.clj` :60-90, :111-150, :440-510. Decision: option (a). `after-selection` also returns `:policy-arrangements` for every scored policy, built from the values already in scope; a policy with an occurrence that has no square is refused, not given a smaller key. `occurrence-nodes`, `arrangement`, `build-entry` are not changed. Options (b) (a different key) and (c) (chosen policy only) rejected.
+- B2b is still the fourth piece; it now touches `want_execution.clj` as well as `full_loop_runner.clj`. No fifth piece.
+- New step-0 premise P5 (report only): can a chosen entry be built today with an occurrence dropped for lack of a square? If so, its run record carries a smaller key than a later complete click of the same cascade.
+- Dispatched: claude-8, job `invoke-1796792292939-49158-19145c4c`, park `park-05e4da0a-9a54-4d8c-85e4-b8930b55cf1b`, running. Packet `c8-r14-b2b-go.md`.
+- No click, no reload, no store write.
