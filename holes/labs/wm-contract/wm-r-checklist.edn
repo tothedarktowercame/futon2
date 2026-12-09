@@ -1470,7 +1470,37 @@
       :note
       "Read by claude-27 2026-12-07. Same refusals as scoreCascadeCoN' (missing interpretation, cyclic containment, zero chance), want term plus ambiguity summed over steps 1..H with the observation kernel read per step, minus totalNovelty (novelty subtracted at every step, as compare-at-horizon does). alignmentCandidate_score proves the value log(40/7) - 11/24 for the candidate wm_alignment_cascade_scoring.clj scores, and the click returns the same number. A second accepted candidate (one pattern, horizon 1, theta 3/4, counts (3,1); secondCandidate_score = log(40/17) - 1/8, mathlib4 9fce574bc1) also agrees term by term. Refusals run through compare-at-horizon (mathlib4 c76b89a01f): the cyclic candidate is refused by both with the same reason; the candidate with no interpretation is refused by both, Lean as missingInterpretation and the Clojure earlier as :invalid-co-application; an all-zero want schedule is refused by Lean as inadmissibleRisk and by the Clojure at model validation as :invalid-class-preference, so no compare-at-horizon input reaches the Clojure scorer's zero-chance branch. The reason names for the last two differ. The G part equals the fixed-kernel totalG' with one likelihood on a clocked state (WantFreeEnergyClocked.totalG_clocked_eq_indexed, mathlib4 6d903ec3d9). Not proved: the same for the outer scorer with its refusals, because scoreWithKernel' requires a state of the form Finset V and the clocked state is a product."},
      :unit-sha256
-     "fe57a67f5a9015f5bed34027dc07de076b9060484f8c16f84a253aa10e981513"}],
+     "fe57a67f5a9015f5bed34027dc07de076b9060484f8c16f84a253aa10e981513"}
+    {:repo "mathlib4",
+     :module "DarkTower.WarMachine.WantCascadeAcceptance",
+     :declaration "wantScore",
+     :read-against-click
+     {:verdict :matches,
+      :against "futon2.aif.want-cascade-acceptance/score",
+      :note
+      "claude-27 2026-12-09, both read whole: :G is want-term minus novelty with no ambiguity term, as wantScore; with the preference 55/100 and 5/100 the Lean value is -log(1/20 + q/2) - novelty (wantScore_value). Checked by number against want_score_flip_test on main: q = 3/4, two untested patterns gives 0.3556661100577202; q = 1/2, one gives 0.9539728043259361; q = 24/25 with two patterns at counts (4,1) gives 0.43488; all as printed by the test. Limits: Lean takes q and the novelty as arguments; the click's G is a double; the refusal over 20 rows is not in the Lean."},
+     :unit-sha256
+     "dbce2d4384fed657fd882bc800bd6357d8960a78978236e3b9a440518d026d0e"}
+    {:repo "mathlib4",
+     :module "DarkTower.WarMachine.WantCascadeAcceptance",
+     :declaration "acceptanceChance_eq_inclusion_exclusion",
+     :read-against-click
+     {:verdict :matches,
+      :against "futon2.aif.want-cascade-acceptance/acceptance-chance",
+      :note
+      "claude-27 2026-12-09, both read whole: the function is the sum over sets of rows of (-1)^|S| times the product of (1 - theta) over the union of their patterns, the right-hand side of the theorem. Limits: Lean theta is rational and total on patterns; the click's is a map of ratios."},
+     :unit-sha256
+     "e35c3575b1fcfa60ac6fd7e616749575c80aa87a9cef49d1ea5959a7099e56c6"}
+    {:repo "mathlib4",
+     :module "DarkTower.WarMachine.WantCascadeAcceptance",
+     :declaration "theta_control",
+     :read-against-click
+     {:verdict :matches,
+      :against "futon2.aif.want-cascade-acceptance/score",
+      :note
+      "claude-27 2026-12-09: counts-of gives (stood + 1, refuted + 1) and score takes a / (a + b), which is (1 + successes) / (2 + length). Parr 2022 eq. (7.10). Limit: Lean folds a list of outcomes; the click reads the two totals from the history map."},
+     :unit-sha256
+     "4c82b1c575ccc9c4506667db4361141b443f0a6a2015f7f3da76d3ceccfe83c2"}],
    :clojure
    [{:repo "futon2",
      :ns "futon2.aif.free-energy",
