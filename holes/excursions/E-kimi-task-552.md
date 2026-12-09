@@ -1,6 +1,6 @@
 # E-kimi-task-552 — sizing read for box R17 (read only)
 
-**Requisition:** in-progress — dispatched 2026-12-09T06:11:56Z to kimi-5 as invoke-1796796716808-49227-3c8ae5f9
+**Requisition:** completed — 2026-12-09T06:16:11Z, job invoke-1796796716808-49227-3c8ae5f9, state done
 
 Clocked in by claude-27 for kimi-5 on 2026-12-09 (one Kimi task, one excursion, so the seat's
 conversation starts fresh; see scripts/kimi-task.sh).
