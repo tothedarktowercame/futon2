@@ -74,6 +74,20 @@
   (into {} (map (fn [node] [node (bypassed node refusals)])
                 [:R6 :R13 :R14 :CTAU-CLASS])))
 
+(defn- want-precision
+  "R14 for a want choice: present with the decision's beta when it is
+  :r20-computed, else refused with the beta's reason."
+  [decision]
+  (let [beta (:beta decision)]
+    (if (= :r20-computed (:status beta))
+      (present :R14 {:beta (:value beta)
+                     :beta-status :r20-computed
+                     :menu-sha256 (get-in beta [:menu :menu-sha256])
+                     :habit (get-in beta [:habit :source])
+                     :choice :want-selection})
+      (refused :R14 (or (when (map? beta) (:reason beta))
+                        :want-beta-not-recorded)))))
+
 (defn- want-by-node
   "R6, R13, R14 and CTAU-CLASS for a want choice (shot 5, S1 part 3c), from
   choice-facts/facts only: a want decision has no selection law or
@@ -82,8 +96,11 @@
   - R13: a want policy is one co-application of its units (precedence
     :co-apply, empty :descent) and its score has no horizon, so there is no
     multi-step rollout to exercise.
-  - R14: the want rule binds the unique minimum G; no posterior over
-    policies selects.
+  - R14: the want selection computes a precision beta over its menu
+    (want-selection-precision, R14 B2b) when every row has E, G and F.
+    The receipt keeps that beta when it is :r20-computed; otherwise R14 is
+    refused with the beta's own reason (:missing-f when a row's F is not
+    supplied), or :want-beta-not-recorded when the decision keeps no beta.
   - CTAU-CLASS: the want score does weight its two outcomes by the terminal
     class preference (want-cascade-acceptance/score), but the decision does
     not keep the preference it used, so exercise cannot be shown: refused,
@@ -91,7 +108,7 @@
   [decision]
   {:R6 (want-candidate-space (choice-facts/facts decision))
    :R13 (not-applicable :R13 :want-policy-is-one-co-application-no-horizon)
-   :R14 (not-applicable :R14 :want-rule-binds-by-minimum-g-not-a-posterior)
+   :R14 (want-precision decision)
    :CTAU-CLASS (refused :CTAU-CLASS choice-facts/want-class-preference-not-kept)})
 
 (defn- receipt-status

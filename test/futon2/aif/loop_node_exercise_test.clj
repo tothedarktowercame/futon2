@@ -92,7 +92,7 @@
 
 (def want-reasons
   {:R13 [:not-applicable :want-policy-is-one-co-application-no-horizon]
-   :R14 [:not-applicable :want-rule-binds-by-minimum-g-not-a-posterior]
+   :R14 [:refused :want-beta-not-recorded]
    :CTAU-CLASS [:refused :want-class-preference-not-kept]})
 
 (defn- status-and-reason [node] [(:status node) (:reason node)])
@@ -104,8 +104,29 @@
             :evidence {:candidate-count 2 :policy-count 2 :choice :want-selection}}
            (get-in r [:by-node :R6])))
     (is (= want-reasons (update-vals (dissoc (:by-node r) :R6) status-and-reason)))
-    (is (= {:present 1 :bypassed 0 :refused 1 :not-applicable 2} (:counts r)))
+    (is (= {:present 1 :bypassed 0 :refused 2 :not-applicable 1} (:counts r)))
     (is (= :incomplete (:status r)))))
+
+(deftest a-want-receipt-keeps-a-computed-beta
+  ;; R14 B2b: the beta want-selection-precision computes, kept on the decision
+  (let [beta {:value 1.25 :status :r20-computed
+              :menu {:policy-ids ["M-w#a" "M-w#b"] :menu-sha256 "abc"}
+              :habit {:source :uniform}}
+        r (exercise/receipt (assoc want :beta beta))]
+    (println "want receipt with beta ->" (pr-str (get-in r [:by-node :R14])))
+    (is (= {:node :R14 :status :present
+            :evidence {:beta 1.25 :beta-status :r20-computed :menu-sha256 "abc"
+                       :habit :uniform :choice :want-selection}}
+           (get-in r [:by-node :R14])))
+    (is (= {:present 2 :bypassed 0 :refused 1 :not-applicable 1} (:counts r)))))
+
+(deftest bad-case-an-absent-beta-refuses-r14-with-its-reason
+  (let [r (exercise/receipt (assoc want :beta {:status :absent :reason :missing-f
+                                               :missing [:missing-f]}))]
+    (println "bad case 4 ->" (pr-str (get-in r [:by-node :R14])))
+    (is (= {:node :R14 :status :refused :reason :missing-f}
+           (get-in r [:by-node :R14])))
+    (is (= {:present 1 :bypassed 0 :refused 2 :not-applicable 1} (:counts r)))))
 
 (deftest a-want-typed-abstention-keeps-its-receipt
   (let [refusals [{:kind :no-problems :target "E-x"}]
@@ -142,4 +163,4 @@
     (println "bad case 3 ->" (pr-str (get-in r [:by-node :R6])))
     (is (= {:node :R6 :status :refused :reason :want-selection-scored-policies-not-kept}
            (get-in r [:by-node :R6])))
-    (is (= {:present 0 :bypassed 0 :refused 2 :not-applicable 2} (:counts r)))))
+    (is (= {:present 0 :bypassed 0 :refused 3 :not-applicable 1} (:counts r)))))

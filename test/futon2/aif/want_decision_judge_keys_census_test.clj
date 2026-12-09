@@ -384,8 +384,7 @@
         r6 (assoc r6 :held (:one r6))
         rest-of {:R13 {:node :R13 :status :not-applicable
                        :reason :want-policy-is-one-co-application-no-horizon}
-                 :R14 {:node :R14 :status :not-applicable
-                       :reason :want-rule-binds-by-minimum-g-not-a-posterior}
+                 :R14 {:node :R14 :status :refused :reason :missing-f}
                  :CTAU-CLASS {:node :CTAU-CLASS :status :refused
                               :reason :want-class-preference-not-kept}}]
     (doseq [l [:one :two :held]]
@@ -394,8 +393,8 @@
           (println "want receipt" l "->" (pr-str (select-keys r [:status :counts])))
           (is (= (assoc rest-of :R6 (r6 l)) (:by-node r)))
           (is (= (if (= :two l)
-                   {:present 1 :bypassed 0 :refused 1 :not-applicable 2}
-                   {:present 0 :bypassed 1 :refused 1 :not-applicable 2})
+                   {:present 1 :bypassed 0 :refused 2 :not-applicable 1}
+                   {:present 0 :bypassed 1 :refused 2 :not-applicable 1})
                  (:counts r)))
           (is (= :incomplete (:status r)))
           (is (nil? (get-in records [l :decision :selection-certificate]))))))))
