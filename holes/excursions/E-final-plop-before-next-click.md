@@ -5354,3 +5354,4 @@ Page: S3 green; top box 15 of 27 not green; S1 checking.
 - All five completed (557-561; 560's job ended `failed` but its report is complete). One claim checked in code per read where I could: R16 :9436 bypass (yes); run_certificate.clj absent (yes); no wm timer or crontab (yes); `score-at-horizon` uncalled (yes). kimi-4's S1 finding not checked.
 - Read whole: R16. Read in part: R1/R13/R19/novelty (Q2-Q4 of each). Read the bellback only: R18/R20, R10/R11, S1. Each is read whole when its box is called (saving Claude usage now).
 - OPTIONS rows added for each. No box called; S6 piece 1 is still with claude-8, so nothing is dispatched to it.
+- 07:31Z Three Kimi literature reads (passages before Lean): kimi-2 R16 (E-kimi-task-562), kimi-3 R13 (563), kimi-6 R19 (564); jobs in `c11-kimi-lit-jobs-0730.txt`.
