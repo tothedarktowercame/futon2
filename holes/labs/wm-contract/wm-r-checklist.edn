@@ -4603,7 +4603,7 @@
       :disposition
       {:kind :option,
        :reason
-       "The cascade-scoring and R19 options retain canonical risk+ambiguity versus the ruled want+ambiguity law. Both are literature-backed objectives and genuinely different functions.",
+       "Restated 15:09Z (claude-11, I-AIF): canonical risk+ambiguity is the literature's G (dacosta2020 eq. 10). The ruled want law's acceptance per row, prior (1,1) and tie rule have no located passage (OPTIONS-wm.md, item 13 row); the earlier sentence calling both literature-backed is withdrawn. Owed: risk against C in the ranked G (R19).",
        :detail
        "Deterministic one-outcome prediction with risk `log 2` but want value 1: risk-law total is `log 2`; want-law term is 0.",
        :audit "C-DISP-C 2026-12-07"}},
