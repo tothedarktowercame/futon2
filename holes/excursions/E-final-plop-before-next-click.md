@@ -5336,3 +5336,11 @@ Page: S3 green; top box 15 of 27 not green; S1 checking.
 - Piece 1 dispatched to claude-8 (packet `c8-s6-p1-readings-phase.md`): job `invoke-1796799964978-49350-74ed6a74`, park `park-09119e94-6de3-4300-83da-d08df5a4b9b3`.
 - Open list, new (inferred, not checked): on a want click the cascade-revision producer already refuses, because the action's kind is `:want-cascade` and its fallback needs `:cascade-candidate`. If so, a want cascade cannot be revised after a reviewer asks for changes, with or without the judge. Piece 2's step 0 confirms it.
 - Page: S6 and R8 state restated, rebuilt. No click, no reload, no store write.
+
+### 2026-12-09 07:10Z — the status of F settled from the texts; R14 and R8 piece 5 restated
+- Joe (07:07Z): "We have the foundational texts stored so we should be able to come up with a principle answer about the status of F. If we are left a free choice we should pick the one that is most useful."
+- Read: friston2017.txt :365-372, :640-721 (eq. 2.7, 2.8, learning over trials); parr2022.txt B.4, B.9 (read at 07:03Z).
+- Answer (OPTIONS row "The status of F at a want choice"): a click is one trial, and the want choice comes before any of that trial's observations. So F at the choice is the same for every cascade: supplied, not missing. pi = pi_0, so precision equals its prior (the carried value). Past clicks reach the choice only through the counts learned between trials (R12 -> G). Free choice, taken as most useful: the summed surprise of all verdicts over all clicks is computed off the click, for R9 and R17.
+- R8 piece 5 restated: 5a on main; 5b = precision reads no F and no census (removes the census from the click's precision path); 5c = the cross-trial surprise from run records. Piece 6 = Lean: F common at the choice and the precision term 0 (mine, as Lean owner).
+- The R14 rule "absent with F missing" is withdrawn. Page restated (R14 BUILD_OPEN and done-sentence, R8 state) and rebuilt. Pre-click items "warm the census cache" and "census opts" go once 5b lands.
+- 5b is a runner src change for claude-8, sent after S6 piece 1 (one build at a time).
