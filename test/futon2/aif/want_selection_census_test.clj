@@ -11,7 +11,9 @@
   carries a tagged literal, as real records do."
   (:require [clojure.java.io :as io]
             [clojure.test :refer [deftest is testing]]
-            [futon2.aif.want-selection-census :as census]))
+            [clojure.edn :as edn]
+            [futon2.aif.want-selection-census :as census]
+            [futon2.aif.want-selection-census-main :as census-main]))
 
 (defn- temp-dir []
   (.toFile (java.nio.file.Files/createTempDirectory
@@ -207,3 +209,177 @@
       (is (= :complete (:status c)))
       (is (nil? (census/certified-zero-history c (dissoc cascade-a :arrangement))))
       (is (nil? (census/certified-zero-history c (dissoc cascade-a :target))))))))
+
+;; ---------------------------------------------------------------------------
+;; R14 B2a: the cache. "Not read" is shown two ways: the census's own
+;; [:cache :read] count, and by making every cached record unreadable to this
+;; process (File.setReadable false) before the warm call: a file read anyway
+;; would come back as a :read-error and change the census.
+
+(def ^:private generous (* 1024 1024 1024))
+
+(defn- cached [dir cache-file & [limit]]
+  (census/census dir {:cache-file cache-file :max-uncached-bytes (or limit generous)}))
+
+(defn- lock! [dir]
+  (doseq [^java.io.File f (.listFiles (io/file dir))
+          :when (.startsWith (.getName f) "tick-run-record-")]
+    (.setReadable f false false)
+    (assert (not (.canRead f)) "this process can still read a locked file")))
+
+(defn- the-census [c] (select-keys c [:status :records :selections :not-selections
+                                      :unreadable :unattributed :digest]))
+
+(defn- cache-names [cache-file]
+  (set (map (comp first :key)
+            (:entries (edn/read-string {:default tagged-literal}
+                                               (slurp cache-file))))))
+
+(defn- three-records! [dir]
+  (write-record! dir "ready" (record "ready" true cascade-a))
+  (write-record! dir "refused" (record "refused" false cascade-a))
+  (write-record! dir "no-want" {:run/id "no-want" :route :reading}))
+
+(deftest b1-a-warm-cache-reads-no-file-and-gives-the-same-census
+  (with-dir (fn [dir]
+    (with-dir (fn [cdir]
+      (three-records! dir)
+      (let [cache-file (io/file cdir "cache.edn")
+            plain (census/census dir)
+            cold (cached dir cache-file)
+            _ (lock! dir)
+            warm (cached dir cache-file)]
+        (is (= :complete (:status plain)))
+        (is (= (the-census plain) (the-census cold) (the-census warm)))
+        (is (= {:status :absent :hit 0 :read 3 :written true}
+               (select-keys (:cache cold) [:status :hit :read :written])))
+        (is (= {:status :loaded :hit 3 :read 0 :written false}
+               (select-keys (:cache warm) [:status :hit :read :written])))
+        (is (nil? (census/certified-zero-history warm cascade-a)))
+        (is (some? (census/certified-zero-history warm cascade-b)))))))))
+
+(deftest b2-a-new-record-is-the-only-file-read
+  (with-dir (fn [dir]
+    (with-dir (fn [cdir]
+      (three-records! dir)
+      (let [cache-file (io/file cdir "cache.edn")
+            before (cached dir cache-file)]
+        (lock! dir)
+        (write-record! dir "held" (record "held" true cascade-b))
+        (let [after (cached dir cache-file)]
+          (is (= {:hit 3 :read 1} (select-keys (:cache after) [:hit :read])))
+          (is (= 4 (:records after)))
+          (is (= :complete (:status after)) "a locked cached file read anyway is a :read-error")
+          (is (not= (:digest before) (:digest after)))
+          (is (nil? (census/certified-zero-history after cascade-b))))))))))
+
+(deftest b3-bad-case-a-replaced-file-is-read-again
+  (with-dir (fn [dir]
+    (with-dir (fn [cdir]
+      (three-records! dir)
+      (let [cache-file (io/file cdir "cache.edn")
+            before (cached dir cache-file)]
+        (is (nil? (census/certified-zero-history before cascade-a)))
+        (write-record! dir "ready" (assoc (record "ready" false cascade-a)
+                                          :padding (apply str (repeat 64 "x"))))
+        (let [after (cached dir cache-file)]
+          (is (= {:hit 2 :read 1} (select-keys (:cache after) [:hit :read])))
+          (is (= (the-census (census/census dir)) (the-census after)))
+          (is (some #(= ["ready" :selection-not-validated] [(:run-id %) (:why %)])
+                    (:not-selections after)))
+          (is (not= (:digest before) (:digest after)))
+          (is (some? (census/certified-zero-history after cascade-a))))))))))
+
+(deftest b4-bad-case-a-deleted-file-leaves-census-digest-and-cache
+  (with-dir (fn [dir]
+    (with-dir (fn [cdir]
+      (three-records! dir)
+      (let [cache-file (io/file cdir "cache.edn")
+            before (cached dir cache-file)
+            _ (io/delete-file (io/file dir "tick-run-record-ready.edn"))
+            after (cached dir cache-file)]
+        (is (= 3 (:records before)))
+        (is (= 2 (:records after)))
+        (is (= (the-census (census/census dir)) (the-census after)))
+        (is (not= (:digest before) (:digest after)))
+        (is (= {:hit 2 :read 0 :written true} (select-keys (:cache after) [:hit :read :written])))
+        (is (= #{"tick-run-record-refused.edn" "tick-run-record-no-want.edn"}
+               (cache-names cache-file)))
+        (is (some? (census/certified-zero-history after cascade-a)))))))))
+
+(deftest b5-bad-case-a-cold-cache-over-the-limit-reads-nothing
+  (with-dir (fn [dir]
+    (with-dir (fn [cdir]
+      (three-records! dir)
+      (lock! dir)
+      (let [cache-file (io/file cdir "cache.edn")
+            bytes (reduce + (map #(.length ^java.io.File %) (.listFiles (io/file dir))))
+            c (cached dir cache-file (dec bytes))]
+        (is (= :incomplete (:status c)))
+        (is (= :cache-cold (:reason c)))
+        (is (= {:files 3 :bytes bytes} (:uncached c)))
+        (is (= {:read 0 :written false} (select-keys (:cache c) [:read :written])))
+        (is (empty? (:unreadable c)) "a locked file read anyway would be a :read-error here")
+        (is (nil? (census/certified-zero-history c cascade-b)))
+        (is (not (.exists cache-file)))))))))
+
+(deftest b6-bad-case-a-corrupt-cache-is-empty-reported-and-rewritten
+  (with-dir (fn [dir]
+    (with-dir (fn [cdir]
+      (three-records! dir)
+      (let [cache-file (io/file cdir "cache.edn")
+            plain (census/census dir)]
+        (doseq [[label text why] [["truncated" "{:schema :wm/want" :parse-error]
+                                  ["other schema" "{:schema :wm/other :entries []}" :not-a-cache]]]
+          (testing label
+            (spit cache-file text)
+            (let [c (cached dir cache-file)]
+              (is (= {:status :unreadable :why why :read 3 :written true}
+                     (select-keys (:cache c) [:status :why :read :written])))
+              (is (= (the-census plain) (the-census c)))
+              (is (= :loaded (:status (:cache (cached dir cache-file))))))))
+        (testing "a cache of another directory"
+          (with-dir (fn [other]
+            (let [c (cached other cache-file)]
+              (is (= {:status :unreadable :why :other-dir}
+                     (select-keys (:cache c) [:status :why])))
+              (is (= :complete (:status c)))))))))))))
+
+(deftest b7-bad-case-a-cache-file-needs-a-byte-limit
+  (with-dir (fn [dir]
+    (three-records! dir)
+    (doseq [limit [nil -1 "100"]]
+      (let [c (census/census dir {:cache-file (io/file dir "cache.edn")
+                                  :max-uncached-bytes limit})]
+        (is (= [:refused :max-uncached-bytes-required] [(:status c) (:reason c)]))
+        (is (nil? (census/certified-zero-history c cascade-b)))))
+    (is (not (.exists (io/file dir "cache.edn")))))))
+
+(deftest b8-an-unparseable-record-is-cached-and-stays-incomplete
+  (with-dir (fn [dir]
+    (with-dir (fn [cdir]
+      (write-record! dir "ready" (record "ready" true cascade-a))
+      (spit (io/file dir "tick-run-record-broken.edn") "{:run/id \"broken\" :want-selection")
+      (let [cache-file (io/file cdir "cache.edn")
+            cold (cached dir cache-file)
+            _ (lock! dir)
+            warm (cached dir cache-file)]
+        (is (= :incomplete (:status cold) (:status warm)))
+        (is (= {:hit 2 :read 0} (select-keys (:cache warm) [:hit :read])))
+        (is (= [["tick-run-record-broken.edn" :parse-error]]
+               (mapv (juxt :file :why) (:unreadable warm))))
+        (is (= (:digest cold) (:digest warm) (:digest (do (doseq [^java.io.File f (.listFiles (io/file dir))]
+                                                             (.setReadable f true false))
+                                                           (census/census dir)))))
+        (is (nil? (census/certified-zero-history warm cascade-b)))))))))
+
+(deftest b9-the-main-warms-the-cache
+  (with-dir (fn [dir]
+    (with-dir (fn [cdir]
+      (three-records! dir)
+      (let [cache-file (io/file cdir "cache.edn")
+            first-run (census-main/run (str dir) (str cache-file))
+            second-run (census-main/run (str dir) (str cache-file))]
+        (is (= :complete (:status first-run) (:status second-run)))
+        (is (= [3 0] [(get-in first-run [:cache :read]) (get-in second-run [:cache :read])]))
+        (is (= (:digest first-run) (:digest second-run) (:digest (census/census dir))))))))))

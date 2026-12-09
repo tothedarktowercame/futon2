@@ -76,7 +76,9 @@
 (defn- key? [k] (string? k))
 
 ;; ---------------------------------------------------------------------------
-;; Reading the directory
+;; Reading the directory, one file at a time
+
+(def cache-schema :wm/want-selection-census-cache-v1)
 
 (defn- record-files [^java.io.File dir]
   (->> (.listFiles dir)
@@ -85,29 +87,22 @@
        (sort-by #(.getName ^java.io.File %))
        vec))
 
-(defn- read-file
-  "{:file :sha256 :record} or {:file :sha256 :why :message}. The content hash
-  is taken from the bytes, so it is there for a file that does not parse."
+(defn- file-key
+  "What identifies a file's content to the cache without reading it."
   [^java.io.File f]
-  (let [file (.getName f)]
-    (try
-      (let [bytes (java.nio.file.Files/readAllBytes (.toPath f))
-            sha (evidence/sha256 bytes)]
-        (try
-          (let [value (edn/read-string {:default tagged-literal}
-                                       (String. ^bytes bytes "UTF-8"))]
-            (if (map? value)
-              {:file file :sha256 sha :record value}
-              {:file file :sha256 sha :why :not-a-map}))
-          (catch Throwable t
-            {:file file :sha256 sha :why :parse-error :message (ex-message t)})))
-      (catch Throwable t
-        {:file file :sha256 nil :why :read-error :message (ex-message t)}))))
+  [(.getName f) (.length f) (.lastModified f)])
+
+(defn- hex [^bytes bs]
+  (apply str (map #(format "%02x" (bit-and 255 %)) bs)))
+
+(defn- drain! [^java.io.InputStream in]
+  (let [buf (byte-array 65536)]
+    (while (not= -1 (.read in buf)))))
 
 (defn- classify
-  "One read record: a selection, a not-selection, or unattributed (a
+  "One parsed record: a selection, a not-selection, or unattributed (a
   validated selection whose action has no key)."
-  [{:keys [file record]}]
+  [file record]
   (let [ws (:want-selection record)
         run-id (:run/id record)]
     (cond
@@ -126,32 +121,162 @@
                         :policy-key k}]
           [:unattributed {:file file :run-id run-id :why k}])))))
 
+(defn- read-entry
+  "Read FILE once: hash its bytes while parsing it as a stream, classify the
+  record, and keep only the classification. Returns
+  `{:key :sha256 :kind :item}`, :kind one of :selections, :not-selections,
+  :unattributed, :unreadable. The hash covers every byte, so it is there for
+  a file that does not parse; only a read error leaves it nil."
+  [^java.io.File f]
+  (let [file (.getName f)
+        k (file-key f)]
+    (try
+      (with-open [raw (java.io.FileInputStream. f)]
+        (let [md (java.security.MessageDigest/getInstance "SHA-256")
+              din (java.security.DigestInputStream. raw md)
+              rdr (java.io.PushbackReader.
+                   (java.io.InputStreamReader. din java.nio.charset.StandardCharsets/UTF_8)
+                   65536)
+              parsed (try
+                       (let [value (edn/read {:default tagged-literal :eof ::eof} rdr)]
+                         (if (map? value)
+                           (classify file value)
+                           [:unreadable {:file file :why :not-a-map}]))
+                       (catch Throwable t
+                         [:unreadable {:file file :why :parse-error :message (ex-message t)}]))]
+          (drain! din)
+          {:key k :sha256 (hex (.digest md)) :kind (first parsed) :item (second parsed)}))
+      (catch Throwable t
+        {:key k :sha256 nil :kind :unreadable
+         :item {:file file :why :read-error :message (ex-message t)}}))))
+
+;; ---------------------------------------------------------------------------
+;; The cache: one entry per file, keyed by [name size last-modified-ms]
+
+(defn- load-cache
+  "{:status :absent|:loaded|:unreadable :entries {key entry} ...}. Anything
+  that is not a cache of this schema for DIR is treated as empty."
+  [cache-file dir-path]
+  (let [f (io/file (str cache-file))]
+    (if-not (.exists f)
+      {:status :absent :entries {}}
+      (try
+        (let [v (edn/read-string {:default tagged-literal} (slurp f))]
+          (cond
+            (not (and (map? v) (= cache-schema (:schema v))))
+            {:status :unreadable :why :not-a-cache :entries {}}
+
+            (not= dir-path (:dir v))
+            {:status :unreadable :why :other-dir :cached-dir (:dir v) :entries {}}
+
+            (not (and (sequential? (:entries v)) (every? #(vector? (:key %)) (:entries v))))
+            {:status :unreadable :why :bad-entries :entries {}}
+
+            :else
+            {:status :loaded :entries (into {} (map (juxt :key identity)) (:entries v))}))
+        (catch Throwable t
+          {:status :unreadable :why :parse-error :message (ex-message t) :entries {}})))))
+
+(defn- write-cache!
+  "Write ENTRIES atomically: a temp file in the cache's directory, renamed
+  over the cache. Returns nil, or the error as data."
+  [cache-file dir-path entries]
+  (try
+    (let [target (.getAbsoluteFile (io/file (str cache-file)))
+          tmp (io/file (.getParentFile target)
+                       (str "." (.getName target) "." (java.util.UUID/randomUUID) ".tmp"))]
+      (io/make-parents target)
+      (binding [*print-namespace-maps* true *print-length* nil *print-level* nil]
+        (spit tmp (str (pr-str {:schema cache-schema :dir dir-path :entries entries}) "\n")))
+      (java.nio.file.Files/move
+       (.toPath tmp) (.toPath target)
+       (into-array java.nio.file.CopyOption
+                   [java.nio.file.StandardCopyOption/ATOMIC_MOVE
+                    java.nio.file.StandardCopyOption/REPLACE_EXISTING]))
+      nil)
+    (catch Throwable t {:why :write-failed :message (ex-message t)})))
+
+(defn- cacheable?
+  "A read error may be passing (permissions, a file mid-move); it is read
+  again next time. A parse error is cached: the same bytes parse the same way."
+  [entry]
+  (not (and (= :unreadable (:kind entry)) (= :read-error (get-in entry [:item :why])))))
+
+;; ---------------------------------------------------------------------------
+;; The census
+
+(defn- empty-census [dir-path status extra]
+  (merge {:schema schema :status status :dir dir-path :records 0 :selections []
+          :not-selections [] :unreadable [] :unattributed [] :digest nil}
+         extra))
+
+(defn- assemble [dir-path entries]
+  (let [part (fn [k] (into [] (comp (filter #(= k (:kind %))) (map :item)) entries))
+        unreadable (part :unreadable)
+        unattributed (part :unattributed)]
+    {:schema schema
+     :status (if (and (empty? unreadable) (empty? unattributed)) :complete :incomplete)
+     :dir dir-path
+     :records (count entries)
+     :selections (part :selections)
+     :not-selections (part :not-selections)
+     :unreadable unreadable
+     :unattributed unattributed
+     :digest (evidence/value-digest
+              [schema (mapv (fn [e] [(first (:key e)) (:sha256 e)]) entries)])}))
+
 (defn census
   "The census of DIR's top-level `tick-run-record-*.edn` files.
   :complete only when every such file was read and parsed and every
   validated selection was given a key. An absent directory is
-  `:incomplete :dir-absent`, never an empty complete census."
-  [dir]
-  (let [f (when dir (io/file (str dir)))]
-    (if-not (and f (.isDirectory ^java.io.File f))
-      {:schema schema :status :incomplete :reason :dir-absent :dir (some-> dir str)
-       :records 0 :selections [] :not-selections [] :unreadable [] :unattributed []
-       :digest nil}
-      (let [read (mapv read-file (record-files f))
-            {readable true unreadable false} (group-by #(contains? % :record) read)
-            classified (group-by first (map classify readable))
-            part (fn [k] (mapv second (get classified k)))
-            unreadable (mapv #(dissoc % :sha256) unreadable)
-            unattributed (part :unattributed)]
-        {:schema schema
-         :status (if (and (empty? unreadable) (empty? unattributed)) :complete :incomplete)
-         :dir (.getPath ^java.io.File f)
-         :records (count read)
-         :selections (part :selections)
-         :not-selections (part :not-selections)
-         :unreadable unreadable
-         :unattributed unattributed
-         :digest (evidence/value-digest [schema (mapv (juxt :file :sha256) read)])}))))
+  `:incomplete :dir-absent`, never an empty complete census.
+
+  Files are read one at a time and only their classification is kept.
+
+  With OPTS `{:cache-file path :max-uncached-bytes n}` a file whose
+  [name size last-modified-ms] has a cache entry is not read. Before reading,
+  if the files with no entry sum to more than n bytes, nothing is read and the
+  census is `:incomplete :cache-cold`. :max-uncached-bytes is required with a
+  cache file. The cache is rewritten atomically when its entries change. A
+  cache that cannot be read counts as empty and is reported under :cache."
+  ([dir] (census dir nil))
+  ([dir {:keys [cache-file max-uncached-bytes]}]
+   (let [f (when dir (io/file (str dir)))
+         dir-path (when (and f (.isDirectory ^java.io.File f)) (.getPath ^java.io.File f))]
+     (cond
+       (and cache-file (not (and (integer? max-uncached-bytes) (<= 0 max-uncached-bytes))))
+       (empty-census (some-> dir str) :refused
+                     {:reason :max-uncached-bytes-required
+                      :max-uncached-bytes max-uncached-bytes})
+
+       (nil? dir-path)
+       (empty-census (some-> dir str) :incomplete {:reason :dir-absent})
+
+       (nil? cache-file)
+       (assemble dir-path (mapv read-entry (record-files f)))
+
+       :else
+       (let [loaded (load-cache cache-file dir-path)
+             cached (:entries loaded)
+             files (record-files f)
+             misses (remove #(contains? cached (file-key %)) files)
+             uncached {:files (count misses) :bytes (reduce + 0 (map #(.length ^java.io.File %) misses))}
+             cache-report (fn [extra] (merge (dissoc loaded :entries)
+                                             {:file (str cache-file)
+                                              :hit (- (count files) (count misses))}
+                                             extra))]
+         (if (> (:bytes uncached) max-uncached-bytes)
+           (empty-census dir-path :incomplete
+                         {:reason :cache-cold :records (count files) :uncached uncached
+                          :cache (cache-report {:read 0 :written false})})
+           (let [entries (mapv #(or (get cached (file-key %)) (read-entry %)) files)
+                 kept (filterv cacheable? entries)
+                 changed? (not= (set (keys cached)) (set (map :key kept)))
+                 write-error (when changed? (write-cache! cache-file dir-path kept))]
+             (assoc (assemble dir-path entries)
+                    :cache (cache-report (cond-> {:read (count misses)
+                                                  :written (and changed? (nil? write-error))}
+                                           write-error (assoc :write-error write-error)))))))))))
 
 ;; ---------------------------------------------------------------------------
 ;; History and the certificate
