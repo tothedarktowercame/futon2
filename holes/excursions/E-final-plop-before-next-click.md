@@ -5003,3 +5003,10 @@ Page: S3 green; top box 15 of 27 not green; S1 checking.
 - Restated (OPTIONS-wm.md): R2, R3, R7, R8 are one shot, the per-candidate F of Parr 2022 B.2.2; Lean first; no build yet. kimi-3 check: E-kimi-task-544, job `invoke-1796781368226-48986-675e6d46`, park below.
 - Shot called: R5. Check (no build) to claude-8: job `invoke-1796781369258-48987-b5be9379`, park `park-a8c50d86-a261-48b9-8f5d-a42dae0b1505`.
 - No click, no reload.
+
+### 02:03Z — per-policy F check read (claude-27)
+
+- kimi-3 E-kimi-task-544 completed, report read whole, two claims checked. Lean has the posterior with F and the zero-history case; code cannot take a want cascade (id refused, no steps recorded, 0 pattern-trial edges); no Lean F for a want cascade.
+- OPTIONS-wm.md: first step is applicability only (zero history certified), after R5. Not called.
+- claude-8's R5 check still out (job `invoke-1796781369258-48987-b5be9379`).
+- No click, no reload.
