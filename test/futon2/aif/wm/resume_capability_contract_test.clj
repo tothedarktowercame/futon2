@@ -80,7 +80,7 @@
 (deftest frozen-routable-clauses-reach-construction
   (doseq [routable? [false true]]
   (let [d (frozen "decision")
-        decision (assoc d :action (get-in (frozen "checkpoint") [:selected-entry :action]))
+        _decision (assoc d :action (get-in (frozen "checkpoint") [:selected-entry :action]))
         constructed (atom nil) events (atom [])
         ;; Exercise the real resume/compiler with only the capability corrected.
         handler (fn [error & _]
@@ -98,9 +98,6 @@
                         :roster-fn (fn [_] {:wm-author {:status "idle" :invoke-ready? true}
                                             :wm-reviewer {:status "idle" :invoke-ready? true}
                                             :codex-1 {:status "idle" :invoke-ready? true}})
-                        :judge-fn (fn [_] {:judgement {:decision decision :belief {} :belief-pre {}
-                                                       :observation {} :free-energy {} :prediction-errors {}
-                                                       :precision-state {} :micro-step-trace [] :mode :maintain}})
                         :open-cascade-resume-fn handler
                         :phase-log-fn #(swap! events conj %)
                         :construct-fn (fn [entry]

@@ -112,13 +112,12 @@
 
 (def ^:dynamic *run-log* nil)
 
-(defn- preparation-run-opts [repo baseline decision commit-fn!]
+(defn- preparation-run-opts [repo baseline _decision commit-fn!]
   (let [phases (atom []) dispatches (atom []) author-done (atom false)]
     (merge
      (runner-fixture/isolated-runner-opts)
      {:cohort? true
       :phase-log-fn #(swap! phases conj %)
-      :judge-fn (fn [_] {:judgement decision})
       :construct-fn (fn [entry]
                       {:construction-kind :preparation-test
                        :capability-contract {:must :prepare-contract}

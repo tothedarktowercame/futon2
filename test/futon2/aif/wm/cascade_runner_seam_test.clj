@@ -95,8 +95,7 @@
         ;; guard is redef'd away HERE ONLY, with the runner otherwise real
         runner-opts
         (merge (fixture/isolated-runner-opts)
-               {:judge-fn (fn [_] {:judgement (judgement-for decision)})
-                        :selected-reading-ask-fn (fn [request]
+               {:selected-reading-ask-fn (fn [request]
                                                   {:request-id (:request-id request)
                                                    :by "stub-reader"
                                                    :verdicts (mapv (fn [o]

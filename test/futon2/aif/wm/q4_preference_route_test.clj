@@ -24,19 +24,11 @@
     (binding [runner/*wm-status-reporting?* false]
       (route/with-empty-learning-ledger run))))
 
-(defn- judgement-for [decision]
-  {:decision decision :belief {} :belief-pre {} :observation {} :free-energy {}
-   :prediction-errors {} :precision-state {} :micro-step-trace [] :mode :maintain})
-
-(defn- click! [fx dir]
+(defn- click! [_fx dir]
   (let [calls (atom 0)
         result (runner/run-opportunity!
                 (merge (fixture/isolated-runner-opts)
                        {:run-record-dir (str dir)
-                        :judge-fn (fn [_]
-                                    (let [r (route/decide fx)]
-                                      (swap! calls + (:selector-calls r))
-                                      {:judgement (judgement-for (:decision r))}))
                         :repair-system-record-fn (fn [m] {:repair/id "repair-test"
                                                           :repair/class (:repair-class m)})
                         :dispatch-fn (fn [& _] (throw (ex-info "Unexpected dispatch" {})))}))]

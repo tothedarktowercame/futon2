@@ -834,7 +834,7 @@
            reviewer-correction-agent reviewer-correction-artifact-head
            reviewer-correction-summary reviewer-correction-state
            author-response-corrections cure-agent
-           initial-author-job operator-actions delivery-qa-fn
+           initial-author-job delivery-qa-fn
            dispatch-observer runner-options
            isolate-modified-runner? want-selection? want-mission]
     :or {grounded? true artifacts? false
@@ -856,7 +856,7 @@
                   (.getParent root) "M-selected" (.getPath mission-file)
                   (slurp mission-file))
         ;; Attach before selection: the action is also the certificate's identity.
-        mission-judgement (judgement-for-action
+        _mission-judgement (judgement-for-action
                            (mission-contract/attach selected-action contract))
         _ (when artifacts?
             (io/make-parents fold-file)
@@ -871,10 +871,6 @@
               {:cohort? true
                :execution-cohort (:binding cohort)
                :repair-open-fn (constantly [])
-               :judge-fn (fn [_]
-                           {:judgement (assoc mission-judgement
-                                              :operator-actions
-                                              (vec operator-actions))})
                :operator-gate-queue-fn
                (fn [operator-action]
                  (swap! queued-operator-actions conj operator-action)
@@ -1019,7 +1015,7 @@
   mission bytes, and commit-bound D-task observations."
   ([cohort decision]
    (run-token-feature-card-attempt cohort decision {}))
-  ([cohort decision {:keys [mission-observer dispatch-fn ground-fn
+  ([cohort _decision {:keys [mission-observer dispatch-fn ground-fn
                             dispatch-observer reviewer-result
                             author-summary author-result
                             artifacts? reviewer-execution reviewer-events grounded?
@@ -1105,8 +1101,6 @@
                            :d-task-evidence-root (str (io/file (:root cohort) "d-task"))
                            :learning-trial-ledger-root
                            (str (io/file (:root cohort) "learning-ledger"))
-                           :judge-fn
-                           (fn [_] {:judgement (assoc judgement :decision decision)})
                            :mission-fn
                            (fn [target]
                              (when mission-observer (mission-observer target))
@@ -2638,7 +2632,7 @@
         traces (atom [])
         ;; the shared cascade judgement: the failure under test is the
         ;; constructor refusing (construct-fn nil), not the action grain
-        gap-judgement judgement
+        _gap-judgement judgement
         result (want-run
                 {:cohort? false :author "zai-5" :reviewer "codex-7" :repair-reviewer "codex-1"
                  :phase-log-fn (fn [_])
@@ -2649,7 +2643,6 @@
                    (assoc finding :repair/class :machine-failure))
                  :roster-fn (fn [_] {:zai-5 {:status "idle" :invoke-ready? true}
                                      :codex-7 {:status "idle" :invoke-ready? true}})
-                 :judge-fn (fn [_] {:judgement gap-judgement})
                  :refresh-fn (fn [])
                  :substrate-preflight-fn (fn [_] {:route :test})
                  :code-state-fn (fn [] {:repo "/futon2" :git-sha "head"
@@ -2783,7 +2776,6 @@
                        {:cohort? true
                         :execution-cohort authority
                         :repair-open-fn (constantly [obligation])
-                        :judge-fn (fn [_] {:judgement (explicitly-selected-repair-judgement obligation)})
                         :construction-wiring-fn (constantly invalid-fold)
                         :repair-system-record-fn
                         (fn [finding]
@@ -2836,7 +2828,6 @@
           :repair-record-fn #(swap! findings conj %)
           :roster-fn (fn [_] {:zai-5 {:status "idle" :invoke-ready? true}
                               :codex-7 {:status "idle" :invoke-ready? true}})
-          :judge-fn (fn [_] {:judgement judgement})
           :refresh-fn (fn [])
           :substrate-preflight-fn (fn [_] {:route :test})
           :code-state-fn (fn [] {:repo "/futon2" :git-sha "head"
@@ -3041,11 +3032,7 @@
                 :runner-options
                 (merge
                  (real-mission-runner-options mission-path)
-                 {:judge-fn
-                  (fn [_]
-                    {:judgement (assoc judgement :decision
-                                       (token-loop-exercised-decision))})
-                  :target-repo-fn (fn [& _] (.getPath token-repo))
+                 {:target-repo-fn (fn [& _] (.getPath token-repo))
                   :repo-head-observation-fn
                   (fn [repo]
                     (let [head (or (first @observed-heads) initial-sha)]
@@ -3181,11 +3168,7 @@
                 :runner-options
                 (merge
                  (real-mission-runner-options mission-path)
-                 {:judge-fn
-                  (fn [_]
-                    {:judgement (assoc judgement :decision
-                                       (token-loop-exercised-decision))})
-                  :target-repo-fn (fn [& _] (.getPath token-repo))
+                 {:target-repo-fn (fn [& _] (.getPath token-repo))
                   :repo-head-observation-fn
                   (fn [repo]
                     (let [head (or (first @observed-heads) initial-sha)]
@@ -3280,11 +3263,7 @@
                 {:author-commits [initial-sha revised-sha]
                  :want-mission (token-mission mission-path selected-text)
                  :runner-options
-                 {:judge-fn
-                  (fn [_]
-                    {:judgement (assoc judgement :decision
-                                       (token-loop-exercised-decision))})
-                  :mission-fn
+                 {:mission-fn
                   (token-mission-fn mission-path)
                   :construct-fn
                   (fn [entry]
@@ -3435,11 +3414,7 @@
                 {:author-commits [approved-sha]
                  :want-mission (token-mission mission-path selected-text)
                  :runner-options
-                 {:judge-fn
-                  (fn [_]
-                    {:judgement (assoc judgement :decision
-                                       (token-loop-exercised-decision))})
-                  :mission-fn
+                 {:mission-fn
                   (token-mission-fn mission-path)
                   :construct-fn
                   (fn [entry]
@@ -3569,11 +3544,7 @@
                     {:author-commits [approved-sha]
                      :want-mission (token-mission mission-path selected-text)
                      :runner-options
-                     {:judge-fn
-                      (fn [_]
-                        {:judgement (assoc judgement :decision
-                                           (token-loop-exercised-decision))})
-                      :mission-fn
+                     {:mission-fn
                       (token-mission-fn mission-path)
                       :construct-fn
                       (fn [entry]
@@ -4394,9 +4365,6 @@
            {:runner-options
             (merge store-opts
                    {:repair-open-fn (constantly [unrelated stop-line follow-up])
-                    :judge-fn (fn [_]
-                                {:judgement
-                                 (explicitly-selected-repair-judgement stop-line)})
                     :mission-fn (fn [target] {:id target})
                     :construct-fn runner/construct-for-decision
                     :repair-evaluators {}
@@ -4427,9 +4395,6 @@
               {:runner-options
                (merge store-opts
                       {:repair-open-fn (constantly [sibling])
-                       :judge-fn (fn [_]
-                                   {:judgement
-                                    (explicitly-selected-repair-judgement stop-line)})
                        :mission-fn (fn [target] {:id target})
                        :construct-fn runner/construct-for-decision
                        :repair-evaluators {}})}))]
@@ -4513,15 +4478,7 @@
    :repair-open-fn (constantly [])
    :repair-system-record-fn
    (fn [finding] (assoc finding :repair/id "repair-readiness"))
-   :queue-fn identity
-   :judge-fn
-   (fn [_]
-     {:judgement (assoc judgement
-                        :decision {:status :abstained
-                                   :refusals
-                                   [{:target "M-readiness"
-                                     :kind :beta-not-declared
-                                     :missing :beta-by-context}]})})})
+   :queue-fn identity})
 
 (deftest selection-checkpoint-keeps-the-decision-the-want-path-returned
   ;; Test debts four, part 3 (2026-12-08). Was
@@ -4536,7 +4493,6 @@
         returned (atom nil)
         real-run-want-selection runner/run-want-selection
         opts (-> (want-selection/opts (isolated-runner-opts))
-                 (dissoc :judge-fn)
                  (assoc :repair-open-fn (constantly [])
                         :construct-fn (fn [& _] (throw (ex-info "stop after selection"
                                                               {:outcome :incomplete})))))
@@ -4567,7 +4523,7 @@
       (let [root (.toFile (Files/createTempDirectory "wm-p11-trace-"
                                                 (make-array FileAttribute 0)))
         run-id "2026-10-19-f9abc990-b43a-491b-8f2b-d8b14c7fa796"
-        selected-judgement
+        _selected-judgement
         {:decision {:status :selected
                     :selection-law {:applied :meta-algorithm-selection}
                     :action {:type :run-algorithm :target "M-p11-trace"}}
@@ -4583,7 +4539,6 @@
                 result (runner/run-opportunity!
                         (assoc (isolated-runner-opts)
                                :run-id (str "p11-" label)
-                               :judge-fn (fn [_] {:judgement selected-judgement})
                                :trace-fn (fn [j] (swap! attempts inc) (trace-fn j))
                                :run-record-dir (.getPath (io/file case-root "runs"))
                                :repair-open-fn (constantly [])
@@ -4598,7 +4553,6 @@
         (runner/run-opportunity!
          (assoc (isolated-runner-opts)
                 :run-id run-id
-                :judge-fn (fn [_] {:judgement selected-judgement})
                 :trace-fn #(trace/write-trace! % :dir (.getPath root)
                                              :return-record? true)
                 :run-record-dir (.getPath (io/file root "runs"))
@@ -4619,7 +4573,6 @@
         (runner/run-opportunity!
          (assoc (isolated-runner-opts)
                 :run-id successful-id
-                :judge-fn (fn [_] {:judgement selected-judgement})
                 :trace-fn #(trace/write-trace! % :dir (.getPath successful-root)
                                              :return-record? true)
                 :run-record-dir (.getPath (io/file successful-root "runs"))
@@ -5036,7 +4989,6 @@
           :roster-fn (fn [_] {:zai-5 {:status "idle" :invoke-ready? true}
                               :codex-7 {:status "idle" :invoke-ready? true}
                               :codex-1 {:status "idle" :invoke-ready? true}})
-          :judge-fn (fn [_] {:judgement (explicitly-selected-repair-judgement stop-line)})
           :refresh-fn (fn [])
           :substrate-preflight-fn (fn [_] {:route :test})
           :code-state-fn (fn [] {:repo "/futon2" :git-sha "head"
@@ -5149,7 +5101,6 @@
           :roster-fn (fn [_] {:zai-5 {:status "idle" :invoke-ready? true}
                               :codex-7 {:status "idle" :invoke-ready? true}
                               :codex-1 {:status "idle" :invoke-ready? true}})
-          :judge-fn (fn [_] {:judgement (explicitly-selected-repair-judgement stop-line)})
           :refresh-fn (fn [])
           :substrate-preflight-fn (fn [_] {:route :test})
           :code-state-fn (fn [] {:repo "/futon2" :git-sha "head"
@@ -5208,7 +5159,6 @@
           :roster-fn (fn [_] {:zai-5 {:status "idle" :invoke-ready? true}
                               :codex-7 {:status "idle" :invoke-ready? true}
                               :codex-1 {:status "idle" :invoke-ready? true}})
-          :judge-fn (fn [_] {:judgement (explicitly-selected-repair-judgement stop-line)})
           :refresh-fn (fn [])
           :substrate-preflight-fn (fn [_] {:route :test})
           :code-state-fn (fn [] {:repo "/futon2" :git-sha "head"
@@ -5255,7 +5205,6 @@
           :roster-fn (fn [_] {:zai-5 {:status "idle" :invoke-ready? true}
                               :codex-7 {:status "idle" :invoke-ready? true}
                               :codex-1 {:status "idle" :invoke-ready? true}})
-          :judge-fn (fn [_] {:judgement (explicitly-selected-repair-judgement stop-line)})
           :refresh-fn (fn [])
           :substrate-preflight-fn (fn [_] {:route :test})
           :code-state-fn (fn [] {:repo "/futon2" :git-sha "head"
@@ -5286,7 +5235,6 @@
         (runner/run-opportunity!
          (merge (isolated-runner-opts)
                 {:repair-open-fn (constantly [stop-line])
-                        :judge-fn (fn [_] {:judgement (explicitly-selected-repair-judgement stop-line)})
                  :read-job-fn (fn [& _] {:job-id "dead-job"
                                          :state "timed-out"})
                  :repair-system-record-fn
@@ -5323,7 +5271,6 @@
          (merge (isolated-runner-opts)
                 {:revision-rounds 0
                  :repair-open-fn (constantly [stop-line])
-                        :judge-fn (fn [_] {:judgement (explicitly-selected-repair-judgement stop-line)})
                  :read-job-fn
                  (fn [& _] {:job-id "rejecting-review" :state "done"
                             :execution successful-execution
@@ -5357,7 +5304,6 @@
         (runner/run-opportunity!
          (merge (isolated-runner-opts)
                 {:repair-open-fn (constantly [stop-line])
-                        :judge-fn (fn [_] {:judgement (explicitly-selected-repair-judgement stop-line)})
                  :read-job-fn (fn [& _] {:job-id "refusal-job" :state "done"})
                  :repair-system-record-fn
                  #(assoc % :repair/id "repair-refusal-successor")
@@ -6503,7 +6449,6 @@
         (runner/run-opportunity!
          (merge (isolated-runner-opts)
                 {:repair-open-fn (constantly [stop-line])
-                        :judge-fn (fn [_] {:judgement (explicitly-selected-repair-judgement stop-line)})
                  :read-job-fn (fn [& _] {:job-id "path-ref-job" :state "done"
                                          :artifact-ref "/eoi_network_test.clj"})
                  :repair-system-record-fn
@@ -6553,7 +6498,6 @@
                                            :cohort-id :historical-action-test
                                            :sha256 (digest/sha256 raw)}
                         :repair-open-fn (constantly [stop-line])
-                        :judge-fn (fn [_] {:judgement (explicitly-selected-repair-judgement stop-line admission)})
                         :historical-verification-candidate-fn (fn [_] admission)
                         :historical-verification-execute-fn
                         (fn [request]
@@ -6591,7 +6535,6 @@
         result (runner/run-opportunity!
                 (merge (isolated-runner-opts)
                        {:repair-open-fn (constantly [stop-line])
-                        :judge-fn (fn [_] {:judgement (explicitly-selected-repair-judgement stop-line admission)})
                         :historical-verification-candidate-fn (fn [_] admission)
                         :historical-verification-execute-fn
                         (fn [_]
@@ -7845,10 +7788,7 @@
                    ;; judgement before :judgement-transform-fn runs, so the
                    ;; config rides the judge channel itself, the same way the
                    ;; pre-falsifier fixture injected it.
-                   :judge-fn (fn [_]
-                               {:judgement (assoc judgement
-                                                  :decision decision
-                                                  :effective-run-configuration expected)})}}))
+                   }}))
           {:keys [result]}
           (if containment?
             (with-redefs-fn {#'runner/checkpoint-evidence-manifest

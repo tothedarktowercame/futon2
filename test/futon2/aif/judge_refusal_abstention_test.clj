@@ -57,12 +57,11 @@
     (is (= [poisoned] (keys (:critical-namespaces failure))))
     (is (= :stale (get-in failure [:critical-namespaces poisoned :status])))))
 
-(defn- run [judge-throws & [flight]]
+(defn- run [_judge-throws & [flight]]
   (let [findings (atom [])
         result (runner/run-opportunity!
                 (merge (fixture/isolated-runner-opts)
-                       {:judge-fn (fn [_] (throw judge-throws))
-                        :repair-system-record-fn (fn [m] (swap! findings conj m)
+                       {:repair-system-record-fn (fn [m] (swap! findings conj m)
                                                    {:repair/id (str "repair-test-" (count @findings))
                                                     :repair/class (:repair-class m)})
                         :dispatch-fn (fn [& _] (throw (ex-info "Unexpected dispatch" {})))}
@@ -114,7 +113,7 @@
   test is called inside the tick, not replayed from a supplied exception.
   Self-contained stores and record dirs, so the var may be called directly
   (futon3c's wire test does, wrapping the writer var)."
-  [judge-fn & [flight]]
+  [_judge-fn & [flight]]
   (let [findings (atom [])]
     (with-redefs-fn {#'trace/default-trace-dir (temp-dir "wire-judge-trace-")
                      #'runner/default-run-record-dir (temp-dir "wire-judge-records-")
@@ -122,8 +121,7 @@
       #(binding [runner/*wm-status-reporting?* false]
          (let [result (runner/run-opportunity!
                        (merge (fixture/isolated-runner-opts)
-                              {:judge-fn judge-fn
-                               :repair-system-record-fn (fn [m] (swap! findings conj m)
+                              {:repair-system-record-fn (fn [m] (swap! findings conj m)
                                                           {:repair/id (str "repair-test-" (count @findings))
                                                            :repair/class (:repair-class m)})
                                :dispatch-fn (fn [& _] (throw (ex-info "Unexpected dispatch" {})))}

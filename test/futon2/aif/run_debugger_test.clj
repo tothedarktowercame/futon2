@@ -342,10 +342,7 @@
                                  ((:roster-fn base) agency-base))
                     :code-state-fn (fn []
                                      (swap! calls update :code-state inc)
-                                     ((:code-state-fn base)))
-                    :judge-fn (fn [days]
-                                (swap! calls update :judge inc)
-                                (repairable-judge days)))
+                                     ((:code-state-fn base))))
         _ (debugger/attach!)
         running (future (runner/run-opportunity! opts))]
     (try

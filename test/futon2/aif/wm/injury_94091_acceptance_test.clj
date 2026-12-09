@@ -72,10 +72,6 @@
   {occ-x0 (reading-with-square occ-x0)
    occ-y1 (reading-with-square occ-y1)})
 
-(defn- judgement-for [decision]
-  {:decision decision :belief {} :belief-pre {} :observation {} :free-energy {}
-   :prediction-errors {} :precision-state {} :micro-step-trace [] :mode :maintain})
-
 (def resume-error
   "The typed production failure the injury pinned: validate-answer's
   :answer-holes-unresolved rejection, carried with no :phase (so a naive
@@ -90,7 +86,7 @@
         repairs (atom [])
         fx (@#'rfd/fixture [px py])
         select policy/select-action-cascades
-        decision (:decision (with-redefs
+        _decision (:decision (with-redefs
                               [policy/select-action-cascades
                                (fn [& args]
                                  (swap! selector-calls inc)
@@ -111,7 +107,6 @@
                           :run-record-dir (.getPath run-record-dir)
                           :meta-injury-root (.getPath injury-root)
                           :meta-injury-ledger-path (.getPath injury-ledger)
-                          :judge-fn (fn [_] {:judgement (judgement-for decision)})
                           :selected-reading-ask-fn
                           (fn [request]
                             {:request-id (:request-id request)

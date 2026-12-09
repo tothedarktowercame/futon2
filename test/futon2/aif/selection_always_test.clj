@@ -96,10 +96,6 @@
           result (runner/run-opportunity!
                   (merge (fixture/isolated-runner-opts)
                          {:repair-open-fn (constantly lines)
-                          :judge-fn (constantly {:judgement
-                                                {:decision {:action action :controller-score 1.0
-                                                            :selection-law {:applied :cascade-selection-posterior
-                                                                            :posterior [[action 1.0]]}}}})
                           :historical-verification-candidate-fn
                           (fn [obligation]
                             (reset! seen obligation)

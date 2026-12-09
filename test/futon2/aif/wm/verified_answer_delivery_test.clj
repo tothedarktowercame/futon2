@@ -20,7 +20,7 @@
         ;; The durable projection retains the chosen action in selection-law.
         ;; Restore that exact action into the judge carrier; do not reselect.
         d (:decision f)
-        decision (assoc d :action (get-in d [:selection-law :per-policy-argmax :action]))
+        _decision (assoc d :action (get-in d [:selection-law :per-policy-argmax :action]))
         events (atom [])
         constructed (atom nil)
         contacts (atom [])
@@ -47,9 +47,6 @@
                         :roster-fn (fn [_] {:wm-author {:status "idle" :invoke-ready? true}
                                             :wm-reviewer {:status "idle" :invoke-ready? true}
                                             :codex-1 {:status "idle" :invoke-ready? true}})
-                        :judge-fn (fn [_] {:judgement {:decision decision :belief {} :belief-pre {}
-                                                       :observation {} :free-energy {} :prediction-errors {}
-                                                       :precision-state {} :micro-step-trace [] :mode :maintain}})
                         :open-cascade-resume-fn handler
                         :executable-cascade-root (str (io/file root "cascades"))
                         :execution-journal-root (str (io/file root "journal"))

@@ -26,25 +26,17 @@
 (def snap {:open-missions #{route/target} :open-excursions #{} :open-tickets #{}
            :patterns #{"p/a" "p/b" "p/c"} :seats #{"zai-5"} :library-pattern-count 3})
 
-(defn- judgement-for [decision]
-  {:decision decision :belief {} :belief-pre {} :observation {} :free-energy {}
-   :prediction-errors {} :precision-state {} :micro-step-trace [] :mode :maintain})
-
 (defn- click!
   "One production run over FX in run-record DIR: the runner reads the Q6
   predecessor from DIR's stream and binds it; the judge is the real reading
   family decision. Returns the result, the persisted record and the
   selector call count."
   ([fx dir] (click! fx dir {}))
-  ([fx dir extra]
+  ([_fx dir _extra]
    (let [calls (atom 0)
          result (runner/run-opportunity!
                  (merge (fixture/isolated-runner-opts)
                         {:run-record-dir (str dir)
-                         :judge-fn (fn [_]
-                                     (let [r (route/decide fx 1 extra)]
-                                       (swap! calls + (:selector-calls r))
-                                       {:judgement (judgement-for (:decision r))}))
                          :repair-system-record-fn (fn [m] {:repair/id "repair-test"
                                                            :repair/class (:repair-class m)})
                          :dispatch-fn (fn [& _] (throw (ex-info "Unexpected dispatch" {})))}))

@@ -32,8 +32,7 @@
                                      :failure-stage :selection}))) ]
       (let [opts (assoc (fixture/isolated-runner-opts)
                         :run-id "selection-retention-live-pin"
-                        :require-loop-node-exercise? true
-                        :judge-fn (fn [_] {:judgement judgement}))
+                        :require-loop-node-exercise? true)
             result (#'runner/run-opportunity-core! opts)
             written (runner/persist-run-record! opts (:run-id opts)
                                                 "2026-10-19T08:30:00Z" result)

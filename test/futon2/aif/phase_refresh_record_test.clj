@@ -22,7 +22,6 @@
                 (merge (fixture/isolated-runner-opts)
                        {:refresh-fn refresh-fn
                         :phase-log-fn #(swap! log conj %)
-                        :judge-fn (fn [_] (throw (ex-info "stop after selection" {})))
                         :repair-system-record-fn (fn [m] {:repair/id "repair-test-1"
                                                           :repair/class (:repair-class m)})
                         :dispatch-fn (fn [& _] (throw (ex-info "Unexpected dispatch" {})))}))

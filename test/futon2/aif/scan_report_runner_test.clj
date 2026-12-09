@@ -28,7 +28,6 @@
       (doseq [[id fail?] [["scan-success" false] ["scan-failure" true]]]
         (let [calls (atom 0) rendered (atom nil)
               opts (-> (fixture/isolated-runner-opts)
-                       (dissoc :judge-fn)
                        (assoc :run-id id :run-record-dir (.getPath root)
                               ;; a04b157d2 (2026-10-28): the decision is scoped
                               ;; to the caller's task; without [:task :id] the

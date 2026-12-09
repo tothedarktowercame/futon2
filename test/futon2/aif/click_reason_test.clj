@@ -55,10 +55,7 @@
   ;; the hop this packet adds: the close map onto the run record
   (let [result (runner/run-opportunity!
                 (merge (fixture/isolated-runner-opts)
-                       {:judge-fn (fn [_] (throw (ex-info (:failure-error eighth-failure)
-                                                          (:failure-data eighth-failure)
-                                                          (java.net.ConnectException. "Connection refused"))))
-                        :repair-system-record-fn (fn [m] {:repair/id "repair-test-1"
+                       {:repair-system-record-fn (fn [m] {:repair/id "repair-test-1"
                                                           :repair/class (:repair-class m)})
                         :dispatch-fn (fn [& _] (throw (ex-info "Unexpected dispatch" {})))}))
         record (edn/read-string (slurp (:run-record result)))

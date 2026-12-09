@@ -79,7 +79,7 @@
 
 (deftest frozen-run001-drives-review-before-ordinary-refusal
   (let [d (:decision (frozen/frozen "selection"))
-        decision (assoc d :action (get-in d [:selection-law :per-policy-argmax :action]))
+        _decision (assoc d :action (get-in d [:selection-law :per-policy-argmax :action]))
         author (:job (json/parse-string (slurp "test/resources/wm/already-satisfied-review/run001-author.json") true))
         contacts (atom [])
         root (.toFile (java.nio.file.Files/createTempDirectory "reviewed-claim-" (make-array java.nio.file.attribute.FileAttribute 0)))
@@ -105,9 +105,6 @@
                         :roster-fn (fn [_] {:wm-author {:status "idle" :invoke-ready? true}
                                             :wm-reviewer {:status "idle" :invoke-ready? true}
                                             :codex-1 {:status "idle" :invoke-ready? true}})
-                        :judge-fn (fn [_] {:judgement {:decision decision :belief {} :belief-pre {}
-                                                       :observation {} :free-energy {} :prediction-errors {}
-                                                       :precision-state {} :micro-step-trace [] :mode :maintain}})
                         :open-cascade-resume-fn handler
                         :executable-cascade-root (str (io/file root "cascades"))
                         :execution-journal-root (str (io/file root "journal"))

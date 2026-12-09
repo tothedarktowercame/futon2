@@ -18,12 +18,11 @@
 
 (def live (edn/read-string (slurp "test/fixtures/phase-kind/eighth-flight-failure.edn")))
 
-(defn- run [judge-throws & [flight]]
+(defn- run [_judge-throws & [flight]]
   (let [findings (atom [])
         result (runner/run-opportunity!
                 (merge (fixture/isolated-runner-opts)
-                       {:judge-fn (fn [_] (throw judge-throws))
-                        :repair-system-record-fn (fn [m] (swap! findings conj m)
+                       {:repair-system-record-fn (fn [m] (swap! findings conj m)
                                                    {:repair/id (str "repair-test-" (count @findings))
                                                     :repair/class (:repair-class m)})
                         :dispatch-fn (fn [& _] (throw (ex-info "Unexpected dispatch" {})))}

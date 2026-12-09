@@ -79,9 +79,6 @@
               {:artifact-sha moved-head
                :runner-options
                {:repair-open-fn (constantly [stop-line])
-                :judge-fn (fn [_]
-                            {:judgement
-                             ((var owner/explicitly-selected-repair-judgement) stop-line)})
                 :read-job-fn
                 (fn [_ job-id]
                   {:job-id job-id :state "done" :artifact-ref moved-head
