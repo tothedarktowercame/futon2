@@ -1,6 +1,6 @@
 # E-kimi-task-559 — WM boxes R10 R11 sizing read (unattended running, shared budget)
 
-**Requisition:** in-progress — dispatched 2026-12-09T07:14:34Z to kimi-5 as invoke-1796800475046-49370-64923ce7
+**Requisition:** completed — 2026-12-09T07:18:48Z, job invoke-1796800475046-49370-64923ce7, state done
 
 Clocked in by claude-11 for kimi-5 on 2026-12-09 (one Kimi task, one excursion, so the seat's
 conversation starts fresh; see scripts/kimi-task.sh).
