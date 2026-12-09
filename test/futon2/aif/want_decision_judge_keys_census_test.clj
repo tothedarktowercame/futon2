@@ -17,7 +17,8 @@
   - :carrier: it copies whatever is there;
   - :reads-nil: it finds nil and writes a nil, a refusal naming a judge-side
     loss, or falls through. :packet names the part 3 packet that will change
-    it. The number of :reads-nil entries may only go down.
+    it. The number of :reads-nil entries may only go down. Part 3 ended at
+    zero (part 3i): no listed reader finds nil on a want decision.
 
   The proxy sees the decision in memory only. Readers of the saved record
   get a fresh map; `record-readers` wraps a record's :decision the same way
@@ -29,6 +30,7 @@
             [futon2.aif.choice-facts :as choice-facts]
             [futon2.aif.full-loop-runner :as runner]
             [futon2.aif.hermetic-repair-fixture :as hermetic]
+            [futon2.aif.previous-run :as previous-run]
             [futon2.aif.run-narrative :as narrative]
             [futon2.aif.tripwire :as tripwire]
             [futon2.aif.want-after-selection-click-test :as click-test]
@@ -88,22 +90,19 @@
    ;; 3f2: a want checkpoint decision is answered before the certificate paths
    ;; T9 (full-loop-runner/terminal-run-ending-classification) left the list
    ;; in part 3e: run-ending-focus-input answers a want decision first
-   ;; reads [:selection-certificate :q6]: :input-digest nil on the terminal
-   "futon2.aif.previous-run/terminal"
-   {:keys #{:selection-certificate} :clicks all-clicks :mark :reads-nil :packet :part-3i}
-   ;; [:selection-certificate :q6 :status] nil: falls through to the
-   ;; downstream, abstained or close branches
-   "futon2.aif.previous-run/typed-outcome"
-   {:keys #{:selection-certificate} :clicks ready-clicks :mark :reads-nil :packet :part-3i}})
+   ;; previous-run/terminal and previous-run/typed-outcome left the list in
+   ;; part 3i: both answer a want decision before reading [:selection-certificate
+   ;; :q6]; the terminal names why it has no input digest
+   })
 ;; the four apparatus-certificates readers (class-preference-row,
 ;; consumed-target-classes, precision-row, strategic-focus-row) left the list in
 ;; part 3d: receipt takes the want rows before any reading of the judge's keys
 ;; loop-node-exercise/receipt left the list in part 3c: it takes its want
 ;; branch before reading either key
 
-;; Today's number of :reads-nil entries. It may only go down: a new reader
-;; that finds nil on a want decision is a regression (part 3 ends at zero).
-(def reads-nil-ceiling 2)
+;; The number of :reads-nil entries. Part 3 ends here, at zero (part 3i): a
+;; new reader that finds nil on a want decision is a regression.
+(def reads-nil-ceiling 0)
 
 ;; ---------------------------------------------------------------------------
 ;; The census
@@ -266,6 +265,29 @@
                    :outer-selection-sha256 (get-in r [:sources :outer-selection :sha256])})
                  (:input-sha256 r))))))))
 
+(deftest the-q6-terminal-on-the-three-clicks
+  ;; part 3i: the sealed terminal names the want case. :choice and :outcome
+  ;; as printed before the change; :input-digest stays nil
+  (let [{:keys [records]} @census]
+    (doseq [[l outcome] [[:one {:status :present :outcome :invalid :raw :incomplete}]
+                         [:two {:status :present :outcome :invalid :raw :incomplete}]
+                         [:held {:status :present :outcome :refused
+                                 :kind :wm/open-cascade-execution-error}]]]
+      (testing (str l)
+        (let [t (get-in records [l :q6 :terminal])]
+          (println "q6 terminal" l "->"
+                   (pr-str (select-keys t [:input-digest :input-digest-absence :focus :choice :outcome])))
+          (is (previous-run/intact? t))
+          (is (nil? (:input-digest t)))
+          (is (= {:status :not-applicable :reason :want-repeat-rule-reads-outer-repeat-inputs}
+                 (:input-digest-absence t)))
+          (is (= {:status :not-applicable :reason :want-selection-keeps-no-focus-receipt}
+                 (:focus t)))
+          (is (= {:status :foreign :reason :not-a-reading-policy-identity :target "M-test"}
+                 (:choice t)))
+          (is (= outcome (:outcome t)))
+          (is (not (contains? t :q6-refusal))))))))
+
 (deftest the-reading-frontiers-on-the-three-clicks
   ;; part 3f2: no preparation frontier and no field on the outer selection on
   ;; any click (printed before the change), so the selection frontier is the
@@ -408,7 +430,7 @@
 
 (deftest bad-case-a-reader-removed-from-the-list-fails-the-census
   (let [{:keys [observed]} @census
-        r "futon2.aif.previous-run/terminal"
+        r "futon2.aif.full-loop-runner/persist-run-record!"
         m (mismatch observed (dissoc readers r))]
     (println "bad case 2 ->" (mismatch-message m))
     (is (= [r] (keys (:unlisted m))))))

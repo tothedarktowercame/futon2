@@ -31,6 +31,7 @@
   Every carrier is sealed (value-digest under :sha256). A tampered carrier
   is not-recomputable, never a pass."
   (:require [futon2.aif.action-identity :as action-identity]
+            [futon2.aif.choice-facts :as choice-facts]
             [futon2.aif.cascade-selection :as selection]
             [clojure.edn :as edn]
             [clojure.java.io :as io]
@@ -595,7 +596,10 @@
   (cond
     (map? downstream)
     {:status :present :outcome :refused :kind (:kind downstream)}
-    (= :refused (get-in decision [:selection-certificate :q6 :status]))
+    ;; a want decision has no q6 carrier of its own (shot 5, S1 part 3i):
+    ;; its certificate is not read
+    (and (not (choice-facts/want-decision? decision))
+         (= :refused (get-in decision [:selection-certificate :q6 :status])))
     {:status :present :outcome :refused :kind :repeat-choice-after-refusal}
     (and (not (map? (:action decision))) (= :abstained (:status decision)))
     {:status :present :outcome :abstained :raw outcome}
@@ -607,9 +611,15 @@
 (defn terminal
   "This run's sealed terminal carrier: choice, typed outcome, the
   selection-input digest its decision computed before selecting, and its own
-  Q6 refusal when it refused to repeat."
+  Q6 refusal when it refused to repeat. A want decision's terminal keeps
+  :input-digest nil and says why under :input-digest-absence; its focus,
+  when none is supplied, is not-applicable rather than not retained."
   [{:keys [run-id started-at decision outcome downstream valence-carry focus enactment]}]
-  (let [q6 (get-in decision [:selection-certificate :q6])
+  (let [;; a want decision (shot 5, S1 part 3i) is answered before its
+        ;; certificate is read: it has no q6 carrier, so no digest and no
+        ;; q6 refusal, and the terminal says why
+        want? (choice-facts/want-decision? decision)
+        q6 (when-not want? (get-in decision [:selection-certificate :q6]))
         digest (when (intact? q6) (:input-digest q6))]
     (seal (cond-> {:schema terminal-schema
                    :run/id run-id
@@ -621,8 +631,15 @@
             ;; C5: presence and absence both cross the sealed terminal.  A
             ;; missing focus must not become a nil that a later discovery
             ;; silently mistakes for no predecessor.
-            true (assoc :focus (or focus {:status :absent
-                                           :reason :focus-not-retained}))
+            true (assoc :focus (or focus
+                                   (if want?
+                                     {:status :not-applicable
+                                      :reason choice-facts/want-selection-keeps-no-focus-receipt}
+                                     {:status :absent
+                                      :reason :focus-not-retained})))
+            want? (assoc :input-digest-absence
+                         {:status :not-applicable
+                          :reason choice-facts/want-repeat-rule-reads-outer-repeat-inputs})
             ;; C5: the ordinary route has no pattern enactment producer yet.
             ;; Preserve that fact as a typed absence, never as a nil a later
             ;; habit reader could mistake for a no-enactment success.

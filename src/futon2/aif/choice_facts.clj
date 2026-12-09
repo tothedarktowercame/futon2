@@ -62,6 +62,16 @@
   selected target, not the admitted ones."
   :want-selection-reads-no-target-policy-field)
 
+(def want-repeat-rule-reads-outer-repeat-inputs
+  "The reason a want run's Q6 terminal has no selection-input digest (shot 5,
+  S1 part 3i). The judge's digest is the q6 carrier's, over the scored
+  reading-policy family its selector consumed, and the next run's Q6 compares
+  it. The want selection computes no such digest; a want run's repeat rule is
+  the runner's outer repeat comparison (outer-refusal-history), which compares
+  the target, the selection-input digest at selection, the outer selection's
+  identities and the run's artifact digests, not this carrier."
+  :want-repeat-rule-reads-outer-repeat-inputs)
+
 (defn- absent [choice reason]
   {:schema schema :status :absent :choice choice :reason reason})
 
