@@ -5308,3 +5308,8 @@ Page: S3 green; top box 15 of 27 not green; S1 checking.
 - claude-8's step-0 finding: the minimum of 5 is in `Proof2/ChannelIdentity.lean` (`readerMinimum`, `exclusionReason`), not in `AdjudicationCounts.lean`; read in that order the Lean gives the packet's rule. Checked by me: both files carry RETIRED or PARTIAL marks dated 2026-12-07 ("about code no click runs"). Lean owed by me: re-read both against `want-reader-rates` and list them on the R8 row once a click calls it.
 - Second half of piece 4 (who supplies the reference) is with Joe (OPTIONS row, four options).
 - Piece 5 first half dispatched to claude-8 (pure function: F from steps and rates, or not supplied; packet `c8-r8-p5a-prefix-f.md`): job `invoke-1796799450915-49321-f8b36817`, park `park-317bfe7a-e0ee-4b2a-a868-e36799cd5e93`. In it, an incomplete list of steps gives "F not supplied" (the default; follow-on F1 revisits it). Lean owed by me: the sum over more than one step.
+
+### 2026-12-09 06:59Z — control handed to claude-11 (Joe's request; Fable limit at 98%)
+- Joe: "As a matter of priority can you hand off control to claude-11 ... You can let current dispatches come back to you but any further work has to be orchestrated by claude-11".
+- Handoff written: `holes/excursions/HANDOFF-wm-reconstruction-c27-to-c11.md` (job, rules, mechanics, the loop, a ledger of every box, what is owed). Baseline and namespace list copied to `~/storage/cascade-live/wm-conformance/baselines/`.
+- Still coming back to claude-27, to be relayed: claude-8 R8 piece 5a (park `park-317bfe7a`), kimi-4 S6 sizing (park `park-024f0906`). claude-27 dispatches nothing further.
