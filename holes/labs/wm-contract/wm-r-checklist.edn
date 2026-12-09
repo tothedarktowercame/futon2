@@ -380,20 +380,36 @@
      :module "DarkTower.WarMachine.EngineeringObservationEnvelope",
      :declaration "observationEnvelope",
      :read-against-click
-     {:verdict :matches,
+     {:verdict :old-path,
       :against "futon2.aif.observation/observation-envelope",
       :note
-      "Read by claude-27 2026-12-07; re-read the same day after the envelope change (futon2 509f1d652, 5e4475c5a by kimi-2; mathlib4 darktower f6c8668430). The Lean function gives, per channel of the fixed fourteen, the entry taggedValue builds from the map value (number 0 when the key is missing) and the status from the metadata (absent/status-metadata-missing when there is none). An observed value is kept only when it is a finite number in [0,1]; otherwise the entry is invalid with a reason (not-a-number, not-finite, out-of-range) and no value. An absent channel with a coerced-to value carries that value, so an explicit nil and a missing key give the same entry. taggedValue_observed_in_unit_interval states the range for every entry tagged observed. wm_alignment_r2_envelope.clj: 10 named theorems agree with the real observation-envelope, seven of them through the real observe. Limits: observe itself (fourteen projections from the raw scan, which throw on a non-number in three computed ratios) is not stated; the Lean keeps the refused value where the Clojure keeps its printed form; NaN and the infinities are one Lean value; an absent channel with no coerced-to value keeps whatever the map held, unchecked; the other three observation grains in RD-R2 (predicted eight channels, capture before/after, pattern receipts) are not covered; sense->vector has no production caller and is not stated. Engineering module: dacosta2020.txt 1273-1281 describes outcome modalities and says nothing about a missing value."},
+      "Read by claude-27 2026-12-07; re-read the same day after the envelope change (futon2 509f1d652, 5e4475c5a by kimi-2; mathlib4 darktower f6c8668430). The Lean function gives, per channel of the fixed fourteen, the entry taggedValue builds from the map value (number 0 when the key is missing) and the status from the metadata (absent/status-metadata-missing when there is none). An observed value is kept only when it is a finite number in [0,1]; otherwise the entry is invalid with a reason (not-a-number, not-finite, out-of-range) and no value. An absent channel with a coerced-to value carries that value, so an explicit nil and a missing key give the same entry. taggedValue_observed_in_unit_interval states the range for every entry tagged observed. wm_alignment_r2_envelope.clj: 10 named theorems agree with the real observation-envelope, seven of them through the real observe. Limits: observe itself (fourteen projections from the raw scan, which throw on a non-number in three computed ratios) is not stated; the Lean keeps the refused value where the Clojure keeps its printed form; NaN and the infinities are one Lean value; an absent channel with no coerced-to value keeps whatever the map held, unchecked; the other three observation grains in RD-R2 (predicted eight channels, capture before/after, pattern receipts) are not covered; sense->vector has no production caller and is not stated. Engineering module: dacosta2020.txt 1273-1281 describes outcome modalities and says nothing about a missing value.",
+      :prior-verdict :matches,
+      :disposition
+      {:kind :restate,
+       :reason
+       "S6 piece 1 (futon2 d940f8b7c, 2026-12-09): a click no longer calls the judge, which was the only route by which a click reached futon2.aif.observation/observation-envelope.",
+       :detail
+       "Read this declaration against the want path when R2 is restated; until then it is about a path the click does not use.",
+       :audit "S6p3 claude-11 2026-12-09"}},
      :unit-sha256
      "f94f5ffbc43efe8169aa33e9415f22d2bdb6ba7bbd20c441a81f9b11dbe5ba40"}
     {:repo "mathlib4",
      :module "DarkTower.WarMachine.EngineeringObservationEnvelope",
      :declaration "taggedValue",
      :read-against-click
-     {:verdict :matches,
+     {:verdict :old-path,
       :against "futon2.aif.observation/observation-envelope",
       :note
-      "Read by claude-27 2026-12-07 with observationEnvelope, which applies it per channel; see that pointer's note for what was compared and the limits."},
+      "Read by claude-27 2026-12-07 with observationEnvelope, which applies it per channel; see that pointer's note for what was compared and the limits.",
+      :prior-verdict :matches,
+      :disposition
+      {:kind :restate,
+       :reason
+       "S6 piece 1 (futon2 d940f8b7c, 2026-12-09): a click no longer calls the judge, which was the only route by which a click reached futon2.aif.observation/observation-envelope.",
+       :detail
+       "Read this declaration against the want path when R2 is restated; until then it is about a path the click does not use.",
+       :audit "S6p3 claude-11 2026-12-09"}},
      :unit-sha256
      "e2ba23392eb97817b7bba70c76d08d99d0c8e4745286f6c1018e77d8db9798c6"}],
    :clojure
@@ -624,10 +640,18 @@
      :module "DarkTower.WarMachine.MachineBeliefUpdate",
      :declaration "machineBeliefUpdate",
      :read-against-click
-     {:verdict :matches,
+     {:verdict :old-path,
       :against "futon2.report.war-machine/apply-arena-belief-events",
       :note
-      "This is the reached machine map: a precision-weighted multichannel driver determines an attributed event weight, and the per-entity posterior is the tempered categorical A update. Production uses identity B, as assumed by this declaration's prior argument."},
+      "This is the reached machine map: a precision-weighted multichannel driver determines an attributed event weight, and the per-entity posterior is the tempered categorical A update. Production uses identity B, as assumed by this declaration's prior argument.",
+      :prior-verdict :matches,
+      :disposition
+      {:kind :restate,
+       :reason
+       "S6 piece 1 (futon2 d940f8b7c, 2026-12-09): a click no longer calls the judge, which was the only route by which a click reached futon2.report.war-machine/apply-arena-belief-events.",
+       :detail
+       "Read this declaration against the want path when R3 is restated; until then it is about a path the click does not use.",
+       :audit "S6p3 claude-11 2026-12-09"}},
      :unit-sha256
      "32a7480f0216fe024d2504a1a67514e150c03ed6fa9f53a0f3252e4b0663b17e"}
     {:repo "mathlib4",
@@ -1629,11 +1653,19 @@
      "DarkTower.WarMachine.Proof2.PrefixFreeEnergyPosteriorAtCandidate",
      :declaration "machineWeightsAtCandidatePrefixF",
      :read-against-click
-     {:verdict :differs,
+     {:verdict :old-path,
       :against "futon2.aif.policy/select-action-cascades",
       :note
       "Both calculate normalized habit/F/G/temperature weights with typed missing-F refusal, but Lean derives counted candidate-model prefix F while the click uses its flight ledger and canonical co-application G; the click records the weights but chooses by strict minimum G.",
       :disposition
+      {:kind :restate,
+       :reason
+       "S6 piece 1 (futon2 d940f8b7c, 2026-12-09): a click no longer calls the judge, which was the only route by which a click reached futon2.aif.policy/select-action-cascades.",
+       :detail
+       "Read this declaration against the want path when R6 is restated; until then it is about a path the click does not use.",
+       :audit "S6p3 claude-11 2026-12-09"},
+      :prior-verdict :differs,
+      :prior-disposition
       {:kind :superseded-by,
        :successor
        "DarkTower.WarMachine.Proof2.PrefixFreeEnergyPosterior.machineWeightsAtPrefixF",
@@ -1648,21 +1680,37 @@
      :module "DarkTower.WarMachine.Proof2.PrefixFreeEnergyPosterior",
      :declaration "machineWeightsAtPrefixF",
      :read-against-click
-     {:verdict :matches,
+     {:verdict :old-path,
       :against "futon2.aif.cascade-selection/selection-posterior",
       :note
-      "Same finite menu, positive habit, prefix F, G, temperature, normalized weights, contradiction zero support and missing-F refusal; vector versus id-map representation differs. This matches the computed posterior, not the live choice law."},
+      "Same finite menu, positive habit, prefix F, G, temperature, normalized weights, contradiction zero support and missing-F refusal; vector versus id-map representation differs. This matches the computed posterior, not the live choice law.",
+      :prior-verdict :matches,
+      :disposition
+      {:kind :restate,
+       :reason
+       "S6 piece 1 (futon2 d940f8b7c, 2026-12-09): a click no longer calls the judge, which was the only route by which a click reached futon2.aif.cascade-selection/selection-posterior.",
+       :detail
+       "Read this declaration against the want path when R6 is restated; until then it is about a path the click does not use.",
+       :audit "S6p3 claude-11 2026-12-09"}},
      :unit-sha256
      "be4c8caac1ea05b7330ea96e3e9005617f0ef163c0a3be18be8f15c1ec919e91"}
     {:repo "mathlib4",
      :module "DarkTower.WarMachine.Proof2.ExpectedFreeEnergyPosterior",
      :declaration "machinePosteriorAtG",
      :read-against-click
-     {:verdict :differs,
+     {:verdict :old-path,
       :against "futon2.aif.cascade-selection/selection-posterior",
       :note
       "The tempered posterior formula agrees, but Lean sources G from machineExpectedFreeEnergy at QReading/belief/preference while the click supplies canonical co-application G; the posterior does not choose the live cascade.",
       :disposition
+      {:kind :restate,
+       :reason
+       "S6 piece 1 (futon2 d940f8b7c, 2026-12-09): a click no longer calls the judge, which was the only route by which a click reached futon2.aif.cascade-selection/selection-posterior.",
+       :detail
+       "Read this declaration against the want path when R6 is restated; until then it is about a path the click does not use.",
+       :audit "S6p3 claude-11 2026-12-09"},
+      :prior-verdict :differs,
+      :prior-disposition
       {:kind :superseded-by,
        :successor
        "DarkTower.WarMachine.Proof2.PrefixFreeEnergyPosterior.machineWeightsAtPrefixF",
@@ -1677,60 +1725,108 @@
      :module "DarkTower.WarMachine.Proof2.ContainmentOrderAtMachine",
      :declaration "machineContainmentOrder",
      :read-against-click
-     {:verdict :matches,
+     {:verdict :old-path,
       :against "futon2.aif.cascade-shape-g/arranged->candidate",
       :note
-      "For each authored non-overlap edge a->b, the compiled a produces done(a) and b needs done(a), exactly the Lean produces-intersects-needs relation; self edges are excluded."},
+      "For each authored non-overlap edge a->b, the compiled a produces done(a) and b needs done(a), exactly the Lean produces-intersects-needs relation; self edges are excluded.",
+      :prior-verdict :matches,
+      :disposition
+      {:kind :restate,
+       :reason
+       "S6 piece 1 (futon2 d940f8b7c, 2026-12-09): a click no longer calls the judge, which was the only route by which a click reached futon2.aif.cascade-shape-g/arranged->candidate.",
+       :detail
+       "Read this declaration against the want path when R6 is restated; until then it is about a path the click does not use.",
+       :audit "S6p3 claude-11 2026-12-09"}},
      :unit-sha256
      "72268205a9c7b1caec641c73b18ef39edf913793d130d70f2d0a244127d427a7"}
     {:repo "mathlib4",
      :module "DarkTower.WarMachine.Proof2.CascadePolicySet",
      :declaration "familiesForField",
      :read-against-click
-     {:verdict :matches,
+     {:verdict :old-path,
       :against "futon2.aif.wm.family-selection/families-for-field",
       :note
-      "Read by claude-27 2026-12-07 against family_selection.clj: the top-level cond only, in the same order (graph not loaded; :source-absent present; source kind outside nil/head/item-section; item-section without a positive item line; otherwise computed). One row per declaration, in order, duplicates kept; no whole-field refusal. wm_alignment_r6_field.clj: nine cases agree, including two order cases, item line 0, and two rows for one target. mathlib4 darktower 7130a1ae14, instances added by me c39557b7cb. Limits: the computed branch (digest, current reading, occurrence squares, source contract, policy-family) is an input function in the Lean and is not stated; the graph load result is an input, and seven of the nine cases replace the graph loader with a fixed loaded result, so they test the cond and not the loader; no case entering the computed branch was run (needs files on disk); coverage counts, the source pin digest, deduplication inside a family and the projection to cascadePolicySet are not stated (packets b and c). Engineering checks: friston2017.txt 221-231 gives only a finite set of policies."},
+      "Read by claude-27 2026-12-07 against family_selection.clj: the top-level cond only, in the same order (graph not loaded; :source-absent present; source kind outside nil/head/item-section; item-section without a positive item line; otherwise computed). One row per declaration, in order, duplicates kept; no whole-field refusal. wm_alignment_r6_field.clj: nine cases agree, including two order cases, item line 0, and two rows for one target. mathlib4 darktower 7130a1ae14, instances added by me c39557b7cb. Limits: the computed branch (digest, current reading, occurrence squares, source contract, policy-family) is an input function in the Lean and is not stated; the graph load result is an input, and seven of the nine cases replace the graph loader with a fixed loaded result, so they test the cond and not the loader; no case entering the computed branch was run (needs files on disk); coverage counts, the source pin digest, deduplication inside a family and the projection to cascadePolicySet are not stated (packets b and c). Engineering checks: friston2017.txt 221-231 gives only a finite set of policies.",
+      :prior-verdict :matches,
+      :disposition
+      {:kind :restate,
+       :reason
+       "S6 piece 1 (futon2 d940f8b7c, 2026-12-09): a click no longer calls the judge, which was the only route by which a click reached futon2.aif.wm.family-selection/families-for-field.",
+       :detail
+       "Read this declaration against the want path when R6 is restated; until then it is about a path the click does not use.",
+       :audit "S6p3 claude-11 2026-12-09"}},
      :unit-sha256
      "8d09647f36d751679db2085eb821740df8fa68a450b43ed5c32e14f6b4515e5f"}
     {:repo "mathlib4",
      :module "DarkTower.WarMachine.Proof2.CascadePolicySet",
      :declaration "computeFamily",
      :read-against-click
-     {:verdict :matches,
+     {:verdict :old-path,
       :against "futon2.aif.wm.family-selection/families-for-field",
       :note
-      "Read by claude-27 2026-12-07 against the :else branch of families-for-field: a caught exception gives target-source-unreadable; a map-valued digest fails the row; an absent reading goes to policy-family with empty squares and the squares are not looked up; with a present reading, absent squares fail the row only when squares are required (reason plus the reading's two digests), otherwise the squares record is passed on; the source contract is attached to each policy. wm_alignment_r6_field.clj part b: seven cases agree, including that the squares lookup is called 0 times for a template-only digest and for an absent reading. mathlib4 darktower 12bf73238c, note by me ea83bfc7c2. Limits: every read (graph, digest, current reading, squares, source contract) and policy-family itself is an input to the Lean, and the seven cases replace all of them with fixed results, so they test the order of composition and not the registries; no real family was built. The Lean re-targets a computed row to the declaration's target id (withTarget); the Clojure does not, it takes the id from the reading, so the Lean assumes the reading carries the declaration's target id. Stale and no-current readings are not failures here; they are passed to policy-family (packet c). Invalid square registry records are passed on, not failed. Engineering checks, no literature source."},
+      "Read by claude-27 2026-12-07 against the :else branch of families-for-field: a caught exception gives target-source-unreadable; a map-valued digest fails the row; an absent reading goes to policy-family with empty squares and the squares are not looked up; with a present reading, absent squares fail the row only when squares are required (reason plus the reading's two digests), otherwise the squares record is passed on; the source contract is attached to each policy. wm_alignment_r6_field.clj part b: seven cases agree, including that the squares lookup is called 0 times for a template-only digest and for an absent reading. mathlib4 darktower 12bf73238c, note by me ea83bfc7c2. Limits: every read (graph, digest, current reading, squares, source contract) and policy-family itself is an input to the Lean, and the seven cases replace all of them with fixed results, so they test the order of composition and not the registries; no real family was built. The Lean re-targets a computed row to the declaration's target id (withTarget); the Clojure does not, it takes the id from the reading, so the Lean assumes the reading carries the declaration's target id. Stale and no-current readings are not failures here; they are passed to policy-family (packet c). Invalid square registry records are passed on, not failed. Engineering checks, no literature source.",
+      :prior-verdict :matches,
+      :disposition
+      {:kind :restate,
+       :reason
+       "S6 piece 1 (futon2 d940f8b7c, 2026-12-09): a click no longer calls the judge, which was the only route by which a click reached futon2.aif.wm.family-selection/families-for-field.",
+       :detail
+       "Read this declaration against the want path when R6 is restated; until then it is about a path the click does not use.",
+       :audit "S6p3 claude-11 2026-12-09"}},
      :unit-sha256
      "571093d82579376b35fe0cd5d3a06152b5a21bbbb72ec79b5352554e7399152e"}
     {:repo "mathlib4",
      :module "DarkTower.WarMachine.Proof2.CascadePolicySet",
      :declaration "policyFamilyLedger",
      :read-against-click
-     {:verdict :matches,
+     {:verdict :old-path,
       :against "futon2.aif.target-policy-family/policy-family",
       :note
-      "Read by claude-27 2026-12-07 against target_policy_family.clj: an absent reading gives a failed row with the reading's one failure; for a present reading the failures are concatenated as void citations, retained-revision failures, seed-not-in-graph, isolated-seed, the retraction failures as given, then empty-policy-family when no policy is kept; status is computed when a policy is kept and failed otherwise; a computed row keeps its failures. wm_alignment_r6_field.clj part c1: thirteen cases agree, including the order with all five groups and the family's own no-usable-retraction-seed coming after the seed failures. Limits: the kept policies, each failure group and the excluded retraction ids are inputs to the Lean; the two absent-reading cases call the real function, the other eleven replace the private helpers that produce those inputs with fixed results, so they test the order of concatenation and the status, not how policies or failures are produced; reported-count is not in the Lean row; deduplication, retained twins and retraction exclusion are not stated (packet c2); the general status theorems and the projection to cascadePolicySet are not stated (packet c3). mathlib4 darktower cherry-pick of bb7e7287af. Engineering checks, no literature source."},
+      "Read by claude-27 2026-12-07 against target_policy_family.clj: an absent reading gives a failed row with the reading's one failure; for a present reading the failures are concatenated as void citations, retained-revision failures, seed-not-in-graph, isolated-seed, the retraction failures as given, then empty-policy-family when no policy is kept; status is computed when a policy is kept and failed otherwise; a computed row keeps its failures. wm_alignment_r6_field.clj part c1: thirteen cases agree, including the order with all five groups and the family's own no-usable-retraction-seed coming after the seed failures. Limits: the kept policies, each failure group and the excluded retraction ids are inputs to the Lean; the two absent-reading cases call the real function, the other eleven replace the private helpers that produce those inputs with fixed results, so they test the order of concatenation and the status, not how policies or failures are produced; reported-count is not in the Lean row; deduplication, retained twins and retraction exclusion are not stated (packet c2); the general status theorems and the projection to cascadePolicySet are not stated (packet c3). mathlib4 darktower cherry-pick of bb7e7287af. Engineering checks, no literature source.",
+      :prior-verdict :matches,
+      :disposition
+      {:kind :restate,
+       :reason
+       "S6 piece 1 (futon2 d940f8b7c, 2026-12-09): a click no longer calls the judge, which was the only route by which a click reached futon2.aif.target-policy-family/policy-family.",
+       :detail
+       "Read this declaration against the want path when R6 is restated; until then it is about a path the click does not use.",
+       :audit "S6p3 claude-11 2026-12-09"}},
      :unit-sha256
      "bc34edf801512a60118faae15f82f5b90956623519877f3511ddb1d5a9b4fa79"}
     {:repo "mathlib4",
      :module "DarkTower.WarMachine.Proof2.CascadePolicySet",
      :declaration "keptPolicies",
      :read-against-click
-     {:verdict :matches,
+     {:verdict :old-path,
       :against "futon2.aif.target-policy-family/policy-family",
       :note
-      "Read by claude-27 2026-12-07 against target_policy_family.clj (deduplicate, and policy-family from old-route-policies to policies): first reported policy per structural identity kept in order; a retained revision with the identity of a kept reported policy attaches its provenance and adds no policy; other retained revisions enter after the reported ones, one per identity; retraction policies are not kept; a retraction gets an excluded id only when no reported policy has its identity (excludedRetractionIds). wm_alignment_r6_field.clj part c2: eight cases agree, run through the real policy-family and real deduplicate and stable-id. deduplicateBy_keeps_first_instance added by me. Limits: the reported policies, retained revisions and retraction policies are inputs, and the cases replace the helpers that produce them with fixed lists; structural identity is an input function (the fixture's :id in the cases); stable-id's hashing is not restated; the Lean deduplicates retained revisions before the twin test where the Clojure deduplicates at the end, same kept list; the Clojure's :retained-revisions counts are not in the Lean. Observed while running: with two retained revisions of the same new identity the Clojure reports :as-policy 2 and keeps one policy. Status theorems and the projection to cascadePolicySet are packet c3. Engineering checks, no literature source."},
+      "Read by claude-27 2026-12-07 against target_policy_family.clj (deduplicate, and policy-family from old-route-policies to policies): first reported policy per structural identity kept in order; a retained revision with the identity of a kept reported policy attaches its provenance and adds no policy; other retained revisions enter after the reported ones, one per identity; retraction policies are not kept; a retraction gets an excluded id only when no reported policy has its identity (excludedRetractionIds). wm_alignment_r6_field.clj part c2: eight cases agree, run through the real policy-family and real deduplicate and stable-id. deduplicateBy_keeps_first_instance added by me. Limits: the reported policies, retained revisions and retraction policies are inputs, and the cases replace the helpers that produce them with fixed lists; structural identity is an input function (the fixture's :id in the cases); stable-id's hashing is not restated; the Lean deduplicates retained revisions before the twin test where the Clojure deduplicates at the end, same kept list; the Clojure's :retained-revisions counts are not in the Lean. Observed while running: with two retained revisions of the same new identity the Clojure reports :as-policy 2 and keeps one policy. Status theorems and the projection to cascadePolicySet are packet c3. Engineering checks, no literature source.",
+      :prior-verdict :matches,
+      :disposition
+      {:kind :restate,
+       :reason
+       "S6 piece 1 (futon2 d940f8b7c, 2026-12-09): a click no longer calls the judge, which was the only route by which a click reached futon2.aif.target-policy-family/policy-family.",
+       :detail
+       "Read this declaration against the want path when R6 is restated; until then it is about a path the click does not use.",
+       :audit "S6p3 claude-11 2026-12-09"}},
      :unit-sha256
      "8d866a940ac81f65992a37629f139fca62bf13710926b8ff8c56ca40609749a4"}
     {:repo "mathlib4",
      :module "DarkTower.WarMachine.Proof2.CascadePolicySet",
      :declaration "policyFamily",
      :read-against-click
-     {:verdict :matches,
+     {:verdict :old-path,
       :against "futon2.aif.target-policy-family/policy-family",
       :note
-      "Read by claude-27 2026-12-07: composes keptPolicies and excludedRetractionIds into policyFamilyLedger as policy-family does. wm_alignment_r6_field.clj part c3: the whole-row instance (reported duplicate, retained twin, one retraction-only policy, one void citation) agrees on status, target, kept policy with provenance, failure kinds, excluded id, distinct-count and failure-count, run through the real policy-family; 38 of 38 cases in the file agree. General theorems: status computed iff a policy is kept; the empty-policy failure is last iff none is kept (given that marker is not among the supplied failures); failure count formula; failed rows have no policies (policyFamilyLedger_wellFormed, added by me acf4e2e371); cascadePolicySet_fieldKeys. Limits: the reported policies, retained revisions, retraction policies and every failure group are inputs, and the case replaces the helpers that produce them with fixed results; structural identity, stable id and the policy-to-key function are input functions; no real family was built from a reading on disk; field coverage counts and the source pin digest are not stated. Engineering checks: friston2017.txt 221-231 gives only a finite set of policies."},
+      "Read by claude-27 2026-12-07: composes keptPolicies and excludedRetractionIds into policyFamilyLedger as policy-family does. wm_alignment_r6_field.clj part c3: the whole-row instance (reported duplicate, retained twin, one retraction-only policy, one void citation) agrees on status, target, kept policy with provenance, failure kinds, excluded id, distinct-count and failure-count, run through the real policy-family; 38 of 38 cases in the file agree. General theorems: status computed iff a policy is kept; the empty-policy failure is last iff none is kept (given that marker is not among the supplied failures); failure count formula; failed rows have no policies (policyFamilyLedger_wellFormed, added by me acf4e2e371); cascadePolicySet_fieldKeys. Limits: the reported policies, retained revisions, retraction policies and every failure group are inputs, and the case replaces the helpers that produce them with fixed results; structural identity, stable id and the policy-to-key function are input functions; no real family was built from a reading on disk; field coverage counts and the source pin digest are not stated. Engineering checks: friston2017.txt 221-231 gives only a finite set of policies.",
+      :prior-verdict :matches,
+      :disposition
+      {:kind :restate,
+       :reason
+       "S6 piece 1 (futon2 d940f8b7c, 2026-12-09): a click no longer calls the judge, which was the only route by which a click reached futon2.aif.target-policy-family/policy-family.",
+       :detail
+       "Read this declaration against the want path when R6 is restated; until then it is about a path the click does not use.",
+       :audit "S6p3 claude-11 2026-12-09"}},
      :unit-sha256
      "cfdca228ee7a624576968f76a337f47330acb2b92e98b00e3b31769a1e281094"}
     {:repo "mathlib4",
@@ -1933,11 +2029,19 @@
      :module "DarkTower.WarMachine.Proof2.ChannelIdentity",
      :declaration "currentPopulation",
      :read-against-click
-     {:verdict :differs,
+     {:verdict :old-path,
       :against "futon2.aif.observation-label-reader/read-rates-inputs",
       :note
       "Both exclude labels whose mechanism name/source is not currently loaded. The click still reads and certifies that filtered population, but its current reading-family scorer does not use it as precision or likelihood input; the Clojure reader also applies store validation, minimum-count and class-coverage rules outside the Lean projection.",
       :disposition
+      {:kind :restate,
+       :reason
+       "S6 piece 1 (futon2 d940f8b7c, 2026-12-09): a click no longer calls the judge, which was the only route by which a click reached futon2.aif.observation-label-reader/read-rates-inputs.",
+       :detail
+       "Read this declaration against the want path when R7 is restated; until then it is about a path the click does not use.",
+       :audit "S6p3 claude-11 2026-12-09"},
+      :prior-verdict :differs,
+      :prior-disposition
       {:kind :superseded-by,
        :reason
        "The mechanism filter only. The click's reader refuses on store, identity, descriptor, code-identity and duplicate-key checks before the filter, and after it leaves out any class with an empty cell or fewer than five labels in a cell. readRatesInputs states all of that and uses this declaration for the filter. Docstring marked partial. Correction to the C-DISP-B reading: minimum count and class coverage exclude a class; they do not refuse the read.",
@@ -1953,11 +2057,19 @@
      :module "DarkTower.WarMachine.Proof2.ChannelIdentity",
      :declaration "recordsFor",
      :read-against-click
-     {:verdict :differs,
+     {:verdict :old-path,
       :against "futon2.aif.observation-label-reader/read-rates-inputs",
       :note
       "Both exclude labels whose mechanism name/source is not currently loaded. The click still reads and certifies that filtered population, but its current reading-family scorer does not use it as precision or likelihood input; the Clojure reader also applies store validation, minimum-count and class-coverage rules outside the Lean projection.",
       :disposition
+      {:kind :restate,
+       :reason
+       "S6 piece 1 (futon2 d940f8b7c, 2026-12-09): a click no longer calls the judge, which was the only route by which a click reached futon2.aif.observation-label-reader/read-rates-inputs.",
+       :detail
+       "Read this declaration against the want path when R7 is restated; until then it is about a path the click does not use.",
+       :audit "S6p3 claude-11 2026-12-09"},
+      :prior-verdict :differs,
+      :prior-disposition
       {:kind :superseded-by,
        :reason
        "The mechanism filter only. The click's reader refuses on store, identity, descriptor, code-identity and duplicate-key checks before the filter, and after it leaves out any class with an empty cell or fewer than five labels in a cell. readRatesInputs states all of that and uses this declaration for the filter. Docstring marked partial. Correction to the C-DISP-B reading: minimum count and class coverage exclude a class; they do not refuse the read.",
@@ -1973,31 +2085,55 @@
      :module "DarkTower.WarMachine.MachinePrecision",
      :declaration "machinePrecision",
      :read-against-click
-     {:verdict :matches,
+     {:verdict :old-path,
       :against "futon2.aif.precision/update-precision-state",
       :note
-      "Both take the trailing bounded error history, compute the prior-regularised mean squared error, invert it with minVariance, and clamp to floor/cap; production uses salience-mode separate."},
+      "Both take the trailing bounded error history, compute the prior-regularised mean squared error, invert it with minVariance, and clamp to floor/cap; production uses salience-mode separate.",
+      :prior-verdict :matches,
+      :disposition
+      {:kind :restate,
+       :reason
+       "S6 piece 1 (futon2 d940f8b7c, 2026-12-09): a click no longer calls the judge, which was the only route by which a click reached futon2.aif.precision/update-precision-state.",
+       :detail
+       "Read this declaration against the want path when R7 is restated; until then it is about a path the click does not use.",
+       :audit "S6p3 claude-11 2026-12-09"}},
      :unit-sha256
      "2c20c2850bd651b88a5fda5b74fdf25578071c08c937855646dd8b832e7e0cf4"}
     {:repo "mathlib4",
      :module "DarkTower.WarMachine.MachinePrecision",
      :declaration "machinePrecisionMap",
      :read-against-click
-     {:verdict :matches,
+     {:verdict :old-path,
       :against "futon2.aif.precision/update-precision-state",
       :note
-      "Both form a named per-channel precision map from each channel's own history. Runtime covers the eight channels with likelihood models rather than all fourteen declared Channel values."},
+      "Both form a named per-channel precision map from each channel's own history. Runtime covers the eight channels with likelihood models rather than all fourteen declared Channel values.",
+      :prior-verdict :matches,
+      :disposition
+      {:kind :restate,
+       :reason
+       "S6 piece 1 (futon2 d940f8b7c, 2026-12-09): a click no longer calls the judge, which was the only route by which a click reached futon2.aif.precision/update-precision-state.",
+       :detail
+       "Read this declaration against the want path when R7 is restated; until then it is about a path the click does not use.",
+       :audit "S6p3 claude-11 2026-12-09"}},
      :unit-sha256
      "8b82d5b6ceadef91740bac919d22b654b2ec24972c32b3b9e92e0d5a3283e3b6"}
     {:repo "mathlib4",
      :module "DarkTower.WarMachine.Proof2.ChannelPrecisionAtMachine",
      :declaration "machineChannelPrecision",
      :read-against-click
-     {:verdict :differs,
+     {:verdict :old-path,
       :against "futon2.aif.precision/update-precision-state",
       :note
       "This older statement uses centred sample variance over supplied state-prediction errors; production uses a bounded rolling history and prior-regularised uncentred squared error with floor/cap.",
       :disposition
+      {:kind :restate,
+       :reason
+       "S6 piece 1 (futon2 d940f8b7c, 2026-12-09): a click no longer calls the judge, which was the only route by which a click reached futon2.aif.precision/update-precision-state.",
+       :detail
+       "Read this declaration against the want path when R7 is restated; until then it is about a path the click does not use.",
+       :audit "S6p3 claude-11 2026-12-09"},
+      :prior-verdict :differs,
+      :prior-disposition
       {:kind :superseded-by,
        :successor
        "DarkTower.WarMachine.MachinePrecision.machinePrecision",
@@ -2012,11 +2148,19 @@
      :module "DarkTower.WarMachine.Proof2.PrecisionAtCandidate",
      :declaration "machinePrecisionAtCandidate",
      :read-against-click
-     {:verdict :no-counterpart,
+     {:verdict :old-path,
       :against "futon2.aif.precision/update-precision-state",
       :note
       "It is the candidate counted-likelihood precision posterior, not the judge's evidence-channel precision registry.",
       :disposition
+      {:kind :restate,
+       :reason
+       "S6 piece 1 (futon2 d940f8b7c, 2026-12-09): a click no longer calls the judge, which was the only route by which a click reached futon2.aif.precision/update-precision-state.",
+       :detail
+       "Read this declaration against the want path when R7 is restated; until then it is about a path the click does not use.",
+       :audit "S6p3 claude-11 2026-12-09"},
+      :prior-verdict :no-counterpart,
+      :prior-disposition
       {:kind :superseded-by,
        :successor
        "DarkTower.WarMachine.MachinePrecision.machinePrecisionMap",
@@ -2031,10 +2175,18 @@
      :module "DarkTower.WarMachine.Proof2.ChannelIdentity",
      :declaration "readRatesInputs",
      :read-against-click
-     {:verdict :matches,
+     {:verdict :old-path,
       :against "futon2.aif.observation-label-reader/read-rates-inputs",
       :note
-      "Read by claude-27 2026-12-07 against observation_label_reader.clj: same order (store result; identities carrying a status passed through; missing mechanism sha; descriptor failure; code identity mismatch; duplicate keys; then the mechanism filter; then per class an empty cell excludes before the five-per-cell minimum). wm_alignment_r7_reader.clj: thirteen cases agree, including two order cases and the three counts named by exclusionReason_zero_cell / _below_minimum / _eligible (added by me, mathlib4 d1094028ce). Limits: each refusal check is a Boolean or optional input to the Lean, which does not compute it from the labels (it does not find duplicate keys or compare identities itself); the three descriptor refusals depend on the loaded code registry and were not run; invalid-label-store needs a file on disk and was not run; the Lean result has the eligible records, the coverage/minimum exclusions and the minimum, and omits the Clojure result's obsolete-mechanism and mechanism-mismatch exclusions, :subjects, :prior, :snapshot-sha256 and :identities, and the Clojure's sorting of labels; the ten refusal instances in Lean are unnamed examples. Engineering checks: dacosta2020.txt 954-961 describes counting observations and gives no minimum or coverage rule."},
+      "Read by claude-27 2026-12-07 against observation_label_reader.clj: same order (store result; identities carrying a status passed through; missing mechanism sha; descriptor failure; code identity mismatch; duplicate keys; then the mechanism filter; then per class an empty cell excludes before the five-per-cell minimum). wm_alignment_r7_reader.clj: thirteen cases agree, including two order cases and the three counts named by exclusionReason_zero_cell / _below_minimum / _eligible (added by me, mathlib4 d1094028ce). Limits: each refusal check is a Boolean or optional input to the Lean, which does not compute it from the labels (it does not find duplicate keys or compare identities itself); the three descriptor refusals depend on the loaded code registry and were not run; invalid-label-store needs a file on disk and was not run; the Lean result has the eligible records, the coverage/minimum exclusions and the minimum, and omits the Clojure result's obsolete-mechanism and mechanism-mismatch exclusions, :subjects, :prior, :snapshot-sha256 and :identities, and the Clojure's sorting of labels; the ten refusal instances in Lean are unnamed examples. Engineering checks: dacosta2020.txt 954-961 describes counting observations and gives no minimum or coverage rule.",
+      :prior-verdict :matches,
+      :disposition
+      {:kind :restate,
+       :reason
+       "S6 piece 1 (futon2 d940f8b7c, 2026-12-09): a click no longer calls the judge, which was the only route by which a click reached futon2.aif.observation-label-reader/read-rates-inputs.",
+       :detail
+       "Read this declaration against the want path when R7 is restated; until then it is about a path the click does not use.",
+       :audit "S6p3 claude-11 2026-12-09"}},
      :unit-sha256
      "7719aa64682093bbbcb3bf2b88c79f377723dbe0c6a13b4951b6c59d383b7be1"}],
    :clojure
@@ -2187,21 +2339,37 @@
      :module "DarkTower.WarMachine.MachinePredictionError",
      :declaration "machineChannelPredictionError",
      :read-against-click
-     {:verdict :matches,
+     {:verdict :old-path,
       :against "futon2.aif.free-energy/channel-prediction-error",
       :note
-      "It is the exact present/absent/refused producer, including observed minus predicted mean and per-call variance precision."},
+      "It is the exact present/absent/refused producer, including observed minus predicted mean and per-call variance precision.",
+      :prior-verdict :matches,
+      :disposition
+      {:kind :restate,
+       :reason
+       "S6 piece 1 (futon2 d940f8b7c, 2026-12-09): a click no longer calls the judge, which was the only route by which a click reached futon2.aif.free-energy/channel-prediction-error.",
+       :detail
+       "Read this declaration against the want path when R8 is restated; until then it is about a path the click does not use.",
+       :audit "S6p3 claude-11 2026-12-09"}},
      :unit-sha256
      "7e8cf0ed9dfd094f014e436477f4606c8f85cbb8e0e3a01d8786683192df806f"}
     {:repo "mathlib4",
      :module "DarkTower.WarMachine.Holes",
      :declaration "predictionError",
      :read-against-click
-     {:verdict :differs,
+     {:verdict :old-path,
       :against "futon2.aif.free-energy/channel-prediction-error",
       :note
       "Its signed subtraction is the present branch, but it is total over fourteen channels and subtracts a channel belief mean; runtime is typed, covers eight likelihood channels, and subtracts a predicted readout mean.",
       :disposition
+      {:kind :restate,
+       :reason
+       "S6 piece 1 (futon2 d940f8b7c, 2026-12-09): a click no longer calls the judge, which was the only route by which a click reached futon2.aif.free-energy/channel-prediction-error.",
+       :detail
+       "Read this declaration against the want path when R8 is restated; until then it is about a path the click does not use.",
+       :audit "S6p3 claude-11 2026-12-09"},
+      :prior-verdict :differs,
+      :prior-disposition
       {:kind :superseded-by,
        :successor
        "DarkTower.WarMachine.MachinePredictionError.machineChannelPredictionError",
@@ -2235,10 +2403,18 @@
      :module "DarkTower.WarMachine.SensoryPredictionError",
      :declaration "machine_present_computes_eq46",
      :read-against-click
-     {:verdict :matches,
+     {:verdict :old-path,
       :against "futon2.aif.free-energy/compute-prediction-error",
       :note
-      "On the producer's present branch, the runtime error field is exactly observation minus the prediction map applied to belief, as the bridge theorem states."},
+      "On the producer's present branch, the runtime error field is exactly observation minus the prediction map applied to belief, as the bridge theorem states.",
+      :prior-verdict :matches,
+      :disposition
+      {:kind :restate,
+       :reason
+       "S6 piece 1 (futon2 d940f8b7c, 2026-12-09): a click no longer calls the judge, which was the only route by which a click reached futon2.aif.free-energy/compute-prediction-error.",
+       :detail
+       "Read this declaration against the want path when R8 is restated; until then it is about a path the click does not use.",
+       :audit "S6p3 claude-11 2026-12-09"}},
      :unit-sha256
      "e5482e0d2a946dfd889bb38a23075d261d94fb2888407b4a9e30136a6723fdea"}
     {:repo "mathlib4",
@@ -2739,20 +2915,36 @@
      :module "DarkTower.WarMachine.EngineeringEvidenceLayers",
      :declaration "checkApparatus",
      :read-against-click
-     {:verdict :matches,
+     {:verdict :old-path,
       :against "futon2.aif.calibration-cycle/check-apparatus",
       :note
-      "Read by claude-27 2026-12-07 against calibration_cycle.clj: same decision order (scan not a map; :available? missing; not boolean; false approves as unavailable; per-class not a map; non-numeric alpha or beta; class-count present and unequal). Engineering invariant: no literature passage states it. This is the structural admission only; R12(a), the slower loop's inference, is not stated in Lean and is not done on a click."},
+      "Read by claude-27 2026-12-07 against calibration_cycle.clj: same decision order (scan not a map; :available? missing; not boolean; false approves as unavailable; per-class not a map; non-numeric alpha or beta; class-count present and unequal). Engineering invariant: no literature passage states it. This is the structural admission only; R12(a), the slower loop's inference, is not stated in Lean and is not done on a click.",
+      :prior-verdict :matches,
+      :disposition
+      {:kind :restate,
+       :reason
+       "S6 piece 1 (futon2 d940f8b7c, 2026-12-09): a click no longer calls the judge, which was the only route by which a click reached futon2.aif.calibration-cycle/check-apparatus.",
+       :detail
+       "Read this declaration against the want path when R12 is restated; until then it is about a path the click does not use.",
+       :audit "S6p3 claude-11 2026-12-09"}},
      :unit-sha256
      "c34ddb96cbc99d1118a08cf8aec1de83a8e797ad2919337db2159a8d7fd6e301"}
     {:repo "mathlib4",
      :module "DarkTower.WarMachine.EngineeringEvidenceLayers",
      :declaration "layerLabel",
      :read-against-click
-     {:verdict :matches,
+     {:verdict :old-path,
       :against "futon2.aif.calibration-cycle/apparatus-return",
       :note
-      "Read by claude-27 2026-12-07: layer 1 is labelled never value evidence for every input (layer-1-label); layer 2 is not-available when no eligible independent pair is observed (layer-2-not-available, a constant in the Clojure). Lean's value-evidence branch for an eligible pair has no Clojure counterpart yet. Engineering invariant; only source is the catalogue sentence R12(b)."},
+      "Read by claude-27 2026-12-07: layer 1 is labelled never value evidence for every input (layer-1-label); layer 2 is not-available when no eligible independent pair is observed (layer-2-not-available, a constant in the Clojure). Lean's value-evidence branch for an eligible pair has no Clojure counterpart yet. Engineering invariant; only source is the catalogue sentence R12(b).",
+      :prior-verdict :matches,
+      :disposition
+      {:kind :restate,
+       :reason
+       "S6 piece 1 (futon2 d940f8b7c, 2026-12-09): a click no longer calls the judge, which was the only route by which a click reached futon2.aif.calibration-cycle/apparatus-return.",
+       :detail
+       "Read this declaration against the want path when R12 is restated; until then it is about a path the click does not use.",
+       :audit "S6p3 claude-11 2026-12-09"}},
      :unit-sha256
      "849d50a3fd5f20eacff92538dfa97e7201c3e1653f4cb96308a5b0a32b8334f5"}
     {:repo "mathlib4",
@@ -3111,20 +3303,36 @@
      :module "DarkTower.WarMachine.MachineTemperature",
      :declaration "selectionScore",
      :read-against-click
-     {:verdict :matches,
+     {:verdict :old-path,
       :against "futon2.aif.cascade-selection/selection-posterior",
       :note
-      "The current posterior uses ln E minus F minus G/beta; with tau=beta, selectionScore is its ln E minus G/tau part. The posterior is recorded, but select-action-cascades enacts the strict G minimum rather than its mode."},
+      "The current posterior uses ln E minus F minus G/beta; with tau=beta, selectionScore is its ln E minus G/tau part. The posterior is recorded, but select-action-cascades enacts the strict G minimum rather than its mode.",
+      :prior-verdict :matches,
+      :disposition
+      {:kind :restate,
+       :reason
+       "S6 piece 1 (futon2 d940f8b7c, 2026-12-09): a click no longer calls the judge, which was the only route by which a click reached futon2.aif.cascade-selection/selection-posterior.",
+       :detail
+       "Read this declaration against the want path when R14 is restated; until then it is about a path the click does not use.",
+       :audit "S6p3 claude-11 2026-12-09"}},
      :unit-sha256
      "2b3408b800ae9647a4b12c1c94105fe8aee2f5f638585aeda17c9a177cc01b22"}
     {:repo "mathlib4",
      :module "DarkTower.WarMachine.MachineTemperature",
      :declaration "selectionLawControlsTemperatureChannel",
      :read-against-click
-     {:verdict :matches,
+     {:verdict :old-path,
       :against "futon2.aif.policy/select-action-cascades",
       :note
-      "The theorem says the controller-head law does not let temperature reach choice while a full-score-posterior law would. Current production likewise records the posterior but chooses by strict minimum G, so beta magnitude does not sharpen the enacted choice."},
+      "The theorem says the controller-head law does not let temperature reach choice while a full-score-posterior law would. Current production likewise records the posterior but chooses by strict minimum G, so beta magnitude does not sharpen the enacted choice.",
+      :prior-verdict :matches,
+      :disposition
+      {:kind :restate,
+       :reason
+       "S6 piece 1 (futon2 d940f8b7c, 2026-12-09): a click no longer calls the judge, which was the only route by which a click reached futon2.aif.policy/select-action-cascades.",
+       :detail
+       "Read this declaration against the want path when R14 is restated; until then it is about a path the click does not use.",
+       :audit "S6p3 claude-11 2026-12-09"}},
      :unit-sha256
      "7646225bd98fcb06bc95885965b8a824b46e8b1c56c5f69557da42bd8a4752b2"}
     {:repo "mathlib4",
@@ -3315,10 +3523,18 @@
      :module "DarkTower.WarMachine.R15HabitPrior",
      :declaration "policyHabitPrior",
      :read-against-click
-     {:verdict :matches,
+     {:verdict :old-path,
       :against "futon2.aif.cascade-prior/habit-masses",
       :note
-      "On a duplicate-free menu, Lean alpha equals runtime enactment count plus default alpha and both divide by the menu total; runtime additionally handles duplicate concrete identities."},
+      "On a duplicate-free menu, Lean alpha equals runtime enactment count plus default alpha and both divide by the menu total; runtime additionally handles duplicate concrete identities.",
+      :prior-verdict :matches,
+      :disposition
+      {:kind :restate,
+       :reason
+       "S6 piece 1 (futon2 d940f8b7c, 2026-12-09): a click no longer calls the judge, which was the only route by which a click reached futon2.aif.cascade-prior/habit-masses.",
+       :detail
+       "Read this declaration against the want path when R15 is restated; until then it is about a path the click does not use.",
+       :audit "S6p3 claude-11 2026-12-09"}},
      :unit-sha256
      "562258c4e419e0d462d5b6b78f7813175de4c695683d6a632777146c5685fbd8"}],
    :clojure
@@ -3444,11 +3660,19 @@
      :module "DarkTower.WarMachine.Proof2.ActionAtCandidate",
      :declaration "machineActionAtCandidate",
      :read-against-click
-     {:verdict :differs,
+     {:verdict :old-path,
       :against "futon2.aif.policy/select-action-cascades",
       :note
       "Both return an action from a policy menu, but Lean chooses the equation-11 action marginal of the candidate prefix-F posterior while production enacts the strict G-minimum prediction class. Neither declaration performs outside work, writes a witness, or feeds that witness into a next belief.",
       :disposition
+      {:kind :restate,
+       :reason
+       "S6 piece 1 (futon2 d940f8b7c, 2026-12-09): a click no longer calls the judge, which was the only route by which a click reached futon2.aif.policy/select-action-cascades.",
+       :detail
+       "Read this declaration against the want path when R16 is restated; until then it is about a path the click does not use.",
+       :audit "S6p3 claude-11 2026-12-09"},
+      :prior-verdict :differs,
+      :prior-disposition
       {:kind :option,
        :reason
        "`OPTIONS-wm.md` R6(b)/R14 preserves posterior sampling/marginal selection versus the ruled strict-minimum-G choice; this declaration computes the equation-11 action marginal, while `policy/select-action-cascades` takes the strict prediction-class minimum. They are genuinely different functions.",
@@ -4255,11 +4479,19 @@
      :module "DarkTower.WarMachine.ThreeHalvesBlend",
      :declaration "Policy.verdict",
      :read-against-click
-     {:verdict :no-counterpart,
+     {:verdict :old-path,
       :against "futon2.aif.cascade-shape-g/arranged->candidate",
       :note
       "The click compiles an arrangement graph directly; it does not validate partial-map gluings or classify a connected well-formed square policy as cascade versus bag.",
       :disposition
+      {:kind :restate,
+       :reason
+       "S6 piece 1 (futon2 d940f8b7c, 2026-12-09): a click no longer calls the judge, which was the only route by which a click reached futon2.aif.cascade-shape-g/arranged->candidate.",
+       :detail
+       "Read this declaration against the want path when cascade-scoring is restated; until then it is about a path the click does not use.",
+       :audit "S6p3 claude-11 2026-12-09"},
+      :prior-verdict :no-counterpart,
+      :prior-disposition
       {:kind :option,
        :reason
        "`OPTIONS-wm.md` cascade scoring preserves direct arrangement candidates versus B4 fitted-square construction; this is the B4 well-formed cascade/bag classifier.",
@@ -4272,11 +4504,19 @@
      :module "DarkTower.WarMachine.ThreeHalvesCascadeBridge",
      :declaration "projectPolicy",
      :read-against-click
-     {:verdict :no-counterpart,
+     {:verdict :old-path,
       :against "futon2.aif.cascade-shape-g/arranged->candidate",
       :note
       "No reached function projects a ThreeHalvesBlend.Policy under an ApplicationOrderCertificate and StructuralResidual; arrangement nodes and edges enter directly.",
       :disposition
+      {:kind :restate,
+       :reason
+       "S6 piece 1 (futon2 d940f8b7c, 2026-12-09): a click no longer calls the judge, which was the only route by which a click reached futon2.aif.cascade-shape-g/arranged->candidate.",
+       :detail
+       "Read this declaration against the want path when cascade-scoring is restated; until then it is about a path the click does not use.",
+       :audit "S6p3 claude-11 2026-12-09"},
+      :prior-verdict :no-counterpart,
+      :prior-disposition
       {:kind :option,
        :reason
        "This is the B4 projection under application order/residual; the live alternative admits arrangement graphs directly.",
@@ -4289,10 +4529,18 @@
      :module "DarkTower.WarMachine.CascadeTransition",
      :declaration "InterpretedPattern",
      :read-against-click
-     {:verdict :matches,
+     {:verdict :old-path,
       :against "futon2.aif.cascade-shape-g/arranged->candidate",
       :note
-      "The compiled unit has present-token consumes, produced tokens, absent-token forbids, and theta with the same interpreted-pattern roles. The arrangement route currently supplies an empty forbids set."},
+      "The compiled unit has present-token consumes, produced tokens, absent-token forbids, and theta with the same interpreted-pattern roles. The arrangement route currently supplies an empty forbids set.",
+      :prior-verdict :matches,
+      :disposition
+      {:kind :restate,
+       :reason
+       "S6 piece 1 (futon2 d940f8b7c, 2026-12-09): a click no longer calls the judge, which was the only route by which a click reached futon2.aif.cascade-shape-g/arranged->candidate.",
+       :detail
+       "Read this declaration against the want path when cascade-scoring is restated; until then it is about a path the click does not use.",
+       :audit "S6p3 claude-11 2026-12-09"}},
      :unit-sha256
      "2db3e26e15ee5b20fe1e7bc8f49c21dbf459e104cbe5c1433ea1fa805cf1b712"}
     {:repo "mathlib4",
@@ -4309,10 +4557,18 @@
      :module "DarkTower.WarMachine.Proof2.ContainmentOrder",
      :declaration "containmentOrder",
      :read-against-click
-     {:verdict :matches,
+     {:verdict :old-path,
       :against "futon2.aif.cascade-shape-g/arranged->candidate",
       :note
-      "Each directed arrangement edge becomes a source done-token consumed by its target, hence a non-self produced/consumed intersection; overlap edges are represented separately."},
+      "Each directed arrangement edge becomes a source done-token consumed by its target, hence a non-self produced/consumed intersection; overlap edges are represented separately.",
+      :prior-verdict :matches,
+      :disposition
+      {:kind :restate,
+       :reason
+       "S6 piece 1 (futon2 d940f8b7c, 2026-12-09): a click no longer calls the judge, which was the only route by which a click reached futon2.aif.cascade-shape-g/arranged->candidate.",
+       :detail
+       "Read this declaration against the want path when cascade-scoring is restated; until then it is about a path the click does not use.",
+       :audit "S6p3 claude-11 2026-12-09"}},
      :unit-sha256
      "1a8821468f5fa6ced3749cde039db452fa9c1078370d105adc37473383bf4eb1"}
     {:repo "mathlib4",
@@ -4370,11 +4626,19 @@
      :module "DarkTower.WarMachine.FittedSquarePattern",
      :declaration "applied",
      :read-against-click
-     {:verdict :no-counterpart,
+     {:verdict :old-path,
       :against "futon2.aif.cascade-shape-g/arranged->candidate",
       :note
       "Nothing on the click builds ifHolds/howeverHolds/yields/spoiledBy/inEffect from a fitted square. Synthetic dependency, done, and overlap tokens are compiled instead.",
       :disposition
+      {:kind :restate,
+       :reason
+       "S6 piece 1 (futon2 d940f8b7c, 2026-12-09): a click no longer calls the judge, which was the only route by which a click reached futon2.aif.cascade-shape-g/arranged->candidate.",
+       :detail
+       "Read this declaration against the want path when cascade-scoring is restated; until then it is about a path the click does not use.",
+       :audit "S6p3 claude-11 2026-12-09"},
+      :prior-verdict :no-counterpart,
+      :prior-disposition
       {:kind :option,
        :reason
        "This is B4's fitted-square alternative in `OPTIONS-wm.md` cascade scoring/R17; production compiles synthetic dependency/done/overlap tokens directly.",
