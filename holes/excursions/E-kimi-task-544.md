@@ -1,6 +1,6 @@
 # E-kimi-task-544 — Read-only check: can a want cascade be given a per-policy free energy F from existing code
 
-**Requisition:** in-progress — dispatched 2026-12-09T01:56:08Z to kimi-3 as invoke-1796781368226-48986-675e6d46
+**Requisition:** completed — 2026-12-09T02:02:13Z, job invoke-1796781368226-48986-675e6d46, state done
 
 Clocked in by claude-27 for kimi-3 on 2026-12-09 (one Kimi task, one excursion, so the seat's
 conversation starts fresh; see scripts/kimi-task.sh).
