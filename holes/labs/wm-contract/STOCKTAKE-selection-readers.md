@@ -499,3 +499,13 @@ On main as `c15878e1a` (claude-8 `d4947295f`). I read the report and the runner 
 - Both `want-decision?` and `judge-decision?` are true of a want decision that carries a stray certificate; the want branch is taken first in both receipts.
 - Found, not fixed: `apparatus-certificates-test` has three tests failing on main before this change (its judge fixture no longer gets a class-emission score). They are outside my 25 namespaces.
 - Census: 9 readers, 5 reading nil (3e: 1, 3f: 2, 3i: 2).
+
+## S1 part 3e done (00:31Z)
+
+On main as `1254cddb7` (claude-8 `d416678cf`). Report and the whole src diff read. Main run of 25 namespaces after 3d: 490 tests, 121 failures, 9 errors; the same 23 failing tests. On main after 3e the census, `run-ending-classification-test` and `want-cascade-kind-readers-test`: 30 tests, 0 failures.
+- `run-ending/classify` takes an optional `:focus-receipt-absence {:status :not-applicable :reason kw}`, written as `[:sources :focus-receipt]` when there is no focus receipt. Both supplied, or a malformed absence, is refused by name. Class logic and `:input-sha256` unchanged.
+- One runner helper, `run-ending-focus-input`, serves the terminal caller and the cohort-close caller. No fixture reaches cohort close on a want click; that caller is covered through the helper only.
+- No writer of `[:policy :focus-receipt]` under an outer selection exists in futon2 src (claude-8 READ; my grep of `outer_select.clj` agrees), and `previous-run/terminal` gets `:focus nil` on the three clicks. That reader is part 3i's.
+- Nothing reads `[:sources :focus-receipt]` (claude-8 READ).
+- Test-order effect: `run-ending-failure-close-classification-test` reloads the runner and restores the real drift check, so later runner clicks in the same run refuse with `:stale-runner-source` in a worktree whose runner differs from `~/code/futon2`.
+- Census: 8 readers, 4 reading nil (3f: 2, 3i: 2). Part 3f is split: the D task `context` now, `retained-reading-frontiers` after it.

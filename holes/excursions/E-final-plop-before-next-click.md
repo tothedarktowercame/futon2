@@ -4956,3 +4956,9 @@ Page: S3 green; top box 15 of 27 not green; S1 checking.
 - 3d (job `invoke-1796774407686-48876-0078b20e`, park `park-c0355ad3-d8e5-43cf-b97b-fd09bf6f0dfb`): R20 certificate rows on a want decision. Diff read whole. Census now 9 readers, 5 reading nil.
 - Part 3e packet `c8-shot5-s1-part3e-build.md` (run-ending classification's focus source).
 - No click, no reload.
+
+### 00:31Z — shot 5 (S1) part 3e on main; part 3f (D task context) out (claude-27)
+
+- 3d main run: same 23 failing tests. 3e `1254cddb7` (job `invoke-1796775339611-48886-68901eea`, park `park-d0bcb34a-0c5b-47a5-876c-c6e5edb7cda7`): run-ending classification's focus source. Diff read whole; 30 tests, 0 failures on main for three namespaces.
+- Part 3f packet `c8-shot5-s1-part3f-build.md`: the D task's `context` on a want decision. It does not decide whether a measurement runs on a want close (R16).
+- No click, no reload.
