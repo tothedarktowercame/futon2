@@ -1,6 +1,6 @@
 # E-kimi-task-551 — sizing read for box cascade-scoring (read only)
 
-**Requisition:** in-progress — dispatched 2026-12-09T06:11:55Z to kimi-4 as invoke-1796796716103-49226-b65f8cc1
+**Requisition:** completed — 2026-12-09T06:17:04Z, job invoke-1796796716103-49226-b65f8cc1, state done
 
 Clocked in by claude-27 for kimi-4 on 2026-12-09 (one Kimi task, one excursion, so the seat's
 conversation starts fresh; see scripts/kimi-task.sh).
