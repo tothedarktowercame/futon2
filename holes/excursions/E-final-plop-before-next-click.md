@@ -5029,3 +5029,12 @@ Page: S3 green; top box 15 of 27 not green; S1 checking.
 - Two cascades with disjoint patterns cannot share a row on the click path (a cascade is a connected piece of the row/pattern graph), so the two sit on two rows of one mission.
 - New OPTIONS row, undecided: records in which a pattern stood raise the cascade's G slightly.
 - R5 box unchanged (yellow): input on a click is still 0. No click, no reload, no store write.
+
+### 2026-12-09 02:12Z — old test records can be given row-ids; R6 called
+
+- Read whole: `kimi-r5-rowid-recovery-report.md` (E-kimi-task-545, completed). Spot-checked: the `row-id` function, and one mission file's hash and line against a record's manifest. Not checked: the counts over 214 records.
+- Finding: each old record names its mission and a hash of the mission text; all 20 mission files match today; the integer row is a 1-based line number. So row-ids can be computed. The match lasts only until a mission file is edited.
+- Not started: the conversion and any store write (OPTIONS row "R5 part B"). A store write cannot be removed.
+- R5 as it stands: part A on main; box yellow; waits on the restart with two settings and on clicks.
+- Shot called: R6, check first. kimi-3 E-kimi-task-546, job `invoke-1796782352257-49005-a5fdf9cf`.
+- No click, no reload, no store write.
