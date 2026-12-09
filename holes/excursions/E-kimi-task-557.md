@@ -1,6 +1,6 @@
 # E-kimi-task-557 — WM box R16 sizing read (click result read back by next choice)
 
-**Requisition:** in-progress — dispatched 2026-12-09T07:14:33Z to kimi-2 as invoke-1796800473461-49368-286e57dc
+**Requisition:** completed — 2026-12-09T07:21:05Z, job invoke-1796800473461-49368-286e57dc, state done
 
 Clocked in by claude-11 for kimi-2 on 2026-12-09 (one Kimi task, one excursion, so the seat's
 conversation starts fresh; see scripts/kimi-task.sh).
