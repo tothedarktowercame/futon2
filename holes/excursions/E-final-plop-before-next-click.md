@@ -5355,3 +5355,4 @@ Page: S3 green; top box 15 of 27 not green; S1 checking.
 - Read whole: R16. Read in part: R1/R13/R19/novelty (Q2-Q4 of each). Read the bellback only: R18/R20, R10/R11, S1. Each is read whole when its box is called (saving Claude usage now).
 - OPTIONS rows added for each. No box called; S6 piece 1 is still with claude-8, so nothing is dispatched to it.
 - 07:31Z Three Kimi literature reads (passages before Lean): kimi-2 R16 (E-kimi-task-562), kimi-3 R13 (563), kimi-6 R19 (564); jobs in `c11-kimi-lit-jobs-0730.txt`.
+- 07:33Z Literature reads 562-564 completed. Read whole: R16. Bellback only: R13, R19. One passage of each checked at the stated lines. OPTIONS row "R16, R13, R19: literature located". R16 finding: no text has a per-policy success observation; the want path's per-pattern verdict counts are the end-of-trial Dirichlet form (Da Costa eq. 21). Doubt recorded on kimi-6's one-hot-C inference for R19.
