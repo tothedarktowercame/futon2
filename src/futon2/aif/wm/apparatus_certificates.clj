@@ -274,7 +274,7 @@
 
 (defn- want-strategic-focus-row [_decision]
   (absent :strategic-focus [:previous-focus :focus :scored-class]
-          :want-selection-keeps-no-focus-receipt))
+          choice-facts/want-selection-keeps-no-focus-receipt))
 
 (defn- decision-rows
   "The precision, class-preference and strategic-focus rows of DECISION. A

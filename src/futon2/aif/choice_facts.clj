@@ -36,6 +36,14 @@
   and the want decision does not keep the preference it used."
   :want-class-preference-not-kept)
 
+(def want-selection-keeps-no-focus-receipt
+  "The reason a want choice has no focus receipt, in the R20 certificate's
+  strategic-focus row and the run-ending classification's focus source
+  alike (shot 5, S1 parts 3d, 3e): neither the want decision nor the outer
+  selection beside it keeps a previous focus, a current focus or a
+  per-target focus relation."
+  :want-selection-keeps-no-focus-receipt)
+
 (defn- absent [choice reason]
   {:schema schema :status :absent :choice choice :reason reason})
 

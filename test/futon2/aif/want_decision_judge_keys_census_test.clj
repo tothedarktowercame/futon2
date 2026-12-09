@@ -25,6 +25,7 @@
   (:require [clojure.set :as set]
             [clojure.string :as str]
             [clojure.test :refer [deftest is testing use-fixtures]]
+            [futon2.aif.action-identity :as identity]
             [futon2.aif.choice-facts :as choice-facts]
             [futon2.aif.full-loop-runner :as runner]
             [futon2.aif.hermetic-repair-fixture :as hermetic]
@@ -88,9 +89,8 @@
    ;; T6: :target-policy-field :unavailable :target-policy-field-not-retained
    "futon2.aif.full-loop-runner/retained-reading-frontiers"
    {:keys #{:selection-certificate} :clicks #{:held} :mark :reads-nil :packet :part-3f}
-   ;; T9: :focus-receipt {:status :absent :reason :focus-receipt-unavailable}
-   "futon2.aif.full-loop-runner/terminal-run-ending-classification"
-   {:keys #{:selection-certificate} :clicks all-clicks :mark :reads-nil :packet :part-3e}
+   ;; T9 (full-loop-runner/terminal-run-ending-classification) left the list
+   ;; in part 3e: run-ending-focus-input answers a want decision first
    ;; reads [:selection-certificate :q6]: :input-digest nil on the terminal
    "futon2.aif.previous-run/terminal"
    {:keys #{:selection-certificate} :clicks all-clicks :mark :reads-nil :packet :part-3i}
@@ -106,7 +106,7 @@
 
 ;; Today's number of :reads-nil entries. It may only go down: a new reader
 ;; that finds nil on a want decision is a regression (part 3 ends at zero).
-(def reads-nil-ceiling 5)
+(def reads-nil-ceiling 4)
 
 ;; ---------------------------------------------------------------------------
 ;; The census
@@ -245,6 +245,48 @@
         "since part 3c receipt reads no key of the judge's on a want decision")
     (is (not-any? #(str/starts-with? % "futon2.aif.wm.apparatus-certificates/") (keys observed))
         "since part 3d no apparatus-certificates row reads a key of the judge's on a want decision")))
+
+(def ^:private focus-input @#'runner/run-ending-focus-input)
+
+(deftest the-run-ending-focus-source-on-the-three-clicks
+  ;; part 3e: the classification the record keeps. :class and :missing as
+  ;; printed before the change; :input-sha256 recomputed from the receipt's
+  ;; own parts with no focus receipt, so the absence is not in the digest
+  (let [{:keys [records]} @census]
+    (doseq [l [:one :two :held]]
+      (testing (str l)
+        (let [r (get-in records [l :run-ending-classification])]
+          (println "run ending" l "->" (pr-str (select-keys r [:class :missing :input-sha256]))
+                   (pr-str (get-in r [:sources :focus-receipt])))
+          (is (= {:status :not-applicable :reason :want-selection-keeps-no-focus-receipt}
+                 (get-in r [:sources :focus-receipt])))
+          (is (= [:recorded :stop-the-line nil] ((juxt :status :class :missing) r)))
+          (is (= (identity/digest
+                  {:close-projection (:close-projection r)
+                   :identity (:identity r)
+                   :route-attestation-sha256 (get-in r [:sources :route-attestation :sha256])
+                   :focus-receipt-sha256 nil
+                   :outer-selection-sha256 (get-in r [:sources :outer-selection :sha256])})
+                 (:input-sha256 r))))))))
+
+(deftest the-shared-focus-input-of-both-classifier-callers
+  ;; terminal-run-ending-classification and the cohort-close
+  ;; retain-run-ending! call both build the focus part here; no census click
+  ;; reaches cohort close
+  (let [want {:selection-boundary :outer-selection :action {:id "M-w#a"}}
+        receipt {:schema :wm/focus-receipt-v1 :candidates []}
+        judge {:selection-certificate {:focus-receipt receipt}}
+        seen (atom {})
+        note (fn [r k] (swap! seen update r (fnil conj #{}) k))]
+    (is (= {:focus-receipt-absence {:status :not-applicable
+                                    :reason choice-facts/want-selection-keeps-no-focus-receipt}}
+           (focus-input (recording want note))))
+    (is (= {} @seen) "a want decision's judge keys are not read")
+    (is (= {:focus-receipt receipt} (focus-input judge)))
+    (is (= {:focus-receipt nil} (focus-input {})))
+    (is (= {:focus-receipt nil} (focus-input nil)))
+    (is (contains? (focus-input (merge judge want)) :focus-receipt-absence)
+        "a want decision with a stray certificate is still the want case")))
 
 (deftest the-r20-decision-rows-on-the-three-clicks
   ;; part 3d: the rows the record keeps under :apparatus-certificates

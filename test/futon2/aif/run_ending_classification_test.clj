@@ -236,3 +236,46 @@
     (is (= grounded-commit (get-in classified [:close-projection :grounded-commit])))
     (is (= :stop-the-line (:class unqualified)))
     (is (= :already-satisfied (:failure-kind unqualified)))))
+
+;; ---------------------------------------------------------------------------
+;; Shot 5, S1 part 3e: a caller's named absence of a focus receipt
+
+(def ^:private not-applicable
+  {:status :not-applicable :reason :want-selection-keeps-no-focus-receipt})
+
+(defn- classify-with [extra]
+  (kernel/classify (merge {:close base-close :occurrence occurrence :route-attestation route}
+                          extra)))
+
+(deftest a-named-absence-is-the-focus-source-and-changes-nothing-else
+  (let [plain (classify-with {})
+        named (classify-with {:focus-receipt-absence not-applicable})]
+    (println "named absence ->" (pr-str (get-in named [:sources :focus-receipt])))
+    (is (= {:status :absent :reason :focus-receipt-unavailable}
+           (get-in plain [:sources :focus-receipt])))
+    (is (= not-applicable (get-in named [:sources :focus-receipt])))
+    (is (= (assoc-in plain [:sources :focus-receipt] not-applicable) named)
+        "class, missing, facet and :input-sha256 are those of no focus receipt")))
+
+(deftest bad-case-a-decision-without-a-focus-receipt-is-still-unavailable
+  (let [r (classify-with {:focus-receipt nil})]
+    (println "bad case 1 ->" (pr-str (get-in r [:sources :focus-receipt])))
+    (is (= {:status :absent :reason :focus-receipt-unavailable}
+           (get-in r [:sources :focus-receipt])))))
+
+(deftest bad-case-a-focus-receipt-and-an-absence-are-refused
+  (let [r (classify-with {:focus-receipt (focus :focus) :focus-receipt-absence not-applicable})]
+    (println "bad case 2 ->" (pr-str (select-keys r [:status :kind])))
+    (is (= [:refused :focus-receipt-and-absence-both-supplied] ((juxt :status :kind) r)))))
+
+(deftest bad-case-an-absence-that-is-not-the-named-map-is-refused
+  ;; refused, not ignored: a caller that passes something else is wrong about
+  ;; what it has, and ignoring it would write the generic absence as if the
+  ;; caller had said nothing
+  (doseq [bad [:want-selection-keeps-no-focus-receipt
+               {:status :absent :reason :x}
+               {:status :not-applicable :reason "x"}]]
+    (let [r (classify-with {:focus-receipt-absence bad})]
+      (println "bad case 3" (pr-str bad) "->" (pr-str (select-keys r [:status :kind :detail])))
+      (is (= [:refused :malformed-focus-receipt-absence] ((juxt :status :kind) r)))
+      (is (not (contains? r :sources))))))

@@ -66,8 +66,24 @@
                  (= :present (get-in % [:attestation :status])))
            (:increments route)))
 
+(defn- focus-receipt-absence
+  "The caller's named absence of a focus receipt (shot 5, S1 part 3e): a map
+  {:status :not-applicable :reason <keyword>}, written as :sources
+  :focus-receipt in place of the generic absence. Anything else supplied
+  under the key, or an absence beside a focus receipt, is refused: such a
+  caller is wrong about what it has."
+  [focus-receipt absence]
+  (when (some? absence)
+    (when focus-receipt
+      (refuse! :focus-receipt-and-absence-both-supplied))
+    (when-not (and (map? absence)
+                   (= :not-applicable (:status absence))
+                   (keyword? (:reason absence)))
+      (refuse! :malformed-focus-receipt-absence {:focus-receipt-absence absence}))
+    (select-keys absence [:status :reason])))
+
 (defn- classify* [{:keys [close occurrence route-attestation focus-receipt outer-selection
-                           expected-digests declaration]}]
+                           expected-digests declaration] :as input}]
   (let [d (validate-declaration! (or declaration (futon2.aif.run-ending-classification/declaration)))
         judgment (close-judgment close)
         _ (when-not (map? judgment) (refuse! :malformed-close))
@@ -89,6 +105,7 @@
             (when-not (= (get-in d [:receipt-schemas :focus-receipt]) (:schema focus-receipt))
               (refuse! :unsupported-version {:source :focus-receipt}))
             (validate-digest! (:focus-receipt expected-digests) focus-receipt :focus-receipt))
+        focus-absence (focus-receipt-absence focus-receipt (:focus-receipt-absence input))
         ids (identity-data close occurrence)
         increments (qualifying-increments route)
         qualified-already-satisfied?
@@ -148,9 +165,11 @@
                           :verification (:verification route)}
                    {:status :absent :reason :route-attestation-unavailable})
                :focus-receipt
-               (if focus-receipt {:status :present :schema (:schema focus-receipt)
-                                  :sha256 (identity/digest focus-receipt)}
-                   {:status :absent :reason :focus-receipt-unavailable})
+               (cond
+                 focus-receipt {:status :present :schema (:schema focus-receipt)
+                                :sha256 (identity/digest focus-receipt)}
+                 focus-absence focus-absence
+                 :else {:status :absent :reason :focus-receipt-unavailable})
                :outer-selection
                (if outer-selection
                  {:status :present :sha256 (identity/digest outer-selection)

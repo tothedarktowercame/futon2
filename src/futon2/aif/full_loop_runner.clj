@@ -1506,6 +1506,19 @@
       (select-keys preparation [:schema :status :reason :deadline-ms :field-source-pin
                                 :frontier :records :pending :other-failures])})))
 
+(defn- run-ending-focus-input
+  "The focus part of the run-ending classifier's input for DECISION (shot 5,
+  S1 part 3e). A want decision (choice-facts/want-decision?) is answered
+  before any key of the judge's is read: it keeps no focus receipt, so the
+  classifier gets a named not-applicable absence. Any other decision gives
+  its certificate's focus receipt, or nil, as before."
+  [decision]
+  (if (choice-facts/want-decision? decision)
+    {:focus-receipt-absence
+     {:status :not-applicable
+      :reason choice-facts/want-selection-keeps-no-focus-receipt}}
+    {:focus-receipt (get-in decision [:selection-certificate :focus-receipt])}))
+
 (defn- terminal-run-ending-classification
   "Use the receipt produced at cohort close when that boundary was reached.
    Terminal paths that close earlier still run the same total classifier from
@@ -1514,21 +1527,22 @@
   [raw-opts result decision]
   (or (:run-ending-classification result)
       (run-ending/classify
-       {:close {:outcome (:outcome result)
-                :grounded? (boolean (#{:grounded-change :grounded-progress}
-                                      (:outcome result)))
-                :artifact-only? (= :artifact-only (:outcome result))
-                :failure-kind (get-in result [:data :failure-kind])
-                :occurrence (or (get-in result [:data :repair/occurrence])
-                                (get-in result [:data :occurrence]))
-                :route-attestation (:route-attestation result)
-                :route-attestation-ref (:route-attestation-ref result)}
-        :occurrence (or (get-in result [:data :repair/occurrence])
-                        (get-in result [:data :occurrence]))
-        :route-attestation (:route-attestation result)
-        :focus-receipt (get-in decision [:selection-certificate :focus-receipt])
-        :outer-selection (:outer/selection
-                          (selected-target-reading/current-options raw-opts))})))
+       (merge
+        {:close {:outcome (:outcome result)
+                 :grounded? (boolean (#{:grounded-change :grounded-progress}
+                                       (:outcome result)))
+                 :artifact-only? (= :artifact-only (:outcome result))
+                 :failure-kind (get-in result [:data :failure-kind])
+                 :occurrence (or (get-in result [:data :repair/occurrence])
+                                 (get-in result [:data :occurrence]))
+                 :route-attestation (:route-attestation result)
+                 :route-attestation-ref (:route-attestation-ref result)}
+         :occurrence (or (get-in result [:data :repair/occurrence])
+                         (get-in result [:data :occurrence]))
+         :route-attestation (:route-attestation result)
+         :outer-selection (:outer/selection
+                           (selected-target-reading/current-options raw-opts))}
+        (run-ending-focus-input decision)))))
 
 (defn persist-run-record!
   [raw-opts run-id started-at result]
@@ -9428,13 +9442,13 @@
                          (retain-run-ending!
                           (or (:data-root execution-cohort) cohort/default-data-root)
                           (:cohort/id start-event) attempt-id
-                          {:close close-judgment-base
-                           :occurrence @action-occurrence
-                           :route-attestation (:receipt route-account)
-                           :outer-selection (:outer/selection (selected-target-reading/current-options opts))
-                           :focus-receipt (get-in selection-judgment
-                                                  [:controller-decision :selection-certificate
-                                                   :focus-receipt])}))
+                          (merge
+                           {:close close-judgment-base
+                            :occurrence @action-occurrence
+                            :route-attestation (:receipt route-account)
+                            :outer-selection (:outer/selection (selected-target-reading/current-options opts))}
+                           (run-ending-focus-input
+                            (:controller-decision selection-judgment)))))
                        _ (when run-ending-result
                            (machinery-stamp! "retain-run-ending!"
                                              (get-in run-ending-result
