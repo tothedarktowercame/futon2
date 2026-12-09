@@ -114,7 +114,10 @@
              :evidence [{:path "/fixture-repo/src/serve.clj"
                          :quote "the want is served by running the test sentence"}]}]}))
 
-(deftest t2-round-trip-the-verdict-the-reader-gave-and-the-counts-the-scorer-read
+(defn round-trip
+  "t2's real pieces: a click, its test, the census, and `steps` over them.
+  Returns {:tested :census :rec :out}. Also used by want-prefix-f-test."
+  []
   (let [s (store)
         ;; click 1's test puts test/one refuted 1 in the stand-in store
         _ (rt-click-test! s)
@@ -145,6 +148,10 @@
                                  (let [f (io/file test-dir (str run-id ".edn"))]
                                    (when (.exists f) (edn/read-string (slurp f)))))}
              key)]
+    {:tested tested :census c-census :rec rec :out out}))
+
+(deftest t2-round-trip-the-verdict-the-reader-gave-and-the-counts-the-scorer-read
+  (let [{tested :tested c-census :census rec :rec out :out} (round-trip)]
     (println "t2 run-click-test! ->" (pr-str tested))
     (println "t2 :scored-from :counts ->" (pr-str (get-in rec [:want-selection :scored-from :counts])))
     (println "t2 steps ->" (pr-str out))
