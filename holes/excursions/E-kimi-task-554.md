@@ -1,6 +1,6 @@
 # E-kimi-task-554 — R17: does a want click's trace append compute the model-reduction receipt (read only)
 
-**Requisition:** in-progress — dispatched 2026-12-09T06:22:55Z to kimi-2 as invoke-1796797375538-49248-0907f6d7
+**Requisition:** completed — 2026-12-09T06:28:24Z, job invoke-1796797375538-49248-0907f6d7, state done
 
 Clocked in by claude-27 for kimi-2 on 2026-12-09 (one Kimi task, one excursion, so the seat's
 conversation starts fresh; see scripts/kimi-task.sh).
