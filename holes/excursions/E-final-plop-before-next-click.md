@@ -5293,3 +5293,10 @@ Page: S3 green; top box 15 of 27 not green; S1 checking.
 - OPTIONS row added: who supplies the reference (four options, mine is a second reader on another model family; Joe's to choose).
 - Piece 4 first half (rates from paired records, or unmeasured) dispatched to claude-8: job `invoke-1796799239074-49312-c90cbcf3`, park `park-e3381698-85a5-41f9-85c8-b8351a425762`.
 - No click, no reload, no store write.
+
+### 2026-12-09 06:55Z — plan adjusted: the judge is deleted (Joe's ruling)
+- Joe: "OK can you please then adjust the plan so that it is clear that deleting the judge is part of what \"swap\" intends and that we don't need to mollycoddle what is effectively dead code".
+- Page: new box S6 "The judge is deleted from the click", with arrows from cascade-scoring and R6; shot S6 called, list to be frozen when the sizing read is in. OPTIONS row added with the ruling.
+- What changes in the plan: (1) no shot or test is written to keep a judge reading working; (2) my earlier recommendation to wait until after R8 piece 5 is withdrawn: nothing green depends on the readings; (3) R17's first step is not "fix the proposals path" any more, since the score it would fix reads the judge's counts; R17 is restated over pattern counts after S6; (4) the open-list items "judge-path Lean entries on R5/R12", "stray judge certificate", "held want records keep old wording" fold into S6.
+- I do not edit runner code; the deletion is a build for claude-8 after a sizing read, in pieces, each with the full main run.
+- 06:55Z S6 sizing read dispatched: kimi-4, E-kimi-task-556, job `invoke-1796799346949-49316-8eff6512`. Page now reads 17 of 28 boxes not green (S6 added).
