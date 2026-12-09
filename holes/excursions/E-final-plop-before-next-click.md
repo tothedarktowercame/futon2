@@ -5105,3 +5105,13 @@ Page: S3 green; top box 15 of 27 not green; S1 checking.
 - Corrected four entries to judge-only. Left three (receipt, two tripwire functions) with a comment: recorded by design, the test does not fit them.
 - Effect on the page: R14 and R15 green to yellow. 16 of 27 boxes not green (was 14). R5 unchanged (5 of 5 entries reached and read), R6 unchanged (partly).
 - No click, no reload, no store write.
+
+### 2026-12-09 04:04Z — shot called: R14 (Joe: "OK please do R14 next")
+
+- Passage first: Friston 2017 eq. 2.7. Lean already on darktower: `PrecisionFromObservation.lean` (not on the checklist until now).
+- Read by me: that module's first 110 lines, `iterate-precision`, `want-selection-precision`, `certified-zero-history`.
+- Finding: the click already calls the precision update on the want menu, and records beta absent (`:missing-e`) every time, because want rows carry no habit mass and no F status.
+- Decision (OPTIONS row "R14: what precision the click's rule has"): compute it by the existing rule; uniform habit stated; F status from a census of enactments. It does not change which cascade is chosen.
+- Checklist: `firstIterate` added to R14 against `iterate-precision`, hash from the checker; click `running?` false first. Reach table: `iterate-precision` marked judge-only today.
+- Dispatched: claude-8 sizing, read and print only. Job `invoke-1796789031358-49101-c8c08112`, park `park-57fe50c9-5af7-49d7-a516-3c4e90b1d2a7`.
+- No click, no reload, no store write.

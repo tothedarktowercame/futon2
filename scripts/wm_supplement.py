@@ -66,6 +66,9 @@ REACH = {
     "futon2.aif.want-cascade-acceptance/acceptance-chance": (True, None),   # called by score
     "futon2.aif.want-execution/tie-at-minimum": (True, None),               # want-execution/after-selection
     "futon2.aif.pattern-belief/history": (True, None),                      # runner/want-test-history, both branches
+    # Callers grepped 2026-12-09: the judge (wm/cascade_decision), and runner/want-selection-precision,
+    # which returns a typed absence before calling it on a want menu (no habit mass, no F status).
+    "futon2.aif.cascade-selection/iterate-precision": (True, "discarded"),
 }
 
 MAX_SOURCE_LINES = 40  # a longer declaration is cut, with a note saying how much is left out
