@@ -5071,3 +5071,11 @@ Page: S3 green; top box 15 of 27 not green; S1 checking.
 ### 2026-12-09 02:36Z — shot called: R12, check first
 
 - kimi-4 E-kimi-task-547, job `invoke-1796783808061-49036-655ecf2b`, park `park-e5992609-e7d9-4a44-a4b0-e8d5b069bfd1`: is the round trip (a click's test writes a trial, the next click's scorer reads the changed count) held by a test, and what Lean states the count update.
+
+### 2026-12-09 02:43Z — R12 check read; Lean entry added; round-trip test dispatched
+
+- Read whole: `kimi-r12-check-report.md` (E-kimi-task-547, completed). Read by me: `PatternTheta.lean` (the declarations named in OPTIONS), `pattern-belief/advance` and `history`.
+- R12 is now read as the chain the click has (test result, trial in the store, count read by the next click's scorer), not the judge's calibration scan.
+- Checklist: `PatternTheta.thetaOf` added to the R12 row against `pattern-belief/history`, hash from the checker, click `running?` false first.
+- Dispatched: claude-8, one test of the round trip, no src. Job `invoke-1796784172884-49045-ca7fa6b7`, park `park-e2aa6481-ec81-46c1-8ad2-99b312caaccf`.
+- No click, no reload, no store write.
