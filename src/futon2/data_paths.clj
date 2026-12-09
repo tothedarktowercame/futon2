@@ -134,3 +134,23 @@
   "Resolve PARTS beneath the currently bound futon2 data root."
   [& parts]
   (str (apply io/file *data-root* parts)))
+
+(def production-storage-root
+  "The run-output and data home beside the code home: /home/joe/storage when
+  production-code-root is /home/joe/code. It is derived from the code root,
+  not written out, so an isolated WM code root gets its own sibling storage.
+  Files kept here are outside the repositories under the code root, which is
+  the tree the click-test reader is told to search."
+  (str (io/file (.getParentFile (io/file production-code-root)) "storage")))
+
+(def ^:dynamic *storage-root*
+  "Bound like *data-root*: a test JVM gets a directory inside its own fresh
+  data root, never the production storage."
+  (if test-data-root
+    (str (io/file test-data-root "storage"))
+    production-storage-root))
+
+(defn storage-path
+  "Resolve PARTS beneath the currently bound storage root."
+  [& parts]
+  (str (apply io/file *storage-root* parts)))

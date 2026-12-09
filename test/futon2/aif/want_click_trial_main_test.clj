@@ -4,7 +4,8 @@
             [clojure.java.io :as io]
             [clojure.string :as str]
             [clojure.test :refer [deftest is testing]]
-            [futon2.aif.want-click-trial-main :as sut]))
+            [futon2.aif.want-click-trial-main :as sut]
+            [futon2.data-paths :as data-paths]))
 
 ;; Every outside call is stubbed: no seat is asked, nothing is posted.
 
@@ -150,3 +151,32 @@
                       :record-dir (str (io/file blocker "plain-file"))})]
     (is (= 3 (:exit out)))
     (is (= :click-test-file-failed (get-in out [:result :reason])))))
+
+;; Click-test files live outside the tree the reader searches.
+
+(deftest d1-in-a-test-record-dir-is-under-the-bound-temp-root
+  (let [dir (sut/record-dir)]
+    (is (some? data-paths/test-data-root) "this JVM runs in test mode")
+    (is (str/starts-with? dir (str data-paths/test-data-root "/"))
+        "under this test JVM's fresh data root")
+    (is (= (str (io/file data-paths/test-data-root "storage" "wm-click-tests")) dir))
+    ;; The :test alias puts java.io.tmpdir at
+    ;; /home/joe/storage/test-fixtures, so the temp root is itself under
+    ;; the production storage root; what must hold is that it is not the
+    ;; production click-test directory, data root or code root.
+    (doseq [home [(str (io/file data-paths/production-storage-root "wm-click-tests") "/")
+                  (str data-paths/production-data-root "/")
+                  (str data-paths/production-code-root "/")]]
+      (is (not (str/starts-with? (str dir "/") home)) (str dir " is under " home))))
+  (let [root (str (temp-dir) "-bound")]
+    (binding [data-paths/*storage-root* root]
+      (is (= (str (io/file root "wm-click-tests")) (sut/record-dir))
+          "follows a binding of the storage root"))))
+
+(deftest d2-with-production-bindings-record-dir-is-in-storage
+  ;; Asserted as a string; the directory is not created.
+  (binding [data-paths/*data-root* data-paths/production-data-root
+            data-paths/*storage-root* data-paths/production-storage-root]
+    (is (= "/home/joe/storage/wm-click-tests" (sut/record-dir)))
+    (is (not (str/starts-with? (sut/record-dir) "/home/joe/code/"))
+        "outside the repositories the reader searches")))

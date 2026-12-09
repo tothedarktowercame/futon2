@@ -82,9 +82,13 @@
     (catch Throwable _ nil)))
 
 (defn record-dir
-  "Where the per-click files live: beside wm-runs under the futon2 data root."
+  "Where the per-click files live: wm-click-tests under the storage root, not
+  under the futon2 data root. A click-test file holds the first reader's
+  verdicts, and a later reader searches the repositories under the code root;
+  outside that tree the file cannot be found by searching, so a second reader
+  is blind to it by where it is kept."
   []
-  (data-paths/path "wm-click-tests"))
+  (data-paths/storage-path "wm-click-tests"))
 
 (defn run
   "Run the test of the closed click whose run record is at PATH. Returns
