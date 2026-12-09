@@ -1,6 +1,6 @@
 # E-kimi-task-561 — WM box S1 remaining readers after judge deletion
 
-**Requisition:** in-progress — dispatched 2026-12-09T07:14:36Z to kimi-4 as invoke-1796800476972-49372-3ee9abf5
+**Requisition:** completed — 2026-12-09T07:19:58Z, job invoke-1796800476972-49372-3ee9abf5, state done
 
 Clocked in by claude-11 for kimi-4 on 2026-12-09 (one Kimi task, one excursion, so the seat's
 conversation starts fresh; see scripts/kimi-task.sh).
