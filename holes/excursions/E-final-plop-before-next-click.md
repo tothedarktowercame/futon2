@@ -5235,3 +5235,9 @@ Page: S3 green; top box 15 of 27 not green; S1 checking.
 - Checked by me (grep across futon2 src, scripts, futon3c src): there is a third caller the report does not list, `futon2.aif.accumulation-bmr` (:170), and `trace.clj` (:686-710) calls `accumulation-bmr/receipt-for-record` under the trace append lock and writes the result at `[:decision :accumulation-bmr]`; `full_loop_runner.clj` (:1743, :8589) reads and writes that path. So a model reduction may already run when a click's trace record is appended. Not yet read by me: whether a want click reaches that append with a family that has counts, and what reads the receipt.
 - From kimi-5, not checked: the row's four Lean entries (two `:old-path` against `r17-offline/run`, two `:differs`); the only between-clicks runner is the after-close click test.
 - R17 is not called until I have read `accumulation-bmr` and the trace append myself.
+
+### 2026-12-09 06:19Z — R9 sizing read back (kimi-6, E-kimi-task-553, completed)
+- Read whole: `kimi-size-r9-report.md`. Checked by me: p4ng `sec-catalog.tex` line 193 (the four validation properties and clause (b)); the `r9-checker` namespace docstring; a grep for requirers of `machine-slow-feedback-evidence`.
+- From kimi-6, not checked: three Lean entries on the row (one `:matches`, against `r9-checker/check-independence`, which nothing the runner loads calls); no Lean on the row states the four properties; no function computes any of them.
+- So R9's two steps are larger than the page sentence suggests: the four properties need definitions over run-record keys, a Lean statement each, and a computer; and it is undetermined whether run records carry belief variance, F and the two G terms per step. For a want click F does not exist until R8.
+- R9 is not called yet. It depends on R8 in fact (F falls on average needs F), which the page's arrows do not show; the arrow is to be added when R9 is called.
