@@ -88,6 +88,47 @@
                            by-row))]
     {:nodes nodes :edges edges :precedence (mapv :occurrence-id nodes)}))
 
+(defn- arrangement-refusal
+  "Why POLICY's arrangement would be incomplete, or nil. arrangement keeps
+  only the occurrences that have a square, so a policy one of whose
+  occurrences has none would get a smaller arrangement, and so a smaller key
+  than a record of the same cascade with every square carries. That is
+  refused here rather than dropped: :occurrence-without-square names the
+  candidate occurrences the policy arranges (occurrence-nodes' first two
+  conditions) that have no entry in SQUARES; :node-without-occurrence names
+  the policy's [row-id pattern] nodes that match no candidate occurrence."
+  [policy published squares]
+  (let [wanted (set (map (juxt :row-id :pattern) (:nodes policy)))
+        entries (:entries squares)
+        arranged (vec (for [[idx fragment] (fragments (:analysis published))
+                            ref (:pattern_refs fragment)
+                            :let [pair [(:sentence-id fragment) (:id ref)]]
+                            :when (and (= "candidate" (:status ref))
+                                       (contains? wanted pair))]
+                        {:pair pair :occurrence-id [(:id ref) idx]}))
+        without-square (vec (remove #(contains? entries %) (map :occurrence-id arranged)))
+        unmatched (vec (sort-by pr-str (remove (set (map :pair arranged)) wanted)))]
+    (cond
+      (seq without-square)
+      {:status :refused :reason :occurrence-without-square :missing without-square}
+
+      (seq unmatched)
+      {:status :refused :reason :node-without-occurrence :missing unmatched})))
+
+(defn- policy-arrangements
+  "For EVERY scored policy, chosen or not: {:target :arrangement}, the key
+  material build-entry gives the chosen action, from the same PUBLISHED and
+  SQUARES (no second publish, no store read); or the refusal of
+  arrangement-refusal. Keyed by :cascade-id."
+  [opts policies published squares]
+  (into {}
+        (map (fn [policy]
+               [(:cascade-id policy)
+                (or (arrangement-refusal policy published squares)
+                    {:target (:mission-id opts)
+                     :arrangement (arrangement policy published squares)})]))
+        policies))
+
 (defn- readings [entry pin]
   (into {}
         (for [node (get-in entry [:action :arrangement :nodes])]
@@ -502,7 +543,14 @@
 
                   :else
                   ;; :want-holes rides beside :entry, not in its :action
-                  (assoc (build-entry opts selection policy published squares)
-                         :policies (:policies result)
-                         :want-holes (want-holes record (:wants policy))))))))
+                  (let [built (build-entry opts selection policy published squares)]
+                    (cond-> (assoc built
+                                   :policies (:policies result)
+                                   :want-holes (want-holes record (:wants policy)))
+                      ;; R14 B2b: every scored policy's key material, for the
+                      ;; census of validated selections; not on a refusal
+                      (not (:refusal built))
+                      (assoc :policy-arrangements
+                             (policy-arrangements opts (:policies result)
+                                                  published squares)))))))))
           retained (assoc :recruitment retained))))))

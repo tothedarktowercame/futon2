@@ -103,6 +103,7 @@
             [futon2.aif.pattern-trial-read :as pattern-trial-read]
             [futon2.aif.want-recruitment-search :as recruitment-search]
             [futon2.aif.want-execution :as want-execution]
+            [futon2.aif.want-selection-census :as want-census]
             [futon2.aif.mission-hole-wants :as mission-hole-wants]
             [futon2.aif.occurrence-square-registry :as square-registry]
             [futon2.aif.target-reading-registry :as target-readings]
@@ -3608,6 +3609,51 @@
                    :ground nil})
           (catch Throwable _ nil))))))
 
+(defn- want-f-statuses
+  "Each scored POLICY's F status from the census of validated want selections
+  (want-selection-census), and the census's pin for the selection record.
+
+  Configured from OPTS only, `:want-selection-census {:dir :cache-file
+  :max-uncached-bytes}`; there is no default here. Not configured: no census
+  is run, the policies are returned as they are (each row's F stays
+  :not-supplied) and the pin is {:status :absent :reason
+  :census-not-configured}.
+
+  Configured: a policy is keyed by its after-selection
+  :policy-arrangements entry ({:target :arrangement}). It is :not-applicable,
+  with its certificate as :f-certificate, only when the census is complete
+  and holds no validated selection of its key (Lean CertifiedZeroHistory).
+  Every other row is :not-supplied: one with history (counted :with-history;
+  it is not given F = 0), one with no key (no entry, a refused entry, or a
+  key want-census/policy-key refuses; :no-key), and every keyed row of an
+  incomplete or refused census (:census-incomplete). A census that throws is
+  a defect of the census and is not caught here."
+  [opts policies policy-arrangements]
+  (if-let [{:keys [dir] :as config} (:want-selection-census opts)]
+    (let [c (want-census/census dir (select-keys config [:cache-file :max-uncached-bytes]))
+          complete? (= :complete (:status c))
+          rows (mapv (fn [p]
+                       (let [v (get policy-arrangements (:cascade-id p))
+                             keyed (when (and (map? v) (not= :refused (:status v)))
+                                     (merge p (select-keys v [:target :arrangement])))
+                             k (when keyed (want-census/policy-key keyed))
+                             cert (when (string? k) (want-census/certified-zero-history c keyed))]
+                         (cond
+                           cert [:certified (assoc p :f-status :not-applicable :f-certificate cert)]
+                           (not (string? k)) [:no-key (assoc p :f-status :not-supplied)]
+                           (not complete?) [:census-incomplete (assoc p :f-status :not-supplied)]
+                           :else [:with-history (assoc p :f-status :not-supplied)])))
+                     policies)
+          counts (frequencies (map first rows))]
+      {:policies (mapv second rows)
+       :f-census (merge (select-keys c [:status :reason :digest :dir :records :cache :uncached])
+                        {:certified (get counts :certified 0)
+                         :with-history (get counts :with-history 0)
+                         :no-key (get counts :no-key 0)
+                         :census-incomplete (get counts :census-incomplete 0)})})
+    {:policies policies
+     :f-census {:status :absent :reason :census-not-configured}}))
+
 (defn run-want-selection
   "Run the single post-outer-selection route and carry its bound entry."
   [opts selection]
@@ -3655,9 +3701,13 @@
       (want-refusal! (:kind refusal)
                      (assoc (dissoc refusal :kind) :refusal refusal)))
     (let [entry (validate-want-score! opts (:entry result))
-          precision (want-selection-precision opts (:policies result))
+          ;; R14 B2b: each row's F status from the census; the rules of
+          ;; want-selection-precision are unchanged
+          f (want-f-statuses opts (:policies result) (:policy-arrangements result))
+          precision (want-selection-precision opts (:policies f))
           selection (merge selection precision
-                           {:test-history-source (:test-history-source opts)})]
+                           {:test-history-source (:test-history-source opts)
+                            :f-census (:f-census f)})]
       {:selection selection
        :judgement (cond-> {:outer-task-selection selection
                    :want-execution/entry entry
