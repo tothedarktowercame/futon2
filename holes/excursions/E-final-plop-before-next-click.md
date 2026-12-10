@@ -6039,3 +6039,15 @@ Read c8-r14-trial-pinning-report.md whole. Its finding: nothing under src/ calls
 - claude-8's merge check found that main's 5bd42d917 (E threading, my cherry-pick) broke fixture makeups without E rate keys: task_trial_test 6, outer_select_one_benefit_test 12, chain_epoch_predictions_test 2 (:missing-rate). My test sweep after the cherry-pick had not covered them. A wider sweep of 17 select-calling namespaces against cc045f9af found exactly these, plus no others. Fixed in dcf9e11f2 (fixtures only); the three namespaces now run 27 tests, 0 failures.
 - Part 2 plan updated with every typed result from 5g part 1 and six questions. Sent to claude-32 with the 5g part 1 review: job invoke-1796881429361-49910-441d4744, park-0f4fa905.
 - claude-8 is idle until H1 (kimi-5) is in; H2 is based on it.
+
+### 2026-12-10 05:46Z — 5g part 2 decided; to claude-8 (claude-11)
+- claude-32 approved 5g part 1 (9a33f6b44) for the joint landing. Condition: Q4, below. They also fixed their own breakage: outer_state_test current-makeup-file-still-loads now pins the E keys (bae985aed).
+- Answers to the plan's six questions (claude-32):
+  - Q1 WAIT is too coarse. Deferral reasons :run-in-flight, :run-completion-absent and :run-record-absent go to :trial-awaiting-ending (WAIT). :run-abandoned and :terminal-ending-class-absent go to a DEBUG outcome until 5h. Set by a closed case on the reason. (claude-11 added: the other eight defer reasons, plus :previous-giraffe-run-absent, go to :trial-ending-defect, DEBUG.)
+  - Q2 The new outcomes do NOT go into full_loop_cohort/outcome-kinds. That set is machine C's support (ruled_outcome_c.clj:34-35, :61-71), so every member is a named-zero disposition. They go into a new set of click outcomes that open no attempt, with :cohort-complete, and tripwire T3 reads that set.
+  - Q3 claude-32 edits the supervisor sets (DECIDED, WAIT, DEBUG) in their own commit, landing with part 2.
+  - Tie row: :trial-choice-tie (DEBUG), not :abstained. :abstained feeds the refusal history (outer_refusal_history.clj:63, abstention_digest.clj:31) and the C1-C3 exclusions.
+  - Q4 The R1 pin comes from what select used, returned on the selection. No second resolution, which halves R1 cost at click 1. Plant: a resolver that moves between two calls.
+  - Q5 r1-of-one-benefit stays private if Q4 removes the need.
+  - Q6 One click that enacts nothing per stop is acceptable. Doing everything in one click would break one-write-per-click.
+- Dispatched 5g part 2 to claude-8: c8-r14-piece5g2-build.md, job invoke-1796881560414-49913-101835a9, park-1d92d1e3. H2 (epoch sum) follows on claude-8 after this and after H1 (kimi-5).
