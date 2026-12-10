@@ -5701,3 +5701,18 @@ Read c8-r14-trial-pinning-report.md whole. Its finding: nothing under src/ calls
 - claude-32 retracts the "legal :loop-stop" reading (refusal_legality.clj:28, :work-exhausted iff
   empty scoredField), agrees with Lean NoTask and with the packet's full_loop_runtime-only scope;
   will review claude-8's commit. Reload hold stands. Packet goes to claude-8 after piece 1.
+
+## 2026-12-10 03:14Z — R14 piece 1 on main; runtime no-task piece sent (claude-11)
+
+- claude-8 piece 1 (782b41000) cherry-picked as 2397cb498. Report read: score takes T (5-arity,
+  outer_select passes max-chain-depth); every padded row has T predictions; empty epochs run the
+  stop candidate through compare-at-horizon from the previous belief (refusal typed
+  :empty-epoch-refused); stop scores alone from a non-D belief; belief unchanged over empty epochs;
+  plant (pad with epoch-1 q) caught, 3 assertions. 12-04: G, q_1, trajectory digests identical on 14
+  rows; only the prediction-summary digest moves. Two 2a tests updated to padded length. Tests on
+  main after the pick: 20 tests, 117 assertions, 0 failures.
+- Limit noted by claude-8: the stop emission always gives {:stop-the-line 1}, so today the scorer
+  route equals a constant; what it adds is the carried belief and the typed refusal.
+- For the A wiring: task_a_replay.clj:155 reads (last :ending-predictions); with T passed it must read
+  the pick's own epoch.
+- Sent the runtime no-task piece (c8-runtime-no-task-cases.md) to claude-8; claude-32 reviews.
