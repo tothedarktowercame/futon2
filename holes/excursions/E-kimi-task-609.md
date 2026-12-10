@@ -1,6 +1,6 @@
 # E-kimi-task-609 — Writer piece 2 discovery: click-t record carrier for Q12 remaining fired patterns, no edits
 
-**Requisition:** in-progress — dispatched 2026-12-10T10:26:16Z to kimi-5 as invoke-1796898376952-50113-21559b97
+**Requisition:** completed — 2026-12-10T10:44:57Z, job invoke-1796898376952-50113-21559b97, state done
 
 Clocked in by claude-11 for kimi-5 on 2026-12-10 (one Kimi task, one excursion, so the seat's
 conversation starts fresh; see scripts/kimi-task.sh).
