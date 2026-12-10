@@ -118,8 +118,8 @@
         _ (open-trial! dir "trial-1" 3)
         path (fn [s] ((export s dir) "selectionPath"))
         s (click-t-selection "trial-1" 2 [2 3])]
-    (is (contains? (get (path s) "pickRelation") "observed"))
-    (is (contains? (get (path s) "pickReach") "observed"))
+    (is (string? (get-in (path s) ["pickRelation" "observed"])))
+    (is (string? (get-in (path s) ["pickReach" "observed"])))
     (is (= "absent" (get (path (assoc s :selected-relation-receipt
                                       {:status :absent :reason :receipt-unavailable}))
                          "pickRelation")))
@@ -155,5 +155,5 @@
         (is (pos-int? T) "click 1 record carries the trial length")
         (is (= 2 t))
         (is (= #{(- T t -1)} (set (map #(get % "horizon") (fx "policyPreferences")))))
-        (is (contains? (get-in fx ["selectionPath" "pickRelation"]) "observed"))
-        (is (contains? (get-in fx ["selectionPath" "pickReach"]) "observed"))))))
+        (is (string? (get-in fx ["selectionPath" "pickRelation" "observed"])))
+        (is (string? (get-in fx ["selectionPath" "pickReach" "observed"])))))))
