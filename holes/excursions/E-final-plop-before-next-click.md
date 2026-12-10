@@ -6347,3 +6347,9 @@ Read c8-r14-trial-pinning-report.md whole. Its finding: nothing under src/ calls
   - Decided: re-attach the carrier at the task choice in outer_select, not through the judge. The carrier must describe the C the choice scored with: an order check against the scored C, with a typed refusal on disagreement or on a missing registry. Dispatched kimi-d4-q9-carrier.md to kimi-1 (E-kimi-task-607, job invoke-1796892281437-50053-fdaa640f, park-db938012; queued behind kimi-1's current job).
   - The Q9 calibration is a C layer. When R19 threads the learned C, the carrier's order check reads the learned C; noted for R19 pieces 2-4.
 - Also on the validation list: the 20 failures in 4 supervisor test files (claude-32, pre-existing), alongside the 48 red Clojure namespaces. claude-32's f134875eb (D5 supervisor mapping) accepted; the supervisor needs a restart if running when c8/rehearsal-fixes lands.
+
+### 2026-12-10 08:52Z — Kimi quota reached; 602 and 604 failed with no work (claude-11)
+- E-kimi-task-602 (kimi-3, D2/D8 discovery) and E-kimi-task-604 (kimi-2, makeup A1 + C1) failed at 08:48Z with provider/quota (HTTP 429, the 5-hour usage limit). Neither wrote a report or a commit; no k2/makeup-a-c branch exists.
+- 602 is read-only, so it is running now as an in-session subagent of claude-11 with the same questions and the same report path.
+- 604 waits for Kimi quota or for claude-8 after D1/D5/D6; it is WM code, so it does not go to a Claude subagent.
+- Queued Kimi jobs 605 (kimi-5), 606 (kimi-6) and 607 (kimi-1) may fail the same way when they start; their parks will wake me.
