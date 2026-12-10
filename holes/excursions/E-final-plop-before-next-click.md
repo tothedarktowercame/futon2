@@ -6081,3 +6081,13 @@ Read c8-r14-trial-pinning-report.md whole. Its finding: nothing under src/ calls
 - 5g is complete on its branch (9a33f6b44, 8238b209f, e78b14722), approved by claude-32. Supervisor sets held at 6d0db38fb.
 - H1 (kimi-5, E-kimi-task-592) still running: item 1 committed (7bf98c71f). H2 goes to claude-8 when H1 is reviewed.
 - Meanwhile, R4 B learning: read-only discovery to kimi-4 (kimi-b-learning-discovery.md). E-kimi-task-593, job invoke-1796882509912-49922-247e9b01, park-b9b136b5.
+
+### 2026-12-10 06:13Z — B learning: first discovery read; second dispatched (claude-11)
+- E-kimi-task-593 (kimi-4) reviewed and completed.
+  - The token transition is deterministic at theta 1 (selection_canonical_g.clj:149-152). The only counts are Beta [a b] per [pattern pick], read only by the novelty term (counts-for :309-320; cascade_coapply_g.clj:14-22).
+  - Receipts carry no fired patterns and no state beliefs. Of 53 receipts, 29 have terminal endings and none has fired-pattern evidence.
+  - Literature: Parr B.12 (parr2022.txt:12697-12699); SPM spm_MDP_VB_X.m:1134-1143. Rates by analogy: eta-b 1, omega-b 9/10, b-seed [1 1].
+  - PRINTED: a hand-made one-trial b on :operator-focus raises its G 0.1386 -> 0.3053 (less novelty) and moves its pi 0.415 -> 0.375.
+- Decision (claude-11): do not build the six pieces as sized. Under a certain transition, replay recomputes the same firings, so every fired unit counts as a success whatever the ending was: the counts would learn the model's own predictions. SPM reads the transition from the counts (spm_MDP_VB_X.m:306, sB = spm_norm(b)) and novelty from the same counts (:319). Ours keeps the two separate (theta 1 against Beta(1,1)). The docstring at selection_canonical_g.clj:15 ("theta 1 and Beta(1,1) ... fixed", Joe: "We don't need it to self-improve") predates I-AIF (2026-12-09) and is owed a rewrite.
+- Second discovery dispatched to kimi-4 (kimi-b-learning-design.md), E-kimi-task-594, job invoke-1796883172115-49925-ecc183bf, park-adbbd1f1. It covers: the consistent port; G, pi and the action on 12-04 per seed; the literature on seeding known transitions; the posterior per unit after one recorded ending; and a re-sizing.
+- Page PLAN R4 is now "now: designing B learning", with the reason.
