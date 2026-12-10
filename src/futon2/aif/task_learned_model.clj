@@ -57,7 +57,15 @@
 
   Pure and read-only: no store write, no JVM reload, no click.  OPTS may
   supply {:replay-one f} to replay a receipt (default
-  task-a-replay/replay-one); tests supply a stub, nothing else does."
+  task-a-replay/replay-one); tests supply a stub, nothing else does.
+
+  Cache (E-kimi-task-589): a receipt's pinned selection is immutable —
+  pinned by sha256, verified on every read — so the per-receipt pi read
+  ({:pi ..} or {:skip ..}, skips are likewise fixed by the pins) is cached
+  in the pi-read-cache atom keyed by [run-id record-pin-sha256].  The same
+  run-id under a DIFFERENT record-pin sha is a different key (a receipt
+  re-pinned to another record is another read), and a receipt with no
+  record-pin is never cached (there is nothing immutable to key on)."
   (:require [futon2.aif.task-a-replay :as a-replay]
             [futon2.aif.task-learning :as task-learning]))
 
@@ -132,6 +140,32 @@
               :reason (or (:kind (ex-data e)) :selection-refused)
               :for :e}})))
 
+;; The per-receipt pi read cache: {[run-id record-pin-sha256] -> the
+;; {:pi ..} or {:skip ..} result of pi-for-receipt}.  A receipt's pinned
+;; selection is immutable (pinned by sha256 and verified on read), so the
+;; result is fixed by the key; skips are cached too.  A receipt with no
+;; :record-pin is never cached.  defonce so a namespace reload keeps the
+;; cache.
+(defonce ^:private pi-read-cache (atom {}))
+
+(defn- pi-read
+  "The pi-for-receipt result for RECEIPT, cached by [run-id
+  record-pin-sha256] when the receipt carries a record-pin (see
+  pi-read-cache).  STATS, an atom {:hits :misses}, counts this call's
+  cache outcome; an uncached receipt counts neither."
+  [selection-of stats receipt]
+  (let [sha (get-in receipt [:ending :record-pin :sha256])]
+    (if (nil? sha)
+      (pi-for-receipt selection-of receipt)
+      (let [k [(:run-id receipt) sha]]
+        (if-let [entry (find @pi-read-cache k)]
+          (do (swap! stats update :hits inc)
+              (val entry))
+          (let [r (pi-for-receipt selection-of receipt)]
+            (swap! pi-read-cache assoc k r)
+            (swap! stats update :misses inc)
+            r))))))
+
 (defn learned-e
   "The learned E counts replayed from OUTER-STATE's consumption receipts —
   only the E fold of learned-model (no C replay, no A pairs), so callers
@@ -152,18 +186,21 @@
   rate — the choice reading E refuses a partial makeup rather than
   silently running without a rate it might need.  OPTS may supply
   {:selection-of f} (default task-a-replay/pinned-selection); tests
-  supply a stub, nothing else does."
+  supply a stub, nothing else does.  The per-receipt pi read is cached
+  across calls (see the ns docstring); :e-source's :cache {:hits :misses}
+  counts this call's cache outcomes."
   ([makeup outer-state] (learned-e makeup outer-state {}))
   ([makeup outer-state {:keys [selection-of]
                         :or {selection-of a-replay/pinned-selection}}]
    (task-learning/require-e-rates makeup)
-   (let [trials (ordered-trials outer-state)
+   (let [stats (atom {:hits 0 :misses 0})
+         trials (ordered-trials outer-state)
          {:keys [e-counts skipped]}
          (reduce
           (fn [{:keys [e-counts skipped]} receipts]
             (let [{:keys [pis skipped]}
                   (reduce (fn [{:keys [pis skipped]} receipt]
-                            (let [r (pi-for-receipt selection-of receipt)]
+                            (let [r (pi-read selection-of stats receipt)]
                               (if (:skip r)
                                 {:pis pis :skipped (conj skipped (:skip r))}
                                 {:pis (conj pis (:pi r)) :skipped skipped})))
@@ -187,7 +224,8 @@
                  :selection-of (if (= selection-of a-replay/pinned-selection)
                                  :task-a-replay/pinned-selection
                                  :opts-supplied)
-                 :rates [:eta-e :omega-e :e-seed]}
+                 :rates [:eta-e :omega-e :e-seed]
+                 :cache @stats}
       :skipped skipped})))
 
 (defn learned-model
