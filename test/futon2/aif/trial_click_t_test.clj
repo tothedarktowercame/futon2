@@ -327,7 +327,8 @@
   ;; 5c's fixture through the runtime: :back picks T-1 again at epoch 3; T-1
   ;; is linked with :below 1/2, so D is a two-point mixture and the epoch-1
   ;; ending decides which half survives. :related keeps the half that emits
-  ;; :related at epoch 3 (-ln .35); from D it would be -ln .20.
+  ;; :related at epoch 3 (-ln 7/23 under the terminal C since E-kimi-task-592,
+  ;; was -ln .35 under 55/35/5/5); from D it would be -ln 4/23 (was -ln .20).
   (let [e (env)
         tr (hand-trial [{:id "back" :actions ["T-1" "T-2" "T-1"]
                          :q [{:related 1/2 :unrelated 1/2} {:focused 1} {:related 1/2 :unrelated 1/2}]
@@ -338,10 +339,10 @@
         _ (click! e {:obs (hand-obs ["T-1"])})
         st (read-state e)
         g (get-in st [:outer/trial :choices 2 :G-at-t "back"])]
-    (println "piece 5g G at t=3 for :back:" g "(conditioned -ln .35 =" (- (Math/log 0.35)) ", from D -ln .20 ="
-             (- (Math/log 0.20)) ")")
+    (println "piece 5g G at t=3 for :back:" g "(conditioned -ln 7/23 =" (- (Math/log 7/23)) ", from D -ln 4/23 ="
+             (- (Math/log 4/23)) ")")
     (is (= 3 (get-in st [:outer/trial :choices 2 :epoch])))
-    (is (close? (- (Math/log 35/100)) g))))
+    (is (close? (- (Math/log 7/23)) g))))
 
 ;;; --- 5. an open trial never reaches a click-1 write ---------------------------------
 
