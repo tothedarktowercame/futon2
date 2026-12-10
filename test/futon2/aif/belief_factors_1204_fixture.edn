@@ -1,0 +1,935 @@
+;; E-kimi-task-603 test fixture: scorer input slice of the untracked run record
+;; data/wm-runs/selection-record-2026-12-04-wm-click-bd2442a8-4ab3-4d0a-a482-4e3b5b2072a6.edn
+;; (:outer/selection cascades -> entries; admitted pick facts; r1 :status/:below per pick),
+;; extracted 2026-12-10 with the /tmp/c8-r14-p5/base.clj construction on main bf6c30aee.
+{:source
+ "data/wm-runs/selection-record-2026-12-04-wm-click-bd2442a8-4ab3-4d0a-a482-4e3b5b2072a6.edn",
+ :entries
+ [{:id :operator-focus,
+   :patterns ["only-what-can-start-now" "the-operator-asked"],
+   :pick "M-joe-told-me-about-futon",
+   :relation-class :focus}
+  {:id :only-what-can-start-now,
+   :patterns ["only-what-can-start-now"],
+   :pick "M-stack-stereolithography",
+   :relation-class :useful-elsewhere}
+  {:id :find-out-before-building,
+   :patterns ["find-out-before-building"],
+   :pick "M-run-produces-its-own-brief",
+   :relation-class :useful-elsewhere}
+  {:id :giraffe-order,
+   :patterns
+   ["only-what-can-start-now"
+    "prepare-the-ground"
+    "what-others-wait-on-first"],
+   :pick "M-stack-stereolithography",
+   :relation-class :useful-elsewhere}
+  {:id :serves-a-way,
+   :patterns
+   ["only-what-can-start-now"
+    "serves-a-way"
+    "what-others-wait-on-first"],
+   :pick "T-arxana-direct-reads",
+   :relation-class :useful-elsewhere}
+  {:id :only-what-can-start-now--chain-2,
+   :patterns ["only-what-can-start-now"],
+   :pick "M-stack-stereolithography",
+   :relation-class :useful-elsewhere,
+   :picks ["M-stack-stereolithography" "M-structure-seed-promotion"],
+   :relation-classes [:useful-elsewhere :useful-elsewhere]}
+  {:id :only-what-can-start-now--chain-3,
+   :patterns ["only-what-can-start-now"],
+   :pick "M-stack-stereolithography",
+   :relation-class :useful-elsewhere,
+   :picks
+   ["M-stack-stereolithography"
+    "M-structure-seed-promotion"
+    "M-pattern-retrieval-calibration"],
+   :relation-classes
+   [:useful-elsewhere :useful-elsewhere :useful-elsewhere]}
+  {:id :find-out-before-building--chain-2,
+   :patterns ["find-out-before-building"],
+   :pick "M-run-produces-its-own-brief",
+   :relation-class :useful-elsewhere,
+   :picks ["M-run-produces-its-own-brief" "M-action-cost-modelling"],
+   :relation-classes [:useful-elsewhere :useful-elsewhere]}
+  {:id :find-out-before-building--chain-3,
+   :patterns ["find-out-before-building"],
+   :pick "M-run-produces-its-own-brief",
+   :relation-class :useful-elsewhere,
+   :picks
+   ["M-run-produces-its-own-brief"
+    "M-action-cost-modelling"
+    "M-giraffe"],
+   :relation-classes
+   [:useful-elsewhere :useful-elsewhere :useful-elsewhere]}
+  {:id :giraffe-order--chain-2,
+   :patterns
+   ["only-what-can-start-now"
+    "prepare-the-ground"
+    "what-others-wait-on-first"],
+   :pick "M-stack-stereolithography",
+   :relation-class :useful-elsewhere,
+   :picks ["M-stack-stereolithography" "M-structure-seed-promotion"],
+   :relation-classes [:useful-elsewhere :useful-elsewhere]}
+  {:id :giraffe-order--chain-3,
+   :patterns
+   ["only-what-can-start-now"
+    "prepare-the-ground"
+    "what-others-wait-on-first"],
+   :pick "M-stack-stereolithography",
+   :relation-class :useful-elsewhere,
+   :picks
+   ["M-stack-stereolithography"
+    "M-structure-seed-promotion"
+    "M-pattern-retrieval-calibration"],
+   :relation-classes
+   [:useful-elsewhere :useful-elsewhere :useful-elsewhere]}
+  {:id :serves-a-way--chain-2,
+   :patterns
+   ["only-what-can-start-now"
+    "serves-a-way"
+    "what-others-wait-on-first"],
+   :pick "T-arxana-direct-reads",
+   :relation-class :useful-elsewhere,
+   :picks ["T-arxana-direct-reads" "T-fail-invoke-error"],
+   :relation-classes [:useful-elsewhere :useful-elsewhere]}
+  {:id :serves-a-way--chain-3,
+   :patterns
+   ["only-what-can-start-now"
+    "serves-a-way"
+    "what-others-wait-on-first"],
+   :pick "T-arxana-direct-reads",
+   :relation-class :useful-elsewhere,
+   :picks
+   ["T-arxana-direct-reads"
+    "T-fail-invoke-error"
+    "T-meta-self-heal-dedicated-transaction"],
+   :relation-classes
+   [:useful-elsewhere :useful-elsewhere :useful-elsewhere]}],
+ :facts
+ {"M-run-produces-its-own-brief"
+  {:dependency-reading
+   {:checker-results
+    [{:err "",
+      :exit 0,
+      :out "checked 1 records, 0 edges, 5 unresolved, 0 problems\n"}],
+    :edge-count 0,
+    :id "M-run-produces-its-own-brief",
+    :record-pin
+    {:batch
+     "/home/joe/notes/wm-next/giraffe-reads-2026-11-04/corpus.generations/dad6b8e924ad7e8fb6e9824705eeb77399e38b669694d154e43311bc253c350c/batch-reread.jsonl",
+     :line 205,
+     :sha256
+     "5db3df5a6710b0bab3d9c1cd5df4d68000d8cace85590e622b7af83d282814ed"},
+    :record-pins
+    [{:batch
+      "/home/joe/notes/wm-next/giraffe-reads-2026-11-04/corpus.generations/dad6b8e924ad7e8fb6e9824705eeb77399e38b669694d154e43311bc253c350c/batch-reread.jsonl",
+      :line 205,
+      :sha256
+      "5db3df5a6710b0bab3d9c1cd5df4d68000d8cace85590e622b7af83d282814ed"}],
+    :retired nil,
+    :source
+    {:path
+     "/home/joe/code/futon2/holes/missions/M-run-produces-its-own-brief.md",
+     :sha256
+     "085cf01110738d4ed21e20b836330ba74c7a15aa0b8f3eb672e496177e8d16ae"},
+    :status :read},
+   :rank-basis :after-reading,
+   :reach
+   {:value 1/2,
+    :kind :prior,
+    :source :giraffe-status-readiness-prior-v1,
+    :inputs
+    {:status :undetermined,
+     :pin
+     "5db3df5a6710b0bab3d9c1cd5df4d68000d8cace85590e622b7af83d282814ed"},
+    :kit-version 1},
+   :rank 273,
+   :pin
+   "5db3df5a6710b0bab3d9c1cd5df4d68000d8cace85590e622b7af83d282814ed",
+   :status :undetermined,
+   :cone nil,
+   :graph-terms
+   {:coverage
+    {:checker-sha
+     "08f6b5d6011f43d6b26f640acde9db7038ab4bb8dbce3e0fe62f12a8ea64468e",
+     :counts {:read 479, :retired 170, :unread 231},
+     :drift-counts
+     {:members-not-open 451,
+      :read 429,
+      :reading-source-changed 0,
+      :unread-new 0},
+     :member-count 880,
+     :open-item-count 429,
+     :status :complete},
+    :population-sha
+    "b485cf685c834d7eacb6da5730b3f9031228af0b6ab33250303bd30a74f70579",
+    :prerequisites
+    [{:absence :unresolved-prerequisite,
+      :basis "declared",
+      :evidence
+      {:line 83,
+       :path
+       "/home/joe/code/futon2/holes/missions/M-run-produces-its-own-brief.md",
+       :quote
+       "So `O25` (define \"major milestone\") is not a small follow-up to a cadence",
+       :sha256
+       "085cf01110738d4ed21e20b836330ba74c7a15aa0b8f3eb672e496177e8d16ae"},
+      :kind "depends-on",
+      :raw_target "O25",
+      :reading-member "M-run-produces-its-own-brief",
+      :reason
+      "Register item O25 named as prerequisite ('It is a prerequisite for this mission') but is not a Giraffe corpus member id."}],
+    :producer :dependency-reader-reviewer,
+    :reason :prerequisite-unresolved,
+    :scope :population/missions-excursions-tickets,
+    :status :unknown},
+   :reach-source :giraffe-status-readiness-prior-v1,
+   :unblocks nil,
+   :named-later-item {:status :absent, :reason :cone-unavailable}},
+  "M-joe-told-me-about-futon"
+  {:dependency-reading
+   {:checker-results
+    [{:err "",
+      :exit 0,
+      :out "checked 1 records, 2 edges, 0 unresolved, 0 problems\n"}],
+    :edge-count 2,
+    :id "M-joe-told-me-about-futon",
+    :record-pin
+    {:batch
+     "/home/joe/notes/wm-next/giraffe-reads-2026-11-04/corpus.generations/dad6b8e924ad7e8fb6e9824705eeb77399e38b669694d154e43311bc253c350c/batch-old-53.jsonl",
+     :line 8,
+     :sha256
+     "6b3330138465ee53f1eb7417600de8a35623439b349022b2cfc81462fc5eeb0e"},
+    :record-pins
+    [{:batch
+      "/home/joe/notes/wm-next/giraffe-reads-2026-11-04/corpus.generations/dad6b8e924ad7e8fb6e9824705eeb77399e38b669694d154e43311bc253c350c/batch-old-53.jsonl",
+      :line 8,
+      :sha256
+      "6b3330138465ee53f1eb7417600de8a35623439b349022b2cfc81462fc5eeb0e"}],
+    :retired nil,
+    :source
+    {:path
+     "/home/joe/code/futon0/holes/missions/M-joe-told-me-about-futon.md",
+     :sha256
+     "e04eb0464c78ea4f6fc0ee1c00c3658e07d3b3b8f16f4eec461d9a48b4f2f771"},
+    :status :read},
+   :rank-basis :after-reading,
+   :reach
+   {:value 3/4,
+    :kind :prior,
+    :source :giraffe-status-readiness-prior-v1,
+    :inputs
+    {:status :ready,
+     :pin
+     "6b3330138465ee53f1eb7417600de8a35623439b349022b2cfc81462fc5eeb0e"},
+    :kit-version 1},
+   :rank 42,
+   :pin
+   "6b3330138465ee53f1eb7417600de8a35623439b349022b2cfc81462fc5eeb0e",
+   :status :ready,
+   :cone 0,
+   :graph-terms
+   {:coverage
+    {:checker-sha
+     "08f6b5d6011f43d6b26f640acde9db7038ab4bb8dbce3e0fe62f12a8ea64468e",
+     :counts {:read 479, :retired 170, :unread 231},
+     :drift-counts
+     {:members-not-open 451,
+      :read 429,
+      :reading-source-changed 0,
+      :unread-new 0},
+     :member-count 880,
+     :open-item-count 429,
+     :status :complete},
+    :population-sha
+    "b485cf685c834d7eacb6da5730b3f9031228af0b6ab33250303bd30a74f70579",
+    :scope :population/missions-excursions-tickets,
+    :status :known},
+   :reach-source :giraffe-status-readiness-prior-v1,
+   :unblocks 0,
+   :named-later-item {:status :absent, :reason :zero-cone}},
+  "M-action-cost-modelling"
+  {:dependency-reading
+   {:checker-results
+    [{:err "",
+      :exit 0,
+      :out "checked 1 records, 2 edges, 5 unresolved, 0 problems\n"}],
+    :edge-count 2,
+    :id "M-action-cost-modelling",
+    :record-pin
+    {:batch
+     "/home/joe/notes/wm-next/giraffe-reads-2026-11-04/corpus.generations/dad6b8e924ad7e8fb6e9824705eeb77399e38b669694d154e43311bc253c350c/batch-reread.jsonl",
+     :line 26,
+     :sha256
+     "53460c6dfb7d150ecfa2da5dfad85fb193f46c18f25e151fc4bf43dcfbaf58d5"},
+    :record-pins
+    [{:batch
+      "/home/joe/notes/wm-next/giraffe-reads-2026-11-04/corpus.generations/dad6b8e924ad7e8fb6e9824705eeb77399e38b669694d154e43311bc253c350c/batch-reread.jsonl",
+      :line 26,
+      :sha256
+      "53460c6dfb7d150ecfa2da5dfad85fb193f46c18f25e151fc4bf43dcfbaf58d5"}],
+    :retired nil,
+    :source
+    {:path
+     "/home/joe/code/futon3c/holes/missions/M-action-cost-modelling.md",
+     :sha256
+     "1271f6f2d8203c72df5fc03df2610f3f8380be00f97a81f02e7f9a6ccb323227"},
+    :status :read},
+   :rank-basis :after-reading,
+   :reach
+   {:value 1/2,
+    :kind :prior,
+    :source :giraffe-status-readiness-prior-v1,
+    :inputs
+    {:status :undetermined,
+     :pin
+     "53460c6dfb7d150ecfa2da5dfad85fb193f46c18f25e151fc4bf43dcfbaf58d5"},
+    :kit-version 1},
+   :rank 274,
+   :pin
+   "53460c6dfb7d150ecfa2da5dfad85fb193f46c18f25e151fc4bf43dcfbaf58d5",
+   :status :undetermined,
+   :cone nil,
+   :graph-terms
+   {:coverage
+    {:checker-sha
+     "08f6b5d6011f43d6b26f640acde9db7038ab4bb8dbce3e0fe62f12a8ea64468e",
+     :counts {:read 479, :retired 170, :unread 231},
+     :drift-counts
+     {:members-not-open 451,
+      :read 429,
+      :reading-source-changed 0,
+      :unread-new 0},
+     :member-count 880,
+     :open-item-count 429,
+     :status :complete},
+    :population-sha
+    "b485cf685c834d7eacb6da5730b3f9031228af0b6ab33250303bd30a74f70579",
+    :prerequisites
+    [{:absence :unresolved-prerequisite,
+      :basis "declared",
+      :evidence
+      {:line 4,
+       :path
+       "/home/joe/code/futon3c/holes/missions/M-action-cost-modelling.md",
+       :quote
+       "VERIFY's 10 carried-forward tensions: 4 done (T1, T5, T8, T10)",
+       :sha256
+       "1271f6f2d8203c72df5fc03df2610f3f8380be00f97a81f02e7f9a6ccb323227"},
+      :kind "depends-on",
+      :raw_target "E-substrate-2-sorry-typing.md",
+      :reading-member "M-action-cost-modelling",
+      :reason
+      "Sibling geometry-track excursion named at line 4 (held-for-INSTANTIATE tensions blocked on its INSTANTIATE) does not resolve in the corpus copy."}
+     {:absence :unresolved-prerequisite,
+      :basis "declared",
+      :evidence
+      {:line 382,
+       :path
+       "/home/joe/code/futon3c/holes/missions/M-action-cost-modelling.md",
+       :quote
+       "**Finding for `M-live-geometric-stack.md` §\"Open questions / follow-ons\"**",
+       :sha256
+       "1271f6f2d8203c72df5fc03df2610f3f8380be00f97a81f02e7f9a6ccb323227"},
+      :kind "depends-on",
+      :raw_target "M-live-geometric-stack.md",
+      :reading-member "M-action-cost-modelling",
+      :reason
+      "Consulted mission whose substrate-2 action-projection queries the T-delta cost/benefit path (shape (c)) depends on; does not resolve in the corpus copy."}
+     {:absence :unresolved-prerequisite,
+      :basis "declared",
+      :evidence
+      {:line 826,
+       :path
+       "/home/joe/code/futon3c/holes/missions/M-action-cost-modelling.md",
+       :quote
+       "- **M-pilot-appearance §8.4 ARGUE closure** — author the one-claim thesis",
+       :sha256
+       "1271f6f2d8203c72df5fc03df2610f3f8380be00f97a81f02e7f9a6ccb323227"},
+      :kind "depends-on",
+      :raw_target "M-pilot-appearance §8.4 ARGUE closure",
+      :reading-member "M-action-cost-modelling",
+      :reason
+      "Follow-on named as a close-condition; M-pilot-appearance does not resolve in the corpus copy."}],
+    :producer :dependency-reader-reviewer,
+    :reason :prerequisite-unresolved,
+    :scope :population/missions-excursions-tickets,
+    :status :unknown},
+   :reach-source :giraffe-status-readiness-prior-v1,
+   :unblocks nil,
+   :named-later-item {:status :absent, :reason :cone-unavailable}},
+  "M-giraffe"
+  {:dependency-reading
+   {:checker-results
+    [{:err "",
+      :exit 0,
+      :out "checked 1 records, 1 edges, 2 unresolved, 0 problems\n"}],
+    :edge-count 1,
+    :id "M-giraffe",
+    :record-pin
+    {:batch
+     "/home/joe/notes/wm-next/giraffe-reads-2026-11-04/corpus.generations/dad6b8e924ad7e8fb6e9824705eeb77399e38b669694d154e43311bc253c350c/batch-reread.jsonl",
+     :line 200,
+     :sha256
+     "70a9956bb40ae609e3dad44cf6b43b996ce54b2a180c926d53cc0731cb9aa2b9"},
+    :record-pins
+    [{:batch
+      "/home/joe/notes/wm-next/giraffe-reads-2026-11-04/corpus.generations/dad6b8e924ad7e8fb6e9824705eeb77399e38b669694d154e43311bc253c350c/batch-reread.jsonl",
+      :line 200,
+      :sha256
+      "70a9956bb40ae609e3dad44cf6b43b996ce54b2a180c926d53cc0731cb9aa2b9"}],
+    :retired nil,
+    :source
+    {:path "/home/joe/code/futon3c/holes/missions/M-giraffe.md",
+     :sha256
+     "792f1a5855cb345ff27e9be3538d018ccd4d760cae20c89457a143355b37402d"},
+    :status :read},
+   :rank-basis :after-reading,
+   :reach
+   {:value 1/2,
+    :kind :prior,
+    :source :giraffe-status-readiness-prior-v1,
+    :inputs
+    {:status :undetermined,
+     :pin
+     "70a9956bb40ae609e3dad44cf6b43b996ce54b2a180c926d53cc0731cb9aa2b9"},
+    :kit-version 1},
+   :rank 275,
+   :pin
+   "70a9956bb40ae609e3dad44cf6b43b996ce54b2a180c926d53cc0731cb9aa2b9",
+   :status :undetermined,
+   :cone nil,
+   :graph-terms
+   {:coverage
+    {:checker-sha
+     "08f6b5d6011f43d6b26f640acde9db7038ab4bb8dbce3e0fe62f12a8ea64468e",
+     :counts {:read 479, :retired 170, :unread 231},
+     :drift-counts
+     {:members-not-open 451,
+      :read 429,
+      :reading-source-changed 0,
+      :unread-new 0},
+     :member-count 880,
+     :open-item-count 429,
+     :status :complete},
+    :population-sha
+    "b485cf685c834d7eacb6da5730b3f9031228af0b6ab33250303bd30a74f70579",
+    :prerequisites
+    [{:absence :unresolved-prerequisite,
+      :basis "declared",
+      :evidence
+      {:line 9,
+       :path "/home/joe/code/futon3c/holes/missions/M-giraffe.md",
+       :quote
+       "**Needs:** E-outer-selection-landscape (artifact: selection reads readiness, cones and priority; futon2 `holes/labs/wm-contract/E-outer-selection-landscape.md`, and this mission's selection section); M-repl-circus (artifact: the GCC, for tuning).",
+       :sha256
+       "792f1a5855cb345ff27e9be3538d018ccd4d760cae20c89457a143355b37402d"},
+      :kind "depends-on",
+      :raw_target "E-outer-selection-landscape",
+      :reading-member "M-giraffe",
+      :reason
+      "futon2 lab excursion, not a corpus member id in members.json; named as a Needs dependency with its futon2 path."}],
+    :producer :dependency-reader-reviewer,
+    :reason :prerequisite-unresolved,
+    :scope :population/missions-excursions-tickets,
+    :status :unknown},
+   :reach-source :giraffe-status-readiness-prior-v1,
+   :unblocks nil,
+   :named-later-item {:status :absent, :reason :cone-unavailable}},
+  "T-fail-invoke-error"
+  {:dependency-reading
+   {:checker-results
+    [{:err "",
+      :exit 0,
+      :out "checked 1 records, 0 edges, 0 unresolved, 0 problems\n"}],
+    :edge-count 0,
+    :id "T-fail-invoke-error",
+    :record-pin
+    {:batch
+     "/home/joe/notes/wm-next/giraffe-reads-2026-11-04/corpus.generations/dad6b8e924ad7e8fb6e9824705eeb77399e38b669694d154e43311bc253c350c/batch-reread.jsonl",
+     :line 192,
+     :sha256
+     "398280f0dc62148b1505652a4ffc64e1d8c44335a346889b3a423d97aa3dcb86"},
+    :record-pins
+    [{:batch
+      "/home/joe/notes/wm-next/giraffe-reads-2026-11-04/corpus.generations/dad6b8e924ad7e8fb6e9824705eeb77399e38b669694d154e43311bc253c350c/batch-reread.jsonl",
+      :line 192,
+      :sha256
+      "398280f0dc62148b1505652a4ffc64e1d8c44335a346889b3a423d97aa3dcb86"}],
+    :retired nil,
+    :source
+    {:path
+     "/home/joe/code/futon3c/holes/tickets/T-fail-invoke-error.md",
+     :sha256
+     "c03a38a0a20d1b561061cef90a2736b058195119bad3f307391ec94c781c121f"},
+    :status :read},
+   :rank-basis :after-reading,
+   :reach
+   {:value 3/4,
+    :kind :prior,
+    :source :giraffe-status-readiness-prior-v1,
+    :inputs
+    {:status :ready,
+     :pin
+     "398280f0dc62148b1505652a4ffc64e1d8c44335a346889b3a423d97aa3dcb86"},
+    :kit-version 1},
+   :rank 254,
+   :pin
+   "398280f0dc62148b1505652a4ffc64e1d8c44335a346889b3a423d97aa3dcb86",
+   :status :ready,
+   :cone 0,
+   :graph-terms
+   {:coverage
+    {:checker-sha
+     "08f6b5d6011f43d6b26f640acde9db7038ab4bb8dbce3e0fe62f12a8ea64468e",
+     :counts {:read 479, :retired 170, :unread 231},
+     :drift-counts
+     {:members-not-open 451,
+      :read 429,
+      :reading-source-changed 0,
+      :unread-new 0},
+     :member-count 880,
+     :open-item-count 429,
+     :status :complete},
+    :population-sha
+    "b485cf685c834d7eacb6da5730b3f9031228af0b6ab33250303bd30a74f70579",
+    :scope :population/missions-excursions-tickets,
+    :status :known},
+   :reach-source :giraffe-status-readiness-prior-v1,
+   :unblocks 0,
+   :completion
+   {:schema :wm/completion-surface-v2,
+    :producer :selected-task-revision-baseline,
+    :baseline-phase :work,
+    :checkbox-count 0,
+    :source-pin
+    {:path
+     "/home/joe/code/futon3c/holes/tickets/T-fail-invoke-error.md",
+     :sha256
+     "c03a38a0a20d1b561061cef90a2736b058195119bad3f307391ec94c781c121f"},
+    :unlocated-criteria-count 0,
+    :baseline-producer :selected-task-revision-baseline,
+    :completion-class :criteria-locators,
+    :criteria-count 3,
+    :target "T-fail-invoke-error",
+    :located-criteria-count 3},
+   :named-later-item {:status :absent, :reason :zero-cone}},
+  "M-stack-stereolithography"
+  {:dependency-reading
+   {:checker-results
+    [{:err "",
+      :exit 0,
+      :out "checked 1 records, 6 edges, 0 unresolved, 0 problems\n"}],
+    :edge-count 6,
+    :id "M-stack-stereolithography",
+    :record-pin
+    {:batch
+     "/home/joe/notes/wm-next/giraffe-reads-2026-11-04/corpus.generations/dad6b8e924ad7e8fb6e9824705eeb77399e38b669694d154e43311bc253c350c/batch-old-59.jsonl",
+     :line 2,
+     :sha256
+     "bce16cd4abc8626faf814aca491b030e4de65d44e2c456e31f7f6ee561d8a1be"},
+    :record-pins
+    [{:batch
+      "/home/joe/notes/wm-next/giraffe-reads-2026-11-04/corpus.generations/dad6b8e924ad7e8fb6e9824705eeb77399e38b669694d154e43311bc253c350c/batch-old-59.jsonl",
+      :line 2,
+      :sha256
+      "bce16cd4abc8626faf814aca491b030e4de65d44e2c456e31f7f6ee561d8a1be"}],
+    :retired nil,
+    :source
+    {:path
+     "/home/joe/code/futon5a/holes/missions/M-stack-stereolithography.md",
+     :sha256
+     "9909b110447ae4bf044400bbd357ee9b837ddad19fd5196160a4cd5f2cdc98a7"},
+    :status :read},
+   :rank-basis :after-reading,
+   :reach
+   {:value 3/4,
+    :kind :prior,
+    :source :giraffe-status-readiness-prior-v1,
+    :inputs
+    {:status :ready,
+     :pin
+     "bce16cd4abc8626faf814aca491b030e4de65d44e2c456e31f7f6ee561d8a1be"},
+    :kit-version 1},
+   :rank 2,
+   :pin
+   "bce16cd4abc8626faf814aca491b030e4de65d44e2c456e31f7f6ee561d8a1be",
+   :status :ready,
+   :cone 5,
+   :graph-terms
+   {:coverage
+    {:checker-sha
+     "08f6b5d6011f43d6b26f640acde9db7038ab4bb8dbce3e0fe62f12a8ea64468e",
+     :counts {:read 479, :retired 170, :unread 231},
+     :drift-counts
+     {:members-not-open 451,
+      :read 429,
+      :reading-source-changed 0,
+      :unread-new 0},
+     :member-count 880,
+     :open-item-count 429,
+     :status :complete},
+    :population-sha
+    "b485cf685c834d7eacb6da5730b3f9031228af0b6ab33250303bd30a74f70579",
+    :prerequisites
+    [{:source-pin
+      {:path
+       "/home/joe/code/futon3/holes/missions/M-live-geometric-stack.md",
+       :sha256
+       "87026e2d1bd4e3d98c89830857ae84b2f71989be916e8bcfb92ed0a643487b5a"},
+      :evidence
+      {:line 7,
+       :path
+       "/home/joe/code/futon5a/holes/missions/M-stack-stereolithography.md",
+       :quote
+       "`futon3/holes/missions/M-live-geometric-stack.md` (substrate-2;",
+       :sha256
+       "9909b110447ae4bf044400bbd357ee9b837ddad19fd5196160a4cd5f2cdc98a7"},
+      :basis "declared",
+      :resolution :met,
+      :note
+      "Its phase 3 (commits-as-vertices) is stated to be the substrate the stereolithographic printout has been waiting for.",
+      :from "M-stack-stereolithography",
+      :kind "depends-on",
+      :reading-member "M-stack-stereolithography",
+      :to "M-live-geometric-stack"}],
+    :scope :population/missions-excursions-tickets,
+    :status :known},
+   :reach-source :giraffe-status-readiness-prior-v1,
+   :unblocks 2,
+   :named-later-item
+   {:status :present,
+    :item "M-war-machine",
+    :edge
+    {:kind :depends-on,
+     :quote
+     "Operational details: see `futon5a/holes/missions/M-stack-stereolithography.md` § Checkpoint 5.",
+     :source-pin
+     {:line 412,
+      :path "/home/joe/code/futon3c/holes/missions/M-war-machine.md",
+      :quote
+      "Operational details: see `futon5a/holes/missions/M-stack-stereolithography.md` § Checkpoint 5.",
+      :sha256
+      "dab98d193b8e7448e5cfd5eeb40b455573cd52a24330d1abc31dc81003f3e31e"}}}},
+  "T-meta-self-heal-dedicated-transaction"
+  {:dependency-reading
+   {:checker-results
+    [{:err "",
+      :exit 0,
+      :out "checked 1 records, 0 edges, 1 unresolved, 0 problems\n"}],
+    :edge-count 0,
+    :id "T-meta-self-heal-dedicated-transaction",
+    :record-pin
+    {:batch
+     "/home/joe/notes/wm-next/giraffe-reads-2026-11-04/corpus.generations/dad6b8e924ad7e8fb6e9824705eeb77399e38b669694d154e43311bc253c350c/batch-reread.jsonl",
+     :line 19,
+     :sha256
+     "5739f47486369bdc55d04c88bf8cfbd087548ed9c82cb0d0aa500ff500f48e65"},
+    :record-pins
+    [{:batch
+      "/home/joe/notes/wm-next/giraffe-reads-2026-11-04/corpus.generations/dad6b8e924ad7e8fb6e9824705eeb77399e38b669694d154e43311bc253c350c/batch-reread.jsonl",
+      :line 19,
+      :sha256
+      "5739f47486369bdc55d04c88bf8cfbd087548ed9c82cb0d0aa500ff500f48e65"}],
+    :retired nil,
+    :source
+    {:path
+     "/home/joe/code/futon2/holes/tickets/T-meta-self-heal-dedicated-transaction.md",
+     :sha256
+     "72ab5ea1373b0276dac9e74835c1970d71aee4d14da63bf89e77a05fdbbb280d"},
+    :status :read},
+   :rank-basis :after-reading,
+   :reach
+   {:value 3/4,
+    :kind :prior,
+    :source :giraffe-status-readiness-prior-v1,
+    :inputs
+    {:status :ready,
+     :pin
+     "5739f47486369bdc55d04c88bf8cfbd087548ed9c82cb0d0aa500ff500f48e65"},
+    :kit-version 1},
+   :rank 259,
+   :pin
+   "5739f47486369bdc55d04c88bf8cfbd087548ed9c82cb0d0aa500ff500f48e65",
+   :status :ready,
+   :cone 0,
+   :graph-terms
+   {:coverage
+    {:checker-sha
+     "08f6b5d6011f43d6b26f640acde9db7038ab4bb8dbce3e0fe62f12a8ea64468e",
+     :counts {:read 479, :retired 170, :unread 231},
+     :drift-counts
+     {:members-not-open 451,
+      :read 429,
+      :reading-source-changed 0,
+      :unread-new 0},
+     :member-count 880,
+     :open-item-count 429,
+     :status :complete},
+    :population-sha
+    "b485cf685c834d7eacb6da5730b3f9031228af0b6ab33250303bd30a74f70579",
+    :scope :population/missions-excursions-tickets,
+    :status :known},
+   :reach-source :giraffe-status-readiness-prior-v1,
+   :unblocks 0,
+   :completion
+   {:schema :wm/completion-surface-v2,
+    :producer :selected-task-revision-baseline,
+    :baseline-phase :work,
+    :checkbox-count 0,
+    :source-pin
+    {:path
+     "/home/joe/code/futon2/holes/tickets/T-meta-self-heal-dedicated-transaction.md",
+     :sha256
+     "72ab5ea1373b0276dac9e74835c1970d71aee4d14da63bf89e77a05fdbbb280d"},
+    :unlocated-criteria-count 0,
+    :baseline-producer :selected-task-revision-baseline,
+    :completion-class :criteria-locators,
+    :criteria-count 7,
+    :target "T-meta-self-heal-dedicated-transaction",
+    :located-criteria-count 7},
+   :named-later-item {:status :absent, :reason :zero-cone}},
+  "T-arxana-direct-reads"
+  {:dependency-reading
+   {:checker-results
+    [{:err "",
+      :exit 0,
+      :out "checked 1 records, 0 edges, 0 unresolved, 0 problems\n"}],
+    :edge-count 0,
+    :id "T-arxana-direct-reads",
+    :record-pin
+    {:batch
+     "/home/joe/notes/wm-next/giraffe-reads-2026-11-04/corpus.generations/dad6b8e924ad7e8fb6e9824705eeb77399e38b669694d154e43311bc253c350c/batch-reread.jsonl",
+     :line 47,
+     :sha256
+     "cd94796cc1a2f94b98e99d7d662bf013e0cd59b85069ad14e13036a46452045b"},
+    :record-pins
+    [{:batch
+      "/home/joe/notes/wm-next/giraffe-reads-2026-11-04/corpus.generations/dad6b8e924ad7e8fb6e9824705eeb77399e38b669694d154e43311bc253c350c/batch-reread.jsonl",
+      :line 47,
+      :sha256
+      "cd94796cc1a2f94b98e99d7d662bf013e0cd59b85069ad14e13036a46452045b"}],
+    :retired nil,
+    :source
+    {:path
+     "/home/joe/code/futon4/holes/tickets/T-arxana-direct-reads.md",
+     :sha256
+     "076b72ca2143c8a77f1c044f6119f8ff2798f42b80134543070f21f437c118d6"},
+    :status :read},
+   :rank-basis :after-reading,
+   :reach
+   {:value 3/4,
+    :kind :prior,
+    :source :giraffe-status-readiness-prior-v1,
+    :inputs
+    {:status :ready,
+     :pin
+     "cd94796cc1a2f94b98e99d7d662bf013e0cd59b85069ad14e13036a46452045b"},
+    :kit-version 1},
+   :rank 249,
+   :pin
+   "cd94796cc1a2f94b98e99d7d662bf013e0cd59b85069ad14e13036a46452045b",
+   :status :ready,
+   :cone 0,
+   :graph-terms
+   {:coverage
+    {:checker-sha
+     "08f6b5d6011f43d6b26f640acde9db7038ab4bb8dbce3e0fe62f12a8ea64468e",
+     :counts {:read 479, :retired 170, :unread 231},
+     :drift-counts
+     {:members-not-open 451,
+      :read 429,
+      :reading-source-changed 0,
+      :unread-new 0},
+     :member-count 880,
+     :open-item-count 429,
+     :status :complete},
+    :population-sha
+    "b485cf685c834d7eacb6da5730b3f9031228af0b6ab33250303bd30a74f70579",
+    :scope :population/missions-excursions-tickets,
+    :status :known},
+   :reach-source :giraffe-status-readiness-prior-v1,
+   :unblocks 0,
+   :completion
+   {:schema :wm/completion-surface-v2,
+    :producer :selected-task-revision-baseline,
+    :baseline-phase :work,
+    :checkbox-count 0,
+    :source-pin
+    {:path
+     "/home/joe/code/futon4/holes/tickets/T-arxana-direct-reads.md",
+     :sha256
+     "076b72ca2143c8a77f1c044f6119f8ff2798f42b80134543070f21f437c118d6"},
+    :unlocated-criteria-count 0,
+    :baseline-producer :selected-task-revision-baseline,
+    :completion-class :criteria-locators,
+    :criteria-count 5,
+    :target "T-arxana-direct-reads",
+    :located-criteria-count 5},
+   :named-later-item {:status :absent, :reason :zero-cone}},
+  "M-pattern-retrieval-calibration"
+  {:dependency-reading
+   {:checker-results
+    [{:err "",
+      :exit 0,
+      :out "checked 1 records, 4 edges, 0 unresolved, 0 problems\n"}],
+    :edge-count 4,
+    :id "M-pattern-retrieval-calibration",
+    :record-pin
+    {:batch
+     "/home/joe/notes/wm-next/giraffe-reads-2026-11-04/corpus.generations/dad6b8e924ad7e8fb6e9824705eeb77399e38b669694d154e43311bc253c350c/batch-old-56.jsonl",
+     :line 4,
+     :sha256
+     "dcb364d2276ab542b44745d2bca2385ba50066406596d87b3554a0666696a371"},
+    :record-pins
+    [{:batch
+      "/home/joe/notes/wm-next/giraffe-reads-2026-11-04/corpus.generations/dad6b8e924ad7e8fb6e9824705eeb77399e38b669694d154e43311bc253c350c/batch-old-56.jsonl",
+      :line 4,
+      :sha256
+      "dcb364d2276ab542b44745d2bca2385ba50066406596d87b3554a0666696a371"}],
+    :retired nil,
+    :source
+    {:path
+     "/home/joe/code/futon3/holes/missions/M-pattern-retrieval-calibration.md",
+     :sha256
+     "0deda4b42d92c6a1c98bb570ec83632c9c79e38eb2e3b75aeb5bc6461fb335f9"},
+    :status :read},
+   :rank-basis :after-reading,
+   :reach
+   {:value 3/4,
+    :kind :prior,
+    :source :giraffe-status-readiness-prior-v1,
+    :inputs
+    {:status :ready,
+     :pin
+     "dcb364d2276ab542b44745d2bca2385ba50066406596d87b3554a0666696a371"},
+    :kit-version 1},
+   :rank 7,
+   :pin
+   "dcb364d2276ab542b44745d2bca2385ba50066406596d87b3554a0666696a371",
+   :status :ready,
+   :cone 2,
+   :graph-terms
+   {:coverage
+    {:checker-sha
+     "08f6b5d6011f43d6b26f640acde9db7038ab4bb8dbce3e0fe62f12a8ea64468e",
+     :counts {:read 479, :retired 170, :unread 231},
+     :drift-counts
+     {:members-not-open 451,
+      :read 429,
+      :reading-source-changed 0,
+      :unread-new 0},
+     :member-count 880,
+     :open-item-count 429,
+     :status :complete},
+    :population-sha
+    "b485cf685c834d7eacb6da5730b3f9031228af0b6ab33250303bd30a74f70579",
+    :scope :population/missions-excursions-tickets,
+    :status :known},
+   :reach-source :giraffe-status-readiness-prior-v1,
+   :unblocks 1,
+   :named-later-item
+   {:status :present,
+    :item "E-pattern-peripheral",
+    :edge
+    {:kind :depends-on,
+     :quote
+     "  (must exist; this excursion blocks on P-1 of\n  M-pattern-retrieval-calibration shipping).",
+     :source-pin
+     {:line 115,
+      :path
+      "/home/joe/code/futon3/holes/excursions/E-pattern-peripheral.md",
+      :quote
+      "  (must exist; this excursion blocks on P-1 of\n  M-pattern-retrieval-calibration shipping).",
+      :sha256
+      "6bb8e18bea270c6cf7b229ff276217311d7b03d6da384e43e0615e57c4d8baa6"}}}},
+  "M-structure-seed-promotion"
+  {:dependency-reading
+   {:checker-results
+    [{:err "",
+      :exit 0,
+      :out "checked 1 records, 0 edges, 0 unresolved, 0 problems\n"}],
+    :edge-count 0,
+    :id "M-structure-seed-promotion",
+    :record-pin
+    {:batch
+     "/home/joe/notes/wm-next/giraffe-reads-2026-11-04/corpus.generations/dad6b8e924ad7e8fb6e9824705eeb77399e38b669694d154e43311bc253c350c/batch-old-59.jsonl",
+     :line 4,
+     :sha256
+     "9d41863ccffa9f2422d8f73c87a127b2769aedb0712bcd45bc1094336865e523"},
+    :record-pins
+    [{:batch
+      "/home/joe/notes/wm-next/giraffe-reads-2026-11-04/corpus.generations/dad6b8e924ad7e8fb6e9824705eeb77399e38b669694d154e43311bc253c350c/batch-old-59.jsonl",
+      :line 4,
+      :sha256
+      "9d41863ccffa9f2422d8f73c87a127b2769aedb0712bcd45bc1094336865e523"}],
+    :retired nil,
+    :source
+    {:path
+     "/home/joe/code/futon6/holes/missions/M-structure-seed-promotion.md",
+     :sha256
+     "1f07751ff274af7ef7aa8a2a3b617da12ae96d0cb2f935d7149ba85fa8d5cb90"},
+    :status :read},
+   :rank-basis :after-reading,
+   :reach
+   {:value 3/4,
+    :kind :prior,
+    :source :giraffe-status-readiness-prior-v1,
+    :inputs
+    {:status :ready,
+     :pin
+     "9d41863ccffa9f2422d8f73c87a127b2769aedb0712bcd45bc1094336865e523"},
+    :kit-version 1},
+   :rank 5,
+   :pin
+   "9d41863ccffa9f2422d8f73c87a127b2769aedb0712bcd45bc1094336865e523",
+   :status :ready,
+   :cone 3,
+   :graph-terms
+   {:coverage
+    {:checker-sha
+     "08f6b5d6011f43d6b26f640acde9db7038ab4bb8dbce3e0fe62f12a8ea64468e",
+     :counts {:read 479, :retired 170, :unread 231},
+     :drift-counts
+     {:members-not-open 451,
+      :read 429,
+      :reading-source-changed 0,
+      :unread-new 0},
+     :member-count 880,
+     :open-item-count 429,
+     :status :complete},
+    :population-sha
+    "b485cf685c834d7eacb6da5730b3f9031228af0b6ab33250303bd30a74f70579",
+    :scope :population/missions-excursions-tickets,
+    :status :known},
+   :reach-source :giraffe-status-readiness-prior-v1,
+   :unblocks 1,
+   :named-later-item
+   {:status :present,
+    :item "M-symbol-grounding",
+    :edge
+    {:kind :depends-on,
+     :quote
+     "**Predecessor:** [M-structure-seed-promotion.md](M-structure-seed-promotion.md)",
+     :source-pin
+     {:line 6,
+      :path
+      "/home/joe/code/futon6/holes/missions/M-symbol-grounding.md",
+      :quote
+      "**Predecessor:** [M-structure-seed-promotion.md](M-structure-seed-promotion.md)",
+      :sha256
+      "1a45cd04cf5c6be3fda685c2b1c9c2549c39891a176764da24273ee187fad683"}}}}},
+ :r1
+ {"M-run-produces-its-own-brief" {:status :linked, :below 1/3},
+  "M-joe-told-me-about-futon" {:status :linked, :below 87/91},
+  "M-action-cost-modelling" {:status :linked, :below 1/3},
+  "M-giraffe" {:status :linked, :below 3/5},
+  "T-fail-invoke-error" {:status :linked, :below 1/3},
+  "M-stack-stereolithography" {:status :linked, :below 1/3},
+  "T-meta-self-heal-dedicated-transaction"
+  {:status :linked, :below 1/3},
+  "T-arxana-direct-reads" {:status :linked, :below 11/15},
+  "M-pattern-retrieval-calibration" {:status :linked, :below 97/105},
+  "M-structure-seed-promotion" {:status :linked, :below 97/105}}}
