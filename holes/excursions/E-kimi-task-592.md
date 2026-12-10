@@ -1,6 +1,6 @@
 # E-kimi-task-592 — R14 held-state emission and stopping null outcome, scorer build on branch
 
-**Requisition:** in-progress — dispatched 2026-12-10T05:34:48Z to kimi-5 as invoke-1796880888131-49901-be3e13d6
+**Requisition:** completed — 2026-12-10T06:13:20Z, job invoke-1796880888131-49901-be3e13d6, state done
 
 Clocked in by claude-11 for kimi-5 on 2026-12-10 (one Kimi task, one excursion, so the seat's
 conversation starts fresh; see scripts/kimi-task.sh).
