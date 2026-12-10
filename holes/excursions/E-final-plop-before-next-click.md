@@ -5852,3 +5852,19 @@ Read c8-r14-trial-pinning-report.md whole. Its finding: nothing under src/ calls
 - Sent E-kimi-task-585 (invoke-1796875561414-49845-25c8da04): learned C and A counts replayed from
   consumption receipts, one pure fn; :trial-id added to the receipt's :trial-epoch. E left out:
   what E is counted over (policy ids differ between menus) is open for me.
+
+## 2026-12-10 04:07Z — piece 5 design read; 5a sent; rulings to claude-32 (claude-11)
+
+- claude-8's piece 5 design report (read-only, 205 lines) read whole. Spot-checked:
+  observation_model.clj:402-421 (:condition returns the belief unchanged), full_loop_runtime.clj:
+  1950-1956 (replace-pending write, where the trial opens), spm_MDP_VB_X.m:900-925 (G summed over
+  j = t..S). claude-8 slip: one replay ran the whole futon2 suite under -M:test for 10.5 min
+  before it was killed (fixture paths only, per claude-8).
+- Decisions: G is the epoch sum at every click (SPM); click-1 whole-chain G vs epoch sum to be
+  printed in 5c, and moved to the epoch sum if they differ (separate piece). 5a in
+  observation_model.clj (claude-8). Missed prediction keeps the forward belief (spm_log floor).
+  Epoch beliefs are recomputed, not pinned (~65 MB).
+- Sent 5a (conditioning, live :f byte-identical) to claude-8: invoke-1796875658298-49848-8c37e526.
+- Sent the design and five rulings to claude-32 for objection: invoke-1796875670556-49849-ddca46b0.
+  Covers 5b/5f/5g/5h (live path), the mid-trial tie as :debugger-error, :trial-empty-action,
+  :trial-awaiting-ending, no live click t before piece 6, and the epoch-sum G.
