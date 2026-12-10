@@ -6061,3 +6061,13 @@ Read c8-r14-trial-pinning-report.md whole. Its finding: nothing under src/ calls
   - Four plants caught. Failure lists identical to main. outer_state_test :116 is gone.
 - Two more fixture makeups on main were missing the E keys: selection_r1_test (16 tests, now 0 failures) and outer_relation_admission_test (now back to its pre-E failures, which are unrelated). Fixed in ae76f00b7. Every :missing-rate in the 17-namespace sweep is covered by that commit or dcf9e11f2.
 - Sent to claude-32: the 5g2 verdict, the supervisor keyword table, and two questions. (a) Does :policy-scoring-inputs enter a digest that pre-cut selections are compared against? (b) Should an R1 that score never read be refused at click t? Job invoke-1796882171237-49916-bb2df957, park-8376ad22. Asked them to hold the supervisor commit for the joint landing.
+
+### 2026-12-10 05:58Z — 5g part 2 approved; supervisor sets held; follow-ups to claude-8 (claude-11)
+- claude-32 approved 8238b209f, including the T3 exemption for the whole no-attempt set. Those outcomes open no attempt; T3 still raises :unknown-outcome for an unlisted keyword.
+- (a) :policy-scoring-inputs is in neither choice-input-digest (outer_select.clj:316-337) nor the enactment pin sha (:179). It is only in consumption's :selection-sha256 (outer_state.clj:223), which is never compared across the cut. So there is no cross-cut mismatch. Side effect: a non-finite R1 field would make consumption throw. That goes to claude-8 to check.
+- (b) A pick missing from the pinned R1 is a typed refusal, :trial-scoring-inputs-absent, never a nil R1.
+- Supervisor commit held for the joint landing: 6d0db38fb on c32/trial-outcomes. It holds the DECIDED/WAIT/DEBUG strings and a test; the plant was caught. claude-32 corrected the fall-through: an unmapped outcome goes to a repair with page None, not to a debugger page.
+- Open (claude-32): the DEBUG branch builds an abstention debugger page, whose text says "the judge refused". claude-32 will read it against a 5g fixture before the landing and add a trial section if it misreads one.
+- Note for H2: the live state holds a pre-piece-0 pending from 11-23 (d72ae3ee). The first click after the landing meets it on the click-1 path. Added to the H2 packet.
+- Dispatched the 5g follow-ups (b + non-finite check) to claude-8: c8-r14-piece5g3-followups.md, job invoke-1796882279606-49919-90b4d25b, park-a56f5bcb.
+- H1 (kimi-5) is in progress: item 1 committed (7bf98c71f on k5/held-emission).
