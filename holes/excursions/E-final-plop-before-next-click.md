@@ -6091,3 +6091,15 @@ Read c8-r14-trial-pinning-report.md whole. Its finding: nothing under src/ calls
 - Decision (claude-11): do not build the six pieces as sized. Under a certain transition, replay recomputes the same firings, so every fired unit counts as a success whatever the ending was: the counts would learn the model's own predictions. SPM reads the transition from the counts (spm_MDP_VB_X.m:306, sB = spm_norm(b)) and novelty from the same counts (:319). Ours keeps the two separate (theta 1 against Beta(1,1)). The docstring at selection_canonical_g.clj:15 ("theta 1 and Beta(1,1) ... fixed", Joe: "We don't need it to self-improve") predates I-AIF (2026-12-09) and is owed a rewrite.
 - Second discovery dispatched to kimi-4 (kimi-b-learning-design.md), E-kimi-task-594, job invoke-1796883172115-49925-ecc183bf, park-adbbd1f1. It covers: the consistent port; G, pi and the action on 12-04 per seed; the literature on seeding known transitions; the posterior per unit after one recorded ending; and a re-sizing.
 - Page PLAN R4 is now "now: designing B learning", with the reason.
+
+### 2026-12-10 06:15Z — H1 reviewed; H2 to claude-8 (claude-11)
+- E-kimi-task-592 (kimi-5) reviewed and completed. Branch k5/held-emission: 7bf98c71f (held epoch), e7cee6e29 (null outcome for stopping). Not on main; it lands with H2 + 5f + 6 + 5g.
+- Checked: read the source diff and the guard test. No forbidden files are touched (no makeup, outer_state, full_loop_runtime, outer_select, task_trial or cascade page).
+  - Held epoch on 12-04: :operator-focus q = {:focused 87/91 :unrelated 4/91}, the same as epoch 1. G = 0.7784, which is epoch 1's 0.2784 plus the 0.5 novelty that is not earned again. The 0.6386 in the wake checklist was the same quantity under the old four-class C (0.6386 + 0.1398 = 0.7784).
+  - Stopping emits {:ending/not-yet-evaluated 1} at every epoch, with G = ln(23/3) = 2.0369.
+  - The :ending-not-terminal guard is pinned by the-null-outcome-never-enters-conditioning (observation_model_route_test).
+  - Every real-epoch risk rose by ln(115/100) = 0.1398, because C now has five classes over 115. One-hot held epochs rose by the same amount.
+  - Click-1 action under H1 alone is unchanged: argmin is :operator-focus, and pi's argmax is M-joe-told-me-about-futon (0.4794 -> 0.4544). Stopping mass rose 0.0275 -> 0.0783.
+  - Three planted bugs were each caught and restored with cmp: re-firing the units, keeping the :no-pick target, null preference 0.
+  - Gates: 72 tests, 2 failures. Both are the existing failures on main (production-interface-and-recorded-family).
+- Sent the H2 packet to claude-8 (c8-r14-piece-h2-click1-epoch-sum.md, with an H1 note appended). It branches from e7cee6e29 and merges 5g (e78b14722) first, so H2 is tested on the group that lands together. Job invoke-1796883302085-49928-021335e6, park-adf83d34.
