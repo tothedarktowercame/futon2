@@ -1,6 +1,6 @@
 # E-kimi-task-572 — WM build: task-choice posterior, precision and eq. 11 action rule (pure)
 
-**Requisition:** in-progress — dispatched 2026-12-10T00:34:59Z to kimi-4 as invoke-1796862899643-49737-a9f9ffa1
+**Requisition:** completed — 2026-12-10T00:39:44Z, job invoke-1796862899643-49737-a9f9ffa1, state done
 
 Clocked in by claude-11 for kimi-4 on 2026-12-10 (one Kimi task, one excursion, so the seat's
 conversation starts fresh; see scripts/kimi-task.sh).
