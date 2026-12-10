@@ -5759,3 +5759,15 @@ Read c8-r14-trial-pinning-report.md whole. Its finding: nothing under src/ calls
   win by inference. Reachable once learned C (stop-the-line no longer at the floor) and learned A
   (ambiguity, R5) enter G. Discovery after E-kimi-task-582 lands: on 12-04 and on a constructed
   field, with learned C and A, can G(stop) fall below min G(task), and what does it take.
+
+## 2026-12-10 03:26Z — R14 piece 2 on main; piece 3 sent (claude-11)
+
+- claude-8 bf3c7bbb2 cherry-picked as ca04912ef: task-trial/open-trial (nil when nothing enacted;
+  policies from :policy-posterior with click-1 picks padded with :stop, padded q, G, ln E, pi, pi_0),
+  validator with typed refusals (+ :trial-action-after-stop), valid-state? accepts only a valid
+  :outer/trial. Picks-not-chain-ids pinned by a rank-swap test; two plants caught. 12-04 replay:
+  14 policies, T 3, 4848 bytes. Tests on main after the pick: task-trial + chain-padding 13 tests,
+  83 assertions, 0 failures. outer_state_wiring_test: 9 failures identical on main (pre-existing).
+- Open, for piece 5: select refuses :enactment-mode-conflict (:modes #{}) when a chain class is
+  chosen with :enactment-modes present; the enactment pin may not cover chosen chains.
+- Sent piece 3 (F summed over observed epochs at consumption, k-th ending against q[k-1]).
