@@ -1511,15 +1511,18 @@
   #{:run-in-flight :run-completion-absent :run-record-absent})
 
 (def trial-ending-unrecoverable-reasons
-  "Deferral reasons that cannot clear by waiting, and that piece 5h will
-  discharge (outer-state/discharge-unrecoverable-pending!)."
+  "Deferral reasons that cannot clear by waiting. Piece 5h discharges them
+  before this outcome is reached (outer-state/discharge-absent-ending,
+  whose absent-ending-reasons is this set); :trial-ending-unrecoverable
+  remains for a pending 5h refuses to discharge (run id mismatch, missing
+  abandonment or classification evidence)."
   #{:run-abandoned :terminal-ending-class-absent})
 
 (defn trial-deferred-outcome
   "R14 piece 5g (claude-32 Q1): the outcome of a click t whose learning is
   deferred, a closed case on the learning :reason. Waiting clears
-  :trial-awaiting-ending; :trial-ending-unrecoverable waits for 5h's
-  discharge; every other reason -- ambiguous, tampered, unreadable,
+  :trial-awaiting-ending; :trial-ending-unrecoverable is what is left of
+  these two reasons after 5h's discharge refuses; every other reason -- ambiguous, tampered, unreadable,
   identity-mismatch, pin-unavailable, classification-invalid,
   stream-unreadable, :previous-giraffe-run-absent, and any reason not
   listed -- is :trial-ending-defect."
@@ -1954,7 +1957,7 @@
         state-path (or (:outer/state-path opts) outer-state/default-state-path)
         learning-record (select-keys learning [:status :reason :run-id :classification-absence
                                                :classification-provenance :ending-class
-                                               :observed-gain :receipt])]
+                                               :observed-gain :receipt :discharge :abandonment-evidence])]
     (if (= :deferred (:status learning))
       (let [absent (trial-deferred-outcome (:reason learning))]
         {:absent absent :outcome absent :trial-id (:trial-id trial) :epoch t
@@ -2109,12 +2112,17 @@
               placements (placement-adapter/retain-sources!
                           placements (placement-store-dir opts))
               observation (placement-adapter/annotate observation placements)
-              learning (resolve-pending-learning opts makeup state giraffe-dir observation)
+              ;; R14 piece 5h: an unrecoverable ending (:run-abandoned,
+              ;; :terminal-ending-class-absent) is an absent observation; the
+              ;; pending is discharged and the click goes on, the typed entry
+              ;; recorded in :outer/learning :discharge (and on the open trial)
+              learning (outer-state/discharge-absent-ending
+                        (resolve-pending-learning opts makeup state giraffe-dir observation))
               _ (swap! (:selection-record/evidence opts) assoc :outer/learning
                        (select-keys learning [:status :reason :run-id
                                               :classification-absence
                                               :classification-provenance
-                                              :ending-class :observed-gain :receipt]))
+                                              :ending-class :observed-gain :receipt :discharge :abandonment-evidence]))
               state (:state learning)
               ;; R14 piece 6: close a complete trial, or refuse before select
               trial-closing (close-or-refuse-trial state learning)
@@ -2223,7 +2231,7 @@
                                                          [:status :reason :run-id
                                                           :classification-absence
                                                           :classification-provenance :ending-class
-                                                          :observed-gain :receipt]))
+                                                          :observed-gain :receipt :discharge :abandonment-evidence]))
                                      (cond-> (:selection/q6 opts)
                                        (assoc :q6 (:selection/q6 opts))))
               state-path (or (:outer/state-path opts) outer-state/default-state-path)
@@ -2288,7 +2296,7 @@
                  (assoc live-opts :selected-target-reading-reselect-fn reselect))))
             (do
               (retain-selection! opts retained-selection selection-outcome)
-              (when (or (= :applied (:status learning))
+              (when (or (#{:applied :discharged} (:status learning))
                         (= :closed (:status trial-closing)))
                 (outer-state/write-state! state-path state))
               (cond-> {:absent :no-task-selected :outer/selection retained-selection}

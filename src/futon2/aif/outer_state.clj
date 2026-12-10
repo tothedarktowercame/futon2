@@ -274,6 +274,74 @@
                     (assoc-in [:outer/closed-trials (:trial-id receipt)] receipt))})
       {:status :none :state state})))
 
+(def absent-ending-reasons
+  "R14 piece 5h (claude-11, 2026-12-10): the deferral reasons whose ending
+  can never be read. Such an ending is an absent observation: no F, no
+  learning, no zero (SPM learns from observed outcomes only,
+  spm_MDP_VB_X.m:1134-1143). Equal to
+  full-loop-runtime/trial-ending-unrecoverable-reasons."
+  #{:run-abandoned :terminal-ending-class-absent})
+
+(defn- absent-ending-evidence
+  "The evidence LEARNING must carry for its REASON, as checked-discharge?
+  requires of the operator receipt; nil when it is missing."
+  [learning]
+  (case (:reason learning)
+    :run-abandoned (when (map? (:abandonment-evidence learning))
+                     {:abandonment-evidence (:abandonment-evidence learning)})
+    :terminal-ending-class-absent (when (map? (:classification-absence learning))
+                                    {:classification-absence (:classification-absence learning)})
+    nil))
+
+(defn discharge-absent-ending
+  "R14 piece 5h: discharge the pending whose ending is unrecoverable.
+  LEARNING is the click's deferred learning result ({:status :deferred
+  :state :reason :run-id ...}). When its :reason is in
+  absent-ending-reasons, its :run-id is the pending's, and it carries that
+  reason's evidence, returns
+    {:status :discharged :state S' :reason r :run-id id :discharge entry
+     (:abandonment-evidence | :classification-absence)}
+  where ENTRY is the typed absent observation
+    {:term :none :reason r :run id :action a}
+  (A = the pending's enacted pick) and S' is the state with :pending
+  removed and, when an :outer/trial is open with epochs left, ENTRY (with
+  :epoch k) appended to its :observed and :epoch advanced by one. The
+  entry names the run :run, not :run-id: no consumption receipt exists for
+  it, and the closed-trial receipt's :receipt-run-ids are the keys of
+  consumption receipts. Nothing is conditioned (selection-remaining-g skips
+  :term :none), no F is recorded, :click-count and every learned value are
+  unchanged, and :outer/consumptions gains nothing. Pure; the click's own
+  state write commits S'. Any other LEARNING is returned unchanged, so
+  every other deferral keeps its piece-5g outcome."
+  [learning]
+  (let [state (:state learning)
+        pending (:pending state)
+        reason (:reason learning)
+        evidence (absent-ending-evidence learning)
+        trial (:outer/trial state)]
+    (if-not (and (= :deferred (:status learning))
+                 (contains? absent-ending-reasons reason)
+                 (map? pending)
+                 (string? (:run-id pending))
+                 (= (:run-id pending) (:run-id learning))
+                 evidence
+                 (or (nil? trial) (<= (:epoch trial) (:T trial))))
+      learning
+      (let [entry (cond-> {:term :none :reason reason :run (:run-id pending)}
+                    (get-in pending [:selection :selection :selected :target])
+                    (assoc :action (get-in pending [:selection :selection :selected :target])))
+            trial' (when trial
+                     (-> trial
+                         (update :observed conj (assoc entry :epoch (:epoch trial)))
+                         (update :epoch inc)))
+            state' (cond-> (dissoc state :pending)
+                     trial' (assoc :outer/trial trial'))]
+        (merge {:status :discharged :state state' :reason reason
+                :run-id (:run-id pending)
+                :discharge (cond-> entry trial' (assoc :epoch (:epoch trial)
+                                                       :trial-id (:trial-id trial)))}
+               evidence)))))
+
 (defn- valid-closed-trials? [closed]
   (and (map? closed)
        (every? (fn [[id r]]
