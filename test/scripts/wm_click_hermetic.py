@@ -69,6 +69,15 @@ def healthy_jvm_eval(form, timeout=600):
         return {"rc": 0, "out": "{:ok true, :value :attached}", "err": ""}
     if "wm.debugger/stopped" in form:
         return {"rc": 0, "out": "{}", "err": ""}
+    if '(System/getProperty "user.dir")' in form:
+        # drawbridge_cwd_guard (9aaa92352): a healthy serving JVM runs in the
+        # futon3c checkout the loop was given. Same default as the loop's F3C,
+        # so a test that moves F3C without its own fake is refused as
+        # drawbridge-wrong-jvm, loudly.
+        import os
+        from pathlib import Path
+        f3c = Path(os.environ.get("F3C", Path.home() / "code" / "futon3c")).resolve()
+        return {"rc": 0, "out": f'{{:ok true, :value "{f3c}"}}', "err": ""}
     raise AssertionError(
         f"healthy_jvm_eval has no fake for the serving-JVM form {form[:160]!r}; "
         "add one in the test that needs it")

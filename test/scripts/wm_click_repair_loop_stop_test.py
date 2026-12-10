@@ -49,6 +49,11 @@ class SelfHealStopTest(unittest.TestCase):
                         self.loop.STATE / value.relative_to(canonical_state))
         assert not any(isinstance(v, Path) and v.is_relative_to(canonical_state)
                        for v in vars(self.loop).values())
+        # fire is faked, so the write manifest around it has nothing to find
+        # outside the temp tree; walking the real WRITE_ROOTS (every canonical
+        # checkout and /tmp) takes longer than the test, as ContinuousModeTest
+        # already avoids.
+        self.loop.WRITE_ROOTS = [root / "write-root"]
         self.loop.META_INJURY_ROOT = root / "injuries"
         # A launch records a giraffe pin before its first click (WM hardening
         # package 1), so run() needs a pinnable missions-field run.  Point
