@@ -1213,6 +1213,14 @@
       :deferred (assoc path "pendingRun" [0 "absent"] "consumedRuns" [] "learningApplied" false)
       ;; nothing was pending: no run to consume, nothing applied, nothing deferred
       :none (assoc path "consumedRuns" [] "learningApplied" false)
+      ;; R14 piece 5h: the pending's ending can never be read (:run-abandoned,
+      ;; :terminal-ending-class-absent) and was discharged: the run was pending,
+      ;; its observation is absent, nothing was consumed or learned
+      :discharged (let [run-id (:run-id (:outer/learning selection))]
+                    (if (string? run-id)
+                      (assoc path "pendingRun" [run-id "absent"] "consumedRuns" []
+                             "learningApplied" false)
+                      (not-recomputable "discharged :outer/learning without its run id")))
       (not-recomputable "no :outer/learning status on the selection"))))
 
 (defn- undefined-completion-discovery?

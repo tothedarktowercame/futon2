@@ -1241,3 +1241,20 @@
     (is (= 10 (get-in export [:diagnostics :abstentionTerms :terms :altitude])))
     (is (.startsWith ((requiring-resolve 'wm-check-run-facts/evidence) projected :q11)
                      ".known"))))
+
+(deftest selection-path-of-a-discharged-pending
+  ;; R14 piece 5h: a click whose pending was discharged as an absent
+  ;; observation exports the pending run with an absent ending, no consumed
+  ;; run and no learning, not a not-recomputable path
+  (let [sel {:outer/learning {:status :discharged :reason :run-abandoned
+                                :run-id "2026-11-23-d72ae3ee"
+                                :discharge {:term :none :reason :run-abandoned
+                                            :run "2026-11-23-d72ae3ee"}}}
+          path (#'facts/selection-path sel nil)]
+      (is (= ["2026-11-23-d72ae3ee" "absent"] (path "pendingRun")))
+      (is (= [] (path "consumedRuns")))
+      (is (false? (path "learningApplied")))
+      (is (not (contains? path "not-recomputable"))))
+  ;; a discharged learning without its run id is not guessed
+  (is (contains? (#'facts/selection-path {:outer/learning {:status :discharged}} nil)
+                 "not-recomputable")))
