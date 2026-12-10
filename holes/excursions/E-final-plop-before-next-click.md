@@ -5642,3 +5642,26 @@ Read c8-r14-trial-pinning-report.md whole. Its finding: nothing under src/ calls
   must be q(ĉ|o) ∝ A(o|ĉ)·q(ĉ), not the prior q(ĉ) that pairs-for-a uses now.
 - Wiring (makeup keys :a-seed :eta-a :omega-a; emit-learned at class-of-state) waits for claude-8
   piece 0, still running.
+
+## 2026-12-10 02:47Z — R14 piece 0 on main; claude-32 told; piece 1 and learned-A emission sent (claude-11)
+
+- claude-8 piece 0 (b5c29907f) cherry-picked as 117ad0298. Report read; diff checked: one
+  candidate per scored entry plus stopping; F at click 1 = 0.0 with :f-source :trial-epoch-1-common
+  (under the one-hot model the epoch-1 state belief is exact, so this F is computed, not a stand-in);
+  ln E normalised over uniform counts, :e-source :uniform-start; beta_0 = 1.0 from
+  policy_precision default-initial-beta, :beta-source :initial; eq. 11 argmax over enactable first
+  tasks, pi untouched; old rule kept under :argmin-g-choice. 12-04 replay: both rules choose
+  operator-focus (M-joe-told-me-about-futon, mass 0.4147; stop 0.0238). Fixture: eq. 11 takes T-b
+  (0.591) where mode-of-pi and lowest G take T-a; mode-of-pi plant caught. Only
+  :choice-input-digest moves on fixtures. Targeted tests on main: 47 tests, 255 assertions, 0 failures.
+- Owed: beta_0 as a makeup key (with :eta-e :omega-e :e-seed and :a-seed :eta-a :omega-a).
+- Runtime defect (claude-32's area): an eq. 11 stopping win or tie returns an abstained selection,
+  which full_loop_runtime work-exhausted-refusal (:1327-1338, :1886-1894) labels :work-exhausted.
+  Bell to claude-32 (invoke-1796870819369-49803-33210cec): do not reload outer_select into the
+  serving JVM until that case exists; asked whether claude-32 takes it.
+- Sent piece 1 (padding with the empty action through the scorer, T = max-chain-depth passed in) to
+  claude-8 (invoke-1796870840130-49804-6f7d3719).
+- Sent E-kimi-task-580 to kimi-4: learned A composed at class-of-state when the model carries
+  :a-counts, :a-source recorded, posterior-weighted replay pairs, report on where G's ambiguity is
+  computed (invoke-1796870862661-49805-f4adf8d4). Files split: claude-8 on
+  selection_canonical_g/outer_select, kimi-4 on observation_model/cascade_shape_g/task_a_replay.
