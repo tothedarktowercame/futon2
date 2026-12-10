@@ -218,10 +218,23 @@
                                           (:selection pending) (:ending-class ending))
                      :click-count-before (:click-count state)
                      :click-count-after (:click-count advanced)}
+            ;; R14 piece 3: with a trial open, this ending is the one after
+            ;; the trial's current action epoch; every policy's F term for
+            ;; it is appended and the epoch advances. No trial: unchanged.
+            trial (when-let [tr (:outer/trial state)]
+                    (try
+                      (policy-f/trial-observe
+                       tr {:run-id run-id :ending-class (:ending-class ending)
+                           :action (get-in pending [:selection :selection :selected :target])})
+                      (catch clojure.lang.ExceptionInfo e
+                        (refuse! (:kind (ex-data e)) (assoc (ex-data e) :run-id run-id)))))
+            receipt (cond-> receipt
+                      trial (assoc :trial-epoch (peek (:observed trial))))
             receipt (assoc receipt :sha256 (identity/digest receipt))]
         {:status :applied :receipt receipt
-         :state (-> advanced (dissoc :pending)
-                    (assoc-in [:outer/consumptions run-id] receipt))}))))
+         :state (cond-> (-> advanced (dissoc :pending)
+                            (assoc-in [:outer/consumptions run-id] receipt))
+                  trial (assoc :outer/trial trial))}))))
 
 (defn replace-pending
   "Stage replacement in the same value as the consumed counts and receipt.

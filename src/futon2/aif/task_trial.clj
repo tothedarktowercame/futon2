@@ -55,6 +55,23 @@
     (some (complement map?) q) (refusal :trial-q-not-a-map {:policy id})
     (not (number? (:G policy))) (refusal :trial-g-absent {:policy id})))
 
+(defn- f-value? [x]
+  (or (= :infinite x) (and (number? x) (not (neg? x)))))
+
+(defn- observed-refusal
+  "An :observed entry (R14 piece 3, policy-f/trial-epoch-term) is the K-th
+  epoch and either carries F for every policy (a number or :infinite) or
+  says it added no term (:term :none)."
+  [ids k entry]
+  (cond
+    (not (map? entry)) (refusal :trial-observed-entry-invalid {:epoch k})
+    (not= k (:epoch entry)) (refusal :trial-observed-entry-invalid {:epoch k :entry-epoch (:epoch entry)})
+    (= :none (:term entry)) (when (contains? entry :F)
+                              (refusal :trial-observed-entry-invalid {:epoch k :reason :term-none-with-F}))
+    (not (and (map? (:F entry)) (= ids (set (keys (:F entry))))
+              (every? f-value? (vals (:F entry)))))
+    (refusal :trial-observed-entry-invalid {:epoch k :reason :F-not-per-policy})))
+
 (defn trial-refusal
   "Nil when TRIAL is a well-formed :outer/trial, else a typed refusal
   {:status :refused :kind k ...}. EXPECTED-T, when given, must equal the
@@ -71,13 +88,18 @@
        (not (and (map? opened-by) (pick? (:run-id opened-by))
                  (pick? (:selection-sha opened-by))))
        (refusal :trial-pin-missing {:opened-by opened-by})
-       (not (and (int? epoch) (<= 1 epoch T))) (refusal :trial-epoch-invalid {:epoch epoch :T T})
        (not (vector? observed)) (refusal :trial-observed-not-a-vector {})
+       ;; R14 piece 3: one :observed entry per enacted action epoch, so
+       ;; :epoch is (count :observed) + 1, and T + 1 once all T are recorded
+       (not (and (int? epoch) (<= 1 epoch (inc T)) (= epoch (inc (count observed)))))
+       (refusal :trial-epoch-invalid {:epoch epoch :T T :observed (count observed)})
        (not (and (vector? policies) (seq policies))) (refusal :trial-policies-absent {})
        (not (apply distinct? (map :id policies)))
        (refusal :trial-policy-id-collision {:ids (mapv :id policies)})
        :else
        (or (some #(policy-refusal T %) policies)
+           (some identity (map #(observed-refusal (set (map :id policies)) %1 %2)
+                               (range 1 (inc (count observed))) observed))
            (let [stops (filter #(= policy-f/stopping-id (:id %)) policies)]
              (when-not (and (= 1 (count stops))
                             (every? #(= stop-action %) (:actions (first stops))))

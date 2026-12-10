@@ -112,3 +112,92 @@
      :law "Parr et al. 2022 eq. B.4, accuracy term; B deterministic, complexity 0"
      :by-candidate (into {} (map (fn [c] [(:id c) (candidate-free-energy c ending-class)]))
                          (candidate-predictions selection))}))
+
+;; ---------------------------------------------------------------------------
+;; R14 piece 3: F summed over a trial's observed epochs.
+;;
+;; A trial (task-trial, :outer/trial) pins every policy's padded predictions
+;; :q, one per action. SPM indexing: o_1 is observed before action 1, and the
+;; ending after action k is o_{k+1}; the carrier's :q[k-1] is the prediction
+;; of that ending. So when consumption reads the ending after the trial's
+;; k-th action, every policy is scored against its own :q[k-1], whatever
+;; action was enacted (all rival policies are scored on the same outcomes and
+;; none is removed by past action):
+;;
+;;   F_pi,k = -ln q_pi[k-1](o_{k+1})
+;;   F_pi   = sum over observed epochs of F_pi,k   (Parr 2022 B.4; Da Costa
+;;            et al. 2020 eq. 8: F over past outcomes)
+;;
+;; Typed cases: an enacted empty action (:stop) has no run and no ending, and
+;; an ending that is not terminal is not an observation; both record the
+;; epoch with :term :none and add no F. q(o) = 0 gives :infinite, and a sum
+;; with an :infinite term is :infinite. A trial with no observed term has no
+;; summed F (consumers read the epoch-1 common term per the trial's
+;; :f-source); 0 is never written for "not yet observed".
+
+(def ^:private stop-action
+  "The empty action (task-trial/stop-action; that namespace requires this
+  one, so the keyword is repeated here)."
+  :stop)
+
+(defn trial-epoch-term
+  "The :observed entry for TRIAL's current epoch k, given what consumption
+  read after the k-th action: {:run-id :ending-class :action}. ACTION is the
+  enacted task (a pick) or :stop. Returns
+    {:epoch k :run-id :action :ending-class :F {policy-id F | :infinite}}
+  for an observed terminal ending, or the same without :F and with
+  :term :none :reason (:empty-action-no-ending | :not-an-observation)."
+  [trial {:keys [run-id ending-class action]}]
+  (let [k (:epoch trial)
+        base (cond-> {:epoch k}
+               action (assoc :action action)
+               run-id (assoc :run-id run-id))]
+    (cond
+      (= stop-action action)
+      (assoc base :term :none :reason :empty-action-no-ending)
+
+      (not (contains? terminal-ending-classes ending-class))
+      (assoc base :ending-class ending-class :term :none :reason :not-an-observation)
+
+      :else
+      (assoc base :ending-class ending-class
+             :F (into {}
+                      (map (fn [{:keys [id q]}]
+                             [id (:F (candidate-free-energy
+                                      {:cascade-id id :q (nth q (dec k))}
+                                      ending-class))]))
+                      (:policies trial))))))
+
+(defn trial-observe
+  "TRIAL with the epoch term for OBS (see trial-epoch-term) appended to
+  :observed and :epoch advanced by one. Every action epoch advances, whether
+  or not it adds a term. Refuses (ex-info :kind :trial-complete) once all T
+  action epochs are recorded (:epoch is T + 1)."
+  [trial obs]
+  (let [{:keys [epoch T]} trial]
+    (when (> epoch T)
+      (throw (ex-info "Outer trial refused: trial-complete"
+                      {:status :refused :kind :trial-complete :epoch epoch :T T})))
+    (-> trial
+        (update :observed conj (trial-epoch-term trial obs))
+        (update :epoch inc))))
+
+(defn- add-f [a b]
+  (if (or (= :infinite a) (= :infinite b)) :infinite (+ a b)))
+
+(defn trial-free-energy
+  "F_pi summed over TRIAL's observed epochs, for every policy:
+    {:status :computed :epochs [k ...] :by-policy {id F | :infinite}}
+  or, when no epoch has added a term, {:status :no-observed-epoch
+  :f-source (:f-source trial)} with no number for any policy."
+  [trial]
+  (let [terms (filter :F (:observed trial))]
+    (if (empty? terms)
+      {:status :no-observed-epoch :f-source (:f-source trial)}
+      {:status :computed
+       :law "Parr et al. 2022 eq. B.4 summed over observed epochs (Da Costa et al. 2020 eq. 8)"
+       :epochs (mapv :epoch terms)
+       :by-policy (into {}
+                        (map (fn [{:keys [id]}]
+                               [id (reduce add-f (map #(get-in % [:F id]) terms))]))
+                        (:policies trial))})))
