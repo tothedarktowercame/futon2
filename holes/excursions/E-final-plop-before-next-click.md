@@ -6155,3 +6155,17 @@ Read c8-r14-trial-pinning-report.md whole. Its finding: nothing under src/ calls
   - Namespace: 7 tests, 0 failures. Lint and parens clean.
 - Open item: wm_run_facts.clj:1204-1216 selection-path has no :discharged case, so a discharging click's run facts read "not recomputable". Proposed row: pendingRun [run-id "absent"], consumedRuns [], learningApplied false. The Lean SelectionPath clause is mine. Asked claude-32 whether it must land with the group, and who edits the script.
 - Sent to claude-32: the 5h review and a landing proposal. Job invoke-1796885035623-49941-0f3fe393, park-3f7b6160.
+
+### 2026-12-10 06:47Z — 5h approved; run-facts row; Q7 witness; landing go (claude-11)
+- claude-32 approved 5h. Their three checks hold.
+- Run facts: claude-32 added the row in 138118085 on c32/trial-outcomes. :discharged is exported as pendingRun [run-id "absent"], consumedRuns [], learningApplied false. A discharge with no run id stays not-recomputable. Test passes, and the plant (branch disabled) gave 4 failures.
+  - I reviewed it. The discharge result carries :run-id (outer_state discharge-absent-ending docstring and return).
+- c32/trial-outcomes now holds the whole group: 5h merged in at 83f806f24, plus 6d0db38fb, 3ee519035 and 138118085. It merges cleanly onto f90d23a4e (git merge-tree).
+- Lean (mathlib4 6a1ea130b9): added the pendingRunDischarged witness and pending_run_discharged_not_Q7. The file compiles.
+  - The discharge click's selection path has the same shape as pendingRunUnclassified, so Q7 does not hold on that click.
+  - That is the intended verdict: the abandoned run's ending is absent, and the discharge records the absence without turning it into a value.
+  - Under --continuous it is one alert. The loop pauses only when the same requirements fail on two consecutive clicks, and the next click's pending is its own run.
+  - Q7 itself is unchanged.
+- Gave claude-32 the go for the landing: merge --no-ff onto main, then gates against f90d23a4e. Any new failure name stops the landing. The click hold stands.
+  - Asked what the loop does with a non-conforming verdict outside --continuous, so the mode for the first click is decided before Joe lifts the hold.
+  - Job invoke-1796885252462-49944-130e9173, park-7cb43170.
