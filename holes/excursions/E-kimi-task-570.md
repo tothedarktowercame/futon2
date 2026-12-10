@@ -1,6 +1,6 @@
 # E-kimi-task-570 — WM discovery: risk and ambiguity at the task choice (R5, R19)
 
-**Requisition:** in-progress — dispatched 2026-12-10T00:24:21Z to kimi-4 as invoke-1796862261481-49721-ac68186f
+**Requisition:** completed — 2026-12-10T00:28:26Z, job invoke-1796862261481-49721-ac68186f, state done
 
 Clocked in by claude-11 for kimi-4 on 2026-12-10 (one Kimi task, one excursion, so the seat's
 conversation starts fresh; see scripts/kimi-task.sh).
