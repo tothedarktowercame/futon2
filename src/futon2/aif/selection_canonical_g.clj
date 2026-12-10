@@ -161,11 +161,17 @@
           (vec (sort-by pr-str (remove #(= stop-unit %) fired)))
           (recur (into s (mapcat #(:produces (patterns %)) frontier)) (inc t) (into fired frontier)))))))
 
+(defn units->patterns
+  "The distinct pattern names of UNITS, sorted, the stop unit removed: the one
+  projection from units to the task-selection patterns Requirements Q12 reads."
+  [units]
+  (vec (sort (distinct (map #(str (first %)) (remove #(= stop-unit %) units))))))
+
 (defn fired-patterns
   "The task-selection patterns that fire along CAND's trajectory (Requirements Q12
   reads it): the distinct pattern names of fired-units."
   [cand state h]
-  (vec (sort (distinct (map #(str (first %)) (fired-units cand state h))))))
+  (units->patterns (fired-units cand state h)))
 
 (defn predicted-parameters
   "The parameter posterior a cascade predicts (Requirements Q11): each task-selection

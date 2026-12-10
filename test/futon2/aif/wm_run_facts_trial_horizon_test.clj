@@ -157,3 +157,75 @@
         (is (= #{(- T t -1)} (set (map #(get % "horizon") (fx "policyPreferences")))))
         (is (string? (get-in fx ["selectionPath" "pickRelation" "observed"])))
         (is (string? (get-in fx ["selectionPath" "pickReach" "observed"])))))))
+
+;;; --- Q12 at click t (writer piece 2, claude-11 2026-12-10) ------------------
+
+(defn- two-click-record
+  "Two clicks through run-ordinary-opportunity! on trial-click-record-test's
+  construction; the click-2 selection record and its path, read back from
+  the runner's own record dir."
+  []
+  (let [e (@#'tct/env)
+        o (@#'tcr/obs)
+        sel (@#'tct/fixture-selection o)
+        _ (@#'tct/click! e {:obs o :select-fn (constantly sel)})
+        _ (@#'tct/click! e {:obs o :ending (@#'tct/ready :related)})]
+    (first (for [f (.listFiles (:records e))
+                 :let [n (.getName f)]
+                 :when (re-matches #"selection-record-.*\.edn" n)
+                 :when (not (re-find #"\.(completion|requirements)\.edn$" n))
+                 :let [r (edn/read-string {:default tagged-literal} (slurp f))]
+                 :when (get-in r [:outer/selection :trial-click])]
+             [r (.getPath f)]))))
+
+(defn- q12-holds?
+  "Requirements.lean Q12, selection branch: a non-empty composition, and two
+  rows with one pick and different fired patterns have different G."
+  [rows]
+  (and (vector? rows) (seq rows)
+       (every? (fn [[a b]] (or (not= (a "pick") (b "pick"))
+                               (= (a "fired") (b "fired"))
+                               (not= (a "g") (b "g"))))
+               (for [a rows b rows] [a b]))))
+
+(deftest q12-fired-at-click-2-from-the-current-writer
+  ;; The fixture's chain-makeup: :start fires only-what-can-start-now, picks
+  ;; T-08 then T-10 on :start--chain-2. Patterns belong to the cascade
+  ;; (selection-canonical-g/epoch-candidate), so a pick epoch fires the
+  ;; cascade's patterns and a stop or held epoch fires [].
+  (menu-fixture/with-fixture-constructor
+    (fn []
+      (let [[r2 path] (two-click-record)
+            tg (get-in r2 [:outer/selection :trial-g])
+            fired-at (fn [policy k] (:fired (first (filter #(= k (:epoch %)) (get-in tg [policy :epochs])))))
+            export (fn [r] (:facts (facts/selection-facts-for-record r path snap {})))
+            rows ((export r2) "cascadeComposition")
+            by (into {} (map (juxt #(get % "cascade") identity)) rows)]
+        (println "Q12 click-2 cascadeComposition:" (pr-str rows))
+        (testing "epoch rows: a pick epoch fires the cascade's patterns, a stop epoch []"
+          (is (= ["only-what-can-start-now"] (fired-at :start--chain-2 2)))
+          (is (= [] (fired-at :start--chain-2 3)))
+          (is (= [] (fired-at :start 2)))
+          (is (= [] (fired-at :start 3)))
+          (is (= [] (fired-at :stopping 2)))
+          (is (= [] (fired-at :stopping 3))))
+        (testing "exporter rows: union over t..T, pick is the first pick, g is G at t"
+          (is (= #{":start" ":start--chain-2" ":stopping"} (set (keys by))))
+          (is (= [] (get-in by [":start" "fired"])))
+          (is (= ["only-what-can-start-now"] (get-in by [":start--chain-2" "fired"])))
+          (is (= [] (get-in by [":stopping" "fired"])))
+          (is (= ["T-08" "T-08" "stop"] (mapv #(get-in by [% "pick"]) [":start" ":start--chain-2" ":stopping"])))
+          (doseq [[policy v] tg]
+            (is (= (facts/exact-g (:G v)) (get-in by [(str policy) "g"])))))
+        (testing "Q12 holds on the export"
+          (is (q12-holds? rows)))
+        (testing "a policy without an exact G makes the whole composition not recomputable"
+          (let [r (assoc-in r2 [:outer/selection :trial-g :start] {:status :g-absent :g-absent-epochs [2]
+                                                                    :summed-epochs [2 3]
+                                                                    :epochs (get-in tg [:start :epochs])})]
+            (is (= "trial policy without an exact G at click t"
+                   (nr-reason ((export r) "cascadeComposition"))))))
+        (testing "a record from a writer before piece 2 carries no composition: Q12 unverifiable"
+          (let [r (update-in r2 [:outer/selection :trial-g] update-vals
+                             (fn [v] (update v :epochs (partial mapv #(dissoc % :fired)))))]
+            (is (not (contains? (export r) "cascadeComposition")))))))))

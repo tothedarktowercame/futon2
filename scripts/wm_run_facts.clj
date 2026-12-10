@@ -1120,6 +1120,30 @@
       (not= 1 (count ts)) {:refused (str "trial-horizon-not-unique: " (sort ts))}
       :else {:T (first ts)})))
 
+(defn- trial-click-composition
+  "Q12 at click t (R14): one row per policy of :trial-g with pick its first
+  pick (epoch 1's action), fired the sorted union of :fired over the summed
+  epochs t..T, and g its exact G at t. Fired and G come from the same epoch
+  rows, one computation. Stopping keeps its row (fired []). As at click 1, a
+  policy without an exact G makes the whole composition not recomputable: a
+  dropped row could be the one that collides. A record whose summed epoch
+  rows carry no :fired (a writer before Q12 piece 2) gives nil, so the key is
+  left out and Q12 stays unverifiable rather than violated."
+  [by-policy epochs]
+  (let [summed (fn [v] (filter #(some #{(:epoch %)} epochs) (:epochs v)))]
+    (when (every? (fn [[_ v]] (every? #(contains? % :fired) (summed v))) by-policy)
+      (let [rows (mapv (fn [[id v]]
+                         (when-let [g (and (= :scored (:status v)) (exact-g (:G v)))]
+                           (let [a (:action (first (filter #(= 1 (:epoch %)) (:epochs v))))]
+                             {"cascade" (str id)
+                              "pick" (if (keyword? a) (name a) (str a))
+                              "fired" (vec (sort (distinct (mapcat :fired (summed v)))))
+                              "g" g})))
+                       by-policy)]
+        (if (every? some? rows)
+          (vec (sort-by #(get % "cascade") rows))
+          (not-recomputable "trial policy without an exact G at click t"))))))
+
 (defn- trial-click-preferences
   "Click t of a trial of horizon T: every policy is scored over the remaining
   epochs t..T, so its horizon is T - t + 1, and the record's own
@@ -1142,13 +1166,16 @@
                             (:summed-epochs (val disagree)) ", horizon T " T " at epoch " t " gives " epochs))
       no-terms (refuse (str "trial policy " (key no-terms) " lacks recorded terms at a summed epoch"))
       :else
-      (let [ids (sorted-ids (map (comp name key) by-policy))]
-        {"comparedPolicies" ids
+      (let [ids (sorted-ids (map (comp name key) by-policy))
+            composition (trial-click-composition by-policy epochs)]
+        (cond->
+         {"comparedPolicies" ids
          "policyPreferences" (mapv #(trial-preference % (count epochs)) ids)
          "gTerms" {"risk" true "ambiguity" true "informationGain" true}
          "policiesWithRiskTerm" (count ids)
          "policiesWithAmbiguityTerm" (count ids)
-         "policiesWithInformationTerm" (count ids)}))))
+         "policiesWithInformationTerm" (count ids)}
+          composition (assoc "cascadeComposition" composition))))))
 
 (defn- trial-click-facts
   "Click t (R14): the horizon facts, read through the record that opened the

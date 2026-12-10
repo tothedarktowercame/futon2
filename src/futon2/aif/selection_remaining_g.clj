@@ -107,7 +107,11 @@
                           {:model (:model step) :target (:target step)}
                           held)]
               (recur (inc k) b' held'
-                     (conj acc (cond-> {:epoch k :action action :q (:q step) :G (:G step)}
+                     (conj acc (cond-> {:epoch k :action action :q (:q step) :G (:G step)
+                                        ;; Q12 at click t: the patterns of this
+                                        ;; epoch's own units, from the step that
+                                        ;; produced :G.
+                                        :fired (sg/units->patterns (:units step))}
                                  (:terms step) (assoc :terms (:terms step))
                                  rec (assoc :conditioning rec)))))))
         summed (filterv #(<= t (:epoch %)) epochs)
@@ -124,7 +128,11 @@
   energy/trial-epoch-term entries; the first T-NOW - 1 are used). A policy
   result is {:status :scored :G g :epochs [...] :summed-epochs [t..T]}, or
   :status :g-absent with :g-absent-epochs when an epoch in t..T has no
-  scored G. Each epoch is {:epoch k :action a :q q :G g}, plus :terms
+  scored G. Each epoch is {:epoch k :action a :q q :G g :fired f}, where f
+  is selection-canonical-g/units->patterns of the epoch step's :units: the
+  units the step that produced :G applied, not a recomputed firing (Q12
+  compares G with what produced it). A pick epoch fires its cascade's
+  patterns; a stop or held epoch fires []. Plus :terms
   (the epoch's {:want-term :risk :ambiguity :novelty :combination}, as
   selection-canonical-g/epoch-step reports them) when it was scored and
   :conditioning for k < t. Refuses (ex-info, typed) :epoch-invalid,
