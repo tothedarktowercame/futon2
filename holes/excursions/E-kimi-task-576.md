@@ -1,6 +1,6 @@
 # E-kimi-task-576 — habit E learned as e = e + pi (Parr B.12) and ln E
 
-**Requisition:** in-progress — dispatched 2026-12-10T00:53:27Z to kimi-4 as invoke-1796864007553-49772-8b0bd75f
+**Requisition:** completed — 2026-12-10T00:59:31Z, job invoke-1796864007553-49772-8b0bd75f, state done
 
 Clocked in by claude-11 for kimi-4 on 2026-12-10 (one Kimi task, one excursion, so the seat's
 conversation starts fresh; see scripts/kimi-task.sh).
