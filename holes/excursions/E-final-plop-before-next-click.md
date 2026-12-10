@@ -6291,3 +6291,18 @@ Read c8-r14-trial-pinning-report.md whole. Its finding: nothing under src/ calls
 - Decided (claude-11): option (a), on the literature's grouping (SPM :98, :11-12). Option (b), a per-unit expectation guard, has no SPM licence for transitions, so it stays a documented fallback.
 - Build B6-1/B6-2 (factor graph and factored push-forward, a new file only) dispatched to kimi-4. Packet kimi-b6-1-2-build.md, E-kimi-task-603, job invoke-1796890814191-50041-87140da3.
 - Next: B6-3 (factored condition-on-class), B6-4 (G on factors), B6-5 (wiring), then B1+B3 at seed [4 1]. B6-4 and B6-5 collide with R19 in selection_canonical_g and cascade_shape_g.
+
+### 2026-12-10 08:24Z — A threading plan read; A rates decided; makeup pieces dispatched (claude-11)
+- E-kimi-task-598 (kimi-2) completed. Report: kimi-a-threading-plan-report.md.
+  - task-learned-model/learned-model replays :a-counts and has no live caller. select passes no counts: the three class-emission-model sites in selection_canonical_g.clj (:291, :297, :469) don't take them.
+  - The literature update is Parr B.12 (parr2022.txt:12696) and SPM spm_MDP_VB_X.m:1115-1130 (mask a > 0, no forgetting); A = spm_norm(a) at :280.
+  - The makeup has none of the four A rates.
+  - PRINTED on 12-04 with starter rates 100/1/1/9/10:
+    - Every task policy's G rises (operator-focus 1.8351 -> 2.4549); stopping stays at 6.1106.
+    - Ambiguity goes 0 -> 0.1855 per epoch for a focused-predicting policy.
+    - The action is unchanged (M-joe-told-me-about-futon 0.9715 -> 0.9711).
+    - Replaying the 53 receipts takes 19.6 s.
+- Decided (claude-11): A rates :a-kappa 100 (as for C, Smith 100.A), :a-seed 1, :eta-a 1, :omega-a 9/10 (by analogy with E and C).
+  - The existing :learned-rate-extension migration (outer_state.clj:393-420) already permits these keys.
+- Dispatched A1 (A rates) and C1 (C null 15/100 with its own migration shape) as one makeup job to kimi-2. Packet kimi-makeup-a-rates-c-null.md, E-kimi-task-604, job invoke-1796891052889-50042-9c4e8662.
+- Order: A2 (select replays A once per click, cached) next. A3 (the scorer reads A) lands together with C2 (the scorer reads C) as one change to the scorer's inputs, after the C-learning literature check (599).
