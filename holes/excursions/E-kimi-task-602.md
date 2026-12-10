@@ -1,6 +1,6 @@
 # E-kimi-task-602 — Rehearsal defect D2: click-t record projectable by the run-facts exporter (field table, plan)
 
-**Requisition:** in-progress — dispatched 2026-12-10T08:19:11Z to kimi-3 as invoke-1796890751202-50040-5f4ff04f
+**Requisition:** completed — 2026-12-10T08:48:41Z, job invoke-1796890751202-50040-5f4ff04f, state failed
 
 Clocked in by claude-11 for kimi-3 on 2026-12-10 (one Kimi task, one excursion, so the seat's
 conversation starts fresh; see scripts/kimi-task.sh).
