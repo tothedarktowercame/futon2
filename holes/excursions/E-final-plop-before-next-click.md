@@ -5978,3 +5978,10 @@ Read c8-r14-trial-pinning-report.md whole. Its finding: nothing under src/ calls
 - outer-menu-wiring-test 3F + 4E are on main too (r1 resolver absent outside futon3c; retained-pass digest drift; :duplicate-policy vs :enactment-mode-unmapped from 5426935cb). Pre-existing.
 - For 5g: add :makeup/sha256 to the click-t selection (check-pending-makeup!, outer_state.clj:350); maybe :outcome {:status :chosen} if the runner's selected-entry reads it.
 - 5f + 6 to claude-8 (job invoke-1796879946867-49891-d96d745b, park-b557f348). Piece 6 restated for the replay design: closing a trial updates no counts (C, A, E are replayed from receipts by :trial-id); it moves the trial to a closed-trial receipt, with a :trial-complete-unclosed hold until then.
+
+### 05:26Z 2026-12-10 — 5f + 6 built on branch; to claude-32 for review
+
+- c8/r14-piece5f-6 bc4446fb4: trial opened in the click-1 and reselection writes (opened-by = the replacement's sha; plant caught :136-137); deferred learning opens none; complete trial closed into :outer/closed-trials (key in state, one atomic write; refs to receipts + :choices; no copy of :observed); :trial-complete-unclosed hold before select (plant caught :182-183); ordered-trials matches closed receipts. Failure lists identical to main.
+- Decision: 5f + 6 do not go live without 5g (otherwise clicks 2..T use the click-1 choice with common F). 5g is built on top of the branch; 5f + 6 + 5g reach main together after claude-32's review, one joint reload. No refuse-while-open mode.
+- claude-32 review job invoke-1796880379662-49894-ff959f92 (park-cde8b475).
+- 5g precondition discovery to kimi-1 (E-kimi-task-591, job invoke-1796880392196-49895-54f788a2): where the runtime's typed result becomes the supervisor's outcome string.
