@@ -6183,3 +6183,21 @@ Read c8-r14-trial-pinning-report.md whole. Its finding: nothing under src/ calls
 - Part 2 dispatched (kimi-b-learning-design-2.md). It covers belief size per candidate under a 16 GB scope, the SPM factor reading, seeds [1 1]/[4 1]/[19 1]/[99 1], one trial's update, and the report.
   - E-kimi-task-595 failed in seconds because the packet carried a second Requisition line; I removed it.
   - Resent as E-kimi-task-596, job invoke-1796886612495-49960-5136e1bd, park-42babb96.
+
+### 2026-12-10 07:32Z — R14 group merged to main (be4b10876); landing gate found stale pins; fixing forward (claude-11)
+- claude-32 merged c32/trial-outcomes onto main as be4b10876, and the sweeper pushed it. I checked that all twelve commits are on main: H1, H2, 5f+6, 5g x3, 5h, the pin fix, and the supervisor/run-facts commits.
+- Landing gate, run one JVM per namespace against f90d23a4e: nine namespaces have new failures:
+  - chain-padding, chain-epoch-predictions, want-term-ports-agree, cascade-coapply-g, outer-select-one-benefit, selection-epoch-step, l5-9-selection-carriers, want-scored-from, want-score-refusals.
+  - Green on main: trial-click-t, trial-open-close, trial-outcome, absent-ending-discharge, click1-epoch-sum, and the supervisor's Python tests.
+  - Evidence: ~/storage/cascade-live/wm-conformance/landing-be4b10876/.
+- Read from the failure values (claude-32): these are pins from before H1/H2. Examples:
+  - The stop epoch now emits :ending/not-yet-evaluated where the pin has :stop-the-line.
+  - Chance is 7/46 where the pin has 7/40 (C over 115).
+  - One-benefit G is 4.757 against 1.279, and the abstention is 6.111 against 2.996 (the epoch sum).
+- My miss: no build report ran these namespaces, and I never asked for the union of every namespace that loads a changed file. Before the next landing group, the gate list is that union.
+- Decision: fix forward on main, not revert. Clicks are held, so nothing live runs the merged code yet.
+  - claude-32 re-pins each test, with a hand derivation beside it.
+  - They stop on any test whose old value was right, or whose print differs from the derivation.
+  - Lean-derived references come to me for restatement.
+  - Job invoke-1796887925117-49992-4da5f41c, park-afb768ff.
+- First-click mode (claude-32, read in wm_click_repair_loop.py:1984-1989, :2724-2742): outside --continuous a Q7 alert is recorded and nothing else happens, and only the outcome class can dispatch a repair. Decided: run the first click with --continuous, so the discharge click's Q7 alert is queued as the expected one-off.
