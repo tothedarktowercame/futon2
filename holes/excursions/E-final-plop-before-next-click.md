@@ -5798,3 +5798,42 @@ Read c8-r14-trial-pinning-report.md whole. Its finding: nothing under src/ calls
   stop (piece 5).
 - Sent piece 4 (pure choice at click t: pi over pinned policies with summed F, G-at-t as an explicit
   argument, eq. 11 masses by the t-th action, enactable argmax) as invoke-1796873652067-49834-89950281.
+
+## 2026-12-10 03:48Z — makeup/threading discovery read; learned-rate keys build sent (claude-11)
+
+- E-kimi-task-583 (kimi-4, read-only) completed. Spot-checked: outer_state.clj:271-283 (migration
+  allows only :precision-iterations added or :cascades removed), outer_select.clj:676-680 (uniform
+  E counts, literal beta 1.0), selection_canonical_g.clj:315/317/384 (6-arity class-emission-model,
+  a-counts nil), R20Step Makeup (no A rates; habit₀/etaHabit/omegaHabit are E's; betaPrior derived
+  from valence at :1045).
+- Findings that matter: learned C is not on the live path either (scorer reads the code literal
+  cascade_shape_g.clj:35-39, equal to :c-kit by transcription); replay-consumptions has no
+  non-test caller. Owed: thread learned C, A and E into select.
+- Decisions: (1) no :beta-prior makeup key; the spec's beta prior is descend L valence (Hesp 2021),
+  already live for the want step (full_loop_runner.clj:2981); the task choice will read the
+  carried valence prior. (2) A seed = a-kappa * one-hot + a-seed (Smith 2022 §4, smith2022.txt:706,
+  :717: d = D at low confidence; a = 100*A pins), not flat: a flat seed would discard the designed
+  class→ending emission.
+- Lean (mathlib4 R20Step): Makeup aKappa, aSeed, etaA, omegaA (+ positivity, omegaA ≤ 1);
+  initialA, initialA_pos, initialA_diag_sub_off; both example makeups extended.
+- Sent E-kimi-task-584 to kimi-4 (invoke-1796874508801-49838-7e26971c): initial-a with a-kappa;
+  validate-makeup! checks seven optional keys; migration class :learned-rate-extension. Makeup file
+  not edited. claude-32 told first (invoke-1796874505728-49837-64ce4983).
+
+## 2026-12-10 03:50Z — R14 piece 4 on main; piece 5 design pass sent (claude-11)
+
+- claude-8 626a69b36 cherry-picked as cf13ebe48: task-epoch-choice/choose-at-epoch (pure). Policies
+  are exactly the trial's; F from trial-free-energy (##Inf for :infinite; common 0.0 only on
+  :no-observed-epoch); G only from the g-at-t argument (the click-1 :G is never read); ln E and the
+  beta prior are pinned; eq. 11 masses by (nth actions (dec t)); argmax over enactable t-th actions
+  after pi; :stop typed as the empty action; a tie abstains; refusals at epoch 1 and T+1.
+  task-posterior masses-by-task/action take a grouping key (default :first-task). Diff read. Plant
+  (group by first task): 11 failures + 3 errors (claude-8, PRINTED). On main after the pick:
+  epoch-choice + eq11 + task-posterior 17 tests, 96 assertions, 0 failures.
+- claude-8's question: yes, each click's choice (beta, gamma, masses, action, G-at-t) is stored in
+  the trial; that is in piece 5's build.
+- Piece 5 changes the live click path, so it is split: a read-only design pass first
+  (invoke-1796874596049-49842-c288bf92), covering G-at-t rescoring from the belief at t, the
+  open-trial call site, :stop enactment, the trial-action pin (chain pin gap,
+  :enactment-mode-conflict), admission, the click-t record readers, the not-yet-evaluated epoch,
+  and trial end. The plan goes to claude-32 before any build.
