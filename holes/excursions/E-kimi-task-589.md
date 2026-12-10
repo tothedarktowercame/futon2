@@ -1,6 +1,6 @@
 # E-kimi-task-589 — learned E at the task choice, second commit
 
-**Requisition:** in-progress — dispatched 2026-12-10T05:03:02Z to kimi-4 as invoke-1796878982995-49875-65563331
+**Requisition:** completed — 2026-12-10T05:31:18Z, job invoke-1796878982995-49875-65563331, state done
 
 Clocked in by claude-11 for kimi-4 on 2026-12-10 (one Kimi task, one excursion, so the seat's
 conversation starts fresh; see scripts/kimi-task.sh).
