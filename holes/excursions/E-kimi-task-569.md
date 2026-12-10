@@ -1,6 +1,6 @@
 # E-kimi-task-569 — WM discovery: map the quantities the judge computed (S6) to where each belongs
 
-**Requisition:** in-progress — dispatched 2026-12-10T00:24:20Z to kimi-3 as invoke-1796862260852-49720-5032c153
+**Requisition:** completed — 2026-12-10T00:29:02Z, job invoke-1796862260852-49720-5032c153, state done
 
 Clocked in by claude-11 for kimi-3 on 2026-12-10 (one Kimi task, one excursion, so the seat's
 conversation starts fresh; see scripts/kimi-task.sh).
