@@ -1,0 +1,9 @@
+{:run/id "class-history-fixture"
+ :startedAt "2026-12-10T00:00:00Z"
+ :q6 {:terminal {:schema :wm/q6-terminal-v1
+                 :choice {:status :present
+                          :policy-key [:wm/reading-policy-v1 "M-current" "M-current/policy-2a4abf917b86df2849f3"
+                                       {:nodes [[["p/a" 0] "p/a"] [["p/b" 1] "p/b"]]
+                                        :edges [[["p/a" 0] ["p/b" 1] :precedes]]
+                                        :order [["p/a" 0] ["p/b" 1]]}]}}}
+ :run-ending-classification {:class :focused}}

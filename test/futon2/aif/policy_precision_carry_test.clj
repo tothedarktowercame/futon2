@@ -13,9 +13,40 @@
             [futon2.aif.trace :as trace]
             [futon2.aif.policy-precision-carry :as carry]
             [futon2.aif.reading-policy-precision :as precision]
+            [futon2.aif.reading-policy-class-history-index :as class-history]
+            [futon2.data-paths :as data-paths]
             [futon2.test-support.reading-route :as route]))
 
-(use-fixtures :once hermetic/with-hermetic-stores)
+(def class-history-record
+  "One retained terminal run record for the route fixture's one reading
+  policy (M-current, p/a then p/b), ended :focused: the class observation
+  class F scores. Only the fields class F and its index read."
+  "test/fixtures/policy-precision-carry/tick-run-record-2026-12-10-class-history-fixture.edn")
+
+(defn- with-class-history
+  "Since bfcb2484b class F reads the reading-policy class-history index from
+  the data root's wm-runs, which under -Dfuton2.data-root.test=true is a
+  fresh empty directory, so class F answers :history-index-absent, every
+  policy refuses :class-free-energy-unavailable and the tick abstains
+  before the selector. Copy the one-record fixture into the test root's
+  wm-runs and build its index with the production writer
+  (reading-policy-class-history-index/backfill!), so class F is computed
+  from a real class observation; both files are removed afterwards."
+  [f]
+  (let [dir (io/file (data-paths/path "wm-runs"))
+        record (io/file dir (.getName (io/file class-history-record)))
+        index (io/file dir class-history/index-name)]
+    (when-not (and data-paths/test-mode?
+                   (.startsWith (.getCanonicalPath dir)
+                                (.getCanonicalPath (io/file data-paths/test-data-root))))
+      (throw (ex-info "class history fixture outside the test data root"
+                      {:path (str dir)})))
+    (.mkdirs dir)
+    (io/copy (io/file class-history-record) record)
+    (class-history/backfill! dir index)
+    (try (f) (finally (io/delete-file index true) (io/delete-file record true)))))
+
+(use-fixtures :once hermetic/with-hermetic-stores with-class-history)
 (use-fixtures :each route/with-empty-learning-ledger)
 
 (def token ["target" :artifact])
@@ -151,7 +182,12 @@
         "the selector's beta is the receipt's posterior")
     (is (= (:identity carry) (get-in decision [:selection-certificate :reading-precision-identity])))
     (is (nil? (get-in decision [:selection-certificate :policy-precision-state]))
-        "the retired q0/class carry is not consumed")))
+        "the retired q0/class carry is not consumed")
+    (let [class-f (get-in decision [:selection-certificate :candidates 0
+                                    :class-emission :certificate :f])]
+      (is (= :computed (:status class-f)))
+      (is (= ["class-history-fixture"] (mapv #(get-in % [:pin :run-id]) (:history class-f)))
+          "class F is computed from the supplied class observation, not an empty history"))))
 
 (deftest abstention-does-not-drop-a-learned-rate
   ;; tick 1 selects; tick 2 abstains (every policy unscorable, so no declared
