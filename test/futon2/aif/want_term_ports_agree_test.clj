@@ -20,8 +20,8 @@
   counts 55/35/5/5/15 over 115:
   {:focused 11/23 :related 7/23 :unrelated 1/23 :stop-the-line 1/23
    :ending/not-yet-evaluated 3/23} (was 11/20 7/20 1/20 1/20 over 100).
-  Lean's C for this is WantFreeEnergy.clickTerminalWant, still 11/20 7/20
-  1/20 1/20 0 until it is restated.
+  Lean's C for this is WantFreeEnergy.clickTerminalWant, restated to
+  11/23 7/23 1/23 1/23 3/23 in mathlib4 e3cd06ad1d.
 
   The zero-preference case (an outcome with 0 preference mass carrying
   prediction mass) is a RECORDED DIFFERENCE, not a weakened agreement:
@@ -135,8 +135,8 @@
 (deftest second-two-outcome-mixture-agrees
   ;; theta 1/4: prediction {:focused 1/4 :stop-the-line 3/4}; chance
   ;; exactly 1/4*11/23 + 3/4*1/23 = 11/92 + 3/92 = 7/46 (H1; was 7/40
-  ;; under 11/20, 1/20; WantFreeEnergyIndexed's alignment_terminal_mass
-  ;; docstring still says 7/40).
+  ;; under 11/20, 1/20; WantFreeEnergyIndexed.alignment_terminal_mass
+  ;; says 7/46 since mathlib4 e3cd06ad1d).
   (agrees 1/4 {:focused 1/4 :stop-the-line 3/4}
           {:focused 11/23 :stop-the-line 1/23})
   (is (= 7/46 (:chance (second (scorer-want 1/4 terminal))))))
