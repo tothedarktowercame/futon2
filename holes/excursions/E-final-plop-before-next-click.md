@@ -6306,3 +6306,18 @@ Read c8-r14-trial-pinning-report.md whole. Its finding: nothing under src/ calls
   - The existing :learned-rate-extension migration (outer_state.clj:393-420) already permits these keys.
 - Dispatched A1 (A rates) and C1 (C null 15/100 with its own migration shape) as one makeup job to kimi-2. Packet kimi-makeup-a-rates-c-null.md, E-kimi-task-604, job invoke-1796891052889-50042-9c4e8662.
 - Order: A2 (select replays A once per click, cached) next. A3 (the scorer reads A) lands together with C2 (the scorer reads C) as one change to the scorer's inputs, after the C-learning literature check (599).
+
+### 2026-12-10 08:35Z — C-learning literature read; C follows SPM, no forgetting; R19 order (claude-11)
+- E-kimi-task-599 (kimi-5) completed. Report: kimi-r19-c-learning-literature-report.md, read whole.
+  - SPM (spm_MDP_VB_X.m:1118, :1146-1159): every epoch's outcome adds eta where c > 0; no forgetting anywhere in SPM. C = log-softmax(psi(c + 1/32)) (:365, :382). SPM learns c only when the caller supplies MDP.c.
+  - Sajid 2021 learns C by Dirichlet counts from a uniform prior with the generative model frozen; its own result is that the agent comes to prefer what it sees often (sajid2021.txt:415-422). Smith 2022 and Friston 2017 keep C fixed. Smith gives omega for d and a (eqs. 34, 37), with a volatile-world reason, and says C is "analogous".
+  - Our advance-c-trial differs from SPM: no mask, omega 9/10 once per trial, plain c / sum c.
+  - PRINTED, 12-04: (i) the code's replay gives the null class weight 0, stopping's G is :g-absent every epoch, and policy-posterior-choice throws a bare NPE at outer_select.clj:782. (ii-b) SPM rule over the 29 terminal endings: action M-joe-told-me-about-futon, mass 0.580, stopping pi 0.0068. (iii) literal: same action, 0.975, stopping pi 0.0120.
+  - All 29 terminal endings come from clicks of 2026-11-05..07, before piece 0. C counts outcomes, whichever policy chose the click, so they count.
+- Decided (claude-11):
+  - The C update follows SPM: mask at c > 0, and the preference read is softmax(psi(c + 1/32)), the expected log preference under Dir(c).
+  - omega for C becomes 1 (no forgetting). Retracted: my 07:5x statement that C forgets at 9/10 "for the same reason" as A. Smith's reason is that contingencies change; C is what the machine wants. A keeps 9/10 (Smith eq. 37 has omega for a).
+  - The null class counts only when it is an observed null outcome (H1 stopping's emission). An ending that was never evaluated is absence and never counts. Whether the receipts can tell these apart is asked in 605; until then the replay is (ii-b), the 29 terminal endings.
+- Defect found: an absent abstention G reaches (double abstention-g) at outer_select.clj:782 unguarded. Owed: a typed refusal (D9), to claude-8 after D1/D5/D6.
+- Dispatched kimi-c-rule-spm.md to kimi-5 (E-kimi-task-605, job invoke-1796891743540-50046-645e6e05, park-ba89a618): task_learning.clj mask + digamma preference, tests with hand values, three plants; READ question on the null outcome; PRINT 12-04 under the new read.
+- R19 order: C1 (nye 15/100, with kimi-2 in 604) -> C-a (605) -> makeup omega-c 1 -> piece 5 (duplicate literal in cascade_decision.clj:546) -> piece 3 (class-emission-model carries learned C with digest) -> pieces 2 + 4 together with A3 (the scorer reads learned A and C in one change, one restatement of pins). Owed also: SPM's complexity term for learned c, Fc = -KL(c || pC) (:1184), and the Lean sibling of R20Step.normalizeC (mine).
