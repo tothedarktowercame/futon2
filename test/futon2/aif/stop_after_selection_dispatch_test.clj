@@ -24,9 +24,40 @@
             [futon2.aif.hermetic-repair-fixture :as hermetic]
             [futon2.aif.tripwire :as tripwire]
             [futon2.aif.wm.debugger :as debugger]
-            [futon2.test-support.runner-fixture :as fixture]))
+            [futon2.test-support.runner-fixture :as fixture]
+            [futon2.test-support.want-selection :as want-selection]))
 
 (use-fixtures :once hermetic/with-hermetic-stores fixture/with-hermetic-traces)
+
+(def ^:private !runs
+  "This namespace's run futures. A run stopped in the debugger stays parked
+  (detach! releases no stopped thread): if a test fails before its own
+  abort, the run's thread and its stop outlive the test and resume later
+  under whatever redefs the next test has installed (the leak found in
+  outer-selection-restart-test, 394c9782b)."
+  (atom []))
+
+(defn- run-future [thunk]
+  (let [running (future (thunk))]
+    (swap! !runs conj running)
+    running))
+
+(defn- release-runs!
+  "Abort every run of this namespace still stopped, and wait until each run
+  future has finished (and so restored its redefs)."
+  []
+  (let [ours (fn [] (filter #(some-> (:run-id %) (.startsWith "stop-after-selection-"))
+                            (debugger/stopped)))]
+    (loop [n 3000]
+      (doseq [stop (ours)]
+        (try (debugger/continue! (:run-id stop) :abort :undecided)
+             (catch Throwable _)))
+      (when (and (pos? n) (not-every? realized? @!runs))
+        (Thread/sleep 10)
+        (recur (dec n))))
+    (is (every? realized? @!runs) "every run future finished before the next test")
+    (is (empty? (ours)) "no run of this namespace is left stopped")
+    (reset! !runs [])))
 
 (use-fixtures
  :each
@@ -35,8 +66,12 @@
    (try
      (binding [runner/*wm-status-reporting?* false]
        (with-redefs [tripwire/observe! (fn [& _])]
-         (f)))
-     (finally (debugger/detach!)))))
+         ;; Since 4b34a46ec a click with no :outer/selection is refused at
+         ;; :selection (:want-execution/no-outer-selection); the click
+         ;; selects through the outer selection and want-execution, whose
+         ;; inputs and cascade execution want-selection fixes.
+         (want-selection/with-ready-cascade f)))
+     (finally (release-runs!) (debugger/detach!)))))
 
 (defn- counting-dispatch-fn
   "A dispatch stub that records every call and refuses to look like a real
@@ -91,11 +126,11 @@
     (debugger/attach!)
     (debugger/arm-breakpoint! [:after :selection])
     (try
-      (let [running (future
-                      (runner/run-opportunity!
+      (let [running (run-future
+                     #(runner/run-opportunity!
                        (merge (fixture/isolated-runner-opts)
-                              {:run-id run-id
-                               :dispatch-fn dispatch-fn})))]
+                              (want-selection/opts {:run-id run-id
+                                                    :dispatch-fn dispatch-fn}))))]
         (let [stop (wait-for-selection-breakpoint run-id running)]
           ;; (a) stopped at [:after :selection] with a computed value, not a
           ;; failure stop: the retained value is the selection judgement.
@@ -103,7 +138,10 @@
           (is (= :selection (:phase stop)))
           (let [value (debugger/stop-value run-id)]
             (is (map? value))
-            (is (get-in value [:decision :action])
+            ;; Since 7e369adea (PC-R2' (b1), merged e8c237186) the :selection
+            ;; phase's value is run-want-selection's {:selection :judgement
+            ;; :entry}; the judgement is under :judgement, not the value.
+            (is (get-in value [:judgement :decision :action])
                 "the retained value is the selected judgement")))
         ;; (b) no seat was dispatched before the stop.
         (is (zero? (count @calls))
@@ -140,8 +178,8 @@
         dispatch-fn (counting-dispatch-fn calls)
         result (runner/run-opportunity!
                 (merge (fixture/isolated-runner-opts)
-                       {:run-id "stop-after-selection-2"
-                        :dispatch-fn dispatch-fn}))]
+                       (want-selection/opts {:run-id "stop-after-selection-2"
+                                             :dispatch-fn dispatch-fn})))]
     (is (zero? (count @calls))
         "no dispatch: the click was refused before the dispatch call")
     ;; Which baseline refusal depends on the test environment (unavailable,
