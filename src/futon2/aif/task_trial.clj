@@ -273,8 +273,14 @@
                  :trial-id run-id
                  :T T
                  :epoch 1
+                 ;; D8 (claude-11, 8ec37cb2f): the selection's id is the
+                 ;; one the want path gives an outer selection,
+                 ;; "outer-selection/" + its enactment sha
+                 ;; (full_loop_runner.clj:3560). With no sha there is no id,
+                 ;; and trial-refusal refuses the trial :trial-pin-missing.
                  :opened-by {:run-id run-id
-                             :selection-id (:id selection)
+                             :selection-id (let [sha (get-in selection [:enactment :selection-sha])]
+                                             (when (pick? sha) (str "outer-selection/" sha)))
                              :selection-sha (get-in selection [:enactment :selection-sha])
                              :chosen-task target}
                  :precision (select-keys pp [:beta-prior :beta :beta-source :gamma])

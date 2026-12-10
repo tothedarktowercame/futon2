@@ -80,7 +80,9 @@
     (is (= (select-keys (:policy-posterior sel) [:beta-prior :beta :beta-source :gamma])
            (:precision tr)))
     (is (= :trial-epoch-1-common (:f-source tr)))
-    (is (= {:run-id "run-click-1" :selection-id (:id sel)
+    (is (string? (get-in sel [:enactment :selection-sha])))
+    (is (= {:run-id "run-click-1"
+            :selection-id (str "outer-selection/" (get-in sel [:enactment :selection-sha]))
             :selection-sha (get-in sel [:enactment :selection-sha])
             :chosen-task (get-in sel [:selection :selected :target])}
            (:opened-by tr)))))
@@ -132,9 +134,13 @@
            (kind (update tr :policies (fn [ps] (filterv #(not= policy-f/stopping-id (:id %)) ps))))))
     (testing "open-trial refuses a selection with no pin or no posterior"
       (let [sel (select (chain-obs 1 3))]
-        (is (= :trial-pin-missing
-               (:kind (try (open (dissoc sel :enactment)) nil
-                           (catch clojure.lang.ExceptionInfo e (ex-data e))))))
+        (let [refused (try (open (dissoc sel :enactment)) nil
+                           (catch clojure.lang.ExceptionInfo e (ex-data e)))]
+          (is (= :trial-pin-missing (:kind refused)))
+          (is (= "run-click-1" (get-in refused [:opened-by :run-id]))
+              "the refusal carries the trial's :opened-by")
+          (is (nil? (get-in refused [:opened-by :selection-id]))
+              "D8: no enactment sha, no id (never \"outer-selection/\" + nil)"))
         (is (= :trial-policy-posterior-absent
                (:kind (try (open (dissoc sel :policy-posterior)) nil
                            (catch clojure.lang.ExceptionInfo e (ex-data e))))))))))
