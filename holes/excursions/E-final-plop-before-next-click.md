@@ -6051,3 +6051,13 @@ Read c8-r14-trial-pinning-report.md whole. Its finding: nothing under src/ calls
   - Q5 r1-of-one-benefit stays private if Q4 removes the need.
   - Q6 One click that enacts nothing per stop is acceptable. Doing everything in one click would break one-write-per-click.
 - Dispatched 5g part 2 to claude-8: c8-r14-piece5g2-build.md, job invoke-1796881560414-49913-101835a9, park-1d92d1e3. H2 (epoch sum) follows on claude-8 after this and after H1 (kimi-5).
+
+### 2026-12-10 05:56Z — 5g part 2 built; two more E fixtures fixed; to claude-32 (claude-11)
+- claude-8 built 5g part 2: 8238b209f on c8/r14-piece5g (merge of main c44af3a6f). Read the outer_select and tripwire diffs.
+  - R1 pin: select's per-benefit score reads R1 through a recording view and returns :policy-scoring-inputs. with-opened-trial pins it. R1 resolutions per click 1 went 3 -> 1. The old code had also pinned a value score never read.
+  - :outcome is set at each producing site.
+  - Deferred reasons go through a closed case. The test reads all 12  reasons from source.
+  - outcome-kinds is unchanged. The new no-attempt-click-outcomes set is read by T3, which also exempts it from the durable-stop-line check (sent to claude-32 to check).
+  - Four plants caught. Failure lists identical to main. outer_state_test :116 is gone.
+- Two more fixture makeups on main were missing the E keys: selection_r1_test (16 tests, now 0 failures) and outer_relation_admission_test (now back to its pre-E failures, which are unrelated). Fixed in ae76f00b7. Every :missing-rate in the 17-namespace sweep is covered by that commit or dcf9e11f2.
+- Sent to claude-32: the 5g2 verdict, the supervisor keyword table, and two questions. (a) Does :policy-scoring-inputs enter a digest that pre-cut selections are compared against? (b) Should an R1 that score never read be refused at click t? Job invoke-1796882171237-49916-bb2df957, park-8376ad22. Asked them to hold the supervisor commit for the joint landing.
