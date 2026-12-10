@@ -25,7 +25,8 @@
   this namespace never reimplements the kernel, it scopes it.
 
   Nothing here is wired into scoring (B6-4/B6-5 are separate pieces)."
-  (:require [clojure.set :as set]))
+  (:require [clojure.set :as set]
+            [futon2.aif.cascade-model-manifest :as model]))
 
 ;; ---------------------------------------------------------------------
 ;; B6-1: the factor graph
@@ -163,3 +164,118 @@
          :component-of (into {}
                              (mapcat (fn [f] (map (fn [u] [u (:id f)]) (:units f))))
                              component-factors)}))))
+
+;; ---------------------------------------------------------------------
+;; Factored beliefs
+;;
+;; A factored belief is {:constants #{token} :factors {factor-id
+;; {local-state mass}}}.  A local state is the subset of the factor's
+;; :produces tokens that holds; the joint state is the constants plus the
+;; union of the factors' local states.  Masses are exact rationals.
+
+(defn- refusal-map? [x] (and (map? x) (contains? x :status)))
+
+(defn- project-belief* [table joint]
+  (let [scopes (into {} (map (fn [f] [(:id f) (:produces f)])) (:factors table))
+        scoped (apply set/union #{} (vals scopes))
+        states (keys joint)
+        constants (set/difference (first states) scoped)]
+    (if-not (every? (fn [s] (= constants (set/difference s scoped))) states)
+      {:status :missing :kind :non-product-belief
+       :detail :unscoped-tokens-vary-across-support}
+      {:constants constants
+       :factors (into {}
+                      (map (fn [[fid scope]]
+                             [fid (reduce (fn [m [s mass]]
+                                            (update m (set/intersection s scope)
+                                                    (fnil +' 0) mass))
+                                          {} joint)]))
+                      scopes)})))
+
+(defn project-belief
+  "Project a joint belief (map token-set -> mass, as
+   cascade-model-manifest/rollout carries) onto TABLE's factors by
+   marginalisation.  Tokens outside every factor's scope must be constant
+   across the support (they are the deterministic fact tokens); a joint
+   belief whose unscoped tokens vary refuses with
+   :non-product-belief (such a belief cannot be this product of these
+   factors)."
+  [table joint]
+  (if (refusal-map? table)
+    table
+    (project-belief* table joint)))
+
+(defn expand-belief
+  "The joint belief (map token-set -> mass) a factored belief stands for:
+   the constants union each combination of local states, mass the product.
+   Exact rationals; the product of the factors' masses."
+  [fb]
+  (let [{:keys [constants factors]} fb]
+    (reduce (fn [joint [_fid marginal]]
+              (into {}
+                    (for [[s m] joint
+                          [local lm] marginal]
+                      [(set/union s local) (*' m lm)])))
+            {constants 1}
+            factors)))
+
+;; ---------------------------------------------------------------------
+;; B6-2: the factored push-forward
+
+(defn- component-push-forward
+  "One epoch of one component factor's marginal: each local state's mass
+   pushed through the co-apply kernel of the component's own units,
+   evaluated at the constants union the local state (the component's
+   guards read nothing else -- the factor-table construction guarantees
+   it).  Kernel refusals propagate."
+  [factor constants marginal]
+  (let [result
+        (reduce
+         (fn [acc [local mass]]
+           (let [state (set/union constants local)
+                 kernel (model/co-apply-kernel (:units factor) (:descent factor)
+                                               (:patterns factor) state)]
+             (if (refusal-map? kernel)
+               (reduced kernel)
+               (reduce-kv
+                (fn [a s' p]
+                  (update a (set/intersection s' (:produces factor))
+                          (fnil +' 0) (*' mass p)))
+                acc kernel))))
+         {} marginal)]
+    (if (reduced? result) @result result)))
+
+(defn push-forward
+  "One epoch of the factored belief: every component factor transitions on
+   its own marginal (synchronously -- every kernel is computed from the
+   epoch-start belief); benefit factors are carried unchanged (nothing
+   writes the benefit token; selection_canonical_g.clj scoring-context
+   comment).  Returns the new factored belief, or the kernel's typed
+   refusal map."
+  [table fb]
+  (let [result
+        (if (refusal-map? table)
+         (reduced table)
+        (reduce
+         (fn [fb' f]
+           (if (= :benefit (:kind f))
+             fb'
+             (let [marginal (get-in fb [:factors (:id f)])
+                   m' (component-push-forward f (:constants fb) marginal)]
+               (if (refusal-map? m')
+                 (reduced m')
+                 (assoc-in fb' [:factors (:id f)] m')))))
+         fb (:factors table)))]
+    (if (reduced? result) @result result)))
+
+(defn rollout-beliefs
+  "The factored beliefs at taus 0..N: [fb0 (push-forward fb0) ...].
+   Stops at a refusal, which is the last entry."
+  [table fb n]
+  (loop [k 0 fb fb beliefs [fb]]
+    (if (= k n)
+      beliefs
+      (let [fb' (push-forward table fb)]
+        (if (refusal-map? fb')
+          (conj beliefs fb')
+          (recur (inc k) fb' (conj beliefs fb')))))))

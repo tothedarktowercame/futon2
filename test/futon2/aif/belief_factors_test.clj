@@ -148,4 +148,60 @@
           t (bf/factor-table {:units [u] :descent []
                               :patterns {u (pattern "p" [[:a :benefit-below]] [] [[:a :done]])}}
                              [[:a :benefit-below]])]
-      (is (= :guard-reads-benefit-token (:kind t))))))
+      (is (= :guard-reads-benefit-token (:kind t)))
+      (is (= t (bf/project-belief t {#{} 1})) "project-belief passes the refusal on")
+      (is (= t (bf/push-forward t {:constants #{} :factors {}})) "push-forward passes it on"))))
+
+;; ---------------------------------------------------------------------
+;; B6-2: the factored push-forward
+
+(defn- check-factored-equals-joint
+  "Every 12-04 candidate (THETA applied to every unit), every tau 0..h: the
+   factored belief expanded to the joint equals cascade-model-manifest's
+   joint belief, mass by mass."
+  [theta]
+  (doseq [c (:cands ctx)]
+    (let [prec (:precedence (with-theta c theta))
+          table (bf/factor-table (:co-apply prec) benefit-tokens)
+          fbs (timed (str "factored theta " theta " " (:id c))
+                     (bf/rollout-beliefs table (bf/project-belief table (:belief ctx)) horizon))
+          joints (timed (str "joint    theta " theta " " (:id c))
+                        (joint-rollout-beliefs prec (:belief ctx) horizon))]
+      (is (= (inc horizon) (count fbs) (count joints)))
+      (doseq [tau (range (inc horizon))]
+        (is (belief= (nth joints tau) (bf/expand-belief (nth fbs tau)))
+            (str (:id c) " theta " theta " tau " tau))))))
+
+(deftest factored-equals-joint-theta-1
+  (testing "(i) theta 1, every 12-04 candidate, all taus, to the last rational"
+    (timed "(i) total" (check-factored-equals-joint 1))))
+
+(deftest factored-equals-joint-theta-4-5
+  (testing "(ii) the same equality at theta 4/5 (the exactness claim)"
+    (timed "(ii) total" (check-factored-equals-joint 4/5))))
+
+(deftest giraffe-order-chain-3-saturation-support
+  (testing "(iii) produced-side support at saturation is the 148 reachable
+    firing subsets, factorised as 37 x 2 x 2, plus 10 benefit binaries"
+    (let [c' (with-theta (candidate :giraffe-order--chain-3) 4/5)
+          table (bf/factor-table (:co-apply (:precedence c')) benefit-tokens)
+          fbs (timed "(iii) factored rollout"
+                     (bf/rollout-beliefs
+                      table (bf/project-belief table (:belief ctx)) horizon))
+          fb-h (last fbs)
+          comps (filter #(= :component (:kind %)) (:factors table))
+          supports (sort (mapv #(count (get (:factors fb-h) (:id %))) comps))
+          benefits (filter #(= :benefit (:kind %)) (:factors table))
+          joint (timed "(iii) expand" (bf/expand-belief fb-h))
+          produced (apply clojure.set/union (map :produces comps))]
+      (is (= [2 2 37] supports))
+      (is (= 148 (count (set (map #(clojure.set/intersection % produced) (keys joint)))))
+          "the expanded belief holds 148 distinct produced-token states")
+      (is (= 10 (count benefits)))
+      (is (every? #(= 2 (count (get (:factors fb-h) (:id %)))) benefits)
+          "each benefit factor is a two-point marginal")
+      (is (= 151552 (count joint)) "148 x 2^10, the 596 joint saturation")
+      (is (every? #(= (set (keys (get (:factors (nth fbs (dec horizon))) (:id %))))
+                      (set (keys (get (:factors fb-h) (:id %)))))
+                  comps)
+          "saturated: the last epoch adds no state to any component's support"))))
