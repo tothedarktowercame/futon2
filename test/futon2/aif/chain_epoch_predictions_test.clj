@@ -124,11 +124,17 @@
       (doseq [c (:cascades r)
               :let [t (get-in c [:prediction :trajectory])]]
         (is (= (:ending-prediction t) (first (:ending-predictions t))) (pr-str (:id c)))
-        (is (= (count (or (get-in c [:chain :picks]) [(:pick c)]))
-               (count (:ending-predictions t)))
+        ;; R14 piece 1: every policy's predictions are padded to the trial
+        ;; length T = max-chain-depth with the empty action.
+        (is (= outer-select/max-chain-depth (count (:ending-predictions t)))
+            (pr-str (:id c)))
+        (is (every? #{{:stop-the-line 1}}
+                    (drop (count (or (get-in c [:chain :picks]) [(:pick c)]))
+                          (:ending-predictions t)))
             (pr-str (:id c))))
       (let [t (get-in r [:abstention :prediction :trajectory])]
-        (is (= [(:ending-prediction t)] (:ending-predictions t)))))))
+        (is (= (vec (repeat outer-select/max-chain-depth (:ending-prediction t)))
+               (:ending-predictions t)))))))
 
 (deftest chains-on-the-fixture-menu-carry-k-predictions
   (let [r (outer-select/select chain-makeup outer-select-test/base-state chain-obs)
@@ -137,5 +143,6 @@
     (doseq [c chains
             :let [qs (get-in c [:prediction :trajectory :ending-predictions])]]
       (println :r14-2a-fixture (:id c) (get-in c [:chain :picks]) qs)
-      (is (= (get-in c [:chain :depth]) (count qs)))
+      (is (= outer-select/max-chain-depth (count qs)) "padded to T (R14 piece 1)")
+      (is (every? #{{:stop-the-line 1}} (drop (get-in c [:chain :depth]) qs)))
       (is (every? map? qs)))))

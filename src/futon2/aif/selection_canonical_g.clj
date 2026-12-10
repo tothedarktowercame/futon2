@@ -258,12 +258,31 @@
   forms keep the pre-E4 point mass (every pick unlinked) for direct callers;
   outer-select never uses them -- it resolves futon3c.cascade.live-r1/item-r1
   or refuses :r1-unavailable, and tests pass an explicit fn.
+  TRIAL-LENGTH (R14 piece 1) is T, the number of click epochs in a trial;
+  the caller passes it (outer-select passes max-chain-depth) and score does
+  not compute it. Given T, every scored row's :ending-predictions has length
+  exactly T: a policy with fewer than T picks is padded with the empty
+  action (Da Costa 2020 Table 1; SPM MDP.V), so single X -> [X stop stop],
+  chain [X Y] -> [X Y stop], stopping -> [stop stop stop]. Each empty epoch
+  runs the scorer's own stop candidate from the previous epoch's predicted
+  belief. A chain with more than T picks refuses :chain-longer-than-trial.
+  The forms without TRIAL-LENGTH keep the unpadded predictions (one per
+  pick) and record no :trial-length.
   Returns {:by-id {id entry} :stopping entry :horizon h :fired {id names}
-  :fired-units {id units} :r1 {pick result} :refusal r}."
+  :fired-units {id units} :r1 {pick result} :refusal r :trial-length T}."
   ([entries facts] (score entries facts interpretations))
   ([entries facts interps] (score entries facts interps
                                  (constantly {:status :unlinked})))
-  ([entries facts interps r1-of]
+  ([entries facts interps r1-of] (score entries facts interps r1-of nil))
+  ([entries facts interps r1-of trial-length]
+  (when (some? trial-length)
+    (when-not (and (integer? trial-length) (pos? trial-length))
+      (throw (ex-info "Trial length must be a positive integer"
+                      {:status :refused :kind :trial-length-invalid :trial-length trial-length})))
+    (when-let [long-chains (seq (filter #(< trial-length (count (picks-of %))) entries))]
+      (throw (ex-info "A chain has more picks than the trial has epochs"
+                      {:status :refused :kind :chain-longer-than-trial :trial-length trial-length
+                       :entries (mapv :id long-chains)}))))
   (let [stop-id ::stopping
         all (conj (vec entries) {:id stop-id :patterns [] :pick :no-pick})
         interps (merge interps *extra-interpretations*)
@@ -345,6 +364,7 @@
         ;; only, :epoch-units (the units each epoch applied; prediction-summary
         ;; does not copy it). G and the row stay whole-chain (R5).
         entry-by-id (into {} (map (juxt :id identity)) all)
+        candidate-by-id (into {} (map (juxt :id identity)) cands)
         run-epoch
         (fn [entry k b]
           ;; [q next-belief units] or [typed-absence nil units]
@@ -381,31 +401,80 @@
                   [(assoc (absent :epoch-refused)
                           :refusal (select-keys (or (:refusal r) res) [:status :kind :reason]))
                    nil units])))))
+        ;; R14 piece 1: the empty action at a padded epoch K (0-based) is the
+        ;; scorer's own stop candidate (the candidate of the pickless entry,
+        ;; the same one the stopping row is scored with) under the stop
+        ;; emission model, run from the previous epoch's predicted belief B
+        ;; through compare-at-horizon. Its guard never holds, so it fires
+        ;; nothing; the belief it returns is carried on, not B by fiat.
+        stop-cand (candidate interps {:id [stop-id ::empty-epoch] :patterns [] :pick :no-pick})
+        stop-model (second (model-for {:id (:id stop-cand) :pick :no-pick}))
+        run-empty-epoch
+        (fn [k b]
+          (let [absent (fn [reason] {:status :no-ending-prediction :epoch (inc k) :pick :no-pick
+                                     :reason reason})
+                units (get-in stop-cand [:precedence :co-apply :units])]
+            (if (nil? b)
+              [(absent :previous-epoch-absent) nil units]
+              (let [res (canonical/compare-at-horizon
+                         {:cascade-belief b} [stop-cand]
+                         (assoc opts
+                                :observation-model-of {(:id stop-cand) stop-model}
+                                :pattern-counts {(:id stop-cand) (into {} (map (fn [u] [u [1 1]])) units)}))
+                    r (when (vector? res) (first res))]
+                (if (= :scored (:status r))
+                  [(:prediction (last (get-in r [:certificate :steps])))
+                   (get-in r [:prediction :belief])
+                   units]
+                  [(assoc (absent :empty-epoch-refused)
+                          :refusal (select-keys (or (:refusal r) res) [:status :kind :reason]))
+                   nil units])))))
+        pad
+        (fn [row qs us bs b]
+          ;; qs/us/bs: the epochs so far; b: the belief after the last one.
+          ;; bs holds each epoch's starting belief (in memory only).
+          (if (nil? trial-length)
+            ;; No T: the pre-piece-1 rows (a chain keeps :epoch-units).
+            (cond-> (assoc row :ending-predictions qs)
+              (< 1 (count qs)) (assoc :epoch-units us))
+            (loop [k (count qs) b b qs qs us us bs bs]
+              (if (>= k trial-length)
+                (assoc row :ending-predictions qs :epoch-units us :epoch-beliefs (conj bs b)
+                       :trial-length trial-length)
+                (let [[q nb units] (run-empty-epoch k b)]
+                  (recur (inc k) nb (conj qs q) (conj us units) (conj bs b)))))))
         epoch-predictions
         (fn [row]
           (let [entry (entry-by-id (:cascade-id row))
                 picks (picks-of entry)]
             (if (< (count picks) 2)
-              (assoc row :ending-predictions
-                     [(:prediction (last (get-in row [:certificate :steps])))])
-              (loop [k 0 b belief qs [] us []]
+              ;; A single pick or stopping: epoch 1 is the row's own
+              ;; prediction from D, and its belief is the row's own.
+              (pad row
+                   [(:prediction (last (get-in row [:certificate :steps])))]
+                   [(get-in (candidate-by-id (:cascade-id row)) [:precedence :co-apply :units])]
+                   [belief]
+                   (get-in row [:prediction :belief]))
+              (loop [k 0 b belief qs [] us [] bs []]
                 (if (>= k (count picks))
-                  (assoc row :ending-predictions qs :epoch-units us)
+                  (pad row qs us bs b)
                   (let [[q nb units] (run-epoch entry k b)]
                     (recur (inc k)
                            (when nb (if (= :initial-belief *epoch-start*) belief nb))
-                           (conj qs q) (conj us units))))))))
+                           (conj qs q) (conj us units) (conj bs b))))))))
         rows (mapv (fn [row]
                      (if (= :scored (:status row))
                        (epoch-predictions row)
                        row))
                    rows)
         by-id (into {} (map (juxt :cascade-id identity)) rows)]
-    {:by-id (dissoc by-id stop-id) :stopping (get by-id stop-id) :horizon h
+    (cond->
+     {:by-id (dissoc by-id stop-id) :stopping (get by-id stop-id) :horizon h
      :named-later-items (into {} (map (fn [target]
                                        [target (get-in facts [target :named-later-item])])
                                      picks))
      :fired (into {} (map (fn [c] [(:id c) (fired-patterns c state h)])) cands)
      :fired-units (into {} (map (fn [c] [(:id c) (fired-units c state h)])) cands)
      :r1 r1
-     :refusal (when-not (vector? results) results)})))
+     :refusal (when-not (vector? results) results)}
+     (some? trial-length) (assoc :trial-length trial-length)))))

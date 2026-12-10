@@ -575,8 +575,11 @@
                              (:chain entry) (assoc :picks (get-in entry [:chain :picks])
                                                    :relation-classes (get-in entry [:chain :relation-classes]))))
         call (fn [group benefit]
+               ;; R14 piece 1: T = max-chain-depth for every trial (a trial
+               ;; has at least two actions, so F can differ between
+               ;; policies); score pads shorter policies with the empty action.
                (selection-g/score (mapv entry->candidate group) facts interps
-                                  (r1-of-one-benefit r1-of benefit)))
+                                  (r1-of-one-benefit r1-of benefit) max-chain-depth))
         picks-of (fn [e] (filterv #(and % (not= :no-pick %))
                                   (or (get-in e [:chain :picks]) [(:pick e)])))
         focused (filterv :benefit entries)
@@ -853,6 +856,8 @@
                                       (assoc :ending-prediction (:ending-prediction t))
                                       (:ending-predictions t)
                                       (assoc :ending-predictions (:ending-predictions t))
+                                      (:trial-length t)
+                                      (assoc :trial-length (:trial-length t))
                                       (not (:ending-prediction t))
                                       (assoc :ending-prediction-absent
                                              (or (:ending-prediction-absent t)

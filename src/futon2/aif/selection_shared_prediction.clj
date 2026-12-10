@@ -119,6 +119,9 @@
           ;; or stopping. Its first element is :ending-prediction.
           (vector? (:ending-predictions entry))
           (assoc :ending-predictions (:ending-predictions entry))
+          ;; R14 piece 1: T, the length the predictions were padded to.
+          (:trial-length entry)
+          (assoc :trial-length (:trial-length entry))
           (not (vector? (:ending-predictions entry)))
           (assoc :ending-predictions-absent {:reason :scorer-recorded-no-epoch-predictions})
           (nil? q) (assoc :ending-prediction-absent
