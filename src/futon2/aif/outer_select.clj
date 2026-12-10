@@ -704,6 +704,21 @@
                              (:id %))
                           entries))}))
 
+(defn admitted-partition
+  "The admission select runs before scoring (R14 piece 5g factors it so the
+  click-t branch of an open trial admits by the same rule): the field's
+  known-term candidates, minus the C1 exclusions, split by benefit path
+  under R1. Returns benefit-partition's {:field :excluded :requests}.
+  R1-OF defaults to selection-r1-of MAKEUP."
+  ([makeup observation]
+   (admitted-partition makeup observation (selection-r1-of makeup)))
+  ([_makeup observation r1-of]
+   (benefit-partition
+    (apply-c1-exclusions
+     (known-term-field observation) (:field observation)
+     (vec (:c1-exclusions observation)))
+    r1-of)))
+
 (defn select
   "Score every cascade and stopping; only a unique minimum strictly below
   abstention can select. Refusals retain the same evidence as successful selection.
@@ -716,11 +731,7 @@
         construction (menu/construct library-root makeup observation)
         menu (:cascades construction)
         r1-of (selection-r1-of makeup)
-        partition (benefit-partition
-                   (apply-c1-exclusions
-                    (known-term-field observation) (:field observation)
-                    (vec (:c1-exclusions observation)))
-                   r1-of)
+        partition (admitted-partition makeup observation r1-of)
         field-facts (:field-facts observation)
         forbidden (or (:forbidden observation) #{})
         forbidden-evidence (vec (:forbidden-evidence observation))]
