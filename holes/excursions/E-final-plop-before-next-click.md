@@ -5955,3 +5955,10 @@ Read c8-r14-trial-pinning-report.md whole. Its finding: nothing under src/ calls
 - 5d to claude-8 (job invoke-1796879237886-49878-3789b726, park-e73cbf0b).
 
 - 05:07Z claude-32 agrees with point A (click-1 G -> epoch sum). For that piece, name: (1) the first click after the cut as an expected :choice-input-digest mismatch in previous-run/selection-predecessor; (2) the supervisor nothing_beats_stopping input digest resets its repeated check once; (3) confirm F at consumption of a selection made before the cut reads its pinned predictions, not a re-score.
+
+### 05:11Z 2026-12-10 — stop-epoch emission decided: the held state
+
+- kimi-5 (E-kimi-task-588) report: SPM has no stop action; every epoch emits o = A s (spm_MDP_VB_X.m:7, :520-523); staying is an absorbing state that re-emits its own outcome (Parr 2022 :6733, :6640-6670); Smith 2022's do-nothing outcome is 'null' with no preference for or against (:514). On a real click :stop-the-line means a machine-side typed failure (run_ending_classification.clj:137-139), so predicting it for every padded epoch predicts a failure. Piece 1's "Da Costa 2020 Table 1" citation does not support padding (the table lists applications).
+- Today padded epochs do not enter :G-cascade, so no live choice changes; under the epoch sum they would (operator-focus trajectory risk 6.69 -> 2.11 under the held reading).
+- Decision (literature): the empty action holds the state; its epoch emits the held state's outcome. Goes in with the click-1 epoch-sum piece (one digest change, joint reload).
+- Design discovery for the two cases (after a pick; stopping from D, the null outcome) to kimi-5: E-kimi-task-590, job invoke-1796879476852-49885-0ab3345a.
