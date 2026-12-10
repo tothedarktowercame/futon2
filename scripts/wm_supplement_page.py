@@ -68,7 +68,7 @@ PLAN = [
         ("R8", "now: building the second click", "F for each policy, from the endings actually observed (Parr B.4); built for one click, the sum over a trial's clicks is being built. Replaces the removed judge's prediction errors and F."),
         ("R14", "built, not wired", "pi, pi_0 and a precision beta learned from outcomes (Friston 2017 eq. 2.7, 2.8); the function exists, the task choice does not call it yet. The removed judge computed pi (cascade-selection/selection-posterior); it is rebuilt here over the task policies."),
         ("R6", "built, not wired", "The task taken is the most likely next task under pi (Da Costa eq. 11), not the least G alone; the function exists, the task choice does not call it yet."),
-        ("R15", "next", "A habit E over the task policies, learned as e = e + pi (Parr B.12). The removed judge had habit masses for inner cascades only."),
+        ("R15", "built, not wired", "A habit E over the task policies, learned as e = e + pi (Parr B.12); the function exists, the task choice does not call it yet. The removed judge had habit masses for inner cascades only."),
         ("R4", "next", "One Lean value fixes the task choice's A, B and D, and the code reads it."),
     ]),
     ("2. G is risk plus ambiguity, from a learned model", [
