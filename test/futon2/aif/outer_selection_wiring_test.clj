@@ -395,6 +395,11 @@
        (is (= [:debugger-error :no-task-cause-conflict] [(:disposition r) (:case r)])))
      (let [r (#'runtime/work-exhausted-refusal (sel [] {:task :stop}) tie)]
        (is (= [:debugger-error :no-task-cause-conflict] [(:disposition r) (:case r)])))
+     ;; an eq. 11 case with no recorded action is a conflict, never a legal stop
+     (let [r (#'runtime/work-exhausted-refusal (sel [] nil) stop)]
+       (is (= [:debugger-error :no-task-cause-conflict] [(:disposition r) (:case r)])))
+     (let [r (#'runtime/work-exhausted-refusal (sel [] nil) tie)]
+       (is (= [:debugger-error :no-task-cause-conflict] [(:disposition r) (:case r)])))
      ;; a cause this runtime does not know is not work exhausted
      (let [r (#'runtime/work-exhausted-refusal (sel [] nil) {:status :abstained :case :something-new})]
        (is (= [:debugger-error :no-task-cause-unknown] [(:disposition r) (:case r)])))

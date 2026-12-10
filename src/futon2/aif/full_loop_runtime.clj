@@ -1334,9 +1334,9 @@
 
 (defn- no-task-cause
   "The cause of a no-task selection, read from OUTCOME's :case and checked
-  against the eq. 11 action where the selection recorded one
-  ([:policy-posterior :action]). An eq. 11 case whose recorded action
-  disagrees with it, or a case this runtime does not know, is returned as
+  against the eq. 11 action the selection recorded
+  ([:policy-posterior :action]). An eq. 11 case whose recorded action is
+  missing or disagrees with it, or a case this runtime does not know, is returned as
   :no-task-cause-conflict / :no-task-cause-unknown (debugger errors)."
   [selection outcome]
   (let [case-k (:case outcome)
@@ -1344,9 +1344,11 @@
         tie? (= :tie (:abstain action))
         stop? (and (map? action) (not (:abstain action)) (= :stop (:task action)))]
     (cond
-      (and (= :eq11-tie case-k) (some? action) (not tie?))
+      ;; An eq. 11 case must carry its recorded action: a nil carrier is
+      ;; absent, not agreement (claude-32 review of 78bbfb6c8).
+      (and (= :eq11-tie case-k) (not tie?))
       {:case :no-task-cause-conflict :outcome-case case-k :action action}
-      (and (= :eq11-stopping case-k) (some? action) (not stop?))
+      (and (= :eq11-stopping case-k) (not stop?))
       {:case :no-task-cause-conflict :outcome-case case-k :action action}
       (or (= :eq11-tie case-k) (contains? stopping-no-task-cases case-k))
       {:case case-k}
