@@ -43,11 +43,16 @@
     (is (ratio? q) "exact, not a double")
     (is (= (/ 1 1048576) q) "(1/2)^20: theta 1/2 per untested pattern, every row must stand")
     (is (= 5 (:novelty s)) "20 patterns at the prior (1,1), 1/4 each")
-    ;; Lean wantScore_value at preferences focused 55/100, stop-the-line 5/100:
-    ;; G = -log(1/20 + q/2) - novelty. want-score-flip-test compares G only by
-    ;; < and has no tolerance; the Clojure takes the log of the same exact
+    ;; Lean wantScore_value (WantCascadeAcceptance.lean:222) at preferences
+    ;; focused 55/100, stop-the-line 5/100 gave G = -log(1/20 + q/2) - novelty.
+    ;; H1 (e7cee6e29) puts C over 115: focused 11/23, stop-the-line 1/23, so
+    ;; chance = 1/23 + q (11/23 - 1/23) = 1/23 + 10q/23 and
+    ;; G = -log(1/23 + 10q/23) - novelty = 3.13549 - 5 = -1.86452 at
+    ;; q = 2^-20 (was -2.00428). Lean wantScore_value still states 1/20 + q/2
+    ;; until it is restated. want-score-flip-test compares G only by < and
+    ;; has no tolerance; the Clojure takes the log of the same exact
     ;; rational, so the equality is exact.
-    (is (= (- (- (Math/log (double (+ 1/20 (/ q 2))))) 5.0) (:G s)))))
+    (is (= (- (- (Math/log (double (+ 1/23 (* 10/23 q))))) 5.0) (:G s)))))
 
 (defn- rec [p] {:pattern p :relation "explains-why-open" :judgement "strong"
                 :because "b" :why "w" :test "t"})
