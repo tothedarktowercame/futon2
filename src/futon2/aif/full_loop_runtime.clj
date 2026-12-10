@@ -1969,7 +1969,12 @@
             {:keys [g-at-t by-policy]} (trial-g-at-t makeup trial)
             choice (epoch-choice/choose-at-epoch trial g-at-t enactable?)
             recorded (recordable-choice choice)
-            section {:trial-click {:trial-id (:trial-id trial) :epoch t}
+            ;; D2 piece 1 (claude-11, 8ec37cb2f): the click-t section keeps
+            ;; what this click already holds, as click 1's does
+            ;; (outer_select.clj, :field-facts and :previous): the field
+            ;; facts and the predecessor read onto the observation above
+            ;; (:previous-selection), copied, not recomputed.
+            section (cond-> {:trial-click {:trial-id (:trial-id trial) :epoch t}
                      :trial-choice recorded
                      :trial-g by-policy
                      :choice-input-digest (trial-choice-input-digest trial recorded (:focus observation))
@@ -1985,7 +1990,11 @@
                      :makeup/sha256 (:makeup/sha256 makeup)
                      :decision-as-of decision-as-of
                      :completed-at (str (Instant/now))
-                     :outer/learning learning-record}]
+                     :outer/learning learning-record
+                     :previous (or (:previous-selection observation)
+                                   {:status :absent :reason :previous-selection-not-supplied})}
+                      (:field-facts observation)
+                      (assoc :field-facts (:field-facts observation)))]
         (cond
           (= :abstained (:status choice))
           (let [outcome {:status :abstained :case :trial-eq11-tie :trial-id (:trial-id trial)
@@ -2018,8 +2027,15 @@
           (let [u (:action choice)
                 run-id (or (:run-id opts) (new-run-id))
                 sel (epoch-choice/trial-click-selection trial choice (get field-by-target u))
+                facts (:facts observation)
+                receipt (get-in (if (fn? facts) (facts u) (get facts u)) [:relation :receipt])
                 retained (merge section sel
-                                {:selected-relation ((:relation observation) (:focus observation) u)})
+                                {:selected-relation ((:relation observation) (:focus observation) u)
+                                 ;; the chosen task's relation receipt, as the
+                                 ;; observation holds it (click 1 digests the
+                                 ;; same receipt, outer_select.clj cascade-record)
+                                 :selected-relation-receipt
+                                 (or receipt {:status :absent :reason :receipt-unavailable})})
                 trial' (epoch-choice/record-choice trial choice)
                 _ (outer-state/write-state!
                    state-path
