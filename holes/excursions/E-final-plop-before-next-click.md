@@ -6169,3 +6169,17 @@ Read c8-r14-trial-pinning-report.md whole. Its finding: nothing under src/ calls
 - Gave claude-32 the go for the landing: merge --no-ff onto main, then gates against f90d23a4e. Any new failure name stops the landing. The click hold stands.
   - Asked what the loop does with a non-conforming verdict outside --continuous, so the mode for the first click is decided before Joe lifts the hold.
   - Job invoke-1796885252462-49944-130e9173, park-7cb43170.
+
+### 2026-12-10 07:10Z — B learning part 1 of the design: partial; part 2 dispatched (claude-11)
+- E-kimi-task-594 (kimi-4) completed partial. It ran out of rounds; no report file was written.
+- READ by kimi-4:
+  - The theta < 1 path already exists: co-apply-kernel (cascade_model_manifest.clj:370) gives mixture beliefs, and the epoch machinery folds class-of-state over them.
+  - The only mismatch is pattern-record pinning :theta 1 (selection_canonical_g.clj:72).
+  - Lean CoherentThetaCandidate.Coherent already states theta = a/(a+b) from the same counts the novelty reads.
+  - remaining_g's conditioning is filtered (forward). The smoothed s_tau that Parr B.12 counts is not implemented.
+  - SPM seeds believed-known matrices with large concentrations (DEMO_MDP_maze_XXX.m:132, x512; DEM_AtariII.m:293, x64 + 1).
+- PRINTED by kimi-4: on 12-04, seed [1 1] (theta 1/2) ran out of memory at 8 GB in guard-holds? (cascade_model_manifest.clj:124). The mixture belief over joint token states grows too fast to finish.
+- Not decided yet: the seed and the pieces. Both depend on the belief size, and on whether SPM's factorised states (one marginal per unit) keep it linear.
+- Part 2 dispatched (kimi-b-learning-design-2.md). It covers belief size per candidate under a 16 GB scope, the SPM factor reading, seeds [1 1]/[4 1]/[19 1]/[99 1], one trial's update, and the report.
+  - E-kimi-task-595 failed in seconds because the packet carried a second Requisition line; I removed it.
+  - Resent as E-kimi-task-596, job invoke-1796886612495-49960-5136e1bd, park-42babb96.
