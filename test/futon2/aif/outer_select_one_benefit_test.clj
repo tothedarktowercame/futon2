@@ -274,8 +274,12 @@
             (is (= (get-in result [:classes 0 :G]) (get-in result [:classes 1 :G])))
             (is (= {:status :chosen} (:outcome result)))
             (is (= "B1" (:benefit result)) "one named benefit, the first in link order")
+            ;; R14 piece 0: the least-G rule and its one-action record now
+            ;; sit under :argmin-g-choice; eq. 11 sums both entries' mass on
+            ;; M-ready, so there is no tie to resolve.
             (is (= [["B1"] ["B2"]]
-                   (mapv :benefit (get-in result [:equal-G-benefit-classes :classes]))))))))))
+                   (mapv :benefit (get-in result [:argmin-g-choice :equal-G-benefit-classes :classes]))))
+            (is (= "M-ready" (get-in result [:policy-posterior :action :task])))))))))
 
 (deftest benefit-order-follows-by-benefit-above-eight-benefits
   (testing "ten linked benefits (a hash map above eight entries does not keep

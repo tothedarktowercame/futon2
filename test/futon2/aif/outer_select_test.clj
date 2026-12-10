@@ -297,7 +297,7 @@
       (is (= :a (:cascade-id r)) "first in menu order within the one class"))
     (is (= 2 (count (:cascades r))))))
 
-(deftest distinct-predictions-at-equal-g-refuse
+(deftest distinct-predictions-at-equal-g-abstain
   (let [observation (assoc base-observation :relation (fn [_ _] :focus)
                            :facts {"M-ready" {:status :ready :unblocks 0 :cone 0}
                                    "M-unknown" {:status :ready :unblocks 0 :cone 0}})
@@ -308,12 +308,18 @@
         ;; Symmetric facts and patterns: equal G, but the trajectories differ
         ;; (tokens are target-qualified), so the shared prediction keeps the
         ;; two cascades in two classes and the equal-G minimum is a tie.
-        refusal (try (outer-select/select makeup base-state observation)
-                     (catch clojure.lang.ExceptionInfo e (ex-data e)))]
-    (is (= :tie-at-minimum (:kind refusal)))
-    (is (= 2 (count (:classes refusal))))
-    (is (not= (get-in refusal [:selection-evidence :classes 0 :prediction-digest])
-              (get-in refusal [:selection-evidence :classes 1 :prediction-digest])))))
+        ;; R14 piece 0: the choice is Da Costa eq. 11; equal G gives equal
+        ;; mass on the two first tasks, and an exact tie abstains (R6). The
+        ;; least-G rule's refusal is recorded under :argmin-g-choice.
+        r (outer-select/select makeup base-state observation)]
+    (is (= :abstained (get-in r [:outcome :status])))
+    (is (= :eq11-tie (get-in r [:outcome :case])))
+    (is (= #{"M-ready" "M-unknown"} (set (get-in r [:outcome :tasks]))))
+    (is (= :tie-at-minimum (get-in r [:argmin-g-choice :kind])))
+    (is (nil? (:selection r)))
+    (is (= 2 (count (:classes r))))
+    (is (not= (get-in r [:classes 0 :prediction-digest])
+              (get-in r [:classes 1 :prediction-digest])))))
 
 (deftest unknown-graph-member-stays-in-the-field
   (let [obs (assoc-in base-observation [:facts "M-unknown" :cone] nil)

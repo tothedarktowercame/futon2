@@ -6,9 +6,13 @@
             [futon2.aif.outer-argue :as outer-argue]
             [futon2.aif.outer-menu :as menu]
             [futon2.aif.outer-observation :as observation]
+            [futon2.aif.policy-precision :as policy-precision]
             [futon2.aif.selection-cascade :as selection-cascade]
             [futon2.aif.selection-canonical-g :as selection-g]
-            [futon2.aif.selection-shared-prediction :as shared-prediction]))
+            [futon2.aif.selection-shared-prediction :as shared-prediction]
+            [futon2.aif.task-learning :as task-learning]
+            [futon2.aif.task-policy-free-energy :as policy-f]
+            [futon2.aif.task-posterior :as task-posterior]))
 
 (declare value-of)
 
@@ -316,7 +320,18 @@
         covers {:classes (vec (sort-by pr-str (map #(select-keys % [:prediction-digest :g-units :pick :benefit]) (:classes selection))))
                 :abstention-g-units (g-units (get-in selection [:abstention :G]))
                 :forbidden (vec (sort-by pr-str (:forbidden selection)))
-                :focus focus :library (get-in c [:library :sha256]) :kernel (:kernel c)}]
+                :focus focus :library (get-in c [:library :sha256]) :kernel (:kernel c)}
+        ;; R14 piece 0: the choice reads the policy posterior, so its inputs
+        ;; beyond G (F, ln E, beta_prior) and its pi enter the choice
+        ;; situation, quantized as G is.
+        post (:policy-posterior selection)
+        covers (cond-> covers
+                 post (assoc :policy-posterior
+                             {:beta-prior-units (g-units (:beta-prior post))
+                              :f-source (:f-source post) :e-source (:e-source post)
+                              :pi (vec (sort-by pr-str
+                                                (map (fn [[id t]] [id (:first-task t) (g-units (:pi t))])
+                                                     (:terms post))))}))]
     {:sha256 (identity/digest covers) :covers covers
      :excludes {:reading (:reading c) :graph (:graph c)
                 :reason "whole-field pins change on every click; the field enters the digest through the classes it produces"}}))
@@ -587,6 +602,105 @@
      :fired-units (into {} (mapcat :fired-units) calls)
      :refusal (some :refusal calls)}))
 
+;;; ---------------------------------------------------------------------------
+;;; R14 piece 0: the task choice reads the policy posterior (Da Costa eq. 11)
+;;; ---------------------------------------------------------------------------
+
+(def stop-action
+  "The empty action: stopping's first task, and the first task of an entry
+  with no pick (it predicts stopping on whatever scale it is scored)."
+  :stop)
+
+(defn- first-action [entry]
+  (let [p (:pick entry)]
+    (if (or (nil? p) (= :no-pick p)) stop-action p)))
+
+(defn policy-posterior-choice
+  "R6 / futon2 CLAUDE.md I-AIF: the task taken is the most likely next task
+  under pi = sigma(ln E - F - gamma G) (Parr 2022 B.9, Friston 2017 eq. 2.7),
+  by Da Costa 2020 eq. 11 (refs/dacosta2020.txt:685-693): u = argmax over
+  first tasks of the summed posterior mass of the policies that start with it.
+
+  One candidate per scored benefit entry with a pick (the grain
+  task-policy-free-energy keys F by) plus stopping (policy-f/stopping-id,
+  first task :stop). An entry with no pick is stopping itself and is listed
+  under :same-as-stopping; an entry whose G is not a number is not a policy of
+  this choice and is listed under :unscored.
+
+  F: this is click 1 of a trial. SPM's trial observes o_1 before action 1
+  (spm_MDP_VB_X.m:445; Friston 2017 :917-920), and every policy scores that o_1
+  under the same D, so F is the same for every policy and cancels in pi
+  (pi = pi_0). It is written as 0.0 with :f-source :trial-epoch-1-common
+  (claude-11, R14 piece 0 packet, 2026-12-10). It is NOT a default for a
+  missing F: from click 2 of a trial F is per policy (pieces 3-5).
+
+  ln E: task-learning/ln-e-normalised over uniform counts (one per
+  candidate), the uniform Dirichlet start of Sajid 2021 Alg. 1
+  (:e-source :uniform-start). Counts are passed for every id, so no makeup
+  :e-seed is read.
+
+  beta_prior: policy-precision/initial-beta-state (beta_0 =
+  default-initial-beta). SPM resets beta to its prior each trial
+  (spm_MDP_VB_X.m:225, :433). The makeup carries no beta prior; its
+  :precision-iterations is the SPM gradient count and does not apply to
+  task-posterior's default :bisect solver (task_posterior.clj:99-104).
+
+  ENACTABLE? says which first tasks can be enacted now. The argmax runs over
+  those (claude-11 ruling (i), R14 2b: SPM accepts an externally set action,
+  spm_MDP_VB_X.m:1056-1057); pi and the masses are untouched. Stopping is
+  always enactable. An exact tie at the maximum abstains, as
+  task-posterior/action returns it.
+
+  Returns {:candidates [..] :terms {id {:G :F :ln-E :pi :pi-0 :first-task}}
+  :beta :beta-prior :beta-source :gamma :masses {task m} :enactable-tasks
+  :action <task-posterior/action result> :f-source :e-source :unscored}."
+  [entries abstention-g enactable?]
+  (let [;; An entry with no pick is the empty policy itself: its candidate
+        ;; is stopping's (selection-canonical-g/candidate, no picks -> the
+        ;; stop unit), so it is not a second policy beside stopping and is
+        ;; not counted again; it is listed under :same-as-stopping.
+        empty-policy (filterv #(= stop-action (first-action %)) entries)
+        scored (filterv #(and (number? (:G %)) (not= stop-action (first-action %))) entries)
+        cands (conj (mapv (fn [e] {:id (:id e) :first-task (first-action e)
+                                   :G (double (:G e)) :F 0.0})
+                          scored)
+                    {:id policy-f/stopping-id :first-task stop-action
+                     :G (double abstention-g) :F 0.0})
+        _ (when-not (apply distinct? (map :id cands))
+            (throw (ex-info "policy ids are not distinct"
+                            {:kind :policy-id-collision :ids (mapv :id cands)})))
+        ids (mapv :id cands)
+        ;; Uniform counts for every id: ln-e-normalised never falls back to
+        ;; the makeup's :e-seed, so the makeup argument is not read.
+        ln-e (task-learning/ln-e-normalised {} (zipmap ids (repeat 1)) ids)
+        cands (mapv #(assoc % :ln-E (get ln-e (:id %))) cands)
+        beta-state (policy-precision/initial-beta-state)
+        post (task-posterior/posterior cands (:beta beta-state))
+        pi (:pi post)
+        masses (task-posterior/masses-by-task cands pi)
+        enactable (into #{stop-action} (filter enactable?) (distinct (map :first-task cands)))
+        pairs (filterv (fn [[c _]] (contains? enactable (:first-task c))) (map vector cands pi))
+        action (task-posterior/action (mapv first pairs) (mapv second pairs))]
+    {:rule :da-costa-2020-eq-11
+     :candidates (mapv #(select-keys % [:id :first-task]) cands)
+     :terms (into {} (map (fn [c] [(:id c) (assoc (get (:terms post) (:id c))
+                                                   :first-task (:first-task c))]))
+                  cands)
+     :beta (:beta post) :beta-prior (:beta-prior post)
+     :beta-source (:beta-source beta-state)
+     :gamma (:gamma post)
+     :solver (select-keys (:solver-result post) [:solver :converged? :bracketed? :iterations])
+     :masses masses
+     :enactable-tasks (vec (sort-by pr-str enactable))
+     :action action
+     :f-source :trial-epoch-1-common
+     :e-source :uniform-start
+     :same-as-stopping (mapv :id empty-policy)
+     :unscored (vec (keep #(when (and (not (number? (:G %)))
+                                      (not= stop-action (first-action %)))
+                             (:id %))
+                          entries))}))
+
 (defn select
   "Score every cascade and stopping; only a unique minimum strictly below
   abstention can select. Refusals retain the same evidence as successful selection.
@@ -851,12 +965,27 @@
                          (assoc-in [:construction :policy-count] (count classes))
                          (update-in [:construction :cascades]
                                     #(mapv (fn [c] (assoc c :class (class-of (get menu-entry-of (:id c))))) %)))
-            evidence (assoc evidence :choice-input-digest (choice-input-digest evidence (:focus observation)))
             ;; Never choose a forbidden or benefit-unlinked representative.
             ;; Every arrangement remains scored and retained; refusal cannot
             ;; disappear through grouping. A class is benefit-admissible only
             ;; when every member cascade is.
             menu-by-id (into {} (map (juxt :id identity)) cascades)
+            ;; R14 piece 0: an entry is an enactable policy when its pick is
+            ;; not forbidden and its cascade is benefit-admissible; a first
+            ;; task is enactable when some enactable policy starts with it.
+            enactable-entry? (fn [e]
+                               (and (not (contains? forbidden (:pick e)))
+                                    (not (:inadmissible-reason (get menu-by-id (:cascade-id e))))))
+            enactable-tasks (into #{} (comp (filter #(number? (:G %))) (filter enactable-entry?)
+                                            (map first-action))
+                                  entries)
+            policy-posterior (try
+                               (policy-posterior-choice entries (:G abstention) enactable-tasks)
+                               (catch clojure.lang.ExceptionInfo e
+                                 (refuse! :policy-posterior-refused
+                                          {:detail (ex-data e) :selection-evidence evidence})))
+            evidence (assoc evidence :policy-posterior policy-posterior)
+            evidence (assoc evidence :choice-input-digest (choice-input-digest evidence (:focus observation)))
             admissible (filterv (fn [class]
                                   (and (not (contains? forbidden (:pick class)))
                                        (every? #(not (:inadmissible-reason
@@ -875,13 +1004,8 @@
             minimum (when (seq admissible) (reduce min (map :G admissible)))
             tied (filterv #(= minimum (:G %)) admissible)
             ;; Classes at the minimum that are all entries of ONE menu cascade
-            ;; on ONE pick differ only in the benefit the pick is read against:
-            ;; the same work would be done either way, so there is no choice of
-            ;; action left open and it is not a tie. The first in menu order
-            ;; (the pick's benefit-link order) is taken and the others are
-            ;; recorded (claude-27 choice, 2026-12-05, not ruled by Joe; seen on
-            ;; the live field: serves-a-way on T-arxana-direct-reads, B12 and
-            ;; R-K7, G equal).
+            ;; on ONE pick differ only in the benefit the pick is read against
+            ;; (claude-27 choice, 2026-12-05): one action, not a tie.
             one-action? (and (< 1 (count tied))
                              (= 1 (count (distinct
                                           (map (fn [c] [(:cascade-id (by-id (:representative c)))
@@ -889,59 +1013,89 @@
                                                tied)))))
             equal-benefit-classes (when one-action? tied)
             tied (if one-action? [(first tied)] tied)
-            prospective (when (= 1 (count tied)) (first tied))
-            prospective (when (and prospective (< (:G prospective) (:G abstention))) prospective)
+            ;; R14 piece 0: the pre-R14 rule -- the unique least-G admissible
+            ;; class, chosen only when strictly below stopping -- is computed
+            ;; and recorded beside the eq. 11 choice, never enacted.
+            argmin-g-choice
+            (cond
+              (empty? classes) {:status :abstained :case :all-policies-predict-stopping}
+              (< 1 (count tied)) {:status :refused :kind :tie-at-minimum
+                                  :classes (mapv :id tied) :G minimum}
+              (not (< minimum (:G abstention)))
+              {:status :refused :kind :pick-not-below-abstention
+               :class (:id (first tied)) :pick (:pick (first tied)) :G minimum
+               :abstention-G (:G abstention)}
+              :else (cond-> {:status :chosen :class (:id (first tied)) :pick (:pick (first tied))
+                             :cascade-id (:cascade-id (by-id (:representative (first tied))))
+                             :G minimum :abstention-G (:G abstention)}
+                      equal-benefit-classes
+                      (assoc :equal-G-benefit-classes
+                             {:rule :one-cascade-one-pick-first-benefit-in-link-order
+                              :G minimum
+                              :classes (mapv #(select-keys % [:id :benefit])
+                                             equal-benefit-classes)})))
+            action (:action policy-posterior)
+            chosen-task (:task action)
+            ;; The policy enacted for the chosen first task: the enactable
+            ;; entry starting with it that has the most posterior mass, first
+            ;; in menu order on ties (claude-8's choice; the task is what eq.
+            ;; 11 decides, this only names the cascade that carries it).
+            representative
+            (when (and chosen-task (not= stop-action chosen-task))
+              (let [terms (:terms policy-posterior)
+                    mine (filterv #(and (enactable-entry? %) (= chosen-task (first-action %))
+                                        (number? (:G %)))
+                                  entries)
+                    best (reduce max (map #(get-in terms [(:id %) :pi]) mine))]
+                (first (filter #(= best (get-in terms [(:id %) :pi])) mine))))
             why (selection-why all-classes cascades abstention traces (:facts observation)
-                               (if prospective {:status :chosen} {:status :abstained})
-                               (:id prospective) entry-index)
+                               (if representative {:status :chosen} {:status :abstained})
+                               (when representative (class-of (:id representative))) entry-index)
             argument (argument-frame {:why why :cascades cascades
                                       :relations legacy-relations
                                       :library-root library-root})
-            evidence (assoc evidence :why why :argument argument)]
-        ;; Stopping is the other side of every comparison (Joe, 2026-11-13, on a
-        ;; field holding only ladder 10: \"the choice is between doing 10 and
-        ;; stopping, and stopping should be worse at this stage\"). One class
-        ;; is chosen when its G is strictly below the stopping G (Lean Q2
-        ;; comparisonFloor 1, Q11); only a menu whose every policy predicts
-        ;; stopping abstains here.
-        (if (empty? classes)
+            evidence (assoc evidence :why why :argument argument
+                            :argmin-g-choice argmin-g-choice)]
+        ;; Stopping-equivalence (Q11): a menu whose every policy predicts
+        ;; stopping abstains before any choice rule runs.
+        (cond
+          (empty? classes)
           (assoc evidence
                  :outcome {:status :abstained :case :all-policies-predict-stopping}
                  :selection nil :prediction (:prediction abstention))
-          (do
-        (when (< 1 (count tied))
-          (refuse! :tie-at-minimum {:classes (mapv :id tied) :G minimum
-                                   :cascades (mapv :representative tied)
-                                   :tied-cascades (mapv :representative tied)
-                                   :selection-evidence evidence}))
-        (let [chosen-class (first tied)
-              named-benefit (let [bs (:benefit chosen-class)]
-                              (if (= 1 (count bs)) (first bs) bs))
-              chosen-cascade-id (:cascade-id (entry-index (:representative chosen-class)))
-              index (first (keep-indexed #(when (= chosen-cascade-id (:id %2)) %1) cascades))
-              chosen (nth cascades index) picked (nth candidates index)]
-          (when-not (< minimum (:G abstention))
-            (refuse! :pick-not-below-abstention {:cascade (:id chosen) :G minimum
-                                               :abstention-G (:G abstention)
-                                               :selection-evidence evidence}))
-          (let [chosen-target (:target picked)
+
+          (:abstain action)
+          (assoc evidence
+                 :outcome {:status :abstained :case :eq11-tie
+                           :tasks (:tasks action) :mass (:mass action)}
+                 :selection nil :prediction (:prediction abstention))
+
+          (= stop-action chosen-task)
+          (assoc evidence
+                 :outcome {:status :abstained :case :eq11-stopping :mass (:mass action)}
+                 :selection nil :prediction (:prediction abstention))
+
+          :else
+          (let [chosen-class (some #(when (= (:id %) (class-of (:id representative))) %) all-classes)
+                named-benefit (let [bs (:benefit chosen-class)]
+                                (if (= 1 (count bs)) (first bs) bs))
+                chosen-cascade-id (:cascade-id representative)
+                index (first (keep-indexed #(when (= chosen-cascade-id (:id %2)) %1) cascades))
+                chosen (nth cascades index) picked (nth candidates index)
+                chosen-target (:target picked)
                 chosen-notes (get-in r1-map-full [chosen-target :benefit-notes])
                 result (cond-> (assoc evidence :outcome {:status :chosen} :chosen-class (:id chosen-class) :cascade-index index :cascade-id (:id chosen) :cascade-digest (:digest chosen)
-                             :selection (when picked {:candidates (:field observation) :selected picked
-                                                      :benefit named-benefit})
-                             :benefit named-benefit
-                             :prediction (:prediction chosen))
+                                      :chosen-policy (:id representative)
+                                      :selection (when picked {:candidates (:field observation) :selected picked
+                                                               :benefit named-benefit})
+                                      :benefit named-benefit
+                                      :prediction (:prediction chosen))
                          (some? chosen-notes)
-                         (assoc-in [:r1 chosen-target :benefit-notes] chosen-notes)
-                         equal-benefit-classes
-                         (assoc :equal-G-benefit-classes
-                                {:rule :one-cascade-one-pick-first-benefit-in-link-order
-                                 :G minimum
-                                 :classes (mapv #(select-keys % [:id :benefit])
-                                                equal-benefit-classes)}))
+                         (assoc-in [:r1 chosen-target :benefit-notes] chosen-notes))
                 result (attach-enactment-pin result chosen-class construction)]
+            (assert (= chosen-task chosen-target))
             (assert (and (= (:cascade-scores result) (mapv :G (:cascades result)))
                          (= (:cascade-picks result) (mapv :pick (:cascades result)))
                          (= (:cascade-pick-relations result) legacy-relations)
                          (= (:prediction result) (:prediction (nth (:cascades result) index)))))
-            result)))))))))
+            result)))))))
