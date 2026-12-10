@@ -5992,3 +5992,9 @@ Read c8-r14-trial-pinning-report.md whole. Its finding: nothing under src/ calls
 - Change asked: with-opened-trial must refuse {:kind :trial-open-at-click-1-write} rather than keep an open trial silently. Put into 5g.
 - :trial-complete-unclosed: claude-32 reasons it is unreachable live and should stay a throw (DEBUG); 5g must confirm against the code, else it becomes :trial-awaiting-ending.
 - 5g split: part 1 runtime branch (claude-8, job invoke-1796880453217-49898-fcb577ab, park-f2f3a030, on top of c8/r14-piece5f-6); part 2 supervisor outcome mapping after kimi-1's 591, with claude-32's sign-off.
+
+### 05:31Z 2026-12-10 — learned E at the task choice ready; migration sent to claude-32
+
+- k4/e-threading ad6e8a77c + d84dbaeb0 (on df5a8fc76): per-receipt pi cache keyed [run-id record-pin-sha] (cold 11.7 s, warm 0.7 ms; plant key-by-run-id caught :396,398,417). claude-32's checks printed: non-empty counts move pi; non-menu id changes nothing; 12-04 pi sha 438b9082 identical on branch and main (14/14).
+- Correction: the report's "exact form" loads old and new makeup from the same edited path (would refuse); the form actually run on copies loads old from the unedited file. Sent claude-32 the corrected form (old = backup copy).
+- Asked claude-32 whether to reload E alone now or hold for the 5f + 6 + 5g landing (one reload). Job invoke-1796880713139-49899-09f2eee4, park-da2d80ec.
