@@ -10,7 +10,8 @@
   never-firing cascade -> :stopping-equivalent; a menu of only such cascades
   abstains :all-policies-predict-stopping); the record keys keep their names
   (:classes, :stopping-equivalent, :prediction, :choice-input-digest)."
-  (:require [clojure.test :refer [deftest is testing]]
+  (:require [clojure.edn :as edn]
+            [clojure.test :refer [deftest is testing]]
             [futon2.aif.outer-menu-fixture :as menu-fixture]
             [futon2.aif.outer-select :as outer-select]
             [futon2.aif.outer-select-test :as outer-select-test]
@@ -18,6 +19,16 @@
             [futon2.aif.selection-shared-prediction :as ssp]))
 
 (clojure.test/use-fixtures :each menu-fixture/with-fixture-constructor)
+
+(def e-rates
+  "The three E rates select's learned E reads. They come only from the
+  makeup, with no default since d850af14b (missing -> {:kind :missing-rate}),
+  so they are read from the tracked makeup rather than restated here. No
+  assertion below depends on their values: base-state records no click, so
+  every policy's E is the :e-seed fallback and the classes, stopping-
+  equivalence and outcome are decided on the shared prediction alone."
+  (select-keys (edn/read-string (slurp "data/wm-learning/outer-makeup.edn"))
+               [:eta-e :omega-e :e-seed]))
 
 ;;; ## The record keeps its keys; the decision runs on the shared prediction
 
@@ -60,7 +71,8 @@
           ;; a and b are the same policy stated two ways (gate keyword vs a
           ;; function step): same pattern, same pick, same trajectory, same
           ;; predicted parameters. c's pattern never fires.
-          makeup {:task-selection-interpretations gamma-interpretation
+          makeup {:eta-e (:eta-e e-rates) :omega-e (:omega-e e-rates) :e-seed (:e-seed e-rates)
+                  :task-selection-interpretations gamma-interpretation
                   :cascades [{:id :a :patterns ["test"] :steps [:ready-gate]}
                              {:id :b :patterns ["test"]
                               :steps [{:gate #(= "M-ready" (:target %))}]}
@@ -79,7 +91,8 @@
   (testing "every policy predicts stopping -> :all-policies-predict-stopping"
     (let [observation (assoc outer-select-test/base-observation
                              :relation (fn [_ _] :associated))
-          makeup {:task-selection-interpretations gamma-interpretation
+          makeup {:eta-e (:eta-e e-rates) :omega-e (:omega-e e-rates) :e-seed (:e-seed e-rates)
+                  :task-selection-interpretations gamma-interpretation
                   :cascades [{:id :a :patterns ["gamma-pattern"] :steps [:ready-gate]}
                              {:id :b :patterns ["gamma-pattern"] :steps [:ready-gate]}]}
           r (outer-select/select makeup outer-select-test/base-state observation)]
