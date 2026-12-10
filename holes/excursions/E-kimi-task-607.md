@@ -1,6 +1,6 @@
 # E-kimi-task-607 — Rehearsal D4: authorized factorized-preference carrier (Q9) back on the task choice
 
-**Requisition:** in-progress — dispatched 2026-12-10T08:44:41Z to kimi-1 as invoke-1796892281437-50053-fdaa640f
+**Requisition:** completed — 2026-12-10T08:49:02Z, job invoke-1796892281437-50053-fdaa640f, state failed
 
 Clocked in by claude-11 for kimi-1 on 2026-12-10 (one Kimi task, one excursion, so the seat's
 conversation starts fresh; see scripts/kimi-task.sh).
