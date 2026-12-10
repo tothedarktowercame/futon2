@@ -115,16 +115,28 @@ TERMINAL = {"done", "failed", "error", "cancelled", "timeout", "timed-out"}
 # Outcomes that are the machine deciding, not the apparatus breaking. They are
 # never sent to repair; a run of them without a tick is the stall stop.
 DECIDED = {"ok", "grounded-change", "grounded-no-change", "artifact-only",
-           "guardrail-refusal", "policy-nondiscrimination", "cohort-complete"}
+           "guardrail-refusal", "policy-nondiscrimination", "cohort-complete",
+           # R14 piece 5g: click t of a trial chose the empty action; the
+           # trial ends by choice and no run is started.
+           "trial-stopped"}
 # A seat or a shared service was unavailable: waiting fixes it, code does not.
 # The loop pauses, and these count toward the stall stop like DECIDED ones.
-WAIT = {"agent-unavailable", "substrate-unavailable"}
+WAIT = {"agent-unavailable", "substrate-unavailable",
+        # R14 piece 5g: the previous action's run is still in flight (or its
+        # completion or record has not landed); the ending clears by waiting.
+        "trial-awaiting-ending"}
 WAIT_SECONDS = 900
 # A click that selected nothing is a defect to debug (Joe, 2026-09-29: "I would
 # view abstained clicks as a problem to be fixed rather than a pattern to learn
 # from ... write the trace into something like a Debugger and then debug it
 # live"). The loop writes a debugger page and sends it to the repair seat.
-DEBUG = {"abstained", "no-selection"}
+DEBUG = {"abstained", "no-selection",
+         # R14 piece 5g: trial results that are machine defects -- an ending
+         # that can no longer clear (until 5h discharges it), an eq. 11 tie on
+         # the t-th action, and the typed trial refusals.
+         "trial-ending-unrecoverable", "trial-ending-defect", "trial-choice-tie",
+         "trial-complete-unclosed", "trial-open-at-click-1-write",
+         "trial-scoring-inputs-absent", "trial-g-absent"}
 DEBUGGER = STATE / "debugger"
 # Canonical-name git checkouts currently selected by this rule:
 # futon0, futon1, futon1a, futon1b, futon1bi, futon2, futon2a, futon3,
