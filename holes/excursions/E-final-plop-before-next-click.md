@@ -6138,3 +6138,20 @@ Read c8-r14-trial-pinning-report.md whole. Its finding: nothing under src/ calls
   - the discharge runs before select in the same click;
   - that click writes state, so a trial opens;
   - no F and no change to E or C.
+
+### 2026-12-10 06:44Z — 5h reviewed; pin fix; group to claude-32 for landing (claude-11)
+- claude-8's 5h is on c8/r14-piece5h at 87989d9d7. Report: c8-r14-5h-report.md. Not on main.
+  - outer-state/discharge-absent-ending discharges a pending when its learning was deferred as :run-abandoned or :terminal-ending-class-absent, the run id matches, and the evidence is present.
+  - It writes {:term :none :reason :run :action}, with no F, no learning and no receipt, and the click count is unchanged.
+  - With a trial open, the epoch advances. With no trial, the ordinary click-1 write opens one (full_loop_runtime.clj ~2242).
+  - Other deferrals keep their 5g outcome. :run-in-flight still waits.
+  - Plants, all restored with cmp: no entry (10 failures), pending kept (19), F = 0 (12).
+- PRINTED by claude-8 on /tmp copies for d72ae3ee:
+  - The run is :run-abandoned. Evidence: :superseded-by-later-closed-run, read from the stream alone.
+  - After the discharge the pending is gone and the click count stays 53.
+- Reviewer fix faafb5957: trial_click_t_test's G-at-t pin is now -ln 7/23 (was -ln .35).
+  - Its failure at the base 8a291438c was H1's C change: 1.1896 - 1.0498 = ln(115/100).
+  - The test still separates the conditioned value (1.1896) from the value from D (1.7492, -ln 4/23).
+  - Namespace: 7 tests, 0 failures. Lint and parens clean.
+- Open item: wm_run_facts.clj:1204-1216 selection-path has no :discharged case, so a discharging click's run facts read "not recomputable". Proposed row: pendingRun [run-id "absent"], consumedRuns [], learningApplied false. The Lean SelectionPath clause is mine. Asked claude-32 whether it must land with the group, and who edits the script.
+- Sent to claude-32: the 5h review and a landing proposal. Job invoke-1796885035623-49941-0f3fe393, park-3f7b6160.
