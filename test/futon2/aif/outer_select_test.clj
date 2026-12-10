@@ -59,11 +59,17 @@
     (is (string/includes? rendered
                           "Serves way-alpha, also way-beta (work)."))))
 
+(def e-rates
+  "The three E rates the task choice's learned E reads (E-kimi-task-587):
+  the rates come only from the makeup and there is no default, so every
+  makeup handed to select must carry them."
+  {:eta-e 1 :omega-e 1 :e-seed 1})
 (def base-makeup
   ;; Real task-selection patterns for the two gate roles, so the canonical
   ;; selection G interprets each by its own @guard / @predicts.
-  {:cascades [{:id :first :patterns ["only-what-can-start-now"] :steps [{:gate-status :ready}]}
-              {:id :second :patterns ["find-out-before-building"] :steps [{:gate-status :undetermined}]}]})
+  (merge e-rates
+         {:cascades [{:id :first :patterns ["only-what-can-start-now"] :steps [{:gate-status :ready}]}
+                     {:id :second :patterns ["find-out-before-building"] :steps [{:gate-status :undetermined}]}]}))
 (def base-state
   {:c {:focused 55 :related 35 :unrelated 5 :stop-the-line 5
        :not-yet-evaluated 0}
@@ -80,14 +86,15 @@
            "M-unknown" {:status :undetermined :unblocks 0 :cone 1}}})
 
 (deftest operator-focus-cascade-reaches-the-ready-focus-task
-  (let [makeup {:cascades [{:id :operator-focus
+  (let [makeup (merge e-rates
+                      {:cascades [{:id :operator-focus
                             :patterns ["only-what-can-start-now" "the-operator-asked"]
                             :steps [:ready-gate :focus-gate :by-cone :by-unblocks]}
                            {:id :ordinary
                             :patterns ["only-what-can-start-now"]
                             :steps [:ready-gate :by-cone :by-unblocks]}]
                 :enactment-modes {:operator-focus :implementation
-                                  :ordinary :implementation}}
+                                  :ordinary :implementation}})
         facts {"T-elsewhere" {:status :ready :rank 1 :cone 0 :unblocks 0
                                :prerequisites []}
                "T-focus" {:status :ready :rank 1 :cone 0 :unblocks 0
@@ -108,12 +115,13 @@
 
 (deftest chosen-outer-cascade-retains-typed-enactment-pin
   (let [discovery-makeup
-        {:cascades [{:id :find-out-before-building :patterns ["test"]
+        (merge e-rates
+               {:cascades [{:id :find-out-before-building :patterns ["test"]
                      :steps [:ready-gate]}
                     {:id :discovery-companion :patterns ["test"]
                      :steps [{:gate-status :undetermined}]}]
          :enactment-modes {:find-out-before-building :discovery
-                           :discovery-companion :discovery}}
+                           :discovery-companion :discovery}})
         discovery (outer-select/select discovery-makeup base-state base-observation)
         implementation (outer-select/select
                         (assoc base-makeup
@@ -134,20 +142,22 @@
             (update discovery :selection dissoc :candidates))))
     (doseq [id [:giraffe-order :serves-a-way]]
       (let [selected (outer-select/select
-                      {:cascades [{:id id :patterns ["test"] :steps [:ready-gate]}
+                      (merge e-rates
+                             {:cascades [{:id id :patterns ["test"] :steps [:ready-gate]}
                                   {:id :companion :patterns ["test"]
                                    :steps [{:gate-status :undetermined}]}]
                        :enactment-modes {id :implementation
-                                        :companion :implementation}}
+                                        :companion :implementation}})
                       base-state base-observation)]
         (is (= :implementation (get-in selected [:enactment :mode])))
         (is (= id (get-in selected [:enactment :outer-cascade-id])))))))
 
 (deftest outer-enactment-mode-never-defaults-or-merges-conflicts
-  (let [same-policies {:cascades [{:id :a :patterns ["test"] :steps [:ready-gate]}
+  (let [same-policies (merge e-rates
+                             {:cascades [{:id :a :patterns ["test"] :steps [:ready-gate]}
                                   {:id :b :patterns ["test"] :steps [:ready-gate]}
                                   {:id :c :patterns ["test"]
-                                   :steps [{:gate-status :undetermined}]}]}
+                                   :steps [{:gate-status :undetermined}]}]})
         failure (fn [makeup]
                   (try (outer-select/select makeup base-state base-observation)
                        nil
@@ -240,8 +250,9 @@
       (is (some #{(get-in result [:selection :selected])} (:field base-observation)))
       (is (= (:field base-observation) (get-in result [:selection :candidates])))))
   (testing "a no-pick cascade cannot beat explicit abstention"
-    (let [makeup {:cascades [{:id :none :patterns ["test"]
-                              :steps [{:gate-status :not-ready}]}]}
+    (let [makeup (merge e-rates
+                        {:cascades [{:id :none :patterns ["test"]
+                              :steps [{:gate-status :not-ready}]}]})
           refusal (try (outer-select/select makeup base-state base-observation)
                        (catch clojure.lang.ExceptionInfo e (ex-data e)))]
       (is (= {:status :abstained :case :all-policies-predict-stopping} (:outcome refusal)))
@@ -251,12 +262,13 @@
 (deftest singleton-non-stopping-posterior-is-chosen-against-stopping
   ;; Joe, 2026-11-13: one class against stopping is a choice (Lean Q2
   ;; comparisonFloor 1); it was :insufficient-comparison before.
-  (let [makeup {:cascades [{:id :ready-a :patterns ["test"] :steps [:ready-gate]}
+  (let [makeup (merge e-rates
+                      {:cascades [{:id :ready-a :patterns ["test"] :steps [:ready-gate]}
                            {:id :ready-b :patterns ["test"] :steps [:ready-gate]}
                            {:id :stopping-a :patterns ["test"]
                             :steps [{:gate-status :not-ready}]}
                            {:id :stopping-b :patterns ["test"]
-                            :steps [{:gate-status :not-ready}]}]}
+                            :steps [{:gate-status :not-ready}]}]})
         result (outer-select/select makeup base-state base-observation)]
     (is (= {:status :chosen} (:outcome result)))
     (is (= "M-ready" (get-in result [:selection :selected :target])))
@@ -287,8 +299,9 @@
 
 (deftest identical-predictions-are-one-policy-and-not-a-comparison
   (let [observation (assoc base-observation :relation (fn [_ _] :focus))
-        makeup {:cascades [{:id :a :patterns ["test"] :steps [:ready-gate]}
-                           {:id :b :patterns ["test"] :steps [:ready-gate]}]}
+        makeup (merge e-rates
+                      {:cascades [{:id :a :patterns ["test"] :steps [:ready-gate]}
+                           {:id :b :patterns ["test"] :steps [:ready-gate]}]})
         r (outer-select/select makeup base-state observation)]
     (is (= 1 (count (:classes r))))
     (is (= [:a :b] (:members (first (:classes r)))))
@@ -303,8 +316,9 @@
                                    "M-unknown" {:status :ready :unblocks 0 :cone 0}})
         ;; One task per cascade: a ready-gate over both ready tasks would add the
         ;; chain M-ready then M-unknown, a third policy below the tie.
-        makeup {:cascades [{:id :a :patterns ["test"] :steps [{:gate #(= "M-ready" (:target %))}]}
-                           {:id :b :patterns ["test"] :steps [{:gate #(= "M-unknown" (:target %))}]}]}
+        makeup (merge e-rates
+                      {:cascades [{:id :a :patterns ["test"] :steps [{:gate #(= "M-ready" (:target %))}]}
+                           {:id :b :patterns ["test"] :steps [{:gate #(= "M-unknown" (:target %))}]}]})
         ;; Symmetric facts and patterns: equal G, but the trajectories differ
         ;; (tokens are target-qualified), so the shared prediction keeps the
         ;; two cascades in two classes and the equal-G minimum is a tie.
@@ -325,7 +339,8 @@
   (let [obs (assoc-in base-observation [:facts "M-unknown" :cone] nil)
         partition (outer-select/known-term-field obs)
         error (try (outer-select/select
-                    {:cascades [{:id :unknown :steps [{:gate-status :undetermined} :by-cone]}]}
+                    (merge e-rates
+                           {:cascades [{:id :unknown :steps [{:gate-status :undetermined} :by-cone]}]})
                     base-state obs)
                    (catch clojure.lang.ExceptionInfo e (ex-data e)))]
     (is (= (:field obs) (:field partition)))
@@ -375,8 +390,9 @@
     (is (every? #(nil? (get-in % [:relation :receipt-digest])) (:cascades r)))))
 
 (deftest legacy-fixture-identities-are-stable
-  (let [m {:cascades [{:id :custom :patterns ["only-what-can-start-now"]
-                       :steps [{:gate #(= "M-ready" (:target %))}]}]}
+  (let [m (merge e-rates
+                 {:cascades [{:id :custom :patterns ["only-what-can-start-now"]
+                       :steps [{:gate #(= "M-ready" (:target %))}]}]})
         a (outer-select/select m base-state base-observation)
         b (outer-select/select m base-state base-observation)
         c (first (:cascades a))]
@@ -398,7 +414,8 @@
         obs (assoc base-observation :field-facts
                    {:enumerated ["M-ready" "M-unknown"] :admitted (:facts base-observation) :excluded []})
         refusal (try (outer-select/select
-                      {:cascades [{:id :one-pass :steps [{:gate (fn [_] (swap! calls inc) true)}]}]}
+                      (merge e-rates
+                             {:cascades [{:id :one-pass :steps [{:gate (fn [_] (swap! calls inc) true)}]}]})
                       base-state obs)
                      (catch clojure.lang.ExceptionInfo e (ex-data e)))]
     (is (= 2 @calls))
@@ -510,9 +527,10 @@
   ;; Lucy 2026-11-13 clicks 2-3 abstained :insufficient-comparison on ladder 08
   ;; and 10. The field arrives with the lower-ranked task first; Giraffe's rank
   ;; puts T-08 first, and the chain T-08 then T-10 is the second policy.
-  (let [makeup {:cascades [{:id :start :patterns ["only-what-can-start-now"] :steps [:ready-gate]}
+  (let [makeup (merge e-rates
+                      {:cascades [{:id :start :patterns ["only-what-can-start-now"] :steps [:ready-gate]}
                            {:id :discover :patterns ["find-out-before-building"]
-                            :steps [{:gate-status :undetermined}]}]}
+                            :steps [{:gate-status :undetermined}]}]})
         obs {:focus "M-focus"
              :relation (fn [_ _] :associated)
              :field [{:target "T-10" :reach 1/2 :reach-source :default-reach}
@@ -576,9 +594,10 @@
   ;; Pre-262ca6bc8, chain variants pinned sha256(pr-str [base-digest :chain k]),
   ;; which no replay can recompute: the click refused
   ;; :pending-steps-unrecoverable and stranded its learning step.
-  (let [chain-makeup {:cascades [{:id :start :patterns ["only-what-can-start-now"] :steps [:ready-gate]}
+  (let [chain-makeup (merge e-rates
+                            {:cascades [{:id :start :patterns ["only-what-can-start-now"] :steps [:ready-gate]}
                                  {:id :discover :patterns ["find-out-before-building"]
-                                  :steps [{:gate-status :undetermined}]}]}
+                                  :steps [{:gate-status :undetermined}]}]})
         chain-obs {:focus "M-focus"
                    :relation (fn [_ _] :associated)
                    :field [{:target "T-10" :reach 1/2 :reach-source :default-reach}

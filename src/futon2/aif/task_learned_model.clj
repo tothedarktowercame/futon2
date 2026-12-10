@@ -132,6 +132,64 @@
               :reason (or (:kind (ex-data e)) :selection-refused)
               :for :e}})))
 
+(defn learned-e
+  "The learned E counts replayed from OUTER-STATE's consumption receipts —
+  only the E fold of learned-model (no C replay, no A pairs), so callers
+  that need E alone (the task choice, outer-select/select) do not pay for
+  the per-receipt A re-scoring.
+
+  Returns {:e-counts {policy-id count} :trials n :e-source {...}
+  :skipped [{:run-id :reason ... :for :e}]} — the same E fold
+  learned-model runs: advance-e-trial once per trial whose clicks gave at
+  least one posterior, with the trial-final pi; a click whose pinned
+  selection has no :policy-posterior is an E skip, never a zero pi; a
+  trial with no pi at all leaves E unchanged (omega_e is not applied).
+  See the namespace docstring.
+
+  The three E rates (:eta-e :omega-e :e-seed) are validated up front
+  (task-learning/require-e-rates): a missing key throws
+  {:kind :missing-rate} even when the fold itself would not reach the
+  rate — the choice reading E refuses a partial makeup rather than
+  silently running without a rate it might need.  OPTS may supply
+  {:selection-of f} (default task-a-replay/pinned-selection); tests
+  supply a stub, nothing else does."
+  ([makeup outer-state] (learned-e makeup outer-state {}))
+  ([makeup outer-state {:keys [selection-of]
+                        :or {selection-of a-replay/pinned-selection}}]
+   (task-learning/require-e-rates makeup)
+   (let [trials (ordered-trials outer-state)
+         {:keys [e-counts skipped]}
+         (reduce
+          (fn [{:keys [e-counts skipped]} receipts]
+            (let [{:keys [pis skipped]}
+                  (reduce (fn [{:keys [pis skipped]} receipt]
+                            (let [r (pi-for-receipt selection-of receipt)]
+                              (if (:skip r)
+                                {:pis pis :skipped (conj skipped (:skip r))}
+                                {:pis (conj pis (:pi r)) :skipped skipped})))
+                          {:pis [] :skipped skipped}
+                          receipts)]
+              (if (seq pis)
+                ;; The trial-final posterior (advance-e-trial's pi-final):
+                ;; the LAST pi-bearing click of the trial.
+                {:e-counts (task-learning/advance-e-trial makeup e-counts
+                                                          (peek pis))
+                 :skipped skipped}
+                ;; No pi anywhere in the trial: E is unchanged and omega_e
+                ;; is not applied — no trial of the E model happened.
+                {:e-counts e-counts :skipped skipped})))
+          {:e-counts {} :skipped []}
+          trials)]
+     {:e-counts e-counts
+      :trials (count trials)
+      :e-source {:step :task-learning/advance-e-trial
+                 :pi :policy-posterior-terms-last-per-trial
+                 :selection-of (if (= selection-of a-replay/pinned-selection)
+                                 :task-a-replay/pinned-selection
+                                 :opts-supplied)
+                 :rates [:eta-e :omega-e :e-seed]}
+      :skipped skipped})))
+
 (defn learned-model
   "The learned model replayed from OUTER-STATE's consumption receipts
   (the parsed map, read read-only; this function does not touch the file):
@@ -170,32 +228,19 @@
                :skipped skipped}))
           {:a-counts (task-learning/initial-a makeup) :skipped []}
           trials)
-         {:keys [e-counts skipped]}
-         (reduce
-          (fn [{:keys [e-counts skipped]} receipts]
-            (let [{:keys [pis skipped]}
-                  (reduce (fn [{:keys [pis skipped]} receipt]
-                            (let [r (pi-for-receipt selection-of receipt)]
-                              (if (:skip r)
-                                {:pis pis :skipped (conj skipped (:skip r))}
-                                {:pis (conj pis (:pi r)) :skipped skipped})))
-                          {:pis [] :skipped skipped}
-                          receipts)]
-              (if (seq pis)
-                ;; The trial-final posterior (advance-e-trial's pi-final):
-                ;; the LAST pi-bearing click of the trial.
-                {:e-counts (task-learning/advance-e-trial makeup e-counts
-                                                          (peek pis))
-                 :skipped skipped}
-                ;; No pi anywhere in the trial: E is unchanged and omega_e
-                ;; is not applied — no trial of the E model happened.
-                {:e-counts e-counts :skipped skipped})))
-          {:e-counts {} :skipped skipped}
-          trials)]
+         {:keys [e-counts skipped e-source trials]}
+         ;; One E fold, shared with the task choice's learned-e caller: the
+         ;; A skips computed above seed the skip list so :skipped reports
+         ;; A-pair entries (no :for) and E entries (:for :e) together.
+         (let [e (learned-e makeup outer-state {:selection-of selection-of})]
+           {:e-counts (:e-counts e)
+            :e-source (:e-source e)
+            :trials (:trials e)
+            :skipped (into skipped (:skipped e))})]
      {:c c
       :a-counts a-counts
       :e-counts e-counts
-      :trials (count trials)
+      :trials trials
       :c-source {:fn :task-learning/replay-consumptions
                  :rates [:kappa :c-kit :eta-c :omega-c]}
       :a-source {:seed :task-learning/initial-a
@@ -205,10 +250,5 @@
                                :task-a-replay/replay-one
                                :opts-supplied)
                  :rates [:a-kappa :a-seed :eta-a :omega-a]}
-      :e-source {:step :task-learning/advance-e-trial
-                 :pi :policy-posterior-terms-last-per-trial
-                 :selection-of (if (= selection-of a-replay/pinned-selection)
-                                 :task-a-replay/pinned-selection
-                                 :opts-supplied)
-                 :rates [:eta-e :omega-e :e-seed]}
+      :e-source e-source
       :skipped skipped})))

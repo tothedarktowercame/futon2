@@ -280,3 +280,65 @@
                   (< (Math/abs (- 1.0 (double (reduce + (vals col))))) 1e-9))
                 normalised-a)
         "each normalised A column is a distribution")))
+
+;;; ---------------------------------------------------------------------------
+;;; learned-e (E-kimi-task-587): the E fold alone, for the task choice
+;;; ---------------------------------------------------------------------------
+
+(deftest learned-e-replays-the-e-fold
+  ;; learned-e must be the same E fold learned-model runs — the choice
+  ;; (outer-select/select) pays only for E, not the A re-scoring.
+  (let [e (learned/learned-e fixture-makeup (fixture-state e-fixture-receipts)
+                             {:selection-of e-fixture-selection-of})
+        model (learned/learned-model fixture-makeup
+                                     (fixture-state e-fixture-receipts)
+                                     {:replay-one e-stub-replay-one
+                                      :selection-of e-fixture-selection-of})]
+    (println :k587-learned-e {:e-counts (:e-counts e)
+                              :skipped (:skipped e) :trials (:trials e)})
+    (is (= (:e-counts model) (:e-counts e))
+        "one E fold: learned-model's E part is learned-e's")
+    (is (= (:e-source model) (:e-source e)))
+    (is (= (:trials model) (:trials e)))
+    (is (= (filter #(= :e (:for %)) (:skipped model)) (:skipped e))
+        "learned-e's skips are the E entries of learned-model's :skipped")
+    (is (= {:a 7/8 :b 3/8 :stopping 5/4} (:e-counts e))
+        "same hand check as e-counts-fixture-hand-check")))
+
+(deftest learned-e-validates-the-rates-eagerly
+  ;; The choice calls learned-e on every click; an absent E rate must throw
+  ;; :missing-rate even on a state with no receipts at all — the choice
+  ;; refuses a partial makeup rather than discovering the hole mid-trial.
+  (doseq [rate-key [:eta-e :omega-e :e-seed]]
+    (let [e (try (learned/learned-e (dissoc fixture-makeup rate-key)
+                                    (fixture-state [])
+                                    {:selection-of e-fixture-selection-of})
+                 nil
+                 (catch clojure.lang.ExceptionInfo e (ex-data e)))]
+      (is (= :missing-rate (:kind e)) (str rate-key))
+      (is (= rate-key (:rate e))))))
+
+(deftest live-outer-state-learned-e-wall-time
+  ;; The acceptance print: learned-e runs on every click, so print its wall
+  ;; time on the live outer-state copy.  The live makeup carries no E keys
+  ;; yet (claude-32's migration step); test values are merged in memory,
+  ;; never written to disk.
+  (let [src (io/file "/home/joe/code/futon2/data/wm-learning/outer-state.edn")
+        tmp (io/file "/tmp/k587-live-outer-state.edn")
+        _ (io/copy src tmp)
+        outer (edn/read-string (slurp tmp))
+        live-makeup (edn/read-string
+                     (slurp "/home/joe/code/futon2/data/wm-learning/outer-makeup.edn"))
+        makeup (merge live-makeup {:eta-e 1 :omega-e 1 :e-seed 1})
+        t0 (System/nanoTime)
+        e (learned/learned-e makeup outer {})
+        wall-ms (/ (double (- (System/nanoTime) t0)) 1e6)
+        candidate-ids [:operator-focus :giraffe-order--chain-3 :stopping]
+        fallbacks (count (remove #(contains? (:e-counts e) %) candidate-ids))]
+    (println :k587-live {:e-counts (:e-counts e)
+                         :trials (:trials e)
+                         :e-skips (count (:skipped e))
+                         :skip-reasons (frequencies (map :reason (:skipped e)))
+                         :seed-fallbacks-of-three-candidate-ids fallbacks
+                         :wall-ms wall-ms})
+    (is (map? (:e-counts e)))))
