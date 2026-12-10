@@ -761,3 +761,77 @@
                                   :tau 1 :target target})]
       (is (= :computed (:status answer)))
       (is (= {:ending/not-yet-evaluated 1} (:prediction answer))))))
+
+;;; ---------------------------------------------------------------------------
+;;; R5 (E-kimi-task-582): :class-emission G = risk + ambiguity, ambiguity
+;;; computed from the emission — Σ_s belief(s)·H[emission(s)].
+;;; ---------------------------------------------------------------------------
+
+(defn- shannon [distribution]
+  (- (reduce + 0.0 (for [[_ p] distribution :when (pos? p)]
+                     (* (double p) (Math/log (double p)))))))
+
+(deftest class-emission-ambiguity-is-computed-from-the-emission
+  (let [target "amb-target"
+        accepted [target :accepted]
+        ;; A(·|:unrelated) and A(·|:stop-the-line) of the replay-learned A.
+        col-unrelated {:focused 1/13 :related 1/13 :unrelated 5/13 :stop-the-line 6/13}
+        col-stl {:focused 1/12 :related 1/24 :unrelated 11/24 :stop-the-line 5/12}]
+    (testing "one-hot synthetic A: ambiguity is exactly 0.0 and G equals -ln C (point mass)"
+      (let [model (class-model {:universe #{accepted} :acceptance #{accepted}
+                                :horizon 1 :target-class {target :unrelated}})
+            answer (om/query model {:op :score :belief {#{accepted} 1}
+                                    :tau 1 :target target})]
+        (is (= :computed (:status answer)))
+        (is (= 0.0 (:ambiguity answer)))
+        (is (< (Math/abs (- (double (:g answer))
+                            (- (Math/log 0.05))))
+               1e-12)
+            "point mass on :unrelated, C(:unrelated) = 5/100")))
+    (testing "learned A, point-mass belief on a state emitting A(·|:unrelated): ambiguity = H[A(·|:unrelated)]"
+      (let [model (assoc (class-model {:universe #{accepted} :acceptance #{accepted}
+                                       :horizon 1 :target-class {target :unrelated}})
+                         :a-counts replay-learned-a)
+            answer (om/query model {:op :score :belief {#{accepted} 1}
+                                    :tau 1 :target target})
+            hand-h (shannon col-unrelated)
+            hand-risk (reduce + 0.0 (map (fn [[o p]]
+                                           (* (double p)
+                                              (Math/log (/ (double p)
+                                                           (double (get joe-c o))))))
+                                         col-unrelated))]
+        (is (= :computed (:status answer)))
+        (is (> (:ambiguity answer) 0.0))
+        (is (< (Math/abs (- (:ambiguity answer) hand-h)) 1e-12)
+            "ambiguity = H[A(·|:unrelated)], hand-checked")
+        (is (< (Math/abs (- (double (:g answer)) (+ hand-risk hand-h))) 1e-9)
+            "G = risk + ambiguity")))
+    (testing "mixed belief over two states with different columns: ambiguity is the q-weighted mean of the two entropies"
+      (let [model (assoc (class-model {:universe #{accepted} :acceptance #{accepted}
+                                       :horizon 1 :target-class {target :unrelated}})
+                         :a-counts replay-learned-a)
+            answer (om/query model {:op :score :belief {#{accepted} 1/4 #{} 3/4}
+                                    :tau 1 :target target})
+            hand-h (+ (* 0.25 (shannon col-unrelated))
+                      (* 0.75 (shannon col-stl)))
+            q-mixed (merge-with + (update-vals col-unrelated #(* 1/4 %))
+                                (update-vals col-stl #(* 3/4 %)))
+            hand-risk (reduce + 0.0 (map (fn [[o p]]
+                                           (* (double p)
+                                              (Math/log (/ (double p)
+                                                           (double (get joe-c o))))))
+                                         q-mixed))]
+        (is (= :computed (:status answer)))
+        (is (= q-mixed (:prediction answer)))
+        (is (< (Math/abs (- (:ambiguity answer) hand-h)) 1e-12)
+            "ambiguity = 1/4·H[A(·|:unrelated)] + 3/4·H[A(·|:stop-the-line)], hand-checked")
+        (is (< (Math/abs (- (double (:g answer)) (+ hand-risk hand-h))) 1e-9)
+            "G = risk + ambiguity")))
+    (testing "pre-horizon emission {:ending/not-yet-evaluated 1} has H = 0: ambiguity 0.0 with the learned A present"
+      (let [model (assoc (class-model {:universe #{accepted} :acceptance #{accepted}
+                                       :horizon 2 :target-class {target :unrelated}})
+                         :a-counts replay-learned-a)
+            answer (om/query model {:op :score :belief {#{} 1/2 #{accepted} 1/2}
+                                    :tau 1 :target target})]
+        (is (= :computed (:status answer)))
+        (is (= 0.0 (:ambiguity answer)))))))

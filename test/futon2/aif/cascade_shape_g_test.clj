@@ -234,13 +234,11 @@
     (is (= q horizon-pred)
         "the horizon emission is the learned column A(·|:unrelated), not the one-hot")
     (is (> hand-ambiguity 0.0))
-    (println "E-kimi-task-580 fixture G: risk" (:risk class)
+    (println "E-kimi-task-580/582 fixture G: risk" (:risk class)
              "ambiguity" (:ambiguity class)
              "(hand-checked risk" hand-risk
-             "; hand-checked true ambiguity" hand-ambiguity
-             "— the :class-emission score path hardcodes :ambiguity 0.0,"
-             "observation_model.clj :score :class-emission, so printed G"
-             "carries 0.0; reported, not fixed, per the requisition)")
+             "; hand-checked ambiguity" hand-ambiguity
+             "= H[A(·|:unrelated)]; G = risk + ambiguity, R5)")
     (is (< (Math/abs (- (double (get-in class [:certificate :g-terms :raw :risk]))
                         hand-risk))
            1e-9)
@@ -249,11 +247,21 @@
                         (/ hand-risk (Math/log 4.0))))
            1e-9)
         "the declared normalization divides raw risk by horizon-steps · ln(4 outcomes)")
-    (is (= 0.0 (:ambiguity class))
-        "KNOWN GAP (reported, not fixed in this piece): the :class-emission
-         :score path in observation_model.clj returns :ambiguity 0.0
-         unconditionally, so the learned emission's genuine ambiguity does
-         not reach G yet")))
+    ;; E-kimi-task-582 (R5): ambiguity is now computed from the emission —
+    ;; Σ_s q(s)·H[A(·|s)] with q a point mass on :unrelated = H[A(·|:unrelated)].
+    (is (< (Math/abs (- (double (get-in class [:certificate :g-terms :raw :ambiguity]))
+                        hand-ambiguity))
+           1e-9)
+        "raw class ambiguity is H[A(·|:unrelated)], hand-checked")
+    (is (< (Math/abs (- (double (:ambiguity class)) hand-ambiguity))
+           1e-9)
+        "the declared normalization divides raw ambiguity by horizon-steps (= 1 here)")
+    (is (< (Math/abs (- (double (:g score))
+                        (+ (double (:progress-g score))
+                           (double (:risk class))
+                           (double (:ambiguity class)))))
+           1e-9)
+        "G consumes the class risk + ambiguity exactly once")))
 
 (defn- progress-fixture [id first-produces]
   {:kind :cascade-candidate :id id :target "t"

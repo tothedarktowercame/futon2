@@ -354,6 +354,7 @@
               pref (class-preference! model (class-preference-for model tau))
               prediction (class-predictive model belief tau target)
               risk (m/outcome-risk (ordered prediction) pref)
+              terminal? (>= tau (:horizon model))
               ;; G' (want free energy): the lane's C read as a want effect.
               ;; chance is EXACT (rational); the want term is -log chance as
               ;; a double, exactly as risk is a double today (decision 1,
@@ -365,26 +366,39 @@
                           ##Inf)
               want-term-enclosure (when (pos? chance)
                                     (let [[lo hi] (cascade-g/log-bounds chance)]
-                                      [(-' hi) (-' lo)]))]
-          ;; Deterministic emission: ambiguity is exactly 0 at every step;
-          ;; before the horizon the single :ending/not-yet-evaluated symbol
-          ;; against preference 1 gives risk exactly 0.
-          ;; E-kimi-task-580: with a model carrying :a-counts the terminal
-          ;; emission is the learned column, a genuine distribution whose
-          ;; ambiguity E_q(ĉ)[H[A(·|ĉ)]] is > 0 — this hardcoded 0.0 no longer
-          ;; matches the emission. Reported, deliberately not fixed in that
-          ;; piece (see kimi-learned-a-emission-report.md).
-          {:prediction prediction :risk risk :ambiguity 0.0
+                                      [(-' hi) (-' lo)]))
+              ;; Ambiguity at step τ (Parr et al. 2022 eq. 2.6; Lean
+              ;; DarkTower.WarMachine.PolicyHorizon.stepAmbiguity :38 /
+              ;; rowEntropy :29; futon2 task-learning/ambiguity):
+              ;; Σ_s belief(s) · H[emission(s)] where emission(s) is what
+              ;; class-of-state returns for s at this τ.  A one-hot emission
+              ;; (no :a-counts, or the pre-horizon
+              ;; {:ending/not-yet-evaluated 1}) has H = 0 exactly, so the
+              ;; one-hot synthetic model keeps ambiguity 0.0 and G
+              ;; unchanged; a learned column (:a-counts, E-kimi-task-580)
+              ;; contributes H[A(·|ĉ)] > 0.  Belief masses are exact
+              ;; rationals; the double enters in entropy (Math/log), as
+              ;; with risk above.  class-of-state may refuse
+              ;; (:class-unknown-no-scalar-g) — class-predictive above has
+              ;; already refused on the same inputs, so this adds no new
+              ;; refusal mode.
+              ambiguity (reduce + 0.0
+                                (for [[state mass] belief]
+                                  (* (double mass)
+                                     (entropy (class-of-state model state target terminal?)))))]
+          {:prediction prediction :risk risk :ambiguity ambiguity
            :chance chance :want-term want-term
            :want-term-enclosure want-term-enclosure
            :g-evaluation :class-emission
            :tau tau
            :g (cond (= :infinite risk) ##Inf
-                    ;; point mass: -ln C of the single emitted class, exact
+                    ;; point mass: -ln C of the single emitted class, exact;
+                    ;; the emission is then a one-hot (H = 0), so this equals
+                    ;; risk + ambiguity for the one-hot synthetic A.
                     (= 1 (count (filter pos? (vals prediction))))
                     (- (Math/log (double (get pref (first (filter #(pos? (get prediction %))
                                                                   (keys prediction)))))))
-                    :else (double risk))}))
+                    :else (double (+ risk ambiguity)))}))
       :condition
       (do (when-not (and (map? belief) (seq belief) (m/normalized-exact? belief)
                          (every? set? (keys belief)))
