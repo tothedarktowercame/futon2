@@ -352,7 +352,10 @@
   {:policy id :epoch k}, the k-th action (1-based) of the menu entry (or
   the stopping policy) ID, or {:policy :stop :epoch k}, the empty action at
   trial epoch k. Returns {:q emitted-class-distribution :belief-after
-  predicted-horizon-belief :units applied-units}; when the epoch cannot be
+  predicted-horizon-belief :units applied-units :G the-epoch's-G :model
+  emission-model :target its-target} (:G, :model and :target from R14 piece
+  5c, for selection-remaining-g; score reads only :q :belief-after :units);
+  when the epoch cannot be
   scored, :q is a typed {:status :no-ending-prediction :epoch k :pick p
   :reason r} and :belief-after is nil. A nil BELIEF gives
   :previous-epoch-absent.
@@ -388,10 +391,17 @@
                   {:q (assoc (absent reason)
                              :refusal (select-keys (or (:refusal r) res) [:status :kind :reason]))
                    :belief-after nil :units units})
-        scored (fn [r units]
+        ;; R14 piece 5c: a scored epoch also carries its own G (the epoch
+        ;; row's :G-cascade) and the model and target that emitted :q, so a
+        ;; caller can condition :belief-after on the ending observed for it
+        ;; (observation-model/condition-on-class). score reads neither.
+        scored (fn [r units model]
                  {:q (:prediction (last (get-in r [:certificate :steps])))
                   :belief-after (get-in r [:prediction :belief])
-                  :units units})]
+                  :units units
+                  :G (:G-cascade r)
+                  :model model
+                  :target (ffirst (:target-class model))})]
     (cond
       stop?
       (let [units (get-in stop-cand [:precedence :co-apply :units])]
@@ -400,7 +410,7 @@
           (let [[r res] (horizon-step ctx belief stop-cand stop-model
                                       (into {} (map (fn [u] [u [1 1]])) units))]
             (if (= :scored (:status r))
-              (scored r units)
+              (scored r units stop-model)
               (refused :empty-epoch-refused r res units)))))
 
       (and (= 1 epoch) (< (count picks) 2))
@@ -408,10 +418,11 @@
             units (get-in cand [:precedence :co-apply :units])]
         (if (nil? belief)
           {:q (absent :previous-epoch-absent) :belief-after nil :units units}
-          (let [[r res] (horizon-step ctx belief cand (second (model-for entry))
+          (let [model (second (model-for entry))
+                [r res] (horizon-step ctx belief cand model
                                       (get-in ctx [:opts :pattern-counts policy]))]
             (if (= :scored (:status r))
-              (scored r units)
+              (scored r units model)
               (refused :epoch-refused r res units)))))
 
       :else
@@ -433,7 +444,7 @@
                 [r res] (horizon-step ctx belief cand model
                                       (into {} (map (fn [u] [u [1 1]])) units))]
             (if (= :scored (:status r))
-              (scored r units)
+              (scored r units model)
               (refused :epoch-refused r res units))))))))
 
 (defn score
