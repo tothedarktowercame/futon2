@@ -220,13 +220,14 @@
   (when (and (= :opportunity phase) (= :end transition)
              (or cohort? (:tripwire/force? observation)))
     (let [durable-attempt-id (or (:external-attempt-id observation) attempt-id)
-          cohort-complete? (= :cohort-complete outcome)
-          enumerated? (or cohort-complete?
+          ;; `:cohort-complete` and the R14 trial outcomes end a click
+          ;; without opening an attempt (cohort/no-attempt-click-outcomes),
+          ;; so they are T3-only. Every opportunity outcome shared with
+          ;; close-core uses the same finding-suppression rule.
+          no-attempt? (contains? cohort/no-attempt-click-outcomes outcome)
+          enumerated? (or no-attempt?
                           (contains? cohort/outcome-kinds outcome))
-          ;; `:cohort-complete` ends the cohort without opening an attempt, so
-          ;; it is T3-only. Every opportunity outcome shared with close-core
-          ;; uses the same finding-suppression rule.
-          zero-achievement? (and (not cohort-complete?)
+          zero-achievement? (and (not no-attempt?)
                                  (not (stop-line/no-finding-required?
                                        observation)))
           statuses (when (and zero-achievement? durable-attempt-id)

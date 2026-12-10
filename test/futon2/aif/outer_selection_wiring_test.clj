@@ -124,7 +124,8 @@
    :state-kit {:ready {:doable 3 :blocked 1}
                :not-ready {:doable 1 :blocked 3}
                :undetermined {:doable 1 :blocked 1}}
-   :gain-kit {:none 1 :one 2 :several 3}})
+   :gain-kit {:none 1 :one 2 :several 3}
+   :eta-e 1 :omega-e 1 :e-seed 1})
 
 (defn call-ordinary [opts redefs]
   (binding [outer-observation/*resolve-var* actual-var]
@@ -348,8 +349,8 @@
   (let [real-choice outer-select/policy-posterior-choice
         [result called?]
         (with-redefs [outer-select/policy-posterior-choice
-                      (fn [entries _abstention-g enactable]
-                        (real-choice entries -10.0 enactable))]
+                      (fn [entries _abstention-g enactable makeup learned-e]
+                        (real-choice entries -10.0 enactable makeup learned-e))]
           (no-task-call {:cascades [{:id :a :patterns ["test"]
                                      :steps [{:gate #(= "M-selected" (:target %))}]}]
                          :enactment-modes {:a :implementation}}
@@ -652,8 +653,9 @@
         ;; Each cascade enacts only-what-can-start-now (the rows are ready); under
         ;; G over cascades a cascade with no pattern is the empty policy and
         ;; cannot reach its pick's class (Joe, 2026-11-13).
-        makeup {:cascades (mapv (fn [t] {:id t :patterns ["only-what-can-start-now"]
-                                         :steps [{:gate #(= t (:target %))}]}) targets)}
+        makeup (merge fixtures/e-rates
+                      {:cascades (mapv (fn [t] {:id t :patterns ["only-what-can-start-now"]
+                                         :steps [{:gate #(= t (:target %))}]}) targets)})
         selection (outer-select/select makeup fixtures/base-state observation)
         carrier (atom {:task {:id (first targets)} :outer/selection selection})
         persisted (atom [])
@@ -674,7 +676,8 @@
 
 (deftest exhausted-forbidden-menu-retains-refusal-without-pending-write
   (let [observation fixtures/base-observation
-        makeup {:cascades [(first (:cascades fixtures/base-makeup))]}
+        makeup (merge fixtures/e-rates
+                      {:cascades [(first (:cascades fixtures/base-makeup))]})
         selection (outer-select/select makeup fixtures/base-state observation)
         carrier (atom {:task {:id "M-ready"} :outer/selection selection})
         writes (atom 0)

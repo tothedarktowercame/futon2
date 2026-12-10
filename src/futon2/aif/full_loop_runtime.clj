@@ -31,6 +31,11 @@
             [futon2.aif.previous-run :as previous-run]
             [futon2.aif.refusal-legality :as refusal-legality]
             [futon2.aif.selection-record :as selection-record]
+            [futon2.aif.task-trial :as task-trial]
+            [futon2.aif.task-epoch-choice :as epoch-choice]
+            [futon2.aif.task-policy-free-energy :as policy-f]
+            [futon2.aif.selection-canonical-g :as selection-g]
+            [futon2.aif.selection-remaining-g :as remaining-g]
             [futon2.aif.selection-world :as selection-world]
             [futon2.aif.outer-state :as outer-state]
             [futon2.aif.outer-pending-observation :as pending-observation]
@@ -1485,10 +1490,44 @@
         :else found))
     (find-unpinned-giraffe-run opts)))
 
+(def trial-refusal-outcomes
+  "R14 piece 5g: the outer-selection refusals a trial raises. For these
+  (and only these) the refusal result carries :outcome, the reason keyword.
+  A closed set: every other refusal keeps its map with no :outcome."
+  #{:trial-complete-unclosed :trial-open-at-click-1-write
+    :trial-scoring-inputs-absent :trial-g-absent})
+
 (defn- outer-selection-refusal [e]
-  {:absent :outer-selection-refused
-   :reason (or (:kind (ex-data e)) :outer-selection-failed)
-   :details (dissoc (ex-data e) :kind)})
+  (let [reason (or (:kind (ex-data e)) :outer-selection-failed)]
+    (cond-> {:absent :outer-selection-refused
+             :reason reason
+             :details (dissoc (ex-data e) :kind)}
+      (contains? trial-refusal-outcomes reason) (assoc :outcome reason))))
+
+(def trial-awaiting-ending-reasons
+  "Deferral reasons (outer_pending_observation `defer`) that waiting clears:
+  click t-1's run is still running, or its completion or record is not
+  yet written."
+  #{:run-in-flight :run-completion-absent :run-record-absent})
+
+(def trial-ending-unrecoverable-reasons
+  "Deferral reasons that cannot clear by waiting, and that piece 5h will
+  discharge (outer-state/discharge-unrecoverable-pending!)."
+  #{:run-abandoned :terminal-ending-class-absent})
+
+(defn trial-deferred-outcome
+  "R14 piece 5g (claude-32 Q1): the outcome of a click t whose learning is
+  deferred, a closed case on the learning :reason. Waiting clears
+  :trial-awaiting-ending; :trial-ending-unrecoverable waits for 5h's
+  discharge; every other reason -- ambiguous, tampered, unreadable,
+  identity-mismatch, pin-unavailable, classification-invalid,
+  stream-unreadable, :previous-giraffe-run-absent, and any reason not
+  listed -- is :trial-ending-defect."
+  [reason]
+  (cond
+    (contains? trial-awaiting-ending-reasons reason) :trial-awaiting-ending
+    (contains? trial-ending-unrecoverable-reasons reason) :trial-ending-unrecoverable
+    :else :trial-ending-defect))
 
 (defn- outer-selection-failure
   "Stop an attached outer-selection refusal before projecting it to absence.
@@ -1657,6 +1696,138 @@
           {:status :deferred :state state :reason :previous-giraffe-run-absent})))
     {:status :none :state state}))
 
+(defn- with-opened-trial
+  "R14 piece 5f: STATE with the trial SELECTION opens (task-trial/open-trial,
+  T = outer-select/max-chain-depth, trial id RUN-ID) as :outer/trial, for
+  the click-1 write and the reselection write. The selection is the one
+  that write pins as :pending, so after a reselection the trial's
+  :opened-by :selection-sha is the replacement's. Each task policy also
+  pins its scoring inputs (piece 5g): the facts and the per-benefit R1 view
+  its click-1 score call read, as select returned them on the selection
+  (:policy-scoring-inputs, claude-32 Q4) -- R1 is not resolved again here.
+  A selection that enacts no task opens none.
+
+  A click-1 write never meets an open trial: a click at an open trial takes
+  the click-t branch (piece 5g) before select, and a complete one is closed
+  first (piece 6). A state that still holds one here throws typed
+  :trial-open-at-click-1-write (claude-32), never replaces or keeps it."
+  [state selection run-id]
+  (when (contains? state :outer/trial)
+    (throw (ex-info "Outer selection refused: trial-open-at-click-1-write"
+                    {:kind :trial-open-at-click-1-write
+                     :trial-id (get-in state [:outer/trial :trial-id])
+                     :epoch (get-in state [:outer/trial :epoch])
+                     :run-id run-id})))
+  (if-let [trial (task-trial/open-trial selection {:T outer-select/max-chain-depth
+                                                   :run-id run-id})]
+    (assoc state :outer/trial
+           (update trial :policies
+                   (fn [ps] (mapv (fn [p]
+                                    (let [inputs (get-in selection [:policy-scoring-inputs (:id p)])]
+                                      (cond-> p
+                                        (and inputs (not= policy-f/stopping-id (:id p)))
+                                        (assoc :scoring-inputs inputs))))
+                                  ps))))
+    state))
+
+(defn- open-incomplete-trial
+  "The state's :outer/trial when it is open and not complete: the click is
+  a click t >= 2 of it (piece 5g)."
+  [state]
+  (let [tr (:outer/trial state)]
+    (when (and (map? tr) (nil? (task-trial/complete-reason tr)))
+      tr)))
+
+(defn- trial-refuse! [kind data]
+  (throw (ex-info (str "Trial click refused: " (name kind)) (assoc data :kind kind))))
+
+(defn- trial-g-at-t
+  "R14 piece 5g: G at click t = (:epoch TRIAL) for every policy, over the
+  epochs t..T from the belief conditioned on the endings observed at 1..t-1
+  (selection-remaining-g/remaining-g). Each task policy is scored in its own
+  context, rebuilt from its pinned :scoring-entry and :scoring-inputs with
+  the makeup's interpretations: live select scores once per benefit, and an
+  entry's G does not depend on which entries share its call
+  (outer-select/one-benefit-score). Stopping is scored in the first task
+  policy's context, as select's abstention is the first call's stopping.
+  Returns {:g-at-t {id G} :by-policy {id remaining-g result}}; refuses
+  :trial-scoring-inputs-absent (a policy without pinned inputs, or a pick
+  its scoring context reads that has no pinned R1, with :policy and :pick)
+  and :trial-g-absent."
+  [makeup trial]
+  (let [t (:epoch trial)
+        interps (merge selection-g/interpretations (:task-selection-interpretations makeup))
+        stopping? #(= policy-f/stopping-id (:id %))
+        tasks (vec (remove stopping? (:policies trial)))
+        ctx-of (fn [p]
+                 (let [{:keys [facts r1]} (:scoring-inputs p)]
+                   (when-not (and (map? (:scoring-entry p)) (map? facts) (map? r1))
+                     (trial-refuse! :trial-scoring-inputs-absent {:policy (:id p)}))
+                   ;; A pick with no pinned R1 refuses typed, naming the
+                   ;; policy and the pick (claude-32): score is never handed
+                   ;; a nil reading.
+                   (selection-g/scoring-context [(:scoring-entry p)] facts interps
+                                                (fn [pick]
+                                                  (if (contains? r1 pick)
+                                                    (get r1 pick)
+                                                    (trial-refuse! :trial-scoring-inputs-absent
+                                                                   {:policy (:id p) :pick pick}))))))
+        _ (when (empty? tasks) (trial-refuse! :trial-scoring-inputs-absent {:policy nil}))
+        first-ctx (ctx-of (first tasks))
+        g-of (fn [ctx p]
+               (get-in (remaining-g/remaining-g ctx (assoc trial :policies [p]) t)
+                       [:by-policy (:id p)]))
+        by-policy (into {} (map (fn [p] [(:id p) (g-of (if (stopping? p) first-ctx (ctx-of p)) p)]))
+                        (:policies trial))]
+    (when-let [bad (seq (remove #(= :scored (:status (val %))) by-policy))]
+      (trial-refuse! :trial-g-absent {:epoch t :policies (mapv key bad)}))
+    {:g-at-t (into {} (map (fn [[id r]] [id (:G r)])) by-policy)
+     :by-policy by-policy}))
+
+(defn- recordable-choice
+  "CHOICE with each policy's F written as the trial writes it: an infinite F
+  (a policy under which an observed ending had probability 0) is :infinite,
+  not ##Inf, which action-identity digests refuse (the pending selection is
+  digested at consumption)."
+  [choice]
+  (update choice :terms
+          (fn [ts] (into {} (map (fn [[id tm]]
+                                   [id (update tm :F #(if (and (double? %) (Double/isInfinite %))
+                                                        :infinite %))]))
+                         ts))))
+
+(defn- trial-choice-input-digest
+  "The click-t choice situation (previous-run/selection-predecessor reads
+  :sha256): trial, epoch, F, G at t, the enactable actions and the focus."
+  [trial choice focus]
+  (let [covers {:trial-id (:trial-id trial) :epoch (:epoch choice)
+                :F (into (sorted-map-by #(compare (pr-str %1) (pr-str %2)))
+                         (map (fn [[id tm]] [id (:F tm)])) (:terms choice))
+                :G-at-t (into (sorted-map-by #(compare (pr-str %1) (pr-str %2)))
+                              (map (fn [[id tm]] [id (:G tm)])) (:terms choice))
+                :enactable (:enactable-actions choice)
+                :focus focus}]
+    {:sha256 (action-identity/digest covers) :covers covers}))
+
+(defn- close-or-refuse-trial
+  "R14 piece 6, before select: with learning not deferred, a complete
+  :outer/trial is closed (outer-state/close-complete-trial; the state the
+  click writes carries the closed-trial receipt). A complete trial still
+  open after that (deferred learning: this click writes no state) refuses
+  :trial-complete-unclosed, so a complete trial never falls through to
+  select. Returns the close result {:status :closed|:none :state ...}."
+  [state learning]
+  (let [closing (if (= :deferred (:status learning))
+                  {:status :none :state state}
+                  (outer-state/close-complete-trial state))]
+    (when-let [reason (task-trial/complete-reason (:outer/trial (:state closing)))]
+      (throw (ex-info "Outer selection refused: trial-complete-unclosed"
+                      {:kind :trial-complete-unclosed
+                       :trial-id (get-in state [:outer/trial :trial-id])
+                       :complete-reason reason
+                       :learning-status (:status learning)})))
+    closing))
+
 (defn- new-run-id []
   (str (subs (str (Instant/now)) 0 10) "-" (UUID/randomUUID)))
 
@@ -1757,6 +1928,119 @@
      :trigger (or (:trigger opts) {:status :absent :reason :trigger-not-supplied})
      :session-id (or (:session-id opts) {:status :absent :reason :session-id-not-supplied})}))
 
+(defn- trial-click!
+  "R14 piece 5g: click t >= 2 of the open, incomplete TRIAL, taken before
+  select. STATE is the state after this click's learning (and piece 6's
+  close); OBSERVATION the click's full observation, read only for admission.
+
+  - Learning deferred (the ending of action t-1 is not yet evaluated):
+    {:absent k :outcome k}, k = (trial-deferred-outcome reason) --
+    :trial-awaiting-ending, :trial-ending-unrecoverable or
+    :trial-ending-defect; nothing written, nothing enacted.
+  - Otherwise: admission (outer-select/admitted-partition, minus :forbidden),
+    G at t (trial-g-at-t), F from the trial, then
+    task-epoch-choice/choose-at-epoch over the enactable t-th actions:
+    * a tie on the epoch-t action marginal: {:absent :trial-choice-tie} with
+      a :debugger-error disposition and :outcome :trial-choice-tie; nothing
+      written;
+    * :stop: the trial records the choice and advances the epoch with no run
+      (:term :none :empty-action-no-ending); one write; {:absent
+      :trial-empty-action :outcome :trial-stopped}. The next click closes the trial (:stop-chosen);
+    * a task: task-epoch-choice/trial-click-selection (with :makeup/sha256,
+      as click 1's) as :pending, and the choice recorded on the trial, in one
+      write-state!; then the run, as click 1 runs it."
+  [opts makeup state observation learning decision-as-of trial]
+  (let [t (:epoch trial)
+        state-path (or (:outer/state-path opts) outer-state/default-state-path)
+        learning-record (select-keys learning [:status :reason :run-id :classification-absence
+                                               :classification-provenance :ending-class
+                                               :observed-gain :receipt])]
+    (if (= :deferred (:status learning))
+      (let [absent (trial-deferred-outcome (:reason learning))]
+        {:absent absent :outcome absent :trial-id (:trial-id trial) :epoch t
+         :outer/learning learning-record})
+      (let [partition (outer-select/admitted-partition makeup observation)
+            forbidden (set (or (:forbidden observation) #{}))
+            field-by-target (into {} (map (juxt :target identity)) (:field partition))
+            enactable? (fn [u] (and (contains? field-by-target u) (not (contains? forbidden u))))
+            {:keys [g-at-t by-policy]} (trial-g-at-t makeup trial)
+            choice (epoch-choice/choose-at-epoch trial g-at-t enactable?)
+            recorded (recordable-choice choice)
+            section {:trial-click {:trial-id (:trial-id trial) :epoch t}
+                     :trial-choice recorded
+                     :trial-g by-policy
+                     :choice-input-digest (trial-choice-input-digest trial recorded (:focus observation))
+                     :outer-field/admitted (mapv :target (:field partition))
+                     :outer-field/excluded (into (vec (:outer-field/excluded observation))
+                                                 (:excluded partition))
+                     :forbidden (vec (:forbidden-evidence observation))
+                     :focus (:focus observation)
+                     :focus/source (:focus/source observation)
+                     :placement/source (:placement/source observation)
+                     :giraffe/run-id (:giraffe/run-id observation)
+                     :giraffe/manifest-sha256 (:giraffe/manifest-sha256 observation)
+                     :makeup/sha256 (:makeup/sha256 makeup)
+                     :decision-as-of decision-as-of
+                     :completed-at (str (Instant/now))
+                     :outer/learning learning-record}]
+        (cond
+          (= :abstained (:status choice))
+          (let [outcome {:status :abstained :case :trial-eq11-tie :trial-id (:trial-id trial)
+                         :epoch t :tasks (get-in choice [:abstain :tasks])
+                         :mass (get-in choice [:abstain :mass])}
+                disposition {:disposition :debugger-error :case :trial-eq11-tie
+                             :evidence {:kind :trial-eq11-tie :epoch t
+                                        :tasks (get-in choice [:abstain :tasks])
+                                        :mass (get-in choice [:abstain :mass])
+                                        :scoredField (:outer-field/admitted section)}}
+                section (assoc section :refusal/disposition disposition)]
+            (retain-selection! opts section outcome)
+            ;; :outcome is never :abstained: an :abstained outcome is read
+            ;; as an abstention record (outer_refusal_history.clj,
+            ;; abstention_digest.clj) and would feed the C1-C3 exclusions.
+            {:absent :trial-choice-tie :outcome :trial-choice-tie :trial-id (:trial-id trial)
+             :epoch t :outer/selection section :refusal/disposition disposition})
+
+          (= task-trial/stop-action (:action choice))
+          (let [trial' (-> (epoch-choice/record-choice trial choice)
+                           (policy-f/trial-observe {:action task-trial/stop-action}))
+                outcome {:status :trial-empty-action :trial-id (:trial-id trial) :epoch t
+                         :action task-trial/stop-action}]
+            (outer-state/write-state! state-path (assoc state :outer/trial trial'))
+            (retain-selection! opts section outcome)
+            {:absent :trial-empty-action :outcome :trial-stopped :trial-id (:trial-id trial)
+             :epoch t :action task-trial/stop-action :outer/selection section})
+
+          :else
+          (let [u (:action choice)
+                run-id (or (:run-id opts) (new-run-id))
+                sel (epoch-choice/trial-click-selection trial choice (get field-by-target u))
+                retained (merge section sel
+                                {:selected-relation ((:relation observation) (:focus observation) u)})
+                trial' (epoch-choice/record-choice trial choice)
+                _ (outer-state/write-state!
+                   state-path
+                   (-> state
+                       (assoc :outer/trial trial')
+                       (outer-state/replace-pending {:selection retained :run-id run-id
+                                                     :giraffe/run-id (:giraffe/run-id observation)})))
+                retained (assoc retained :run-id run-id)
+                outcome {:status :chosen :trial-id (:trial-id trial) :epoch t :pick u
+                         :policy (get-in sel [:trial :policy])}
+                execution-identity-state (atom nil)
+                retain-for-execution!
+                (fn [identity]
+                  (reset! execution-identity-state identity)
+                  (retain-selection! (cond-> opts identity
+                                       (assoc :runner-execution/identity identity))
+                                     retained outcome))]
+            (reset! (:selection-record/decided opts) {:section retained :outcome outcome})
+            (run-ordinary-opportunity-with-task!
+             (assoc opts :run-id run-id :task {:id u}
+                    :outer/selection retained
+                    :selection-record/retain-fn retain-for-execution!
+                    :reading-reselection/state (atom {:task {:id u} :outer/selection retained})))))))))
+
 (defn- run-ordinary-opportunity-impl!
   "Run one production opportunity with the report-backed defaults installed.
   A caller-supplied task enters the existing task path unchanged.  Otherwise
@@ -1832,6 +2116,9 @@
                                               :classification-provenance
                                               :ending-class :observed-gain :receipt]))
               state (:state learning)
+              ;; R14 piece 6: close a complete trial, or refuse before select
+              trial-closing (close-or-refuse-trial state learning)
+              state (:state trial-closing)
               ;; Pre-selection duplicate view (DUPLICATE-TARGET-STILL-SELECTED):
               ;; the same index rows the post-construction guard reads, given
               ;; to admission so a target the guard would refuse is excluded
@@ -1875,6 +2162,11 @@
                                                          :focus :focus/source :field-facts :placement/source])
                                :makeup/sha256 (:makeup/sha256 makeup)
                                :previous (:previous-selection observation)))
+              ]
+          (if-let [open-trial (open-incomplete-trial state)]
+            ;; R14 piece 5g: click t of an open trial never reaches select
+            (trial-click! opts makeup state observation learning decision-as-of open-trial)
+          (let [
               selection (try
                           (outer-select/select makeup state observation)
                           (catch clojure.lang.ExceptionInfo e
@@ -1950,7 +2242,7 @@
               (when-not (= :deferred (:status learning))
                 (outer-state/write-state!
                  state-path
-                 (outer-state/replace-pending state
+                 (outer-state/replace-pending (with-opened-trial state retained-selection run-id)
                         {:selection retained-selection
                          :run-id run-id
                          :giraffe/run-id (:giraffe/run-id observation)})))
@@ -1976,7 +2268,8 @@
                               (fn [replacement]
                                 (when-not (= :deferred (:status learning))
                                   (outer-state/write-state!
-                                   state-path (outer-state/replace-pending state
+                                   state-path (outer-state/replace-pending
+                                               (with-opened-trial state replacement run-id)
                                                      {:selection replacement :run-id run-id
                                                       :giraffe/run-id (:giraffe/run-id observation)}))))
                               (fn [section outcome cause]
@@ -1995,11 +2288,12 @@
                  (assoc live-opts :selected-target-reading-reselect-fn reselect))))
             (do
               (retain-selection! opts retained-selection selection-outcome)
-              (when (= :applied (:status learning))
+              (when (or (= :applied (:status learning))
+                        (= :closed (:status trial-closing)))
                 (outer-state/write-state! state-path state))
               (cond-> {:absent :no-task-selected :outer/selection retained-selection}
                 refusal-disposition
-                (assoc :refusal/disposition refusal-disposition)))))
+                (assoc :refusal/disposition refusal-disposition)))))))
         (catch clojure.lang.ExceptionInfo e
           (outer-selection-failure opts e))
         (catch Exception e

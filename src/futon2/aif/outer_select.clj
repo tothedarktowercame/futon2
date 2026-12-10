@@ -11,6 +11,7 @@
             [futon2.aif.selection-canonical-g :as selection-g]
             [futon2.aif.selection-shared-prediction :as shared-prediction]
             [futon2.aif.task-learning :as task-learning]
+            [futon2.aif.task-learned-model :as task-learned-model]
             [futon2.aif.task-policy-free-energy :as policy-f]
             [futon2.aif.task-posterior :as task-posterior]))
 
@@ -574,14 +575,37 @@
                                     :relation-class (get-in entry [:relation :class])}
                              (:chain entry) (assoc :picks (get-in entry [:chain :picks])
                                                    :relation-classes (get-in entry [:chain :relation-classes]))))
-        call (fn [group benefit]
-               ;; R14 piece 1: T = max-chain-depth for every trial (a trial
-               ;; has at least two actions, so F can differ between
-               ;; policies); score pads shorter policies with the empty action.
-               (selection-g/score (mapv entry->candidate group) facts interps
-                                  (r1-of-one-benefit r1-of benefit) max-chain-depth))
         picks-of (fn [e] (filterv #(and % (not= :no-pick %))
                                   (or (get-in e [:chain :picks]) [(:pick e)])))
+        call (fn [group benefit]
+               ;; R14 piece 5g (claude-32 Q4): score reads each pick through
+               ;; a recording view, so the R1 it used is returned per entry
+               ;; (:read-r1) and a trial pins exactly that, with no second
+               ;; resolution. Within one call a pick's first reading is the
+               ;; one every later read in that call sees.
+               (let [focused (r1-of-one-benefit r1-of benefit)
+                     reads (atom {})
+                     recording (fn [pick]
+                                 (if (contains? @reads pick)
+                                   (get @reads pick)
+                                   (let [r (focused pick)]
+                                     (swap! reads assoc pick r)
+                                     r)))
+                     ;; R14 piece 1: T = max-chain-depth for every trial (a
+                     ;; trial has at least two actions, so F can differ
+                     ;; between policies); score pads shorter policies with
+                     ;; the empty action.
+                     result (selection-g/score (mapv entry->candidate group) facts interps
+                                               recording max-chain-depth)
+                     seen @reads]
+                 (assoc result :read-r1
+                        (into {} (map (fn [e]
+                                        [(:id e)
+                                         (into {} (keep (fn [p]
+                                                          (when (contains? seen p)
+                                                            [p (select-keys (get seen p) r1-result-keys)])))
+                                               (picks-of e))]))
+                              group))))
         focused (filterv :benefit entries)
         ;; No benefit focus AND no picks: the entry predicts stopping on
         ;; whatever scale it is scored; it adds no pick to the belief.
@@ -603,6 +627,7 @@
      :named-later-items (into {} (mapcat :named-later-items) calls)
      :fired (into {} (mapcat :fired) calls)
      :fired-units (into {} (mapcat :fired-units) calls)
+     :read-r1 (into {} (mapcat :read-r1) calls)
      :refusal (some :refusal calls)}))
 
 ;;; ---------------------------------------------------------------------------
@@ -637,10 +662,17 @@
   (claude-11, R14 piece 0 packet, 2026-12-10). It is NOT a default for a
   missing F: from click 2 of a trial F is per policy (pieces 3-5).
 
-  ln E: task-learning/ln-e-normalised over uniform counts (one per
-  candidate), the uniform Dirichlet start of Sajid 2021 Alg. 1
-  (:e-source :uniform-start). Counts are passed for every id, so no makeup
-  :e-seed is read.
+  ln E: task-learning/ln-e-normalised over the LEARNED-E counts — the
+  learned E replayed from the recorded clicks' policy posteriors
+  (task-learned-model/learned-e, E-kimi-task-586/587), so pi =
+  sigma(ln E - F - gamma G) reads the learned habit E the I-AIF rule names
+  (Parr 2022 B.9, refs/parr2022.txt:12642-12656).  An id never counted
+  falls back to the makeup's :e-seed (Sajid 2021 Alg. 1,
+  refs/sajid2021.txt:294-310, the uniform Dirichlet prior); :e-source is
+  LEARNED-E's :e-source map plus :e-seed-fallbacks, the number of ids that
+  fell back.  The E rates come only from the makeup; learned-e throws
+  {:kind :missing-rate} for an absent :eta-e / :omega-e / :e-seed — no
+  default, no fallback to uniform counts.
 
   beta_prior: policy-precision/initial-beta-state (beta_0 =
   default-initial-beta). SPM resets beta to its prior each trial
@@ -657,7 +689,7 @@
   Returns {:candidates [..] :terms {id {:G :F :ln-E :pi :pi-0 :first-task}}
   :beta :beta-prior :beta-source :gamma :masses {task m} :enactable-tasks
   :action <task-posterior/action result> :f-source :e-source :unscored}."
-  [entries abstention-g enactable?]
+  [entries abstention-g enactable? makeup learned-e]
   (let [;; An entry with no pick is the empty policy itself: its candidate
         ;; is stopping's (selection-canonical-g/candidate, no picks -> the
         ;; stop unit), so it is not a second policy beside stopping and is
@@ -673,9 +705,10 @@
             (throw (ex-info "policy ids are not distinct"
                             {:kind :policy-id-collision :ids (mapv :id cands)})))
         ids (mapv :id cands)
-        ;; Uniform counts for every id: ln-e-normalised never falls back to
-        ;; the makeup's :e-seed, so the makeup argument is not read.
-        ln-e (task-learning/ln-e-normalised {} (zipmap ids (repeat 1)) ids)
+        ;; The learned counts: ids with no count read the makeup's :e-seed
+        ;; (the uniform Dirichlet prior), never a supplied default.
+        e-counts (:e-counts learned-e)
+        ln-e (task-learning/ln-e-normalised makeup e-counts ids)
         cands (mapv #(assoc % :ln-E (get ln-e (:id %))) cands)
         beta-state (policy-precision/initial-beta-state)
         post (task-posterior/posterior cands (:beta beta-state))
@@ -697,30 +730,48 @@
      :enactable-tasks (vec (sort-by pr-str enactable))
      :action action
      :f-source :trial-epoch-1-common
-     :e-source :uniform-start
+     :e-source (assoc (:e-source learned-e)
+                      :e-seed-fallbacks (count (remove #(contains? e-counts %) ids)))
      :same-as-stopping (mapv :id empty-policy)
      :unscored (vec (keep #(when (and (not (number? (:G %)))
                                       (not= stop-action (first-action %)))
                              (:id %))
                           entries))}))
 
+(defn admitted-partition
+  "The admission select runs before scoring (R14 piece 5g factors it so the
+  click-t branch of an open trial admits by the same rule): the field's
+  known-term candidates, minus the C1 exclusions, split by benefit path
+  under R1. Returns benefit-partition's {:field :excluded :requests}.
+  R1-OF defaults to selection-r1-of MAKEUP."
+  ([makeup observation]
+   (admitted-partition makeup observation (selection-r1-of makeup)))
+  ([_makeup observation r1-of]
+   (benefit-partition
+    (apply-c1-exclusions
+     (known-term-field observation) (:field observation)
+     (vec (:c1-exclusions observation)))
+    r1-of)))
+
 (defn select
   "Score every cascade and stopping; only a unique minimum strictly below
   abstention can select. Refusals retain the same evidence as successful selection.
-  STATE is the carried outer-state (step 2b retires it); since step 2a nothing
-  in the decision reads it -- the signature stays for the runtime's call."
-  [makeup _state observation]
-  (let [library-root (.getCanonicalPath
+  STATE is the parsed outer-state map: the decision reads it only to replay
+  the learned E counts from its consumption receipts
+  (task-learned-model/learned-e — pi reads the learned habit, not uniform
+  counts); nothing else in the decision reads it."
+  [makeup state observation]
+  (let [;; E-kimi-task-587: the choice's ln E is the learned E.  Computed
+        ;; once here; refuses {:kind :missing-rate} when the makeup lacks
+        ;; :eta-e / :omega-e / :e-seed — no default, no uniform fallback.
+        learned-e (task-learned-model/learned-e makeup state {})
+        library-root (.getCanonicalPath
                       (io/file (or (:task-selection-library-root makeup)
                                    (configured-task-selection-library-root))))
         construction (menu/construct library-root makeup observation)
         menu (:cascades construction)
         r1-of (selection-r1-of makeup)
-        partition (benefit-partition
-                   (apply-c1-exclusions
-                    (known-term-field observation) (:field observation)
-                    (vec (:c1-exclusions observation)))
-                   r1-of)
+        partition (admitted-partition makeup observation r1-of)
         field-facts (:field-facts observation)
         forbidden (or (:forbidden observation) #{})
         forbidden-evidence (vec (:forbidden-evidence observation))]
@@ -920,6 +971,17 @@
                     ;; it shows at [:after :selection-world] in the stepper.
                     :r1 r1-map
                     :unlinked-picks unlinked-picks
+                    ;; R14 piece 5g (claude-32 Q4): per entry (a trial's
+                    ;; policy id), the facts and the per-benefit R1 view its
+                    ;; score call read. A trial opened from this selection
+                    ;; pins these; nothing resolves R1 a second time.
+                    :policy-scoring-inputs
+                    (into {} (map (fn [e]
+                                    (let [picks (remove #(or (nil? %) (= :no-pick %))
+                                                        (or (get-in e [:chain :picks]) [(:pick e)]))]
+                                      [(:id e) {:facts (select-keys facts-map picks)
+                                                :r1 (get-in canonical [:read-r1 (:id e)] {})}])))
+                          entries)
                     ;; Per-benefit scoring detail (entry grain) for review;
                     ;; the cascade rows above stay the record grain.
                     :benefit-entries benefit-entries}
@@ -985,7 +1047,8 @@
                                             (map first-action))
                                   entries)
             policy-posterior (try
-                               (policy-posterior-choice entries (:G abstention) enactable-tasks)
+                               (policy-posterior-choice entries (:G abstention) enactable-tasks
+                                                        makeup learned-e)
                                (catch clojure.lang.ExceptionInfo e
                                  (refuse! :policy-posterior-refused
                                           {:detail (ex-data e) :selection-evidence evidence})))

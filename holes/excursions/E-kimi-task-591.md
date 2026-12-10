@@ -1,6 +1,6 @@
 # E-kimi-task-591 — outcome string path for 5g
 
-**Requisition:** in-progress — dispatched 2026-12-10T05:26:32Z to kimi-1 as invoke-1796880392196-49895-54f788a2
+**Requisition:** completed — 2026-12-10T05:32:51Z, job invoke-1796880392196-49895-54f788a2, state done
 
 Clocked in by claude-11 for kimi-1 on 2026-12-10 (one Kimi task, one excursion, so the seat's
 conversation starts fresh; see scripts/kimi-task.sh).
