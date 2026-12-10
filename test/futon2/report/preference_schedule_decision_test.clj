@@ -4,6 +4,7 @@
             [clojure.java.io :as io]
             [clojure.test :refer [deftest is testing]]
             [futon2.aif.cascade-model-manifest :as manifest]
+            [futon2.aif.cascade-shape-g :as shape-g]
             [futon2.aif.live-c :as live-c]
             [futon2.aif.locator-fixtures :as locfix]
             [futon2.aif.policy-prefix-admission :as prefix-admission]
@@ -80,14 +81,40 @@
                  (manifest/preference-member claimed universe horizon tau)))
             (range 1 (inc horizon)))))
 
+;; The named terminal C is cascade-shape-g/terminal-class-preference, read
+;; here directly (R19 piece 5 removed the 55/35/5/5 copy that this test used
+;; to read). Its value, restated by hand from the counts in its docstring:
+;; counts 55/35/5/5 for the four endings plus 15 for the null outcome, total
+;; 115, so 55/115 = 11/23, 35/115 = 7/23, 5/115 = 1/23 (twice) and
+;; 15/115 = 3/23; the sum is 23/23 = 1.
+;;
+;; This test's definition: the closing endings are the three relation classes
+;; (a completed reading of the target), and the non-closing ending is
+;; :stop-the-line. The null :ending/not-yet-evaluated is neither. It is not an
+;; ending: class-emission-model emits it at every step before the horizon,
+;; meaning "no terminal class observed yet", so it is not a completion and not
+;; a refusal to complete. It therefore enters no closing/non-closing pair; it
+;; is counted only in the normalization, and the key-set check below makes
+;; sure every class of C is accounted for as closing, non-closing or null.
+;;
+;; The pairs, from the values: focused 11/23 > 1/23 and related 7/23 > 1/23
+;; are strict; unrelated 1/23 = 1/23 is not. Renormalizing by 115 instead of
+;; 100 keeps the four endings' ratios, so the Q9 tie is unchanged.
 (deftest q9-characterization-the-declared-c-has-one-nonstrict-completion-pair
-  (let [c wm-cd/class-preference-weights
+  (let [c shape-g/terminal-class-preference
         closing [:focused :related :unrelated]
         non-closing :stop-the-line
+        null :ending/not-yet-evaluated
         pairs (mapv (fn [ending]
                       {:ending ending
                        :strict? (> (get c ending) (get c non-closing))})
                     closing)]
+    (is (= {:focused 11/23 :related 7/23 :unrelated 1/23 :stop-the-line 1/23
+            null 3/23}
+           c)
+        "the named C, restated by hand")
+    (is (= (set (keys c)) (conj (set closing) non-closing null))
+        "every class of C is closing, non-closing or the null")
     (is (= 1 (reduce + (vals c))) "C is normalized")
     (is (= 3 (count pairs)))
     (is (= 2 (count (filter :strict? pairs))))

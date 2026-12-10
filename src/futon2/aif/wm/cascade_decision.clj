@@ -543,17 +543,13 @@
        :source :futon2.aif.live-c/cascade-spec
        :live-c (:live-c live-spec)}})
 
-(def class-preference-weights
-  "Joe's fixed terminal class preference (2026-09-22)."
-  {:focused 55/100 :related 35/100 :unrelated 5/100 :stop-the-line 5/100})
-
 (defn class-preference-schedule
   "Write-only receipt read from the exact class model passed to the scorer."
   [model]
   {:family :class
    :placement :terminal
    :weights (get-in model [:class-preference (:horizon model)])
-   :site "scripts/futon2/report/war_machine.clj:class-preference-weights"})
+   :site "src/futon2/aif/cascade_shape_g.clj:terminal-class-preference"})
 
 (defn canonical-pr
   "A deterministic printed serialisation for digesting: map entries sorted
