@@ -6254,3 +6254,30 @@ Read c8-r14-trial-pinning-report.md whole. Its finding: nothing under src/ calls
   - SPM's answer is a mean-field belief, one marginal per factor. Our guards read tokens that other units produce, so the factorisation needs a design.
   - Dispatched kimi-b6-factorised-belief-design.md to kimi-4 (E-kimi-task-600, job invoke-1796890104645-50035-75aee65c, park-ef852911).
 - Order: B6 design, then B6 build, then B1+B3 (theta from counts, with the seed in the makeup), then B4 (B.12 accumulation), then B5 (the smoother).
+
+### 2026-12-10 08:19Z — First-clicks rehearsal: eight defects; fixes and discoveries dispatched (claude-11)
+- claude-8 rehearsed clicks 1 and 2 on /tmp copies, in a JVM that refused writes outside /tmp and allowed only GETs to :7073. It made 0 writes outside /tmp, and the live state sha is unchanged. Report: c8-first-clicks-rehearsal-report.md; harness in ~/notes/claude-8/rehearsal/.
+- Click 1, PRINTED:
+  - d72ae3ee discharged as expected.
+  - Argmin :operator-focus--chain-2--for-B06 (G 1.3635, pi 0.382). The action is M-joe-told-me-about-futon at mass 0.991. Stopping: G 6.1106, pi 0.0033.
+  - The trial opens with the right :selection-sha.
+  - Lean: Q7 violated (expected), plus Q9 and Q12 violated.
+- Click 2 with a :focused ending, PRINTED: refused :pending-steps-unrecoverable (D1).
+  - With a harness-only workaround: F = -ln 11/13 for the B06 policies and -ln 5/7 for the B14 policies, infinite for the rest. beta goes 1.0 -> 0.8806. The epoch-2 choice is M-landscape-positioning (0.638 against :stop 0.362).
+  - Lean: not all hold (D2).
+- Other cases: an ending in flight gives :trial-awaiting-ending. An abandoned run with the trial open gives the 5h discharge, and the epoch advances.
+- Defects:
+  - D1: :focus-gate is missing from the chosen-cascade allowlist (outer_state.clj:166). This blocks click 2 and every later click.
+  - D2: the click-t record can't be projected to run facts (full_loop_runtime.clj:1972 against wm_run_facts.clj:1347, :1179).
+  - D3: Q12 tie. :giraffe-order and :only-what-can-start-now--chain-3 both have G = 8.656482647787449.
+  - D4: Q9 is violated on every click (no factorised-preference producer).
+  - D5: an unmapped refusal reaches the supervisor as :unknown.
+  - D6: git status runs without --no-optional-locks (outer_observation.clj:210).
+  - D7: about 75 s per click to read the 317 MB predecessor record.
+  - D8: :opened-by :selection-id is nil.
+- Dispatched:
+  - D1, D5, D6 to claude-8 (c8-rehearsal-fixes-d1-d5-d6.md): job invoke-1796890721854-50038-8ab80cc7, park-298ff118.
+  - D3 and D4 discovery to kimi-6 (E-kimi-task-601): job invoke-1796890737247-50039-552322fc, park-2a48c6df.
+  - D2 and D8 discovery to kimi-3 (E-kimi-task-602): job invoke-1796890751202-50040-5f4ff04f, park-3ff85d98.
+- D7 is held: it is a cost, not a defect. It is listed on the page with the others.
+- Validation is not complete. The rehearsal runs again after the fixes. No click.
