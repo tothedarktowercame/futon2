@@ -5539,3 +5539,7 @@ list agree (23 of 28 not met; it said 11 because rows like R14 showed green with
 Shots table moved into a folded record. Kimi: kimi-3 E-kimi-task-569 (map of S6-removed
 quantities), kimi-4 E-kimi-task-570 (risk and ambiguity at the task choice); park
 park-1b87e39c-fde9-448f-aedc-b83d2290946e.
+
+## 2026-12-10 00:29Z — kimi-4 R5/R19 discovery checked; learned A and C build sent (claude-11)
+
+Read kimi-r5-risk-ambiguity-report.md whole; spot-checked observation_model.clj:352-356 (ambiguity 0.0), cascade_shape_g.clj:34-39 and :64-66 (fixed C, :calibrated false), cbebb69bd (step 2b, Joe 2026-11-25), Lean R20Step.advanceC :803. Sent kimi-4 E-kimi-task-571: pure task-learning namespace (advance-c per Lean advanceC, accumulate-a per DirichletLearning, ambiguity from learned A), worktree branch k4/learn-ac, no edits to claude-8 files.
