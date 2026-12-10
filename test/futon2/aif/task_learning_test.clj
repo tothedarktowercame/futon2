@@ -187,20 +187,27 @@
       (println "PRINTED replayed C counts (one consumption per trial):" counts)
       (println "PRINTED replayed C preference:" preference)
       (println "PRINTED diff from fixed 55/35/5/5:" diff))
-    ;; sanity: normalised preference sums to 1 over the terminal classes
-    (is (= 1 (reduce + 0 (map #(get preference % 0)
-                              [:focused :related :unrelated :stop-the-line]))))))
+    ;; The preference is SPM's softmax(psi(c + 1/32)) over all five classes
+    ;; (R19 C-a, e256ccc8f): doubles, so it sums to 1 within 1e-12, and the
+    ;; null class carries mass (makeup :c-kit nye 15/100, 83423e522).
+    (is (= #{:focused :related :unrelated :stop-the-line :not-yet-evaluated}
+           (set (keys preference))))
+    (is (< (Math/abs (- 1.0 (reduce + 0.0 (vals preference)))) 1e-12))))
 
 (deftest replay-omega-1-is-grouping-invariant
-  (testing "ω = 1 (no forgetting): grouping does not matter —\n    real outer-state replayed with any grouping gives\n    focused 56, related 35, unrelated 19, stop-the-line 19"
+  (testing "ω = 1 (no forgetting): grouping does not matter —\n    real outer-state replayed with any grouping gives\n    focused 56, related 35, unrelated 19, stop-the-line 19, null 15"
     (let [data-dir (io/file "/home/joe/code/futon2/data/wm-learning")
           real-makeup (edn/read-string (slurp (io/file data-dir "outer-makeup.edn")))
           outer-state (edn/read-string (slurp (io/file data-dir "outer-state.edn")))
           makeup-1 (assoc real-makeup :omega-c 1)
-          ;; seed {55,35,5,5,0} + observed endings {focused 1, unrelated 14,
-          ;; stop-the-line 14, nye 24 (adds nothing)} = {56,35,19,19,0}.
+          ;; seed kappa * kit = {55,35,5,5,15} (makeup :c-kit nye 15/100,
+          ;; 83423e522) + observed endings {focused 1, unrelated 14,
+          ;; stop-the-line 14} = {56,35,19,19,15}. The 24 nye receipts are
+          ;; absences (:classification-absence), not observed nulls, so they
+          ;; add nothing; every observed class has a count > 0, so the SPM
+          ;; mask (e256ccc8f) removes nothing here.
           expected {:focused 56 :related 35 :unrelated 19
-                    :stop-the-line 19 :not-yet-evaluated 0}
+                    :stop-the-line 19 :not-yet-evaluated 15}
           one-trial (tl/replay-consumptions makeup-1 outer-state
                                             (constantly :all))
           per-click (tl/replay-consumptions makeup-1 outer-state
