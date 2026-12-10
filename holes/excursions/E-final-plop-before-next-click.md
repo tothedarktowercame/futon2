@@ -6056,7 +6056,7 @@ Read c8-r14-trial-pinning-report.md whole. Its finding: nothing under src/ calls
 - claude-8 built 5g part 2: 8238b209f on c8/r14-piece5g (merge of main c44af3a6f). Read the outer_select and tripwire diffs.
   - R1 pin: select's per-benefit score reads R1 through a recording view and returns :policy-scoring-inputs. with-opened-trial pins it. R1 resolutions per click 1 went 3 -> 1. The old code had also pinned a value score never read.
   - :outcome is set at each producing site.
-  - Deferred reasons go through a closed case. The test reads all 12  reasons from source.
+  - Deferred reasons go through a closed case. The test reads all 12 `defer` reasons from source.
   - outcome-kinds is unchanged. The new no-attempt-click-outcomes set is read by T3, which also exempts it from the durable-stop-line check (sent to claude-32 to check).
   - Four plants caught. Failure lists identical to main. outer_state_test :116 is gone.
 - Two more fixture makeups on main were missing the E keys: selection_r1_test (16 tests, now 0 failures) and outer_relation_admission_test (now back to its pre-E failures, which are unrelated). Fixed in ae76f00b7. Every :missing-rate in the 17-namespace sweep is covered by that commit or dcf9e11f2.
