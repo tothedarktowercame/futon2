@@ -240,8 +240,12 @@
                            :action (get-in pending [:selection :selection :selected :target])})
                       (catch clojure.lang.ExceptionInfo e
                         (refuse! (:kind (ex-data e)) (assoc (ex-data e) :run-id run-id)))))
+            ;; E-kimi-task-585: the receipt's :trial-epoch copy also carries
+            ;; the open trial's :trial-id, so replayed trial grouping
+            ;; (task-learned-model/trial-key-of) has a source.
             receipt (cond-> receipt
-                      trial (assoc :trial-epoch (peek (:observed trial))))
+                      trial (assoc :trial-epoch (assoc (peek (:observed trial))
+                                                       :trial-id (:trial-id trial))))
             receipt (assoc receipt :sha256 (identity/digest receipt))]
         {:status :applied :receipt receipt
          :state (cond-> (-> advanced (dissoc :pending)

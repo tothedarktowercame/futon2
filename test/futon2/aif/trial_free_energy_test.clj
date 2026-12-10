@@ -152,7 +152,8 @@
         tr (get-in r [:state :outer/trial])]
     (is (= :applied status))
     (is (= 2 (:epoch tr)))
-    (is (= (first (:observed tr)) (:trial-epoch receipt)))
+    (is (= (assoc (first (:observed tr)) :trial-id "run-1") (:trial-epoch receipt))
+        "the receipt's epoch copy is the trial's entry plus :trial-id (E-kimi-task-585)")
     (is (= {:epoch 1 :action "T-1" :run-id "run-1" :ending-class :focused}
            (dissoc (first (:observed tr)) :F)))
     (is (close? (- (Math/log 0.8)) (get-in tr [:observed 0 :F "p-a"])))
@@ -172,8 +173,35 @@
              (:kind (try (consume (assoc base-state :outer/trial full) "run-4" :focused) nil
                          (catch clojure.lang.ExceptionInfo e (ex-data e)))))))))
 
-(deftest the-observed-trial-round-trips-through-the-outer-state
+(deftest the-receipt-trial-epoch-carries-the-trial-id
+  ;; E-kimi-task-585: the receipt's :trial-epoch copy carries the open
+  ;; trial's :trial-id (the receipt is the trial grouping's source for
+  ;; task-learned-model), and it round-trips through write-state!/read-state.
   (let [dir (state-test/temp-dir)
+        makeup (state/load-makeup (state-test/write-edn! (io/file dir "makeup.edn")
+                                                         state-test/valid-makeup))
+        path (io/file dir "state.edn")
+        pending {:run-id "run-2"
+                 :selection (assoc consume-selection
+                                   :makeup/sha256 (:makeup/sha256 makeup))}
+        s (assoc (state/init-state makeup) :outer/trial trial :pending pending)
+        {:keys [status receipt] :as r}
+        (state/consume-observation makeup s pending {:observed :fixture}
+                                   {:status :ready :run-id "run-2" :record-pin "pin"
+                                    :ending-class :focused})]
+    (is (= :applied status))
+    (testing "the receipt copy carries the trial's id; the trial's own entry does not"
+      (is (= "run-1" (get-in receipt [:trial-epoch :trial-id])))
+      (is (not (contains? (first (get-in r [:state :outer/trial :observed])) :trial-id)))
+      (is (= (assoc (first (get-in r [:state :outer/trial :observed])) :trial-id "run-1")
+             (:trial-epoch receipt))))
+    (testing "write-state!/read-state accept it"
+      (state/write-state! path (:state r))
+      (let [back (state/read-state makeup path)]
+        (is (= "run-1" (get-in back [:outer/consumptions "run-2" :trial-epoch :trial-id])))
+        (is (= (assoc (:state r) :source :durable) back))))))
+
+(deftest the-observed-trial-round-trips-through-the-outer-state  (let [dir (state-test/temp-dir)
         makeup (state/load-makeup (state-test/write-edn! (io/file dir "makeup.edn")
                                                          state-test/valid-makeup))
         path (io/file dir "state.edn")

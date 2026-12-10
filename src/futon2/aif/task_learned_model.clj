@@ -1,0 +1,143 @@
+(ns futon2.aif.task-learned-model
+  "The learned C and learned A counts replayed from the outer state's
+  consumption receipts, as one pure function (E-kimi-task-585).
+
+  Nothing live calls this yet; threading it into select follows the R14
+  piece 5 design.  This namespace is the one function select will call.
+
+  Trial grouping: a receipt carrying :trial-epoch belongs to that trial —
+  the epoch's :trial-id, written by outer-state/consume-observation from
+  the open trial, is the key.  Every receipt without :trial-epoch is its
+  own one-click trial, keyed by its run-id.  (So the pre-trial receipts of
+  the 2026-11 records are one-click trials.)
+
+  C: task-learning/replay-consumptions with that trial-of — every receipt
+  counts by its ending class, :not-yet-evaluated adding nothing but its
+  trial still decaying (task-learning/advance-c-trial's endingDelta rule).
+
+  A: task-learning/initial-a, then task-learning/advance-a-trial once per
+  trial, in the same order replay-consumptions uses (trials by their least
+  :click-count-before, epochs within a trial likewise).  The pairs come
+  from task-a-replay/pairs-for-a over that trial's receipts, each replay
+  posterior-weighted against the A counts as they stand BEFORE the trial
+  advances (SPM learns a from o ⊗ X with X the state belief at the time of
+  the choice, spm_MDP_VB_X.m:1120-1130).  A trial whose receipts give no
+  pairs still advances once (ω_a decay with an empty observation sum — the
+  same reading as advance-c-trial's empty trial).
+
+  A receipt that cannot give a pair is listed in :skipped with a typed
+  reason, contributes nothing, and is never counted as 0: a not-yet-evaluated
+  or otherwise non-terminal ending (:non-terminal-ending — it never even
+  reaches the replay), a pinned record the receipt cannot be replayed from
+  (task-a-replay/replay-one's typed kinds, e.g. :pin-missing,
+  :pin-sha256-mismatch — a selection that is not retained or has the wrong
+  sha), or :zero-posterior-mass from pairs-for-a.  Only ExceptionInfo
+  refusals are listed; any other exception is a bug and propagates.
+  :skipped only concerns A pairs — C still counts the receipt by its
+  witnessed ending class (C needs no pinned record).
+
+  Rates come only from the makeup: a missing key throws
+  task-learning's {:kind :missing-rate}; there is no default anywhere.
+
+  Pure and read-only: no store write, no JVM reload, no click.  OPTS may
+  supply {:replay-one f} to replay a receipt (default
+  task-a-replay/replay-one); tests supply a stub, nothing else does."
+  (:require [futon2.aif.task-a-replay :as a-replay]
+            [futon2.aif.task-learning :as task-learning]))
+
+(set! *warn-on-reflection* true)
+
+(defn trial-key-of
+  "The trial key of a consumption receipt: a receipt carrying
+  :trial-epoch belongs to that trial (keyed by the epoch's :trial-id);
+  every earlier receipt is its own one-click trial, keyed by its run-id.
+  See the namespace docstring."
+  [receipt]
+  (if-let [trial-id (get-in receipt [:trial-epoch :trial-id])]
+    [:trial trial-id]
+    [:one-click (:run-id receipt)]))
+
+(defn- ordered-trials
+  "The consumption receipts of OUTER-STATE grouped by trial-key-of: a
+  vector of trial vectors, epochs sorted by :click-count-before within a
+  trial, trials by their least :click-count-before — the same
+  deterministic order task-learning/replay-consumptions folds."
+  [outer-state]
+  (->> (vals (:outer/consumptions outer-state))
+       (group-by trial-key-of)
+       (vals)
+       (map (fn [rs] (vec (sort-by :click-count-before rs))))
+       (sort-by (fn [rs] (reduce min (map :click-count-before rs))))
+       (vec)))
+
+(defn- pairs-for-receipt
+  "The posterior-weighted A pairs for one RECEIPT against A-COUNTS, or a
+  skip entry.  Returns {:pairs [...]} or {:skip {:run-id :reason ...}}.
+  REPLAY-ONE reconstructs the receipt's predicted q(ĉ) from its pinned
+  records; its typed refusals (ExceptionInfo :kind) become the skip
+  reason.  A non-terminal ending is skipped without consulting the pins."
+  [replay-one a-counts receipt]
+  (let [run-id (:run-id receipt)
+        ending-class (get-in receipt [:ending :ending-class])]
+    (if-not (contains? a-replay/terminal-ending-classes ending-class)
+      {:skip {:run-id run-id :reason :non-terminal-ending
+              :ending-class ending-class}}
+      (let [replayed (try (replay-one receipt)
+                          (catch clojure.lang.ExceptionInfo e
+                            {:skip {:run-id run-id
+                                    :reason (or (:kind (ex-data e))
+                                                :replay-refused)}}))]
+        (if (map? replayed)
+          (if (contains? replayed :skip)
+            replayed
+            (try {:pairs (a-replay/pairs-for-a a-counts [replayed])}
+                 (catch clojure.lang.ExceptionInfo e
+                   {:skip {:run-id run-id
+                           :reason (or (:kind (ex-data e)) :pairs-refused)
+                           :ending-class ending-class}})))
+          {:skip {:run-id run-id :reason :replay-returned-no-map}})))))
+
+(defn learned-model
+  "The learned model replayed from OUTER-STATE's consumption receipts
+  (the parsed map, read read-only; this function does not touch the file):
+
+    {:c        {ending-class count}     — task-learning/replay-consumptions
+     :a-counts {ĉ {o count}}            — initial-a then advance-a-trial per trial
+     :trials   n                        — the number of trials replayed
+     :c-source / :a-source              — what produced the counts
+     :skipped  [{:run-id :reason ...}]  — receipts that gave no A pair}
+
+  See the namespace docstring for the grouping, the skip kinds, and the
+  no-default rate rule."
+  ([makeup outer-state] (learned-model makeup outer-state {}))
+  ([makeup outer-state {:keys [replay-one] :or {replay-one a-replay/replay-one}}]
+   (let [c (task-learning/replay-consumptions makeup outer-state trial-key-of)
+         trials (ordered-trials outer-state)
+         {:keys [a-counts skipped]}
+         (reduce
+          (fn [{:keys [a-counts skipped]} receipts]
+            (let [{:keys [pairs skipped]}
+                  (reduce (fn [{:keys [pairs skipped]} receipt]
+                            (let [r (pairs-for-receipt replay-one a-counts receipt)]
+                              (if (:skip r)
+                                {:pairs pairs :skipped (conj skipped (:skip r))}
+                                {:pairs (into pairs (:pairs r)) :skipped skipped})))
+                          {:pairs [] :skipped skipped}
+                          receipts)]
+              {:a-counts (task-learning/advance-a-trial makeup a-counts pairs)
+               :skipped skipped}))
+          {:a-counts (task-learning/initial-a makeup) :skipped []}
+          trials)]
+     {:c c
+      :a-counts a-counts
+      :trials (count trials)
+      :c-source {:fn :task-learning/replay-consumptions
+                 :rates [:kappa :c-kit :eta-c :omega-c]}
+      :a-source {:seed :task-learning/initial-a
+                 :step :task-learning/advance-a-trial
+                 :pairs :task-a-replay/pairs-for-a
+                 :replay-one (if (= replay-one a-replay/replay-one)
+                               :task-a-replay/replay-one
+                               :opts-supplied)
+                 :rates [:a-kappa :a-seed :eta-a :omega-a]}
+      :skipped skipped})))
