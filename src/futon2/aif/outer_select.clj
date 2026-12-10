@@ -719,10 +719,20 @@
                                                       :co-benefits :entry-id]))))
                          cascades)
           benefit-entries (mapv (fn [e]
-                                  {:entry-id (:id e) :cascade-id (:cascade-id e)
-                                   :benefit (:benefit e) :co-benefits (:co-benefits e)
-                                   :G (:G e) :terms (:terms e)
-                                   :prediction-digest (get-in e [:prediction :trajectory :trajectory-digest])})
+                                  (let [t (get-in e [:prediction :trajectory])]
+                                    (cond-> {:entry-id (:id e) :cascade-id (:cascade-id e)
+                                             :benefit (:benefit e) :co-benefits (:co-benefits e)
+                                             :G (:G e) :terms (:terms e)
+                                             :prediction-digest (:trajectory-digest t)}
+                                      ;; R14 step 1: every entry keeps q_pi(o),
+                                      ;; or its typed absence, so F_pi is
+                                      ;; computable when the ending is consumed.
+                                      (:ending-prediction t)
+                                      (assoc :ending-prediction (:ending-prediction t))
+                                      (not (:ending-prediction t))
+                                      (assoc :ending-prediction-absent
+                                             (or (:ending-prediction-absent t)
+                                                 (select-keys t [:status :reason]))))))
                                 entries)
           abstention (assoc (canonical-g {} (:stopping canonical))
                             :fired-patterns []

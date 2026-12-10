@@ -6,7 +6,8 @@
   (:require [futon2.data-paths :as data-paths]
             [clojure.edn :as edn]
             [clojure.java.io :as io]
-            [futon2.aif.action-identity :as identity])
+            [futon2.aif.action-identity :as identity]
+            [futon2.aif.task-policy-free-energy :as policy-f])
   (:import [java.nio.file Files StandardCopyOption]
            [java.security MessageDigest]
            [java.util UUID]))
@@ -209,6 +210,11 @@
                      :selection-sha256 (identity/digest (:selection pending))
                      :observation-sha256 (identity/digest (:observation input))
                      :ending ending :selected-relation (:selected-relation (:selection pending))
+                     ;; R14 step 2: F_pi for every candidate of the pinned
+                     ;; selection, from the observed ending class. Recorded
+                     ;; only; nothing reads it yet (R14 steps 3-5).
+                     :policy-free-energy (policy-f/policy-free-energy
+                                          (:selection pending) (:ending-class ending))
                      :click-count-before (:click-count state)
                      :click-count-after (:click-count advanced)}
             receipt (assoc receipt :sha256 (identity/digest receipt))]

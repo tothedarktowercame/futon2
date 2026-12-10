@@ -70,19 +70,47 @@
     (when (= :ok (:status sp))
       (identity/digest (:trajectory sp)))))
 
+(defn ending-prediction
+  "q_pi(o) at the horizon: the predicted ending-class distribution of one
+  scored entry, A . q_pi(s_H), exactly as the scorer computed it. It is the
+  class-emission model's :score :prediction on the entry's last certificate
+  step (cascade-observation-scoring/score-candidate queries every step with
+  the entry's own target; the last step is tau = horizon, where the emission
+  is the terminal class). The scorer's own numbers: nothing is recomputed.
+  R14 step 1 (PLAN-R14-precision.md): F_pi at consumption reads this.
+  Returns nil when the entry is not scored or its last step carries no
+  class prediction (the caller types the absence)."
+  [entry]
+  (when (= :scored (:status entry))
+    (let [steps (get-in entry [:certificate :steps])
+          last-step (when (and (sequential? steps) (seq steps)) (last steps))
+          q (:prediction last-step)]
+      (when (and (= :class-emission (get-in entry [:observation-model :kind]))
+                 (map? q) (seq q)
+                 (every? #(and (number? %) (<= 0 %)) (vals q)))
+        q))))
+
 (defn prediction-summary
   "What a selection record keeps of an entry's shared prediction: its
   canonical digest and step count, not the trajectory itself. The trajectory
   of one cascade over the live field is about 12 MB (9 steps of beliefs over
   every admitted item); keeping all of them made the 2026-12-04 selection
   record 332 MB and hashing them again took most of the 19-minute selection.
+  It also keeps the entry's predicted ending-class distribution
+  (:ending-prediction, see ending-prediction), a handful of numbers, so F_pi
+  can be computed when the ending is observed (R14 step 1); an entry whose
+  scorer output carries none keeps the typed :ending-prediction-absent.
   A refused entry keeps its typed absence."
   [entry]
   (let [sp (shared-prediction entry)]
     (if (= :ok (:status sp))
-      {:status :ok
-       :trajectory-digest (identity/digest (:trajectory sp))
-       :steps (count (:trajectory sp))}
+      (let [q (ending-prediction entry)]
+        (cond-> {:status :ok
+                 :trajectory-digest (identity/digest (:trajectory sp))
+                 :steps (count (:trajectory sp))}
+          q (assoc :ending-prediction q)
+          (nil? q) (assoc :ending-prediction-absent
+                          {:reason :no-class-emission-prediction-at-horizon})))
       sp)))
 
 (defn canonical-prediction-classes
