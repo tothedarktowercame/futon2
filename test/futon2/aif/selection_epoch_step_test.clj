@@ -27,12 +27,24 @@
           (let [s (sg/epoch-step c d {:policy id :epoch 1})]
             (is (= (first qs) (:q s)))
             (is (= (second bs) (:belief-after s)))))
-        (doseq [k (range 2 4)]
-          (testing (str id ": epoch " k " from the row's epoch-" (dec k) " belief")
-            (let [action (if (<= k n) {:policy id :epoch k} {:policy :stop :epoch k})
-                  s (sg/epoch-step c (nth bs (dec k)) action)]
-              (is (= (nth qs (dec k)) (:q s)))
-              (is (= (nth bs k) (:belief-after s))))))))))
+        ;; H1 held epoch (7bf98c71f): a padded epoch after a pick is the
+        ;; empty action held under the last real epoch's model and target,
+        ;; as score passes it ({:policy :stop :held {:model M :target T}}),
+        ;; so it emits the last pick's q: :one [related related related],
+        ;; :chain [related focused focused]. Only the stopping row's padded
+        ;; epochs are the bare stop action ({:ending/not-yet-evaluated 1}).
+        (let [last-real (when (not= id ::sg/stopping)
+                          (sg/epoch-step c (nth bs (dec n)) {:policy id :epoch n}))
+              held (when last-real
+                     {:model (:model last-real) :target (:target last-real)})]
+          (doseq [k (range 2 4)]
+            (testing (str id ": epoch " k " from the row's epoch-" (dec k) " belief")
+              (let [action (cond (<= k n) {:policy id :epoch k}
+                                 held {:policy :stop :epoch k :held held}
+                                 :else {:policy :stop :epoch k})
+                    s (sg/epoch-step c (nth bs (dec k)) action)]
+                (is (= (nth qs (dec k)) (:q s)))
+                (is (= (nth bs k) (:belief-after s)))))))))))
 
 (deftest epoch-step-starts-from-the-given-belief
   (let [c (ctx) out (scored)
