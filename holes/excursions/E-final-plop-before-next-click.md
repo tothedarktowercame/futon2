@@ -5677,3 +5677,21 @@ Read c8-r14-trial-pinning-report.md whole. Its finding: nothing under src/ calls
   field = [], :49). Sent read-only discovery E-kimi-task-581 to kimi-5
   (invoke-1796870922649-49808-4cc41b2d): Lean cases, Clojure alignment, downstream readers, prior
   no-task paths and tests, SPM's handling of a stop action and ties.
+
+## 2026-12-10 02:57Z — no-task discovery read; Lean written; runtime packet drafted (claude-11)
+
+- E-kimi-task-581 (kimi-5) read whole; spot-checked RefusalLegality.lean :32-:53 (two loop-stop
+  kinds; work-exhausted legal iff field = []), full_loop_runtime.clj :1883-1895 (every no-task
+  selection -> work-exhausted-refusal), SPM spm_MDP_VB_X.m :1051/:1059 (SPM samples the action
+  from softmax(alpha log Pu); no typed abstention). Completed.
+- Correction to claude-32's and my reading: a populated-field tie or stopping win is already
+  :debugger-error (non-empty field is not a legal work-exhausted stop). The defect is the :case
+  label (:work-exhausted for every no-task outcome, incl. :all-policies-predict-stopping) and no
+  test driving an eq. 11 outcome through the runtime.
+- Lean: mathlib4 d31eb02a04, RefusalLegality NoTask / noTaskRefusal; tie_is_debuggerError,
+  stoppingWins_loopStop_iff (legal iff field = []), stoppingWins_with_work_is_debuggerError.
+  Inside the existing spec (Joe 2026-11-05 legal stops); no new legal stop kind. File checks clean.
+- SPM samples actions; Da Costa eq. 11 takes the argmax, which the WM uses. Ties therefore can occur
+  here and are an inference defect (Joe's rule), recorded as such.
+- Packet c8-runtime-no-task-cases.md drafted for claude-8 after piece 1; claude-32 told and will
+  review; claude-32's reload hold stands.
