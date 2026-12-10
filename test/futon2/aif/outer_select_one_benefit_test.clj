@@ -116,7 +116,12 @@
         ;; Stopping: each epoch emits :ending/not-yet-evaluated at C 3/23, so
         ;; each epoch's G is ln(23/3) and the sum is 3 ln(23/3) = 6.11065
         ;; (was ln 20 = 2.99573, one epoch at :stop-the-line 1/20).
-        (is (= 6.110645781783119 (get-in result [:abstention :G])))))))
+        ;; The printed epoch sum is one ulp from (* 3 (Math/log 23/3)); the
+        ;; print pins the summation, the close? pins the formula.
+        (is (= 6.110645781783119 (get-in result [:abstention :G])))
+        (is (< (Math/abs (- (get-in result [:abstention :G]) (* 3 (Math/log 23/3))))
+               1e-12)
+            "stopping's epoch sum is 3 ln(23/3)")))))
 
 (deftest chain-reads-every-pick-against-the-named-benefit
   (testing "(c) chain [p1 (B1), p2 (B1 and B2), p3 (B3 only)] focused on B1:
