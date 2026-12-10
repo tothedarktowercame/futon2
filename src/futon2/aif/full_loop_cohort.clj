@@ -42,12 +42,30 @@
   These are the outcomes that can appear in a cohort attempt's :closed
   checkpoint. :cohort-complete is NOT here — it is a scheduler-level signal
   returned by run-opportunity! when the cohort is exhausted, not an attempt
-  outcome. See tripwire.clj for the T3 exemption."
+  outcome; it and the R14 trial outcomes are in no-attempt-click-outcomes,
+  which tripwire T3 also accepts."
   #{:grounded-change :grounded-progress :already-satisfied :grounded-no-change :artifact-only :abstained :no-selection
     :agent-unavailable :guardrail-refusal :dispatch-failed :build-failed
     :substrate-unavailable :incomplete :cancelled
     :historical-verification-awaiting-validation
     :historical-verification-refused})
+
+(def no-attempt-click-outcomes
+  "Click outcomes that open no attempt, so no attempt :closed checkpoint can
+  carry them: :cohort-complete (the scheduler's stopping signal) and the
+  R14 trial results of a click t (piece 5g, full_loop_runtime.clj), which
+  record a choice or refuse before any run starts.
+
+  Kept apart from outcome-kinds on purpose (claude-32, 5g part 2 Q2):
+  outcome-kinds is machine C's support (ruled_outcome_c.clj), and every
+  member of it becomes a named-zero disposition there. These outcomes are
+  not attempt outcomes and must not enter it. Tripwire T3 accepts both
+  sets."
+  #{:cohort-complete
+    :trial-stopped :trial-awaiting-ending :trial-ending-unrecoverable
+    :trial-ending-defect :trial-choice-tie
+    :trial-complete-unclosed :trial-open-at-click-1-write
+    :trial-scoring-inputs-absent :trial-g-absent})
 
 (defn- refuse-oversized-checkpoint! [path size]
   (throw (ex-info "Cohort checkpoint exceeds the bounded event size"
