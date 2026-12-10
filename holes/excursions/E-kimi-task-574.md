@@ -1,6 +1,6 @@
 # E-kimi-task-574 — learned C updated once per trial (B.12, Smith Eq. 34)
 
-**Requisition:** in-progress — dispatched 2026-12-10T00:45:44Z to kimi-4 as invoke-1796863544421-49759-21cf3849
+**Requisition:** completed — 2026-12-10T00:45:47Z, job invoke-1796863544421-49759-21cf3849, state failed
 
 Clocked in by claude-11 for kimi-4 on 2026-12-10 (one Kimi task, one excursion, so the seat's
 conversation starts fresh; see scripts/kimi-task.sh).
