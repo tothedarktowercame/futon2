@@ -33,6 +33,8 @@ EXPECTED = {
     "trial-open-at-click-1-write": "DEBUG",
     "trial-scoring-inputs-absent": "DEBUG",
     "trial-g-absent": "DEBUG",
+    # D5: an outer refusal outside the trial set (claude-8, c8/rehearsal-fixes)
+    "outer-selection-refused": "DEBUG",
 }
 
 
@@ -80,6 +82,26 @@ class TrialDebuggerPageTest(unittest.TestCase):
         _, b = self.page("trial-g-absent")
         self.assertTrue(self.loop.moved(a["signature"], b["signature"]))
         _, c = self.page("trial-g-absent")
+        self.assertFalse(self.loop.moved(b["signature"], c["signature"]))
+
+    def refused(self, reason):
+        last = {"outcome": "outer-selection-refused",
+                "runtime-disposition": {"status": "refused", "reason": reason}}
+        c = {"click-id": "c-1", "outcome": "outer-selection-refused", "log": "l",
+             "run-id": None, "last-result": last}
+        return self.loop.debugger_page(c, None)
+
+    def test_an_outer_refusal_page_names_its_reason(self):
+        path, a = self.refused("pending-steps-unrecoverable")
+        self.assertIn("pending-steps-unrecoverable", path.read_text())
+        self.assertEqual("outer-selection-refused:pending-steps-unrecoverable",
+                         a["signature"]["trial-outcome"])
+
+    def test_a_different_outer_refusal_reason_counts_as_moved(self):
+        _, a = self.refused("pending-steps-unrecoverable")
+        _, b = self.refused("enactment-pin-invalid")
+        self.assertTrue(self.loop.moved(a["signature"], b["signature"]))
+        _, c = self.refused("enactment-pin-invalid")
         self.assertFalse(self.loop.moved(b["signature"], c["signature"]))
 
 
