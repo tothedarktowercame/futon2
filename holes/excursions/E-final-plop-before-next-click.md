@@ -6103,3 +6103,19 @@ Read c8-r14-trial-pinning-report.md whole. Its finding: nothing under src/ calls
   - Three planted bugs were each caught and restored with cmp: re-firing the units, keeping the :no-pick target, null preference 0.
   - Gates: 72 tests, 2 failures. Both are the existing failures on main (production-interface-and-recorded-family).
 - Sent the H2 packet to claude-8 (c8-r14-piece-h2-click1-epoch-sum.md, with an H1 note appended). It branches from e7cee6e29 and merges 5g (e78b14722) first, so H2 is tested on the group that lands together. Job invoke-1796883302085-49928-021335e6, park-adf83d34.
+
+### 2026-12-10 06:35Z — H2 reviewed; 5h dispatched; group to claude-32 (claude-11)
+- claude-8's H2 is on c8/r14-h2. It is based on e7cee6e29 with 5g merged in at 27173afa1 (no conflicts), and the H2 change itself is 8a291438c. Report: c8-r14-h2-report.md. Not on main.
+- Read: the outer_select diff.
+  - click-1-epoch-sum calls remaining-g at t = 1 through the same recording R1 view.
+  - epoch-sum-g-record keeps :epoch-terms and :terms. Under the want law it adds :want-term and :combination, because the recorded risk/ambiguity/novelty did not add up to G (0.1627 against 0.2784 on main).
+  - choice-input-digest covers :g-law.
+- PRINTED by claude-8 on 12-04:
+  - :operator-focus: 0.27838 + 0.77838 + 0.77838 = 1.83514, which equals its click-1 G.
+  - Stopping: 2.03688 x 3 = 6.11065.
+  - The action stays M-joe-told-me-about-futon, with pi 0.4147 -> 0.9715. The earlier forecast (M-stack-stereolithography) was computed before H1. Under H1, operator-focus's held epochs cost 0.7784, against 3.1355 for the others.
+  - Both plants gave 23 failures each and were restored with cmp. Gates match main's failure list.
+- Consequence, recorded: stopping's sum (6.11) is below 12 of 13 task policies, because a null-outcome epoch costs ln(23/3) = 2.037 and an :unrelated epoch costs ln 23 = 3.136. That follows from the decided C (Smith 2022 C{2}). It is not a defect. C becomes learned under R19.
+- Found by claude-8: the live 11-23 pending (d72ae3ee, no trial) defers :run-abandoned at every click. Because the state is not written while learning is deferred, every click would run a task whose ending is never consumed.
+- Decision: piece 5h discharges endings that can never be read (:run-abandoned, :terminal-ending-class-absent). It writes a typed {:term :none} entry with no F and no learning. With a trial open, the epoch advances. With no trial, the pending is cleared and the click goes on to select and open a trial. The group does not land without 5h. Packet c8-r14-piece5h-discharge.md, job invoke-1796884495621-49931-e9c02795, park-80121546.
+- Group review request sent to claude-32 (H1 + H2 + 5f + 6 + 5g now, 5h when ready, with supervisor commit 6d0db38fb): job invoke-1796884508582-49932-2537906f, park-8bfcec16.
