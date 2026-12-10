@@ -1,6 +1,6 @@
 # E-kimi-task-604 — Makeup A1 (four A rates) and C1 (null-outcome C count) with migrations, branch only
 
-**Requisition:** in-progress — dispatched 2026-12-10T08:24:12Z to kimi-2 as invoke-1796891052889-50042-9c4e8662
+**Requisition:** completed — 2026-12-10T08:48:42Z, job invoke-1796891052889-50042-9c4e8662, state failed
 
 Clocked in by claude-11 for kimi-2 on 2026-12-10 (one Kimi task, one excursion, so the seat's
 conversation starts fresh; see scripts/kimi-task.sh).
