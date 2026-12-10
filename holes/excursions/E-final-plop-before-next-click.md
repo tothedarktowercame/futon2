@@ -5837,3 +5837,18 @@ Read c8-r14-trial-pinning-report.md whole. Its finding: nothing under src/ calls
   open-trial call site, :stop enactment, the trial-action pin (chain pin gap,
   :enactment-mode-conflict), admission, the click-t record readers, the not-yet-evaluated epoch,
   and trial end. The plan goes to claude-32 before any build.
+
+## 2026-12-10 04:06Z — learned-rate keys on main; learned-model replay sent (claude-11)
+
+- mathlib4 f49bea14a0: R20Step Makeup aKappa/aSeed/etaA/omegaA, initialA, initialA_pos,
+  initialA_diag_sub_off; full file check EXIT=0, no errors.
+- claude-32: no objection to the outer_state changes; asks for the carried-beta piece before it
+  touches the runtime, and for each makeup key's live consumer when the makeup file changes.
+- E-kimi-task-584 (kimi-4, 85abcd673) cherry-picked as b2954da1b: initial-a = a-kappa·one-hot +
+  a-seed; validate-makeup! checks the seven keys when present, no defaults; :learned-rate-extension
+  migration (plant: changed :eta-c accepted -> caught). Diff read. Tests on main: task-learning +
+  makeup-pin-migration 38 tests, 124 assertions, 0 failures, 1 error (:outer-observation-unverified,
+  same on unmodified main per kimi-4). Makeup file untouched. Completed.
+- Sent E-kimi-task-585 (invoke-1796875561414-49845-25c8da04): learned C and A counts replayed from
+  consumption receipts, one pure fn; :trial-id added to the receipt's :trial-epoch. E left out:
+  what E is counted over (policy ids differ between menus) is open for me.
