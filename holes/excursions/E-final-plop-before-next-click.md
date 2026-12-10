@@ -5929,3 +5929,10 @@ Read c8-r14-trial-pinning-report.md whole. Its finding: nothing under src/ calls
 - omega comment must cite where omega enters: refs/smith2022.txt:626 (SPM spm_MDP_VB_X has no forgetting term).
 - Addendum belled to kimi-4 (job invoke-1796877413513-49863-e85af1b8, queued behind 587; it has no Requisition line, so if it fails, re-send through kimi-task.sh).
 - OWED on the page now: :kappa :c-kit :eta-c :omega-c are read live by nothing; the scorer's C is the literal at cascade_shape_g.clj:35-39. Plan: C threading.
+
+### 04:59Z 2026-12-10 — R14 piece 5b on main; 5c and stop-epoch discovery sent
+
+- 5b cherry-picked: 756c74e59 (tests, from 9a3515f2b) + 741ab5058 (source, from 2a4cd7d4f). scoring-context + public epoch-step; score runs every epoch through epoch-step. claude-8 printed byte-identical score output on 12-04 (T=3 and no T), the 29 receipts' menus, the 112 fixture score calls, and identical os/select digests on fixture menus. Plant (epoch-step ignores the given belief) gave 7 failures. Tests on main: 31/161/0 for the four scorer namespaces.
+- Not as expected: :stop gives {:stop-the-line 1} from any belief (no-pick model). So padded stop epochs give every policy the same stop q; F terms for them are common, and each padded epoch adds the same risk to G. Read-only discovery to kimi-5 (E-kimi-task-588, job invoke-1796878762451-49867-a55423c2, park-e4547929): what the literature says a held state emits, and the effect on 12-04 G.
+- 5c to claude-8 (job invoke-1796878761861-49866-89158f6d, park-68f5bdc8): remaining-g, not wired; prints click-1 whole-chain G vs epoch sum on 12-04 (open point A).
+- claude-32 told 5b is on main (live scorer namespace; joint reload condition).
