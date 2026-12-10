@@ -24,7 +24,15 @@
               :relation-class :associated
               :relation-classes [:associated :focus :associated]})
 
-(def stop-q {:stop-the-line 1})
+(def stop-q
+  ;; H1 (e7cee6e29): the stop model's null outcome. The stopping policy, from
+  ;; D, emits :ending/not-yet-evaluated at every epoch (was {:stop-the-line 1}).
+  {:ending/not-yet-evaluated 1})
+
+(def old-stop-q
+  ;; The pre-H1 empty-epoch emission, kept as the bad case: a padded epoch
+  ;; after a pick must no longer emit it.
+  {:stop-the-line 1})
 
 (defn- scored
   ([entries] (scored entries T))
@@ -47,7 +55,13 @@
         [b1 b2 b3 b4] (:epoch-beliefs row)]
     (is (= 3 (count qs)))
     (is (= {:related 1} q1) "epoch 1 is the pick's own prediction from D")
-    (is (= stop-q q2 q3) "epochs 2 and 3 emit the stop candidate's ending")
+    ;; H1 held epoch (7bf98c71f): a padded epoch after a pick is the SPM held
+    ;; state (B identity), emitting o = A.s of the carried state under the
+    ;; pick's own model. The single pick's model is a point mass on :related
+    ;; (q1 above), so q2 = q3 = q1 = {:related 1}.
+    (is (= {:related 1} q2 q3) "epochs 2 and 3 emit the held pick's ending")
+    (is (not-any? #{old-stop-q stop-q} [q2 q3])
+        "not the stop candidate's ending, old or new")
     (testing "epoch 2 starts from the belief epoch 1 predicted, not from D"
       (is (= b2 (get-in row [:prediction :belief])))
       (is (not= b1 b2) "the stop candidate scored alone from a non-D belief"))
@@ -69,8 +83,10 @@
         old (get-in (unpadded [chain-2]) [:by-id :chain-2 :ending-predictions])
         [b1 b2 b3 b4] (:epoch-beliefs row)]
     (is (= 2 (count old)))
-    (is (= (conj old stop-q) (:ending-predictions row)) "[q1 q2 stop]")
-    (is (= [{:related 1} {:focused 1} stop-q] (:ending-predictions row)))
+    ;; H1 held epoch: epoch 3 holds pick 2's state and emits under pick 2's
+    ;; model, so q3 = q2 = {:focused 1} (was the stop ending).
+    (is (= (conj old (peek old)) (:ending-predictions row)) "[q1 q2 q2]")
+    (is (= [{:related 1} {:focused 1} {:focused 1}] (:ending-predictions row)))
     (is (not= b1 b2))
     (is (not= b2 b3) "epoch 2 applied pick 2")
     (is (= b3 b4) "the empty epoch 3 leaves epoch 2's belief")))
