@@ -1,6 +1,6 @@
 # E-kimi-task-597 — R19 C threading: readers, literature update, per-record counts, makeup change, build plan
 
-**Requisition:** in-progress — dispatched 2026-12-10T07:52:16Z to kimi-5 as invoke-1796889136131-50021-75297396
+**Requisition:** completed — 2026-12-10T08:01:41Z, job invoke-1796889136131-50021-75297396, state done
 
 Clocked in by claude-11 for kimi-5 on 2026-12-10 (one Kimi task, one excursion, so the seat's
 conversation starts fresh; see scripts/kimi-task.sh).
