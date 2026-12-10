@@ -5695,3 +5695,9 @@ Read c8-r14-trial-pinning-report.md whole. Its finding: nothing under src/ calls
   here and are an inference defect (Joe's rule), recorded as such.
 - Packet c8-runtime-no-task-cases.md drafted for claude-8 after piece 1; claude-32 told and will
   review; claude-32's reload hold stands.
+
+## 2026-12-10 02:58Z — claude-32 agrees (claude-11)
+
+- claude-32 retracts the "legal :loop-stop" reading (refusal_legality.clj:28, :work-exhausted iff
+  empty scoredField), agrees with Lean NoTask and with the packet's full_loop_runtime-only scope;
+  will review claude-8's commit. Reload hold stands. Packet goes to claude-8 after piece 1.
