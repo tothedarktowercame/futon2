@@ -7,6 +7,7 @@
             [clojure.edn :as edn]
             [clojure.java.io :as io]
             [futon2.aif.action-identity :as identity]
+            [futon2.aif.outer-menu :as outer-menu]
             [futon2.aif.task-policy-free-energy :as policy-f]
             [futon2.aif.task-trial :as task-trial])
   (:import [java.nio.file Files StandardCopyOption]
@@ -163,9 +164,9 @@
         actual (when (and digest entry) (replayed-cascade-digest entry))
         steps (if digest (:steps entry) (or (:steps entry) (:steps selection-result)))
         typed? (and (vector? steps)
-                    (every? #(or (contains? #{:ready-gate :placed-gate :by-cone :by-unblocks :by-rank} %)
+                    (every? #(or (contains? outer-menu/step-types %)
                                  (and (map? %) (= 1 (count %))
-                                      (contains? #{:ready :not-ready :undetermined}
+                                      (contains? outer-menu/gate-statuses
                                                  (or (:status-gate %) (:gate-status %))))) steps))]
     (when-not (and typed? (or (nil? digest) (= digest actual)))
       (refuse! :pending-steps-unrecoverable {:cascade-digest digest

@@ -21,10 +21,19 @@
     (let [bytes (Files/readAllBytes (.toPath f))]
       {:sha256 (identity/sha256 bytes) :text (String. bytes "UTF-8")})))
 
+(def step-types
+  "Every keyword step a menu cascade may carry. The one source for step types:
+  outer-state's pending replay reads this set rather than keeping its own."
+  #{:ready-gate :focus-gate :placed-gate :by-cone :by-unblocks :by-rank})
+
+(def gate-statuses
+  "The statuses a {:status-gate s} step may name."
+  #{:ready :not-ready :undetermined})
+
 (defn- valid-step? [step]
-  (or (contains? #{:ready-gate :focus-gate :placed-gate :by-cone :by-unblocks :by-rank} step)
+  (or (contains? step-types step)
       (and (map? step) (= #{:status-gate} (set (keys step)))
-           (contains? #{:ready :not-ready :undetermined} (:status-gate step)))))
+           (contains? gate-statuses (:status-gate step)))))
 
 (defn- validate-steps! [cascade]
   (when-not (and (vector? (:steps cascade)) (seq (:steps cascade))

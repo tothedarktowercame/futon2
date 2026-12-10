@@ -1,0 +1,20 @@
+{:source
+ "live outer-state.edn :pending of run 2026-11-23-d72ae3ee-aefa-4094-a078-002e15144b8c, the :operator-focus--chain-2 row of its :selection :cascades; replay keys only (id readme-cascade units edges steps digest)",
+ :row
+ {:id :operator-focus--chain-2,
+  :readme-cascade 4,
+  :units
+  [{:pattern
+    "futon3/library/task-selection/only-what-can-start-now.flexiarg",
+    :sha256
+    "c0d2464a682f91d942450151040829a05e439960c651e83f8ec3c3866d5fb475",
+    :index 0}
+   {:pattern
+    "futon3/library/task-selection/the-operator-asked.flexiarg",
+    :sha256
+    "60715416db6ac2ba051d85038b0d0c40d12974468ff3b8be946da826703825ad",
+    :index 1}],
+  :edges [[0 1 :precedes]],
+  :steps [:ready-gate :focus-gate :by-cone :by-unblocks],
+  :digest
+  "c4cff7bbaef2c652828f1a3c165e5c0e9a739ecfd861aaa63a2f53399cd8e4ea"}}
