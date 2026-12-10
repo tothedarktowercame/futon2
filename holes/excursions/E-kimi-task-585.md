@@ -1,6 +1,6 @@
 # E-kimi-task-585 — learned C and A counts replayed from consumption receipts (pure)
 
-**Requisition:** in-progress — dispatched 2026-12-10T04:06:01Z to kimi-4 as invoke-1796875561414-49845-25c8da04
+**Requisition:** completed — 2026-12-10T04:18:56Z, job invoke-1796875561414-49845-25c8da04, state done
 
 Clocked in by claude-11 for kimi-4 on 2026-12-10 (one Kimi task, one excursion, so the seat's
 conversation starts fresh; see scripts/kimi-task.sh).
