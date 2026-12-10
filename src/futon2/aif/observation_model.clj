@@ -280,6 +280,61 @@
            (for [[state mass] belief]
              (update-vals (class-of-state model state target terminal?) #(* mass %))))))
 
+(defn- refused! [kind data]
+  (throw (ex-info (name kind) (merge {:status :refused :kind kind} data))))
+
+(defn condition-on-class
+  "R14 piece 5a: the posterior over states given one observed terminal
+  ending class O under the class-emission model's A:
+
+      belief'(s) ∝ belief(s) · P(O | s)
+
+  (SPM spm_MDP_VB_X.m:804-880, the likelihood term for an observed epoch
+  j ≤ t).  P(O | s) is class-of-state at the horizon: the one-hot class
+  without :a-counts, or the learned column A(·|ĉ) (task-learning/
+  emit-learned) when the model carries :a-counts.  States whose P(O | s) is
+  0 are dropped; the rest are renormalised.  Exact rationals in, exact
+  rationals out.
+
+  When every state has P(O | s) = 0 the belief is returned UNCHANGED with
+  :status :prediction-missed and :log-floor :spm-log: SPM's spm_log is
+  log(A + 1e-16) (:1279-1282), so the likelihood term is the same constant
+  for every state, is removed by v - mean(v) (:866), and the policy keeps
+  its forward prediction.  Where some state has positive likelihood, a
+  zero-likelihood state gets exactly 0 here; SPM's floor would leave it
+  about 1e-16 of relative weight.
+
+  A separate function from query's :condition op, whose :posterior is the
+  belief unchanged and whose :f is the live F receipt; that op is not
+  changed.  Pure.  Throws ex-info {:status :refused :kind ...} for
+  :not-class-emission-model, :ending-not-terminal (O is not one of
+  task-learning/terminal-classes, e.g. :ending/not-yet-evaluated),
+  :missing-scoring-target and :invalid-state-belief; class-of-state's own
+  :class-unknown-no-scalar-g propagates."
+  [model belief target observed-class]
+  (when-not (= :class-emission (:kind model))
+    (refused! :not-class-emission-model {:model-kind (:kind model)}))
+  (when-not (some #{observed-class} task-learning/terminal-classes)
+    (refused! :ending-not-terminal {:observed-class observed-class
+                                    :terminal-classes task-learning/terminal-classes}))
+  (when (nil? target)
+    (refused! :missing-scoring-target {:observed-class observed-class}))
+  (when-not (and (map? belief) (seq belief) (m/normalized-exact? belief)
+                 (every? set? (keys belief)))
+    (refused! :invalid-state-belief {:belief-size (when (map? belief) (count belief))}))
+  (let [weights (into {} (for [[s mass] belief]
+                           [s (* mass (get (class-of-state model s target true)
+                                           observed-class 0))]))
+        evidence (reduce + 0 (vals weights))
+        base {:law :bayes-on-class-emission
+              :observed-class observed-class :target target
+              :a-source (if (contains? model :a-counts) :learned :one-hot-synthetic)
+              :evidence evidence}]
+    (if (zero? evidence)
+      (assoc base :status :prediction-missed :posterior belief :log-floor :spm-log)
+      (assoc base :status :conditioned
+             :posterior (into {} (for [[s w] weights :when (pos? w)] [s (/ w evidence)]))))))
+
 (defn- class-preference-for
   [model tau]
   (let [pref (get-in model [:class-preference tau])]
