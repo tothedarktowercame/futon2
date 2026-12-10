@@ -12,8 +12,10 @@
                         observation term summed over the trial's epochs
                         (Da Costa 2020 eq. 21, Parr 2022 B.12, Smith 2022
                         Eq. 34).  `advance-c` is the one-epoch case.
-  * `c-preference`    — R20Step.normalizeC / learnedClassPreference (:761):
-                        the normalised terminal preference the scorer reads.
+  * `c-preference`    — the terminal preference the scorer reads from the
+                        counts: softmax(ψ(c + 1/32)), SPM spm_MDP_VB_X.m
+                        :365, :382 (R19 C-a; it replaced the plain c/Σc of
+                        R20Step.normalizeC / learnedClassPreference (:761)).
   * `accumulate-a`    — DarkTower.WarMachine.DirichletLearning.accumulate (:60),
                         Da Costa et al. 2020 eq. (21) / Parr et al. 2022 B.12:
                         a = a + Σ oτ ⊗ sτ over (observed ending class,
@@ -64,12 +66,44 @@
   (rate makeup :e-seed)
   makeup)
 
+(defn digamma
+  "The digamma function ψ(x) = d/dx ln Γ(x), for x > 0.
+
+  Recurrence ψ(x+1) = ψ(x) + 1/x shifts the argument up to ≥ 20, then the
+  asymptotic expansion ψ(x) = ln x − 1/(2x) − 1/(12x²) + 1/(120x⁴)
+  − 1/(252x⁶) + O(1/x⁸) (Abramowitz & Stegun 6.3.18, 6.4.10).  Tested
+  against ψ(1) = −γ = −0.5772156649…, ψ(2) = 1 − γ = 0.4227843351…,
+  ψ(1/2) = −γ − 2 ln 2 = −1.9635100260… to 1e-9 (task-learning-test) and
+  ψ(1), ψ(1/2), ψ(10) to 1e-12 (c-rule-spm-test).  The first dropped term,
+  1/(240x⁸), is below 2e-13 at x = 20 (it was 2.4e-10 at the earlier
+  threshold 8, too coarse for the 1e-12 check).  Read by the E fold and by
+  c-preference.  Returns a double."
+  [x]
+  (when-not (and (number? x) (pos? (double x)))
+    (throw (ex-info "digamma requires a positive argument"
+                    {:kind :non-positive-digamma-argument :x x})))
+  (loop [x (double x) acc 0.0]
+    (if (>= x 20.0)
+      (let [inv (/ 1.0 x)
+            inv2 (* inv inv)]
+        (+ acc (Math/log x) (* -0.5 inv)
+           (* inv2 (+ (/ -1.0 12.0)
+                      (* inv2 (+ (/ 1.0 120.0)
+                                 (* inv2 (/ -1.0 252.0))))))))
+      (recur (inc x) (- acc (/ 1.0 x))))))
+
 ;;; ---------------------------------------------------------------------------
 ;;; C: ending-class preference counts (R20Step.advanceC / normalizeC)
 ;;; ---------------------------------------------------------------------------
 
 (defn advance-c-trial
-  "The per-trial C update: c' = ω • c + η • Σ_{o ∈ endings} onehot(o).
+  "The per-trial C update: c' = ω • c + η • Σ_{o ∈ endings} [c_o > 0] onehot(o).
+
+  The mask [c_o > 0] follows SPM spm_MDP_VB_X.m:1146-1159
+  (refs-external/spm/toolbox/DEM): `dc = dc.*(MDP(m).c{g} > 0)` before
+  `c = c + dc*eta`.  An ending adds η to its class only where that class's
+  count before this trial is positive; a class seeded at 0 (or absent from
+  c-counts) never accumulates, however often it is observed.
 
   ω (the forgetting rate) is applied EXACTLY ONCE per trial, however many
   ending classes the trial contains — Smith, Friston & Whyte 2022 Eq. 34
@@ -85,8 +119,11 @@
   ω • c.
 
   η and ω are read from the makeup's :eta-c / :omega-c; a missing rate throws
-  {:kind :missing-rate}.  Repeated terminal endings in one trial accumulate:
-  two :focused endings add 2η to the focused cell."
+  {:kind :missing-rate}.  ω is a makeup field, not SPM's: SPM has no
+  forgetting term for c (there is no ω in spm_MDP_VB_X.m), and the makeup
+  decides it (1 since R19, no forgetting).  Repeated terminal endings in one
+  trial accumulate: two :focused endings add 2η to the focused cell, when
+  that cell is positive."
   [makeup c-counts endings]
   (let [eta (rate makeup :eta-c)
         omega (rate makeup :omega-c)
@@ -102,7 +139,10 @@
                       {:kind :unknown-ending-class :classes (vec unknown)})))
     (reduce (fn [counts cls]
               (update counts cls
-                      (fn [c] (+ (* omega (or c 0)) (get delta cls 0)))))
+                      (fn [c]
+                        (let [c (or c 0)]
+                          (+ (* omega c)
+                             (if (pos? c) (get delta cls 0) 0))))))
             c-counts
             ending-classes)))
 
@@ -122,17 +162,26 @@
   (advance-c-trial makeup c-counts [ending-class]))
 
 (defn c-preference
-  "Lean `R20Step.normalizeC`: the normalised terminal preference the scorer
-  reads, `c ending / Σ c`.  Zero total mass throws (a preference over nothing
+  "The terminal preference the scorer reads from the counts:
+  softmax(ψ(c + 1/32)) over the classes of `c-counts`, ψ the digamma function.
+
+  SPM spm_MDP_VB_X.m:365 `C = spm_psi(c + 1/32)` and :382
+  `C = spm_log(spm_softmax(C))`: ψ(c_o) - ψ(Σc) is E[ln C_o] under Dir(c),
+  the expected log preference, which ln(c_o / Σc) is not; softmax
+  renormalises it (the ψ(Σc) term cancels).  The 1/32 keeps a zero count's
+  preference finite and positive.  This returns the probabilities; the
+  scorer takes their log.  Zero total mass throws (a preference over nothing
   is not a preference)."
   [c-counts]
   (let [total (reduce + 0 (vals c-counts))]
     (when (zero? total)
       (throw (ex-info "c-counts have zero total mass; cannot normalise"
                       {:kind :zero-total :c-counts c-counts})))
-    (into {}
-          (map (fn [[cls c]] [cls (/ c total)]))
-          c-counts)))
+    (let [log-c (into {} (map (fn [[cls c]] [cls (digamma (+ c 1/32))])) c-counts)
+          top (apply max (vals log-c))
+          w (into {} (map (fn [[cls l]] [cls (Math/exp (- l top))])) log-c)
+          z (reduce + 0.0 (vals w))]
+      (into {} (map (fn [[cls v]] [cls (/ v z)])) w))))
 
 ;;; ---------------------------------------------------------------------------
 ;;; A: class-emission counts (DirichletLearning.accumulate)
@@ -332,28 +381,6 @@
 ;;; ---------------------------------------------------------------------------
 ;;; E: habit prior over policies (Parr 2022 B.12, e = e + π)
 ;;; ---------------------------------------------------------------------------
-
-(defn digamma
-  "The digamma function ψ(x) = d/dx ln Γ(x), for x > 0.
-
-  Recurrence ψ(x+1) = ψ(x) + 1/x shifts the argument up to ≥ 8, then the
-  asymptotic expansion ψ(x) = ln x − 1/(2x) − 1/(12x²) + 1/(120x⁴)
-  − 1/(252x⁶) + O(1/x⁸) (Abramowitz & Stegun 6.3.18, 6.4.10).  Tested
-  against ψ(1) = −γ = −0.5772156649…, ψ(2) = 1 − γ = 0.4227843351…,
-  ψ(1/2) = −γ − 2 ln 2 = −1.9635100260… to 1e-9.  Returns a double."
-  [x]
-  (when-not (and (number? x) (pos? (double x)))
-    (throw (ex-info "digamma requires a positive argument"
-                    {:kind :non-positive-digamma-argument :x x})))
-  (loop [x (double x) acc 0.0]
-    (if (>= x 8.0)
-      (let [inv (/ 1.0 x)
-            inv2 (* inv inv)]
-        (+ acc (Math/log x) (* -0.5 inv)
-           (* inv2 (+ (/ -1.0 12.0)
-                      (* inv2 (+ (/ 1.0 120.0)
-                                 (* inv2 (/ -1.0 252.0))))))))
-      (recur (inc x) (- acc (/ 1.0 x))))))
 
 (defn- valid-posterior?
   "A trial posterior is a map {policy-id π} whose values are finite numbers

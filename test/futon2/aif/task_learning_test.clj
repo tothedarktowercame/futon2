@@ -107,10 +107,21 @@
                (tl/initial-c (dissoc makeup :kappa)))))
 
 (deftest c-preference-normalises
-  ;; from seed: total 100 → {55/100, 35/100, 5/100, 5/100, 0}.
-  (is (= {:focused 55/100 :related 35/100 :unrelated 5/100
-          :stop-the-line 5/100 :not-yet-evaluated 0}
-         (tl/c-preference seed)))
+  ;; R19 C-a: c-preference is softmax(ψ(c + 1/32)) (SPM spm_MDP_VB_X.m:365,
+  ;; :382), no longer c/Σc.  From seed 55/35/5/5/0, by hand:
+  ;; ψ(55+1/32) = 3.998787942938902, ψ(35+1/32) = 3.5418996493455217,
+  ;; ψ(5+1/32) = 1.5130102961189156 (twice), ψ(0+1/32) = -32.5269532886061;
+  ;; softmax → 0.5556257378741675, 0.3518505954252985,
+  ;; 0.04626183335026696 (twice), 7.618237202235509e-17.  The zero count
+  ;; gets a positive, negligible weight (the 1/32 regulariser), not 0.
+  (let [p (tl/c-preference seed)]
+    (doseq [[cls expected] {:focused 0.5556257378741675
+                            :related 0.3518505954252985
+                            :unrelated 0.04626183335026696
+                            :stop-the-line 0.04626183335026696}]
+      (is (< (Math/abs (- expected (get p cls))) 1e-12) (str cls)))
+    (is (< 0 (:not-yet-evaluated p) 1e-15))
+    (is (< (Math/abs (- 1.0 (reduce + (vals p)))) 1e-12)))
   (is (thrown? clojure.lang.ExceptionInfo
                (tl/c-preference {:focused 0 :related 0}))))
 
