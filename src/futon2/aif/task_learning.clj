@@ -225,7 +225,13 @@
   A :predicted or :ending-class outside the four terminal classes — including
   :ending/not-yet-evaluated — throws {:kind :unknown-ending-class}: a
   pre-horizon emission is not a trial outcome and its count must never enter
-  a terminal column.  Missing :eta-a / :omega-a throws {:kind :missing-rate}."
+  a terminal column.  Missing :eta-a / :omega-a throws {:kind :missing-rate}.
+
+  A pair may carry :weight w (default 1): a finite number in [0,1] that η_a
+  multiplies — SPM learns a from o ⊗ X with X the state posterior
+  (spm_MDP_VB_X.m:1120-1130), so a non-point q(ĉ) contributes q(ĉ)-weighted
+  counts, one pair per (ĉ, q) cell.  Any other :weight — non-number,
+  non-finite, outside [0,1] — throws {:kind :invalid-weight}."
   [makeup a-counts pairs]
   (let [eta (rate makeup :eta-a)
         omega (rate makeup :omega-a)
@@ -237,11 +243,20 @@
     (when (seq bad)
       (throw (ex-info "trial pair carries a class outside the four terminal classes; a non-terminal emission must never enter a learned-A count"
                       {:kind :unknown-ending-class :pairs (vec bad)})))
+    (let [bad-weight (remove (fn [{:keys [weight] :or {weight 1}}]
+                               (and (number? weight)
+                                    (Double/isFinite (double weight))
+                                    (<= 0 (double weight) 1)))
+                             pairs)]
+      (when (seq bad-weight)
+        (throw (ex-info "trial pair carries a :weight outside the finite numbers in [0,1]; a q mass is a probability"
+                        {:kind :invalid-weight :pairs (vec bad-weight)}))))
     (let [delta (accumulate-a {}
-                              (map (fn [{:keys [predicted ending-class]}]
+                              (map (fn [{:keys [predicted ending-class weight]
+                                         :or {weight 1}}]
                                      {:terminal-state predicted
                                       :ending-class ending-class
-                                      :weight eta})
+                                      :weight (* eta weight)})
                                    pairs))
           cells (into #{}
                       (mapcat (fn [[s col]]

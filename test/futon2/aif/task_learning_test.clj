@@ -448,3 +448,60 @@
       (println "PRINTED ambiguity of {:focused 1}:" h "(hand:" hand ")")
       (is (pos? h))
       (is (< (Math/abs (- h hand)) 1e-12)))))
+
+;;; ---------------------------------------------------------------------------
+;;; Weighted pairs (E-kimi-task-579): SPM learns a from o ⊗ X, X the state
+;;; posterior, so a non-point q(ĉ) contributes q(ĉ)-weighted counts.
+;;; ---------------------------------------------------------------------------
+
+(deftest advance-a-trial-weighted-pair-rises-by-eta-times-weight
+  (testing "{:predicted :focused :ending-class :focused :weight 1/2} with seed 1, η 1, ω 1:
+    the (:focused, :focused) cell rises by exactly η·w = 1/2 → 3/2; every
+    other cell stays at the seed.  If :weight were ignored the cell would be 2."
+    (let [a (tl/advance-a-trial a-makeup (tl/initial-a a-makeup)
+                                [{:predicted :focused :ending-class :focused
+                                  :weight 1/2}])]
+      (println "PRINTED weighted pair w=1/2, η=1:" a)
+      (is (= {:focused   {:focused 3/2 :related 1 :unrelated 1 :stop-the-line 1}
+              :related   {:focused 1 :related 1 :unrelated 1 :stop-the-line 1}
+              :unrelated {:focused 1 :related 1 :unrelated 1 :stop-the-line 1}
+              :stop-the-line {:focused 1 :related 1 :unrelated 1 :stop-the-line 1}}
+             a))))
+  (testing "no :weight key is exactly :weight 1"
+    (is (= (tl/advance-a-trial a-makeup (tl/initial-a a-makeup)
+                               [{:predicted :focused :ending-class :focused}])
+           (tl/advance-a-trial a-makeup (tl/initial-a a-makeup)
+                               [{:predicted :focused :ending-class :focused
+                                 :weight 1}]))))
+  (testing "weight 0 is allowed and adds nothing (ω=1: the table is unchanged)"
+    (is (= (tl/initial-a a-makeup)
+           (tl/advance-a-trial a-makeup (tl/initial-a a-makeup)
+                               [{:predicted :focused :ending-class :focused
+                                 :weight 0}]))))
+  (testing "two weighted cells of one mixed q(ĉ) split η between the columns"
+    (let [a (tl/advance-a-trial a-makeup (tl/initial-a a-makeup)
+                                [{:predicted :focused :ending-class :unrelated
+                                  :weight 1/2}
+                                 {:predicted :unrelated :ending-class :unrelated
+                                  :weight 1/2}])]
+      (is (= 3/2 (get-in a [:focused :unrelated])))
+      (is (= 3/2 (get-in a [:unrelated :unrelated]))))))
+
+(deftest advance-a-trial-refuses-invalid-weight
+  (let [try-weight (fn [w]
+                     (:kind (try (tl/advance-a-trial
+                                  a-makeup (tl/initial-a a-makeup)
+                                  [{:predicted :focused :ending-class :focused
+                                    :weight w}])
+                                 (catch Exception e (ex-data e)))))]
+    (testing "above 1"
+      (is (= :invalid-weight (try-weight 2)))
+      (is (= :invalid-weight (try-weight 3/2))))
+    (testing "below 0"
+      (is (= :invalid-weight (try-weight -1/2))))
+    (testing "non-finite"
+      (is (= :invalid-weight (try-weight ##NaN)))
+      (is (= :invalid-weight (try-weight ##Inf))))
+    (testing "non-number"
+      (is (= :invalid-weight (try-weight "1/2")))
+      (is (= :invalid-weight (try-weight :half))))))
