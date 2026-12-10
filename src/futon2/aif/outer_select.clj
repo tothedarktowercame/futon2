@@ -769,6 +769,14 @@
   :beta :beta-prior :beta-source :gamma :masses {task m} :enactable-tasks
   :action <task-posterior/action result> :f-source :e-source :unscored}."
   [entries abstention-g enactable? makeup learned-e]
+  ;; Stopping's G is a policy's G like any other: absent is not a value (no
+  ;; default, no 0), so a non-number refuses typed before any arithmetic.
+  (when-not (number? abstention-g)
+    (throw (ex-info "Abstention G absent"
+                    {:kind :abstention-g-absent
+                     :abstention-g abstention-g
+                     :policy-id policy-f/stopping-id
+                     :candidate-ids (mapv :id entries)})))
   (let [;; An entry with no pick is the empty policy itself: its candidate
         ;; is stopping's (selection-canonical-g/candidate, no picks -> the
         ;; stop unit), so it is not a second policy beside stopping and is
