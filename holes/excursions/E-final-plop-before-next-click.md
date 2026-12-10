@@ -6421,3 +6421,9 @@ Read c8-r14-trial-pinning-report.md whole. Its finding: nothing under src/ calls
 - Gates: 79 namespaces (direct requirers of cascade-decision and war_machine), identical failure lists on branch and main (212 names).
 - Lean: CTauClassPreference.terminalPreference restatement to 11/23 7/23 1/23 1/23 3/23 and the importer closure (39 files reference it) in progress (claude-11); the PreferenceRelations bridge should close to full equality.
 - R19 next: piece 3 (class-emission-model carries learned C with a digest) after C-a lands.
+
+### 2026-12-10 09:55Z — Lean: terminal C restated (claude-11)
+- mathlib4 d9290cd55c: CTauClassPreference.terminalPreference 55/100 35/100 5/100 5/100 0 -> 11/23 7/23 1/23 1/23 3/23 (runtime terminal-class-preference, makeup c-kit with null 15/100). 83 modules in the importer closure build, no sorry or axiom added (grep of the diff).
+- PreferenceRelations: the off-null bridge (x 20/23) and the null-gap theorem became false and are replaced by clickTerminalWant_eq_classPreference (all five classes) and click_schedule_eq_classPreference (whole schedule).
+- Values restated under the new C, no ordering or tie reversed: R15InjuryTier risk log 23 - value (23 C = 11, 7, 1); R15StrategicTarget/FocusDistance example masses; R20Graph G = -log(11/23); R20Step kit = terminalPreference, learnedSelectionC (99,293,9,9,27)/437 from 9/10 kit + delta_related (checked by hand).
+- Owed with C-a: R20Step C-update example still uses omega 9/10 and adds nothing for the null; restate to omega 1 and the SPM mask once C-a lands, with the normalizeC sibling.
