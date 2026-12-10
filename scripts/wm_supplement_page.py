@@ -65,15 +65,15 @@ PLAN_METHOD = ("Each named quantity of active inference is taken from the litera
                "lands on main with the click path working, and a click is run at the end of each stage.")
 PLAN = [
     ("1. The task choice becomes a full active-inference choice", [
-        ("R8", "now: building", "F for each policy, from the endings actually observed (Parr B.4). Replaces the removed judge's prediction errors and F."),
-        ("R14", "next", "pi, pi_0 and a precision beta learned from outcomes (Friston 2017 eq. 2.7, 2.8). The removed judge computed pi (cascade-selection/selection-posterior); it is rebuilt here over the task policies."),
-        ("R6", "next", "The task taken is the most likely next task under pi (Da Costa eq. 11), not the least G alone."),
+        ("R8", "now: building the second click", "F for each policy, from the endings actually observed (Parr B.4); built for one click, the sum over a trial's clicks is being built. Replaces the removed judge's prediction errors and F."),
+        ("R14", "built, not wired", "pi, pi_0 and a precision beta learned from outcomes (Friston 2017 eq. 2.7, 2.8); the function exists, the task choice does not call it yet. The removed judge computed pi (cascade-selection/selection-posterior); it is rebuilt here over the task policies."),
+        ("R6", "built, not wired", "The task taken is the most likely next task under pi (Da Costa eq. 11), not the least G alone; the function exists, the task choice does not call it yet."),
         ("R15", "next", "A habit E over the task policies, learned as e = e + pi (Parr B.12). The removed judge had habit masses for inner cascades only."),
         ("R4", "next", "One Lean value fixes the task choice's A, B and D, and the code reads it."),
     ]),
     ("2. G is risk plus ambiguity, from a learned model", [
         ("R5", "now: reading the code", "Ambiguity is 0 by construction; the ranked score is not risk + ambiguity."),
-        ("R19", "now: reading the code", "Risk against the preferences C is recorded but not ranked; C is not learned."),
+        ("R19", "now: building", "Risk against the preferences C is recorded but not ranked; C is not learned. The update is built; it is being changed to run once per trial (Parr B.12), not once per click."),
         ("R13", "later", "No comparison shows a multi-step policy beating the one-step choice where they differ."),
         ("novelty", "later", "The information term is computed; its Lean is not yet shown beside the code's value."),
         ("cascade-scoring", "later", "Inside a task, the score is an acceptance chance with no forward model."),
