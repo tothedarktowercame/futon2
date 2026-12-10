@@ -124,22 +124,24 @@
   of a chain starts. Production is :previous-epoch (Parr B.4: B_pi applied to
   the previous epoch's predicted state). :initial-belief restarts each epoch
   from D, which is what a fresh D at click k would give; tests bind it only to
-  print that value beside the real one."
+  print that value beside the real one. Epoch 1 starts from D either way."
   :previous-epoch)
 
 (defn epoch-candidate
-  "R14 piece 2a: the chain's action at click epoch K (0-based, K >= 1), as a
-  co-application candidate: the units of pick K alone, each still requiring
-  [pick K-1 :can-begin] as in `candidate` (a chain is a policy over click
-  epochs; pick k is its action at click k). Its target is pick K, so the
-  class channel emits pick K's ending. Nil when the entry has no pick K or
-  no patterns."
+  "R14 piece 2a: the chain's action at click epoch K (0-based), as a
+  co-application candidate: the units of pick K alone (a chain is a policy
+  over click epochs; pick k is its action at click k). For K >= 1 each unit
+  still requires [pick K-1 :can-begin] as in `candidate`; pick 0's units
+  carry no such guard, as in `candidate`. Its target is pick K, so the class
+  channel emits pick K's ending. Nil when the entry has no pick K or no
+  patterns."
   [interps {:keys [id patterns] :as entry} k]
   (let [picks (picks-of entry)]
-    (when (and (pos? k) (< k (count picks)) (seq patterns))
+    (when (and (<= 0 k) (< k (count picks)) (seq patterns))
       (let [t (nth picks k)
             records (for [p (distinct patterns)]
-                      [[p t] (pattern-record t (interps p) #{[(nth picks (dec k)) :can-begin]})])
+                      [[p t] (pattern-record t (interps p)
+                                             (if (pos? k) #{[(nth picks (dec k)) :can-begin]} #{}))])
             units (mapv first records)]
         {:id [id ::epoch k] :kind :cascade-candidate :target t :patterns units
          :precedence {:co-apply {:units units :descent [] :patterns (into {} records)}}}))))
@@ -330,61 +332,72 @@
         results (canonical/compare-at-horizon {:cascade-belief belief} cands opts)
         rows (if (vector? results) results (:candidates results))
         ;; R14 piece 2a (Parr 2022 B.3/B.4): a chain is a policy over click
-        ;; epochs. Epoch 1 is the row above (from D). Epoch k >= 2 starts from
-        ;; the predicted horizon belief of epoch k-1 -- the policy's own
-        ;; B_pi applied forward, never a new D -- applies pick k's units
-        ;; (epoch-candidate) for the same h steps through the same scorer, and
-        ;; the class channel emits pick k's ending at the horizon. Only the
-        ;; previous epoch's horizon belief is carried between epochs, in
-        ;; memory; nothing is persisted but the emitted distributions.
+        ;; epochs, and the state at epoch k depends only on the actions up to
+        ;; k. Epoch 1 of a chain applies pick 1's units alone (epoch-candidate
+        ;; 0) from D; epoch k >= 2 starts from the predicted horizon belief of
+        ;; epoch k-1 -- the policy's own B_pi applied forward, never a new D --
+        ;; and applies pick k's units. Each epoch runs the same h steps
+        ;; through the same scorer, and the class channel emits pick k's
+        ;; ending at the horizon. A single pick or stopping keeps the row's
+        ;; own prediction as its one epoch. Only the previous epoch's horizon
+        ;; belief is carried between epochs, in memory; nothing is persisted
+        ;; but the emitted distributions. A chain row also carries, in memory
+        ;; only, :epoch-units (the units each epoch applied; prediction-summary
+        ;; does not copy it). G and the row stay whole-chain (R5).
         entry-by-id (into {} (map (juxt :id identity)) all)
+        run-epoch
+        (fn [entry k b]
+          ;; [q next-belief units] or [typed-absence nil units]
+          (let [picks (picks-of entry)
+                pk (nth picks k)
+                rel (if (zero? k)
+                      (:relation-class entry)
+                      (get (:relation-classes entry) k ::absent))
+                cand (epoch-candidate interps entry k)
+                absent (fn [reason] {:status :no-ending-prediction :epoch (inc k) :pick pk
+                                     :reason reason})]
+            (cond
+              (nil? b) [(absent :previous-epoch-absent) nil nil]
+              (nil? cand) [(absent :no-epoch-candidate) nil nil]
+              (= ::absent rel) [(absent :pick-relation-class-absent) nil nil]
+              :else
+              (let [model (assoc (shape/class-emission-model
+                                  pk universe #{[pk :can-begin]} h
+                                  (get class-of-relation rel :unknown)
+                                  {:status :synthetic :source "R14 2a: pick k's class at click epoch k"})
+                                 :benefit-below-token (benefit-below-token pk))
+                    res (canonical/compare-at-horizon
+                         {:cascade-belief b} [cand]
+                         (assoc opts
+                                :observation-model-of {(:id cand) model}
+                                :pattern-counts {(:id cand) (into {} (map (fn [u] [u [1 1]]))
+                                                                  (get-in cand [:precedence :co-apply :units]))}))
+                    r (when (vector? res) (first res))
+                    units (get-in cand [:precedence :co-apply :units])]
+                (if (= :scored (:status r))
+                  [(:prediction (last (get-in r [:certificate :steps])))
+                   (get-in r [:prediction :belief])
+                   units]
+                  [(assoc (absent :epoch-refused)
+                          :refusal (select-keys (or (:refusal r) res) [:status :kind :reason]))
+                   nil units])))))
         epoch-predictions
         (fn [row]
           (let [entry (entry-by-id (:cascade-id row))
-                picks (picks-of entry)
-                q1 (:prediction (last (get-in row [:certificate :steps])))]
-            (loop [k 1 b (if (= :initial-belief *epoch-start*)
-                           belief
-                           (get-in row [:prediction :belief]))
-                   qs [q1]]
-              (if (>= k (count picks))
-                qs
-                (let [pk (nth picks k)
-                      rel (get (:relation-classes entry) k ::absent)
-                      cand (epoch-candidate interps entry k)]
-                  (if (or (nil? b) (= ::absent rel) (nil? cand))
-                    ;; Typed, and the later epochs with it: without this
-                    ;; epoch's belief there is no state to roll forward.
-                    (recur (inc k) nil
-                           (conj qs {:status :no-ending-prediction :epoch (inc k) :pick pk
-                                     :reason (cond (nil? b) :previous-epoch-absent
-                                                   (nil? cand) :no-epoch-candidate
-                                                   :else :pick-relation-class-absent)}))
-                    (let [model (assoc (shape/class-emission-model
-                                        pk universe #{[pk :can-begin]} h
-                                        (get class-of-relation rel :unknown)
-                                        {:status :synthetic :source "R14 2a: pick k's class at click epoch k"})
-                                       :benefit-below-token (benefit-below-token pk))
-                          res (canonical/compare-at-horizon
-                               {:cascade-belief b} [cand]
-                               (assoc opts
-                                      :observation-model-of {(:id cand) model}
-                                      :pattern-counts {(:id cand) (into {} (map (fn [u] [u [1 1]]))
-                                                                        (get-in cand [:precedence :co-apply :units]))}))
-                          r (when (vector? res) (first res))]
-                      (if (= :scored (:status r))
-                        (recur (inc k) (if (= :initial-belief *epoch-start*)
-                                         belief
-                                         (get-in r [:prediction :belief]))
-                               (conj qs (:prediction (last (get-in r [:certificate :steps])))))
-                        (recur (inc k) nil
-                               (conj qs {:status :no-ending-prediction :epoch (inc k) :pick pk
-                                  :reason :epoch-refused
-                                  :refusal (select-keys (or (:refusal r) res)
-                                                        [:status :kind :reason])}))))))))))
+                picks (picks-of entry)]
+            (if (< (count picks) 2)
+              (assoc row :ending-predictions
+                     [(:prediction (last (get-in row [:certificate :steps])))])
+              (loop [k 0 b belief qs [] us []]
+                (if (>= k (count picks))
+                  (assoc row :ending-predictions qs :epoch-units us)
+                  (let [[q nb units] (run-epoch entry k b)]
+                    (recur (inc k)
+                           (when nb (if (= :initial-belief *epoch-start*) belief nb))
+                           (conj qs q) (conj us units))))))))
         rows (mapv (fn [row]
                      (if (= :scored (:status row))
-                       (assoc row :ending-predictions (epoch-predictions row))
+                       (epoch-predictions row)
                        row))
                    rows)
         by-id (into {} (map (juxt :cascade-id identity)) rows)]

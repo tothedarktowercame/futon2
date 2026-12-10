@@ -78,13 +78,18 @@
   the entry's own target; the last step is tau = horizon, where the emission
   is the terminal class). The scorer's own numbers: nothing is recomputed.
   R14 step 1 (PLAN-R14-precision.md): F_pi at consumption reads this.
-  Returns nil when the entry is not scored or its last step carries no
-  class prediction (the caller types the absence)."
+  When the scorer recorded per-epoch predictions (:ending-predictions, R14
+  2a), this is their first element, q_pi(o_1): for a chain that is pick 1's
+  ending predicted from pick 1's units alone (Parr B.4: the state at click 1
+  does not depend on later picks), not the whole-chain row's horizon class.
+  Returns nil when the entry is not scored or carries no class prediction
+  for click 1 (the caller types the absence)."
   [entry]
   (when (= :scored (:status entry))
     (let [steps (get-in entry [:certificate :steps])
           last-step (when (and (sequential? steps) (seq steps)) (last steps))
-          q (:prediction last-step)]
+          eps (:ending-predictions entry)
+          q (if (vector? eps) (first eps) (:prediction last-step))]
       (when (and (= :class-emission (get-in entry [:observation-model :kind]))
                  (map? q) (seq q)
                  (every? #(and (number? %) (<= 0 %)) (vals q)))
@@ -117,7 +122,10 @@
           (not (vector? (:ending-predictions entry)))
           (assoc :ending-predictions-absent {:reason :scorer-recorded-no-epoch-predictions})
           (nil? q) (assoc :ending-prediction-absent
-                          {:reason :no-class-emission-prediction-at-horizon})))
+                          (let [e1 (first (:ending-predictions entry))]
+                            (if (= :no-ending-prediction (:status e1))
+                              e1
+                              {:reason :no-class-emission-prediction-at-horizon})))))
       sp)))
 
 (defn canonical-prediction-classes

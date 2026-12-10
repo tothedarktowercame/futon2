@@ -6,7 +6,8 @@
             [futon2.aif.outer-menu-fixture :as menu-fixture]
             [futon2.aif.outer-select :as outer-select]
             [futon2.aif.outer-select-test :as outer-select-test]
-            [futon2.aif.selection-canonical-g :as sg]))
+            [futon2.aif.selection-canonical-g :as sg]
+            [futon2.aif.selection-shared-prediction :as sp]))
 
 (clojure.test/use-fixtures :each menu-fixture/with-fixture-constructor)
 
@@ -19,30 +20,71 @@
 
 (def facts {"T-1" {:status :ready} "T-2" {:status :ready}})
 
-(defn- chain-qs []
-  (get-in (sg/score [chain-entry] facts sg/interpretations)
-          [:by-id :chain :ending-predictions]))
+(defn- chain-row []
+  (get-in (sg/score [chain-entry] facts sg/interpretations) [:by-id :chain]))
+
+(defn- chain-qs [] (:ending-predictions (chain-row)))
+
+(defn- piece-one-q
+  "Piece 1's value: the row's own horizon class (the whole-chain rollout for
+  a chain), read by ending-prediction without the per-epoch vector."
+  [row]
+  (sp/ending-prediction (dissoc row :ending-predictions)))
 
 (deftest epoch-two-rolls-from-epoch-one-not-from-a-new-d
-  (let [qs (chain-qs)
+  (let [row (chain-row)
+        qs (:ending-predictions row)
         fresh (binding [sg/*epoch-start* :initial-belief] (chain-qs))]
-    (println :r14-2a {:epoch-1 (first qs) :epoch-2-from-epoch-1 (second qs)
-                      :epoch-2-from-fresh-d (second fresh)})
+    (println :r14-2a-epoch1 {:q1-whole-chain-old (piece-one-q row)
+                             :q1-pick-1-only-new (first qs)
+                             :q2-from-epoch-1 (second qs)
+                             :q2-from-fresh-d (second fresh)})
     (is (= 2 (count qs)) "one ending per pick")
-    (is (= {:related 1} (first qs)) "epoch 1: pick 1's class, as piece 1")
+    (is (= {:related 1} (first qs)) "epoch 1: pick 1's class, from pick 1 alone")
+    (is (= (first qs) (sp/ending-prediction row))
+        ":ending-prediction of a chain row is the per-pick q_1")
     (testing "B.4: epoch 2 starts from epoch 1's predicted state, where
-    [T-1 :can-begin] holds, so pick 2 can begin and emits its class"
+    [T-1 :can-begin] holds, applies pick 2, and emits pick 2's class"
       (is (= {:focused 1} (second qs))))
     (testing "the same step from a fresh D: [T-1 :can-begin] is absent, pick 2
     never begins, the channel emits stop-the-line"
       (is (= {:stop-the-line 1} (second fresh)))
       (is (not= (second qs) (second fresh))))))
 
+(deftest epoch-one-of-a-chain-does-not-apply-pick-two
+  ;; The literal plant asked for (a pick-2 unit that would change the
+  ;; epoch-1 ending if it fired) cannot be built here: tokens are
+  ;; target-qualified, so pick 2's units write only [T-2 _] tokens, while
+  ;; pick 1's ending reads [T-1 :can-begin] and [T-1 :benefit-below]; and
+  ;; every pick-2 unit requires [T-1 :can-begin], so it can only fire once
+  ;; pick 1's ending is already its class. What epoch 1 applies is checked
+  ;; directly instead: the units it ran, and what they fire from D.
+  (let [row (chain-row)
+        [e1 e2] (:epoch-units row)
+        on (fn [t] (fn [units] (filter #(= t (second %)) units)))]
+    (is (seq e1))
+    (is (empty? ((on "T-2") e1)) "epoch 1 runs no unit on pick 2")
+    (is (= e1 ((on "T-1") e1)))
+    (is (= e2 ((on "T-2") e2)) "epoch 2 runs pick 2's units only")
+    (testing "from D, epoch 1 fires pick 1 only; the whole chain fires pick 2 too"
+      (let [d (into #{} (mapcat #(sg/fact-tokens % (facts %))) ["T-1" "T-2"])
+            whole (sg/fired-units (sg/candidate sg/interpretations chain-entry) d 2)
+            first-only (sg/fired-units (sg/epoch-candidate sg/interpretations chain-entry 0) d 2)]
+        (is (seq ((on "T-2") whole)))
+        (is (empty? ((on "T-2") first-only)))))))
+
 (deftest single-pick-and-stopping-record-one-element
   (let [r (sg/score [(-> chain-entry (dissoc :picks :relation-classes) (assoc :id :one))]
                     facts sg/interpretations)]
     (is (= 1 (count (get-in r [:by-id :one :ending-predictions]))))
-    (is (= [{:stop-the-line 1}] (get-in r [:stopping :ending-predictions])))))
+    (is (= [{:stop-the-line 1}] (get-in r [:stopping :ending-predictions])))
+    (testing "q_1 is piece 1's value for a single pick and for stopping"
+      (is (= [(piece-one-q (get-in r [:by-id :one]))]
+             (get-in r [:by-id :one :ending-predictions])))
+      (is (= (piece-one-q (get-in r [:by-id :one]))
+             (sp/ending-prediction (get-in r [:by-id :one]))))
+      (is (= [(:prediction (last (get-in r [:stopping :certificate :steps])))]
+             (get-in r [:stopping :ending-predictions]))))))
 
 (deftest missing-pick-relation-class-is-typed
   (let [qs (get-in (sg/score [(dissoc chain-entry :relation-classes)] facts sg/interpretations)
@@ -65,7 +107,11 @@
    :facts {"T-08" {:status :ready :unblocks 0 :cone 0 :rank 1}
            "T-10" {:status :ready :unblocks 0 :cone 0 :rank 3}}})
 
-(deftest first-epoch-is-piece-one-ending-prediction-for-every-entry
+(deftest first-epoch-is-the-recorded-ending-prediction-for-every-entry
+  ;; :ending-prediction is the first element of :ending-predictions for
+  ;; every entry; for a single pick or stopping that is piece 1's value
+  ;; (single-pick-and-stopping-record-one-element), for a chain it is the
+  ;; per-pick q_1.
   (doseq [[label r] [["single-pick" (outer-select/select outer-select-test/base-makeup
                                                          outer-select-test/base-state
                                                          outer-select-test/base-observation)]
