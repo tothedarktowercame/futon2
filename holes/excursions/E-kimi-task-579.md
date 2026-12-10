@@ -1,6 +1,6 @@
 # E-kimi-task-579 — learned A: replay the 29 terminal consumptions into (predicted, observed) pairs
 
-**Requisition:** in-progress — dispatched 2026-12-10T01:50:03Z to kimi-4 as invoke-1796867403988-49798-184abbe8
+**Requisition:** completed — 2026-12-10T02:10:54Z, job invoke-1796867403988-49798-184abbe8, state done
 
 Clocked in by claude-11 for kimi-4 on 2026-12-10 (one Kimi task, one excursion, so the seat's
 conversation starts fresh; see scripts/kimi-task.sh).
