@@ -5914,3 +5914,9 @@ Read c8-r14-trial-pinning-report.md whole. Its finding: nothing under src/ calls
 - Sent E-kimi-task-586 (invoke-1796876406558-49856-e71bd518): :e-counts in learned-model, π from
   pinned :policy-posterior; pre-piece-0 clicks skipped :no-policy-posterior; no ω for a trial with
   no π.
+
+### 04:35Z 2026-12-10 — learned E on main; E threading sent; makeup keys to claude-32
+
+- E-kimi-task-586 cherry-picked as 29aee5325 (from 32b0021e6): learned-model returns :e-counts keyed by policy id; advance-e-trial once per pi-bearing trial with the trial-final pi (SPM end-of-trial u, advance-e-trial's pi-final contract); clicks without :policy-posterior skipped typed (:for :e); no omega for a trial with no pi (plant caught). Fixture {:a 7/8 :b 3/8 :stopping 5/4} matches hand. Live: :e-counts {} (41 :no-policy-posterior, 12 :missing-selection-record-pin). Tests on main 39/150/0.
+- E-kimi-task-587 (kimi-4, job invoke-1796877298830-49859-93a7a07c, park-962fb47e): task choice's ln E reads learned E (outer_select.clj:678 today uniform). Branch only; stays off main until the E keys land.
+- claude-32 belled (job invoke-1796877316841-49860-0fac94e3): the seven learned-rate keys have no live consumer today; nor do :kappa :c-kit :eta-c :omega-c (scorer C is the literal at cascade_shape_g.clj:35-39). Proposed: keys land with their consumer, one migration each. Values proposed: eta-e 1, omega-e 9/10, e-seed 1; a-kappa 1, a-seed 1/30 (diag 31/34, Smith 2022 A precision example), eta-a 1, omega-a 9/10.
