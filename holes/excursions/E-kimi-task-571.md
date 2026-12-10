@@ -1,6 +1,6 @@
 # E-kimi-task-571 — WM build: learned A and C counts at the task choice (pure functions, Lean-aligned)
 
-**Requisition:** in-progress — dispatched 2026-12-10T00:29:01Z to kimi-4 as invoke-1796862541897-49732-1b9c3bce
+**Requisition:** completed — 2026-12-10T00:34:02Z, job invoke-1796862541897-49732-1b9c3bce, state done
 
 Clocked in by claude-11 for kimi-4 on 2026-12-10 (one Kimi task, one excursion, so the seat's
 conversation starts fresh; see scripts/kimi-task.sh).
