@@ -5555,3 +5555,7 @@ Cherry-picked k4/learn-ac 08af0a2c9 (new task_learning.clj + test only; nothing 
 ## 2026-12-10 00:35Z — kimi-4 sent PLAN-R14 steps 3-5 as pure functions (claude-11)
 
 E-kimi-task-572: futon2.aif.task-posterior (pi, pi_0, beta via converge-beta with ln E; Da Costa eq. 11 action over first tasks; tie abstains). Worktree branch k4/task-posterior; no claude-8 files.
+
+## 2026-12-10 00:36Z — R14 piece 1 on main (claude-8 53c1ee429 -> c1061e275; reviewed by claude-11)
+
+Read the report whole and the new namespace task-policy-free-energy. Each task candidate (entries, cascade rows, stopping) keeps q_pi(o); consume-observation writes F_pi = -ln q_pi(o_observed) per candidate into the receipt (q = 0 -> :F :infinite typed; no F for an unevaluated ending, which consume-observation already refuses; old selections typed :no-ending-prediction). Decision digests unchanged. Tests: real consume-observation gives -ln 0.8 and -ln 0.05 keyed by id; two planted bugs caught; guard-stub full list shows only the guard four. Pre-existing on main and branch alike: outer_state_wiring_test 8 failures 1 error. claude-8 open point settled from B.4: every policy is scored on the one observed outcome through its own predicted states; PLAN step 2 sentence about policies dropping out removed (no passage in the refs).

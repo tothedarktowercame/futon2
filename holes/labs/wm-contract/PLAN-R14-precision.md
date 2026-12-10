@@ -27,9 +27,9 @@ spot-checked (`outer_state.clj:163-174`, `policy_precision.clj:95, :503`).
    allowable policy".
 2. **F per policy from observed outcomes.** At the next choice, for each policy, F_pi = sum over the
    clicks of the current trial of -ln(q_pi(o_tau)) (the accuracy term of Parr B.4 with B
-   deterministic, so the complexity term is zero), using the observed ending class o_tau. A policy
-   whose own past action differs from the action taken predicts that action with probability 0
-   and drops out, as B.4 gives. Existing code: `observation-model :condition` returns -ln p(o).
+   deterministic, so the complexity term is zero), using the observed ending class o_tau. Every policy is scored on the one observed ending through its own predicted
+   states (B.4 has no pruning step; the refs give no passage for dropping policies whose past action
+   differs, so none is dropped). Built: futon2 c1061e275 (claude-8), one click; the sum over a trial is open. Existing code: `observation-model :condition` returns -ln p(o).
 3. **pi and pi_0.** pi = sigma(ln E - F - gamma G), pi_0 = sigma(ln E - gamma G) over the
    candidate classes (Parr B.7, B.9; Friston eq. 2.7).
 4. **beta learned.** beta = beta_prior + (pi - pi_0) . G, iterated as eq. 2.8
