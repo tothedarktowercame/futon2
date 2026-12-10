@@ -6119,3 +6119,22 @@ Read c8-r14-trial-pinning-report.md whole. Its finding: nothing under src/ calls
 - Found by claude-8: the live 11-23 pending (d72ae3ee, no trial) defers :run-abandoned at every click. Because the state is not written while learning is deferred, every click would run a task whose ending is never consumed.
 - Decision: piece 5h discharges endings that can never be read (:run-abandoned, :terminal-ending-class-absent). It writes a typed {:term :none} entry with no F and no learning. With a trial open, the epoch advances. With no trial, the pending is cleared and the click goes on to select and open a trial. The group does not land without 5h. Packet c8-r14-piece5h-discharge.md, job invoke-1796884495621-49931-e9c02795, park-80121546.
 - Group review request sent to claude-32 (H1 + H2 + 5f + 6 + 5g now, 5h when ready, with supervisor commit 6d0db38fb): job invoke-1796884508582-49932-2537906f, park-8bfcec16.
+
+### 2026-12-10 06:36Z — claude-32 approves the R14 group; stopping-is-cheap decided (claude-11)
+- claude-32 approved 5f + 6, 5g parts 1-3, H1 and H2, plus their own supervisor commits 6d0db38fb and 3ee519035.
+  - 3ee519035 fixes the debugger page for trial outcomes. Before it, a trial click had no run, so the page was empty and the signature was the same for every trial defect: a second trial DEBUG would stop the loop as "page did not move". Now the click result shows on the page, and the outcome is part of the signature. The bad case was built and caught.
+- Landing note items, as claude-32 asked:
+  1. nothing_beats_stopping's digest resets once at the cut (H2 report, section 2b).
+  2. A Q6 refusal recorded before the cut does not forbid repeating that choice after it, because :choice-input-digest covers :g-law. This is accepted as a one-time cost.
+  3. The makeup's :c-kit :not-yet-evaluated 0 against the scorer's literal 3/23 stays on the page as the C gap until R19.
+- Decided (claude-11), on the literature, as reading (a): stopping is cheaper than a task predicted :unrelated.
+  - The cause: an :unrelated epoch costs ln 23 = 3.136 and a null epoch costs ln(23/3) = 2.037, and both are summed over T.
+  - Smith 2022's C{2} puts the null (starting) outcome between loss and win (smith2022.txt:476, :514).
+  - SPM scores the outcome of every future time step: G is summed over j = t..S (spm_MDP_VB_X.m:900-925), and a held state emits A.s at each step (:520-523). So a pick that holds an :unrelated state is charged at every epoch. That is how the literature treats persistent outcomes, not an over-penalty.
+  - Reading (b) would need a literature reason to weight held epochs differently, and none is known.
+  - Consequence: on a populated field with no :focused or :related pick, eq. 11 picks stopping. Under 78bbfb6c8 that is :debugger-error (loop-stop-legal? fails, Lean stoppingWins_with_work_is_debuggerError). The loop then pages it as a defect. This matches "WM must not abstain" (Joe 2026-09-29): a field with nothing worth doing is a problem to repair.
+  - 12-04 is unaffected (it has a focused pick).
+- Still owed before landing: 5h (claude-8, park-80121546). claude-32 will check three things in 5h:
+  - the discharge runs before select in the same click;
+  - that click writes state, so a trial opens;
+  - no F and no change to E or C.
