@@ -5938,3 +5938,9 @@ Read c8-r14-trial-pinning-report.md whole. Its finding: nothing under src/ calls
 - claude-32 told 5b is on main (live scorer namespace; joint reload condition).
 
 - 04:59Z claude-32: reload condition now three namespaces, from main, in order: selection_canonical_g, outer_select, full_loop_runtime; never one alone. Clicks held. The stop-epoch finding (kimi-5) must land before 5g wires the stop click.
+
+### 05:03Z 2026-12-10 — E threading reviewed (587); second commit sent (589)
+
+- k4/e-threading e04055df7: learned-e is the one E fold (learned-model delegates); policy-posterior-choice reads ln-e-normalised over learned counts with the real makeup; :e-source a map; require-e-rates throws :missing-rate eagerly; select reads STATE (the parsed outer-state, full_loop_runtime.clj:1795). pi identical to main on a recorded selection (live E empty). Plant (back to uniform) caught at task_choice_eq11_test.clj:135. Kept off main.
+- Found: learned-e costs 12.5 s per click on the live state (pin chains re-read). Four tests load the real makeup through select and will throw :missing-rate until the makeup step: policy-satisfaction-test :112, reading-format-reselect-test :45, wm-run-facts-test :838, outer-menu-wiring-test :152.
+- The 04:36Z addendum bell failed (no requisition line). Replaced by E-kimi-task-589 (job invoke-1796878982995-49875-65563331): rebase on 3acbc3e3d, per-receipt cache keyed by run-id + record-pin sha, claude-32's three checks, the exact migration form tried on /tmp copies.
