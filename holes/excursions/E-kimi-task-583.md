@@ -1,6 +1,6 @@
 # E-kimi-task-583 — discovery: makeup rate keys and where learned A/E counts come from on the live path
 
-**Requisition:** in-progress — dispatched 2026-12-10T03:30:13Z to kimi-4 as invoke-1796873413853-49831-c0b16f96
+**Requisition:** completed — 2026-12-10T03:36:26Z, job invoke-1796873413853-49831-c0b16f96, state done
 
 Clocked in by claude-11 for kimi-4 on 2026-12-10 (one Kimi task, one excursion, so the seat's
 conversation starts fresh; see scripts/kimi-task.sh).
