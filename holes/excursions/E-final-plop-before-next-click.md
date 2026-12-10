@@ -5971,3 +5971,10 @@ Read c8-r14-trial-pinning-report.md whole. Its finding: nothing under src/ calls
 - Pattern counts (read by claude-8 with file:line): no epoch reads learned counts. The whole-chain row uses Beta(1+n,1) within the chain (selection_canonical_g.clj:487, counts-for :309-320); every epoch uses Beta(1,1) (:411, :416-427, :445). OPEN, I-AIF: the transition model's counts are not learned from observed outcomes (Parr B.12 b-learning is the literature form); the within-chain n is a predicted-firing discount, not a learned quantity. To go on the page as owed.
 - 12-04 chains predate 2a's :relation-classes, so remaining-g refuses :pick-relation-class-absent at epochs >= 2 on that record.
 - 5e to claude-8 (job invoke-1796879623821-49888-d1ab5b5f, park-ac5a15b8).
+
+### 05:19Z 2026-12-10 — R14 piece 5e on main; 5f + 6 sent (branch, claude-32 review before main)
+
+- 5e cherry-picked as fe3fb7da4 (from 21bab0c34): trial-click-selection builds the click-t selection from the representative policy's click-1 pin; rule :max-pi-then-first-in-trial-order, tied ids recorded; seven typed refusals. validate-enactment-pin! accepts; next-state replays. Plant (another policy's digest) caught (2F + 1E); the pin alone does not catch a wrong row, the step replay does. Tests on main 11/92/0.
+- outer-menu-wiring-test 3F + 4E are on main too (r1 resolver absent outside futon3c; retained-pass digest drift; :duplicate-policy vs :enactment-mode-unmapped from 5426935cb). Pre-existing.
+- For 5g: add :makeup/sha256 to the click-t selection (check-pending-makeup!, outer_state.clj:350); maybe :outcome {:status :chosen} if the runner's selected-entry reads it.
+- 5f + 6 to claude-8 (job invoke-1796879946867-49891-d96d745b, park-b557f348). Piece 6 restated for the replay design: closing a trial updates no counts (C, A, E are replayed from receipts by :trial-id); it moves the trial to a closed-trial receipt, with a :trial-complete-unclosed hold until then.
