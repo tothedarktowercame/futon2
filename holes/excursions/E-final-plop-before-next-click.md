@@ -6238,3 +6238,19 @@ Read c8-r14-trial-pinning-report.md whole. Its finding: nothing under src/ calls
   - 12-04 under three versions of C;
   - which endings came from an earlier machine.
 - Piece 1 (makeup nye 0 -> 15/100, plus a migration shape that permits exactly that) changes no behaviour. Its packet is written (r19-piece1-makeup-null-migration.md) and goes out after the re-pins land.
+
+### 2026-12-10 08:08Z — B learning: seed decided [4 1]; factorised belief before the port (claude-11)
+- E-kimi-task-596 (kimi-4) completed. Report: kimi-b-learning-design-report.md.
+  - Belief size at theta 1/2, PRINTED: :operator-focus reaches a support of 4096. :giraffe-order--chain-3 reaches 151552 states, about 139 s and about 11 GB for one candidate.
+  - The growth comes from push-forward (:437), which calls guard-holds? for every state and unit, and from co-apply-kernel's frontier powerset (:375-390).
+  - SPM keeps one marginal per factor (spm_MDP_VB_X.m:390). Each B{f} acts on its own factor (:848, :855). B.12 is at :1139-1141.
+  - Seeds, 12-04 argmin: [1 1] flips it to :giraffe-order--chain-3 (G -1.198, pi 0.495, from novelty of 4.33 nats). [4 1], [19 1] and [99 1] keep :operator-focus at pi 0.39-0.41.
+  - Endings that move b: all 29 at theta 1/2; 15 of 29 at theta 1.
+- Decided (claude-11): the starter seed is [4 1] (theta 4/5).
+  - SPM seeds known structure with large concentrations (DEM_AtariII.m:293 B*64+1; DEMO_MDP_maze_XXX.m:132 *512). Our patterns' effects are believed by their authors but have never been observed (no receipt carries fired-pattern evidence). So the prior is informed but weak: five pseudo-observations, which a handful of real ones can move.
+  - It becomes a makeup field and is learned after that (no hard-coded rates).
+- Decided: the port (B1) does not go live on the joint belief. Any theta < 1 gives the 151552-state cost.
+  - A support cap (B2) would make the machine refuse to score, so it is not the fix.
+  - SPM's answer is a mean-field belief, one marginal per factor. Our guards read tokens that other units produce, so the factorisation needs a design.
+  - Dispatched kimi-b6-factorised-belief-design.md to kimi-4 (E-kimi-task-600, job invoke-1796890104645-50035-75aee65c, park-ef852911).
+- Order: B6 design, then B6 build, then B1+B3 (theta from counts, with the seed in the makeup), then B4 (B.12 accumulation), then B5 (the smoother).
