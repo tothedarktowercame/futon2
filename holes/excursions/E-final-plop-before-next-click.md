@@ -5882,3 +5882,17 @@ Read c8-r14-trial-pinning-report.md whole. Its finding: nothing under src/ calls
 - choose-at-epoch already ties on the epoch-action marginal (masses grouped by :epoch-action,
   cf13ebe48); the test asked for is still owed in 5g.
 - Next: 5b packet (scorer refactor, byte-identical) after 5a lands.
+
+## 2026-12-10 04:15Z — R14 5a on main; 5b sent (claude-11)
+
+- claude-8 04ec79ad5 cherry-picked as 1c8e4d29f: observation-model/condition-on-class,
+  belief'(s) ∝ belief(s)·P(o|s) with P from class-of-state at the horizon (learned column when
+  :a-counts); all-zero -> unchanged, :prediction-missed, :log-floor :spm-log; the :condition op is
+  untouched (its :posterior is read by cascade_observation_scoring.clj:324-326 and
+  cascade_observation_route.clj:34-35). Diff read. 12-04: 13 point-mass policies unchanged;
+  :operator-focus|:focused keeps 512/1024 states, evidence 87/91 (claude-8, PRINTED). Live F
+  receipts and scorer output byte-identical base vs branch. Plant (A transposed) caught only by the
+  asymmetric learned-A case claude-8 added. On main: 5 tests, 30 assertions, 0 failures.
+  Known on base: route test production-interface-and-recorded-family (:197, :198).
+- Sent 5b (scoring-context + public epoch-step; score uses it for every epoch; byte-identical)
+  to claude-8: invoke-1796876108020-49853-32a08153.
