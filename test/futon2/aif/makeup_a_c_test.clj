@@ -193,3 +193,45 @@
         (spit rp (pr-str (assoc (edn/read-string (slurp rp))
                                 :learning-parameters-equal true)))
         (is (= :invalid-migration-receipt (kind #(state/read-state new path))))))))
+
+;;; ---------------------------------------------------------------------------
+;;; omega-c 9/10 -> 1: C without forgetting (R19, SPM spm_MDP_VB_X.m:1146-1159)
+;;; ---------------------------------------------------------------------------
+
+(deftest omega-c-makeup-value
+  (is (= 9/10 (:omega-c (old-makeup))))
+  (is (= 1 (:omega-c (new-makeup)))))
+
+(deftest omega-c-migration-is-accepted-and-named
+  (let [old (old-makeup)]
+    (testing "omega-c alone"
+      (let [{:keys [receipt checked? pending-ok? written]}
+            (migrates-and-checks old (makeup-from (assoc (values old) :omega-c 1)))]
+        (is (= [[:omega-c]] (:changed-learning-parameters receipt)))
+        (is (false? (:learning-parameters-equal receipt)))
+        (is checked?)
+        (is pending-ok?)
+        (is (= :migrated written))))
+    (testing "main's makeup to this checkout's: A rates, C null and omega-c in one step"
+      (let [{:keys [receipt checked? pending-ok? written read-back before]}
+            (migrates-and-checks old (new-makeup))]
+        (is (= [nye [:omega-c]] (:changed-learning-parameters receipt)))
+        (is checked?)
+        (is pending-ok?)
+        (is (= :migrated written))
+        (is (= (dissoc before :makeup/sha256) (dissoc read-back :makeup/sha256)))))))
+
+(deftest other-c-rate-changes-still-refuse
+  (let [old (old-makeup) v (values old)]
+    (doseq [[label changed] [["omega-c 9/10 -> 8/10" (assoc v :omega-c 8/10)]
+                             ["omega-c 9/10 -> 1/2" (assoc v :omega-c 1/2)]
+                             ["eta-c 1 -> 2" (assoc v :eta-c 2)]
+                             ["omega-c -> 1 with eta-c 1 -> 2" (assoc v :omega-c 1 :eta-c 2)]
+                             ["omega-c -> 1 with kappa 100 -> 99" (assoc v :omega-c 1 :kappa 99)]]]
+      (testing label
+        (is (= :makeup-migration-not-precision-only (refusal old (makeup-from changed))))))
+    (testing "and a receipt naming omega-c for a C-null-only migration fails"
+      (let [new (makeup-from (assoc-in v nye 15/100))
+            {:keys [state receipt]} (state/migrate-makeup-pin (state/init-state old) old new)]
+        (is (not (#'state/checked-migration?
+                  state new (assoc receipt :changed-learning-parameters [nye [:omega-c]]))))))))

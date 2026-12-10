@@ -18,8 +18,9 @@
  :gain-kit {:none 1 :one 2 :several 3}
  ;; Learning rate η for ending preferences (Smith, Friston & Whyte 2022 §4 Eq. 34); 1 is the value in their worked example (refs smith2022 l.4228).
  :eta-c 1
- ;; Forgetting rate ω for ending preferences (Smith, Friston & Whyte 2022 §4 Eqs. 34, 37). 9/10 is our starter choice, not from the paper (their example uses ω = 1 and 0.1, l.4228-4229).
- :omega-c 9/10
+ ;; Forgetting rate ω for ending preferences: 1, no forgetting. C follows SPM, whose c update has no forgetting
+ ;; (spm_MDP_VB_X.m:1146-1159; R19, claude-11 2026-12-10). It was 9/10, our starter choice.
+ :omega-c 1
  ;; Learning rate η for readiness-state counts (Smith, Friston & Whyte 2022 §4 Eq. 34); 1 is the value in their worked example (refs smith2022 l.4228).
  :eta-state 1
  ;; Forgetting rate ω for readiness-state counts (Smith, Friston & Whyte 2022 §4 Eqs. 34, 37). 9/10 is our starter choice, not from the paper (their example uses ω = 1 and 0.1, l.4228-4229).

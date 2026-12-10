@@ -405,9 +405,15 @@
   [:c-kit :not-yet-evaluated] 0 -> positive (R19 piece 1): the null-outcome
   preference is the scorer's geometric-mean null preference (Smith 2022
   C{2}, smith2022.txt:476, :514), so kappa * c-kit gives the counts
-  55/35/5/5/15 the scorer's literal already encodes."
+  55/35/5/5/15 the scorer's literal already encodes.
+
+  [:omega-c] -> 1 (R19, decided 2026-12-10): C follows SPM, whose c update
+  has no forgetting (spm_MDP_VB_X.m:1146-1159). Only the value 1 is
+  permitted; any other omega-c change still refuses."
   [[[:c-kit :not-yet-evaluated]
-    (fn [old new] (and (= 0 old) (positive-number? new)))]])
+    (fn [old new] (and (= 0 old) (positive-number? new)))]
+   [[:omega-c]
+    (fn [_old new] (= 1 new))]])
 
 (defn- learning-parameter-extension
   "The migration OLD -> NEW as learned-rate additions plus permitted
