@@ -178,6 +178,115 @@
              q))
 
 ;;; ---------------------------------------------------------------------------
+;;; Learned A: seed, per-trial update, composed emission
+;;; ---------------------------------------------------------------------------
+
+(def terminal-classes
+  "The four terminal ending classes — the output classes of
+  `observation-model/class-of-state` at the horizon, and the state columns of
+  the learned A.  `:not-yet-evaluated` is NOT among them: it is the
+  pre-horizon emission, not a terminal outcome (Lean `endingDelta` adds
+  nothing for it).  The `:ending/`-namespaced form is what class-of-state
+  returns before the horizon; `emit-learned` passes it through unchanged."
+  [:focused :related :unrelated :stop-the-line])
+
+(defn initial-a
+  "The seed A counts: all 16 (state, outcome) cells at the makeup's :a-seed.
+
+  SPM spm_MDP_VB_X.m:1127's learning mask `da.*(a>0)` makes a zero cell
+  permanently zero, and we have no structural zero to assert, so every cell
+  starts at the seed — q over endings cannot be a point mass and F is finite
+  from the first trial.  A missing :a-seed throws {:kind :missing-rate}; a
+  non-positive or non-numeric seed throws {:kind :invalid-rate} (a zero seed
+  would recreate the point-mass likelihood this piece exists to remove)."
+  [makeup]
+  (let [seed (rate makeup :a-seed)]
+    (when-not (and (number? seed) (pos? (double seed)))
+      (throw (ex-info "makeup :a-seed must be a positive number — a zero cell is permanent under SPM's da.*(a>0) mask"
+                      {:kind :invalid-rate :rate :a-seed :value seed})))
+    (into {}
+          (map (fn [state] [state (zipmap terminal-classes (repeat seed))]))
+          terminal-classes)))
+
+(defn advance-a-trial
+  "The per-trial A update: a' = ω_a • a + η_a • Σ_{pairs} o ⊗ ĉ.
+
+  `pairs` is a sequence of maps {:predicted ĉ, :ending-class o}: ĉ is the
+  predicted terminal class (the one-hot class-of-state output at prediction
+  time, the state column), o the observed ending class.  The observation sum
+  is `accumulate-a` (DirichletLearning.accumulate, Da Costa 2020 eq. 21)
+  over the pairs with weight η_a.
+
+  ω_a (Smith, Friston & Whyte 2022 Eq. 34, refs/smith2022.txt:622,626) is
+  applied EXACTLY ONCE per trial, however many pairs the trial carries — the
+  same reading as `advance-c-trial`.  SPM has no forgetting on a
+  (spm_MDP_VB_X.m:1120-1130); ω_a = 1 is no forgetting.
+
+  A :predicted or :ending-class outside the four terminal classes — including
+  :ending/not-yet-evaluated — throws {:kind :unknown-ending-class}: a
+  pre-horizon emission is not a trial outcome and its count must never enter
+  a terminal column.  Missing :eta-a / :omega-a throws {:kind :missing-rate}."
+  [makeup a-counts pairs]
+  (let [eta (rate makeup :eta-a)
+        omega (rate makeup :omega-a)
+        terminal (set terminal-classes)
+        bad (remove (fn [{:keys [predicted ending-class]}]
+                      (and (contains? terminal predicted)
+                           (contains? terminal ending-class)))
+                    pairs)]
+    (when (seq bad)
+      (throw (ex-info "trial pair carries a class outside the four terminal classes; a non-terminal emission must never enter a learned-A count"
+                      {:kind :unknown-ending-class :pairs (vec bad)})))
+    (let [delta (accumulate-a {}
+                              (map (fn [{:keys [predicted ending-class]}]
+                                     {:terminal-state predicted
+                                      :ending-class ending-class
+                                      :weight eta})
+                                   pairs))
+          cells (into #{}
+                      (mapcat (fn [[s col]]
+                                (map (fn [[o _]] [s o]) col)))
+                      (concat a-counts delta))]
+      (reduce (fn [counts [state outcome]]
+                (assoc-in counts [state outcome]
+                          (+ (* omega (get-in a-counts [state outcome] 0))
+                             (get-in delta [state outcome] 0))))
+              {}
+              cells))))
+
+(defn emit-learned
+  "The composed emission: p(o) = Σ_ĉ onehot(ĉ) · A(o|ĉ), where A is the
+  normalised learned counts (`a-likelihood`, SPM spm_MDP_VB_X.m:280
+  A = spm_norm(a)).
+
+  `onehot` is what `observation-model/class-of-state` returns.  At the
+  horizon it is a point mass on one terminal class, so the result is that
+  column of the learned A — a distribution over the four terminal classes
+  summing to 1, with no zero entry while the seed was positive (so −ln q is
+  finite for every class).  A mixed distribution over terminal classes mixes
+  the columns.
+
+  `{:ending/not-yet-evaluated 1}` (the pre-horizon emission) is returned
+  UNCHANGED: it is not a terminal class and composes with nothing.  Any
+  other key outside the four terminal classes throws
+  {:kind :unknown-ending-class}."
+  [a-counts onehot]
+  (if (= onehot {:ending/not-yet-evaluated 1})
+    onehot
+    (let [terminal (set terminal-classes)
+          unknown (remove terminal (keys onehot))]
+      (when (seq unknown)
+        (throw (ex-info "emission carries a key outside the four terminal classes"
+                        {:kind :unknown-ending-class :keys (vec unknown)})))
+      (reduce-kv (fn [dist state p]
+                   (reduce-kv (fn [d outcome po]
+                                (update d outcome (fnil + 0) (* p po)))
+                              dist
+                              (a-likelihood a-counts state)))
+                 {}
+                 onehot))))
+
+;;; ---------------------------------------------------------------------------
 ;;; E: habit prior over policies (Parr 2022 B.12, e = e + π)
 ;;; ---------------------------------------------------------------------------
 
