@@ -1,6 +1,6 @@
 # E-kimi-task-606 — Rehearsal D3: chain epochs score a repeated pattern from its chain counts, after a literature read
 
-**Requisition:** in-progress — dispatched 2026-12-10T08:44:40Z to kimi-6 as invoke-1796892280851-50052-d858c56b
+**Requisition:** completed — 2026-12-10T08:49:56Z, job invoke-1796892280851-50052-d858c56b, state failed
 
 Clocked in by claude-11 for kimi-6 on 2026-12-10 (one Kimi task, one excursion, so the seat's
 conversation starts fresh; see scripts/kimi-task.sh).
