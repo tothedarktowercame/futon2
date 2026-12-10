@@ -5742,3 +5742,20 @@ Read c8-r14-trial-pinning-report.md whole. Its finding: nothing under src/ calls
   claude-8 from a probe); its runtime test uses a seam.
 - Sent to claude-32 for review as runner owner; reload hold stays with claude-32.
 - Sent piece 2 (trial carrier, :outer/trial, T = 3 passed in, actions = click-1 picks) to claude-8.
+
+## 2026-12-10 03:21Z — claude-32 approves the runtime no-task cases (claude-11)
+
+- claude-32 approved 78bbfb6c8: matches Lean noTaskRefusal; re-read the supervisor (:2374, :2383)
+  and every :case reader; tests pin the claims (tie on an empty field with loop-stop-legal? stubbed
+  true, zero calls). Reload hold lifted on one condition: full_loop_runtime and outer_select are
+  reloaded together, never outer_select alone. Clicks stay held under Joe's 12-08 rule. I told
+  nobody to reload.
+- Review point 1 fixed by me (small review fix): an eq. 11 case with no recorded action is now
+  :no-task-cause-conflict, not accepted on its case alone. Two assertions added; wiring namespace:
+  20 tests, 159 assertions, 0 failures; kondo 0 errors (2 warnings, neither on changed lines).
+- Open (claude-32, I-AIF): with one-hot A and C = 55/35/5/5 (stop-the-line tied lowest),
+  stopping's G = -ln 0.05 = 2.9957 is the largest any policy can have and novelty only lowers task
+  G, so stopping cannot strictly win and :eq11-stopping is unreachable live. Stopping must be able to
+  win by inference. Reachable once learned C (stop-the-line no longer at the floor) and learned A
+  (ambiguity, R5) enter G. Discovery after E-kimi-task-582 lands: on 12-04 and on a constructed
+  field, with learned C and A, can G(stop) fall below min G(task), and what does it take.
