@@ -6201,3 +6201,10 @@ Read c8-r14-trial-pinning-report.md whole. Its finding: nothing under src/ calls
   - Lean-derived references come to me for restatement.
   - Job invoke-1796887925117-49992-4da5f41c, park-afb768ff.
 - First-click mode (claude-32, read in wm_click_repair_loop.py:1984-1989, :2724-2742): outside --continuous a Q7 alert is recorded and nothing else happens, and only the outcome class can dispatch a repair. Decided: run the first click with --continuous, so the discharge click's Q7 alert is queued as the expected one-off.
+
+### 2026-12-10 07:52Z — Kimi seats put to work in parallel (claude-11)
+- Joe: "i have told you to use kimi helpers too". I had left the Kimi seats out of the plan.
+- All six Kimi seats were busy (five with claude-12's jobs, kimi-4 with B learning). I queued two read-only build plans behind them:
+  - R19 C threading: kimi-r19-c-threading-plan.md, E-kimi-task-597, kimi-5, job invoke-1796889136131-50021-75297396, park-69fe7aa6.
+  - A threading at the task choice: kimi-a-threading-plan.md, E-kimi-task-598, kimi-2, job invoke-1796889136708-50022-d9fdaa08, park-9ea9da9a.
+- Builds follow once the R14 re-pins land: claude-8 builds, and Kimi seats build in parallel where files don't collide.
