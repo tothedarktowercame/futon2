@@ -21,6 +21,7 @@
             [futon2.aif.full-loop-runtime :as runtime]
             [futon2.aif.outer-menu-fixture :as menu-fixture]
             [futon2.aif.outer-select :as outer-select]
+            [futon2.aif.outer-state :as outer-state]
             [futon2.aif.task-policy-free-energy :as policy-f]
             [futon2.aif.trial-click-t-test :as tct]
             [futon2.aif.tripwire :as tripwire]))
@@ -81,6 +82,40 @@
         (is (seq (get-in p [:scoring-inputs :r1])))
         (is (every? #(= 1 (:below %)) (vals (get-in p [:scoring-inputs :r1])))
             "the pinned R1 is the first resolution's, the one score read")))))
+
+;;; --- 1b. a pick with no pinned R1 refuses typed (claude-32 (b)) ---------------
+
+(deftest a-pick-without-pinned-r1-refuses-typed
+  (testing "the two-click fixture: click 2 scores every pinned pick, no refusal"
+    (let [e (env)
+          obs (chain-obs)
+          _ (click! e {:obs obs :select-fn (constantly (#'tct/fixture-selection obs))})
+          r (click! e {:obs obs :ending (@#'tct/ready :related)})]
+      (println "piece 5g3 intact pin, click 2:" (pr-str (select-keys r [:ran :absent :reason :outcome])))
+      (is (string? (:ran r)) "click 2 enacted a task")
+      (is (nil? (:reason r)))
+      (is (nil? (:outcome r)))))
+  (testing "a pin with one pick removed"
+    (let [e (env)
+          obs (chain-obs)
+          _ (click! e {:obs obs :select-fn (constantly (#'tct/fixture-selection obs))})
+          st (read-state e)
+          [i p] (first (keep-indexed (fn [i p] (when (< 1 (count (get-in p [:scoring-inputs :r1]))) [i p]))
+                                     (get-in st [:outer/trial :policies])))
+          pick (last (sort (keys (get-in p [:scoring-inputs :r1]))))
+          _ (outer-state/write-state! (.getPath (:state-file e))
+                                      (update-in st [:outer/trial :policies i :scoring-inputs :r1] dissoc pick))
+          before (slurp (:state-file e))
+          ran (atom 0)
+          r (click! e {:obs obs :ending (@#'tct/ready :related)
+                       :runner (fn [_] (swap! ran inc) {:ran true})})]
+      (println "piece 5g3 pin without" pick "for" (:id p) ":"
+               (pr-str (select-keys r [:absent :reason :outcome])) (pr-str (select-keys (:details r) [:policy :pick])))
+      (is (= :trial-scoring-inputs-absent (:reason r)))
+      (is (= :trial-scoring-inputs-absent (:outcome r)))
+      (is (= {:policy (:id p) :pick pick} (select-keys (:details r) [:policy :pick])))
+      (is (= 0 @ran))
+      (is (= before (slurp (:state-file e))) "nothing written"))))
 
 ;;; --- 2. :outcome at every producing site --------------------------------------
 

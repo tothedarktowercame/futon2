@@ -1751,7 +1751,9 @@
   (outer-select/one-benefit-score). Stopping is scored in the first task
   policy's context, as select's abstention is the first call's stopping.
   Returns {:g-at-t {id G} :by-policy {id remaining-g result}}; refuses
-  :trial-scoring-inputs-absent and :trial-g-absent."
+  :trial-scoring-inputs-absent (a policy without pinned inputs, or a pick
+  its scoring context reads that has no pinned R1, with :policy and :pick)
+  and :trial-g-absent."
   [makeup trial]
   (let [t (:epoch trial)
         interps (merge selection-g/interpretations (:task-selection-interpretations makeup))
@@ -1761,8 +1763,15 @@
                  (let [{:keys [facts r1]} (:scoring-inputs p)]
                    (when-not (and (map? (:scoring-entry p)) (map? facts) (map? r1))
                      (trial-refuse! :trial-scoring-inputs-absent {:policy (:id p)}))
+                   ;; A pick with no pinned R1 refuses typed, naming the
+                   ;; policy and the pick (claude-32): score is never handed
+                   ;; a nil reading.
                    (selection-g/scoring-context [(:scoring-entry p)] facts interps
-                                                (fn [pick] (get r1 pick)))))
+                                                (fn [pick]
+                                                  (if (contains? r1 pick)
+                                                    (get r1 pick)
+                                                    (trial-refuse! :trial-scoring-inputs-absent
+                                                                   {:policy (:id p) :pick pick}))))))
         _ (when (empty? tasks) (trial-refuse! :trial-scoring-inputs-absent {:policy nil}))
         first-ctx (ctx-of (first tasks))
         g-of (fn [ctx p]
