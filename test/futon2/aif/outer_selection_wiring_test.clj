@@ -22,6 +22,7 @@
             [futon2.aif.effective-run-history :as effective-run-history]
             [futon2.aif.wm.debugger :as debugger]
             [futon2.aif.outer-state :as outer-state]
+            [futon2.aif.refusal-legality :as refusal-legality]
             [futon2.test-support.runner-fixture :as runner-fixture]))
 
 (use-fixtures :once hermetic/with-hermetic-stores
@@ -255,6 +256,10 @@
     (is (= {:status :abstained :case :all-policies-predict-stopping}
            (get-in result [:outer/selection :outcome])))
     (is (= :debugger-error (get-in result [:refusal/disposition :disposition])))
+    ;; The case names the real cause (was :work-exhausted for every no-task
+    ;; outcome); the evidence kind stays :work-exhausted.
+    (is (= :all-policies-predict-stopping (get-in result [:refusal/disposition :case])))
+    (is (= :work-exhausted (get-in result [:refusal/disposition :evidence :kind])))
     (is (= :debugger-error
            (get-in result [:outer/selection :refusal/disposition :disposition])))
     (is (= :debugger-error
@@ -273,6 +278,7 @@
         ;; nil is "carrier absent", never an empty field.
         nil-field (#'runtime/work-exhausted-refusal {:outer-field/admitted nil})]
     (is (= :loop-stop (:disposition empty-field)))
+    (is (= :empty-field (:case empty-field)) "no recorded outcome: the runtime's default cause")
     (is (= [] (get-in empty-field [:evidence :scoredField])))
     (is (= :debugger-error (:disposition live-field)))
     (is (= ["M-still-selectable"]
@@ -280,6 +286,121 @@
     (is (= :debugger-error (:disposition missing-field)))
     (is (nil? (get-in missing-field [:evidence :scoredField])))
     (is (= :debugger-error (:disposition nil-field)))))
+
+;; Runtime no-task cases after eq. 11 (R14 piece 0 lets select return no
+;; task as :eq11-tie or :eq11-stopping). mathlib4 RefusalLegality.lean:
+;; noTaskRefusal, tie_is_debuggerError, stoppingWins_loopStop_iff,
+;; stoppingWins_with_work_is_debuggerError.
+
+(defn- no-task-call
+  "Drive select's real no-task outcome for MAKEUP-CASCADES and OBSERVATION
+  through run-ordinary-opportunity!."
+  [extra-makeup observation]
+  (let [called? (atom false)
+        result (call-ordinary
+                {:decision-as-of "2026-10-28T12:00:00Z"}
+                {#'outer-state/load-makeup (fn [_] (merge makeup extra-makeup))
+                 #'outer-observation/outer-observation (fn [_] observation)
+                 #'runtime/run-ordinary-opportunity-with-task!
+                 (fn [_] (reset! called? true) {})})]
+    [result @called?]))
+
+(def ^:private tie-observation
+  ;; Symmetric facts and patterns on two targets (outer-select-test
+  ;; distinct-predictions-at-equal-g-abstain): equal G, equal eq. 11 mass.
+  {:field [{:target "M-selected" :reach 1/2 :reach-source :default-reach}
+           {:target "M-unknown" :reach 1/2 :reach-source :default-reach}]
+   :facts {"M-selected" {:status :ready :unblocks 0 :cone 0}
+           "M-unknown" {:status :ready :unblocks 0 :cone 0}}
+   :focus "WM" :relation (fn [_ _] :focus)})
+
+(deftest eq11-tie-on-a-populated-field-is-a-debugger-error-not-work-exhausted
+  (let [[result called?]
+        (no-task-call {:cascades [{:id :a :patterns ["test"]
+                                   :steps [{:gate #(= "M-selected" (:target %))}]}
+                                  {:id :b :patterns ["test"]
+                                   :steps [{:gate #(= "M-unknown" (:target %))}]}]
+                       :enactment-modes {:a :implementation :b :implementation}}
+                      tie-observation)
+        disposition (:refusal/disposition result)]
+    (is (= :no-task-selected (:absent result)))
+    (is (= :eq11-tie (get-in result [:outer/selection :outcome :case])))
+    (is (= :tie (get-in result [:outer/selection :policy-posterior :action :abstain])))
+    (is (seq (get-in result [:outer/selection :outer-field/admitted])) "populated field")
+    (is (= :debugger-error (:disposition disposition)))
+    (is (= :eq11-tie (:case disposition)))
+    (is (not= :work-exhausted (:case disposition)))
+    (is (not= :work-exhausted (get-in disposition [:evidence :kind])))
+    (is (= #{"M-selected" "M-unknown"} (set (get-in disposition [:evidence :tasks]))))
+    (is (= :eq11-tie
+           (get-in (edn/read-string {:default tagged-literal}
+                                    (slurp (get-in result [:selection-record :path])))
+                   [:outer/selection :refusal/disposition :case])))
+    (is (false? called?))))
+
+(deftest eq11-stopping-on-a-populated-field-is-a-debugger-error
+  ;; Under the scorer's fixed C (stop-the-line tied lowest with :unrelated,
+  ;; cascade-shape-g/terminal-class-preference) and a one-hot A, no task's G
+  ;; exceeds stopping's, so no fixture menu puts eq. 11's mass on stopping.
+  ;; The seam: the real policy-posterior-choice, handed a stopping G far
+  ;; below the task's; select's own :eq11-stopping branch and the runtime
+  ;; then run unchanged.
+  (let [real-choice outer-select/policy-posterior-choice
+        [result called?]
+        (with-redefs [outer-select/policy-posterior-choice
+                      (fn [entries _abstention-g enactable]
+                        (real-choice entries -10.0 enactable))]
+          (no-task-call {:cascades [{:id :a :patterns ["test"]
+                                     :steps [{:gate #(= "M-selected" (:target %))}]}]
+                         :enactment-modes {:a :implementation}}
+                        (assoc tie-observation
+                               :field [{:target "M-selected" :reach 1/2 :reach-source :default-reach}]
+                               :facts {"M-selected" {:status :ready :unblocks 0 :cone 0}})))
+        disposition (:refusal/disposition result)]
+    (is (= :no-task-selected (:absent result)))
+    (is (= :eq11-stopping (get-in result [:outer/selection :outcome :case])))
+    (is (= :stop (get-in result [:outer/selection :policy-posterior :action :task])))
+    (is (seq (get-in result [:outer/selection :outer-field/admitted])) "populated field")
+    (is (= :debugger-error (:disposition disposition)))
+    (is (= :eq11-stopping (:case disposition)))
+    (is (= :work-exhausted (get-in disposition [:evidence :kind])))
+    (is (false? called?))))
+
+(deftest no-task-disposition-by-cause
+  (let [tie {:status :abstained :case :eq11-tie :tasks ["T-a" "T-b"] :mass 1/2}
+        stop {:status :abstained :case :eq11-stopping :mass 0.9}
+        sel (fn [field action] (cond-> {:outer-field/admitted field}
+                                 action (assoc :policy-posterior {:action action})))]
+     ;; a tie is a debugger error on ANY field, the empty one included, and
+     ;; never goes through loop-stop legality
+     (let [called (atom 0)
+           r (with-redefs [refusal-legality/loop-stop-legal?
+                           (fn [_] (swap! called inc) true)]
+               (#'runtime/work-exhausted-refusal (sel [] {:abstain :tie :tasks ["T-a" "T-b"]}) tie))]
+       (is (= :debugger-error (:disposition r)))
+       (is (= :eq11-tie (:case r)))
+       (is (zero? @called) "loop-stop-legal? is not consulted for a tie"))
+     (let [r (#'runtime/work-exhausted-refusal (sel ["T-a"] {:abstain :tie}) tie)]
+       (is (= [:debugger-error :eq11-tie] [(:disposition r) (:case r)])))
+     ;; stopping wins: work exhausted, legal stop iff the field is empty
+     (let [r (#'runtime/work-exhausted-refusal (sel [] {:task :stop}) stop)]
+       (is (= [:loop-stop :eq11-stopping :work-exhausted]
+              [(:disposition r) (:case r) (get-in r [:evidence :kind])])))
+     (let [r (#'runtime/work-exhausted-refusal (sel ["T-a"] {:task :stop}) stop)]
+       (is (= [:debugger-error :eq11-stopping] [(:disposition r) (:case r)])))
+     (let [r (#'runtime/work-exhausted-refusal (sel nil {:task :stop}) stop)]
+       (is (= :debugger-error (:disposition r)) "absent field carrier"))
+     ;; the recorded eq. 11 action must agree with the outcome case
+     (let [r (#'runtime/work-exhausted-refusal (sel [] {:task "T-a"}) stop)]
+       (is (= [:debugger-error :no-task-cause-conflict] [(:disposition r) (:case r)])))
+     (let [r (#'runtime/work-exhausted-refusal (sel [] {:task :stop}) tie)]
+       (is (= [:debugger-error :no-task-cause-conflict] [(:disposition r) (:case r)])))
+     ;; a cause this runtime does not know is not work exhausted
+     (let [r (#'runtime/work-exhausted-refusal (sel [] nil) {:status :abstained :case :something-new})]
+       (is (= [:debugger-error :no-task-cause-unknown] [(:disposition r) (:case r)])))
+     (let [r (#'runtime/work-exhausted-refusal (sel [] nil)
+                                               {:status :abstained :case :all-policies-predict-stopping})]
+       (is (= [:loop-stop :all-policies-predict-stopping] [(:disposition r) (:case r)])))))
 
 (defn- supervisor-predicate
   "Run the supervisor's own bb predicate (read from
@@ -362,7 +483,10 @@
         retained (:outer/selection result)]
     (is (= :no-task-selected (:absent result)))
     (is (= [] (:outer-field/admitted retained)))
-    (is (= :work-exhausted (get-in result [:refusal/disposition :case])))
+    ;; The case names the cause (the empty field); the evidence kind is
+    ;; still :work-exhausted, the kind loop-stop-legal? checks.
+    (is (= :empty-field (get-in result [:refusal/disposition :case])))
+    (is (= :work-exhausted (get-in result [:refusal/disposition :evidence :kind])))
     (is (= :loop-stop (get-in result [:refusal/disposition :disposition])))))
 
 (deftest c3-legal-terminal-exclusion-makes-work-exhaustion-reachable

@@ -1324,18 +1324,66 @@
 (declare run-ordinary-opportunity-with-task!)
 (declare run-ordinary-opportunity-impl!)
 
-(defn- work-exhausted-refusal [selection]
-  ;; Present means a retained vector: the runtime copies
-  ;; (:outer-score/admitted selection), so a missing scorer list arrives as
-  ;; the key with nil, which is "carrier absent", not an empty field.
-  (let [present? (vector? (:outer-field/admitted selection))
-        evidence {:kind :work-exhausted
-                  :scoredField (:outer-field/admitted selection)}]
-    {:disposition (if (and present? (refusal-legality/loop-stop-legal? evidence))
-                    :loop-stop
-                    :debugger-error)
-     :case :work-exhausted
-     :evidence evidence}))
+(def ^:private stopping-no-task-cases
+  "Outcome cases whose cause is work exhausted (RefusalLegality.NoTask
+  stopping): the field is empty, every policy predicts stopping, or eq. 11's
+  posterior mass falls on stopping. Each is a legal loop stop iff the
+  retained scored field is empty (stoppingWins_loopStop_iff), else a
+  debugger error (stoppingWins_with_work_is_debuggerError)."
+  #{:empty-field :all-policies-predict-stopping :eq11-stopping})
+
+(defn- no-task-cause
+  "The cause of a no-task selection, read from OUTCOME's :case and checked
+  against the eq. 11 action where the selection recorded one
+  ([:policy-posterior :action]). An eq. 11 case whose recorded action
+  disagrees with it, or a case this runtime does not know, is returned as
+  :no-task-cause-conflict / :no-task-cause-unknown (debugger errors)."
+  [selection outcome]
+  (let [case-k (:case outcome)
+        action (get-in selection [:policy-posterior :action])
+        tie? (= :tie (:abstain action))
+        stop? (and (map? action) (not (:abstain action)) (= :stop (:task action)))]
+    (cond
+      (and (= :eq11-tie case-k) (some? action) (not tie?))
+      {:case :no-task-cause-conflict :outcome-case case-k :action action}
+      (and (= :eq11-stopping case-k) (some? action) (not stop?))
+      {:case :no-task-cause-conflict :outcome-case case-k :action action}
+      (or (= :eq11-tie case-k) (contains? stopping-no-task-cases case-k))
+      {:case case-k}
+      :else
+      {:case :no-task-cause-unknown :outcome-case case-k})))
+
+(defn- work-exhausted-refusal
+  "The refusal disposition for a selection that returned no task, by cause
+  (mathlib4 RefusalLegality.noTaskRefusal). A stopping cause is checked as
+  work exhausted through refusal-legality/loop-stop-legal? and :case names
+  the real cause; the evidence kind stays :work-exhausted, the kind
+  loop-stop-legal? and the Lean read. An eq. 11 tie is a debugger error on
+  any field and never goes through loop-stop legality (tie_is_debuggerError).
+  OUTCOME defaults to the selection's own :outcome, else :empty-field (the
+  runtime's default when select recorded none)."
+  ([selection]
+   (work-exhausted-refusal selection
+                           (or (:outcome selection) {:status :abstained :case :empty-field})))
+  ([selection outcome]
+   ;; Present means a retained vector: the runtime copies
+   ;; (:outer-score/admitted selection), so a missing scorer list arrives as
+   ;; the key with nil, which is "carrier absent", not an empty field.
+   (let [present? (vector? (:outer-field/admitted selection))
+         scored-field (:outer-field/admitted selection)
+         {case-k :case :as cause} (no-task-cause selection outcome)]
+     (if (contains? stopping-no-task-cases case-k)
+       (let [evidence {:kind :work-exhausted :scoredField scored-field}]
+         {:disposition (if (and present? (refusal-legality/loop-stop-legal? evidence))
+                         :loop-stop
+                         :debugger-error)
+          :case case-k
+          :evidence evidence})
+       {:disposition :debugger-error
+        :case case-k
+        :evidence (cond-> {:kind case-k :scoredField scored-field}
+                    (= :eq11-tie case-k) (assoc :tasks (:tasks outcome) :mass (:mass outcome))
+                    (not= :eq11-tie case-k) (merge (dissoc cause :case)))}))))
 
 (def legal-terminal-exclusion-reasons
   "Reasons whose removal is a legal terminal under RefusalLegality.nextField.
@@ -1891,7 +1939,7 @@
                 (or (:outcome selection) {:status :abstained :case :empty-field}))
               refusal-disposition
               (when-not (get-in selection [:selection :selected :target])
-                (work-exhausted-refusal retained-selection))
+                (work-exhausted-refusal retained-selection selection-outcome))
               retained-selection (cond-> retained-selection
                                    refusal-disposition
                                    (assoc :refusal/disposition refusal-disposition))]
