@@ -170,6 +170,26 @@
   columns).  :not-yet-evaluated consumptions are not replayed."
   #{:focused :related :unrelated :stop-the-line})
 
+(defn pinned-selection
+  "The pinned selection map (:outer/selection of the pinned selection
+  record) a consumption RECEIPT witnessed — the same pin chain replay-one
+  walks (:ending :record-pin -> tick-run record -> :selection-record pin),
+  without replaying the cascade.  Refuses with the same typed kinds:
+  :missing-record-pin, :missing-selection-record-pin, :pin-missing,
+  :pin-sha256-mismatch.  Read-only."
+  [receipt]
+  (let [run-id (:run-id receipt)
+        record-pin (get-in receipt [:ending :record-pin])]
+    (when-not record-pin
+      (throw (ex-info "consumption carries no :record-pin; the pinned selection is not recoverable"
+                      {:kind :missing-record-pin :run-id run-id})))
+    (let [tick-run (read-pinned run-id record-pin "tick-run record")
+          sel-pin (:selection-record tick-run)]
+      (when-not sel-pin
+        (throw (ex-info "tick-run record carries no :selection-record pin"
+                        {:kind :missing-selection-record-pin :run-id run-id})))
+      (:outer/selection (read-pinned run-id sel-pin "selection record")))))
+
 (defn replay-pairs
   "Replay every terminal consumption in the outer-state file at
   OUTER-STATE-PATH: a vector ordered by the receipt's :click-count-before

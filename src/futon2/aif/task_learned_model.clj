@@ -36,6 +36,22 @@
   :skipped only concerns A pairs — C still counts the receipt by its
   witnessed ending class (C needs no pinned record).
 
+  E (E-kimi-task-586): task-learning/advance-e-trial once per trial whose
+  clicks gave at least one posterior, with the trial-final pi — the
+  policy ids are cascade-class names that recur across menus
+  (operator-focus, giraffe-order--chain-3, stopping), so Parr 2022 B.12's
+  e' = omega_e*e + eta_e*pi applies keyed by policy id.  A click's pi is
+  the :terms pi of its pinned selection's :policy-posterior (piece 0,
+  click 1); later clicks' stored choice records join once piece 5d
+  exists.  A click whose pinned selection has no :policy-posterior (every
+  record before piece 0) contributes no pi and is listed in :skipped with
+  :reason :no-policy-posterior (and :for :e), never as a zero or uniform
+  pi.  A trial with no pi at all leaves E unchanged — no advance-e-trial
+  call, so omega_e is not applied either: no trial of the E model
+  happened.  A newly seen policy id starts at the makeup's :e-seed
+  (Sajid 2021 Alg. 1; advance-e-trial's seeding rule).  E skip entries
+  carry :for :e to distinguish them from the A-pair entries.
+
   Rates come only from the makeup: a missing key throws
   task-learning's {:kind :missing-rate}; there is no default anywhere.
 
@@ -97,20 +113,46 @@
                            :ending-class ending-class}})))
           {:skip {:run-id run-id :reason :replay-returned-no-map}})))))
 
+(defn- pi-for-receipt
+  "The policy posterior of one RECEIPT's pinned selection: {:pi {id pi}}
+  from the :terms of the selection's :policy-posterior, or {:skip {...}}
+  with :reason :no-policy-posterior (the selection predates piece 0) or
+  the typed pin kind SELECTION-OF refused with.  Every E skip carries
+  :for :e.  A nil :policy-posterior is a skip, never a zero or uniform
+  pi."
+  [selection-of receipt]
+  (try
+    (let [post (:policy-posterior (selection-of receipt))]
+      (if (and (map? post) (map? (:terms post)))
+        {:pi (into {} (map (fn [[id t]] [id (:pi t)]) (:terms post)))}
+        {:skip {:run-id (:run-id receipt) :reason :no-policy-posterior
+                :for :e}}))
+    (catch clojure.lang.ExceptionInfo e
+      {:skip {:run-id (:run-id receipt)
+              :reason (or (:kind (ex-data e)) :selection-refused)
+              :for :e}})))
+
 (defn learned-model
   "The learned model replayed from OUTER-STATE's consumption receipts
   (the parsed map, read read-only; this function does not touch the file):
 
     {:c        {ending-class count}     — task-learning/replay-consumptions
      :a-counts {ĉ {o count}}            — initial-a then advance-a-trial per trial
+     :e-counts {policy-id count}        — advance-e-trial per pi-bearing trial
      :trials   n                        — the number of trials replayed
-     :c-source / :a-source              — what produced the counts
-     :skipped  [{:run-id :reason ...}]  — receipts that gave no A pair}
+     :c-source / :a-source / :e-source  — what produced the counts
+     :skipped  [{:run-id :reason ...}]  — receipts that gave no A pair
+                                          (no :for key) or no E pi (:for :e)}
 
   See the namespace docstring for the grouping, the skip kinds, and the
-  no-default rate rule."
+  no-default rate rule.  OPTS may supply {:replay-one f} and
+  {:selection-of f} (defaults task-a-replay/replay-one and
+  task-a-replay/pinned-selection); tests supply stubs, nothing else
+  does."
   ([makeup outer-state] (learned-model makeup outer-state {}))
-  ([makeup outer-state {:keys [replay-one] :or {replay-one a-replay/replay-one}}]
+  ([makeup outer-state {:keys [replay-one selection-of]
+                        :or {replay-one a-replay/replay-one
+                             selection-of a-replay/pinned-selection}}]
    (let [c (task-learning/replay-consumptions makeup outer-state trial-key-of)
          trials (ordered-trials outer-state)
          {:keys [a-counts skipped]}
@@ -127,9 +169,32 @@
               {:a-counts (task-learning/advance-a-trial makeup a-counts pairs)
                :skipped skipped}))
           {:a-counts (task-learning/initial-a makeup) :skipped []}
+          trials)
+         {:keys [e-counts skipped]}
+         (reduce
+          (fn [{:keys [e-counts skipped]} receipts]
+            (let [{:keys [pis skipped]}
+                  (reduce (fn [{:keys [pis skipped]} receipt]
+                            (let [r (pi-for-receipt selection-of receipt)]
+                              (if (:skip r)
+                                {:pis pis :skipped (conj skipped (:skip r))}
+                                {:pis (conj pis (:pi r)) :skipped skipped})))
+                          {:pis [] :skipped skipped}
+                          receipts)]
+              (if (seq pis)
+                ;; The trial-final posterior (advance-e-trial's pi-final):
+                ;; the LAST pi-bearing click of the trial.
+                {:e-counts (task-learning/advance-e-trial makeup e-counts
+                                                          (peek pis))
+                 :skipped skipped}
+                ;; No pi anywhere in the trial: E is unchanged and omega_e
+                ;; is not applied — no trial of the E model happened.
+                {:e-counts e-counts :skipped skipped})))
+          {:e-counts {} :skipped skipped}
           trials)]
      {:c c
       :a-counts a-counts
+      :e-counts e-counts
       :trials (count trials)
       :c-source {:fn :task-learning/replay-consumptions
                  :rates [:kappa :c-kit :eta-c :omega-c]}
@@ -140,4 +205,10 @@
                                :task-a-replay/replay-one
                                :opts-supplied)
                  :rates [:a-kappa :a-seed :eta-a :omega-a]}
+      :e-source {:step :task-learning/advance-e-trial
+                 :pi :policy-posterior-terms-last-per-trial
+                 :selection-of (if (= selection-of a-replay/pinned-selection)
+                                 :task-a-replay/pinned-selection
+                                 :opts-supplied)
+                 :rates [:eta-e :omega-e :e-seed]}
       :skipped skipped})))

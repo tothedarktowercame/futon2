@@ -16,7 +16,14 @@
    :c-kit {:focused 1/2 :related 1/4 :unrelated 1/8
            :stop-the-line 1/8 :not-yet-evaluated 0}
    :eta-c 1 :omega-c 1/2
-   :a-kappa 1 :a-seed 1/10 :eta-a 1 :omega-a 1/2})
+   :a-kappa 1 :a-seed 1/10 :eta-a 1 :omega-a 1/2
+   :eta-e 1 :omega-e 1/2 :e-seed 1})
+
+(def no-posterior-selection-of
+  "selection-of stub for the C/A fixture receipts: a selection with no
+  :policy-posterior (a pre-piece-0 record), so every click is an E skip
+  with :reason :no-policy-posterior."
+  (constantly {}))
 
 (def fixture-predictions
   "The point-mass q(ĉ) the stub replay-one returns per run-id."
@@ -79,13 +86,20 @@
 
 (deftest fixture-matches-hand-replay
   (let [model (learned/learned-model fixture-makeup (fixture-state)
-                                     {:replay-one stub-replay-one})]
+                                     {:replay-one stub-replay-one
+                                      :selection-of no-posterior-selection-of})]
     (println :k585-fixture {:c (:c model) :a-counts (:a-counts model)
                             :trials (:trials model) :skipped (:skipped model)})
     (is (= 4 (:trials model)) "three one-click trials + one two-epoch trial")
     (is (= expected-c (:c model)))
     (is (= expected-a (:a-counts model)))
-    (is (= [] (:skipped model)))
+    (is (= [] (remove #(= :e (:for %)) (:skipped model))) "no A-pair skips")
+    (is (= 5 (count (filter #(= :e (:for %)) (:skipped model))))
+        "every fixture receipt is a pre-piece-0 E skip")
+    (is (every? #(= :no-policy-posterior (:reason %))
+                (filter #(= :e (:for %)) (:skipped model))))
+    (is (= {} (:e-counts model))
+        "no pi anywhere: E never advances, omega_e never applied")
     (testing "hand-computed C cells (κ=1, η=1, ω=1/2; ω ONCE for the trial)"
       ;; c0 = c-kit; trials [:focused] [:unrelated] [:focused] [:focused :stop-the-line]
       (is (= 53/32 (get (:c model) :focused)))
@@ -116,14 +130,17 @@
         ;; not-yet-evaluated ending adds no delta (C) and no pair (A).
         model (learned/learned-model fixture-makeup
                                      (fixture-state (conj fixture-receipts extra))
-                                     {:replay-one stub-replay-one})
+                                     {:replay-one stub-replay-one
+                                      :selection-of no-posterior-selection-of})
         base (learned/learned-model fixture-makeup (fixture-state)
-                                    {:replay-one stub-replay-one})]
+                                    {:replay-one stub-replay-one
+                                     :selection-of no-posterior-selection-of})]
     (is (= [{:run-id "rX" :reason :non-terminal-ending
              :ending-class :not-yet-evaluated}]
-           (:skipped model)))
+           (remove #(= :e (:for %)) (:skipped model))))
     (is (= (:c base) (:c model)) "identical C counts without the receipt")
     (is (= (:a-counts base) (:a-counts model)) "identical A counts without it")
+    (is (= (:e-counts base) (:e-counts model)) "identical E counts without it")
     (is (= (:trials base) (:trials model)))
     (testing "a receipt whose pins cannot be replayed is skipped with the typed kind"
       (let [throwing (receipt "r9" 5 :focused)
@@ -135,9 +152,11 @@
                                      (throw (ex-info "pin mismatch"
                                                      {:kind :pin-sha256-mismatch
                                                       :run-id "r9"}))
-                                     (stub-replay-one r)))})]
+                                     (stub-replay-one r)))
+                     :selection-of no-posterior-selection-of})]
         (is (= [{:run-id "r9" :reason :pin-sha256-mismatch}]
-               (filter #(= "r9" (:run-id %)) (:skipped model2))))
+               (remove #(= :e (:for %))
+                       (filter #(= "r9" (:run-id %)) (:skipped model2)))))
         ;; r9 is its own one-click trial: its C class still counts (C
         ;; needs no pins) and its trial still advances A once with no pair.
         (is (= (task-learning/advance-c-trial fixture-makeup expected-c [:focused])
@@ -148,11 +167,77 @@
 (deftest missing-a-kappa-throws-missing-rate
   (let [e (try (learned/learned-model (dissoc fixture-makeup :a-kappa)
                                       (fixture-state)
-                                      {:replay-one stub-replay-one})
+                                      {:replay-one stub-replay-one
+                                       :selection-of no-posterior-selection-of})
                nil
                (catch clojure.lang.ExceptionInfo e (ex-data e)))]
     (is (= :missing-rate (:kind e)))
     (is (= :a-kappa (:rate e)))))
+
+;;; ---------------------------------------------------------------------------
+;;; E fixture (E-kimi-task-586): two pi-bearing trials and one pre-piece-0
+;;; ---------------------------------------------------------------------------
+
+(def e-fixture-receipts
+  [(receipt "e1" 0 :focused)
+   (receipt "e2" 1 :focused)
+   (receipt "e3" 2 :focused)])
+
+(def e-fixture-selection-of
+  "selection-of stub: e1's pinned selection has pi {a 3/4, b 1/4}, e2's
+  has pi {a 1/4, stopping 3/4} (b absent; stopping newly seen), e3's is a
+  pre-piece-0 record with no :policy-posterior."
+  (fn [receipt]
+    (case (:run-id receipt)
+      "e1" {:policy-posterior {:terms {:a {:pi 3/4} :b {:pi 1/4}}}}
+      "e2" {:policy-posterior {:terms {:a {:pi 1/4} :stopping {:pi 3/4}}}}
+      "e3" {})))
+
+(def e-fixture-predictions
+  {"e1" {:focused 1} "e2" {:focused 1} "e3" {:focused 1}})
+
+(defn- e-stub-replay-one [receipt]
+  {:run-id (:run-id receipt)
+   :ending-class (get-in receipt [:ending :ending-class])
+   :predicted (get e-fixture-predictions (:run-id receipt))})
+
+(deftest e-counts-fixture-hand-check
+  (let [model (learned/learned-model fixture-makeup
+                                     (fixture-state e-fixture-receipts)
+                                     {:replay-one e-stub-replay-one
+                                      :selection-of e-fixture-selection-of})]
+    (println :k586-e-fixture {:e-counts (:e-counts model)
+                              :e-skips (filter #(= :e (:for %))
+                                               (:skipped model))})
+    (testing "hand-applied advance-e-trial, eta 1, omega 1/2, e-seed 1"
+      ;; trial e1, pi {a 3/4, b 1/4}, both seeded at 1:
+      ;;   a = 1/2*1 + 3/4 = 5/4 ; b = 1/2*1 + 1/4 = 3/4
+      ;; trial e2, pi {a 1/4, stopping 3/4}; stopping seeded at 1, b absent:
+      ;;   a = 1/2*5/4 + 1/4 = 7/8 ; b = 1/2*3/4 + 0 = 3/8 (kept, decayed)
+      ;;   stopping = 1/2*1 + 3/4 = 5/4 (new id starts at the seed)
+      (is (= 7/8 (get (:e-counts model) :a)))
+      (is (= 3/8 (get (:e-counts model) :b)))
+      (is (= 5/4 (get (:e-counts model) :stopping)))
+      (is (= {:a 7/8 :b 3/8 :stopping 5/4} (:e-counts model))))
+    (testing "the pre-piece-0 click e3 is skipped, never a zero/uniform pi"
+      (is (= [{:run-id "e3" :reason :no-policy-posterior :for :e}]
+             (filter #(= :e (:for %)) (:skipped model)))))
+    (testing "e3's trial had no pi: E unchanged, omega_e NOT applied"
+      ;; Applying omega_e to the no-pi trial would give b = 1/2*3/8 = 3/16
+      ;; (and a = 7/16, stopping = 5/8).  The plant check mutates exactly
+      ;; this; the equality assertions above are what catches it.
+      (is (not= 3/16 (get (:e-counts model) :b))))))
+
+(deftest missing-e-rate-throws-missing-rate
+  (doseq [rate-key [:eta-e :omega-e :e-seed]]
+    (let [e (try (learned/learned-model (dissoc fixture-makeup rate-key)
+                                        (fixture-state e-fixture-receipts)
+                                        {:replay-one e-stub-replay-one
+                                         :selection-of e-fixture-selection-of})
+                 nil
+                 (catch clojure.lang.ExceptionInfo e (ex-data e)))]
+      (is (= :missing-rate (:kind e)) (str rate-key))
+      (is (= rate-key (:rate e))))))
 
 ;;; ---------------------------------------------------------------------------
 ;;; Live outer state (read-only; the file is copied to /tmp first)
@@ -167,19 +252,29 @@
                      (slurp "/home/joe/code/futon2/data/wm-learning/outer-makeup.edn"))
         ;; TEST values for the A rates — the makeup file does not carry
         ;; the learned-A keys yet; the C rates are the makeup's own.
+        ;; E-kimi-task-586: test values for the E rates likewise.
         makeup (merge live-makeup
-                      {:a-kappa 1 :a-seed 1/10 :eta-a 1 :omega-a 1})
+                      {:a-kappa 1 :a-seed 1/10 :eta-a 1 :omega-a 1
+                       :eta-e 1 :omega-e 1 :e-seed 1})
         model (learned/learned-model makeup outer)
         normalised-a (into {}
                            (map (fn [[state _]]
                                   [state (task-learning/a-likelihood
                                           (:a-counts model) state)]))
-                           (:a-counts model))]
+                           (:a-counts model))
+        e-skips (filter #(= :e (:for %)) (:skipped model))
+        no-posterior-skips (filter #(= :no-policy-posterior (:reason %)) e-skips)]
     (println :k585-live {:c (:c model)
                          :normalised-a normalised-a
                          :trials (:trials model)
                          :skipped (:skipped model)})
+    (println :k586-live {:e-counts (:e-counts model)
+                         :no-policy-posterior-skips (count no-posterior-skips)
+                         :other-e-skips (count (remove #(= :no-policy-posterior (:reason %))
+                                                       e-skips))
+                         :any-pi-bearing-consumption (boolean (seq (:e-counts model)))})
     (is (map? (:c model)))
+    (is (map? (:e-counts model)))
     (is (pos? (:trials model)))
     (is (every? (fn [[_ col]]
                   (< (Math/abs (- 1.0 (double (reduce + (vals col))))) 1e-9))
