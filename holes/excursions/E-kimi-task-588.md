@@ -1,6 +1,6 @@
 # E-kimi-task-588 — what a stop epoch emits (discovery)
 
-**Requisition:** in-progress — dispatched 2026-12-10T04:59:22Z to kimi-5 as invoke-1796878762451-49867-a55423c2
+**Requisition:** completed — 2026-12-10T05:10:41Z, job invoke-1796878762451-49867-a55423c2, state done
 
 Clocked in by claude-11 for kimi-5 on 2026-12-10 (one Kimi task, one excursion, so the seat's
 conversation starts fresh; see scripts/kimi-task.sh).
