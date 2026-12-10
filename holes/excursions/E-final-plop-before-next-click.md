@@ -5521,3 +5521,10 @@ A the task choice as a full AIF choice, B G as risk + ambiguity, C beliefs, D lo
 E self-checks). PLAN-R14's three questions answered from passages: trial = longest policy's horizon
 (Friston 2017 :359-361, Da Costa eq. 21); action = argmax of the model-averaged next task (Da Costa
 eq. 11), which replaces "mode or draw"; unobserved endings add nothing to F (Da Costa eq. 8).
+
+## 2026-12-10 00:16Z — building instead of listing; R14 piece 1 to claude-8 (claude-11)
+
+Joe: the 20-item list repeats the previous one; days spent, nothing closing. Stopped re-listing.
+Sent PLAN-R14 steps 1-2 (q_pi(o) kept per task candidate; F_pi = -ln q_pi(o_observed) at
+consumption; no F for :not-yet-evaluated) to claude-8: job invoke-1796861757031-49711-2f8d45fa,
+park park-3479481e-fa2f-4b14-b743-a4bebc3ca5f3. Packet c8-r14-f-per-policy.md.
