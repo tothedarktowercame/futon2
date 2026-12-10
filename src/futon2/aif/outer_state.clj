@@ -7,7 +7,8 @@
             [clojure.edn :as edn]
             [clojure.java.io :as io]
             [futon2.aif.action-identity :as identity]
-            [futon2.aif.task-policy-free-energy :as policy-f])
+            [futon2.aif.task-policy-free-energy :as policy-f]
+            [futon2.aif.task-trial :as task-trial])
   (:import [java.nio.file Files StandardCopyOption]
            [java.security MessageDigest]
            [java.util UUID]))
@@ -236,13 +237,18 @@
 (defn- valid-state?
   "The durable state's own invariants. The retired count keys
   (:c/:state-counts/:gain-counts) are ignored either way: a pre-2b file
-  still carrying them is read, a post-2b file does not have them."
+  still carrying them is read, a post-2b file does not have them. An
+  :outer/trial key must hold a valid trial (R14 piece 2)."
   [state]
   (and (= state-schema (:schema state))
        (string? (:makeup/sha256 state))
        (boolean (re-matches #"[0-9a-f]{64}" (:makeup/sha256 state)))
        (int? (:click-count state))
-       (not (neg? (:click-count state)))))
+       (not (neg? (:click-count state)))
+       ;; R14 piece 2: the pinned trial, when present, is a valid
+       ;; :wm/outer-trial-v1 value (task-trial/trial-refusal).
+       (or (not (contains? state :outer/trial))
+           (task-trial/valid-trial? (:outer/trial state)))))
 
 (defn- state-bytes [state]
   (.getBytes (str (pr-str (dissoc state :source)) "\n") "UTF-8"))
