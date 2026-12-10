@@ -1,5 +1,6 @@
 (ns futon2.aif.outer-selection-restart-test
   (:require [clojure.test :refer [deftest is use-fixtures]]
+            [futon2.aif.area-focus :as area-focus]
             [futon2.aif.effective-run-history :as effective-run-history]
             [futon2.aif.focus-receipt :as focus-receipt]
             [futon2.aif.full-loop-runtime :as runtime]
@@ -39,6 +40,9 @@
    (with-redefs-fn
     {#'runtime/find-giraffe-run (constantly (java.io.File. "."))
      #'outer-state/load-makeup (constantly {})
+     ;; No focus manifest under the test data root, so the real call would
+     ;; dispatch a reader; nil is the runtime's typed focus absence.
+     #'area-focus/acquire-focus! (constantly nil)
      #'outer-state/read-state (constantly {})
      #'outer-state/write-state! write-state-fn
      #'focus-receipt/read-inputs (constantly {})
