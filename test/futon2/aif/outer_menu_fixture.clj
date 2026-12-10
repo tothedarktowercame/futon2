@@ -10,6 +10,12 @@
             [futon2.aif.q2-construction :as q2]
             [futon2.aif.selection-canonical-g :as selection-g]))
 
+(def fixture-mapping-mode
+  "The enactment mode the fixture's stand-in mapping gives a cascade that
+  states none. Production's mapping file states one per executable cascade
+  and construct refuses a cascade without one (outer_menu.clj:71)."
+  :implementation)
+
 (defn with-fixture-constructor [f]
   (binding [outer-select/*r1-of* (constantly {:status :linked :below 1
                                               :benefits ["B-fixture"]
@@ -18,8 +24,25 @@
                                               :calibration #{:placeholder}})]
     (with-redefs [menu/construct
                   (fn [root makeup _]
-                    (let [library (q2/library-manifest root)]
-                      (cond-> {:library library
+                    ;; As outer-menu/construct (outer_menu.clj:71, :143), every
+                    ;; construction carries :enactment-modes and every cascade
+                    ;; its :enactment-mode. construct reads the modes from the
+                    ;; mapping file; this fixture has no mapping file, so it
+                    ;; states its own: a cascade's own :enactment-mode, else
+                    ;; fixture-mapping-mode. The makeup's :enactment-modes is
+                    ;; applied last, exactly as given, so a test can still plant
+                    ;; an unmapped or conflicting map for outer-select to refuse
+                    ;; (outer-enactment-mode-never-defaults-or-merges-conflicts).
+                    (let [library (q2/library-manifest root)
+                          cascades (mapv (fn [c]
+                                           (let [mode (get c :enactment-mode fixture-mapping-mode)]
+                                             (when-not (contains? #{:discovery :implementation} mode)
+                                               (throw (ex-info "Task-selection construction refused"
+                                                               {:kind :outer-menu/enactment-mode-unmapped
+                                                                :cascade (:id c)})))
+                                             (assoc c :enactment-mode mode)))
+                                         (:cascades makeup))]
+                      {:library library
                        :cascades
                        (mapv (fn [c]
                                (let [units (mapv (fn [i p]
@@ -29,9 +52,10 @@
                                      c (assoc c :units units :edges nil :readme-cascade nil
                                                 :lineage-status :absent)]
                                  (assoc c :digest (menu/cascade-digest c))))
-                             (:cascades makeup))}
-                        (:enactment-modes makeup)
-                        (assoc :enactment-modes (:enactment-modes makeup)))))]
+                             cascades)
+                       :enactment-modes (if (contains? makeup :enactment-modes)
+                                          (:enactment-modes makeup)
+                                          (into {} (map (juxt :id :enactment-mode)) cascades))}))]
       ;; The fixture library's synthetic pattern "test" needs an interpretation for
       ;; the canonical selection G (selection-canonical-g): read it like
       ;; only-what-can-start-now, so a ready pick can begin.
