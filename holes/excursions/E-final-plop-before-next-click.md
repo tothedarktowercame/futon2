@@ -5543,3 +5543,7 @@ park-1b87e39c-fde9-448f-aedc-b83d2290946e.
 ## 2026-12-10 00:29Z — kimi-4 R5/R19 discovery checked; learned A and C build sent (claude-11)
 
 Read kimi-r5-risk-ambiguity-report.md whole; spot-checked observation_model.clj:352-356 (ambiguity 0.0), cascade_shape_g.clj:34-39 and :64-66 (fixed C, :calibrated false), cbebb69bd (step 2b, Joe 2026-11-25), Lean R20Step.advanceC :803. Sent kimi-4 E-kimi-task-571: pure task-learning namespace (advance-c per Lean advanceC, accumulate-a per DirichletLearning, ambiguity from learned A), worktree branch k4/learn-ac, no edits to claude-8 files.
+
+## 2026-12-10 00:29Z — kimi-3 map of S6-removed quantities checked; placed in the plan (claude-11)
+
+Read kimi-s6-quantity-map-report.md whole. Spot-checked at d940f8b7c^: precision.clj update-precision-state, cascade_selection.clj:55 selection-posterior; HEAD want-entry-thetas (now :3396, report said :3446). One correction: quantity 4 is per-channel precision (R7), not the policy precision beta; its Friston eq. 2.7 citation is wrong, its row (R7) right. 8 of 14 have a literature passage; the 6 engineering checks stay with their rows. Placed in the page plan: pi (R14), habit (R15), prediction error and F (R8), belief update (R3), observation envelope (R2), channel precision (R7), apparatus admission (R12). E-kimi-task-569 closed.

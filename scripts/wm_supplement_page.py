@@ -65,10 +65,10 @@ PLAN_METHOD = ("Each named quantity of active inference is taken from the litera
                "lands on main with the click path working, and a click is run at the end of each stage.")
 PLAN = [
     ("1. The task choice becomes a full active-inference choice", [
-        ("R8", "now: building", "F for each policy, from the endings actually observed (Parr B.4)."),
-        ("R14", "next", "pi, pi_0 and a precision beta learned from outcomes (Friston 2017 eq. 2.7, 2.8)."),
+        ("R8", "now: building", "F for each policy, from the endings actually observed (Parr B.4). Replaces the removed judge's prediction errors and F."),
+        ("R14", "next", "pi, pi_0 and a precision beta learned from outcomes (Friston 2017 eq. 2.7, 2.8). The removed judge computed pi (cascade-selection/selection-posterior); it is rebuilt here over the task policies."),
         ("R6", "next", "The task taken is the most likely next task under pi (Da Costa eq. 11), not the least G alone."),
-        ("R15", "next", "A habit E over the task policies, learned as e = e + pi (Parr B.12)."),
+        ("R15", "next", "A habit E over the task policies, learned as e = e + pi (Parr B.12). The removed judge had habit masses for inner cascades only."),
         ("R4", "next", "One Lean value fixes the task choice's A, B and D, and the code reads it."),
     ]),
     ("2. G is risk plus ambiguity, from a learned model", [
@@ -79,14 +79,14 @@ PLAN = [
         ("cascade-scoring", "later", "Inside a task, the score is an acceptance chance with no forward model."),
     ]),
     ("3. Beliefs and their updates", [
-        ("R3", "now: reading what was removed", "The belief over states is not updated by prediction error on a click."),
+        ("R3", "now: reading what was removed", "The belief over states is not updated by prediction error on a click. The removed judge did this (belief update from prediction errors); it is owed at the task choice."),
         ("R1", "later", "The belief has no explicit mean and precision."),
-        ("R2", "later", "Observations have no single format shared by live and predicted operation."),
-        ("R7", "later", "Precision per evidence channel is not learned from that channel's errors."),
+        ("R2", "later", "Observations have no single format shared by live and predicted operation. The removed judge had one (the 14-channel observation envelope and its per-channel prediction error)."),
+        ("R7", "later", "Precision per evidence channel is not learned from that channel's errors. The removed judge did this (precision/update-precision-state, inverse rolling error variance); it is owed on the live path."),
     ]),
     ("4. The loop closes across clicks", [
         ("S1", "later", "About 15 readers still read the old choice record."),
-        ("R12", "needs clicks", "No count changed by one click's result has yet been read by the next choice."),
+        ("R12", "needs clicks", "No count changed by one click's result has yet been read by the next choice. The apparatus admission check the removed judge ran (calibration-cycle) belongs on this slower loop, off the click."),
         ("R16", "later", "What a click changes outside is not read back by the next click's choice."),
         ("R17", "later", "Model reduction is not run from a click, and its result is not applied."),
     ]),
