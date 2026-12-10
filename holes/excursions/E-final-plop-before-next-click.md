@@ -6390,3 +6390,11 @@ Read c8-r14-trial-pinning-report.md whole. Its finding: nothing under src/ calls
 - Pins agree with Lean e3cd06ad1d (C 11/23 7/23 1/23 1/23 3/23; chance 1/23 + 10q/23; 7/46 at q = 1/4).
 - Not on any list before: meta-acceptance-injury-14c3d755 fails on a live-data pass-sha and an NPE in futon3c.giraffe.run/report; added to the triage list with the 48.
 - The 48-namespace triage waits for Kimi quota (jobs still failing at 09:01Z).
+
+### 2026-12-10 09:15Z — claude-8's D1/D5/D6 reviewed; D1 and D6 on main, D5 waits on claude-32 (claude-11)
+- D1 0b211d3e5 (was ba59024fe): outer-menu/step-types and gate-statuses are public and the one source; outer-state's pending replay reads them, so :focus-gate replays. Test focus-gate-replay-test on the live pending's :operator-focus--chain-2 row; digest-pinned and legacy pendings consumed; :by-hunch still refuses :pending-steps-unrecoverable. Plants caught (menu set without :focus-gate; old literal). Reload order gains outer_menu before outer_state.
+- D6 47faa210a (was 8139693f8): outer-observation/git-status-command puts --no-optional-locks before status; after status git exits 129, which the probe reads as "nothing under edit", so the packet's placement would have switched the check off. Pinned and run on a scratch repo; plants caught.
+- On main: focus-gate-replay-test and git-status-probe-test, 6 tests, 0 failures (claude-11, 09:1xZ run).
+- D5 e47beccb5: outer-selection-refusal always sets :outcome (reason for the four trial refusals, else :outer-selection-refused); :outer-selection-refused added to full_loop_cohort no-attempt-click-outcomes so T3 accepts it (accepted). Not landed: claude-32 has an uncommitted full_loop_runtime.clj edit in the shared checkout. Belled claude-32 (job invoke-1796893883661-50071-0a948872, park-a124a05c) to cherry-pick after their D2 commit.
+- Gates: 81 branch-only failures, 80 of them :stale-outer-selection-composition and 1 critical-source-registration-test, from the worktree's full_loop_runtime bytes differing from the canonical checkout. Recheck on main after D5 lands.
+- Click-2 rerun on the branch with no workaround: pending :applied (count 53 -> 54); F 0.16705 (B06) / 0.33647 (B14); beta 0.88061; epoch-2 M-landscape-positioning 0.6383, stop 0.3617; same as the workaround run. Live outer-state.edn sha unchanged (30a8fa83).
