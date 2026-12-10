@@ -1,6 +1,6 @@
 # E-kimi-task-584 — learned-A/E rate keys in makeup validator + migration gate; A seed shaped by designed emission
 
-**Requisition:** in-progress — dispatched 2026-12-10T03:48:28Z to kimi-4 as invoke-1796874508801-49838-7e26971c
+**Requisition:** completed — 2026-12-10T04:05:00Z, job invoke-1796874508801-49838-7e26971c, state done
 
 Clocked in by claude-11 for kimi-4 on 2026-12-10 (one Kimi task, one excursion, so the seat's
 conversation starts fresh; see scripts/kimi-task.sh).
