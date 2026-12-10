@@ -5591,3 +5591,20 @@ Read c8-r14-chain-epoch1-report.md whole. Epoch 1 of a chain now applies pick 1'
 ## 2026-12-10 01:31Z — piece 2b discovery read; piece 0 sent to claude-8; learned-A discovery to kimi-4 (claude-11)
 
 Read c8-r14-trial-pinning-report.md whole. Its finding: nothing under src/ calls task-posterior or task-learning; the live choice is still lowest G below stopping (outer_select.clj:875-924), so eq. 11 at click 1 (piece 0) comes before pinning. Its four questions settled from SPM, not brought to Joe: G re-evaluated each epoch over the remaining ones (spm_MDP_VB_X.m:900-925); an action that cannot be enacted -> argmax over enactable actions, pi and F untouched (SPM accepts an externally set action, :1056-1057); 0/inf F comes from the one-hot uncalibrated A, so learned A (Dirichlet, no zeros) is sequenced before piece 5 (live click t >= 2). Also from SPM's trial layout (T outcomes, T-1 actions, o_1 before action 1): F is common at click 1 of a trial and differs from click 2, so T-1 is fixed at max-chain-depth, not the longest chain on the menu. Order: piece 0 (claude-8, c8-r14-piece0-posterior-at-click.md, job invoke-1796866228044-49790-6767309d), then pieces 1-4 (pure), learned A, 5, 6, 7. kimi-4 E-kimi-task-577: read-only discovery for learned A.
+
+## 2026-12-10 01:39Z — learned-A discovery read; pure learned-A build sent (claude-11)
+
+- E-kimi-task-577 (kimi-4, read-only) read whole. Spot-checked: SPM spm_MDP_VB_X.m:280
+  (A = spm_norm(a)) and :1127 (mask da.*(a>0)); observation_model.clj:217-257 (one-hot
+  class-of-state); receipt counts recomputed from data/wm-learning/outer-state.edn: 53 consumptions,
+  29 terminal = 14 stop-the-line, 14 unrelated, 1 focused; row 2026-11-06-a0bb7fba has relation
+  :focus, ending :focused. All match. Closed with kimi-task.sh --complete.
+- Findings: the emission reads only own-acceptance at the horizon, so A's state column is the
+  one-hot class; none of the 29 records stores the predicted state, but each can be replayed from
+  its pinned cascades + field facts. With any seed > 0 no column is a point mass, so F is finite
+  from the prior alone and ambiguity (R5) stops being 0 by construction.
+- Decided: learned A composes after class-of-state, p(o) = Σ_ĉ onehot(ĉ)·A(o|ĉ); likelihood is the
+  normalised a (SPM :280), digamma only for novelty (:289); all 16 cells seeded > 0.
+- Sent E-kimi-task-578 to kimi-4: initial-a, advance-a-trial, emit-learned in task_learning.clj only
+  (job invoke-1796866764020-49795-cba44009, park park-f889968c). Wiring (makeup keys, the emission
+  seam, replay of the 29 pairs) waits for claude-8's piece 0, which is editing the click path.
