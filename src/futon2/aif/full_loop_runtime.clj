@@ -1491,18 +1491,24 @@
     (find-unpinned-giraffe-run opts)))
 
 (def trial-refusal-outcomes
-  "R14 piece 5g: the outer-selection refusals a trial raises. For these
-  (and only these) the refusal result carries :outcome, the reason keyword.
-  A closed set: every other refusal keeps its map with no :outcome."
+  "R14 piece 5g: the outer-selection refusals a trial raises. For these the
+  refusal result's :outcome is the reason keyword; every other refusal's
+  :outcome is :outer-selection-refused (outer-selection-refusal)."
   #{:trial-complete-unclosed :trial-open-at-click-1-write
     :trial-scoring-inputs-absent :trial-g-absent})
 
-(defn- outer-selection-refusal [e]
+(defn- outer-selection-refusal
+  "Every outer refusal carries an :outcome, so the serving runner never
+  records :unknown for it (rehearsal defect D5): a trial refusal's outcome is
+  its reason, any other refusal's is :outer-selection-refused."
+  [e]
   (let [reason (or (:kind (ex-data e)) :outer-selection-failed)]
-    (cond-> {:absent :outer-selection-refused
-             :reason reason
-             :details (dissoc (ex-data e) :kind)}
-      (contains? trial-refusal-outcomes reason) (assoc :outcome reason))))
+    {:absent :outer-selection-refused
+     :reason reason
+     :details (dissoc (ex-data e) :kind)
+     :outcome (if (contains? trial-refusal-outcomes reason)
+                reason
+                :outer-selection-refused)}))
 
 (def trial-awaiting-ending-reasons
   "Deferral reasons (outer_pending_observation `defer`) that waiting clears:

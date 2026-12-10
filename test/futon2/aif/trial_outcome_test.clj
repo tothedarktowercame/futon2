@@ -199,12 +199,13 @@
       (let [r (#'runtime/outer-selection-refusal (ex-info "x" {:kind k :epoch 2}))]
         (is (= {:absent :outer-selection-refused :reason k :details {:epoch 2} :outcome k} r)
             (str k)))))
-  (testing "every other reason keeps today's map, with no :outcome"
+  (testing "every other reason's outcome is :outer-selection-refused (D5)"
     (doseq [data [{:kind :r1-unavailable :x 1} {:kind :outer-score/no-admitted-tasks} {}]]
       (let [r (#'runtime/outer-selection-refusal (ex-info "x" data))]
         (is (= {:absent :outer-selection-refused
                 :reason (or (:kind data) :outer-selection-failed)
-                :details (dissoc data :kind)}
+                :details (dissoc data :kind)
+                :outcome :outer-selection-refused}
                r)
             (pr-str data)))))
   (testing "through the runtime: a pinned policy without scoring inputs"

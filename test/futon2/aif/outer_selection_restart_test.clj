@@ -98,7 +98,8 @@
     (debugger/continue! run-id :abort)
     (is (= {:absent :outer-selection-refused
             :reason :test/outer-selection
-            :details {:detail :bad-wire}}
+            :details {:detail :bad-wire}
+            :outcome :outer-selection-refused}
            (deref running 2000 ::timeout)))))
 
 (deftest detached-refusal-preserves-the-ordinary-result-without-a-stop
@@ -111,7 +112,8 @@
           #(#'runtime/run-ordinary-opportunity-impl! (opts run-id)))]
     (is (= {:absent :outer-selection-refused
             :reason :test/outer-selection
-            :details {:detail :bad-wire}}
+            :details {:detail :bad-wire}
+            :outcome :outer-selection-refused}
            result))
     (is (empty? (debugger/stopped)))))
 
@@ -141,6 +143,7 @@
       (debugger/continue! run-id :abort))
     (is (= {:absent :outer-selection-refused
             :reason :test/work-failure
-            :details {:detail :outside-phase}}
+            :details {:detail :outside-phase}
+            :outcome :outer-selection-refused}
            (deref running 2000 ::timeout)))
     (is (= 1 @work-calls))))

@@ -60,8 +60,11 @@
   outcome-kinds is machine C's support (ruled_outcome_c.clj), and every
   member of it becomes a named-zero disposition there. These outcomes are
   not attempt outcomes and must not enter it. Tripwire T3 accepts both
-  sets."
-  #{:cohort-complete
+  sets.
+
+  :outer-selection-refused is the outcome of an outer refusal outside the
+  trial set (rehearsal defect D5): it refuses before any run starts."
+  #{:cohort-complete :outer-selection-refused
     :trial-stopped :trial-awaiting-ending :trial-ending-unrecoverable
     :trial-ending-defect :trial-choice-tie
     :trial-complete-unclosed :trial-open-at-click-1-write
