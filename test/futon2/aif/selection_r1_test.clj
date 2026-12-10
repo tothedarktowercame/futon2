@@ -190,8 +190,11 @@
    :facts {"M-ready" {:status :ready :unblocks 3 :cone 3}
            "M-unknown" {:status :ready :unblocks 0 :cone 0}}})
 
+;; :eta-e :omega-e :e-seed: select reads the learned E from them since
+;; E-kimi-task-587 (5bd42d917); there is no default rate.
 (def admission-makeup
-  {:cascades [{:id :a :patterns ["test"] :steps [{:gate #(= "M-ready" (:target %))}]}
+  {:eta-e 1 :omega-e 9/10 :e-seed 1
+   :cascades [{:id :a :patterns ["test"] :steps [{:gate #(= "M-ready" (:target %))}]}
               {:id :b :patterns ["test"] :steps [{:gate #(= "M-unknown" (:target %))}]}]})
 
 (deftest unlinked-pick-never-chosen-even-at-lower-g
@@ -291,7 +294,8 @@
                        :facts {"M-u1" {:status :ready :unblocks 5 :cone 5}
                                "M-linked" {:status :ready :unblocks 0 :cone 0}
                                "M-u2" {:status :ready :unblocks 3 :cone 3}}}
-          makeup {:cascades [{:id :menu :patterns ["test"] :steps [:ready-gate]}]}]
+          makeup {:eta-e 1 :omega-e 9/10 :e-seed 1
+                  :cascades [{:id :menu :patterns ["test"] :steps [:ready-gate]}]}]
       (binding [outer-select/*r1-of*
                 (fn [pick]
                   (if (= "M-linked" pick)

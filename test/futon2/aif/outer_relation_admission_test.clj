@@ -26,8 +26,10 @@
 
 (def makeup
   "The real outer-makeup v1 menu (test/fixtures/outer-consumption/outer-makeup.edn
-  :cascades; makeup sha f3125835… pinned by the record)."
-  {:cascades [{:id :what-others-wait-on-first
+  :cascades; makeup sha f3125835… pinned by the record), plus the learned-E
+  rates select reads since E-kimi-task-587 (5bd42d917; no default rate)."
+  {:eta-e 1 :omega-e 9/10 :e-seed 1
+   :cascades [{:id :what-others-wait-on-first
                :patterns ["only-what-can-start-now" "what-others-wait-on-first"]
                :steps [:ready-gate :by-cone :by-unblocks]}
               {:id :only-what-can-start-now
@@ -94,7 +96,8 @@
                                               known {:status :ready}}
                                    :excluded []}}
         r (outer-select/select
-           {:cascades [{:id :winner :patterns ["fixture"]
+           {:eta-e 1 :omega-e 9/10 :e-seed 1
+            :cascades [{:id :winner :patterns ["fixture"]
                         :steps [:ready-gate :by-cone]}]}
            state observation)
         exclusion (first (:outer-score/excluded r))]
