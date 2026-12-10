@@ -53,5 +53,35 @@ class TrialOutcomeClassTest(unittest.TestCase):
         self.assertEqual([], classes_of(self.loop, "trial-something-new"))
 
 
+class TrialDebuggerPageTest(unittest.TestCase):
+    def setUp(self):
+        import tempfile
+        self.loop = load_loop()
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.loop.DEBUGGER = Path(self.temp.name) / "debugger"
+        self.loop.note_own_write = lambda path: None
+
+    def page(self, outcome):
+        last = {"outcome": outcome, "absent": "trial-choice-tie", "trial-id": "run-1", "epoch": 2}
+        c = {"click-id": "c-1", "outcome": outcome, "log": "l", "run-id": None,
+             "last-result": last}
+        return self.loop.debugger_page(c, None)
+
+    def test_a_trial_page_shows_what_the_click_returned(self):
+        path, summary = self.page("trial-choice-tie")
+        text = path.read_text()
+        self.assertIn("## Trial click (R14)", text)
+        self.assertIn('"trial-id": "run-1"', text)
+        self.assertEqual("trial-choice-tie", summary["signature"]["trial-outcome"])
+
+    def test_a_different_trial_defect_counts_as_moved(self):
+        _, a = self.page("trial-choice-tie")
+        _, b = self.page("trial-g-absent")
+        self.assertTrue(self.loop.moved(a["signature"], b["signature"]))
+        _, c = self.page("trial-g-absent")
+        self.assertFalse(self.loop.moved(b["signature"], c["signature"]))
+
+
 if __name__ == "__main__":
     unittest.main()

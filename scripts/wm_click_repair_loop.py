@@ -2006,6 +2006,8 @@ def moved(before: dict, after: dict) -> bool:
     itself (286 -> 289 today), so a small drift in that count is not movement."""
     if before["named"] != after["named"]:
         return True
+    if before.get("trial-outcome") != after.get("trial-outcome"):
+        return True
     return after["counts"].get(UNIVERSES, 0) <= before["counts"].get(UNIVERSES, 0) - 5
 
 
@@ -2056,6 +2058,14 @@ def debugger_page(c: dict, previous: dict | None) -> tuple[Path, dict]:
              "", "## First 15 targets refused as universe-not-admitted/universes",
              *[f"- {x['target']}" for x in d.get("targets", [])
                if x["refusal"].startswith("universe-not-admitted/universes")][:15], ""]
+    if str(c.get("outcome", "")).startswith("trial-"):
+        # R14 5g: a trial click outcome usually has no run record (no run was
+        # started), so the refusal tables above are empty. Show what the click
+        # returned, and let the outcome itself enter the signature, so the
+        # page says which trial defect it is and a different one counts as moved.
+        sig["trial-outcome"] = c.get("outcome")
+        lines += ["## Trial click (R14): the click returned",
+                  json.dumps(c.get("last-result"), indent=1, sort_keys=True, default=str), ""]
     if not d:
         lines += ["(the run record could not be read by wm_click_debugger.bb:",
                   (r.stderr[-1500:] if r else "no run record path") + ")", ""]
