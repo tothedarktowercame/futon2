@@ -248,41 +248,15 @@
                                             :calibration :via :why :benefit-notes])]))
                r1-by-pick)}))
 
-(defn score
-  "Canonical G for every menu cascade and for stopping.
-  ENTRIES: [{:id :patterns :pick :relation-class}]; FACTS: target -> fact map.
-  INTERPS defaults to the library's executable patterns; a makeup may add its own
-  (fixtures state their synthetic patterns' interpretations explicitly).
-  An entry may carry :picks, an ordered chain whose first element is :pick.
-  R1-OF (SelectionR1, E4) maps each pick to its item-r1 result. The 1/2-arity
-  forms keep the pre-E4 point mass (every pick unlinked) for direct callers;
-  outer-select never uses them -- it resolves futon3c.cascade.live-r1/item-r1
-  or refuses :r1-unavailable, and tests pass an explicit fn.
-  TRIAL-LENGTH (R14 piece 1) is T, the number of click epochs in a trial;
-  the caller passes it (outer-select passes max-chain-depth) and score does
-  not compute it. Given T, every scored row's :ending-predictions has length
-  exactly T: a policy with fewer than T picks is padded with the empty
-  action (Da Costa 2020 Table 1; SPM MDP.V), so single X -> [X stop stop],
-  chain [X Y] -> [X Y stop], stopping -> [stop stop stop]. Each empty epoch
-  runs the scorer's own stop candidate from the previous epoch's predicted
-  belief. A chain with more than T picks refuses :chain-longer-than-trial.
-  The forms without TRIAL-LENGTH keep the unpadded predictions (one per
-  pick) and record no :trial-length.
-  Returns {:by-id {id entry} :stopping entry :horizon h :fired {id names}
-  :fired-units {id units} :r1 {pick result} :refusal r :trial-length T}."
-  ([entries facts] (score entries facts interpretations))
-  ([entries facts interps] (score entries facts interps
-                                 (constantly {:status :unlinked})))
-  ([entries facts interps r1-of] (score entries facts interps r1-of nil))
-  ([entries facts interps r1-of trial-length]
-  (when (some? trial-length)
-    (when-not (and (integer? trial-length) (pos? trial-length))
-      (throw (ex-info "Trial length must be a positive integer"
-                      {:status :refused :kind :trial-length-invalid :trial-length trial-length})))
-    (when-let [long-chains (seq (filter #(< trial-length (count (picks-of %))) entries))]
-      (throw (ex-info "A chain has more picks than the trial has epochs"
-                      {:status :refused :kind :chain-longer-than-trial :trial-length trial-length
-                       :entries (mapv :id long-chains)}))))
+(defn scoring-context
+  "R14 piece 5b: everything score builds once per call and every epoch of
+  every policy shares, as a value: the candidates, the initial belief D
+  (:belief), the shared token universe, the horizon h, the class-emission
+  model of each menu entry (:model-for), the compare-at-horizon options,
+  and the empty action's candidate and model. Built from the same arguments
+  as score (TRIAL-LENGTH is not needed here). Pure; holds no beliefs beyond D.
+  Callers outside score pass it to epoch-step."
+  [entries facts interps r1-of]
   (let [stop-id ::stopping
         all (conj (vec entries) {:id stop-id :patterns [] :pick :no-pick})
         interps (merge interps *extra-interpretations*)
@@ -348,87 +322,171 @@
               :authorized-class-preference schedule
               :require-ruled-class-kernel? true
               :prediction-context {:occurrence-id [:selection-comparison (mapv :id all)] :tau h}}
+        ;; R14 piece 1: the empty action at a padded epoch is the scorer's own
+        ;; stop candidate (the candidate of the pickless entry, the same one
+        ;; the stopping row is scored with) under the stop emission model.
+        ;; Its guard never holds, so it fires nothing.
+        stop-cand (candidate interps {:id [stop-id ::empty-epoch] :patterns [] :pick :no-pick})]
+    {:stop-id stop-id :all all :interps interps :cands cands :picks picks
+     :state state :belief belief :r1 r1 :h h :universe universe :opts opts
+     :model-for model-for
+     :entry-by-id (into {} (map (juxt :id identity)) all)
+     :candidate-by-id (into {} (map (juxt :id identity)) cands)
+     :stop-cand stop-cand
+     :stop-model (second (model-for {:id (:id stop-cand) :pick :no-pick}))}))
+
+(defn- horizon-step
+  "Run CAND from belief B under MODEL with PATTERN-COUNTS through
+  compare-at-horizon: [scored-row-or-nil raw-result]."
+  [{:keys [opts]} b cand model pattern-counts]
+  (let [res (canonical/compare-at-horizon
+             {:cascade-belief b} [cand]
+             (assoc opts
+                    :observation-model-of {(:id cand) model}
+                    :pattern-counts {(:id cand) pattern-counts}))]
+    [(when (vector? res) (first res)) res]))
+
+(defn epoch-step
+  "R14 piece 5b: one click epoch of one policy from the GIVEN belief, under
+  the action's model. CTX is (scoring-context ...). ACTION is
+  {:policy id :epoch k}, the k-th action (1-based) of the menu entry (or
+  the stopping policy) ID, or {:policy :stop :epoch k}, the empty action at
+  trial epoch k. Returns {:q emitted-class-distribution :belief-after
+  predicted-horizon-belief :units applied-units}; when the epoch cannot be
+  scored, :q is a typed {:status :no-ending-prediction :epoch k :pick p
+  :reason r} and :belief-after is nil. A nil BELIEF gives
+  :previous-epoch-absent.
+
+  The action's model, as score uses it:
+  - :stop: the scorer's stop candidate under the stop emission model
+    (R14 piece 1), from BELIEF.
+  - epoch 1 of a policy with fewer than two picks (a single pick, or
+    stopping): that policy's own candidate under its own emission model and
+    pattern counts, the row score ranks (so epoch-step from D gives the
+    row's prediction).
+  - epoch k of a chain (R14 piece 2a, Parr 2022 B.3/B.4): pick k's units
+    alone (epoch-candidate), under pick k's class model, Beta(1,1) counts,
+    from BELIEF. In score BELIEF is the previous epoch's predicted horizon
+    belief, the policy's own B_pi applied forward, never a new D."
+  [ctx belief {:keys [policy epoch] :as action}]
+  (let [{:keys [interps entry-by-id candidate-by-id model-for stop-cand stop-model
+                universe h]} ctx
+        stop? (= :stop policy)
+        entry (when-not stop? (entry-by-id policy))
+        _ (when-not (or stop? entry)
+            (throw (ex-info "epoch-step: no such policy in the scoring context"
+                            {:status :refused :kind :unknown-policy :action action})))
+        _ (when-not (and (integer? epoch) (pos? epoch))
+            (throw (ex-info "epoch-step: epoch must be a positive integer"
+                            {:status :refused :kind :epoch-invalid :action action})))
+        k (dec epoch)
+        picks (when entry (picks-of entry))
+        pk (if stop? :no-pick (get picks k))
+        absent (fn [reason] {:status :no-ending-prediction :epoch epoch :pick pk
+                             :reason reason})
+        refused (fn [reason r res units]
+                  {:q (assoc (absent reason)
+                             :refusal (select-keys (or (:refusal r) res) [:status :kind :reason]))
+                   :belief-after nil :units units})
+        scored (fn [r units]
+                 {:q (:prediction (last (get-in r [:certificate :steps])))
+                  :belief-after (get-in r [:prediction :belief])
+                  :units units})]
+    (cond
+      stop?
+      (let [units (get-in stop-cand [:precedence :co-apply :units])]
+        (if (nil? belief)
+          {:q (absent :previous-epoch-absent) :belief-after nil :units units}
+          (let [[r res] (horizon-step ctx belief stop-cand stop-model
+                                      (into {} (map (fn [u] [u [1 1]])) units))]
+            (if (= :scored (:status r))
+              (scored r units)
+              (refused :empty-epoch-refused r res units)))))
+
+      (and (= 1 epoch) (< (count picks) 2))
+      (let [cand (candidate-by-id policy)
+            units (get-in cand [:precedence :co-apply :units])]
+        (if (nil? belief)
+          {:q (absent :previous-epoch-absent) :belief-after nil :units units}
+          (let [[r res] (horizon-step ctx belief cand (second (model-for entry))
+                                      (get-in ctx [:opts :pattern-counts policy]))]
+            (if (= :scored (:status r))
+              (scored r units)
+              (refused :epoch-refused r res units)))))
+
+      :else
+      (let [rel (if (zero? k)
+                  (:relation-class entry)
+                  (get (:relation-classes entry) k ::absent))
+            cand (epoch-candidate interps entry k)]
+        (cond
+          (nil? belief) {:q (absent :previous-epoch-absent) :belief-after nil :units nil}
+          (nil? cand) {:q (absent :no-epoch-candidate) :belief-after nil :units nil}
+          (= ::absent rel) {:q (absent :pick-relation-class-absent) :belief-after nil :units nil}
+          :else
+          (let [model (assoc (shape/class-emission-model
+                              pk universe #{[pk :can-begin]} h
+                              (get class-of-relation rel :unknown)
+                              {:status :synthetic :source "R14 2a: pick k's class at click epoch k"})
+                             :benefit-below-token (benefit-below-token pk))
+                units (get-in cand [:precedence :co-apply :units])
+                [r res] (horizon-step ctx belief cand model
+                                      (into {} (map (fn [u] [u [1 1]])) units))]
+            (if (= :scored (:status r))
+              (scored r units)
+              (refused :epoch-refused r res units))))))))
+
+(defn score
+  "Canonical G for every menu cascade and for stopping.
+  ENTRIES: [{:id :patterns :pick :relation-class}]; FACTS: target -> fact map.
+  INTERPS defaults to the library's executable patterns; a makeup may add its own
+  (fixtures state their synthetic patterns' interpretations explicitly).
+  An entry may carry :picks, an ordered chain whose first element is :pick.
+  R1-OF (SelectionR1, E4) maps each pick to its item-r1 result. The 1/2-arity
+  forms keep the pre-E4 point mass (every pick unlinked) for direct callers;
+  outer-select never uses them -- it resolves futon3c.cascade.live-r1/item-r1
+  or refuses :r1-unavailable, and tests pass an explicit fn.
+  TRIAL-LENGTH (R14 piece 1) is T, the number of click epochs in a trial;
+  the caller passes it (outer-select passes max-chain-depth) and score does
+  not compute it. Given T, every scored row's :ending-predictions has length
+  exactly T: a policy with fewer than T picks is padded with the empty
+  action (Da Costa 2020 Table 1; SPM MDP.V), so single X -> [X stop stop],
+  chain [X Y] -> [X Y stop], stopping -> [stop stop stop]. Each empty epoch
+  runs the scorer's own stop candidate from the previous epoch's predicted
+  belief. A chain with more than T picks refuses :chain-longer-than-trial.
+  The forms without TRIAL-LENGTH keep the unpadded predictions (one per
+  pick) and record no :trial-length.
+  Returns {:by-id {id entry} :stopping entry :horizon h :fired {id names}
+  :fired-units {id units} :r1 {pick result} :refusal r :trial-length T}."
+  ([entries facts] (score entries facts interpretations))
+  ([entries facts interps] (score entries facts interps
+                                 (constantly {:status :unlinked})))
+  ([entries facts interps r1-of] (score entries facts interps r1-of nil))
+  ([entries facts interps r1-of trial-length]
+  (when (some? trial-length)
+    (when-not (and (integer? trial-length) (pos? trial-length))
+      (throw (ex-info "Trial length must be a positive integer"
+                      {:status :refused :kind :trial-length-invalid :trial-length trial-length})))
+    (when-let [long-chains (seq (filter #(< trial-length (count (picks-of %))) entries))]
+      (throw (ex-info "A chain has more picks than the trial has epochs"
+                      {:status :refused :kind :chain-longer-than-trial :trial-length trial-length
+                       :entries (mapv :id long-chains)}))))
+  (let [{:keys [stop-id cands picks state belief r1 h opts entry-by-id] :as ctx}
+        (scoring-context entries facts interps r1-of)
         results (canonical/compare-at-horizon {:cascade-belief belief} cands opts)
         rows (if (vector? results) results (:candidates results))
         ;; R14 piece 2a (Parr 2022 B.3/B.4): a chain is a policy over click
         ;; epochs, and the state at epoch k depends only on the actions up to
-        ;; k. Epoch 1 of a chain applies pick 1's units alone (epoch-candidate
-        ;; 0) from D; epoch k >= 2 starts from the predicted horizon belief of
-        ;; epoch k-1 -- the policy's own B_pi applied forward, never a new D --
-        ;; and applies pick k's units. Each epoch runs the same h steps
-        ;; through the same scorer, and the class channel emits pick k's
-        ;; ending at the horizon. A single pick or stopping keeps the row's
-        ;; own prediction as its one epoch. Only the previous epoch's horizon
-        ;; belief is carried between epochs, in memory; nothing is persisted
-        ;; but the emitted distributions. A chain row also carries, in memory
-        ;; only, :epoch-units (the units each epoch applied; prediction-summary
+        ;; k. Epoch 1 of a chain applies pick 1's units alone from D; epoch
+        ;; k >= 2 starts from the predicted horizon belief of epoch k-1 -- the
+        ;; policy's own B_pi applied forward, never a new D -- and applies
+        ;; pick k's units. A single pick or stopping has one epoch, its own
+        ;; candidate from D. Every epoch, padded ones included, is one
+        ;; epoch-step (R14 piece 5b: one code path). Only the previous
+        ;; epoch's horizon belief is carried between epochs, in memory;
+        ;; nothing is persisted but the emitted distributions. A chain row
+        ;; also carries, in memory only, :epoch-units (prediction-summary
         ;; does not copy it). G and the row stay whole-chain (R5).
-        entry-by-id (into {} (map (juxt :id identity)) all)
-        candidate-by-id (into {} (map (juxt :id identity)) cands)
-        run-epoch
-        (fn [entry k b]
-          ;; [q next-belief units] or [typed-absence nil units]
-          (let [picks (picks-of entry)
-                pk (nth picks k)
-                rel (if (zero? k)
-                      (:relation-class entry)
-                      (get (:relation-classes entry) k ::absent))
-                cand (epoch-candidate interps entry k)
-                absent (fn [reason] {:status :no-ending-prediction :epoch (inc k) :pick pk
-                                     :reason reason})]
-            (cond
-              (nil? b) [(absent :previous-epoch-absent) nil nil]
-              (nil? cand) [(absent :no-epoch-candidate) nil nil]
-              (= ::absent rel) [(absent :pick-relation-class-absent) nil nil]
-              :else
-              (let [model (assoc (shape/class-emission-model
-                                  pk universe #{[pk :can-begin]} h
-                                  (get class-of-relation rel :unknown)
-                                  {:status :synthetic :source "R14 2a: pick k's class at click epoch k"})
-                                 :benefit-below-token (benefit-below-token pk))
-                    res (canonical/compare-at-horizon
-                         {:cascade-belief b} [cand]
-                         (assoc opts
-                                :observation-model-of {(:id cand) model}
-                                :pattern-counts {(:id cand) (into {} (map (fn [u] [u [1 1]]))
-                                                                  (get-in cand [:precedence :co-apply :units]))}))
-                    r (when (vector? res) (first res))
-                    units (get-in cand [:precedence :co-apply :units])]
-                (if (= :scored (:status r))
-                  [(:prediction (last (get-in r [:certificate :steps])))
-                   (get-in r [:prediction :belief])
-                   units]
-                  [(assoc (absent :epoch-refused)
-                          :refusal (select-keys (or (:refusal r) res) [:status :kind :reason]))
-                   nil units])))))
-        ;; R14 piece 1: the empty action at a padded epoch K (0-based) is the
-        ;; scorer's own stop candidate (the candidate of the pickless entry,
-        ;; the same one the stopping row is scored with) under the stop
-        ;; emission model, run from the previous epoch's predicted belief B
-        ;; through compare-at-horizon. Its guard never holds, so it fires
-        ;; nothing; the belief it returns is carried on, not B by fiat.
-        stop-cand (candidate interps {:id [stop-id ::empty-epoch] :patterns [] :pick :no-pick})
-        stop-model (second (model-for {:id (:id stop-cand) :pick :no-pick}))
-        run-empty-epoch
-        (fn [k b]
-          (let [absent (fn [reason] {:status :no-ending-prediction :epoch (inc k) :pick :no-pick
-                                     :reason reason})
-                units (get-in stop-cand [:precedence :co-apply :units])]
-            (if (nil? b)
-              [(absent :previous-epoch-absent) nil units]
-              (let [res (canonical/compare-at-horizon
-                         {:cascade-belief b} [stop-cand]
-                         (assoc opts
-                                :observation-model-of {(:id stop-cand) stop-model}
-                                :pattern-counts {(:id stop-cand) (into {} (map (fn [u] [u [1 1]])) units)}))
-                    r (when (vector? res) (first res))]
-                (if (= :scored (:status r))
-                  [(:prediction (last (get-in r [:certificate :steps])))
-                   (get-in r [:prediction :belief])
-                   units]
-                  [(assoc (absent :empty-epoch-refused)
-                          :refusal (select-keys (or (:refusal r) res) [:status :kind :reason]))
-                   nil units])))))
         pad
         (fn [row qs us bs b]
           ;; qs/us/bs: the epochs so far; b: the belief after the last one.
@@ -441,27 +499,21 @@
               (if (>= k trial-length)
                 (assoc row :ending-predictions qs :epoch-units us :epoch-beliefs (conj bs b)
                        :trial-length trial-length)
-                (let [[q nb units] (run-empty-epoch k b)]
+                (let [{q :q nb :belief-after units :units}
+                      (epoch-step ctx b {:policy :stop :epoch (inc k)})]
                   (recur (inc k) nb (conj qs q) (conj us units) (conj bs b)))))))
         epoch-predictions
         (fn [row]
-          (let [entry (entry-by-id (:cascade-id row))
-                picks (picks-of entry)]
-            (if (< (count picks) 2)
-              ;; A single pick or stopping: epoch 1 is the row's own
-              ;; prediction from D, and its belief is the row's own.
-              (pad row
-                   [(:prediction (last (get-in row [:certificate :steps])))]
-                   [(get-in (candidate-by-id (:cascade-id row)) [:precedence :co-apply :units])]
-                   [belief]
-                   (get-in row [:prediction :belief]))
-              (loop [k 0 b belief qs [] us [] bs []]
-                (if (>= k (count picks))
-                  (pad row qs us bs b)
-                  (let [[q nb units] (run-epoch entry k b)]
-                    (recur (inc k)
-                           (when nb (if (= :initial-belief *epoch-start*) belief nb))
-                           (conj qs q) (conj us units) (conj bs b))))))))
+          (let [id (:cascade-id row)
+                n (count (picks-of (entry-by-id id)))]
+            (loop [k 0 b belief qs [] us [] bs []]
+              (if (>= k (max 1 n))
+                (pad row qs us bs b)
+                (let [{q :q nb :belief-after units :units}
+                      (epoch-step ctx b {:policy id :epoch (inc k)})]
+                  (recur (inc k)
+                         (when nb (if (and (< 1 n) (= :initial-belief *epoch-start*)) belief nb))
+                         (conj qs q) (conj us units) (conj bs b)))))))
         rows (mapv (fn [row]
                      (if (= :scored (:status row))
                        (epoch-predictions row)
