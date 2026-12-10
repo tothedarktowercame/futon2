@@ -4,6 +4,7 @@
             [clojure.test :refer [deftest is testing]]
             [futon2.aif.cascade-model-manifest :as m]
             [futon2.aif.cascade-observation-route :as route]
+            [futon2.aif.cascade-shape-g :as shape]
             [futon2.aif.efe :as efe]
             [futon2.aif.observation-model :as om])
   (:import [java.nio.file Files]
@@ -271,3 +272,20 @@
         (println "PRODUCING-CASCADE" (pr-str {:model a :observation obs :f (:f entry)
                                              :consumed-f (get-in r [:selection :selection-certificate :policies 0 :f])})))
       (finally (Files/deleteIfExists dir)))))
+
+;; E-kimi-task-592 item 2 guard pin: a stopping epoch's null emission is
+;; never fed to the conditioning path -- condition-on-class refuses
+;; :ending-not-terminal for :ending/not-yet-evaluated, and that refusal is the
+;; guard (selection-remaining-g propagates it; there is no workaround).
+(deftest the-null-outcome-never-enters-conditioning
+  (let [model (assoc (shape/class-emission-model
+                      :no-pick #{[:no-pick :can-begin]} #{[:no-pick :can-begin]} 2
+                      :unrelated {:status :synthetic
+                                  :source "E-kimi-task-592 guard pin: stopping model"})
+                     :no-acceptance-ending :ending/not-yet-evaluated)]
+    (try
+      (om/condition-on-class model {#{} 1} :no-pick :ending/not-yet-evaluated)
+      (is false "conditioning on the null outcome must refuse")
+      (catch clojure.lang.ExceptionInfo e
+        (is (= :ending-not-terminal (:kind (ex-data e)))
+            "the refusal kind is the named guard")))))

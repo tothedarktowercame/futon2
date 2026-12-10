@@ -217,9 +217,10 @@
         ;; Hand check, candidate "learned-a": theta 1, one pattern, so the
         ;; horizon state is a point mass reaching acceptance; the emission is
         ;; A(·|:unrelated) = {1/13 1/13 5/13 6/13} and the class risk is
-        ;; D_KL[q ‖ C] against the terminal preference {55/35/5/5}/100.
+        ;; D_KL[q ‖ C] against the terminal preference (E-kimi-task-592: the
+        ;; null outcome joins it at 3/23; q has no mass there).
         q {:focused 1/13 :related 1/13 :unrelated 5/13 :stop-the-line 6/13}
-        c {:focused 55/100 :related 35/100 :unrelated 5/100 :stop-the-line 5/100}
+        c shape-g/terminal-class-preference
         hand-risk (reduce + 0.0 (map (fn [[o p]] (* (double p)
                                                     (Math/log (/ (double p)
                                                                  (double (get c o))))))
@@ -244,9 +245,11 @@
            1e-9)
         "raw class risk is D_KL[learned column ‖ C], hand-checked")
     (is (< (Math/abs (- (double (:risk class))
-                        (/ hand-risk (Math/log 4.0))))
+                        (/ hand-risk (Math/log (double (max 2 (count c)))))))
            1e-9)
-        "the declared normalization divides raw risk by horizon-steps · ln(4 outcomes)")
+        "the declared normalization divides raw risk by horizon-steps ·
+         ln(outcome support of the horizon preference -- five classes since
+         the null outcome joined it, E-kimi-task-592)")
     ;; E-kimi-task-582 (R5): ambiguity is now computed from the emission —
     ;; Σ_s q(s)·H[A(·|s)] with q a point mass on :unrelated = H[A(·|:unrelated)].
     (is (< (Math/abs (- (double (get-in class [:certificate :g-terms :raw :ambiguity]))

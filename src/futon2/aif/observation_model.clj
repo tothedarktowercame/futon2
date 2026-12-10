@@ -236,7 +236,10 @@
    takes that target's class -- tokens of other targets are never averaged
    in and never count as this candidate's ending -- and a state carrying none
    of its target's acceptance is :stop-the-line per Joe's ruling
-   (unmeasured/not reached). One target per candidate. When the model carries
+   (unmeasured/not reached), unless the model declares
+   :no-acceptance-ending (E-kimi-task-592: the stopping policy's channel
+   emits the null outcome :ending/not-yet-evaluated instead). One target per
+   candidate. When the model carries
    :a-counts (E-kimi-task-580) the terminal one-hot is composed with
    task-learning/emit-learned: the emission is the learned column A(·|ĉ), a
    genuine distribution; without :a-counts the emission is the deterministic
@@ -271,6 +274,16 @@
           (emit-terminal model {:unrelated 1})
 
           c (emit-terminal model {c 1})
+
+          ;; R14 stopping (E-kimi-task-592): the stopping policy's own
+          ;; channel declares that reaching no acceptance is the null
+          ;; outcome -- Smith 2022 :514, the 'null' (starting) outcome is
+          ;; "no preference for or against" -- not the machine-side
+          ;; stop-the-line failure class. Pick models carry no such key and
+          ;; keep :stop-the-line (Joe's ruling, unmeasured/not reached).
+          (:no-acceptance-ending model)
+          (emit-terminal model {(:no-acceptance-ending model) 1})
+
           :else (emit-terminal model {:stop-the-line 1}))))))
 
 (defn- class-predictive

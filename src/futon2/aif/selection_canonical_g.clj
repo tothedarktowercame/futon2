@@ -82,7 +82,9 @@
 
 (def ^:private stop-acceptance
   "The empty policy never establishes this, so at the horizon its channel emits
-  :stop-the-line (observation-model class emission: no own acceptance token)."
+  the null outcome :ending/not-yet-evaluated (E-kimi-task-592: the stop model
+  declares :no-acceptance-ending; Smith 2022 :514, no preference for or
+  against the starting outcome)."
   [:no-pick :can-begin])
 
 (defn- picks-of
@@ -286,8 +288,12 @@
                                   cands))
         model-for (fn [{:keys [id pick relation-class]}]
                     (if (or (nil? pick) (= :no-pick pick))
-                      [id (shape/class-emission-model :no-pick universe #{stop-acceptance} h :unrelated
-                                                      {:status :synthetic :source "selection stopping: the empty policy observes stop-the-line"})]
+                      [id (assoc (shape/class-emission-model :no-pick universe #{stop-acceptance} h :unrelated
+                                                             {:status :synthetic :source "selection stopping: the empty policy observes the null outcome"})
+                                 ;; E-kimi-task-592: the empty policy reaches no
+                                 ;; acceptance; its ending is the null outcome
+                                 ;; (Smith 2022 :514), not :stop-the-line.
+                                 :no-acceptance-ending :ending/not-yet-evaluated)]
                       [id (assoc (shape/class-emission-model pick universe #{[pick :can-begin]} h
                                                              (get class-of-relation relation-class :unknown)
                                                              {:status :synthetic :source "selection class route: pick class once can-begin holds (Joe 2026-11-13)"})
