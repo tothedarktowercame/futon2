@@ -66,13 +66,13 @@ PLAN_METHOD = ("Each named quantity of active inference is taken from the litera
 PLAN = [
     ("1. The task choice becomes a full active-inference choice", [
         ("R8", "now: building the second click", "F for each policy, from the endings actually observed (Parr B.4); built for one click, the sum over a trial's clicks is being built. Replaces the removed judge's prediction errors and F."),
-        ("R14", "built, not wired", "pi, pi_0 and a precision beta learned from outcomes (Friston 2017 eq. 2.7, 2.8); the function exists, the task choice does not call it yet. The removed judge computed pi (cascade-selection/selection-posterior); it is rebuilt here over the task policies."),
-        ("R6", "built, not wired", "The task taken is the most likely next task under pi (Da Costa eq. 11), not the least G alone; the function exists, the task choice does not call it yet."),
+        ("R14", "on main, not live", "pi, pi_0 and a precision beta learned from outcomes (Friston 2017 eq. 2.7, 2.8); the task choice now computes pi at the first click of a trial, where F is the same for every policy, so beta stays at its prior until the later clicks of a trial are built. The removed judge computed pi (cascade-selection/selection-posterior); it is rebuilt here over the task policies."),
+        ("R6", "on main, not live", "The task taken is the most likely next task under pi (Da Costa eq. 11), not the least G alone; the task choice uses it, recording the old least-G choice beside it. Not yet in the serving machine: a choice to stop must first stop being reported as work exhausted."),
         ("R15", "built, not wired", "A habit E over the task policies, learned as e = e + pi (Parr B.12); the function exists, the task choice does not call it yet. The removed judge had habit masses for inner cascades only."),
         ("R4", "next", "One Lean value fixes the task choice's A, B and D, and the code reads it."),
     ]),
     ("2. G is risk plus ambiguity, from a learned model", [
-        ("R5", "now: reading the code", "Ambiguity is 0 by construction; the ranked score is not risk + ambiguity."),
+        ("R5", "now: building", "Ambiguity is 0 by construction, because the map from predicted state to ending (A) is one-hot. A learned A, counted from the endings observed, is built and is being connected to the scorer; with it ambiguity is above 0."),
         ("R19", "now: building", "Risk against the preferences C is recorded but not ranked; C is not learned. The update is built; it is being changed to run once per trial (Parr B.12), not once per click."),
         ("R13", "later", "No comparison shows a multi-step policy beating the one-step choice where they differ."),
         ("novelty", "later", "The information term is computed; its Lean is not yet shown beside the code's value."),
