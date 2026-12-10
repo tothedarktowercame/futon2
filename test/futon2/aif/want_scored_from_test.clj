@@ -152,7 +152,12 @@
     (is (= :pattern-trial-store (get-in sf [:test-history-source :source])))
     (is (= t-read (get-in sf [:test-history-source :system-as-of])))
     (is (= {"test/one" {:stood 0 :refuted 1} "test/two" {:stood 0 :refuted 0}} (:counts sf)))
-    (is (= 0.5421836796262844 (get-in (action c) [:score :G])))
+    ;; acceptance chance q = 2/3, novelty 5/12. Want chance under H1's C
+    ;; (e7cee6e29; focused 11/23, stop-the-line 1/23) is
+    ;; 1/23 + q (10/23) = 3/69 + 20/69 = 1/3, so G = ln 3 - 5/12 = 0.68195.
+    ;; Before H1: 1/20 + q/2 = 23/60, G = ln(60/23) - 5/12 = 0.54218.
+    (is (= 1/3 (get-in (action c) [:score :chance])))
+    (is (= 0.681945622001443 (get-in (action c) [:score :G])))
     (is (not= (get-in (action @off) [:score :G]) (get-in (action c) [:score :G])))))
 
 (deftest t3-bad-case-a-pattern-on-no-scored-policy-is-not-counted
