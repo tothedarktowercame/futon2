@@ -5771,3 +5771,15 @@ Read c8-r14-trial-pinning-report.md whole. Its finding: nothing under src/ calls
 - Open, for piece 5: select refuses :enactment-mode-conflict (:modes #{}) when a chain class is
   chosen with :enactment-modes present; the enactment pin may not cover chosen chains.
 - Sent piece 3 (F summed over observed epochs at consumption, k-th ending against q[k-1]).
+
+## 2026-12-10 03:30Z — R5 ambiguity on main; makeup/threading discovery sent (claude-11)
+
+- E-kimi-task-582 (kimi-4, 85c47d1ef) cherry-picked as dd098be48: class-emission ambiguity =
+  Σ_s belief(s)·H[class-of-state(s)], G = risk + ambiguity. Diff read. One-hot: max |ΔG| = 0.0 over
+  116 cascade Gs of the 29 replayed menus (kimi-4, PRINTED); learned-A fixture ambiguity 1.11897 =
+  H[A(·|:unrelated)]; mixed-belief hand check; drop-ambiguity plant caught (restored by reverse edit,
+  the /tmp copy had not been made; diff re-read). git stash list empty. Tests on main after the pick:
+  44 tests, 178 assertions, 0 failures. Completed. Page R5 -> "on main, not live".
+- Sent read-only discovery E-kimi-task-583 to kimi-4: makeup hash and change procedure, learned C on
+  the live path, where A/E counts would come from, live call paths for :a-counts / E / beta-prior,
+  Lean Makeup fields (invoke-1796873413853-49831-c0b16f96).

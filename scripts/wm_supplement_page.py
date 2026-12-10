@@ -72,7 +72,7 @@ PLAN = [
         ("R4", "next", "One Lean value fixes the task choice's A, B and D, and the code reads it."),
     ]),
     ("2. G is risk plus ambiguity, from a learned model", [
-        ("R5", "now: building", "Ambiguity is 0 by construction, because the map from predicted state to ending (A) is one-hot. A learned A, counted from the endings observed, is built and is being connected to the scorer; with it ambiguity is above 0."),
+        ("R5", "on main, not live", "G is risk plus ambiguity; ambiguity is computed from the map from predicted state to ending (A). With the present one-hot A it is 0 and G is unchanged; a learned A, counted from the endings observed, is built and gives ambiguity above 0, but the live choice does not pass it yet."),
         ("R19", "now: building", "Risk against the preferences C is recorded but not ranked; C is not learned. The update is built; it is being changed to run once per trial (Parr B.12), not once per click."),
         ("R13", "later", "No comparison shows a multi-step policy beating the one-step choice where they differ."),
         ("novelty", "later", "The information term is computed; its Lean is not yet shown beside the code's value."),
