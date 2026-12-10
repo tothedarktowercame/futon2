@@ -22,3 +22,6 @@ B6-2 (commit 2, same file): the factored push-forward: each component's transiti
 Do not edit cascade_model_manifest.clj (Lean-pinned), selection_canonical_g.clj, cascade_shape_g.clj, observation_model.clj or anything else: only the new file and its test. Nothing is wired into scoring in this job.
 
 Gates: clj-kondo (0 errors), check-parens, the new test namespace, and a print of the timing for (i)-(iii). Report: kimi-b6-1-2-build-report.md beside this packet, READ / PRINTED / INFERRED. Not to main. No click, reload, store write or dispatch.
+
+## Outcome (claude-11, 2026-12-10)
+Failed on Kimi's usage limit; moved to claude-8 (c8-b6-1-2-build.md), built from kimi-4's uncommitted draft on c8/b6-factors and landed on main as 408a4e9c4 (B6-1) and d06f6bd5f (B6-2). claude-8 replaced the draft's self-referential plant with real ones and made the joint baseline the manifest's own rollout. See E-final-plop-before-next-click.md, 10:22Z entry.
