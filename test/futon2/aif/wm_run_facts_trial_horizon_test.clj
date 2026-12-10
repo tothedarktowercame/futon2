@@ -9,7 +9,11 @@
   (:require [clojure.java.io :as io]
             [clojure.string :as str]
             [clojure.test :refer [deftest is testing]]
+            [clojure.edn :as edn]
+            [futon2.aif.outer-menu-fixture :as menu-fixture]
             [futon2.aif.selection-record :as selection-record]
+            [futon2.aif.trial-click-record-test :as tcr]
+            [futon2.aif.trial-click-t-test :as tct]
             [wm-run-facts :as facts])
   (:import [java.nio.file Files]
            [java.nio.file.attribute FileAttribute]))
@@ -121,3 +125,35 @@
                          "pickRelation")))
     ;; no :field-facts at click t: absent, never the makeup default
     (is (= "absent" (get (path (dissoc s :field-facts)) "pickReach")))))
+
+(deftest p4-on-records-written-by-the-current-writer
+  ;; two clicks through run-ordinary-opportunity! on trial-click-record-test's
+  ;; construction (D2 piece 1 observation: field facts and relation receipts);
+  ;; the click-2 selection record is read back from the runner's own record
+  ;; dir and index, as the exporter reads a live click
+  (menu-fixture/with-fixture-constructor
+    (fn []
+      (let [e (@#'tct/env)
+            o (@#'tcr/obs)
+            sel (@#'tct/fixture-selection o)
+            _ (@#'tct/click! e {:obs o :select-fn (constantly sel)})
+            _ (@#'tct/click! e {:obs o :ending (@#'tct/ready :related)})
+            dir (:records e)
+            records (for [f (.listFiles dir)
+                          :let [n (.getName f)]
+                          :when (re-matches #"selection-record-.*\.edn" n)
+                          :when (not (re-find #"\.(completion|requirements)\.edn$" n))]
+                      [f (edn/read-string {:default tagged-literal} (slurp f))])
+            [f2 r2] (first (filter #(get-in (second %) [:outer/selection :trial-click]) records))
+            [_ r1] (first (filter #(get-in (second %) [:outer/selection :classes]) records))
+            T (get-in r1 [:outer/selection :classes 0 :prediction :trajectory :trial-length])
+            t (get-in r2 [:outer/selection :trial-click :epoch])
+            fx (:facts (facts/selection-facts-for-record r2 (.getPath f2) snap {}))]
+        (println "P4 current-writer click 2:" {:T T :t t
+                                               :horizons (set (map #(get % "horizon") (fx "policyPreferences")))
+                                               :path (select-keys (fx "selectionPath") ["pickReach" "pickRelation"])})
+        (is (pos-int? T) "click 1 record carries the trial length")
+        (is (= 2 t))
+        (is (= #{(- T t -1)} (set (map #(get % "horizon") (fx "policyPreferences")))))
+        (is (contains? (get-in fx ["selectionPath" "pickRelation"]) "observed"))
+        (is (contains? (get-in fx ["selectionPath" "pickReach"]) "observed"))))))
