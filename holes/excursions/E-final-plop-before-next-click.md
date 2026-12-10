@@ -5962,3 +5962,12 @@ Read c8-r14-trial-pinning-report.md whole. Its finding: nothing under src/ calls
 - Today padded epochs do not enter :G-cascade, so no live choice changes; under the epoch sum they would (operator-focus trajectory risk 6.69 -> 2.11 under the held reading).
 - Decision (literature): the empty action holds the state; its epoch emits the held state's outcome. Goes in with the click-1 epoch-sum piece (one digest change, joint reload).
 - Design discovery for the two cases (after a pick; stopping from D, the null outcome) to kimi-5: E-kimi-task-590, job invoke-1796879476852-49885-0ab3345a.
+
+### 05:13Z 2026-12-10 — R14 piece 5d on main; 5e sent
+
+- 5d cherry-picked as 19709d716 (from 33ee6f338): the trial pins per policy :row, :enactment-mode, :scoring-entry; :choices validated (16 checks + 6 pin checks, each refused by kind); open-trial writes click 1's choice; choose-at-epoch reads :beta-previous from the last :choices entry, refuses :beta-previous-absent / :epoch-already-chosen. Plant (first entry) caught at task_epoch_choice_test.clj:198. 12-04 pins 13 rows (10 implementation, 3 discovery). Tests on main 28/231/0.
+- The live outer state has no :outer/trial, so the stricter trial validator cannot refuse the live state. task_trial is reached from outer_select (open-trial) and outer_state (validator) once reloaded; the opened trial grows (12-04: 17.4 KB).
+- beta: posterior solved against beta_prior; beta-previous is the solver start (SPM qb fixed point beta_prior + (pi - pi_0).G). Kept.
+- Pattern counts (read by claude-8 with file:line): no epoch reads learned counts. The whole-chain row uses Beta(1+n,1) within the chain (selection_canonical_g.clj:487, counts-for :309-320); every epoch uses Beta(1,1) (:411, :416-427, :445). OPEN, I-AIF: the transition model's counts are not learned from observed outcomes (Parr B.12 b-learning is the literature form); the within-chain n is a predicted-firing discount, not a learned quantity. To go on the page as owed.
+- 12-04 chains predate 2a's :relation-classes, so remaining-g refuses :pick-relation-class-absent at epochs >= 2 on that record.
+- 5e to claude-8 (job invoke-1796879623821-49888-d1ab5b5f, park-ac5a15b8).
