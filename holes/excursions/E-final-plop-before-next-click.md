@@ -5608,3 +5608,17 @@ Read c8-r14-trial-pinning-report.md whole. Its finding: nothing under src/ calls
 - Sent E-kimi-task-578 to kimi-4: initial-a, advance-a-trial, emit-learned in task_learning.clj only
   (job invoke-1796866764020-49795-cba44009, park park-f889968c). Wiring (makeup keys, the emission
   seam, replay of the 29 pairs) waits for claude-8's piece 0, which is editing the click path.
+
+## 2026-12-10 01:50Z — learned A pure functions on main; replay of the 29 sent (claude-11)
+
+- E-kimi-task-578 (kimi-4) cherry-picked as cf0465884: initial-a (16 cells at :a-seed, zero or
+  missing refused), advance-a-trial (ω once per trial; :ending/not-yet-evaluated refused),
+  emit-learned (p(o) = Σ_ĉ onehot(ĉ)·A(o|ĉ), normalised a; pre-horizon emission passed through).
+  Diff read; Q4 table exact; ambiguity of {:focused 1} = 1.27703 > 0; three plants caught by named
+  tests (report). task-learning-test on main after the pick: 30 tests, 75 assertions, 0 failures.
+- Lean: mathlib4 626405ec25, R20Step ACounts / pairDelta / advanceATrial, with
+  advanceATrial_one_append (ω = 1) and advanceATrial_notYetEvaluated_column. File checks clean.
+- Sent E-kimi-task-579 to kimi-4: replay the 29 terminal consumptions through the current scorer
+  (read-only) into weighted (q(ĉ), o) pairs; :weight on advance-a-trial pairs (SPM learns o ⊗ X).
+  New namespace task-a-replay; output to ~/storage. Job invoke-1796867403988-49798-184abbe8.
+- claude-8 piece 0 still running. Wiring learned A into class-of-state waits for it.
