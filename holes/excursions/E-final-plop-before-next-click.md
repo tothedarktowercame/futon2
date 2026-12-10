@@ -5528,3 +5528,14 @@ Joe: the 20-item list repeats the previous one; days spent, nothing closing. Sto
 Sent PLAN-R14 steps 1-2 (q_pi(o) kept per task candidate; F_pi = -ln q_pi(o_observed) at
 consumption; no F for :not-yet-evaluated) to claude-8: job invoke-1796861757031-49711-2f8d45fa,
 park park-3479481e-fa2f-4b14-b743-a4bebc3ca5f3. Packet c8-r14-f-per-policy.md.
+
+## 2026-12-10 00:25Z — page top is now the plan; two Kimi discoveries beside claude-8 (claude-11)
+
+Joe: the page top is hard to follow (agent talk, 10 non-green boxes against 20 items, no order);
+use Kimi alongside claude-8; keep the machine runnable. Page: "The plan" first: method sentence,
+then every unmet box once, in five stages, one plain sentence each; the generator refuses to build
+if PLAN differs from the unmet boxes. Green now also requires no open item, so the graph and the
+list agree (23 of 28 not met; it said 11 because rows like R14 showed green with open items).
+Shots table moved into a folded record. Kimi: kimi-3 E-kimi-task-569 (map of S6-removed
+quantities), kimi-4 E-kimi-task-570 (risk and ambiguity at the task choice); park
+park-1b87e39c-fde9-448f-aedc-b83d2290946e.

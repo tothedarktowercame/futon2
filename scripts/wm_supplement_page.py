@@ -57,6 +57,47 @@ NEEDS_CLICK = {
 # The no-click part of such a box, while it is still open. Kept by hand.
 BUILD_OPEN = {
 }
+# The plan: every box that is not met, in build order, grouped in stages. Kept by hand; one plain
+# sentence per box saying what is missing. Joe 2026-12-10: a short ordered plan, no agent talk, and
+# the same boxes as the graph. A box leaves this list only when it turns green.
+PLAN_METHOD = ("Each named quantity of active inference is taken from the literature, stated in Lean, built in "
+               "Clojure that matches the Lean, and checked on a run. The machine stays runnable: each piece "
+               "lands on main with the click path working, and a click is run at the end of each stage.")
+PLAN = [
+    ("1. The task choice becomes a full active-inference choice", [
+        ("R8", "now: building", "F for each policy, from the endings actually observed (Parr B.4)."),
+        ("R14", "next", "pi, pi_0 and a precision beta learned from outcomes (Friston 2017 eq. 2.7, 2.8)."),
+        ("R6", "next", "The task taken is the most likely next task under pi (Da Costa eq. 11), not the least G alone."),
+        ("R15", "next", "A habit E over the task policies, learned as e = e + pi (Parr B.12)."),
+        ("R4", "next", "One Lean value fixes the task choice's A, B and D, and the code reads it."),
+    ]),
+    ("2. G is risk plus ambiguity, from a learned model", [
+        ("R5", "now: reading the code", "Ambiguity is 0 by construction; the ranked score is not risk + ambiguity."),
+        ("R19", "now: reading the code", "Risk against the preferences C is recorded but not ranked; C is not learned."),
+        ("R13", "later", "No comparison shows a multi-step policy beating the one-step choice where they differ."),
+        ("novelty", "later", "The information term is computed; its Lean is not yet shown beside the code's value."),
+        ("cascade-scoring", "later", "Inside a task, the score is an acceptance chance with no forward model."),
+    ]),
+    ("3. Beliefs and their updates", [
+        ("R3", "now: reading what was removed", "The belief over states is not updated by prediction error on a click."),
+        ("R1", "later", "The belief has no explicit mean and precision."),
+        ("R2", "later", "Observations have no single format shared by live and predicted operation."),
+        ("R7", "later", "Precision per evidence channel is not learned from that channel's errors."),
+    ]),
+    ("4. The loop closes across clicks", [
+        ("S1", "later", "About 15 readers still read the old choice record."),
+        ("R12", "needs clicks", "No count changed by one click's result has yet been read by the next choice."),
+        ("R16", "later", "What a click changes outside is not read back by the next click's choice."),
+        ("R17", "later", "Model reduction is not run from a click, and its result is not applied."),
+    ]),
+    ("5. The machine checks itself and runs unattended", [
+        ("R18", "later", "No run certificate compares each recorded quantity with its Lean value."),
+        ("R9", "later", "Nothing computes the validation properties (F falls on average; G responds to stress)."),
+        ("R20", "later", "Stopping on a tripped wire and the final run certificate are not reconciled."),
+        ("R10", "later", "No schedule; no check that a tick changed anything."),
+        ("R11", "later", "No shared budget checked among agents."),
+    ]),
+]
 # Shots: the box to turn green next, in order. Kept by hand.
 SHOTS = [
     ("S4", "done 2026-12-08", "the three look-ups match on a click's close, each held by a test that fails when given the cascade name"),
@@ -162,13 +203,13 @@ def graph_svg(st, anchors):
 
     def node0(rid):
         def green(d):
-            return (d in EXTRA and EXTRA[d][1] == 0) or (d in st and st[d][0] and st[d][1] == "yes" and d not in BUILD_OPEN)
+            return (d in EXTRA and EXTRA[d][1] == 0) or (d in st and st[d][0] and st[d][1] == "yes" and st[d][2] == 0 and d not in BUILD_OPEN)
         if rid == TOP:
             deps = {b for _, b, _ in EDGES}
             notgreen = sum(1 for d in deps if not green(d))
             fill = "#dff0d8" if notgreen == 0 and len(POPULATION) >= len(st) else "#fde8e8"
             waiting = sum(1 for d in deps if d in NEEDS_CLICK)
-            return (f'"{rid}" [label="{TOP_LABEL}\\n{notgreen} of {len(deps)} boxes below not green\\n{waiting} boxes also need data from a click\\n'
+            return (f'"{rid}" [label="{TOP_LABEL}\\n{notgreen} of {len(deps)} boxes below not met\\n{waiting} boxes also need data from a click\\n'
                     f'input population measured at {len(POPULATION)} of {len(st)} stages", shape=box, style="filled,bold", fillcolor="{fill}", penwidth=2];')
         if rid in EXTRA:
             title, left, _ = EXTRA[rid]
@@ -183,6 +224,7 @@ def graph_svg(st, anchors):
         elif read == "partly": fill, word = "#fcf3cf", "Lean matches; the choice reads part"
         else: fill, word = "#fcf3cf", "Lean matches; the choice does not read it"
         if rid in BUILD_OPEN and fill == "#dff0d8": fill, word = "#fcf3cf", word + "; part needing no click still open"
+        if fill == "#dff0d8" and n: fill, word = "#fcf3cf", "Lean matches and the choice reads it; not yet met"
         if rid in NEEDS_CLICK: word += "\\nalso needs data from a click"
         style = "filled,dashed" if rid in wm_map.GREY else "filled"
         where = "" if rid not in wm_map.GREY else "\\nnot on a click"
@@ -209,26 +251,40 @@ def graph_block(st, anchors):
         return f'<a href="#{anchors[i]}">{html.escape(i if i.startswith("R") else wm_map.TITLE.get(i, i))}</a>'
     rows = "".join(f"<tr><td>{name(a)}</td><td>{name(b)}</td><td>{html.escape(r)}</td></tr>" for a, b, r in EDGES)
     missing = sorted(set(st) - {x for e in EDGES for x in e[:2]})
+    def met(d):
+        return (d in EXTRA and EXTRA[d][1] == 0) or (d in st and st[d][0] and st[d][1] == "yes" and st[d][2] == 0 and d not in BUILD_OPEN)
+    boxes = {x for e in EDGES for x in e[:2]} - {TOP}
+    unmet = {d for d in boxes if not met(d)}
+    planned = [b for _, items in PLAN for b, _, _ in items]
+    if set(planned) != unmet or len(planned) != len(set(planned)):
+        sys.exit(f"PLAN does not list exactly the unmet boxes: missing {sorted(unmet - set(planned))}, "
+                 f"extra {sorted(set(planned) - unmet)}")
+    plan_rows = "".join(
+        f"<tr><th colspan=3>{html.escape(stage)}</th></tr>"
+        + "".join(f"<tr><td>{name(b)}</td><td>{html.escape(state)}</td><td>{html.escape(missing)}</td></tr>"
+                  for b, state, missing in items)
+        for stage, items in PLAN)
     return (
-        '<section id="graph"><h2>From a working machine back to what it needs</h2>'
-        f"<p><strong>{TOP_LABEL}.</strong> {html.escape(TOP_TEXT)}</p>"
-        "<p>Read left to right: an arrow from A to B says A needs B. Each box links to its section. "
-        "Green: a Lean statement matches code a click reaches, and the click's choice reads that code's result. "
-        "Yellow: the Lean matches, but the choice does not read the result (or reads part), or the part of the box that needs no click is still open. Some boxes also need data that only a click can supply (marked 'also needs data from a click'); such a box can turn green on its other part, and the top box counts how many are still waiting for a click. "
-        "Red: no Lean statement matches code a click reaches; for S1 to S5, readers are still to settle. Dashed: not part of a click. "
-        "The graph is drawn at full size; scroll the box if it is wider than the window, or <a href=\"" + GRAPH_FILE + "\">open the graph alone</a>. \"Open\" counts the row's items not covered. No box is Evaluated: no click has produced a run certificate.</p>"
+        '<section id="graph"><h2>The plan</h2>'
+        f"<p><strong>Goal: {TOP_LABEL.lower()}.</strong> {html.escape(TOP_TEXT)}</p>"
+        f"<p>{html.escape(PLAN_METHOD)}</p>"
+        f"<p>{len(unmet)} of {len(boxes)} boxes are not met. Each is listed once below, in the order it will be built; "
+        "the graph under the list shows the same boxes. A box is met (green) only when its Lean matches code a click reaches, "
+        "the click's choice reads the result, and the box has no open item.</p>"
+        f"<table><tr><th>box</th><th>state</th><th>what is missing</th></tr>{plan_rows}</table>"
+        "<h3>The boxes and what needs what</h3>"
+        "<p>An arrow from A to B says A needs B; each box links to its section. Green: met. Yellow: the Lean matches but the box is not met. "
+        "Red: no Lean statement matches code a click reaches. Dashed: not part of a click. "
+        "<a href=\"" + GRAPH_FILE + "\">Open the graph alone</a>.</p>"
         f'<div class="graph">{graph_svg(st, anchors)}</div>'
-        "<h3>Shots</h3><p>One shot per box that is not green, in the order they will be called. A shot is called before work on it starts, and is done when its box changes colour on this page. "
-        "The done-when text of a queued shot is a first statement; it is fixed when the shot is called.</p>"
-        "<table><tr><th>shot</th><th>call</th><th>state</th><th>done when</th></tr>"
-        + "".join(f"<tr><td>{n}</td><td>turn {b if b in EXTRA else name(b)} green</td><td>{html.escape(state)}</td><td>{html.escape(done)}</td></tr>"
+        '<details><summary>Record of earlier shots (each box\'s history, kept for reference)</summary>'
+        "<table><tr><th>shot</th><th>box</th><th>state</th><th>done when</th></tr>"
+        + "".join(f"<tr><td>{n}</td><td>{b if b in EXTRA else name(b)}</td><td>{html.escape(state)}</td><td>{html.escape(done)}</td></tr>"
                   for n, (b, state, done) in enumerate(SHOTS, 1)) + "</table>"
-        "<p><strong>Input population.</strong> A stage that runs on a token input is a facade. For the top box to turn green, each stage must also state how many inputs it processed "
-        "out of how many exist (for example missions read of missions on file, patterns recruited of patterns in the library, test records counted of tests run). "
-        f"Measured so far: {len(POPULATION)} of {len(st)} stages. No click has run since the choice changed on 2026-12-07, so there is nothing to measure yet; "
-        "the lines marked 'by code' in the boxes are what the source bounds each input to, read from the code.</p>"
-        '<details id="graph-notes" open><summary>Why each arrow is there (written by hand; a draft to correct)</summary>'
-        "<p>Boxes S1 to S5 have no section: they are five changes made to the click's choice on 2026-12-07 that no requirement states. Each is settled when:</p><ul>"
+        "<p><strong>Input population.</strong> A stage that runs on a token input is a facade; each stage must state how many inputs it processed "
+        f"out of how many exist. Measured so far: {len(POPULATION)} of {len(st)} stages; the 'by code' lines in the boxes are bounds read from the source.</p></details>"
+        '<details id="graph-notes"><summary>Why each arrow is there</summary>'
+        "<p>Boxes S1 to S6 have no section: they are changes made to the click's choice on 2026-12-07 that no requirement states. Each is settled when:</p><ul>"
         + "".join(f"<li><strong>{k}. {html.escape(v[0])}</strong> (about {v[1]} readers): {html.escape(v[2])}</li>" for k, v in EXTRA.items()) + "</ul>"
         f"<table><tr><th>needs</th><th>needed</th><th>because</th></tr>{rows}</table>"
         + (f"<p>Rows with no arrow yet: {', '.join(missing)}.</p>" if missing else "")
