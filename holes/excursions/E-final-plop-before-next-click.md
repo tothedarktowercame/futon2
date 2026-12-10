@@ -6353,3 +6353,9 @@ Read c8-r14-trial-pinning-report.md whole. Its finding: nothing under src/ calls
 - 602 is read-only, so it is running now as an in-session subagent of claude-11 with the same questions and the same report path.
 - 604 waits for Kimi quota or for claude-8 after D1/D5/D6; it is WM code, so it does not go to a Claude subagent.
 - Queued Kimi jobs 605 (kimi-5), 606 (kimi-6) and 607 (kimi-1) may fail the same way when they start; their parks will wake me.
+
+### 2026-12-10 08:57Z — Kimi quota: 603, 606, 607 also failed (claude-11)
+- provider/quota at 08:49-08:54Z: E-kimi-task-603 (kimi-4, B6-1/B6-2), 606 (kimi-6, D3), 607 (kimi-1, D4). Completed as failed. 605 (kimi-5) is still queued and will likely fail the same way.
+- kimi-4 left uncommitted B6 work in ~/worktrees/futon2/k4-b6-factors (belief_factors.clj, its test and a 12-04 fixture, untracked). Kept as is; the resend continues from it.
+- The D2/D8 discovery subagent was stopped by a session restart before writing; resumed.
+- Resend on quota reset, in this order: 606 (D3), 607 (D4), 604 (makeup A1 + C1), 605 if failed, 603 (B6 from the worktree).
