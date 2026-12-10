@@ -15,7 +15,8 @@
             [futon2.aif.hermetic-repair-fixture :as hermetic]
             [futon2.aif.outer-pending-observation :as pending]
             [futon2.aif.outer-refusal-index :as durable]
-            [futon2.aif.wm.cascade-runner-seam-test :as seam]))
+            [futon2.aif.wm.cascade-runner-seam-test :as seam]
+            [futon2.test-support.want-selection :as want-selection]))
 
 (use-fixtures :once (fn [f] (f)))
 
@@ -45,7 +46,18 @@
             (with-redefs-fn
                {#'runner/refuse-on-runner-source-drift!
                 (constantly {:runner/source-check :fixture-current})}
-               #(with-redefs [cohort/append-checkpoint!
+               ;; Before 4b34a46ec the judge abstained at :selection-world and
+               ;; the close's persist of the selection cell was the refused
+               ;; append. Since 4b34a46ec a click with no :outer/selection is
+               ;; refused at :selection with no selection cell to persist, so
+               ;; the click holds an outer selection and after-selection
+               ;; returns an ordinary abstention (:want-tie-at-minimum, a
+               ;; want-operating-condition): the selection cell is retained
+               ;; (605d58f05), no action occurrence is minted, and the
+               ;; close's persist is again the refused append.
+               #(want-selection/with-want-inputs
+                 (fn []
+                 (with-redefs [cohort/append-checkpoint!
                            (fn [& args]
                              (let [checkpoint (nth args (- (count args) 2))
                                    cell (last args)]
@@ -63,6 +75,7 @@
                            cohort/close-attempt! close]
                   (#'seam/click!
                    [seam/px seam/py]
+                   (want-selection/opts
                    {:cohort? true
                     :execution-cohort (:binding c)
                     :tripwire/cohort-history []
@@ -73,9 +86,11 @@
                     {"M-current" {:excerpt-digest (#'seam/hex [:excerpt])
                                   :analysis-digest (#'seam/hex [:analysis])}}
                     :cascade-occurrence-readings (fn [_] seam/square-readings)
-                    :open-cascade-resume-fn (fn [error & _] error)}
+                    :open-cascade-resume-fn (fn [error & _] error)
+                    :want-execution-fn
+                    (fn [_ _] {:refusal {:kind :want-tie-at-minimum}})})
                    {:bind-cascade-identity
-                    {:readings (fn [_] seam/square-readings)}})))]
+                    {:readings (fn [_] seam/square-readings)}})))))]
         {:result (:result click)
          :events (cohort/attempt-events
                   (io/file root "test-cohort-exhaustion" "attempt-001"))
