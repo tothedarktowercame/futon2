@@ -7,7 +7,7 @@
             [clojure.java.shell :as shell]
             [clojure.string :as str]
             [clojure.set :as set]
-            [clojure.test :refer [deftest is]]
+            [clojure.test :refer [deftest is testing]]
             [futon2.aif.cascade-observation-scoring :as cos]
             [futon2.aif.cascade-policy :as cpol]
             [futon2.aif.cascade-problems :as cp]
@@ -703,3 +703,61 @@
            (get-in chain-result [0 :certificate :g-terms]))
         "the list and co-application kernels agree under the full-chain condition")
     (is (= :invalid-bounded-candidates (:kind malformed)))))
+
+;;; ---------------------------------------------------------------------------
+;;; Learned A at the emission seam (E-kimi-task-580): a class-emission model
+;;; carrying :a-counts composes its terminal emission with
+;;; task-learning/emit-learned; before the horizon the emission is untouched.
+;;; ---------------------------------------------------------------------------
+
+(def ^:private replay-learned-a
+  "The learned A counts of kimi-a-replay-pairs-report.md: initial-a (seed 1)
+  advanced once per the 29 replayed terminal consumptions (η 1, ω 1)."
+  {:stop-the-line {:focused 2 :related 1 :unrelated 11 :stop-the-line 10}
+   :unrelated     {:focused 1 :related 1 :unrelated 5  :stop-the-line 6}
+   :related       {:focused 1 :related 1 :unrelated 1  :stop-the-line 1}
+   :focused       {:focused 1 :related 1 :unrelated 1  :stop-the-line 1}})
+
+(deftest learned-a-terminal-emission-is-the-learned-column
+  (testing "a horizon state reaching acceptance with target class :unrelated emits A(·|:unrelated)"
+    (let [target "la-reached"
+          accepted [target :accepted]
+          model (assoc (class-model {:universe #{accepted} :acceptance #{accepted}
+                                     :horizon 1 :target-class {target :unrelated}})
+                       :a-counts replay-learned-a)
+          answer (om/query model {:op :score :belief {#{accepted} 1}
+                                  :tau 1 :target target})]
+      (is (= :computed (:status answer)))
+      (is (= {:focused 1/13 :related 1/13 :unrelated 5/13 :stop-the-line 6/13}
+             (:prediction answer)))))
+  (testing "a horizon state not reaching acceptance emits A(·|:stop-the-line)"
+    (let [target "la-unreached"
+          accepted [target :accepted]
+          model (assoc (class-model {:universe #{accepted} :acceptance #{accepted}
+                                     :horizon 1 :target-class {target :unrelated}})
+                       :a-counts replay-learned-a)
+          answer (om/query model {:op :score :belief {#{} 1}
+                                  :tau 1 :target target})]
+      (is (= :computed (:status answer)))
+      (is (= {:focused 1/12 :related 1/24 :unrelated 11/24 :stop-the-line 5/12}
+             (:prediction answer)))))
+  (testing "without :a-counts the terminal emission stays the one-hot"
+    (let [target "la-onehot"
+          accepted [target :accepted]
+          model (class-model {:universe #{accepted} :acceptance #{accepted}
+                              :horizon 1 :target-class {target :unrelated}})
+          answer (om/query model {:op :score :belief {#{accepted} 1}
+                                  :tau 1 :target target})]
+      (is (= {:unrelated 1} (:prediction answer))))))
+
+(deftest learned-a-pre-horizon-emission-is-untouched
+  (testing "before the horizon the emission stays {:ending/not-yet-evaluated 1} — the learned A is never consulted"
+    (let [target "la-early"
+          accepted [target :accepted]
+          model (assoc (class-model {:universe #{accepted} :acceptance #{accepted}
+                                     :horizon 2 :target-class {target :unrelated}})
+                       :a-counts replay-learned-a)
+          answer (om/query model {:op :score :belief {#{} 1/2 #{accepted} 1/2}
+                                  :tau 1 :target target})]
+      (is (= :computed (:status answer)))
+      (is (= {:ending/not-yet-evaluated 1} (:prediction answer))))))

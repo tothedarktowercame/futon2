@@ -23,6 +23,7 @@
    calibration record. It is never dropped."
   (:require [clojure.set :as set]
             [futon2.aif.reading-policy-class-free-energy :as class-f]
+            [futon2.aif.task-learning :as task-learning]
             [clojure.string :as str]
             [futon2.aif.cascade-g :as cascade-g]
             [futon2.aif.cascade-model-manifest :as m]
@@ -213,6 +214,19 @@
   (when (empty? (set/union (:present observation) (:absent observation)))
     (refuse! :missing-observation {:observation observation})))
 
+(defn- emit-terminal
+  "The terminal emission under the model's A.  A model carrying :a-counts
+  (cascade-shape-g/class-emission-model's 8-arity, E-kimi-task-580) composes
+  the one-hot terminal class with task-learning/emit-learned: the emission is
+  the learned column A(·|ĉ), not the one-hot.  A model without :a-counts is
+  the one-hot synthetic A, unchanged.  Called ONLY on terminal emissions —
+  the pre-horizon {:ending/not-yet-evaluated 1} is returned by class-of-state
+  before this is consulted."
+  [model onehot]
+  (if (contains? model :a-counts)
+    (task-learning/emit-learned (:a-counts model) onehot)
+    onehot))
+
 (defn- class-of-state
   "PROOF-wm-works 1.3 handoff A (codex-20): the CANDIDATE's own target's
    ending class. Before the horizon every state emits
@@ -222,8 +236,11 @@
    takes that target's class -- tokens of other targets are never averaged
    in and never count as this candidate's ending -- and a state carrying none
    of its target's acceptance is :stop-the-line per Joe's ruling
-   (unmeasured/not reached). One target per candidate: the emission is
-   deterministic and ambiguity is genuinely 0."
+   (unmeasured/not reached). One target per candidate. When the model carries
+   :a-counts (E-kimi-task-580) the terminal one-hot is composed with
+   task-learning/emit-learned: the emission is the learned column A(·|ĉ), a
+   genuine distribution; without :a-counts the emission is the deterministic
+   one-hot."
   [{:keys [acceptance target-class] :as model} state target terminal?]
   (if-not terminal?
     {:ending/not-yet-evaluated 1}
@@ -251,10 +268,10 @@
 
           (and c (contains? model :benefit-below-token)
                (not (contains? state (:benefit-below-token model))))
-          {:unrelated 1}
+          (emit-terminal model {:unrelated 1})
 
-          c {c 1}
-          :else {:stop-the-line 1})))))
+          c (emit-terminal model {c 1})
+          :else (emit-terminal model {:stop-the-line 1}))))))
 
 (defn- class-predictive
   [{:keys [horizon] :as model} belief tau target]
@@ -352,6 +369,11 @@
           ;; Deterministic emission: ambiguity is exactly 0 at every step;
           ;; before the horizon the single :ending/not-yet-evaluated symbol
           ;; against preference 1 gives risk exactly 0.
+          ;; E-kimi-task-580: with a model carrying :a-counts the terminal
+          ;; emission is the learned column, a genuine distribution whose
+          ;; ambiguity E_q(ĉ)[H[A(·|ĉ)]] is > 0 — this hardcoded 0.0 no longer
+          ;; matches the emission. Reported, deliberately not fixed in that
+          ;; piece (see kimi-learned-a-emission-report.md).
           {:prediction prediction :risk risk :ambiguity 0.0
            :chance chance :want-term want-term
            :want-term-enclosure want-term-enclosure

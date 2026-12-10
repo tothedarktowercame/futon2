@@ -1,6 +1,6 @@
 (ns futon2.aif.cascade-shape-g-test
   (:require [clojure.set :as set]
-            [clojure.test :refer [deftest is]]
+            [clojure.test :refer [deftest is testing]]
             [futon2.aif.analysis-cascade :as analysis]
             [futon2.aif.cascade-model-manifest :as manifest]
             [futon2.aif.cascade-shape-g :as shape-g]
@@ -164,6 +164,96 @@
     (is (= (:g score)
            (+ (:progress-g score) (:risk class) (:ambiguity class))))
     (is (= :ready (:status (shape-g/class-emission-readiness))))))
+
+;;; ---------------------------------------------------------------------------
+;;; Learned A at the emission seam (E-kimi-task-580)
+;;; ---------------------------------------------------------------------------
+
+(def ^:private replay-learned-a
+  "The learned A counts of kimi-a-replay-pairs-report.md: initial-a (seed 1)
+  advanced once per the 29 replayed terminal consumptions (η 1, ω 1).
+  A(·|:unrelated) = {1/13 1/13 5/13 6/13}, A(·|:stop-the-line) =
+  {1/12 1/24 11/24 5/12}; :focused and :related columns are prior-only."
+  {:stop-the-line {:focused 2 :related 1 :unrelated 11 :stop-the-line 10}
+   :unrelated     {:focused 1 :related 1 :unrelated 5  :stop-the-line 6}
+   :related       {:focused 1 :related 1 :unrelated 1  :stop-the-line 1}
+   :focused       {:focused 1 :related 1 :unrelated 1  :stop-the-line 1}})
+
+(deftest class-emission-model-records-which-a
+  (testing "no a-counts: the one-hot synthetic A, recorded — not a silent default"
+    (let [m (shape-g/class-emission-model "t" #{} #{} 1)]
+      (is (= :one-hot-synthetic (get-in m [:provenance :a-source])))
+      (is (not (contains? m :a-counts)))
+      (is (not (contains? (:provenance m) :a-counts-digest)))))
+  (testing "a-counts: carried under :a-counts, provenance :learned with the digest"
+    (let [m (shape-g/class-emission-model "t" #{} #{} 1 :unrelated
+                                          {:status :synthetic :source "test"}
+                                          shape-g/terminal-class-preference
+                                          replay-learned-a)]
+      (is (= replay-learned-a (:a-counts m)))
+      (is (= :learned (get-in m [:provenance :a-source])))
+      (is (string? (get-in m [:provenance :a-counts-digest])))
+      (is (= (get-in m [:provenance :a-counts-digest])
+             (get-in (shape-g/class-emission-model "t2" #{} #{} 1 :focused
+                                                   {:status :synthetic :source "other"}
+                                                   shape-g/terminal-class-preference
+                                                   (into {} (reverse (seq replay-learned-a))))
+                     [:provenance :a-counts-digest]))
+          "the digest is of the counts, not the construction order or the rest of the model"))))
+
+(deftest learned-a-emission-through-score-arranged
+  ;; Acceptance: a fixture menu scored through cascade-shape-g with a-counts;
+  ;; the horizon emission is the learned column, and G's terms are printed.
+  (let [score (with-redefs [ledger/pattern-theta
+                            (fn [_] {:status :recorded-trials :theta 1
+                                     :trials-count 1 :successes 1})]
+                (shape-g/score-arranged
+                 "t" "learned-a"
+                 {:nodes [{:pattern "p/a" :fragment-index 0}] :edges []}
+                 nil {:scorer-class :unrelated :a-counts replay-learned-a}))
+        class (:class-emission score)
+        steps (get-in class [:certificate :steps])
+        horizon-pred (:prediction (last steps))
+        ;; Hand check, candidate "learned-a": theta 1, one pattern, so the
+        ;; horizon state is a point mass reaching acceptance; the emission is
+        ;; A(·|:unrelated) = {1/13 1/13 5/13 6/13} and the class risk is
+        ;; D_KL[q ‖ C] against the terminal preference {55/35/5/5}/100.
+        q {:focused 1/13 :related 1/13 :unrelated 5/13 :stop-the-line 6/13}
+        c {:focused 55/100 :related 35/100 :unrelated 5/100 :stop-the-line 5/100}
+        hand-risk (reduce + 0.0 (map (fn [[o p]] (* (double p)
+                                                    (Math/log (/ (double p)
+                                                                 (double (get c o))))))
+                                     q))
+        ;; The true ambiguity of the learned emission — Σ_s q(s)·H[A(·|s)] with
+        ;; q a point mass on :unrelated — is H[A(·|:unrelated)] > 0.
+        hand-ambiguity (- (reduce + 0.0 (map (fn [[_ p]] (* (double p)
+                                                            (Math/log (double p))))
+                                             q)))]
+    (is (= :computed (:status class)))
+    (is (= :learned (get-in class [:model :provenance :a-source])))
+    (is (= q horizon-pred)
+        "the horizon emission is the learned column A(·|:unrelated), not the one-hot")
+    (is (> hand-ambiguity 0.0))
+    (println "E-kimi-task-580 fixture G: risk" (:risk class)
+             "ambiguity" (:ambiguity class)
+             "(hand-checked risk" hand-risk
+             "; hand-checked true ambiguity" hand-ambiguity
+             "— the :class-emission score path hardcodes :ambiguity 0.0,"
+             "observation_model.clj :score :class-emission, so printed G"
+             "carries 0.0; reported, not fixed, per the requisition)")
+    (is (< (Math/abs (- (double (get-in class [:certificate :g-terms :raw :risk]))
+                        hand-risk))
+           1e-9)
+        "raw class risk is D_KL[learned column ‖ C], hand-checked")
+    (is (< (Math/abs (- (double (:risk class))
+                        (/ hand-risk (Math/log 4.0))))
+           1e-9)
+        "the declared normalization divides raw risk by horizon-steps · ln(4 outcomes)")
+    (is (= 0.0 (:ambiguity class))
+        "KNOWN GAP (reported, not fixed in this piece): the :class-emission
+         :score path in observation_model.clj returns :ambiguity 0.0
+         unconditionally, so the learned emission's genuine ambiguity does
+         not reach G yet")))
 
 (defn- progress-fixture [id first-produces]
   {:kind :cascade-candidate :id id :target "t"

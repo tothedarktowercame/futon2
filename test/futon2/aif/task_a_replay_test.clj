@@ -124,13 +124,32 @@
       (is (= :missing-pick-fact (:kind data)))
       (is (= "run-x" (:run-id data))))))
 
+(def ^:private pairs-a-counts
+  "Hand-checkable A counts: A(:focused|:focused) = 2/7 and
+  A(:focused|:stop-the-line) = 1/12 (column totals 7 and 12)."
+  {:focused       {:focused 2 :related 1 :unrelated 1 :stop-the-line 3}
+   :related       {:focused 1 :related 1 :unrelated 1 :stop-the-line 1}
+   :unrelated     {:focused 1 :related 1 :unrelated 5 :stop-the-line 6}
+   :stop-the-line {:focused 1 :related 2 :unrelated 4 :stop-the-line 5}})
+
 (deftest pairs-for-a-weights
-  (testing "a point-mass q(ĉ) yields one unweighted pair"
+  (testing "a point-mass q(ĉ) yields one unweighted pair (posterior over one class is 1)"
     (is (= [{:predicted :focused :ending-class :focused}]
-           (replay/pairs-for-a [{:run-id "r" :ending-class :focused
-                                 :predicted {:focused 1}}]))))
-  (testing "a mixed q(ĉ) yields one pair per cell, weighted by the cell mass"
-    (is (= [{:predicted :focused :ending-class :unrelated :weight 1/2}
-            {:predicted :unrelated :ending-class :unrelated :weight 1/2}]
-           (replay/pairs-for-a [{:run-id "r" :ending-class :unrelated
-                                 :predicted {:focused 1/2 :unrelated 1/2}}])))))
+           (replay/pairs-for-a pairs-a-counts [{:run-id "r" :ending-class :focused
+                                                :predicted {:focused 1}}]))))
+  (testing "a mixed q(ĉ) is weighted by the POSTERIOR q(ĉ|o) ∝ A(o|ĉ)·q(ĉ), not the prior"
+    ;; q(ĉ) = {:focused 1/2 :stop-the-line 1/2}, o = :focused.
+    ;; unnorm: 2/7·1/2 = 1/7 and 1/12·1/2 = 1/24; total 31/168.
+    ;; posterior: (1/7)/(31/168) = 24/31 and (1/24)/(31/168) = 7/31.
+    ;; Weighting by the prior instead would give 1/2 and 1/2 (the plant).
+    (is (= [{:predicted :focused :ending-class :focused :weight 24/31}
+            {:predicted :stop-the-line :ending-class :focused :weight 7/31}]
+           (replay/pairs-for-a pairs-a-counts [{:run-id "r" :ending-class :focused
+                                                :predicted {:focused 1/2 :stop-the-line 1/2}}]))))
+  (testing "zero posterior mass — o has no likelihood under any believed ĉ — refuses"
+    (let [data (try (replay/pairs-for-a {:focused {:focused 1}}
+                                        [{:run-id "r" :ending-class :unrelated
+                                          :predicted {:focused 1}}])
+                    (catch Exception e (ex-data e)))]
+      (is (= :zero-posterior-mass (:kind data)))
+      (is (= "r" (:run-id data))))))

@@ -27,7 +27,8 @@
   Pure and read-only: no store write, no JVM reload, no click."
   (:require [clojure.edn :as edn]
             [clojure.java.io :as io]
-            [futon2.aif.selection-canonical-g :as selection-g])
+            [futon2.aif.selection-canonical-g :as selection-g]
+            [futon2.aif.task-learning :as task-learning])
   (:import [java.security MessageDigest]))
 
 (set! *warn-on-reflection* true)
@@ -190,15 +191,37 @@
                    consumptions))))
 
 (defn pairs-for-a
-  "The weighted pairs for task-learning/advance-a-trial from a REPLAY vector.
-  A point-mass q(ĉ) yields one unweighted pair; a mixed q(ĉ) yields one pair
-  per (ĉ, q) cell with :weight q (SPM: a learns from o ⊗ X, X the state
-  posterior, spm_MDP_VB_X.m:1120-1130)."
-  [replay]
+  "The posterior-weighted pairs for task-learning/advance-a-trial from a
+  REPLAY vector, against the CURRENT A-COUNTS.
+
+  SPM learns a from o ⊗ X with X the state belief AFTER o
+  (spm_MDP_VB_X.m:1120-1130): the replayed q(ĉ) is the belief BEFORE the
+  ending was observed, so each ĉ is reweighted by the likelihood of the
+  observed ending under the current A — w(ĉ) ∝ A(o|ĉ)·q(ĉ), normalised over
+  ĉ — and each (ĉ, w) cell yields one pair.  A point-mass q(ĉ) gives weight
+  1 as before (the posterior over one class is 1 whatever the likelihood).
+
+  A replayed ĉ whose column has no counts throws task-learning's
+  {:kind :unseen-state}; a zero total — the observed ending has no
+  likelihood under any believed ĉ — throws {:kind :zero-posterior-mass}
+  naming the run-id.  Weighting by the prior q(ĉ) instead is the planted
+  bug: the posterior is what SPM's o ⊗ X update means."
+  [a-counts replay]
   (into []
-        (mapcat (fn [{:keys [ending-class predicted]}]
-                  (map (fn [[c q]]
-                         (cond-> {:predicted c :ending-class ending-class}
-                           (not= 1 q) (assoc :weight q)))
-                       predicted)))
+        (mapcat (fn [{:keys [run-id ending-class predicted]}]
+                  (let [unnorm (into {}
+                                     (map (fn [[c q]]
+                                            [c (* q (get (task-learning/a-likelihood a-counts c)
+                                                         ending-class 0))]))
+                                     predicted)
+                        total (reduce + 0 (vals unnorm))]
+                    (when (zero? total)
+                      (throw (ex-info "observed ending has no likelihood under any believed predicted class; the posterior is not normalisable"
+                                      {:kind :zero-posterior-mass :run-id run-id
+                                       :ending-class ending-class :predicted predicted})))
+                    (map (fn [[c w]]
+                           (let [posterior (/ w total)]
+                             (cond-> {:predicted c :ending-class ending-class}
+                               (not= 1 posterior) (assoc :weight posterior))))
+                         unnorm))))
         replay))

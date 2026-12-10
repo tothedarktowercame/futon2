@@ -26,7 +26,8 @@
             [futon2.aif.matched-observation-evidence :as matched]
             [futon2.aif.policy-prefix-admission :as prefix-admission]
             [futon2.aif.reading-policy-class-free-energy :as class-f]
-            [futon2.aif.retraction-cascade :as retraction-cascade]))
+            [futon2.aif.retraction-cascade :as retraction-cascade])
+  (:import [java.security MessageDigest]))
 
 (def class-universe
   [:focused :related :unrelated :stop-the-line :ending/not-yet-evaluated])
@@ -38,8 +39,37 @@
   the policy's score."
   {:focused 55/100 :related 35/100 :unrelated 5/100 :stop-the-line 5/100})
 
+(defn- canonicalize
+  "X with every map a sorted map (keys ordered by printed form), so equal
+  counts maps serialise identically regardless of construction order."
+  [x]
+  (cond
+    (map? x) (into (sorted-map-by (fn [a b] (compare (pr-str a) (pr-str b))))
+                   (map (fn [[k v]] [k (canonicalize v)]))
+                   x)
+    (sequential? x) (mapv canonicalize x)
+    (set? x) (into (sorted-set-by (fn [a b] (compare (pr-str a) (pr-str b))))
+                   (map canonicalize x))
+    :else x))
+
+(defn- a-counts-digest
+  "The lowercase hex sha256 of the canonical EDN of A-COUNTS — the digest a
+  learned-A model's provenance records under :a-counts-digest, so which
+  counts an emission was scored against is checkable after the fact."
+  [a-counts]
+  (let [digest (MessageDigest/getInstance "SHA-256")]
+    (.update digest (.getBytes ^String (pr-str (canonicalize a-counts)) "UTF-8"))
+    (apply str (map #(format "%02x" %) (.digest digest)))))
+
 (defn class-emission-model
-  "Build the genuine class observation channel for a reading policy."
+  "Build the genuine class observation channel for a reading policy.
+
+  The 8-arity form carries learned A counts: A-COUNTS is stored under
+  :a-counts and observation-model/class-of-state composes its terminal
+  emission with task-learning/emit-learned (E-kimi-task-580).  The
+  provenance records which A scored the emission — :a-source :learned with
+  the counts' :a-counts-digest, or :a-source :one-hot-synthetic when no
+  counts are carried; absence is a recorded source, never a silent default."
   ([target universe acceptance horizon]
    (class-emission-model target universe acceptance horizon :focused
                          {:status :synthetic
@@ -48,21 +78,29 @@
    (class-emission-model target universe acceptance horizon target-class provenance
                          terminal-class-preference))
   ([target universe acceptance horizon target-class provenance terminal-distribution]
-  {:schema :wm/observation-model-v1
-   :backend :exact-enumeration
-   :kind :class-emission
-   :universe universe
-   :horizon horizon
-   :class-universe class-universe
-   :acceptance acceptance
-   :target-class {target target-class}
-   :class-preference
-   (into {} (for [tau (range 1 (inc horizon))]
-              [tau (if (= tau horizon)
-                     terminal-distribution
-                     {:ending/not-yet-evaluated 1})]))
-   :provenance
-   (assoc provenance :calibrated false)}))
+   (class-emission-model target universe acceptance horizon target-class provenance
+                         terminal-distribution nil))
+  ([target universe acceptance horizon target-class provenance terminal-distribution a-counts]
+   (cond->
+    {:schema :wm/observation-model-v1
+     :backend :exact-enumeration
+     :kind :class-emission
+     :universe universe
+     :horizon horizon
+     :class-universe class-universe
+     :acceptance acceptance
+     :target-class {target target-class}
+     :class-preference
+     (into {} (for [tau (range 1 (inc horizon))]
+                [tau (if (= tau horizon)
+                       terminal-distribution
+                       {:ending/not-yet-evaluated 1})]))
+     :provenance
+     (merge (assoc provenance :calibrated false
+                   :a-source (if (some? a-counts) :learned :one-hot-synthetic))
+            (when (some? a-counts)
+              {:a-counts-digest (a-counts-digest a-counts)}))}
+    (some? a-counts) (assoc :a-counts a-counts))))
 
 (defn- pattern-key [s]
   (keyword (str/replace (str s) #"^:" "")))
@@ -344,7 +382,13 @@
                                                 :source "score-arranged default class"})
                                            (if (contains? class-context :terminal-distribution)
                                              (:terminal-distribution class-context)
-                                             terminal-class-preference))
+                                             terminal-class-preference)
+                                           ;; Test-supplied learned A counts
+                                           ;; (E-kimi-task-580); nil is the
+                                           ;; one-hot synthetic model. Threading
+                                           ;; counts from the makeup is a later
+                                           ;; piece.
+                                           (:a-counts class-context))
          class-ranked (scorer/rank-cascade-actions
                        {:cascade-belief {#{} 1}} [candidate]
                        {:horizon-steps horizon
