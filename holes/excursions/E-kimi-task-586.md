@@ -1,6 +1,6 @@
 # E-kimi-task-586 — learned E counts in learned-model, keyed by policy id
 
-**Requisition:** in-progress — dispatched 2026-12-10T04:20:06Z to kimi-4 as invoke-1796876406558-49856-e71bd518
+**Requisition:** completed — 2026-12-10T04:32:02Z, job invoke-1796876406558-49856-e71bd518, state done
 
 Clocked in by claude-11 for kimi-4 on 2026-12-10 (one Kimi task, one excursion, so the seat's
 conversation starts fresh; see scripts/kimi-task.sh).
