@@ -40,7 +40,7 @@
           post (tp/posterior candidates 1.0)]
       (println "F differing: beta-prior 1.0 -> beta" (:beta post)
                "gamma" (:gamma post))
-      (is (not= 1.0 (:beta post)))))
+      (is (> (Math/abs (- (:beta post) 1.0)) 0.1))))
   (testing "with F equal across candidates, (pi - pi_0).G = 0 and beta stays:\n    the constant accuracy shift cancels inside the softmax, which is exactly\n    why F must differ across candidates for precision to move"
     (let [candidates [{:id :a :first-task :x :G 1.0 :F 2.0 :ln-E ln-half}
                       {:id :b :first-task :y :G 3.5 :F 2.0 :ln-E ln-half}]
@@ -64,6 +64,13 @@
       (println "pi with ##Inf F:" (:pi post))
       (is (= 0.0 (first (:pi post))))
       (is (= 1.0 (second (:pi post))))))
+  (testing "every F = ##Inf is a refusal, not pi = pi-0"
+    (is (= :observation-impossible-under-every-policy
+           (try (tp/posterior [{:id :a :first-task :x :G 1.0 :F ##Inf :ln-E ln-half}
+                               {:id :b :first-task :y :G 2.0 :F ##Inf :ln-E ln-half}] 1.0)
+                :no-refusal
+                (catch clojure.lang.ExceptionInfo e
+                  (:kind (ex-data e)))))))
   (testing "a missing :F is a typed refusal, never a zero"
     (is (= :missing-f
            (try (tp/posterior [{:id :broken :first-task :x :G 1.0 :ln-E ln-half}] 1.0)

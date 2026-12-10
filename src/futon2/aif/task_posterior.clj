@@ -109,6 +109,12 @@
   ([candidates beta-prior] (posterior candidates beta-prior {}))
   ([candidates beta-prior opts]
    (let [candidates (checked-candidates candidates)
+         _ (when (every? #(Double/isInfinite (double (:F %))) candidates)
+             ;; softmax subtracts its maximum, so with every F at the sentinel
+             ;; the sentinels cancel and pi would silently come out as pi-0.
+             (fail! "every candidate has F = ##Inf: the observed outcome is impossible under every policy"
+                    {:kind :observation-impossible-under-every-policy
+                     :candidate-ids (mapv :id candidates)}))
          g-values (mapv #(double (:G %)) candidates)
          f-values (mapv (fn [c] (let [f (double (:F c))]
                                   (if (Double/isInfinite f)
