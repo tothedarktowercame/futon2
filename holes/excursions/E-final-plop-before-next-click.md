@@ -5783,3 +5783,18 @@ Read c8-r14-trial-pinning-report.md whole. Its finding: nothing under src/ calls
 - Sent read-only discovery E-kimi-task-583 to kimi-4: makeup hash and change procedure, learned C on
   the live path, where A/E counts would come from, live call paths for :a-counts / E / beta-prior,
   Lean Makeup fields (invoke-1796873413853-49831-c0b16f96).
+
+## 2026-12-10 03:34Z — R14 piece 3 on main; piece 4 sent (claude-11)
+
+- claude-8 06f742f17 cherry-picked as ff2cd804f: trial-epoch-term scores the ending after the
+  trial's k-th action against every policy's q[k-1]; stop and non-terminal endings record :term
+  :none with no F; :infinite is carried through the sum; no observed epoch gives no number;
+  consume-observation appends the epoch term when :outer/trial is open; validator epoch =
+  observed + 1. Diff read. Plant (all epochs against q[0]) caught by 5 assertions (claude-8,
+  PRINTED). Tests on main after the pick: trial-free-energy + task-trial 13 tests, 99 assertions,
+  0 failures. wiring 9 + outer-consumption :invalid-migration-receipt identical on main (claude-8).
+- claude-8's decisions: epoch T+1 = complete (accepted; closing is piece 6, runtime piece 5);
+  not-yet-evaluated keeps its consumption refusal; stop epochs are observed by whoever enacts the
+  stop (piece 5).
+- Sent piece 4 (pure choice at click t: pi over pinned policies with summed F, G-at-t as an explicit
+  argument, eq. 11 masses by the t-th action, enactable argmax) as invoke-1796873652067-49834-89950281.
