@@ -44,7 +44,8 @@
   returns it.
 
   Refusals are ex-info with a typed :kind, as task-posterior's are."
-  (:require [futon2.aif.task-policy-free-energy :as policy-f]
+  (:require [futon2.aif.outer-select :as outer-select]
+            [futon2.aif.task-policy-free-energy :as policy-f]
             [futon2.aif.task-posterior :as task-posterior]
             [futon2.aif.task-trial :as task-trial]))
 
@@ -164,3 +165,90 @@
     (when-let [r (task-trial/trial-refusal tr)]
       (refuse! :trial-invalid {:refusal r}))
     tr))
+
+(def representative-rule
+  "How trial-click-selection names the policy that carries the task chosen at
+  click t: among the trial's policies whose t-th action is the task, the one
+  with the largest pi in the choice's :terms; on an exact tie at that pi, the
+  first in the trial's :policies order (the order open-trial pinned at click
+  1). This is click 1's rule (outer-select, the representative of the chosen
+  first task) applied to the t-th action. A tie here is not a tie of the
+  choice: eq. 11 already decided the task, and the rule only names which
+  pinned row enacts it."
+  :max-pi-then-first-in-trial-order)
+
+(defn representative
+  "The policy of TRIAL that enacts CHOICE's task at click (:epoch CHOICE),
+  under representative-rule. Returns {:policy p :pi pi :tied [ids at the max
+  pi, in trial order]}, or nil when no policy has the task as its t-th
+  action."
+  [trial choice]
+  (let [t (:epoch choice)
+        u (:action choice)
+        mine (filterv #(= u (epoch-action % t)) (:policies trial))
+        pi-of #(get-in choice [:terms (:id %) :pi])]
+    (when (seq mine)
+      (let [best (reduce max (map pi-of mine))
+            tied (filterv #(= best (pi-of %)) mine)]
+        {:policy (first tied) :pi best :tied (mapv :id tied)}))))
+
+(defn trial-click-selection
+  "R14 piece 5e: the selection map for the task CHOICE (a :chosen
+  choose-at-epoch result at click t = (:epoch CHOICE), action a task, not
+  :stop) chose in TRIAL, enacted from FIELD-ROW (the click-t field row of that
+  task, whose :target is the task). Section 4 of the piece-5 design report:
+
+    {:cascade-id :cascade-digest :cascades [row] :chosen-class
+     :selection {:selected FIELD-ROW}
+     :enactment {:mode :outer-cascade-id :selection-sha}
+     :trial {:trial-id :epoch :policy :representative-rule :tied-policies
+             :opened-by-sha}}
+
+  Every value comes from the representative policy's click-1 pin (its :row,
+  :cascade-id and :enactment-mode), never from today's menu, so
+  outer-select/validate-enactment-pin! accepts the map and
+  outer-state/next-state replays the row's :steps against its pinned
+  :digest. :chosen-class is the representative's policy id. :trial sits
+  outside the enactment sha. Runtime annotations (:makeup/sha256,
+  :completed-at, ...) are the caller's, as at click 1. Pure; not wired.
+
+  Refuses (ex-info, typed :kind): :trial-invalid, :choice-not-chosen,
+  :choice-epoch-mismatch (the choice is not for the trial's epoch),
+  :choice-is-stop (the empty action enacts nothing), :field-row-mismatch
+  (FIELD-ROW's :target is not the task), :representative-absent,
+  :representative-pin-absent (no :row, or its :id is not the policy's
+  :cascade-id)."
+  [trial choice field-row]
+  (when-let [r (task-trial/trial-refusal trial)]
+    (refuse! :trial-invalid {:refusal r}))
+  (let [t (:epoch choice)
+        u (:action choice)]
+    (when-not (= :chosen (:status choice))
+      (refuse! :choice-not-chosen {:status (:status choice) :epoch t}))
+    (when-not (= t (:epoch trial))
+      (refuse! :choice-epoch-mismatch {:choice-epoch t :trial-epoch (:epoch trial)}))
+    (when (= task-trial/stop-action u)
+      (refuse! :choice-is-stop {:epoch t}))
+    (when-not (and (map? field-row) (= u (:target field-row)))
+      (refuse! :field-row-mismatch {:action u :target (:target field-row)}))
+    (let [{p :policy :keys [tied]} (or (representative trial choice)
+                                       (refuse! :representative-absent {:action u :epoch t}))
+          row (:row p)
+          cascade-id (:cascade-id p)]
+      (when-not (and (map? row) (= cascade-id (:id row)))
+        (refuse! :representative-pin-absent {:policy (:id p) :cascade-id cascade-id}))
+      (let [sel {:cascade-id cascade-id
+                 :cascade-digest (:digest row)
+                 :cascades [row]
+                 :chosen-class (:id p)
+                 :selection {:selected field-row}}]
+        (assoc sel
+               :enactment {:mode (:enactment-mode p)
+                           :outer-cascade-id cascade-id
+                           :selection-sha (outer-select/enactment-selection-sha sel)}
+               :trial {:trial-id (:trial-id trial)
+                       :epoch t
+                       :policy (:id p)
+                       :representative-rule representative-rule
+                       :tied-policies tied
+                       :opened-by-sha (get-in trial [:opened-by :selection-sha])})))))
