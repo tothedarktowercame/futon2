@@ -109,6 +109,13 @@
                  :trajectory-digest (identity/digest (:trajectory sp))
                  :steps (count (:trajectory sp))}
           q (assoc :ending-prediction q)
+          ;; R14 2a: q_pi(o_1) .. q_pi(o_k), one per click epoch of a chain
+          ;; (selection-canonical-g/score); one element for a single pick
+          ;; or stopping. Its first element is :ending-prediction.
+          (vector? (:ending-predictions entry))
+          (assoc :ending-predictions (:ending-predictions entry))
+          (not (vector? (:ending-predictions entry)))
+          (assoc :ending-predictions-absent {:reason :scorer-recorded-no-epoch-predictions})
           (nil? q) (assoc :ending-prediction-absent
                           {:reason :no-class-emission-prediction-at-horizon})))
       sp)))

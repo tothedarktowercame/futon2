@@ -382,8 +382,15 @@
                                              (:steps c) facts field selection-context))
                               (catch clojure.lang.ExceptionInfo _ []))]
              k (range 2 (inc (min max-chain-depth (count order))))]
-         (let [chained (assoc c :id (keyword (str (name (:id c)) "--chain-" k))
-                               :chain {:base (:id c) :depth k :picks (subvec order 0 k)})]
+         (let [picks (subvec order 0 k)
+               chained (assoc c :id (keyword (str (name (:id c)) "--chain-" k))
+                               ;; R14 2a: each pick's relation class, so the
+                               ;; scorer can emit pick k's ending at epoch k.
+                               :chain {:base (:id c) :depth k :picks picks
+                                       :relation-classes
+                                       (mapv #(let [f (:relation-class selection-context)]
+                                                (when f (f %)))
+                                             picks)})]
            ;; The digest must be recomputable from the carrier alone
            ;; (name/readme-cascade/units/edges), exactly as
            ;; outer-state/chosen-cascade replays it. Hashing the base
@@ -550,7 +557,8 @@
                            (cond-> {:id (:id entry) :patterns (:patterns entry)
                                     :pick (:pick entry)
                                     :relation-class (get-in entry [:relation :class])}
-                             (:chain entry) (assoc :picks (get-in entry [:chain :picks]))))
+                             (:chain entry) (assoc :picks (get-in entry [:chain :picks])
+                                                   :relation-classes (get-in entry [:chain :relation-classes]))))
         call (fn [group benefit]
                (selection-g/score (mapv entry->candidate group) facts interps
                                   (r1-of-one-benefit r1-of benefit)))
@@ -729,6 +737,8 @@
                                       ;; computable when the ending is consumed.
                                       (:ending-prediction t)
                                       (assoc :ending-prediction (:ending-prediction t))
+                                      (:ending-predictions t)
+                                      (assoc :ending-predictions (:ending-predictions t))
                                       (not (:ending-prediction t))
                                       (assoc :ending-prediction-absent
                                              (or (:ending-prediction-absent t)
