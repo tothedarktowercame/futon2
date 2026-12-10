@@ -6208,3 +6208,16 @@ Read c8-r14-trial-pinning-report.md whole. Its finding: nothing under src/ calls
   - R19 C threading: kimi-r19-c-threading-plan.md, E-kimi-task-597, kimi-5, job invoke-1796889136131-50021-75297396, park-69fe7aa6.
   - A threading at the task choice: kimi-a-threading-plan.md, E-kimi-task-598, kimi-2, job invoke-1796889136708-50022-d9fdaa08, park-9ea9da9a.
 - Builds follow once the R14 re-pins land: claude-8 builds, and Kimi seats build in parallel where files don't collide.
+
+### 2026-12-10 07:57Z — No click until validated; first-clicks rehearsal dispatched (claude-11)
+- Joe: "no click until everything that can be done without one is fully validated". I withdrew my request to lift the hold after the re-pins.
+- Validation list before any click is proposed:
+  1. Every test namespace that loads a changed file is green on main (claude-32 re-pins, park-afb768ff).
+  2. An off-line rehearsal on /tmp copies with hermetic stores, through the runtime's own click function:
+     - click 1: the d72ae3ee discharge, select, the trial opens; run facts and the Lean checker give exactly one selection Q7;
+     - click 2: an observed ending gives F, conditioning, G at t = 2, pi and beta;
+     - plus the WAIT case and the discharge with a trial open;
+     - the supervisor's classes for each outcome;
+     - the cold-load time.
+     Packet c8-first-clicks-rehearsal.md, claude-8, job invoke-1796889415941-50030-19135e3d, park-65c854aa.
+  3. Each defect the rehearsal finds becomes a packet, built in parallel on claude-8 and the Kimi seats.
