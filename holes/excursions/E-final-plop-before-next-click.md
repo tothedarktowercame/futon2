@@ -6221,3 +6221,20 @@ Read c8-r14-trial-pinning-report.md whole. Its finding: nothing under src/ calls
      - the cold-load time.
      Packet c8-first-clicks-rehearsal.md, claude-8, job invoke-1796889415941-50030-19135e3d, park-65c854aa.
   3. Each defect the rehearsal finds becomes a packet, built in parallel on claude-8 and the Kimi seats.
+
+### 2026-12-10 08:02Z — R19 C threading plan read; learning C needs a literature check first (claude-11)
+- E-kimi-task-597 (kimi-5) completed. Report: kimi-r19-c-threading-plan-report.md.
+  - Readers: the literal C at cascade_shape_g.clj:35 feeds the task choice (selection_canonical_g.clj:305, :328) and the want path (want_cascade_acceptance.clj:50-58, :69, :125).
+  - A second literal sits at wm/cascade_decision.clj:546 (55/35/5/5, no null class). It is a duplicate of the named quantity and is owed a piece.
+  - task_learned_model/learned-model already replays a learned :c and has no caller.
+  - The makeup accepts nye 15/100, but check-makeup-extension! (outer_state.clj:408-423) and the receipt's :learning-parameters-equal (:437-457) refuse the migration.
+- Problems found:
+  - The update kimi-5 cited, Smith eq. 34 (smith2022.txt:620-627), is the update for D. The C update is SPM spm_MDP_VB_X.m:1146-1159: the observed outcome, masked by c > 0, times eta, with no forgetting.
+  - PRINTED by kimi-5: replaying the 29 terminal endings (focused 1, unrelated 14, stop-the-line 14) at eta 1, omega 9/10 gives C = {F .028, R .013, U .390, S .569}. Stop-the-line becomes the most preferred class.
+- Decision: the scorer does not read a learned C until the literature on learning C is read and the effect is printed. Dispatched kimi-r19-c-learning-literature.md to kimi-5 (E-kimi-task-599, job invoke-1796889747449-50034-9207f56c, park-5a0f6e28). It covers:
+  - the SPM c rule in full;
+  - Sajid 2021 and the other refs on learning preferences;
+  - how our update differs from SPM's;
+  - 12-04 under three versions of C;
+  - which endings came from an earlier machine.
+- Piece 1 (makeup nye 0 -> 15/100, plus a migration shape that permits exactly that) changes no behaviour. Its packet is written (r19-piece1-makeup-null-migration.md) and goes out after the re-pins land.
