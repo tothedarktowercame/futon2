@@ -84,6 +84,18 @@
   (doseq [rate [:omega-c :omega-state :omega-gain]]
     (when-not (valid-retention? (rate makeup))
       (refuse! :invalid-makeup {:path path :reason :invalid-forgetting-rate :rate rate})))
+  ;; The learned-A/E rate keys are optional: the current makeup lacks them,
+  ;; and consumers (task-learning/initial-a etc.) throw {:kind :missing-rate}
+  ;; when they need an absent key.  When present, they must be valid rates —
+  ;; no default is supplied anywhere.
+  (doseq [rate [:a-kappa :a-seed :eta-a :eta-e :e-seed]]
+    (when (and (contains? makeup rate)
+               (not (valid-rate? (get makeup rate))))
+      (refuse! :invalid-makeup {:path path :reason :invalid-learning-rate :rate rate})))
+  (doseq [rate [:omega-a :omega-e]]
+    (when (and (contains? makeup rate)
+               (not (valid-retention? (get makeup rate))))
+      (refuse! :invalid-makeup {:path path :reason :invalid-forgetting-rate :rate rate})))
   (when-not (and (number? (:default-reach makeup))
                  (<= 0 (:default-reach makeup) 1))
     (refuse! :invalid-makeup {:path path :reason :invalid-default-reach}))
@@ -269,6 +281,22 @@
 (defn- makeup-values [makeup]
   (dissoc makeup :makeup/sha256 :makeup/path))
 
+(def ^:private learned-rate-keys
+  "The seven learned-A/E rate keys a :learned-rate-extension migration may
+  add (each absent from the old makeup, valid in the new — validity is
+  enforced by validate-makeup! on the new makeup)."
+  [:a-kappa :a-seed :eta-a :omega-a :eta-e :omega-e :e-seed])
+
+(defn- learned-rate-extension? [old new]
+  (let [old-vals (makeup-values old)
+        new-vals (makeup-values new)
+        added (filter (fn [k]
+                        (and (not (contains? old-vals k))
+                             (contains? new-vals k)))
+                      learned-rate-keys)]
+    (and (seq added)
+         (= old-vals (apply dissoc new-vals added)))))
+
 (defn- check-makeup-extension! [old new]
   (validate-makeup! old :old-makeup)
   (validate-makeup! new :new-makeup)
@@ -277,10 +305,11 @@
                      (= (makeup-values old)
                         (dissoc (makeup-values new) :precision-iterations)))
                 (and (contains? old :cascades) (not (contains? new :cascades))
-                     (= (dissoc (makeup-values old) :cascades) (makeup-values new))))
+                     (= (dissoc (makeup-values old) :cascades) (makeup-values new)))
+                (learned-rate-extension? old new))
     (refuse! :makeup-migration-not-precision-only
              {:old (makeup-values old) :new (makeup-values new)
-              :allowed [:precision-extension :menu-removal-only]})))
+              :allowed [:precision-extension :menu-removal-only :learned-rate-extension]})))
 
 (defn migrate-makeup-pin
   "Pure precision extension or menu-only removal. All state values except the pin

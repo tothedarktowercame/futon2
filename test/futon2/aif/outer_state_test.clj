@@ -72,6 +72,49 @@
     (is (= :invalid-makeup
            (load-kind (assoc-in valid-makeup [:state-kit :ready :doable] -1))))))
 
+;;; ---------------------------------------------------------------------------
+;;; Learned-A/E rate keys (E-kimi-task-584): optional in the makeup; when
+;;; present they are validated like the six existing rates.  No default is
+;;; supplied anywhere — absent keys leave consumers to throw :missing-rate.
+;;; ---------------------------------------------------------------------------
+
+(def learned-rate-keys
+  [:a-kappa :a-seed :eta-a :omega-a :eta-e :omega-e :e-seed])
+
+(deftest learned-rate-keys-optional-but-validated
+  (let [dir (temp-dir)
+        load (fn [value]
+               (state/load-makeup
+                (write-edn! (io/file dir (str (random-uuid) ".edn")) value)))
+        load-kind (fn [value]
+                    (:kind (ex-data
+                            (try (load value)
+                                 (catch clojure.lang.ExceptionInfo e e)))))]
+    (testing "absent keys are accepted (the current makeup lacks them)"
+      (is (map? (load valid-makeup))))
+    (testing "each of the seven keys is refused at 0, negative, and non-number"
+      (doseq [k learned-rate-keys
+              bad [0 -1 "1"]]
+        (is (= :invalid-makeup (load-kind (assoc valid-makeup k bad)))
+               (str k " = " (pr-str bad)))))
+    (testing "the omega keys are refused above 1"
+      (doseq [k [:omega-a :omega-e]]
+        (is (= :invalid-makeup (load-kind (assoc valid-makeup k 2)))
+               (str k " = 2"))))
+    (testing "valid values for all seven keys are accepted"
+      (is (map? (load (merge valid-makeup
+                             {:a-kappa 1 :a-seed 1/10 :eta-a 1 :omega-a 1
+                              :eta-e 1 :omega-e 1 :e-seed 1})))))))
+
+(deftest current-makeup-file-still-loads
+  (testing "data/wm-learning/outer-makeup.edn (read, not edited) loads unchanged.
+    The path is absolute because the :test alias redirects data-paths into a
+    test-fixtures directory."
+    (let [makeup (state/load-makeup
+                  (io/file "/home/joe/code/futon2/data/wm-learning/outer-makeup.edn"))]
+      (is (map? makeup))
+      (is (not-any? #(contains? makeup %) learned-rate-keys)))))
+
 (deftest failed-write-preserves-previous-state
   (let [dir (temp-dir)
         makeup (state/load-makeup (write-edn! (io/file dir "makeup.edn") valid-makeup))

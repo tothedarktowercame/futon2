@@ -310,16 +310,18 @@
 ;;; ---------------------------------------------------------------------------
 ;;; Learned A: seed, per-trial update, composed emission (E-kimi-task-578)
 ;;;
-;;; Hand-computed reference values.  Makeup: a-seed 1, eta-a 1, omega-a 1.
-;;; Seed counts (initial-a): every one of the 16 cells = 1.
+;;; Hand-computed reference values.  Makeup: a-kappa 1, a-seed 1, eta-a 1,
+;;; omega-a 1.  Seed counts (initial-a): a0 = a-kappa·[o = ĉ] + a-seed, so
+;;; each column's diagonal cell is 2 and the three off-diagonal cells are 1
+;;; (diag − off = a-kappa, Lean `initialA_diag_sub_off`).
 ;;; Pairs (the Q4 replay table):
 ;;;   ĉ :focused   → o focused ×1, stop-the-line ×2
 ;;;   ĉ :unrelated → o unrelated ×14, stop-the-line ×12
-;;; After one trial (ω=1): column :focused = {f 2, r 1, u 1, stl 3} (Σ 7),
-;;; column :unrelated = {f 1, r 1, u 15, stl 13} (Σ 30).
+;;; After one trial (ω=1): column :focused = {f 3, r 1, u 1, stl 3} (Σ 8),
+;;; column :unrelated = {f 1, r 1, u 16, stl 13} (Σ 31).
 
 (def a-makeup
-  {:a-seed 1 :eta-a 1 :omega-a 1})
+  {:a-kappa 1 :a-seed 1 :eta-a 1 :omega-a 1})
 
 (def q4-pairs
   (concat [{:predicted :focused :ending-class :focused}
@@ -329,28 +331,59 @@
           (repeat 12 {:predicted :unrelated :ending-class :stop-the-line})))
 
 (def a-after-q4
-  {:focused   {:focused 2 :related 1 :unrelated 1 :stop-the-line 3}
-   :related   {:focused 1 :related 1 :unrelated 1 :stop-the-line 1}
-   :unrelated {:focused 1 :related 1 :unrelated 15 :stop-the-line 13}
-   :stop-the-line {:focused 1 :related 1 :unrelated 1 :stop-the-line 1}})
+  {:focused   {:focused 3 :related 1 :unrelated 1 :stop-the-line 3}
+   :related   {:focused 1 :related 2 :unrelated 1 :stop-the-line 1}
+   :unrelated {:focused 1 :related 1 :unrelated 16 :stop-the-line 13}
+   :stop-the-line {:focused 1 :related 1 :unrelated 1 :stop-the-line 2}})
 
 (deftest initial-a-seeds-all-16-cells
-  (is (= {:focused   {:focused 1 :related 1 :unrelated 1 :stop-the-line 1}
-          :related   {:focused 1 :related 1 :unrelated 1 :stop-the-line 1}
-          :unrelated {:focused 1 :related 1 :unrelated 1 :stop-the-line 1}
-          :stop-the-line {:focused 1 :related 1 :unrelated 1 :stop-the-line 1}}
+  (is (= {:focused   {:focused 2 :related 1 :unrelated 1 :stop-the-line 1}
+          :related   {:focused 1 :related 2 :unrelated 1 :stop-the-line 1}
+          :unrelated {:focused 1 :related 1 :unrelated 2 :stop-the-line 1}
+          :stop-the-line {:focused 1 :related 1 :unrelated 1 :stop-the-line 2}}
          (tl/initial-a a-makeup))))
 
+(deftest initial-a-seed-shaped-by-designed-emission
+  (testing "a-kappa 1, a-seed 1/10: diagonal 11/10, off-diagonal 1/10"
+    (let [a (tl/initial-a {:a-kappa 1 :a-seed 1/10})]
+      (println "PRINTED initial-a (a-kappa 1, a-seed 1/10):" a)
+      (is (= 11/10 (get-in a [:focused :focused])))
+      (is (= 1/10 (get-in a [:focused :related])))))
+  (testing "the diagonal minus the off-diagonal equals a-kappa (Lean initialA_diag_sub_off)"
+    (doseq [s tl/terminal-classes
+            o tl/terminal-classes
+            :when (not= s o)]
+      (is (= 1 (- (get-in (tl/initial-a {:a-kappa 1 :a-seed 1/10}) [s s])
+                  (get-in (tl/initial-a {:a-kappa 1 :a-seed 1/10}) [s o]))))))
+  (testing "emit-learned of that A: P(o = ĉ | ĉ) = 1.1/1.4 = 11/14 (hand value)"
+    (let [a (tl/initial-a {:a-kappa 1 :a-seed 1/10})
+          emitted (tl/emit-learned a {:focused 1})]
+      (println "PRINTED emit-learned of the 1/1·10 seed, {:focused 1}:" emitted
+               "(hand: P(o = ĉ | ĉ) = 1.1/1.4 =" (double 11/14) ")")
+      (is (= 11/14 (get emitted :focused))))))
+
 (deftest initial-a-refuses-bad-seed
+  (testing "missing :a-kappa → :missing-rate"
+    (is (= :missing-rate
+           (:kind (try (tl/initial-a {:a-seed 1}) (catch Exception e (ex-data e)))))))
   (testing "missing :a-seed → :missing-rate"
     (is (= :missing-rate
+           (:kind (try (tl/initial-a {:a-kappa 1}) (catch Exception e (ex-data e)))))))
+  (testing "missing both → :missing-rate"
+    (is (= :missing-rate
            (:kind (try (tl/initial-a {}) (catch Exception e (ex-data e)))))))
+  (testing "zero :a-kappa → :invalid-rate"
+    (is (= :invalid-rate
+           (:kind (try (tl/initial-a {:a-kappa 0 :a-seed 1}) (catch Exception e (ex-data e)))))))
+  (testing "non-numeric :a-kappa → :invalid-rate"
+    (is (= :invalid-rate
+           (:kind (try (tl/initial-a {:a-kappa "1" :a-seed 1}) (catch Exception e (ex-data e)))))))
   (testing "zero :a-seed → :invalid-rate (a zero cell is permanent under SPM's mask)"
     (is (= :invalid-rate
-           (:kind (try (tl/initial-a {:a-seed 0}) (catch Exception e (ex-data e)))))))
+           (:kind (try (tl/initial-a {:a-kappa 1 :a-seed 0}) (catch Exception e (ex-data e)))))))
   (testing "negative :a-seed → :invalid-rate"
     (is (= :invalid-rate
-           (:kind (try (tl/initial-a {:a-seed -1}) (catch Exception e (ex-data e))))))))
+           (:kind (try (tl/initial-a {:a-kappa 1 :a-seed -1}) (catch Exception e (ex-data e))))))))
 
 (deftest advance-a-trial-reproduces-q4-table
   (testing "seed 1, η 1, ω 1, Q4 pairs → exact Q4 count table"
@@ -361,29 +394,30 @@
     (let [a (tl/advance-a-trial a-makeup (tl/initial-a a-makeup) q4-pairs)]
       (println "PRINTED A(·|:focused):" (tl/a-likelihood a :focused))
       (println "PRINTED A(·|:unrelated):" (tl/a-likelihood a :unrelated))
-      (is (= {:focused 2/7 :related 1/7 :unrelated 1/7 :stop-the-line 3/7}
+      (is (= {:focused 3/8 :related 1/8 :unrelated 1/8 :stop-the-line 3/8}
              (tl/a-likelihood a :focused)))
-      (is (= {:focused 1/30 :related 1/30 :unrelated 15/30 :stop-the-line 13/30}
+      (is (= {:focused 1/31 :related 1/31 :unrelated 16/31 :stop-the-line 13/31}
              (tl/a-likelihood a :unrelated))))))
 
 (deftest advance-a-trial-omega-once-per-trial
   (testing "one trial of two pairs with ω=1/2: ω applied ONCE, not per pair.
-    Hand check: seed all-1, η=1, pairs [{:predicted :focused :ending-class :focused}
+    Hand check: a-kappa 1, a-seed 1 (seed: diagonal 2, off-diagonal 1), η=1,
+    pairs [{:predicted :focused :ending-class :focused}
     {:predicted :focused :ending-class :stop-the-line}].
     a' = 1/2·a + Σ pairs:
-      column :focused = {f 1/2+1=3/2, r 1/2, u 1/2, stl 1/2+1=3/2},
-      every other column halved to all-1/2.
+      column :focused = {f 1+1=2, r 1/2, u 1/2, stl 1/2+1=3/2},
+      every other column halved: diagonal 1, off-diagonal 1/2.
     (If ω were applied per pair, the second pair would see the halved
     column and give {f 3/4+1, …} — a different table.)"
-    (let [a (tl/advance-a-trial {:a-seed 1 :eta-a 1 :omega-a 1/2}
-                                (tl/initial-a {:a-seed 1})
+    (let [a (tl/advance-a-trial {:a-kappa 1 :a-seed 1 :eta-a 1 :omega-a 1/2}
+                                (tl/initial-a {:a-kappa 1 :a-seed 1})
                                 [{:predicted :focused :ending-class :focused}
                                  {:predicted :focused :ending-class :stop-the-line}])]
       (println "PRINTED one trial of two pairs, ω=1/2:" a)
-      (is (= {:focused   {:focused 3/2 :related 1/2 :unrelated 1/2 :stop-the-line 3/2}
-              :related   {:focused 1/2 :related 1/2 :unrelated 1/2 :stop-the-line 1/2}
-              :unrelated {:focused 1/2 :related 1/2 :unrelated 1/2 :stop-the-line 1/2}
-              :stop-the-line {:focused 1/2 :related 1/2 :unrelated 1/2 :stop-the-line 1/2}}
+      (is (= {:focused   {:focused 2 :related 1/2 :unrelated 1/2 :stop-the-line 3/2}
+              :related   {:focused 1/2 :related 1 :unrelated 1/2 :stop-the-line 1/2}
+              :unrelated {:focused 1/2 :related 1/2 :unrelated 1 :stop-the-line 1/2}
+              :stop-the-line {:focused 1/2 :related 1/2 :unrelated 1/2 :stop-the-line 1}}
              a)))))
 
 (deftest advance-a-trial-refuses-non-terminal-classes
@@ -401,8 +435,8 @@
                        (catch Exception e (ex-data e)))))))
   (testing "missing rates → :missing-rate"
     (is (= :missing-rate
-           (:kind (try (tl/advance-a-trial {:a-seed 1 :omega-a 1}
-                                           (tl/initial-a {:a-seed 1})
+           (:kind (try (tl/advance-a-trial {:a-kappa 1 :a-seed 1 :omega-a 1}
+                                           (tl/initial-a {:a-kappa 1 :a-seed 1})
                                            q4-pairs)
                        (catch Exception e (ex-data e))))))))
 
@@ -411,7 +445,7 @@
         emitted (tl/emit-learned a {:focused 1})]
     (testing "emit-learned on {:focused 1} is exactly A(·|:focused)"
       (println "PRINTED emit-learned {:focused 1}:" emitted)
-      (is (= {:focused 2/7 :related 1/7 :unrelated 1/7 :stop-the-line 3/7}
+      (is (= {:focused 3/8 :related 1/8 :unrelated 1/8 :stop-the-line 3/8}
              emitted)))
     (testing "the emission sums to 1 and no entry is 0 (−ln q finite everywhere)"
       (is (= 1 (reduce + 0 (vals emitted))))
@@ -420,10 +454,10 @@
       (let [mixed (tl/emit-learned a {:focused 1/2 :unrelated 1/2})]
         (println "PRINTED emit-learned mixed {:focused 1/2 :unrelated 1/2}:" mixed)
         (is (= 1 (reduce + 0 (vals mixed))))
-        (is (= {:focused (+ (* 1/2 2/7) (* 1/2 1/30))
-                :related (+ (* 1/2 1/7) (* 1/2 1/30))
-                :unrelated (+ (* 1/2 1/7) (* 1/2 15/30))
-                :stop-the-line (+ (* 1/2 3/7) (* 1/2 13/30))}
+        (is (= {:focused (+ (* 1/2 3/8) (* 1/2 1/31))
+                :related (+ (* 1/2 1/8) (* 1/2 1/31))
+                :unrelated (+ (* 1/2 1/8) (* 1/2 16/31))
+                :stop-the-line (+ (* 1/2 3/8) (* 1/2 13/31))}
                mixed))))))
 
 (deftest emit-learned-passes-not-yet-evaluated-through
@@ -438,13 +472,13 @@
 
 (deftest ambiguity-of-learned-column
   (testing "ambiguity of {:focused 1} under the learned A is > 0 and equals the
-    hand-computed entropy −(2/7 ln 2/7 + 1/7 ln 1/7 + 1/7 ln 1/7 + 3/7 ln 3/7)"
+    hand-computed entropy −(3/8 ln 3/8 + 1/8 ln 1/8 + 1/8 ln 1/8 + 3/8 ln 3/8)"
     (let [a (tl/advance-a-trial a-makeup (tl/initial-a a-makeup) q4-pairs)
           h (tl/ambiguity a {:focused 1})
-          hand (- (+ (* (/ 2.0 7.0) (Math/log (/ 2.0 7.0)))
-                     (* (/ 1.0 7.0) (Math/log (/ 1.0 7.0)))
-                     (* (/ 1.0 7.0) (Math/log (/ 1.0 7.0)))
-                     (* (/ 3.0 7.0) (Math/log (/ 3.0 7.0)))))]
+          hand (- (+ (* (/ 3.0 8.0) (Math/log (/ 3.0 8.0)))
+                     (* (/ 1.0 8.0) (Math/log (/ 1.0 8.0)))
+                     (* (/ 1.0 8.0) (Math/log (/ 1.0 8.0)))
+                     (* (/ 3.0 8.0) (Math/log (/ 3.0 8.0)))))]
       (println "PRINTED ambiguity of {:focused 1}:" h "(hand:" hand ")")
       (is (pos? h))
       (is (< (Math/abs (- h hand)) 1e-12)))))
@@ -455,17 +489,18 @@
 ;;; ---------------------------------------------------------------------------
 
 (deftest advance-a-trial-weighted-pair-rises-by-eta-times-weight
-  (testing "{:predicted :focused :ending-class :focused :weight 1/2} with seed 1, η 1, ω 1:
-    the (:focused, :focused) cell rises by exactly η·w = 1/2 → 3/2; every
-    other cell stays at the seed.  If :weight were ignored the cell would be 2."
+  (testing "{:predicted :focused :ending-class :focused :weight 1/2} with a-kappa 1,
+    a-seed 1, η 1, ω 1: the (:focused, :focused) cell rises by exactly η·w = 1/2
+    → 2 + 1/2 = 5/2; every other cell stays at the seed (diagonal 2,
+    off-diagonal 1).  If :weight were ignored the cell would be 3."
     (let [a (tl/advance-a-trial a-makeup (tl/initial-a a-makeup)
                                 [{:predicted :focused :ending-class :focused
                                   :weight 1/2}])]
       (println "PRINTED weighted pair w=1/2, η=1:" a)
-      (is (= {:focused   {:focused 3/2 :related 1 :unrelated 1 :stop-the-line 1}
-              :related   {:focused 1 :related 1 :unrelated 1 :stop-the-line 1}
-              :unrelated {:focused 1 :related 1 :unrelated 1 :stop-the-line 1}
-              :stop-the-line {:focused 1 :related 1 :unrelated 1 :stop-the-line 1}}
+      (is (= {:focused   {:focused 5/2 :related 1 :unrelated 1 :stop-the-line 1}
+              :related   {:focused 1 :related 2 :unrelated 1 :stop-the-line 1}
+              :unrelated {:focused 1 :related 1 :unrelated 2 :stop-the-line 1}
+              :stop-the-line {:focused 1 :related 1 :unrelated 1 :stop-the-line 2}}
              a))))
   (testing "no :weight key is exactly :weight 1"
     (is (= (tl/advance-a-trial a-makeup (tl/initial-a a-makeup)
@@ -485,7 +520,7 @@
                                  {:predicted :unrelated :ending-class :unrelated
                                   :weight 1/2}])]
       (is (= 3/2 (get-in a [:focused :unrelated])))
-      (is (= 3/2 (get-in a [:unrelated :unrelated]))))))
+      (is (= 5/2 (get-in a [:unrelated :unrelated]))))))
 
 (deftest advance-a-trial-refuses-invalid-weight
   (let [try-weight (fn [w]

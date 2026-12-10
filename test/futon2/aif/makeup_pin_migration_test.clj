@@ -1,5 +1,5 @@
 (ns futon2.aif.makeup-pin-migration-test
-  (:require [clojure.test :refer [deftest is]]
+  (:require [clojure.test :refer [deftest is testing]]
             [clojure.java.io :as io]
             [clojure.edn :as edn]
             [futon2.aif.outer-state :as state]
@@ -56,6 +56,55 @@
                                (catch clojure.lang.ExceptionInfo e e)))))))
     (is (thrown? clojure.lang.ExceptionInfo
           (state/migrate-makeup-pin before new new)))))
+
+;;; ---------------------------------------------------------------------------
+;;; :learned-rate-extension (E-kimi-task-584): the seven learned-A/E rate keys
+;;; may be added in one migration — each absent from the old makeup, valid in
+;;; the new, every other value unchanged.
+;;; ---------------------------------------------------------------------------
+
+(def ^:private learned-rate-values
+  {:a-kappa 1 :a-seed 1/10 :eta-a 1 :omega-a 1
+   :eta-e 1 :omega-e 1 :e-seed 1})
+
+(deftest learned-rate-extension-is-accepted
+  (let [{:keys [old before]} (fixture)
+        new (merge old learned-rate-values)
+        migration (state/migrate-makeup-pin before old new)]
+    (is (= :wm/makeup-pin-migration-v1 (get-in migration [:receipt :schema])))
+    (is (true? (get-in migration [:receipt :learning-parameters-equal])))
+    (is (= new (get-in migration [:receipt :new-makeup])))
+    (testing "a partial extension — one or more of the seven keys — is also accepted"
+      (is (= :wm/makeup-pin-migration-v1
+             (get-in (state/migrate-makeup-pin before old (assoc old :e-seed 1))
+                     [:receipt :schema]))))))
+
+(deftest learned-rate-extension-refuses-anything-else
+  (let [{:keys [old before]} (fixture)]
+    (testing "adding the seven keys AND changing :eta-c is refused"
+      (is (= :makeup-migration-not-precision-only
+             (:kind (ex-data (try
+                               (state/migrate-makeup-pin
+                                before old (merge old learned-rate-values {:eta-c 1/2}))
+                               (catch clojure.lang.ExceptionInfo e e)))))))
+    (testing "adding an unknown key alongside the seven is refused"
+      (is (= :makeup-migration-not-precision-only
+             (:kind (ex-data (try
+                               (state/migrate-makeup-pin
+                                before old (merge old learned-rate-values {:beta-prior 1}))
+                               (catch clojure.lang.ExceptionInfo e e)))))))
+    (testing "an invalid new rate value is refused by the validator, not migrated"
+      (is (= :invalid-makeup
+             (:kind (ex-data (try
+                               (state/migrate-makeup-pin
+                                before old (assoc old :omega-a 2))
+                               (catch clojure.lang.ExceptionInfo e e)))))))
+    (testing "the refusal's :allowed list names the new class"
+      (is (= [:precision-extension :menu-removal-only :learned-rate-extension]
+             (:allowed (ex-data (try
+                                  (state/migrate-makeup-pin
+                                   before old (merge old learned-rate-values {:eta-c 1/2}))
+                                  (catch clojure.lang.ExceptionInfo e e)))))))))
 
 (deftest altered-receipt-refuses-and-old-pin-alone-is-insufficient
   (let [{:keys [old new path before]} (fixture)

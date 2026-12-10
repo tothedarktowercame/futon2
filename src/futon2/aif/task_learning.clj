@@ -191,21 +191,37 @@
   [:focused :related :unrelated :stop-the-line])
 
 (defn initial-a
-  "The seed A counts: all 16 (state, outcome) cells at the makeup's :a-seed.
+  "The seed A counts: a0(ĉ, o) = :a-kappa * [o = ĉ] + :a-seed over the 16
+  (state, outcome) cells — the prior concentration is the designed one-hot
+  class emission at a confidence (Smith, Friston & Whyte 2022 §4,
+  refs/smith2022.txt:706,717 `a = 100 * A` to pin an emission; Lean mirror
+  `R20Step.Makeup.initialA m s o = aKappa * (if s = o then 1 else 0) + aSeed`,
+  mathlib4 DarkTower/WarMachine/R20Step.lean).
 
-  SPM spm_MDP_VB_X.m:1127's learning mask `da.*(a>0)` makes a zero cell
-  permanently zero, and we have no structural zero to assert, so every cell
-  starts at the seed — q over endings cannot be a point mass and F is finite
-  from the first trial.  A missing :a-seed throws {:kind :missing-rate}; a
-  non-positive or non-numeric seed throws {:kind :invalid-rate} (a zero seed
-  would recreate the point-mass likelihood this piece exists to remove)."
+  The :a-seed floor keeps every cell above 0: SPM spm_MDP_VB_X.m:1127's
+  learning mask `da.*(a>0)` makes a zero cell permanently zero, and we have
+  no structural zero to assert — q over endings cannot be a point mass and F
+  is finite from the first trial.  The diagonal minus off-diagonal equals
+  :a-kappa (Lean `initialA_diag_sub_off`).
+
+  A missing :a-kappa or :a-seed throws {:kind :missing-rate}; a non-positive
+  or non-numeric value throws {:kind :invalid-rate} (a zero seed would
+  recreate the point-mass likelihood this piece exists to remove)."
   [makeup]
-  (let [seed (rate makeup :a-seed)]
+  (let [kappa (rate makeup :a-kappa)
+        seed (rate makeup :a-seed)]
+    (when-not (and (number? kappa) (pos? (double kappa)))
+      (throw (ex-info "makeup :a-kappa must be a positive number"
+                      {:kind :invalid-rate :rate :a-kappa :value kappa})))
     (when-not (and (number? seed) (pos? (double seed)))
       (throw (ex-info "makeup :a-seed must be a positive number — a zero cell is permanent under SPM's da.*(a>0) mask"
                       {:kind :invalid-rate :rate :a-seed :value seed})))
     (into {}
-          (map (fn [state] [state (zipmap terminal-classes (repeat seed))]))
+          (map (fn [state]
+                 [state (into {}
+                              (map (fn [outcome]
+                                     [outcome (+ seed (if (= outcome state) kappa 0))]))
+                              terminal-classes)]))
           terminal-classes)))
 
 (defn advance-a-trial
