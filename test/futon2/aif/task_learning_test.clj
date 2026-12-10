@@ -201,3 +201,9 @@
       (is (= expected one-trial))
       (is (= expected per-click))
       (is (= expected per-run)))))
+
+(deftest unknown-ending-class-refuses
+  (is (= :unknown-ending-class
+         (try (tl/advance-c-trial {:eta-c 1 :omega-c 1} {:focused 1} [:focussed])
+              :no-refusal
+              (catch clojure.lang.ExceptionInfo e (:kind (ex-data e)))))))

@@ -83,7 +83,11 @@
                           d
                           (update d ending (fnil + 0) eta)))
                       {}
-                      endings)]
+                      endings)
+        unknown (remove (set ending-classes) (keys delta))]
+    (when (seq unknown)
+      (throw (ex-info "trial carries an ending class outside the C classes; its count would be lost"
+                      {:kind :unknown-ending-class :classes (vec unknown)})))
     (reduce (fn [counts cls]
               (update counts cls
                       (fn [c] (+ (* omega (or c 0)) (get delta cls 0)))))
