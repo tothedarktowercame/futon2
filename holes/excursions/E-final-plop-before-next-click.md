@@ -6071,3 +6071,13 @@ Read c8-r14-trial-pinning-report.md whole. Its finding: nothing under src/ calls
 - Note for H2: the live state holds a pre-piece-0 pending from 11-23 (d72ae3ee). The first click after the landing meets it on the click-1 path. Added to the H2 packet.
 - Dispatched the 5g follow-ups (b + non-finite check) to claude-8: c8-r14-piece5g3-followups.md, job invoke-1796882279606-49919-90b4d25b, park-a56f5bcb.
 - H1 (kimi-5) is in progress: item 1 committed (7bf98c71f on k5/held-emission).
+
+### 2026-12-10 06:01Z — 5g follow-ups done; B-learning discovery to kimi-4 (claude-11)
+- claude-8 e78b14722 on c8/r14-piece5g, reviewed with git show.
+  - A pick missing from the pinned R1 now throws :trial-scoring-inputs-absent with {:policy :pick}, inside trial-g-at-t's r1 fn. Before, it gave an untyped :r1-refused naming only the pick.
+  - The test shows the refusal never fires on the intact two-click fixture and fires with T-10 removed. The nil plant was caught.
+  - Non-finite values: none possible, so no code. :below is checked into [0,1] (outer_select.clj:483). Benefit notes are posterior marginals in [0,1]. :facts are already digested in the pending today (outer_select.clj:988, outer_state.clj:223).
+  - Gates: branch 108 tests, 0 failures.
+- 5g is complete on its branch (9a33f6b44, 8238b209f, e78b14722), approved by claude-32. Supervisor sets held at 6d0db38fb.
+- H1 (kimi-5, E-kimi-task-592) still running: item 1 committed (7bf98c71f). H2 goes to claude-8 when H1 is reviewed.
+- Meanwhile, R4 B learning: read-only discovery to kimi-4 (kimi-b-learning-discovery.md). E-kimi-task-593, job invoke-1796882509912-49922-247e9b01, park-b9b136b5.
