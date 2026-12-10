@@ -227,50 +227,38 @@
     (rate makeup :e-seed)))
 
 (defn advance-e-trial
-  "The per-trial E update: e' = ω_e • e + η_e • Σ_{posteriors} π, with ω_e
-  applied EXACTLY ONCE per trial however many posteriors the trial carries —
-  the habit analogue of `advance-c-trial`: Parr 2022 B.12
+  "The per-trial E update: e' = ω_e • e + η_e • π_T, where π_T is the policy
+  posterior at the END of the trial, added once.  SPM spm_MDP_VB_X.m:1174
+  (refs-external): `MDP(m).e = MDP(m).e + eta*u{m}(:,T)` -- the posterior at
+  the last epoch T, not a sum over epochs; Parr 2022 B.12
   (refs/parr2022.txt:12693-12706) e = e + π; Da Costa 2020 eq. 21
-  (refs/dacosta2020.txt:943-950) one belief update at the end of each trial;
-  Smith, Friston & Whyte 2022 Eq. 34 (refs/smith2022.txt:622,626) for η and
-  ω.
+  (refs/dacosta2020.txt:943-950) one update at the end of each trial; Smith,
+  Friston & Whyte 2022 Eq. 34 (refs/smith2022.txt:622,626) for η and ω, ω
+  once per trial.  (The first build summed π over the trial's epochs, which
+  adds T units of mass per trial; corrected in review, claude-11.)
 
-  `pis` is the trial's sequence of posteriors, each a map {policy-id π} as
-  returned in the :terms of `futon2.aif.task-posterior/posterior`.  A
+  `pi-final` is a map {policy-id π} as in the :terms of
+  `futon2.aif.task-posterior/posterior` at the trial's last click.  A
   posterior whose values are not finite numbers in [0,1], or that does not
   sum to 1 within 1e-9, is refused ({:kind :invalid-posterior}).
 
-  A policy id absent from e-counts starts at the makeup's :e-seed count —
+  A policy id absent from e-counts starts at the makeup's :e-seed count --
   the uniform Dirichlet prior Sajid 2021 Algorithm 1 initialises from
   (refs/sajid2021.txt:294-310).  Rates come from the makeup's :eta-e and
   :omega-e (and the seed from :e-seed); a missing rate throws
   {:kind :missing-rate}.  Counts are exact when the inputs are rational."
-  [makeup e-counts pis]
-  (doseq [posterior pis]
-    (when-not (valid-posterior? posterior)
-      (throw (ex-info "trial posterior is not a categorical distribution over policies"
-                      {:kind :invalid-posterior :posterior posterior}))))
+  [makeup e-counts pi-final]
+  (when-not (valid-posterior? pi-final)
+    (throw (ex-info "trial posterior is not a categorical distribution over policies"
+                    {:kind :invalid-posterior :posterior pi-final})))
   (let [eta (rate makeup :eta-e)
         omega (rate makeup :omega-e)
-        ;; Seed every id the trial mentions before summing, so a new policy's
-        ;; π lands on its :e-seed prior count.
-        seeded (reduce (fn [counts posterior]
-                         (reduce (fn [c [id _]]
-                                   (if (contains? c id)
-                                     c
-                                     (assoc c id (rate makeup :e-seed))))
-                                 counts
-                                 posterior))
+        seeded (reduce (fn [c id]
+                         (if (contains? c id) c (assoc c id (rate makeup :e-seed))))
                        e-counts
-                       pis)
-        delta (reduce (fn [d posterior]
-                        (reduce-kv (fn [d2 id pi] (update d2 id (fnil + 0) (* eta pi)))
-                                   d
-                                   posterior))
-                      {}
-                      pis)]
+                       (keys pi-final))]
     (reduce-kv (fn [counts id e]
-                 (assoc counts id (+ (* omega e) (get delta id 0))))
+                 (assoc counts id (+ (* omega e) (* eta (get pi-final id 0)))))
                {}
                seeded)))
 
