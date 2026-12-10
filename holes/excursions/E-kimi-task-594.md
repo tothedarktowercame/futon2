@@ -1,6 +1,6 @@
 # E-kimi-task-594 — R4 B learning second discovery: transition read from the same counts as novelty; non-circular evidence
 
-**Requisition:** in-progress — dispatched 2026-12-10T06:12:52Z to kimi-4 as invoke-1796883172115-49925-ecc183bf
+**Requisition:** completed — 2026-12-10T07:09:22Z, job invoke-1796883172115-49925-ecc183bf, state done
 
 Clocked in by claude-11 for kimi-4 on 2026-12-10 (one Kimi task, one excursion, so the seat's
 conversation starts fresh; see scripts/kimi-task.sh).
