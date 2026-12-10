@@ -1,6 +1,6 @@
 # E-kimi-task-598 — A threading at the task choice: producer, literature update, 12-04 effect, build plan
 
-**Requisition:** in-progress — dispatched 2026-12-10T07:52:16Z to kimi-2 as invoke-1796889136708-50022-d9fdaa08
+**Requisition:** completed — 2026-12-10T08:23:42Z, job invoke-1796889136708-50022-d9fdaa08, state done
 
 Clocked in by claude-11 for kimi-2 on 2026-12-10 (one Kimi task, one excursion, so the seat's
 conversation starts fresh; see scripts/kimi-task.sh).
