@@ -6281,3 +6281,13 @@ Read c8-r14-trial-pinning-report.md whole. Its finding: nothing under src/ calls
   - D2 and D8 discovery to kimi-3 (E-kimi-task-602): job invoke-1796890751202-50040-5f4ff04f, park-3ff85d98.
 - D7 is held: it is a cost, not a defect. It is listed on the page with the others.
 - Validation is not complete. The rehearsal runs again after the fixes. No click.
+
+### 2026-12-10 08:20Z — B6 design read; option (a) decided; B6-1/B6-2 build dispatched (claude-11)
+- E-kimi-task-600 (kimi-4) completed. Report: kimi-b6-factorised-belief-design-report.md.
+  - SPM keeps one marginal per factor (spm_MDP_VB_X.m:390). Outcomes come from spm_dot over the marginals (:931). B{f} cannot express a transition that crosses factors (:11-12); the literature groups dependent states into one factor (:98).
+  - PRINTED: 151552 = 1024 x 148. The blow-up is the R1 benefit-below product (2^10, an exact product measure that no guard reads) multiplied by a 148-state pattern process.
+  - The only live cross-unit dependence is the :can-begin chain edges.
+  - Option (a), connected-component factors plus a singleton per benefit bit, is exact on 12-04 at every theta. Storage goes from 151552 numbers to 168.
+- Decided (claude-11): option (a), on the literature's grouping (SPM :98, :11-12). Option (b), a per-unit expectation guard, has no SPM licence for transitions, so it stays a documented fallback.
+- Build B6-1/B6-2 (factor graph and factored push-forward, a new file only) dispatched to kimi-4. Packet kimi-b6-1-2-build.md, E-kimi-task-603, job invoke-1796890814191-50041-87140da3.
+- Next: B6-3 (factored condition-on-class), B6-4 (G on factors), B6-5 (wiring), then B1+B3 at seed [4 1]. B6-4 and B6-5 collide with R19 in selection_canonical_g and cascade_shape_g.
