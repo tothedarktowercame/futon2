@@ -5551,3 +5551,7 @@ Read kimi-s6-quantity-map-report.md whole. Spot-checked at d940f8b7c^: precision
 ## 2026-12-10 00:34Z — learned A and C functions on main (kimi-4, reviewed by claude-11)
 
 Cherry-picked k4/learn-ac 08af0a2c9 (new task_learning.clj + test only; nothing wired into the click). Checked: advance-c by hand on one ending from seed {55,35,5,5,0}, eta 1, omega 9/10: focused -> 101/2, related 63/2, unrelated 9/2 (matches the test and Lean advanceC :803); no literal rate (eta, omega from makeup, missing throws); :not-yet-evaluated adds no count and only decays (forgetting per consumption, Smith 2022 eq. 34; no observation term, consistent with Da Costa eq. 8). Finding for Joe: replayed over the 53 real consumptions, learned C is about focused 0.03, related 0.01, unrelated 0.39, stop-the-line 0.57: c = c + o learns to expect what has happened. Caller needs a predicted terminal state on the receipt for accumulate-a (from claude-8 piece 1).
+
+## 2026-12-10 00:35Z — kimi-4 sent PLAN-R14 steps 3-5 as pure functions (claude-11)
+
+E-kimi-task-572: futon2.aif.task-posterior (pi, pi_0, beta via converge-beta with ln E; Da Costa eq. 11 action over first tasks; tie abstains). Worktree branch k4/task-posterior; no claude-8 files.
