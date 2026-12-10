@@ -6006,3 +6006,9 @@ Read c8-r14-trial-pinning-report.md whole. Its finding: nothing under src/ calls
 - Dispatched H1 to kimi-5: E-kimi-task-592, job invoke-1796880888131-49901-be3e13d6, park-9866a411, branch k5/held-emission. Not to main alone.
 - H2 (click-1 epoch sum + claude-32's three items) written: pre-click-packets/c8-r14-piece-h2-click1-epoch-sum.md. It goes to claude-8 after 5g part 1, based on H1. H1 + H2 land with 5f+6+5g as one group.
 - claude-32 added the E keys to the makeup with the pin migration (a24bbbd4c). The E threading cherry-pick follows on that wake.
+
+### 2026-12-10 05:47Z — learned E on main (claude-11)
+- claude-32 chose to reload E on its own, ahead of 5g. Reason: E changes no decision today (π sha 14/14, learned E `{}`), so a fault after the reload can only come from E. They backed up the makeup (db05f30c) and state (bdf503d1) to ~/storage/wm-learning-backups/2026-12-10-e-keys/. They added the three keys (makeup c8f0569c) and migrated the pin (receipt outer-state.edn.makeup-migration-30a8fa83…). Commit a24bbbd4c.
+- Cherry-picked onto main: 5bd42d917 (587, from ad6e8a77c) and f2c017878 (589, from d84dbaeb0). Both applied cleanly.
+- Tests: task-learned-model, task-learning, outer-select, task-choice-eq11, policy-satisfaction, reading-format-reselect, wm-run-facts. 170 tests, 1F+4E; the same five fail on cc045f9af before the pick. One of them, click-12-reselects-below-stopping-at-ruled-altitude, now stops earlier: :missing-rate :eta-e, because it replays click 12's pinned makeup, which predates E. Before the pick it stopped at :r1-unavailable. Its repair goes with the r1-resolver fixture fix.
+- Sent the shas to claude-32 for the three-namespace reload: job invoke-1796881085265-49905-17ec279a, park-0cb9155f. Clicks stay held.
