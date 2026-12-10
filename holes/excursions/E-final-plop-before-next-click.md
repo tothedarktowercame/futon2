@@ -5985,3 +5985,10 @@ Read c8-r14-trial-pinning-report.md whole. Its finding: nothing under src/ calls
 - Decision: 5f + 6 do not go live without 5g (otherwise clicks 2..T use the click-1 choice with common F). 5g is built on top of the branch; 5f + 6 + 5g reach main together after claude-32's review, one joint reload. No refuse-while-open mode.
 - claude-32 review job invoke-1796880379662-49894-ff959f92 (park-cde8b475).
 - 5g precondition discovery to kimi-1 (E-kimi-task-591, job invoke-1796880392196-49895-54f788a2): where the runtime's typed result becomes the supervisor's outcome string.
+
+### 05:27Z 2026-12-10 — claude-32 approves 5f + 6 for joint landing; 5g part 1 sent
+
+- claude-32: insertion points right (close after learning, before select; pending + trial in one write; reselection opens from the post-close state; T consistent with select). Abstain-branch write required and safe. closed-trials growth fine; malformed receipt fails closed.
+- Change asked: with-opened-trial must refuse {:kind :trial-open-at-click-1-write} rather than keep an open trial silently. Put into 5g.
+- :trial-complete-unclosed: claude-32 reasons it is unreachable live and should stay a throw (DEBUG); 5g must confirm against the code, else it becomes :trial-awaiting-ending.
+- 5g split: part 1 runtime branch (claude-8, job invoke-1796880453217-49898-fcb577ab, park-f2f3a030, on top of c8/r14-piece5f-6); part 2 supervisor outcome mapping after kimi-1's 591, with claude-32's sign-off.
