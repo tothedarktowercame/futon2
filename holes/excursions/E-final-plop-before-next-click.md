@@ -5622,3 +5622,23 @@ Read c8-r14-trial-pinning-report.md whole. Its finding: nothing under src/ calls
   (read-only) into weighted (q(ĉ), o) pairs; :weight on advance-a-trial pairs (SPM learns o ⊗ X).
   New namespace task-a-replay; output to ~/storage. Job invoke-1796867403988-49798-184abbe8.
 - claude-8 piece 0 still running. Wiring learned A into class-of-state waits for it.
+
+## 2026-12-10 02:11Z — replay of the 29 on main (claude-11)
+
+- E-kimi-task-579 (kimi-4, branch commit 476e4757a) cherry-picked to main. Diff read: every pin's
+  sha256 checked before read, mismatch refuses (plant (b) caught); ĉ taken from the current scorer's
+  :ending-predictions, not from the relation; r1 absent on all 29 (pre-E4), stated per record;
+  :weight validated in [0,1]. Both test namespaces on main: 36 tests, 99 assertions, 0 failures.
+- Finding: 20 of 29 enacted cascades replay to ĉ = :stop-the-line under the current scorer
+  (acceptance never reached at the horizon); 9 to :unrelated; none mixed. Observed endings still
+  14 stop-the-line / 14 unrelated / 1 focused.
+- Caveat checked on 2026-11-06-a0bb7fba (ended :focused): the record's OWN prediction for its
+  cascade (find-out-before-building) was focused 0.31 / stop-the-line 0.69 under the scorer of the
+  day; the current scorer replays it to stop-the-line 1. The replay pairs the current model's
+  prediction with the old outcome, which is the right column for learning the current model's A,
+  but these 29 pairs are not the predictions the machine actually made.
+- Owed for the wiring piece: SPM learns a from o ⊗ X with X the state POSTERIOR (after o). For a
+  point-mass q(ĉ), posterior = prior, so nothing changes on these 29; for a mixed q(ĉ) the weight
+  must be q(ĉ|o) ∝ A(o|ĉ)·q(ĉ), not the prior q(ĉ) that pairs-for-a uses now.
+- Wiring (makeup keys :a-seed :eta-a :omega-a; emit-learned at class-of-state) waits for claude-8
+  piece 0, still running.
