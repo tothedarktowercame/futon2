@@ -148,21 +148,25 @@
 ;;; ---------------------------------------------------------------------------
 
 (defn masses-by-task
-  "The Bayesian-model-average mass per first task:
-  m(u) = sum over candidates whose :first-task is u of pi(candidate).
-  Lean machineActionMass (ActionAtMachine.lean:65)."
-  [candidates pi]
-  (when-not (= (count candidates) (count pi))
-    (fail! "candidates and pi must align"
-           {:kind :length-mismatch
-            :candidates (count candidates) :pi (count pi)}))
-  (reduce (fn [m [c p]]
-            (when-not (finite-number? p)
-              (fail! "pi entries must be finite"
-                     {:kind :invalid-pi :candidate-id (:id c) :value p}))
-            (update m (:first-task c) (fnil + 0.0) (double p)))
-          {}
-          (map vector candidates pi)))
+  "The Bayesian-model-average mass per action:
+  m(u) = sum over candidates whose action (ACTION-OF, default :first-task)
+  is u of pi(candidate). Lean machineActionMass (ActionAtMachine.lean:65) is
+  the same sum over whichever key names a policy's action at the epoch: the
+  first task at click 1, the t-th action at click t of a trial (R14 piece 4,
+  task-epoch-choice)."
+  ([candidates pi] (masses-by-task candidates pi :first-task))
+  ([candidates pi action-of]
+   (when-not (= (count candidates) (count pi))
+     (fail! "candidates and pi must align"
+            {:kind :length-mismatch
+             :candidates (count candidates) :pi (count pi)}))
+   (reduce (fn [m [c p]]
+             (when-not (finite-number? p)
+               (fail! "pi entries must be finite"
+                      {:kind :invalid-pi :candidate-id (:id c) :value p}))
+             (update m (action-of c) (fnil + 0.0) (double p)))
+           {}
+           (map vector candidates pi))))
 
 (defn action
   "Da Costa et al. 2020 eq. (11): u = argmax over first tasks of the summed
@@ -176,12 +180,16 @@
   maximum is a typed abstention {:abstain :tie :tasks [...] :masses masses}
   (R6): the averaged mass does not discriminate, so no action is chosen.
   Difference from the Lean: ActionAtMachine.chooseAction/pickFirstMax takes
-  the first strict maximiser in sorted order; this machine abstains instead."
-  [candidates pi]
-  (let [candidates (checked-candidates candidates)
-        masses (masses-by-task candidates pi)
-        best (reduce max (vals masses))
-        winners (vec (keys (filter (fn [[_ m]] (== best m)) masses)))]
-    (if (= 1 (count winners))
-      {:task (first winners) :mass best :masses masses}
-      {:abstain :tie :tasks winners :mass best :masses masses})))
+  the first strict maximiser in sorted order; this machine abstains instead.
+
+  ACTION-OF (default :first-task) names each candidate's action at the
+  epoch being chosen (R14 piece 4: the t-th action at click t)."
+  ([candidates pi] (action candidates pi :first-task))
+  ([candidates pi action-of]
+   (let [candidates (checked-candidates candidates)
+         masses (masses-by-task candidates pi action-of)
+         best (reduce max (vals masses))
+         winners (vec (keys (filter (fn [[_ m]] (== best m)) masses)))]
+     (if (= 1 (count winners))
+       {:task (first winners) :mass best :masses masses}
+       {:abstain :tie :tasks winners :mass best :masses masses}))))
