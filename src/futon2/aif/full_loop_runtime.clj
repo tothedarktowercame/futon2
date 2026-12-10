@@ -1890,12 +1890,63 @@
                (not (:selection-record/state opts))
                (assoc :selection-record/state (atom nil))
                (not (:selection-record/decided opts))
-               (assoc :selection-record/decided (atom nil)))]
+               (assoc :selection-record/decided (atom nil))
+               ;; a caller-supplied census is fixed: nothing to bracket
+               (not (or (:selection-record/census opts)
+                        (:selection-record/census-bracket opts)))
+               (assoc :selection-record/census-bracket (atom nil)))]
+    ;; Q1: the census bracketing the selector's registry read
+    ;; (observe-bracketed!) is the world census when there is one; a click
+    ;; refused before its observation still takes one lazily.
     (assoc opts :selection-record/census
-           (or (:selection-record/census opts) (delay (selection-world/capture-census opts)))
+           (or (:selection-record/census opts)
+               (delay (or (some-> (:selection-record/census-bracket opts) deref)
+                          (selection-world/capture-census opts))))
            :selection-record/execution-identity
            {:kind :selection-execution
             :id (str "selection--" (or (:click-id opts) (:run-id opts)))})))
+
+(defn- census-moves
+  "Ids only: per task kind, what AFTER opened and closed relative to BEFORE."
+  [before after]
+  (into {}
+        (keep (fn [kind]
+                (let [b (set (get-in before [:open-tasks kind]))
+                      a (set (get-in after [:open-tasks kind]))]
+                  (when (not= a b)
+                    [kind {:opened (vec (sort (remove b a))) :closed (vec (sort (remove a b)))}]))))
+        [:missions :excursions :tickets]))
+
+(defn- observe-bracketed!
+  "Q1 (enumeratedTasks = openTasks): the selector's roster and the world
+  census stay two reads -- the census is a file read independent of the
+  selector's (missions from the substrate), so Q1 cannot hold by
+  construction (L5-8c) -- but the census is taken immediately before and
+  after OBSERVE, the selector's registry read. Equal: the registry did not
+  move while the selector read it, and that census is the click's
+  :world-census (selection-context's delay returns it; no third read).
+  Different: OBSERVE and both census reads run once more; still different:
+  typed refusal :registry-moved-during-observation with the ids that moved.
+  ROOT is the code root this click resolved for the selector's side.
+  The selector's loaders read mission-registry/default-code-root
+  (FUTON_WM_CODE_ROOT), the census defaulted to FUTON_CODE_ROOT; the env
+  vars are not unified here."
+  [opts root observe]
+  (if-not (:selection-record/census-bracket opts)
+    (observe)
+  (let [census #(selection-world/capture-census (assoc opts :code-root root))
+        attempt (fn [] (let [before (census) observation (observe) after (census)]
+                         {:before before :observation observation :after after
+                          :moves (census-moves before after)}))
+        first-attempt (attempt)
+        {:keys [before observation moves] :as final}
+        (if (seq (:moves first-attempt)) (attempt) first-attempt)]
+    (when (seq moves)
+      (throw (ex-info "registry moved during the selector's read, twice"
+                      {:kind :registry-moved-during-observation
+                       :moves [(:moves first-attempt) (:moves final)]})))
+    (reset! (:selection-record/census-bracket opts) before)
+    observation)))
 
 (defn- selection-refusal-history
   "The Q6 history visible at the click's declared start, before its work run is
@@ -2105,6 +2156,9 @@
                      makeup (or (:outer/state-path opts) outer-state/default-state-path))
               decision-as-of (or (:decision-as-of opts) (str (Instant/now)))
               area-corpus (area-focus/load-corpus)
+              ;; one code root for the focus read and the census bracket
+              census-root (or (:code-root opts) (System/getenv "FUTON_CODE_ROOT")
+                              mission-registry/default-code-root)
               focus-pin (area-focus/acquire-focus!
                          {:reader-contact (designated-agent-answer-fn
                                            opts (or (:operator-focus/reader-seat opts) "猴-1")
@@ -2112,9 +2166,10 @@
                           :decision-as-of decision-as-of
                           :manifest-dir (or (:operator-focus/manifest-dir opts)
                                             (str (data-paths/path "wm-runs")))
-                          :code-root (or (:code-root opts) (System/getenv "FUTON_CODE_ROOT")
-                                         mission-registry/default-code-root)})
-              observation (outer-observation/outer-observation
+                          :code-root census-root})
+              observation (observe-bracketed!
+                           opts census-root
+                           #(outer-observation/outer-observation
                            {:run-dir giraffe-dir
                             :makeup makeup
                             :decision-as-of decision-as-of
@@ -2123,7 +2178,7 @@
                                                 {:result {:status :absent
                                                           :reason :no-recent-operator-turns}})
                             :focus-manifest-sha256 (:sha256 focus-pin)
-                            :focus-manifest-source (select-keys focus-pin [:path :as-of :age-minutes])})
+                            :focus-manifest-source (select-keys focus-pin [:path :as-of :age-minutes])}))
               ;; Ant placements as a per-target fact (SPEC-placement-adapter-2026-11-02).
               ;; A missing file is a typed absence on every fact; :placed-gate then
               ;; keeps nothing, and a menu without the fact refuses, never passes.
@@ -2591,7 +2646,8 @@
   decision chain (or a typed bypass), then a separate completion receipt."
   [opts]
   (let [opts (selection-context (dissoc opts :selection-record/state :selection-record/evidence
-                                             :selection-record/census :selection-record))
+                                             :selection-record/census :selection-record/census-bracket
+                                             :selection-record))
         attempt (try
                   (let [authority (resolve-medic-authority opts)]
                     (if (= :refused (:status authority))
