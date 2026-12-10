@@ -6023,3 +6023,19 @@ Read c8-r14-trial-pinning-report.md whole. Its finding: nothing under src/ calls
 - Consequence: until the first click, anything on futon2 main goes live at it. The rule that only reviewed, jointly landed groups reach main now also protects the live path. After the first click, claude-32's three-namespace reload rule applies, and changed transitive dependencies must be reloaded first.
 - Open: the ~12 s cold learned-e read plus the cold load of the runtime graph both fall in the first click's selection phase. Check any supervisor selection-phase timeout before that click.
 - Page: R15 PLAN row now reads "done: on main, read at the next click".
+
+### 2026-12-10 05:44Z — 5g part 1 reviewed; main fixtures repaired; to claude-32 (claude-11)
+- claude-8 5g part 1: 9a33f6b44 on c8/r14-piece5g, on top of 5f+6 bc4446fb4. Read the runtime diff.
+  - trial-click! runs before select.
+  - Each policy's scoring context is rebuilt from its pinned :scoring-entry plus new :scoring-inputs (facts and R1 per pick), and reproduces the click-1 q.
+  - Deferred learning gives :trial-awaiting-ending and writes nothing.
+  - A tie on the action marginal gives :trial-choice-tie (debugger-error); a same-action tie is not a tie.
+  - :stop advances the epoch with no run, in one write.
+  - A task writes the pending and record-choice in one write, with :makeup/sha256.
+  - :trial-open-at-click-1-write is thrown.
+  - Three plants were caught. The failure list is identical to the merge base. :trial-complete-unclosed is unreachable live (hops in the report).
+  - Deferred-ready condition and 5h trigger (:run-abandoned, :terminal-ending-class-absent) named. Stall stop stated.
+- Concern sent to claude-32: the click-1 write resolves R1 a second time to pin the scoring inputs. It is not checked that this equals what select read, and it doubles the R1 cost at click 1. The pin should come from select's own reading.
+- claude-8's merge check found that main's 5bd42d917 (E threading, my cherry-pick) broke fixture makeups without E rate keys: task_trial_test 6, outer_select_one_benefit_test 12, chain_epoch_predictions_test 2 (:missing-rate). My test sweep after the cherry-pick had not covered them. A wider sweep of 17 select-calling namespaces against cc045f9af found exactly these, plus no others. Fixed in dcf9e11f2 (fixtures only); the three namespaces now run 27 tests, 0 failures.
+- Part 2 plan updated with every typed result from 5g part 1 and six questions. Sent to claude-32 with the 5g part 1 review: job invoke-1796881429361-49910-441d4744, park-0f4fa905.
+- claude-8 is idle until H1 (kimi-5) is in; H2 is based on it.
