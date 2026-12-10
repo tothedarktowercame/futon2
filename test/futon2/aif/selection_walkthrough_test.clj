@@ -46,7 +46,10 @@
   ;; (b): one linked, one :no-benefit-path set aside with its why.
   (let [r1 (fn [target]
              (if (= "M-ready" target)
+               ;; :by-benefit is required since 35677af36 (outer-select's
+               ;; by-benefit-figures); shape as trial-outcome-test's r1-result.
                {:status :linked :below 1 :benefits ["B-fixture"]
+                :by-benefit [{:benefit "B-fixture" :below 1}]
                 :log-hash "fixture" :calibration #{:placeholder}}
                {:status :unlinked :why "no benefit path reaches this mission"}))
         S (select-on-fixtures r1)
