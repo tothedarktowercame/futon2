@@ -77,7 +77,9 @@
   (let [r (sg/score [(-> chain-entry (dissoc :picks :relation-classes) (assoc :id :one))]
                     facts sg/interpretations)]
     (is (= 1 (count (get-in r [:by-id :one :ending-predictions]))))
-    (is (= [{:stop-the-line 1}] (get-in r [:stopping :ending-predictions])))
+    ;; H1 (e7cee6e29): the stop model's null outcome is
+    ;; :ending/not-yet-evaluated (was {:stop-the-line 1}).
+    (is (= [{:ending/not-yet-evaluated 1}] (get-in r [:stopping :ending-predictions])))
     (testing "q_1 is piece 1's value for a single pick and for stopping"
       (is (= [(piece-one-q (get-in r [:by-id :one]))]
              (get-in r [:by-id :one :ending-predictions])))
@@ -131,10 +133,16 @@
         ;; length T = max-chain-depth with the empty action.
         (is (= outer-select/max-chain-depth (count (:ending-predictions t)))
             (pr-str (:id c)))
-        (is (every? #{{:stop-the-line 1}}
-                    (drop (count (or (get-in c [:chain :picks]) [(:pick c)]))
-                          (:ending-predictions t)))
-            (pr-str (:id c))))
+        ;; H1 held epoch (7bf98c71f): a padded epoch holds the last real
+        ;; epoch's state (B identity) and emits under its model, so every
+        ;; padded q equals the last real q (was {:stop-the-line 1}). On these
+        ;; fixtures: :first [focused x3], :second (pick M-unknown, whose own
+        ;; channel emits stop-the-line) [stop-the-line x3], :start
+        ;; [related x3], :start--chain-2 [related related related], and the
+        ;; pickless :discover is stopping: [not-yet-evaluated x3].
+        (let [k (count (or (get-in c [:chain :picks]) [(:pick c)]))
+              qs (:ending-predictions t)]
+          (is (every? #{(nth qs (dec k))} (drop k qs)) (pr-str (:id c)))))
       (let [t (get-in r [:abstention :prediction :trajectory])]
         (is (= (vec (repeat outer-select/max-chain-depth (:ending-prediction t)))
                (:ending-predictions t)))))))
@@ -147,5 +155,8 @@
             :let [qs (get-in c [:prediction :trajectory :ending-predictions])]]
       (println :r14-2a-fixture (:id c) (get-in c [:chain :picks]) qs)
       (is (= outer-select/max-chain-depth (count qs)) "padded to T (R14 piece 1)")
-      (is (every? #{{:stop-the-line 1}} (drop (get-in c [:chain :depth]) qs)))
+      ;; H1 held epoch: padded epochs repeat the last pick's q (here
+      ;; :start--chain-2, [related related related]); was {:stop-the-line 1}.
+      (is (every? #{(nth qs (dec (get-in c [:chain :depth])))}
+                  (drop (get-in c [:chain :depth]) qs)))
       (is (every? map? qs)))))
