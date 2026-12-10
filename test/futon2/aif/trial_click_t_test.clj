@@ -352,7 +352,7 @@
         sel (fixture-selection (chain-obs))]
     (testing "the write itself"
       (is (= :trial-open-at-click-1-write
-             (try (#'runtime/with-opened-trial makeup (chain-obs) {:outer/trial tr} sel "run-x") nil
+             (try (#'runtime/with-opened-trial {:outer/trial tr} sel "run-x") nil
                   (catch clojure.lang.ExceptionInfo x (:kind (ex-data x)))))))
     (testing "an open-trial click routed past the click-t branch"
       (let [e (env)

@@ -575,14 +575,37 @@
                                     :relation-class (get-in entry [:relation :class])}
                              (:chain entry) (assoc :picks (get-in entry [:chain :picks])
                                                    :relation-classes (get-in entry [:chain :relation-classes]))))
-        call (fn [group benefit]
-               ;; R14 piece 1: T = max-chain-depth for every trial (a trial
-               ;; has at least two actions, so F can differ between
-               ;; policies); score pads shorter policies with the empty action.
-               (selection-g/score (mapv entry->candidate group) facts interps
-                                  (r1-of-one-benefit r1-of benefit) max-chain-depth))
         picks-of (fn [e] (filterv #(and % (not= :no-pick %))
                                   (or (get-in e [:chain :picks]) [(:pick e)])))
+        call (fn [group benefit]
+               ;; R14 piece 5g (claude-32 Q4): score reads each pick through
+               ;; a recording view, so the R1 it used is returned per entry
+               ;; (:read-r1) and a trial pins exactly that, with no second
+               ;; resolution. Within one call a pick's first reading is the
+               ;; one every later read in that call sees.
+               (let [focused (r1-of-one-benefit r1-of benefit)
+                     reads (atom {})
+                     recording (fn [pick]
+                                 (if (contains? @reads pick)
+                                   (get @reads pick)
+                                   (let [r (focused pick)]
+                                     (swap! reads assoc pick r)
+                                     r)))
+                     ;; R14 piece 1: T = max-chain-depth for every trial (a
+                     ;; trial has at least two actions, so F can differ
+                     ;; between policies); score pads shorter policies with
+                     ;; the empty action.
+                     result (selection-g/score (mapv entry->candidate group) facts interps
+                                               recording max-chain-depth)
+                     seen @reads]
+                 (assoc result :read-r1
+                        (into {} (map (fn [e]
+                                        [(:id e)
+                                         (into {} (keep (fn [p]
+                                                          (when (contains? seen p)
+                                                            [p (select-keys (get seen p) r1-result-keys)])))
+                                               (picks-of e))]))
+                              group))))
         focused (filterv :benefit entries)
         ;; No benefit focus AND no picks: the entry predicts stopping on
         ;; whatever scale it is scored; it adds no pick to the belief.
@@ -604,6 +627,7 @@
      :named-later-items (into {} (mapcat :named-later-items) calls)
      :fired (into {} (mapcat :fired) calls)
      :fired-units (into {} (mapcat :fired-units) calls)
+     :read-r1 (into {} (mapcat :read-r1) calls)
      :refusal (some :refusal calls)}))
 
 ;;; ---------------------------------------------------------------------------
@@ -947,6 +971,17 @@
                     ;; it shows at [:after :selection-world] in the stepper.
                     :r1 r1-map
                     :unlinked-picks unlinked-picks
+                    ;; R14 piece 5g (claude-32 Q4): per entry (a trial's
+                    ;; policy id), the facts and the per-benefit R1 view its
+                    ;; score call read. A trial opened from this selection
+                    ;; pins these; nothing resolves R1 a second time.
+                    :policy-scoring-inputs
+                    (into {} (map (fn [e]
+                                    (let [picks (remove #(or (nil? %) (= :no-pick %))
+                                                        (or (get-in e [:chain :picks]) [(:pick e)]))]
+                                      [(:id e) {:facts (select-keys facts-map picks)
+                                                :r1 (get-in canonical [:read-r1 (:id e)] {})}])))
+                          entries)
                     ;; Per-benefit scoring detail (entry grain) for review;
                     ;; the cascade rows above stay the record grain.
                     :benefit-entries benefit-entries}
