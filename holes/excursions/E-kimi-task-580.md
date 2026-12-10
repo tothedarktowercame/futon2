@@ -1,6 +1,6 @@
 # E-kimi-task-580 — learned A at the emission seam: class-of-state composes with emit-learned; posterior-weighted pairs
 
-**Requisition:** in-progress — dispatched 2026-12-10T02:47:42Z to kimi-4 as invoke-1796870862661-49805-f4adf8d4
+**Requisition:** completed — 2026-12-10T03:14:42Z, job invoke-1796870862661-49805-f4adf8d4, state done
 
 Clocked in by claude-11 for kimi-4 on 2026-12-10 (one Kimi task, one excursion, so the seat's
 conversation starts fresh; see scripts/kimi-task.sh).
