@@ -1041,24 +1041,129 @@
        (:refusal-history-sealed-before-r18 q6)
        (not-recomputable "selection refusal-history-sealed-before-r18 is not a count"))}))
 
+(defn- trial-preference
+  "One compared policy over HORIZON epochs. Every epoch's G carries the
+  pragmatic term against the same learned C (selection_canonical_g.clj
+  epoch-step: G = want-term + ambiguity - novelty, per epoch), so C states a
+  preference at every step of the horizon, the same preference each time."
+  [policy horizon]
+  {"policy" policy "horizon" horizon
+   "preferenceSteps" (vec (range horizon)) "gradedPreferenceSteps" []
+   "semantics" "constant" "normalization" "rawCumulative"
+   "terms" {"risk" true "ambiguity" true "informationGain" true}})
+
+(def ^:private preference-fields
+  ["policyPreferences" "gTerms" "policiesWithRiskTerm"
+   "policiesWithAmbiguityTerm" "policiesWithInformationTerm"])
+
+(defn- trial-length
+  "R14: T, the trial horizon the class was scored over (click 1 G is the sum
+  over T epochs). Read from the record; there is no default."
+  [c]
+  (get-in c [:prediction :trajectory :trial-length]))
+
 (defn- selection-preferences
-  "One terminal-only control step per retained prediction class. Novelty is
-  the information term; missing numeric terms are not inferred from G."
+  "Click 1: each retained prediction class over its own recorded trial
+  horizon T, [:prediction :trajectory :trial-length]. Novelty is the
+  information term; missing numeric terms are not inferred from G, and a
+  missing horizon is a typed absence, never 1."
   [classes]
   (let [missing (first (filter #(not (every? (fn [k] (number? (get-in % [:terms k])))
                                             [:risk :ambiguity :novelty])) classes))
-        fields ["policyPreferences" "gTerms" "policiesWithRiskTerm"
-                "policiesWithAmbiguityTerm" "policiesWithInformationTerm"]]
-    (if (or (empty? classes) missing)
-      (zipmap fields (repeat (not-recomputable (str "selection class " (:id missing) " lacks recorded terms"))))
-      {"policyPreferences" (mapv (fn [c] {"policy" (:id c) "horizon" 1
-                                         "preferenceSteps" [0] "gradedPreferenceSteps" []
-                                         "semantics" "terminal-only" "normalization" "rawCumulative"
-                                         "terms" {"risk" true "ambiguity" true "informationGain" true}}) classes)
+        no-horizon (first (remove #(pos-int? (trial-length %)) classes))]
+    (cond
+      (or (empty? classes) missing)
+      (zipmap preference-fields (repeat (not-recomputable (str "selection class " (:id missing) " lacks recorded terms"))))
+      no-horizon
+      (zipmap preference-fields
+              (repeat (not-recomputable (str "trial-horizon-absent: selection class " (:id no-horizon)
+                                             " carries no [:prediction :trajectory :trial-length]"))))
+      :else
+      {"policyPreferences" (mapv #(trial-preference (:id %) (trial-length %)) classes)
        "gTerms" {"risk" true "ambiguity" true "informationGain" true}
        "policiesWithRiskTerm" (count classes)
        "policiesWithAmbiguityTerm" (count classes)
        "policiesWithInformationTerm" (count classes)})))
+
+(defn trial-opening-record
+  "R14: the click-1 selection record that opened TRIAL-ID (its run id), read
+  through DIR's selection-record index with its bytes verified: the terminal
+  decision of that run. {:record r} or {:refused reason}; never a guess."
+  [dir trial-id]
+  (let [index (io/file dir selection-record/index-name)]
+    (if-not (.isFile index)
+      {:refused "trial-opening-index-missing"}
+      (let [rows (->> (str/split-lines (slurp index))
+                      (remove str/blank?)
+                      (map edn/read-string)
+                      (filter #(= trial-id (:run/id %))))]
+        (if (empty? rows)
+          {:refused (str "trial-opening-record-not-found: " trial-id)}
+          (let [top (apply max (map :chain-index rows))
+                terminal (filter #(= top (:chain-index %)) rows)]
+            (if (not= 1 (count terminal))
+              {:refused (str "trial-opening-record-ambiguous: " trial-id)}
+              (try
+                {:record (selection-record/read-reference (:reference (first terminal)))}
+                (catch clojure.lang.ExceptionInfo e
+                  {:refused (str "trial-opening-record-unreadable: " (:kind (ex-data e)))})))))))))
+
+(defn trial-horizon
+  "T from the opening record: one trial-length shared by every class it
+  scored. {:T T} or {:refused reason}."
+  [opening]
+  (let [classes (get-in opening [:outer/selection :classes])
+        ts (set (map trial-length classes))]
+    (cond
+      (empty? classes) {:refused "trial-opening-record-has-no-classes"}
+      (not (every? pos-int? ts)) {:refused "trial-horizon-absent: an opening class carries no :trial-length"}
+      (not= 1 (count ts)) {:refused (str "trial-horizon-not-unique: " (sort ts))}
+      :else {:T (first ts)})))
+
+(defn- trial-click-preferences
+  "Click t of a trial of horizon T: every policy is scored over the remaining
+  epochs t..T, so its horizon is T - t + 1, and the record's own
+  :summed-epochs must say the same. Terms are each summed epoch's own."
+  [selection T]
+  (let [t (get-in selection [:trial-click :epoch])
+        by-policy (:trial-g selection)
+        epochs (when (and (pos-int? t) (<= t T)) (vec (range t (inc T))))
+        refuse #(zipmap (conj preference-fields "comparedPolicies") (repeat (not-recomputable %)))
+        disagree (first (remove #(= epochs (:summed-epochs (val %))) by-policy))
+        no-terms (first (remove (fn [[_ v]]
+                                  (every? (fn [e] (every? #(number? (get-in e [:terms %]))
+                                                          [:risk :ambiguity :novelty]))
+                                          (filter #(some #{(:epoch %)} epochs) (:epochs v))))
+                                by-policy))]
+    (cond
+      (nil? epochs) (refuse (str "trial-epoch-outside-horizon: epoch " t ", T " T))
+      (empty? by-policy) (refuse "trial-click record carries no :trial-g")
+      disagree (refuse (str "summed-epochs-disagree: policy " (key disagree) " sums "
+                            (:summed-epochs (val disagree)) ", horizon T " T " at epoch " t " gives " epochs))
+      no-terms (refuse (str "trial policy " (key no-terms) " lacks recorded terms at a summed epoch"))
+      :else
+      (let [ids (sorted-ids (map (comp name key) by-policy))]
+        {"comparedPolicies" ids
+         "policyPreferences" (mapv #(trial-preference % (count epochs)) ids)
+         "gTerms" {"risk" true "ambiguity" true "informationGain" true}
+         "policiesWithRiskTerm" (count ids)
+         "policiesWithAmbiguityTerm" (count ids)
+         "policiesWithInformationTerm" (count ids)}))))
+
+(defn- trial-click-facts
+  "Click t (R14): the horizon facts, read through the record that opened the
+  trial. The click-t posterior (choice rule, F, ln E, gamma, pi) is P3 and
+  waits on the Lean ruling for ruled-out policies; it stays absent here."
+  [selection selection-record-dir]
+  (let [trial-id (get-in selection [:trial-click :trial-id])
+        {:keys [record refused]} (if (string? trial-id)
+                                   (trial-opening-record selection-record-dir trial-id)
+                                   {:refused "trial-click record carries no :trial-id"})
+        {:keys [T] :as horizon} (if record (trial-horizon record) {:refused refused})]
+    (if T
+      (trial-click-preferences selection T)
+      (zipmap (conj preference-fields "comparedPolicies")
+              (repeat (not-recomputable (:refused horizon)))))))
 
 (defn- constructed-menu-facts
   "Project retained construction, never the present library. Recompute slice
@@ -1161,20 +1266,28 @@
                                       (policy-identity (:cascade-id selection)))}))))
 
 (defn- pick-relation
-  "Modern constructions retain the chosen classify-target receipt digest.
-  Historical records keep the weaker class-and-target digest fallback."
+  "Modern constructions retain the chosen classify-target receipt digest;
+  click t retains the chosen task's receipt itself. Historical records keep
+  the weaker class-and-target digest fallback."
   [selection]
   (let [chosen (first (filter #(= (:cascade-digest selection) (:digest %)) (:cascades selection)))
-        relation (:selected-relation selection)]
-    (if (:construction selection)
+        relation (:selected-relation selection)
+        receipt (:selected-relation-receipt selection)]
+    (cond
+      ;; click t (D2 piece 1): the chosen task's relation receipt, as the
+      ;; observation held it; an absent receipt is recorded typed
+      (:trial-click selection)
+      (if (and (known-relations relation) (map? receipt) (not= :absent (:status receipt)))
+        {"observed" (action-identity/digest receipt)} "absent")
+      (:construction selection)
       (if (and (known-relations (get-in chosen [:relation :class]))
                (get-in chosen [:relation :receipt-digest]))
         {"observed" (get-in chosen [:relation :receipt-digest])} "absent")
-    (if (known-relations relation)
+      (known-relations relation)
       {"observed" (action-identity/digest
                    {:selected-relation relation
                     :target (get-in selection [:selection :selected :target])})}
-      "absent"))))
+      :else "absent")))
 
 (defn- pick-reach
   "New fields retain the measured status and declared prior kit. Legacy
@@ -1190,6 +1303,8 @@
                (:source fact-reach) (get-in fact-reach [:inputs :pin])
                (= reach (:value fact-reach)))
         {"observed" (action-identity/digest fact-reach)} "absent")
+      ;; click t reads reach only from its own :field-facts, never makeup
+      (:trial-click selection) "absent"
       (nil? reach) "absent"
       receipt {"observed" (action-identity/digest receipt)}
       (and makeup (= reach (:default-reach makeup))) "defaulted"
@@ -1347,7 +1462,7 @@
 (defn selection-facts-for-record
   "The selection run in a tick record's `:outer/selection`, as its own RunFacts.
   The projector labels the kind; nothing in the record does."
-  [record record-path snap {:keys [makeup-path phase-log-path]
+  [record record-path snap {:keys [makeup-path phase-log-path selection-record-dir]
                             :or {makeup-path default-makeup-path
                                  phase-log-path default-phase-log-path}}]
   (let [tick-path-original record-path
@@ -1406,11 +1521,17 @@
                   (selection-interpretation-order record phase-log-path))}
                (if section?
                  (merge
-                  (if (:construction selection)
+                  (cond
+                    ;; R14 click t: no construction of its own; the horizon is
+                    ;; the trial's, read through the record that opened it
+                    (:trial-click selection)
+                    (trial-click-facts selection (or selection-record-dir
+                                                     (.getParentFile (.getAbsoluteFile (io/file record-path)))))
+                    (:construction selection)
                     (merge (constructed-menu-facts selection (sorted-ids (distinct (concat admitted excluded))))
                            (when (:classes selection) (selection-preferences (:classes selection)))
                            (when (:choice-input-digest selection) (selection-history-facts selection)))
-                    (menu-facts selection makeup))
+                    :else (menu-facts selection makeup))
                   {"enumeratedTasks" (sorted-ids (distinct (concat admitted excluded)))
                    "currentChoice" (selection-decision selection (:selection-outcome source))
                    "pathAbsenceCount" (count (selection-absence-paths record))
@@ -1526,13 +1647,14 @@
 (defn -main [& args]
   (if (= "--run" (first args))
     (let [path (second args)
-          {:strs [--kind --makeup --phase-log]} (apply hash-map (drop 2 args))
+          {:strs [--kind --makeup --phase-log --selection-record-dir]} (apply hash-map (drop 2 args))
           snap (snapshot)]
       (println (json/generate-string
                 (export-for-kind (read-edn path) path snap
                                  (cond-> {:kind --kind}
                                    --makeup (assoc :makeup-path --makeup)
-                                   --phase-log (assoc :phase-log-path --phase-log)))
+                                   --phase-log (assoc :phase-log-path --phase-log)
+                                   --selection-record-dir (assoc :selection-record-dir --selection-record-dir)))
                 {:pretty true})))
     (let [[run-dir output] args
           dir (or run-dir "data/wm-runs")
