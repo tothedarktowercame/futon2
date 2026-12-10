@@ -31,6 +31,7 @@
             [futon2.aif.previous-run :as previous-run]
             [futon2.aif.refusal-legality :as refusal-legality]
             [futon2.aif.selection-record :as selection-record]
+            [futon2.aif.task-trial :as task-trial]
             [futon2.aif.selection-world :as selection-world]
             [futon2.aif.outer-state :as outer-state]
             [futon2.aif.outer-pending-observation :as pending-observation]
@@ -1657,6 +1658,42 @@
           {:status :deferred :state state :reason :previous-giraffe-run-absent})))
     {:status :none :state state}))
 
+(defn- with-opened-trial
+  "R14 piece 5f: STATE with the trial SELECTION opens (task-trial/open-trial,
+  T = outer-select/max-chain-depth, trial id RUN-ID) as :outer/trial, for
+  the click-1 write and the reselection write. The selection is the one
+  that write pins as :pending, so after a reselection the trial's
+  :opened-by :selection-sha is the replacement's. A state that already
+  holds a trial keeps it: the click-t branch (piece 5g) is what acts on an
+  open trial, and this write never replaces one. A selection that enacts
+  no task opens none."
+  [state selection run-id]
+  (if (contains? state :outer/trial)
+    state
+    (if-let [trial (task-trial/open-trial selection {:T outer-select/max-chain-depth
+                                                     :run-id run-id})]
+      (assoc state :outer/trial trial)
+      state)))
+
+(defn- close-or-refuse-trial
+  "R14 piece 6, before select: with learning not deferred, a complete
+  :outer/trial is closed (outer-state/close-complete-trial; the state the
+  click writes carries the closed-trial receipt). A complete trial still
+  open after that (deferred learning: this click writes no state) refuses
+  :trial-complete-unclosed, so a complete trial never falls through to
+  select. Returns the close result {:status :closed|:none :state ...}."
+  [state learning]
+  (let [closing (if (= :deferred (:status learning))
+                  {:status :none :state state}
+                  (outer-state/close-complete-trial state))]
+    (when-let [reason (task-trial/complete-reason (:outer/trial (:state closing)))]
+      (throw (ex-info "Outer selection refused: trial-complete-unclosed"
+                      {:kind :trial-complete-unclosed
+                       :trial-id (get-in state [:outer/trial :trial-id])
+                       :complete-reason reason
+                       :learning-status (:status learning)})))
+    closing))
+
 (defn- new-run-id []
   (str (subs (str (Instant/now)) 0 10) "-" (UUID/randomUUID)))
 
@@ -1832,6 +1869,9 @@
                                               :classification-provenance
                                               :ending-class :observed-gain :receipt]))
               state (:state learning)
+              ;; R14 piece 6: close a complete trial, or refuse before select
+              trial-closing (close-or-refuse-trial state learning)
+              state (:state trial-closing)
               ;; Pre-selection duplicate view (DUPLICATE-TARGET-STILL-SELECTED):
               ;; the same index rows the post-construction guard reads, given
               ;; to admission so a target the guard would refuse is excluded
@@ -1950,7 +1990,7 @@
               (when-not (= :deferred (:status learning))
                 (outer-state/write-state!
                  state-path
-                 (outer-state/replace-pending state
+                 (outer-state/replace-pending (with-opened-trial state retained-selection run-id)
                         {:selection retained-selection
                          :run-id run-id
                          :giraffe/run-id (:giraffe/run-id observation)})))
@@ -1976,7 +2016,8 @@
                               (fn [replacement]
                                 (when-not (= :deferred (:status learning))
                                   (outer-state/write-state!
-                                   state-path (outer-state/replace-pending state
+                                   state-path (outer-state/replace-pending
+                                               (with-opened-trial state replacement run-id)
                                                      {:selection replacement :run-id run-id
                                                       :giraffe/run-id (:giraffe/run-id observation)}))))
                               (fn [section outcome cause]
@@ -1995,7 +2036,8 @@
                  (assoc live-opts :selected-target-reading-reselect-fn reselect))))
             (do
               (retain-selection! opts retained-selection selection-outcome)
-              (when (= :applied (:status learning))
+              (when (or (= :applied (:status learning))
+                        (= :closed (:status trial-closing)))
                 (outer-state/write-state! state-path state))
               (cond-> {:absent :no-task-selected :outer/selection retained-selection}
                 refusal-disposition

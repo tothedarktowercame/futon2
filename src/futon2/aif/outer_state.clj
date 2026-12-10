@@ -252,6 +252,38 @@
                             (assoc-in [:outer/consumptions run-id] receipt))
                   trial (assoc :outer/trial trial))}))))
 
+(defn close-complete-trial
+  "R14 piece 6: move a complete :outer/trial (task-trial/complete-reason) out
+  of STATE into :outer/closed-trials {trial-id receipt}, the receipt being
+  task-trial/closed-trial-receipt. Learned C, A and E are replayed from the
+  consumption receipts grouped by :trial-id (task-learned-model), so closing
+  updates no count. Returns {:status :closed :state :receipt}, or
+  {:status :none :state STATE} when no trial is open or it is not complete.
+  Refuses :trial-already-closed when the trial id is already closed. Pure;
+  the caller writes the state, so the trial's removal and its receipt are
+  committed in the same atomic write."
+  [state]
+  (let [trial (:outer/trial state)]
+    (if-let [receipt (task-trial/closed-trial-receipt trial identity/digest)]
+      (do
+        (when (contains? (:outer/closed-trials state) (:trial-id receipt))
+          (refuse! :trial-already-closed {:trial-id (:trial-id receipt)}))
+        {:status :closed :receipt receipt
+         :state (-> state
+                    (dissoc :outer/trial)
+                    (assoc-in [:outer/closed-trials (:trial-id receipt)] receipt))})
+      {:status :none :state state})))
+
+(defn- valid-closed-trials? [closed]
+  (and (map? closed)
+       (every? (fn [[id r]]
+                 (and (= task-trial/closed-trial-schema (:schema r))
+                      (= id (:trial-id r))
+                      (vector? (:choices r))
+                      (vector? (:receipt-run-ids r))
+                      (= (:sha256 r) (identity/digest (dissoc r :sha256)))))
+               closed)))
+
 (defn replace-pending
   "Stage replacement in the same value as the consumed counts and receipt.
   An unconsumed different run may not be silently overwritten. A click-local
@@ -267,7 +299,8 @@
   "The durable state's own invariants. The retired count keys
   (:c/:state-counts/:gain-counts) are ignored either way: a pre-2b file
   still carrying them is read, a post-2b file does not have them. An
-  :outer/trial key must hold a valid trial (R14 piece 2)."
+  :outer/trial key must hold a valid trial (R14 piece 2), and an
+  :outer/closed-trials key well-formed closed-trial receipts (piece 6)."
   [state]
   (and (= state-schema (:schema state))
        (string? (:makeup/sha256 state))
@@ -277,7 +310,10 @@
        ;; R14 piece 2: the pinned trial, when present, is a valid
        ;; :wm/outer-trial-v1 value (task-trial/trial-refusal).
        (or (not (contains? state :outer/trial))
-           (task-trial/valid-trial? (:outer/trial state)))))
+           (task-trial/valid-trial? (:outer/trial state)))
+       ;; R14 piece 6: closed-trial receipts, when present, are well formed
+       (or (not (contains? state :outer/closed-trials))
+           (valid-closed-trials? (:outer/closed-trials state)))))
 
 (defn- state-bytes [state]
   (.getBytes (str (pr-str (dissoc state :source)) "\n") "UTF-8"))
