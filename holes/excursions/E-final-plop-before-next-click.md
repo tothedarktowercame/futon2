@@ -6359,3 +6359,23 @@ Read c8-r14-trial-pinning-report.md whole. Its finding: nothing under src/ calls
 - kimi-4 left uncommitted B6 work in ~/worktrees/futon2/k4-b6-factors (belief_factors.clj, its test and a 12-04 fixture, untracked). Kept as is; the resend continues from it.
 - The D2/D8 discovery subagent was stopped by a session restart before writing; resumed.
 - Resend on quota reset, in this order: 606 (D3), 607 (D4), 604 (makeup A1 + C1), 605 if failed, 603 (B6 from the worktree).
+
+### 2026-12-10 09:00Z — D2/D8 discovery read; click-t requirement readings decided (claude-11)
+- Report: kimi-click-t-record-run-facts-report.md (written by a claude-11 subagent after kimi-3's 602 failed on quota). Records copied to ~/storage/cascade-live/wm-conformance/rehearsal-records-2026-12-10/ (click-1 and click-2 selection records, the click-1 tick-run record).
+- Found, READ/PRINTED:
+  - The click-t section has no :construction, so selection-facts-for-record (wm_run_facts.clj:1407) falls back to the old makeup menu. Compared, constructed and policyG come out empty, so Q3 "holds" over nothing.
+  - Computed but not written: :field-facts and :previous (already on the observation, full_loop_runtime.clj:2160-2172), and the chosen task's relation receipt. Already in the record under :trial-g and :trial-choice: G at t, the per-epoch risk, ambiguity and novelty terms, q, F, beta, and stopping's G. Not computed at click t: construction pins (they live in the click-1 record), and fired patterns per policy (pinned only in state).
+- Decided, readings at click t (literature: Friston 2017 eq. 2.7, the action is chosen from the policy posterior pi = sigma(ln E - F - gamma G); at click 1 F and E are common, so this reduces to argmin G):
+  - Q11 is restated on the action marginal of pi: the chosen action has strictly the largest mass among the available actions, stopping included. On the click-2 record, B06 and B14 share G at t (0.97520), and F separates them (0.167 vs 0.336), so the argmin-G clause would refuse a correct choice. Lean is mine.
+  - Q12 at click t compares fired patterns over the remaining epochs t..T. Policies that have already stopped share their remaining future, so equal G among them is correct. Their pasts differ, and F carries that difference.
+  - Decision gains a case for choosing the stop action mid-trial.
+  - At click t, Q2 reads the trial-opening click's construction and field. The policy set is fixed for the trial, as in SPM.
+  - Q4: the exporter uses the trial's horizon T, not the hard-coded 1 (wm_run_facts.clj:1052).
+  - D8: the trial's :opened-by :selection-id is "outer-selection/" + the enactment selection-sha, the name the want path already uses (full_loop_runner.clj:3560).
+- Pieces:
+  - (1) the writer keeps :field-facts, :previous and the relation receipt;
+  - (2) the writer adds a per-policy row with remaining fired patterns;
+  - (3) an exporter click-t branch dispatched on :trial-click;
+  - (4) exporter pick reach and relation at click t, horizon T;
+  - (5) D8, one line at task_trial.clj:277.
+  - The writer pieces sit in full_loop_runtime (claude-32's area). The exporter pieces go to claude-32 or a Kimi seat after the quota returns. The Lean restatement (Q11 on the action marginal, Q12 remaining patterns, Decision's stop case) is mine and goes first, so the exporter has fields to fill.
