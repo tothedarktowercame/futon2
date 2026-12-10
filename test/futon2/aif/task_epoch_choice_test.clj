@@ -21,14 +21,24 @@
         q (fn [f] [{:focused f :unrelated (- 1 f)}
                    {:focused 1/2 :unrelated 1/2}
                    {:stop-the-line 1}])
-        ps (conj (mapv (fn [[id actions f]] {:id id :actions actions :q (q f) :G 1.0 :ln-E ln-e})
+        ps (conj (mapv (fn [[id actions f]]
+                         {:id id :actions actions :q (q f) :G 1.0 :ln-E ln-e
+                          ;; R14 piece 5d: the click-1 pin
+                          :cascade-id id :enactment-mode :implementation
+                          :row {:id id :digest (str "digest-" id) :enactment-mode :implementation}
+                          :scoring-entry {:id id :pick (first actions)}})
                        policies)
                  {:id :stopping :actions [:stop :stop :stop] :q (q stop-q0) :G 1.0 :ln-E ln-e})]
     {:schema task-trial/trial-schema :trial-id "run-1" :T 3 :epoch 1
      :opened-by {:run-id "run-1" :selection-id "s" :selection-sha "abc" :chosen-task "T-1"}
      :precision {:beta-prior 1.0 :beta 0.9 :gamma (/ 1.0 0.9)}
      :f-source :trial-epoch-1-common :e-source :uniform-start
-     :policies ps :same-as-stopping [] :unscored [] :observed []}))
+     :policies ps :same-as-stopping [] :unscored [] :observed []
+     ;; click 1's choice (R14 piece 5d): beta 0.9, as :precision records it
+     :choices [{:epoch 1 :beta 0.9 :gamma (/ 1.0 0.9)
+                :masses {(first (second (first policies))) 0.9 :stop 0.1}
+                :action (first (second (first policies)))
+                :G-at-t (zipmap (map :id ps) (repeat 1.0))}]}))
 
 (defn- at-2 [tr ending-class]
   (policy-f/trial-observe tr {:run-id "run-1" :ending-class ending-class :action "T-1"}))
@@ -165,3 +175,45 @@
       (let [tr2 (at-2 tr :focused)
             c (ec/choose-at-epoch tr2 {"A" 5.0 :stopping 0.0} all-enactable)]
         (is (= {:status :chosen :action :stop} (select-keys c [:status :action])))))))
+
+;;; R14 piece 5d: :beta-previous is read from the trial's last :choices entry
+
+(deftest beta-previous-is-the-last-recorded-choice
+  (let [tr1 (trial [["A" ["T-1" "T-2" "T-4"] 1/2]
+                    ["B" ["T-1" "T-3" :stop] 1/10]])
+        tr2 (at-2 tr1 :focused)
+        c2 (ec/choose-at-epoch tr2 {"A" 0.5 "B" 2.0 :stopping 3.0} all-enactable)
+        tr2' (ec/record-choice tr2 c2)
+        tr3 (policy-f/trial-observe tr2' {:run-id "run-2" :ending-class :focused
+                                          :action (:action c2)})
+        c3 (ec/choose-at-epoch tr3 {"A" 0.5 "B" 2.0 :stopping 3.0} all-enactable)]
+    (println "piece 5d beta: click 1" (:beta (first (:choices tr1))) "click 2" (:beta c2)
+             "beta-previous at t=3" (:beta-previous c3))
+    (is (= :chosen (:status c2)))
+    (is (not= 0.9 (:beta c2)) "the click-2 beta differs from click 1's, so the test can tell them apart")
+    (is (= [1 2] (mapv :epoch (:choices tr2'))))
+    (is (= (:beta c2) (get-in tr2' [:choices 1 :beta])))
+    (testing "at t = 3 the click-2 beta, not click 1's"
+      (is (= 3 (:epoch c3)))
+      (is (= (:beta c2) (:beta-previous c3))))
+    (testing "at t = 2 the click-1 beta"
+      (is (= 0.9 (:beta-previous c2))))))
+
+(deftest beta-previous-is-never-a-default
+  (let [tr2 (at-2 (trial [["A" ["T-1" "T-2" :stop] 1/2]]) :focused)
+        g (g-map tr2 g-flat)]
+    (is (= :beta-previous-absent
+           (kind-of #(ec/choose-at-epoch (assoc tr2 :choices []) g all-enactable)))
+        "no :choices entry: refused, not the click-1 :precision :beta")
+    (let [c2 (ec/choose-at-epoch tr2 {"A" 0.5 :stopping 3.0} all-enactable)
+          tr2' (ec/record-choice tr2 c2)]
+      (is (= :epoch-already-chosen
+             (kind-of #(ec/choose-at-epoch tr2' g all-enactable))))
+      (testing "a missing click-2 choice at t = 3 is refused, not read from click 1"
+        (let [tr3 (policy-f/trial-observe tr2 {:action :stop})]
+          (is (= :beta-previous-absent (kind-of #(ec/choose-at-epoch tr3 g all-enactable)))))))
+    (testing "an abstained choice is not recorded"
+      (let [tie (at-2 (trial [["A" ["T-1" "T-2" :stop] 1/2] ["B" ["T-1" "T-3" :stop] 1/2]]) :focused)
+            c (ec/choose-at-epoch tie (g-map tie g-flat) all-enactable)]
+        (is (= :abstained (:status c)))
+        (is (= :choice-not-chosen (kind-of #(ec/record-choice tie c))))))))

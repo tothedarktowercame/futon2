@@ -26,8 +26,15 @@
   * beta prior: the trial's :precision :beta-prior. SPM initialises qb once
     per trial (spm_MDP_VB_X.m:433) and iterates toward the fixed point
     relative to that prior (:972-973); task-posterior/posterior's solver
-    finds the fixed point from it. The previous click's beta is recorded
-    beside it only.
+    finds the fixed point from it.
+  * beta previous (R14 piece 5d): the beta of the trial's last :choices
+    entry, the click t-1 update (SPM carries qb from one time step to the
+    next within a trial). It is read from the trial, never from an
+    argument; a trial whose last choice is not epoch t-1 refuses
+    :beta-previous-absent (no default), and one that already holds epoch
+    t's choice refuses :epoch-already-chosen. It is recorded as
+    :beta-previous; the fixed point is still solved relative to the beta
+    prior (unchanged by this piece).
 
   ENACTABLE? says which t-th actions can be enacted now (claude-11 ruling
   (i)): the argmax runs over those, and pi and the masses are untouched.
@@ -63,15 +70,14 @@
 (defn choose-at-epoch
   "The choice for click t = (:epoch TRIAL) of an open trial, t >= 2.
   G-AT-T: {policy-id G}, G re-evaluated over epochs t..T. ENACTABLE?: a
-  predicate on t-th actions. OPTS: {:beta-previous b} (the click t-1 beta,
-  recorded only; at t = 2 it defaults to the trial's click-1 :beta).
+  predicate on t-th actions. :beta-previous is the beta of the trial's last
+  :choices entry (see the ns doc).
 
   Returns {:status :chosen :action u-or-:stop ...} or {:status :abstained
   :abstain {:abstain :tie :tasks :mass} ...}, with :epoch :candidates
   :terms {id {:G :F :ln-E :pi :pi-0 :epoch-action}} :beta :beta-prior
   :beta-previous :gamma :masses :enactable-actions :eq11 :f-source."
-  ([trial g-at-t enactable?] (choose-at-epoch trial g-at-t enactable? {}))
-  ([trial g-at-t enactable? {:keys [beta-previous]}]
+  [trial g-at-t enactable?]
    (when-let [r (task-trial/trial-refusal trial)]
      (refuse! :trial-invalid {:refusal r}))
    (let [{t :epoch T :T :keys [policies precision]} trial]
@@ -79,7 +85,14 @@
        (refuse! :epoch-1-is-click-1-choice {:epoch t}))
      (when (> t T)
        (refuse! :trial-complete {:epoch t :T T}))
-     (let [beta-prior (:beta-prior precision)
+     (let [choices (:choices trial)
+           last-epoch (:epoch (peek choices))
+           _ (when (= t last-epoch)
+               (refuse! :epoch-already-chosen {:epoch t}))
+           _ (when-not (= (dec t) last-epoch)
+               (refuse! :beta-previous-absent {:epoch t :last-choice-epoch last-epoch}))
+           beta-previous (:beta (peek choices))
+           beta-prior (:beta-prior precision)
            _ (when-not (number? beta-prior)
                (refuse! :beta-prior-absent {:precision precision}))
            [f-by f-source] (trial-f trial)
@@ -113,7 +126,7 @@
                               cands)
                  :beta (:beta post)
                  :beta-prior (:beta-prior post)
-                 :beta-previous (or beta-previous (when (= 2 t) (:beta precision)))
+                 :beta-previous beta-previous
                  :gamma (:gamma post)
                  :solver (select-keys (:solver-result post)
                                       [:solver :converged? :bracketed? :iterations])
@@ -126,4 +139,28 @@
        (if (:abstain eq11)
          (assoc base :status :abstained
                 :abstain (select-keys eq11 [:abstain :tasks :mass]))
-         (assoc base :status :chosen :action (:task eq11)))))))
+         (assoc base :status :chosen :action (:task eq11))))))
+
+(defn choice-entry
+  "The trial's :choices entry for CHOICE, a :chosen choose-at-epoch result:
+  {:epoch :beta :gamma :masses :action :G-at-t}. Refuses :choice-not-chosen
+  for an abstained choice (nothing is enacted, so no choice is recorded)."
+  [choice]
+  (when-not (= :chosen (:status choice))
+    (refuse! :choice-not-chosen {:status (:status choice) :epoch (:epoch choice)}))
+  {:epoch (:epoch choice)
+   :beta (:beta choice)
+   :gamma (:gamma choice)
+   :masses (:masses choice)
+   :action (:action choice)
+   :G-at-t (into {} (map (fn [[id term]] [id (:G term)])) (:terms choice))})
+
+(defn record-choice
+  "TRIAL with CHOICE's entry appended to :choices. Refuses :trial-invalid
+  when the result is not a valid trial (task-trial/trial-refusal). Not
+  called on the live path yet."
+  [trial choice]
+  (let [tr (update trial :choices conj (choice-entry choice))]
+    (when-let [r (task-trial/trial-refusal tr)]
+      (refuse! :trial-invalid {:refusal r}))
+    tr))

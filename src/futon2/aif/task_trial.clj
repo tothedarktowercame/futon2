@@ -18,6 +18,21 @@
               scorer (piece 1);
     :G :ln-E :pi :pi-0  click 1's terms from :policy-posterior (piece 0).
   The click-1 precision (beta prior, beta, gamma) is kept beside them.
+  R14 piece 5d: every policy but stopping also pins, from its click-1
+  cascade row,
+    :row            the row as the click-t enactment pin and step replay
+                    read it (pinned-row-keys: :id :readme-cascade :units
+                    :edges :steps :digest :digest-scheme :enactment-mode);
+    :enactment-mode the row's mode (:discovery | :implementation);
+    :scoring-entry  the entry selection-canonical-g/score was given for it
+                    (outer-select's entry->candidate shape), so
+                    selection-remaining-g can rebuild the click-1 scoring
+                    context with the record's facts and R1.
+  :choices holds one entry per click choice of the trial, in order:
+    {:epoch k :beta b :gamma g :masses {action mass} :action u
+     :G-at-t {policy-id G}}
+  open-trial writes click 1's from the policy posterior; choose-at-epoch
+  reads :beta-previous from the last one.
   :observed starts empty: F at epoch 1 is the common term recorded by
   piece 0 (:f-source :trial-epoch-1-common); nothing is written for it here.
   Policies are never removed from a trial by what is enacted later.
@@ -40,6 +55,28 @@
 (defn- action? [a]
   (or (= stop-action a) (pick? a)))
 
+(def enactment-modes #{:discovery :implementation})
+
+(def pinned-row-keys
+  "The cascade-row keys a click-t enactment pin and the step replay read
+  (outer-select/validate-enactment-pin!, outer-state next-state)."
+  [:id :readme-cascade :units :edges :steps :digest :digest-scheme :enactment-mode])
+
+(defn- pin-refusal
+  "Nil when a task policy (not stopping) carries a well-formed click-1 pin."
+  [{:keys [id cascade-id actions row enactment-mode scoring-entry]}]
+  (cond
+    (not (and (map? row) (pick? (:digest row)))) (refusal :trial-row-pin-missing {:policy id})
+    (not= cascade-id (:id row)) (refusal :trial-row-pin-mismatch {:policy id :cascade-id cascade-id
+                                                                  :row-id (:id row)})
+    (not (and (contains? enactment-modes enactment-mode)
+              (= enactment-mode (:enactment-mode row))))
+    (refusal :trial-enactment-mode-invalid {:policy id :enactment-mode enactment-mode
+                                            :row-mode (:enactment-mode row)})
+    (not (and (map? scoring-entry) (= cascade-id (:id scoring-entry))
+              (= (first actions) (:pick scoring-entry))))
+    (refusal :trial-scoring-entry-invalid {:policy id})))
+
 (defn- policy-refusal [T {:keys [id actions q] :as policy}]
   (cond
     (not (map? policy)) (refusal :trial-policy-not-a-map {:policy policy})
@@ -53,7 +90,8 @@
     (not (vector? q)) (refusal :trial-q-not-a-vector {:policy id})
     (not= T (count q)) (refusal :trial-q-length {:policy id :T T :count (count q)})
     (some (complement map?) q) (refusal :trial-q-not-a-map {:policy id})
-    (not (number? (:G policy))) (refusal :trial-g-absent {:policy id})))
+    (not (number? (:G policy))) (refusal :trial-g-absent {:policy id})
+    (not= policy-f/stopping-id id) (pin-refusal policy)))
 
 (defn- f-value? [x]
   (or (= :infinite x) (and (number? x) (not (neg? x)))))
@@ -72,13 +110,39 @@
               (every? f-value? (vals (:F entry)))))
     (refusal :trial-observed-entry-invalid {:epoch k :reason :F-not-per-policy})))
 
+(defn- finite-pos? [x]
+  (and (number? x) (pos? x) (Double/isFinite (double x))))
+
+(defn- choice-refusal
+  "Nil when the K-th :choices entry is well formed for policies IDS."
+  [ids k entry]
+  (let [{:keys [beta gamma masses action]} entry
+        g-at-t (:G-at-t entry)]
+    (cond
+      (not (map? entry)) (refusal :trial-choice-not-a-map {:choice k})
+      (not= k (:epoch entry)) (refusal :trial-choice-epoch {:choice k :entry-epoch (:epoch entry)})
+      (not (finite-pos? beta)) (refusal :trial-choice-beta {:choice k :beta beta})
+      ;; gamma is the precision 1/beta (Friston 2017 eq. 2.7)
+      (not (and (finite-pos? gamma) (< (Math/abs (- 1.0 (* (double gamma) (double beta)))) 1e-9)))
+      (refusal :trial-choice-gamma {:choice k :beta beta :gamma gamma})
+      (not (and (map? masses) (seq masses)
+                (every? action? (keys masses))
+                (every? #(and (number? %) (<= 0 % 1)) (vals masses))
+                (< (Math/abs (- 1.0 (double (reduce + 0 (vals masses))))) 1e-9)))
+      (refusal :trial-choice-masses {:choice k})
+      (not (and (action? action) (contains? masses action)))
+      (refusal :trial-choice-action {:choice k :action action})
+      (not (and (map? g-at-t) (= ids (set (keys g-at-t)))
+                (every? #(and (number? %) (Double/isFinite (double %))) (vals g-at-t))))
+      (refusal :trial-choice-g-at-t {:choice k}))))
+
 (defn trial-refusal
   "Nil when TRIAL is a well-formed :outer/trial, else a typed refusal
   {:status :refused :kind k ...}. EXPECTED-T, when given, must equal the
   trial's :T (:trial-length-mismatch)."
   ([trial] (trial-refusal trial nil))
   ([trial expected-T]
-   (let [{:keys [T policies opened-by observed epoch]} trial]
+   (let [{:keys [T policies opened-by observed epoch choices]} trial]
      (cond
        (not (map? trial)) (refusal :trial-not-a-map {})
        (not= trial-schema (:schema trial)) (refusal :trial-schema {:schema (:schema trial)})
@@ -93,6 +157,11 @@
        ;; :epoch is (count :observed) + 1, and T + 1 once all T are recorded
        (not (and (int? epoch) (<= 1 epoch (inc T)) (= epoch (inc (count observed)))))
        (refusal :trial-epoch-invalid {:epoch epoch :T T :observed (count observed)})
+       (not (vector? choices)) (refusal :trial-choices-not-a-vector {})
+       ;; R14 piece 5d: one choice per click; click t's choice is made at
+       ;; epoch t, so there are never more than min(epoch, T)
+       (< (min epoch T) (count choices))
+       (refusal :trial-choices-ahead-of-epoch {:epoch epoch :choices (count choices)})
        (not (and (vector? policies) (seq policies))) (refusal :trial-policies-absent {})
        (not (apply distinct? (map :id policies)))
        (refusal :trial-policy-id-collision {:ids (mapv :id policies)})
@@ -103,7 +172,9 @@
            (let [stops (filter #(= policy-f/stopping-id (:id %)) policies)]
              (when-not (and (= 1 (count stops))
                             (every? #(= stop-action %) (:actions (first stops))))
-               (refusal :trial-stopping-absent {}))))))))
+               (refusal :trial-stopping-absent {})))
+           (some identity (map #(choice-refusal (set (map :id policies)) %1 %2)
+                               (range 1 (inc (count choices))) choices)))))))
 
 (defn valid-trial?
   ([trial] (nil? (trial-refusal trial)))
@@ -115,6 +186,15 @@
 (defn- picks-of-cascade [c]
   (vec (remove #(or (nil? %) (= :no-pick %))
                (or (get-in c [:chain :picks]) [(:pick c)]))))
+
+(defn scoring-entry
+  "The entry selection-canonical-g/score is given for CASCADE (as
+  outer-select's entry->candidate builds it)."
+  [cascade]
+  (cond-> {:id (:id cascade) :patterns (:patterns cascade) :pick (:pick cascade)
+           :relation-class (get-in cascade [:relation :class])}
+    (:chain cascade) (assoc :picks (get-in cascade [:chain :picks])
+                            :relation-classes (get-in cascade [:chain :relation-classes]))))
 
 (defn- pad [T xs]
   (vec (take T (concat xs (repeat stop-action)))))
@@ -152,7 +232,11 @@
                                       {:policy id :first-task first-task :picks picks})))
                   (assoc base :id id :cascade-id (:cascade-id entry) :benefit (:benefit entry)
                          :actions (pad T picks)
-                         :q (:ending-predictions entry))))))
+                         :q (:ending-predictions entry)
+                         :row (select-keys cascade pinned-row-keys)
+                         :enactment-mode (:enactment-mode cascade)
+                         :scoring-entry (scoring-entry cascade))))))
+          policies (mapv policy (:candidates pp))
           trial {:schema trial-schema
                  :trial-id run-id
                  :T T
@@ -164,12 +248,19 @@
                  :precision (select-keys pp [:beta-prior :beta :beta-source :gamma])
                  :f-source (:f-source pp)
                  :e-source (:e-source pp)
-                 :policies (mapv policy (:candidates pp))
+                 :policies policies
                  ;; entries that are not policies of this trial, as the
                  ;; posterior listed them (no pick: stopping itself; G not
                  ;; a number: not scored)
                  :same-as-stopping (vec (:same-as-stopping pp))
                  :unscored (vec (:unscored pp))
-                 :observed []}]
+                 :observed []
+                 ;; click 1's choice (piece 0's posterior)
+                 :choices [{:epoch 1
+                            :beta (:beta pp)
+                            :gamma (:gamma pp)
+                            :masses (:masses pp)
+                            :action (get-in pp [:action :task])
+                            :G-at-t (into {} (map (fn [p] [(:id p) (:G p)])) policies)}]}]
       (when-let [r (trial-refusal trial T)] (refuse! r))
       trial)))

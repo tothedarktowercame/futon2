@@ -33,7 +33,11 @@
   selection carries (outer-select attaches it only when the construction
   has :enactment-modes; its digest is enactment-selection-sha)."
   [obs]
-  (let [sel (outer-select/select chain-makeup ost/base-state obs)]
+  (let [sel (-> (outer-select/select chain-makeup ost/base-state obs)
+                ;; R14 piece 5d: production menu cascades always carry
+                ;; :enactment-mode (outer_menu.clj refuses one without);
+                ;; this fixture makeup has none, so give each row one.
+                (update :cascades (fn [cs] (mapv #(assoc % :enactment-mode :implementation) cs))))]
     (cond-> sel
       (get-in sel [:selection :selected :target])
       (assoc :enactment {:mode :implementation :outer-cascade-id (:cascade-id sel)
@@ -152,3 +156,56 @@
       (is (= :invalid-state
              (:kind (try (state/read-state makeup path) nil
                          (catch clojure.lang.ExceptionInfo e (ex-data e)))))))))
+
+;;; R14 piece 5d: the click-1 pins and the :choices vector
+
+(deftest an-opened-trial-pins-each-policys-row-and-click-1s-choice
+  (let [sel (select (chain-obs 1 3))
+        tr (open sel)
+        pp (:policy-posterior sel)
+        cascade (fn [id] (some #(when (= id (:id %)) %) (:cascades sel)))]
+    (doseq [p (:policies tr) :when (not= policy-f/stopping-id (:id p))
+            :let [c (cascade (:cascade-id p))]]
+      (testing (str (:id p) ": the row, its mode and its scoring entry")
+        (is (= (select-keys c trial/pinned-row-keys) (:row p)))
+        (is (= (:digest c) (get-in p [:row :digest])))
+        (is (= :implementation (:enactment-mode p)))
+        (is (= (trial/scoring-entry c) (:scoring-entry p)))
+        (is (= (first (:actions p)) (get-in p [:scoring-entry :pick])))))
+    (is (not-any? #(contains? % :row) (filter #(= policy-f/stopping-id (:id %)) (:policies tr)))
+        "stopping enacts nothing, so it pins no row")
+    (is (= [{:epoch 1 :beta (:beta pp) :gamma (:gamma pp) :masses (:masses pp)
+             :action (get-in pp [:action :task])
+             :G-at-t (into {} (map (fn [p] [(:id p) (get-in pp [:terms (:id p) :G])])) (:policies tr))}]
+           (:choices tr)))))
+
+(deftest every-malformed-choice-or-pin-is-refused
+  (let [tr (open (select (chain-obs 1 3)))
+        c0 (first (:choices tr))
+        pid (:id (first (:policies tr)))
+        kind (fn [t] (:kind (trial/trial-refusal t)))
+        with-choice (fn [f] (assoc tr :choices [(f c0)]))
+        upd (fn [f] (update tr :policies (fn [ps] (mapv #(if (= pid (:id %)) (f %) %) ps))))]
+    (is (nil? (kind tr)))
+    (is (nil? (kind (assoc tr :choices []))) "no choice yet is a valid trial (choose-at-epoch refuses it)")
+    (is (= :trial-choices-not-a-vector (kind (dissoc tr :choices))))
+    (is (= :trial-choices-ahead-of-epoch (kind (assoc tr :choices [c0 (assoc c0 :epoch 2)]))))
+    (is (= :trial-choice-not-a-map (kind (assoc tr :choices [[:beta 1.0]]))))
+    (is (= :trial-choice-epoch (kind (with-choice #(assoc % :epoch 2)))))
+    (is (= :trial-choice-beta (kind (with-choice #(assoc % :beta 0)))))
+    (is (= :trial-choice-beta (kind (with-choice #(dissoc % :beta)))))
+    (is (= :trial-choice-gamma (kind (with-choice #(assoc % :gamma (* 2 (:gamma %)))))))
+    (is (= :trial-choice-masses (kind (with-choice #(update % :masses assoc :stop 2)))))
+    (is (= :trial-choice-masses (kind (with-choice #(assoc % :masses {"T-08" 1/2})))))
+    (is (= :trial-choice-masses (kind (with-choice #(assoc % :masses {:start--chain-2 1})))))
+    (is (= :trial-choice-action (kind (with-choice #(assoc % :action "T-not-in-masses")))))
+    (is (= :trial-choice-action (kind (with-choice #(dissoc % :action)))))
+    (is (= :trial-choice-g-at-t (kind (with-choice #(update % :G-at-t dissoc pid)))))
+    (is (= :trial-choice-g-at-t (kind (with-choice #(assoc-in % [:G-at-t pid] :infinite)))))
+    (testing "the per-policy pin"
+      (is (= :trial-row-pin-missing (kind (upd #(dissoc % :row)))))
+      (is (= :trial-row-pin-missing (kind (upd #(update % :row dissoc :digest)))))
+      (is (= :trial-row-pin-mismatch (kind (upd #(assoc-in % [:row :id] :other)))))
+      (is (= :trial-enactment-mode-invalid (kind (upd #(dissoc % :enactment-mode)))))
+      (is (= :trial-enactment-mode-invalid (kind (upd #(assoc % :enactment-mode :discovery)))))
+      (is (= :trial-scoring-entry-invalid (kind (upd #(assoc-in % [:scoring-entry :pick] "T-other"))))))))

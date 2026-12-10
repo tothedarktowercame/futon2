@@ -25,17 +25,24 @@
   {:schema task-trial/trial-schema :trial-id "run-1" :T 3 :epoch 1
    :opened-by {:run-id "run-1" :selection-id "sel-1" :selection-sha "abc" :chosen-task "T-1"}
    :precision {} :f-source :trial-epoch-1-common :e-source :uniform
-   :policies [{:id "p-a" :actions ["T-1" "T-2" :stop] :G 1.0
+   :policies [{:id "p-a" :cascade-id "p-a" :enactment-mode :implementation
+               :row {:id "p-a" :digest "digest-p-a" :enactment-mode :implementation}
+               :scoring-entry {:id "p-a" :pick "T-1"}
+               :actions ["T-1" "T-2" :stop] :G 1.0
                :q [{:focused 4/5 :related 1/10 :unrelated 1/10}
                    {:focused 1/5 :related 3/5 :unrelated 1/5}
                    stop-q]}
-              {:id "p-b" :actions ["T-9" :stop :stop] :G 2.0
+              {:id "p-b" :cascade-id "p-b" :enactment-mode :implementation
+               :row {:id "p-b" :digest "digest-p-b" :enactment-mode :implementation}
+               :scoring-entry {:id "p-b" :pick "T-9"}
+               :actions ["T-9" :stop :stop] :G 2.0
                :q [{:focused 1/20 :related 9/10 :unrelated 1/20}
                    {:focused 1/10 :related 3/10 :unrelated 3/5}
                    stop-q]}
               {:id :stopping :actions [:stop :stop :stop] :G 3.0
                :q [stop-q stop-q stop-q]}]
-   :same-as-stopping [] :unscored [] :observed []})
+   :same-as-stopping [] :unscored [] :observed []
+   :choices []})
 
 (defn- observe [tr & obs] (reduce policy-f/trial-observe tr obs))
 
