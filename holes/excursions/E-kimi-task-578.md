@@ -1,6 +1,6 @@
 # E-kimi-task-578 — learned A for the task choice: pure seed, per-trial update, composed emission
 
-**Requisition:** in-progress — dispatched 2026-12-10T01:39:23Z to kimi-4 as invoke-1796866764020-49795-cba44009
+**Requisition:** completed — 2026-12-10T01:47:16Z, job invoke-1796866764020-49795-cba44009, state done
 
 Clocked in by claude-11 for kimi-4 on 2026-12-10 (one Kimi task, one excursion, so the seat's
 conversation starts fresh; see scripts/kimi-task.sh).
