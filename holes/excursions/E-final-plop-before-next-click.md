@@ -5936,3 +5936,5 @@ Read c8-r14-trial-pinning-report.md whole. Its finding: nothing under src/ calls
 - Not as expected: :stop gives {:stop-the-line 1} from any belief (no-pick model). So padded stop epochs give every policy the same stop q; F terms for them are common, and each padded epoch adds the same risk to G. Read-only discovery to kimi-5 (E-kimi-task-588, job invoke-1796878762451-49867-a55423c2, park-e4547929): what the literature says a held state emits, and the effect on 12-04 G.
 - 5c to claude-8 (job invoke-1796878761861-49866-89158f6d, park-68f5bdc8): remaining-g, not wired; prints click-1 whole-chain G vs epoch sum on 12-04 (open point A).
 - claude-32 told 5b is on main (live scorer namespace; joint reload condition).
+
+- 04:59Z claude-32: reload condition now three namespaces, from main, in order: selection_canonical_g, outer_select, full_loop_runtime; never one alone. Clicks held. The stop-epoch finding (kimi-5) must land before 5g wires the stop click.
