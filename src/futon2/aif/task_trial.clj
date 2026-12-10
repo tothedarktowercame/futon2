@@ -180,6 +180,38 @@
   ([trial] (nil? (trial-refusal trial)))
   ([trial expected-T] (nil? (trial-refusal trial expected-T))))
 
+(defn complete-reason
+  "Why TRIAL is complete, or nil while it is open (R14 piece 6):
+  :all-epochs-observed once all T action epochs are recorded (:epoch is
+  T + 1), :stop-chosen once the last recorded choice is the empty action.
+  A nil TRIAL is not complete."
+  [trial]
+  (when (map? trial)
+    (cond
+      (> (:epoch trial) (:T trial)) :all-epochs-observed
+      (= stop-action (:action (peek (:choices trial)))) :stop-chosen)))
+
+(def closed-trial-schema :wm/outer-trial-closed-v1)
+
+(defn closed-trial-receipt
+  "The record a complete TRIAL leaves when it is closed (R14 piece 6):
+  {:schema :trial-id :T :epoch :reason :opened-by :choices :receipt-run-ids
+  :sha256}. :receipt-run-ids are the run ids of the trial's :observed
+  epochs in epoch order, i.e. the keys of the consumption receipts that
+  carry this :trial-id; the receipts themselves stay in
+  :outer/consumptions and are not copied. Nil when TRIAL is not complete."
+  [trial digest-fn]
+  (when-let [reason (complete-reason trial)]
+    (let [r {:schema closed-trial-schema
+             :trial-id (:trial-id trial)
+             :T (:T trial)
+             :epoch (:epoch trial)
+             :reason reason
+             :opened-by (:opened-by trial)
+             :choices (:choices trial)
+             :receipt-run-ids (vec (keep :run-id (:observed trial)))}]
+      (assoc r :sha256 (digest-fn r)))))
+
 (defn- refuse! [r]
   (throw (ex-info (str "Outer trial refused: " (name (:kind r))) r)))
 

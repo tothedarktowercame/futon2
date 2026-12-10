@@ -2,11 +2,14 @@
   "R14 piece 5c: selection-remaining-g/remaining-g, G at click t over epochs
   t..T from the belief conditioned on the endings observed at 1..t-1.
 
-  Hand values. C at the horizon is {:focused 55/100 :related 35/100
-  :unrelated 5/100 :stop-the-line 5/100}. An epoch's G is -ln(sum_o q(o) C(o))
-  (the want term; one-hot A, so ambiguity is 0) minus the expected novelty of
-  its enabled frontier units, 1/(a+b)/2 = 1/4 for one Beta(1,1) unit. T-1 is
-  linked with :below 1/2, so D is a two-point mixture: with [T-1
+  Hand values. C at the horizon is {:focused 11/23 :related 7/23 :unrelated
+  1/23 :stop-the-line 1/23 :ending/not-yet-evaluated 3/23} (E-kimi-task-592
+  item 2: the null outcome sits at the intermediate preference). An epoch's G
+  is -ln(sum_o q(o) C(o)) (the want term; one-hot A, so ambiguity is 0) minus
+  the expected novelty of its enabled frontier units, 1/(a+b)/2 = 1/4 for one
+  Beta(1,1) unit; a HELD epoch (item 1) fires nothing, so it earns no novelty
+  and re-emits the carried belief under the last pick's model. T-1 is linked
+  with :below 1/2, so D is a two-point mixture: with [T-1
   :benefit-below] T-1 emits its class (:related, relation :associated),
   without it :unrelated. T-2 is unlinked (point mass) and emits :focused once
   T-1 can begin."
@@ -37,18 +40,21 @@
                           (policy :one ["T-1" :stop])
                           {:id :stopping :cascade-id :stopping :actions [:stop :stop]}]}
         g (fn [t id] (get-in (rg/remaining-g ctx trial t) [:by-policy id]))
-        e1 (- (- (ln 20/100)) nu)          ; T-1 from D: q {:related 1/2 :unrelated 1/2}
-        e2-chain (- (- (ln 55/100)) nu)    ; T-2 once T-1 can begin: q {:focused 1}
-        stop (- (ln 5/100))]               ; the empty action: q {:stop-the-line 1}
+        e1 (- (- (ln 4/23)) nu)           ; T-1 from D: q {:related 1/2 :unrelated 1/2}
+        e2-chain (- (- (ln 11/23)) nu)    ; T-2 once T-1 can begin: q {:focused 1}
+        held-one (- (ln 4/23))            ; :one's held epoch: T-1's model, the
+                                          ; carried mixture, no novelty re-earned
+        held-related (- (ln 7/23))        ; ...conditioned on :related: q {:related 1}
+        stop (- (ln 3/23))]               ; the empty action: q {:ending/not-yet-evaluated 1}
     (testing "t = 1: the sum over epochs 1..T from D"
       (is (close? (+ e1 e2-chain) (:G (g 1 :chain))))
-      (is (close? (+ e1 stop) (:G (g 1 :one))))
+      (is (close? (+ e1 held-one) (:G (g 1 :one))))
       (is (close? (+ stop stop) (:G (g 1 :stopping))))
       (is (= [1 2] (:summed-epochs (g 1 :chain))))
       (is (not-any? :conditioning (:epochs (g 1 :chain))) "nothing observed at t = 1"))
     (testing "t = 2: epoch 2 only, after conditioning epoch 1 on :related"
       (is (close? e2-chain (:G (g 2 :chain))))
-      (is (close? stop (:G (g 2 :one))))
+      (is (close? held-related (:G (g 2 :one))))
       (is (close? stop (:G (g 2 :stopping))))
       (is (= [2] (:summed-epochs (g 2 :chain))))
       (is (= {:status :conditioned :observed-class :related :evidence 1/2 :a-source :one-hot-synthetic}
@@ -72,14 +78,14 @@
                          :policies [(policy :back ["T-1" "T-2" "T-1"])]})
         g3 (fn [cls] (get-in (rg/remaining-g ctx (trial cls) 3) [:by-policy :back]))]
     (testing "epoch 3 picks T-1 again; its [T-1 :can-begin] already holds, so no novelty"
-      (is (close? (- (ln 35/100)) (:G (g3 :related)))
+      (is (close? (- (ln 7/23)) (:G (g3 :related)))
           ":related keeps only the states with [T-1 :benefit-below]")
-      (is (close? (- (ln 5/100)) (:G (g3 :unrelated)))
+      (is (close? (- (ln 1/23)) (:G (g3 :unrelated)))
           ":unrelated keeps only the states without it")
       (is (not (close? (:G (g3 :related)) (:G (g3 :unrelated))))))
     (testing "a missed prediction keeps the forward belief (SPM spm_log floor)"
       (let [r (g3 :focused)]
-        (is (close? (- (ln 20/100)) (:G r)))
+        (is (close? (- (ln 4/23)) (:G r)))
         (is (= :prediction-missed (get-in r [:epochs 0 :conditioning :status])))
         (is (= {:related 1/2 :unrelated 1/2} (get-in r [:epochs 2 :q])))))
     (testing "at t = 1 the observation is not read"

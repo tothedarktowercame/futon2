@@ -36,8 +36,21 @@
   "The declared terminal preference for the selected outer target. Reading
   policies are alternatives for that already-selected target, so their target
   class is :focused. This is an explicit model input, not an inference from
-  the policy's score."
-  {:focused 55/100 :related 35/100 :unrelated 5/100 :stop-the-line 5/100})
+  the policy's score.
+
+  The null outcome :ending/not-yet-evaluated (E-kimi-task-592): Smith 2022's
+  C{2} (refs/smith2022.txt:476) gives the 'null' (starting) outcome
+  log-preference 0, between the loss -1 and the win 4 -- the zero point the
+  other outcomes are measured from, \"no preference for or against\" this
+  outcome (smith2022.txt:514). With log-preferences centred on their mean,
+  the null's preference is the geometric mean of the terminal preferences:
+  for the counts 55/35/5/5 that is (55*35*5*5)^(1/4) = 14.8, and the starter
+  count is 15. Counts 55/35/5/5/15 over 115 give the map below; the four
+  terminal classes keep their ratios. The makeup's :c-kit
+  :not-yet-evaluated is the same named quantity (0 today, to become 15/100
+  when the scorer reads C from the makeup, PLAN R19)."
+  {:focused 11/23 :related 7/23 :unrelated 1/23 :stop-the-line 1/23
+   :ending/not-yet-evaluated 3/23})
 
 (defn- canonicalize
   "X with every map a sorted map (keys ordered by printed form), so equal

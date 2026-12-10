@@ -2,7 +2,9 @@
   "Selection G over cascades (Joe, 2026-11-13; Lean SelectionGOverCascades).
   The field is the Lucy ladder case that abstained :insufficient-comparison:
   tickets 08 and 09 ready with equal Giraffe facts, 09 alone placed under a way."
-  (:require [clojure.test :refer [deftest is testing]]
+  (:require [clojure.edn :as edn]
+            [clojure.java.io :as io]
+            [clojure.test :refer [deftest is testing]]
             [futon2.aif.selection-canonical-g :as sg]))
 
 (def facts
@@ -32,9 +34,9 @@
     (is (= ["only-what-can-start-now" "the-operator-asked"]
            (get-in result [:fired :operator-focus])))
     (is (< (:G-cascade focus-row) (:G-cascade other-row)))
-    (is (= (- (Math/log 0.55))
+    (is (= (- (Math/log (double 11/23)))
            (get-in focus-row [:certificate :g-terms :risk])))
-    (is (= (- (Math/log 0.05))
+    (is (= (- (Math/log (double 1/23)))
            (get-in other-row [:certificate :g-terms :risk])))))
 
 (deftest empty-focus-cascade-does-not-change-another-cascades-g
@@ -101,7 +103,10 @@
       (is (< (g es :way) (g es :plain))
           "serves-a-way fires on T-09's placement: one more pattern's novelty"))))
 
-(deftest ladder-field-gives-two-classes-below-stopping
+(deftest ladder-field-orders-classes-against-the-null-fallback
+  ;; E-kimi-task-592 item 2: stopping now observes the null outcome at the
+  ;; intermediate preference 3/23 (Smith 2022 :514), so it is the fallback
+  ;; that beats a pick whose ending is unrelated -- no longer the worst row.
   (let [es [{:id :only-what-can-start-now :patterns only :pick "T-08" :relation-class :useful-elsewhere}
             {:id :find-out-before-building :patterns ["find-out-before-building"] :pick :no-pick}
             {:id :giraffe-order :patterns giraffe :pick "T-08" :relation-class :useful-elsewhere}
@@ -112,13 +117,20 @@
     (is (nil? (:refusal r)))
     (testing "patterns that cannot fire on the pick add nothing"
       (is (= (G :only-what-can-start-now) (G :giraffe-order))))
-    (is (< (G :serves-a-way) (G :only-what-can-start-now) stop))
+    (is (< stop (G :serves-a-way) (G :only-what-can-start-now))
+        "holding is preferred to picks whose ending is unrelated")
     (is (= stop (G :find-out-before-building)) "no pick scores as stopping")))
 
-(deftest patternless-cascade-is-the-empty-policy
+(deftest patternless-cascade-with-a-pick-ends-stop-the-line
+  ;; E-kimi-task-592 item 2: a patternless cascade NOMINATES a pick; it never
+  ;; reaches its acceptance, so its ending is :stop-the-line (risk -ln 1/23,
+  ;; no novelty). Only the pickless stopping policy emits the null outcome.
   (let [es [{:id :empty :patterns [] :pick "T-08" :relation-class :useful-elsewhere}]
         r (sg/score es facts)]
-    (is (= (get-in r [:stopping :G-cascade]) (get-in r [:by-id :empty :G-cascade])))))
+    (is (< (get-in r [:stopping :G-cascade]) (get-in r [:by-id :empty :G-cascade]))
+        "stopping (null outcome, -ln 3/23) is preferred to a nominated pick
+         that never begins (stop-the-line, -ln 1/23)")
+    (is (= (- (Math/log (double 1/23))) (get-in r [:by-id :empty :G-cascade])))))
 
 (deftest uninterpreted-pattern-refuses
   (is (thrown-with-msg? clojure.lang.ExceptionInfo #"no interpretation"
@@ -166,7 +178,9 @@
         r (sg/score es facts-08-10)
         G #(get-in r [:by-id % :G-cascade])]
     (is (nil? (:refusal r)))
-    (is (< (G :chain) (G :alone) (get-in r [:stopping :G-cascade]))
+    ;; E-kimi-task-592 item 2: stopping is the null fallback (ln 23/3); both
+    ;; picks end :unrelated here, so holding beats them.
+    (is (< (get-in r [:stopping :G-cascade]) (G :chain) (G :alone))
         "novelty-only ranking: the chain's second pick fires one more unit")
     (is (= [["only-what-can-start-now" "T-08"] ["only-what-can-start-now" "T-10"]]
            (get-in r [:fired-units :chain])))
@@ -203,4 +217,112 @@
     (is (= 2 (count (get-in r [:fired-units :way]))) (= 2 (count (get-in r [:fired-units :chain]))))
     (is (< (G :way) (G :chain) (G :alone))
         "two patterns once each < one pattern twice < one pattern once")))
+
+;; --- E-kimi-task-592 item 1: the held epoch after a pick -------------------
+;;
+;; The 12-04 click (wm-click-bd2442a8) is the fixture the design report
+;; (kimi-held-emission-design-report.md) printed on. A padded epoch after a
+;; pick runs the inert stop candidate with :target overridden to the last
+;; pick, under the last real epoch's own emission model, from the carried
+;; belief -- the SPM held state (B identity, spm_MDP_VB_X.m:520-523). The
+;; pick's units never re-fire, so the 0.5 novelty is not re-earned.
+
+(def selection-record-12-04
+  "The 12-04 selection run record (click bd2442a8), as other wm-runs fixtures
+  in this test tree are pinned by absolute path."
+  "/home/joe/code/futon2/data/wm-runs/selection-record-2026-12-04-wm-click-bd2442a8-4ab3-4d0a-a482-4e3b5b2072a6.edn")
+
+(defn- record-12-04-args
+  "entries/facts/r1-of reconstructed from the 12-04 selection record, the same
+  reconstruction outer-select performs (relation-class per pick, r1 per pick)."
+  []
+  (let [r (with-open [rd (java.io.PushbackReader. (io/reader selection-record-12-04))]
+            (edn/read {:default (fn [_ v] v)} rd))
+        s (:outer/selection r)
+        admitted (get-in s [:field-facts :admitted])
+        rel-of (fn [p fallback] (or (get-in admitted [p :relation :receipt :class]) fallback))
+        entries (mapv (fn [c]
+                        (let [rel (get-in c [:relation :class])
+                              picks (get-in c [:chain :picks])]
+                          (cond-> {:id (:id c) :patterns (:patterns c) :pick (:pick c) :relation-class rel}
+                            picks (assoc :picks picks
+                                         :relation-classes (into [rel] (map #(rel-of % rel) (rest picks)))))))
+                      (:cascades s))
+        all-picks (distinct (mapcat #(or (:picks %) [(:pick %)]) entries))
+        facts (into {} (map (fn [p] [p (assoc (get admitted p)
+                                              :named-later-item (get-in s [:named-later-items p]))]))
+                        all-picks)
+        r1-of (fn [p] (select-keys (get (:r1 s) p) [:status :below]))]
+    {:entries entries :facts facts :r1-of r1-of}))
+
+(deftest held-epoch-after-a-pick-emits-under-the-last-picks-model
+  (let [{:keys [entries facts r1-of]} (record-12-04-args)
+        ctx (sg/scoring-context entries facts sg/interpretations r1-of)
+        e1 (sg/epoch-step ctx (:belief ctx) {:policy :operator-focus :epoch 1})
+        e2 (sg/epoch-step ctx (:belief-after e1)
+                          {:policy :stop :epoch 2
+                           :held {:model (:model e1) :target (:target e1)}})
+        e3 (sg/epoch-step ctx (:belief-after e2)
+                          {:policy :stop :epoch 3
+                           :held {:model (:model e1) :target (:target e1)}})
+        q-focused {:focused 87/91 :unrelated 4/91}]
+    (testing "the held epoch's q equals the last real epoch's q exactly"
+      (is (= q-focused (:q e1)))
+      (is (= q-focused (:q e2)) "a build keeping the :no-pick target would print {:stop-the-line 1}")
+      (is (= q-focused (:q e3))))
+    (testing "the held epoch reports the pick's own model and target"
+      (is (= (:model e1) (:model e2) (:model e3)))
+      (is (= (:target e1) (:target e2) (:target e3))))
+    (testing "the pick's units are not re-applied (the inert unit only)"
+      (is (= (:units e2) (:units e3)))
+      (is (= 1 (count (:units e2)))))
+    (testing "G of a held epoch is the real epoch's risk without the 0.5 novelty"
+      ;; Printed on the fixture: G(held) = G(epoch 1) + 0.5 exactly (the 0.5
+      ;; novelty is not re-earned), tolerance 1e-9 against double arithmetic.
+      ;; With the null-outcome entry in the terminal C (E-kimi-task-592 item
+      ;; 2), every risk moves by -ln(1-x) = ln(115/100): 0.6386 -> 0.7784.
+      (is (< (Math/abs (- (:G e2) (+ (:G e1) 0.5))) 1e-9)
+          "a build re-applying the pick's units would re-earn the 0.5 novelty and print (:G e1)")
+      (is (< (Math/abs (- (:G e2) 0.7784)) 1e-4))
+      (is (< (Math/abs (- (:G e3) (:G e2))) 1e-9)))))
+
+(deftest score-pads-with-the-held-epoch-after-a-pick
+  (let [{:keys [entries facts r1-of]} (record-12-04-args)
+        r (sg/score entries facts sg/interpretations r1-of 3)
+        row (get-in r [:by-id :operator-focus])]
+    (is (nil? (:refusal r)))
+    (is (= 3 (count (:ending-predictions row))))
+    (is (= [{:focused 87/91 :unrelated 4/91}
+            {:focused 87/91 :unrelated 4/91}
+            {:focused 87/91 :unrelated 4/91}]
+           (:ending-predictions row))
+        "epoch 1's q held through the padded epochs 2-3, not {:stop-the-line 1}")))
+
+;; --- E-kimi-task-592 item 2: the stopping policy observes the null outcome ---
+;;
+;; The stopping policy from D holds the start state forever; its emission at
+;; every epoch, the horizon included, is {:ending/not-yet-evaluated 1} (Smith
+;; 2022 :514, the 'null' starting outcome), not the machine-side
+;; :stop-the-line failure class, which keeps its meaning for picks that reach
+;; no acceptance.
+
+(deftest stopping-observes-the-null-outcome-at-every-epoch
+  (let [{:keys [entries facts r1-of]} (record-12-04-args)
+        ctx (sg/scoring-context entries facts sg/interpretations r1-of)
+        e1 (sg/epoch-step ctx (:belief ctx) {:policy :stop :epoch 1})
+        e2 (sg/epoch-step ctx (:belief-after e1) {:policy :stop :epoch 2})
+        e3 (sg/epoch-step ctx (:belief-after e2) {:policy :stop :epoch 3})]
+    (is (= {:ending/not-yet-evaluated 1} (:q e1) (:q e2) (:q e3))
+        "q = {:ending/not-yet-evaluated 1} at every epoch, the horizon included")
+    (testing "G_stop per epoch = ln(23/3) exactly (tolerance 1e-9)"
+      ;; With the null preference at 0 instead of 3/23 (the planted bug), the
+      ;; risk is -ln 0 = ##Inf and every assertion here fails.
+      (doseq [e [e1 e2 e3]]
+        (is (< (Math/abs (- (:G e) (Math/log (/ 23 3)))) 1e-9))))
+    (testing "on the 12-04 menu the stopping row is not the G minimum"
+      (let [r (sg/score entries facts sg/interpretations r1-of 3)
+            stop-g (get-in r [:stopping :G-cascade])
+            min-g (reduce min (map :G-cascade (vals (:by-id r))))]
+        (is (number? stop-g))
+        (is (> stop-g min-g))))))
 
