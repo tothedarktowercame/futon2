@@ -1,6 +1,6 @@
 # E-kimi-task-595 — R4 B learning design part 2: belief size, factorised reading, seeds, one trial's update, report
 
-**Requisition:** in-progress — dispatched 2026-12-10T07:09:56Z to kimi-4 as invoke-1796886596383-49956-1207eb8c
+**Requisition:** completed — 2026-12-10T07:10:01Z, job invoke-1796886596383-49956-1207eb8c, state failed
 
 Clocked in by claude-11 for kimi-4 on 2026-12-10 (one Kimi task, one excursion, so the seat's
 conversation starts fresh; see scripts/kimi-task.sh).
