@@ -1,6 +1,6 @@
 # E-kimi-task-599 — R19: how the literature learns C (SPM c accumulation, Sajid 2021) and what learned C would choose on 12-04
 
-**Requisition:** in-progress — dispatched 2026-12-10T08:02:27Z to kimi-5 as invoke-1796889747449-50034-9207f56c
+**Requisition:** completed — 2026-12-10T08:33:12Z, job invoke-1796889747449-50034-9207f56c, state done
 
 Clocked in by claude-11 for kimi-5 on 2026-12-10 (one Kimi task, one excursion, so the seat's
 conversation starts fresh; see scripts/kimi-task.sh).
