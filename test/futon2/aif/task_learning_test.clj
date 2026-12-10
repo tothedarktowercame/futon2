@@ -46,6 +46,55 @@
             :stop-the-line 9/2 :not-yet-evaluated 0}
            (tl/advance-c makeup seed :not-yet-evaluated)))))
 
+(deftest advance-c-trial-omega-once-per-trial
+  (testing "hand check: seed {55,35,5,5,0}, η=1, ω=9/10, one trial with endings\n    [:focused :not-yet-evaluated :unrelated] → 9/10·seed + focused 1 + unrelated 1\n    (ω applied ONCE, not three times; nye adds nothing)"
+    ;; focused 9/10·55 + 1 = 101/2; related 63/2; unrelated 9/10·5 + 1 = 11/2;
+    ;; stop-the-line 9/2; not-yet-evaluated 0.
+    (let [result (tl/advance-c-trial makeup seed
+                                     [:focused :not-yet-evaluated :unrelated])]
+      (println "PRINTED one trial [:focused :not-yet-evaluated :unrelated]:" result)
+      (is (= {:focused 101/2 :related 63/2 :unrelated 11/2
+              :stop-the-line 9/2 :not-yet-evaluated 0}
+             result))))
+  (testing "repeated terminal endings in one trial accumulate (Σ onehot)"
+    (is (= {:focused 101/2 :related 63/2 :unrelated 9/2
+            :stop-the-line 11/2 :not-yet-evaluated 0}
+           (tl/advance-c-trial makeup seed
+                               [:focused :not-yet-evaluated :stop-the-line]))))
+  (testing "an empty trial is a trial with no observed outcome: ω·c, one decay"
+    (is (= {:focused 99/2 :related 63/2 :unrelated 9/2
+            :stop-the-line 9/2 :not-yet-evaluated 0}
+           (tl/advance-c-trial makeup seed [])))))
+
+(deftest omega-is-per-trial-not-per-epoch
+  (testing "the same three endings as three one-epoch trials give a DIFFERENT result"
+    (let [one-trial (tl/replay-trials makeup
+                                      [[:focused :not-yet-evaluated :unrelated]])
+          three-trials (tl/replay-trials makeup
+                                         [[:focused] [:not-yet-evaluated]
+                                          [:unrelated]])]
+      (println "PRINTED one 3-epoch trial:" one-trial)
+      (println "PRINTED three one-epoch trials:" three-trials)
+      ;; one trial: as advance-c-trial-omega-once-per-trial.
+      (is (= {:focused 101/2 :related 63/2 :unrelated 11/2
+              :stop-the-line 9/2 :not-yet-evaluated 0}
+             one-trial))
+      ;; three trials, hand-computed:
+      ;;   t1 :focused → {101/2, 63/2, 9/2, 9/2, 0}
+      ;;   t2 :nye     → 9/10·t1 = {909/20, 567/20, 81/20, 81/20, 0}
+      ;;   t3 :unrelated → 9/10·t2 + unrelated 1
+      ;;                 = {8181/200, 5103/200, 929/200, 729/200, 0}
+      (is (= {:focused 8181/200 :related 5103/200 :unrelated 929/200
+              :stop-the-line 729/200 :not-yet-evaluated 0}
+             three-trials))
+      (is (not= one-trial three-trials)))))
+
+(deftest advance-c-is-the-one-epoch-trial
+  (is (= (tl/advance-c-trial makeup seed [:focused])
+         (tl/advance-c makeup seed :focused)))
+  (is (= (tl/advance-c-trial makeup seed [:not-yet-evaluated])
+         (tl/advance-c makeup seed :not-yet-evaluated))))
+
 (deftest missing-rate-throws
   (is (thrown? clojure.lang.ExceptionInfo
                (tl/advance-c {:omega-c 9/10} seed :focused)))
@@ -113,7 +162,9 @@
   (let [data-dir (io/file "/home/joe/code/futon2/data/wm-learning")
         real-makeup (edn/read-string (slurp (io/file data-dir "outer-makeup.edn")))
         outer-state (edn/read-string (slurp (io/file data-dir "outer-state.edn")))
-        counts (tl/replay-consumptions real-makeup outer-state)
+        ;; one consumption per trial (grouped by its own click count): the
+        ;; pre-trial-identity behaviour, preserved as the print baseline
+        counts (tl/replay-consumptions real-makeup outer-state :click-count-before)
         preference (tl/c-preference counts)]
     (is (map? counts))
     (is (every? rational? (vals counts)))
@@ -122,9 +173,31 @@
           diff (into {}
                      (map (fn [[cls w]] [cls (- (get preference cls 0) w)]))
                      fixed)]
-      (println "PRINTED replayed C counts:" counts)
+      (println "PRINTED replayed C counts (one consumption per trial):" counts)
       (println "PRINTED replayed C preference:" preference)
       (println "PRINTED diff from fixed 55/35/5/5:" diff))
     ;; sanity: normalised preference sums to 1 over the terminal classes
     (is (= 1 (reduce + 0 (map #(get preference % 0)
                               [:focused :related :unrelated :stop-the-line]))))))
+
+(deftest replay-omega-1-is-grouping-invariant
+  (testing "ω = 1 (no forgetting): grouping does not matter —\n    real outer-state replayed with any grouping gives\n    focused 56, related 35, unrelated 19, stop-the-line 19"
+    (let [data-dir (io/file "/home/joe/code/futon2/data/wm-learning")
+          real-makeup (edn/read-string (slurp (io/file data-dir "outer-makeup.edn")))
+          outer-state (edn/read-string (slurp (io/file data-dir "outer-state.edn")))
+          makeup-1 (assoc real-makeup :omega-c 1)
+          ;; seed {55,35,5,5,0} + observed endings {focused 1, unrelated 14,
+          ;; stop-the-line 14, nye 24 (adds nothing)} = {56,35,19,19,0}.
+          expected {:focused 56 :related 35 :unrelated 19
+                    :stop-the-line 19 :not-yet-evaluated 0}
+          one-trial (tl/replay-consumptions makeup-1 outer-state
+                                            (constantly :all))
+          per-click (tl/replay-consumptions makeup-1 outer-state
+                                            :click-count-before)
+          per-run (tl/replay-consumptions makeup-1 outer-state :run-id)]
+      (println "PRINTED ω=1 replay, one trial:" one-trial)
+      (println "PRINTED ω=1 replay, per-click trials:" per-click)
+      (println "PRINTED ω=1 replay, per-run-id trials:" per-run)
+      (is (= expected one-trial))
+      (is (= expected per-click))
+      (is (= expected per-run)))))

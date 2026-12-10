@@ -8,6 +8,10 @@
                         `endingDelta` adds nothing for `notYetEvaluated`:
                         that class is not a terminal outcome, so observing it
                         only decays the counts, never raises a cell.
+  * `advance-c-trial` — the per-trial form: ω applied ONCE per trial, the
+                        observation term summed over the trial's epochs
+                        (Da Costa 2020 eq. 21, Parr 2022 B.12, Smith 2022
+                        Eq. 34).  `advance-c` is the one-epoch case.
   * `c-preference`    — R20Step.normalizeC / learnedClassPreference (:761):
                         the normalised terminal preference the scorer reads.
   * `accumulate-a`    — DarkTower.WarMachine.DirichletLearning.accumulate (:60),
@@ -17,9 +21,12 @@
   * `a-likelihood`    — the normalised column A(·|s).
   * `ambiguity`       — DarkTower.WarMachine.PolicyHorizon.stepAmbiguity (:38):
                         Σ_s q(s) · H[A(·|s)].
-  * `replay-consumptions` — fold the consumption receipts of
-                        data/wm-learning/outer-state.edn through advance-c
-                        from the makeup's κ · c-kit seed (R20Step.initialC).
+  * `replay-trials`   — fold a sequence of trials (each a sequence of ending
+                        classes) through advance-c-trial from the makeup's
+                        κ · c-kit seed (R20Step.initialC).
+  * `replay-consumptions` — group the consumption receipts of
+                        data/wm-learning/outer-state.edn by a caller-supplied
+                        trial-of function and replay-trials the groups.
 
   Counts are exact rationals.  `ambiguity` returns a double because entropy
   is transcendental (as in the Lean, which works over ℝ for this term).
@@ -49,27 +56,54 @@
 ;;; C: ending-class preference counts (R20Step.advanceC / normalizeC)
 ;;; ---------------------------------------------------------------------------
 
-(defn advance-c
-  "Lean `R20Step.advanceC` (:803): c' = ω • c + η • endingDelta(ending-class).
+(defn advance-c-trial
+  "The per-trial C update: c' = ω • c + η • Σ_{o ∈ endings} onehot(o).
 
-  η and ω are read from the makeup's :eta-c / :omega-c (Smith, Friston &
-  Whyte 2022 §4 Eqs. 34, 37); a missing rate throws {:kind :missing-rate}.
+  ω (the forgetting rate) is applied EXACTLY ONCE per trial, however many
+  ending classes the trial contains — Smith, Friston & Whyte 2022 Eq. 34
+  (refs/smith2022.txt:622,626): d_{trial+1} = ω·d_trial + η·s; and Da Costa
+  2020 eq. 21 (refs/dacosta2020.txt:943-950): learning is \"a one-step belief
+  update at the end of each trial of observation epochs\".  Parr 2022 B.12
+  (refs/parr2022.txt:12693-12706) sums the observation term over the trial's
+  epochs.
 
-  Lean `endingDelta`: `c ending + if observed = ending ∧
-  ending ≠ .notYetEvaluated then 1 else 0` — i.e. :not-yet-evaluated is NOT a
-  terminal outcome and adds nothing; observing it performs decay only."
-  [makeup c-counts ending-class]
+  :not-yet-evaluated entries add nothing (Lean `endingDelta`: that class is
+  not a terminal outcome, Da Costa eq. 8), but the trial still decays once —
+  an empty `endings` is a trial with no observed outcome and yields
+  ω • c.
+
+  η and ω are read from the makeup's :eta-c / :omega-c; a missing rate throws
+  {:kind :missing-rate}.  Repeated terminal endings in one trial accumulate:
+  two :focused endings add 2η to the focused cell."
+  [makeup c-counts endings]
   (let [eta (rate makeup :eta-c)
-        omega (rate makeup :omega-c)]
+        omega (rate makeup :omega-c)
+        delta (reduce (fn [d ending]
+                        (if (= ending :not-yet-evaluated)
+                          d
+                          (update d ending (fnil + 0) eta)))
+                      {}
+                      endings)]
     (reduce (fn [counts cls]
               (update counts cls
-                      (fn [c]
-                        (+ (* omega (or c 0))
-                           (if (and (= cls ending-class)
-                                    (not= cls :not-yet-evaluated))
-                             eta 0)))))
+                      (fn [c] (+ (* omega (or c 0)) (get delta cls 0)))))
             c-counts
             ending-classes)))
+
+(defn advance-c
+  "The one-epoch trial: `(advance-c-trial makeup c [ending-class])`.
+
+  Lean `R20Step.advanceC` (:803): c' = ω • c + η • endingDelta(ending-class),
+  Smith, Friston & Whyte 2022 §4 Eqs. 34, 37.  This is `advance-c-trial`
+  specialised to a single observed ending, so ω is applied once and the
+  ending adds η to its own cell only.  Lean `endingDelta`:
+  :not-yet-evaluated is NOT a terminal outcome and adds nothing; observing it
+  performs decay only.
+
+  η and ω are read from the makeup's :eta-c / :omega-c; a missing rate throws
+  {:kind :missing-rate}."
+  [makeup c-counts ending-class]
+  (advance-c-trial makeup c-counts [ending-class]))
 
 (defn c-preference
   "Lean `R20Step.normalizeC`: the normalised terminal preference the scorer
@@ -153,19 +187,38 @@
           (map (fn [[cls v]] [cls (* kappa v)]))
           kit)))
 
+(defn replay-trials
+  "Fold a sequence of trials through `advance-c-trial`, seeded from the
+  makeup's κ · c-kit (`initial-c`).  Each trial is a sequence of ending
+  classes (the trial's observed epochs, Da Costa eq. 21's \"trial of
+  observation epochs\"); ω is applied once per trial.  Exact rationals
+  throughout.  Returns the final counts."
+  [makeup trials]
+  (reduce (fn [counts trial]
+            (advance-c-trial makeup counts trial))
+          (initial-c makeup)
+          trials))
+
 (defn replay-consumptions
-  "Fold the consumptions of an outer-state map through `advance-c`, seeded
-  from the makeup's κ · c-kit.  Consumptions are ordered by :click-count-before
-  so the fold is deterministic; each contributes its `:ending :ending-class`.
-  Exact rationals throughout.  Returns the final counts.
+  "Fold the consumptions of an outer-state map through `advance-c-trial`,
+  seeded from the makeup's κ · c-kit.
+
+  `trial-of` is REQUIRED: a function from a consumption to its trial key.
+  Consumptions are grouped by it; trials are ordered by their least
+  :click-count-before, epochs within a trial likewise, so the fold is
+  deterministic.  There is no default grouping — trial identity is supplied
+  by the caller (the R14 trial-identity piece).  Exact rationals throughout.
+  Returns the final counts.
 
   Reads the receipts read-only; this function does not depend on the file —
   pass the parsed outer-state map."
-  [makeup outer-state]
-  (let [consumptions (sort-by :click-count-before
-                              (vals (:outer/consumptions outer-state)))]
-    (reduce (fn [counts consumption]
-              (advance-c makeup counts
-                         (get-in consumption [:ending :ending-class])))
-            (initial-c makeup)
-            consumptions)))
+  [makeup outer-state trial-of]
+  (let [consumptions (vals (:outer/consumptions outer-state))
+        by-trial (group-by trial-of consumptions)
+        ordered-trials (->> (vals by-trial)
+                            (map (fn [cs] (sort-by :click-count-before cs)))
+                            (sort-by (fn [cs]
+                                       (reduce min (map :click-count-before cs)))))
+        trials (map (fn [cs] (map #(get-in % [:ending :ending-class]) cs))
+                    ordered-trials)]
+    (replay-trials makeup trials)))
