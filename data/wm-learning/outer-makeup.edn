@@ -31,6 +31,15 @@
  :omega-e 9/10
  ;; Starter habit count for a policy id never counted: Sajid 2021 Algorithm 1's uniform Dirichlet prior (refs/sajid2021.txt:301-310).
  :e-seed 1
+ ;; Learned-A rates (A1, decided by claude-11 2026-12-10). Rates are makeup fields, never literals (Joe 2026-10-28).
+ ;; Concentration of the seed A's diagonal, a0(c, o) = a-kappa * [o = c] + a-seed: 100, as kappa is for C (Smith 2022's 100.A).
+ :a-kappa 100
+ ;; Seed count in every A cell, so no cell starts at 0 (a zero cell stays 0 under SPM's da.*(a>0) mask, spm_MDP_VB_X.m:1127).
+ :a-seed 1
+ ;; Learning rate eta for the A counts: 1, as for E and C.
+ :eta-a 1
+ ;; Forgetting rate omega for the A counts. SPM's a update has no forgetting (spm_MDP_VB_X.m:1115-1130); ours keeps 9/10 because Smith 2022 eq. 37 puts omega on the a update (refs/smith2022.txt:626).
+ :omega-a 9/10
  ;; Runtime task reach is absent; this explicit starter value records that current modelling limit.
  :default-reach 1/2
 }
