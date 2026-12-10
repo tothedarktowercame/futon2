@@ -1,6 +1,6 @@
 # E-kimi-task-590 — held-state emission design
 
-**Requisition:** in-progress — dispatched 2026-12-10T05:11:16Z to kimi-5 as invoke-1796879476852-49885-0ab3345a
+**Requisition:** completed — 2026-12-10T05:31:55Z, job invoke-1796879476852-49885-0ab3345a, state done
 
 Clocked in by claude-11 for kimi-5 on 2026-12-10 (one Kimi task, one excursion, so the seat's
 conversation starts fresh; see scripts/kimi-task.sh).

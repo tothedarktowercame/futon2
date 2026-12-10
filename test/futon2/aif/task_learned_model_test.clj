@@ -280,3 +280,138 @@
                   (< (Math/abs (- 1.0 (double (reduce + (vals col))))) 1e-9))
                 normalised-a)
         "each normalised A column is a distribution")))
+
+;;; ---------------------------------------------------------------------------
+;;; learned-e (E-kimi-task-587): the E fold alone, for the task choice
+;;; ---------------------------------------------------------------------------
+
+(deftest learned-e-replays-the-e-fold
+  ;; learned-e must be the same E fold learned-model runs — the choice
+  ;; (outer-select/select) pays only for E, not the A re-scoring.
+  (let [e (learned/learned-e fixture-makeup (fixture-state e-fixture-receipts)
+                             {:selection-of e-fixture-selection-of})
+        model (learned/learned-model fixture-makeup
+                                     (fixture-state e-fixture-receipts)
+                                     {:replay-one e-stub-replay-one
+                                      :selection-of e-fixture-selection-of})]
+    (println :k587-learned-e {:e-counts (:e-counts e)
+                              :skipped (:skipped e) :trials (:trials e)})
+    (is (= (:e-counts model) (:e-counts e))
+        "one E fold: learned-model's E part is learned-e's")
+    (is (= (:e-source model) (:e-source e)))
+    (is (= (:trials model) (:trials e)))
+    (is (= (filter #(= :e (:for %)) (:skipped model)) (:skipped e))
+        "learned-e's skips are the E entries of learned-model's :skipped")
+    (is (= {:a 7/8 :b 3/8 :stopping 5/4} (:e-counts e))
+        "same hand check as e-counts-fixture-hand-check")))
+
+(deftest learned-e-validates-the-rates-eagerly
+  ;; The choice calls learned-e on every click; an absent E rate must throw
+  ;; :missing-rate even on a state with no receipts at all — the choice
+  ;; refuses a partial makeup rather than discovering the hole mid-trial.
+  (doseq [rate-key [:eta-e :omega-e :e-seed]]
+    (let [e (try (learned/learned-e (dissoc fixture-makeup rate-key)
+                                    (fixture-state [])
+                                    {:selection-of e-fixture-selection-of})
+                 nil
+                 (catch clojure.lang.ExceptionInfo e (ex-data e)))]
+      (is (= :missing-rate (:kind e)) (str rate-key))
+      (is (= rate-key (:rate e))))))
+
+(deftest live-outer-state-learned-e-wall-time
+  ;; The acceptance print: learned-e runs on every click, so print its wall
+  ;; time on the live outer-state copy.  The live makeup carries no E keys
+  ;; yet (claude-32's migration step); test values are merged in memory,
+  ;; never written to disk.  E-kimi-task-589: cold AND warm — the
+  ;; pi-read-cache (keyed [run-id record-pin-sha256], the selection being
+  ;; immutable under its pin) is reset before the cold run so earlier
+  ;; tests in this JVM do not pre-warm it.
+  (let [src (io/file "/home/joe/code/futon2/data/wm-learning/outer-state.edn")
+        tmp (io/file "/tmp/k587-live-outer-state.edn")
+        _ (io/copy src tmp)
+        outer (edn/read-string (slurp tmp))
+        live-makeup (edn/read-string
+                     (slurp "/home/joe/code/futon2/data/wm-learning/outer-makeup.edn"))
+        makeup (merge live-makeup {:eta-e 1 :omega-e 1 :e-seed 1})
+        _ (reset! @#'learned/pi-read-cache {})
+        t0 (System/nanoTime)
+        e (learned/learned-e makeup outer {})
+        cold-ms (/ (double (- (System/nanoTime) t0)) 1e6)
+        t1 (System/nanoTime)
+        e2 (learned/learned-e makeup outer {})
+        warm-ms (/ (double (- (System/nanoTime) t1)) 1e6)
+        candidate-ids [:operator-focus :giraffe-order--chain-3 :stopping]
+        fallbacks (count (remove #(contains? (:e-counts e) %) candidate-ids))]
+    (println :k587-live {:e-counts (:e-counts e)
+                         :trials (:trials e)
+                         :e-skips (count (:skipped e))
+                         :skip-reasons (frequencies (map :reason (:skipped e)))
+                         :seed-fallbacks-of-three-candidate-ids fallbacks
+                         :cold-wall-ms cold-ms
+                         :warm-wall-ms warm-ms
+                         :cold-cache (get-in e [:e-source :cache])
+                         :warm-cache (get-in e2 [:e-source :cache])})
+    (is (map? (:e-counts e)))
+    (is (= (update e :e-source dissoc :cache)
+           (update e2 :e-source dissoc :cache))
+        "the cache changes nothing but the cache counts: warm replays cold")
+    (is (zero? (get-in e [:e-source :cache :hits])) "a cold cache misses")
+    (is (= (get-in e [:e-source :cache :misses])
+           (get-in e2 [:e-source :cache :hits]))
+        "every cold miss is a warm hit")))
+
+;;; ---------------------------------------------------------------------------
+;;; The pi read cache (E-kimi-task-589)
+;;; ---------------------------------------------------------------------------
+
+(deftest pi-cache-keyed-by-run-id-and-record-pin
+  ;; The cache key is [run-id record-pin-sha256]: the same run-id under a
+  ;; DIFFERENT record-pin sha is a cache MISS (the receipt was re-pinned to
+  ;; another record — a different read), and a repeat of the same pair is a
+  ;; hit that does not call selection-of again.
+  ;;
+  ;; PLANT TARGET (589 plant): a cache keyed by run-id ONLY makes the third
+  ;; call below a bogus hit — @calls stays 2 instead of reaching 3 — and
+  ;; this test fails.  (Caught and restored during 589; see the report.)
+  (let [calls (atom 0)
+        counting-selection-of (fn [_]
+                                (swap! calls inc)
+                                {:policy-posterior {:terms {:a {:pi 1}}}})
+        rec (fn [sha] {:run-id "k589-c1" :click-count-before 0
+                       :ending {:ending-class :focused
+                                :record-pin {:path "/tmp/k589-no-file"
+                                             :sha256 sha}}})
+        run (fn [sha]
+              (learned/learned-e fixture-makeup
+                                 (fixture-state [(rec sha)])
+                                 {:selection-of counting-selection-of}))]
+    (reset! @#'learned/pi-read-cache {})
+    (let [first-run (run "k589-sha-a")]
+      (is (= 1 @calls) "first read calls selection-of")
+      (is (= {:hits 0 :misses 1} (get-in first-run [:e-source :cache]))))
+    (let [second-run (run "k589-sha-a")]
+      (is (= 1 @calls) "same [run-id sha]: a hit, selection-of not called")
+      (is (= {:hits 1 :misses 0} (get-in second-run [:e-source :cache]))))
+    (let [third-run (run "k589-sha-b")]
+      (is (= 2 @calls)
+          "same run-id, different record-pin sha: a cache MISS — the pin changed")
+      (is (= {:hits 0 :misses 1} (get-in third-run [:e-source :cache]))))
+    (testing "a skip is cached too (the pins fix the skip)"
+      (let [skip-rec {:run-id "k589-c2" :click-count-before 0
+                      :ending {:ending-class :focused
+                               :record-pin {:path "/tmp/k589-no-file"
+                                            :sha256 "k589-sha-c"}}}
+            throwing-selection-of (fn [_]
+                                    (swap! calls inc)
+                                    (throw (ex-info "pin gone"
+                                                    {:kind :pin-missing})))
+            run-skip (fn []
+                       (learned/learned-e fixture-makeup
+                                          (fixture-state [skip-rec])
+                                          {:selection-of throwing-selection-of}))]
+        (is (= [{:run-id "k589-c2" :reason :pin-missing :for :e}]
+               (:skipped (run-skip))))
+        (is (= (:skipped (run-skip))
+               [{:run-id "k589-c2" :reason :pin-missing :for :e}])
+            "second run replays the cached skip without calling selection-of")
+        (is (= 3 @calls) "the skip's second read was a hit")))))

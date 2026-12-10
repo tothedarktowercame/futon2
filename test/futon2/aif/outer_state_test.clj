@@ -107,13 +107,17 @@
                               :eta-e 1 :omega-e 1 :e-seed 1})))))))
 
 (deftest current-makeup-file-still-loads
-  (testing "data/wm-learning/outer-makeup.edn (read, not edited) loads unchanged.
+  (testing "data/wm-learning/outer-makeup.edn (read, not edited) loads.
     The path is absolute because the :test alias redirects data-paths into a
-    test-fixtures directory."
+    test-fixtures directory. The learned-E keys were added with their reader
+    (a24bbbd4c, migrated with migrate-makeup-pin); the learned-A keys land
+    only with A threading into the scorer, so they are still absent."
     (let [makeup (state/load-makeup
                   (io/file "/home/joe/code/futon2/data/wm-learning/outer-makeup.edn"))]
       (is (map? makeup))
-      (is (not-any? #(contains? makeup %) learned-rate-keys)))))
+      (is (= {:eta-e 1 :omega-e 9/10 :e-seed 1}
+             (select-keys makeup [:eta-e :omega-e :e-seed])))
+      (is (not-any? #(contains? makeup %) [:a-kappa :a-seed :eta-a :omega-a])))))
 
 (deftest failed-write-preserves-previous-state
   (let [dir (temp-dir)

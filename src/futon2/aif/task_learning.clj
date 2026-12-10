@@ -52,6 +52,18 @@
                      :rate k
                      :makeup-keys (keys makeup)}))))
 
+(defn require-e-rates
+  "The three E rates the E fold (advance-e-trial) and ln E (ln-e,
+  ln-e-normalised) read: :eta-e and :omega-e for the per-trial update,
+  :e-seed for the uniform Dirichlet prior of an uncounted id.  Throws
+  {:kind :missing-rate} naming the first absent key; there is no default.
+  Returns the makeup."
+  [makeup]
+  (rate makeup :eta-e)
+  (rate makeup :omega-e)
+  (rate makeup :e-seed)
+  makeup)
+
 ;;; ---------------------------------------------------------------------------
 ;;; C: ending-class preference counts (R20Step.advanceC / normalizeC)
 ;;; ---------------------------------------------------------------------------

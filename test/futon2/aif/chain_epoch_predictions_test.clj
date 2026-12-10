@@ -94,8 +94,11 @@
             :reason :pick-relation-class-absent}
            (second qs)))))
 
+;; :eta-e :omega-e :e-seed: select reads the learned E from them since
+;; E-kimi-task-587 (5bd42d917); there is no default rate.
 (def chain-makeup
-  {:cascades [{:id :start :patterns ["only-what-can-start-now"] :steps [:ready-gate]}
+  {:eta-e 1 :omega-e 9/10 :e-seed 1
+   :cascades [{:id :start :patterns ["only-what-can-start-now"] :steps [:ready-gate]}
               {:id :discover :patterns ["find-out-before-building"]
                :steps [{:gate-status :undetermined}]}]})
 

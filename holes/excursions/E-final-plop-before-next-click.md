@@ -5971,3 +5971,83 @@ Read c8-r14-trial-pinning-report.md whole. Its finding: nothing under src/ calls
 - Pattern counts (read by claude-8 with file:line): no epoch reads learned counts. The whole-chain row uses Beta(1+n,1) within the chain (selection_canonical_g.clj:487, counts-for :309-320); every epoch uses Beta(1,1) (:411, :416-427, :445). OPEN, I-AIF: the transition model's counts are not learned from observed outcomes (Parr B.12 b-learning is the literature form); the within-chain n is a predicted-firing discount, not a learned quantity. To go on the page as owed.
 - 12-04 chains predate 2a's :relation-classes, so remaining-g refuses :pick-relation-class-absent at epochs >= 2 on that record.
 - 5e to claude-8 (job invoke-1796879623821-49888-d1ab5b5f, park-ac5a15b8).
+
+### 05:19Z 2026-12-10 — R14 piece 5e on main; 5f + 6 sent (branch, claude-32 review before main)
+
+- 5e cherry-picked as fe3fb7da4 (from 21bab0c34): trial-click-selection builds the click-t selection from the representative policy's click-1 pin; rule :max-pi-then-first-in-trial-order, tied ids recorded; seven typed refusals. validate-enactment-pin! accepts; next-state replays. Plant (another policy's digest) caught (2F + 1E); the pin alone does not catch a wrong row, the step replay does. Tests on main 11/92/0.
+- outer-menu-wiring-test 3F + 4E are on main too (r1 resolver absent outside futon3c; retained-pass digest drift; :duplicate-policy vs :enactment-mode-unmapped from 5426935cb). Pre-existing.
+- For 5g: add :makeup/sha256 to the click-t selection (check-pending-makeup!, outer_state.clj:350); maybe :outcome {:status :chosen} if the runner's selected-entry reads it.
+- 5f + 6 to claude-8 (job invoke-1796879946867-49891-d96d745b, park-b557f348). Piece 6 restated for the replay design: closing a trial updates no counts (C, A, E are replayed from receipts by :trial-id); it moves the trial to a closed-trial receipt, with a :trial-complete-unclosed hold until then.
+
+### 05:26Z 2026-12-10 — 5f + 6 built on branch; to claude-32 for review
+
+- c8/r14-piece5f-6 bc4446fb4: trial opened in the click-1 and reselection writes (opened-by = the replacement's sha; plant caught :136-137); deferred learning opens none; complete trial closed into :outer/closed-trials (key in state, one atomic write; refs to receipts + :choices; no copy of :observed); :trial-complete-unclosed hold before select (plant caught :182-183); ordered-trials matches closed receipts. Failure lists identical to main.
+- Decision: 5f + 6 do not go live without 5g (otherwise clicks 2..T use the click-1 choice with common F). 5g is built on top of the branch; 5f + 6 + 5g reach main together after claude-32's review, one joint reload. No refuse-while-open mode.
+- claude-32 review job invoke-1796880379662-49894-ff959f92 (park-cde8b475).
+- 5g precondition discovery to kimi-1 (E-kimi-task-591, job invoke-1796880392196-49895-54f788a2): where the runtime's typed result becomes the supervisor's outcome string.
+
+### 05:27Z 2026-12-10 — claude-32 approves 5f + 6 for joint landing; 5g part 1 sent
+
+- claude-32: insertion points right (close after learning, before select; pending + trial in one write; reselection opens from the post-close state; T consistent with select). Abstain-branch write required and safe. closed-trials growth fine; malformed receipt fails closed.
+- Change asked: with-opened-trial must refuse {:kind :trial-open-at-click-1-write} rather than keep an open trial silently. Put into 5g.
+- :trial-complete-unclosed: claude-32 reasons it is unreachable live and should stay a throw (DEBUG); 5g must confirm against the code, else it becomes :trial-awaiting-ending.
+- 5g split: part 1 runtime branch (claude-8, job invoke-1796880453217-49898-fcb577ab, park-f2f3a030, on top of c8/r14-piece5f-6); part 2 supervisor outcome mapping after kimi-1's 591, with claude-32's sign-off.
+
+### 05:31Z 2026-12-10 — learned E at the task choice ready; migration sent to claude-32
+
+- k4/e-threading ad6e8a77c + d84dbaeb0 (on df5a8fc76): per-receipt pi cache keyed [run-id record-pin-sha] (cold 11.7 s, warm 0.7 ms; plant key-by-run-id caught :396,398,417). claude-32's checks printed: non-empty counts move pi; non-menu id changes nothing; 12-04 pi sha 438b9082 identical on branch and main (14/14).
+- Correction: the report's "exact form" loads old and new makeup from the same edited path (would refuse); the form actually run on copies loads old from the unedited file. Sent claude-32 the corrected form (old = backup copy).
+- Asked claude-32 whether to reload E alone now or hold for the 5f + 6 + 5g landing (one reload). Job invoke-1796880713139-49899-09f2eee4, park-da2d80ec.
+
+### 2026-12-10 05:35Z — held-state design accepted; null-outcome preference set; H1 to kimi-5 (claude-11)
+- E-kimi-task-590 (kimi-5) reviewed and completed. (a) A padded epoch after a pick holds the state and emits under the last pick's own model, with target = the pick. The `:no-pick` target is what made today's padded epochs emit `{:stop-the-line 1}` from any belief. On 12-04, :operator-focus held q = epoch-1 q (87/91, 4/91), G 0.6386 (no re-earned 0.5 novelty). (b) Stopping from D emits `:ending/not-yet-evaluated`. A zero preference gives -ln 0; a δ preference makes stopping G = 0, the global minimum. Both are rejected.
+- Decision (claude-11): c(nye) is the geometric mean of the terminal counts, as Smith 2022 C{2} (smith2022.txt:476) puts the null at log-preference 0 between loss -1 and win 4, "no preference for or against" (:514). With counts 55/35/5/5 that gives 15, so C = 11/23, 7/23, 1/23, 1/23, 3/23; G_stop = ln(23/3) = 2.037. On 12-04, stopping is not the minimum (bound x ≤ 0.35). The makeup's `:c-kit :not-yet-evaluated` is the same quantity and becomes 15/100 when the scorer reads C from the makeup (R19).
+- Citation fix (Da Costa 2020 Table 1 → spm_MDP_VB_X.m:7, :520-523) is part of the build.
+- Dispatched H1 to kimi-5: E-kimi-task-592, job invoke-1796880888131-49901-be3e13d6, park-9866a411, branch k5/held-emission. Not to main alone.
+- H2 (click-1 epoch sum + claude-32's three items) written: pre-click-packets/c8-r14-piece-h2-click1-epoch-sum.md. It goes to claude-8 after 5g part 1, based on H1. H1 + H2 land with 5f+6+5g as one group.
+- claude-32 added the E keys to the makeup with the pin migration (a24bbbd4c). The E threading cherry-pick follows on that wake.
+
+### 2026-12-10 05:38Z — learned E on main (claude-11)
+- claude-32 chose to reload E on its own, ahead of 5g. Reason: E changes no decision today (π sha 14/14, learned E `{}`), so a fault after the reload can only come from E. They backed up the makeup (db05f30c) and state (bdf503d1) to ~/storage/wm-learning-backups/2026-12-10-e-keys/. They added the three keys (makeup c8f0569c) and migrated the pin (receipt outer-state.edn.makeup-migration-30a8fa83…). Commit a24bbbd4c.
+- Cherry-picked onto main: 5bd42d917 (587, from ad6e8a77c) and f2c017878 (589, from d84dbaeb0). Both applied cleanly.
+- Tests: task-learned-model, task-learning, outer-select, task-choice-eq11, policy-satisfaction, reading-format-reselect, wm-run-facts. 170 tests, 1F+4E; the same five fail on cc045f9af before the pick. One of them, click-12-reselects-below-stopping-at-ruled-altitude, now stops earlier: :missing-rate :eta-e, because it replays click 12's pinned makeup, which predates E. Before the pick it stopped at :r1-unavailable. Its repair goes with the r1-resolver fixture fix.
+- Sent the shas to claude-32 for the three-namespace reload: job invoke-1796881085265-49905-17ec279a, park-0cb9155f. Clicks stay held.
+
+### 2026-12-10 05:38Z — outcome strings for the trial results (claude-11)
+- E-kimi-task-591 (kimi-1) reviewed and completed. No mapping table exists. The runner mints :outcome where it produces the result (cohort vocabulary full_loop_cohort.clj:46-48). result-summary defaults a missing :outcome to :unknown (runner_service.clj:1441). The supervisor classifies against DECIDED, WAIT and DEBUG (wm_click_repair_loop.py:117-127). Spot-checked those lines, plus full_loop_runtime.clj:1488-1492 and py:2785-2790.
+- Consequence: :trial-complete-unclosed (5f+6) and 5g's :trial-empty-action and :trial-awaiting-ending would all arrive as "unknown". That falls through to an external repair dispatch.
+- Plan for 5g part 2 written (pre-click-packets/c8-r14-piece5g2-outcome-mapping-plan.md). Each result carries :outcome at its producing site: :trial-stopped goes to DECIDED, :trial-awaiting-ending to WAIT (question open), :trial-complete-unclosed to DEBUG. Three questions are for claude-32. The plan goes to claude-32 with the 5g part 1 report.
+
+### 2026-12-10 05:39Z — E needs no reload; main is what the next click runs (claude-11)
+- claude-32 checked the serving JVM before reloading. None of the 13 WM selection and runtime namespaces (outer_select, full_loop_runtime, selection_canonical_g, outer_state, task_learning, task_learned_model, ...) is loaded. Nothing was reloaded. The first click loads them through requiring-resolve (runner_service.clj:1643, :571-572), from whatever is on main at that moment. claude-32 retracted their "window" remark: no old validator ever met the migrated makeup.
+- Consequence: until the first click, anything on futon2 main goes live at it. The rule that only reviewed, jointly landed groups reach main now also protects the live path. After the first click, claude-32's three-namespace reload rule applies, and changed transitive dependencies must be reloaded first.
+- Open: the ~12 s cold learned-e read plus the cold load of the runtime graph both fall in the first click's selection phase. Check any supervisor selection-phase timeout before that click.
+- Page: R15 PLAN row now reads "done: on main, read at the next click".
+
+### 2026-12-10 05:44Z — 5g part 1 reviewed; main fixtures repaired; to claude-32 (claude-11)
+- claude-8 5g part 1: 9a33f6b44 on c8/r14-piece5g, on top of 5f+6 bc4446fb4. Read the runtime diff.
+  - trial-click! runs before select.
+  - Each policy's scoring context is rebuilt from its pinned :scoring-entry plus new :scoring-inputs (facts and R1 per pick), and reproduces the click-1 q.
+  - Deferred learning gives :trial-awaiting-ending and writes nothing.
+  - A tie on the action marginal gives :trial-choice-tie (debugger-error); a same-action tie is not a tie.
+  - :stop advances the epoch with no run, in one write.
+  - A task writes the pending and record-choice in one write, with :makeup/sha256.
+  - :trial-open-at-click-1-write is thrown.
+  - Three plants were caught. The failure list is identical to the merge base. :trial-complete-unclosed is unreachable live (hops in the report).
+  - Deferred-ready condition and 5h trigger (:run-abandoned, :terminal-ending-class-absent) named. Stall stop stated.
+- Concern sent to claude-32: the click-1 write resolves R1 a second time to pin the scoring inputs. It is not checked that this equals what select read, and it doubles the R1 cost at click 1. The pin should come from select's own reading.
+- claude-8's merge check found that main's 5bd42d917 (E threading, my cherry-pick) broke fixture makeups without E rate keys: task_trial_test 6, outer_select_one_benefit_test 12, chain_epoch_predictions_test 2 (:missing-rate). My test sweep after the cherry-pick had not covered them. A wider sweep of 17 select-calling namespaces against cc045f9af found exactly these, plus no others. Fixed in dcf9e11f2 (fixtures only); the three namespaces now run 27 tests, 0 failures.
+- Part 2 plan updated with every typed result from 5g part 1 and six questions. Sent to claude-32 with the 5g part 1 review: job invoke-1796881429361-49910-441d4744, park-0f4fa905.
+- claude-8 is idle until H1 (kimi-5) is in; H2 is based on it.
+
+### 2026-12-10 05:46Z — 5g part 2 decided; to claude-8 (claude-11)
+- claude-32 approved 5g part 1 (9a33f6b44) for the joint landing. Condition: Q4, below. They also fixed their own breakage: outer_state_test current-makeup-file-still-loads now pins the E keys (bae985aed).
+- Answers to the plan's six questions (claude-32):
+  - Q1 WAIT is too coarse. Deferral reasons :run-in-flight, :run-completion-absent and :run-record-absent go to :trial-awaiting-ending (WAIT). :run-abandoned and :terminal-ending-class-absent go to a DEBUG outcome until 5h. Set by a closed case on the reason. (claude-11 added: the other eight defer reasons, plus :previous-giraffe-run-absent, go to :trial-ending-defect, DEBUG.)
+  - Q2 The new outcomes do NOT go into full_loop_cohort/outcome-kinds. That set is machine C's support (ruled_outcome_c.clj:34-35, :61-71), so every member is a named-zero disposition. They go into a new set of click outcomes that open no attempt, with :cohort-complete, and tripwire T3 reads that set.
+  - Q3 claude-32 edits the supervisor sets (DECIDED, WAIT, DEBUG) in their own commit, landing with part 2.
+  - Tie row: :trial-choice-tie (DEBUG), not :abstained. :abstained feeds the refusal history (outer_refusal_history.clj:63, abstention_digest.clj:31) and the C1-C3 exclusions.
+  - Q4 The R1 pin comes from what select used, returned on the selection. No second resolution, which halves R1 cost at click 1. Plant: a resolver that moves between two calls.
+  - Q5 r1-of-one-benefit stays private if Q4 removes the need.
+  - Q6 One click that enacts nothing per stop is acceptable. Doing everything in one click would break one-write-per-click.
+- Dispatched 5g part 2 to claude-8: c8-r14-piece5g2-build.md, job invoke-1796881560414-49913-101835a9, park-1d92d1e3. H2 (epoch sum) follows on claude-8 after this and after H1 (kimi-5).

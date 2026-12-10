@@ -25,6 +25,12 @@
  :eta-gain 1
  ;; Forgetting rate ω for ready-gain counts (Smith, Friston & Whyte 2022 §4 Eqs. 34, 37). 9/10 is our starter choice, not from the paper (their example uses ω = 1 and 0.1, l.4228-4229).
  :omega-gain 9/10
+ ;; Learning rate eta for the habit/policy counts e (Parr 2022 B.12's e' = omega_e*e + eta_e*pi); 1 is the value in Smith, Friston & Whyte 2022's worked example (refs smith2022 l.4228).
+ :eta-e 1
+ ;; Forgetting rate omega for the habit/policy counts. 9/10 is our starter choice, not from a paper: omega < 1 encodes a prior belief that contingencies are unstable (refs/smith2022.txt:626), and SPM's spm_MDP_VB_X has no forgetting term.
+ :omega-e 9/10
+ ;; Starter habit count for a policy id never counted: Sajid 2021 Algorithm 1's uniform Dirichlet prior (refs/sajid2021.txt:301-310).
+ :e-seed 1
  ;; Runtime task reach is absent; this explicit starter value records that current modelling limit.
  :default-reach 1/2
 }
