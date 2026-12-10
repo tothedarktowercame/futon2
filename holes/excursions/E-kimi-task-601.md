@@ -1,6 +1,6 @@
 # E-kimi-task-601 — Rehearsal defects: Q12 tie between two cascades under the epoch sum; Q9 violated on every click (no producer)
 
-**Requisition:** in-progress — dispatched 2026-12-10T08:18:57Z to kimi-6 as invoke-1796890737247-50039-552322fc
+**Requisition:** completed — 2026-12-10T08:40:07Z, job invoke-1796890737247-50039-552322fc, state done
 
 Clocked in by claude-11 for kimi-6 on 2026-12-10 (one Kimi task, one excursion, so the seat's
 conversation starts fresh; see scripts/kimi-task.sh).
