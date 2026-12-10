@@ -96,15 +96,27 @@
 
 (deftest single-benefit-entry-keeps-the-pre-change-g
   (testing "(b) one benefit: one entry, and its G equals the G this fixture
-  gave before the change (pinned from main, 90565e0fd, 2026-12-05)"
+  gave before the change (pinned from main, 90565e0fd, 2026-12-05;
+  re-derived for H1+H2 on 2026-12-10, see the comments below)"
     (binding [outer-select/*r1-of*
               (linked-stub {"M-ready" (r "M-ready" {"B1" 1/3} ["B1"])})]
       (let [result (outer-select/select one-makeup base-state (base-observation))]
         (is (= 1 (count (:benefit-entries result))))
         (is (= [:one] (mapv :entry-id (:benefit-entries result)))
             "a single benefit keeps the menu id as the entry id")
-        (is (= 1.2793952047605637 (first (:cascade-scores result))))
-        (is (= 2.995732273553991 (get-in result [:abstention :G])))))))
+        ;; Re-pinned for H1+H2 (e7cee6e29, 7bf98c71f, 8a291438c); the
+        ;; pre-change value was 1.2793952047605637 = -ln(13/60) - 1/4 (one
+        ;; epoch, C over 100, novelty 1/4). Now:
+        ;; - C over 115 scales each class by 20/23, so the epoch's chance is
+        ;;   13/60 * 20/23 = 13/69 and its want term is ln(69/13) = 1.66916;
+        ;; - epochs 2 and 3 hold the pick (same q, ambiguity 0) and earn no
+        ;;   novelty again;
+        ;; - click-1 G is the epoch sum: 3 ln(69/13) - 1/4 = 4.75747.
+        (is (= 4.7574714414071675 (first (:cascade-scores result))))
+        ;; Stopping: each epoch emits :ending/not-yet-evaluated at C 3/23, so
+        ;; each epoch's G is ln(23/3) and the sum is 3 ln(23/3) = 6.11065
+        ;; (was ln 20 = 2.99573, one epoch at :stop-the-line 1/20).
+        (is (= 6.110645781783119 (get-in result [:abstention :G])))))))
 
 (deftest chain-reads-every-pick-against-the-named-benefit
   (testing "(c) chain [p1 (B1), p2 (B1 and B2), p3 (B3 only)] focused on B1:
