@@ -1,6 +1,6 @@
 # E-kimi-task-603 — R4 B6-1/B6-2: factor graph and factored push-forward (new file, branch only)
 
-**Requisition:** in-progress — dispatched 2026-12-10T08:20:14Z to kimi-4 as invoke-1796890814191-50041-87140da3
+**Requisition:** completed — 2026-12-10T08:54:15Z, job invoke-1796890814191-50041-87140da3, state failed
 
 Clocked in by claude-11 for kimi-4 on 2026-12-10 (one Kimi task, one excursion, so the seat's
 conversation starts fresh; see scripts/kimi-task.sh).
