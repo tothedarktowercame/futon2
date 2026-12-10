@@ -413,11 +413,21 @@
         ;; row's :G-cascade) and the model and target that emitted :q, so a
         ;; caller can condition :belief-after on the ending observed for it
         ;; (observation-model/condition-on-class). score reads neither.
+        ;; R14 H2: and the epoch's own terms, so a summed G can show where
+        ;; its total comes from. Under :want-free-energy/v1 the ranked
+        ;; pragmatic term is :want-term (-ln chance) and G = want-term +
+        ;; ambiguity - novelty (:combination); :risk is reported, never
+        ;; ranked on (cascade-observation-scoring).
         scored (fn [r units model]
                  {:q (:prediction (last (get-in r [:certificate :steps])))
                   :belief-after (get-in r [:prediction :belief])
                   :units units
                   :G (:G-cascade r)
+                  :terms (let [t (get-in r [:certificate :g-terms])]
+                           (cond-> {:risk (:risk t) :ambiguity (:ambiguity t)
+                                    :novelty (:expected-information-gain t)
+                                    :combination (:combination t)}
+                             (contains? t :want-term) (assoc :want-term (:want-term t))))
                   :model model
                   :target (ffirst (:target-class model))})]
     (cond

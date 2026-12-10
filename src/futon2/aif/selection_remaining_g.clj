@@ -27,7 +27,9 @@
 
   The model is the click-1 scoring context (CTX, selection-canonical-g/
   scoring-context), fixed for the trial as SPM fixes A and B within a trial.
-  Not wired: nothing on the live path calls this yet (piece 5g will). Pure."
+  Callers: outer-select/select at t = 1 (R14 H2: the click-1 G of every
+  policy and of the abstention is this sum) and the trial click t > 1
+  (full-loop-runtime, piece 5g). Pure."
   (:require [futon2.aif.observation-model :as om]
             [futon2.aif.selection-canonical-g :as sg]
             [futon2.aif.task-policy-free-energy :as policy-f]))
@@ -106,6 +108,7 @@
                           held)]
               (recur (inc k) b' held'
                      (conj acc (cond-> {:epoch k :action action :q (:q step) :G (:G step)}
+                                 (:terms step) (assoc :terms (:terms step))
                                  rec (assoc :conditioning rec)))))))
         summed (filterv #(<= t (:epoch %)) epochs)
         missing (vec (keep #(when-not (number? (:G %)) (:epoch %)) summed))]
@@ -121,7 +124,9 @@
   energy/trial-epoch-term entries; the first T-NOW - 1 are used). A policy
   result is {:status :scored :G g :epochs [...] :summed-epochs [t..T]}, or
   :status :g-absent with :g-absent-epochs when an epoch in t..T has no
-  scored G. Each epoch is {:epoch k :action a :q q :G g}, plus
+  scored G. Each epoch is {:epoch k :action a :q q :G g}, plus :terms
+  (the epoch's {:want-term :risk :ambiguity :novelty :combination}, as
+  selection-canonical-g/epoch-step reports them) when it was scored and
   :conditioning for k < t. Refuses (ex-info, typed) :epoch-invalid,
   :observations-missing, :observed-entry-invalid, :policy-not-in-context
   and :trial-actions-mismatch; epoch-step and condition-on-class refusals

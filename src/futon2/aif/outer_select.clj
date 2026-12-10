@@ -9,6 +9,7 @@
             [futon2.aif.policy-precision :as policy-precision]
             [futon2.aif.selection-cascade :as selection-cascade]
             [futon2.aif.selection-canonical-g :as selection-g]
+            [futon2.aif.selection-remaining-g :as remaining-g]
             [futon2.aif.selection-shared-prediction :as shared-prediction]
             [futon2.aif.task-learning :as task-learning]
             [futon2.aif.task-learned-model :as task-learned-model]
@@ -320,6 +321,11 @@
   (let [c (:construction selection)
         covers {:classes (vec (sort-by pr-str (map #(select-keys % [:prediction-digest :g-units :pick :benefit]) (:classes selection))))
                 :abstention-g-units (g-units (get-in selection [:abstention :G]))
+                ;; R14 H2: the law the g-units are on. A choice recorded
+                ;; before the cut (epoch 1's row G; no :g-law here) never
+                ;; compares equal to one after it (the epoch sum over 1..T);
+                ;; this names why.
+                :g-law (get-in selection [:abstention :g-law])
                 :forbidden (vec (sort-by pr-str (:forbidden selection)))
                 :focus focus :library (get-in c [:library :sha256]) :kernel (:kernel c)}
         ;; R14 piece 0: the choice reads the policy posterior, so its inputs
@@ -553,6 +559,70 @@
                 (assoc :status :linked :benefits [benefit] :below figure
                        :co-benefits (vec (remove #(= % benefit) (:benefits r)))))))))))
 
+(declare stop-action)
+
+(defn- click-1-epoch-sum
+  "R14 H2 (claude-11, 2026-12-10; SPM spm_MDP_VB_X.m:900-925, `for j =
+  t:S`): the click-1 G of every candidate of one score call, and of
+  stopping, is the sum of its epoch Gs over 1..T from D. Nothing has been
+  observed at click 1, so nothing is conditioned. One source with the trial:
+  this is selection-remaining-g/remaining-g at t = 1 over the call's own
+  scoring context, the function a trial click t > 1 calls (piece 5g); each
+  candidate is a policy whose actions are its picks padded with the empty
+  action to T, as score pads it. Returns {policy-id remaining-g result}
+  (stopping under task-policy-free-energy/stopping-id), or, when remaining-g
+  refuses, the refusal as every policy's result ({:status :refused
+  :refusal ex-data}). R1-OF is the call's recording view."
+  [cands facts interps r1-of]
+  (let [ctx (selection-g/scoring-context cands facts interps r1-of)
+        pad (fn [picks] (vec (take max-chain-depth (concat picks (repeat stop-action)))))
+        picks-of (fn [c] (remove #(or (nil? %) (= :no-pick %)) (or (:picks c) [(:pick c)])))
+        policies (conj (mapv (fn [c] {:id (:id c) :cascade-id (:id c) :actions (pad (picks-of c))})
+                             cands)
+                       {:id policy-f/stopping-id :actions (pad [])})]
+    (try
+      (:by-policy (remaining-g/remaining-g ctx {:T max-chain-depth :policies policies :observed []} 1))
+      (catch clojure.lang.ExceptionInfo e
+        (let [refused {:status :refused :refusal (select-keys (ex-data e) [:status :kind :policy :actions :picks :context-id])}]
+          (into {} (map (fn [p] [(:id p) refused])) policies))))))
+
+(defn- epoch-sum-g-record
+  "R14 H2 (claude-11, 2026-12-10): RECORD with its click-1 G. E is the
+  entry's score row, ES its click-1-epoch-sum result. The G is the sum of
+  the epoch Gs over 1..T (remaining-g's :G, one source with the trial), not
+  epoch 1's row G. The record keeps every epoch's G and terms
+  (:epoch-terms) and the summed terms (:terms), so the page and the
+  certificate can show where the total comes from: under
+  :want-free-energy/v1, G = want-term + ambiguity - novelty (:combination);
+  :risk is reported, not ranked on. A row score refused, or
+  an epoch with no scored G, makes the G :inadmissible with the typed
+  reason. CALL-REFUSAL is the score call's own refusal."
+  [record e es call-refusal]
+  (cond
+    (not= :scored (:status e))
+    (assoc record :G :inadmissible
+           :g-law :selection-epoch-sum-g
+           :canonical-refusal (or (:refusal e) call-refusal))
+
+    (not= :scored (:status es))
+    (assoc record :G :inadmissible
+           :g-law :selection-epoch-sum-g
+           :canonical-refusal {:kind :epoch-sum-g-absent
+                               :epoch-sum (select-keys es [:status :g-absent-epochs :refusal])})
+
+    :else
+    (let [epochs (mapv (fn [ep] (merge {:epoch (:epoch ep) :action (:action ep) :G (:G ep)}
+                                       (:terms ep)))
+                       (:epochs es))
+          sum (fn [k] (let [xs (map k epochs)]
+                        (when (every? number? xs) (reduce + 0 xs))))]
+      (assoc record
+             :terms (cond-> {:risk (sum :risk) :ambiguity (sum :ambiguity) :novelty (sum :novelty)
+                             :combination (:combination (first epochs))}
+                      (every? :want-term epochs) (assoc :want-term (sum :want-term)))
+             :epoch-terms epochs
+             :G (:G es) :g-law :selection-epoch-sum-g))))
+
 (defn- one-benefit-score
   "selection-g/score once per BENEFIT: one call receives one r1-of, so the
   per-benefit reading (Joe, 2026-12-04; claude-27 PC-C2b design 2) needs
@@ -595,10 +665,15 @@
                      ;; trial has at least two actions, so F can differ
                      ;; between policies); score pads shorter policies with
                      ;; the empty action.
-                     result (selection-g/score (mapv entry->candidate group) facts interps
-                                               recording max-chain-depth)
+                     cands (mapv entry->candidate group)
+                     result (selection-g/score cands facts interps recording max-chain-depth)
+                     ;; R14 H2: the click-1 G of each entry and of stopping
+                     ;; is the epoch sum over 1..T, read through the same
+                     ;; recording view (no second R1 resolution).
+                     epoch-sum (click-1-epoch-sum cands facts interps recording)
                      seen @reads]
-                 (assoc result :read-r1
+                 (assoc result :epoch-sum epoch-sum
+                        :read-r1
                         (into {} (map (fn [e]
                                         [(:id e)
                                          (into {} (keep (fn [p]
@@ -624,6 +699,10 @@
                   (mapv (fn [group] (call group (:benefit (first group)))) groups)))]
     {:by-id (into {} (mapcat :by-id) calls)
      :stopping (:stopping (first calls))
+     ;; R14 H2: per entry id, its remaining-g result at t = 1; the
+     ;; abstention's is the first call's stopping row, as :stopping is.
+     :epoch-sum (into {} (mapcat #(dissoc (:epoch-sum %) policy-f/stopping-id)) calls)
+     :stopping-epoch-sum (get-in (first calls) [:epoch-sum policy-f/stopping-id])
      :named-later-items (into {} (mapcat :named-later-items) calls)
      :fired (into {} (mapcat :fired) calls)
      :fired-units (into {} (mapcat :fired-units) calls)
@@ -845,16 +924,8 @@
                                         (merge selection-g/interpretations
                                                (:task-selection-interpretations makeup))
                                         r1-of)
-          canonical-terms (fn [e] (let [t (get-in e [:certificate :g-terms])]
-                                    {:risk (:risk t) :ambiguity (:ambiguity t)
-                                     :novelty (:expected-information-gain t)}))
-          canonical-g (fn [record e]
-                        (if (= :scored (:status e))
-                          (assoc record :terms (canonical-terms e)
-                                 :G (:G-cascade e) :g-law :selection-cascade-grain-g)
-                          (assoc record :G :inadmissible
-                                 :g-law :selection-cascade-grain-g
-                                 :canonical-refusal (or (:refusal e) (:refusal canonical)))))
+          canonical-g (fn [record e es]
+                        (epoch-sum-g-record record e es (:refusal canonical)))
           ;; Requirements Q11: a cascade predicts the shared scorer's
           ;; trajectory AND the posterior of the patterns it fires; the
           ;; novelty term of its G is information gain about exactly those
@@ -863,7 +934,8 @@
           ;; certificate, or a typed absence for a refused entry.
           entries (mapv (fn [entry]
                           (let [fired (get-in canonical [:fired (:id entry)] [])]
-                            (-> (canonical-g entry (get-in canonical [:by-id (:id entry)]))
+                            (-> (canonical-g entry (get-in canonical [:by-id (:id entry)])
+                                             (get-in canonical [:epoch-sum (:id entry)]))
                                 (assoc :fired-patterns fired)
                                 (assoc :prediction
                                        {:trajectory (shared-prediction/prediction-summary
@@ -890,7 +962,7 @@
                              (first mine))))
           cascades (mapv (fn [c]
                            (let [e (best-entry (:id c))]
-                             (merge c (select-keys e [:G :terms :g-law :canonical-refusal
+                             (merge c (select-keys e [:G :terms :epoch-terms :g-law :canonical-refusal
                                                       :fired-patterns :prediction :benefit
                                                       :co-benefits :entry-id]))))
                          cascades)
@@ -900,6 +972,9 @@
                                              :benefit (:benefit e) :co-benefits (:co-benefits e)
                                              :G (:G e) :terms (:terms e)
                                              :prediction-digest (:trajectory-digest t)}
+                                      ;; R14 H2: where the summed G comes from.
+                                      (:epoch-terms e)
+                                      (assoc :epoch-terms (:epoch-terms e))
                                       ;; R14 step 1: every entry keeps q_pi(o),
                                       ;; or its typed absence, so F_pi is
                                       ;; computable when the ending is consumed.
@@ -914,7 +989,7 @@
                                              (or (:ending-prediction-absent t)
                                                  (select-keys t [:status :reason]))))))
                                 entries)
-          abstention (assoc (canonical-g {} (:stopping canonical))
+          abstention (assoc (canonical-g {} (:stopping canonical) (:stopping-epoch-sum canonical))
                             :fired-patterns []
                             ;; Retained for the why renderer's altitude pin
                             ;; (the resource, not the outer-score model).

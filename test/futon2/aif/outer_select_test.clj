@@ -7,7 +7,6 @@
             [futon2.aif.selection-cascade :as outer-score]
             [futon2.aif.outer-select :as outer-select]
             [futon2.aif.outer-state :as outer-state]
-            [futon2.aif.action-identity :as identity]
             [wm-run-facts :as facts]
             [wm-check-run-facts :as checker]))
 
@@ -367,8 +366,8 @@
     ;; G over cascades (Joe, 2026-11-13): stopping is the empty policy scored by
     ;; the canonical cascade G. (Step 2a: the pick-only abstention terms are
     ;; gone with outer-score; the abstention's :terms are the canonical
-    ;; stopping entry's.)
-    (is (= :selection-cascade-grain-g (get-in r [:abstention :g-law])))
+    ;; stopping entry's.) R14 H2: on the epoch-sum law, as every policy.
+    (is (= :selection-epoch-sum-g (get-in r [:abstention :g-law])))
     (is (= :ok (get-in r [:abstention :prediction :trajectory :status])))
     (is (< (nth (:cascade-scores r) (:cascade-index r)) (get-in r [:abstention :G])))
     (is (= :pinned (get-in r [:library :status])))))
