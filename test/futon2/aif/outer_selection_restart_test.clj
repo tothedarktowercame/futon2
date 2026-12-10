@@ -4,18 +4,59 @@
             [futon2.aif.effective-run-history :as effective-run-history]
             [futon2.aif.focus-receipt :as focus-receipt]
             [futon2.aif.full-loop-runtime :as runtime]
+            [futon2.aif.outer-menu-fixture :as menu-fixture]
             [futon2.aif.outer-observation :as outer-observation]
             [futon2.aif.outer-select :as outer-select]
             [futon2.aif.outer-state :as outer-state]
             [futon2.aif.placement-adapter :as placement-adapter]
             [futon2.aif.previous-run :as previous-run]
+            [futon2.aif.trial-click-t-test :as tct]
             [futon2.aif.wm.debugger :as debugger]))
+
+(def ^:private !runs
+  "This test's run futures. Each runs inside with-redefs-fn, whose redefs are
+  global var roots; a run left stopped in the debugger keeps them installed
+  (detach! releases no stopped thread), and they then clobber the next
+  namespace's own redefs in the same JVM (trial-outcome-test failed 12
+  assertions and 2 errors after this one when a run stayed stopped)."
+  (atom []))
+
+(defn- run-future [thunk]
+  (let [running (future (thunk))]
+    (swap! !runs conj running)
+    running))
+
+(defn- release-runs!
+  "Abort every run this namespace started that is still stopped, and wait
+  until each run future has finished (and so restored its redefs)."
+  []
+  (let [ours (fn [] (filter #(some-> (:run-id %) (.startsWith "outer-selection-"))
+                            (debugger/stopped)))]
+    (loop [n 200]
+      (doseq [stop (ours)] (debugger/continue! (:run-id stop) :abort))
+      (when (and (pos? n) (not-every? realized? @!runs))
+        (Thread/sleep 10)
+        (recur (dec n))))
+    (is (every? realized? @!runs) "every run future finished before the next test")
+    (is (empty? (ours)) "no run of this namespace is left stopped")
+    (reset! !runs [])))
 
 (use-fixtures
   :each
+  menu-fixture/with-fixture-constructor
   (fn [f]
     (debugger/detach!)
-    (try (f) (finally (debugger/detach!)))))
+    (try (f) (finally (release-runs!) (debugger/detach!)))))
+
+(defn- enactable-selection
+  "A selection the R14 trial can open: trial-click-t-test's
+  fixture-selection (outer-select/select on chain-makeup, enactment pinned),
+  as trial-outcome-test's enactable builds it. A bare
+  {:selection {:selected ...}} map carries no :policy-posterior, so
+  task-trial/open-trial refuses :trial-policy-posterior-absent before the
+  path these tests name is reached."
+  []
+  (@#'tct/fixture-selection (@#'tct/chain-obs)))
 
 (defn- wait-for-stop [run-id running]
   (loop [remaining 400]
@@ -67,17 +108,17 @@
   (let [run-id "outer-selection-retry"
         calls (atom 0)
         writes (atom 0)
-        selection {:selection {:selected {:target "M-repaired"}}
-                   :chosen-class :mission}
+        selection (enactable-selection)
         running
-        (future
+        (run-future
+         (fn []
           (with-outer-selection-fixture
             (fn [& _]
               (if (= 1 (swap! calls inc))
                 (throw (ex-info "selection broke" {:kind :test/outer-selection}))
                 selection))
             (fn [& _] (swap! writes inc))
-            #(#'runtime/run-ordinary-opportunity-impl! (opts run-id))))
+            #(#'runtime/run-ordinary-opportunity-impl! (opts run-id)))))
         stop (wait-for-stop run-id running)]
     (is (= :outer-selection (:phase stop)))
     (debugger/continue! run-id :retry)
@@ -91,12 +132,13 @@
   (debugger/attach!)
   (let [run-id "outer-selection-abort"
         running
-        (future
+        (run-future
+         (fn []
           (with-outer-selection-fixture
             (fn [& _]
               (throw (ex-info "selection broke"
                               {:kind :test/outer-selection :detail :bad-wire})))
-            #(#'runtime/run-ordinary-opportunity-impl! (opts run-id))))
+            #(#'runtime/run-ordinary-opportunity-impl! (opts run-id)))))
         stop (wait-for-stop run-id running)]
     (is (= :outer-selection (:phase stop)))
     (debugger/continue! run-id :abort)
@@ -126,10 +168,10 @@
   (let [run-id "outer-selection-work-failure"
         work-calls (atom 0)
         run-opts (opts run-id)
-        selection {:selection {:selected {:target "M-selected"}}
-                   :chosen-class :mission}
+        selection (enactable-selection)
         running
-        (future
+        (run-future
+         (fn []
           (with-outer-selection-fixture
             (constantly selection)
             (fn []
@@ -140,7 +182,7 @@
                    (throw (ex-info "work broke"
                                    {:kind :test/work-failure
                                     :detail :outside-phase})))}
-                #(#'runtime/run-ordinary-opportunity-impl! run-opts)))))
+                #(#'runtime/run-ordinary-opportunity-impl! run-opts))))))
         erroneous-stop (wait-for-stop run-id running)]
     (is (empty? (debugger/stopped)))
     (when erroneous-stop
