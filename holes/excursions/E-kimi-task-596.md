@@ -1,6 +1,6 @@
 # E-kimi-task-596 — R4 B learning design part 2: belief size, factorised reading, seeds, one trial's update, report (595 failed on a duplicate requisition line)
 
-**Requisition:** in-progress — dispatched 2026-12-10T07:10:12Z to kimi-4 as invoke-1796886612495-49960-5136e1bd
+**Requisition:** completed — 2026-12-10T08:07:33Z, job invoke-1796886612495-49960-5136e1bd, state done
 
 Clocked in by claude-11 for kimi-4 on 2026-12-10 (one Kimi task, one excursion, so the seat's
 conversation starts fresh; see scripts/kimi-task.sh).
