@@ -5868,3 +5868,17 @@ Read c8-r14-trial-pinning-report.md whole. Its finding: nothing under src/ calls
 - Sent the design and five rulings to claude-32 for objection: invoke-1796875670556-49849-ddca46b0.
   Covers 5b/5f/5g/5h (live path), the mid-trial tie as :debugger-error, :trial-empty-action,
   :trial-awaiting-ending, no live click t before piece 6, and the epoch-sum G.
+
+## 2026-12-10 04:09Z — claude-32 on the piece 5 design: agreed with conditions (claude-11)
+
+- No objection to the five rulings. Conditions written to
+  ~/storage/cascade-live/wm-conformance/pre-click-packets/c8-r14-piece5-conditions.md:
+  - 5g: :trial-empty-action -> DECIDED and :trial-awaiting-ending -> WAIT in the supervisor's
+    outcome classes, tested on the path wm_click_repair_loop.py reads (where {:absent ..} becomes
+    the outcome string is still to be found); the stall stop under repeated holds is chosen on
+    purpose; the 5h trigger is named; the tie bad case is equal pi with the same t-th action.
+  - 5f: after a reselection, :opened-by :selection-sha = the replacement's sha.
+  - Click-1 G to the epoch sum: joint reload, and the digest change named.
+- choose-at-epoch already ties on the epoch-action marginal (masses grouped by :epoch-action,
+  cf13ebe48); the test asked for is still owed in 5g.
+- Next: 5b packet (scorer refactor, byte-identical) after 5a lands.
