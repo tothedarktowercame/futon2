@@ -28,6 +28,12 @@
    :cascade-spec {:want #{c} :evidence #{} :zeroed #{}}})
 (defn close? [a b] (< (Math/abs (- (double a) (double b))) 1e-10))
 
+(defn within-2-ulp?
+  "x lies in the rational enclosure [lo, hi] widened by 2 double ulp each side."
+  [lo hi x]
+  (let [l (double lo) h (double hi)]
+    (<= (- l (* 2 (Math/ulp l))) (double x) (+ h (* 2 (Math/ulp h))))))
+
 (deftest frontier-and-shared-horizon
   (let [chain (assoc-in join [:precedence :co-apply :descent] [[:a :b]])
         chain (assoc chain :id :chain)
@@ -266,14 +272,16 @@
 
 (deftest gprime-chance-and-want-term-are-the-reference-port's
   ;; Horizon 1, one pattern with theta 9/10: the terminal prediction is
-  ;; {:focused 9/10 :stop-the-line 1/10} under the ruled C
-  ;; {:focused 11/20 :stop-the-line 1/20 ...}. chance is EXACTLY
-  ;; 9/10*11/20 + 1/10*1/20 = 1/2, the same shape as
-  ;; WantFreeEnergyWitness.chance_nine_in_ten (bern 9/10 under C 9/10:1/10
-  ;; giving 41/50); the expected value here is computed by the reference
-  ;; port's chance/want-term, not by the wiring under test.
+  ;; {:focused 9/10 :stop-the-line 1/10} under the H1 C
+  ;; {:focused 11/23 :stop-the-line 1/23 ...} (cascade_shape_g.clj:35;
+  ;; Lean WantFreeEnergy.clickTerminalWant, mathlib4 e3cd06ad1d). chance is
+  ;; EXACTLY 9/10*11/23 + 1/10*1/23 = 99/230 + 1/230 = 10/23, so the want term
+  ;; is -ln(10/23) = ln(23/10) = 0.832909122935104 and G' = ln(23/10) - 1/4.
+  ;; Same shape as WantFreeEnergyWitness.chance_nine_in_ten; the expected
+  ;; value is computed by the reference port's chance/want-term, not by the
+  ;; wiring under test.
   (let [theta-candidate (candidate :bern {:c (pattern :c #{} #{c} 9/10)} [])
-        want-effect {:focused 11/20 :stop-the-line 1/20}
+        want-effect {:focused 11/23 :stop-the-line 1/23}
         expected-chance (wfe/chance {:focused 9/10 :stop-the-line 1/10} want-effect)
         expected-want (wfe/want-term {:focused 9/10 :stop-the-line 1/10} want-effect)
         rs (g/compare-at-horizon {:cascade-belief {#{} 1}} [theta-candidate]
@@ -281,12 +289,25 @@
         e (first rs)
         step (first (get-in e [:certificate :steps]))]
     (is (vector? rs) (pr-str rs))
-    (is (= 1/2 expected-chance))
-    (is (= 1/2 (:chance step)) "chance is the exact rational sum_o Q(o|pi)*c(o)")
+    (is (= (select-keys shape/terminal-class-preference [:focused :stop-the-line])
+           want-effect)
+        "the literal want effect is the named C on the predicted classes")
+    (is (= 10/23 expected-chance))
+    (is (= 10/23 (:chance step)) "chance is the exact rational sum_o Q(o|pi)*c(o)")
     (is (close? expected-want (:want-term step)))
-    (let [[lo hi] (:want-term-enclosure step)]
-      (is (<= (double lo) (:want-term step) (double hi))
-          "cascade-g/log-bounds encloses the reported want term"))
+    (is (close? (Math/log 23/10) (:want-term step)) "want term = ln(23/10)")
+    ;; The rational enclosure is ~1e-25 wide, narrower than one double ulp,
+    ;; so no double lies inside it; ruling (claude-11, 2026-12-10): the
+    ;; reported double must lie within 2 ulp of the enclosure's endpoints.
+    (let [[lo hi] (:want-term-enclosure step)
+          w (:want-term step)]
+      (is (within-2-ulp? lo hi w)
+          "cascade-g/log-bounds encloses the reported want term to 2 ulp")
+      ;; bad cases the check is named for: the pre-H1 want term ln 2, and
+      ;; the reported term moved 4 ulp either way.
+      (is (not (within-2-ulp? lo hi (Math/log 2))))
+      (is (not (within-2-ulp? lo hi (+ w (* 4 (Math/ulp (double w)))))))
+      (is (not (within-2-ulp? lo hi (- w (* 4 (Math/ulp (double w))))))))
     ;; G' = want + ambiguity(0) - novelty; counts [1 1] give beta-novelty
     ;; 1/4 at the single pre-step belief {#{} 1}.
     (is (close? (- expected-want 1/4) (:G-efe e)))
@@ -311,11 +332,11 @@
 (deftest gprime-ranking-mutant-check-risk-order-disagrees
   ;; MUTANT CHECK: ranking by the reported :risk instead of :G-efe must FAIL
   ;; this test. Candidate certain accepts for sure (theta 1): point
-  ;; prediction {:focused 1}, so want = risk = -ln(11/20)
+  ;; prediction {:focused 1}, so want = risk = -ln(11/23)
   ;; (stepG'_eq_stepG_of_point). Candidate bern has theta 9/10: prediction
-  ;; {:focused 9/10 :stop-the-line 1/10}, chance exactly 1/2 (see above).
+  ;; {:focused 9/10 :stop-the-line 1/10}, chance exactly 10/23 (see above).
   ;; risk(bern) = KL < risk(certain) (spreading towards C lowers KL), while
-  ;; chance(certain) = 11/20 > 1/2 = chance(bern), so G' ranks certain
+  ;; chance(certain) = 11/23 > 10/23 = chance(bern), so G' ranks certain
   ;; first and the reported-:risk order ranks bern first.
   (let [certain (candidate :certain {:c (pattern :c #{} #{c} 1)} [])
         bern (candidate :bern {:c (pattern :c #{} #{c} 9/10)} [])
