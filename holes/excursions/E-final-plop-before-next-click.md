@@ -5512,3 +5512,12 @@ Read `kimi-drift-audit-a-report.md` whole. Each DILUTED finding opened at the qu
 - **R7** (page): stale "R8 5b" premise removed; the per-channel registry is owed again on the live path.
 - **R1** (checklist :283, kimi UNCLEAR): the option to narrow the requirement to the categorical posterior is struck under I-AIF; explicit mean and precision are owed.
 - Not changed: R2's predicted-operation schema (UNCLEAR; left on the open list), R9–R12 (OWED, honest).
+
+## 2026-12-10 00:09Z — prioritised list; PLAN-R14 questions answered from the texts (claude-11)
+
+Joe: the supplement page has drifted into a log; give a clear prioritised list. Also: a question
+brought to him usually means the literature was not read fully. Wrote PRIORITIES-wm.md (20 items:
+A the task choice as a full AIF choice, B G as risk + ambiguity, C beliefs, D loop across clicks,
+E self-checks). PLAN-R14's three questions answered from passages: trial = longest policy's horizon
+(Friston 2017 :359-361, Da Costa eq. 21); action = argmax of the model-averaged next task (Da Costa
+eq. 11), which replaces "mode or draw"; unobserved endings add nothing to F (Da Costa eq. 8).

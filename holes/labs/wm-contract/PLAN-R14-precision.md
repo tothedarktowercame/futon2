@@ -35,19 +35,31 @@ spot-checked (`outer_state.clj:163-174`, `policy_precision.clj:95, :503`).
 4. **beta learned.** beta = beta_prior + (pi - pi_0) . G, iterated as eq. 2.8
    (`policy-precision/converge-beta`, already written); beta carried in the selection record and
    read back through `:previous-selection` as the next beta_prior. Every term recorded per choice.
-5. **The choice reads pi.** Gamma sets how decisively the best policy wins; with pi in the decision
-   rule (mode of pi, or abstain when pi does not discriminate, R6), precision changes choices.
+5. **The choice reads pi.** The task taken is argmax over tasks of the posterior mass of the
+   policies whose next task it is (Da Costa eq. 11); abstain when that mass does not discriminate
+   (R6). Gamma sets how decisively the best policy wins, so precision changes choices.
 6. **E learned.** e = e + pi per trial (Parr B.12), keyed by cascade id; E = normalised e.
 
-## Questions that are Joe's (modelling choices the texts do not settle)
+## The three questions, answered from the texts (2026-12-10; they were not Joe's)
 
-- **What is a trial at the task level?** F accumulates within a trial; learning (E, and the
-  Dirichlet counts) between trials (Friston 2017 :716-721). Proposal: a trial is the horizon of the
-  longest chain (2-3 clicks), so a chain's later clicks are scored against what its first click
-  observed. The alternative (each click a trial) leaves F at the choice with no observation, which
-  is the reading that froze precision.
-- **Is the decision the mode of pi, or a draw from pi?** Either makes gamma matter once F differs.
-- **The 24 consumed `:not-yet-evaluated` endings** lie outside C's terminal support; how they count.
+Joe (2026-12-10): a question brought to him usually means the literature was not read fully.
+Each of these is settled by a passage.
+
+- **What is a trial at the task level?** A policy is a sequence of actions over a trial of T
+  epochs ("this sequential policy is sampled from ...", Friston et al. 2017 :359-361; Da Costa et
+  al. 2020 table, T = "number of timesteps in a trial"); learning happens once at the end of the
+  trial (Da Costa eq. 21, :945-953). So a trial is the horizon of the longest policy on the menu:
+  the chain depth, 2-3 clicks. F accumulates over the clicks of the trial; e, c, d, a update at its end.
+- **Mode of pi or a draw?** Neither, exactly. The action taken is the most likely action under
+  the Bayesian model average over policies: u_t = argmax_u sum_pi delta(u, pi_t) Q(pi) (Da Costa
+  eq. 11, :685-693). At the task choice this differs from the mode of pi: a single cascade and the
+  chain variants that start with it all vote for the same first task. This is deterministic, so
+  it keeps the 2026-11-01 strict ruling's form while reading pi (F, E, gamma) instead of G alone.
+  Step 5 is restated to this rule; abstention stays where the averaged mass does not discriminate (R6).
+- **The `:not-yet-evaluated` endings.** Outcomes enter F only for epochs already observed (Da Costa
+  eq. 8: the -o.ln A term is present for tau <= t and absent for tau > t). An ending not yet
+  evaluated is not an observation: it adds no term to F and no count to c. It is not a zero and
+  not an outcome outside C's support. If it is later evaluated, it enters then.
 
 ## Found while reading (not R14, but the same kind of loss)
 
