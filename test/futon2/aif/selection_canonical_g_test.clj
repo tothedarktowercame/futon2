@@ -2,7 +2,9 @@
   "Selection G over cascades (Joe, 2026-11-13; Lean SelectionGOverCascades).
   The field is the Lucy ladder case that abstained :insufficient-comparison:
   tickets 08 and 09 ready with equal Giraffe facts, 09 alone placed under a way."
-  (:require [clojure.test :refer [deftest is testing]]
+  (:require [clojure.edn :as edn]
+            [clojure.java.io :as io]
+            [clojure.test :refer [deftest is testing]]
             [futon2.aif.selection-canonical-g :as sg]))
 
 (def facts
@@ -203,4 +205,82 @@
     (is (= 2 (count (get-in r [:fired-units :way]))) (= 2 (count (get-in r [:fired-units :chain]))))
     (is (< (G :way) (G :chain) (G :alone))
         "two patterns once each < one pattern twice < one pattern once")))
+
+;; --- E-kimi-task-592 item 1: the held epoch after a pick -------------------
+;;
+;; The 12-04 click (wm-click-bd2442a8) is the fixture the design report
+;; (kimi-held-emission-design-report.md) printed on. A padded epoch after a
+;; pick runs the inert stop candidate with :target overridden to the last
+;; pick, under the last real epoch's own emission model, from the carried
+;; belief -- the SPM held state (B identity, spm_MDP_VB_X.m:520-523). The
+;; pick's units never re-fire, so the 0.5 novelty is not re-earned.
+
+(def selection-record-12-04
+  "The 12-04 selection run record (click bd2442a8), as other wm-runs fixtures
+  in this test tree are pinned by absolute path."
+  "/home/joe/code/futon2/data/wm-runs/selection-record-2026-12-04-wm-click-bd2442a8-4ab3-4d0a-a482-4e3b5b2072a6.edn")
+
+(defn- record-12-04-args
+  "entries/facts/r1-of reconstructed from the 12-04 selection record, the same
+  reconstruction outer-select performs (relation-class per pick, r1 per pick)."
+  []
+  (let [r (with-open [rd (java.io.PushbackReader. (io/reader selection-record-12-04))]
+            (edn/read {:default (fn [_ v] v)} rd))
+        s (:outer/selection r)
+        admitted (get-in s [:field-facts :admitted])
+        rel-of (fn [p fallback] (or (get-in admitted [p :relation :receipt :class]) fallback))
+        entries (mapv (fn [c]
+                        (let [rel (get-in c [:relation :class])
+                              picks (get-in c [:chain :picks])]
+                          (cond-> {:id (:id c) :patterns (:patterns c) :pick (:pick c) :relation-class rel}
+                            picks (assoc :picks picks
+                                         :relation-classes (into [rel] (map #(rel-of % rel) (rest picks)))))))
+                      (:cascades s))
+        all-picks (distinct (mapcat #(or (:picks %) [(:pick %)]) entries))
+        facts (into {} (map (fn [p] [p (assoc (get admitted p)
+                                              :named-later-item (get-in s [:named-later-items p]))]))
+                        all-picks)
+        r1-of (fn [p] (select-keys (get (:r1 s) p) [:status :below]))]
+    {:entries entries :facts facts :r1-of r1-of}))
+
+(deftest held-epoch-after-a-pick-emits-under-the-last-picks-model
+  (let [{:keys [entries facts r1-of]} (record-12-04-args)
+        ctx (sg/scoring-context entries facts sg/interpretations r1-of)
+        e1 (sg/epoch-step ctx (:belief ctx) {:policy :operator-focus :epoch 1})
+        e2 (sg/epoch-step ctx (:belief-after e1)
+                          {:policy :stop :epoch 2
+                           :held {:model (:model e1) :target (:target e1)}})
+        e3 (sg/epoch-step ctx (:belief-after e2)
+                          {:policy :stop :epoch 3
+                           :held {:model (:model e1) :target (:target e1)}})
+        q-focused {:focused 87/91 :unrelated 4/91}]
+    (testing "the held epoch's q equals the last real epoch's q exactly"
+      (is (= q-focused (:q e1)))
+      (is (= q-focused (:q e2)) "a build keeping the :no-pick target would print {:stop-the-line 1}")
+      (is (= q-focused (:q e3))))
+    (testing "the held epoch reports the pick's own model and target"
+      (is (= (:model e1) (:model e2) (:model e3)))
+      (is (= (:target e1) (:target e2) (:target e3))))
+    (testing "the pick's units are not re-applied (the inert unit only)"
+      (is (= (:units e2) (:units e3)))
+      (is (= 1 (count (:units e2)))))
+    (testing "G of a held epoch is the real epoch's risk without the 0.5 novelty"
+      ;; Printed on the fixture: G(held) = 0.6386 = G(epoch 1) + 0.5 exactly,
+      ;; tolerance 1e-9 against double arithmetic.
+      (is (< (Math/abs (- (:G e2) (+ (:G e1) 0.5))) 1e-9)
+          "a build re-applying the pick's units would re-earn the 0.5 novelty and print (:G e1)")
+      (is (< (Math/abs (- (:G e2) 0.6386)) 1e-4))
+      (is (< (Math/abs (- (:G e3) (:G e2))) 1e-9)))))
+
+(deftest score-pads-with-the-held-epoch-after-a-pick
+  (let [{:keys [entries facts r1-of]} (record-12-04-args)
+        r (sg/score entries facts sg/interpretations r1-of 3)
+        row (get-in r [:by-id :operator-focus])]
+    (is (nil? (:refusal r)))
+    (is (= 3 (count (:ending-predictions row))))
+    (is (= [{:focused 87/91 :unrelated 4/91}
+            {:focused 87/91 :unrelated 4/91}
+            {:focused 87/91 :unrelated 4/91}]
+           (:ending-predictions row))
+        "epoch 1's q held through the padded epochs 2-3, not {:stop-the-line 1}")))
 

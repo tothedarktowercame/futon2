@@ -322,10 +322,17 @@
               :authorized-class-preference schedule
               :require-ruled-class-kernel? true
               :prediction-context {:occurrence-id [:selection-comparison (mapv :id all)] :tau h}}
-        ;; R14 piece 1: the empty action at a padded epoch is the scorer's own
-        ;; stop candidate (the candidate of the pickless entry, the same one
-        ;; the stopping row is scored with) under the stop emission model.
-        ;; Its guard never holds, so it fires nothing.
+        ;; R14 piece 1: the empty action's inert candidate (the candidate of
+        ;; the pickless entry, the same one the stopping row is scored with).
+        ;; Its guard never holds, so it fires nothing -- the SPM held state
+        ;; (B identity): the state does not move and the epoch emits o = A.s
+        ;; of the carried state. A padded epoch AFTER a pick overrides the
+        ;; candidate's :target with the last pick and scores it under the last
+        ;; pick's emission model (epoch-step's :held mode); :target is not
+        ;; cosmetic -- class-of-state matches the query target against the
+        ;; acceptance tokens' first element, so the :no-pick target would
+        ;; emit {:stop-the-line 1} from any belief. Only the stopping policy
+        ;; from D scores this candidate under the stop emission model below.
         stop-cand (candidate interps {:id [stop-id ::empty-epoch] :patterns [] :pick :no-pick})]
     {:stop-id stop-id :all all :interps interps :cands cands :picks picks
      :state state :belief belief :r1 r1 :h h :universe universe :opts opts
@@ -362,7 +369,12 @@
 
   The action's model, as score uses it:
   - :stop: the scorer's stop candidate under the stop emission model
-    (R14 piece 1), from BELIEF.
+    (R14 piece 1), from BELIEF. With :held {:model M :target T} (R14 held
+    epoch, E-kimi-task-592): the padded epoch after a pick -- the candidate
+    is the same inert stop candidate with :target overridden to T (the last
+    pick), scored under M (the last real epoch's model), so the held state
+    emits under the pick's own channel while its units never re-fire
+    (spm_MDP_VB_X.m:520-523; the pick's information gain is not re-earned).
   - epoch 1 of a policy with fewer than two picks (a single pick, or
     stopping): that policy's own candidate under its own emission model and
     pattern counts, the row score ranks (so epoch-step from D gives the
@@ -404,13 +416,16 @@
                   :target (ffirst (:target-class model))})]
     (cond
       stop?
-      (let [units (get-in stop-cand [:precedence :co-apply :units])]
+      (let [held (:held action)
+            cand (if held (assoc stop-cand :target (:target held)) stop-cand)
+            model (if held (:model held) stop-model)
+            units (get-in cand [:precedence :co-apply :units])]
         (if (nil? belief)
           {:q (absent :previous-epoch-absent) :belief-after nil :units units}
-          (let [[r res] (horizon-step ctx belief stop-cand stop-model
+          (let [[r res] (horizon-step ctx belief cand model
                                       (into {} (map (fn [u] [u [1 1]])) units))]
             (if (= :scored (:status r))
-              (scored r units stop-model)
+              (scored r units model)
               (refused :empty-epoch-refused r res units)))))
 
       (and (= 1 epoch) (< (count picks) 2))
@@ -461,7 +476,11 @@
   the caller passes it (outer-select passes max-chain-depth) and score does
   not compute it. Given T, every scored row's :ending-predictions has length
   exactly T: a policy with fewer than T picks is padded with the empty
-  action (Da Costa 2020 Table 1; SPM MDP.V), so single X -> [X stop stop],
+  action (SPM MDP.V: spm_MDP_VB_X.m:7 -- \"MDP.V(T - 1,P,F) - P allowable
+  policies (T - 1 moves) over F factors\", so every policy is a full T-1-move
+  sequence and a policy with fewer moves than the trial is completed by the
+  held state, whose emission is o = A.s of the carried state,
+  spm_MDP_VB_X.m:520-523), so single X -> [X stop stop],
   chain [X Y] -> [X Y stop], stopping -> [stop stop stop]. Each empty epoch
   runs the scorer's own stop candidate from the previous epoch's predicted
   belief. A chain with more than T picks refuses :chain-longer-than-trial.
@@ -499,9 +518,11 @@
         ;; also carries, in memory only, :epoch-units (prediction-summary
         ;; does not copy it). G and the row stay whole-chain (R5).
         pad
-        (fn [row qs us bs b]
-          ;; qs/us/bs: the epochs so far; b: the belief after the last one.
-          ;; bs holds each epoch's starting belief (in memory only).
+        (fn [row qs us bs b m t]
+          ;; qs/us/bs: the epochs so far; b: the belief after the last one;
+          ;; m/t: the last real epoch's emission model and its target (the
+          ;; last pick). bs holds each epoch's starting belief (in memory
+          ;; only).
           (if (nil? trial-length)
             ;; No T: the pre-piece-1 rows (a chain keeps :epoch-units).
             (cond-> (assoc row :ending-predictions qs)
@@ -510,21 +531,24 @@
               (if (>= k trial-length)
                 (assoc row :ending-predictions qs :epoch-units us :epoch-beliefs (conj bs b)
                        :trial-length trial-length)
-                (let [{q :q nb :belief-after units :units}
-                      (epoch-step ctx b {:policy :stop :epoch (inc k)})]
+                (let [held (when (and m t) {:model m :target t})
+                      {q :q nb :belief-after units :units}
+                      (epoch-step ctx b (cond-> {:policy :stop :epoch (inc k)}
+                                          held (assoc :held held)))]
                   (recur (inc k) nb (conj qs q) (conj us units) (conj bs b)))))))
         epoch-predictions
         (fn [row]
           (let [id (:cascade-id row)
                 n (count (picks-of (entry-by-id id)))]
-            (loop [k 0 b belief qs [] us [] bs []]
+            (loop [k 0 b belief qs [] us [] bs [] m nil t nil]
               (if (>= k (max 1 n))
-                (pad row qs us bs b)
-                (let [{q :q nb :belief-after units :units}
+                (pad row qs us bs b m t)
+                (let [{q :q nb :belief-after units :units m' :model t' :target}
                       (epoch-step ctx b {:policy id :epoch (inc k)})]
                   (recur (inc k)
                          (when nb (if (and (< 1 n) (= :initial-belief *epoch-start*)) belief nb))
-                         (conj qs q) (conj us units) (conj bs b)))))))
+                         (conj qs q) (conj us units) (conj bs b)
+                         (or m' m) (or t' t)))))))
         rows (mapv (fn [row]
                      (if (= :scored (:status row))
                        (epoch-predictions row)
