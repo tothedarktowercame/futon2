@@ -1,6 +1,6 @@
 # E-kimi-task-605 — R19 C-a: C update mask and digamma preference per SPM; null-outcome READ
 
-**Requisition:** in-progress — dispatched 2026-12-10T08:35:43Z to kimi-5 as invoke-1796891743540-50046-645e6e05
+**Requisition:** completed — 2026-12-10T09:39:29Z, job invoke-1796891743540-50046-645e6e05, state failed
 
 Clocked in by claude-11 for kimi-5 on 2026-12-10 (one Kimi task, one excursion, so the seat's
 conversation starts fresh; see scripts/kimi-task.sh).
