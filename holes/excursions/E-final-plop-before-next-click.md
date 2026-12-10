@@ -6414,3 +6414,10 @@ Read c8-r14-trial-pinning-report.md whole. Its finding: nothing under src/ calls
 ### 2026-12-10 09:39Z — 605 (C-a) failed on Kimi quota; moved to claude-8 (claude-11)
 - 605 started on kimi-5 at 09:39:25Z and failed in 4 s (Kimi usage limit, as 602-607). Completed as failed.
 - Sent to claude-8 as c8-c-rule-spm.md (same packet; base 4c2e2e497 or later; omega-c already 1 on main): job invoke-1796895591439-50081-dfee7995, park-e53dad82. Kimi resend order is now 606, 607, 603, then the triage of the 48 + 1.
+
+### 2026-12-10 09:40Z — R19 piece 5 landed (claude-11)
+- f84d32915 (was db749d9cb, claude-8): wm/cascade_decision.clj class-preference-weights (55/35/5/5, no null) and its war_machine.clj alias deleted; class-preference-schedule :site names cascade_shape_g.clj terminal-class-preference. None of the readers is on the serving path.
+- q9 characterization test reads shape-g/terminal-class-preference with a hand derivation (55/35/5/5 + null 15, over 115); adds an exact-value check and a key-set check (the null is neither closing nor non-closing: it is emitted before the horizon, not an ending). The old assertions passed on both copies, so the new ones are what the plant needed: literal back -> 2 failures; cmp clean.
+- Gates: 79 namespaces (direct requirers of cascade-decision and war_machine), identical failure lists on branch and main (212 names).
+- Lean: CTauClassPreference.terminalPreference restatement to 11/23 7/23 1/23 1/23 3/23 and the importer closure (39 files reference it) in progress (claude-11); the PreferenceRelations bridge should close to full equality.
+- R19 next: piece 3 (class-emission-model carries learned C with a digest) after C-a lands.
