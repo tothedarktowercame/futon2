@@ -180,10 +180,16 @@
 ;;; ## Admission by benefit (Joe 2026-11-27)
 
 (def admission-observation
+  ;; Relations swapped 2026-12-10 (claude-11's ruling): under H1 the linked
+  ;; pick read :useful-elsewhere scores class :unrelated (C 1/23), whose epoch
+  ;; sum 3 ln 23 - 1/4 = 9.157 sits above stopping's 3 ln(23/3) = 6.111, so
+  ;; the click abstained (:eq11-stopping) and the test no longer told the
+  ;; field filter apart. Now M-ready (unlinked) is the :focus item and the
+  ;; linked M-unknown is :associated (class :related, C 7/23).
   {:focus "M-ready"
    :relation (fn [_ target]
-               (cond (= "M-ready" target) :associated
-                     (= "M-unknown" target) :useful-elsewhere
+               (cond (= "M-ready" target) :focus
+                     (= "M-unknown" target) :associated
                      :else :unknown))
    :field [{:target "M-ready" :reach 1/2 :reach-source :default-reach}
            {:target "M-unknown" :reach 1/2 :reach-source :default-reach}]
@@ -199,9 +205,32 @@
 
 (deftest unlinked-pick-never-chosen-even-at-lower-g
   (testing "the field filter admits only benefit-linked items: M-ready is
-  unlinked (and would have the lower G: its class :related outranks b's
-  :unrelated 35/100 vs 5/100), so it leaves the field before any cascade
+  unlinked (and would have the lower G: its class :focused outranks b's
+  :related, 11/23 vs 7/23), so it leaves the field before any cascade
   picks, and the linked b is chosen"
+    ;; H1 C over 115 (cascade_shape_g.clj:35; Lean clickTerminalWant
+    ;; 11/23 7/23 1/23 1/23 3/23, mathlib4 e3cd06ad1d); H2 click-1 G is the
+    ;; sum of the T = 3 epoch Gs; below 1, a point prediction per epoch, and
+    ;; the novelty 1/4 is earned once (the padded epochs hold the pick):
+    ;; - b picks M-unknown, class :related: 3 ln(23/7) - 1/4 = 3.3187522;
+    ;; - a, were M-ready linked, picks it at class :focused:
+    ;;   3 ln(23/11) - 1/4 = 1.9627968, strictly lower than b;
+    ;; - stopping emits :ending/not-yet-evaluated at 3/23 each epoch:
+    ;;   3 ln(23/3) = 6.1106458, above b, so b is chosen, not abstention.
+    (let [linked {:status :linked :below 1 :benefits ["B17"]
+                  :by-benefit [{:benefit "B17" :below 1}]
+                  :log-hash "h" :calibration #{:joe}}
+          g-of (fn [r id] (:G (first (filter #(= id (:id %)) (:cascades r)))))
+          counterfactual (binding [outer-select/*r1-of* (constantly linked)]
+                           (outer-select/select admission-makeup
+                                                outer-select-test/base-state
+                                                admission-observation))]
+      (is (< (Math/abs (- (g-of counterfactual :a) (- (* 3 (Math/log 23/11)) 1/4))) 1e-12)
+          "the unlinked item's G, were it linked: 3 ln(23/11) - 1/4")
+      (is (< (g-of counterfactual :a) (g-of counterfactual :b))
+          "the unlinked item's G is strictly lower than b's")
+      (is (= "M-ready" (get-in counterfactual [:selection :selected :target]))
+          "so only the field filter keeps it from being chosen"))
     (binding [outer-select/*r1-of*
               (fn [pick]
                 (if (= "M-ready" pick)
@@ -213,6 +242,12 @@
                                    outer-select-test/base-state
                                    admission-observation)
             b (first (filter #(= :b (:id %)) (:cascades r)))]
+        (is (< (Math/abs (- (:G b) (- (* 3 (Math/log 23/7)) 1/4))) 1e-12)
+            "b: 3 ln(23/7) - 1/4")
+        (is (< (Math/abs (- (get-in r [:abstention :G]) (* 3 (Math/log 23/3)))) 1e-12)
+            "stopping's epoch sum: 3 ln(23/3)")
+        (is (< (:G b) (get-in r [:abstention :G]))
+            "stopping's sum lies above b's, so b is chosen, not abstention")
         (is (= {:status :chosen} (:outcome r)))
         (is (= "M-unknown" (get-in r [:selection :selected :target]))
             "the pick, not just 'no refusal': the linked item is what runs")
