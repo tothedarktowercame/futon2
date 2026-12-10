@@ -5665,3 +5665,15 @@ Read c8-r14-trial-pinning-report.md whole. Its finding: nothing under src/ calls
   :a-counts, :a-source recorded, posterior-weighted replay pairs, report on where G's ambiguity is
   computed (invoke-1796870862661-49805-f4adf8d4). Files split: claude-8 on
   selection_canonical_g/outer_select, kimi-4 on observation_model/cascade_shape_g/task_a_replay.
+
+## 2026-12-10 02:49Z — claude-32's answer on the no-task case; discovery sent (claude-11)
+
+- claude-32: will not reload outer_select (or any futon2 namespace) into the serving JVM until the
+  no-task case exists; asks for a builder packet and will review as runner owner. Required: two
+  cases read from [:policy-posterior :action] (stop-win; {:abstain :tie}), a tie never a legal loop
+  stop; refusal-legality's Lean checked first; tests per case plus a populated-field tie and the
+  existing empty-field :work-exhausted. claude-32 has not reviewed 117ad0298.
+- Lean exists: mathlib4 RefusalLegality.lean LoopStop / loopStopLegal (work-exhausted legal iff
+  field = [], :49). Sent read-only discovery E-kimi-task-581 to kimi-5
+  (invoke-1796870922649-49808-4cc41b2d): Lean cases, Clojure alignment, downstream readers, prior
+  no-task paths and tests, SPM's handling of a stop action and ties.
