@@ -2,9 +2,12 @@
  ;; R20Step.Makeup.precisionIterations; C463-pymdp-spm-crosscheck.md:37,
  ;; spm_MDP_VB_X.m:224-245, fixed Ni=16 (not convergence).
  :precision-iterations 16
- ;; Joe's 55/35/5/5 terminal ending-class starter kit; not-yet-evaluated is not terminal.
+ ;; Joe's 55/35/5/5 terminal ending-class starter kit. not-yet-evaluated is not terminal: its 15/100 is the
+ ;; null-outcome preference, the same named quantity as the scorer's 3/23 (geometric-mean null preference,
+ ;; Smith 2022 C{2}, smith2022.txt:476, :514), so kappa * c-kit gives the counts 55/35/5/5/15 (R19 piece 1,
+ ;; claude-11 2026-12-10).
  :c-kit {:focused 55/100 :related 35/100 :unrelated 5/100 :stop-the-line 5/100
-         :not-yet-evaluated 0}
+         :not-yet-evaluated 15/100}
  ;; Starter concentration chosen so κ·c-kit begins at counts 55/35/5/5.
  :kappa 100
  ;; Starter beliefs to be learned: ready leans doable, not-ready leans blocked, undetermined is even.

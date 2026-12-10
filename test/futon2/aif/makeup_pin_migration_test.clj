@@ -100,7 +100,8 @@
                                 before old (assoc old :omega-a 2))
                                (catch clojure.lang.ExceptionInfo e e)))))))
     (testing "the refusal's :allowed list names the new class"
-      (is (= [:precision-extension :menu-removal-only :learned-rate-extension]
+      (is (= [:precision-extension :menu-removal-only :learned-rate-extension
+              :learning-parameter-change]
              (:allowed (ex-data (try
                                   (state/migrate-makeup-pin
                                    before old (merge old learned-rate-values {:eta-c 1/2}))

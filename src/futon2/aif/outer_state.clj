@@ -396,61 +396,107 @@
   enforced by validate-makeup! on the new makeup)."
   [:a-kappa :a-seed :eta-a :omega-a :eta-e :omega-e :e-seed])
 
-(defn- learned-rate-extension? [old new]
+(def ^:private learning-parameter-changes
+  "The changes of an existing learning parameter a makeup pin migration may
+  carry: [path permitted?]. Each is a decided restatement that no scorer
+  reads differently (claude-11, 2026-12-10). Everything else about the
+  learned C, readiness and gain parameters stays refused.
+
+  [:c-kit :not-yet-evaluated] 0 -> positive (R19 piece 1): the null-outcome
+  preference is the scorer's geometric-mean null preference (Smith 2022
+  C{2}, smith2022.txt:476, :514), so kappa * c-kit gives the counts
+  55/35/5/5/15 the scorer's literal already encodes."
+  [[[:c-kit :not-yet-evaluated]
+    (fn [old new] (and (= 0 old) (positive-number? new)))]])
+
+(defn- learning-parameter-extension
+  "The migration OLD -> NEW as learned-rate additions plus permitted
+  learning-parameter changes, or nil when any other value differs (or
+  nothing does). {:added [rate-key ...] :changed [path ...]}: :added are
+  learned-rate-keys absent from OLD and present in NEW; :changed are the
+  learning-parameter-changes paths whose value differs, each checked by its
+  own predicate. Every other value must be equal."
+  [old new]
   (let [old-vals (makeup-values old)
         new-vals (makeup-values new)
-        added (filter (fn [k]
-                        (and (not (contains? old-vals k))
-                             (contains? new-vals k)))
-                      learned-rate-keys)]
-    (and (seq added)
-         (= old-vals (apply dissoc new-vals added)))))
+        added (filterv (fn [k] (and (not (contains? old-vals k)) (contains? new-vals k)))
+                       learned-rate-keys)
+        new-vals (apply dissoc new-vals added)
+        changed (filterv (fn [[path _]] (not= (get-in old-vals path) (get-in new-vals path)))
+                         learning-parameter-changes)
+        rest-equal? (= old-vals (reduce (fn [m [path _]] (assoc-in m path (get-in old-vals path)))
+                                        new-vals changed))]
+    (when (and rest-equal?
+               (or (seq added) (seq changed))
+               (every? (fn [[path ok?]] (ok? (get-in old-vals path) (get-in new-vals path)))
+                       changed))
+      {:added added :changed (mapv first changed)})))
 
-(defn- check-makeup-extension! [old new]
+(defn- check-makeup-extension!
+  "Refuse unless OLD -> NEW is one allowed migration shape. Returns the
+  learning parameters the migration changes ([] for every shape but a
+  learning-parameter change), which the receipt records and
+  checked-migration? recomputes."
+  [old new]
   (validate-makeup! old :old-makeup)
   (validate-makeup! new :new-makeup)
-  (when-not (or (and (not (contains? old :precision-iterations))
-                     (nat-int? (:precision-iterations new))
-                     (= (makeup-values old)
-                        (dissoc (makeup-values new) :precision-iterations)))
-                (and (contains? old :cascades) (not (contains? new :cascades))
-                     (= (dissoc (makeup-values old) :cascades) (makeup-values new)))
-                (learned-rate-extension? old new))
-    (refuse! :makeup-migration-not-precision-only
-             {:old (makeup-values old) :new (makeup-values new)
-              :allowed [:precision-extension :menu-removal-only :learned-rate-extension]})))
+  (let [extension (learning-parameter-extension old new)]
+    (when-not (or (and (not (contains? old :precision-iterations))
+                       (nat-int? (:precision-iterations new))
+                       (= (makeup-values old)
+                          (dissoc (makeup-values new) :precision-iterations)))
+                  (and (contains? old :cascades) (not (contains? new :cascades))
+                       (= (dissoc (makeup-values old) :cascades) (makeup-values new)))
+                  extension)
+      (refuse! :makeup-migration-not-precision-only
+               {:old (makeup-values old) :new (makeup-values new)
+                :allowed [:precision-extension :menu-removal-only :learned-rate-extension
+                          :learning-parameter-change]}))
+    (or (:changed extension) [])))
 
 (defn migrate-makeup-pin
-  "Pure precision extension or menu-only removal. All state values except the pin
-  are retained unchanged. State SHAs use write-state!'s encoding; when the
-  supported reader supplied exact original bytes, the old SHA pins those bytes.
-  The receipt is stored separately, never inserted into the learned state."
+  "A precision extension, a menu-only removal, or learned-rate additions with
+  the permitted learning-parameter changes (check-makeup-extension!). All
+  state values except the pin are retained unchanged. State SHAs use
+  write-state!'s encoding; when the supported reader supplied exact original
+  bytes, the old SHA pins those bytes. The receipt names the learning
+  parameters the makeup change moves. It is stored separately, never
+  inserted into the learned state."
   [state old-makeup new-makeup]
-  (check-makeup-extension! old-makeup new-makeup)
-  (when-not (and (valid-state? state)
-                 (= (:makeup/sha256 state) (:makeup/sha256 old-makeup))
-                 (string? (:makeup/sha256 new-makeup)))
-    (refuse! :makeup-migration-state-mismatch {}))
-  (let [migrated (assoc state :makeup/sha256 (:makeup/sha256 new-makeup))
-        receipt {:schema :wm/makeup-pin-migration-v1
-                 :old-makeup old-makeup :new-makeup new-makeup
-                 :old-makeup-sha256 (:makeup/sha256 old-makeup)
-                 :new-makeup-sha256 (:makeup/sha256 new-makeup)
-                 :old-state-sha256 (or (::bytes-sha256 (meta state))
-                                       (sha256 (state-bytes state)))
-                 :new-state-sha256 (sha256 (state-bytes migrated))
-                 :learning-parameters-equal true}]
-    {:state (with-meta migrated {::migration receipt}) :receipt receipt}))
+  (let [changed (check-makeup-extension! old-makeup new-makeup)]
+    (when-not (and (valid-state? state)
+                   (= (:makeup/sha256 state) (:makeup/sha256 old-makeup))
+                   (string? (:makeup/sha256 new-makeup)))
+      (refuse! :makeup-migration-state-mismatch {}))
+    (let [migrated (assoc state :makeup/sha256 (:makeup/sha256 new-makeup))
+          receipt {:schema :wm/makeup-pin-migration-v1
+                   :old-makeup old-makeup :new-makeup new-makeup
+                   :old-makeup-sha256 (:makeup/sha256 old-makeup)
+                   :new-makeup-sha256 (:makeup/sha256 new-makeup)
+                   :old-state-sha256 (or (::bytes-sha256 (meta state))
+                                         (sha256 (state-bytes state)))
+                   :new-state-sha256 (sha256 (state-bytes migrated))
+                   ;; Which learning parameters the makeup change moves
+                   ;; (learning-parameter-changes); equal means none.
+                   :changed-learning-parameters changed
+                   :learning-parameters-equal (empty? changed)}]
+      {:state (with-meta migrated {::migration receipt}) :receipt receipt})))
 
 (defn- checked-migration? [state makeup receipt]
+  ;; The changed parameters are recomputed from the pinned makeups, never
+  ;; taken from the receipt: the receipt must name exactly them, and claim
+  ;; equality exactly when there are none. A receipt from before the field
+  ;; existed has none and claims equality, which is still checked.
   (and (= :wm/makeup-pin-migration-v1 (:schema receipt))
-       (true? (:learning-parameters-equal receipt))
+       (boolean? (:learning-parameters-equal receipt))
        (= makeup (:new-makeup receipt))
        (= (:makeup/sha256 state) (:makeup/sha256 makeup)
           (:new-makeup-sha256 receipt))
        (= (:old-makeup-sha256 receipt) (get-in receipt [:old-makeup :makeup/sha256]))
        (= (:new-state-sha256 receipt) (sha256 (state-bytes state)))
-       (do (check-makeup-extension! (:old-makeup receipt) (:new-makeup receipt)) true)))
+       (let [changed (check-makeup-extension! (:old-makeup receipt) (:new-makeup receipt))]
+         (and (= changed (get receipt :changed-learning-parameters []))
+              (= (empty? changed) (:learning-parameters-equal receipt))))))
 
 (defn- check-pending-makeup! [makeup state selection]
   (when (:pending state)

@@ -47,8 +47,8 @@
   for the counts 55/35/5/5 that is (55*35*5*5)^(1/4) = 14.8, and the starter
   count is 15. Counts 55/35/5/5/15 over 115 give the map below; the four
   terminal classes keep their ratios. The makeup's :c-kit
-  :not-yet-evaluated is the same named quantity (0 today, to become 15/100
-  when the scorer reads C from the makeup, PLAN R19)."
+  :not-yet-evaluated is the same named quantity, 15/100 since R19 piece 1;
+  this literal stays until the scorer reads C from the makeup (PLAN R19)."
   {:focused 11/23 :related 7/23 :unrelated 1/23 :stop-the-line 1/23
    :ending/not-yet-evaluated 3/23})
 

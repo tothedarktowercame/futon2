@@ -3,7 +3,8 @@
   count) and omega-c (C without forgetting), with the pin migration each
   needs. Old makeup: futon2 main 09a37f3ea's outer-makeup.edn, kept as a
   fixture; new makeup: this checkout's data/wm-learning/outer-makeup.edn."
-  (:require [clojure.java.io :as io]
+  (:require [clojure.edn :as edn]
+            [clojure.java.io :as io]
             [clojure.test :refer [deftest is testing]]
             [futon2.aif.outer-menu-fixture :as menu-fixture]
             [futon2.aif.outer-select :as select]
@@ -26,6 +27,18 @@
 (defn- temp-dir []
   (.toFile (java.nio.file.Files/createTempDirectory
             "c8-makeup-a-c" (make-array java.nio.file.attribute.FileAttribute 0))))
+
+(defn- makeup-from
+  "Load VALUES as a makeup file in a temp directory (load-makeup pins the
+  file's bytes)."
+  [values]
+  (let [f (io/file (temp-dir) "outer-makeup.edn")]
+    (spit f (pr-str values))
+    (state/load-makeup f)))
+
+(defn- values [makeup] (dissoc makeup :makeup/sha256 :makeup/path))
+
+(def a-rates {:a-kappa 100 :a-seed 1 :eta-a 1 :omega-a 9/10})
 
 (defn- pending-state
   "A state pinned to OLD with a pending whose selection is pinned to OLD."
@@ -100,10 +113,83 @@
                                        (get-in r-new [:construction :kernel])))))
 
 (deftest a1-migration-is-a-learned-rate-extension
-  (let [{:keys [receipt checked? pending-ok? written read-back before]}
-        (migrates-and-checks (old-makeup) (new-makeup))]
+  (let [old (old-makeup)
+        {:keys [receipt checked? pending-ok? written read-back before]}
+        (migrates-and-checks old (makeup-from (merge (values old) a-rates)))]
     (is (true? (:learning-parameters-equal receipt)))
+    (is (= [] (:changed-learning-parameters receipt)))
     (is checked?)
     (is pending-ok?)
     (is (= :migrated written))
     (is (= (dissoc before :makeup/sha256) (dissoc read-back :makeup/sha256)))))
+
+;;; ---------------------------------------------------------------------------
+;;; C1: :c-kit :not-yet-evaluated 0 -> 15/100 (R19 piece 1)
+;;; ---------------------------------------------------------------------------
+
+(def nye [:c-kit :not-yet-evaluated])
+
+(defn- refusal [old new]
+  (kind #(state/migrate-makeup-pin (state/init-state old) old new)))
+
+(deftest c1-makeup-null-preference
+  (is (= 0 (get-in (old-makeup) nye)))
+  (is (= 15/100 (get-in (new-makeup) nye))))
+
+(deftest c1-null-preference-migration-is-accepted
+  (let [old (old-makeup)]
+    (testing "the C null change alone"
+      (let [{:keys [receipt checked? pending-ok? written read-back before]}
+            (migrates-and-checks old (makeup-from (assoc-in (values old) nye 15/100)))]
+        (is (= [nye] (:changed-learning-parameters receipt)))
+        (is (false? (:learning-parameters-equal receipt)))
+        (is checked?)
+        (is pending-ok?)
+        (is (= :migrated written))
+        (is (= (dissoc before :makeup/sha256) (dissoc read-back :makeup/sha256)))))
+    (testing "A rates and the C null change in one step: accepted, the receipt names only the change"
+      (let [{:keys [receipt checked? pending-ok?]}
+            (migrates-and-checks old (makeup-from (-> (values old) (merge a-rates)
+                                                      (assoc-in nye 15/100))))]
+        (is (= [nye] (:changed-learning-parameters receipt)))
+        (is checked?)
+        (is pending-ok?)))))
+
+(deftest c1-other-c-kit-changes-refuse
+  (let [old (old-makeup) v (values old)]
+    (testing "the bad case: :focused 55/100 -> 54/100"
+      (is (= :makeup-migration-not-precision-only
+             (refusal old (makeup-from (assoc-in v [:c-kit :focused] 54/100))))))
+    (testing "the null change together with any other change"
+      (doseq [other [#(assoc-in % [:c-kit :focused] 54/100)
+                     #(assoc % :eta-c 1/2)
+                     #(assoc % :kappa 99)
+                     #(assoc % :default-reach 1/4)]]
+        (is (= :makeup-migration-not-precision-only
+               (refusal old (makeup-from (other (assoc-in v nye 15/100))))))))
+    (testing "a null preference that was already positive does not move"
+      (let [from (makeup-from (assoc-in v nye 15/100))]
+        (is (= :makeup-migration-not-precision-only
+               (refusal from (makeup-from (assoc-in v nye 20/100)))))))))
+
+(deftest c1-receipt-must-name-the-change
+  (let [old (old-makeup)
+        new (makeup-from (assoc-in (values old) nye 15/100))
+        {:keys [state receipt]} (state/migrate-makeup-pin (state/init-state old) old new)
+        checked? #(#'state/checked-migration? state new %)]
+    (is (checked? receipt))
+    (testing "claiming equal learning parameters with a changed c-kit"
+      (is (not (checked? (assoc receipt :learning-parameters-equal true)))))
+    (testing "naming no change, or the wrong one"
+      (is (not (checked? (assoc receipt :changed-learning-parameters []))))
+      (is (not (checked? (dissoc receipt :changed-learning-parameters))))
+      (is (not (checked? (assoc receipt :changed-learning-parameters [[:omega-c]])))))
+    (testing "through read-state: the altered receipt file refuses"
+      (let [path (io/file (temp-dir) "outer-state.edn")
+            _ (state/write-state! path (state/init-state old))
+            written (state/write-makeup-migration!
+                     path (state/migrate-makeup-pin (state/read-state old path) old new))
+            rp (:receipt-path written)]
+        (spit rp (pr-str (assoc (edn/read-string (slurp rp))
+                                :learning-parameters-equal true)))
+        (is (= :invalid-migration-receipt (kind #(state/read-state new path))))))))
