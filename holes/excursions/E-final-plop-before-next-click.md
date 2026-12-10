@@ -5896,3 +5896,21 @@ Read c8-r14-trial-pinning-report.md whole. Its finding: nothing under src/ calls
   Known on base: route test production-interface-and-recorded-family (:197, :198).
 - Sent 5b (scoring-context + public epoch-step; score uses it for every epoch; byte-identical)
   to claude-8: invoke-1796876108020-49853-32a08153.
+
+## 2026-12-10 04:20Z — learned C/A replay on main; learned E sent (claude-11)
+
+- E-kimi-task-585 (kimi-4, 389b9ca58) cherry-picked as cdf3c6c14: task-learned-model/learned-model
+  replays C (replay-consumptions) and A (initial-a, then advance-a-trial once per trial,
+  posterior-weighted pairs) from consumption receipts; trial key = :trial-epoch :trial-id, else
+  run-id; skips typed. consume-observation adds only :trial-id to :trial-epoch. Diff read. Plant (ω
+  per receipt) caught. On main: task-learned-model + trial-free-energy 13 tests, 86 assertions, 0
+  failures. Live replay (test A values): 53 trials, 24 skipped :not-yet-evaluated, no pin failures;
+  A columns equal 584's. Completed.
+- Noted: 24 of 53 live trials never had an evaluated ending.
+- E keying decided: E is counted per task-choice policy id. The ids are cascade-class names that
+  recur across menus (operator-focus, giraffe-order--chain-3, stopping; piece 0 report :102-124),
+  each a rule over the field like an SPM policy, so Parr B.12 applies; an unseen id starts at :e-seed
+  (Sajid 2021 Alg. 1).
+- Sent E-kimi-task-586 (invoke-1796876406558-49856-e71bd518): :e-counts in learned-model, π from
+  pinned :policy-posterior; pre-piece-0 clicks skipped :no-policy-posterior; no ω for a trial with
+  no π.
