@@ -411,11 +411,10 @@
   `advance-e-trial`).  Returns {id double}."
   [makeup e-counts ids]
   (let [counts (map #(e-count makeup e-counts %) ids)
-        total (reduce + 0 (vals e-counts))
-        ;; ids absent from e-counts contribute their seed to the total.
-        seeded-total (reduce (fn [t [id c]] (if (contains? e-counts id) t (+ t c)))
-                             total
-                             (map vector ids counts))
+        ;; The total runs over IDS only -- the policies of this choice.
+        ;; Counts kept for a policy id that is not among IDS (a class not
+        ;; on today's menu) are not part of this E (claude-32, 2026-12-10).
+        seeded-total (reduce + 0 counts)
         psi-total (digamma seeded-total)]
     (into {}
           (map (fn [id c] [id (- (digamma c) psi-total)])
@@ -435,10 +434,10 @@
   {id double}."
   [makeup e-counts ids]
   (let [counts (map #(e-count makeup e-counts %) ids)
-        total (reduce + 0 (vals e-counts))
-        seeded-total (reduce (fn [t [id c]] (if (contains? e-counts id) t (+ t c)))
-                             total
-                             (map vector ids counts))]
+        ;; Normalised over IDS only, the policy set this choice's pi runs
+        ;; over; counts for ids absent from IDS do not enter (claude-32,
+        ;; 2026-12-10).
+        seeded-total (reduce + 0 counts)]
     (into {}
           (map (fn [id c] [id (Math/log (/ (double c) (double seeded-total)))])
                ids

@@ -305,7 +305,14 @@
       (is (< (Math/abs (- (Math/log 0.25) (get ln :b))) 1e-12))))
   (testing "monotone in count, like the digamma form"
     (let [ln (tl/ln-e-normalised e-makeup {:a 10 :b 1} [:a :b])]
-      (is (> (get ln :a) (get ln :b))))))
+      (is (> (get ln :a) (get ln :b)))))
+  (testing "counts for an id outside IDS do not enter the normalisation"
+    (let [ln (tl/ln-e-normalised e-makeup {:a 3 :b 1 :gone 96} [:a :b])
+          lnd (tl/ln-e e-makeup {:a 3 :b 1 :gone 96} [:a :b])
+          lnd0 (tl/ln-e e-makeup {:a 3 :b 1} [:a :b])]
+      (is (< (Math/abs (- (Math/log 0.75) (get ln :a))) 1e-12))
+      (is (< (Math/abs (- (Math/log 0.25) (get ln :b))) 1e-12))
+      (is (= lnd0 lnd)))))
 
 ;;; ---------------------------------------------------------------------------
 ;;; Learned A: seed, per-trial update, composed emission (E-kimi-task-578)
