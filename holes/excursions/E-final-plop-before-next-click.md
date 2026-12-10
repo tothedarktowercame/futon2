@@ -5944,3 +5944,12 @@ Read c8-r14-trial-pinning-report.md whole. Its finding: nothing under src/ calls
 - k4/e-threading e04055df7: learned-e is the one E fold (learned-model delegates); policy-posterior-choice reads ln-e-normalised over learned counts with the real makeup; :e-source a map; require-e-rates throws :missing-rate eagerly; select reads STATE (the parsed outer-state, full_loop_runtime.clj:1795). pi identical to main on a recorded selection (live E empty). Plant (back to uniform) caught at task_choice_eq11_test.clj:135. Kept off main.
 - Found: learned-e costs 12.5 s per click on the live state (pin chains re-read). Four tests load the real makeup through select and will throw :missing-rate until the makeup step: policy-satisfaction-test :112, reading-format-reselect-test :45, wm-run-facts-test :838, outer-menu-wiring-test :152.
 - The 04:36Z addendum bell failed (no requisition line). Replaced by E-kimi-task-589 (job invoke-1796878982995-49875-65563331): rebase on 3acbc3e3d, per-receipt cache keyed by run-id + record-pin sha, claude-32's three checks, the exact migration form tried on /tmp copies.
+
+### 05:07Z 2026-12-10 — R14 piece 5c on main; point A decided in principle; 5d sent
+
+- 5c cherry-picked as 5f2794f5b (from d16e61603): selection-remaining-g/remaining-g, beliefs conditioned on observed endings (condition-on-class; missed prediction keeps forward belief; stop epochs and :term :none not conditioned), G summed over t..T. epoch-step also returns :G :model :target (score reads only :q :belief-after :units). Not wired. Plant (unconditioned belief) caught at selection_remaining_g_test.clj:75,77,79. Tests on main 21/102/0.
+- Point A on 12-04: click-1 whole-chain G and the epoch sum differ for all 14 policies (max 5.99, two stop epochs); the eq. 11 action would change (M-joe-told-me-about-futon 0.415 -> M-stack-stereolithography 0.436).
+- Decision: click-1 G becomes the epoch sum (SPM spm_MDP_VB_X.m:900-925 sums over t..S at every click, click 1 included). Held until kimi-5's stop-emission answer, so the scorer's digests change once, in one piece with the three-namespace joint reload.
+- For 5g: remaining-g takes one scoring context; live select scores once per benefit, so 5g gives each policy its own context.
+- Asked in 5d: which padded epochs read learned pattern counts (5c says chain epochs use Beta(1,1)); a learned quantity unread at later epochs would be an I-AIF gap.
+- 5d to claude-8 (job invoke-1796879237886-49878-3789b726, park-e73cbf0b).
