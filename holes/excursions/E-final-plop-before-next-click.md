@@ -5953,3 +5953,5 @@ Read c8-r14-trial-pinning-report.md whole. Its finding: nothing under src/ calls
 - For 5g: remaining-g takes one scoring context; live select scores once per benefit, so 5g gives each policy its own context.
 - Asked in 5d: which padded epochs read learned pattern counts (5c says chain epochs use Beta(1,1)); a learned quantity unread at later epochs would be an I-AIF gap.
 - 5d to claude-8 (job invoke-1796879237886-49878-3789b726, park-e73cbf0b).
+
+- 05:07Z claude-32 agrees with point A (click-1 G -> epoch sum). For that piece, name: (1) the first click after the cut as an expected :choice-input-digest mismatch in previous-run/selection-predecessor; (2) the supervisor nothing_beats_stopping input digest resets its repeated check once; (3) confirm F at consumption of a selection made before the cut reads its pinned predictions, not a re-score.
