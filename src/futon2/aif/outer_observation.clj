@@ -189,6 +189,16 @@
                  (subs entry 3))))
        set))
 
+(defn git-status-command
+  "The read-only status probe run in each checkout. --no-optional-locks is a
+  git option, not a status option, so it precedes the subcommand: without it
+  `git status` may take .git/index.lock to refresh the index while other
+  agents commit (rehearsal defect D6); placed after `status` git exits 129,
+  which targets-under-edit would read as \"nothing under edit\"."
+  [root]
+  ["git" "--no-optional-locks" "-C" (str root) "status" "--porcelain=v1"
+   "-z" "--untracked-files=no"])
+
 (defn- targets-under-edit
   "Snapshot tracked modifications once per repository and return target ids.
   Source paths are the registry pins used to join Giraffe members to targets;
@@ -207,8 +217,7 @@
              ;; see an edit must not stop selection (Joe 2026-11-06: the WM
              ;; must not be brittle in ways other agents are not).
              (let [{:keys [exit out]}
-                   (shell/sh "git" "-C" (.getPath root) "status" "--porcelain=v1"
-                             "-z" "--untracked-files=no")
+                   (apply shell/sh (git-status-command (.getPath root)))
                    dirty (if (zero? exit) (porcelain-paths out) #{})]
                (keep (fn [{:keys [target path]}]
                        (let [relative (str (.relativize (.toPath root)
