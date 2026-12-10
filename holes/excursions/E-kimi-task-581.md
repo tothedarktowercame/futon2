@@ -1,6 +1,6 @@
 # E-kimi-task-581 — discovery: runtime no-task cases after eq. 11 and the Lean for loop-stop legality
 
-**Requisition:** in-progress — dispatched 2026-12-10T02:48:42Z to kimi-5 as invoke-1796870922649-49808-4cc41b2d
+**Requisition:** completed — 2026-12-10T02:56:28Z, job invoke-1796870922649-49808-4cc41b2d, state done
 
 Clocked in by claude-11 for kimi-5 on 2026-12-10 (one Kimi task, one excursion, so the seat's
 conversation starts fresh; see scripts/kimi-task.sh).
