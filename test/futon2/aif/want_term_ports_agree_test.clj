@@ -16,8 +16,12 @@
   called with #'.
 
   Agreement cases: a terminal point mass, and two two-outcome mixtures,
-  all under the ruled terminal class preference
-  {:focused 11/20 :related 7/20 :unrelated 1/20 :stop-the-line 1/20}.
+  all under the ruled terminal class preference, since H1 (e7cee6e29)
+  counts 55/35/5/5/15 over 115:
+  {:focused 11/23 :related 7/23 :unrelated 1/23 :stop-the-line 1/23
+   :ending/not-yet-evaluated 3/23} (was 11/20 7/20 1/20 1/20 over 100).
+  Lean's C for this is WantFreeEnergy.clickTerminalWant, still 11/20 7/20
+  1/20 1/20 0 until it is restated.
 
   The zero-preference case (an outcome with 0 preference mass carrying
   prediction mass) is a RECORDED DIFFERENCE, not a weakened agreement:
@@ -115,23 +119,27 @@
 (deftest point-mass-agrees
   ;; theta 1: the rollout is certain to produce c, so the terminal class
   ;; prediction is the point mass {:focused 1}; port 1's want effect is
-  ;; {:focused 11/20} (the same ruled C, keys exactly the prediction's).
-  (agrees 1 {:focused 1} {:focused 11/20}))
+  ;; {:focused 11/23} (the same ruled C, keys exactly the prediction's;
+  ;; H1: 55/115 = 11/23, was 11/20). wantTerm = -ln(11/23) = 0.73760.
+  (agrees 1 {:focused 1} {:focused 11/23}))
 
 (deftest two-outcome-mixture-agrees
   ;; theta 9/10: prediction {:focused 9/10 :stop-the-line 1/10} (the shape
   ;; of WantFreeEnergyWitness.chance_nine_in_ten); chance is exactly
-  ;; 9/10*11/20 + 1/10*1/20 = 1/2.
+  ;; 9/10*11/23 + 1/10*1/23 = 99/230 + 1/230 = 10/23 (H1; was 1/2 under
+  ;; 11/20, 1/20).
   (agrees 9/10 {:focused 9/10 :stop-the-line 1/10}
-          {:focused 11/20 :stop-the-line 1/20})
-  (is (= 1/2 (:chance (second (scorer-want 9/10 terminal))))))
+          {:focused 11/23 :stop-the-line 1/23})
+  (is (= 10/23 (:chance (second (scorer-want 9/10 terminal))))))
 
 (deftest second-two-outcome-mixture-agrees
   ;; theta 1/4: prediction {:focused 1/4 :stop-the-line 3/4}; chance
-  ;; exactly 1/4*11/20 + 3/4*1/20 = 7/40.
+  ;; exactly 1/4*11/23 + 3/4*1/23 = 11/92 + 3/92 = 7/46 (H1; was 7/40
+  ;; under 11/20, 1/20; WantFreeEnergyIndexed's alignment_terminal_mass
+  ;; docstring still says 7/40).
   (agrees 1/4 {:focused 1/4 :stop-the-line 3/4}
-          {:focused 11/20 :stop-the-line 1/20})
-  (is (= 7/40 (:chance (second (scorer-want 1/4 terminal))))))
+          {:focused 11/23 :stop-the-line 1/23})
+  (is (= 7/46 (:chance (second (scorer-want 1/4 terminal))))))
 
 (deftest recorded-difference-zero-preference-outcome
   ;; A terminal preference with 0 mass on :stop-the-line while the
