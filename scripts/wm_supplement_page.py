@@ -73,7 +73,7 @@ PLAN = [
     ]),
     ("2. G is risk plus ambiguity, from a learned model", [
         ("R5", "on main, not live", "G is risk plus ambiguity; ambiguity is computed from the map from predicted state to ending (A). With the present one-hot A it is 0 and G is unchanged. A learned A, counted from the endings observed and rebuilt from the recorded clicks, is on main and gives ambiguity above 0; the scorer does not read it yet, and its rate settings enter the makeup together with that wiring."),
-        ("R19", "owed", "Risk against the preferences C is recorded but not ranked. The learned C, counted once per trial from the recorded clicks, is on main, but nothing live reads it or the makeup's C settings: the scorer uses the starter values 55/35/5/5 written into its code. Owed: the scorer reads the learned C."),
+        ("R19", "now: planned in five pieces; the first (the makeup null preference) is ready; whether replaying past endings is the right way to learn C is being checked against the literature, because replaying the 29 recorded endings would make stop-the-line the most preferred class", "Risk against the preferences C is recorded but not ranked. The learned C, counted once per trial from the recorded clicks, is on main, but nothing live reads it or the makeup's C settings: the scorer uses the starter values 55/35/5/5 written into its code. Owed: the scorer reads the learned C."),
         ("R13", "later", "No comparison shows a multi-step policy beating the one-step choice where they differ."),
         ("novelty", "later", "The information term is computed; its Lean is not yet shown beside the code's value."),
         ("cascade-scoring", "later", "Inside a task, the score is an acceptance chance with no forward model."),
