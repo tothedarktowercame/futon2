@@ -178,6 +178,145 @@
              q))
 
 ;;; ---------------------------------------------------------------------------
+;;; E: habit prior over policies (Parr 2022 B.12, e = e + π)
+;;; ---------------------------------------------------------------------------
+
+(defn digamma
+  "The digamma function ψ(x) = d/dx ln Γ(x), for x > 0.
+
+  Recurrence ψ(x+1) = ψ(x) + 1/x shifts the argument up to ≥ 8, then the
+  asymptotic expansion ψ(x) = ln x − 1/(2x) − 1/(12x²) + 1/(120x⁴)
+  − 1/(252x⁶) + O(1/x⁸) (Abramowitz & Stegun 6.3.18, 6.4.10).  Tested
+  against ψ(1) = −γ = −0.5772156649…, ψ(2) = 1 − γ = 0.4227843351…,
+  ψ(1/2) = −γ − 2 ln 2 = −1.9635100260… to 1e-9.  Returns a double."
+  [x]
+  (when-not (and (number? x) (pos? (double x)))
+    (throw (ex-info "digamma requires a positive argument"
+                    {:kind :non-positive-digamma-argument :x x})))
+  (loop [x (double x) acc 0.0]
+    (if (>= x 8.0)
+      (let [inv (/ 1.0 x)
+            inv2 (* inv inv)]
+        (+ acc (Math/log x) (* -0.5 inv)
+           (* inv2 (+ (/ -1.0 12.0)
+                      (* inv2 (+ (/ 1.0 120.0)
+                                 (* inv2 (/ -1.0 252.0))))))))
+      (recur (inc x) (- acc (/ 1.0 x))))))
+
+(defn- valid-posterior?
+  "A trial posterior is a map {policy-id π} whose values are finite numbers
+  in [0,1] summing to 1 within 1e-9 (a categorical distribution over the
+  rival policies, Parr 2022 B.7 Q(π) = Cat(π))."
+  [posterior]
+  (and (map? posterior)
+       (every? (fn [[_ pi]] (and (number? pi)
+                                 (let [p (double pi)]
+                                   (and (Double/isFinite p)
+                                        (<= 0.0 p 1.0)))))
+               posterior)
+       (< (Math/abs (- 1.0 (double (reduce + 0 (vals posterior))))) 1e-9)))
+
+(defn- e-count
+  "The count for one policy id: its entry in e-counts, or the makeup's
+  :e-seed when the id has never been counted — the uniform Dirichlet prior
+  Sajid 2021 Algorithm 1 initialises from (refs/sajid2021.txt:294-310).
+  A missing :e-seed is a makeup defect ({:kind :missing-rate})."
+  [makeup e-counts id]
+  (if (contains? e-counts id)
+    (get e-counts id)
+    (rate makeup :e-seed)))
+
+(defn advance-e-trial
+  "The per-trial E update: e' = ω_e • e + η_e • Σ_{posteriors} π, with ω_e
+  applied EXACTLY ONCE per trial however many posteriors the trial carries —
+  the habit analogue of `advance-c-trial`: Parr 2022 B.12
+  (refs/parr2022.txt:12693-12706) e = e + π; Da Costa 2020 eq. 21
+  (refs/dacosta2020.txt:943-950) one belief update at the end of each trial;
+  Smith, Friston & Whyte 2022 Eq. 34 (refs/smith2022.txt:622,626) for η and
+  ω.
+
+  `pis` is the trial's sequence of posteriors, each a map {policy-id π} as
+  returned in the :terms of `futon2.aif.task-posterior/posterior`.  A
+  posterior whose values are not finite numbers in [0,1], or that does not
+  sum to 1 within 1e-9, is refused ({:kind :invalid-posterior}).
+
+  A policy id absent from e-counts starts at the makeup's :e-seed count —
+  the uniform Dirichlet prior Sajid 2021 Algorithm 1 initialises from
+  (refs/sajid2021.txt:294-310).  Rates come from the makeup's :eta-e and
+  :omega-e (and the seed from :e-seed); a missing rate throws
+  {:kind :missing-rate}.  Counts are exact when the inputs are rational."
+  [makeup e-counts pis]
+  (doseq [posterior pis]
+    (when-not (valid-posterior? posterior)
+      (throw (ex-info "trial posterior is not a categorical distribution over policies"
+                      {:kind :invalid-posterior :posterior posterior}))))
+  (let [eta (rate makeup :eta-e)
+        omega (rate makeup :omega-e)
+        ;; Seed every id the trial mentions before summing, so a new policy's
+        ;; π lands on its :e-seed prior count.
+        seeded (reduce (fn [counts posterior]
+                         (reduce (fn [c [id _]]
+                                   (if (contains? c id)
+                                     c
+                                     (assoc c id (rate makeup :e-seed))))
+                                 counts
+                                 posterior))
+                       e-counts
+                       pis)
+        delta (reduce (fn [d posterior]
+                        (reduce-kv (fn [d2 id pi] (update d2 id (fnil + 0) (* eta pi)))
+                                   d
+                                   posterior))
+                      {}
+                      pis)]
+    (reduce-kv (fn [counts id e]
+                 (assoc counts id (+ (* omega e) (get delta id 0))))
+               {}
+               seeded)))
+
+(defn ln-e
+  "The expected log habit for the candidate ids, E_Q[ln E_i] = ψ(e_i) − ψ(Σe)
+  — Parr 2022 B.10 (refs/parr2022.txt:12677-12681), the expectation of the
+  log of a Dirichlet-distributed variable under the current counts.
+
+  An id with no count uses the makeup's :e-seed (the uniform prior, as in
+  `advance-e-trial`).  Returns {id double}."
+  [makeup e-counts ids]
+  (let [counts (map #(e-count makeup e-counts %) ids)
+        total (reduce + 0 (vals e-counts))
+        ;; ids absent from e-counts contribute their seed to the total.
+        seeded-total (reduce (fn [t [id c]] (if (contains? e-counts id) t (+ t c)))
+                             total
+                             (map vector ids counts))
+        psi-total (digamma seeded-total)]
+    (into {}
+          (map (fn [id c] [id (- (digamma c) psi-total)])
+               ids
+               counts))))
+
+(defn ln-e-normalised
+  "ln(e_i / Σ e): the log of the point habit vector E = e / Σe.
+
+  This is the ln E that Parr 2022 B.7 and B.9 use: π₀ = σ(lnE − G) and
+  π = σ(lnE − F − G) (refs/parr2022.txt:12642-12656), where \\\"E is a vector
+  of fixed beliefs about policies\\\" — a categorical probability vector, so
+  its log is ln of the normalised counts.  The digamma form E_Q[ln E]
+  (`ln-e`, B.10) is instead what the free-energy gradient ∇E[ln D]F consumes
+  when the Dirichlet parameter itself is uncertain (B.11, the learning
+  update).  An id with no count uses the makeup's :e-seed.  Returns
+  {id double}."
+  [makeup e-counts ids]
+  (let [counts (map #(e-count makeup e-counts %) ids)
+        total (reduce + 0 (vals e-counts))
+        seeded-total (reduce (fn [t [id c]] (if (contains? e-counts id) t (+ t c)))
+                             total
+                             (map vector ids counts))]
+    (into {}
+          (map (fn [id c] [id (Math/log (/ (double c) (double seeded-total)))])
+               ids
+               counts))))
+
+;;; ---------------------------------------------------------------------------
 ;;; Replay of the recorded consumptions
 ;;; ---------------------------------------------------------------------------
 

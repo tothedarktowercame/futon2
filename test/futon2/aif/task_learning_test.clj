@@ -207,3 +207,115 @@
          (try (tl/advance-c-trial {:eta-c 1 :omega-c 1} {:focused 1} [:focussed])
               :no-refusal
               (catch clojure.lang.ExceptionInfo e (:kind (ex-data e)))))))
+
+;;; ---------------------------------------------------------------------------
+;;; E: habit prior over policies (Parr 2022 B.12, e = e + π)
+;;;
+;;; Hand-computed reference values.  Makeup: eta-e = 1, omega-e = 1,
+;;; e-seed = 1.  Counts exact rationals where inputs are rational.
+;;; ---------------------------------------------------------------------------
+
+(def e-makeup {:eta-e 1 :omega-e 1 :e-seed 1})
+
+(deftest advance-e-trial-hand-check
+  (testing "e {a 1, b 1}, one trial with π {a 3/4, b 1/4}, η 1, ω 1"
+    ;; hand: ω·e + η·π = {a 1 + 3/4, b 1 + 1/4} = {a 7/4, b 5/4}.
+    (let [result (tl/advance-e-trial e-makeup {:a 1 :b 1} [{:a 3/4 :b 1/4}])]
+      (println "PRINTED E hand check: e' =" result
+               "; hand: ω·{a 1, b 1} + η·{a 3/4, b 1/4} = {a 7/4, b 5/4}")
+      (is (= {:a 7/4 :b 5/4} result)))))
+
+(deftest advance-e-trial-omega-once-per-trial
+  (testing "two epochs in one trial, ω = 1/2: ω applied once, π summed"
+    ;; hand: ω·e + η·(π1 + π2) = 1/2·{1,1} + {3/4+1/4, 1/4+3/4}
+    ;;       = {1/2 + 1, 1/2 + 1} = {3/2, 3/2}.
+    ;; The planted ω-per-epoch bug gives {7/8, 9/8} instead (see
+    ;; omega-e-is-per-trial-not-per-epoch).
+    (let [m {:eta-e 1 :omega-e 1/2 :e-seed 1}
+          result (tl/advance-e-trial m {:a 1 :b 1}
+                                     [{:a 3/4 :b 1/4} {:a 1/4 :b 3/4}])]
+      (println "PRINTED E two-epoch trial, ω=1/2: e' =" result
+               "; hand: 1/2·{a 1, b 1} + {a 1, b 1} = {a 3/2, b 3/2}")
+      (is (= {:a 3/2 :b 3/2} result)))))
+
+(deftest omega-e-is-per-trial-not-per-epoch
+  (testing "one two-epoch trial differs from two one-epoch trials when ω ≠ 1"
+    ;; two one-epoch trials: trial1: {a 5/4, b 3/4};
+    ;; trial2: 1/2·{5/4, 3/4} + {1/4, 3/4} = {a 7/8, b 9/8}.
+    ;; One two-epoch trial: {a 3/2, b 3/2} ≠ {a 7/8, b 9/8}.
+    (let [m {:eta-e 1 :omega-e 1/2 :e-seed 1}
+          one-trial (tl/advance-e-trial m {:a 1 :b 1}
+                                        [{:a 3/4 :b 1/4} {:a 1/4 :b 3/4}])
+          two-trials (tl/advance-e-trial m
+                                         (tl/advance-e-trial m {:a 1 :b 1}
+                                                             [{:a 3/4 :b 1/4}])
+                                         [{:a 1/4 :b 3/4}])]
+      (println "PRINTED E one two-epoch trial:" one-trial
+               "; two one-epoch trials:" two-trials)
+      (is (= {:a 7/8 :b 9/8} two-trials))
+      (is (not= two-trials one-trial)))))
+
+(deftest advance-e-trial-seeds-new-policy-from-e-seed
+  (testing "a policy id absent from e-counts starts at :e-seed"
+    ;; b unseen → seeded at 1, then + 1/2: {a 1 + 1/2, b 1 + 1/2}.
+    (is (= {:a 3/2 :b 3/2}
+           (tl/advance-e-trial e-makeup {:a 1} [{:a 1/2 :b 1/2}]))))
+  (testing "missing :e-seed for an unseen id is :missing-rate"
+    (is (= :missing-rate
+           (try (tl/advance-e-trial {:eta-e 1 :omega-e 1} {:a 1} [{:a 1/2 :b 1/2}])
+                :no-refusal
+                (catch clojure.lang.ExceptionInfo e (:kind (ex-data e))))))))
+
+(deftest advance-e-trial-refuses-invalid-posterior
+  (let [kind (fn [posterior]
+               (try (tl/advance-e-trial e-makeup {:a 1 :b 1} [posterior])
+                    :no-refusal
+                    (catch clojure.lang.ExceptionInfo e (:kind (ex-data e)))))]
+    (testing "posterior not summing to 1"
+      (is (= :invalid-posterior (kind {:a 1/2 :b 2/5}))))
+    (testing "π outside [0,1] even when the sum is 1"
+      (is (= :invalid-posterior (kind {:a 6/5 :b -1/5}))))
+    (testing "non-finite π"
+      (is (= :invalid-posterior (kind {:a ##Inf :b 0.0}))))
+    (testing "non-numeric π"
+      (is (= :invalid-posterior (kind {:a :focused :b 0.0}))))))
+
+(deftest advance-e-trial-missing-rate-throws
+  (is (= :missing-rate
+         (try (tl/advance-e-trial {:omega-e 1 :e-seed 1} {:a 1 :b 1}
+                                  [{:a 1/2 :b 1/2}])
+              :no-refusal
+              (catch clojure.lang.ExceptionInfo e (:kind (ex-data e))))))
+  (is (= :missing-rate
+         (try (tl/advance-e-trial {:eta-e 1 :e-seed 1} {:a 1 :b 1}
+                                  [{:a 1/2 :b 1/2}])
+              :no-refusal
+              (catch clojure.lang.ExceptionInfo e (:kind (ex-data e)))))))
+
+(deftest digamma-known-values
+  (doseq [[x expected] [[1 -0.5772156649]
+                        [2 0.4227843351]
+                        [1/2 -1.9635100260]]]
+    (is (< (Math/abs (- expected (tl/digamma x))) 1e-9)
+        (str "ψ(" x ") ≈ " expected))))
+
+(deftest ln-e-monotone-in-count
+  (testing "a policy chosen often (larger count) gets the larger ln E"
+    (let [e {:a 10 :b 1}
+          ln (tl/ln-e e-makeup e [:a :b])]
+      (println "PRINTED ln E for e = {a 10, b 1}:" ln)
+      (is (> (get ln :a) (get ln :b))))
+    (let [ln (tl/ln-e e-makeup {:a 1 :b 10} [:a :b])]
+      (is (< (get ln :a) (get ln :b)))))
+  (testing "an unseen id scores as its :e-seed count"
+    (let [ln (tl/ln-e e-makeup {:a 10} [:a :b])]
+      (is (> (get ln :a) (get ln :b))))))
+
+(deftest ln-e-normalised-hand-check
+  (testing "e {a 3, b 1}: ln(a/Σ) = ln(3/4), ln(b/Σ) = ln(1/4)"
+    (let [ln (tl/ln-e-normalised e-makeup {:a 3 :b 1} [:a :b])]
+      (is (< (Math/abs (- (Math/log 0.75) (get ln :a))) 1e-12))
+      (is (< (Math/abs (- (Math/log 0.25) (get ln :b))) 1e-12))))
+  (testing "monotone in count, like the digamma form"
+    (let [ln (tl/ln-e-normalised e-makeup {:a 10 :b 1} [:a :b])]
+      (is (> (get ln :a) (get ln :b))))))
