@@ -403,7 +403,9 @@
     (doseq [disc [established retained]]
       (let [c (focus/classify-target inputs disc (:as-of disc) t ctx)]
         (is (= :associated (:class c)) (pr-str c))
-        (is (= :open-repair-obligation (:kind (:derived-via c))))
+        ;; Restated (7d522857f "Derive repair tickets from repaired targets"):
+        ;; the source kind :open-repair-obligation -> :repaired-target.
+        (is (= :repaired-target (:kind (:derived-via c))))
         (is (= (subs t 2) (get-in c [:derived-via :repair-id])))
         (is (= :focus (get-in c [:derived-via :repaired-target-class])))))
     ;; an M- target reads its corpus row directly, no derivation
@@ -490,8 +492,17 @@
     (spit (io/file findings-dir (str (subs t 2) ".edn"))
           (pr-str {:target "M-aif-policy-conditioned-eig"}))
     ;; Ticket plus a non-open historical finding: ticket Parent wins.
-    (let [c (focus/classify-target inputs retained "2026-09-30T00:00:00Z" t
-                                   {:ticket-dir "holes/tickets"
+    ;; Restated (0b1eb9bd4 REPAIR-MOVE-1, Joe 2026-11-07): this ticket left
+    ;; holes/tickets for records/repair, so holes/tickets no longer holds it
+    ;; and the finding fallback answered. The ticket is supplied here with
+    ;; its bytes unchanged (records/repair/MANIFEST.edn: moved by git mv).
+    (let [ticket-dir (.toFile (java.nio.file.Files/createTempDirectory
+                               "class-scoring-tickets"
+                               (make-array java.nio.file.attribute.FileAttribute 0)))
+          _ (io/copy (io/file "records/repair" (str t ".md"))
+                     (io/file ticket-dir (str t ".md")))
+          c (focus/classify-target inputs retained "2026-09-30T00:00:00Z" t
+                                   {:ticket-dir (.getPath ticket-dir)
                                     :findings-dir (.getPath findings-dir)})]
       (is (= :ticket-parent (:kind (:derived-via c)))) (pr-str c))
     ;; findings-only: the finding fallback supplies the parent, kind says so
@@ -516,14 +527,17 @@
           (pr-str {:repair/status :open :repair/id repair-id
                    :machine-repo "/controlled/repo"
                    :target "M-aif-policy-conditioned-eig"}))
-    (is (= [:direct-corpus :open-repair-obligation :ticket-parent :finding-target
-            :stated-relation :embedding-neighbour]
+    ;; Restated: :open-repair-obligation -> :repaired-target (7d522857f);
+    ;; :giraffe-graph inserted before :embedding-neighbour (a5733ad7c
+    ;; "Derive focus relations through pinned Giraffe graph").
+    (is (= [:direct-corpus :repaired-target :ticket-parent :finding-target
+            :stated-relation :giraffe-graph :embedding-neighbour]
            focus/relation-source-precedence))
     (let [c (focus/classify-target inputs retained "2026-09-30T00:00:00Z" t
                                    {:ticket-dir (.getPath tickets)
                                     :findings-dir (.getPath findings)})]
       (is (= :associated (:class c)))
-      (is (= :open-repair-obligation (get-in c [:derived-via :kind])))
+      (is (= :repaired-target (get-in c [:derived-via :kind])))
       (is (= repair-id (get-in c [:derived-via :repair-id]))))))
 
 ;; codex-20 corrections on bf6ee6f3: cwd-independence, replay-evidence, family stop.
@@ -563,7 +577,8 @@
       (is (zero? (:exit out)) (str (:err out)))
       (is (= f3c (first (keep #(second (re-matches #":cwd (.+)" %)) lines)))
           "the probe really ran from futon3c")
-      (is (some #(re-find #":class :associated :kind :open-repair-obligation" %) lines)
+      ;; Restated (7d522857f): :open-repair-obligation -> :repaired-target.
+      (is (some #(re-find #":class :associated :kind :repaired-target" %) lines)
           (str "from futon3c cwd the ticket still classifies: " (pr-str lines))))))
 
 (deftest family-stops-when-any-acceptance-target-is-unresolved
@@ -665,7 +680,8 @@
       (is (zero? (:exit out)) (str (:err out)))
       (is (= f3c (first (keep #(second (re-matches #":cwd (.+)" %)) lines)))
           "the probe really ran from futon3c")
-      (is (some #(re-find #":class :associated :kind :open-repair-obligation" %) lines)
+      ;; Restated (7d522857f): :open-repair-obligation -> :repaired-target.
+      (is (some #(re-find #":class :associated :kind :repaired-target" %) lines)
           (str "the PRODUCTION context expression classifies from futon3c: " (pr-str lines))))))
 
 ;; claude-5 handoff: the class certificate says what was actually consumed.
