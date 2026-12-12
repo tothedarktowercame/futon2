@@ -6,7 +6,9 @@
             [futon2.aif.full-loop-runner :as runner]
             [futon2.aif.full-loop-runner-test :as fixture]
             [futon2.aif.hermetic-repair-fixture :as hermetic]
-            [futon2.aif.wm.cascade-runner-seam-test :as seam]))
+            [futon2.aif.want-execution :as want-execution]
+            [futon2.aif.wm.cascade-runner-seam-test :as seam]
+            [futon2.test-support.want-selection :as want-selection]))
 
 (defn- isolated [f]
   ;; The test alias can preload the canonical runner while discovering its
@@ -35,6 +37,7 @@
   (let [{:keys [root] :as c} (#'fixture/retention-cohort "f41-close-refusal-")
         findings (atom [])
         refused-selection? (atom false)
+        selected-action-id (atom nil)
         append cohort/append-checkpoint!
         close cohort/close-attempt!
         record-finding (fn [finding]
@@ -68,8 +71,11 @@
                                                {:failure-kind
                                                 :required-checkpoints-missing})))
                              close)]
+                  (want-selection/with-want-inputs
+                   (fn []
                   (#'seam/click!
                    [seam/px seam/py]
+                   (want-selection/opts
                    {:cohort? true
                     :execution-cohort (:binding c)
                     :tripwire/cohort-history []
@@ -80,13 +86,22 @@
                     {"M-current" {:excerpt-digest (#'seam/hex [:excerpt])
                                   :analysis-digest (#'seam/hex [:analysis])}}
                     :cascade-occurrence-readings (fn [_] seam/square-readings)
-                    :open-cascade-resume-fn (fn [error & _] error)}
+                    ;; The action the click selects (4b34a46ec): the entry
+                    ;; want-execution/after-selection binds, not the
+                    ;; reading-family decision seam/click! computes.
+                    :want-execution-fn
+                    (fn [o selection]
+                      (let [r (want-execution/after-selection o selection)]
+                        (reset! selected-action-id (get-in r [:entry :action :id]))
+                        r))
+                    :open-cascade-resume-fn (fn [error & _] error)})
                    {:bind-cascade-identity
-                    {:readings (fn [_] seam/square-readings)}})))
+                    {:readings (fn [_] seam/square-readings)}})))))
             attempt-dir (io/file root "test-cohort-exhaustion" "attempt-001")
             events (cohort/attempt-events attempt-dir)
             result (:result click)
-            action-id (get-in click [:decision :action :id])]
+            ;; Restated (4b34a46ec): was (get-in click [:decision :action :id]).
+            action-id @selected-action-id]
         {:result result :events events :findings @findings :action-id action-id})
       (finally
         (doseq [file (reverse (file-seq (io/file root)))]
@@ -103,8 +118,11 @@
               (for [event events :when (get-in event [:payload :sorry])]
                 (:checkpoint/type event)))]
          (is (= action-id (retained-action-id result)))
+         (is (string? action-id))
          ;; click 13 lost exactly this: :selection-event :selection-not-reached
-         (is (= {:event :cascade-selected :target "M-current"}
+         ;; Restated (4b34a46ec): the target is the outer selection's, no
+         ;; longer the reading family's "M-current".
+         (is (= {:event :cascade-selected :target want-selection/target}
                 (select-keys (:selection-event (run-record result))
                              [:event :target])))
          (is (= :build-failed (:outcome result)))
