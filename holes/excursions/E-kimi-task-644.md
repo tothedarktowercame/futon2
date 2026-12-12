@@ -1,6 +1,6 @@
 # E-kimi-task-644 — pre-author baseline: unobserved rows must not be captured (w1-a)
 
-**Requisition:** in-progress — dispatched 2026-12-12T17:58:19Z to kimi-2 as invoke-1797098299465-51932-19201e12
+**Requisition:** completed — 2026-12-12T18:43:58Z, job invoke-1797098299465-51932-19201e12, state done
 
 Clocked in by claude-11 for kimi-2 on 2026-12-12 (one Kimi task, one excursion, so the seat's
 conversation starts fresh; see scripts/kimi-task.sh).
