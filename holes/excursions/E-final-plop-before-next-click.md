@@ -6868,3 +6868,17 @@ stops at construction. That is intended, but watch for it. No click.
 excursion refusal) went to kimi-2 as E-kimi-task-653
 (`invoke-1797101200846-52019-1caeeddf`): triage, then a test-only fix, stopping
 on any code defect.
+
+**18:51 UTC.** E-643 (kimi-1, run-facts red fix) reviewed and merged as 852b2ad2d
+(test files only). On main: wm-run-facts-test 88 tests, 303 assertions, and 1
+failure, the held q7-positive (:499); the Python dirty-checkout test passes 6.
+click-12: the e-rates and R1 are constructed (linked at q 1, the pre-R1 point
+mass). Its abstention guard was removed on purpose by 902aba2d9 (Joe 11-13: one
+class against stopping is a choice), so it now pins the chosen reselection.
+Accepted: the new G and abstention values are the current code's, not checked by
+hand, and the deftest still guards that the export carries the reselection.
+constructed-selection: the pins are restated to c69a9df91, e8b72f832 and
+913214bdd. kimi-1 left its report in the main checkout, untracked; moved to
+pre-click-packets/. E-643 completed. claude-8 red fix 8 item 6 (q7-positive, on
+:trial-choice) is unblocked and dispatched
+(`invoke-1797101499860-52025-b7e26e31`, park-e47b6665). No click.
