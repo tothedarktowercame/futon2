@@ -5,7 +5,9 @@
             [futon2.aif.cascade-model-manifest :as manifest]
             [futon2.aif.cascade-shape-g :as shape-g]
             [futon2.aif.cascade-observation-scoring :as scorer]
-            [futon2.aif.learning-trial-ledger :as ledger]))
+            [futon2.aif.learning-trial-ledger :as ledger]
+            [futon2.aif.outcome-modalities :as modalities]
+            [futon2.aif.outcome-modality-seeds :as om-seeds]))
 
 (def artifacts "holes/labs/wm-contract/mission-head-cascades-2026-09-30")
 
@@ -216,15 +218,21 @@
         horizon-pred (:prediction (last steps))
         ;; Hand check, candidate "learned-a": theta 1, one pattern, so the
         ;; horizon state is a point mass reaching acceptance; the emission is
-        ;; A(·|:unrelated) = {1/13 1/13 5/13 6/13} and the class risk is
-        ;; D_KL[q ‖ C] against the terminal preference (E-kimi-task-592: the
-        ;; null outcome joins it at 3/23; q has no mass there).
+        ;; A(·|:unrelated) = {1/13 1/13 5/13 6/13} and the class risk is the
+        ;; SUM of the per-modality KLs (Q9 build 3, risk_prod): q projected to
+        ;; the two modalities against the factorised terminal preference (the
+        ;; authorised seeds' entry: completion {44/61 6/61 11/61}, relevance
+        ;; {3/11 3/22 1/11 1/2}; q has no null mass).
         q {:focused 1/13 :related 1/13 :unrelated 5/13 :stop-the-line 6/13}
-        c shape-g/terminal-class-preference
-        hand-risk (reduce + 0.0 (map (fn [[o p]] (* (double p)
-                                                    (Math/log (/ (double p)
-                                                                 (double (get c o))))))
-                                     q))
+        q-marginals (modalities/marginals q)
+        c (om-seeds/terminal-preference)
+        kl (fn [dist pref]
+             (reduce + 0.0 (map (fn [[o p]] (* (double p)
+                                               (Math/log (/ (double p)
+                                                            (double (get pref o 0))))))
+                                dist)))
+        hand-risk (+ (kl (:completion q-marginals) (:completion c))
+                     (kl (:relevance q-marginals) (:relevance c)))
         ;; The true ambiguity of the learned emission — Σ_s q(s)·H[A(·|s)] with
         ;; q a point mass on :unrelated — is H[A(·|:unrelated)] > 0.
         hand-ambiguity (- (reduce + 0.0 (map (fn [[_ p]] (* (double p)
@@ -243,13 +251,14 @@
     (is (< (Math/abs (- (double (get-in class [:certificate :g-terms :raw :risk]))
                         hand-risk))
            1e-9)
-        "raw class risk is D_KL[learned column ‖ C], hand-checked")
+        "raw class risk is the sum of the per-modality D_KL[learned column ‖ C], hand-checked")
     (is (< (Math/abs (- (double (:risk class))
-                        (/ hand-risk (Math/log (double (max 2 (count c)))))))
+                        (/ hand-risk (Math/log (double (max 2 (modalities/schedule-outcome-count c)))))))
            1e-9)
         "the declared normalization divides raw risk by horizon-steps ·
          ln(outcome support of the horizon preference -- five classes since
-         the null outcome joined it, E-kimi-task-592)")
+         the null outcome joined it, E-kimi-task-592; the factorised entry
+         supports all five)")
     ;; E-kimi-task-582 (R5): ambiguity is now computed from the emission —
     ;; Σ_s q(s)·H[A(·|s)] with q a point mass on :unrelated = H[A(·|:unrelated)].
     (is (< (Math/abs (- (double (get-in class [:certificate :g-terms :raw :ambiguity]))
