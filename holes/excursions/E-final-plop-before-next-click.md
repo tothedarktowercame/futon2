@@ -6934,3 +6934,7 @@ Cherry-picked to main as 053d4c9b2 (src + tests) and d6b490b27 (retire the 4 red
 ### 19:12 — E-651 class-f observation count merged (kimi-7)
 
 Cherry-picked as 6dd181a67. class-f evaluate has one :computed return; it now carries :observation-count (count history), so an F of 0.0 over no observations is marked as such rather than read as a measured 0. The field reaches the scored certificate at [:certificate :f :observation-count] with no consumer change (the map is copied whole). Values unchanged. Plant (field dropped) caught by 3 assertions, including the certificate one. On main: class-f-test 5/11/0, cascade-shape-g-test 16/71/0, class-observation-scoring-test 29/131 with 7F, red on main before: active-repair-precedes-ticket-parent-explicitly (2), parent-source-kind-is-recorded, production-relation-context-resolves-from-futon3c, relation-context-is-working-directory-independent, shared-relation-producer-classifies-both-paths-alike (2). Those and held-input-certification-and-consumer go in the next triage packet. Both E-650 and E-651 completed. No click.
+
+### 19:13 — E-656 red triage 3 to kimi-7
+
+The 8 pre-existing reds (held-input-certification-and-consumer; the 7 in class-observation-scoring-test) go to kimi-7 (kimi-red-triage-3.md, invoke-1797102772701-52057-e672adaa): classify each as stale test, environment or src defect with its causing commit before changing anything; src defects stop and are reported.
