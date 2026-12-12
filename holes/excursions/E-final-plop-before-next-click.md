@@ -6962,3 +6962,7 @@ E-649 failed on the Kimi 429 after committing item A: outer-observation-test on 
 ### 19:25 — E-659 failed on the Kimi quota
 
 E-659 (kimi-3, noos-c5 continued) failed without starting (429). Completed as failed. kimi-noos-c5-continue.md goes back to kimi-3 after the reset; the worktree keeps kimi-3's uncommitted verified-answer-delivery edits from E-642. No click.
+
+### 19:27 — E-655 stopped by the Kimi quota; reviewed mid-way
+
+E-655 (kimi-4) failed on the 429 after 50 tool calls, all uncommitted in ~/worktrees/futon2/kimi-ticket-prep-3. The src reads right: want-close-class gains a ticket route (token = declared want AND before-locator = declared locator, exactly one match, no text fallback, hole route unchanged), and full_loop_runner gains one helper, ticket-preparation-close-lookup, passed to it (claude-32: this touches your want-close-for). In the worktree: want-execution-test 56/147/3F, and the same 3 tie tests fail on main (want-execution-test 52/142/3F there: a-tie-stops-before-publishing-and-authoring, two-policies-at-exactly-equal-minimum-g-bind-nothing, a-tie-above-a-unique-minimum-does-not-stop). They are unassigned and go into the next triage, since a red tie test bears on Joe's ties ruling. q1-preparation-runner-test still gets :grounded-progress. Continuation written (kimi-ticket-prep-3b-continue.md), to go to kimi-4 after the reset; build 4 follows it. E-655 completed as failed. No click.
