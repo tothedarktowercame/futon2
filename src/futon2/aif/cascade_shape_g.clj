@@ -24,6 +24,8 @@
             [futon2.aif.cascade-selection :as selection]
             [futon2.aif.learning-trial-ledger :as ledger]
             [futon2.aif.matched-observation-evidence :as matched]
+            [futon2.aif.outcome-modalities :as om]
+            [futon2.aif.outcome-modality-seeds :as om-seeds]
             [futon2.aif.policy-prefix-admission :as prefix-admission]
             [futon2.aif.reading-policy-class-free-energy :as class-f]
             [futon2.aif.retraction-cascade :as retraction-cascade])
@@ -51,6 +53,18 @@
   this literal stays until the scorer reads C from the makeup (PLAN R19)."
   {:focused 11/23 :related 7/23 :unrelated 1/23 :stop-the-line 1/23
    :ending/not-yet-evaluated 3/23})
+
+(def ruled-terminal-distribution
+  "Q9 build 3 (AUTH-q9-task-choice-factorized-c-2026-12-12): the ruled
+  terminal distribution the task-choice scorer projects into its factorised
+  schedule entry (outcome-modalities/modality-entry). It is the flat
+  five-ending joint implied by the authorised per-modality seeds
+  (outcome-modality-seeds/terminal-joint), so projecting it gives back the
+  seeds exactly. terminal-class-preference above is the retired flat
+  55/35/5/5/15 kit; it is no longer the default of any class-emission
+  model (the want step still reads it in want-cascade-acceptance, which
+  build 3 does not touch)."
+  (om-seeds/terminal-joint))
 
 (defn- canonicalize
   "X with every map a sorted map (keys ordered by printed form), so equal
@@ -89,7 +103,7 @@
                           :source "reading-policy terminal class emission default"}))
   ([target universe acceptance horizon target-class provenance]
    (class-emission-model target universe acceptance horizon target-class provenance
-                         terminal-class-preference))
+                         ruled-terminal-distribution))
   ([target universe acceptance horizon target-class provenance terminal-distribution]
    (class-emission-model target universe acceptance horizon target-class provenance
                          terminal-distribution nil))
@@ -103,11 +117,15 @@
      :class-universe class-universe
      :acceptance acceptance
      :target-class {target target-class}
+     ;; Q9 build 3: the schedule entry is the factorised
+     ;; {:completion c1 :relevance c2} (outcome-modalities/modality-entry);
+     ;; pre-horizon steps emit the null row of both modalities (SPM: every
+     ;; modality emits every epoch).
      :class-preference
      (into {} (for [tau (range 1 (inc horizon))]
                 [tau (if (= tau horizon)
-                       terminal-distribution
-                       {:ending/not-yet-evaluated 1})]))
+                       (om/modality-entry terminal-distribution)
+                       om/null-preference)]))
      :provenance
      (merge (assoc provenance :calibrated false
                    :a-source (if (some? a-counts) :learned :one-hot-synthetic))
@@ -395,7 +413,7 @@
                                                 :source "score-arranged default class"})
                                            (if (contains? class-context :terminal-distribution)
                                              (:terminal-distribution class-context)
-                                             terminal-class-preference)
+                                             ruled-terminal-distribution)
                                            ;; Test-supplied learned A counts
                                            ;; (E-kimi-task-580); nil is the
                                            ;; one-hot synthetic model. Threading
@@ -635,7 +653,7 @@
                                   (if (contains? policy :factorized-preference)
                                     (preference-registry/terminal-distribution!
                                      (:factorized-preference policy))
-                                    terminal-class-preference)
+                                    ruled-terminal-distribution)
                                   :provenance {:status :synthetic
                                                :source "frozen focus target class"
                                                :focus (:provenance target-class)}})]

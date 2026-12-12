@@ -27,7 +27,8 @@
             [clojure.string :as str]
             [futon2.aif.cascade-g :as cascade-g]
             [futon2.aif.cascade-model-manifest :as m]
-            [futon2.aif.matched-observation-evidence :as evidence]))
+            [futon2.aif.matched-observation-evidence :as evidence]
+            [futon2.aif.outcome-modalities :as om]))
 
 (def max-tokens 10)
 
@@ -71,6 +72,23 @@
   (update-vals rates (fn [r] (-> r
                                 (update :false-neg #(rate-value! parameters %))
                                 (update :false-pos #(rate-value! parameters %))))))
+
+(defn- modality-preference?
+  "A factorised schedule entry {:completion c1 :relevance c2}: each
+  modality is a normalised distribution over its own levels (Q9 build 3;
+  AUTH-q9-task-choice-factorized-c-2026-12-12)."
+  [entry]
+  (and (map? entry)
+       (contains? entry :completion)
+       (contains? entry :relevance)
+       (let [{:keys [completion relevance]} entry]
+         (and (map? completion) (map? relevance)
+              (every? #(contains? om/completion-levels %) (keys completion))
+              (every? #(contains? om/relevance-levels %) (keys relevance))
+              (every? probability? (vals completion))
+              (every? probability? (vals relevance))
+              (= 1 (reduce + (vals completion)))
+              (= 1 (reduce + (vals relevance)))))))
 
 (defn validate!
   "Validate a declared bounded model. No rate, independence or authority default."
@@ -126,9 +144,7 @@
       (when-not (and (map? class-preference)
                      (= (set (range 1 (inc horizon))) (set (keys class-preference)))
                      (every? (fn [[_pref-tau pref]]
-                               (and (map? pref)
-                                    (every? #(contains? (set class-universe) %) (keys pref))
-                                    (= 1 (reduce + (vals pref)))))
+                               (modality-preference? pref))
                              class-preference))
         (refuse! :invalid-class-preference {:class-preference class-preference})))
     :progress-count
@@ -376,17 +392,13 @@
                  (*' (->exact-rational p) (->exact-rational (get pref o 0))))))
 
 (defn- class-preference!
-  "Class preferences are keyed by class keyword, not token subset, and must
-   be a NORMALISED distribution (handoff A: a total inside [0,1] -- including
-   0 -- silently flattens every risk and is refused)."
-  [model preference]
-  (when-not (and (map? preference) (seq preference)
-                 (every? #(and (contains? (set (:class-universe model)) (key %))
-                               (probability? (val %))) preference)
-                 (= 1 (reduce + (vals preference))))
-    (refuse! :invalid-observation-preference {:preference preference
-                                              :total (when (map? preference)
-                                                       (reduce + (vals preference)))}))
+  "The schedule entry is the factorised {:completion c1 :relevance c2}
+  (Q9 build 3): each modality keyed by its own levels, each NORMALISED
+  (handoff A: a total inside [0,1] -- including 0 -- silently flattens
+  every risk and is refused)."
+  [preference]
+  (when-not (modality-preference? preference)
+    (refuse! :invalid-observation-preference {:preference preference}))
   preference)
 
 (defn- progress-outcome [{:keys [progress-tokens want]} state]
@@ -419,22 +431,52 @@
                   (refuse! :missing-scoring-target
                            {:reason "class emission is per candidate: the candidate's target must travel with the score query"}))
               tau (or tau (:horizon model))
-              pref (class-preference! model (class-preference-for model tau))
+              pref (class-preference! (class-preference-for model tau))
               prediction (class-predictive model belief tau target)
-              risk (m/outcome-risk (ordered prediction) pref)
+              ;; Q9 build 3 (AUTH-q9-task-choice-factorized-c-2026-12-12):
+              ;; each modality is scored on its own marginal prediction
+              ;; (SPM: every modality emits every epoch, and the expected
+              ;; cost is summed over modalities). Risk is the SUM of the
+              ;; per-modality risks and the want chance the exact PRODUCT
+              ;; of the per-modality chances, so the want term is the sum
+              ;; of the per-modality -ln chances. These equal the joint
+              ;; terms against C1 x C2 when the prediction factorises
+              ;; (Lean DarkTower.WarMachine.OutcomeModalities.risk_prod:
+              ;; point masses, or mass on completed endings only); a
+              ;; prediction mixing completed and stopped/null endings is
+              ;; correlated across the modalities and the sums differ from
+              ;; the joint terms (correlated_risk_ne_sum; pinned in
+              ;; outcome-modality-scoring-test).
+              marginals (om/marginals prediction)
+              risk-completion (m/outcome-risk (ordered (:completion marginals))
+                                              (:completion pref))
+              risk-relevance (m/outcome-risk (ordered (:relevance marginals))
+                                             (:relevance pref))
+              risk (if (or (= :infinite risk-completion)
+                           (= :infinite risk-relevance))
+                     :infinite
+                     (+ risk-completion risk-relevance))
               terminal? (>= tau (:horizon model))
               ;; G' (want free energy): the lane's C read as a want effect.
               ;; chance is EXACT (rational); the want term is -log chance as
               ;; a double, exactly as risk is a double today (decision 1,
               ;; E-kimi-task-438). The rational enclosure of the want term is
               ;; recorded for audit; ranking uses the double, unchanged.
-              chance (want-chance prediction pref)
+              chance-completion (want-chance (:completion marginals)
+                                             (:completion pref))
+              chance-relevance (want-chance (:relevance marginals)
+                                            (:relevance pref))
+              chance (*' chance-completion chance-relevance)
               want-term (if (pos? chance)
-                          (- (Math/log (double chance)))
+                          (+ (- (Math/log (double chance-completion)))
+                             (- (Math/log (double chance-relevance))))
                           ##Inf)
               want-term-enclosure (when (pos? chance)
-                                    (let [[lo hi] (cascade-g/log-bounds chance)]
-                                      [(-' hi) (-' lo)]))
+                                    (let [[lo1 hi1] (cascade-g/log-bounds chance-completion)
+                                          [lo2 hi2] (cascade-g/log-bounds chance-relevance)]
+                                      ;; -(ln c1 + ln c2): the
+                                      ;; negated sum of the two bounds.
+                                      [(-' 0 hi1 hi2) (-' 0 lo1 lo2)]))
               ;; Ambiguity at step τ (Parr et al. 2022 eq. 2.6; Lean
               ;; DarkTower.WarMachine.PolicyHorizon.stepAmbiguity :38 /
               ;; rowEntropy :29; futon2 task-learning/ambiguity):
@@ -462,10 +504,14 @@
            :g (cond (= :infinite risk) ##Inf
                     ;; point mass: -ln C of the single emitted class, exact;
                     ;; the emission is then a one-hot (H = 0), so this equals
-                    ;; risk + ambiguity for the one-hot synthetic A.
+                    ;; risk + ambiguity for the one-hot synthetic A. The
+                    ;; factorised C contributes its two modality masses.
                     (= 1 (count (filter pos? (vals prediction))))
-                    (- (Math/log (double (get pref (first (filter #(pos? (get prediction %))
-                                                                  (keys prediction)))))))
+                    (let [outcome (first (filter #(pos? (get prediction %))
+                                                 (keys prediction)))
+                          {:keys [completion relevance]} (om/project outcome)]
+                      (+ (- (Math/log (double (get (:completion pref) completion))))
+                         (- (Math/log (double (get (:relevance pref) relevance))))))
                     :else (double (+ risk ambiguity)))}))
       :condition
       (do (when-not (and (map? belief) (seq belief) (m/normalized-exact? belief)

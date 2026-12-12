@@ -35,6 +35,7 @@
   (:require [futon2.aif.cascade-observation-scoring :as scoring]
             [futon2.aif.cascade-shape-g :as shape]
             [futon2.aif.interpretation-evidence :as evidence]
+            [futon2.aif.outcome-modalities :as modalities]
             [futon2.aif.policy-prefix-admission :as prefix-admission]
             [futon2.aif.previous-run :as previous-run]
             [futon2.aif.reading-policy-preference :as pref]))
@@ -121,7 +122,7 @@
           (some (comp nil? second) recomputed-components)) :normalization-unrecognized
       (and (= :per-step-capacity-and-pattern (:law declaration))
            (not (and (= h (:horizon-steps declaration))
-                     (= (max 2 (count (get sched 1))) (:outcome-count declaration)))))
+                     (= (max 2 (modalities/schedule-outcome-count (get sched 1))) (:outcome-count declaration)))))
       :normalization-inputs-not-the-receipt's
       (some (fn [[k recomputed]]
               (not= recomputed (get-in components [k :terms])))

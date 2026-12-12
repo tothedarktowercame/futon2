@@ -7,6 +7,7 @@
   (:require [clojure.set :as set]
             [futon2.aif.cascade-model-manifest :as m]
             [futon2.aif.observation-model :as om]
+            [futon2.aif.outcome-modalities :as modalities]
             [futon2.aif.parameter-novelty :as novelty]))
 
 (def max-horizon 10)
@@ -245,7 +246,7 @@
         declaration (g-normalization-declaration
                      (if normalize? :per-step-capacity-and-pattern :raw-cumulative)
                      horizon-steps
-                     (max 2 (count (get-in preference [1 :probabilities])))
+                     (max 2 (modalities/schedule-outcome-count (get-in preference [1 :probabilities])))
                      (candidate-pattern-count candidate))
         {:keys [risk ambiguity information-gain]}
         (normalize-g-terms declaration {:risk raw-risk :ambiguity raw-ambiguity

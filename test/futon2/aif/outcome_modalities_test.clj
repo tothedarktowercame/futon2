@@ -1,7 +1,8 @@
 (ns futon2.aif.outcome-modalities-test
   (:require [clojure.test :refer [deftest is testing]]
             [futon2.aif.factorized-preference-sut :as sut]
-            [futon2.aif.outcome-modalities :as om]))
+            [futon2.aif.outcome-modalities :as om]
+            [futon2.aif.outcome-modality-seeds :as om-seeds]))
 
 (def calibration
   "The authorised 11-01 calibration costs (receipt 4001): 0, 1, 2."
@@ -36,7 +37,7 @@
 (deftest seeds-values
   (let [{:keys [completion completion-normalized relevance
                 relevance-normalized]}
-        (om/seeds calibration)]
+        (om-seeds/seeds calibration)]
     (testing "completion terminal masses are the kernel marginal"
       (is (= 22/25 (:completed completion)))
       (is (= 3/25 (:stopped completion))))
@@ -68,13 +69,13 @@
                        (/ 1.0 4.0))
           rule-value (/ (Math/round (* 100.0 gm)) 100)]
       (is (= rule-value
-             (:not-yet-evaluated (:completion (om/seeds calibration)))))
+             (:not-yet-evaluated (:completion (om-seeds/seeds calibration)))))
       (testing "...and that derived value is 22/100 at this calibration"
         (is (= 22/100 rule-value))))))
 
 (deftest seeds-products-are-proportional-to-the-kernel-with-one-constant
   (let [kernel-probs (:probabilities (sut/kernel calibration))
-        seeds (om/seeds calibration)
+        seeds (om-seeds/seeds calibration)
         completion (get seeds :completion)
         relevance (get seeds :relevance)
         terminal-products {:focused (* (get completion :completed)
@@ -100,7 +101,7 @@
 (deftest five-outcome-cost-order
   (testing "cheap -> expensive: focused, related, null, unrelated, stopped
            (the makeup's 55/35/5/5/15 order carried over by the GM rule)"
-    (let [seeds (om/seeds calibration)
+    (let [seeds (om-seeds/seeds calibration)
           completion (get seeds :completion)
           relevance (get seeds :relevance)
           masses {:focused (* (get completion :completed)

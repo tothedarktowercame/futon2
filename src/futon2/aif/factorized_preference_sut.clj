@@ -2,6 +2,7 @@
   "Controlled Q9 factorized-preference producer at the real class scorer.
    This namespace is deliberately absent from the serving composition."
   (:require [futon2.aif.cascade-observation-scoring :as scoring]
+            [futon2.aif.outcome-modalities :as modalities]
             [futon2.aif.interpretation-evidence :as evidence]))
 
 (def schema :wm/factorized-preference-sut-v1)
@@ -126,6 +127,10 @@
       (let [calibration (get-in carrier [:certificate :calibration])
             computed (kernel calibration)
             terminal (:probabilities computed)
+            ;; Q9 build 3: the scorer reads the factorised schedule entry
+            ;; {:completion c1 :relevance c2}; the kernel's flat terminal
+            ;; distribution is projected once, here.
+            terminal-entry (modalities/modality-entry terminal)
             not-yet :ending/not-yet-evaluated
             model {:schema :wm/observation-model-v1 :backend :exact-enumeration
                    :kind :class-emission :universe universe :horizon horizon
@@ -133,7 +138,7 @@
                    :acceptance acceptance
                    :target-class (into {} (map (juxt :target :relevance)) policies)
                    :class-preference (into {} (for [tau (range 1 (inc horizon))]
-                                                [tau (if (= tau horizon) terminal {not-yet 1})]))
+                                                [tau (if (= tau horizon) terminal-entry modalities/null-preference)]))
                    :provenance {:status :synthetic :calibrated false
                                 :source "controlled authorized Q9 factorized preference"}}
             scored (scoring/rank-cascade-actions
@@ -146,7 +151,7 @@
         (if (map? scored)
           (refusal :real-class-scorer-refused scored)
           (let [consumed (mapv #(get-in % [:certificate :consumed-g :C :steps]) scored)]
-            (when-not (every? #(= terminal (:distribution (last %))) consumed)
+            (when-not (every? #(= terminal-entry (:distribution (last %))) consumed)
               (throw (ex-info "factorized preference refused" {:kind :computed-kernel-not-consumed})))
             {:schema schema :status :scored :carrier carrier :policies policies
              :kernel computed :observation-model model :scored scored

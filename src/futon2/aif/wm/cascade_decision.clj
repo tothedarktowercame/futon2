@@ -1,5 +1,6 @@
 (ns futon2.aif.wm.cascade-decision
-  (:require [futon2.data-paths :as data-paths]
+  (:require [futon2.aif.outcome-modalities :as modalities]
+            [futon2.data-paths :as data-paths]
             [futon2.aif.affective-level :as affective]
             [futon2.aif.outer-state :as outer-state]
             [futon2.aif.cascade-selection :as cascade-selection]
@@ -1219,9 +1220,12 @@
   (decision-gate/emit! {:status :abstained :refusals refusals}))
 
 (defn- authorized-c-schedule [h terminal]
+  ;; Q9 build 3: the consumed schedule carries the factorised
+  ;; {:completion c1 :relevance c2} entries (SPM: every modality emits
+  ;; every epoch), so the authorisation check compares in that shape.
   (mapv (fn [tau]
-          {:tau tau :distribution (if (= tau h) terminal
-                                    {:ending/not-yet-evaluated 1})})
+          {:tau tau :distribution (if (= tau h) (modalities/modality-entry terminal)
+                                    modalities/null-preference)})
         (range 1 (inc h))))
 
 (defn- authorized-kernel-consumed?

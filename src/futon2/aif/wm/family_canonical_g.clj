@@ -6,7 +6,8 @@
             [futon2.aif.cascade-pattern-counts :as counts]
             [futon2.aif.cascade-observation-scoring :as scorer]
             [futon2.aif.cascade-selection :as selection]
-            [futon2.aif.cascade-shape-g :as shape]))
+            [futon2.aif.cascade-shape-g :as shape]
+            [futon2.aif.outcome-modalities :as modalities]))
 
 (load-identity/register! *ns* *file*)
 
@@ -74,7 +75,7 @@
   (let [pairs (vec (mapcat :scored rows))
         terminal (if factorized-preference
                    (preference-registry/terminal-distribution! factorized-preference)
-                   shape/terminal-class-preference)
+                   shape/ruled-terminal-distribution)
         candidates (mapv #(assoc (:candidate (second %)) :id (comparison-id %)) pairs)
         counts-result (counts/family-pattern-counts candidates)
         incoherent (into {} (keep (fn [c]
@@ -92,8 +93,8 @@
                                  (shape/class-emission-model (:target p) (:universe m) (:acceptance m) h
                                    (get (:target-class m) (:target p)) (:provenance m) terminal)])) pairs))
         authorized-schedule (into {} (for [tau (range 1 (inc h))]
-                                       [tau (if (= tau h) terminal
-                                              {:ending/not-yet-evaluated 1})]))
+                                       [tau (if (= tau h) (modalities/modality-entry terminal)
+                                              modalities/null-preference)]))
         options {:horizon-steps h :pattern-counts (:pattern-counts counts-result)
                  :observation-model-of models
                  :authorized-class-preference authorized-schedule
@@ -151,11 +152,11 @@
         terminal (if-let [carrier (:factorized-preference options)]
                    (try (preference-registry/terminal-distribution! carrier)
                         (catch clojure.lang.ExceptionInfo _ nil))
-                   shape/terminal-class-preference)
+                   shape/ruled-terminal-distribution)
         authorized (when terminal
                      (into {} (for [tau (range 1 (inc h))]
-                                [tau (if (= tau h) terminal
-                                         {:ending/not-yet-evaluated 1})])))
+                                [tau (if (= tau h) (modalities/modality-entry terminal)
+                                       modalities/null-preference)])))
         counts-result (counts/family-pattern-counts [candidate])
         expected-counts (:pattern-counts counts-result)
         coherence (coherence-finding candidate (get-in options [:pattern-counts (:id candidate)]))
@@ -205,7 +206,7 @@
                        :consumed-fit-ambiguity? false}
        :authority {:kind :class-emission :source :authorized-factorized-preference
                    :model-horizon h
-                   :lean (if (= terminal shape/terminal-class-preference)
+                   :lean (if (= terminal shape/ruled-terminal-distribution)
                            :compareAtHorizonN :scoreCascadeCoN-map)
                    :version :canonical-coapply-g-v1}}
       {:status :refused :kind (or (:kind coherence) :canonical-g-not-bound-to-record)

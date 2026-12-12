@@ -22,7 +22,8 @@
             [futon2.aif.cascade-coapply-g :as canonical]
             [futon2.aif.cascade-model-manifest :as model]
             [futon2.aif.cascade-observation-scoring :as scorer]
-            [futon2.aif.cascade-shape-g :as shape]))
+            [futon2.aif.cascade-shape-g :as shape]
+            [futon2.aif.outcome-modalities :as om]))
 
 (def interpretations
   "Lean SelectionGOverCascades.interpret, from each pattern's @guard and @predicts."
@@ -318,7 +319,7 @@
                                  ;; benefit is below CAPABILITY.
                                  :benefit-below-token (benefit-below-token pick))]))
         schedule (into {} (for [tau (range 1 (inc h))]
-                            [tau (if (= tau h) shape/terminal-class-preference {:ending/not-yet-evaluated 1})]))
+                            [tau (if (= tau h) (om/modality-entry shape/ruled-terminal-distribution) om/null-preference)]))
         fired-of (into {} (map (fn [c] [(:id c) (set (fired-units c state h))])) cands)
         picks-by-id (into {} (map (juxt :id picks-of)) all)
         ;; Parameters are per pattern (Requirements Q11): a pattern's unit on a

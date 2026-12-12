@@ -20,6 +20,7 @@
   than fabricating the missing authority."
   (:require [clojure.set :as cset]
             [futon2.aif.cascade-observation-scoring :as scoring]
+            [futon2.aif.outcome-modalities :as modalities]
             [futon2.aif.wm.family-canonical-g :as canonical-g]))
 
 (def receipt-schema (keyword "wm/reading-policy-preference-receipt/v1"))
@@ -144,7 +145,7 @@
       (nil? class-terms) {:refusal :class-g-normalization-unrecognized}
       (and per-step?
            (not (and (= h (:horizon-steps decl))
-                     (= (max 2 (count (get sched 1))) (:outcome-count decl))
+                     (= (max 2 (modalities/schedule-outcome-count (get sched 1))) (:outcome-count decl))
                      (= (scoring/candidate-pattern-count (:candidate record))
                         (:pattern-count decl)))))
       {:refusal :g-normalization-inputs-not-the-record's}
