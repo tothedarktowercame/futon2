@@ -72,14 +72,18 @@
    :on "a witness outside is dear evidence; the model's own agreement is cheap"}
   {:from A3 :to B4 :type [:then :if]      :support :loose
    :on "witnessed outcomes are the counts that accumulate"}
-  {:from B4 :to S1 :type [:then :however] :support :loose
-   :on "pruned structure is part of what keeps the choice bounded"}]
+  ;; B4 -> S1 is not here: with it the list had a cycle (S3 A1 A3 B4 S1 E2 S3), found by
+  ;; the mechanical check on the first draft.  It is a meeting across clicks; see :findings.
+  ]
 
  ;; What the first pass found, beyond the list.
  :findings
  [{:id :loop-not-cascade
-   :says "A1's witness is the next P1's observation.  Inside one click that would be a cycle, and a cascade has none; so it is a meeting between this click's cascade and the next click's."
-   :meeting {:from A1 :to P1 :type [:then :if] :across :clicks}}
+   :says "Two meetings close the loop.  Inside one click each would make a cycle, and a cascade has none; so each is a meeting between this click's cascade and a later one's."
+   :meetings [{:from A1 :to P1 :type [:then :if] :across :clicks
+               :on "the witness the act leaves is the next click's observation"}
+              {:from B4 :to S1 :type [:then :however] :across :slower-loop :support :loose
+               :on "structure pruned away from the run is part of what bounds a later choice"}]}
   {:id :two-levels-one-cascade
    :says "E5's own BECAUSE names two meetings between an outer copy and an inner copy of the same squares: the slow loop sets the target, the fast loop reports what happened."
    :meetings [{:from [outer S3] :to [inner E3] :type [:then :if]  :on "the task chosen outside is what is wanted inside"}
