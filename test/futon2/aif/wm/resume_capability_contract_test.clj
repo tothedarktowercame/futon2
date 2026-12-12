@@ -2,6 +2,7 @@
   (:require [clojure.edn :as edn]
             [clojure.java.io :as io]
             [clojure.test :refer [deftest is use-fixtures]]
+            [futon2.aif.action-identity :as action-identity]
             [futon2.aif.full-loop-runtime :as runtime]
             [futon2.aif.full-loop-runner :as runner]
             [futon2.aif.hermetic-repair-fixture :as hermetic]
@@ -23,12 +24,35 @@
     {:executable-cascade-root (str root "/cascades")
      :execution-journal-root (str root "/journal")}))
 
+(def frozen-author-source
+  "README.md: the exact fdba6f19d source of authored/req-aab759a8."
+  "test/resources/wm/resume-capability/author-source.clj")
+
+(defn frozen-author-clauses
+  "The negative arm's clauses, read as data from the frozen author source
+  (README: 'The negative arm uses these clauses unchanged'). Restated: these
+  tests read authored/clauses from src until dc4cb42a7 (2026-10-29 20:58,
+  wm-author) re-authored that namespace to the routable :wm/pattern-apply,
+  16 minutes after 98eb56968 wrote them; the src namespace stopped being the
+  frozen witness."
+  []
+  (with-open [r (java.io.PushbackReader. (io/reader frozen-author-source))]
+    (binding [*read-eval* false]
+      (some (fn [form]
+              (when (and (seq? form) (= 'def (first form)) (= 'clauses (second form)))
+                (nth form 2)))
+            (take-while #(not= ::eof %) (repeatedly #(read {:eof ::eof} r)))))))
+
 (defn routed-clauses []
   (into {} (map (fn [[id clause]] [id (assoc clause :capability :wm/pattern-apply)])
                 authored/clauses)))
 
 (deftest frozen-clauses-refused-before-review
+  (is (= "c7339cca4c123fc7fe3994541db206917e668b774b20d38f48d9cd522ef11498"
+         (action-identity/sha256 (slurp frozen-author-source)))
+      "the frozen author source is the fdba6f19d witness the patch names")
   (let [entry (:selected-entry (frozen "checkpoint"))
+        unroutable (frozen-author-clauses)
         error (cascade/execute-selected-cascade! entry (isolated-opts))
         reviews (atom 0) requests (atom [])
         handler (runtime/open-cascade-resume-handler
@@ -41,11 +65,11 @@
                               :patch {:namespace "futon2.aif.wm.authored.req-aab759a8"
                                       :var "decisions" :source-digest "c7339cca4c123fc7fe3994541db206917e668b774b20d38f48d9cd522ef11498"}})
                   :open-cascade-reviewer-answer-fn (fn [_] (swap! reviews inc))
-                  :open-cascade-patch-loader (fn [_] (constantly authored/clauses))})
+                  :open-cascade-patch-loader (fn [_] (constantly unroutable))})
         result (with-redefs [delivery/check-delivery (fn [_] {:status :delivered})]
                  (handler error))]
     (is (= :answer-capability-unroutable (:kind result)))
-    (is (= (zipmap (keys authored/clauses) (repeat :wm/enactment-compile)) (:clauses result)))
+    (is (= (zipmap (keys unroutable) (repeat :wm/enactment-compile)) (:clauses result)))
     (is (zero? @reviews))
     (is (= (vec (keys dispatch/default-routes)) (:routable-capabilities (first @requests))))
     (is (.contains (#'runtime/open-cascade-author-prompt (first @requests)) ":wm/pattern-apply"))
@@ -58,7 +82,7 @@
         error (cascade/execute-selected-cascade! entry opts)
         ctx (assoc (resume/recognize error)
                    :authoring {:by "wm-author" :accepted-by "wm-reviewer"}
-                   :authoring-product authored/clauses)
+                   :authoring-product (frozen-author-clauses))
         raw ((:retry ctx) ctx)
         result (resume/resume! (resume/new-ledger "frozen-capability") ctx
                               {:click-budget (atom 0) :selection-counter (atom 0)})
