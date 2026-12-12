@@ -6721,3 +6721,9 @@ Read c8-r14-trial-pinning-report.md whole. Its finding: nothing under src/ calls
 - Run by me on main: the three ns 21 tests, 165 assertions, 4 failures, all refused-precision-authority-never-selects (lines 132-139), red on purpose since 83d0968a0 (11-03) as the record of an open src finding: after 6a36b6006 the reading-family certify path does not refuse a tampered or old-schema predecessor precision receipt.
 - Plants: index build removed (caught in all three); guard deleted (refusal disappears, shown both ways); record class changed to :distracted: caught only by policy-precision-carry's run-id pin, because with the index present and no rows for a policy class F computes 0.0. F over no observations is 0 by Parr B.4, so that may be right, but only if the record says it was computed over zero observations.
 - Discovery to kimi-7 (kimi-precision-receipt-integrity-discovery.md, E-kimi-task-646, invoke-1797099390248-51968-d38bf7b0, park-ac715055): is the reading-family seal reachable from a click; does the task choice's beta carry between clicks check its predecessor's integrity and refuse an old schema (tampered cases PRINTED); does class F record its observation count. The four red assertions' fate follows from it. E-kimi-task-640 completed; part B (E-641) next on kimi-5. No click.
+
+**18:18 UTC.** kimi-5 stopped E-641 (class-history part B) correctly: when it
+checked, part A was not yet on main. Part A has since landed as cherry-picks
+6fdfe9441, bc3380add, d2c26b7b1. E-641 completed; part B re-dispatched as
+E-kimi-task-647 (`invoke-1797099484880-51970-ab8e9480`), branching from main,
+park-10ccb68f. No click.
