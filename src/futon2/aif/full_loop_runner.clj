@@ -3585,6 +3585,28 @@
                            (str/split-lines text))]
     (str (str/join "\n" kept) "\n\n- [ ] " (pr-str increment-want) "\n")))
 
+(defn- implementation-ready?
+  "True when the readiness manifest holds a current suitable :implementation
+  row for TARGET (ticket-readiness/suitable-section)."
+  [target manifest current-inputs contact-resolver]
+  (boolean
+   (some #(and (= target (:ticket-id %)) (= :implementation (:increment %)))
+         (:items (ticket-readiness/suitable-section
+                  manifest (or current-inputs {}) contact-resolver)))))
+
+(defn- ticket-assessments
+  "TARGET's manifest entries' assessments as they stand, or :unassessed when
+  the manifest has no entry for it."
+  [target manifest]
+  (let [entries (filterv #(= target (:ticket-id %)) (:entries manifest))]
+    (if (seq entries)
+      (mapv (fn [e] {:increment (:increment e)
+                     :increment-id (:increment-id e)
+                     :classification (get-in e [:assessment :classification])
+                     :reason (get-in e [:assessment :reason])})
+            entries)
+      :unassessed)))
+
 (defn ticket-preparation-inputs
   "The ticket-preparation seam's inputs, or {}.
 
@@ -3597,9 +3619,18 @@
   digest, published analysis and source-contract read follow from that and
   are expected.
 
-  A non-ticket target, and a ticket with no suitable row (:no-suitable-row,
-  :row-for-another-ticket), get {} and today's path, unchanged (build 4
-  types the latter). Two suitable rows or a malformed row refuse typed.
+  A non-ticket target gets {} and today's path, unchanged. A ticket with no
+  suitable :preparation row (build 4, claude-11's ruling, E-final-plop) gets
+  {} and the ordinary path only when the manifest holds a current suitable
+  :implementation row for it (ticket-readiness/suitable-section over the
+  same current inputs and contact resolver). Otherwise it refuses typed:
+  :ticket-readiness-manifest-absent (with :path) when the manifest file does
+  not exist -- read-manifest reads an absent file as an empty manifest, so
+  the file is checked here -- and :ticket-not-ready when the ticket has no
+  current suitable entry, carrying each of its manifest entries' :assessment
+  :classification and :reason as they stand (:unknown is not read as
+  :not-suitable), or :assessments :unassessed when it has none. Two suitable
+  rows or a malformed row refuse typed.
 
   Readers, each overridable in OPTS: :ticket-readiness-manifest-path
   (default default-ticket-readiness-manifest), :ticket-readiness-inputs-fn
@@ -3611,6 +3642,9 @@
       {}
       (let [manifest-path (or (:ticket-readiness-manifest-path opts)
                               default-ticket-readiness-manifest)
+            _ (when-not (.isFile (io/file (str manifest-path)))
+                (want-refusal! :ticket-readiness-manifest-absent
+                               {:ticket-id target :path (str manifest-path)}))
             manifest (ticket-readiness/read-manifest manifest-path)
             current-inputs ((or (:ticket-readiness-inputs-fn opts)
                                 live-ticket-readiness-inputs) target)
@@ -3620,7 +3654,12 @@
                    {:id target} manifest
                    {:current-inputs current-inputs :contact-resolver contact-resolver})]
         (case (:kind found)
-          (:no-suitable-row :row-for-another-ticket) {}
+          (:no-suitable-row :row-for-another-ticket)
+          (if (implementation-ready? target manifest current-inputs contact-resolver)
+            {}
+            (want-refusal! :ticket-not-ready
+                           {:ticket-id target
+                            :assessments (ticket-assessments target manifest)}))
           nil (let [row (:row found)
                     text (ticket-preparation-text target (:mission-text opts)
                                                   (:increment-want row))]
