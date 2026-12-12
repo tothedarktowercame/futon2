@@ -1,6 +1,6 @@
 # E-kimi-task-613 — Q7 path absences on the rehearsal rerun: on-path or not, and what each absence is (discovery)
 
-**Requisition:** in-progress — dispatched 2026-12-10T10:51:53Z to kimi-3 as invoke-1796899913096-50140-5a5fab3f
+**Requisition:** completed — 2026-12-10T11:34:24Z, job invoke-1796899913096-50140-5a5fab3f, state failed
 
 Clocked in by claude-11 for kimi-3 on 2026-12-10 (one Kimi task, one excursion, so the seat's
 conversation starts fresh; see scripts/kimi-task.sh).
