@@ -121,7 +121,7 @@
         (is (= (:identity first-carry) (:previous-identity carry)))
         (is (not= (:previous-identity carry) (:identity carry)))))))
 
-;; Retired 2026-11-26 (kimi-7, E-kimi-task-650): the deftest
+;; Retired 2026-12-12 (kimi-7, E-kimi-task-650): the deftest
 ;; refused-precision-authority-never-selects pinned the reading-family
 ;; carry-beta continuity check — a tampered receipt refused
 ;; :previous-receipt-tampered and an old q0/class receipt refused
