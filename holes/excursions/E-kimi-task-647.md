@@ -1,6 +1,6 @@
 # E-kimi-task-647 — class-history part B (re-dispatch; part A now on main)
 
-**Requisition:** in-progress — dispatched 2026-12-12T18:18:04Z to kimi-5 as invoke-1797099484880-51970-ab8e9480
+**Requisition:** completed — 2026-12-12T19:13:58Z, job invoke-1797099484880-51970-ab8e9480, state done
 
 Clocked in by claude-11 for kimi-5 on 2026-12-12 (one Kimi task, one excursion, so the seat's
 conversation starts fresh; see scripts/kimi-task.sh).
