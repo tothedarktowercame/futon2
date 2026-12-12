@@ -74,8 +74,8 @@
   (data-paths/path "wm-cascade-continuation-closes"))
 (def default-cascade-continuation-failure-root
   (data-paths/path "wm-cascade-continuation-failures"))
-(def default-ticket-readiness-manifest
-  (data-paths/path "wm-ticket-readiness" "manifest.edn"))
+;; one manifest path for the refresh (here) and the want-path seam (runner)
+(def default-ticket-readiness-manifest runner/default-ticket-readiness-manifest)
 (def default-ticket-readiness-prompt-budget-chars
   ;; futon3c.agents.zai-api/default-context-policy records 128000 as the
   ;; conservative floor used when the provider publishes no measured limit.

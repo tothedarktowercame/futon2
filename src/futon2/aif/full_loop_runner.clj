@@ -79,6 +79,9 @@
             [futon2.aif.mission-observation :as mission-observation]
             [futon2.aif.selected-mission-contract :as mission-contract]
             [futon2.aif.ticket-readiness :as ticket-readiness]
+            [futon2.aif.ticket-readiness-inputs :as readiness-inputs]
+            [futon2.aif.meta-pipeline-selector :as meta-pipeline]
+            [futon2.aif.want-ticket-preparation :as want-ticket-preparation]
             [futon2.aif.receipt-construction :as receipt-construction]
             [futon2.aif.mission-registry :as missions]
             [futon2.aif.morning-brief :as brief]
@@ -3541,6 +3544,136 @@
     {:policies policies
      :f-census {:status :absent :reason :census-not-configured}}))
 
+;;; --- Ticket preparation on the want path (claude-11's build 2, 2026-12-12) ---
+
+(def default-ticket-readiness-manifest
+  "The readiness manifest the offline refresh writes
+  (full-loop-runtime/ticket-readiness-refresh-config reads the same def)."
+  (data-paths/path "wm-ticket-readiness" "manifest.edn"))
+
+(defn- live-ticket-readiness-inputs
+  "ticket-id -> current readiness inputs, from the canonical readers the
+  refresh uses (full-loop-runtime/ticket-readiness-refresh-config :input-fn):
+  the registry ticket, one pipeline snapshot and its membership. {} when
+  the registry holds no such ticket."
+  [ticket-id]
+  (if-let [ticket (some #(when (= ticket-id (:id %)) %)
+                        (:tickets (missions/load-tickets)))]
+    (let [snapshot (readiness-inputs/fetch-pipeline-snapshot)]
+      {ticket-id (readiness-inputs/ticket-readiness-input
+                  ticket snapshot (meta-pipeline/pipeline-membership snapshot))})
+    {}))
+
+(defn ticket-preparation-text
+  "What the reader and author seats read for a ticket whose increment is
+  preparation (claude-11's ruling, 2026-12-12): the ticket's own TEXT with
+  every checkbox row removed -- exactly the lines
+  mission-hole-wants/checkbox-rows reports, open or ticked, which are the
+  lines recruitment reads as rows; plain bullets and indented checkboxes are
+  not rows and stay -- plus INCREMENT-WANT as the one open row. Its row-id
+  (row-id/row-id of that line) is want-ticket-preparation/want-row-id of the
+  want, so recruitment and the preparation policy name one row."
+  [target text increment-want]
+  (let [rows (set (map :line (mission-hole-wants/checkbox-rows target text)))
+        kept (keep-indexed (fn [i line] (when-not (rows (inc i)) line))
+                           (str/split-lines text))]
+    (str (str/join "\n" kept) "\n\n- [ ] " (pr-str increment-want) "\n")))
+
+(defn ticket-preparation-inputs
+  "The ticket-preparation seam's inputs, or {}.
+
+  When the selected target is a ticket (selected-mission-contract/ticket?)
+  with exactly one suitable :preparation row in the readiness manifest
+  (want-ticket-preparation/preparation-row over the manifest, the current
+  readiness inputs and the contact resolver), the seats read
+  ticket-preparation-text instead of the ticket's text: returns
+  {:mission-text <derived> ::ticket-preparation {...}}. The changed excerpt
+  digest, published analysis and source-contract read follow from that and
+  are expected.
+
+  A non-ticket target, and a ticket with no suitable row (:no-suitable-row,
+  :row-for-another-ticket), get {} and today's path, unchanged (build 4
+  types the latter). Two suitable rows or a malformed row refuse typed.
+
+  Readers, each overridable in OPTS: :ticket-readiness-manifest-path
+  (default default-ticket-readiness-manifest), :ticket-readiness-inputs-fn
+  (ticket-id -> {ticket-id inputs}; default the live readers) and
+  :ticket-readiness-contact-resolver (default read-job!)."
+  [opts]
+  (let [target (:mission-id opts)]
+    (if-not (mission-contract/ticket? {:target target})
+      {}
+      (let [manifest-path (or (:ticket-readiness-manifest-path opts)
+                              default-ticket-readiness-manifest)
+            manifest (ticket-readiness/read-manifest manifest-path)
+            current-inputs ((or (:ticket-readiness-inputs-fn opts)
+                                live-ticket-readiness-inputs) target)
+            contact-resolver (or (:ticket-readiness-contact-resolver opts)
+                                 #(read-job! opts %))
+            found (want-ticket-preparation/preparation-row
+                   {:id target} manifest
+                   {:current-inputs current-inputs :contact-resolver contact-resolver})]
+        (case (:kind found)
+          (:no-suitable-row :row-for-another-ticket) {}
+          nil (let [row (:row found)
+                    text (ticket-preparation-text target (:mission-text opts)
+                                                  (:increment-want row))]
+                {:mission-text text
+                 ::ticket-preparation
+                 {:row row :manifest manifest :manifest-path (str manifest-path)
+                  :current-inputs current-inputs :contact-resolver contact-resolver
+                  :derived-text {:sha256 (identity/sha256 text)
+                                 :source-path (:source-path opts)
+                                 :source-sha256 (identity/sha256 (:mission-text opts))}}})
+          (want-refusal! (keyword (str "ticket-preparation-" (name (:kind found))))
+                         (dissoc found :status)))))))
+
+(defn bind-ticket-preparation
+  "After after-selection binds ENTRY for a ticket-preparation click: check
+  the bound policy against want-ticket-preparation/preparation-policy over
+  the recruited patterns (the same cascade :id, the same [row-id pattern]
+  nodes in order, the same G), then add the readiness row and its locator to
+  the action and the derived text's pin beside the excerpt digest. The
+  action's :want becomes [increment-want] with :observation-locators {want
+  locator}, so mission-measurement-applicable? and
+  ticket-readiness/qualify-preparation-run read the preparation want. None of
+  :ticket-readiness, :want or :observation-locators is an input of the
+  canonical cascade digest (bind-entry rebuilds the same digest from the
+  decorated entry). A mismatch refuses typed
+  :ticket-preparation-policy-mismatch."
+  [opts prep entry]
+  (let [action (:action entry)
+        target (:target action)
+        row (:row prep)
+        policy (want-ticket-preparation/preparation-policy
+                {:id target} (:manifest prep)
+                {:current-inputs (:current-inputs prep)
+                 :contact-resolver (:contact-resolver prep)
+                 :regularities (mapv :pattern (:nodes action))
+                 :test-history (or (:test-history opts) {})})
+        bound-nodes (mapv #(select-keys % [:row-id :pattern]) (:nodes action))
+        checks {:status (= :ok (:status policy))
+                :id (= (get-in policy [:cascade :id]) (:id action))
+                :nodes (= (get-in policy [:cascade :nodes]) bound-nodes)
+                :G (= (get-in policy [:score :G]) (:controller-score entry))}]
+    (when-not (every? true? (vals checks))
+      (want-refusal! :ticket-preparation-policy-mismatch
+                     {:target target :checks checks
+                      :bound {:id (:id action) :nodes bound-nodes
+                              :G (:controller-score entry)}
+                      :policy (if (= :ok (:status policy))
+                                {:id (get-in policy [:cascade :id])
+                                 :nodes (get-in policy [:cascade :nodes])
+                                 :G (get-in policy [:score :G])}
+                                policy)}))
+    (let [want (:increment-want row)]
+      (-> entry
+          (update :action assoc
+                  :ticket-readiness row
+                  :want [want]
+                  :observation-locators {want (:increment-locator row)})
+          (update :reading-pin assoc :derived-text (:derived-text prep))))))
+
 (defn run-want-selection
   "Run the single post-outer-selection route and carry its bound entry."
   [opts selection]
@@ -3564,6 +3697,9 @@
         opts (try
                (as-> opts o
                  (merge o (want-mission-inputs o selection))
+                 ;; build 2: a ticket whose increment is preparation is read
+                 ;; through its derived text
+                 (merge o (ticket-preparation-inputs o))
                  (merge o (want-recruitment-inputs o))
                  (merge o (want-authoring-inputs o))
                  ;; the instant is passed in for this call only: the merged
@@ -3574,9 +3710,15 @@
                (catch Throwable t
                  (retain-want-selection! opts selection {::threw t ::stage :inputs})
                  (throw t)))
+        prep (::ticket-preparation opts)
         result (try
-                 ((or (:want-execution-fn opts) want-execution/after-selection)
-                  opts selection)
+                 (let [r ((or (:want-execution-fn opts) want-execution/after-selection)
+                          (dissoc opts ::ticket-preparation) selection)]
+                   ;; build 2: the bound preparation entry is checked
+                   ;; against the policy and carries the readiness row
+                   (if (and prep (:entry r))
+                     (update r :entry #(bind-ticket-preparation opts prep %))
+                     r))
                  (catch Throwable t
                    (retain-want-selection! opts selection {::threw t ::stage :after-selection})
                    (throw t)))

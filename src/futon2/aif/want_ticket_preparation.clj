@@ -58,6 +58,46 @@
       :increment-locator-path-absent
       :else nil)))
 
+(defn preparation-row
+  "The one suitable :preparation row naming TICKET (:id), as
+  preparation-policy reads it: {:status :ok :row <the suitable-section item>},
+  or the typed refusal preparation-policy returns for it
+  (:duplicate-preparation-rows, :no-suitable-row, :row-for-another-ticket,
+  :malformed-row). INPUTS needs only :current-inputs and :contact-resolver.
+  The runner's ticket-preparation seam reads it before recruitment, so the
+  seam and the policy share one reading of the manifest."
+  [ticket manifest inputs]
+  (let [target (:id ticket)
+        section (ticket-readiness/suitable-section
+                 manifest (or (:current-inputs inputs) {})
+                 (:contact-resolver inputs))
+        items (:items section)
+        mine (filter #(= target (:ticket-id %)) items)
+        preparation-rows (filterv #(= :preparation (:increment %)) mine)
+        row (first preparation-rows)
+        in-manifest? (boolean (some #(= target (:ticket-id %)) (:entries manifest)))]
+    (cond
+      ;; Two suitable preparation rows for one ticket: which one the click
+      ;; prepares is not decided by manifest order (claude-11 review of
+      ;; build 1, 2026-12-12).
+      (< 1 (count preparation-rows))
+      (refuse :duplicate-preparation-rows
+              {:ticket-id target
+               :rows (mapv #(select-keys % [:increment-id :source-pin :assessment-pin])
+                           preparation-rows)})
+
+      (nil? row)
+      (if (and (not in-manifest?) (seq items))
+        (refuse :row-for-another-ticket
+                {:ticket-id target :rows (mapv :ticket-id items)})
+        (refuse :no-suitable-row {:ticket-id target}))
+
+      (malformed-reason row)
+      (refuse :malformed-row
+              {:ticket-id target :reason (malformed-reason row)})
+
+      :else {:status :ok :row row})))
+
 (defn preparation-policy
   "TICKET is {:id .. :source ..}. MANIFEST is a ticket-readiness manifest map
   (ticket-readiness/read-manifest's result). INPUTS:
@@ -103,35 +143,11 @@
                               :reason)."
   [ticket manifest inputs]
   (let [target (:id ticket)
-        section (ticket-readiness/suitable-section
-                 manifest (or (:current-inputs inputs) {})
-                 (:contact-resolver inputs))
-        items (:items section)
-        mine (filter #(= target (:ticket-id %)) items)
-        preparation-rows (filterv #(= :preparation (:increment %)) mine)
-        row (first preparation-rows)
-        in-manifest? (boolean (some #(= target (:ticket-id %)) (:entries manifest)))]
-    (cond
-      ;; Two suitable preparation rows for one ticket: which one the click
-      ;; prepares is not decided by manifest order (claude-11 review of
-      ;; build 1, 2026-12-12).
-      (< 1 (count preparation-rows))
-      (refuse :duplicate-preparation-rows
-              {:ticket-id target
-               :rows (mapv #(select-keys % [:increment-id :source-pin :assessment-pin])
-                           preparation-rows)})
-      (nil? row)
-      (if (and (not in-manifest?) (seq items))
-        (refuse :row-for-another-ticket
-                {:ticket-id target :rows (mapv :ticket-id items)})
-        (refuse :no-suitable-row {:ticket-id target}))
-
-      (malformed-reason row)
-      (refuse :malformed-row
-              {:ticket-id target :reason (malformed-reason row)})
-
-      :else
-      (let [want (:increment-want row)
+        found (preparation-row ticket manifest inputs)]
+    (if-not (= :ok (:status found))
+      found
+      (let [row (:row found)
+            want (:increment-want row)
             rid (want-row-id target want)
             nodes (vec (map (fn [pattern] {:row-id rid :pattern pattern})
                             (:regularities inputs)))
