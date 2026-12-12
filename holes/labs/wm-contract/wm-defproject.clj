@@ -165,6 +165,42 @@ shows that each step did what its Lean statement says."
    {:rule "Joe's ten items of 12-04 are what must be done first"
     :now  "none of the ten has a row on the page; items were renumbered in the record (up to 26)"}]
 
+  ;; --- 6. What the commits since the handoff were for. -------------------------------
+  ;; futon2 main, 2026-12-09 07:00Z to 2026-12-12 21:45Z.  Sorted by commit subject, not by
+  ;; reading each diff.  Lines are lines under src only.
+  :accounting
+  {:commits 793
+   :by-kind {:record-and-notes 464 :page-and-scripts 117 :test-only 111 :source 88 :other 13}
+   :source-by-what-it-serves
+   [{:serves "task choice: a posterior over policies, its precision, a trial of several clicks" :boxes [R14 R6]
+     :commits 26 :added 2659 :removed 475 :first "c1061e275" :last "bc65a7072"}
+    {:serves "likelihood A learned from endings; G as risk plus ambiguity; factored belief"     :boxes [R4 R5]
+     :commits 9  :added 1138 :removed 63  :first "d850af14b" :last "d06f6bd5f"}
+    {:serves "F for each policy from what was observed"                                          :boxes [R8]
+     :commits 7  :added 1057 :removed 136 :first "c7c11e8ea" :last "ff2cd804f"
+     :note "one of the seven is a revert of another (fee27e9c0 by 3e30f0721, Joe 2026-12-09)"}
+    {:serves "preferences C learned, over two outcome measures"                                  :boxes [R19]
+     :commits 12 :added 737  :removed 256 :first "f2fc9812c" :last "0f2f11549"}
+    {:serves "habit E learned over the task policies"                                            :boxes [R15]
+     :commits 6  :added 416  :removed 92  :first "5f0a3b4e3" :last "f2c017878"}
+    {:serves "tickets prepared and refused by name on the want path"                             :boxes []
+     :commits 8  :added 648  :removed 140 :first "8f481501d" :last "128bec180"
+     :note "no box; Joe 2026-12-12: tickets are included"}
+    {:serves "defects the rehearsal or the failing tests found"                                  :boxes []
+     :commits 16 :added 460  :removed 147 :first "e6eed11a1" :last "dd493a7e5"}
+    {:serves "the judge deleted from the click"                                                  :boxes [S6] :asked [:a5]
+     :commits 2  :added 25   :removed 621 :first "d940f8b7c" :last "17f458bb5"}
+    {:serves "code nothing called, removed"                                                      :boxes []
+     :commits 2  :added 11   :removed 189 :first "cefd6f64f" :last "88ce8d127"}]
+   ;; The two findings the table is for:
+   :serves-the-fitted-cascade 0   ; no source commit touched want_cascade, three_halves_square,
+                                  ; occurrence_square_*, want_recruitment*, concern_reading or cascade_coapply_g
+   :which-choice "60 of the 88 source commits are on the task choice (which mission); the cascade inside a mission was not changed"
+   :boxes-turned-met-by-this-work [S6]      ; the other four met boxes were done 2026-12-08, before the handoff
+   :live "none of it is loaded in the serving process; a restart is planned only before the first click"
+   :lean-commits 12                          ; mathlib4 DarkTower/WarMachine, same period
+   :new-source-files 17}
+
   :provenance
   {:read-by-claude-15
    ["E-final-plop-before-next-click.md lines 1-87 (the 12-04 list)"
@@ -172,10 +208,12 @@ shows that each step did what its Lean statement says."
     "scripts/wm_supplement_page.py, whole (PLAN, PRECLICK, EDGES)"
     "FROZEN-red-test-files-2026-12-12.md, the table"
     "the published graph svg (box colours)"
-    "git log --since=2026-12-10 -- test (the :measured counts; assertion lines are lines matching '(is ')"]
+    "git log --since=2026-12-10 -- test (the :measured counts; assertion lines are lines matching '(is ')"
+    "git log --since='2026-12-09 07:00' --numstat on futon2 main: all 88 source commit subjects, with files and sizes (:accounting)"]
    :not-checked
    ["whether any of :a1 to :a10 is done; nine are :not-traced, not :open; :a5 is :open on claude-11's evidence"
     "claude-11's additions to :removals-awaiting-a-ruling beyond each commit's date and subject"
     "the 76 test-only commits one by one; the counts say how much changed, not whether each change was right"
     "the frozen list's R, F and U marks; they are the authoring seats' own classification"
+    "the diffs of the 88 source commits; :accounting sorts them by subject, so a commit may do more or other than its subject says"
     "the :done-when lines of :before-first-click; steps are claude-11's, the done-when wording is claude-15's"]})
