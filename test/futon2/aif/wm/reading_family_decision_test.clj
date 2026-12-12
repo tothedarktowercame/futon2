@@ -19,10 +19,12 @@
             [futon2.aif.policy :as policy]
             [futon2.aif.policy-prefix-admission :as admission]
             [futon2.aif.reading-policy-class-free-energy :as class-f]
+            [futon2.aif.reading-policy-class-history-index :as class-history]
             [futon2.aif.target-reading-registry :as reading-registry]
             [futon2.aif.ticket-queue :as ticket-queue]
             [futon2.aif.token-outcome :as token-outcome]
             [futon2.aif.wm.cascade-decision :as wm-cd]
+            [futon2.data-paths :as data-paths]
             [futon2.test-support.reading-route :as route])
   (:import [java.nio.file Files]
            [java.nio.file.attribute FileAttribute]))
@@ -37,6 +39,12 @@
               (run))))
 
 (def real-flight "test/fixtures/prefix-history/flight-278b6988.edn")
+
+(def makeup-path
+  ;; b13461d2e moved test defaults under the hermetic data root.  Supply the
+  ;; committed makeup fixture explicitly, as bc3380add does for this route's
+  ;; contract tests, so R20 precision is computed rather than unavailable.
+  (.getPath (io/resource "futon2/fixtures/outer-menu-makeup.edn")))
 
 (defn- analysis [patterns]
   {:status "analyzed"
@@ -79,6 +87,13 @@
     (spit current "# Current\n\n## HEAD\nCurrent work.\n")
     (spit unread "# Unread\n\n## HEAD\nNobody has read this yet.\n")
     (io/copy (io/file real-flight) (io/file flights "flight-278b6988.edn"))
+    ;; a8a4caec6 replaced an implicit directory scan with a coverage-checked
+    ;; class-history index.  This fixture is a deliberate zero-observation
+    ;; cold start, so publish its empty index through the production writer.
+    (let [history-root (io/file (data-paths/path "wm-runs"))
+          history-index (io/file history-root class-history/index-name)]
+      (when-not (.isFile history-index)
+        (class-history/backfill! history-root history-index)))
     (let [digest (reading-registry/excerpt-digest current)]
       (reading-registry/publish!
        root {:target-id "M-current" :source-path (.getPath current)
@@ -119,6 +134,7 @@
                      (assembled rows betas)
                      (merge {:pattern-graph-path (str graph)
                              :target-reading-root (str root)
+                             :outer/makeup-path makeup-path
                              ;; the fixture's runs are cold: no earlier
                              ;; posterior was ever formed, so the declared
                              ;; cold-start prior applies
@@ -166,8 +182,11 @@
       (is (every? #(= :not-applicable (:f-status %)) (:candidates cert)))
       (is (= (get-in cert [:policy-history-pin :digest])
              (get-in (first (:candidates cert)) [:f-prefix :ledger :digest]))))
-    (testing "selection happened with the debt open, and is recorded"
-      (is (= ["p/b"] (mapv :pattern (get-in action [:interpretation-debt :owed]))))
+    (testing "selection records the current winner's discharged interpretation debt"
+      ;; f289abefc made the live G scorer sum both outcome modalities.  Under
+      ;; that scorer this fixture's winner is the zero-debt reading policy,
+      ;; rather than the older p/b-owing winner.
+      (is (= [] (mapv :pattern (get-in action [:interpretation-debt :owed]))))
       (is (= :cascade-selection-posterior (get-in decision [:selection-law :applied])))
       (is (every? #(nil? (:interpretation-receipts (:id %))) (:candidates cert))))
     (testing "enactment waits for the owed interpretation"
@@ -333,13 +352,16 @@
     (is (= :reading-precision-refused (:certification-kind refusal)))
     (is (= :free-energy-not-supplied (get-in refusal [:refusal :kind])))))
 
-(deftest foreign-ledger-pin-refuses-enactment
+(deftest reading-policy-decisions-do-not-enter-the-retired-enactment-route
   (let [fx (fixture)
         decision (:decision (decide fx [(get-in fx [:rows :current])] {"M-current" 1}))
         other (admission/census-pin
                (admission/history-census
                 (fold-source/conditioning-steps (str (temp-dir "reading-decision-other-")))))]
-    (is (some? (selected-entry decision)))
+    ;; 708a2bbc1 removed the post-selection reading/judge path. Reading-policy
+    ;; decisions no longer become runner selected entries, regardless of the
+    ;; retained ledger pin; their later handling is outside this retired seam.
+    (is (nil? (selected-entry decision)))
     (is (nil? (selected-entry (assoc-in decision [:selection-certificate :policy-history-pin] other))))))
 
 (deftest gate-admits-reading-policies-by-identity-only
