@@ -7151,3 +7151,13 @@ Branch codex/red-wm01-bindings-test 9b6957808, test only. Not merged, no next fi
 - R (decision-law-and-revision-bindings): writer-generated p/a→p/b class-history fixture (a8a4caec6), and β expected as :r20-computed 1.25 instead of :declared 1 (6a36b6006). Both shas are on main. The diff replaces two `is` with two `is` on the same keys; 20→20 forms, 28→28 assertions; no named quantity asserted absent. Passes 3b on reading.
 - Reported plant: old test re-reds 6 failures; restored by cmp. File green 2/28.
 - Ready to cherry-pick once the plan allows merges.
+
+### 21:21Z — codex-17 theta_consumption_test returned (recorded only; dispatch stop)
+
+Branch codex/red-theta-consumption-test f4c2d4623, test only. Not merged, no next file, per the 21:14Z stop.
+- 2 R (empty-ledger-reproduces-todays-numbers, malformed-ledger-keeps-the-default): flat 55/35/5/5 C → the production factorised completion/relevance model via shape/class-emission-model (f289abefc); explicit retained-history carrier (0be247a91). Both shas on main. Expected focused G is now -ln(44/61)-ln(3/11) ≈ 1.626, not ln(1/.55). Same `is` count, same subjects (theta consumption).
+- 2 U: banked-ledger-reads-the-recorded-theta and frozen-input-recompute: data/wm-learning-trials is absent, so the banked holder/falsifier theta cannot be read. Theta assertions left unchanged and failing (4F 5E, all in these two).
+- Review notes for merge time:
+  (a) the target class now comes from the production constructor's default (:focused) instead of focus/classify-target on live inputs, which today returns :unknown. That input is no longer derived, but it was never what the test checks.
+  (b) the empty carrier (window 0, sources []) gives class-f/evaluate :computed 0.0 with observation-count 0. Production labels that as a zero-observation value; the test comment's "(F = 0)" should read "zero observations" before merge.
+- Open for the plan: where the banked learning-trial records went (a data question, not a test fix).
