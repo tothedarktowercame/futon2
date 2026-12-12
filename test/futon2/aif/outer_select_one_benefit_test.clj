@@ -112,16 +112,25 @@
         ;; - epochs 2 and 3 hold the pick (same q, ambiguity 0) and earn no
         ;;   novelty again;
         ;; - click-1 G is the epoch sum: 3 ln(69/13) - 1/4 = 4.75747.
-        (is (= 4.7574714414071675 (first (:cascade-scores result))))
+        ;; Q9 build 3: q {focused 1/3 unrelated 2/3} against the seeds'
+        ;; joint (focused 12/61, unrelated 4/61; completion is certain, so
+        ;; the per-modality product is the joint): chance 20/183, G
+        ;; 3 ln(183/20) - 1/4 = 6.39126 (was 3 ln(69/13) - 1/4 = 4.75747).
+        (is (= 6.39126163786229 (first (:cascade-scores result))))
+        (is (< (Math/abs (- (first (:cascade-scores result))
+                            (- (* 3 (Math/log 183/20)) 1/4)))
+               1e-12))
         ;; Stopping: each epoch emits :ending/not-yet-evaluated at C 3/23, so
         ;; each epoch's G is ln(23/3) and the sum is 3 ln(23/3) = 6.11065
         ;; (was ln 20 = 2.99573, one epoch at :stop-the-line 1/20).
         ;; The printed epoch sum is one ulp from (* 3 (Math/log 23/3)); the
         ;; print pins the summation, the close? pins the formula.
-        (is (= 6.110645781783119 (get-in result [:abstention :G])))
-        (is (< (Math/abs (- (get-in result [:abstention :G]) (* 3 (Math/log 23/3))))
+        ;; Q9 build 3: each null epoch pays -ln(11/61) - ln(1/2), so the
+        ;; sum is 3 ln(122/11) = 7.21838 (was 3 ln(23/3) = 6.11065).
+        (is (= 7.218377315804658 (get-in result [:abstention :G])))
+        (is (< (Math/abs (- (get-in result [:abstention :G]) (* 3 (Math/log 122/11))))
                1e-12)
-            "stopping's epoch sum is 3 ln(23/3)")))))
+            "stopping's epoch sum is 3 ln(122/11)")))))
 
 (deftest chain-reads-every-pick-against-the-named-benefit
   (testing "(c) chain [p1 (B1), p2 (B1 and B2), p3 (B3 only)] focused on B1:
