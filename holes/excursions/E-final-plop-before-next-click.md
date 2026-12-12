@@ -7144,3 +7144,10 @@ Branch codex/red-measured-a-decision-test: 023efeeaf (src F), bdbb5bded (test R)
 - Reported: 12 tests / 37 assertions green; plants (old src, old test) both re-red, restored by cmp.
 - Side effect: futon2.report.cascade-decision-test goes from green to one failing assertion (it pins `:token-rate-lanes :unavailable`). That test would need an R citing 023efeeaf if this F is taken.
 - For the plan: this F is the first half of the R3 reconnection (I-AIF owes these quantities). It adds R5 lane runs to every reading decision. Whether to take it, and whether token-belief/joint-q0 follow the same route, is a plan decision, not a red-test fix.
+
+### 21:20Z — codex-4 wm01_bindings_test returned (recorded only; dispatch stop)
+
+Branch codex/red-wm01-bindings-test 9b6957808, test only. Not merged, no next file, per the 21:14Z stop.
+- R (decision-law-and-revision-bindings): writer-generated p/a→p/b class-history fixture (a8a4caec6), and β expected as :r20-computed 1.25 instead of :declared 1 (6a36b6006). Both shas are on main. The diff replaces two `is` with two `is` on the same keys; 20→20 forms, 28→28 assertions; no named quantity asserted absent. Passes 3b on reading.
+- Reported plant: old test re-reds 6 failures; restored by cmp. File green 2/28.
+- Ready to cherry-pick once the plan allows merges.
