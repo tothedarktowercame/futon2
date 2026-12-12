@@ -207,6 +207,21 @@
                         (:wants record))]
     (into {} (keep (fn [r] (when-let [h (get by-row-id r)] [r h]))) row-ids)))
 
+(defn ticket-row
+  "The one row of ROWS at a ticket-preparation want's declaration: TOKEN-OF
+  the row is the declared WANT and LOCATOR-OF the row equals the declared
+  LOCATOR. Nil unless exactly one row matches; nothing falls back to the
+  token alone or to text. Shared by want-close-class (mission-observation
+  rows, before-side :locator) and want-close-accounting (accounting
+  outcomes, the measurement's :declared-locator), so both read a ticket row
+  by the same rule (claude-11's ruling on ticket build 3b)."
+  [rows token-of locator-of {:keys [want locator]}]
+  (let [matches (filter #(and (= want (token-of %))
+                              (= locator (locator-of %)))
+                        rows)]
+    (when (= 1 (count matches))
+      (first matches))))
+
 (defn want-close-class
   "Item 26 slice B: the close class of a want click whose requested outcome
   is :grounded-change, from the selected rows' mission observation.
@@ -218,40 +233,65 @@
   true; otherwise :grounded-progress with the first reason that applies and
   the row-ids it applies to. A row is found only by its hole id's token
   (mission-hole-wants/want-token); nothing falls back to a line, a text match
-  or any other row. Mission rows the cascade did not select are not judged."
-  [row-ids want-holes receipt]
-  (let [row-ids (vec row-ids)
-        progress (fn [reason rows & [extra]]
-                   (merge {:class :grounded-progress :reason reason :rows (vec rows)}
-                          extra))
-        admitted? (and (map? receipt) (= :admitted (:status receipt)))
-        hole-of (fn [r] (get want-holes r))
-        row-of (fn [r]
-                 (let [token (mission-hole-wants/want-token {:id (hole-of r)})]
-                   (first (filter #(and (vector? (:token %))
-                                        (= token (second (:token %))))
-                                  (:rows receipt)))))
-        observed (fn [row k] (get-in row [k :observed]))
-        no-hole (filterv #(not (string? (hole-of %))) row-ids)
-        unobserved (filterv #(let [row (row-of %)]
-                               (not (and row
-                                         (boolean? (observed row :before))
-                                         (boolean? (observed row :after)))))
-                            row-ids)
-        true-before (filterv #(true? (observed (row-of %) :before)) row-ids)
-        not-true-after (filterv #(not (true? (observed (row-of %) :after))) row-ids)]
-    (cond
-      (empty? row-ids) (progress :no-selected-rows [])
-      (not admitted?)
-      (progress :mission-observation-not-admitted row-ids
-                {:refusal (if (map? receipt)
-                            (select-keys receipt [:status :reason :details])
-                            {:status :absent})})
-      (seq no-hole) (progress :selected-row-without-hole-id no-hole)
-      (seq unobserved) (progress :selected-row-not-observed unobserved)
-      (seq true-before) (progress :selected-row-true-before true-before)
-      (seq not-true-after) (progress :selected-row-not-true-after not-true-after)
-      :else {:class :grounded-change :reason nil :rows row-ids})))
+  or any other row. Mission rows the cascade did not select are not judged.
+
+  Second route (claude-11's ruling, E-kimi-task-655, on the build-2 seam
+  845b6da89): an action carrying :ticket-readiness declares each selected
+  want at one locator (the action's :observation-locators {want locator}).
+  TICKET-WANTS is the caller's row-id -> {:want W :locator L} map for those
+  rows. Such a row's projection row is the mission-observation row whose
+  token IS the declared want and whose before-side :locator equals L —
+  exactly one such row, or the row is :selected-row-not-observed. The same
+  false-before, true-after and admitted rules apply to it. The route exists
+  because the seam's preparation want lives in the readiness manifest, not in
+  the mission text, so it has no hole id and the hole route alone would
+  refuse a claim the close-time observation saw go false -> true at the
+  declared locator. A row with neither a hole id nor a ticket-preparation
+  locator is still :selected-row-without-hole-id; for every other action the
+  hole-id route is unchanged."
+  ([row-ids want-holes receipt]
+   (want-close-class row-ids want-holes nil receipt))
+  ([row-ids want-holes ticket-wants receipt]
+   (let [row-ids (vec row-ids)
+         progress (fn [reason rows & [extra]]
+                    (merge {:class :grounded-progress :reason reason :rows (vec rows)}
+                           extra))
+         admitted? (and (map? receipt) (= :admitted (:status receipt)))
+         hole-of (fn [r] (get want-holes r))
+         ticket-of (fn [r] (get ticket-wants r))
+         hole-row-of (fn [r]
+                       (let [token (mission-hole-wants/want-token {:id (hole-of r)})]
+                         (first (filter #(and (vector? (:token %))
+                                              (= token (second (:token %))))
+                                        (:rows receipt)))))
+         ticket-row-of (fn [r]
+                         (ticket-row (:rows receipt) :token
+                                     #(get-in % [:before :locator])
+                                     (ticket-of r)))
+         row-of (fn [r] (if (string? (hole-of r)) (hole-row-of r) (ticket-row-of r)))
+         observed (fn [row k] (get-in row [k :observed]))
+         no-hole (filterv #(and (not (string? (hole-of %)))
+                                (not (map? (ticket-of %))))
+                          row-ids)
+         unobserved (filterv #(let [row (row-of %)]
+                                (not (and row
+                                          (boolean? (observed row :before))
+                                          (boolean? (observed row :after)))))
+                             row-ids)
+         true-before (filterv #(true? (observed (row-of %) :before)) row-ids)
+         not-true-after (filterv #(not (true? (observed (row-of %) :after))) row-ids)]
+     (cond
+       (empty? row-ids) (progress :no-selected-rows [])
+       (not admitted?)
+       (progress :mission-observation-not-admitted row-ids
+                 {:refusal (if (map? receipt)
+                             (select-keys receipt [:status :reason :details])
+                             {:status :absent})})
+       (seq no-hole) (progress :selected-row-without-hole-id no-hole)
+       (seq unobserved) (progress :selected-row-not-observed unobserved)
+       (seq true-before) (progress :selected-row-true-before true-before)
+       (seq not-true-after) (progress :selected-row-not-true-after not-true-after)
+       :else {:class :grounded-change :reason nil :rows row-ids}))))
 
 (defn want-close-accounting
   "B1 follow-up (OPTIONS-wm, \"which record says a selected want was reached\",
@@ -270,43 +310,57 @@
   accounting row is found only by its hole id's token
   (mission-hole-wants/want-token) against the second element of the row's
   :want; a row without a hole id or without an accounting row has class
-  :absent. Wants the cascade did not select are not judged."
-  [close row-ids want-holes accounting]
-  (if-not (= :grounded-change (:class close))
-    close
-    (let [row-ids (vec row-ids)
-          unavailable (fn [missing]
-                        {:class :grounded-progress :reason :accounting-not-available
-                         :rows row-ids :missing missing})]
-      (cond
-        (not (map? accounting))
-        (unavailable {:status :absent :reason :absent})
+  :absent. Wants the cascade did not select are not judged.
 
-        (contains? accounting :absent)
-        (unavailable {:status :absent :reason (:absent accounting)})
+  TICKET-WANTS (the 5-arity) is the same row-id -> {:want W :locator L} map
+  want-close-class takes: a row without a hole id that has a ticket entry
+  finds its accounting outcome by ticket-row, the outcome's :want being W and
+  its measurement's :declared-locator being L; no match is :absent."
+  ([close row-ids want-holes accounting]
+   (want-close-accounting close row-ids want-holes nil accounting))
+  ([close row-ids want-holes ticket-wants accounting]
+   (if-not (= :grounded-change (:class close))
+     close
+     (let [row-ids (vec row-ids)
+           unavailable (fn [missing]
+                         {:class :grounded-progress :reason :accounting-not-available
+                          :rows row-ids :missing missing})]
+       (cond
+         (not (map? accounting))
+         (unavailable {:status :absent :reason :absent})
 
-        (not= :verified (:status accounting))
-        (unavailable {:status (get accounting :status :absent)
-                      :reason (get accounting :reason :absent)})
+         (contains? accounting :absent)
+         (unavailable {:status :absent :reason (:absent accounting)})
 
-        :else
-        (let [class-of
-              (fn [r]
-                (let [hole (get want-holes r)
-                      token (when (string? hole)
-                              (mission-hole-wants/want-token {:id hole}))
-                      row (when token
-                            (first (filter #(and (vector? (:want %))
-                                                 (= token (second (:want %))))
-                                           (:outcomes accounting))))]
-                  (or (:classification row) :absent)))
-              classes (mapv (juxt identity class-of) row-ids)
-              not-reached (filterv #(not= :reached (second %)) classes)]
-          (if (seq not-reached)
-            {:class :grounded-progress :reason :selected-row-not-reached
-             :rows (mapv first not-reached)
-             :accounting (into {} not-reached)}
-            close))))))
+         (not= :verified (:status accounting))
+         (unavailable {:status (get accounting :status :absent)
+                       :reason (get accounting :reason :absent)})
+
+         :else
+         (let [class-of
+               (fn [r]
+                 (let [hole (get want-holes r)
+                       token (when (string? hole)
+                               (mission-hole-wants/want-token {:id hole}))
+                       ticket (get ticket-wants r)
+                       row (cond
+                             token
+                             (first (filter #(and (vector? (:want %))
+                                                  (= token (second (:want %))))
+                                            (:outcomes accounting)))
+                             (map? ticket)
+                             (ticket-row (:outcomes accounting) :want
+                                         #(get-in % [:after :measurement
+                                                     :declared-locator])
+                                         ticket))]
+                   (or (:classification row) :absent)))
+               classes (mapv (juxt identity class-of) row-ids)
+               not-reached (filterv #(not= :reached (second %)) classes)]
+           (if (seq not-reached)
+             {:class :grounded-progress :reason :selected-row-not-reached
+              :rows (mapv first not-reached)
+              :accounting (into {} not-reached)}
+             close)))))))
 
 (defn want-outcome-record
   "Item 19 (b''): one record pairing a want click's predicted chance with

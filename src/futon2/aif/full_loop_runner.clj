@@ -5407,6 +5407,46 @@
                         (grounded-commit-for {:data data}))}
     mission-close? (assoc :mission-observation mission-receipt)))
 
+(defn- ticket-preparation-action?
+  "True only for the action the build-2 seam (845b6da89) decorated as a
+  ticket-readiness preparation increment: its :ticket-readiness row names
+  :increment :preparation and it declares a want. Not any T- target
+  (claude-11's ruling on ticket build 3b)."
+  [action]
+  (boolean (and (= :preparation (get-in action [:ticket-readiness :increment]))
+                (seq (:want action)))))
+
+(defn- mission-close-action?
+  "The close of an M- mission action that declares wants and is not a machine
+  repair: its rows are read from the mission observation."
+  [action]
+  (and (str/starts-with? (str (:target action)) "M-")
+       (seq (:want action))
+       (not= :repair-machine-failure (:type action))))
+
+(defn- mission-or-ticket-preparation-close?
+  "The gate for the close-time want accounting (ticket build 3b, claude-11's
+  ruling): a mission close, or the seam-decorated ticket preparation action
+  (ticket-preparation-action?). Any other T- target stays outside it."
+  [action]
+  (boolean (or (mission-close-action? action)
+               (ticket-preparation-action? action))))
+
+(defn- ticket-preparation-close-lookup
+  "row-id -> {:want W :locator L} for the close's second route (claude-11's
+  E-kimi-task-655 ruling) when MISSION-ACTION is a ticket-preparation-action?
+  (the build-2 seam 845b6da89's decoration): each declared want's row-id is
+  want-ticket-preparation/want-row-id, its locator the action's
+  :observation-locators entry. Nil for any other action."
+  [mission-action]
+  (when (ticket-preparation-action? mission-action)
+    (into {}
+          (keep (fn [want]
+                  (when-let [locator (get (:observation-locators mission-action) want)]
+                    [(want-ticket-preparation/want-row-id (:target mission-action) want)
+                     {:want want :locator locator}])))
+          (:want mission-action))))
+
 (defn- want-close-for
   "Item 26 slice B1: the want rule's output for this close, or nil when the
   old classification applies. The rule applies only to a requested
@@ -5416,6 +5456,7 @@
              (want-click? selection-judgment selected-action mission-action))
     (want-execution/want-close-class (:wants mission-action)
                                      (:want-holes selection-judgment)
+                                     (ticket-preparation-close-lookup mission-action)
                                      receipt)))
 
 (defn classify-grounded-outcome
@@ -8957,9 +8998,14 @@
                        mission-action (or (get-in @d-task-dispatch
                                                   [:dispatch :occurrence :action/value])
                                           selected-action)
-                       mission-close? (and (str/starts-with? (str (:target mission-action)) "M-")
-                                           (seq (:want mission-action))
-                                           (not= :repair-machine-failure (:type mission-action)))
+                       mission-close? (mission-close-action? mission-action)
+                       ;; ticket build 3b (claude-11's ruling): the close-time
+                       ;; want accounting is built for a mission close AND for
+                       ;; the seam-decorated ticket preparation action, whose
+                       ;; reached want must be reached in the accounting too.
+                       ;; The brief's mission view stays on mission-close?.
+                       accounting-close? (mission-or-ticket-preparation-close?
+                                          mission-action)
                        mission-receipt (or (get-in @checkpoints
                                                    [:build :judgment :validation :mission-observation])
                                            ;; an already-satisfied claim never runs the
@@ -8992,17 +9038,19 @@
                        ;; [:summary :outcome], a field the accounting does not
                        ;; read.
                        early-want-accounting
-                       (when (and mission-close?
+                       (when (and accounting-close?
                                   (= :grounded-change (:class b1-close)))
                          (selected-want-outcome/receipt
-                          (want-accounting-input mission-close? mission-action
+                          (want-accounting-input accounting-close?
+                                                 mission-action
                                                  selected-action data outcome
                                                  mission-receipt)))
                        want-close (when b1-close
                                     (want-execution/want-close-accounting
                                      b1-close (:wants mission-action)
                                      (:want-holes selection-judgment)
-                                     (if mission-close?
+                                     (ticket-preparation-close-lookup mission-action)
+                                     (if accounting-close?
                                        early-want-accounting
                                        {:absent :not-a-mission-close})))
                        ;; item 19 (b''): the outcome as close-core! received
@@ -9292,7 +9340,7 @@
                            (when selected-action
                              (selected-want-outcome/receipt
                               (assoc (want-accounting-input
-                                      mission-close? mission-action
+                                      accounting-close? mission-action
                                       selected-action data outcome
                                       mission-receipt)
                                      :token-comparison (:receipt token-comparison)))))
