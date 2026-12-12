@@ -8,6 +8,7 @@
             [futon2.aif.outer-observation :as observation]
             [futon2.aif.focus-receipt :as focus]
             [futon2.aif.outer-select :as select]
+            [futon2.aif.outer-select-test :as select-fixtures]
             [futon2.aif.outer-state :as state]
             [futon2.aif.action-identity :as identity]
             [futon2.aif.selection-canonical-g :as sg]
@@ -17,7 +18,10 @@
 
 (clojure.test/use-fixtures :each menu-fixture/with-fixture-constructor)
 
-(def makeup {:default-reach 1/2})
+(def makeup
+  ;; The task choice's learned E reads :eta-e/:omega-e/:e-seed from the makeup
+  ;; with no default (5bd42d917); supply the shared fixture rates.
+  (merge select-fixtures/e-rates {:default-reach 1/2}))
 
 (def fixture-authority
   {:loaded-missions
@@ -395,8 +399,9 @@
         counts {:c {:focused 55 :related 35 :unrelated 5 :stop-the-line 5 :not-yet-evaluated 0}
                 :state-counts {:ready {:doable 3 :blocked 1}}
                 :gain-counts {:none 1 :one 2 :several 3}}
-        r (select/select {:cascades [{:id :one :patterns ["only-what-can-start-now"]
-                                      :steps [:ready-gate]}]} counts obs)]
+        r (select/select (merge select-fixtures/e-rates
+                                {:cascades [{:id :one :patterns ["only-what-can-start-now"]
+                                             :steps [:ready-gate]}]}) counts obs)]
     (is (= 1 (count @calls)))
     (is (identical? receipt (get-in obs [:facts "M-ready" :relation :receipt])))
     (is (= :associated ((:relation obs) "WM" "M-ready")))
@@ -406,14 +411,34 @@
     (is (= :default-reach (get-in r [:cascades 0 :reach :source])))
     (is (= 1 (count @calls)))))
 
-(def retained-pass-dir "/home/joe/code/storage/giraffe/20261101T044121.422Z-730407c5")
-(def retained-pass-sha "a9ad27a8cb6fd0c808413ce639019b117aed746fbcb6b2945560cfc71423ff91")
+;; Hermetic extract of the retained 11-01 Giraffe pass
+;; 20261101T044121.422Z-730407c5. The live run was re-encoded by the recorded
+;; 2026-11-18 CAS migration (its manifest.edn :migrated-cas names the original
+;; pass.edn SHA256 a9ad27a8cb6fd0c808413ce639019b117aed746fbcb6b2945560cfc71423ff91),
+;; so reading it live pinned the encoding, not the behaviour. The pass :order
+;; and input :edges — the only pass/input content giraffe-field reads — were
+;; extracted unchanged from the live run with Giraffe's own
+;; futon3c.giraffe.run-data/read-run-file; the manifest fixture keeps the
+;; original :run-id, :git-sha, :reading-drift and :migrated-cas, with :files
+;; re-pinning the fixture input's own bytes. Nothing is read from ~/storage
+;; or data/ at run time.
+(def retained-pass-fixture-sha "7da3416c32e167e54fb8f586a301d1a89ee299e2e1c71db1b44c1e786c63ea5d")
+
+(defn- retained-pass-fixture-dir []
+  (let [dir (temp-dir)]
+    (doseq [[resource file] {"outer-observation-pass-20261101T044121.edn" "pass.edn"
+                             "outer-observation-input-20261101T044121.edn" "input.edn"
+                             "outer-observation-manifest-20261101T044121.edn" "manifest.edn"}]
+      (spit (io/file dir file)
+            (slurp (io/resource (str "futon2/fixtures/" resource)))))
+    dir))
 
 (deftest retained-open-field-is-exact-and-policy-independent
   (let [population-text (slurp "holes/labs/wm-contract/witnesses/witnesses-open-tasks-2026-11-01.edn")
         ids (:ids (edn/read-string population-text))
-        pass-text (slurp (io/file retained-pass-dir "pass.edn"))
-        _ (is (= retained-pass-sha (identity/sha256 pass-text)))
+        run-dir (retained-pass-fixture-dir)
+        pass-text (slurp (io/file run-dir "pass.edn"))
+        _ (is (= retained-pass-fixture-sha (identity/sha256 pass-text)))
         _ (is (= "e82f6381fa3e056fff332cdb510662469e353fb120cbb7120d1eb2b46f9333d9"
                  (identity/sha256 (pr-str (vec (sort (map str ids)))))))
         ;; Registry snapshot INPUT: exact pinned open IDs, with available source
@@ -429,13 +454,19 @@
                    :loaded-tickets {:tickets (entries "T-" :live)}
                    :ticket-targets (vec (filter #(.startsWith ^String % "T-") ids))
                    :excursion-targets (vec (filter #(.startsWith ^String % "E-") ids))}
-        verifier (fn [_] (fn [dir]
-                          {:ok? (= retained-pass-sha (identity/sha256 (slurp (io/file dir "pass.edn"))))}))
+        verifier (fn [symbol]
+                   (case symbol
+                     futon3c.giraffe.run/verify-run
+                     (fn [dir]
+                       {:ok? (= retained-pass-fixture-sha
+                                (identity/sha256 (slurp (io/file dir "pass.edn"))))})
+                     futon3c.giraffe.run-data/read-run-file
+                     (actual-var symbol)))
         build (fn [reach]
                 (binding [observation/*resolve-var* verifier]
                   (with-redefs [satisfaction/all-satisfied-exclusion
                                 (fn [& _] (throw (ex-info "Policy lookup forbidden" {})))]
-                    (observation/giraffe-field retained-pass-dir {:default-reach reach} authority))))
+                    (observation/giraffe-field run-dir {:default-reach reach} authority))))
         a (build 0) b (build 999)
         field (:field-facts a) admitted (:admitted field) excluded (:excluded field)]
     (is (= a b) "makeup default reach is not read")
@@ -454,22 +485,38 @@
                                      (= :prior (get-in fact [:reach :kind]))
                                      (= (:pin fact) (get-in fact [:reach :inputs :pin])))) admitted))
     (is (= 1/2 (get-in admitted ["M-interim-director" :reach :value])))
-    (is (= retained-pass-sha (:giraffe/pass-sha256 field)))
+    (is (= retained-pass-fixture-sha (:giraffe/pass-sha256 field)))
     (is (true? (:default-reach-ignored a)))
-    (let [kit (state/load-makeup)
+    (let [;; Fixture copy of the committed data/wm-learning/outer-makeup.edn
+          ;; (b13461d2e: a zero-arg load-makeup under :test reads an empty
+          ;; scratch root; the hermetic ruling supplies a fixture explicitly).
+          kit (state/load-makeup (io/file (io/resource "futon2/fixtures/outer-observation-makeup.edn")))
+          ;; R1 comes from menu-fixture/with-fixture-constructor's bound
+          ;; select/*r1-of* (all picks :linked at :below 1, the pre-E4 point
+          ;; mass). The cascade states the only-what-can-start-now pattern:
+          ;; under R14 H2's epoch-sum G a patternless cascade is the empty
+          ;; policy, scores :inadmissible, and refuses the selection; with
+          ;; its pattern the ready-only cascade reaches its pick's single
+          ;; class and the selection abstains (SEL-Q2-2, Q2 floor 2), which
+          ;; is what this test guards.
           selected (select/select (assoc kit :cascades [{:id :ready-only
+                                                         :patterns ["only-what-can-start-now"]
                                                          :steps [:ready-gate :by-cone :by-unblocks]}])
                                   (state/init-state kit)
                                   (assoc a :focus "WM" :relation (fn [_ _] :associated)))]
       (is (= field (:field-facts selected)))
       (is (= 609 (count (:outer-score/admitted selected))))
       (is (= :giraffe-status-readiness-prior-v1 (get-in selected [:cascades 0 :reach :source])))
-      ;; One cascade is one comparison class: since SEL-Q2-2 the selection
-      ;; abstains (Q2 floor 2) and nothing is selected. The reach still
-      ;; flows to the cascade's own pick.
       (is (= 3/4 (get-in selected [:cascades 0 :reach :value])))
-      (is (= :insufficient-comparison (get-in selected [:outcome :case])))
-      (is (nil? (:selection selected))))))
+      ;; One cascade is one comparison class. SEL-Q2-2's floor-2 abstention
+      ;; was deliberately revised (Joe 2026-11-13, Lean Q2 comparisonFloor 1;
+      ;; outer-select-test's singleton-non-stopping-posterior test): one
+      ;; class against stopping is now a choice. The guard that matters here
+      ;; is unchanged: the reach still flows to the cascade's own pick and
+      ;; the field flows through the selection untouched.
+      (is (= :chosen (get-in selected [:outcome :status])))
+      (is (= "M-pattern-retrieval-calibration"
+             (get-in selected [:selection :selected :target]))))))
 
 (deftest task-reach-is-a-pinned-prior-not-run-history
   (doseq [[status expected] [[:ready 3/4] [:undetermined 1/2] [:not-ready 1/4]]]
