@@ -2982,27 +2982,33 @@
               :f-statuses (frequencies (map :f-status rows))}
        :selection-order want-selection-tie-rule}
       (let [prior (affective-level/carried-valence-prior
-                   (or (:q6/predecessor opts) previous-run/*predecessor*))
-            makeup (or (:r20/makeup opts)
-                       (outer-state/load-makeup
-                        (or (:outer/makeup-path opts) outer-state/default-makeup-path)))
-            iteration (cascade-selection/iterate-precision
-                       (:beta-prior prior) (:precision-iterations makeup) rows)
-            carry (reading-precision/seal
-                   (merge iteration (:reading-precision/identity opts)
-                          {:schema :wm/r20-reading-precision-v1
-                           :status :computed
-                           :authority :r20-beta-from-valence
-                           :q (:q prior) :level :hesp-level
-                           :source (:source prior)
-                           :makeup-sha256 (:makeup/sha256 makeup)
-                           :menu menu}))]
-        {:reading-precision-carry carry
-         :beta {:value (:beta-posterior carry)
-                :status :r20-computed
-                :menu menu
-                :habit habit-source}
-         :selection-order want-selection-tie-rule}))))
+                   (or (:q6/predecessor opts) previous-run/*predecessor*))]
+        (if (= :absent (:status prior))
+          ;; A tampered, foreign, old-schema or otherwise unreadable
+          ;; predecessor is a typed refusal at the want-step precision, never
+          ;; an arithmetic error downstream and never a default prior.
+          {:beta (merge {:menu menu :habit habit-source} prior)
+           :selection-order want-selection-tie-rule}
+          (let [makeup (or (:r20/makeup opts)
+                           (outer-state/load-makeup
+                            (or (:outer/makeup-path opts) outer-state/default-makeup-path)))
+                iteration (cascade-selection/iterate-precision
+                           (:beta-prior prior) (:precision-iterations makeup) rows)
+                carry (reading-precision/seal
+                       (merge iteration (:reading-precision/identity opts)
+                              {:schema :wm/r20-reading-precision-v1
+                               :status :computed
+                               :authority :r20-beta-from-valence
+                               :q (:q prior) :level :hesp-level
+                               :source (:source prior)
+                               :makeup-sha256 (:makeup/sha256 makeup)
+                               :menu menu}))]
+            {:reading-precision-carry carry
+             :beta {:value (:beta-posterior carry)
+                    :status :r20-computed
+                    :menu menu
+                    :habit habit-source}
+             :selection-order want-selection-tie-rule}))))))
 
 (defn validate-want-score!
   [opts entry]

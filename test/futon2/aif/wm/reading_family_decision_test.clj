@@ -119,6 +119,10 @@
                      (assembled rows betas)
                      (merge {:pattern-graph-path (str graph)
                              :target-reading-root (str root)
+                             ;; the fixture's runs are cold: no earlier
+                             ;; posterior was ever formed, so the declared
+                             ;; cold-start prior applies
+                             :q6/predecessor {:status :absent :reason :no-earlier-started-run}
                              ;; Production (full-loop-runtime live-opts) always
                              ;; retains the outer selection the class binding
                              ;; reads; the absent shape is pinned in

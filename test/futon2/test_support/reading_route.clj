@@ -142,6 +142,8 @@
   [fx extra]
   (merge {:task {:id target}
           :outer/selection (retained-selection fx)
+          ;; the fixture is cold: no earlier posterior was ever formed
+          :q6/predecessor {:status :absent :reason :no-earlier-started-run}
           :outer/makeup-path (.getCanonicalPath (io/file "data/wm-learning/outer-makeup.edn"))
           :pattern-graph-path (str (:graph fx))
           :pattern-library-root (str (:library fx))

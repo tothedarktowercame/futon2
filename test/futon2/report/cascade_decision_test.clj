@@ -264,7 +264,8 @@
         decision (:decision r)
         posterior (posterior-of r)]
     (is (= 1 (:selector-calls r)))
-    (is (= {:value (:beta-prior (affect/carried-valence-prior nil)) :status :r20-computed}
+    (is (= {:value (:beta-prior (affect/carried-valence-prior {:status :absent :reason :no-earlier-started-run}))
+            :status :r20-computed}
            (:beta decision)) "R20 fixed iteration on the fixture's constant F retains its valence prior")
     (is (every? #(= (:policy-key %) (prefix-admission/candidate-key %)) (keys posterior))
         "every posterior candidate carries its own reading-policy identity")

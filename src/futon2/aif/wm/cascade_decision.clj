@@ -1152,21 +1152,26 @@
           prepared (policy/prepare-selection-inputs ranked opts)
           carry (when config
                   (try
-                    (let [makeup (or (:r20/makeup opts)
-                                     (outer-state/load-makeup
-                                      (or (:outer/makeup-path opts) outer-state/default-makeup-path)))
-                          iteration (cascade-selection/iterate-precision
-                                     (:beta-prior prior) (:precision-iterations makeup)
-                                     (:candidates prepared))
-                          previous (previous-precision opts)]
-                      (precision/seal
-                       (merge iteration
-                              {:schema :wm/r20-reading-precision-v1 :status :computed
-                               :authority :r20-beta-from-valence :q (:q prior)
-                               :level :hesp-level :source (:source prior)
-                               :makeup-sha256 (:makeup/sha256 makeup)
-                               :identity identity :previous-identity (:identity previous)
-                               :identity-changed (not= identity (:identity previous))})))
+                    (if (= :absent (:status prior))
+                      ;; A tampered, foreign, old-schema or otherwise
+                      ;; unreadable predecessor refuses typed; no prior is
+                      ;; re-declared from it.
+                      {:status :refused :reason (:reason prior) :prior prior}
+                      (let [makeup (or (:r20/makeup opts)
+                                       (outer-state/load-makeup
+                                        (or (:outer/makeup-path opts) outer-state/default-makeup-path)))
+                            iteration (cascade-selection/iterate-precision
+                                       (:beta-prior prior) (:precision-iterations makeup)
+                                       (:candidates prepared))
+                            previous (previous-precision opts)]
+                        (precision/seal
+                         (merge iteration
+                                {:schema :wm/r20-reading-precision-v1 :status :computed
+                                 :authority :r20-beta-from-valence :q (:q prior)
+                                 :level :hesp-level :source (:source prior)
+                                 :makeup-sha256 (:makeup/sha256 makeup)
+                                 :identity identity :previous-identity (:identity previous)
+                                 :identity-changed (not= identity (:identity previous))}))))
                     (catch clojure.lang.ExceptionInfo e
                       {:status :refused :reason (or (:kind (ex-data e)) (get-in (ex-data e) [:refusal :kind]))
                        :cause (ex-data e)})))]

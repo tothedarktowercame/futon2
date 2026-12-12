@@ -258,6 +258,10 @@
   ;; the shape want-reading-policies/policies returns: no :E and no :F
   [{:cascade-id "M#1" :score {:G -0.4}} {:cascade-id "M#2" :score {:G -0.1}}])
 
+(def ^:private cold
+  "The declared cold start: no earlier posterior was ever formed."
+  {:status :absent :reason :no-earlier-started-run})
+
 (deftest beta-without-e-or-f-is-a-typed-absence-naming-its-menu
   (let [out (runner/want-selection-precision {} scored-policies)
         beta (:beta out)]
@@ -298,7 +302,8 @@
     (is (= [:missing-f] (get-in (runner/want-selection-precision {} (with-f status f))
                                 [:beta :missing]))
         label))
-  (let [opts {:r20/makeup {:precision-iterations 1 :makeup/sha256 "fixture-makeup"}}]
+  (let [opts {:q6/predecessor cold
+              :r20/makeup {:precision-iterations 1 :makeup/sha256 "fixture-makeup"}}]
     (doseq [[status f] [[:computed 0.0] [:not-applicable nil]]]
       (is (= :r20-computed (get-in (runner/want-selection-precision opts (with-f status f))
                                    [:beta :status]))
@@ -330,7 +335,8 @@
                         (assoc-in [:score :f-status] :computed))
                    scored-policies)
         out (runner/want-selection-precision
-             {:r20/makeup {:precision-iterations 1 :makeup/sha256 "fixture-makeup"}}
+             {:q6/predecessor cold
+              :r20/makeup {:precision-iterations 1 :makeup/sha256 "fixture-makeup"}}
              rows)]
     (is (= :r20-computed (get-in out [:beta :status])) (pr-str (:beta out)))
     (is (number? (get-in out [:beta :value])))
@@ -340,7 +346,6 @@
 ;; ---------------------------------------------------------------------------
 ;; R14 part A: the want menu states its uniform habit
 
-(def ^:private cold {:status :absent :reason :no-earlier-started-run})
 (def ^:private serving-makeup {:precision-iterations 16 :makeup/sha256 "fixture-makeup"})
 (defn- precision [rows]
   (runner/want-selection-precision {:q6/predecessor cold :r20/makeup serving-makeup} rows))

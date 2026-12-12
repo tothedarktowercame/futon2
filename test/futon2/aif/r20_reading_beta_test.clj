@@ -76,21 +76,20 @@
       (is (thrown? clojure.lang.ExceptionInfo (#'gate/check-beta! (update d :selection-certificate dissoc :reading-precision-carry)))))
     (is (= (:beta-posterior carry)
            (:beta-posterior (affect/valence-carry predecessor (get-in c [:receipt :precision-row])))))))
-(deftest unreadable-carry-redeclares
-  ;; An unreadable predecessor q is the R20 packet's redeclared cold start, with
-  ;; its reason on record; refusing would repeat on every later run.
-  (let [r (frozen) fs (families r)
-        predecessor {:status :present :previous {:valence-carry {:q-after {:status :absent :reason :retained-test-q-failure}}}}
-        result (selection/select-over-families fs
-                 {:bind-cascade-identity {:readings #(decision/occurrence-readings % (:reading-pin %))}
-                  :certify (#'decision/certify-reading-family (:field r) fs nil
-                             {:q6/predecessor predecessor
-                              :outer/makeup-path "data/wm-learning/outer-makeup.edn"})})
-        carry (get-in result [:certification :receipt :reading-precision-carry])]
-    (is (= {:cold-start :redeclared :after :retained-test-q-failure}
-           (:source (affect/carried-valence-prior predecessor))))
-    (is (= :selected (:status result)) (pr-str (:refusal result)))
-    (is (= 1.25 (:beta-prior carry)))))
+(deftest unreadable-carried-q-is-a-typed-failure
+  ;; An unreadable predecessor q is a typed failure carrying its reason,
+  ;; never a silently re-declared flat prior. The want-step refusal of the
+  ;; same shape is pinned in futon2.aif.affective-level-test/
+  ;; want-selection-precision-refuses-a-tampered-predecessor. (The frozen
+  ;; select-over-families route in this namespace abstains upstream of
+  ;; certification on main — held-input-certification-and-consumer is red
+  ;; there — so the refusal is pinned at the prior it returns.)
+  (let [predecessor {:status :present
+                     :previous {:valence-carry {:schema :wm/r20-valence-carry-v1
+                                                :q-after {:status :absent
+                                                          :reason :retained-test-q-failure}}}}]
+    (is (= {:status :absent :reason :retained-test-q-failure}
+           (select-keys (affect/carried-valence-prior predecessor) [:status :reason])))))
 (deftest failed-prior-refuses
   (is (thrown? clojure.lang.ExceptionInfo
                (cs/iterate-precision {:status :absent :reason :x} 16

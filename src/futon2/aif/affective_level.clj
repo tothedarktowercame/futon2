@@ -134,45 +134,87 @@
              :beta-prior-next next-beta
              :charge (charge beta-prior beta-posterior)}))))))
 
+(def ^:private valence-carry-schema :wm/r20-valence-carry-v1)
+
+(def ^:private cold-start-reasons
+  "The only predecessor absences that mean no earlier posterior was ever
+  formed. Every other absence, and every :not-recomputable predecessor, is a
+  typed failure, never a re-declared prior."
+  #{:no-earlier-started-run :no-earlier-decided-run})
+
 (defn carried-valence-prior
-  "Resolve this run's Q6 valence and provenance once, shared by selection and close."
+  "Resolve this run's Q6 valence and provenance once, shared by selection and
+  close. A declared cold start (flat prior) only when no earlier posterior
+  was ever formed (:no-earlier-started-run / :no-earlier-decided-run). A
+  tampered, foreign, ambiguous, unclosed or otherwise not-recomputable
+  predecessor, and a present predecessor whose valence carry is missing,
+  carries another schema, or has an unreadable :q-after, is a typed failure
+  carrying the reason — never a silently re-declared flat prior."
   [predecessor]
-  (let [cold? (and (= :absent (:status predecessor))
-                   (= :no-earlier-started-run (:reason predecessor)))
-        prior-carry (get-in predecessor [:previous :valence-carry])
-        carried-q (:q-after prior-carry)
-        after-reason (cond
-                       cold? nil
-                       (= :present (:status predecessor))
-                       (if (failure? carried-q)
-                         (or (:reason carried-q) :carried-q-after-unreadable)
-                         (when-not carried-q :predecessor-has-no-valence-carry))
-                       :else (or (:reason predecessor) :predecessor-status-unknown))
-        redeclared? (some? after-reason)
-        q-before (if (or cold? redeclared?) {:pos 0.5 :neg 0.5} carried-q)
-        source (cond
-                 cold? {:cold-start :declared :provenance :declared-cold-start-r20-packet}
-                 redeclared? {:cold-start :redeclared :after after-reason}
-                 :else {:previous-run/id (:previous-run/id predecessor)})
-        beta-prior (if (failure? q-before) q-before (descend hesp-level q-before))]
-    {:q q-before :source source :level :hesp-level :beta-prior beta-prior}))
+  (cond
+    (nil? predecessor)
+    (absent :predecessor-carrier-not-supplied)
+
+    (and (= :absent (:status predecessor))
+         (contains? cold-start-reasons (:reason predecessor)))
+    (let [q {:pos 0.5 :neg 0.5}]
+      {:q q
+       :source {:cold-start :declared :provenance :declared-cold-start-r20-packet}
+       :level :hesp-level
+       :beta-prior (descend hesp-level q)})
+
+    (not= :present (:status predecessor))
+    (absent (or (:reason predecessor) :predecessor-status-unknown))
+
+    :else
+    (let [carry (get-in predecessor [:previous :valence-carry])
+          schema (:schema carry)
+          carried-q (:q-after carry)]
+      (cond
+        (nil? carry)
+        (absent :predecessor-has-no-valence-carry)
+
+        (not= valence-carry-schema schema)
+        (assoc (absent :valence-carry-schema-mismatch) :schema schema)
+
+        (nil? carried-q)
+        (absent :predecessor-has-no-valence-carry)
+
+        (failure? carried-q)
+        (absent (or (:reason carried-q) :carried-q-after-unreadable))
+
+        :else
+        (let [beta (descend hesp-level carried-q)]
+          (if (failure? beta)
+            beta
+            {:q carried-q
+             :source {:previous-run/id (:previous-run/id predecessor)}
+             :level :hesp-level
+             :beta-prior beta}))))))
 
 (defn valence-carry
   "Construct the sealed-Q6 payload for the next ordinary run.  This records
-  the current absence of beta-posterior; it does not alter gamma or selection."
+  the current absence of beta-posterior; it does not alter gamma or selection.
+  When the predecessor prior is a typed failure the carry records
+  :not-performed with that reason and carries the failure as :q-after, so the
+  next run refuses with the same typed reason instead of recovering silently."
   [predecessor precision-row]
-  (let [{:keys [q source beta-prior]} (carried-valence-prior predecessor)
-        q-before q
+  (let [prior (carried-valence-prior predecessor)
         beta-posterior (or (:beta-posterior precision-row)
                            (absent :no-precision-row))
-        base {:schema :wm/r20-valence-carry-v1 :level :hesp-level :source source
-              :q-before q-before :beta-prior beta-prior
+        base {:schema valence-carry-schema :level :hesp-level
+              :source (:source prior)
               :beta-posterior beta-posterior :gamma-applied false}]
-    (if (failure? q-before)
-        (assoc base :update {:status :not-performed :reason (:reason q-before)}
-               :q-after q-before)
-        (let [s (step hesp-level q-before beta-prior beta-posterior)]
-          (if (failure? s)
-            (assoc base :update {:status :not-performed :reason (:reason s)} :q-after q-before)
-            (assoc base :update {:status :performed :charge (:charge s)}
-                   :q-after (:valence-next s)))))))
+    (if (failure? prior)
+      (assoc base
+             :source nil :q-before prior :beta-prior prior
+             :update {:status :not-performed :reason (:reason prior)}
+             :q-after prior)
+      (let [{:keys [q beta-prior]} prior
+            base (assoc base :q-before q :beta-prior beta-prior)
+            s (step hesp-level q beta-prior beta-posterior)]
+        (if (failure? s)
+          (assoc base :update {:status :not-performed :reason (:reason s)}
+                 :q-after q)
+          (assoc base :update {:status :performed :charge (:charge s)}
+                 :q-after (:valence-next s)))))))
