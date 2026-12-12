@@ -483,22 +483,54 @@
                 (facts/absence-paths (q7-prefix-record changed)))))))
 
 (deftest q7-positive-real-selector-and-export-carry-canonical-prefix-f
-  (let [action {:kind :cascade-candidate :id :C1 :target "M-selected"
-                :precedence [:pattern/selected]}
-        decision (policy/select-action-cascades
-                  [{:action action :controller-score 0
-                    :f-prefix {:schema :wm/policy-prefix-evidence-v1
-                               :policy action :status :computed :f 1.25}}]
-                  {:beta 1})
-        candidate (first (get-in decision [:selection-certificate :candidates]))
-        r (assoc record :decision (assoc decision :chosen (:action decision)))
-        export (facts/facts-for-record r "r" snap)
-        entry ((ns-resolve 'futon2.aif.full-loop-runner 'selected-entry)
-               {:decision decision})]
-    (is (= 1.25 (:f-consumed candidate)))
-    (is (= (:action decision) (:action entry)))
-    (is (= 0 (get-in export [:facts "pathAbsenceCount"])))
-    (is (empty? (get-in export [:diagnostics :absenceGroups])))))
+  ;; Restated (red fix 8, item 6). The cascade-selection-posterior branch of
+  ;; runner/selected-entry, which this test drove with
+  ;; policy/select-action-cascades and its :f-prefix, was removed by
+  ;; 7e369adea; the posterior over policies now lives at the task choice
+  ;; (R14): task-epoch-choice/choose-at-epoch scores every policy of the
+  ;; trial with F from the trial's observed epochs (the prefix of outcomes
+  ;; already seen), and 80aeaf599 exports that choice's posterior from
+  ;; [:outer/selection :trial-choice]. What the test guards is kept: the
+  ;; real selector computes F, and the export carries that F, the posterior
+  ;; it produced and the action it chose, with nothing invented.
+  (let [choose (requiring-resolve 'futon2.aif.task-epoch-choice/choose-at-epoch)
+        trial-of @(requiring-resolve 'futon2.aif.task-epoch-choice-test/trial)
+        at-2 @(requiring-resolve 'futon2.aif.task-epoch-choice-test/at-2)
+        recordable @(requiring-resolve 'futon2.aif.full-loop-runtime/recordable-choice)
+        ;; T-1 was enacted at click 1 and ended :focused. A and B predicted
+        ;; :focused at 1/2, C at 1/10, and D at 0, so D is ruled out.
+        tr (at-2 (trial-of [["A" ["T-1" "T-2" :stop] 1/2]
+                            ["B" ["T-1" "T-3" :stop] 1/2]
+                            ["C" ["T-4" "T-2" :stop] 1/10]
+                            ["D" ["T-5" "T-3" :stop] 0]])
+                 :focused)
+        choice (recordable (choose tr (zipmap (map :id (:policies tr)) (repeat 1.0))
+                                   (constantly true)))
+        r {:outer/selection {:trial-click {:trial-id (:trial-id tr) :epoch 2}
+                             :trial-choice choice}}
+        export (:facts (facts/selection-facts-for-record r "/nonexistent/selection-record.edn" snap {}))
+        ;; a posterior field the exporter could not recompute is a
+        ;; {"not-recomputable" reason} map, returned as is
+        by-policy (fn [k field]
+                    (let [v (export k)]
+                      (if (sequential? v)
+                        (into {} (map (fn [row] [(get row "policy") (get row field)])) v)
+                        v)))
+        expected (fn [f] (into {} (map (fn [[id t]] [(name id) (f t)])) (:terms choice)))]
+    (is (= :trial-observed-epochs (:f-source choice))
+        "F comes from the outcomes already observed in the trial")
+    (is (= "policyPosterior" (export "choiceRule")))
+    (is (= (expected #(if (= :infinite (:F %)) "infinite" (facts/exact-g (:F %))))
+           (by-policy "policyF" "F"))
+        "the export carries the selector's F for every policy, D ruled out")
+    (is (= (expected #(facts/exact-g (:pi %))) (by-policy "policyPosterior" "pi"))
+        "and the posterior that F produced")
+    (is (= 0 (get-in (by-policy "policyPosterior" "pi") ["D" "numerator"]))
+        "a ruled-out policy has mass exactly 0")
+    (is (< (get-in choice [:terms "C" :pi]) (get-in choice [:terms "A" :pi]))
+        "C's higher F (it predicted the observed ending at 1/10) lowers its mass")
+    (is (= {"target" (:action choice) "cascade" "A"} (export "currentChoice"))
+        "the decision exported is the selector's action, by its largest-mass policy")))
 
 (deftest q7-adversarial-no-flight-carry-refusal-is-not-enacted
   (let [action {:kind :cascade-candidate :id :C1 :target "M-selected"
