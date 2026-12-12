@@ -367,6 +367,13 @@
                                 :increment-locator (:increment-locator e)
                                 :assessment-pin (:assessment-pin e)})))}))
 
+(defn- changed-input-keys
+  "The top-level input keys whose values differ between two reads, sorted."
+  [before after]
+  (->> (into (set (keys before)) (keys after))
+       (filter #(not= (get before %) (get after %)))
+       sort vec))
+
 (defn refresh-one!
   "Contact and durably assess at most one canonical ticket.  PREPARE-FN and
   ANSWER-FN are the existing proposal/contact seams supplied by the caller.
@@ -414,12 +421,25 @@
             proposal (prepare-fn ticket)
             response (answer-fn proposal)
             inputs (input-fn ticket)
-            assessed (validate-fn ticket proposal response)
+            validated (validate-fn ticket proposal response)
+            ;; On an override the record keeps what moved and what it
+            ;; replaced; the manifest entry's fields are selected below and
+            ;; gain neither.
             assessed (if (= before-inputs inputs)
-                       assessed
-                       (assoc assessed :assessment
-                              {:classification :unknown
-                               :reason :inputs-changed-during-contact}))
+                       validated
+                       (let [before-provenance (:observation-provenance
+                                                (meta before-inputs))]
+                         (assoc validated
+                                :assessment {:classification :unknown
+                                             :reason :inputs-changed-during-contact}
+                                :overridden-assessment (:assessment validated)
+                                :inputs-change
+                                (cond-> {:before-identity (value-digest before-inputs)
+                                         :changed-keys (changed-input-keys
+                                                        before-inputs inputs)
+                                         :before-inputs before-inputs}
+                                  before-provenance
+                                  (assoc :before-provenance before-provenance)))))
             at (now-fn)
             provenance (:observation-provenance (meta inputs))
             record (cond-> (assoc assessed :schema schema :ticket-id (:id ticket)
