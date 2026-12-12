@@ -408,8 +408,11 @@
     pattern counts, the row score ranks (so epoch-step from D gives the
     row's prediction).
   - epoch k of a chain (R14 piece 2a, Parr 2022 B.3/B.4): pick k's units
-    alone (epoch-candidate), under pick k's class model, Beta(1,1) counts,
-    from BELIEF. In score BELIEF is the previous epoch's predicted horizon
+    alone (epoch-candidate), under pick k's class model, from BELIEF, with
+    the counts ca062096f gives pick k: each pattern's Beta(1 + n, 1), n its
+    firings on the chain's earlier picks, read from the chain's own
+    :pattern-counts entry (one counting rule, counts-for). The stop and held
+    epochs keep Beta(1,1) on the stop unit, which has no pattern. In score BELIEF is the previous epoch's predicted horizon
     belief, the policy's own B_pi applied forward, never a new D."
   [ctx belief {:keys [policy epoch] :as action}]
   (let [{:keys [interps entry-by-id candidate-by-id model-for stop-cand stop-model
@@ -467,6 +470,12 @@
             units (get-in cand [:precedence :co-apply :units])]
         (if (nil? belief)
           {:q (absent :previous-epoch-absent) :belief-after nil :units units}
+;; Counts (ca062096f): the stop candidate's one unit is the stop
+          ;; unit, which has no pattern, so it has no chain firings to count
+          ;; and keeps Beta(1,1). A held epoch is the same inert candidate
+          ;; (its guard never holds, so it fires nothing and earns no
+          ;; information gain); it does not re-run the held pick's units, so
+          ;; the pick's counts do not apply to it.
           (let [[r res] (horizon-step ctx belief cand model
                                       (into {} (map (fn [u] [u [1 1]])) units))]
             (if (= :scored (:status r))
@@ -501,8 +510,19 @@
                               {:status :synthetic :source "R14 2a: pick k's class at click epoch k"})
                              :benefit-below-token (benefit-below-token pk))
                 units (get-in cand [:precedence :co-apply :units])
-                [r res] (horizon-step ctx belief cand model
-                                      (into {} (map (fn [u] [u [1 1]])) units))]
+                ;; ca062096f (2026-11-13): a pattern's unit on pick k starts
+                ;; from the posterior its firings on the chain's earlier
+                ;; picks leave, Beta(1 + n, 1). Pick k's units [p pick-k] are
+                ;; units of the whole chain's candidate, so its counts are
+                ;; the chain's own :pattern-counts entry (counts-for in
+                ;; scoring-context), read here, never recounted.
+                chain-counts (get-in ctx [:opts :pattern-counts policy])
+                counts (into {} (map (fn [u] [u (get chain-counts u)])) units)
+                _ (when-let [missing (seq (remove #(get chain-counts %) units))]
+                    (throw (ex-info "epoch-step: a chain epoch's unit has no pattern count"
+                                    {:status :refused :kind :pattern-count-absent
+                                     :action action :units (vec missing)})))
+                [r res] (horizon-step ctx belief cand model counts)]
             (if (= :scored (:status r))
               (scored r cand model)
               (refused :epoch-refused r res units))))))))

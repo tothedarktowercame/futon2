@@ -41,7 +41,13 @@
                           {:id :stopping :cascade-id :stopping :actions [:stop :stop]}]}
         g (fn [t id] (get-in (rg/remaining-g ctx trial t) [:by-policy id]))
         e1 (- (- (ln 4/23)) nu)           ; T-1 from D: q {:related 1/2 :unrelated 1/2}
-        e2-chain (- (- (ln 11/23)) nu)    ; T-2 once T-1 can begin: q {:focused 1}
+        ;; T-2 once T-1 can begin: q {:focused 1}. Its unit starts at
+        ;; Beta(2,1), not Beta(1,1): only-what-can-start-now fired on the
+        ;; chain's earlier pick T-1 (ca062096f, read on the epoch path since
+        ;; claude-32 2026-12-12), and cascade-coapply-g/beta-novelty
+        ;; (Lean PatternThetaNovelty.novelty_eq) is 1/(2+1)/2 = 1/6. Was
+        ;; nu = 1/4 here: e2-chain rises by 1/12, and so does t = 1's sum.
+        e2-chain (- (- (ln 11/23)) 1/6)
         held-one (- (ln 4/23))            ; :one's held epoch: T-1's model, the
                                           ; carried mixture, no novelty re-earned
         held-related (- (ln 7/23))        ; ...conditioned on :related: q {:related 1}

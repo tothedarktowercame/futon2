@@ -73,3 +73,32 @@
         "a chain has no third pick: epoch-step is not padding; score pads with :stop")
     (is (= :unknown-policy (refusal #(sg/epoch-step c (:belief c) {:policy :nope :epoch 1}))))
     (is (= :epoch-invalid (refusal #(sg/epoch-step c (:belief c) {:policy :chain :epoch 0}))))))
+
+(deftest a-chains-later-pick-reads-the-chains-own-pattern-counts
+  ;; ca062096f (2026-11-13): a pattern's unit on a chain's k-th pick starts
+  ;; from the posterior its firings on the chain's EARLIER picks leave,
+  ;; Beta(1 + n, 1). :chain fires only-what-can-start-now on T-1 at epoch 1
+  ;; (T-1 is ready), so its T-2 unit starts at Beta(2, 1). Novelty is
+  ;; cascade-coapply-g/beta-novelty, 1 / (2 (a + b)) (PatternThetaNovelty):
+  ;;   Beta(1,1) -> 1/4   Beta(2,1) -> 1/6.
+  ;; With theta 1 the want term and ambiguity do not read the counts, so
+  ;; epoch 2's G rises by exactly the novelty it loses: 1/4 - 1/6 = 1/12.
+  (let [c (ctx)
+        d (:belief c)
+        e1 (sg/epoch-step c d {:policy :chain :epoch 1})
+        e2 (sg/epoch-step c (:belief-after e1) {:policy :chain :epoch 2})
+        one (sg/epoch-step c d {:policy :one :epoch 1})
+        ;; the same epoch-2 step with the chain's counts all Beta(1,1): what
+        ;; 741ab5058 scored
+        flat (update-in c [:opts :pattern-counts :chain] update-vals (constantly [1 1]))
+        e2-flat (sg/epoch-step flat (:belief-after e1) {:policy :chain :epoch 2})]
+    (testing "the counts are the chain's own :pattern-counts entry"
+      (is (= {["only-what-can-start-now" "T-1"] [1 1] ["only-what-can-start-now" "T-2"] [2 1]}
+             (get-in c [:opts :pattern-counts :chain]))))
+    (testing "epoch 1 of the chain and the single pick keep Beta(1,1)"
+      (is (= 1/4 (get-in e1 [:terms :novelty])))
+      (is (= 1/4 (get-in one [:terms :novelty]))))
+    (testing "the repeated pattern on pick 2 is less novel, so its G is higher"
+      (is (= 1/6 (get-in e2 [:terms :novelty])))
+      (is (= 1/4 (get-in e2-flat [:terms :novelty])))
+      (is (< (Math/abs (- (- (:G e2) (:G e2-flat)) (/ 1.0 12))) 1e-12)))))
