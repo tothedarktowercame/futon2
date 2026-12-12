@@ -123,6 +123,13 @@
   (is (= :selected-want-contract-missing
          (try (contract/require-before-author! {:target target :want []})
               nil (catch clojure.lang.ExceptionInfo e (:failure-kind (ex-data e))))))
-  (doseq [action [{:target "E-example"} {:target "T-example"}
+  ;; fdc151e4a (2026-11-01, EXCURSION-TARGET-FALSIFIER-AND-REVISION): an
+  ;; excursion with no derivable want refuses before any author contact,
+  ;; naming why selection should not have picked it; it no longer passes
+  ;; through unchanged.
+  (is (= :excursion-want-derivation-empty
+         (try (contract/require-before-author! {:target "E-example"})
+              nil (catch clojure.lang.ExceptionInfo e (:failure-kind (ex-data e))))))
+  (doseq [action [{:target "T-example"}
                   {:target target :type :repair-machine-failure}]]
     (is (= action (contract/require-before-author! action)))))
