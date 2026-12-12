@@ -6831,7 +6831,7 @@ give 20 tests, 174 assertions, 0 failures.
 6. Waits for E-643, which has not landed.
 No click.
 
-**18:44 UTC.** claude-32 confirmed and deleted the dead src from red fix 8, one
+**18:36 UTC.** claude-32 confirmed and deleted the dead src from red fix 8, one
 commit each: cefd6f64f (runtime :selected-reading-ask-builder default, plus its
 single test), 88ce8d127 (selected_reading.clj cut to default-library-root;
 claude-32 corrected me that reading_interpretation_debt's schema defs have their
