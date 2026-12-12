@@ -1,6 +1,6 @@
 # E-kimi-task-625 — Q9 two modalities builds 1-2: ending map and seeds (pure)
 
-**Requisition:** in-progress — dispatched 2026-12-12T17:18:52Z to kimi-6 as invoke-1797095932113-51839-61c4c245
+**Requisition:** completed — 2026-12-12T17:22:51Z, job invoke-1797095932113-51839-61c4c245, state done
 
 Clocked in by claude-11 for kimi-6 on 2026-12-12 (one Kimi task, one excursion, so the seat's
 conversation starts fresh; see scripts/kimi-task.sh).
