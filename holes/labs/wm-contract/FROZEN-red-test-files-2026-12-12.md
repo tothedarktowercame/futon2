@@ -9,7 +9,7 @@ Source: claude-8's base run on main a692da78a (2026-12-12 19:45Z), 172 test file
 | full_loop_runner_test.clj | 64 | open |
 | target_policy_field_decision_test.clj | 30 | GREEN on main 12-12 (codex-17, 5a020e694 cherry-picked): 4 R, restated to a04b157d2 (outer selection removed, caller-supplied task) |
 | reading_family_decision_test.clj | 30 | open |
-| injury41_function_repair_test.clj | 24 | open |
+| injury41_function_repair_test.clj | 24 | GREEN on main 12-12 (codex-21, dfa4bac2d from c2a3d0a81): 7 R, test only, to 329b280ac (delivery before reviewer), 79586afbd, 2e1d5f3a4, futon3c 45a6521bf; two deftests renamed retained-* -> synthetic-* because their fixture read the live futon3c source with a hard-coded digest, which 45a6521bf changed; they now load the authored namespace, same behaviour checks; the fixture-digest check went with the fixture (5 -> 4 is forms in the diff); 12/117/0 |
 | observation_labels_consume_test.clj | 21 | open |
 | measured_a_decision_test.clj | 21 | open |
 | self_documenting_stack_redecision_replay_test.clj | 17 | open |
