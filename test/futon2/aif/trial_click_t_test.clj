@@ -339,10 +339,12 @@
         _ (click! e {:obs (hand-obs ["T-1"])})
         st (read-state e)
         g (get-in st [:outer/trial :choices 2 :G-at-t "back"])]
-    (println "piece 5g G at t=3 for :back:" g "(conditioned -ln 7/23 =" (- (Math/log 7/23)) ", from D -ln 4/23 ="
-             (- (Math/log 4/23)) ")")
+    ;; Q9 build 3: the seeds' joint mass for :related is 6/61 (was 7/23);
+    ;; from D the related/unrelated mixture is 5/61 (was 4/23).
+    (println "piece 5g G at t=3 for :back:" g "(conditioned -ln 6/61 =" (- (Math/log 6/61)) ", from D -ln 5/61 ="
+             (- (Math/log 5/61)) ")")
     (is (= 3 (get-in st [:outer/trial :choices 2 :epoch])))
-    (is (close? (- (Math/log 7/23)) g))))
+    (is (close? (- (Math/log 6/61)) g))))
 
 ;;; --- 5. an open trial never reaches a click-1 write ---------------------------------
 
