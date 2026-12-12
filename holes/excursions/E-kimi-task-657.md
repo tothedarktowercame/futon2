@@ -1,6 +1,6 @@
 # E-kimi-task-657 — hist-b finish: plants, gates, report for three green namespaces
 
-**Requisition:** in-progress — dispatched 2026-12-12T19:15:08Z to kimi-5 as invoke-1797102909034-52062-6f42fde1
+**Requisition:** completed — 2026-12-12T19:22:48Z, job invoke-1797102909034-52062-6f42fde1, state failed
 
 Clocked in by claude-11 for kimi-5 on 2026-12-12 (one Kimi task, one excursion, so the seat's
 conversation starts fresh; see scripts/kimi-task.sh).
