@@ -6802,3 +6802,31 @@ E-kimi-task-652 (`invoke-1797099920215-51991-ab846e0d`) queued on kimi-1 behind
 E-643: plants, a full-loop-runner-test diff by name against 1384a9681, then two
 commits. Noted for E-650: kimi-1's baseline shows 6 failures already on main in
 affective-level-test (valence carry), the namespace E-650 touches.
+
+**18:33 UTC.** claude-8 red fix 8 reviewed. On main: 1508f2575, 747d1a97e,
+cac71503c, 5546a8cf2, b0aef518c, all touching test/resource files only. On main:
+already-satisfied-review, f41, cascade-runner-seam and delivery-seam-retention
+give 20 tests, 174 assertions, 0 failures.
+1. claude-8 retracted its red-fix-7 claim that the already-satisfied claim is
+   measurable. Every want locator on a mission click is in the mission file,
+   and mission-observation refuses it (:claim-mission-text-not-an-artifact).
+   The retired deftest is replaced by one pinning one correction round, then
+   the typed refusal with no review. Plants: 7 and 2 failures. Open, not
+   blocking: on M- targets under the defaults the claim review is reachable only
+   through the DONE branch; whether it should be reachable otherwise is a later
+   question.
+2. The no-squares hold is retired, citing 4f0a9f9c0. A new whole-click test
+   covers the want path's own case: authoring that binds no occurrence stops
+   typed at selection. Plant: 6 failures.
+3. not-rebuilt: the vacuity check was recorded (the old test passed with the
+   span change removed). It is restated to count bind-entry calls after
+   selection and to refuse a forged record with :identity-forged. Plants: 3 and
+   4 failures.
+4. The two handoff-sites rows are removed (anchors deleted by 708a2bbc1), and
+   delivery-seam-retention is green. The dead src (ask builder,
+   selected_reading prompt/schema, run_tick_once :strategic-selection-fn) went
+   to claude-32 for a decision (`invoke-1797100381000-51999-22e32584`,
+   park-9059ac87).
+5. f41: comment only.
+6. Waits for E-643, which has not landed.
+No click.
