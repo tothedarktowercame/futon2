@@ -79,11 +79,14 @@
   The reading-family decision this helper used to compute (rfd/decide) was
   never read by the runner after 4f0a9f9c0 dropped :judge-fn; it is gone.
   Returned instead: :want-entry, the entry after-selection bound, and
-  ::after-selection-calls. SEAM-OPTS reach the runner; _DECIDE-OPTS is kept
-  for callers and unused."
+  ::after-selection-calls. SEAM-OPTS reach the runner, except
+  :test/answer-fn, which replaces the fixed square author's answer function
+  (want-selection's want-authoring-inputs); _DECIDE-OPTS is kept for callers
+  and unused."
   [_read seam-opts _decide-opts]
   (let [run-core? (:test/run-core? seam-opts)
-        seam-opts (dissoc seam-opts :test/run-core?)
+        answer-fn (:test/answer-fn seam-opts)
+        seam-opts (dissoc seam-opts :test/run-core? :test/answer-fn)
         after-selection-calls (atom 0)
         want-entry (atom nil)
         after-selection (or (:want-execution-fn seam-opts) want-execution/after-selection)
@@ -121,12 +124,18 @@
                    (let [r (after-selection o selection)]
                      (reset! want-entry (:entry r))
                      r))}))
+        run (fn []
+              (if run-core?
+                (#'runner/run-opportunity-core! runner-opts)
+                (with-redefs [runner/refuse-on-runner-source-drift! (fn [] nil)]
+                  (runner/run-opportunity! runner-opts))))
         result (want-selection/with-want-inputs
                 (fn []
-                  (if run-core?
-                    (#'runner/run-opportunity-core! runner-opts)
-                    (with-redefs [runner/refuse-on-runner-source-drift! (fn [] nil)]
-                      (runner/run-opportunity! runner-opts)))))]
+                  (if answer-fn
+                    (with-redefs [runner/want-authoring-inputs
+                                  (fn [_] {:author "test-author" :answer-fn answer-fn})]
+                      (run))
+                    (run))))]
     {:result result :want-entry @want-entry
      ::after-selection-calls @after-selection-calls
      :phase-events @phase-events
@@ -267,32 +276,46 @@
       ;; Restated (4b34a46ec): the want entry's action, not the decision's.
       (is (= (get-in want-entry [:action :id]) (:cascade-id held))))))
 
-(deftest production-default-without-squares-holds-open-honestly
+;; RETIRED (red fix 8): production-default-without-squares-holds-open-honestly
+;; pinned the reading family's no-squares route: a selected reading cascade
+;; with zero occurrences held :cascade-enactment-open with typed unread
+;; citations, no digest, no journal and no D4 resume. Since 4f0a9f9c0 the
+;; click has no reading-family route (the judge is gone from the click), and
+;; a want cascade always has occurrences (one per recruited pattern), so the
+;; zero-occurrence hold cannot arise. The want path's own honest case is a
+;; square authoring that does not publish; it is pinned by
+;; want-click-whose-square-authoring-is-refused-stops-typed-before-execution.
+
+(deftest want-click-whose-square-authoring-is-refused-stops-typed-before-execution
   (let [resume-called? (atom false)
-        {:keys [result journal]}
+        answers (atom 0)
+        {:keys [result journal want-entry] :as click}
         (click! [px py]
-                {:open-cascade-resume-fn
+                {:test/answer-fn (fn [_] (swap! answers inc) {:schema "not-a-square-map"})
+                 :open-cascade-resume-fn
                  (fn [_]
                    (reset! resume-called? true)
-                   (throw (ex-info "D4 called for an unrecognized carrier" {})))}
-                {})
-        cell (get-in result [:checkpoints :selection :sorry])
-        held (get-in cell [:held-phase])]
-    (testing "no 象 squares on this route yet: citations are typed unread"
-      (is (= :cascade-enactment-open (:kind held)))
-      (is (seq (:unread-citations held))
-          "the unread citations are the exposed re-entry inputs")
-      (is (empty? (:holes held)) "no occurrence exists to carry a hole"))
-    (testing "no canonical record can certify over zero occurrences yet"
-      ;; the honest open condition carries no digest and no journal: the
-      ;; re-entry input is the 象 square authoring itself
-      (is (nil? (:cascade-digest held)))
-      (is (empty? (:journal-append held)))
-      (is (empty? (execution-journal/load-journal journal))))
-    (testing "the pre-materialisation carrier does not enter D4 resume"
-      (is (false? @resume-called?)))
-    (testing "and it is still not the legacy refusal"
-      (is (not= :reading-policy-execution-semantics-owed (:kind held))))))
+                   (throw (ex-info "D4 called with no published squares" {})))}
+                {})]
+    (testing "the author was asked once and its answer did not publish squares"
+      (is (= 1 @answers))
+      (is (= 1 (::after-selection-calls click)))
+      (is (= {:status :refused
+              :refusal-kind :occurrence-square-answer-unbound
+              :missing #{["test/one" 0] ["test/two" 0]}}
+             (let [a (get-in result [:checkpoints :selection :judgment
+                                     :want-execution/after-selection])]
+               {:status (:status a)
+                :refusal-kind (get-in a [:refusal :kind])
+                :missing (set (get-in a [:refusal :detail :missing]))}))
+          "the refusal is typed and names the occurrences left without squares"))
+    (testing "the click stops typed at selection: no entry, no execution"
+      (is (= :incomplete (:outcome result)))
+      (is (= [:selection :want-execution/occurrence-square-answer-unbound]
+             [(get-in result [:data :failure-stage]) (get-in result [:data :failure-kind])]))
+      (is (nil? want-entry) "no cascade is bound without published squares")
+      (is (empty? (execution-journal/load-journal journal)))
+      (is (false? @resume-called?) "no D4 resume"))))
 
 (deftest authored-frontier-routes-into-the-existing-full-loop
   ;; Restated (4b34a46ec): the selected cascade is the want cascade, so the
