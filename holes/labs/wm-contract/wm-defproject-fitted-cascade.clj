@@ -21,6 +21,25 @@ squares' THENs name, and G computed on that fitted family."
    :want    "a set of tokens, each among the tokens some square's THEN makes"
    :score   "G of the fitted family by the one score scoreCascadeCoN; an unfitted or cyclic family is refused, not scored"}
 
+  ;; The shape, as worked out with Joe on 2026-12-12 (evening).  It refines :representation;
+  ;; where the two differ, this is the later statement.
+  :shape
+  {:pattern  "a square with four corners (IF, HOWEVER, BECAUSE, THEN); its parameters are implicit: whatever its corners can be fitted to"
+   :double-square "the pattern's four parts, each paired with a set of particulars from the work at hand"
+   :corner-sources
+   {:situation "a particular that no pattern produced: a fact about the work or the world"
+    :meeting   "a particular that is in another square's fitted THEN"
+    :mixed     "one corner may hold both; a meeting need not supply everything the corner holds"}
+   :meeting  "the THEN of one square used in a different corner (IF, HOWEVER or BECAUSE) of another; never ground to ground"
+   :sameness {:three-things "the same particular serves both squares; mechanical, by identity"
+              :four-things  "two particulars judged to correspond; a judgement, recorded with who made it"}
+   :tension  {:from-another-square "two arriving quantities oppose each other"
+              :from-the-situation  "the square answers a limit of the world it runs in"}
+   :repetition "one turn is ordered; the cascade repeats, and some THENs are used in the next turn (state, and what was learned)"
+   :nesting  "the outer loop selects a task and the inner loop carries it out; they are the same squares, differing only in which patterns they look up; the inner turn is the outer turn's act"
+   :free-choice "a parameter with several possible values gives several fitted squares from one pattern: candidates, to be scored"
+   :drawn-at "wip/aif-cascade-squares.html (futon2 scripts/aif_cascade_squares.py)"}
+
   ;; What the click does today instead (read from docstrings and the checklist, not traced
   ;; through a run): a cascade is a connected piece of the graph of recruited patterns and
   ;; the mission rows they were recruited for, and its score is a closed-form acceptance chance.
