@@ -45,7 +45,6 @@
             [futon2.aif.selected-target-reading :as selected-target-reading]
             [futon2.aif.placement-adapter :as placement-adapter]
             [futon2.aif.occurrence-square-authoring :as square-authoring]
-            [futon2.aif.selected-reading :as selected-reading]
             [futon2.aif.handoff-contract :as handoff]
             [futon2.aif.answer-evidence :as answer-evidence]
             [futon2.aif.interpretation-request :as interpretation-request]
@@ -1317,11 +1316,6 @@
      (fn [runner-opts seat]
        (designated-agent-answer-fn (merge opts runner-opts) seat
                                    operator-focus/reader-prompt "brief"))
-     :selected-reading-ask-builder
-     (fn [runner-opts]
-       (let [live-opts (merge opts runner-opts)]
-         (or (:selected-reading-answer-fn live-opts)
-             (designated-author-answer-fn live-opts selected-reading/prompt))))
      :scan-render-fn wm/render-war-machine
      :effective-run-configuration-fn wm/effective-run-configuration
      :mode-flags-fn wm/arena-mode-flags}))
@@ -2452,8 +2446,6 @@
                            (:selected-target-reading-fn defaults)
                            :occurrence-square-authoring-fn
                            (:occurrence-square-authoring-fn defaults)
-                           :selected-reading-ask-builder
-                           (:selected-reading-ask-builder defaults)
                            :want-recruitment-contact-builder
                            (:want-recruitment-contact-builder defaults)
                            :want-square-author-builder
