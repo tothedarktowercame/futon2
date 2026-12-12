@@ -20,7 +20,7 @@ Source: claude-8's base run on main a692da78a (2026-12-12 19:45Z), 172 test file
 | q1_preparation_runner_test.clj | 10 | green on main 12-12 (35f11af82) |
 | declared_preference_scales_test.clj | 10 | open |
 | resume_capability_contract_test.clj | 9 | 2 R on main 12-12 (claude-8, 6e314c2c1 from ef95466c5, test only): the negative arm read live src clauses, which dc4cb42a7 re-authored to a routable capability; it now reads the frozen fdba6f19d author source named in the witness README, SHA asserted; expectations unchanged; 23 -> 24 assertions. 1 U (3F): frozen-routable-clauses-reach-construction drives a judge-era selection, and 4b34a46ec removed the judge fallback (no outer selection -> abstain); needs a ruling: stub the want-execution with the frozen entry, or a new witness from a current click |
-| certified_zero_history_test.clj | 9 | open |
+| certified_zero_history_test.clj | 9 | U, unchanged (codex-21, 12-12): 4 of 5 tests fail (9F) because 7e369adea removed the :cascade-selection-posterior branch from full-loop-runner/selected-entry; decisions still compute, certify, pin and consume prefix F but no longer reach runner enactment through that seam. Same question as reading_family foreign-ledger-pin: does the current enactment route validate the F carrier and history pin? Being investigated (codex-21) |
 | token_belief_carry_test.clj | 8 | open |
 | r20_reading_beta_test.clj | 8 | open |
 | uniform_run_record_test.clj | 7 | open |
