@@ -15,7 +15,13 @@
   validate-want-score! and validate-want-execution!. Stubbed: the
   live-source input builders (given directly, as
   want-after-selection-click-test does), the recruitment read (a reader
-  seat) and the current readiness inputs (the build-1 fixture)."
+  seat) and the current readiness inputs (the build-1 fixture).
+
+  Build 4 (claude-11's ruling, E-final-plop): a ticket with no suitable
+  :preparation row takes the ordinary path only when the manifest holds a
+  current suitable :implementation row for it; otherwise it refuses typed,
+  :ticket-not-ready (carrying its entries' classification and reason, or
+  :unassessed) or :ticket-readiness-manifest-absent."
   (:require [clojure.edn :as edn]
             [clojure.java.io :as io]
             [clojure.string :as str]
@@ -27,6 +33,7 @@
             [futon2.aif.mission-hole-wants :as mission-hole-wants]
             [futon2.aif.outer-select :as outer-select]
             [futon2.aif.row-id :as row-id]
+            [futon2.aif.ticket-readiness :as readiness]
             [futon2.aif.want-execution :as want-execution]
             [futon2.aif.want-recruitment-reading :as recruitment]
             [futon2.aif.want-ticket-preparation :as prep]
@@ -70,7 +77,7 @@
        "  + THEN: write the contract\n"
        "  + BECAUSE: preparation comes first\n"))
 
-(defn- inputs [text]
+(defn- inputs [text & [manifest]]
   (let [root (temp-dir "ticket-prep-seam-")
         library (io/file root "library")
         proposals (io/file root "proposals")
@@ -81,7 +88,7 @@
     (spit ticket text)
     (spit script "# stub\n")
     (io/make-parents manifest-file)
-    (spit manifest-file (pr-str (build-1/staged-manifest)))
+    (spit manifest-file (pr-str (or manifest (build-1/staged-manifest))))
     (doseq [p patterns]
       (let [f (io/file library (str p ".flexiarg"))]
         (.mkdirs (.getParentFile f))
@@ -243,16 +250,99 @@
              {:mission-id "M-test" :mission-text "# M-test\n\n- [ ] a row\n"
               :ticket-readiness-inputs-fn (fn [_] (throw (ex-info "must not read" {})))}))))
 
-(deftest a-ticket-with-no-suitable-row-keeps-todays-path
-  ;; T-fixture-2's row is unsuitable (operator-gated): today's path; build 4
-  ;; types it
-  (let [in (inputs ticket-text)]
+;; build 4: a ticket with no suitable :preparation row
+
+(defn- update-entry
+  "MANIFEST with TICKET-ID's entry passed through F (nil drops it)."
+  [manifest ticket-id f]
+  (update manifest :entries
+          (fn [es] (into [] (keep #(if (= ticket-id (:ticket-id %)) (f %) %)) es))))
+
+(defn- implementation-ready-manifest
+  "The staged manifest with T-fixture-1's entry restated as a current
+  suitable :implementation row: its assessment record is re-staged with
+  :increment :implementation and the entry pinned to it, so suitable-section
+  admits it as current."
+  []
+  (let [manifest (build-1/staged-manifest)
+        entry (first (filter #(= target (:ticket-id %)) (:entries manifest)))
+        record (-> (edn/read-string (slurp (get-in entry [:assessment-pin :path])))
+                   (assoc :increment :implementation)
+                   (assoc-in [:assessment :increment] :implementation))
+        f (io/file (temp-dir "ticket-impl-ready-") "assessment-implementation.edn")]
+    (spit f (str (pr-str record) "\n"))
+    (update-entry manifest target
+                  #(assoc % :increment :implementation
+                          :assessment (:assessment record)
+                          :assessment-pin (readiness/file-pin f)))))
+
+(def ^:private prep-inputs
+  {:current-inputs build-1/inputs-by-id
+   :contact-resolver @#'build-1/contact-resolver})
+
+(deftest an-implementation-ready-ticket-takes-the-ordinary-path
+  (let [manifest (implementation-ready-manifest)
+        {:keys [result read-texts]} (run-seam! (inputs ticket-text manifest))
+        action (get-in result [:entry :action])]
+    (is (= :no-suitable-row (:kind (prep/preparation-row {:id target} manifest prep-inputs)))
+        "premise: no suitable :preparation row")
+    (is (= [{:ticket-id target :increment :implementation}]
+           (into [] (comp (filter #(= target (:ticket-id %)))
+                          (map #(select-keys % [:ticket-id :increment])))
+                 (:items (readiness/suitable-section
+                          manifest build-1/inputs-by-id @#'build-1/contact-resolver))))
+        "premise: the ticket's one current suitable row is :implementation")
+    (is (nil? (:thrown result)) (pr-str (:thrown result)))
+    (is (= [ticket-text] read-texts) "the seats read the ticket's own text")
+    (is (map? action))
+    (is (not (contains? action :ticket-readiness)))))
+
+(deftest an-unknown-entry-refuses-not-ready-with-its-classification-and-reason
+  (let [manifest (update-entry (build-1/staged-manifest) target
+                               #(assoc % :assessment
+                                       {:classification :unknown
+                                        :reason :inputs-changed-during-contact}))
+        {:keys [result read-texts]} (run-seam! (inputs ticket-text manifest))
+        thrown (:thrown result)]
+    (is (= :want-execution/ticket-not-ready (:failure-kind thrown)) (pr-str thrown))
+    (is (= target (:ticket-id thrown)))
+    (is (= [{:increment :preparation :increment-id :p1
+             :classification :unknown :reason :inputs-changed-during-contact}]
+           (:assessments thrown))
+        ":unknown is carried as it stands, with its reason")
+    (is (= :inputs-changed-during-contact (get-in thrown [:assessments 0 :reason])))
+    (is (= [] read-texts) "no seat reads a ticket that is not ready")))
+
+(deftest a-not-suitable-entry-refuses-not-ready
+  ;; T-fixture-2's row is :not-suitable (operator gate)
+  (let [in (assoc (inputs ticket-text) :mission-id "T-fixture-2")
+        thrown (try (runner/ticket-preparation-inputs in) nil
+                    (catch clojure.lang.ExceptionInfo e (ex-data e)))]
     (is (= :no-suitable-row
            (:kind (prep/preparation-row {:id "T-fixture-2"} (build-1/staged-manifest)
-                                        {:current-inputs build-1/inputs-by-id
-                                         :contact-resolver @#'build-1/contact-resolver}))))
-    (is (= {} (runner/ticket-preparation-inputs
-               (assoc in :mission-id "T-fixture-2"))))))
+                                        prep-inputs))))
+    (is (= :want-execution/ticket-not-ready (:failure-kind thrown)))
+    (is (= [{:increment :preparation :increment-id :p1
+             :classification :not-suitable :reason :operator-gate}]
+           (:assessments thrown)))))
+
+(deftest a-ticket-with-no-entry-refuses-unassessed
+  (let [manifest (update-entry (build-1/staged-manifest) target (constantly nil))
+        {:keys [result read-texts]} (run-seam! (inputs ticket-text manifest))
+        thrown (:thrown result)]
+    (is (= :want-execution/ticket-not-ready (:failure-kind thrown)) (pr-str thrown))
+    (is (= :unassessed (:assessments thrown)))
+    (is (= [] read-texts))))
+
+(deftest an-absent-manifest-refuses-typed-with-its-path
+  (let [in (inputs ticket-text)
+        absent (str (io/file (temp-dir "ticket-no-manifest-") "manifest.edn"))
+        {:keys [result read-texts]} (run-seam! (assoc in :ticket-readiness-manifest-path absent))
+        thrown (:thrown result)]
+    (is (= :want-execution/ticket-readiness-manifest-absent (:failure-kind thrown))
+        (pr-str thrown))
+    (is (= absent (:path thrown)))
+    (is (= [] read-texts))))
 
 (deftest a-bound-policy-that-differs-refuses-typed
   ;; G altered after binding: the check against the policy refuses
