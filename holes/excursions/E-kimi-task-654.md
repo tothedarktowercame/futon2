@@ -1,6 +1,6 @@
 # E-kimi-task-654 — Q9 build 3 continued: scorer over two modalities
 
-**Requisition:** in-progress — dispatched 2026-12-12T19:04:57Z to kimi-6 as invoke-1797102297520-52044-2b132046
+**Requisition:** completed — 2026-12-12T19:32:29Z, job invoke-1797102297520-52044-2b132046, state failed
 
 Clocked in by claude-11 for kimi-6 on 2026-12-12 (one Kimi task, one excursion, so the seat's
 conversation starts fresh; see scripts/kimi-task.sh).
