@@ -41,7 +41,12 @@
                                                 (reset! refusal (ex-data e)) (throw e)))))]
                          (#'fixture/run-token-feature-card-attempt
                           c (#'fixture/token-loop-exercised-decision)
-                          {:runner-options
+                          {;; Since 4b34a46ec a click with no :outer/selection
+                           ;; abstains at :no-outer-selection, before the
+                           ;; close this test reaches; the harness's
+                           ;; real-mission want click holds one.
+                           :real-mission? true
+                           :runner-options
                            {:tripwire/cohort-history []
                             :tripwire/a-matrix-events []
                             :tripwire/grounding-witnesses []
