@@ -89,30 +89,41 @@
             census (validate-census wants rows)]
         (if (:reason census)
           (refusal (:reason census) (dissoc census :reason))
-          (let [normalized
-            (mapv (fn [row]
-                    (let [result (:result row)
-                          observed (:observed result)]
-                      {:occurrence-id occurrence-id
-                       :action-sha256 (identity/digest action)
-                       :target (:target action)
-                       :token (:token row)
-                       :locator (:declared-locator row)
-                       :repository (canonical repository)
-                       :revision revision
-                       :observed (when (boolean? observed) observed)
-                       :result result
-                       :evidence-sha256 (evidence/value-digest result)}))
-                  (:rows census))
-            request {:dispatch dispatch
-                     :dispatch-sha256 (evidence/value-digest dispatch)
-                     :repository (canonical repository)
-                     :before-revision revision}
-            base {:schema schema :status :captured :occurrence-id occurrence-id
-                  :action-sha256 (identity/digest action) :target (:target action)
-                  :repository (canonical repository) :revision revision
-                  :request request :wants wants :rows normalized}]
-            (assoc base :baseline-sha256 (evidence/value-digest base))))))))
+          (let [unobserved
+                (vec (filter #(not (boolean? (get-in % [:result :observed])))
+                             (:rows census)))]
+            (if (seq unobserved)
+              ;; Absence must not read as a value: false means the token was
+              ;; looked for and is not there (an observation); nil means it
+              ;; was not looked at. A baseline with any unobserved row is not
+              ;; captured.
+              (refusal :baseline-row-unobserved
+                       {:tokens (mapv :token unobserved)
+                        :rows (mapv #(select-keys % [:token :result]) unobserved)})
+              (let [normalized
+                (mapv (fn [row]
+                        (let [result (:result row)
+                              observed (:observed result)]
+                          {:occurrence-id occurrence-id
+                           :action-sha256 (identity/digest action)
+                           :target (:target action)
+                           :token (:token row)
+                           :locator (:declared-locator row)
+                           :repository (canonical repository)
+                           :revision revision
+                           :observed observed
+                           :result result
+                           :evidence-sha256 (evidence/value-digest result)}))
+                      (:rows census))
+                request {:dispatch dispatch
+                         :dispatch-sha256 (evidence/value-digest dispatch)
+                         :repository (canonical repository)
+                         :before-revision revision}
+                base {:schema schema :status :captured :occurrence-id occurrence-id
+                      :action-sha256 (identity/digest action) :target (:target action)
+                      :repository (canonical repository) :revision revision
+                      :request request :wants wants :rows normalized}]
+                (assoc base :baseline-sha256 (evidence/value-digest base))))))))))
 
 (defn capture-after
   "Run the selected-mission C3/C4 readers at the reviewed artifact revision.
