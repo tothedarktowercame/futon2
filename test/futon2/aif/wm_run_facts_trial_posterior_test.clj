@@ -104,6 +104,23 @@
 
 ;;; --- absence is never a value -------------------------------------------------
 
+(deftest a-chosen-task-whose-policies-lack-pi-is-not-recomputable
+  ;; claude-8 found (red fix 8 item 6): with :pi stripped from the recorded
+  ;; terms, trial-click-choice threw an NPE instead of a typed absence.
+  (menu-fixture/with-fixture-constructor
+    (fn []
+      (let [[r2 path] (two-click-record)
+            terms (get-in r2 [:outer/selection :trial-choice :terms])
+            task (some #(when (not= :stop (:epoch-action (val %))) (:epoch-action (val %))) terms)
+            r (-> r2
+                  (assoc-in [:outer/selection :trial-choice :action] task)
+                  (update-in [:outer/selection :trial-choice :terms]
+                             #(update-vals % (fn [v] (dissoc v :pi)))))
+            f (export r path)]
+        (is (some? task) "harness click 2 has a task policy")
+        (is (str/includes? (str (nr-reason (f "currentChoice"))) "lacks a recorded :pi"))))))
+
+
 (defn- nr-posterior [f]
   (select-keys f ["choiceRule" "stoppingId" "policyF" "policyLnE" "gamma"
                   "policyPosterior" "policyAction" "policyG" "abstentionG"]))

@@ -1263,15 +1263,17 @@
       (not-recomputable "trial-choice carries no chosen :action")
       :else
       (let [candidates (filter #(= (name action) (name (:epoch-action (val %)))) terms)
-            ranked (sort-by (comp #(double (:pi %)) val) > candidates)]
+            ranked (delay (sort-by (comp #(double (:pi %)) val) > candidates))]
         (cond
           (empty? candidates)
           (not-recomputable (str "no trial-choice policy acts on the chosen task " action))
-          (and (< 1 (count ranked))
-               (= (double (:pi (val (first ranked)))) (double (:pi (val (second ranked))))))
+          (some #(not (number? (:pi (val %)))) candidates)
+          (not-recomputable (str "a trial-choice policy acting on " action " lacks a recorded :pi"))
+          (and (< 1 (count @ranked))
+               (= (double (:pi (val (first @ranked)))) (double (:pi (val (second @ranked))))))
           (not-recomputable (str "chosen task " action " has no unique largest-mass policy"))
           :else
-          {"target" (name action) "cascade" (name (key (first ranked)))})))))
+          {"target" (name action) "cascade" (name (key (first @ranked)))})))))
 
 (defn- trial-click-preferences
   "Click t of a trial of horizon T: every policy is scored over the remaining
