@@ -87,8 +87,9 @@
                                   :analysis-digest (#'seam/hex [:analysis])}}
                     :cascade-occurrence-readings (fn [_] seam/square-readings)
                     ;; The action the click selects (4b34a46ec): the entry
-                    ;; want-execution/after-selection binds, not the
-                    ;; reading-family decision seam/click! computes.
+                    ;; want-execution/after-selection binds. seam/click! no
+                    ;; longer computes a reading-family decision (0c48c3620);
+                    ;; the runner had not read one since 4f0a9f9c0.
                     :want-execution-fn
                     (fn [o selection]
                       (let [r (want-execution/after-selection o selection)]
