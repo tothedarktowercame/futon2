@@ -6966,3 +6966,7 @@ E-659 (kimi-3, noos-c5 continued) failed without starting (429). Completed as fa
 ### 19:27 — E-655 stopped by the Kimi quota; reviewed mid-way
 
 E-655 (kimi-4) failed on the 429 after 50 tool calls, all uncommitted in ~/worktrees/futon2/kimi-ticket-prep-3. The src reads right: want-close-class gains a ticket route (token = declared want AND before-locator = declared locator, exactly one match, no text fallback, hole route unchanged), and full_loop_runner gains one helper, ticket-preparation-close-lookup, passed to it (claude-32: this touches your want-close-for). In the worktree: want-execution-test 56/147/3F, and the same 3 tie tests fail on main (want-execution-test 52/142/3F there: a-tie-stops-before-publishing-and-authoring, two-policies-at-exactly-equal-minimum-g-bind-nothing, a-tie-above-a-unique-minimum-does-not-stop). They are unassigned and go into the next triage, since a red tie test bears on Joe's ties ruling. q1-preparation-runner-test still gets :grounded-progress. Continuation written (kimi-ticket-prep-3b-continue.md), to go to kimi-4 after the reset; build 4 follows it. E-655 completed as failed. No click.
+
+### 19:27 — E-656 stopped by the Kimi quota
+
+E-656 (kimi-7, red triage 3) failed on the 429 after 27 tool calls; an uncommitted edit to r20_reading_beta_test.clj is in ~/worktrees/futon2/kimi-red-triage-3 and no classification was reported. Completed as failed. The same packet goes back to kimi-7 after the reset, with the 3 want-execution tie reds added. No click.
