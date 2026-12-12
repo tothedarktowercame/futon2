@@ -150,10 +150,15 @@
 
 (def ^:private production-functions
   ;; Real futon2 vars, one per role the click wm-click-fca1c921 author seat
-  ;; listed as missing (F11).
+  ;; listed as missing (F11), chosen because they sit on the click's
+  ;; recorded failure path.  :selection-entrypoint names the in-process
+  ;; outer selection futon2.aif.outer-select/select, which
+  ;; full-loop-runtime/run-opportunity! requires and calls; 708a2bbc1
+  ;; deleted the original entry, full-loop-runner/strategic-selection!
+  ;; (the judge HTTP bridge the click no longer reaches), on purpose.
   [{:role :selection-entrypoint
-    :var "futon2.aif.full-loop-runner/strategic-selection!"
-    :file "src/futon2/aif/full_loop_runner.clj"}
+    :var "futon2.aif.outer-select/select"
+    :file "src/futon2/aif/outer_select.clj"}
    {:role :required-loop-node-evaluator
     :var "futon2.aif.wm.loop-node-exercise/receipt"
     :file "src/futon2/aif/wm/loop_node_exercise.clj"}
