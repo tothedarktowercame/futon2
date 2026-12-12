@@ -1,0 +1,15 @@
+;; CONSTRUCTED fixture (E-kimi-task-640): retained terminal run record for the
+;; M-current reading policy over [["p/c" 0] ["p/b" 1]] (the nested competitor
+;; in reading-family-decision-test's [["p/a" "p/c"] "p/b"] reading).  Same
+;; construction and rationale as ...-fixture-ab.edn; ended :focused so class F
+;; is computed from a possible observation.
+{:run/id "class-history-fixture-m-current-cb"
+ :startedAt "2026-12-10T00:00:00Z"
+ :q6 {:terminal {:schema :wm/q6-terminal-v1
+                 :choice {:status :present
+                          :policy-key [:wm/reading-policy-v1 "M-current"
+                                       "M-current/policy-22a3be891bb269cdfed1"
+                                       {:nodes [[["p/c" 0] "p/c"] [["p/b" 1] "p/b"]]
+                                        :edges [[["p/c" 0] ["p/b" 1] :precedes]]
+                                        :order [["p/c" 0] ["p/b" 1]]}]}}}
+ :run-ending-classification {:class :focused}}

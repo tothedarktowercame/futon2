@@ -1,0 +1,19 @@
+;; CONSTRUCTED fixture (E-kimi-task-640): a retained terminal run record for
+;; the M-current reading policy over [["p/a" 0] ["p/b" 1]] that
+;; reading-family-decision-test's fixture builds from the reading
+;; [["p/a" "p/c"] "p/b"].  Class F (reading-policy-class-free-energy) matches
+;; history on the exact policy-key; this key was probed from the production
+;; route on main 42773c8fb (class-f/history-context argument).  The run ends
+;; :focused, the target class of shape-g's terminal-class-preference, so the
+;; observation is possible under the policy and class F is computed (a class
+;; absent from the prediction would be :observation-impossible-under-policy).
+{:run/id "class-history-fixture-m-current-ab"
+ :startedAt "2026-12-10T00:00:00Z"
+ :q6 {:terminal {:schema :wm/q6-terminal-v1
+                 :choice {:status :present
+                          :policy-key [:wm/reading-policy-v1 "M-current"
+                                       "M-current/policy-2a4abf917b86df2849f3"
+                                       {:nodes [[["p/a" 0] "p/a"] [["p/b" 1] "p/b"]]
+                                        :edges [[["p/a" 0] ["p/b" 1] :precedes]]
+                                        :order [["p/a" 0] ["p/b" 1]]}]}}}
+ :run-ending-classification {:class :focused}}
