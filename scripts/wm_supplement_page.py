@@ -253,7 +253,7 @@ PRECLICK = [
      "claude-8, claude-32"),
     ("2. Sort out the tests that were already failing",
      "the largest step, and to be a fixed list (futon2 holes/labs/wm-contract/FROZEN-red-test-files-2026-12-12.md). Its first count, 36 failing files, came from a run of only 172 of futon2's 905 test files, and at least four known failing files were outside it; a single run of all 905 on main is under way (started 20:35Z) so that the list is complete before it is frozen. After that, files are struck off, never added. Each is either a test written before a later deliberate change (restate it, citing the change) or a fault in the code (fix it). The fixes made since 12-10 are listed in the R14 row of the plan below. Not done by running everything: one file at a time, and only the files that load changed code are rerun",
-     "claude-8 and claude-32 between builds; the Kimi seats when their quota returns"),
+     "eight Codex seats from 12-12 20:48Z, one file each (Joe: use Codex for this step); claude-11 reviews and merges"),
     ("3. A seat for the click's author and reviewer",
      "the click's author and reviewer seats run on a plan that lapsed on 12-05, so a click could not author. The same seat assesses ticket readiness. To be recast onto a working seat and tested with one job",
      "claude-11 decides; claude-32 changes the casting"),
