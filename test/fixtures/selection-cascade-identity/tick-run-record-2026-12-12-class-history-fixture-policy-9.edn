@@ -1,0 +1,20 @@
+;; CONSTRUCTED fixture (E-kimi-task-647): a retained terminal run record for
+;; the "T-occ/policy-9" PATTERN-GRAIN reading policy that
+;; selection-cascade-identity-test's planted control scores in the unjoined
+;; control through select-over-families.  Class F
+;; (reading-policy-class-free-energy) matches history on the exact
+;; policy-key; this key was probed from the production route on main
+;; 86eb3df8c (class-f/history-context argument).  The run ends :focused, the
+;; target class of shape-g's terminal-class-preference, so the observation
+;; is possible under the policy and class F is computed (a8a4caec6 /
+;; bfcb2484b).
+{:run/id "class-history-fixture-t-occ-policy-9"
+ :startedAt "2026-12-12T00:00:00Z"
+ :q6 {:terminal {:schema :wm/q6-terminal-v1
+                 :choice {:status :present
+                          :policy-key [:wm/reading-policy-v1 "T-occ"
+                                       "T-occ/policy-9"
+                                       {:nodes [["p/dup" "p/dup"] ["p/other" "p/other"]]
+                                        :edges [["p/dup" "p/other" :precedes]]
+                                        :order ["p/dup" "p/other"]}]}}}
+ :run-ending-classification {:class :focused}}

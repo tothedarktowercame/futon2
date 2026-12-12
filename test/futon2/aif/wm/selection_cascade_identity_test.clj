@@ -15,11 +15,23 @@
             [futon2.aif.policy :as policy]
             [futon2.aif.wm.executable-cascade :as xc]
             [futon2.aif.wm.family-selection :as family-selection]
-            [futon2.aif.wm.selection-cascade-identity :as sut])
+            [futon2.aif.wm.selection-cascade-identity :as sut]
+            [futon2.test-support.class-history :as class-history])
   (:import [java.nio.file Files]
            [java.nio.file.attribute FileAttribute]))
 
-(use-fixtures :once hermetic/with-hermetic-stores)
+(use-fixtures :once hermetic/with-hermetic-stores
+              ;; CONSTRUCTED fixtures (see test/fixtures/selection-cascade-identity/):
+              ;; one retained terminal run record per reading policy this
+              ;; namespace scores (T-occ/policy-1, -2 occurrence-grain and
+              ;; -9 pattern-grain), each ended :focused so class F's
+              ;; observation is possible and the tick computes instead of
+              ;; abstaining on :class-free-energy-unavailable (a8a4caec6 /
+              ;; bfcb2484b).
+              (partial class-history/with-class-history
+                       ["test/fixtures/selection-cascade-identity/tick-run-record-2026-12-12-class-history-fixture-policy-1.edn"
+                        "test/fixtures/selection-cascade-identity/tick-run-record-2026-12-12-class-history-fixture-policy-2.edn"
+                        "test/fixtures/selection-cascade-identity/tick-run-record-2026-12-12-class-history-fixture-policy-9.edn"]))
 
 (defn- with-empty-learning-ledger [run]
   (let [root (.getPath (.toFile (Files/createTempDirectory
