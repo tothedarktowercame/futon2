@@ -20,6 +20,7 @@
             [futon2.aif.wm.executable-cascade :as xc]
             [futon2.aif.wm.open-cascade-resume :as resume]
             [futon2.aif.wm.reading-family-decision-test :as rfd]
+            [futon2.aif.wm.selection-cascade-identity :as selection-identity]
             [futon2.test-support.runner-fixture :as fixture]
             [futon2.test-support.want-selection :as want-selection]
             [futon2.aif.want-execution :as want-execution])
@@ -448,26 +449,64 @@
       (is (= :open-cascade-review-answer-invalid
              (get-in cell [:held-phase :kind]))))))
 
+(defn- enactment-after-selection
+  "A want click whose after-selection result passes through AFTER (identity
+  for an honest click) once want-execution/after-selection returns, with
+  every selection-identity/bind-entry call counted by whether it came after
+  that point. Returns the click with :selection-binds and
+  :post-selection-binds."
+  [after]
+  (let [selected? (atom false)
+        binds (atom {:selection 0 :post-selection 0})
+        bind selection-identity/bind-entry
+        click (with-redefs [selection-identity/bind-entry
+                            (fn [& args]
+                              (swap! binds update
+                                     (if @selected? :post-selection :selection) inc)
+                              (apply bind args))]
+                (click! [px py]
+                        {:want-execution-fn
+                         (fn [o selection]
+                           (let [r (want-execution/after-selection o selection)]
+                             (reset! selected? true)
+                             (after r)))}
+                        {}))]
+    (assoc click
+           :selection-binds (:selection @binds)
+           :post-selection-binds (:post-selection @binds))))
+
 (deftest selected-canonical-record-is-not-rebuilt-after-selection
-  ;; The exact record compared by G is retained. A later reading source is
-  ;; not allowed to replace it (which previously caused the live false
-  ;; :identity-forged result merely because the receipt set differed).
-  (let [{:keys [result]}
-        (click! [px py]
-                {:cascade-reading-pins
-                 {"M-current" {:excerpt-digest (hex [:excerpt])
-                               :analysis-digest (hex [:analysis])}}
-                 ;; a DIFFERENT span: the seam's rebuild cannot re-derive the
-                 ;; digest the decision pre-bound, and must refuse as forged
-                 :cascade-occurrence-readings
-                 (fn [_] (update-in square-readings [occ-x0 :span :end]
-                                    (constantly 9)))}
-                {:bind-cascade-identity
-                 {:readings (fn [_] square-readings)}})
-        cell (get-in result [:checkpoints :selection :sorry])
-        held (get-in cell [:held-phase])]
-    (is (= :wm/open-cascade-execution-error (:kind held)))
-    (is (= :cascade-enactment-open (:reason held)))
-    (is (string? (:selected-cascade-digest held)))
-    (is (= :wm/open-cascade-execution-error
-           (get-in cell [:downstream-refusal :kind])))))
+  ;; Restated (red fix 8). The reading-family version planted a different
+  ;; span through :cascade-occurrence-readings, which the want path never
+  ;; reads (4f0a9f9c0, 4b34a46ec); with the span change removed it still
+  ;; passed. On the want path the record compared and chosen is the entry's
+  ;; :canonical-cascade, minted by bind-entry inside after-selection; the
+  ;; seam must enact that record and never rebuild it after selection.
+  (testing "an honest click enacts the record after-selection minted"
+    (let [{:keys [result want-entry cascades selection-binds post-selection-binds]}
+          (enactment-after-selection identity)
+          record (:canonical-cascade want-entry)
+          held (get-in result [:checkpoints :selection :sorry :held-phase])
+          saved (for [f (file-seq cascades) :when (.isFile f)]
+                  (xc/load-record f))]
+      (is (pos? selection-binds) "bind-entry minted the record at selection")
+      (is (zero? post-selection-binds) "and nothing rebuilt it afterwards")
+      (is (= (:digest record) (:selected-cascade-digest held)))
+      (is (some #(= (:digest record) (:digest %)) saved)
+          "the saved canonical record is the minted one")
+      (is (= :cascade-enactment-open (:reason held)))))
+  (testing "a record changed after selection is refused, not re-derived"
+    (let [{:keys [result post-selection-binds want-entry]}
+          (enactment-after-selection
+           (fn [r]
+             ;; the digest is kept; the record under it is not
+             (update-in r [:entry :canonical-cascade :structural :nodes 0]
+                        assoc :tampered-after-selection true)))
+          refusal (get-in result [:checkpoints :selection :sorry :downstream-refusal])]
+      (is (zero? post-selection-binds) "the seam did not rebuild a record to adopt")
+      (is (= [:cascade-execution :identity-forged]
+             [(get-in result [:data :failure-stage]) (get-in result [:data :failure-kind])]))
+      (is (= {:kind :identity-forged :stage :post-selector-record-redigest
+              :carried (get-in want-entry [:canonical-cascade :digest])}
+             (select-keys (:refusal refusal) [:kind :stage :carried]))
+          "the retained record no longer hashes to the digest selection bound"))))
