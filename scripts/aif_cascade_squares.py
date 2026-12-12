@@ -96,6 +96,77 @@ WM = {"R1": "three beliefs: over items of work (where each stands), over pattern
       "R17": "model reduction over learned counts", "R19": "the class preference, with class read from the operator's focus",
       "SCAN": None, "CTAU-TOKEN": None, "CTAU-CLASS": None}
 
+# LEVELS: what each square is at the two choices of a click, from claude-11 by five whistles on
+# 2026-12-12 (jobs invoke-1797118448542.. onward; claude-11 owns the Lean and ran the campaign).
+# Not checked by claude-15 beyond: outer_select.clj requires task-posterior, task-policy-free-energy,
+# selection-remaining-g and task-learned-model.  The Lean half of each gap code is claude-11's
+# judgement from module names, provisional by its own account.
+# square -> {"task": (reading, gap), "want": (reading, gap)};  gap codes in GAP.
+GAP = {"M": "met", "D": "built and read; only data from real clicks is missing",
+       "R": "computed, but the choice does not read it", "C": "no code on the click path computes it",
+       "L": "no Lean statement for the path a click takes", "J": "the Lean describes the removed judge path",
+       "?": "not known"}
+LEVELS = {
+    "R2": {"task": ("outer-observation field facts; per-epoch policy-f/trial-observe", "D"),
+           "want": ("the sources of the retained class history (class-history index)", "D")},
+    "R1": {"task": ("selection-shared-prediction/prediction-summary: a predicted trajectory; no state posterior carried across clicks", "C"),
+           "want": ("token belief and joint-q0 were removed (acb73f61b); only the class-emission state belief is left", "C")},
+    "R3a": {"task": ("nothing", "C"),
+            "want": ("free-energy/compute-prediction-error and channel-prediction-error exist; nothing calls them", "C")},
+    "R3": {"task": ("nothing", "C"),
+           "want": ("the token-belief carry was removed (acb73f61b); the Lean states the update for that removed path only", "C")},
+    "R7": {"task": ("nothing known", "?"), "want": ("precision (ChannelPrecision.lean); no consumer seen on the reading route", "C")},
+    "R8": {"task": ("task-policy-free-energy/trial-free-energy per policy from click 2; at click 1 it is 0.0 for every policy by a ruling (the first observation is common)", "D"),
+           "want": ("reading-policy-class-free-energy/evaluate, read by the posterior; the check of F at enactment was lost (7e369adea, 708a2bbc1)", "R")},
+    "R4.model": {"task": ("learned A exists only inside task-learned-model/learned-model, which nothing calls", "C"),
+                 "want": ("A: class-emission-model, one-hot (learned counts are not passed); B: cascade transitions", "R")},
+    "R4.rollout": {"task": ("selection-canonical-g; remaining-g re-evaluated over the steps left", "D"),
+                   "want": ("rollout.clj; the cascade lanes were cut on the reading route", "R")},
+    "R5": {"task": ("selection-canonical-g, remaining-g at click t", "D"),
+           "want": ("cascade-shape-g class G, summed over completion and relevance", "D")},
+    "R19": {"task": ("C from the makeup; the learned C is computed only in learned-model, which nothing calls", "C"),
+            "want": ("the seeded 55/35/5/5 split into completion and relevance; not learned; no source recorded", "R")},
+    "CTAU-CLASS": {"task": ("not asked", "?"), "want": ("the class-preference schedule in class-emission-model: null before the horizon, the seeded entry at step T; G reads it", "R")},
+    "CTAU-TOKEN": {"task": ("not asked", "?"), "want": ("progress-preference: the same at every step, standing in for a preference over sets of tokens; on the click path not confirmed", "?")},
+    "SCAN": {"task": ("not asked", "?"), "want": ("the learned A for the class channel (a-counts from task-learned-model), not passed to the decision", "R")},
+    "R13": {"task": ("max-chain-depth as T", "D"), "want": ("the cascade horizon; the preference schedule over steps 1..T", "M")},
+    "R14": {"task": ("policy-precision/initial-beta-state at click 1; fixed point in task-posterior/posterior; carried from the click before", "D"),
+            "want": ("the R20 beta posterior (6a36b6006), carried with the decision; its Lean mentions the judge", "J")},
+    "R6.candidates": {"task": ("scored benefit entries with a pick, plus stopping; pinned in the trial after click 1", "D"),
+                      "want": ("three reading policies (4089b46f3)", "D")},
+    "R6.posterior": {"task": ("task-posterior/posterior: sigma(ln E - F - gamma G); argmax over first tasks that can be enacted", "D"),
+                     "want": (":cascade-selection-posterior, the same formula; its Lean (WantChoice) still states the strict minimum of G", "L")},
+    "R16": {"task": ("task-posterior/action; ties abstain; the result is the task handed to the want step", "D"),
+            "want": ("selected-entry then execute; validates only the outer enactment pin", "R")},
+    "R17": {"task": ("habit E learned and read (task-learned-model/learned-e); learned A and C have no caller", "R"),
+            "want": ("advance-a-trial; token-A model reduction removed (acb73f61b); measured-a-version has no caller", "C")},
+}
+# What claude-11 would fold together (whistle 1), and timing corrections (whistle 5).
+FOLDS = ["The two C-tau squares are one square, C over time, read on two channels.",
+         "The scan observation model is part of the A square: the learned A for the class channel, fed by structure learning.",
+         "Prediction error is a square of its own: it is the missing input to the belief update."]
+TIMING = ["The learning wires (habit E, the counts, and C) go to the next TRIAL, a run of several clicks, not to the next turn; the state wires (action, world, next state) go to the next turn.",
+          "One wire is missing from the October figure: policy precision carries from one click to the next within a trial, from the posterior to the next turn's posterior."]
+# Where the Lean layer itself has a gap (whistle 4; claude-11's grep of mathlib4/DarkTower).
+LEAN_GAPS = [
+    ("F", "Two Lean definitions of F, nothing joining them: AIF/Terms.variationalFreeEnergy (lik, prior, q), which has the complexity term; and Holes.variationalFreeEnergy (precision, error), the glossary's half mean of weighted squared error. No Lean F for what a click computes (trial-free-energy summed over observed epochs)."),
+    ("Belief update", "The Lean states the update (ExactBeliefTrajectory, BeliefTrajectory, LaplaceBeliefUpdate) for the token path whose Clojure was removed. None for the class belief or the task choice. Here the Lean exists and the code does not."),
+    ("The two levels", "Stated separately. The task choice's Lean (Q11Posterior, R20Step) uses the shared policyPosterior. The want choice's Lean (WantChoice) is the strict minimum of G and mentions no posterior. Nothing states that the two choices are one posterior, F and G applied twice."),
+    ("The square", "FittedSquarePattern and FittedPolicyG (5 December drafts) import only each other. No Lean states a cascade as squares joined THEN to IF, HOWEVER or BECAUSE."),
+]
+ONE_MACHINE = {
+    "nearer": "the task-choice family (task-posterior, task-policy-free-energy, task-epoch-choice, task-learned-model, selection-canonical-g, remaining-g): it has per-policy F over observed epochs, learned E, precision carried within a trial, G over the steps left, and Lean for each",
+    "hand_it": ["the policy set, with a stopping policy that has a numeric G", "the outcome space and A for each policy",
+                "the observations so far, as epochs", "C over time", "E counts keyed by its own policy key",
+                "the horizon T and the current epoch t", "a predicate saying which actions can be enacted",
+                "the makeup rates at its own level"],
+    "fixed_to_task_level": ["the stop action and what stopping means", "the action rule, keyed by task target",
+                            "candidates built from benefit entries with a pick", "remaining-g's context, keyed by cascade id",
+                            "learned-e, which reads the outer state's trials", "the click-1 rule F = 0.0, an assumption about the task trial",
+                            "enactable?, built from the outer field", "the default starting precision, which the makeup does not carry"],
+    "lean": "claude-11: Lean can say what 'same machine' means: one definition taking the policy set, F, G, E and gamma as parameters, with WantChoice restated as an instance of it. A statement to write, not a proof to search for.",
+}
+
 # CORNER: receiving square -> {quantity: corner}.  if / however / because.
 CORNER = {
     "R1": {"o": "if", "A": "because", "B": "because"},
@@ -200,6 +271,7 @@ def model(wires):
         s["shape"] = ("pattern" if s["however"] else "situation" if s["situation"] else "unstated")
         s["starts"] = not (s["if"] or s["however"] or s["because"])
         s["wm"] = WM.get(s["id"])
+        s["levels"] = LEVELS.get(s["id"])
     return sq, within, order
 
 
@@ -247,7 +319,9 @@ def draw(sq, within, order, doubled=False):
         fill = {"pattern": "#fff8e8", "situation": "#eef6ee", "unstated": "#ffffff"}[s["shape"]]
         g = [f'<g class="sq" data-id="{E(n)}">']
         if doubled:
-            g.append(f'<rect x="{x+9}" y="{y+9}" width="{S}" height="{S}" rx="5" fill="{"#f3ead8" if s["wm"] else "#f4f4f4"}" stroke="#777"{"" if s["wm"] else ' stroke-dasharray="4,3"'}/>')
+            codes = {v[1] for v in (s["levels"] or {}).values()}
+            back = "#dff0d8" if codes and codes <= {"M", "D"} else "#fde8e8" if codes & {"C", "L"} else "#fcf3cf"
+            g.append(f'<rect x="{x+9}" y="{y+9}" width="{S}" height="{S}" rx="5" fill="{back}" stroke="#777"/>')
         g.append(f'<rect x="{x}" y="{y}" width="{S}" height="{S}" rx="5" fill="{fill}" stroke="#1a1a1a"/>')
         for k, (dx, dy) in corner_xy.items():
             g.append(f'<circle cx="{x+dx}" cy="{y+dy}" r="3.5" fill="#fff" stroke="{COL[k]}"/>')
@@ -263,7 +337,10 @@ def draw(sq, within, order, doubled=False):
         g.append(f'<text x="{x+24}" y="{y+S-10}" font-size="10" fill="{COL["because"]}">BECAUSE {E(corner_label(s, "because"))}</text>')
         below = []
         if s["next_out"]: below.append("↻ to the next turn: " + ", ".join(dict.fromkeys(w["q"] for w in s["next_out"])))
-        if doubled: below.append(("in the War Machine: " + s["wm"]) if s["wm"] else "in the War Machine: not stated")
+        if doubled:
+            lv = s["levels"]
+            below.append(("in the War Machine: " + s["wm"]) if s["wm"] else "in the War Machine: no reading in the patterns")
+            if lv: below.append(f'task choice: {lv["task"][1]} · want choice: {lv["want"][1]}')
         for i, line in enumerate(wrap(below, 44)):
             g.append(f'<text x="{x+S/2}" y="{y+S+22+i*12}" font-size="9.3" text-anchor="middle" fill="#555">{E(line)}</text>')
         g.append('</g>')
@@ -276,6 +353,21 @@ def wrap(lines, width):
     out = []
     for l in lines: out += textwrap.wrap(l, width)[:3]
     return out
+
+
+def levels_table(sq, order):
+    rows = "".join(
+        f'<tr><th>{E(sq[n]["name"])}</th>' + "".join(
+            f'<td class="g{E(sq[n]["levels"][k][1].replace("?", "q"))}">{E(sq[n]["levels"][k][0])}<br><b>{E(sq[n]["levels"][k][1])}</b> <span class=why>{E(GAP[sq[n]["levels"][k][1]])}</span></td>'
+            for k in ("task", "want")) + "</tr>"
+        for n in order if sq[n]["levels"])
+    return '<table class=lv><tr><th>square</th><th>at the task choice (outer loop)</th><th>at the want choice (inner loop)</th></tr>' + rows + "</table>"
+
+
+def level_counts(sq):
+    c = {k: collections.Counter(s["levels"][k][1] for s in sq.values() if s["levels"]) for k in ("task", "want")}
+    say = lambda k: ", ".join(f"{n} {code} ({GAP[code]})" for code, n in sorted(c[k].items(), key=lambda kv: "MDRCLJ?".index(kv[0])))
+    return E(f"Task choice: {say('task')}. Want choice: {say('want')}.")
 
 
 def double_table(sq, order):
@@ -331,7 +423,7 @@ def page(sq, within, order):
 h1,h2{{font-family:Helvetica,Arial,sans-serif}} h2{{margin-top:2.4rem;border-top:1px solid #ccc;padding-top:1rem}}
 .fig{{overflow-x:auto;border:1px solid #ccc;background:#fff;padding:.5rem}}
 table{{border-collapse:collapse;font-size:.9rem}}td,th{{border:1px solid #bbb;padding:.3rem .6rem;text-align:left;vertical-align:top}}
-table.dbl th:first-child{{width:13rem}} li{{margin:.35rem 0}} .why{{color:#666;font-size:.9em;font-weight:400}} .sit{{color:#2e6b3a;font-size:.95em}}
+table.dbl th:first-child{{width:13rem}} table.lv td{{width:42%}} td.gM,td.gD{{background:#eef7ea}} td.gR,td.gJ,td.gq{{background:#fdf8e2}} td.gC,td.gL{{background:#fdeeee}} li{{margin:.35rem 0}} .why{{color:#666;font-size:.9em;font-weight:400}} .sit{{color:#2e6b3a;font-size:.95em}}
 .k{{font-family:Helvetica,Arial,sans-serif;font-size:.85rem}} svg .e.dim{{opacity:.06}} svg .e.lit{{opacity:1;stroke-width:1.8}}</style></head><body>
 <h1>Active inference as a cascade of squares</h1>
 <p><b>Draft, 12 December 2026, for Joe to correct.</b> Each square is one part of the model with four corners: IF and HOWEVER are its two inputs, BECAUSE is its ground, THEN is what it yields. A corner holds whatever is fitted to it; some of that may come from another square's THEN (a meeting) and some from the situation.</p>
@@ -347,13 +439,25 @@ table.dbl th:first-child{{width:13rem}} li{{margin:.35rem 0}} .why{{color:#666;f
 <tr><th>not in the drawing</th><td>{E(', '.join(f'{k} {v}' for k, v in FREE.items()))}: the source figure gives them no wires</td></tr></table>
 
 <h2>2. The double squares: the machine fitted to building a software factory</h2>
-<p>Each square is drawn twice: in front, the abstract square; behind it, the same square fitted to the War Machine. A solid back square has a stated War Machine reading (one line, under the square); a dashed one has none yet. The table under the drawing gives the fitted half corner by corner: each quantity in plain words, and where it comes from.</p>
+<p>Each square is drawn twice: in front, the abstract square; behind it, the same square fitted to the War Machine. Under each square is its one-line War Machine reading from the short patterns, and its gap code at each of the two choices (section 4 explains the codes and colours the back square). The table under the drawing gives the fitted half corner by corner: each quantity in plain words, and where it comes from.</p>
 <div class=fig>{draw(sq, within, order, doubled=True)}</div>
 <h2>3. The double squares, corner by corner</h2>
 <p>This table is the beginning of the specification. Quantities are glossed in the Cascade Live page's words. What is missing here is what the specification still owes: {len(nowm)} squares with no War Machine reading ({E('; '.join(nowm))}){", and quantities with no gloss (" + E(", ".join(ungloss)) + ")" if ungloss else ""}. No corner is yet fitted to actual records of a run; the fitted half so far is words, not data.</p>
 {double_table(sq, order)}
 
-<h2>4. The turn, read back</h2>
+<h2>4. The two loops today: what each square is at each choice, and what kind of gap it has</h2>
+<p>From claude-11, who ran the reconstruction campaign and owns the Lean, in five short exchanges on 12 December. claude-15 checked one thing only (that the task choice's code on main does compute a policy posterior). The Lean half of each code is claude-11's judgement from module names and is provisional. In the second drawing above, the back square is green when both choices are built and read, yellow when something is computed but not read or not known, red when code or Lean is missing.</p>
+{levels_table(sq, order)}
+<p><b>Counts.</b> {level_counts(sq)}</p>
+<p><b>Are the two loops one machine?</b> Not in the code: the task choice and the want choice follow the same formula, σ(ln E − F − γG), in separate code, and nothing makes them one machine looking up different patterns. Nearer to being the single machine: {E(ONE_MACHINE["nearer"])}. The other choice would have to hand it: {E("; ".join(ONE_MACHINE["hand_it"]))}. Fixed to the task level in it today: {E("; ".join(ONE_MACHINE["fixed_to_task_level"]))}.</p>
+<p>{E(ONE_MACHINE["lean"])}</p>
+<h2>5. Where the Lean layer itself has a gap</h2>
+<ul>{"".join(f"<li><b>{E(k)}.</b> {E(v)}</li>" for k, v in LEAN_GAPS)}</ul>
+<h2>6. Corrections to the drawing from the same exchange</h2>
+<ul>{"".join(f"<li>{E(x)}</li>" for x in FOLDS + TIMING)}</ul>
+<p>These are not yet applied to the drawings above, which still follow the October figure.</p>
+
+<h2>7. The turn, read back</h2>
 <p>Generated from the same data as the drawings, in the order the turn runs.</p>
 {read_back(sq, order)}
 

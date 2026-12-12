@@ -39,7 +39,17 @@
    ],
    "shape": "situation",
    "starts": true,
-   "wm": "the horizon of H tests; policy rollout"
+   "wm": "the horizon of H tests; policy rollout",
+   "levels": {
+    "task": [
+     "max-chain-depth as T",
+     "D"
+    ],
+    "want": [
+     "the cascade horizon; the preference schedule over steps 1..T",
+     "M"
+    ]
+   }
   },
   "R14": {
    "id": "R14",
@@ -59,7 +69,17 @@
    ],
    "shape": "situation",
    "starts": true,
-   "wm": "policy precision, updated from outcomes at the task choice"
+   "wm": "policy precision, updated from outcomes at the task choice",
+   "levels": {
+    "task": [
+     "policy-precision/initial-beta-state at click 1; fixed point in task-posterior/posterior; carried from the click before",
+     "D"
+    ],
+    "want": [
+     "the R20 beta posterior (6a36b6006), carried with the decision; its Lean mentions the judge",
+     "J"
+    ]
+   }
   },
   "R19": {
    "id": "R19",
@@ -80,7 +100,17 @@
    ],
    "shape": "situation",
    "starts": true,
-   "wm": "the class preference, with class read from the operator's focus"
+   "wm": "the class preference, with class read from the operator's focus",
+   "levels": {
+    "task": [
+     "C from the makeup; the learned C is computed only in learned-model, which nothing calls",
+     "C"
+    ],
+    "want": [
+     "the seeded 55/35/5/5 split into completion and relevance; not learned; no source recorded",
+     "R"
+    ]
+   }
   },
   "R4.model": {
    "id": "R4.model",
@@ -109,7 +139,17 @@
    ],
    "shape": "situation",
    "starts": true,
-   "wm": "the forward model"
+   "wm": "the forward model",
+   "levels": {
+    "task": [
+     "learned A exists only inside task-learned-model/learned-model, which nothing calls",
+     "C"
+    ],
+    "want": [
+     "A: class-emission-model, one-hot (learned counts are not passed); B: cascade transitions",
+     "R"
+    ]
+   }
   },
   "CTAU-CLASS": {
    "id": "CTAU-CLASS",
@@ -131,7 +171,17 @@
    "situation": null,
    "shape": "unstated",
    "starts": false,
-   "wm": null
+   "wm": null,
+   "levels": {
+    "task": [
+     "not asked",
+     "?"
+    ],
+    "want": [
+     "the class-preference schedule in class-emission-model: null before the horizon, the seeded entry at step T; G reads it",
+     "R"
+    ]
+   }
   },
   "CTAU-TOKEN": {
    "id": "CTAU-TOKEN",
@@ -155,7 +205,17 @@
    "situation": null,
    "shape": "unstated",
    "starts": false,
-   "wm": null
+   "wm": null,
+   "levels": {
+    "task": [
+     "not asked",
+     "?"
+    ],
+    "want": [
+     "progress-preference: the same at every step, standing in for a preference over sets of tokens; on the click path not confirmed",
+     "?"
+    ]
+   }
   },
   "R2": {
    "id": "R2",
@@ -205,7 +265,17 @@
    ],
    "shape": "situation",
    "starts": false,
-   "wm": "the observation vector of a tick"
+   "wm": "the observation vector of a tick",
+   "levels": {
+    "task": [
+     "outer-observation field facts; per-epoch policy-f/trial-observe",
+     "D"
+    ],
+    "want": [
+     "the sources of the retained class history (class-history index)",
+     "D"
+    ]
+   }
   },
   "R1": {
    "id": "R1",
@@ -260,7 +330,17 @@
    ],
    "shape": "situation",
    "starts": false,
-   "wm": "three beliefs: over items of work (where each stands), over patterns (does it hold), over benefits"
+   "wm": "three beliefs: over items of work (where each stands), over patterns (does it hold), over benefits",
+   "levels": {
+    "task": [
+     "selection-shared-prediction/prediction-summary: a predicted trajectory; no state posterior carried across clicks",
+     "C"
+    ],
+    "want": [
+     "token belief and joint-q0 were removed (acb73f61b); only the class-emission state belief is left",
+     "C"
+    ]
+   }
   },
   "R6.candidates": {
    "id": "R6.candidates",
@@ -288,7 +368,17 @@
    ],
    "shape": "situation",
    "starts": false,
-   "wm": "the cascades of a click"
+   "wm": "the cascades of a click",
+   "levels": {
+    "task": [
+     "scored benefit entries with a pick, plus stopping; pinned in the trial after click 1",
+     "D"
+    ],
+    "want": [
+     "three reading policies (4089b46f3)",
+     "D"
+    ]
+   }
   },
   "SCAN": {
    "id": "SCAN",
@@ -318,7 +408,17 @@
    "situation": null,
    "shape": "unstated",
    "starts": false,
-   "wm": null
+   "wm": null,
+   "levels": {
+    "task": [
+     "not asked",
+     "?"
+    ],
+    "want": [
+     "the learned A for the class channel (a-counts from task-learned-model), not passed to the decision",
+     "R"
+    ]
+   }
   },
   "R3a": {
    "id": "R3a",
@@ -362,7 +462,17 @@
    "situation": null,
    "shape": "pattern",
    "starts": false,
-   "wm": null
+   "wm": null,
+   "levels": {
+    "task": [
+     "nothing",
+     "C"
+    ],
+    "want": [
+     "free-energy/compute-prediction-error and channel-prediction-error exist; nothing calls them",
+     "C"
+    ]
+   }
   },
   "R4.rollout": {
    "id": "R4.rollout",
@@ -414,7 +524,17 @@
    ],
    "shape": "situation",
    "starts": false,
-   "wm": "the forward model"
+   "wm": "the forward model",
+   "levels": {
+    "task": [
+     "selection-canonical-g; remaining-g re-evaluated over the steps left",
+     "D"
+    ],
+    "want": [
+     "rollout.clj; the cascade lanes were cut on the reading route",
+     "R"
+    ]
+   }
   },
   "R8": {
    "id": "R8",
@@ -454,7 +574,17 @@
    ],
    "shape": "situation",
    "starts": false,
-   "wm": "free energy per tick"
+   "wm": "free energy per tick",
+   "levels": {
+    "task": [
+     "task-policy-free-energy/trial-free-energy per policy from click 2; at click 1 it is 0.0 for every policy by a ruling (the first observation is common)",
+     "D"
+    ],
+    "want": [
+     "reading-policy-class-free-energy/evaluate, read by the posterior; the check of F at enactment was lost (7e369adea, 708a2bbc1)",
+     "R"
+    ]
+   }
   },
   "R7": {
    "id": "R7",
@@ -511,7 +641,17 @@
    "situation": null,
    "shape": "pattern",
    "starts": false,
-   "wm": "the per-channel precision"
+   "wm": "the per-channel precision",
+   "levels": {
+    "task": [
+     "nothing known",
+     "?"
+    ],
+    "want": [
+     "precision (ChannelPrecision.lean); no consumer seen on the reading route",
+     "C"
+    ]
+   }
   },
   "R5": {
    "id": "R5",
@@ -561,7 +701,17 @@
    "situation": null,
    "shape": "pattern",
    "starts": false,
-   "wm": "the score of a cascade as what is wanted less what would be learned"
+   "wm": "the score of a cascade as what is wanted less what would be learned",
+   "levels": {
+    "task": [
+     "selection-canonical-g, remaining-g at click t",
+     "D"
+    ],
+    "want": [
+     "cascade-shape-g class G, summed over completion and relevance",
+     "D"
+    ]
+   }
   },
   "R3": {
    "id": "R3",
@@ -629,7 +779,17 @@
    "situation": null,
    "shape": "pattern",
    "starts": false,
-   "wm": "the filter step on each recorded event"
+   "wm": "the filter step on each recorded event",
+   "levels": {
+    "task": [
+     "nothing",
+     "C"
+    ],
+    "want": [
+     "the token-belief carry was removed (acb73f61b); the Lean states the update for that removed path only",
+     "C"
+    ]
+   }
   },
   "R6.posterior": {
    "id": "R6.posterior",
@@ -676,7 +836,17 @@
    "situation": null,
    "shape": "pattern",
    "starts": false,
-   "wm": "the cascades of a click"
+   "wm": "the cascades of a click",
+   "levels": {
+    "task": [
+     "task-posterior/posterior: sigma(ln E - F - gamma G); argmax over first tasks that can be enacted",
+     "D"
+    ],
+    "want": [
+     ":cascade-selection-posterior, the same formula; its Lean (WantChoice) still states the strict minimum of G",
+     "L"
+    ]
+   }
   },
   "R16": {
    "id": "R16",
@@ -726,7 +896,17 @@
    ],
    "shape": "situation",
    "starts": false,
-   "wm": "the commit that closes a row; the trail of marks in the hypergraph (designed)"
+   "wm": "the commit that closes a row; the trail of marks in the hypergraph (designed)",
+   "levels": {
+    "task": [
+     "task-posterior/action; ties abstain; the result is the task handed to the want step",
+     "D"
+    ],
+    "want": [
+     "selected-entry then execute; validates only the outer enactment pin",
+     "R"
+    ]
+   }
   },
   "R17": {
    "id": "R17",
@@ -786,7 +966,17 @@
    ],
    "shape": "pattern",
    "starts": false,
-   "wm": "model reduction over learned counts"
+   "wm": "model reduction over learned counts",
+   "levels": {
+    "task": [
+     "habit E learned and read (task-learned-model/learned-e); learned A and C have no caller",
+     "R"
+    ],
+    "want": [
+     "advance-a-trial; token-A model reduction removed (acb73f61b); measured-a-version has no caller",
+     "C"
+    ]
+   }
   }
  }
 }
