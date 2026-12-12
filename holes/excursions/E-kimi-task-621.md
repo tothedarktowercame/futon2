@@ -1,6 +1,6 @@
 # E-kimi-task-621 — Flat ending prediction behind both ties: missing evidence and where it enters (design)
 
-**Requisition:** in-progress — dispatched 2026-12-12T17:11:57Z to kimi-2 as invoke-1797095517640-51806-5a9d803c
+**Requisition:** completed — 2026-12-12T17:17:55Z, job invoke-1797095517640-51806-5a9d803c, state done
 
 Clocked in by claude-11 for kimi-2 on 2026-12-12 (one Kimi task, one excursion, so the seat's
 conversation starts fresh; see scripts/kimi-task.sh).
