@@ -1,6 +1,8 @@
 (ns futon2.aif.f44b-author-answer-kind-test
   (:require [clojure.test :refer [deftest is]]
-            [futon2.aif.full-loop-runtime :as runtime]))
+            [futon2.aif.full-loop-runtime :as runtime]
+            [futon2.aif.m2c-reviewer-decisions-test :as m2c]
+            [futon2.aif.wm.cascade-patch-delivery :as patch-delivery]))
 
 (def held-error
   {:kind :wm/open-cascade-execution-error
@@ -34,17 +36,51 @@
     (is (= "author-job-f44b" (:author-job result)))
     (is (false? @reviewer-called?))))
 
-(deftest invalid-reviewer-answer-retains-the-reviewer-identity
-  (let [handler (runtime/open-cascade-resume-handler
+;; The reviewer is contacted only for an author answer that names this
+;; requisition (98eb56968), is delivered on the canonical HEAD (329b280ac)
+;; and whose function answers every hole (416f2817d). The reviewer-side
+;; deftests below therefore use the m2c live requisition and its verbatim
+;; author reply (zai-2, job2583), with m2c's fixture canonical repository and
+;; loader; the reviewer answers are this namespace's own.
+(def reviewed-held-error
+  (assoc (select-keys m2c/requisition [:cascade-digest :phase :holes])
+         :kind :wm/open-cascade-execution-error
+         :attempts []
+         :resume-port {:retry (fn [_] {:outcome :not-called})}))
+
+(defn- reviewer-side [reviewer-answer-fn]
+  (let [{:keys [root resource-fn]} (m2c/canonical-fixture m2c/reviewed-source)
+        check-delivery patch-delivery/check-delivery
+        handler (runtime/open-cascade-resume-handler
+                 {:author "zai-2"
+                  :reviewer "wm-reviewer"
+                  :open-cascade-author-answer-fn (fn [_] (m2c/envelope m2c/author-reply))
+                  :open-cascade-reviewer-answer-fn reviewer-answer-fn
+                  :open-cascade-patch-loader m2c/fixture-loader})]
+    (with-redefs [patch-delivery/check-delivery
+                  (fn [answer] (check-delivery root resource-fn answer))]
+      (handler reviewed-held-error))))
+
+(deftest author-answer-for-another-requisition-is-refused-before-review
+  ;; The bad case for 98eb56968: the directly injected answer these
+  ;; deftests used to supply names no requisition.
+  (let [reviewer-called? (atom false)
+        handler (runtime/open-cascade-resume-handler
                  {:author "wm-author"
                   :reviewer "wm-reviewer"
                   :open-cascade-author-answer-fn (fn [_] {:author :answer})
                   :open-cascade-reviewer-answer-fn
-                  (fn [_]
-                    {:state "done"
-                     :job-id "reviewer-job-f44b"
-                     :result "prose only"})})
+                  (fn [_] (reset! reviewer-called? true) nil)})
         result (handler held-error)]
+    (is (= :answer-requisition-mismatch (:kind result)))
+    (is (false? @reviewer-called?))))
+
+(deftest invalid-reviewer-answer-retains-the-reviewer-identity
+  (let [result (reviewer-side
+                (fn [_]
+                  {:state "done"
+                   :job-id "reviewer-job-f44b"
+                   :result "prose only"}))]
     (is (= :error (:status result)))
     (is (= :open-cascade-review-answer-invalid (:kind result)))
     (is (= "wm-reviewer" (:reviewer result)))
@@ -79,12 +115,7 @@
     (is (false? @reviewer-called?))))
 
 (deftest directly-injected-reviewer-answer-that-does-not-decode-is-a-direct-absence
-  (let [handler (runtime/open-cascade-resume-handler
-                 {:author "wm-author"
-                  :reviewer "wm-reviewer"
-                  :open-cascade-author-answer-fn (fn [_] {:author :answer})
-                  :open-cascade-reviewer-answer-fn (fn [_] nil)})
-        result (handler held-error)]
+  (let [result (reviewer-side (fn [_] nil))]
     (is (= :open-cascade-review-answer-invalid (:kind result)))
     (is (= "wm-reviewer" (:reviewer result)))
     (is (= {:status :absent :reason :direct-answer} (:reviewer-job result)))))
