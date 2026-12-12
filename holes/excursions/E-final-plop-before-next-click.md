@@ -6789,3 +6789,16 @@ outer_select.clj:800. Findings and rulings:
   :observation-count.
 Both are parked on park-1681f3c0. E-646 completed. E-650 blocks the click
 (integrity of a precision on the live path). No click.
+
+**18:25 UTC.** The park-54004628 wake (five chunk-2 jobs) is now handled. E-632
+(menu), E-634 (restate) and E-635 (state-wiring) were already merged and
+completed. E-633 continues as E-649. E-636 (kimi-1, previous-outcome carry):
+built and green on selection-record-test (9/55/0) but uncommitted. Accepted:
+:build-failed carries as {:outcome :invalid :raw :build-failed}, per Lean
+codeImage. kimi-1's reader census found that one reader is moved by it:
+wm_run_facts selection-history-facts expects a keyword outcome and would export
+the map as unretained; that fix is now in scope. E-636 completed; continuation
+E-kimi-task-652 (`invoke-1797099920215-51991-ab846e0d`) queued on kimi-1 behind
+E-643: plants, a full-loop-runner-test diff by name against 1384a9681, then two
+commits. Noted for E-650: kimi-1's baseline shows 6 failures already on main in
+affective-level-test (valence carry), the namespace E-650 touches.
