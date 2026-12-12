@@ -6763,3 +6763,29 @@ obstruction is the operator-focus reader dispatch under the held-run guard.
 selection-history's fix is identified. E-633 completed; continuation
 E-kimi-task-649 (`invoke-1797099739970-51982-9741e38d`) queued on kimi-3 behind
 E-642: commit observation first, then one commit per namespace.
+
+**18:24 UTC.** E-646 (kimi-7, precision receipt integrity) reviewed;
+spot-checked affective_level.clj:137-160 (the redeclare branch) and
+outer_select.clj:800. Findings and rulings:
+- Q1: the want path reaches reading-precision/seal (runner ~2991), but
+  reading-policy-precision/carry-beta, the only code with the tamper and
+  old-schema refusals, has no caller in src since 4f0a9f9c0.
+- Q2, task choice: beta starts at beta_0 every click (outer_select.clj:800).
+  Checked against SPM spm_MDP_VB_X.m: w(t) = w(t-1) (:956) only starts the
+  iteration; the update dFdg = qb - beta + eg (:972) always uses the trial
+  prior, so the converged value is the fixed point qb = beta - eg, which the
+  :bisect solver solves from beta_0. There is no carrier to tamper with, so
+  no change is needed.
+- Q2, live carrier: the R20 valence carry (carried-valence-prior, which feeds
+  the want-step precision). A tampered or foreign predecessor is detected but
+  silently re-declared as a flat 0.5/0.5 prior, and an old-schema carry passes
+  unchecked. Fix dispatched: E-kimi-task-650 to kimi-7
+  (`invoke-1797099859563-51987-607a5b27`). A cold start applies only when no
+  earlier posterior exists; any other failure refuses typed; the four red
+  assertions are retired, citing 4f0a9f9c0 and the new tests. Its step 0 stops
+  if the next live click would refuse.
+- Q3: class-f/evaluate records no observation count. Fix dispatched:
+  E-kimi-task-651 (`invoke-1797099860196-51988-60440887`) adds
+  :observation-count.
+Both are parked on park-1681f3c0. E-646 completed. E-650 blocks the click
+(integrity of a precision on the live path). No click.
