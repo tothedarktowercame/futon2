@@ -50,6 +50,6 @@ outer_selection_history_test.clj (3 errors) had already been listed elsewhere; i
 | file | failures + errors | state |
 |---|---|---|
 | outer_consumption_test.clj | 9 + 1 (one deftest) | the chain tests are green (main f4a249519); retained-run-consumed-and-replaced-atomically-on-real-outer-path WAITS FOR THE R8 TRACE GAP: the runner does not record the outer observation its choice read, so no recorded observation with :rank exists to replay (claude-32, 12-12) |
-| class_observation_scoring_test.clj | 7 | open |
+| class_observation_scoring_test.clj | 7 | GREEN on main 12-12 (claude-8, f80f2f045 cherry-picked from 91f9f43b4): 7 R, test only; 6 to 7d522857f (repair source kind renamed :repaired-target; one also to a5733ad7c, :giraffe-graph in the precedence), 1 to 0b1eb9bd4 (ticket moved to records/repair, bytes copied into a temp dir); 134 assertions before and after |
 | want_execution_test.clj | 3 (the tie tests) | open; ties need a ruling, not a restatement |
 | interpretation_request_test.clj | 1 (non-git-symlink-source-remains-pinned) | open |
