@@ -488,31 +488,103 @@
                    :learning-parameters-equal (empty? changed)}]
       {:state (with-meta migrated {::migration receipt}) :receipt receipt})))
 
-(defn- checked-migration? [state makeup receipt]
-  ;; The changed parameters are recomputed from the pinned makeups, never
-  ;; taken from the receipt: the receipt must name exactly them, and claim
-  ;; equality exactly when there are none. A receipt from before the field
-  ;; existed has none and claims equality, which is still checked.
+(defn- consistent-receipt?
+  "The checks a migration receipt passes for its own pair of makeups, with no
+  state: its schema, its old and new makeup SHAs pinning the makeups it
+  carries, and its one-shape extension (check-makeup-extension!, which
+  refuses any other shape) with the changed learning parameters recomputed.
+  The changed parameters are recomputed from the pinned makeups, never taken
+  from the receipt: the receipt must name exactly them, and claim equality
+  exactly when there are none. A receipt from before the field existed has
+  none and claims equality, which is still checked."
+  [receipt]
   (and (= :wm/makeup-pin-migration-v1 (:schema receipt))
        (boolean? (:learning-parameters-equal receipt))
-       (= makeup (:new-makeup receipt))
-       (= (:makeup/sha256 state) (:makeup/sha256 makeup)
-          (:new-makeup-sha256 receipt))
        (= (:old-makeup-sha256 receipt) (get-in receipt [:old-makeup :makeup/sha256]))
-       (= (:new-state-sha256 receipt) (sha256 (state-bytes state)))
+       (= (:new-makeup-sha256 receipt) (get-in receipt [:new-makeup :makeup/sha256]))
        (let [changed (check-makeup-extension! (:old-makeup receipt) (:new-makeup receipt))]
          (and (= changed (get receipt :changed-learning-parameters []))
               (= (empty? changed) (:learning-parameters-equal receipt))))))
 
-(defn- check-pending-makeup! [makeup state selection]
+(defn- checked-migration? [state makeup receipt]
+  (and (= :wm/makeup-pin-migration-v1 (:schema receipt))
+       (= makeup (:new-makeup receipt))
+       (= (:makeup/sha256 state) (:makeup/sha256 makeup)
+          (:new-makeup-sha256 receipt))
+       (= (:new-state-sha256 receipt) (sha256 (state-bytes state)))
+       (consistent-receipt? receipt)))
+
+(defn- chain-link
+  "One followed receipt, as the refusal reports it."
+  [receipt status]
+  {:old-makeup-sha256 (:old-makeup-sha256 receipt)
+   :new-makeup-sha256 (:new-makeup-sha256 receipt)
+   :new-state-sha256 (:new-state-sha256 receipt)
+   :status status})
+
+(defn- linked-receipt?
+  "OLDER is the migration immediately before NEWER: it produced exactly the
+  state bytes and the makeup NEWER migrated from, and it passes its own pair's
+  checks. A receipt whose shape check refuses is a broken link, not a throw."
+  [older newer]
+  (and (= (:new-state-sha256 older) (:old-state-sha256 newer))
+       (= (:new-makeup-sha256 older) (:old-makeup-sha256 newer))
+       (= (:new-makeup older) (:old-makeup newer))
+       (try (consistent-receipt? older)
+            (catch clojure.lang.ExceptionInfo _ false))))
+
+(defn- migration-chain
+  "Follow the migration receipts back from RECEIPT (already checked against
+  the current state and makeup) until one migrated from PIN. Each step reads
+  the receipt write-makeup-migration! wrote for the previous state bytes,
+  <path>.makeup-migration-<old-state-sha256>.edn, beside the state file at
+  PATH. Returns {:reached? :chain :end}: :chain is every receipt followed,
+  newest first; :end names why the walk stopped short."
+  [path receipt pin]
+  (loop [chain [(chain-link receipt :checked)]
+         seen #{(:new-state-sha256 receipt)}
+         newer receipt]
+    (let [older-sha (:old-state-sha256 newer)
+          file (when (and path (string? older-sha))
+                 (io/file (str path ".makeup-migration-" older-sha ".edn")))
+          older (when (and file (.isFile file) (not (contains? seen older-sha)))
+                 (try (read-one (Files/readAllBytes (.toPath file))
+                                :invalid-migration-receipt (str file))
+                      (catch clojure.lang.ExceptionInfo _ ::unreadable)))]
+      (cond
+        (= pin (:old-makeup-sha256 newer)) {:reached? true :chain chain}
+        (nil? file) {:reached? false :chain chain :end :no-receipt-path}
+        (contains? seen older-sha) {:reached? false :chain chain :end :cycle}
+        (nil? older) {:reached? false :chain chain :end :receipt-absent
+                      :receipt (str file)}
+        (= ::unreadable older) {:reached? false :chain chain :end :receipt-unreadable
+                                :receipt (str file)}
+        (not (linked-receipt? older newer))
+        {:reached? false :chain (conj chain (chain-link older :refused))
+         :end :link-refused :receipt (str file)}
+        :else (recur (conj chain (chain-link older :checked)) (conj seen older-sha) older)))))
+
+(defn- check-pending-makeup!
+  "A pending selection is consumed under the makeup it was pinned to, or
+  under one reached from that pin by a chain of checked migrations, each one
+  shape (claude-11, 2026-12-12): the newest receipt is checked against the
+  current state and makeup (checked-migration?), every earlier one against
+  its own pair and against the receipt after it (linked-receipt?). A missing
+  or refused link, a cycle or a pin the chain never reaches refuses with the
+  chain as far as it was followed."
+  [makeup state selection]
   (when (:pending state)
     (let [pin (:makeup/sha256 selection)
           receipt (::migration (meta state))]
-      (when-not (or (= pin (:makeup/sha256 makeup))
-                    (and (= pin (:old-makeup-sha256 receipt))
-                         (checked-migration? state makeup receipt)))
-        (refuse! :pending-makeup-migration-required
-                 {:selection-makeup pin :current-makeup (:makeup/sha256 makeup)})))))
+      (when-not (= pin (:makeup/sha256 makeup))
+        (let [walk (if (and receipt (checked-migration? state makeup receipt))
+                     (migration-chain (::path (meta state)) receipt pin)
+                     {:reached? false :chain [] :end (if receipt :receipt-refused
+                                                       :no-migration-receipt)})]
+          (when-not (:reached? walk)
+            (refuse! :pending-makeup-migration-required
+                     (merge {:selection-makeup pin :current-makeup (:makeup/sha256 makeup)}
+                            (dissoc walk :reached?)))))))))
 
 (declare checked-discharge?)
 
@@ -547,7 +619,8 @@
              (refuse! :invalid-migration-receipt {:path (str receipt-file)}))
            (when (and discharge (not (checked-discharge? result makeup discharge path digest)))
              (refuse! :invalid-discharge-receipt {:path (str discharge-file)}))
-           (with-meta result {::bytes-sha256 digest ::migration receipt ::discharge discharge})))))))
+           (with-meta result {::bytes-sha256 digest ::migration receipt ::discharge discharge
+                               ::path (str path)})))))))
 
 (defn- checked-discharge?
   "A discharge receipt named by the current state digest must pin exactly this
