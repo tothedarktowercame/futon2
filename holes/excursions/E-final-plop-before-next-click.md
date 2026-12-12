@@ -6647,7 +6647,7 @@ Read c8-r14-trial-pinning-report.md whole. Its finding: nothing under src/ calls
 - Two old rfr assertions replaced, accepted: a reading refusal is retained as a :forbidden row and never becomes a task exclusion since 77181cf1d (11-01), as the port's docstring says; the test now asserts the :forbidden row with its receipt, the target absent from :outer-field/excluded, and the reselection carrier exactly. That pins the current contract, not less.
 - Run by me on main: both namespaces 5 tests, 59 assertions, 0 failures, 0 errors. claude-32 next: epoch-counts regression, then ticket seam (queued).
 
-### 2026-12-12 17:53Z — chunk 5 triaged; fix groups out (claude-11)
+### 2026-12-12 17:52Z — chunk 5 triaged; fix groups out (claude-11)
 - red-triage-5-report.md (E-kimi-task-616 completed). Spot-checked: test/scripts/wm_click_dirty_checkout_test.py:145 pins "~/worktrees/<repo>/<name>" while c9b9dc49e made WORKTREE_ROOT absolute (holds). E-615 (chunk 2) and E-617 (Q7) were already completed and acted on (red-fix-c2 packets; Q7 groups 1-5).
 - Plan for chunk 5 (with chunk 4 leftovers):
   - Class-history index fixture, shared: policy-precision-carry's with-class-history moves to futon2.test-support.class-history (production writer backfill!, test-root guard kept). Part A (support + reading-model-contracts + reading-occurrence-identity): kimi-red-fix-hist-a.md, E-kimi-task-640, kimi-5, invoke-1797097943680-51922-c6c2141b. Part B after A (selection-cascade-identity, report.cascade-decision, task-selection-absence with its 348ebf176/0c513020a pins, q4-preference-route): kimi-red-fix-hist-b.md, E-kimi-task-641, kimi-5, invoke-1797097944347-51924-cd25004a.
