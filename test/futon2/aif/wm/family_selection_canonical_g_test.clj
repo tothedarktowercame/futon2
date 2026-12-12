@@ -9,6 +9,7 @@
             [futon2.aif.cascade-selection :as selection]
             [futon2.aif.reading-policy-preference :as pref]
             [futon2.aif.reading-policy-class-free-energy :as class-f]
+            [futon2.aif.outcome-modalities :as modalities]
             [futon2.aif.preference-registry :as preference-registry]
             [futon2.aif.wm.family-canonical-g :as canonical-g]
             [futon2.aif.wm.cascade-decision :as decision]
@@ -94,7 +95,7 @@
     (is (= :selected (:status result)))
     (is (= :scoreCascadeCoN-map (get-in result [:canonical-g :lean-reduction])))
     (doseq [entry ranked]
-      (is (= terminal
+      (is (= (modalities/modality-entry terminal)
              (get-in entry [:certificate :consumed-g :C :steps 2 :distribution])))
       (is (every? #(= :certified (:status (canonical-g/certify-score (second %))))
                   (mapcat :scored (:rows rescored)))))
