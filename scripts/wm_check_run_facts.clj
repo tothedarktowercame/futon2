@@ -25,12 +25,14 @@
     (str ".nr \"not recomputable: " (str/join "," missing) "\"")))
 (defn ev-known [body] (str ".known { Requirements.click20 with " body " }"))
 (defn decision
-  "A Requirements.Decision: a pick, or one of the two abstentions L3b admits.
+  "A Requirements.Decision: a pick, one of the two abstentions L3b admits, or
+  a mid-trial stop (R14, click t under the policy posterior).
   Any other shape renders as no constructor, which Lean refuses to elaborate."
   [x]
   (cond (and (map? x) (contains? x "abstain-on-task"))
         (format ".abstainOnTask %d" (id (x "abstain-on-task")))
         (= "abstain-empty-field" x) ".abstainEmptyField"
+        (= "stop-epoch" x) ".stopEpoch"
         (and (map? x) (contains? x "target") (contains? x "cascade"))
         (format "(.pick %d %d)" (id (x "target")) (id (x "cascade")))
         :else ".unknownDecision"))
@@ -152,6 +154,43 @@
   (str "[" (str/join ", " (for [row rows]
                             (format "(%d, %s)" (id (row "policy")) (rational-term (row "g")))))
        "]"))
+;; P3: the click-t policy posterior (Requirements.RunFacts under
+;; ChoiceRule.policyPosterior). A ruled-out policy's F is "infinite" in the
+;; export, rendered `none`; a finite F renders `some q` at the declared scale.
+(defn policy-f [rows]
+  (str "[" (str/join ", " (for [row rows]
+                            (format "(%d, %s)" (id (row "policy"))
+                                    (if (= "infinite" (row "F"))
+                                      "none"
+                                      (str "some " (rational-term (row "F")))))))
+       "]"))
+(defn policy-ln-e [rows]
+  (str "[" (str/join ", " (for [row rows]
+                            (format "(%d, %s)" (id (row "policy")) (rational-term (row "lnE")))))
+       "]"))
+(defn policy-posterior [rows]
+  (str "[" (str/join ", " (for [row rows]
+                            (format "(%d, %s)" (id (row "policy")) (rational-term (row "pi")))))
+       "]"))
+(defn policy-action [rows]
+  (str "[" (str/join ", " (for [row rows]
+                            (format "(%d, %s)" (id (row "policy"))
+                                    (let [a (row "action")]
+                                      (if (= "stop" a) "none" (format "some %d" (id a)))))))
+       "]"))
+(defn- posterior-exact?
+  "Every posterior row carries an exact rational (F may be \"infinite\"), and
+  gamma is one. A float or an n/0 is not one."
+  [facts]
+  (and (exact-rational? (facts "gamma"))
+       (sequential? (facts "policyF"))
+       (every? #(or (= "infinite" (% "F")) (exact-rational? (% "F"))) (facts "policyF"))
+       (sequential? (facts "policyLnE"))
+       (every? #(exact-rational? (% "lnE")) (facts "policyLnE"))
+       (sequential? (facts "policyPosterior"))
+       (every? #(exact-rational? (% "pi")) (facts "policyPosterior"))
+       (sequential? (facts "policyAction"))
+       (every? #(string? (% "action")) (facts "policyAction"))))
 (defn cascade-composition
   "Requirements.CascadeComposition rows for Q12."
   [rows]
@@ -196,12 +235,18 @@
    :q9 ["factorizedPreference" "calibrationAuthorizations"
         "factorizationAuthorizations"]
    ;; L5-2L: Q11's minimum is over the policies Q6 does not forbid, so it reads
-   ;; the previous run's refusal and the input digests too.
+   ;; the previous run's refusal and the input digests too.  P3: under
+   ;; ChoiceRule.policyPosterior (click t of a trial) it reads the posterior
+   ;; carriers too (see required-keys).
    :q11 ["currentChoice" "comparedPolicies" "constructedCascades" "targetConstruction" "abstentionPrediction"
          "enumeratedTasks" "kind" "policyG" "abstentionG" "policyPrediction"
          "previousChoice" "previousOutcome" "previousInputDigest" "currentInputDigest" "refusalHistory"]
    ;; Q12: selection G over cascades (Joe, 2026-11-13).
    :q12 ["kind" "cascadeComposition"]})
+
+(def ^:private posterior-keys
+  ["choiceRule" "stoppingId" "policyF" "policyLnE" "gamma"
+   "policyPosterior" "policyAction"])
 
 (defn required-keys
   "A work run has no selection path to export, so Q7 does not wait on one.  A
@@ -213,6 +258,10 @@
     ;; A work run constructs no task-selection cascades: Q12 reads only its kind.
     (and (= :q12 q) (= "work" (facts "kind")))
     ["kind"]
+    ;; P3: the posterior clause reads its carriers; a missing one is NR, never
+    ;; a default (a defaulted F 0 or pi 0 would read as a ruling-out).
+    (and (= :q11 q) (= "policyPosterior" (facts "choiceRule")))
+    (into (deps q) posterior-keys)
     :else (deps q)))
 
 (defn partial-run-fact-fields
@@ -245,6 +294,9 @@
       ".nr \"not recomputable: targetConstruction carries a not-recomputable value\""
       (and (= :q11 q) (not (exact-g? facts)))
       ".nr \"G not projected at a declared scale\""
+      (and (= :q11 q) (= "policyPosterior" (facts "choiceRule"))
+           (not (posterior-exact? facts)))
+      ".nr \"posterior not projected at a declared scale\""
       (and (= :q7 q) (= "selection" (facts "kind")) (nil? (facts "selectionPath")))
       ".nr \"not recomputable: selection run without selectionPath\""
       :else
@@ -287,7 +339,7 @@
                               (if-let [path (facts "selectionPath")]
                                 (selection-path-term path)
                                 "none")))
-        :q11 (ev-known (format "kind := %s, enumeratedTasks := %s, currentDecision := %s, targetConstruction := %s, comparedPolicies := %s, constructedCascades := %s, policyG := %s, abstentionG := %s, policyPrediction := %s, policyParameters := %s, abstentionPrediction := %s, previousDecision := %s, previousOutcome := %s, previousInputDigest := %d, currentInputDigest := %d, refusalHistory := %s"
+        :q11 (ev-known (str (format "kind := %s, enumeratedTasks := %s, currentDecision := %s, targetConstruction := %s, comparedPolicies := %s, constructedCascades := %s, policyG := %s, abstentionG := %s, policyPrediction := %s, policyParameters := %s, abstentionPrediction := %s, previousDecision := %s, previousOutcome := %s, previousInputDigest := %d, currentInputDigest := %d, refusalHistory := %s"
                                (kind-term (facts "kind")) (fs (facts "enumeratedTasks"))
                                (decision (facts "currentChoice"))
                                (target-construction (facts "targetConstruction"))
@@ -299,7 +351,15 @@
                                (previous-decision (facts "previousChoice"))
                                (outcomes (facts "previousOutcome"))
                                (id (facts "previousInputDigest")) (id (facts "currentInputDigest"))
-                               (refusal-history (facts "refusalHistory"))))
+                               (refusal-history (facts "refusalHistory")))
+                            (when (= "policyPosterior" (facts "choiceRule"))
+                              (format ", choiceRule := .policyPosterior, stoppingId := %d, policyF := %s, policyLnE := %s, gamma := %s, policyPosterior := %s, policyAction := %s"
+                                      (id (facts "stoppingId"))
+                                      (policy-f (facts "policyF"))
+                                      (policy-ln-e (facts "policyLnE"))
+                                      (rational-term (facts "gamma"))
+                                      (policy-posterior (facts "policyPosterior"))
+                                      (policy-action (facts "policyAction"))))))
         :q9 (let [certificate (facts "factorizedPreference")
                   calibration (field certificate :calibration)
                   selected-calibration-term (when calibration (calibration-term calibration))

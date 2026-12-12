@@ -41,6 +41,10 @@
    "completionPreferencePairs" "completionPairsStrictlyPreferred"
    "factorizedPreference" "calibrationAuthorizations"
    "factorizationAuthorizations"
+   ;; P3 (2026-12-12): the click-t task choice under ChoiceRule.policyPosterior.
+   ;; Ruled-out F is "infinite" (Lean `none`), its mass exactly 0.
+   "choiceRule" "stoppingId" "policyF" "policyLnE" "gamma"
+   "policyPosterior" "policyAction"
 ])
 
 (defn not-recomputable [s] {"not-recomputable" s})
@@ -868,6 +872,16 @@
                                     [:registries :factorization] [])]
                       {"receipt" (:receipt e) "identity" (:identity e)
                        "version" (:version e) "authority" (:authority e)}))
+               ;; P3: the policy posterior is the click-t trial choice rule.
+               ;; Every other run chooses by strict minimum G; its posterior
+               ;; carriers are a typed absence, never a defaulted 0.
+               "choiceRule" "argminG"
+               "stoppingId" (nr "argminG run: no policy posterior")
+               "policyF" (nr "argminG run: no policy posterior")
+               "policyLnE" (nr "argminG run: no policy posterior")
+               "gamma" (nr "argminG run: no policy posterior")
+               "policyPosterior" (nr "argminG run: no policy posterior")
+               "policyAction" (nr "argminG run: no policy posterior")
                }
         ;; a reading-family record's Q4 comes from its carrier alone
         facts (merge facts q4 (g-carriers cert))
@@ -1144,6 +1158,121 @@
           (vec (sort-by #(get % "cascade") rows))
           (not-recomputable "trial policy without an exact G at click t"))))))
 
+(def ^:private posterior-fields
+  ["choiceRule" "stoppingId" "policyF" "policyLnE" "gamma"
+   "policyPosterior" "policyAction"])
+
+(def ^:private stopping-policy-id :stopping)
+
+(defn- trial-choice-policy-rows
+  "The validated per-policy rows of a :trial-choice :terms map, or a refusal
+  reason string. Every policy must carry a finite G, ln E and pi, an F that
+  is :infinite (ruled out by the observation, task_epoch_choice.clj) or
+  finite, and an epoch action. Mass consistency follows the Lean ruling
+  (Joe 2026-12-12): ruled out iff mass exactly 0; a finite policy's mass
+  must stay positive at `g-scale` — one that rounds to 0 would read as
+  ruled out, so the whole posterior is not recomputable instead."
+  [terms]
+  (if (empty? terms)
+    "trial-choice carries no per-policy :terms"
+    (let [missing (fn [[_ v]]
+                    (not (and (number? (:G v)) (Double/isFinite (double (:G v)))
+                              (number? (:ln-E v)) (Double/isFinite (double (:ln-E v)))
+                              (number? (:pi v)) (Double/isFinite (double (:pi v)))
+                              (or (= :infinite (:F v))
+                                  (and (number? (:F v)) (Double/isFinite (double (:F v)))))
+                              (or (keyword? (:epoch-action v)) (string? (:epoch-action v))))))
+          bad (first (filter missing terms))]
+      (if bad
+        (str "trial-choice policy " (name (key bad))
+             " lacks a recorded term (G, F, ln E, pi, epoch action)")
+        (let [ruled-out? (fn [[_ v]] (= :infinite (:F v)))
+              inconsistent
+              (first (filter (fn [[_ v :as row]]
+                               (let [pi (:pi v)]
+                                 (if (ruled-out? row)
+                                   (not (zero? (double pi)))
+                                   (not (pos? (or (cascade-selection/g-units pi) 0))))))
+                             terms))]
+          (when inconsistent
+            (if (ruled-out? inconsistent)
+              (str "ruled-out trial-choice policy " (name (key inconsistent))
+                   " carries positive mass")
+              (str "finite trial-choice policy " (name (key inconsistent))
+                   "'s mass is not positive at the declared scale"))))))))
+
+(defn- trial-click-posterior
+  "P3 (Joe 2026-12-12; Requirements.lean RunFacts under
+  ChoiceRule.policyPosterior, witnessed by Q11Posterior.lean): the click-t
+  task choice's posterior from [:outer/selection :trial-choice]. Per policy
+  (stopping included): F (:infinite -> Lean `none`, finite -> exact rational
+  at g-scale), ln E, mass pi, and its action (:stop -> none, a task -> its
+  id); stopping's G is abstentionG, task policies' are policyG. Absence is
+  never a value: a policy missing any term, a missing gamma, or a mass that
+  contradicts its F makes every posterior field not recomputable."
+  [selection]
+  (let [choice (:trial-choice selection)
+        terms (:terms choice)
+        gamma (:gamma choice)
+        nr #(zipmap (conj posterior-fields "policyG" "abstentionG")
+                    (repeat (not-recomputable %)))]
+    (cond
+      (nil? choice) (nr "trial-click record carries no :trial-choice")
+      :else
+      (if-let [reason (trial-choice-policy-rows terms)]
+        (nr reason)
+        (if-not (and (number? gamma) (Double/isFinite (double gamma)))
+          (nr "trial-choice carries no finite :gamma")
+          (if-not (contains? terms stopping-policy-id)
+            (nr "trial-choice carries no stopping row")
+          (let [ids (sorted-ids (map (comp name key) terms))
+                by-name (into {} (map (fn [[k v]] [(name k) v]) terms))
+                ruled-out? (fn [nm] (= :infinite (:F (by-name nm))))
+                action-of (fn [nm] (let [a (:epoch-action (by-name nm))]
+                                     (if (= :stop a) "stop" (name a))))
+                task-policies (remove #(= stopping-policy-id (keyword %)) ids)]
+            {"choiceRule" "policyPosterior"
+             "stoppingId" (name stopping-policy-id)
+             "policyF" (mapv (fn [nm] {"policy" nm
+                                       "F" (if (ruled-out? nm)
+                                             "infinite"
+                                             (exact-g (:F (by-name nm))))})
+                             ids)
+             "policyLnE" (mapv (fn [nm] {"policy" nm "lnE" (exact-g (:ln-E (by-name nm)))}) ids)
+             "gamma" (exact-g gamma)
+             "policyPosterior" (mapv (fn [nm] {"policy" nm "pi" (exact-g (:pi (by-name nm)))}) ids)
+             "policyAction" (mapv (fn [nm] {"policy" nm "action" (action-of nm)}) ids)
+             "policyG" (mapv (fn [nm] {"policy" nm "g" (exact-g (:G (by-name nm)))})
+                             task-policies)
+             "abstentionG" (exact-g (:G (by-name (name stopping-policy-id))))})))))))
+
+(defn- trial-click-choice
+  "The Lean Decision of a click-t choice (P3): the stop action is
+  .stopEpoch; a task is .pick of that task and the policy that chose it —
+  the largest-mass policy whose epoch action is the chosen task. A tie at
+  the top of a task's policies is a typed absence: the record does not say
+  which cascade ran."
+  [selection]
+  (let [choice (:trial-choice selection)
+        terms (:terms choice)
+        action (:action choice)]
+    (cond
+      (nil? choice) (not-recomputable "trial-click record carries no :trial-choice")
+      (= :stop action) "stop-epoch"
+      (not (or (keyword? action) (string? action)))
+      (not-recomputable "trial-choice carries no chosen :action")
+      :else
+      (let [candidates (filter #(= (name action) (name (:epoch-action (val %)))) terms)
+            ranked (sort-by (comp #(double (:pi %)) val) > candidates)]
+        (cond
+          (empty? candidates)
+          (not-recomputable (str "no trial-choice policy acts on the chosen task " action))
+          (and (< 1 (count ranked))
+               (= (double (:pi (val (first ranked)))) (double (:pi (val (second ranked))))))
+          (not-recomputable (str "chosen task " action " has no unique largest-mass policy"))
+          :else
+          {"target" (name action) "cascade" (name (key (first ranked)))})))))
+
 (defn- trial-click-preferences
   "Click t of a trial of horizon T: every policy is scored over the remaining
   epochs t..T, so its horizon is T - t + 1, and the record's own
@@ -1179,18 +1308,21 @@
 
 (defn- trial-click-facts
   "Click t (R14): the horizon facts, read through the record that opened the
-  trial. The click-t posterior (choice rule, F, ln E, gamma, pi) is P3 and
-  waits on the Lean ruling for ruled-out policies; it stays absent here."
+  trial, and (P3) the click-t task choice's posterior from the record's own
+  :trial-choice — choice rule, stopping id, F (ruled out -> Lean none), ln E,
+  gamma, masses, actions, Gs, and the chosen action as the decision."
   [selection selection-record-dir]
   (let [trial-id (get-in selection [:trial-click :trial-id])
         {:keys [record refused]} (if (string? trial-id)
                                    (trial-opening-record selection-record-dir trial-id)
                                    {:refused "trial-click record carries no :trial-id"})
         {:keys [T] :as horizon} (if record (trial-horizon record) {:refused refused})]
-    (if T
-      (trial-click-preferences selection T)
-      (zipmap (conj preference-fields "comparedPolicies")
-              (repeat (not-recomputable (:refused horizon)))))))
+    (merge
+     (if T
+       (trial-click-preferences selection T)
+       (zipmap (conj preference-fields "comparedPolicies")
+               (repeat (not-recomputable (:refused horizon)))))
+     (trial-click-posterior selection))))
 
 (defn- constructed-menu-facts
   "Project retained construction, never the present library. Recompute slice
@@ -1279,10 +1411,14 @@
 
 (defn- selection-decision
   "An explicit refused outcome has no representable Lean Decision. Otherwise
-  preserve the chosen target/cascade or historical no-pick abstention projection."
+  preserve the chosen target/cascade or historical no-pick abstention projection.
+  Click t of a trial decides by the policy posterior: the chosen action,
+  projected by trial-click-choice."
   [selection outcome]
   (if (= :refused (:status outcome))
     (not-recomputable (str "selection refused: " (:kind outcome)))
+    (if (:trial-click selection)
+      (trial-click-choice selection)
   (let [target (get-in selection [:selection :selected :target])
         picks (:cascade-picks selection)
         index (:cascade-index selection)
@@ -1290,7 +1426,7 @@
     (if (or (nil? target) (= :no-pick pick))
       "abstain-empty-field"
       {"target" target "cascade" (if (:construction selection) (or (:chosen-class selection) (:cascade-digest selection))
-                                      (policy-identity (:cascade-id selection)))}))))
+                                      (policy-identity (:cascade-id selection)))})))))
 
 (defn- pick-relation
   "Modern constructions retain the chosen classify-target receipt digest;
@@ -1534,6 +1670,9 @@
                (zipmap ["abstentionG" "abstentionPrediction"]
                        (repeat (carried no-stopped-score)))
                {"kind" "selection"
+                ;; P3: selections before R14 piece 0 and click 1 choose by
+                ;; strict minimum G; click t overrides to policyPosterior.
+                "choiceRule" "argminG"
                 "policyGScale" g-scale
                 "policyPrediction" (carried one-prediction)
                 "interpretationOrder"
