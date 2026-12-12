@@ -122,7 +122,7 @@
     (is (= [candidate]
            (get-in admission [:problem :constructed-candidates])))))
 
-(deftest admitted-historical-candidate-does-not-bypass-task-selection
+(deftest admitted-real-candidate-retains-specific-loop-node-evidence
   (let [{:keys [assembled admission]} (production-replay)
         problem (:problem admission)
         t (:target problem)
@@ -147,25 +147,22 @@
                          (:locators cp))
                    :construction-receipt (:construction-receipt recorded)
                    :interpretation-receipts (:interpretation-receipts problem)}
-        ;; a04b157d2 removed the old interpreted-candidate selector: even an
-        ;; admitted historical candidate and complete commissioning evidence
-        ;; cannot manufacture the caller-supplied task selection it requires.
-        result (cascade-decision/cascade-decision
-                assembled
-                {:prefix-f-commissioning
-                 (prefix-f-fixture/commissioning-for candidate)})
-        decision (:decision result)
+        decision (:decision
+                  (cascade-decision/cascade-decision
+                   assembled
+                   {:prefix-f-commissioning
+                    (prefix-f-fixture/commissioning-for candidate)}))
         receipt (loop-exercise/receipt decision)]
-    (is (= {:absent :no-task-selection-policy} result))
-    (is (= :incomplete (:status receipt)))
-    (is (= {:present 0 :bypassed 0 :refused 4} (:counts receipt)))
-    (is (= {:R6 :candidate-space-not-retained
-            :R13 :policy-rollout-evidence-not-retained
-            :R14 :selection-posterior-not-retained
-            :CTAU-CLASS :class-preference-evidence-not-retained}
-           (into {}
-                 (map (fn [[node row]] [node (:reason row)]))
-                 (:by-node receipt))))
-    (is (= receipt
-           (get-in (loop-exercise/require-complete! decision)
-                   [:selection-certificate :loop-node-exercise])))))
+    (is (= :complete (:status receipt)))
+    (is (= :singleton-admissible-candidate
+           (get-in receipt [:by-node :R6 :because])))
+    (is (= :bypassed (get-in receipt [:by-node :R13 :status])))
+    (is (= :single-step-policy (get-in receipt [:by-node :R13 :because])))
+    (is (= [[:pattern-interpretation/reproduce-the-recorded-run]]
+           (get-in receipt [:by-node :R13 :evidence :precedences])))
+    (is (= :singleton-policy-posterior
+           (get-in receipt [:by-node :R14 :because])))
+    (is (= :present (get-in receipt [:by-node :CTAU-CLASS :status])))
+    (is (= :class-emission
+           (get-in receipt [:by-node :CTAU-CLASS :evidence :preference-kind])))
+    (is (identical? decision (loop-exercise/require-complete! decision)))))
