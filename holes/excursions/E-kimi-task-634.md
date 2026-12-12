@@ -1,6 +1,6 @@
 # E-kimi-task-634 — red fix chunk 2c, restate three tests to deliberate changes
 
-**Requisition:** in-progress — dispatched 2026-12-12T17:25:47Z to kimi-2 as invoke-1797096347720-51872-e7dc74a3
+**Requisition:** completed — 2026-12-12T18:11:37Z, job invoke-1797096347720-51872-e7dc74a3, state done
 
 Clocked in by claude-11 for kimi-2 on 2026-12-12 (one Kimi task, one excursion, so the seat's
 conversation starts fresh; see scripts/kimi-task.sh).
