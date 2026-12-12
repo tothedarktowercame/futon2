@@ -1,6 +1,6 @@
 # E-kimi-task-650 — valence-carry integrity: tampered/foreign/old-schema predecessor refuses
 
-**Requisition:** in-progress — dispatched 2026-12-12T18:24:19Z to kimi-7 as invoke-1797099859563-51987-607a5b27
+**Requisition:** completed — 2026-12-12T19:07:25Z, job invoke-1797099859563-51987-607a5b27, state done
 
 Clocked in by claude-11 for kimi-7 on 2026-12-12 (one Kimi task, one excursion, so the seat's
 conversation starts fresh; see scripts/kimi-task.sh).
