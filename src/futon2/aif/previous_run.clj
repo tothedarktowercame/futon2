@@ -332,11 +332,17 @@
                                         (get-in record [:selection-outcome :kind]))}))
         {:latest p :skipped skipped}))))
 
+(declare typed-outcome)
+
 (defn selection-predecessor
   "The last exercised selection: refused and abstained decisions count, a
   not-exercised record does not, and what was passed over is recorded in
   `:previous-skipped`. Historical tick fallback is used where the decision
-  stream has no selection before this start."
+  stream has no selection before this start. A chosen record with a verified
+  completion sidecar carries the sidecar's `:end-status`, typed by
+  `typed-outcome`; a sidecar whose tick record is absent keeps its typed
+  `:work-record-not-produced`, and no sidecar keeps the summary's typed
+  absence — neither reads as an ending."
   [dir run-id started-at]
   (let [{p :latest skipped :skipped} (last-exercised dir run-id started-at)
         oldest (last skipped)
@@ -349,10 +355,22 @@
                 (try
                   (let [record (:record p)
                         summary (selection-from-record record)
-                        tick (:tick-record (selection-record/read-completion (:reference p)))]
+                        completion (selection-record/read-completion (:reference p))
+                        tick (:tick-record completion)]
                     (cond-> (assoc summary :selection-record (:reference p) :scope :selection-decision :chain-length (:chain-length p))
-                      (and (:path tick) (= :chosen (get-in record [:selection-outcome :status])))
-                      (assoc :outcome :changed)))
+                      (and completion (= :chosen (get-in record [:selection-outcome :status])))
+                      (assoc :outcome
+                             (if (:path tick)
+                               ;; The verified completion's :end-status is how
+                               ;; the work this selection chose ended. Type it
+                               ;; with the same RunOutcome typing the sealed Q6
+                               ;; terminal uses, so both routes give one
+                               ;; vocabulary; an ending the typing does not know
+                               ;; is :invalid with :raw kept, never :changed.
+                               (typed-outcome (:end-status completion) nil nil)
+                               ;; A sidecar whose tick record is absent is not
+                               ;; an ending: keep its typed absence.
+                               tick))))
                   (catch Exception _ {:status :not-recomputable :reason :selection-completion-invalid}))
                 :else p)]
     (cond-> found
