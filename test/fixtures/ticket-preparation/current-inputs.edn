@@ -1,0 +1,13 @@
+;; The current readiness inputs for every fixture ticket, as
+;; ticket-readiness-inputs/ticket-readiness-input would produce them for an
+;; unowned, standalone, live ticket. The assessment records embed the same
+;; map under :inputs; the test asserts the two copies agree and splices
+;; (ticket-readiness/value-digest inputs) as each manifest entry's
+;; :input-identity.
+{:source {:path "holes/tickets/T-fixture-1.md"
+          :sha256 "1111111111111111111111111111111111111111111111111111111111111111"}
+ :dependency-evidence {:status :unknown :scope :implementation}
+ :ownership-evidence {:state :unowned}
+ :implementation-evidence {:status :unknown}
+ :operator-evidence {:status-class :live :requisition {:absent true}}
+ :root-route :standalone}

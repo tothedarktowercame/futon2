@@ -1,0 +1,45 @@
+;; The readiness manifest the test reads. :assessment-pin and
+;; :input-identity are staged by the test: a pin names the canonical path of
+;; the staged assessment file, which only exists once the test writes it, so
+;; the checked-in fixture omits both and the test attaches
+;; (ticket-readiness/file-pin staged-file) and
+;; (ticket-readiness/value-digest current-inputs).
+{:schema :wm/ticket-readiness-manifest-v1
+ :entries [{:ticket-id "T-fixture-1"
+            :source-pin {:path "holes/tickets/T-fixture-1.md"
+                         :sha256 "1111111111111111111111111111111111111111111111111111111111111111"}
+            :increment :preparation
+            :increment-id :p1
+            :increment-want ["T-fixture-1" :contract-present]
+            :increment-locator {:class :C3 :check :C3
+                                :path "holes/labs/wm-contract/ticket-readiness/T-fixture-1/p1.edn"
+                                :repo "futon2"
+                                :sha "2222222222222222222222222222222222222222"}
+            :assessment {:classification :suitable :increment :preparation
+                         :implementation-admitted false
+                         :global-completeness-claimed false}}
+           {:ticket-id "T-fixture-2"
+            :source-pin {:path "holes/tickets/T-fixture-2.md"
+                         :sha256 "3333333333333333333333333333333333333333333333333333333333333333"}
+            :increment :preparation
+            :increment-id :p1
+            :increment-want ["T-fixture-2" :contract-present]
+            :increment-locator {:class :C3 :check :C3
+                                :path "holes/labs/wm-contract/ticket-readiness/T-fixture-2/p1.edn"
+                                :repo "futon2"
+                                :sha "2222222222222222222222222222222222222222"}
+            :assessment {:classification :not-suitable :reason :operator-gate}}
+           {:ticket-id "T-fixture-3"
+            :source-pin {:path "holes/tickets/T-fixture-3.md"
+                         :sha256 "4444444444444444444444444444444444444444444444444444444444444444"}
+            :increment :preparation
+            :increment-id :p1
+            :increment-want "not-a-vector-want"
+            :increment-locator {:class :C3 :check :C3
+                                :path "holes/labs/wm-contract/ticket-readiness/T-fixture-3/p1.edn"
+                                :repo "futon2"
+                                :sha "2222222222222222222222222222222222222222"}
+            :assessment {:classification :suitable :increment :preparation
+                         :implementation-admitted false
+                         :global-completeness-claimed false}}]
+ :attempts {}}

@@ -1,0 +1,26 @@
+;; The suitable readiness record for T-fixture-1. :inputs must equal
+;; current-inputs.edn verbatim (the test asserts it), and
+;; :contact-provenance/result-pin is staged by the test (see
+;; contact-result.edn).
+{:schema :wm/ticket-readiness-v1
+ :ticket-id "T-fixture-1"
+ :source-pin {:path "holes/tickets/T-fixture-1.md"
+              :sha256 "1111111111111111111111111111111111111111111111111111111111111111"}
+ :increment :preparation
+ :increment-id :p1
+ :increment-want ["T-fixture-1" :contract-present]
+ :increment-locator {:class :C3 :check :C3
+                     :path "holes/labs/wm-contract/ticket-readiness/T-fixture-1/p1.edn"
+                     :repo "futon2"
+                     :sha "2222222222222222222222222222222222222222"}
+ :assessment {:classification :suitable :increment :preparation
+              :implementation-admitted false :global-completeness-claimed false}
+ :inputs {:source {:path "holes/tickets/T-fixture-1.md"
+                   :sha256 "1111111111111111111111111111111111111111111111111111111111111111"}
+          :dependency-evidence {:status :unknown :scope :implementation}
+          :ownership-evidence {:state :unowned}
+          :implementation-evidence {:status :unknown}
+          :operator-evidence {:status-class :live :requisition {:absent true}}
+          :root-route :standalone}
+ :contact-provenance {:job-id "job-fixture-1" :seat "kimi-7"
+                      :result-pin {:path "STAGED" :sha256 "STAGED"}}}

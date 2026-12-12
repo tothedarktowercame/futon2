@@ -1,0 +1,26 @@
+;; The malformed readiness record for T-fixture-3: assessment :suitable and
+;; current, but the increment-want is a string, not a vector of one qualified
+;; want, so the producer refuses it :malformed-row. :inputs must equal
+;; current-inputs.edn verbatim.
+{:schema :wm/ticket-readiness-v1
+ :ticket-id "T-fixture-3"
+ :source-pin {:path "holes/tickets/T-fixture-3.md"
+              :sha256 "4444444444444444444444444444444444444444444444444444444444444444"}
+ :increment :preparation
+ :increment-id :p1
+ :increment-want "not-a-vector-want"
+ :increment-locator {:class :C3 :check :C3
+                     :path "holes/labs/wm-contract/ticket-readiness/T-fixture-3/p1.edn"
+                     :repo "futon2"
+                     :sha "2222222222222222222222222222222222222222"}
+ :assessment {:classification :suitable :increment :preparation
+              :implementation-admitted false :global-completeness-claimed false}
+ :inputs {:source {:path "holes/tickets/T-fixture-1.md"
+                   :sha256 "1111111111111111111111111111111111111111111111111111111111111111"}
+          :dependency-evidence {:status :unknown :scope :implementation}
+          :ownership-evidence {:state :unowned}
+          :implementation-evidence {:status :unknown}
+          :operator-evidence {:status-class :live :requisition {:absent true}}
+          :root-route :standalone}
+ :contact-provenance {:job-id "job-fixture-1" :seat "kimi-7"
+                      :result-pin {:path "STAGED" :sha256 "STAGED"}}}

@@ -1,0 +1,9 @@
+;; The retained contact result the suitable and malformed assessment records
+;; bind to. The test stages a copy of this file and splices its real
+;; ticket-readiness/file-pin into each record's
+;; :contact-provenance/result-pin, because a pin names a canonical path that
+;; only exists once the test has written the file.
+{:schema :wm/ticket-readiness-contact-v1
+ :job-id "job-fixture-1"
+ :seat "kimi-7"
+ :result "preparation proposal assessed: preparation dependencies resolved"}
