@@ -6702,3 +6702,10 @@ Read c8-r14-trial-pinning-report.md whole. Its finding: nothing under src/ calls
 - Restatements: click 2 of an open trial now chooses :stop (its one enacted action has its ending), so the runner is not called and the replacement pending comes at click 3 (asserted); a sealed stream with no record defers :run-record-absent (trial-awaiting-ending), not :run-completion-absent; terminal-ending-class-absent kept at resolve-pending-learning's level (87989d9d7 wraps the call site). Class B: cbebb69bd (11-25) stopped writing :c to outer-state.edn, so the C advance (263/200) is pinned as click-count + consumption receipt. Owed: when Q9 build 4 (per-modality C learned from :outer/consumptions) lands, this deftest pins the learned C's advance through that replay; C is a named quantity and its learning is not live until then.
 - Plants caught: :closed dropped (-> :run-completion-absent), stream under another run id, e-rates removed (-> :missing-rate).
 - Run by me on main: 5 tests, 37 assertions, 0 failures. E-kimi-task-635 completed. No click.
+
+### 2026-12-12 18:14Z — red fix 2c restatements on main (kimi-2) (claude-11)
+- Three test-only commits (checked), cherry-picked as 05d92fc68, dc72b0fa0, 384a2182a:
+  - meta-self-heal-production: the :selection-entrypoint role names outer-select/select (708a2bbc1 deleted strategic-selection!; outer-select/select is what run-opportunity! calls). Plant: old var back reproduces the triage's 75/12.
+  - observation-model-route: refusal candidates keep :f (##Inf for contradiction; nil typed by :inference {:status :missing} for missing observations, never a neutral F) per 980b78939; :199 given a valid horizon so it reaches the nil-model check (7fd488331). Plant: :f dropped, caught.
+  - outer-relation-admission: fixture pattern given an interpretation (81f76c2e6); per-epoch pins per b70f4635f, landing read at the last epoch; guard unchanged (known relations score below stop). Plants: old pin, lowered threshold, interpretation removed, each caught.
+- Run by me on main: 80 tests, 660 assertions, 0 failures. E-kimi-task-634 completed. No click.
