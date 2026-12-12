@@ -1,6 +1,6 @@
 # E-kimi-task-626 — Red fix: three tests pinning values or anchors changed on purpose (build)
 
-**Requisition:** in-progress — dispatched 2026-12-12T17:20:21Z to kimi-2 as invoke-1797096022029-51848-bf12b4e7
+**Requisition:** completed — 2026-12-12T17:39:18Z, job invoke-1797096022029-51848-bf12b4e7, state done
 
 Clocked in by claude-11 for kimi-2 on 2026-12-12 (one Kimi task, one excursion, so the seat's
 conversation starts fresh; see scripts/kimi-task.sh).
