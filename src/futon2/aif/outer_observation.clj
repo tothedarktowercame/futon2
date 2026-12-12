@@ -246,8 +246,12 @@
     (not (number? cone))
     {:status :absent :reason :cone-unavailable}
 
+    ;; Cone read and zero is an observation (nothing downstream waits on the
+    ;; target), not an absence: the pass was obtained and the cone computed.
+    ;; Not :present either -- selection_canonical_g must not add the
+    ;; :named-later-item token for a zero cone.
     (not (pos? cone))
-    {:status :absent :reason :zero-cone}
+    {:status :none-observed :reason :zero-cone :cone 0}
 
     :else
     (let [target (keyword target)

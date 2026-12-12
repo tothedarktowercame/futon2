@@ -10,6 +10,7 @@
             [futon2.aif.outer-select :as select]
             [futon2.aif.outer-state :as state]
             [futon2.aif.action-identity :as identity]
+            [futon2.aif.selection-canonical-g :as sg]
             [futon2.aif.selection-world :as selection-world]
             [futon2.aif.task-completion-surface :as completion]
             [wm-run-facts :as run-facts]))
@@ -52,10 +53,29 @@
             :edge-count 1}
            (observation/named-later-item-evidence
             "Target" 2 [(dissoc edge :evidence-pin)])))
-    (is (= {:status :absent :reason :zero-cone}
+    ;; A cone read as 0 is an observation (nothing downstream waits on the
+    ;; target), not an absence; it must not enable :named-later-item either.
+    (is (= {:status :none-observed :reason :zero-cone :cone 0}
            (observation/named-later-item-evidence "Target" 0 [edge])))
     (is (= {:status :absent :reason :cone-unavailable}
            (observation/named-later-item-evidence "Target" nil [edge])))))
+
+(deftest zero-cone-is-neither-a-token-nor-a-q7-absence
+  (let [zero-cone-fact (observation/named-later-item-evidence "Target" 0 [])
+        fact {:named-later-item zero-cone-fact}
+        tokens (sg/fact-tokens "Target" fact)]
+    (testing "a zero cone never enables the :named-later-item token"
+      (is (not (contains? tokens ["Target" :named-later-item]))))
+    (testing "the run-facts absence detector does not count a zero cone"
+      (let [record {:decision {:chosen {:facts {"Target" fact}}}}
+            paths (run-facts/absence-paths record)]
+        (is (= [] paths))))
+    (testing ":cone-unavailable stays a genuine absence (never obtained)"
+      (is (= {:status :absent :reason :cone-unavailable}
+             (observation/named-later-item-evidence "Target" nil [])))
+      (let [fact {:named-later-item {:status :absent :reason :cone-unavailable}}
+            record {:decision {:chosen {:facts {"Target" fact}}}}]
+        (is (seq (run-facts/absence-paths record)))))))
 
 (defn temp-git-source! []
   (let [root (temp-dir)
