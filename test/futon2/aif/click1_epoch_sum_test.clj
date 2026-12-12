@@ -61,10 +61,14 @@
     (println "12-04 stopping epoch Gs" stop-hand "sum" (reduce + stop-hand)
              "; abstention G" (:G stop))
     (is (= 3 T (count focus-hand)))
-    (testing "H1's printed epoch Gs: 0.2784, then the held 0.7784 twice"
-      (is (close? 0.2784 (nth focus-hand 0) 1e-4))
-      (is (close? 0.7784 (nth focus-hand 1) 1e-4))
-      (is (close? 0.7784 (nth focus-hand 2) 1e-4)))
+    (testing "H1's epoch Gs: epoch 1, then the held epoch twice (0.5 novelty not re-earned)"
+      ;; Q9 build 3: the want term sums the two modalities; the held G is
+      ;; ln(61061/11660) = 1.6557 and epoch 1 is that less the 0.5 novelty,
+      ;; 1.1557 (were 0.7784 and 0.2784; derivation in
+      ;; selection-canonical-g-test/held-epoch-after-a-pick-emits-under-the-last-picks-model).
+      (is (close? (- (Math/log (/ 61061.0 11660.0)) 0.5) (nth focus-hand 0) 1e-9))
+      (is (close? (Math/log (/ 61061.0 11660.0)) (nth focus-hand 1) 1e-9))
+      (is (close? (Math/log (/ 61061.0 11660.0)) (nth focus-hand 2) 1e-9)))
     (testing "the click-1 G is the sum of all T epochs, not epoch 1, not 2..T"
       (is (close? (reduce + focus-hand) (:G focus) 1e-12))
       (is (not (close? (first focus-hand) (:G focus) 1e-6)))
@@ -81,8 +85,10 @@
         (doseq [rec [focus stop]]
           (let [{:keys [want-term ambiguity novelty]} (:terms rec)]
             (is (close? (:G rec) (- (+ want-term ambiguity) novelty) 1e-9))))))
-    (testing "the abstention is the stopping row summed over T epochs (2.0369 each)"
-      (is (every? #(close? 2.0369 % 1e-4) stop-hand))
+    (testing "the abstention is the stopping row summed over T epochs (ln(122/11) = 2.4061 each)"
+      ;; Q9 build 3: was ln(23/3) = 2.0369; the null epoch now pays both
+      ;; modality costs, -ln(11/61) - ln(1/2).
+      (is (every? #(close? (Math/log (/ 122.0 11.0)) % 1e-9) stop-hand))
       (is (close? (reduce + stop-hand) (:G stop) 1e-12))
       (is (= 3 (count (:epoch-terms stop)))))
     (testing "every policy's G is its own epoch sum"
