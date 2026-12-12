@@ -154,3 +154,26 @@
     (is (= :row-for-another-ticket
            (:kind (prep/preparation-policy {:id "T-fixture-absent"} manifest inputs)))
         "suitable rows exist, but every one names a different ticket")))
+
+(deftest two-preparation-rows-for-one-ticket-are-refused
+  ;; claude-11 (2026-12-12): manifest order does not choose which of two
+  ;; suitable preparation rows a click prepares.
+  (let [manifest (staged-manifest)
+        first-row (first (:entries manifest))
+        p2 {:increment-id :p2 :increment-want ["T-fixture-1" :contract-reviewed]}
+        ;; the second row is current in its own right: its own staged
+        ;; assessment record (suitable-section reads each row's record)
+        p2-pin (stage-file! (temp-dir) "assessment-suitable-p2.edn"
+                            (merge (edn/read-string (slurp (get-in first-row [:assessment-pin :path])))
+                                   p2))
+        second-row (merge first-row p2 {:assessment-pin p2-pin})
+        doubled (update manifest :entries conj second-row)
+        result (prep/preparation-policy {:id "T-fixture-1"} doubled (policy-inputs))]
+    (is (= :duplicate-preparation-rows (:kind result)))
+    (is (= [{:increment-id :p1 :source-pin (:source-pin first-row)
+             :assessment-pin (:assessment-pin first-row)}
+            {:increment-id :p2 :source-pin (:source-pin second-row)
+             :assessment-pin (:assessment-pin second-row)}]
+           (:rows result)))
+    (is (= :ok (:status (prep/preparation-policy {:id "T-fixture-1"} manifest (policy-inputs))))
+        "one suitable row still gives the policy")))

@@ -90,6 +90,9 @@
 
   Otherwise a typed refusal {:status :refused :kind ..}:
 
+    :duplicate-preparation-rows — two or more suitable :preparation rows name
+                              this ticket (each row's :increment-id,
+                              :source-pin and :assessment-pin under :rows);
     :no-suitable-row        — no suitable :preparation row names this ticket
                               (including an empty suitable section, and a
                               suitable row whose increment is not preparation);
@@ -105,9 +108,18 @@
                  (:contact-resolver inputs))
         items (:items section)
         mine (filter #(= target (:ticket-id %)) items)
-        row (first (filter #(= :preparation (:increment %)) mine))
+        preparation-rows (filterv #(= :preparation (:increment %)) mine)
+        row (first preparation-rows)
         in-manifest? (boolean (some #(= target (:ticket-id %)) (:entries manifest)))]
     (cond
+      ;; Two suitable preparation rows for one ticket: which one the click
+      ;; prepares is not decided by manifest order (claude-11 review of
+      ;; build 1, 2026-12-12).
+      (< 1 (count preparation-rows))
+      (refuse :duplicate-preparation-rows
+              {:ticket-id target
+               :rows (mapv #(select-keys % [:increment-id :source-pin :assessment-pin])
+                           preparation-rows)})
       (nil? row)
       (if (and (not in-manifest?) (seq items))
         (refuse :row-for-another-ticket
