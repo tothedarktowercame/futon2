@@ -40,18 +40,22 @@
                           (policy :one ["T-1" :stop])
                           {:id :stopping :cascade-id :stopping :actions [:stop :stop]}]}
         g (fn [t id] (get-in (rg/remaining-g ctx trial t) [:by-policy id]))
-        e1 (- (- (ln 4/23)) nu)           ; T-1 from D: q {:related 1/2 :unrelated 1/2}
+        ;; Q9 build 3: each term is -ln C1(completed) - ln C2(class) under
+        ;; the factorised seeds; for a prediction certain to complete this
+        ;; is -ln of the seeds' joint mass, focused 12/61, related 6/61,
+        ;; unrelated 4/61, null 11/122 (were 11/23 7/23 1/23 3/23 flat).
+        e1 (- (- (ln 5/61)) nu)           ; T-1 from D: q {:related 1/2 :unrelated 1/2} (was 4/23)
         ;; T-2 once T-1 can begin: q {:focused 1}. Its unit starts at
         ;; Beta(2,1), not Beta(1,1): only-what-can-start-now fired on the
         ;; chain's earlier pick T-1 (ca062096f, read on the epoch path since
         ;; claude-32 2026-12-12), and cascade-coapply-g/beta-novelty
         ;; (Lean PatternThetaNovelty.novelty_eq) is 1/(2+1)/2 = 1/6. Was
         ;; nu = 1/4 here: e2-chain rises by 1/12, and so does t = 1's sum.
-        e2-chain (- (- (ln 11/23)) 1/6)
-        held-one (- (ln 4/23))            ; :one's held epoch: T-1's model, the
+        e2-chain (- (- (ln 12/61)) 1/6)  ; was 11/23
+        held-one (- (ln 5/61))            ; :one's held epoch (was 4/23): T-1's model, the
                                           ; carried mixture, no novelty re-earned
-        held-related (- (ln 7/23))        ; ...conditioned on :related: q {:related 1}
-        stop (- (ln 3/23))]               ; the empty action: q {:ending/not-yet-evaluated 1}
+        held-related (- (ln 6/61))        ; ...conditioned on :related: q {:related 1} (was 7/23)
+        stop (- (ln 11/122))]             ; the empty action: q {:ending/not-yet-evaluated 1} (was 3/23)
     (testing "t = 1: the sum over epochs 1..T from D"
       (is (close? (+ e1 e2-chain) (:G (g 1 :chain))))
       (is (close? (+ e1 held-one) (:G (g 1 :one))))
@@ -84,14 +88,15 @@
                          :policies [(policy :back ["T-1" "T-2" "T-1"])]})
         g3 (fn [cls] (get-in (rg/remaining-g ctx (trial cls) 3) [:by-policy :back]))]
     (testing "epoch 3 picks T-1 again; its [T-1 :can-begin] already holds, so no novelty"
-      (is (close? (- (ln 7/23)) (:G (g3 :related)))
+      ;; Q9 build 3: 7/23 -> 6/61, 1/23 -> 4/61, 4/23 -> 5/61 (seeds joint).
+      (is (close? (- (ln 6/61)) (:G (g3 :related)))
           ":related keeps only the states with [T-1 :benefit-below]")
-      (is (close? (- (ln 1/23)) (:G (g3 :unrelated)))
+      (is (close? (- (ln 4/61)) (:G (g3 :unrelated)))
           ":unrelated keeps only the states without it")
       (is (not (close? (:G (g3 :related)) (:G (g3 :unrelated))))))
     (testing "a missed prediction keeps the forward belief (SPM spm_log floor)"
       (let [r (g3 :focused)]
-        (is (close? (- (ln 4/23)) (:G r)))
+        (is (close? (- (ln 5/61)) (:G r)))
         (is (= :prediction-missed (get-in r [:epochs 0 :conditioning :status])))
         (is (= {:related 1/2 :unrelated 1/2} (get-in r [:epochs 2 :q])))))
     (testing "at t = 1 the observation is not read"
