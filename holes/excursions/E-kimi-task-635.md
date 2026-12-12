@@ -1,6 +1,6 @@
 # E-kimi-task-635 — red fix chunk 2d, state-wiring on a sealed run-stream
 
-**Requisition:** in-progress — dispatched 2026-12-12T17:25:48Z to kimi-7 as invoke-1797096348613-51873-c544606a
+**Requisition:** completed — 2026-12-12T18:09:29Z, job invoke-1797096348613-51873-c544606a, state done
 
 Clocked in by claude-11 for kimi-7 on 2026-12-12 (one Kimi task, one excursion, so the seat's
 conversation starts fresh; see scripts/kimi-task.sh).
