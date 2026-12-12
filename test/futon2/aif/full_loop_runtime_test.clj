@@ -28,6 +28,7 @@
             [futon2.aif.reading-policy-precision :as reading-precision]
             [futon2.aif.wm.cascade-decision :as cascade-decision]
             [futon2.aif.wm.open-cascade-resume :as open-resume]
+            [futon2.aif.wm.cascade-patch-delivery :as patch-delivery]
             [futon2.test-support.runner-fixture :as runner-fixture]))
 
 ;; contacted-readiness-retains-bounded-prompt-measurement goes through the
@@ -423,7 +424,16 @@
     (is (= :present (get-in result [:acceptance-observation :status])))
     (is (= :carried-transaction (get-in result [:carried-bindings :source])))
     (is (= :dedicated-meta-self-heal (:route result)))
-    (is (= 2 (:attempt result)))
+    ;; Restated after 1bd7428d2 (2026-10-31, "Enforce one-author-attempt and
+    ;; one-retry-child operating caps from ledger evidence"; operator ruling
+    ;; 2026-10-31, one self-heal author attempt per injury): the carried
+    ;; transaction's second author attempt is refused at preparation. Old:
+    ;; (:attempt result) 2. New: refused, cap 1, attempts spent [1].
+    (is (= :refused (:status result)))
+    (is (= :meta-self-heal/preparation-refused (:reason result)))
+    (is (= {:reason :coordinator/policy-author-attempt-cap :cap 1 :attempts-spent [1]}
+           (select-keys (get-in result [:prepare :policy-attempt])
+                        [:reason :cap :attempts-spent])))
     (is (= 1 (get-in result [:continued-from 0 :attempt])))))
 
 (def ^:private iteration-21-root
@@ -502,13 +512,16 @@
            (select-keys (:carried-bindings result)
                         [:status :reason :injury-reason])))))
 
-(deftest production-registers-the-bounded-beta-campaign
+(deftest production-registers-no-declared-beta-campaign
+  ;; Restated after 6a36b6006 (2026-10-30, "Use R20 fixed-count betaPosterior
+  ;; for reading-family selection"): the declared campaign beta was the
+  ;; scoring temperature, i.e. betaPosterior, which is now computed by
+  ;; R20Step.iteratePrecision on the prepared E/G/F, so production-defaults
+  ;; no longer registers the 2026-10-17 campaign
+  ;; (ensure-reading-precision-campaign! deleted). Old: :registered, beta 1,
+  ;; identity-limit 4, remaining 4. New: no campaign registered.
   (runtime/production-defaults {})
-  (let [status (reading-precision/campaign-status)]
-    (is (= :registered (:status status)))
-    (is (= 1 (:beta status)))
-    (is (= 4 (:identity-limit status)))
-    (is (= 4 (:remaining status)))))
+  (is (nil? (reading-precision/campaign-status))))
 
 (deftest occurrence-source-carries-the-actions-validated-square
   (let [square {:schema :wm/three-halves-square-v1 :fixture true}
@@ -532,6 +545,16 @@
         dir (f32-root)
         d (digest :cascade)
         holes [{:hole-id :h :owner :wm :question :operation}]
+        ;; Restated after 79586afbd (2026-10-29, "Deliver cascade answers from
+        ;; the reviewed function before resuming"): the reviewed function's
+        ;; product must answer every hole with :operation, a routable
+        ;; :capability and a :completion-check, and the author's JSON claim
+        ;; must match it. Old: decisions {:h {:decision :implement}}, loader
+        ;; product identity. New: the operational clause below, as both claim
+        ;; and product.
+        clauses {:h {:operation "apply the pattern" :capability :wm/pattern-apply
+                     :completion-check "the pattern is applied"}}
+        delivered (atom [])
         patch {:namespace "futon2.aif.full-loop-runtime-test"
                :var "identity"
                :source-digest (digest :source)}
@@ -547,14 +570,21 @@
                         (fenced
                          {:requisition-id (:requisition-id req)
                           :cascade-digest d :by "wm-author"
-                          :decisions {:h {:decision :implement}}
+                          :decisions clauses
                           :patch patch}))
         reviewer-answer
         (fn [{:keys [requisition author-answer]}]
           (fenced
            (assoc author-answer :requisition-id (:requisition-id requisition)
                   :accepted-by "wm-reviewer")))]
-    (with-redefs [runner/run-opportunity!
+    ;; 329b280ac (2026-10-29) put the canonical-delivery gate before reviewer
+    ;; contact; it proves bytes committed on canonical HEAD and is tested in
+    ;; wm/cascade-patch-delivery-descriptor-test. This composition test
+    ;; records that the gate is consulted with the author's patch and lets it
+    ;; pass, as wm/resume-capability-contract-test and objection-round-test do.
+    (with-redefs [patch-delivery/check-delivery
+                  (fn [answer] (swap! delivered conj (:patch answer)) {:status :delivered})
+                  runner/run-opportunity!
                   (fn [opts]
                     (reset! seen opts)
                     ((:open-cascade-resume-fn opts) error))]
@@ -567,7 +597,8 @@
                 :author "wm-author" :reviewer "wm-reviewer"
                 :open-cascade-author-answer-fn author-answer
                 :open-cascade-reviewer-answer-fn reviewer-answer
-                :open-cascade-patch-loader (constantly identity)})))))
+                :open-cascade-patch-loader (constantly (constantly clauses))})))))
+    (is (= [patch] @delivered))
     (is (fn? (:open-cascade-resume-fn @seen)))
     (is (some? (:click-budget @seen)))
     (is (some? (:selection-counter @seen)))
@@ -587,8 +618,13 @@
         ;; the registered ledger, rather than against stale composition opts.
         (handler {:kind :not-a-held-cascade}
                  {:registered-run/job-ledger live-ledger})))
-    (is (= ["wm-author" "wm-reviewer"] (mapv :seat @configurations)))
-    (is (= ["work" "work"]
+    ;; Restated after 416f2817d (2026-10-31, one bounded objection round):
+    ;; the handler also builds the objection-revision author and reviewer
+    ;; contacts. Old: [author reviewer], ["work" "work"]. New: [author
+    ;; reviewer revision-author revision-reviewer], four "work".
+    (is (= ["wm-author" "wm-reviewer" "wm-author" "wm-reviewer"]
+           (mapv :seat @configurations)))
+    (is (= ["work" "work" "work" "work"]
            (mapv #(get-in % [:opts :invoke-mode]) @configurations)))
     (is (every? #(identical? live-ledger
                              (get-in % [:opts :registered-run/job-ledger]))
@@ -623,6 +659,18 @@
     (is (not (contains? defaults :judge-fn)))
     (is (not (contains? defaults :cascade-revision-proposals-fn)))))
 
+(defn- reading-need-judgement
+  "A judgement naming a selected target with an unmet reading need, the only
+  case in which the production port prepares a reading (b06aa11d5,
+  selected-target-reading/selected-need)."
+  [target]
+  {:task {:id target :source {:path (str "holes/" target ".md")}}
+   :decision {:selection-certificate
+              {:target-policy-field
+               {:families [{:target-id target
+                            :failures [{:kind :no-current-target-reading
+                                        :expected-digest "fixture-digest"}]}]}}}})
+
 (deftest selected-target-reading-contacts-only-the-designated-author
   (let [captured (atom nil)]
     (with-redefs [runner/agent-roster
@@ -636,7 +684,14 @@
                       {:run-id "designated-author" :author "wm-author"
                        :reviewer "wm-reviewer"
                        :repair-reviewer "wm-repair-reviewer"})]
-        ((:selected-target-reading-fn defaults) {} {})))
+        ;; Restated after b06aa11d5 (2026-10-26, "Trigger bounded reading
+        ;; preparation from retained field"): repair! runs only for a
+        ;; judgement with a selected reading need. Old judgement {}; new: {}
+        ;; prepares nothing, and a judgement naming M-selected's missing
+        ;; reading contacts (only) the designated author.
+        ((:selected-target-reading-fn defaults) {} {})
+        (is (nil? @captured))
+        ((:selected-target-reading-fn defaults) {} (reading-need-judgement "M-selected"))))
     (is (= {:state :not-contacted
             :reason :designated-author-unavailable
             :author "wm-author"}
@@ -654,9 +709,14 @@
     (with-redefs [runner/run-opportunity!
                   (fn [opts]
                     (reset! runner-opts opts)
+                    ;; Restated after b06aa11d5: the port prepares a reading
+                    ;; only for a selected need. Old judgement
+                    ;; {:outer-task-selection {:chosen {:id "M-production"}}}
+                    ;; (no need: nothing contacted); new: M-production with a
+                    ;; missing reading.
                     ((:selected-target-reading-fn opts)
                      {}
-                     {:outer-task-selection {:chosen {:id "M-production"}}})
+                     (reading-need-judgement "M-production"))
                     {:status :ran})
                   selected-target-reading/repair!
                   (fn [opts _]
