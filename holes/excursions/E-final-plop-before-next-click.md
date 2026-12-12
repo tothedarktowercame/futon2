@@ -6970,3 +6970,7 @@ E-655 (kimi-4) failed on the 429 after 50 tool calls, all uncommitted in ~/workt
 ### 19:27 — E-656 stopped by the Kimi quota
 
 E-656 (kimi-7, red triage 3) failed on the 429 after 27 tool calls; an uncommitted edit to r20_reading_beta_test.clj is in ~/worktrees/futon2/kimi-red-triage-3 and no classification was reported. Completed as failed. The same packet goes back to kimi-7 after the reset, with the 3 want-execution tie reds added. No click.
+
+### 19:33 — mission-observation-deferred restated (claude-32), merged
+
+On main as c5e9fab7e; 3/44/0 on main. Test file only. Read: the reviewed-mission-observation pins now run on ordinary want clicks (held first click :unobserved; a reaching click closes :grounded-change with a reviewed :observed observation, :verified accounting :reached/:untouched, locators, receipt sha, commit = artifact revision), stated per row since the want path selects three rows. Attempt-001 retention is kept. The tampered-sidecar refusal is pinned at its live reader, cohort/closed-execution, which futon3c's run4 historical projection and successor call, with an untampered control. The resume assertions and the missing-sidecar refusal, whose only reader is the resume, are retired citing Option A (2026-09-19) and 420faeb03; carry target: repair from outside. Plants: absent receipt read as false gives 5F; skipped sidecar write gives 6F. claude-32's first draft expected :grounded-progress for the reaching click and they corrected it. Ran with their wrapper; rerun on main with clojure -M:test. No click.
