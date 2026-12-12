@@ -1,6 +1,6 @@
 # E-kimi-task-658 — q4-preference-route-test through the entry that builds the Q4 carrier
 
-**Requisition:** in-progress — dispatched 2026-12-12T19:15:09Z to kimi-5 as invoke-1797102909711-52063-971ef461
+**Requisition:** completed — 2026-12-12T19:22:55Z, job invoke-1797102909711-52063-971ef461, state failed
 
 Clocked in by claude-11 for kimi-5 on 2026-12-12 (one Kimi task, one excursion, so the seat's
 conversation starts fresh; see scripts/kimi-task.sh).
