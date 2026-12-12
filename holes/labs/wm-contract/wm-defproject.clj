@@ -42,8 +42,9 @@ shows that each step did what its Lean statement says."
     :status :not-traced}
    {:id :a5  :about :cascades  :kind :deletion
     :want "the judge, its scorers (cascade_shape_g, wm/cascade_decision) and the September loader (cascade_sources) are off the click path"
-    :status :not-traced
-    :note "the page reports the judge deleted (box S6, 2026-12-09); cascade_shape_g.clj and cascade_sources.clj are still in src/futon2/aif"}
+    :status :open
+    :evidence "cascade-sources/load-declared is still the loader of the declared cascades (claude-11 called it on main 2026-12-12 21:12Z; flight_driver, cascade_proposals and candidate_derivations name it)"
+    :note "the judge part is reported deleted (box S6, 2026-12-09), not traced"}
    {:id :a6  :about :cascades  :kind :run-time-check
     :want "the cascade executed is the one the reading step produced; the score used is the port of the one Lean score"
     :status :not-traced}
@@ -81,7 +82,7 @@ shows that each step did what its Lean statement says."
   :before-first-click
   [{:step 1 :do :finish-builds-in-progress   :who [claude-8 claude-32]
     :done-when "no build branch is unmerged"}
-   {:step 2 :do :settle-failing-tests        :who [claude-8 claude-32 kimi]
+   {:step 2 :do :settle-failing-tests        :who [claude-8 claude-32 codex-2 codex-3 codex-4 codex-5 codex-16 codex-17 codex-19 codex-21]
     :done-when "every file on the frozen list is green or marked U with the removing commit"
     :ledger "holes/labs/wm-contract/FROZEN-red-test-files-2026-12-12.md"
     :governed-by :test-repair}
@@ -98,23 +99,49 @@ shows that each step did what its Lean statement says."
   {:classes
    {:R {:means "the test was written before a later deliberate change to what the code requires"
         :allowed "restate the test"
-        :must-name :the-commit-that-made-the-change}
+        :must-name :the-commit-that-made-the-change
+        ;; all three, or the test is U (red-codex/preamble.md rule 3b, claude-11 2026-12-12):
+        :only-if ["the named change still stands on main"
+                  "the change removed no named active-inference quantity, belief update or observation, even deliberately"
+                  "the restated test keeps its subject and checks no fewer kinds of thing, with no check that passes whatever the input"]}
     :F {:means "the test is right and the code is at fault"
-        :allowed "fix the code; the test is not edited"}
+        :allowed "fix the code only where the test shows the defect; the test is not edited"
+        :never "delete or bypass a guard, refusal or check in src"}
     :U {:means "the test describes behaviour a commit removed, and nobody has ruled the removal intended"
         :allowed "nothing; the test stays failing as written"
         :goes-to :joe}}
    :never ["delete an assertion without a class"
            "restate a test to match current output when no commit is named"
            "edit a test and the code it tests in one commit"]
-   ;; U rows are where earlier work may have been removed.  Named so far on the ledger:
+   ;; U rows are where earlier work may have been removed.  Named so far; the first two
+   ;; entries are from the ledger, the additions are claude-11's (2026-12-12 21:25Z).
+   ;; Commit dates and subjects checked by claude-15; what each removed is not.
    :removals-awaiting-a-ruling
    [{:commit "acb73f61b" :dated "2026-10-15"
-     :removed "the live token-belief stage, its input, joint-q0, habit E reads, the initial-belief receipt"
-     :tests [token_observation_initialization_test scoring_input_receipts_test token_belief_carry_test]}
-    {:commit "7e369adea"
+     :removed "the live token-belief stage, its input, joint-q0, habit E reads, the initial-belief receipt; measured A is still computed (measured-a-version) but nothing in production calls it"
+     :tests [token_observation_initialization_test scoring_input_receipts_test token_belief_carry_test
+             observation_labels_consume_test]}
+    {:commit "7e369adea" :dated "2026-12-07"
+     :subject "WIP: codex-3 partial runner change (quota cut at 18:40Z)"
      :removed "the :cascade-selection-posterior branch of full-loop-runner/selected-entry"
-     :tests [certified_zero_history_test]}]
+     :tests [certified_zero_history_test]
+     :open-question "does the route from the task choice to enactment still check the prefix-F carrier and the history pin (codex-21 discovery, returned, unreviewed)"}
+    {:commit "708a2bbc1" :dated "2026-12-07"
+     :removed "judge-path functions the click no longer reaches, and the tests that pinned them; strategic-selection! among them"
+     :tests [reading_family_decision_test full_loop_runtime_test]
+     :note "the foreign-ledger-pin test is probably the same question as 7e369adea"}
+    {:commit "a04b157d2" :dated "2026-10-28"
+     :removed "outer selection machinery; a task is now supplied by the caller"
+     :tests [self_documenting_stack_redecision_replay_test]}
+    {:commit "4b34a46ec" :dated "2026-12-07"
+     :removed "the judge fallback"
+     :tests [resume_capability_contract_test]}]
+   :ties-awaiting-a-ruling
+   {:tests [want_execution_test] :count 3 :under "ties mean insufficient sagacity"}
+   :refused-so-far            ; returns claude-11 sent back under :only-if
+   [{:seat codex-2  :why "measured A rewritten to nil"}
+    {:seat codex-19 :why "a foreign-pin test that passed whatever the pin"}
+    {:seat codex-4  :why "a replay test that checked fewer kinds of thing"}]
    :measured-since "2026-12-10"       ; futon2 main, git log -- test, at 2026-12-12 21:00Z
    :measured {:commits-touching-tests 97
               :of-which-test-only     76
@@ -123,6 +150,11 @@ shows that each step did what its Lean statement says."
               :test-files-deleted      0}}
 
   ;; --- 5. Where the programme has moved from its own rules. ---------------------------
+  ;; A hold, not drift: no packet is sent to any seat (Joe 2026-12-12 21:14Z) until he lifts it.
+  ;; Returns are recorded only; nothing merges to main.
+  :hold {:since "2026-12-12T21:14Z" :by :joe :lifted nil
+         :unmerged-returns 8 :still-running [codex-5 codex-17]}
+
   :drift
   [{:rule "call one box, freeze its list, a new finding goes on an open list (handoff 12-09)"
     :now  "the R14 row of the page's plan is one sentence of about 2000 words holding every fix since 12-10"}
@@ -142,7 +174,8 @@ shows that each step did what its Lean statement says."
     "the published graph svg (box colours)"
     "git log --since=2026-12-10 -- test (the :measured counts; assertion lines are lines matching '(is ')"]
    :not-checked
-   ["whether any of :a1 to :a10 is done; all ten are :not-traced, not :open"
+   ["whether any of :a1 to :a10 is done; nine are :not-traced, not :open; :a5 is :open on claude-11's evidence"
+    "claude-11's additions to :removals-awaiting-a-ruling beyond each commit's date and subject"
     "the 76 test-only commits one by one; the counts say how much changed, not whether each change was right"
     "the frozen list's R, F and U marks; they are the authoring seats' own classification"
     "the :done-when lines of :before-first-click; steps are claude-11's, the done-when wording is claude-15's"]})
