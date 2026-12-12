@@ -1,0 +1,686 @@
+{
+ "order": [
+  "R13",
+  "R14",
+  "R19",
+  "R4.model",
+  "CTAU-CLASS",
+  "CTAU-TOKEN",
+  "R2",
+  "R1",
+  "R6.candidates",
+  "SCAN",
+  "R3a",
+  "R4.rollout",
+  "R8",
+  "R7",
+  "R5",
+  "R3",
+  "R6.posterior",
+  "R16",
+  "R17"
+ ],
+ "squares": {
+  "R13": {
+   "id": "R13",
+   "name": "Horizon",
+   "depth": 0,
+   "if": [],
+   "however": [],
+   "because": [],
+   "then": [
+    "T"
+   ],
+   "next_out": [],
+   "next_in": [],
+   "shape": "source"
+  },
+  "R14": {
+   "id": "R14",
+   "name": "Commitment temperature",
+   "depth": 0,
+   "if": [],
+   "however": [],
+   "because": [],
+   "then": [
+    "τ"
+   ],
+   "next_out": [],
+   "next_in": [],
+   "shape": "source"
+  },
+  "R19": {
+   "id": "R19",
+   "name": "Preferences",
+   "depth": 0,
+   "if": [],
+   "however": [],
+   "because": [],
+   "then": [
+    "C",
+    "U-t"
+   ],
+   "next_out": [],
+   "next_in": [],
+   "shape": "source"
+  },
+  "R4.model": {
+   "id": "R4.model",
+   "name": "Forward model: the model",
+   "depth": 0,
+   "if": [],
+   "however": [],
+   "because": [],
+   "then": [
+    "A",
+    "B"
+   ],
+   "next_out": [],
+   "next_in": [
+    {
+     "q": "rates",
+     "from": "R7",
+     "way": "learning"
+    }
+   ],
+   "shape": "source"
+  },
+  "CTAU-CLASS": {
+   "id": "CTAU-CLASS",
+   "name": "Class C-tau",
+   "depth": 1,
+   "if": [
+    {
+     "q": "T",
+     "from": "R13",
+     "lean": "one side has no Lean module",
+     "why": null
+    }
+   ],
+   "however": [],
+   "because": [],
+   "then": [],
+   "next_out": [],
+   "next_in": [],
+   "shape": "component"
+  },
+  "CTAU-TOKEN": {
+   "id": "CTAU-TOKEN",
+   "name": "Token C-tau",
+   "depth": 1,
+   "if": [
+    {
+     "q": "T",
+     "from": "R13",
+     "lean": "imported in the Lean",
+     "why": null
+    }
+   ],
+   "however": [],
+   "because": [],
+   "then": [
+    "C-τ"
+   ],
+   "next_out": [],
+   "next_in": [],
+   "shape": "component"
+  },
+  "R2": {
+   "id": "R2",
+   "name": "Structured observation",
+   "depth": 1,
+   "if": [],
+   "however": [],
+   "because": [
+    {
+     "q": "A",
+     "from": "R4.model",
+     "lean": "absent from the Lean",
+     "why": null
+    },
+    {
+     "q": "B",
+     "from": "R4.model",
+     "lean": "absent from the Lean",
+     "why": null
+    }
+   ],
+   "then": [
+    "o",
+    "interp",
+    "ref-label"
+   ],
+   "next_out": [],
+   "next_in": [
+    {
+     "q": "u",
+     "from": "R16",
+     "way": "state"
+    },
+    {
+     "q": "world",
+     "from": "R16",
+     "way": "state"
+    }
+   ],
+   "shape": "component"
+  },
+  "R1": {
+   "id": "R1",
+   "name": "Belief state",
+   "depth": 2,
+   "if": [
+    {
+     "q": "o",
+     "from": "R2",
+     "lean": "imported in the Lean",
+     "why": null
+    }
+   ],
+   "however": [],
+   "because": [
+    {
+     "q": "A",
+     "from": "R4.model",
+     "lean": "absent from the Lean",
+     "why": null
+    },
+    {
+     "q": "B",
+     "from": "R4.model",
+     "lean": "absent from the Lean",
+     "why": null
+    }
+   ],
+   "then": [
+    "μ"
+   ],
+   "next_out": [],
+   "next_in": [
+    {
+     "q": "u",
+     "from": "R16",
+     "way": "state"
+    },
+    {
+     "q": "s-next",
+     "from": "R3",
+     "way": "state"
+    }
+   ],
+   "shape": "component"
+  },
+  "R6.candidates": {
+   "id": "R6.candidates",
+   "name": "Selection: the candidates",
+   "depth": 2,
+   "if": [
+    {
+     "q": "interp",
+     "from": "R2",
+     "lean": "imported in the Lean",
+     "why": null
+    }
+   ],
+   "however": [],
+   "because": [],
+   "then": [
+    "r",
+    "π"
+   ],
+   "next_out": [],
+   "next_in": [],
+   "shape": "component"
+  },
+  "SCAN": {
+   "id": "SCAN",
+   "name": "Scan observation model",
+   "depth": 2,
+   "if": [
+    {
+     "q": "o",
+     "from": "R2",
+     "lean": "absent from the Lean",
+     "why": null
+    }
+   ],
+   "however": [],
+   "because": [],
+   "then": [],
+   "next_out": [],
+   "next_in": [
+    {
+     "q": "a-conc",
+     "from": "R17",
+     "way": "learning"
+    }
+   ],
+   "shape": "component"
+  },
+  "R3a": {
+   "id": "R3a",
+   "name": "Prediction error",
+   "depth": 3,
+   "if": [
+    {
+     "q": "o",
+     "from": "R2",
+     "lean": "imported in the Lean",
+     "why": null
+    }
+   ],
+   "however": [
+    {
+     "q": "μ",
+     "from": "R1",
+     "lean": "imported in the Lean",
+     "why": "an error is what was expected set against what was observed"
+    }
+   ],
+   "because": [
+    {
+     "q": "A",
+     "from": "R4.model",
+     "lean": "absent from the Lean",
+     "why": null
+    },
+    {
+     "q": "B",
+     "from": "R4.model",
+     "lean": "absent from the Lean",
+     "why": null
+    }
+   ],
+   "then": [
+    "ε"
+   ],
+   "next_out": [],
+   "next_in": [],
+   "shape": "pattern"
+  },
+  "R4.rollout": {
+   "id": "R4.rollout",
+   "name": "Forward model: the rollout",
+   "depth": 3,
+   "if": [
+    {
+     "q": "μ",
+     "from": "R1",
+     "lean": "imported in the Lean",
+     "why": null
+    },
+    {
+     "q": "interp",
+     "from": "R2",
+     "lean": "imported in the Lean",
+     "why": null
+    },
+    {
+     "q": "r",
+     "from": "R6.candidates",
+     "lean": "imported in the Lean",
+     "why": null
+    },
+    {
+     "q": "π",
+     "from": "R6.candidates",
+     "lean": "imported in the Lean",
+     "why": null
+    }
+   ],
+   "however": [],
+   "because": [
+    {
+     "q": "T",
+     "from": "R13",
+     "lean": "imported in the Lean",
+     "why": "the horizon is a standing setting, not something that arrives"
+    }
+   ],
+   "then": [
+    "Q-o-π"
+   ],
+   "next_out": [],
+   "next_in": [],
+   "shape": "component"
+  },
+  "R8": {
+   "id": "R8",
+   "name": "Free energy F",
+   "depth": 3,
+   "if": [
+    {
+     "q": "o",
+     "from": "R2",
+     "lean": "imported in the Lean",
+     "why": null
+    },
+    {
+     "q": "π",
+     "from": "R6.candidates",
+     "lean": "imported in the Lean",
+     "why": null
+    }
+   ],
+   "however": [],
+   "because": [
+    {
+     "q": "A",
+     "from": "R4.model",
+     "lean": "absent from the Lean",
+     "why": null
+    }
+   ],
+   "then": [
+    "F-π"
+   ],
+   "next_out": [],
+   "next_in": [],
+   "shape": "component"
+  },
+  "R7": {
+   "id": "R7",
+   "name": "Channel precision",
+   "depth": 4,
+   "if": [
+    {
+     "q": "ref-label",
+     "from": "R2",
+     "lean": "absent from the Lean",
+     "why": null
+    },
+    {
+     "q": "o",
+     "from": "R2",
+     "lean": "imported in the Lean",
+     "why": null
+    }
+   ],
+   "however": [
+    {
+     "q": "ε",
+     "from": "R3a",
+     "lean": "absent from the Lean",
+     "why": "the errors a channel makes limit the trust it is given"
+    }
+   ],
+   "because": [
+    {
+     "q": "A",
+     "from": "R4.model",
+     "lean": "named in the Lean, not imported",
+     "why": null
+    }
+   ],
+   "then": [
+    "Π",
+    "wc",
+    "rates"
+   ],
+   "next_out": [
+    {
+     "q": "wc",
+     "to": "R17",
+     "way": "learning"
+    },
+    {
+     "q": "rates",
+     "to": "R4.model",
+     "way": "learning"
+    }
+   ],
+   "next_in": [],
+   "shape": "pattern"
+  },
+  "R5": {
+   "id": "R5",
+   "name": "Expected free energy G",
+   "depth": 4,
+   "if": [
+    {
+     "q": "Q-o-π",
+     "from": "R4.rollout",
+     "lean": "absent from the Lean",
+     "why": null
+    }
+   ],
+   "however": [
+    {
+     "q": "C-τ",
+     "from": "CTAU-TOKEN",
+     "lean": "absent from the Lean",
+     "why": "as C"
+    },
+    {
+     "q": "C",
+     "from": "R19",
+     "lean": "named in the Lean, not imported",
+     "why": "risk is what is predicted set against what is wanted"
+    },
+    {
+     "q": "U-t",
+     "from": "R19",
+     "lean": "named in the Lean, not imported",
+     "why": "as C"
+    }
+   ],
+   "because": [
+    {
+     "q": "A",
+     "from": "R4.model",
+     "lean": "named in the Lean, not imported",
+     "why": null
+    }
+   ],
+   "then": [
+    "G"
+   ],
+   "next_out": [],
+   "next_in": [],
+   "shape": "pattern"
+  },
+  "R3": {
+   "id": "R3",
+   "name": "Belief update",
+   "depth": 5,
+   "if": [
+    {
+     "q": "o",
+     "from": "R2",
+     "lean": "imported in the Lean",
+     "why": null
+    },
+    {
+     "q": "ε",
+     "from": "R3a",
+     "lean": "imported in the Lean",
+     "why": null
+    }
+   ],
+   "however": [
+    {
+     "q": "μ",
+     "from": "R1",
+     "lean": "named in the Lean, not imported",
+     "why": "the belief already held, which the update must not simply discard"
+    },
+    {
+     "q": "Π",
+     "from": "R7",
+     "lean": "absent from the Lean",
+     "why": "how far the channel is trusted limits how far to move"
+    },
+    {
+     "q": "F-π",
+     "from": "R8",
+     "lean": "absent from the Lean",
+     "why": "placed with the limits on the update; not argued"
+    }
+   ],
+   "because": [
+    {
+     "q": "A",
+     "from": "R4.model",
+     "lean": "absent from the Lean",
+     "why": null
+    },
+    {
+     "q": "B",
+     "from": "R4.model",
+     "lean": "absent from the Lean",
+     "why": null
+    }
+   ],
+   "then": [
+    "s-next"
+   ],
+   "next_out": [
+    {
+     "q": "s-next",
+     "to": "R1",
+     "way": "state"
+    }
+   ],
+   "next_in": [],
+   "shape": "pattern"
+  },
+  "R6.posterior": {
+   "id": "R6.posterior",
+   "name": "Selection: the posterior",
+   "depth": 5,
+   "if": [
+    {
+     "q": "G",
+     "from": "R5",
+     "lean": "imported in the Lean",
+     "why": null
+    }
+   ],
+   "however": [
+    {
+     "q": "F-π",
+     "from": "R8",
+     "lean": "imported in the Lean",
+     "why": "what outcomes favour, set against what the scores favour (G)"
+    }
+   ],
+   "because": [
+    {
+     "q": "τ",
+     "from": "R14",
+     "lean": "imported in the Lean",
+     "why": "how firmly to commit is a standing setting the comparison rests on"
+    }
+   ],
+   "then": [
+    "Q-π",
+    "π"
+   ],
+   "next_out": [],
+   "next_in": [
+    {
+     "q": "E",
+     "from": "R17",
+     "way": "learning"
+    }
+   ],
+   "shape": "pattern"
+  },
+  "R16": {
+   "id": "R16",
+   "name": "Enactment",
+   "depth": 6,
+   "if": [
+    {
+     "q": "Q-π",
+     "from": "R6.posterior",
+     "lean": "imported in the Lean",
+     "why": null
+    },
+    {
+     "q": "π",
+     "from": "R6.posterior",
+     "lean": "imported in the Lean",
+     "why": null
+    }
+   ],
+   "however": [],
+   "because": [],
+   "then": [
+    "u",
+    "world"
+   ],
+   "next_out": [
+    {
+     "q": "u",
+     "to": "R1",
+     "way": "state"
+    },
+    {
+     "q": "u",
+     "to": "R2",
+     "way": "state"
+    },
+    {
+     "q": "world",
+     "to": "R2",
+     "way": "state"
+    }
+   ],
+   "next_in": [],
+   "shape": "component"
+  },
+  "R17": {
+   "id": "R17",
+   "name": "Structure learning",
+   "depth": 6,
+   "if": [
+    {
+     "q": "o",
+     "from": "R2",
+     "lean": "named in the Lean, not imported",
+     "why": null
+    },
+    {
+     "q": "π",
+     "from": "R6.posterior",
+     "lean": "imported in the Lean",
+     "why": null
+    }
+   ],
+   "however": [
+    {
+     "q": "μ",
+     "from": "R1",
+     "lean": "named in the Lean, not imported",
+     "why": "the structure already believed, set against the counts"
+    }
+   ],
+   "because": [],
+   "then": [
+    "E",
+    "a-conc"
+   ],
+   "next_out": [
+    {
+     "q": "E",
+     "to": "R6.posterior",
+     "way": "learning"
+    },
+    {
+     "q": "a-conc",
+     "to": "SCAN",
+     "way": "learning"
+    }
+   ],
+   "next_in": [
+    {
+     "q": "wc",
+     "from": "R7",
+     "way": "learning"
+    }
+   ],
+   "shape": "component"
+  }
+ }
+}
