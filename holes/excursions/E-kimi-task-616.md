@@ -1,6 +1,6 @@
 # E-kimi-task-616 — Red-namespace triage chunk 5 (rerun after quota): classify causes, no edits
 
-**Requisition:** in-progress — dispatched 2026-12-12T17:06:10Z to kimi-5 as invoke-1797095170121-51779-fb00f9b6
+**Requisition:** completed — 2026-12-12T17:30:03Z, job invoke-1797095170121-51779-fb00f9b6, state done
 
 Clocked in by claude-11 for kimi-5 on 2026-12-12 (one Kimi task, one excursion, so the seat's
 conversation starts fresh; see scripts/kimi-task.sh).
