@@ -1353,8 +1353,11 @@
     (is (= {:status :chosen} (:outcome reselection)))
     (is (= "M-interim-director-proxy-metric-inventory"
            (get-in reselection [:selection :selected :target])))
-    (is (= 3.3187522006215096 (get-in reselection [:classes 0 :G])))
-    (is (= 6.110645781783119 (get-in reselection [:abstention :G])))
+    ;; Q9 build 3 (factorised seeds): the :related pick is 3 ln(61/6) - 1/4
+    ;; (was 3 ln(23/7) - 1/4 = 3.3187522006215096) and stopping 3 ln(122/11)
+    ;; (was 3 ln(23/3) = 6.110645781783119); the pick still beats stopping.
+    (is (= 6.707343184835768 (get-in reselection [:classes 0 :G])))
+    (is (= 7.218377315804658 (get-in reselection [:abstention :G])))
     (is (= 10 (get-in export [:diagnostics :abstentionTerms :altitudeSource :nats])))
     (is (.startsWith ((requiring-resolve 'wm-check-run-facts/evidence) projected :q11)
                      ".known"))))
