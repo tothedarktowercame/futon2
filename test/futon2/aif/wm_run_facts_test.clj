@@ -9,6 +9,7 @@
             [futon2.aif.mission-registry :as mission-registry]
             [futon2.aif.outer-menu :as outer-menu]
             [futon2.aif.outer-select :as outer-select]
+            [futon2.aif.outer-select-test :as outer-select-test]
             [futon2.aif.preference-registry :as preference-registry]
             [futon2.aif.policy :as policy]
             [futon2.aif.full-loop-runner]
@@ -835,7 +836,19 @@
         init-state (requiring-resolve 'futon2.aif.outer-state/init-state)
         select (requiring-resolve 'futon2.aif.outer-select/select)
         root "/home/joe/code/futon3/library/task-selection"
-        m (assoc (load-makeup "data/wm-learning/outer-makeup.edn") :task-selection-library-root root)
+        ;; Constructed R1, bound through the makeup's :r1-of seam
+        ;; (outer_select.clj:428-443): 2c7b1a672 made selection require an
+        ;; r1-of and futon3c is not on this classpath. Every pick is :linked
+        ;; at q = 1, which scores exactly the pre-R1 point mass
+        ;; (selection_r1_test/linked-q-one-gives-the-unlinked-g) and keeps
+        ;; every item admitted, so the classes, chosen class and abstention G
+        ;; this deftest pins are unchanged by the R1 read.
+        r1-of (fn [_] {:status :linked :below 1 :benefits ["constructed-benefit"]
+                       :by-benefit [{:benefit "constructed-benefit" :below 1}]
+                       :log-hash "constructed" :calibration #{:constructed}})
+        m (assoc (load-makeup "data/wm-learning/outer-makeup.edn")
+                 :task-selection-library-root root
+                 :r1-of r1-of)
         obs {:focus "M-large" :relation (fn [_ target] (if (= target "M-large") :focus :associated))
              :giraffe/pass-sha256 "a9ad27a8cb6fd0c808413ce639019b117aed746fbcb6b2945560cfc71423ff91"
              :giraffe/input-sha256 "730407c514e2fd21905da2b533d92e046a454372c919fbd89089fc953ebf1667"
@@ -849,11 +862,27 @@
         export #(:facts (facts/selection-facts-for-record % "tooling" snap {}))
         f (export r) c (first (f "targetConstruction"))
         old-before (selection-of live-record)]
-    (is (= (assoc (construct root m obs) :policy-count 2) (update (:construction s) :cascades #(mapv (fn [c] (dissoc c :class)) %))))
+    ;; e8b72f832 (chain cascades) made select append --chain-N variants to the
+    ;; menu's enactment modes; c69a9df91 (classes decided on the shared
+    ;; prediction) made each cascade its own class, so select's recorded
+    ;; :policy-count is the class count (7 here), not the menu's 2. Both
+    ;; changes are deliberate; the guard (select's construction is
+    ;; menu/construct over the pinned library, modulo those select-side
+    ;; additions and per-cascade :class metadata) still holds.
+    (is (= (-> (construct root m obs)
+               (assoc :policy-count 7)
+               (update :enactment-modes into
+                       {:only-what-can-start-now--chain-2 :implementation
+                        :giraffe-order--chain-2 :implementation
+                        :serves-a-way--chain-2 :implementation}))
+           (update (:construction s) :cascades #(mapv (fn [c] (dissoc c :class)) %))))
     (is (true? (c "sliceFromWholeLibrary")))
-    (is (= 2 (c "policyCount") (count (f "policyPrediction"))))
+    (is (= 7 (c "policyCount") (count (f "policyPrediction"))))
     (is (str/starts-with? ((requiring-resolve 'wm-check-run-facts/evidence) f :q2) ".known"))
-    (is (= ".nr \"not recomputable: previousOutcome,previousInputDigest,refusalHistory\""
+    ;; 913214bdd made previousChoice a required Q11 carrier; this export has
+    ;; no previous run, so the checker names it not-recomputable with the
+    ;; other predecessor carriers.
+    (is (= ".nr \"not recomputable: previousChoice,previousOutcome,previousInputDigest,refusalHistory\""
            ((requiring-resolve 'wm-check-run-facts/evidence) f :q11)))
     (is (= (sort (map :id (:classes s))) (f "comparedPolicies") (f "constructedCascades")))
     (is (= (set (f "comparedPolicies")) (set (map #(get % "policy") (f "policyG")))))
@@ -871,12 +900,13 @@
                        ["targetConstruction" 0 "sliceFromWholeLibrary"])))
     (let [collapsed (select m (init-state m) (update obs :field #(vec (reverse %))))
           f2 (export {:outer/selection collapsed})]
-      (is (= 1 (count (:classes collapsed)) (count (f2 "policyG"))))
+      ;; c69a9df91: classes are decided on the shared prediction, so each
+      ;; cascade is its own class (the reversed field no longer collapses
+      ;; only-what/giraffe-order/serves-a-way into one).
+      (is (= 7 (count (:classes collapsed)) (count (f2 "policyG"))))
       (is (= (f2 "comparedPolicies") (f2 "constructedCascades")
              (get-in f2 ["targetConstruction" 0 "policies"])))
-      ;; Three members since 90c7273eb: serves-a-way shares the single class
-      ;; once the fixture facts carry a uniform placement.
-      (is (= 3 (reduce + (map #(count (get % "members")) (f2 "classMembers"))))))
+      (is (= 7 (reduce + (map #(count (get % "members")) (f2 "classMembers"))))))
     (is (= old-before (selection-of live-record)) "Historical projection is unchanged")))
 
 (deftest retained-refusal-history-replaces-the-one-step
@@ -1232,6 +1262,23 @@
   (let [record (edn/read-string (slurp click-12-selection-record))
         retained (:outer/selection record)
         params (get-in retained [:construction :kernel-input :makeup-parameters])
+        ;; The retained 11-01 makeup parameters predate the learned-E read:
+        ;; 5f0a3b4e3/5bd42d917 (2026-12-10) made the task choice read :eta-e,
+        ;; :omega-e and :e-seed from the makeup with no default. Supply the
+        ;; existing e-rates field the hermetic selections merge in
+        ;; (outer_select_test.clj), never a literal rate here.
+        params (merge outer-select-test/e-rates params)
+        ;; Constructed R1 (2c7b1a672 made selection require an r1-of and
+        ;; futon3c is not on this classpath), bound through the makeup's
+        ;; :r1-of seam (outer_select.clj:428-443). Every pick is :linked at
+        ;; q = 1, which scores exactly the pre-R1 point mass
+        ;; (selection_r1_test/linked-q-one-gives-the-unlinked-g), so the
+        ;; class G, abstention G and altitude this deftest pins are the
+        ;; reselection's own, unchanged by the R1 read.
+        params (assoc params :r1-of
+                      (fn [_] {:status :linked :below 1 :benefits ["constructed-benefit"]
+                               :by-benefit [{:benefit "constructed-benefit" :below 1}]
+                               :log-hash "constructed" :calibration #{:constructed}}))
         admitted (get-in retained [:field-facts :admitted])
         targets (:outer-score/admitted retained)
         relation-by-target (into {} (map (juxt :target :relation)
@@ -1264,12 +1311,19 @@
                 "click-12-read-only-reselection" snap {})
         projected (:facts export)]
     (reset! click-12-reselection-export export)
-    (is (= {:status :abstained :case :insufficient-comparison}
-           (:outcome reselection)))
-    (is (nil? (get-in reselection [:selection :selected :target])))
-    (is (= 3.3896147707408804 (get-in reselection [:classes 0 :G])))
-    (is (= 13.278213771580794 (get-in reselection [:abstention :G])))
-    (is (= 10 (get-in export [:diagnostics :abstentionTerms :terms :altitude])))
+    ;; 902aba2d9 (2026-11-13, Joe: one class against stopping is a choice)
+    ;; removed the :insufficient-comparison abstention this deftest was
+    ;; pinned to: the reselection now CHOOSES the retained pick. The G and
+    ;; altitude pins are restated to the current deliberate scoring (shared
+    ;; prediction classes, c69a9df91; R14 epoch sums, 12-10); the
+    ;; ruled-altitude read moved from :terms :altitude to the abstention's
+    ;; :altitude-source.
+    (is (= {:status :chosen} (:outcome reselection)))
+    (is (= "M-interim-director-proxy-metric-inventory"
+           (get-in reselection [:selection :selected :target])))
+    (is (= 3.3187522006215096 (get-in reselection [:classes 0 :G])))
+    (is (= 6.110645781783119 (get-in reselection [:abstention :G])))
+    (is (= 10 (get-in export [:diagnostics :abstentionTerms :altitudeSource :nats])))
     (is (.startsWith ((requiring-resolve 'wm-check-run-facts/evidence) projected :q11)
                      ".known"))))
 

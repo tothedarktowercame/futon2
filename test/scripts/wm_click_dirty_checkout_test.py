@@ -142,7 +142,10 @@ class RepairLeaseTest(unittest.TestCase):
         # The packet tells the seat the lease exists and where other writers go.
         packet = loop.dispatch.call_args[0][1]
         self.assertIn(str(loop.REPAIR_LEASE), packet)
-        self.assertIn("~/worktrees/<repo>/<name>", packet)
+        # c9b9dc49e made WORKTREE_ROOT absolute on purpose (the packet now
+        # interpolates the resolved path); pin the module's own value, never
+        # a hardcoded home directory or a literal "~".
+        self.assertIn(f"{loop.WORKTREE_ROOT}/<repo>/<name>", packet)
         # The lease carried seat, job, repos and a start time while held...
         self.assertTrue(seen["lease_exists_during_repair"])
         self.assertEqual("repair-seat", seen["lease"]["seat"])
