@@ -1,6 +1,6 @@
 # E-kimi-task-642 — red fix no task choice chunk 5
 
-**Requisition:** in-progress — dispatched 2026-12-12T17:52:25Z to kimi-3 as invoke-1797097945131-51925-28beef48
+**Requisition:** completed — 2026-12-12T19:17:30Z, job invoke-1797097945131-51925-28beef48, state done
 
 Clocked in by claude-11 for kimi-3 on 2026-12-12 (one Kimi task, one excursion, so the seat's
 conversation starts fresh; see scripts/kimi-task.sh).
