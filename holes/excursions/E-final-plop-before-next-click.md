@@ -6862,3 +6862,9 @@ mission_observation (deferred-test missing fixture x2; selected-mission-carrier
 excursion refusal): reproduced on the base and left to the red triage. For the
 rehearsal rerun: a live click whose pre-author census has an unread row now
 stops at construction. That is intended, but watch for it. No click.
+
+**18:48 UTC.** The two namespaces E-644 found red and off the triage list
+(mission-observation-deferred-test, missing fixture; selected-mission-carrier-test,
+excursion refusal) went to kimi-2 as E-kimi-task-653
+(`invoke-1797101200846-52019-1caeeddf`): triage, then a test-only fix, stopping
+on any code defect.
