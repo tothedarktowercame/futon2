@@ -6830,3 +6830,15 @@ give 20 tests, 174 assertions, 0 failures.
 5. f41: comment only.
 6. Waits for E-643, which has not landed.
 No click.
+
+**18:44 UTC.** claude-32 confirmed and deleted the dead src from red fix 8, one
+commit each: cefd6f64f (runtime :selected-reading-ask-builder default, plus its
+single test), 88ce8d127 (selected_reading.clj cut to default-library-root;
+claude-32 corrected me that reading_interpretation_debt's schema defs have their
+own readers and stay), 59a318548 (run_tick_once :strategic-selection-fn and the
+selector argument). Each commit message states that no named quantity was
+computed. Read: the diffs and the I-AIF lines. Left as they are: run_tick_once's receipt
+still records a :selector-seam that the tick no longer calls (a diagnostic
+script that never loads into the JVM; changing the receipt's shape is not worth
+it before the click), and two tests pass an unread :selected-reading-ask-fn
+(harmless). Reload: full_loop_runtime is already on the list. No click.
