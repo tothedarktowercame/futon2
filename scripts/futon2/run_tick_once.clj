@@ -249,9 +249,9 @@
   the same `:run/id` this tick's receipt carries. Both come from the one id
   minted in `run-tick-once*`, so the join between a receipt file and its trace
   record is an equality, not a timestamp comparison."
-  ([selector version-stamp] (diagnostic-judge-opts selector version-stamp nil nil))
-  ([selector version-stamp run-id] (diagnostic-judge-opts selector version-stamp run-id nil))
-  ([selector version-stamp run-id trace-dir]
+  ([version-stamp] (diagnostic-judge-opts version-stamp nil nil))
+  ([version-stamp run-id] (diagnostic-judge-opts version-stamp run-id nil))
+  ([version-stamp run-id trace-dir]
    (cond-> (merge {:trace? true
             ;; :F9, 2026-09-05. ON. Until this row the diagnostic tick ran with
             ;; the advisory lane off, so `:cascade-policies` was `[]` on all 48
@@ -268,7 +268,6 @@
             :step-portfolio? false
             :step-mission-detail-portfolio? false
             :eval-invariant-fallback? false
-            :strategic-selection-fn selector
             :wm-version version-stamp}
                    (wm/accumulation-config))
      run-id (assoc :run-id run-id)
@@ -283,13 +282,13 @@
         before-trace (trace-stat trace-path)
         store-basis (store-basis)
         sample (evidence-sample days)
-        {:keys [selector selector-seam selector-resolution-error]} (selector-seam)
+        {:keys [selector-seam selector-resolution-error]} (selector-seam)
         version-stamp (trace/wm-version-stamp
                        (assoc (wm/arena-mode-flags)
                               :trigger :diagnostic-run-tick-once
                               :live-wire? false))
         generated (wm/generate-war-machine
-                   days (diagnostic-judge-opts selector version-stamp run-id
+                   days (diagnostic-judge-opts version-stamp run-id
                                                trace-dir-override))
         result (-> (:judgement generated)
                    (assoc :preference-stack efe/preference-stack-record

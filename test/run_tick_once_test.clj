@@ -29,9 +29,9 @@
 
 (deftest diagnostic-judge-opts-carry-the-run-id-test
   (testing "RUN11: the id the receipt will carry reaches the judge, and so the trace"
-    (let [opts (#'tick/diagnostic-judge-opts :selector {:version :test} "run-42")]
+    (let [opts (#'tick/diagnostic-judge-opts {:version :test} "run-42")]
       (is (= "run-42" (:run-id opts))))
-    (is (not (contains? (#'tick/diagnostic-judge-opts :selector {:version :test})
+    (is (not (contains? (#'tick/diagnostic-judge-opts {:version :test})
                         :run-id))
         "no run id passed ⇒ no key, so the trace record makes no run claim")))
 
@@ -45,12 +45,12 @@
                                            :preference-stack []
                                            :wm/route []}
                                           {:seam :test} true)
-          judge-opts (#'tick/diagnostic-judge-opts :selector {:version :test} run-id)]
+          judge-opts (#'tick/diagnostic-judge-opts {:version :test} run-id)]
       (is (= (:run/id receipt) (:run-id judge-opts))
           "one id is minted per tick and both sides read it"))))
 
 (deftest diagnostic-entrypoint-suppresses-portfolio-step-test
-  (let [opts (#'tick/diagnostic-judge-opts :selector {:version :test})]
+  (let [opts (#'tick/diagnostic-judge-opts {:version :test})]
     (is (false? (:step-portfolio? opts)))
     (is (false? (:step-mission-detail-portfolio? opts)))
     (is (false? (:eval-invariant-fallback? opts)))))
@@ -133,7 +133,7 @@
       (is (nil? (:trace-dir-override s)))
       (is (.endsWith (:trace-dir s) "/code/futon2/data/wm-trace"))
       (is (.endsWith (:receipt-dir s) "/code/futon2/holes/labs/wm-contract"))
-      (is (not (contains? (#'tick/diagnostic-judge-opts :selector {:version :test}
+      (is (not (contains? (#'tick/diagnostic-judge-opts {:version :test}
                                                         "run-1" (:trace-dir-override s))
                           :trace-dir))
           "an unredirected tick passes no :trace-dir, so war-machine keeps its own default"))))
@@ -154,7 +154,7 @@
     (is (= "/tmp/step/receipts/tick-run-record-2026-09-04-run-7.edn"
            (#'tick/receipt-path-for-run (:receipt-dir s) "2026-09-04" "run-7")))
     (is (= "/tmp/step/wm-trace"
-           (:trace-dir (#'tick/diagnostic-judge-opts :selector {:version :test}
+           (:trace-dir (#'tick/diagnostic-judge-opts {:version :test}
                                                      "run-7" (:trace-dir-override s))))
         "the redirect reaches the judge, which is what carries it to the habit-prior fold")))
 
