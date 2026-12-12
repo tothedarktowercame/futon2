@@ -1,6 +1,6 @@
 # E-kimi-task-662 — red triage 3 resumed (Kimi re-probe)
 
-**Requisition:** in-progress — dispatched 2026-12-12T20:00:00Z to kimi-7 as invoke-1797105600930-52132-075b95f6
+**Requisition:** completed — 2026-12-12T20:00:06Z, job invoke-1797105600930-52132-075b95f6, state failed
 
 Clocked in by claude-11 for kimi-7 on 2026-12-12 (one Kimi task, one excursion, so the seat's
 conversation starts fresh; see scripts/kimi-task.sh).
