@@ -7167,3 +7167,13 @@ Branch codex/red-theta-consumption-test f4c2d4623, test only. Not merged, no nex
 Branch codex/red-standing-enacted-policy-test e29783ad6, test only, fixture-only change (7+/1-). Not merged; no next file per the 21:14Z stop.
 - R: the class-history fixture is built by the production writer from the retained M-current record (bfcb2484b, on main). Before: the hermetic root had no index, so :history-index-absent made it abstain before the G-based enactment. After: the decision is enacted, with :cascade-selection-posterior, β :r20-computed and Q4 :certified.
 - No `is` touched: 1→1 deftests, 15→15 assertions. Reported plant: old fixture re-reds 6, restored by cmp. File green 1/15. Passes 3b on reading.
+
+### 21:57Z — census chunks 02 and 00b ended (recorded only; FROZEN list and page untouched)
+
+Logs in /tmp/census (scratch). chunk-02: 1847 tests, 25152 assertions, 147 F 127 E. chunk-00b (the 104 namespaces chunk-00 never reached after the 21:0x hang): 729 tests, 3984 assertions, 28 F 3 E. Uncompilable: futon2.aif.injury-8467-repair-acceptance-test (only).
+
+Failing namespaces already on the FROZEN list (7): full-loop-runner (F64 E102), full-loop-runtime (F12), token-observation-initialization (F16), outer-consumption (F9 E1), cascade-problems (F3), class-consumed-record (F5), outer-refusal-history (F2).
+
+Failing namespaces NOT on the FROZEN list (30). Recorded only; per Joe's ruling the list is not extended. Whether these are new breakage since the list was made, or files the earlier count never reached, is for the three-way plan:
+- chunk-02: absent-ending-discharge F6; acceptance-publication-isolation F1; already-satisfied-review E1; author-response-correction F7; cascade-sources F1; close-terminal-retention E2; construction-receipt-lean-adapter F1; enacted-step-dispatch F5 E1; f44a-unfenced-object F1; failure-cause-record E14; find-receipt F3; h4-production-stage F7; history-admission E2; meta-algorithm-runtime-route F1; policy-prefix-f E1; retry-patch-identity F1; scan-report-runner E1; terminal-kind-classification F2; want-duplicate-row E2.
+- chunk-00b: policy-prefix-admission F3; repair-history-replay F4 E1; repair-reproduce F1; route-attestation-runner F1; runner-load-identity F6 E1; want-cascade-acceptance F2; witness-reference F2 E1; host-path-ratchet F1; preemptive-repair-gate F1; r8-f-contract F5; wm-check-run-facts F2.
