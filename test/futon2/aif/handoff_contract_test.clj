@@ -180,7 +180,9 @@
         runner (source "futon2/aif/full_loop_runner.clj")
         flight (source "futon2/aif/flight_runner.clj")]
     (is (str/includes? target "handoff/exchange"))
-    (is (str/includes? runner "handoff/exchange"))
+    ;; 708a2bbc1 deleted the runner's judge-path handoff/exchange; the
+    ;; runner's remaining shared-boundary use is handoff/prompt-block.
+    (is (str/includes? runner "handoff/prompt-block"))
     (is (str/includes? flight "handoff/response-payload"))
     (is (not (str/includes? target "handoff/response-map")))
     (is (not (str/includes? runner "handoff/response-map")))
