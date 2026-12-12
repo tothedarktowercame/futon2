@@ -34,10 +34,16 @@
     (is (= ["only-what-can-start-now" "the-operator-asked"]
            (get-in result [:fired :operator-focus])))
     (is (< (:G-cascade focus-row) (:G-cascade other-row)))
-    (is (= (- (Math/log (double 11/23)))
-           (get-in focus-row [:certificate :g-terms :risk])))
-    (is (= (- (Math/log (double 1/23)))
-           (get-in other-row [:certificate :g-terms :risk])))))
+    ;; Q9 build 3: risk is the sum of the two modality costs against the
+    ;; factorised seeds entry, -ln C1(completed) - ln C2(class):
+    ;; focused -ln(44/61) - ln(3/11) = ln(61/12) (was -ln 11/23),
+    ;; unrelated -ln(44/61) - ln(1/11) = ln(61/4) (was -ln 1/23).
+    (is (< (Math/abs (- (Math/log (/ 61.0 12.0))
+                        (get-in focus-row [:certificate :g-terms :risk])))
+           1e-12))
+    (is (< (Math/abs (- (Math/log (/ 61.0 4.0))
+                        (get-in other-row [:certificate :g-terms :risk])))
+           1e-12))))
 
 (deftest empty-focus-cascade-does-not-change-another-cascades-g
   (let [ordinary {:id :ordinary :patterns only :pick "T-08"
@@ -107,6 +113,11 @@
   ;; E-kimi-task-592 item 2: stopping now observes the null outcome at the
   ;; intermediate preference 3/23 (Smith 2022 :514), so it is the fallback
   ;; that beats a pick whose ending is unrelated -- no longer the worst row.
+  ;; Q9 build 3 moved the order: under the factorised seeds null costs
+  ;; ln(122/11) = 2.4061 and unrelated ln(61/4) = 2.7246, a gap of
+  ;; ln(11/8) = 0.3185 (was ln 3 = 1.0986 between ln(23/3) and ln 23).
+  ;; Stopping still beats the unrelated pick with one pattern's novelty
+  ;; (0.25, G 2.4746) but no longer the one with two (0.5, G 2.2246).
   (let [es [{:id :only-what-can-start-now :patterns only :pick "T-08" :relation-class :useful-elsewhere}
             {:id :find-out-before-building :patterns ["find-out-before-building"] :pick :no-pick}
             {:id :giraffe-order :patterns giraffe :pick "T-08" :relation-class :useful-elsewhere}
@@ -117,20 +128,23 @@
     (is (nil? (:refusal r)))
     (testing "patterns that cannot fire on the pick add nothing"
       (is (= (G :only-what-can-start-now) (G :giraffe-order))))
-    (is (< stop (G :serves-a-way) (G :only-what-can-start-now))
-        "holding is preferred to picks whose ending is unrelated")
+    (is (< (G :serves-a-way) stop (G :only-what-can-start-now))
+        "build 3: holding beats an unrelated pick with 0.25 novelty, not one with 0.5")
     (is (= stop (G :find-out-before-building)) "no pick scores as stopping")))
 
 (deftest patternless-cascade-with-a-pick-ends-stop-the-line
   ;; E-kimi-task-592 item 2: a patternless cascade NOMINATES a pick; it never
   ;; reaches its acceptance, so its ending is :stop-the-line (risk -ln 1/23,
   ;; no novelty). Only the pickless stopping policy emits the null outcome.
+  ;; Q9 build 3: stop-the-line costs -ln C1(stopped) - ln C2(not-observed)
+  ;; = -ln(6/61) - ln(1/2) = ln(61/3) (was -ln 1/23); null ln(122/11).
   (let [es [{:id :empty :patterns [] :pick "T-08" :relation-class :useful-elsewhere}]
         r (sg/score es facts)]
     (is (< (get-in r [:stopping :G-cascade]) (get-in r [:by-id :empty :G-cascade]))
         "stopping (null outcome, -ln 3/23) is preferred to a nominated pick
          that never begins (stop-the-line, -ln 1/23)")
-    (is (= (- (Math/log (double 1/23))) (get-in r [:by-id :empty :G-cascade])))))
+    (is (< (Math/abs (- (Math/log (/ 61.0 3.0)) (get-in r [:by-id :empty :G-cascade])))
+           1e-12))))
 
 (deftest uninterpreted-pattern-refuses
   (is (thrown-with-msg? clojure.lang.ExceptionInfo #"no interpretation"
@@ -178,9 +192,11 @@
         r (sg/score es facts-08-10)
         G #(get-in r [:by-id % :G-cascade])]
     (is (nil? (:refusal r)))
-    ;; E-kimi-task-592 item 2: stopping is the null fallback (ln 23/3); both
-    ;; picks end :unrelated here, so holding beats them.
-    (is (< (get-in r [:stopping :G-cascade]) (G :chain) (G :alone))
+    ;; E-kimi-task-592 item 2: stopping is the null fallback; both picks end
+    ;; :unrelated here. Q9 build 3: null ln(122/11) = 2.4061 now sits
+    ;; between the chain (ln(61/4) less its novelty, 2.3079) and the lone
+    ;; pick (2.4746); before, ln(23/3) beat both.
+    (is (< (G :chain) (get-in r [:stopping :G-cascade]) (G :alone))
         "novelty-only ranking: the chain's second pick fires one more unit")
     (is (= [["only-what-can-start-now" "T-08"] ["only-what-can-start-now" "T-10"]]
            (get-in r [:fired-units :chain])))
@@ -281,9 +297,13 @@
       ;; novelty is not re-earned), tolerance 1e-9 against double arithmetic.
       ;; With the null-outcome entry in the terminal C (E-kimi-task-592 item
       ;; 2), every risk moves by -ln(1-x) = ln(115/100): 0.6386 -> 0.7784.
+      ;; Q9 build 3: the want term is the sum over the two modalities,
+      ;; -ln(44/61) [completion, q {completed 1}] - ln(87/91*3/11 +
+      ;; 4/91*1/11) = -ln(265/1001) [relevance], = ln(61061/11660) = 1.6557
+      ;; (was -ln(961/2093) = 0.7784).
       (is (< (Math/abs (- (:G e2) (+ (:G e1) 0.5))) 1e-9)
           "a build re-applying the pick's units would re-earn the 0.5 novelty and print (:G e1)")
-      (is (< (Math/abs (- (:G e2) 0.7784)) 1e-4))
+      (is (< (Math/abs (- (:G e2) (Math/log (/ 61061.0 11660.0)))) 1e-9))
       (is (< (Math/abs (- (:G e3) (:G e2))) 1e-9)))))
 
 (deftest score-pads-with-the-held-epoch-after-a-pick
@@ -314,11 +334,14 @@
         e3 (sg/epoch-step ctx (:belief-after e2) {:policy :stop :epoch 3})]
     (is (= {:ending/not-yet-evaluated 1} (:q e1) (:q e2) (:q e3))
         "q = {:ending/not-yet-evaluated 1} at every epoch, the horizon included")
-    (testing "G_stop per epoch = ln(23/3) exactly (tolerance 1e-9)"
+    (testing "G_stop per epoch = ln(122/11) exactly (tolerance 1e-9)"
       ;; With the null preference at 0 instead of 3/23 (the planted bug), the
       ;; risk is -ln 0 = ##Inf and every assertion here fails.
+      ;; Q9 build 3: every epoch emits both modalities, so the null epoch
+      ;; pays -ln C1(not-yet-evaluated) - ln C2(not-observed) =
+      ;; -ln(11/61) - ln(1/2) = ln(122/11) (was ln(23/3), one flat term).
       (doseq [e [e1 e2 e3]]
-        (is (< (Math/abs (- (:G e) (Math/log (/ 23 3)))) 1e-9))))
+        (is (< (Math/abs (- (:G e) (Math/log (/ 122.0 11.0)))) 1e-9))))
     (testing "on the 12-04 menu the stopping row is not the G minimum"
       (let [r (sg/score entries facts sg/interpretations r1-of 3)
             stop-g (get-in r [:stopping :G-cascade])
