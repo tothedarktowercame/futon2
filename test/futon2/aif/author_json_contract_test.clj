@@ -12,7 +12,8 @@
             [futon2.aif.wm.cascade-runner-seam-test :as seam]
             [futon2.aif.wm.cascade-patch-delivery :as delivery]
             [futon2.aif.wm.open-cascade-resume :as resume]
-            [futon2.aif.wm.authored.req-cfdb1f62 :as authored]))
+            [futon2.aif.wm.authored.req-cfdb1f62 :as authored]
+            [futon2.test-support.want-selection :as want-selection]))
 
 ;; Snapshot production before rebinding the hermetic injury ledger.
 (use-fixtures :once fixture/with-hermetic-traces hermetic/with-hermetic-stores)
@@ -159,16 +160,23 @@
   (let [result (exhausted)
         writes (atom [])
         store (hermetic/runner-repair-options)
-        click (#'seam/click! [seam/px seam/py]
+        ;; Since 4b34a46ec a click with no :outer/selection abstains at
+        ;; :no-outer-selection before cascade execution. The click holds a
+        ;; want selection; the real execute-selected-cascade! holds the want
+        ;; cascade's :compile phase open, and the resume fn answers it.
+        click (want-selection/with-want-inputs
+               (fn []
+               (#'seam/click! [seam/px seam/py]
+                (want-selection/opts
                 (merge store
                   {:click-id "fixture-author-json-refusal"
                    :repair-system-record-fn #(swap! writes conj %)
                    :cascade-reading-pins {"M-current" {:excerpt-digest (#'seam/hex [:excerpt])
                                                        :analysis-digest (#'seam/hex [:analysis])}}
                    :cascade-occurrence-readings (fn [_] seam/square-readings)
-                   :open-cascade-resume-fn (constantly result)})
+                   :open-cascade-resume-fn (constantly result)}))
                 {:task {:id "M-current"}
-                 :bind-cascade-identity {:readings (fn [_] seam/square-readings)}})]
+                 :bind-cascade-identity {:readings (fn [_] seam/square-readings)}})))]
     (is (= :guardrail-refusal (get-in click [:result :outcome])))
     (is (= :author-response-unparseable (get-in click [:result :data :failure-kind])))
     (is (empty? @writes))
