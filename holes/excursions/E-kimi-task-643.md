@@ -1,6 +1,6 @@
 # E-kimi-task-643 — red fix wm-run-facts + dirty-checkout pin
 
-**Requisition:** in-progress — dispatched 2026-12-12T17:52:25Z to kimi-1 as invoke-1797097945923-51926-ae118d4f
+**Requisition:** completed — 2026-12-12T18:50:23Z, job invoke-1797097945923-51926-ae118d4f, state done
 
 Clocked in by claude-11 for kimi-1 on 2026-12-12 (one Kimi task, one excursion, so the seat's
 conversation starts fresh; see scripts/kimi-task.sh).
