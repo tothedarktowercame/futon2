@@ -714,9 +714,26 @@
              (finally (.setContextClassLoader t old)))))))
 
 (defn- d4-click!
-  "One want click through the real execution seam and the real D4 handler."
+  "One want click through the real execution seam and the real D4 handler.
+
+   The mission lives in its own temporary git repository: the real
+   target-repository/git-repo-for-path resolves it (never the enclosing
+   /home/joe/storage, which a plain tmpdir fixture falls into), and the
+   want's C4 locator names that repository by its code-root-relative name —
+   which does not resolve against the observation repo-root, so the
+   pre-author baseline row is :missing :different-artifact-repository with
+   :observed nil and the baseline is refused :baseline-row-unobserved. The
+   fixture's code-state stub retains no mission baseline either, so the
+   click stops at :pre-author-baseline-unavailable, hermetically."
   [run-id {:keys [author reviewer verdicts]}]
   (let [repo (canonical-repo!)
+        mission-repo (canonical-repo!)
+        mission-file (io/file mission-repo "M-test.md")
+        _ (spit mission-file mission-text)
+        _ (git! mission-repo "add" "M-test.md")
+        _ (git! mission-repo "-c" "user.name=w1" "-c" "user.email=w1@test"
+                "commit" "-q" "-m" "mission")
+        mission-path (str mission-file)
         contacts (atom [])
         events (atom [])
         constructed (atom [])
@@ -727,7 +744,10 @@
         click (with-redefs [patch-delivery/canonical-repository (str repo)]
                 (click! run-id nil
                         (merge (temp-roots)
-                               {:author author :reviewer reviewer
+                               {::inputs {:code-root (str (.getParentFile mission-repo))
+                                          :source-path mission-path}
+                                :mission-fn (fn [_] {:id target :path mission-path})
+                                :author author :reviewer reviewer
                                 :roster-fn (fn [_] (into {} (for [a (distinct [author reviewer])]
                                                               [(keyword a) {:status "idle" :invoke-ready? true}])))
                                 :open-cascade-resume-fn (serving handler repo)
@@ -743,16 +763,16 @@
                       (#{:cascade-execution :cascade-resume :construction} (:phase %)))
                 events)))
 
-;; Known failing (test debts 4a, claude-32, 2026-12-08): the pre-author
-;; baseline here is taken by the real mission-observation/capture-before,
-;; with nothing stubbed. It reads the git repository /home/joe/storage (the
-;; fixture directory sits under it), its one row is {:status :missing :kind
-;; :different-artifact-repository} with :observed nil, and its status is still
-;; :captured, so the click passes the baseline guard and stops at
-;; :pre-author-baseline-durability-disabled instead of the
-;; :pre-author-baseline-unavailable asserted below. The expectation is left as
-;; written until the item on whether an all-:missing baseline is :captured
-;; (and on the fixture's repository) is decided.
+;; The pre-author baseline here is taken by the real
+;; mission-observation/capture-before, with nothing stubbed. The mission
+;; lives in the fixture's own temporary git repository (d4-click!), so the
+;; click never reads /home/joe/storage; the want's one C4 locator names
+;; that repository by a code-root-relative name that does not resolve
+;; against the observation repo-root, so the row is {:status :missing
+;; :kind :different-artifact-repository} with :observed nil. A baseline row
+;; that was never observed is not a capture (absence must not read as a
+;; value), so capture-before refuses :baseline-row-unobserved and the click
+;; stops at :pre-author-baseline-unavailable.
 (deftest w1-a-want-cascade-resumes-through-d4-to-construction
   (let [{:keys [result record executed contacts events constructed]}
         (d4-click! "want-w1" {:author "w1-author" :reviewer "w1-reviewer"
