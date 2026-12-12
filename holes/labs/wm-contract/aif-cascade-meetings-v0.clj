@@ -97,6 +97,30 @@
   {:id :unmet
    :says "No meeting found into or out of P3, S2, E5 as single squares; S2 and P3 read as conditions on the whole run, E5 as the statement that there are two copies."}]
 
+ ;; Second pass, 2026-12-12: start from the theory's own wiring instead of the pattern texts.
+ ;; Source: the harness figure on hyperreal.enterprises/about.html (harness.html, drawn by
+ ;; futon7/scripts/harness-figure.bb from p4ng/empirics-futon/aif-lean-dag.edn, p4ng 68b8fd2).
+ ;; 43 drawn wires carry 53 quantities among 17 connected boxes.  As drawn it has cycles, so
+ ;; it is not a cascade.  It becomes one (checked by topological sort) under two readings,
+ ;; both claude-15's, neither yet checked against the Lean or the literature:
+ :theory-wiring-as-cascade
+ {:cross-to-the-next-step      ; a meeting between this step's cascade and the next one's
+  [[R16 R1 "u"] [R16 R2 "u"] [R16 R2 "world"] [R3 R1 "s-next"]
+   [R17 R6 "E"] [R17 SCAN "a-conc"] [R7 R17 "wc"] [R7 R4 "rates"]]
+  :boxes-that-are-two-squares
+  [{:box R4 :as [{:square "the model"    :yields ["A" "B"]}
+                 {:square "the rollout"  :takes ["mu" "pi" "r" "T" "interp"] :yields ["Q-o-pi"]}]
+    :note "the short pattern E1 already says this: one model, two callers"}
+   {:box R6 :as [{:square "the candidates" :takes ["interp"] :yields ["pi" "r"]}
+                 {:square "the posterior"  :takes ["G" "F-pi" "E" "tau"] :yields ["Q-pi"]}]
+    :note "the short patterns S1 (a bounded set) and S3 (how firmly to commit) are these two"}]
+  :without-the-split :still-cyclic
+  :order-within-one-step
+  [R13 R14 R19 "R4 the model" CTAU-CLASS CTAU-TOKEN R2 R1 "R6 the candidates" SCAN R3a
+   "R4 the rollout" R8 R7 R5 R3 "R6 the posterior" R16 R17]
+  :not-shown "that these eight wires and two splits are the only way to remove the cycles"
+  :against-the-first-pass {:meetings 15 :same-direction-as-a-wire 3 :opposite 3 :no-wire 9}}
+
  :not-done
  ["no square is fitted to data: these are pattern halves only"
   "the long forms in futon3/library/aif were not read; a long form may name what a short form's corner leaves out"
