@@ -1,6 +1,6 @@
 # E-kimi-task-619 — Q9 at the task choice: design two factored learned C modalities (discovery)
 
-**Requisition:** in-progress — dispatched 2026-12-12T17:11:42Z to kimi-6 as invoke-1797095502958-51803-51cfc905
+**Requisition:** completed — 2026-12-12T17:17:38Z, job invoke-1797095502958-51803-51cfc905, state done
 
 Clocked in by claude-11 for kimi-6 on 2026-12-12 (one Kimi task, one excursion, so the seat's
 conversation starts fresh; see scripts/kimi-task.sh).
