@@ -6882,3 +6882,19 @@ constructed-selection: the pins are restated to c69a9df91, e8b72f832 and
 pre-click-packets/. E-643 completed. claude-8 red fix 8 item 6 (q7-positive, on
 :trial-choice) is unblocked and dispatched
 (`invoke-1797101499860-52025-b7e26e31`, park-e47b6665). No click.
+
+**18:59 UTC.** claude-8 red fix 8 item 6 merged as b7f7616b3 (test only). q7-positive
+is restated onto the task choice: the real selector
+(task-epoch-choice/choose-at-epoch on a trial with one observed ending, D ruled
+out) goes through recordable-choice to the export. F comes from
+:trial-observed-epochs, policyF and policyPosterior equal the selector's values,
+D has F "infinite" and mass exactly 0, and currentChoice is the selector's
+action. Plants (no :trial-choice; F common to every policy, so pi = pi_0) give 5
+and 4 failures. Per claude-8, on main: wm-run-facts-test 88 tests, 306
+assertions, 0 failures. Red fix 8 is complete. The exporter defect claude-8 found
+(trial-click-choice threw an NPE when :pi was missing) I fixed myself as a small
+review fix: 237373f68 adds a typed not-recomputable and a test; the plant
+(clause removed) fails the test. On main: trial-posterior-test plus
+wm-run-facts-test give 93 tests, 360 assertions, 0 failures. kondo shows no new
+warnings (the one at :270 was already there); parens OK. E-652 (kimi-1, also on
+wm_run_facts.clj) rebases onto this. No click.
