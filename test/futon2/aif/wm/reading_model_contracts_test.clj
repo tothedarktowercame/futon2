@@ -9,7 +9,6 @@
             [futon2.aif.cascade-shape-g :as shape-g]
             [futon2.aif.hermetic-repair-fixture :as hermetic]
             [futon2.aif.learning-trial-ledger :as ledger]
-            [futon2.aif.policy-precision-carry :as old-carry]
             [futon2.aif.reading-policy-precision :as precision]
             [futon2.aif.wm.family-selection :as family-selection]
             [futon2.aif.wm.reading-family-decision-test :as rfd]
@@ -122,21 +121,25 @@
         (is (= (:identity first-carry) (:previous-identity carry)))
         (is (not= (:previous-identity carry) (:identity carry)))))))
 
-(deftest refused-precision-authority-never-selects
-  (let [fx (#'rfd/fixture [["p/a" "p/c"] "p/b"])
-        first-run (:decision (run-decision fx))
-        carry (get-in first-run [:selection-certificate :reading-precision-carry])]
-    (testing "a tampered receipt"
-      (let [r (run-decision fx (assoc-in first-run [:selection-certificate :reading-precision-carry]
-                                         (assoc carry :beta 9.0)))]
-        (is (= 0 (:futon2.aif.wm.reading-family-decision-test/selector-calls r)))
-        (is (= :previous-receipt-tampered (last (refused-with r))))))
-    (testing "an old q0/class precision receipt"
-      (let [old (old-carry/seal {:schema :wm/precision-carry-v1 :beta 1 :model-id "old"
-                                 :beta-status :declared :consumed #{}})
-            r (run-decision fx {:selection-certificate {:policy-precision-state old}})]
-        (is (= 0 (:futon2.aif.wm.reading-family-decision-test/selector-calls r)))
-        (is (= :old-class-q0-model-identity (last (refused-with r))))))))
+;; Retired 2026-11-26 (kimi-7, E-kimi-task-650): the deftest
+;; refused-precision-authority-never-selects pinned the reading-family
+;; carry-beta continuity check — a tampered receipt refused
+;; :previous-receipt-tampered and an old q0/class receipt refused
+;; :old-class-q0-model-identity. Those refusals lived in
+;; reading-policy-precision/carry-beta, which has had no src caller since
+;; 4f0a9f9c0 (the precision carry is now consumed as R20 evidence, not
+;; gated), so its four assertions stayed red by construction. The live
+;; integrity check is the R20 valence carry read by
+;; affective-level/carried-valence-prior: a tampered, foreign or old-schema
+;; predecessor is now a typed refusal at the want-step precision, pinned by
+;; tampered-valence-carry-is-caught-by-the-sealed-terminal,
+;; carried-valence-prior-refuses-a-foreign-terminal,
+;; carried-valence-prior-refuses-an-old-schema-carry,
+;; want-selection-precision-refuses-a-tampered-predecessor and
+;; tamper-failure-carries-forward-through-the-next-honest-terminal in
+;; futon2.aif.affective-level-test, and
+;; unreadable-carried-q-is-a-typed-failure in
+;; futon2.aif.r20-reading-beta-test.
 
 (deftest refused-preference-authority-never-selects
   (let [fx (#'rfd/fixture [["p/a" "p/c"] "p/b"])
