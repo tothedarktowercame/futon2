@@ -1,7 +1,8 @@
 (ns futon2.aif.factorized-preference-sut-test
   (:require [clojure.test :refer [deftest is]]
             [futon2.aif.cascade-policy :as policy]
-            [futon2.aif.factorized-preference-sut :as sut]))
+            [futon2.aif.factorized-preference-sut :as sut]
+            [futon2.aif.outcome-modalities :as modalities]))
 
 (def calibration {:identity 101 :version 1 :authority 102 :registration-token 103
                   :focused-cost 0 :related-cost 1 :unrelated-cost 2})
@@ -45,7 +46,10 @@
     (is (= #{:pi1 :pi2} (set (get-in r [:posterior-grain :policy-identities]))))
     (is (every? #(= :not-requested (get-in % [:inference :status])) (:scored r)))
     (is (> (:focused p) (:related p) (:unrelated p) (:stop-the-line p)))
-    (is (every? #(= p (:distribution (last %))) (get-in r [:consumption :rows])))
+    ;; Q9 build 3: the scorer consumes the kernel as its factorised schedule
+    ;; entry {:completion c1 :relevance c2} (was the flat kernel itself).
+    (is (every? #(= (modalities/modality-entry p) (:distribution (last %)))
+                (get-in r [:consumption :rows])))
     (is (sut/preferred? calibration {:completion :completed :relevance :unrelated}
                         {:completion :not-completed :relevance nil}))
     (is (not (sut/preferred? calibration {:completion :not-completed :relevance nil}
