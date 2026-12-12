@@ -15,13 +15,14 @@
             [futon2.aif.hermetic-repair-fixture :as hermetic]
             [futon2.aif.interpretation-evidence :as evidence]
             [futon2.aif.learning-trial-ledger :as ledger]
-            [futon2.aif.policy :as policy]
             
             [futon2.aif.wm.execution-journal :as execution-journal]
             [futon2.aif.wm.executable-cascade :as xc]
             [futon2.aif.wm.open-cascade-resume :as resume]
             [futon2.aif.wm.reading-family-decision-test :as rfd]
-            [futon2.test-support.runner-fixture :as fixture])
+            [futon2.test-support.runner-fixture :as fixture]
+            [futon2.test-support.want-selection :as want-selection]
+            [futon2.aif.want-execution :as want-execution])
   (:import [java.nio.file Files]
            [java.nio.file.attribute FileAttribute]))
 
@@ -70,22 +71,22 @@
    :prediction-errors {} :precision-state {} :micro-step-trace [] :mode :maintain})
 
 (defn- click!
-  "One production click whose decision is the REAL cascade-decision over the
-  reading family, with the selector counted and the old routes made to
-  throw.  SEAM-OPTS reach the runner (cascade roots, readings, authoring);
-  DECIDE-OPTS reach cascade-decision (the Packet B opt-in)."
-  [read seam-opts decide-opts]
+  "One production click on a want selection. Since 4b34a46ec a click selects
+  through :outer/selection and want-execution/after-selection; the click
+  holds want-selection's outer selection and the want-execution inputs are
+  fixed (want-selection/with-want-inputs), so the real
+  execute-selected-cascade! runs on the want cascade the selection bound.
+  The reading-family decision this helper used to compute (rfd/decide) was
+  never read by the runner after 4f0a9f9c0 dropped :judge-fn; it is gone.
+  Returned instead: :want-entry, the entry after-selection bound, and
+  ::after-selection-calls. SEAM-OPTS reach the runner; _DECIDE-OPTS is kept
+  for callers and unused."
+  [_read seam-opts _decide-opts]
   (let [run-core? (:test/run-core? seam-opts)
         seam-opts (dissoc seam-opts :test/run-core?)
-        selector-calls (atom 0)
-        fx (@#'rfd/fixture read)
-        select policy/select-action-cascades
-        decision (:decision (with-redefs
-                              [policy/select-action-cascades
-                               (fn [& args] (swap! selector-calls inc)
-                                 (apply select args))]
-                              (#'rfd/decide fx [(get-in fx [:rows :current])]
-                                {"M-current" 1} decide-opts)))
+        after-selection-calls (atom 0)
+        want-entry (atom nil)
+        after-selection (or (:want-execution-fn seam-opts) want-execution/after-selection)
         cascades (temp-dir "seam-cascades-")
         journal (or (some-> (:execution-journal-root seam-opts) io/file)
                     (temp-dir "seam-journal-"))
@@ -94,30 +95,40 @@
         ;; canonical checkout the runner's source-drift guard pins to; the
         ;; guard is redef'd away HERE ONLY, with the runner otherwise real
         runner-opts
-        (merge (fixture/isolated-runner-opts)
-               {:selected-reading-ask-fn (fn [request]
-                                                  {:request-id (:request-id request)
-                                                   :by "stub-reader"
-                                                   :verdicts (mapv (fn [o]
-                                                                     {:occurrence-id (:occurrence-id o)
-                                                                      :pattern (:pattern o)
-                                                                      :verdict "accepted"
-                                                                      :reason "fits"})
-                                                                   (:owed request))})
-                        :pattern-library-root (.getPath (temp-dir "seam-library-"))
-                        :interpretation-ask-fn (fn [& _] (throw (ex-info "old ask reached" {})))
-                        :repair-system-record-fn (fn [m] {:repair/id "repair-seam"
-                                                          :repair/class (:repair-class m)})
-                        :dispatch-fn (fn [& _] (throw (ex-info "no enactment" {})))
-                        :phase-log-fn #(swap! phase-events conj %)
-                        :executable-cascade-root (.getPath cascades)
-                :execution-journal-root (.getPath journal)}
-               seam-opts)
-        result (if run-core?
-                 (#'runner/run-opportunity-core! runner-opts)
-                 (with-redefs [runner/refuse-on-runner-source-drift! (fn [] nil)]
-                   (runner/run-opportunity! runner-opts)))]
-    {:result result :decision decision ::selector-calls @selector-calls
+        (want-selection/opts
+         (merge (fixture/isolated-runner-opts)
+                {:selected-reading-ask-fn (fn [request]
+                                            {:request-id (:request-id request)
+                                             :by "stub-reader"
+                                             :verdicts (mapv (fn [o]
+                                                               {:occurrence-id (:occurrence-id o)
+                                                                :pattern (:pattern o)
+                                                                :verdict "accepted"
+                                                                :reason "fits"})
+                                                             (:owed request))})
+                 :pattern-library-root (.getPath (temp-dir "seam-library-"))
+                 :interpretation-ask-fn (fn [& _] (throw (ex-info "old ask reached" {})))
+                 :repair-system-record-fn (fn [m] {:repair/id "repair-seam"
+                                                   :repair/class (:repair-class m)})
+                 :dispatch-fn (fn [& _] (throw (ex-info "no enactment" {})))
+                 :phase-log-fn #(swap! phase-events conj %)
+                 :executable-cascade-root (.getPath cascades)
+                 :execution-journal-root (.getPath journal)}
+                seam-opts
+                {:want-execution-fn
+                 (fn [o selection]
+                   (swap! after-selection-calls inc)
+                   (let [r (after-selection o selection)]
+                     (reset! want-entry (:entry r))
+                     r))}))
+        result (want-selection/with-want-inputs
+                (fn []
+                  (if run-core?
+                    (#'runner/run-opportunity-core! runner-opts)
+                    (with-redefs [runner/refuse-on-runner-source-drift! (fn [] nil)]
+                      (runner/run-opportunity! runner-opts)))))]
+    {:result result :want-entry @want-entry
+     ::after-selection-calls @after-selection-calls
      :phase-events @phase-events
      :cascades cascades :journal journal :click true}))
 
@@ -173,7 +184,7 @@
 
 (deftest selected-cascade-is-bound-saved-validated-and-held-open
   (let [runtime-error (atom nil)
-        {:keys [result decision cascades journal] :as click}
+        {:keys [result want-entry cascades journal] :as click}
         (click! [px py]
                 {:cascade-reading-pins
                  {"M-current" {:excerpt-digest (hex [:excerpt])
@@ -194,7 +205,9 @@
         saved-file (io/file cascades (str d ".edn"))
         compiled-file (io/file cascades (str cd ".edn"))]
     (testing "one G selection; the runner never reselects"
-      (is (= 1 (::selector-calls click)) "the selector ran exactly once"))
+      ;; Restated (4b34a46ec): the click selects through want-execution
+      ;; after-selection, not the reading-family selector.
+      (is (= 1 (::after-selection-calls click)) "the selection ran exactly once"))
     (testing "the seam held the SAME phase as a typed open-cascade condition"
       (is (map? held))
       (is (= :wm/open-cascade-execution-error (:kind held)))
@@ -213,8 +226,10 @@
     (testing "the selected identity and its executable refinement are both bound"
       (is (string? d))
       (is (string? cd))
-      (is (= d (get-in decision [:action :cascade-digest]))
-          "the pre-selector bind's digest is the seam's digest")
+      ;; Restated (4b34a46ec): the selection's bound canonical cascade, where
+      ;; it was the reading-family decision's pre-selector bind.
+      (is (= d (get-in want-entry [:canonical-cascade :digest]))
+          "the selection's bound digest is the seam's digest")
       (is (not= d cd)
           "an executable refinement has its own identity")
       (is (.isFile saved-file) "the canonical cascade was persisted")
@@ -249,7 +264,8 @@
       (is (not-any? #(= :enacted (:phase %))
                     (execution-journal/load-journal journal))))
     (testing "the selected cascade is retained on the run record"
-      (is (= (get-in decision [:action :id]) (:cascade-id held))))))
+      ;; Restated (4b34a46ec): the want entry's action, not the decision's.
+      (is (= (get-in want-entry [:action :id]) (:cascade-id held))))))
 
 (deftest production-default-without-squares-holds-open-honestly
   (let [resume-called? (atom false)
@@ -279,34 +295,48 @@
       (is (not= :reading-policy-execution-semantics-owed (:kind held))))))
 
 (deftest authored-frontier-routes-into-the-existing-full-loop
-  (let [authoring {:attribution {:author :operator :authority :wm/operator}
-                   :clauses {occ-x0 {:operation :apply-pattern
-                                     :capability :wm/pattern-apply}
-                             occ-y1 {:operation :apply-pattern
-                                     :capability :wm/pattern-apply}}}
+  ;; Restated (4b34a46ec): the selected cascade is the want cascade, so the
+  ;; authored clauses cover its occurrences (its structural nodes'
+  ;; occurrence ids), where they covered the reading family's occ-x0 and occ-y1.
+  (let [authoring (fn [entry]
+                    {:attribution {:author :operator :authority :wm/operator}
+                     :clauses (into {}
+                                    (for [oid (map :occurrence-id
+                                                   (get-in entry [:canonical-cascade :structural :nodes]))]
+                                      [oid
+                                       {:operation :apply-pattern
+                                        :capability :wm/pattern-apply}]))})
         {:keys [result]}
         (click! [px py]
                 {:cascade-reading-pins
                  {"M-current" {:excerpt-digest (hex [:excerpt])
                                :analysis-digest (hex [:analysis])}}
                  :cascade-occurrence-readings (fn [_] square-readings)
-                 :cascade-operational-authoring (constantly authoring)}
+                 :cascade-operational-authoring authoring}
                 {:bind-cascade-identity {:readings (fn [_] square-readings)}})
         cell (get-in result [:checkpoints :selection])]
     (is (map? (get-in cell [:judgment :selected-action]))
         "a routed cascade remains the selected entry for normal execution")
     (is (nil? (:sorry cell)))
-    (is (= :author-dispatch (get-in result [:data :failure-stage]))
-        "the fixture's deliberate dispatch stop is downstream of routing")
+    ;; Restated (797ba0306 with 4b34a46ec): a want action is a mission, so
+    ;; before the author the click needs a durable pre-author baseline; with
+    ;; no cohort it stops at :construction, which is still downstream of
+    ;; routing. The reading-family action reached the dispatch stop.
+    (is (= [:construction :pre-author-baseline-durability-disabled]
+           [(get-in result [:data :failure-stage]) (get-in result [:data :failure-kind])])
+        "the fixture's stop is downstream of routing")
     (is (not= :flight-boundary-not-wired
               (get-in result [:data :failure-kind])))))
 
 (deftest verified-resume-product-becomes-operational-authoring
+  ;; Restated (4b34a46ec): the held cascade is the want cascade, so the
+  ;; reviewed decisions answer its held holes, where they answered the
+  ;; reading family's occ-x0 and occ-y1.
   (let [resume-count (atom 0)
-        decisions {occ-x0 {:operation :apply-pattern
-                           :capability :wm/pattern-apply}
-                   occ-y1 {:operation :apply-pattern
-                           :capability :wm/pattern-apply}}
+        decisions-for (fn [ctx]
+                        (into {} (for [h (:holes ctx)]
+                                   [(:hole-id h) {:operation :apply-pattern
+                                                  :capability :wm/pattern-apply}])))
         {:keys [result phase-events] :as click}
         (click! [px py]
                 {:cascade-reading-pins
@@ -317,6 +347,7 @@
                  (fn [error & _]
                    (swap! resume-count inc)
                    (let [ctx (resume/recognize error)
+                         decisions (decisions-for ctx)
                          req (resume/authoring-requisition ctx "zai-2" "zai-6")
                          accepted (resume/validate-answer
                                    req {:requisition-id (:requisition-id req)
@@ -333,16 +364,22 @@
                 {:bind-cascade-identity {:readings (fn [_] square-readings)}})
         cell (get-in result [:checkpoints :selection])]
     (is (= 1 @resume-count))
-    (is (= 1 (::selector-calls click))
+    ;; Restated (4b34a46ec): the selection is want-execution's after-selection
+    ;; (in :selection); the reading-family phases :selected-target-reading,
+    ;; :occurrence-square-authoring and :selected-reading do not run on it.
+    (is (= 1 (::after-selection-calls click))
         "same-phase resume did not rerun G selection")
-    (doseq [phase [:selected-target-reading :occurrence-square-authoring
-                   :selected-reading :cascade-execution :cascade-resume]]
+    (doseq [phase [:selection :cascade-execution :cascade-resume]]
       (is (= [:start :end]
              (mapv :transition (filter #(= phase (:phase %)) phase-events)))
           (str phase " is an addressable run-phase! boundary")))
     (is (nil? (:sorry cell)) "the held cascade was closed on the same selection")
-    (is (= :author-dispatch (get-in result [:data :failure-stage]))
-        "execution advanced past cascade compilation to the fixture's dispatch stop")))
+    ;; Restated (797ba0306 with 4b34a46ec): as in
+    ;; authored-frontier-routes-into-the-existing-full-loop, the want click's
+    ;; first stop after compilation is the durable-baseline refusal.
+    (is (= [:construction :pre-author-baseline-durability-disabled]
+           [(get-in result [:data :failure-stage]) (get-in result [:data :failure-kind])])
+        "execution advanced past cascade compilation to the fixture's stop")))
 
 (deftest selected-entry-retains-the-ranked-reading-pin
   (let [fx (@#'rfd/fixture [px py])
