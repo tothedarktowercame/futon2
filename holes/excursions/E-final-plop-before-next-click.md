@@ -6911,3 +6911,18 @@ packet's scope: the two schedule builders and the readers of the entry shape).
 E-645 completed (failed); continuation E-kimi-task-654 to kimi-6
 (`invoke-1797102297520-52044-2b132046`): rebase keeping the work, find the
 reader that silently refuses the new shape, then commits. No click.
+
+**19:06 UTC.** E-648 (kimi-4, ticket build 3) stopped correctly, with nothing
+committed. Through the real producer every assertion holds except the positive
+twin's :grounded-change: the real path gives :grounded-progress, because
+want-close-class finds a selected row only by its hole id, and a preparation
+want is a C3 want with no hole. The old fixture reached :grounded-change only
+through the declare-nothing route that 0bb9f6a4b removed. Ruled: the
+preparation want is declared and observed false -> true at its declared
+locator, so the close must credit it. :grounded-progress would be a defect in
+want-close-class. Build 3b (src, want_execution only) is
+E-kimi-task-655 to kimi-4 (`invoke-1797102352752-52047-73e47a08`): for an
+action with :ticket-readiness, the row is the one whose token names the want and
+whose declared locator matches; the hole route is unchanged and there is no text
+fallback. Then build 3 is committed with the assertion unchanged. Build 4 follows.
+E-648 completed. No click.
