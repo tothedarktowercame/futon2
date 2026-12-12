@@ -1,6 +1,6 @@
 # E-kimi-task-659 — noos chunk 5 continued: resume-capability-contract + verified-answer-delivery
 
-**Requisition:** in-progress — dispatched 2026-12-12T19:18:31Z to kimi-3 as invoke-1797103111119-52069-23fe5eb1
+**Requisition:** completed — 2026-12-12T19:22:58Z, job invoke-1797103111119-52069-23fe5eb1, state failed
 
 Clocked in by claude-11 for kimi-3 on 2026-12-12 (one Kimi task, one excursion, so the seat's
 conversation starts fresh; see scripts/kimi-task.sh).
