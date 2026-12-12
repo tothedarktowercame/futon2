@@ -1,6 +1,6 @@
 # E-kimi-task-638 — Q9 build 3: scorer sums risk over the two modalities
 
-**Requisition:** in-progress — dispatched 2026-12-12T17:37:26Z to kimi-6 as invoke-1797097046649-51893-a56278f8
+**Requisition:** completed — 2026-12-12T17:42:26Z, job invoke-1797097046649-51893-a56278f8, state done
 
 Clocked in by claude-11 for kimi-6 on 2026-12-12 (one Kimi task, one excursion, so the seat's
 conversation starts fresh; see scripts/kimi-task.sh).
