@@ -24,9 +24,21 @@
             [futon2.aif.policy :as policy]
             [futon2.aif.wm.family-selection :as family-selection]
             [futon2.aif.hermetic-repair-fixture :as hermetic]
+            [futon2.test-support.class-history :as class-history]
             [futon2.test-support.reading-route :as route]))
 
-(use-fixtures :once hermetic/with-hermetic-stores)
+(use-fixtures :once hermetic/with-hermetic-stores
+              ;; CONSTRUCTED fixtures (see test/fixtures/cascade-decision/):
+              ;; one retained terminal run record per M-current reading
+              ;; policy this namespace scores (the [["p/a" "p/c"] "p/b"]
+              ;; reading's three cascades and the default ["p/a" "p/b"]
+              ;; read's one), each ended :focused so class F's observation
+              ;; is possible and the decision computes instead of abstaining
+              ;; on :class-free-energy-unavailable (a8a4caec6 / bfcb2484b).
+              (partial class-history/with-class-history
+                       ["test/fixtures/cascade-decision/tick-run-record-2026-12-12-class-history-fixture-ab.edn"
+                        "test/fixtures/cascade-decision/tick-run-record-2026-12-12-class-history-fixture-cb.edn"
+                        "test/fixtures/cascade-decision/tick-run-record-2026-12-12-class-history-fixture-acb.edn"]))
 (use-fixtures :each route/with-empty-learning-ledger)
 
 (defn assemble*
