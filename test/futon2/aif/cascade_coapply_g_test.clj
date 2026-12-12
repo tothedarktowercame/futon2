@@ -4,6 +4,7 @@
             [futon2.aif.cascade-observation-scoring :as scorer]
             [futon2.aif.cascade-policy :as policy]
             [futon2.aif.cascade-shape-g :as shape]
+            [futon2.aif.outcome-modalities :as om]
             [futon2.aif.want-free-energy :as wfe]))
 
 (defn pattern [id needs produces theta]
@@ -26,6 +27,13 @@
    :prediction-context {:occurrence-id "test-only" :tau h}
    :observation {:status :observed :occurrence-id "test-only" :tau h :present #{c} :absent #{}}
    :cascade-spec {:want #{c} :evidence #{} :zeroed #{}}})
+;; The hard-want C (0 mass on :focused), in the factorised schedule entry
+;; shape the scorer reads since Q9 build 3 (was the flat map itself, which
+;; the scorer now refuses as :invalid-class-preference before any risk):
+;; completion {completed 1}, relevance {related 1/2 not-observed 1/2}.
+(def hard-want-entry
+  (om/modality-entry {:focused 0 :related 1 :unrelated 0 :stop-the-line 0}))
+
 (defn close? [a b] (< (Math/abs (- (double a) (double b))) 1e-10))
 
 (defn within-2-ulp?
@@ -103,7 +111,7 @@
 (deftest inadmissible-risk-refuses-instead-of-numeric-score
   (let [options (assoc-in (opts 2 {:join counts})
                          [:observation-model :class-preference 2]
-                         {:focused 0 :related 1 :unrelated 0 :stop-the-line 0})
+                         hard-want-entry)
         result (g/compare-at-horizon {:cascade-belief {#{} 1}} [join] options)]
     (is (= :inadmissible-risk (get-in result [:candidates 0 :refusal :kind])) (pr-str result))
     (is (not (contains? result :G-efe)))))
@@ -150,7 +158,7 @@
                     (assoc-in [:observation-model :acceptance] #{c uc})
                     (assoc-in [:observation-model :target-class] {"T" :focused "U" :related})
                     (assoc-in [:observation-model :class-preference 2]
-                              {:focused 0 :related 1 :unrelated 0 :stop-the-line 0}))
+                              hard-want-entry))
         rs (g/compare-at-horizon {:cascade-belief {#{} 1}} [join other] options)]
     (is (vector? rs) (pr-str rs))
     (is (= :other (:cascade-id (first rs))))
@@ -280,22 +288,35 @@
   ;; Same shape as WantFreeEnergyWitness.chance_nine_in_ten; the expected
   ;; value is computed by the reference port's chance/want-term, not by the
   ;; wiring under test.
+  ;; Q9 build 3: the C is the factorised seeds entry (completion {44/61
+  ;; 6/61 11/61}, relevance {3/11 3/22 1/11 1/2}) and the reference port is
+  ;; applied per modality to the prediction's marginals, completion
+  ;; {completed 9/10 stopped 1/10} and relevance {focused 9/10 not-observed
+  ;; 1/10}: chance 201/305 * 13/44 = 2613/13420 (was 10/23), want term
+  ;; ln(305/201) + ln(44/13) = 1.63625 (was ln(23/10) = 0.83291).
   (let [theta-candidate (candidate :bern {:c (pattern :c #{} #{c} 9/10)} [])
-        want-effect {:focused 11/23 :stop-the-line 1/23}
-        expected-chance (wfe/chance {:focused 9/10 :stop-the-line 1/10} want-effect)
-        expected-want (wfe/want-term {:focused 9/10 :stop-the-line 1/10} want-effect)
+        q1 {:completed 9/10 :stopped 1/10}
+        q2 {:focused 9/10 :not-observed 1/10}
+        w1 {:completed 44/61 :stopped 6/61}
+        w2 {:focused 3/11 :not-observed 1/2}
+        expected-chance (* (wfe/chance q1 w1) (wfe/chance q2 w2))
+        expected-want (+ (wfe/want-term q1 w1) (wfe/want-term q2 w2))
         rs (g/compare-at-horizon {:cascade-belief {#{} 1}} [theta-candidate]
                                  (opts 1 {:bern {:c [1 1]}}))
         e (first rs)
         step (first (get-in e [:certificate :steps]))]
     (is (vector? rs) (pr-str rs))
-    (is (= (select-keys shape/terminal-class-preference [:focused :stop-the-line])
-           want-effect)
-        "the literal want effect is the named C on the predicted classes")
-    (is (= 10/23 expected-chance))
-    (is (= 10/23 (:chance step)) "chance is the exact rational sum_o Q(o|pi)*c(o)")
+    (let [entry (om/modality-entry shape/ruled-terminal-distribution)]
+      (is (= [w1 w2]
+             [(select-keys (:completion entry) (keys q1))
+              (select-keys (:relevance entry) (keys q2))])
+          "the literal want effects are the named C on the predicted levels"))
+    (is (= 2613/13420 expected-chance))
+    (is (= 2613/13420 (:chance step))
+        "chance is the exact rational prod_m sum_o Q_m(o|pi)*c_m(o)")
     (is (close? expected-want (:want-term step)))
-    (is (close? (Math/log 23/10) (:want-term step)) "want term = ln(23/10)")
+    (is (close? (+ (Math/log 305/201) (Math/log 44/13)) (:want-term step))
+        "want term = ln(305/201) + ln(44/13)")
     ;; The rational enclosure is ~1e-25 wide, narrower than one double ulp,
     ;; so no double lies inside it; ruling (claude-11, 2026-12-10): the
     ;; reported double must lie within 2 ulp of the enclosure's endpoints.
@@ -322,7 +343,7 @@
   ;; :inadmissible-risk shape; -log 0 is never produced or ranked.
   (let [options (assoc-in (opts 1 {:bern {:c [1 1]}})
                           [:observation-model :class-preference 1]
-                          {:focused 0 :related 1 :unrelated 0 :stop-the-line 0})
+                          hard-want-entry)
         bad (candidate :bern {:c (pattern :c #{} #{c} 9/10)} [])
         result (g/compare-at-horizon {:cascade-belief {#{} 1}} [bad] options)]
     (is (= :inadmissible-risk (get-in result [:candidates 0 :refusal :kind]))
