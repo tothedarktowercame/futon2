@@ -1,6 +1,6 @@
 # E-kimi-task-653 — red: mission-observation-deferred and selected-mission-carrier (triage then test-only fix)
 
-**Requisition:** in-progress — dispatched 2026-12-12T18:46:40Z to kimi-2 as invoke-1797101200846-52019-1caeeddf
+**Requisition:** completed — 2026-12-12T19:18:57Z, job invoke-1797101200846-52019-1caeeddf, state done
 
 Clocked in by claude-11 for kimi-2 on 2026-12-12 (one Kimi task, one excursion, so the seat's
 conversation starts fresh; see scripts/kimi-task.sh).
