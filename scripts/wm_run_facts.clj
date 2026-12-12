@@ -1015,9 +1015,25 @@
        (= :abstained (get-in previous [:selection-outcome :status]))
        (= :empty-field (get-in previous [:selection-outcome :case]))))
 
+(def ^:private run-outcome-names
+  "Requirements.RunOutcome constructors as the Lean reader spells them."
+  (assoc q6-outcomes :abstained "abstained"))
+
+(defn- previous-run-outcome
+  "The predecessor's ending as a RunOutcome keyword, or nil. The selection
+  summary gives :refused/:abstained as keywords; a chosen predecessor with a
+  verified completion carries the typed map {:status :present :outcome X :raw R}
+  (previous-run/selection-predecessor); any other map is a typed absence."
+  [p]
+  (let [o (:outcome p)]
+    (if (map? o)
+      (when (= :present (:status o)) (:outcome o))
+      o)))
+
 (defn- selection-history-facts [selection]
   (let [p (:previous selection)
         present (= :present (:status p))
+        outcome (previous-run-outcome p)
         nr #(not-recomputable (str "previous selection: " (or (:reason p) %)))
         decision (cond
                    (and present (= :abstained (:outcome p)) (:pick p))
@@ -1030,8 +1046,8 @@
                    {"refused" true}
                    :else (nr :choice-unretained))]
     {"previousChoice" decision
-     "previousOutcome" (if (and present (#{:changed :refused :abstained} (:outcome p)))
-                         (name (:outcome p)) (nr :outcome-unretained))
+     "previousOutcome" (if (and present (run-outcome-names outcome))
+                         (run-outcome-names outcome) (nr :outcome-unretained))
      "previousInputDigest" (if (and present (:choice-input-digest p)) (:choice-input-digest p)
                               (nr :digest-unretained))
      "currentInputDigest" (or (get-in selection [:choice-input-digest :sha256])
@@ -1526,9 +1542,8 @@
                    (and present? (= :abstained (:outcome previous)))
                    {:status :none :reason :previous-abstention-has-no-decision})
           outcome (when (and present?
-                             (contains? #{:changed :refused :abstained}
-                                        (:outcome previous)))
-                    (:outcome previous))
+                             (run-outcome-names (previous-run-outcome previous)))
+                    (previous-run-outcome previous))
           input-digest (when present? (:choice-input-digest previous))]
       {:choice (or choice {:status :absent :reason :previous-choice-unretained})
        :previous-outcome (or outcome

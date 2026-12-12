@@ -235,3 +235,23 @@
   (let [dir (temp-dir) ref (store/write-decision! dir (assoc opts :click-id "wm-click-explicit") section {:status :chosen})]
     (is (= "selection-record-2026-11-01-wm-click-explicit.edn" (.getName (io/file (:path ref)))))
     (is (= "first" (:run/id (store/read-reference ref))))))
+
+(deftest exporter-reads-the-typed-predecessor-outcome
+  ;; a692da78a made a chosen predecessor with a verified completion carry a
+  ;; typed RunOutcome map; the selection-history exporter reads it, keeps the
+  ;; summary's keywords, and never turns a typed absence into an ending.
+  (let [history #(get (#'facts/selection-history-facts
+                       {:previous (merge {:status :present :pick "T-x" :chosen-class "c"} %)})
+                      "previousOutcome")
+        refusal #(:previous-outcome (#'facts/previous-path-facts
+                                     (merge {:status :present} %)))]
+    (is (= "changed" (history {:outcome {:status :present :outcome :changed :raw :grounded-change}})))
+    (is (= "invalid" (history {:outcome {:status :present :outcome :invalid :raw :build-failed}})))
+    (is (= "refused" (history {:outcome {:status :present :outcome :refused :raw :refused}})))
+    (is (= "refused" (history {:outcome :refused})))
+    (is (= "abstained" (history {:outcome :abstained})))
+    (is (contains? (history {:outcome {:status :absent :reason :work-record-not-produced}})
+                   "not-recomputable"))
+    (is (= :invalid (refusal {:outcome {:status :present :outcome :invalid :raw :build-failed}})))
+    (is (= {:status :absent :reason :previous-outcome-unretained}
+           (refusal {:outcome {:status :absent :reason :selection-work-entry-unretained}})))))
