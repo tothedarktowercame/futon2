@@ -13,6 +13,7 @@
             [futon2.aif.cascade-problems :as cp]
             [futon2.aif.cascade-sources :as cs]
             [futon2.aif.observation-model :as om]
+            [futon2.aif.outcome-modalities :as fom]
             [futon2.aif.scoring-input-receipts :as ir]
             [futon2.aif.trace :as trace]
             [futon2.aif.focus-receipt :as focus]
@@ -20,6 +21,14 @@
 
 (def t "T-repair-occ-444fb018cbbb656d09b8f4f67c063f1d51a1932a9b1c281d999c567cf22a2ade")
 (def joe-c {:focused 55/100 :related 35/100 :unrelated 5/100 :stop-the-line 5/100})
+
+(def joe-entry
+  "Q9 build 3: joe-c as the factorised schedule entry the scorer reads,
+  completion {completed 19/20 stopped 1/20 not-yet-evaluated 0} and
+  relevance {focused 11/38 related 7/38 unrelated 1/38 not-observed 1/2}.
+  Each ending's product is joe-c's mass halved, so a point-mass G is
+  -ln joe-c(o) + ln 2."
+  (fom/modality-entry joe-c))
 
 (defn- reference-family []
   (let [sources (cs/with-context-fn (cs/load-declared))
@@ -65,7 +74,7 @@
      :acceptance acceptance
      :target-class (or target-class {t :focused})
      :class-preference (into {} (for [tau (range 1 (inc horizon))]
-                                  [tau (if (= tau horizon) joe-c {not-yet 1})]))
+                                  [tau (if (= tau horizon) joe-entry fom/null-preference)]))
      :provenance {:status :synthetic :calibrated false
                   :source "PROOF-wm-works 1.3; Joe 2026-09-22 ruling (55/35/5/5; unmeasured -> stop-the-line)"}}))
 
@@ -182,9 +191,12 @@
         by-id (into {} (map (juxt :cascade-id identity)) ranked)
         g1 (:controller-score (by-id :C1))
         g2 (:controller-score (by-id :C2))]
-    (is (< (Math/abs (- g1 (Math/log 20))) 0.001) (str "G(C1)=" g1 " expected ln20"))
-    (is (< (Math/abs (- g2 (Math/log (/ 1 0.55)))) 0.001)
-        (str "G(C2)=" g2 " expected ln(1/.55)"))
+    ;; Q9 build 3: each point-mass G gains ln 2 (joe-entry halves every
+    ;; ending's mass): stop-the-line ln 20 -> ln 40, focused ln(1/.55) ->
+    ;; ln(40/11).
+    (is (< (Math/abs (- g1 (Math/log 40))) 0.001) (str "G(C1)=" g1 " expected ln40"))
+    (is (< (Math/abs (- g2 (Math/log (/ 40 11.0)))) 0.001)
+        (str "G(C2)=" g2 " expected ln(40/11)"))
     (is (< g2 g1))
     (doseq [entry ranked
             step (steps-of entry)
@@ -203,9 +215,10 @@
         g1 (:controller-score (by-id :C1))
         g2 (:controller-score (by-id :C2))]
     (is (vector? ranked) (pr-str (if (map? ranked) (dissoc ranked :candidates) ranked)))
-    (is (< (Math/abs (- g1 (Math/log (/ 1 0.55)))) 0.001)
-        (str "G(C1)=" g1 " expected ln(1/.55)"))
-    (is (< (Math/abs (- g2 (Math/log (/ 1 0.55)))) 0.001) (str "G(C2)=" g2 " expected ln(1/.55)"))
+    ;; Q9 build 3: ln(1/.55) -> ln(40/11) (the factorised entry's ln 2).
+    (is (< (Math/abs (- g1 (Math/log (/ 40 11.0)))) 0.001)
+        (str "G(C1)=" g1 " expected ln(40/11)"))
+    (is (< (Math/abs (- g2 (Math/log (/ 40 11.0)))) 0.001) (str "G(C2)=" g2 " expected ln(40/11)"))
     (doseq [entry ranked]
       (is (= {:focused 1} (:prediction (last (steps-of entry))))))
     (doseq [entry ranked
@@ -227,8 +240,9 @@
                             :target-class {ta :focused}})
         ranked (rank q0 candidates model 2 #{[ta :done]})]
     (is (vector? ranked) (pr-str (if (map? ranked) (dissoc ranked :candidates) ranked)))
-    (is (< (Math/abs (- (:controller-score (first ranked)) (Math/log 20))) 0.001)
-        (str "G=" (:controller-score (first ranked)) " expected ln20 exactly once"))
+    ;; Q9 build 3: the stop-the-line cost is ln 40 (was ln 20), still once.
+    (is (< (Math/abs (- (:controller-score (first ranked)) (Math/log 40))) 0.001)
+        (str "G=" (:controller-score (first ranked)) " expected ln40 exactly once"))
     (is (every? zero? (map :g (butlast (steps-of (first ranked)))))
         "tau 1 is before T=2: its g must be exactly 0")))
 
@@ -286,8 +300,10 @@
     ;; focused beats unrelated by Joe's own numbers
     (is (= ta (:winner r1)))
     (let [[_a ga] (first (:scores r1)) [_b gb] (second (:scores r1))]
-      (is (< (Math/abs (- ga (Math/log (/ 1 0.55)))) 0.001) (str "focused G=" ga))
-      (is (< (Math/abs (- gb (Math/log 20))) 0.001) (str "unrelated G=" gb)))
+      ;; Q9 build 3: focused ln(1/.55) -> ln(40/11); the unrelated pin moves
+      ;; ln 20 -> ln 40 (C(:unrelated) = 5/100 halved).
+      (is (< (Math/abs (- ga (Math/log (/ 40 11.0)))) 0.001) (str "focused G=" ga))
+      (is (< (Math/abs (- gb (Math/log 40))) 0.001) (str "unrelated G=" gb)))
     ;; ...and the swap flips it
     (let [r2 (run {ta :unrelated tb :focused})]
       (is (= tb (:winner r2))))))
@@ -305,9 +321,17 @@
                 (om/query (assoc-in model [:class-preference 1] pref)
                           {:op :score :belief {#{[ta :s]} 1} :tau 1 :target ta
                            :preference pref}))]
-    (is (= :computed (:status (score joe))) "normalised control passes")
-    (doseq [bad [{:focused 0 :related 0 :unrelated 0 :stop-the-line 0}
-                 {:focused 1/4 :related 1/4 :unrelated 0 :stop-the-line 0}]]
+    ;; Q9 build 3: the schedule entry is {:completion c1 :relevance c2};
+    ;; the normalised control is joe's factorised entry, the bad totals are
+    ;; carried into each modality, and the flat map itself now refuses.
+    (is (= :computed (:status (score (fom/modality-entry joe)))) "normalised control passes")
+    (doseq [bad [{:completion {:completed 0 :stopped 0 :not-yet-evaluated 0}
+                  :relevance (:relevance joe-entry)}
+                 {:completion {:completed 1/4 :stopped 1/4 :not-yet-evaluated 0}
+                  :relevance (:relevance joe-entry)}
+                 {:completion (:completion joe-entry)
+                  :relevance {:focused 1/4 :related 1/4 :unrelated 0 :not-observed 0}}
+                 joe]]
       (let [r (try (score bad) (catch clojure.lang.ExceptionInfo e (ex-data e)))]
         (is (= :invalid-class-preference (:kind r))
             (pr-str (dissoc r :model)))))))
@@ -353,7 +377,8 @@
     (is (= tb (get-in (first r2) [:action :target])) "the swap flips the maximum")
     ;; provenance: the class C and its ruling ride on the model and the spec
     (is (= :class-emission (:kind m1)))
-    (is (= joe-c (get-in m1 [:class-preference 1])))
+    (is (= joe-entry (get-in m1 [:class-preference 1]))
+        "Q9 build 3: the class C rides as joe-c's factorised entry")
     (is (re-find #"Joe 2026-09-22" (get-in m1 [:provenance :source])))))
 
 ;; PROOF-wm-works 1.3 handoff B build: the shared relation producer.
@@ -773,6 +798,17 @@
   (- (reduce + 0.0 (for [[_ p] distribution :when (pos? p)]
                      (* (double p) (Math/log (double p)))))))
 
+(defn- modal-risk
+  "Q9 build 3: the class risk is the SUM over the two modalities of
+  D_KL[q_m || C_m], q_m the prediction's marginal and C_m joe-entry's."
+  [q]
+  (let [marginals (fom/marginals q)
+        kl (fn [dist pref]
+             (reduce + 0.0 (for [[o p] dist :when (pos? p)]
+                             (* (double p) (Math/log (/ (double p) (double (get pref o))))))))]
+    (+ (kl (:completion marginals) (:completion joe-entry))
+       (kl (:relevance marginals) (:relevance joe-entry)))))
+
 (deftest class-emission-ambiguity-is-computed-from-the-emission
   (let [target "amb-target"
         accepted [target :accepted]
@@ -787,9 +823,9 @@
         (is (= :computed (:status answer)))
         (is (= 0.0 (:ambiguity answer)))
         (is (< (Math/abs (- (double (:g answer))
-                            (- (Math/log 0.05))))
+                            (- (Math/log 0.025))))
                1e-12)
-            "point mass on :unrelated, C(:unrelated) = 5/100")))
+            "point mass on :unrelated: Q9 build 3 C1(completed) 19/20 * C2(unrelated) 1/38 = 5/200 (was 5/100)")))
     (testing "learned A, point-mass belief on a state emitting A(·|:unrelated): ambiguity = H[A(·|:unrelated)]"
       (let [model (assoc (class-model {:universe #{accepted} :acceptance #{accepted}
                                        :horizon 1 :target-class {target :unrelated}})
@@ -797,11 +833,7 @@
             answer (om/query model {:op :score :belief {#{accepted} 1}
                                     :tau 1 :target target})
             hand-h (shannon col-unrelated)
-            hand-risk (reduce + 0.0 (map (fn [[o p]]
-                                           (* (double p)
-                                              (Math/log (/ (double p)
-                                                           (double (get joe-c o))))))
-                                         col-unrelated))]
+            hand-risk (modal-risk col-unrelated)]
         (is (= :computed (:status answer)))
         (is (> (:ambiguity answer) 0.0))
         (is (< (Math/abs (- (:ambiguity answer) hand-h)) 1e-12)
@@ -818,11 +850,7 @@
                       (* 0.75 (shannon col-stl)))
             q-mixed (merge-with + (update-vals col-unrelated #(* 1/4 %))
                                 (update-vals col-stl #(* 3/4 %)))
-            hand-risk (reduce + 0.0 (map (fn [[o p]]
-                                           (* (double p)
-                                              (Math/log (/ (double p)
-                                                           (double (get joe-c o))))))
-                                         q-mixed))]
+            hand-risk (modal-risk q-mixed)]
         (is (= :computed (:status answer)))
         (is (= q-mixed (:prediction answer)))
         (is (< (Math/abs (- (:ambiguity answer) hand-h)) 1e-12)
