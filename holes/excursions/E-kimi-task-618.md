@@ -1,6 +1,6 @@
 # E-kimi-task-618 — P3: exporter projects the task choice's posterior at click t, ruled-out F as none (build)
 
-**Requisition:** in-progress — dispatched 2026-12-12T17:10:50Z to kimi-4 as invoke-1797095450194-51799-373269b2
+**Requisition:** completed — 2026-12-12T18:05:26Z, job invoke-1797095450194-51799-373269b2, state done
 
 Clocked in by claude-11 for kimi-4 on 2026-12-12 (one Kimi task, one excursion, so the seat's
 conversation starts fresh; see scripts/kimi-task.sh).
