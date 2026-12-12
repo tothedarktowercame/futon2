@@ -1,6 +1,6 @@
 # E-kimi-task-632 — red fix chunk 2a, outer-menu tests hermetic
 
-**Requisition:** in-progress — dispatched 2026-12-12T17:25:46Z to kimi-5 as invoke-1797096346327-51870-0e588069
+**Requisition:** completed — 2026-12-12T17:43:47Z, job invoke-1797096346327-51870-0e588069, state done
 
 Clocked in by claude-11 for kimi-5 on 2026-12-12 (one Kimi task, one excursion, so the seat's
 conversation starts fresh; see scripts/kimi-task.sh).
