@@ -8,7 +8,7 @@ Source: claude-8's base run on main a692da78a (2026-12-12 19:45Z), 172 test file
 |---|---|---|
 | full_loop_runner_test.clj | 64 | open |
 | target_policy_field_decision_test.clj | 30 | GREEN on main 12-12 (codex-17, 5a020e694 cherry-picked): 4 R, restated to a04b157d2 (outer selection removed, caller-supplied task) |
-| reading_family_decision_test.clj | 30 | open |
+| reading_family_decision_test.clj | 30 | 9 of 10 green on main 12-12 (codex-19, dd493a7e5 F, d60ab42db R; claude-11 0c4fb3786): 1 F, the decision gate did stop-score arithmetic before checking the candidate's identity, so a forged action crashed (NPE) instead of the typed refusal; 8 R to a8a4caec6, b13461d2e, f289abefc. 1 U: foreign-ledger-pin-refuses-enactment, restored unchanged (the restatement made it pass vacuously since 708a2bbc1 retired the enactment route); open question whether the current route refuses a foreign policy-history pin. 10/68 with 1F; decision-gate 20/479/0, inner-abstention 4/38/0 on main |
 | injury41_function_repair_test.clj | 24 | GREEN on main 12-12 (codex-21, dfa4bac2d from c2a3d0a81): 7 R, test only, to 329b280ac (delivery before reviewer), 79586afbd, 2e1d5f3a4, futon3c 45a6521bf; two deftests renamed retained-* -> synthetic-* because their fixture read the live futon3c source with a hard-coded digest, which 45a6521bf changed; they now load the authored namespace, same behaviour checks; the fixture-digest check went with the fixture (5 -> 4 is forms in the diff); 12/117/0 |
 | observation_labels_consume_test.clj | 21 | open |
 | measured_a_decision_test.clj | 21 | open |
