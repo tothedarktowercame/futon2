@@ -1,6 +1,6 @@
 # E-kimi-task-612 — Red-namespace triage chunk 5 (10 futon2 test namespaces): classify causes, no edits
 
-**Requisition:** in-progress — dispatched 2026-12-10T10:47:07Z to kimi-5 as invoke-1796899627988-50132-672f57f2
+**Requisition:** completed — 2026-12-10T11:34:17Z, job invoke-1796899627988-50132-672f57f2, state failed
 
 Clocked in by claude-11 for kimi-5 on 2026-12-10 (one Kimi task, one excursion, so the seat's
 conversation starts fresh; see scripts/kimi-task.sh).
