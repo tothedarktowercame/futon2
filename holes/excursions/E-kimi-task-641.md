@@ -1,6 +1,6 @@
 # E-kimi-task-641 — red fix class-history fixture part B (after A)
 
-**Requisition:** in-progress — dispatched 2026-12-12T17:52:24Z to kimi-5 as invoke-1797097944347-51924-cd25004a
+**Requisition:** completed — 2026-12-12T18:16:07Z, job invoke-1797097944347-51924-cd25004a, state done
 
 Clocked in by claude-11 for kimi-5 on 2026-12-12 (one Kimi task, one excursion, so the seat's
 conversation starts fresh; see scripts/kimi-task.sh).
