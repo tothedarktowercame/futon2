@@ -1,0 +1,145 @@
+{:source
+ {:giraffe-run "20261101T224600.983Z-6f02dbc0",
+  :as-of "2026-11-01",
+  :snapshot-taken "2026-12-12",
+  :note "pass :order rows and input :edges for the two targets only"},
+ :order
+ [{:dependency-reading
+   {:checker-results
+    [{:err "",
+      :exit 0,
+      :out "checked 1 records, 4 edges, 0 unresolved, 0 problems\n"}],
+    :edge-count 4,
+    :id "E-memory-whitepaper-v2-programme",
+    :record-pin
+    {:batch
+     "/home/joe/notes/wm-next/giraffe-excursions-2026-10-31/batch-old-33.jsonl",
+     :line 4,
+     :sha256
+     "4255c739fd7ee84488ecdc13c201b2f8aad673e4baad0d8d9188921952e39760"},
+    :record-pins
+    [{:batch
+      "/home/joe/notes/wm-next/giraffe-excursions-2026-10-31/batch-old-33.jsonl",
+      :line 4,
+      :sha256
+      "4255c739fd7ee84488ecdc13c201b2f8aad673e4baad0d8d9188921952e39760"}],
+    :source
+    {:path
+     "/home/joe/code/futon3c/holes/excursions/E-memory-whitepaper-v2-programme.md",
+     :sha256
+     "429a7f9bc03349c779a4fe4007bb809f72f7927e59866eef4f9e72a490d1d6cf"},
+    :status :read},
+   :rank-basis :after-reading,
+   :rank 2,
+   :reason :order/ready-by-unblocks,
+   :status :ready,
+   :id :E-memory-whitepaper-v2-programme,
+   :cone 3,
+   :graph-terms
+   {:coverage
+    {:checker-sha
+     "08f6b5d6011f43d6b26f640acde9db7038ab4bb8dbce3e0fe62f12a8ea64468e",
+     :counts {:read 602, :unread 13},
+     :drift-counts
+     {:members-not-open 0,
+      :read 602,
+      :reading-source-changed 0,
+      :unread-new 59},
+     :member-count 615,
+     :open-item-count 661,
+     :status :partial},
+    :population-sha
+    "c48caa8876d5e0de8cd42850d743b696dc4e5756aece87e4944b5a8ec5aaeee8",
+    :scope :population/missions-excursions-tickets,
+    :status :known},
+   :source-order 540,
+   :unblocks 1,
+   :stale-markers [],
+   :completion
+   {:schema :wm/completion-surface-v2,
+    :producer :selected-task-revision-baseline,
+    :baseline-phase :work,
+    :checkbox-count 2,
+    :source-pin
+    {:path
+     "/home/joe/code/futon3c/holes/excursions/E-memory-whitepaper-v2-programme.md",
+     :sha256
+     "429a7f9bc03349c779a4fe4007bb809f72f7927e59866eef4f9e72a490d1d6cf"},
+    :unlocated-criteria-count 0,
+    :baseline-producer :selected-task-revision-baseline,
+    :completion-class :checkbox-locators-with-retained-prose,
+    :criteria-count 0,
+    :target "E-memory-whitepaper-v2-programme",
+    :located-criteria-count 0}}
+  {:dependency-reading
+   {:checker-results
+    [{:err "",
+      :exit 0,
+      :out "checked 1 records, 3 edges, 1 unresolved, 0 problems\n"}],
+    :edge-count 3,
+    :id "M-futonzero-prelim-practice",
+    :record-pin
+    {:batch
+     "/home/joe/notes/wm-next/giraffe-excursions-2026-10-31/batch-old-52.jsonl",
+     :line 8,
+     :sha256
+     "225b1fa51ad59c8afe61ae9c349a233228fb4bbb4d2617355653c8714d9c6ea2"},
+    :record-pins
+    [{:batch
+      "/home/joe/notes/wm-next/giraffe-excursions-2026-10-31/batch-old-52.jsonl",
+      :line 8,
+      :sha256
+      "225b1fa51ad59c8afe61ae9c349a233228fb4bbb4d2617355653c8714d9c6ea2"}],
+    :source
+    {:path
+     "/home/joe/code/futon0/holes/missions/M-futonzero-prelim-practice.md",
+     :sha256
+     "e1b01eb3e0c1cef716174978e63a6b9ac100e968032bb59adbdf31929d805cf0"},
+    :status :read},
+   :rank-basis :after-reading,
+   :rank 43,
+   :reason :order/ready-by-source-order,
+   :status :ready,
+   :id :M-futonzero-prelim-practice,
+   :cone 0,
+   :graph-terms
+   {:coverage
+    {:checker-sha
+     "08f6b5d6011f43d6b26f640acde9db7038ab4bb8dbce3e0fe62f12a8ea64468e",
+     :counts {:read 602, :unread 13},
+     :drift-counts
+     {:members-not-open 0,
+      :read 602,
+      :reading-source-changed 0,
+      :unread-new 59},
+     :member-count 615,
+     :open-item-count 661,
+     :status :partial},
+    :population-sha
+    "c48caa8876d5e0de8cd42850d743b696dc4e5756aece87e4944b5a8ec5aaeee8",
+    :scope :population/missions-excursions-tickets,
+    :status :known},
+   :source-order 14,
+   :unblocks 0,
+   :stale-markers []}],
+ :edges
+ [{:file "futon3c/holes/excursions/E-memory-v3-staging.md",
+   :basis :declared,
+   :source :prose-reading,
+   :evidence-pin
+   {:line 9,
+    :path
+    "/home/joe/code/futon3c/holes/excursions/E-memory-v3-staging.md",
+    :quote "interleaving with measurement (the gate in",
+    :sha256
+    "b6b871839850c40defb1e909f813e1e9c18d986ccbbb561ce81216bade14908e"},
+   :note
+   "Banked repairs are gated behind the V2 programme's measurement phase (originally V2-2/5/6 complete and frozen; gate lifted 2026-08-01).",
+   :line 9,
+   :quote "interleaving with measurement (the gate in",
+   :from :E-memory-v3-staging,
+   :class :closure,
+   :kind :item,
+   :reading-member "E-memory-v3-staging",
+   :reading-kind :depends-on,
+   :to :E-memory-whitepaper-v2-programme}]}
