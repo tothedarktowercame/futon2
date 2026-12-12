@@ -6958,3 +6958,7 @@ The Kimi account hit its 5-hour usage limit (HTTP 429) at about 19:22Z. Failed: 
 ### 19:24 — E-649 part A merged before the quota stop (kimi-3)
 
 E-649 failed on the Kimi 429 after committing item A: outer-observation-test on main as 4b83cace5, 25/143/0 on main. Read: test and fixture files only; the live 11-01 Giraffe pass is now a fixture (pass 1.08 MB holding only :as-of and :order, input, manifest, makeup with the e-rates 5bd42d917 reads with no default); nothing is read from ~/storage at run time. Two restatements cite their causes: a patternless cascade is :inadmissible under R14 epoch-sum G, and the floor-2 abstention becomes a choice under comparisonFloor 1 (Joe 2026-11-13). Plant (old floor-2 expectation) caught. Left uncommitted in ~/worktrees/futon2/red-c2-observation: item B (outer-consumption fixtures and test, half done) and item C (outer-selection-history). They go back to kimi-3 after the Kimi reset, same worktree. No click.
+
+### 19:25 — E-659 failed on the Kimi quota
+
+E-659 (kimi-3, noos-c5 continued) failed without starting (429). Completed as failed. kimi-noos-c5-continue.md goes back to kimi-3 after the reset; the worktree keeps kimi-3's uncommitted verified-answer-delivery edits from E-642. No click.
