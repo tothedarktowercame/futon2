@@ -7177,3 +7177,10 @@ Failing namespaces already on the FROZEN list (7): full-loop-runner (F64 E102), 
 Failing namespaces NOT on the FROZEN list (30). Recorded only; per Joe's ruling the list is not extended. Whether these are new breakage since the list was made, or files the earlier count never reached, is for the three-way plan:
 - chunk-02: absent-ending-discharge F6; acceptance-publication-isolation F1; already-satisfied-review E1; author-response-correction F7; cascade-sources F1; close-terminal-retention E2; construction-receipt-lean-adapter F1; enacted-step-dispatch F5 E1; f44a-unfenced-object F1; failure-cause-record E14; find-receipt F3; h4-production-stage F7; history-admission E2; meta-algorithm-runtime-route F1; policy-prefix-f E1; retry-patch-identity F1; scan-report-runner E1; terminal-kind-classification F2; want-duplicate-row E2.
 - chunk-00b: policy-prefix-admission F3; repair-history-replay F4 E1; repair-reproduce F1; route-attestation-runner F1; runner-load-identity F6 E1; want-cascade-acceptance F2; witness-reference F2 E1; host-path-ratchet F1; preemptive-repair-gate F1; r8-f-contract F5; wm-check-run-facts F2.
+
+### 21:58Z — where the 30 unlisted census reds come from
+
+Checked against the base log the FROZEN list was built from (/tmp/q9-b3-wide2-base.log, main a692da78a, 20:23Z):
+- 27 of the 30 never ran in that base run. They are outside the 172-file source, which is what the list's own "to be confirmed by the full census" section anticipated. These are not evidence of new breakage since the freeze.
+- 3 ran in the base run and failed there, but are not on the list: close-terminal-retention (base 2, census 2 E), construction-receipt-lean-adapter (base 9, census 1 F), policy-prefix-f (base 1, census 1 E). Omissions from the freeze, not new breakage. construction-receipt-lean-adapter went from 9 to 1 without being worked on, so the base count may have included load-order effects.
+- No census failure in these chunks is a file that was green in the base run.
