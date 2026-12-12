@@ -80,4 +80,7 @@
              :failure {:run pin :class class :evidence z}}
             (recur (next ticks) (+ value (- (Math/log z))))))
         {:status :computed :value value :policy-key policy-key
-         :window window :history history})))))
+         :window window :history history
+         ;; F was summed over exactly these observations; over an empty
+         ;; history the 0.0 is a zero-observation value, not a measured 0.
+         :observation-count (count history)})))))

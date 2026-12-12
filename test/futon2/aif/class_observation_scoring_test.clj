@@ -98,6 +98,8 @@
     (is (= :computed (:status f)))
     (is (= 0.0 (:value f)))
     (is (= [] (:history f)))
+    (is (= 0 (:observation-count f))
+        "the certificate records F was computed over zero observations")
     (is (zero? (count (filter #(and (map? %) (= :not-supplied (:status %)))
                               (tree-seq coll? seq entry)))))))
 

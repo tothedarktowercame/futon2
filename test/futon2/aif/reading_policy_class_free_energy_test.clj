@@ -13,8 +13,20 @@
             :run-ending-classification {:class class}}})
 
 (deftest empty-history-is-computed-zero
-  (is (= {:status :computed :value 0.0 :policy-key key-a :window 4 :history []}
+  (is (= {:status :computed :value 0.0 :policy-key key-a :window 4 :history []
+          :observation-count 0}
          (f/evaluate key-a 4 [] {:focused 1.0}))))
+
+(deftest two-observations-record-observation-count
+  (let [a (run-source "run-a" key-a :focused)
+        b (run-source "run-b" key-a :related)
+        result (f/evaluate key-a 4 [a b] {:focused 0.25 :related 0.75})]
+    (is (= :computed (:status result)))
+    (is (= 2 (:observation-count result)))
+    (is (= 2 (count (:history result))))
+    (is (< (Math/abs (- (+ (Math/log 4.0) (Math/log (/ 1.0 0.75)))
+                        (:value result)))
+           1.0e-12))))
 
 (deftest retained-q6-key-selects-the-history
   (let [a (run-source "run-a" key-a :focused)
