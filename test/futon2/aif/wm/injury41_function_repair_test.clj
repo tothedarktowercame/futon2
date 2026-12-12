@@ -43,6 +43,8 @@
             [futon2.aif.handoff-contract :as handoff]
             [futon2.aif.load-identity :as load-identity]
             [futon2.aif.wm.cascade-decision :as cd]
+            [futon2.aif.wm.cascade-patch-delivery :as delivery]
+            [futon2.aif.wm.authored.req-fbad4b8b :as authored]
             [futon2.aif.wm.injury41-data-vars]
             [futon2.aif.wm.open-cascade-resume :as resume])
   (:import [java.nio.file Files]
@@ -102,6 +104,17 @@
 (defn- review-variant [{:keys [source-digest]}]
   (cond-> @retained-review-reply
     source-digest (substitute authored-source-digest source-digest)))
+
+(defn- operational-function-author-answer
+  "A direct synthetic answer whose JSON claim equals the reviewed function's
+  full operational product.  2e1d5f3a4 made the old operation-name strings a
+  typed pre-review defect; this is the positive fixture that may reach retry."
+  []
+  (-> (handoff/response-map
+       {:state "done" :result (author-variant {:var "decisions"})})
+      (assoc :decisions
+             (authored/decisions {:cascade-digest historical-compiled-digest
+                                  :phase :compile}))))
 
 (def ^:private data-vars-namespace "futon2.aif.wm.injury41-data-vars")
 
@@ -203,7 +216,14 @@
                   (fn [_] {:state "done" :result review-reply})
                   :click-budget clicks
                   :selection-counter selections})
-        result (handler (counted error calls))]
+        ;; 329b280ac deliberately put canonical repository delivery before
+        ;; reviewer contact and hot-load.  These tests exercise the downstream
+        ;; function-var contract with retained/synthetic descriptors, so make
+        ;; that newly preceding seam explicitly delivered rather than letting
+        ;; a sibling-worktree resource path stop the fixture first.
+        result (with-redefs [delivery/check-delivery
+                             (fn [_answer] {:status :delivered})]
+                 (handler (counted error calls)))]
     {:result result
      :retry-calls @calls
      :clicks @clicks
@@ -257,45 +277,41 @@
     (is (str/ends-with? (str (:value-type (ex-data thrown))) "Map"))
     (is (fn? (loader (assoc descriptor :var "decisions"))))))
 
-(deftest retained-enactment-clauses-without-registration-has-a-distinct-cause
-  (let [source-file (io/file "/home/joe/code/futon3c/src/futon3c/wm/enactment_clauses.clj")
-        source (slurp source-file)
-        digest (load-identity/sha256 (.getBytes source "UTF-8"))
-        namespace "futon3c.wm.enactment-clauses"
+(deftest synthetic-loaded-namespace-without-registration-has-a-distinct-cause
+  ;; 45a6521bf deliberately made the old external enactment fixture require a
+  ;; second authored namespace, so replacing `require` with `(load-string
+  ;; source)` became recursive.  Exercise the same production-loader contract
+  ;; hermetically: resolve the real retained namespace first, then suppress
+  ;; only its reload while presenting an empty identity registry.
+  (let [namespace authored-namespace
         n (symbol namespace)
+        _ (require n)
         loader (var-get #'runtime/patch-loader)
-        descriptor {:namespace namespace :var "enact-clauses"
-                    :source-digest digest}
-        thrown (with-redefs [clojure.core/require (fn [& _] (load-string source))
+        descriptor {:namespace namespace :var "decisions"
+                    :source-digest authored-source-digest}
+        thrown (with-redefs [clojure.core/require (fn [& _] nil)
                              load-identity/registry (atom {})]
                  (try (loader descriptor) nil
                       (catch clojure.lang.ExceptionInfo t t)))]
-    (is (= "bba7869aecef4049c0033d67fd44255d92febe39a90c4a57f8a899fb4b0257ff"
-           digest)
-        "the fixture is the retained enactment_clauses.clj bytes")
     (is (= :patch-namespace-not-registered (:kind (ex-data thrown))))
-    (is (= namespace (:namespace (ex-data thrown))))
-    (when (find-ns n) (remove-ns n))))
+    (is (= namespace (:namespace (ex-data thrown))))))
 
-(deftest retained-resume-path-reports-the-unregistered-enactment-namespace
+(deftest synthetic-resume-path-reports-an-unregistered-loaded-namespace
   (with-open-error [error]
-    (let [source (slurp "/home/joe/code/futon3c/src/futon3c/wm/enactment_clauses.clj")
-          digest (load-identity/sha256 (.getBytes source "UTF-8"))
-          namespace "futon3c.wm.enactment-clauses"
+    (let [namespace authored-namespace
           n (symbol namespace)
-          driven (with-redefs [clojure.core/require (fn [& _] (load-string source))
+          _ (require n)
+          driven (with-redefs [clojure.core/require (fn [& _] nil)
                                load-identity/registry (atom {})]
                    (drive-handler
                     error
-                    (author-variant {:namespace namespace :var "enact-clauses"
-                                     :source-digest digest})
-                    (review-variant {:source-digest digest})))]
+                    @retained-author-reply
+                    @retained-review-reply))]
       (is (= :hot-load-failed (get-in driven [:result :kind])))
       (is (= :patch-namespace-not-registered
              (get-in driven [:result :cause :kind])))
       (is (= namespace (get-in driven [:result :cause :namespace])))
-      (is (= 0 (:retry-calls driven)))
-      (when (find-ns n) (remove-ns n)))))
+      (is (= 0 (:retry-calls driven))))))
 
 (deftest retained-answer-naming-the-data-var-refuses-at-hot-load-before-retry
   ;; THE REPAIR.  Red on the source that ran fc464172: there the map passed
@@ -317,7 +333,7 @@
   (with-open-error [error]
     (let [{:keys [result retry-calls clicks selections]}
           (loop [restarts 0]
-            (let [driven (drive-handler error (author-variant {:var "decisions"})
+            (let [driven (drive-handler error (operational-function-author-answer)
                                         @retained-review-reply)
                   journal-defect? (and (= :resume-retry-failed (:kind (:result driven)))
                                        (= "journal recorded time must increase"
@@ -325,7 +341,7 @@
               (if (and journal-defect? (< restarts 3))
                 (do (swap! journal-restarts inc) (recur (inc restarts)))
                 driven)))]
-      (is (= :resumed (:status result)))
+      (is (= :resumed (:status result)) (pr-str result))
       (is (= :cascade-ready (get-in result [:result :status])))
       (is (= historical-selected-digest (get-in result [:result :selected-cascade-digest])))
       (is (= 0 (:clicks-spent result)))
@@ -450,13 +466,15 @@
             loaded (resume/hot-load! ledger req accepted (constantly nil))]
         (is (= :hot-load-failed (:kind loaded)))
         (is (= :patch-descriptor-unresolved (get-in loaded [:cause :kind])))))
-    (testing "a loader that yields a function is loaded and called with the binding"
+    (testing "a loader that yields a function is loaded and called with the requisition binding"
       (let [ledger (resume/new-ledger "synthetic")
             seen (atom nil)
             loaded (resume/hot-load! ledger req accepted
                                      (constantly (fn [ctx] (reset! seen ctx) {:h/one "d"})))]
         (is (= :loaded (:outcome loaded)))
-        (is (= {:cascade-digest synthetic-digest :phase :enact} @seen))))
+        ;; 79586afbd changed the old two-key context into the full reviewed
+        ;; requisition so the function output, not its JSON claim, is checked.
+        (is (= req @seen))))
     (testing "a patch that throws still carries its own typed cause when it has one"
       (let [ledger (resume/new-ledger "synthetic")
             loaded (resume/hot-load! ledger req accepted
