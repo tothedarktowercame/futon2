@@ -1,6 +1,6 @@
 # E-kimi-task-649 — red fix chunk 2 continued: commit observation, finish consumption and selection-history
 
-**Requisition:** in-progress — dispatched 2026-12-12T18:22:19Z to kimi-3 as invoke-1797099739970-51982-9741e38d
+**Requisition:** completed — 2026-12-12T19:22:52Z, job invoke-1797099739970-51982-9741e38d, state failed
 
 Clocked in by claude-11 for kimi-3 on 2026-12-12 (one Kimi task, one excursion, so the seat's
 conversation starts fresh; see scripts/kimi-task.sh).
