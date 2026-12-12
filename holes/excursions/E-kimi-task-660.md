@@ -1,6 +1,6 @@
 # E-kimi-task-660 — mission-observation-deferred-test: restate live parts, retire dormant resume
 
-**Requisition:** in-progress — dispatched 2026-12-12T19:20:13Z to kimi-2 as invoke-1797103213264-52070-62c3d096
+**Requisition:** completed — 2026-12-12T19:22:50Z, job invoke-1797103213264-52070-62c3d096, state failed
 
 Clocked in by claude-11 for kimi-2 on 2026-12-12 (one Kimi task, one excursion, so the seat's
 conversation starts fresh; see scripts/kimi-task.sh).
