@@ -44,3 +44,12 @@ Source: claude-8's base run on main a692da78a (2026-12-12 19:45Z), 172 test file
 | stop_after_selection_dispatch_test.clj | 1 | open |
 
 outer_selection_history_test.clj (3 errors) had already been listed elsewhere; it was green on main at 24cf4f566 (12-12) and is not in this count.
+
+## Known failing before the freeze, outside the 172-file source (to be confirmed by the full census)
+
+| file | failures + errors | state |
+|---|---|---|
+| outer_consumption_test.clj | 9 + 1 (one deftest) | the chain tests are green (main f4a249519); retained-run-consumed-and-replaced-atomically-on-real-outer-path WAITS FOR THE R8 TRACE GAP: the runner does not record the outer observation its choice read, so no recorded observation with :rank exists to replay (claude-32, 12-12) |
+| class_observation_scoring_test.clj | 7 | open |
+| want_execution_test.clj | 3 (the tie tests) | open; ties need a ruling, not a restatement |
+| interpretation_request_test.clj | 1 (non-git-symlink-source-remains-pinned) | open |
