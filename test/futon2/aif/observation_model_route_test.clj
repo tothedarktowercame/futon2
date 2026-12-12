@@ -195,9 +195,27 @@
         (is (= :contradiction (:status bad)))
         (is (= :missing (:status missing)))
         (is (seq (:failures bad)))
-        (is (every? #(not (contains? % :f)) (:candidates missing)))))
+        ;; 980b78939 (retain class F absence and impossibility outcomes,
+        ;; deliberate under I-AIF): refusal candidates keep their :f as the
+        ;; typed outcome the conditioning produced, never a neutral F and
+        ;; never a dropped candidate.  An impossible observation retains the
+        ;; infinite surprisal; a missing observation retains the key with a
+        ;; nil value, typed by the candidate's own :inference.
+        (is (every? #(contains? % :f) (:candidates bad)))
+        (is (some #(= ##Inf (:f %)) (:candidates bad))
+            "impossible under the policy: the infinite F is retained, not dropped")
+        (is (every? #(contains? % :f) (:candidates missing)))
+        (is (every? #(nil? (:f %)) (:candidates missing)))
+        (is (every? #(= {:status :missing :kind :missing-observation}
+                        (select-keys (:inference %) [:status :kind]))
+                    (:candidates missing)))))
     (is (= :invalid-model-schema
-           (:kind (efe/rank-actions state candidates {:observation-model nil}))))
+           ;; 7fd488331: rank-actions validates the bounded horizon first, so
+           ;; the call must carry a valid :horizon-steps to reach the
+           ;; nil-model check this assertion is about.
+           (:kind (efe/rank-actions state candidates
+                                    (assoc (fixture-opts :coupled-judgement)
+                                           :observation-model nil)))))
     (is (= :conflicting-observation-options
            (:kind (efe/rank-actions state candidates (assoc (fixture-opts :coupled-judgement) :zeta 2)))))))
 
