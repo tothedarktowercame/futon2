@@ -6991,3 +6991,7 @@ claude-32 found the cause of :grounded-progress with a probe. want-close-class's
 ### 19:38 — click-path Q4 producer pinned (claude-8), merged
 
 On main as ed1230a56; 4/26/0 on main; one new test file. My premise was partly wrong: wm_run_facts_trial_horizon_test already covered t=2, the summed-epochs-disagree refusal (on policyPreferences only) and the composition. The new namespace adds t=1, epochs 0 and T+1, no :trial-g, missing novelty, epoch 1 kept out at click 2, and every refusal checked on all five preference fields plus comparedPolicies. The export carries term flags, not sums (Lean PolicyPreference.terms is a GTerms of Bools); the exact G reaches the export only through cascadeComposition, and that is pinned (5/4 x scale, hand-stated). Every case goes through selection-facts-for-record, the entry the rehearsal uses. Plants: horizon T gives 10F; reading all epochs' terms gives 5F; reading all epochs' fired set gives 2F; dropping the summed-epochs check gives 1F. No click.
+
+### 19:38 — Q9 build 3 to claude-8
+
+kimi-6's stopped E-654 work goes to claude-8 (invoke-1797104311740-52097-4ce276c4, park-32eabec9). claude-8 snapshots it to /tmp first and reviews kimi-6's unreviewed half as they finish. Removed from the Kimi resend list. No click.
