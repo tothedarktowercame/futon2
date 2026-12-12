@@ -92,6 +92,26 @@ WHY = {
 }
 
 
+# SITUATION: the tension a square answers when no wire carries it.  Joe, 2026-12-12: "none of
+# the variables are simple feed-through wires, they all do something."  Each entry is the
+# glossary's own account (p4ng/sec-glossary.tex) of what the quantity is for, shortened; the
+# opposing force is a fact of the situation the machine is in, not a quantity another square
+# yields.  (glossary entry, the tension in its words)
+SITUATION = {
+    "R1": ("Belief state", "the whole history cannot be reread every time, so a compact estimate is kept"),
+    "R2": ("Observation vector", "'tests failed', 'operator objected' and 'diff got larger' cannot be compared unless normalised into named channels"),
+    "R8": ("Variational free energy F", "how badly the current belief explains the current observation; the glossary's formula uses the precision and the error, which the figure does not wire into F"),
+    "R6.candidates": ("Policy", "it is tempting to read a composition as one thing after another; a cascade also composes side by side"),
+    "R4.rollout": ("Temporal horizon T", "one step ahead is the greedy score; the best first step may be a poor step taken alone"),
+    "R16": ("Actuation witness", "a record the model writes about its own construction is not evidence that an act changed something"),
+    "R17": ("Bayesian Model Reduction; Policy prior E and habit", "a simpler model may explain the evidence well enough; and repeated selection raises a habit without establishing that the policy is good"),
+    "R4.model": ("Observation model A", "the agent needs a theory of its own sensors: what each state would show"),
+    "R19": ("Preference distribution C", "with nothing stated as wanted there is nothing for predicted outcomes to be compared against"),
+    "R14": ("Policy precision", "confidence in one's own ranking: commit too firmly or keep the field open too long"),
+    "R13": ("Temporal horizon T", "how far ahead to look is a choice with a cost"),
+}
+
+
 def load():
     raw = json.load(open(WIRES))
     wires = [split(a, b, q) + (st,) for a, b, q, st in raw]
@@ -138,8 +158,9 @@ def model(wires):
         sq[a]["next_out"].append({"q": q, "to": b, "way": way}); sq[b]["next_in"].append({"q": q, "from": a, "way": way})
         if q not in sq[a]["then"]: sq[a]["then"].append(q)
     for s in sq.values():
-        s["shape"] = ("pattern" if s["if"] and s["however"] and s["because"] else
-                      "source" if not (s["if"] or s["however"] or s["because"]) else "component")
+        s["situation"] = SITUATION.get(s["id"])
+        s["shape"] = ("pattern" if s["however"] else "situation" if s["situation"] else "unstated")
+        s["starts"] = not (s["if"] or s["however"] or s["because"])
     return sq, within, order
 
 
@@ -164,9 +185,9 @@ def draw(sq, within, order):
         b.append(f'<path d="M{x1},{y1} C{mx},{y1} {mx},{y2} {x2},{y2}" fill="none" stroke="{COL[c]}" stroke-width="1" opacity=".55" marker-end="url(#m{c})"><title>{E(q)}: THEN of {E(NAME[a])} → {c.upper()} of {E(NAME[bb])}</title></path>')
     for n in order:
         s = sq[n]; x, y = pos[n]
-        fill = {"pattern": "#fff8e8", "component": "#ffffff", "source": "#eef3f8"}[s["shape"]]
+        fill = {"pattern": "#fff8e8", "situation": "#eef6ee", "unstated": "#ffffff"}[s["shape"]]
         b.append(f'<rect x="{x}" y="{y}" width="{S}" height="{S}" rx="5" fill="{fill}" stroke="#1a1a1a"/>')
-        lab = lambda k: ", ".join(dict.fromkeys(w["q"] for w in s[k])) or "—"
+        lab = lambda k: ", ".join(dict.fromkeys(w["q"] for w in s[k])) or ("the situation" if k == "however" and s["situation"] else "—")
         b.append(f'<text x="{x+8}" y="{y+16}" font-size="10" fill="{COL["if"]}">IF {E(lab("if"))}</text>')
         b.append(f'<text x="{x+S-8}" y="{y+S-22}" font-size="10" text-anchor="end" fill="{COL["however"]}">HOWEVER {E(lab("however"))}</text>')
         b.append(f'<text x="{x+8}" y="{y+S-8}" font-size="10" fill="{COL["because"]}">BECAUSE {E(lab("because"))}</text>')
@@ -186,16 +207,17 @@ def read_back(sq, order):
     for n in order:
         s = sq[n]
         part = lambda k: ", ".join(f'{w["q"]} (from {NAME[w["from"]]})' for w in s[k])
-        if s["shape"] == "source":
+        if s["starts"]:
             line = f'<b>{E(s["name"])}</b> starts the turn: nothing made in this turn reaches it. It yields {E(", ".join(s["then"]))}.'
         else:
             bits = [f'over the ground {E(part("because"))}' if s["because"] else "with no ground wired",
                     f'starting from {E(part("if"))}' if s["if"] else "with nothing wired to start from",
-                    f'against {E(part("however"))}' if s["however"] else "with nothing wired in tension"]
+                    f'against {E(part("however"))}' if s["however"] else "with no quantity wired against it"]
             line = f'<b>{E(s["name"])}</b>: {", ".join(bits)}, it yields {E(", ".join(s["then"]) or "nothing a wire carries")}.'
         if s["next_in"]: line += f' From the turn before it receives {E(", ".join(w["q"] + " (" + w["way"] + ")" for w in s["next_in"]))}.'
         whys = [f'{w["q"]}: {w["why"]}' for k in ("however", "because") for w in s[k] if w["why"]]
         if whys: line += " <span class=why>" + E("; ".join(whys)) + ".</span>"
+        if s["situation"]: line += f' <span class=sit>Tension from the situation (glossary, {E(s["situation"][0])}): {E(s["situation"][1])}.</span>'
         out.append(f'<li class="{s["shape"]}">{line}</li>')
     return "<ol>" + "".join(out) + "</ol>"
 
@@ -203,18 +225,18 @@ def read_back(sq, order):
 def page(sq, within, order):
     shapes = collections.Counter(s["shape"] for s in sq.values())
     types = collections.Counter(CORNER[b][q] for a, b, q, _ in within)
-    comp = [s["name"] for s in sq.values() if s["shape"] == "component"]
+    comp = [s["name"] for s in sq.values() if s["shape"] == "unstated"]
     return f"""<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Active inference as a cascade of squares</title>
 <style>body{{max-width:70rem;margin:2rem auto;padding:0 1rem;font-family:Georgia,serif;line-height:1.5;color:#222}}
 h1,h2{{font-family:Helvetica,Arial,sans-serif}} .fig{{overflow-x:auto;border:1px solid #ccc;background:#fff;padding:.5rem}}
 table{{border-collapse:collapse;font-size:.92rem}}td,th{{border:1px solid #bbb;padding:.25rem .6rem;text-align:left}}
-li{{margin:.35rem 0}} li.component{{color:#444}} .why{{color:#666;font-size:.9em}} .k{{font-family:Helvetica,Arial,sans-serif;font-size:.85rem}}</style></head><body>
+li{{margin:.35rem 0}} .why{{color:#666;font-size:.9em}} .sit{{color:#2e6b3a;font-size:.9em}} .k{{font-family:Helvetica,Arial,sans-serif;font-size:.85rem}}</style></head><body>
 <h1>Active inference as a cascade of squares</h1>
 <p><b>Draft, 12 December 2026, for Joe to correct.</b> One turn of the model. Each square is one component with four corners: IF and HOWEVER are its two inputs, BECAUSE is its ground, THEN is what it yields. A line runs from one square's THEN to the corner of another square where that quantity is used. The same drawing serves the outer loop, which selects a task, and the inner loop, which carries one out: the inner loop is this drawing again inside the Enactment square. They differ only in which patterns they look up.</p>
-<p class=k>Lines: <span style="color:{COL['if']}">black lands on IF</span> · <span style="color:{COL['however']}">red lands on HOWEVER</span> · <span style="color:{COL['because']}">blue lands on BECAUSE</span>. Squares: cream has all three receiving corners filled; white is missing one or more; pale blue starts the turn. Rest the pointer on a line to see what it carries.</p>
+<p class=k>Lines: <span style="color:{COL['if']}">black lands on IF</span> · <span style="color:{COL['however']}">red lands on HOWEVER</span> · <span style="color:{COL['because']}">blue lands on BECAUSE</span>. Squares: cream has its tension wired in, as a quantity another square yields; green has its tension from the situation the machine is in, as the glossary states it; white has no tension stated yet. Rest the pointer on a line to see what it carries.</p>
 <div class=fig>{draw(sq, within, order)}</div>
 <h2>Counts</h2>
-<table><tr><th>squares</th><td>{len(sq)}: {shapes['pattern']} with all three receiving corners filled, {shapes['component']} missing one or more, {shapes['source']} that start the turn</td></tr>
+<table><tr><th>squares</th><td>{len(sq)}: {shapes['pattern']} with the tension wired in, {shapes['situation']} with the tension from the situation, {shapes['unstated']} with none stated yet</td></tr>
 <tr><th>meetings inside the turn</th><td>{len(within)}: {types['if']} on an IF, {types['however']} on a HOWEVER, {types['because']} on a BECAUSE</td></tr>
 <tr><th>carried to the next turn</th><td>{len(NEXT)}: {sum(1 for v in NEXT.values() if v=='state')} of state, {sum(1 for v in NEXT.values() if v=='learning')} of learning</td></tr>
 <tr><th>not in the drawing</th><td>{E(', '.join(f'{k} {v}' for k, v in FREE.items()))}: the source figure gives them no wires</td></tr></table>
@@ -224,7 +246,7 @@ li{{margin:.35rem 0}} li.component{{color:#444}} .why{{color:#666;font-size:.9em
 <h2>What is whose</h2>
 <ul><li>The wires and the quantities on them are the harness figure's (hyperreal.enterprises/about.html, drawn 4 October 2026 from the Lean dependency data). It may be out of date.</li>
 <li>Three things are claude-15's first reading and nothing more: which corner each quantity lands on; that the forward model and selection are two squares each; and which {len(NEXT)} wires carry something to the next turn. They are three small tables at the top of <code>futon2/scripts/aif_cascade_squares.py</code>.</li>
-<li>A square with an empty HOWEVER has no tension wired into it, so on this evidence it is a component, not yet a pattern: {E('; '.join(comp))}.</li></ul>
+<li>Every quantity does something (Joe, 12 December). Where no wire carries a square's tension, the tension is with the situation, and the green squares quote the paper's glossary for it. Still with no tension stated: {E('; '.join(comp)) or 'none'}.</li></ul>
 </body></html>"""
 
 

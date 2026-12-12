@@ -33,7 +33,12 @@
    ],
    "next_out": [],
    "next_in": [],
-   "shape": "source"
+   "situation": [
+    "Temporal horizon T",
+    "how far ahead to look is a choice with a cost"
+   ],
+   "shape": "situation",
+   "starts": true
   },
   "R14": {
    "id": "R14",
@@ -47,7 +52,12 @@
    ],
    "next_out": [],
    "next_in": [],
-   "shape": "source"
+   "situation": [
+    "Policy precision",
+    "confidence in one's own ranking: commit too firmly or keep the field open too long"
+   ],
+   "shape": "situation",
+   "starts": true
   },
   "R19": {
    "id": "R19",
@@ -62,7 +72,12 @@
    ],
    "next_out": [],
    "next_in": [],
-   "shape": "source"
+   "situation": [
+    "Preference distribution C",
+    "with nothing stated as wanted there is nothing for predicted outcomes to be compared against"
+   ],
+   "shape": "situation",
+   "starts": true
   },
   "R4.model": {
    "id": "R4.model",
@@ -83,7 +98,12 @@
      "way": "learning"
     }
    ],
-   "shape": "source"
+   "situation": [
+    "Observation model A",
+    "the agent needs a theory of its own sensors: what each state would show"
+   ],
+   "shape": "situation",
+   "starts": true
   },
   "CTAU-CLASS": {
    "id": "CTAU-CLASS",
@@ -102,7 +122,9 @@
    "then": [],
    "next_out": [],
    "next_in": [],
-   "shape": "component"
+   "situation": null,
+   "shape": "unstated",
+   "starts": false
   },
   "CTAU-TOKEN": {
    "id": "CTAU-TOKEN",
@@ -123,7 +145,9 @@
    ],
    "next_out": [],
    "next_in": [],
-   "shape": "component"
+   "situation": null,
+   "shape": "unstated",
+   "starts": false
   },
   "R2": {
    "id": "R2",
@@ -163,7 +187,12 @@
      "way": "state"
     }
    ],
-   "shape": "component"
+   "situation": [
+    "Observation vector",
+    "'tests failed', 'operator objected' and 'diff got larger' cannot be compared unless normalised into named channels"
+   ],
+   "shape": "situation",
+   "starts": false
   },
   "R1": {
    "id": "R1",
@@ -208,7 +237,12 @@
      "way": "state"
     }
    ],
-   "shape": "component"
+   "situation": [
+    "Belief state",
+    "the whole history cannot be reread every time, so a compact estimate is kept"
+   ],
+   "shape": "situation",
+   "starts": false
   },
   "R6.candidates": {
    "id": "R6.candidates",
@@ -230,7 +264,12 @@
    ],
    "next_out": [],
    "next_in": [],
-   "shape": "component"
+   "situation": [
+    "Policy",
+    "it is tempting to read a composition as one thing after another; a cascade also composes side by side"
+   ],
+   "shape": "situation",
+   "starts": false
   },
   "SCAN": {
    "id": "SCAN",
@@ -255,7 +294,9 @@
      "way": "learning"
     }
    ],
-   "shape": "component"
+   "situation": null,
+   "shape": "unstated",
+   "starts": false
   },
   "R3a": {
    "id": "R3a",
@@ -296,7 +337,9 @@
    ],
    "next_out": [],
    "next_in": [],
-   "shape": "pattern"
+   "situation": null,
+   "shape": "pattern",
+   "starts": false
   },
   "R4.rollout": {
    "id": "R4.rollout",
@@ -342,7 +385,12 @@
    ],
    "next_out": [],
    "next_in": [],
-   "shape": "component"
+   "situation": [
+    "Temporal horizon T",
+    "one step ahead is the greedy score; the best first step may be a poor step taken alone"
+   ],
+   "shape": "situation",
+   "starts": false
   },
   "R8": {
    "id": "R8",
@@ -376,7 +424,12 @@
    ],
    "next_out": [],
    "next_in": [],
-   "shape": "component"
+   "situation": [
+    "Variational free energy F",
+    "how badly the current belief explains the current observation; the glossary's formula uses the precision and the error, which the figure does not wire into F"
+   ],
+   "shape": "situation",
+   "starts": false
   },
   "R7": {
    "id": "R7",
@@ -430,7 +483,9 @@
     }
    ],
    "next_in": [],
-   "shape": "pattern"
+   "situation": null,
+   "shape": "pattern",
+   "starts": false
   },
   "R5": {
    "id": "R5",
@@ -477,7 +532,9 @@
    ],
    "next_out": [],
    "next_in": [],
-   "shape": "pattern"
+   "situation": null,
+   "shape": "pattern",
+   "starts": false
   },
   "R3": {
    "id": "R3",
@@ -542,7 +599,9 @@
     }
    ],
    "next_in": [],
-   "shape": "pattern"
+   "situation": null,
+   "shape": "pattern",
+   "starts": false
   },
   "R6.posterior": {
    "id": "R6.posterior",
@@ -584,7 +643,9 @@
      "way": "learning"
     }
    ],
-   "shape": "pattern"
+   "situation": null,
+   "shape": "pattern",
+   "starts": false
   },
   "R16": {
    "id": "R16",
@@ -628,7 +689,12 @@
     }
    ],
    "next_in": [],
-   "shape": "component"
+   "situation": [
+    "Actuation witness",
+    "a record the model writes about its own construction is not evidence that an act changed something"
+   ],
+   "shape": "situation",
+   "starts": false
   },
   "R17": {
    "id": "R17",
@@ -680,7 +746,12 @@
      "way": "learning"
     }
    ],
-   "shape": "component"
+   "situation": [
+    "Bayesian Model Reduction; Policy prior E and habit",
+    "a simpler model may explain the evidence well enough; and repeated selection raises a habit without establishing that the policy is good"
+   ],
+   "shape": "pattern",
+   "starts": false
   }
  }
 }
