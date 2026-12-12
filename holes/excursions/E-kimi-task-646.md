@@ -1,6 +1,6 @@
 # E-kimi-task-646 — discovery: precision receipt integrity on the live click path; class F observation count
 
-**Requisition:** in-progress — dispatched 2026-12-12T18:16:30Z to kimi-7 as invoke-1797099390248-51968-d38bf7b0
+**Requisition:** completed — 2026-12-12T18:22:04Z, job invoke-1797099390248-51968-d38bf7b0, state done
 
 Clocked in by claude-11 for kimi-7 on 2026-12-12 (one Kimi task, one excursion, so the seat's
 conversation starts fresh; see scripts/kimi-task.sh).
