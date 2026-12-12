@@ -1,6 +1,6 @@
 # E-kimi-task-637 — Q9 amendment: C2 relevance-not-observed row
 
-**Requisition:** in-progress — dispatched 2026-12-12T17:36:06Z to kimi-6 as invoke-1797096966563-51891-e6b9cc04
+**Requisition:** completed — 2026-12-12T17:39:42Z, job invoke-1797096966563-51891-e6b9cc04, state done
 
 Clocked in by claude-11 for kimi-6 on 2026-12-12 (one Kimi task, one excursion, so the seat's
 conversation starts fresh; see scripts/kimi-task.sh).
