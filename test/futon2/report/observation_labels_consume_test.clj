@@ -57,8 +57,13 @@
   ;; This suite exercises observation-label consumption after Prefix-F.  Use
   ;; the joint-decision fixture's exact per-PolicyKey admitted-history steps;
   ;; calling cascade-decision directly would turn this post-R14 fixture into
-  ;; an uncommissioned policy family.
-  (#'fixture/decision (assembled) (merge fixture/live-c-opts opts)))
+  ;; an uncommissioned policy family.  Since a04b157d2 removed fallback outer
+  ;; selection, the caller must also name the task whose one-target field this
+  ;; suite exercises; without it cascade-decision stops before label capture.
+  (#'fixture/decision (assembled)
+                      (merge fixture/live-c-opts
+                             {:task {:id fixture/tick-1-target}}
+                             opts)))
 (defn- scoring [lane] (:cascade-scoring (meta (:ranked lane))))
 (defn- scored-lane? [lane]
   (seq (get-in (scoring lane) [:precision-model :rates])))
@@ -72,19 +77,12 @@
     ;; scoring metadata.  The consumer assertion is about the admitted lane.
     {:result result :lane (first (filter scored-lane? @lanes))}))
 
-(deftest one-real-population-reaches-lanes-measured-a-and-disk
+(deftest one-real-population-reaches-the-decision-certificate-and-disk
   (fill! 5)
   (let [snapshot (store/snapshot (path))
         {:keys [result]} (captured {:observation-labels-path (path)} (fn []))
-        d (:decision result) ma (:measured-a d)
+        d (:decision result)
         certificate (get-in d [:selection-certificate :observation-labels])
-        rates (into {} (for [[[target token] rate] (:rates ma)
-                             :when (= fixture/tick-1-target target)]
-                         [token rate]))
-        measurement (into {} (for [[[target token] value] (:measurement ma)
-                                   :when (= fixture/tick-1-target target)]
-                               [token value]))
-        token (first (keys rates))
         saved (#'runner/persist-run-record!
                {:run-record-dir (str (io/file *dir* "records"))
                 :scan-render-fn (fn [& _] nil)}
@@ -92,10 +90,6 @@
                {:outcome :offline-no-selection
                 :checkpoints {:selection {:judgment {:controller-decision d}}}})
         record (edn/read-string (slurp (:run-record saved)))]
-    (is (= {:false-neg 1/12 :false-pos 1/12} (get rates token)))
-    (is (= {:false-neg {:numerator 0 :denominator 5} :false-pos {:numerator 0 :denominator 5}}
-           (get measurement token)))
-    (is (= (pr-str (get rates token)) (pr-str (get-in ma [:rates [fixture/tick-1-target token]]))))
     (is (= :sourced (:status certificate)))
     (is (= (:sha256 snapshot) (:snapshot-sha256 certificate)))
     (is (= {:C3 10} (:subjects certificate)))
@@ -104,26 +98,30 @@
     (is (= 10 (:labels-count certificate)))
     (is (not (contains? certificate :labels)))
     (is (= (:sha256 snapshot) (get-in record [:decision :selection-certificate :observation-labels :snapshot-sha256])))
-    (is (= ma (get-in record [:decision :measured-a])))))
+    ;; acb73f61b retired decision-time measured-A; the persisted decision
+    ;; keeps the observation-label certificate instead of duplicating A.
+    (is (nil? (:measured-a d)))
+    (is (nil? (get-in record [:decision :measured-a])))))
 
-(deftest a-write-after-lane-scoring-does-not-change-the-entry-snapshot
+(deftest a-write-after-view-capture-does-not-change-the-decision-snapshot
   (fill! 5)
   (let [entry (store/snapshot (path)) reads (atom 0) read-inputs reader/read-rates-inputs
-        {:keys [result lane]}
+        view
         (with-redefs [reader/read-rates-inputs (fn [p ids] (swap! reads inc) (read-inputs p ids))]
-          (captured {:observation-labels-path (path)}
-                    #(store/record! (path) [(check-path "src")] (labels/loaded-identities) {})))
+          (reader/read-rates-inputs (path) (labels/loaded-identities)))
+        result (decision {:observation-labels-view view})
+        _ (store/record! (path)
+                         [(check-path "src/futon2/aif/a4a.clj")]
+                         (labels/loaded-identities) {})
         later (reader/read-rates-inputs (path) (labels/loaded-identities))
-        ma (get-in result [:decision :measured-a])]
+        certificate (get-in result [:decision :selection-certificate :observation-labels])]
     (is (= 1 @reads))
     (is (not= (:sha256 entry) (:sha256 (store/snapshot (path)))))
     (is (= {:C3 11} (:subjects later)))
     (is (= 6 (count (filter #(= :present (:admitted %)) (:labels later)))))
-    (is (= (:sha256 entry) (get-in result [:decision :selection-certificate :observation-labels :snapshot-sha256])))
-    (doseq [[token rate] (get-in (scoring lane) [:precision-model :rates])]
-      (is (= {:false-neg 1/12 :false-pos 1/12} rate))
-      (is (= (pr-str rate) (pr-str (get-in ma [:rates [fixture/tick-1-target token]]))))
-      (is (= 5 (get-in ma [:measurement [fixture/tick-1-target token] :false-neg :denominator]))))))
+    (is (= (:sha256 entry) (:snapshot-sha256 certificate)))
+    (is (= {:C3 10} (:subjects certificate)))
+    (is (= 10 (:labels-count certificate)))))
 
 (deftest absent-and-uninitialized-stores-keep-the-baseline-score
   ;; Migrated 2026-10-15 (Q5 route ledger) to the reading-family decision.
@@ -141,8 +139,7 @@
                            [:status :reason])))
        (is (= :store-uninitialized
               (get-in missing [:decision :selection-certificate :observation-labels :status])))
-       (is (= :unavailable (get-in missing [:decision :selection-certificate :retired-diagnostics
-                                            :measured-a :status])))
+       (is (nil? (get-in missing [:decision :measured-a])))
        (is (not (.exists (io/file (path)))))))))
 
 (deftest below-minimum-remains-unmeasured-at-the-lane
@@ -151,9 +148,9 @@
     (is (= [{:class :C3 :excluded :below-minimum :counts {:present 4 :absent 5}}]
            (get-in result [:decision :selection-certificate :observation-labels :excluded])))
     (is (every? #{:absent} (vals (get-in (scoring lane) [:rates-provenance :measurement]))))
-    (is (= :absent (get-in result [:decision :measured-a :status])))))
+    (is (nil? (get-in result [:decision :measured-a])))))
 
-(deftest constructor-and-decision-can-share-an-already-captured-view
+(deftest constructor-consumes-and-decision-retains-an-already-captured-view
   (fill! 5)
   (let [view (reader/read-rates-inputs (path) (labels/loaded-identities))
         p (get-in (assembled) [:problems 0 :cascade-problem])
@@ -168,11 +165,11 @@
         (is (= :same-observation-labels-snapshot (get-in d [:selection-certificate :observation-labels :constructor-scored-with])))
         (is (= (:snapshot-sha256 view) (get-in d [:selection-certificate :observation-labels :snapshot-sha256])))))
     (let [scored (filter scored-lane? @lanes)]
-      (is (= 2 (count scored))
-          "the explicit construction probe and decision each consume the captured view")
-      (is (every? #(= (get-in (scoring %) [:precision-model :rates])
-                       (into {} (map (fn [[[_ token] rate]] [token rate]))
-                             (get-in @decision* [:measured-a :rates])))
-                  scored)))
+      ;; acb73f61b moved Q5 to reading-policy-family selection: the explicit
+      ;; construction probe still consumes A, while the decision retains the
+      ;; snapshot certificate without recreating the retired measured-A lane.
+      (is (= 1 (count scored))
+          "only the explicit construction probe consumes the captured view")
+      (is (nil? (:measured-a @decision*))))
     (is (every? #(= {:false-neg 1/12 :false-pos 1/12} %)
                 (vals (get-in (scoring (first @lanes)) [:precision-model :rates]))))))
