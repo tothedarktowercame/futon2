@@ -14,7 +14,7 @@ Source: claude-8's base run on main a692da78a (2026-12-12 19:45Z), 172 test file
 | measured_a_decision_test.clj | 21 | open |
 | self_documenting_stack_redecision_replay_test.clj | 17 | open |
 | token_observation_initialization_test.clj | 16 | U, all four failing tests (codex-5, 12-12): acb73f61b (2026-10-15, select once by G over reading policy families) removed the live token-belief stage, its input and joint-q0, so observation-conditioned token belief no longer reaches the choice. Restating would hide a removed belief update. Waits for R3 (the belief updated by observation, item 9 of the 20); not restated |
-| scoring_input_receipts_test.clj | 16 | open |
+| scoring_input_receipts_test.clj | 16 | U, one test actual-scoring-snapshots-and-initial-origin (codex-5, 12-12; other three tests green): acb73f61b removed habit E reads, the initial-belief receipt, the token-belief stage and node incoming belief from the live route, so the receipt validator has nothing to join. Restating would hide removed named quantities (I-AIF). Waits for R3, like token_observation_initialization; not restated |
 | habit_fold_call_test.clj | 16 | open |
 | full_loop_runtime_test.clj | 12 | open |
 | q1_preparation_runner_test.clj | 10 | green on main 12-12 (35f11af82) |
