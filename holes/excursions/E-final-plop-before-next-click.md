@@ -6752,3 +6752,14 @@ lands. counts-for repeated pick: no change, as ruled earlier. No click.
 closed. Reload order for the first click, adding ticket build 2: after
 outer_select, want_ticket_preparation, then full_loop_runner, then
 full_loop_runtime.
+
+**18:23 UTC.** kimi-3's E-633 (observation, consumption, selection history)
+stopped at the reserve with nothing committed, in
+~/worktrees/futon2/red-c2-observation. outer-observation-test is green 24/0/0
+(hermetic fixtures; two restatements to deliberate changes: the patternless
+cascade is :inadmissible under the R14 epoch sum, and the abstention floor is 1
+per Joe 11-13). outer-consumption-test has four layers fixed; the last
+obstruction is the operator-focus reader dispatch under the held-run guard.
+selection-history's fix is identified. E-633 completed; continuation
+E-kimi-task-649 (`invoke-1797099739970-51982-9741e38d`) queued on kimi-3 behind
+E-642: commit observation first, then one commit per namespace.
