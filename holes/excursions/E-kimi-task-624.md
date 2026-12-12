@@ -1,6 +1,6 @@
 # E-kimi-task-624 — Q7 group 5: does a later click read its predecessor's outcome (discovery)
 
-**Requisition:** in-progress — dispatched 2026-12-12T17:17:30Z to kimi-1 as invoke-1797095850870-51831-a88db8ad
+**Requisition:** completed — 2026-12-12T17:23:40Z, job invoke-1797095850870-51831-a88db8ad, state done
 
 Clocked in by claude-11 for kimi-1 on 2026-12-12 (one Kimi task, one excursion, so the seat's
 conversation starts fresh; see scripts/kimi-task.sh).
