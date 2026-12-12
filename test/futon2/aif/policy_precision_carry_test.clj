@@ -13,8 +13,7 @@
             [futon2.aif.trace :as trace]
             [futon2.aif.policy-precision-carry :as carry]
             [futon2.aif.reading-policy-precision :as precision]
-            [futon2.aif.reading-policy-class-history-index :as class-history]
-            [futon2.data-paths :as data-paths]
+            [futon2.test-support.class-history :as class-history]
             [futon2.test-support.reading-route :as route]))
 
 (def class-history-record
@@ -23,30 +22,8 @@
   class F scores. Only the fields class F and its index read."
   "test/fixtures/policy-precision-carry/tick-run-record-2026-12-10-class-history-fixture.edn")
 
-(defn- with-class-history
-  "Since bfcb2484b class F reads the reading-policy class-history index from
-  the data root's wm-runs, which under -Dfuton2.data-root.test=true is a
-  fresh empty directory, so class F answers :history-index-absent, every
-  policy refuses :class-free-energy-unavailable and the tick abstains
-  before the selector. Copy the one-record fixture into the test root's
-  wm-runs and build its index with the production writer
-  (reading-policy-class-history-index/backfill!), so class F is computed
-  from a real class observation; both files are removed afterwards."
-  [f]
-  (let [dir (io/file (data-paths/path "wm-runs"))
-        record (io/file dir (.getName (io/file class-history-record)))
-        index (io/file dir class-history/index-name)]
-    (when-not (and data-paths/test-mode?
-                   (.startsWith (.getCanonicalPath dir)
-                                (.getCanonicalPath (io/file data-paths/test-data-root))))
-      (throw (ex-info "class history fixture outside the test data root"
-                      {:path (str dir)})))
-    (.mkdirs dir)
-    (io/copy (io/file class-history-record) record)
-    (class-history/backfill! dir index)
-    (try (f) (finally (io/delete-file index true) (io/delete-file record true)))))
-
-(use-fixtures :once hermetic/with-hermetic-stores with-class-history)
+(use-fixtures :once hermetic/with-hermetic-stores
+              (partial class-history/with-class-history [class-history-record]))
 (use-fixtures :each route/with-empty-learning-ledger)
 
 (def token ["target" :artifact])
