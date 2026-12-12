@@ -169,7 +169,9 @@
     ;; only-what-can-start-now, find-out-before-building, giraffe-order and
     ;; serves-a-way; the find-out chains share the discovery class.
     (is (= 10 (get-in result [:construction :policy-count]) (count (:classes result))))
-    (is (= 3318752 (:g-units (first (:classes result)))))
+    ;; Q9 build 3: the :related pick's G is 3 ln(61/6) - 1/4 = 6.707343
+    ;; under the factorised seeds (was 3 ln(23/7) - 1/4 = 3.318752).
+    (is (= 6707343 (:g-units (first (:classes result)))))
     (is (= [:only-what-can-start-now] (:members (first (:classes result)))))
     (is (= "M-pattern-retrieval-calibration" (get-in result [:selection :selected :target])))
     ;; STOPPED (class B ruling): the per-cascade :gain-source and :prediction
