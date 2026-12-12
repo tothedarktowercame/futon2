@@ -6,16 +6,15 @@
   (:require [clojure.java.io :as io]
             [clojure.edn :as edn]
             [clojure.java.shell :as sh]
-            [clojure.string :as str]
             [clojure.test :refer [deftest is]]
             [futon2.aif.cascade-sources :as cascade-sources]
             [futon2.aif.cascade-policy :as cascade-policy]
+            [futon2.data-paths :as data-paths]
             [futon2.aif.interpretation-construction :as construction]
             [futon2.aif.load-identity :as identity]
             [futon2.aif.mission-hole-wants :as mission-wants]
             [futon2.aif.mission-registry :as registry]
             [futon2.aif.prefix-free-energy-sut-test :as prefix-f-fixture]
-            [futon2.aif.want-interpretation :as want-interpretation]
             [futon2.aif.wm.cascade-decision :as cascade-decision]
             [futon2.aif.wm.construction-inputs :as construction-inputs]
             [futon2.aif.wm.loop-node-exercise :as loop-exercise]))
@@ -29,7 +28,11 @@
 (def ^:private replay-pin
   {:observed-futon2-commit "eaa94a82f3827662c499bc804d3496dd59db77be"
    :interpretations
-   {:path "data/wm-interpretations/M-self-documenting-stack.edn"
+   ;; b13461d2e deliberately made mutable stores hermetic in tests.  This
+   ;; historical replay instead reads (and SHA-pins) the writer-produced
+   ;; canonical record; it never publishes to that store.
+   {:path (data-paths/resolve-repo-path
+           "data/wm-interpretations/M-self-documenting-stack.edn")
     :sha256 "5a276c66925fdc64d4bd61d3d3a4ccd28afaab74d3d8a60c310db1a9e4d7dba8"}
    :mission
    {:repo "/home/joe/code/futon7"
@@ -41,7 +44,9 @@
   (identity/sha256 (identity/read-bytes (io/file path))))
 
 (defn- production-replay []
-  (let [missions (registry/load-missions)
+  (let [interpretations-file (io/file (get-in replay-pin [:interpretations :path]))
+        interpretations-store (.getParentFile interpretations-file)
+        missions (registry/load-missions)
         base (cascade-sources/with-context-fn
               (mission-wants/merge-into-sources
                (cascade-sources/load-declared)
@@ -59,7 +64,7 @@
                    problem candidate {}))})
         assembled0
         (construction-inputs/assemble-cascade-problems-with-published
-         want-interpretation/default-store
+         interpretations-store
          {:targets [target] :sources sources})
         ;; The historical publication predates square carriage.  Replay it
         ;; through the exact, source-pinned controlled carrier rather than
@@ -117,7 +122,7 @@
     (is (= [candidate]
            (get-in admission [:problem :constructed-candidates])))))
 
-(deftest admitted-real-candidate-retains-specific-loop-node-evidence
+(deftest admitted-historical-candidate-does-not-bypass-task-selection
   (let [{:keys [assembled admission]} (production-replay)
         problem (:problem admission)
         t (:target problem)
@@ -142,22 +147,25 @@
                          (:locators cp))
                    :construction-receipt (:construction-receipt recorded)
                    :interpretation-receipts (:interpretation-receipts problem)}
-        decision (:decision
-                  (cascade-decision/cascade-decision
-                   assembled
-                   {:prefix-f-commissioning
-                    (prefix-f-fixture/commissioning-for candidate)}))
+        ;; a04b157d2 removed the old interpreted-candidate selector: even an
+        ;; admitted historical candidate and complete commissioning evidence
+        ;; cannot manufacture the caller-supplied task selection it requires.
+        result (cascade-decision/cascade-decision
+                assembled
+                {:prefix-f-commissioning
+                 (prefix-f-fixture/commissioning-for candidate)})
+        decision (:decision result)
         receipt (loop-exercise/receipt decision)]
-    (is (= :complete (:status receipt)))
-    (is (= :singleton-admissible-candidate
-           (get-in receipt [:by-node :R6 :because])))
-    (is (= :bypassed (get-in receipt [:by-node :R13 :status])))
-    (is (= :single-step-policy (get-in receipt [:by-node :R13 :because])))
-    (is (= [[:pattern-interpretation/reproduce-the-recorded-run]]
-           (get-in receipt [:by-node :R13 :evidence :precedences])))
-    (is (= :singleton-policy-posterior
-           (get-in receipt [:by-node :R14 :because])))
-    (is (= :present (get-in receipt [:by-node :CTAU-CLASS :status])))
-    (is (= :class-emission
-           (get-in receipt [:by-node :CTAU-CLASS :evidence :preference-kind])))
-    (is (identical? decision (loop-exercise/require-complete! decision)))))
+    (is (= {:absent :no-task-selection-policy} result))
+    (is (= :incomplete (:status receipt)))
+    (is (= {:present 0 :bypassed 0 :refused 4} (:counts receipt)))
+    (is (= {:R6 :candidate-space-not-retained
+            :R13 :policy-rollout-evidence-not-retained
+            :R14 :selection-posterior-not-retained
+            :CTAU-CLASS :class-preference-evidence-not-retained}
+           (into {}
+                 (map (fn [[node row]] [node (:reason row)]))
+                 (:by-node receipt))))
+    (is (= receipt
+           (get-in (loop-exercise/require-complete! decision)
+                   [:selection-certificate :loop-node-exercise])))))
