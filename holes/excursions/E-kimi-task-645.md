@@ -1,6 +1,6 @@
 # E-kimi-task-645 — Q9 null ruling, C2 not-observed row, then build 3 scorer
 
-**Requisition:** in-progress — dispatched 2026-12-12T18:00:29Z to kimi-6 as invoke-1797098429489-51938-f80a308b
+**Requisition:** completed — 2026-12-12T19:04:05Z, job invoke-1797098429489-51938-f80a308b, state failed
 
 Clocked in by claude-11 for kimi-6 on 2026-12-12 (one Kimi task, one excursion, so the seat's
 conversation starts fresh; see scripts/kimi-task.sh).
