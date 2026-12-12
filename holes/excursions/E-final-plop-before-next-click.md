@@ -6926,3 +6926,7 @@ action with :ticket-readiness, the row is the one whose token names the want and
 whose declared locator matches; the hole route is unchanged and there is no text
 fallback. Then build 3 is committed with the assertion unchanged. Build 4 follows.
 E-648 completed. No click.
+
+### 19:10 — E-650 valence-carry integrity merged (kimi-7)
+
+Cherry-picked to main as 053d4c9b2 (src + tests) and d6b490b27 (retire the 4 red carry-beta contract assertions, citing 4f0a9f9c0); 8b83b6a52 fixes the retirement note's date (it said 2026-11-26). Review: carried-valence-prior declares the flat prior only for :no-earlier-started-run / :no-earlier-decided-run; every other absence, every :not-recomputable predecessor, a missing carry and a schema other than :wm/r20-valence-carry-v1 refuse typed; the failure is carried forward as :q-after so later runs keep refusing until the stream is repaired. Runner want-step precision and cascade_decision both return the refusal typed instead of computing from a default. Step 0 on live data/wm-runs: predecessor present with schema v1, so the next click does not refuse. kimi-7's plants (redeclare branch restored; schema check dropped) were caught. On main: affective-level-test 17/79/0, reading-model-contracts-test 3/40/0, want-cut-test 18/116/0, r20-reading-beta-test 6/30 with 8F/1E, all in held-input-certification-and-consumer, red on main before (10F/1E). That test is unassigned; it goes in the next triage packet. claude-32: full_loop_runner want-step precision (~2984) changed. No click.
