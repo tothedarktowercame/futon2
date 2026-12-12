@@ -2,9 +2,9 @@
   "WM-HABIT-FOLD-CALL-I: at each selection the tick folds the flights'
   increment receipts (<machine-interpretations-dir>/flights/*.edn,
   enactment-fold-source) and passes the fold to select-action-cascades as
-  :enactment-fold; a fold already in judge-opts wins. Before it, no fold was
-  passed and every live selection read {:status :absent :reason
-  :no-enactment-fold}, uniform E (WM-HABIT-FOLD-WIRE-D, futon2 655bbced).
+  :enactment-fold; a fold already in judge-opts wins. With that input omitted,
+  every live selection reads {:status :absent :reason :no-enactment-fold},
+  uniform E (WM-HABIT-FOLD-WIRE-D).
 
   The fold enters in judge, at the options judge hands
   select-and-record-cascade!, and reaches the selection through
@@ -13,12 +13,8 @@
   with every store it reads pointed at a temp dir, captures the options
   judge hands select-and-record-cascade!, and runs that same var, the real
   one, over the cascade-decision fixture's tick-1 family with the captured
-  :enactment-fold, reading the selection's habit read. The pre-fix judge is
-  materialised from git (655bbced) under a renamed namespace, never loaded
-  over the real one."
+  :enactment-fold, reading the selection's habit read."
   (:require [clojure.java.io :as io]
-            [clojure.java.shell :as sh]
-            [clojure.string :as str]
             [clojure.test :refer [deftest is testing use-fixtures]]
             [futon2.aif.enactment-habit :as eh]
             [futon2.aif.mission-registry :as mr]
@@ -27,9 +23,20 @@
             [futon2.aif.hermetic-repair-fixture :as hermetic]
             [futon2.aif.policy-prefix-admission :as prefix-admission]
             [futon2.report.war-machine :as wm] [futon2.aif.wm.cascade-decision :as wm-cd]
+            [futon2.test-support.class-history :as class-history]
             [futon2.test-support.reading-route :as route]))
 
-(use-fixtures :once hermetic/with-hermetic-stores route/with-empty-learning-ledger)
+(def class-history-records
+  ["test/fixtures/cascade-decision/tick-run-record-2026-12-12-class-history-fixture-ab.edn"
+   "test/fixtures/cascade-decision/tick-run-record-2026-12-12-class-history-fixture-cb.edn"
+   "test/fixtures/cascade-decision/tick-run-record-2026-12-12-class-history-fixture-acb.edn"])
+
+(use-fixtures :once hermetic/with-hermetic-stores
+              ;; Since a8a4caec6, an absent class-history index is a typed
+              ;; refusal, not empty history. Build the fixture through the
+              ;; production writer, as the reading-family route now requires.
+              (partial class-history/with-class-history class-history-records))
+(use-fixtures :each route/with-empty-learning-ledger)
 
 (defn- tmp-dir []
   (str (java.nio.file.Files/createTempDirectory
@@ -109,16 +116,6 @@
 (defn- row-for [rows key]
   (some #(when (= key (prefix-admission/candidate-key (:id %))) %) rows))
 
-(def pre-fix-ns
-  (delay
-    (let [{:keys [exit out err]} (sh/sh "git" "show" "655bbced:scripts/futon2/report/war_machine.clj")
-          renamed 'futon2.report.war-machine-at-655bbced]
-      (when-not (zero? exit) (throw (ex-info "git show failed" {:err err})))
-      (clojure.lang.Compiler/load
-       (java.io.StringReader. (str/replace-first out "(ns futon2.report.war-machine" (str "(ns " renamed)))
-       "futon2/report/war_machine_at_655bbced.clj" "war_machine_at_655bbced.clj")
-      (the-ns renamed))))
-
 (def live-ns (delay (:ns (meta #'wm/judge))))
 
 (deftest one-increment-receipt-reaches-selection
@@ -164,12 +161,19 @@
            (mapv #(select-keys % [:path :reason]) (:unread from)))
         "noted, and the rest folded")))
 
-(deftest the-pre-fix-judge-passed-no-fold
-  ;; the bad case: judge at 655bbced over the same flight record
-  (let [store (tmp-dir)
-        _ (write-flight! store "flight-a" [(receipt "click-1")])
-        {:keys [opts read e-source]} (one-selection @pre-fix-ns store)]
-    (is (not (contains? opts :enactment-fold)))
+(deftest omitting-the-fold-preserves-the-typed-absence
+  ;; 8c95a293d deliberately removed a namespace required by the old
+  ;; materialised-655bbced control. Exercise the same bad input directly on
+  ;; the current production decision: no :enactment-fold reaches selection.
+  (let [reads (atom [])
+        r (binding [receipts/*habit-reads* reads]
+            (route/decide @fx 1 {:cascade-habit-path
+                                 (str (io/file (tmp-dir) "absent.edn"))}))
+        read (:receipt (first (filter #(contains? #{:joint-selection :selection-scoring}
+                                                   (:purpose %))
+                                     @reads)))
+        e-source (get-in r [:decision :selection-law :e-source])]
+    (is (= 1 (:selector-calls r)))
     (is (= {:status :absent :reason :no-enactment-fold} (select-keys read [:status :reason])))
     (is (= {:source :enactment-fold :records 0 :samples 0 :uniform true} e-source))))
 
