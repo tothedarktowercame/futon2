@@ -108,10 +108,9 @@
                           held)]
               (recur (inc k) b' held'
                      (conj acc (cond-> {:epoch k :action action :q (:q step) :G (:G step)
-                                        ;; Q12 at click t: the patterns of this
-                                        ;; epoch's own units, from the step that
-                                        ;; produced :G.
-                                        :fired (sg/units->patterns (:units step))}
+                                        ;; Q12 at click t: the patterns that
+                                        ;; fire in the step that produced :G.
+                                        :fired (sg/units->patterns (some-> (:fired-units step) deref))}
                                  (:terms step) (assoc :terms (:terms step))
                                  rec (assoc :conditioning rec)))))))
         summed (filterv #(<= t (:epoch %)) epochs)
@@ -129,10 +128,13 @@
   result is {:status :scored :G g :epochs [...] :summed-epochs [t..T]}, or
   :status :g-absent with :g-absent-epochs when an epoch in t..T has no
   scored G. Each epoch is {:epoch k :action a :q q :G g :fired f}, where f
-  is selection-canonical-g/units->patterns of the epoch step's :units: the
-  units the step that produced :G applied, not a recomputed firing (Q12
-  compares G with what produced it). A pick epoch fires its cascade's
-  patterns; a stop or held epoch fires []. Plus :terms
+  is what fires in the step that produced :G: selection-canonical-g/
+  units->patterns of the epoch step's :fired-units, the units whose guards
+  hold from that epoch's belief (fired-units' rule), not the candidate's
+  :units (Q12 compares G with what produced it). A chain pick fires only
+  when its guard [previous-pick :can-begin] holds, so a find-out-before-
+  building chain's later picks fire []; a stop or held epoch fires [], and
+  so does an epoch that was not scored. Plus :terms
   (the epoch's {:want-term :risk :ambiguity :novelty :combination}, as
   selection-canonical-g/epoch-step reports them) when it was scored and
   :conditioning for k < t. Refuses (ex-info, typed) :epoch-invalid,

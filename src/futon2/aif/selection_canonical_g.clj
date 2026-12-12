@@ -161,6 +161,16 @@
           (vec (sort-by pr-str (remove #(= stop-unit %) fired)))
           (recur (into s (mapcat #(:produces (patterns %)) frontier)) (inc t) (into fired frontier)))))))
 
+(defn belief-fired-units
+  "The units that fire along CAND's trajectory from BELIEF ({state mass}) over
+  H epochs: fired-units from every state BELIEF gives positive mass, joined.
+  With theta 1 the co-application step is deterministic per state, so this is
+  fired-units' rule (the union of the enabled frontiers) applied to each
+  support state; nothing fires from a nil belief."
+  [cand belief h]
+  (vec (sort-by pr-str (into #{} (mapcat (fn [[s m]] (when (pos? m) (fired-units cand s h))))
+                             belief))))
+
 (defn units->patterns
   "The distinct pattern names of UNITS, sorted, the stop unit removed: the one
   projection from units to the task-selection patterns Requirements Q12 reads."
@@ -372,8 +382,14 @@
   the stopping policy) ID, or {:policy :stop :epoch k}, the empty action at
   trial epoch k. Returns {:q emitted-class-distribution :belief-after
   predicted-horizon-belief :units applied-units :G the-epoch's-G :model
-  emission-model :target its-target} (:G, :model and :target from R14 piece
-  5c, for selection-remaining-g; score reads only :q :belief-after :units);
+  emission-model :target its-target :fired-units fired} (:G, :model and
+  :target from R14 piece 5c, for selection-remaining-g; score reads only :q
+  :belief-after :units). A scored step also carries :fired-units, a delay
+  of the units
+  that fire from BELIEF in this step (belief-fired-units: fired-units' rule
+  from each state BELIEF gives mass), which Requirements Q12 reads; :units
+  are the candidate's, and a chain pick whose guard
+  [previous-pick :can-begin] never holds fires none of them;
   when the epoch cannot be
   scored, :q is a typed {:status :no-ending-prediction :epoch k :pick p
   :reason r} and :belief-after is nil. A nil BELIEF gives
@@ -424,10 +440,17 @@
         ;; pragmatic term is :want-term (-ln chance) and G = want-term +
         ;; ambiguity - novelty (:combination); :risk is reported, never
         ;; ranked on (cascade-observation-scoring).
-        scored (fn [r units model]
+        ;; Q12: :fired-units are the units that fire from BELIEF in this
+        ;; step (belief-fired-units, fired-units' rule), from the same
+        ;; candidate and belief as the G this step returns; :units are the
+        ;; candidate's, enabled or not. A delay: score never reads it (a
+        ;; live menu's belief has up to 2^10 states per epoch), and
+        ;; selection-remaining-g forces it.
+        scored (fn [r cand model]
                  {:q (:prediction (last (get-in r [:certificate :steps])))
                   :belief-after (get-in r [:prediction :belief])
-                  :units units
+                  :units (get-in cand [:precedence :co-apply :units])
+                  :fired-units (delay (belief-fired-units cand belief h))
                   :G (:G-cascade r)
                   :terms (let [t (get-in r [:certificate :g-terms])]
                            (cond-> {:risk (:risk t) :ambiguity (:ambiguity t)
@@ -447,7 +470,7 @@
           (let [[r res] (horizon-step ctx belief cand model
                                       (into {} (map (fn [u] [u [1 1]])) units))]
             (if (= :scored (:status r))
-              (scored r units model)
+              (scored r cand model)
               (refused :empty-epoch-refused r res units)))))
 
       (and (= 1 epoch) (< (count picks) 2))
@@ -459,7 +482,7 @@
                 [r res] (horizon-step ctx belief cand model
                                       (get-in ctx [:opts :pattern-counts policy]))]
             (if (= :scored (:status r))
-              (scored r units model)
+              (scored r cand model)
               (refused :epoch-refused r res units)))))
 
       :else
@@ -481,7 +504,7 @@
                 [r res] (horizon-step ctx belief cand model
                                       (into {} (map (fn [u] [u [1 1]])) units))]
             (if (= :scored (:status r))
-              (scored r units model)
+              (scored r cand model)
               (refused :epoch-refused r res units))))))))
 
 (defn score

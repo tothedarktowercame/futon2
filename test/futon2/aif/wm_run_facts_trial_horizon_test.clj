@@ -160,13 +160,39 @@
 
 ;;; --- Q12 at click t (writer piece 2, claude-11 2026-12-10) ------------------
 
+(defn- with-undetermined
+  "trial-click-record-test's observation plus two :undetermined tasks, T-12
+  and T-14, so the chain-makeup's :discover cascade (find-out-before-building:
+  consumes :undetermined, produces :design-decided, never :can-begin) gets a
+  single pick and a two-pick chain beside :start's."
+  [o]
+  (let [extra [["T-12" 5] ["T-14" 7]]
+        ids (mapv first extra)
+        receipt (fn [t] {:class :associated :reader "fixture-reader" :target t
+                         :evidence (str "why " t " serves M-focus")})]
+    (-> o
+        (update :field into (map (fn [t] {:target t :reach 1/2 :reach-source :default-reach}) ids))
+        (update :facts into (map (fn [[t rank]] [t {:status :undetermined :unblocks 0 :cone 0 :rank rank
+                                                    :relation {:receipt (receipt t)}}])
+                                 extra))
+        (update :field-facts
+                (fn [ff]
+                  (-> ff
+                      (update :open-tasks into ids)
+                      (update :enumerated into ids)
+                      (update :admitted into
+                              (map (fn [t] [t {:status :undetermined :pin (str "p-" t)
+                                               :reach {:value 1/2 :source :default-reach
+                                                       :inputs {:pin (str "p-" t)}}}])
+                                   ids))))))))
+
 (defn- two-click-record
   "Two clicks through run-ordinary-opportunity! on trial-click-record-test's
-  construction; the click-2 selection record and its path, read back from
-  the runner's own record dir."
-  []
+  construction (O, default its observation); the click-2 selection record
+  and its path, read back from the runner's own record dir."
+  [& [o]]
   (let [e (@#'tct/env)
-        o (@#'tcr/obs)
+        o (or o (@#'tcr/obs))
         sel (@#'tct/fixture-selection o)
         _ (@#'tct/click! e {:obs o :select-fn (constantly sel)})
         _ (@#'tct/click! e {:obs o :ending (@#'tct/ready :related)})]
@@ -190,12 +216,20 @@
 
 (deftest q12-fired-at-click-2-from-the-current-writer
   ;; The fixture's chain-makeup: :start fires only-what-can-start-now, picks
-  ;; T-08 then T-10 on :start--chain-2. Patterns belong to the cascade
-  ;; (selection-canonical-g/epoch-candidate), so a pick epoch fires the
-  ;; cascade's patterns and a stop or held epoch fires [].
+  ;; T-08 then T-10 on :start--chain-2; :discover fires
+  ;; find-out-before-building, picks T-12 then T-14 on :discover--chain-2.
+  ;; :fired is what fires in the step that produced :G (claude-11's
+  ;; correction, 2026-12-12). Pick k >= 2 of a chain carries the guard
+  ;; [pick k-1 :can-begin] (selection-canonical-g/epoch-candidate).
+  ;; only-what-can-start-now produces [T-08 :can-begin] at epoch 1, so
+  ;; :start--chain-2's epoch 2 fires; find-out-before-building produces
+  ;; [T-12 :design-decided], never :can-begin, so :discover--chain-2's
+  ;; epoch 2 fires nothing: its future is :discover's (a held epoch), and
+  ;; equal G with equal fired is no Q12 violation. Stop and held epochs
+  ;; fire [].
   (menu-fixture/with-fixture-constructor
     (fn []
-      (let [[r2 path] (two-click-record)
+      (let [[r2 path] (two-click-record (with-undetermined (@#'tcr/obs)))
             tg (get-in r2 [:outer/selection :trial-g])
             fired-at (fn [policy k] (:fired (first (filter #(= k (:epoch %)) (get-in tg [policy :epochs])))))
             export (fn [r] (:facts (facts/selection-facts-for-record r path snap {})))
@@ -207,11 +241,21 @@
           (is (= [] (fired-at :start--chain-2 3)))
           (is (= [] (fired-at :start 2)))
           (is (= [] (fired-at :start 3)))
+          (is (= ["find-out-before-building"] (fired-at :discover--chain-2 1)))
+          (is (= [] (fired-at :discover--chain-2 2))
+              "T-14's guard [T-12 :can-begin] never holds: its units do not fire")
+          (is (= [] (fired-at :discover--chain-2 3)))
+          (is (= [] (fired-at :discover 2)))
           (is (= [] (fired-at :stopping 2)))
           (is (= [] (fired-at :stopping 3))))
         (testing "exporter rows: union over t..T, pick is the first pick, g is G at t"
-          (is (= #{":start" ":start--chain-2" ":stopping"} (set (keys by))))
+          (is (= #{":start" ":start--chain-2" ":discover" ":discover--chain-2" ":stopping"}
+                 (set (keys by))))
           (is (= [] (get-in by [":start" "fired"])))
+          (is (= [] (get-in by [":discover--chain-2" "fired"])))
+          (is (= (get-in by [":discover" "fired"]) (get-in by [":discover--chain-2" "fired"]))
+              "the chain whose later pick never fires exports the single pick's fired")
+          (is (= ["T-12" "T-12"] (mapv #(get-in by [% "pick"]) [":discover" ":discover--chain-2"])))
           (is (= ["only-what-can-start-now"] (get-in by [":start--chain-2" "fired"])))
           (is (= [] (get-in by [":stopping" "fired"])))
           (is (= ["T-08" "T-08" "stop"] (mapv #(get-in by [% "pick"]) [":start" ":start--chain-2" ":stopping"])))
