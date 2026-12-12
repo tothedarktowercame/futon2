@@ -6753,7 +6753,7 @@ closed. Reload order for the first click, adding ticket build 2: after
 outer_select, want_ticket_preparation, then full_loop_runner, then
 full_loop_runtime.
 
-**18:23 UTC.** kimi-3's E-633 (observation, consumption, selection history)
+**18:22 UTC.** kimi-3's E-633 (observation, consumption, selection history)
 stopped at the reserve with nothing committed, in
 ~/worktrees/futon2/red-c2-observation. outer-observation-test is green 24/0/0
 (hermetic fixtures; two restatements to deliberate changes: the patternless
