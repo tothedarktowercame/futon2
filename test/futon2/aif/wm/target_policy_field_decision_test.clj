@@ -75,25 +75,32 @@
     (with-redefs [graph-pin/load-pinned (fn [path] (swap! loads conj path) (load-pinned path))]
       (assoc (wm-cd/cascade-decision (assembled rows) opts) ::loads @loads))))
 
+;; a04b157d2 removed outer task selection and made the caller supply one task.
+;; This fixture therefore exercises M-current's family: field size 3 -> 1,
+;; current 1 -> 1, absent/source-path-absent 1 -> 0.
+(def selected-task {:task {:id "M-current"}})
+
 (defn- failure-kinds [census]
   (mapv #(mapv :kind (:failures %)) (:families census)))
 
-(deftest every-target-family-formed-against-one-graph-read
+(deftest selected-target-family-formed-against-one-graph-read
   (let [{:keys [root rows]} (field-fixture)
         graph (pinned-graph (temp-dir "field-decision-graph-"))
-        result (decide rows {:pattern-graph-path (str graph) :target-reading-root (str root)})
+        result (decide rows (merge selected-task
+                                   {:pattern-graph-path (str graph)
+                                    :target-reading-root (str root)}))
         field (:target-policy-field result)
         census (get-in result [:decision :selection-certificate :target-policy-field])]
-    (testing "three targets, one graph read"
+    (testing "the selected target uses one graph read"
       (is (= [(str graph)] (::loads result))))
-    (testing "every target keeps its family, in field order"
-      (is (= ["M-current" "M-unread" "T-no-path"] (mapv :target-id (:families field))))
-      (is (= [:computed :failed :failed] (mapv :status (:families field))))
+    (testing "the caller-selected target keeps its family"
+      (is (= ["M-current"] (mapv :target-id (:families field))))
+      (is (= [:computed] (mapv :status (:families field))))
       (is (= (mapv :target-id (:families field)) (mapv :target-id (:families census)))))
     (testing "every failure is typed and retained on the recorded census"
-      (is (= [[] [:no-current-target-reading] [:target-source-path-absent]]
+      (is (= [[]]
              (failure-kinds census)))
-      (is (= {:targets 3 :current 1 :stale 0 :absent 1 :source-path-absent 1
+      (is (= {:targets 1 :current 1 :stale 0 :absent 0 :source-path-absent 0
               :source-unreadable 0 :source-kind-unsupported 0 :head-template-only 0
               :graph-refused 0}
              (:coverage census))))
@@ -109,13 +116,14 @@
         (is (= (mapv :policy-id (get-in field [:families 0 :policies]))
                (mapv :policy-id policies)))
         (is (every? #(re-matches #"M-current/policy-[0-9a-f]{20}" (:policy-id %)) policies))))
-    (testing "nothing was selected from the field"
+    (testing "this field-formation seam still does not select"
       (is (= :abstained (get-in result [:decision :status]))))))
 
 (deftest family-identities-are-stable-under-the-same-pin
   (let [{:keys [root rows]} (field-fixture)
         graph (pinned-graph (temp-dir "field-decision-stable-"))
-        opts {:pattern-graph-path (str graph) :target-reading-root (str root)}
+        opts (merge selected-task
+                    {:pattern-graph-path (str graph) :target-reading-root (str root)})
         ids #(mapv :policy-id (get-in % [:decision :selection-certificate
                                          :target-policy-field :families 0 :policies]))
         first-run (decide rows opts)
@@ -147,24 +155,25 @@
                                       (str f))
               :graph-pin-mismatch]]]
       (testing (name label)
-        (let [result (decide rows {:pattern-graph-path graph-path
-                                   :target-reading-root (str root)})
+        (let [result (decide rows (merge selected-task
+                                         {:pattern-graph-path graph-path
+                                          :target-reading-root (str root)}))
               census (get-in result [:decision :selection-certificate :target-policy-field])]
           (is (= [graph-path] (::loads result)))
-          (is (= [:failed :failed :failed] (mapv :status (:families census))))
+          (is (= [:failed] (mapv :status (:families census))))
           (is (every? #(= expected (get-in % [:failures 0 :kind])) (:families census)))
-          (is (= 3 (get-in census [:coverage :graph-refused])))
+          (is (= 1 (get-in census [:coverage :graph-refused])))
           (is (= :refused (get-in census [:graph :status]))))))
     (testing "no graph path"
-      (let [result (decide rows {:target-reading-root (str root)})
+      (let [result (decide rows (merge selected-task {:target-reading-root (str root)}))
             census (get-in result [:decision :selection-certificate :target-policy-field])]
         (is (empty? (::loads result)))
         (is (every? #(= :graph-path-not-supplied (get-in % [:failures 0 :kind]))
                     (:families census)))
-        (is (= 3 (get-in census [:coverage :graph-refused])))))))
+        (is (= 1 (get-in census [:coverage :graph-refused])))))))
 
 (deftest no-source-declaration-is-a-typed-absence
   (let [result (wm-cd/cascade-decision {:problems [] :refusals [{:target "T" :kind :no-constructed-candidate}]}
-                                       {})]
+                                       {:task {:id "T"}})]
     (is (= {:status :absent :reason :target-sources-not-supplied}
            (get-in result [:decision :selection-certificate :target-policy-field])))))
