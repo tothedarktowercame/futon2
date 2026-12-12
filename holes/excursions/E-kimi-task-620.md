@@ -1,6 +1,6 @@
 # E-kimi-task-620 — Ticket preparation producer on the want path (discovery)
 
-**Requisition:** in-progress — dispatched 2026-12-12T17:11:43Z to kimi-7 as invoke-1797095503945-51804-da7edf76
+**Requisition:** completed — 2026-12-12T17:15:41Z, job invoke-1797095503945-51804-da7edf76, state done
 
 Clocked in by claude-11 for kimi-7 on 2026-12-12 (one Kimi task, one excursion, so the seat's
 conversation starts fresh; see scripts/kimi-task.sh).
