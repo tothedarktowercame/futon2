@@ -1,0 +1,17 @@
+;; CONSTRUCTED fixture (E-kimi-task-640): a retained terminal run record for
+;; the T-occ/policy-1 reading policy built by fit-evidence-is-per-occurrence
+;; (cascade: p/dup at fragment-indices 0 and 5, no edges).  Class F matches
+;; history on the exact policy-key; this key was probed from the production
+;; route on main 42773c8fb (class-f/history-context argument).  Ended
+;; :focused, the target class of shape-g's terminal-class-preference, so the
+;; observation is possible and the score's :f/:g are computed numbers rather
+;; than a :class-free-energy-unavailable refusal.
+{:run/id "class-history-fixture-t-occ-fit"
+ :startedAt "2026-12-10T00:00:00Z"
+ :q6 {:terminal {:schema :wm/q6-terminal-v1
+                 :choice {:status :present
+                          :policy-key [:wm/reading-policy-v1 "T-occ" "T-occ/policy-1"
+                                       {:nodes [[["p/dup" 0] "p/dup"] [["p/dup" 5] "p/dup"]]
+                                        :edges []
+                                        :order [["p/dup" 0] ["p/dup" 5]]}]}}}
+ :run-ending-classification {:class :focused}}

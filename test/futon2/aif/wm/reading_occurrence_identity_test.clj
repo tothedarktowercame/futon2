@@ -14,11 +14,22 @@
             [futon2.aif.hermetic-repair-fixture :as hermetic]
             [futon2.aif.learning-trial-ledger :as ledger]
             [futon2.aif.policy-prefix-admission :as prefix-admission]
-            [futon2.aif.wm.family-selection :as family-selection])
+            [futon2.aif.wm.family-selection :as family-selection]
+            [futon2.test-support.class-history :as class-history])
   (:import [java.nio.file Files]
            [java.nio.file.attribute FileAttribute]))
 
-(use-fixtures :once hermetic/with-hermetic-stores)
+(use-fixtures :once hermetic/with-hermetic-stores
+              ;; CONSTRUCTED fixtures (see test/fixtures/reading-occurrence-identity/):
+              ;; one retained terminal run record per reading policy this
+              ;; namespace scores (the fabricated fit cascade and the overlap
+              ;; cascade, both T-occ/policy-1), each ended :focused so class
+              ;; F's observation is possible and scoring computes :f/:g
+              ;; instead of refusing :class-free-energy-unavailable
+              ;; (a8a4caec6 / bfcb2484b).
+              (partial class-history/with-class-history
+                       ["test/fixtures/reading-occurrence-identity/tick-run-record-2026-12-10-class-history-fixture-fit.edn"
+                        "test/fixtures/reading-occurrence-identity/tick-run-record-2026-12-10-class-history-fixture-overlap.edn"]))
 
 (defn- with-empty-learning-ledger [run]
   (let [root (.getPath (.toFile (Files/createTempDirectory

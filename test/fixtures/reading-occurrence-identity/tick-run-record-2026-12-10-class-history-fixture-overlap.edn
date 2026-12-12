@@ -1,0 +1,26 @@
+;; CONSTRUCTED fixture (E-kimi-task-640): a retained terminal run record for
+;; the T-occ/policy-1 reading policy built by
+;; occurrence-keys-reach-the-one-selector-boundary (the overlap cascade of the
+;; namespace's occurrence-reading: p/dup at fragments 0/1/2 and p/other at
+;; fragment 1, with context-enables/precedes/overlap edges).  Class F matches
+;; history on the exact policy-key; this key was probed from the production
+;; route on main 42773c8fb (class-f/history-context argument).  Ended
+;; :focused, the target class of shape-g's terminal-class-preference, so the
+;; observation is possible and select-over-families selects instead of
+;; abstaining on :class-free-energy-unavailable.
+{:run/id "class-history-fixture-t-occ-overlap"
+ :startedAt "2026-12-10T00:00:00Z"
+ :q6 {:terminal {:schema :wm/q6-terminal-v1
+                 :choice {:status :present
+                          :policy-key [:wm/reading-policy-v1 "T-occ" "T-occ/policy-1"
+                                       {:nodes [[["p/dup" 0] "p/dup"]
+                                                [["p/other" 1] "p/other"]
+                                                [["p/dup" 1] "p/dup"]
+                                                [["p/dup" 2] "p/dup"]]
+                                        :edges [[["p/dup" 0] ["p/dup" 1] :context-enables]
+                                                [["p/dup" 0] ["p/other" 1] :context-enables]
+                                                [["p/dup" 1] ["p/dup" 2] :precedes]
+                                                [["p/other" 1] ["p/dup" 1] :overlap]
+                                                [["p/other" 1] ["p/dup" 2] :precedes]]
+                                        :order [["p/dup" 0] ["p/other" 1] ["p/dup" 1] ["p/dup" 2]]}]}}}
+ :run-ending-classification {:class :focused}}
