@@ -244,6 +244,39 @@ def graph_svg(st, anchors):
     return svg
 
 
+# The near-term plan: what has to be true before the first click is proposed (claude-11, 2026-12-12,
+# after Joe: "I don't have clear visibility right now into what exactly the plan to finish this work
+# comprises"). Each row: (step, state, who). Kept current with the record E-final-plop-before-next-click.
+PRECLICK = [
+    ("1. Finish the builds in progress",
+     "two running: the task choice's two learned outcome measures, completion and relevance (claude-8; 12 tests it moves are being traced or fixed); a choice made before two makeup changes is to be accepted after both (claude-32)",
+     "claude-8, claude-32"),
+    ("2. Sort out the tests that were already failing",
+     "the largest step. About 40 test files that load the click's code still fail on main (count of 2026-12-12, from a run of 172 files). Each is either a test written before a later deliberate change (restate it, citing the change) or a fault in the code (fix it). The fixes made since 12-10 are listed in the R14 row of the plan below. Not done by running everything: one file at a time, and only the files that load changed code are rerun",
+     "claude-8 and claude-32 between builds; the Kimi seats when their quota returns"),
+    ("3. A seat for the click's author and reviewer",
+     "the click's author and reviewer seats run on a plan that lapsed on 12-05, so a click could not author. The same seat assesses ticket readiness. To be recast onto a working seat and tested with one job",
+     "claude-11 decides; claude-32 changes the casting"),
+    ("4. Reassess the tickets",
+     "the readiness record could never mark a ticket ready (fixed 12-12); the 35 live tickets need one reassessment pass, about 25 minutes of seat time, after step 3",
+     "claude-32"),
+    ("5. Rehearse the first two clicks on copies",
+     "with the makeup migration first, as on 12-10; then the run facts are exported and every Lean check (Q1 to Q12) is run on them. Anything that fails goes back to step 1",
+     "claude-11 with claude-32"),
+    ("6. Propose the click",
+     "only when 1 to 5 hold, with the evidence for each",
+     "claude-11 to Joe"),
+]
+
+
+def preclick_block():
+    rows = "".join(f"<tr><td>{html.escape(a)}</td><td>{html.escape(b)}</td><td>{html.escape(c)}</td></tr>" for a, b, c in PRECLICK)
+    return ('<section id="preclick"><h2>Before the first click</h2>'
+            "<p>The steps that remain before a click is proposed, in order. The plan further down lists every requirement of the "
+            "machine; this list is only what stands between now and the first click.</p>"
+            f"<table><tr><th>step</th><th>state</th><th>who</th></tr>{rows}</table></section>")
+
+
 def graph_block(st, anchors):
     def name(i):
         if i == TOP: return TOP_LABEL
@@ -398,7 +431,7 @@ def main():
         text, k = pat.subn(lambda m: m.group(1) + aside, text, count=1); n += k
     st = status(rows)
     # the graph goes above the table of contents, directly under the title block
-    text, k = re.subn(r'(<nav id="TOC")', lambda m: graph_block(st, anchors) + m.group(1), text, count=1)
+    text, k = re.subn(r'(<nav id="TOC")', lambda m: preclick_block() + graph_block(st, anchors) + m.group(1), text, count=1)
     if not k: sys.exit("no table of contents to put the graph above")
     text = text.replace("</head>", CSS + "</head>", 1)
     open(page, "w").write(text)
