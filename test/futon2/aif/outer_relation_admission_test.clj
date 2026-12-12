@@ -98,7 +98,15 @@
         r (outer-select/select
            {:eta-e 1 :omega-e 9/10 :e-seed 1
             :cascades [{:id :winner :patterns ["fixture"]
-                        :steps [:ready-gate :by-cone]}]}
+                        :steps [:ready-gate :by-cone]}]
+            ;; 81f76c2e6: a pattern with no interpretation refuses
+            ;; :missing-interpretation.  Give the synthetic "fixture" pattern
+            ;; the same interpretation the fixture library gives "test"
+            ;; (outer-menu-fixture): read like only-what-can-start-now, so a
+            ;; ready pick can begin.  The test remains about the unrecognised
+            ;; relation being typed-excluded, not about interpretations.
+            :task-selection-interpretations
+            {"fixture" {:consumes #{:ready} :forbids #{} :produces #{:can-begin}}}}
            state observation)
         exclusion (first (:outer-score/excluded r))]
     (is (= [unknown known] (get-in r [:field-facts :enumerated])))
@@ -118,9 +126,25 @@
   (let [observation (assoc adc46631-observation :relation (fn [_ _] :associated))
         r (selection-result observation) e r]
     (is (nil? (:kind r)))
-    (is (= [:what-others-wait-on-first :only-what-can-start-now] (:members (first (:classes r)))))
-    (is (= [:associated :associated :no-pick] (mapv :relation (:cascade-pick-relations e))))
+    ;; b70f4635f (a chain predicts one ending per click epoch) scores each
+    ;; chain-epoch candidate separately, so every class is now a singleton;
+    ;; the epoch-1 known-relation cascade still heads the classes.
+    (is (= [:what-others-wait-on-first] (:members (first (:classes r)))))
+    (is (every? #(= 1 (count (:members %))) (:classes r)))
+    ;; The chain variants b70f4635f adds each carry their own pick relation;
+    ;; every known-relation pick classifies :associated and the stopping
+    ;; cascade's pick stays :no-pick.
+    (is (every? #(= :associated (:relation %))
+                (remove #(= :no-pick (:target %)) (:cascade-pick-relations e))))
+    (is (= 1 (count (filter #(= :no-pick (:target %)) (:cascade-pick-relations e)))))
     (is (< (first (:cascade-scores e)) (get-in e [:abstention :G])))
     (is (pos? (get-in e [:cascades 0 :terms :novelty])))
     (is (= (nth (:cascade-scores e) 2) (get-in e [:abstention :G])))
-    (is (= [:stop-the-line :none] (get-in e [:cascades 2 :prediction :landing])))))
+    ;; Per-epoch shape (b70f4635f): the old single :prediction :landing is
+    ;; replaced by :trajectory :ending-predictions [q_1 .. q_k], one per
+    ;; click epoch.  Read the last epoch (epoch 3, the horizon of the third
+    ;; click epoch): it is the landing the old pin read, and for the
+    ;; stopping cascade every epoch agrees on the stop ending.
+    (is (= {:ending/not-yet-evaluated 1}
+           (peek (get-in e [:cascades 2 :prediction :trajectory :ending-predictions]))))
+    (is (apply = (get-in e [:cascades 2 :prediction :trajectory :ending-predictions])))))
