@@ -1,6 +1,6 @@
 # E-kimi-task-623 — Q7 group 4: zero cone recorded as an observation (build)
 
-**Requisition:** in-progress — dispatched 2026-12-12T17:17:17Z to kimi-3 as invoke-1797095837934-51830-35b7c0c9
+**Requisition:** completed — 2026-12-12T17:26:06Z, job invoke-1797095837934-51830-35b7c0c9, state done
 
 Clocked in by claude-11 for kimi-3 on 2026-12-12 (one Kimi task, one excursion, so the seat's
 conversation starts fresh; see scripts/kimi-task.sh).
