@@ -410,10 +410,22 @@ aside.pattern .src{font-family:Helvetica,Arial,sans-serif;color:#555}
 </style>"""
 
 
+def strip_earlier(text):
+    """Remove what an earlier run of this script added, so a second run on the same file replaces it.
+
+    Found 2026-12-12: the script was being run on the published page, not on pandoc's fresh output.
+    Each run put a new plan above the table of contents and under the older ones, so the page held
+    74 plans (11 MB) with the oldest at the top, and 74 margin notes beside each section."""
+    for pat in (r'<section id="preclick">.*?</section>', r'<section id="graph">.*?</details></section>',
+                r'<aside class="pattern">.*?</aside>'):
+        text = re.sub(pat, "", text, flags=re.S)
+    return text.replace(CSS, "")
+
+
 def main():
     page = sys.argv[1]
     GRAPH_DIR[0] = os.path.dirname(os.path.abspath(page))
-    text = open(page).read()
+    text = strip_earlier(open(page).read())
     chk = json.load(open(sup.CHECK)); rows = chk["rows"]; fx = outline.flexiargs()
     anchors = {}
     for m in re.finditer(r'<h2[^>]*\bid="([^"]+)"', text):
