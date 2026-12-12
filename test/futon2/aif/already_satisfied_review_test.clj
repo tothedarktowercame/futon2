@@ -7,14 +7,14 @@
             [futon2.aif.mission-registry :as missions]
             [futon2.aif.stop-line :as stop]
             [futon2.aif.author-already-satisfied-test :as prior]
-            [futon2.aif.wm.verified-answer-delivery-test :as frozen]
-            [futon2.aif.full-loop-runtime :as runtime]
             [clojure.java.io :as io]
             [futon2.aif.meta-terminal-injury :as terminal]
-            [futon2.aif.wm.execution-journal :as journal]
             [futon2.aif.tripwire :as tripwire]
             [futon2.aif.hermetic-repair-fixture :as hermetic]
-            [futon2.test-support.runner-fixture :as fixture]))
+            [futon2.test-support.runner-fixture :as fixture]
+            [futon2.aif.full-loop-runner-test :as runner-test]
+            [futon2.aif.observation-checks :as observation-checks]
+            [futon2.aif.token-outcome-test :as token-fixture]))
 (use-fixtures :once hermetic/with-hermetic-stores fixture/with-hermetic-traces)
 (defn exercise [author target verdict]
   (let [mission (first (filter #(= target (:id %)) (:missions (missions/load-missions "/home/joe/code"))))
@@ -77,52 +77,18 @@
     (is (seq (#'tripwire/t5 {:grounded-commit grounded :cohort? true
                             :reviewer-job {:prompt "Review some other commit"}})))))
 
-(deftest frozen-run001-drives-review-before-ordinary-refusal
-  (let [d (:decision (frozen/frozen "selection"))
-        _decision (assoc d :action (get-in d [:selection-law :per-policy-argmax :action]))
-        author (:job (json/parse-string (slurp "test/resources/wm/already-satisfied-review/run001-author.json") true))
-        contacts (atom [])
-        root (.toFile (java.nio.file.Files/createTempDirectory "reviewed-claim-" (make-array java.nio.file.attribute.FileAttribute 0)))
-        handler (runtime/open-cascade-resume-handler
-                  {:author "wm-author" :reviewer "wm-reviewer"
-                   :open-cascade-author-answer-fn (fn [_] {:state "done" :result (:response (frozen/frozen "author"))})
-                   :open-cascade-reviewer-answer-fn (fn [_] {:state "done" :result (:response (frozen/frozen "reviewer"))})})
-        original-entry journal/entry
-        timestamp-format (.toFormatter (.appendInstant (java.time.format.DateTimeFormatterBuilder.) 9))
-        result (binding [runner/*wm-status-reporting?* false]
-                 (with-redefs [runner/refuse-on-runner-source-drift! (fn [] nil)
-                               ;; Keep clock serialization fixed-width in this tooling witness.
-                               ;; Instant/toString may trim fractional zeros, while the existing
-                               ;; journal compares strings. Entry sealing and append remain real.
-                               journal/entry (fn [e] (original-entry
-                                 (update e :recorded-time
-                                   #(.format timestamp-format (java.time.Instant/parse %)))))]
-                   (runner/run-opportunity!
-                     (merge (fixture/isolated-runner-opts)
-                       {:run-id "frozen-run001-reviewed-claim"
-                        :author "wm-author" :reviewer "wm-reviewer"
-                        :mission-fn (fn [target] (first (filter #(= target (:id %)) (:missions (missions/load-missions "/home/joe/code")))))
-                        :roster-fn (fn [_] {:wm-author {:status "idle" :invoke-ready? true}
-                                            :wm-reviewer {:status "idle" :invoke-ready? true}
-                                            :codex-1 {:status "idle" :invoke-ready? true}})
-                        :open-cascade-resume-fn handler
-                        :executable-cascade-root (str (io/file root "cascades"))
-                        :execution-journal-root (str (io/file root "journal"))
-                        :pattern-library-root (str (io/file root "library"))
-                        :dispatch-fn (fn [_ seat _ _ prompt]
-                                       (swap! contacts conj {:seat seat :prompt prompt})
-                                       {:job-id (if (= seat "wm-reviewer") "claim-review" (:job-id author))})
-                        :poll-fn (fn [_ id]
-                                   (if (= id "claim-review")
-                                     {:job-id id :state "done" :result "FULL_LOOP_REVIEW: REJECT REPL change does not satisfy prelim practice"
-                                      :execution {:executed true :tool-events 1}}
-                                     author))}))))]
-    (println "FROZEN-REVIEW" (pr-str {:outcome (:outcome result) :data (select-keys (:data result) [:failure-kind :error :reviewed-claim-refused?])
-                                     :contacts (mapv #(select-keys % [:seat]) @contacts)}))
-    (is (some #(= "wm-reviewer" (:seat %)) @contacts))
-    (is (= :guardrail-refusal (:outcome result)))
-    (is (= :reviewed-claim-refused (get-in result [:data :failure-kind])))
-    (is (nil? (get-in result [:data :repair-obligation])))))
+;; RETIRED: frozen-run001-drives-review-before-ordinary-refusal. It drove a
+;; click from frozen run001 and can no longer be driven:
+;; - since 4b34a46ec a click selects through :outer/selection and want
+;;   execution, and its frozen D4 author/reviewer answers are bound to
+;;   run001's reading-family cascade digest, which a want cascade's
+;;   requisition never names;
+;; - its author claim cites M-futonzero-prelim-practice and futon0 commit
+;;   cfb14086, not the selected target, which 3216b63c6 refuses before review;
+;; - a want click measures its mission, which for run001 would read today's
+;;   live mission text and ~/code/futon0 HEAD.
+;; want-click-already-satisfied-claim-is-reviewed-before-ordinary-refusal
+;; (below) pins the same route on the token fixture's real mission.
 
 (deftest ordinary-claim-refusal-is-not-an-injury
   (let [r {:run/id "claim-review" :click/id "claim-click"
@@ -130,3 +96,100 @@
            :run-output {:outcome :guardrail-refusal}}
         c (terminal/classify r {:path "record.edn" :sha256 (apply str (repeat 64 "a"))})]
     (is (= :non-injury (:classification c)))))
+
+(defn- token-repo []
+  (io/file observation-checks/repo-root "futon2"))
+
+(defn- commit-files [commit]
+  (vec (remove str/blank?
+               (str/split-lines
+                (token-fixture/command (token-repo) "show" "--name-only"
+                                       "--format=" commit)))))
+
+(defn- token-claim-click
+  "A want click on the token fixture's real mission whose author answers
+  REFUSE :already-satisfied-at-base-head, claiming base HEAD: a fixture
+  commit whose message names the selected mission (so the claim cites the
+  selected target, 3216b63c6) and whose one file is not the mission text
+  (a mission-text-only claim takes the UNMEASURED-CLAIM-NO-WAY-OUT
+  correction round instead of review). REVIEW is the reviewer's verdict
+  text. The mission repository, revision and dispatch occurrence are the
+  fixture's; primary-repos names only the fixture repository."
+  [review]
+  (let [{:keys [root] :as cohort} (#'runner-test/retention-cohort "claim-review-")]
+    (try
+      (token-fixture/with-artifact
+        (fn [_head]
+          (let [note (io/file (token-repo) "notes" "policy-conditioned-eig-evidence.md")
+                _ (io/make-parents note)
+                _ (spit note "Existing evidence for the selected mission.\n")
+                _ (token-fixture/command (token-repo) "add" ".")
+                _ (token-fixture/command (token-repo) "-c" "user.name=Fixture"
+                                         "-c" "user.email=fixture@example.invalid"
+                                         "commit" "-qm"
+                                         (str token-fixture/target
+                                              ": existing evidence for the selected want"))
+                claimed (token-fixture/command (token-repo) "rev-parse" "HEAD")
+                card {:built "already satisfied: the evidence exists at base head"
+                      :want-coverage "already satisfied at base head"
+                      :matches-intent? true
+                      :things-to-try ["git show --stat <proof-ref> -> the evidence note"]
+                      :proof-ref claimed}
+                findings (atom [])
+                author-job {:job-id "feature-author" :state "done" :artifact-ref claimed
+                            :result-summary "FULL_LOOP_AUTHOR: REFUSE :already-satisfied-at-base-head"
+                            :result (str "FULL_LOOP_FEATURE_CARD: " (pr-str card)
+                                         "\n\nFULL_LOOP_AUTHOR: REFUSE :already-satisfied-at-base-head")
+                            :feature-card card
+                            :execution {:executed true :tool-events 1 :command-events 1}}
+                ;; The harness reviewer's :result-summary is a fixed APPROVE,
+                ;; read before :result, so the claim's reviewer is polled here.
+                review-job {:job-id "feature-review" :agent-id "codex-7" :state "done"
+                            :result-summary review
+                            :execution {:executed true :tool-events 1 :command-events 1}}]
+            (with-redefs [runner/primary-repos (fn [] [(.getPath (token-repo))])]
+              (let [{:keys [result dispatches]}
+                    (#'runner-test/run-token-feature-card-attempt
+                     cohort (#'runner-test/token-loop-exercised-decision)
+                     {:real-mission? true
+                      :artifact-sha claimed
+                      :initial-author-job author-job
+                      :build-files-fn commit-files
+                      :runner-options
+                      {:tripwire/cohort-history []
+                       :tripwire/a-matrix-events []
+                       :tripwire/grounding-witnesses []
+                       ;; Every want locator of the token fixture's mission
+                       ;; is in the mission file, so claim-mode measurement
+                       ;; refuses any claim :claim-mission-text-not-an-artifact
+                       ;; and the default allowance (1) sends it back to the
+                       ;; author before review. Allowance 0, the runner's
+                       ;; documented no-round setting, lets the claim reach
+                       ;; review-already-satisfied-claim!, the route pinned here.
+                       :unmeasured-claim-corrections 0
+                       :poll-fn (fn [_ job-id]
+                                  (case job-id
+                                    "feature-author" author-job
+                                    "feature-review" review-job))
+                       ;; both repair producers a close can write through
+                       :repair-system-record-fn
+                       (fn [f] (swap! findings conj f) (assoc f :repair/id "claim-review-finding"))
+                       :repair-record-fn
+                       (fn [f] (swap! findings conj f) (assoc f :repair/id "claim-review-finding"))}})]
+                {:result result :dispatches dispatches :claimed claimed
+                 :findings @findings})))))
+      (finally
+        (doseq [f (reverse (file-seq (io/file root)))]
+          (io/delete-file f true))))))
+
+(deftest want-click-already-satisfied-claim-is-reviewed-before-ordinary-refusal
+  (let [{:keys [result dispatches claimed findings]}
+        (token-claim-click "FULL_LOOP_REVIEW: REJECT the mission file is not the selected want")]
+    ;; the author, then the claim's reviewer: the claim is reviewed
+    (is (= ["zai-5" "codex-7"] dispatches))
+    (is (= :guardrail-refusal (:outcome result)))
+    (is (= :reviewed-claim-refused (get-in result [:data :failure-kind])))
+    (is (= claimed (get-in result [:data :grounded-commit :sha])))
+    (is (str/includes? (str (get-in result [:data :refusal-reason])) "REJECT"))
+    (is (nil? (get-in result [:data :repair-obligation])))
+    (is (empty? findings))))
