@@ -24,7 +24,7 @@
   {:id :reading/occurrence-squares
    :producer :selected-target-reading :consumer :wm-author
    :kind :agent-reply :source "src/futon2/aif/occurrence_square_authoring.clj"
-   :anchor "(handoff/exchange {:contact answer-fn"
+   :anchor "exchange (handoff/exchange"
    :contract :wm/occurrence-square-authoring-request-v1
    :transport :handoff/exchange :representation :json-object
    :decoder :handoff/response-json-object :status :verified-shared}
@@ -133,7 +133,7 @@
   {:id :repair/loop-owner-notification
    :producer :wm-click-repair-loop :consumer :owner
    :kind :notification :source "scripts/wm_click_repair_loop.py"
-   :anchor "def notify(args, reason"
+   :anchor "def notify(args, case: str, legal: bool, reason: str"
    :contract :wm/click-loop-stop-notice-v1
    :transport :agency-send-script :status :registered-exception
    :exception "One-way stop notice, not a response consumed by selection."}
