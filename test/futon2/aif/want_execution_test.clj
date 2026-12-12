@@ -375,6 +375,66 @@
     (is (= {:class :grounded-progress :reason :no-selected-rows :rows []}
            (sut/want-close-class [] holes receipt)))))
 
+;; ticket preparation (claude-11's E-kimi-task-655 ruling, build-2 seam
+;; 845b6da89): a row without a hole id whose want is declared at one locator
+;; is credited by the mission-observation row naming that want at that
+;; locator
+
+(def ^:private prep-want [target "recomputable on every run"])
+(def ^:private prep-locator
+  {:class :C3 :check :C3 :path "holes/labs/wm-contract/x/p1.edn"
+   :repo "futon2" :sha "abc123"})
+(def ^:private prep-row-id (row-id/row-id target (pr-str prep-want)))
+(def ^:private prep-lookup {prep-row-id {:want prep-want :locator prep-locator}})
+
+(defn- prep-close-case
+  "An admitted mission-observation receipt over ticket-preparation rows;
+  each entry is {:want W :locator L :before B :after A}."
+  [rows]
+  {:status :admitted
+   :rows (mapv (fn [{:keys [want locator before after]}]
+                 {:token want
+                  :before {:observed before :locator locator}
+                  :after {:observed after}})
+               rows)})
+
+(deftest want-close-ticket-preparation-false-to-true-at-the-declared-locator
+  (let [receipt (prep-close-case [{:want prep-want :locator prep-locator
+                                   :before false :after true}])
+        out (sut/want-close-class [prep-row-id] {} prep-lookup receipt)]
+    (is (= {:class :grounded-change :reason nil :rows [prep-row-id]} out)
+        "the declared want observed false -> true at its locator is credited")))
+
+(deftest want-close-ticket-preparation-same-want-at-a-different-locator
+  (let [other (assoc prep-locator :path "holes/labs/wm-contract/x/other.edn")
+        receipt (prep-close-case [{:want prep-want :locator other
+                                   :before false :after true}])
+        out (sut/want-close-class [prep-row-id] {} prep-lookup receipt)]
+    (is (= [:grounded-progress :selected-row-not-observed [prep-row-id]]
+           ((juxt :class :reason :rows) out))
+        "the same want token at another locator is not this claim")
+    (let [two (prep-close-case [{:want prep-want :locator prep-locator
+                                 :before false :after true}
+                                {:want prep-want :locator prep-locator
+                                 :before false :after true}])]
+      (is (= [:grounded-progress :selected-row-not-observed [prep-row-id]]
+             ((juxt :class :reason :rows)
+              (sut/want-close-class [prep-row-id] {} prep-lookup two)))
+          "two matching rows are not exactly one"))))
+
+(deftest want-close-a-non-ticket-row-without-a-hole-id-is-unchanged
+  (let [{:keys [ids holes receipt]} (close-case {0 [false true]})
+        out (sut/want-close-class [(ids 0)] (dissoc holes (ids 0)) {} receipt)]
+    (is (= [:grounded-progress :selected-row-without-hole-id [(ids 0)]]
+           ((juxt :class :reason :rows) out)))))
+
+(deftest want-close-ticket-preparation-row-true-before
+  (let [receipt (prep-close-case [{:want prep-want :locator prep-locator
+                                   :before true :after true}])
+        out (sut/want-close-class [prep-row-id] {} prep-lookup receipt)]
+    (is (= [:grounded-progress :selected-row-true-before [prep-row-id]]
+           ((juxt :class :reason :rows) out)))))
+
 ;; B1 follow-up (OPTIONS-wm, "which record says a selected want was
 ;; reached", (ii)): a grant stands only when the close-time accounting
 ;; classes every selected row :reached
@@ -448,6 +508,56 @@
     (is (= close (sut/want-close-accounting
                   close [(ids 0) (ids 1)] holes
                   (accounting rows {0 :checkbox-only 1 :untouched}))))))
+
+;; ticket build 3b (claude-11's ruling): the ticket preparation row's
+;; accounting outcome is found by the same ticket-row lookup the close uses,
+;; the outcome's :want at its measurement's :declared-locator
+
+(defn- prep-accounting
+  "A :verified selected-want-outcome receipt with one outcome for PREP-WANT,
+  declared at LOCATOR and classed CLASS."
+  [locator class]
+  {:schema :wm/selected-want-outcome-v1 :status :verified :target target
+   :outcomes [{:target target :want prep-want
+               :after {:observed true
+                       :measurement {:token prep-want
+                                     :declared-locator locator}}
+               :classification class}]})
+
+(def ^:private prep-grant
+  (sut/want-close-class [prep-row-id] {} prep-lookup
+                        (prep-close-case [{:want prep-want :locator prep-locator
+                                           :before false :after true}])))
+
+(deftest want-accounting-ticket-row-reached-at-its-declared-locator
+  (is (= :grounded-change (:class prep-grant)))
+  (is (= prep-grant
+         (sut/want-close-accounting prep-grant [prep-row-id] {} prep-lookup
+                                    (prep-accounting prep-locator :reached)))
+      "the reached ticket row keeps the close's grant"))
+
+(deftest want-accounting-ticket-row-at-another-locator-is-not-reached
+  (let [other (assoc prep-locator :path "holes/labs/wm-contract/x/other.edn")]
+    (is (= {:class :grounded-progress :reason :selected-row-not-reached
+            :rows [prep-row-id] :accounting {prep-row-id :absent}}
+           (sut/want-close-accounting prep-grant [prep-row-id] {} prep-lookup
+                                      (prep-accounting other :reached)))
+        "the same want reached at another locator is not this claim")
+    (is (= {:class :grounded-progress :reason :selected-row-not-reached
+            :rows [prep-row-id] :accounting {prep-row-id :absent}}
+           (sut/want-close-accounting prep-grant [prep-row-id] {} nil
+                                      (prep-accounting prep-locator :reached)))
+        "without the ticket lookup a row with no hole id has no accounting row")))
+
+(deftest want-accounting-ticket-row-absent-accounting-is-typed
+  (is (= {:class :grounded-progress :reason :accounting-not-available
+          :rows [prep-row-id]
+          :missing {:status :absent :reason :not-a-mission-close}}
+         (sut/want-close-accounting prep-grant [prep-row-id] {} prep-lookup
+                                    {:absent :not-a-mission-close})))
+  (is (= {:class :grounded-progress :reason :accounting-not-available
+          :rows [prep-row-id] :missing {:status :absent :reason :absent}}
+         (sut/want-close-accounting prep-grant [prep-row-id] {} prep-lookup nil))))
 
 ;; item 19 (b''): the want click's predicted chance beside what was observed
 

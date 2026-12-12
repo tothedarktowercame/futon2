@@ -125,3 +125,25 @@
     (is (= :missing-f (:reason beta)))
     (is (= {:not-supplied 1} (:f-statuses beta)))
     (is (= ["want/c1"] (get-in beta [:menu :policy-ids])))))
+
+;; ticket build 3b (claude-11's ruling): the close-time want accounting is
+;; built for a mission close and for the seam-decorated ticket preparation
+;; action only, never for any other T- target
+
+(deftest the-accounting-gate-admits-only-mission-and-ticket-preparation-closes
+  (let [gate @#'runner/mission-or-ticket-preparation-close?
+        want ["T-x" "recomputable on every run"]
+        prep {:target "T-x" :want [want]
+              :ticket-readiness {:increment :preparation}
+              :observation-locators {want {:class :C3}}}]
+    (is (true? (gate prep)) "the seam-decorated preparation action")
+    (is (true? (gate {:target "M-test" :want ["a"]})) "a mission close")
+    (is (false? (gate (dissoc prep :ticket-readiness)))
+        "a T- action the seam did not decorate")
+    (is (false? (gate (assoc-in prep [:ticket-readiness :increment] :other)))
+        "a T- action whose readiness row is not a preparation increment")
+    (is (false? (gate (assoc prep :want [])))
+        "a preparation action declaring no want")
+    (is (false? (gate {:target "M-test" :want ["a"]
+                       :type :repair-machine-failure}))
+        "a machine repair is not a mission close")))

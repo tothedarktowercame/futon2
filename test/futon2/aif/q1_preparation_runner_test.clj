@@ -1,29 +1,46 @@
 (ns futon2.aif.q1-preparation-runner-test
   "Runner-level ticket preparation witness (Q1/T admission).
 
-  Positive twin: a real admitted T source, a preparation selected-action,
-  real baseline/qualification/approval functions; only the author/reviewer
-  TRANSPORT is stubbed, and the stub author's commit creates the preparation
-  contract at preparation-contract-path (TEST-CONTROLLED preparation work,
-  not an existing live adequate T contract).
+  The selected action is produced by the real path (ticket preparation
+  build 3): an outer selection whose target is the ticket, then
+  run-want-selection with the build-2 seam (a readiness manifest fixture
+  in a temp dir with one suitable :preparation row), so the action
+  carries :kind :want-cascade, the producer's :precedence, and the
+  seam's :ticket-readiness and :observation-locators. Reader and square
+  author seats are stubbed (recruitment answer, occurrence-square
+  answer); recruitment, scoring, binding, validate-want-score! and the
+  downstream baseline/qualification/approval functions are real.
+
+  Positive twin: the stub author's commit creates the preparation
+  contract at preparation-contract-path (TEST-CONTROLLED preparation
+  work, not an existing live adequate T contract).
   Negative twin: author commit without the contract.
 
   Asserts: pre-author baseline captured BEFORE author dispatch; positive
-  qualification/approval; NO implementation increment registration; negative
-  twin :build-failed with :contract-missing-or-unreadable AFTER author."
-  (:require             [clojure.java.io :as io]
+  qualification/approval; NO implementation increment registration;
+  negative twin :build-failed with :preparation-artifact-not-created
+  AFTER author."
+  (:require             [clojure.edn :as edn]
+            [clojure.java.io :as io]
             [clojure.string :as str]
             [clojure.java.shell :as shell]
             [clojure.test :refer [deftest is use-fixtures]]
             [futon2.aif.full-loop-cohort :as cohort]
             [futon2.aif.full-loop-runner :as runner]
+            [futon2.aif.mission-hole-wants :as mission-hole-wants]
+            [futon2.aif.outer-select :as outer-select]
+            [futon2.aif.row-id :as row-id]
             [futon2.aif.ticket-readiness :as ticket-readiness]
+            [futon2.aif.want-reading-policies :as want-reading-policies]
+            [futon2.aif.want-recruitment-reading :as recruitment]
+            [futon2.aif.wm.cascade-decision :as wm-cascade-decision]
             [futon2.test-support.runner-fixture :as runner-fixture]
             [futon2.aif.load-identity :as identity]
             [futon2.aif.observation-checks :as checks]
             [futon2.aif.cascade-sources :as cascade-sources])
   (:import [java.nio.file Files]
-           [java.nio.file.attribute FileAttribute]))
+           [java.nio.file.attribute FileAttribute]
+           [java.time Instant]))
 
 (def target "T-q2-q4-q8-recomputable-on-every-run")
 (def live-ticket-path
@@ -69,53 +86,181 @@
              "commit" "-qm" (if with-contract? "preparation contract" "empty author commit"))
     (command repo "rev-parse" "HEAD")))
 
-(defn- t-preparation-action [_repo pin baseline]
-  {:kind :cascade-candidate :cascade-id :test/t-preparation :id :test/t-preparation
-   :target target
-   :precedence [:test/t-preparation-pattern :test/t-preparation-followup]
-   :construction-receipt {:cascade/id :test/t-preparation :moves 1
-                          :family-searched :unit :coverage 1}
-   :interpretation-receipts [{:pattern :test/t-preparation-pattern
-                              :admitted-by :test-suite}]
-   :source-pin pin
-   :ticket-readiness {:increment :preparation :increment-id :p1 :source-pin pin}
-   :observation-locators (let [locator {:class :C3 :check :C3 :path contract-path
-                                         :repo "futon2" :sha baseline}]
-                           ;; qualified key feeds the observation carrier
-                           ;; (token-authorities); the bare token key is what
-                           ;; qualify-preparation-run reads via (first want).
-                           {[target "recomputable on every run"] locator
-                            "recomputable on every run" locator})})
+;; --- The build-2 seam's fixture: one suitable :preparation row for TARGET ---
 
-(defn- t-judgement [repo pin baseline]
-  {:decision
-   (assoc-in
-    (runner-fixture/select-with-prefix-history
-      [(runner-fixture/loop-exercised-ranked-entry
-        (assoc (t-preparation-action repo pin baseline)
-               :want ["recomputable on every run"])
-        -2.0 1)
-       (runner-fixture/loop-exercised-ranked-entry
-        (assoc (t-preparation-action repo pin baseline)
-               :cascade-id "M-rank-head" :id "M-rank-head"
-               :precedence [:test/other-pattern :test/other-followup])
-        -1.0 2)]
-      {:beta 2.0})
-    [:selection-certificate :token-belief-stage :prospective-carry]
-    {:schema :wm/prospective-token-carry-v1
-     :conditioning-status :not-wired
-     :occurrence-id "test-selection-carry"
-     :universe #{[target "recomputable on every run"]}})
-   :belief {} :belief-pre {} :observation {} :free-energy {}
-   :prediction-errors {} :precision-state {} :micro-step-trace []
-   :mode :maintain})
+(def want [target "recomputable on every run"])
+
+(def patterns
+  "Recruited for the increment-want; both appear in records.edn's history."
+  ["snatch/mark-without-force" "apparatus/derived-views-cached-by-sidecar"])
+
+(def history-records
+  (edn/read-string (slurp "test/resources/wm/want-test-history/records.edn")))
+
+(defn- temp-dir [name]
+  (.toFile (Files/createTempDirectory name (make-array FileAttribute 0))))
+
+(defn- locator [baseline]
+  {:class :C3 :check :C3 :path contract-path :repo "futon2" :sha baseline})
+
+(defn- readiness-fixture
+  "A readiness manifest in a temp dir holding exactly one suitable
+  :preparation row for TARGET (the build-1 record shape, with the assessment
+  and contact files staged and their real pins attached). The seam and the
+  preparation policy both read it through ticket-preparation-inputs."
+  [pin baseline]
+  (let [dir (temp-dir "q1-prep-readiness-")
+        inputs {:source pin
+                :dependency-evidence {:status :unknown :scope :implementation}
+                :ownership-evidence {:state :unowned}
+                :implementation-evidence {:status :unknown}
+                :operator-evidence {:status-class :live
+                                    :requisition {:absent true}}
+                :root-route :standalone}
+        contact {:schema :wm/ticket-readiness-contact-v1
+                 :job-id "job-q1-preparation" :seat "kimi-7"
+                 :result "preparation proposal assessed: preparation dependencies resolved"}
+        stage (fn [name value]
+                (let [f (io/file dir name)]
+                  (spit f (str (pr-str value) "\n"))
+                  (ticket-readiness/file-pin f)))
+        contact-pin (stage "contact-result.edn" contact)
+        record {:schema :wm/ticket-readiness-v1
+                :ticket-id target
+                :source-pin pin
+                :increment :preparation
+                :increment-id :p1
+                :increment-want want
+                :increment-locator (locator baseline)
+                :assessment {:classification :suitable :increment :preparation
+                             :implementation-admitted false
+                             :global-completeness-claimed false}
+                :inputs inputs
+                :contact-provenance {:job-id (:job-id contact)
+                                     :seat (:seat contact)
+                                     :result-pin contact-pin}}
+        entry (-> record
+                  (dissoc :inputs :contact-provenance)
+                  (assoc :assessment-pin (stage "assessment.edn" record)
+                         :input-identity
+                         (ticket-readiness/value-digest inputs)))
+        manifest-file (io/file dir "manifest.edn")]
+    (spit manifest-file
+          (str (pr-str {:schema :wm/ticket-readiness-manifest-v1
+                        :entries [entry] :attempts {}})
+               "\n"))
+    {:manifest-path (str manifest-file)
+     :inputs-by-id {target inputs}
+     :contact-resolver (fn [job-id]
+                         (when (= job-id (:job-id contact))
+                           {:job-id job-id :seat (:seat contact)
+                            :result (:result contact)}))}))
+
+(defn- outer-selection
+  "An outer selection whose target is the ticket, with the enactment pin the
+  runner validates (outer-select/enactment-selection-sha over the same
+  immutable fields) and the selected source the ticket's HEAD pins."
+  [run-id selected-source]
+  (let [base {:cascade-id "outer/q1-preparation"
+              :cascade-digest "outer-q1-preparation-digest"
+              :chosen-class {:id "chosen"}
+              :selection {:selected {:target target}}
+              :selected-source selected-source
+              :run-id run-id
+              :completed-at (str (.minusSeconds (Instant/now) 5))}]
+    (assoc base :enactment
+           {:mode :implementation
+            :outer-cascade-id (:cascade-id base)
+            :selection-sha (outer-select/enactment-selection-sha base)})))
+
+(defn- pattern-text [id]
+  (str "@flexiarg " id "\n@title " id "\n! conclusion: test\n"
+       "  + IF: the ticket is open\n"
+       "  + HOWEVER: its contract is not written\n"
+       "  + THEN: write the contract\n"
+       "  + BECAUSE: preparation comes first\n"))
+
+(defn- answer-fn [{:keys [target analysis-digest occurrences]}]
+  {:schema "wm/occurrence-square-maps-v2" :target target
+   :analysis_digest analysis-digest
+   :entries
+   (mapv (fn [{:keys [occurrence-id]}]
+           {:occurrence_id occurrence-id
+            :I1 {:element "open ticket" :source "ticket prose"}
+            :I2 {:element "no contract" :source "readiness row"}
+            :G {:element "write the contract" :source "pattern ground"}
+            :B {:element "contract present" :source "pattern then"}})
+         occurrences)})
+
+(defn- seam-inputs
+  "The build-2 seam's runner opts: the readiness manifest fixture, a temp
+  pattern library with the recruited patterns, temp reading/square/proposal
+  roots and the checked-in want test history. The reader's recruitment and
+  the square author's answer are the stubbed seats; the policy, the scorer,
+  the binding and validate-want-score! are real."
+  [root fixture]
+  (let [library (io/file root "library")
+        proposals (io/file root "proposals")
+        script (io/file root "because_search.py")]
+    (.mkdirs proposals)
+    (spit script "# stub\n")
+    (doseq [p patterns]
+      (let [f (io/file library (str p ".flexiarg"))]
+        (.mkdirs (.getParentFile f))
+        (spit f (pattern-text p))))
+    {:pattern-library-root (str library)
+     :library-commit-fn (fn [_] "fixture")
+     :target-reading-root (str (io/file root "readings"))
+     :occurrence-square-root (str (io/file root "squares"))
+     :manifest-dir (str (io/file root "manifests"))
+     :proposals-dir (str proposals)
+     :search {:python "/usr/bin/python3" :script (str script)
+              :library-root (str library) :proposal-dirs [(str proposals)]
+              :cache (str (io/file root "because-cache"))}
+     :recruitment {:reader-contact (fn [_] {:seat "reader" :stubbed? true})}
+     :occurrence-square-answer-fn answer-fn
+     :test-history-records history-records
+     :ticket-readiness-manifest-path (:manifest-path fixture)
+     :ticket-readiness-inputs-fn (fn [_] (:inputs-by-id fixture))
+     :ticket-readiness-contact-resolver (:contact-resolver fixture)}))
+
+(defn- recruitment-for
+  "The reader seat's recruitment of PATTERNS on every open row of the text it
+  is given (the seam's derived text: the ticket prose plus the increment-want
+  as the one open row), keyed by row-id, as want-recruitment-reading returns
+  it."
+  [{:keys [mission-text]}]
+  (let [open (filterv #(= :open (:stated %))
+                      (mission-hole-wants/checkbox-rows target mission-text))]
+    {:manifest
+     {:record {:schema :wm/want-recruitment-v1 :target target
+               :mission-sha256 (identity/sha256
+                                (.getBytes ^String mission-text "UTF-8"))
+               :library-commit "fixture"
+               :wants (mapv (fn [{:keys [line text]}]
+                              {:row line :row-id (row-id/row-id target text)
+                               :recruited
+                               (mapv (fn [p] {:pattern p
+                                              :relation "explains-why-open"
+                                              :judgement "strong"
+                                              :because "preparation comes first"
+                                              :why "open" :test "run it"})
+                                     patterns)})
+                            open)}
+      :candidates (into {} (map (fn [{:keys [text]}]
+                                  [(row-id/row-id target text)
+                                   (mapv (fn [p] {:pattern p :pool "library"
+                                                  :because "preparation comes first"})
+                                         patterns)]))
+                        open)}}))
 
 (def ^:dynamic *run-log* nil)
 
-(defn- preparation-run-opts [repo baseline _decision commit-fn!]
+(defn- preparation-run-opts [repo baseline seam-opts commit-fn!]
   (let [phases (atom []) dispatches (atom []) author-done (atom false)]
     (merge
      (runner-fixture/isolated-runner-opts)
+     seam-opts
      {:cohort? true
       :phase-log-fn #(swap! phases conj %)
       :construct-fn (fn [entry]
@@ -155,7 +300,7 @@
                                     ["clojure -M:test -n futon2.aif.q1-preparation-runner-test -> the preparation twins pass"
                                      "git show HEAD:holes/labs/wm-contract/ticket-readiness/T-q2-q4-q8-recomputable-on-every-run/p1.edn -> the bound contract"]}
                                    :result-summary
-                                   (str "FULL_LOOP_AUTHOR: DONE preparation")})
+                                   "FULL_LOOP_AUTHOR: DONE preparation"})
                    "review-1" {:job-id job-id :state "done" :seat "codex-7"
                                :execution {:executed true :tool-events 3
                                            :command-events 3}
@@ -186,24 +331,43 @@
       f)))
 
 (defn- run-preparation [with-contract?]
-  (let [{:keys [repo baseline]} (ticket-repo)
+  (let [{:keys [root repo baseline]} (ticket-repo)
         pin (source-pin)
-        decision (t-judgement repo pin baseline)
+        run-id (str "q1-preparation-runner-" (random-uuid))
+        selected-source {:path (.getPath (io/file repo "holes/tickets"
+                                                  (str target ".md")))
+                         :sha256 (:sha256 pin)}
+        fixture (readiness-fixture pin baseline)
         contract-commit (atom nil)
         commit-fn! (fn []
                      (when (compare-and-set! contract-commit nil :pending)
                        (reset! contract-commit
                                (commit-contract! repo with-contract? pin)))
                      @contract-commit)
-        opts-built (preparation-run-opts repo baseline decision commit-fn!)
+        opts-built (merge (preparation-run-opts repo baseline
+                                                (seam-inputs root fixture)
+                                                commit-fn!)
+                          {:run-id run-id
+                           :code-root (.getPath root)
+                           :outer/selection (outer-selection run-id
+                                                             selected-source)})
         {:keys [phases dispatches]} opts-built]
     (with-redefs [cohort/default-data-root
-                  (let [r (.getPath (.toFile (Files/createTempDirectory
-                                              "q1-prep-cohort-"
-                                              (make-array FileAttribute 0))))]
+                  (let [r (.getPath (temp-dir "q1-prep-cohort-"))]
                     (cohort/activate! cohort/default-preregistration r)
                     r)
-                  checks/repo-root (.getPath (.getParentFile repo))]
+                  checks/repo-root (.getPath root)
+                  ;; the reader seat's transport is stubbed; the recruitment
+                  ;; record it returns is over the seam's derived text
+                  recruitment/read-recruitment! recruitment-for
+                  ;; established runner-test seam (want-after-selection-click
+                  ;; -test): a ready execution naming the canonical cascade
+                  ;; the selection bound; the twins exercise the author and
+                  ;; qualification rungs downstream, not cascade compilation
+                  wm-cascade-decision/execute-selected-cascade!
+                  (fn [entry _opts]
+                    {:status :cascade-ready
+                     :cascade-digest (get-in entry [:canonical-cascade :digest])})]
       (let [result (binding [cascade-sources/*code-roots*
                              ["test/fixtures/library-pins/r7fc6a050"
                               "test/fixtures/library-pins/current"]]
@@ -227,7 +391,22 @@
     ;; POSITIVE twin: test-controlled preparation work (the stub author's
     ;; commit creates the contract) — no claim that any live T has a contract.
     (is (= :grounded-change (:outcome result))
-        (pr-str (select-keys result [:outcome])))
+        (pr-str (select-keys result [:outcome :thrown])))
+    ;; the selected action is the real producer's: run-want-selection with
+    ;; the build-2 seam bound a real want cascade and decorated it with the
+    ;; readiness row and its locator
+    (let [action (get-in result [:checkpoints :selection :judgment
+                                 :controller-decision :action])
+          history (:test-history (runner/want-test-history
+                                  {:test-history-records history-records}))]
+      (is (= :want-cascade (:kind action)))
+      (is (= :preparation (get-in action [:ticket-readiness :increment])))
+      (is (= [want] (:want action)))
+      (is (= {want (locator (:baseline pos))} (:observation-locators action)))
+      (is (= (want-reading-policies/precedence
+              (select-keys action [:id :nodes]) target history)
+             (:precedence action))
+          "the action's :precedence is the producer's, recomputed by the same port"))
     (is (= :qualified
            (get-in result [:checkpoints :build :judgment :validation
                            :ticket-preparation-qualification :status])))
