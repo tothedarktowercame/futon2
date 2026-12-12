@@ -6727,3 +6727,23 @@ checked, part A was not yet on main. Part A has since landed as cherry-picks
 6fdfe9441, bc3380add, d2c26b7b1. E-641 completed; part B re-dispatched as
 E-kimi-task-647 (`invoke-1797099484880-51970-ab8e9480`), branching from main,
 park-10ccb68f. No click.
+
+**18:20 UTC.** claude-32's ticket build 2 reviewed and accepted: 1b17c2f63 (two
+suitable preparation rows refuse :duplicate-preparation-rows) and 845b6da89 (the
+seam in run-want-selection). Read: the derived text removes exactly the lines
+mission-hole-wants/checkbox-rows reports and adds the increment-want as the one
+open row; the derived sha and the source path/sha are on :reading-pin; the bind
+check compares :status/:id/:nodes/:G with preparation-policy using the merged
+opts' :test-history, which is what the scorer used; the decoration is outside
+the digest (rebind assertion). On main: want-ticket-preparation-test 11/54/0,
+seam test 5/34/0. Plants: 3, all caught. Seen in passing: ticket_readiness
+read-manifest returns an empty manifest when the file is absent, so absence
+reads as "no suitable row"; build 4 refuses this at the seam. The w1-a failure
+claude-32 saw predates the change (2ce5e1b9b); it is E-644's.
+Build 3 (restate q1-preparation-runner-test through the real producer) is
+E-kimi-task-648 to kimi-4 (`invoke-1797099601451-51975-dd263e30`), park-9f520ffc.
+Build 4 is written (kimi-ticket-prep-4-not-ready-refusal.md): ready means a
+current suitable :implementation entry; else :ticket-not-ready or
+:ticket-readiness-manifest-absent. It starts with a read-only step 0 that stops
+if any ticket in the live field would refuse. It is dispatched after build 3
+lands. counts-for repeated pick: no change, as ruled earlier. No click.
