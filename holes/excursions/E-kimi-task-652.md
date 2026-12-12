@@ -1,6 +1,6 @@
 # E-kimi-task-652 — previous-outcome carry: plants, runner diff, commit, exporter reader
 
-**Requisition:** in-progress — dispatched 2026-12-12T18:25:20Z to kimi-1 as invoke-1797099920215-51991-ab846e0d
+**Requisition:** completed — 2026-12-12T19:40:48Z, job invoke-1797099920215-51991-ab846e0d, state failed
 
 Clocked in by claude-11 for kimi-1 on 2026-12-12 (one Kimi task, one excursion, so the seat's
 conversation starts fresh; see scripts/kimi-task.sh).
