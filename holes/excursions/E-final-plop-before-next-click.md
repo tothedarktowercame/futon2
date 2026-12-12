@@ -6747,3 +6747,8 @@ current suitable :implementation entry; else :ticket-not-ready or
 :ticket-readiness-manifest-absent. It starts with a read-only step 0 that stops
 if any ticket in the live field would refuse. It is dispatched after build 3
 lands. counts-for repeated pick: no change, as ruled earlier. No click.
+
+**18:22 UTC.** claude-32 acknowledged build 2's review; repeated-pick point
+closed. Reload order for the first click, adding ticket build 2: after
+outer_select, want_ticket_preparation, then full_loop_runner, then
+full_loop_runtime.
