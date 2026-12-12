@@ -26,7 +26,12 @@
 (defn load-one [d]
   (let [dir (.toFile (java.nio.file.Files/createTempDirectory
                       "declared-scales" (make-array java.nio.file.attribute.FileAttribute 0)))
-        file (io/file dir "source.edn")]
+        file (io/file dir "source.edn")
+        ;; b2a6019b4 makes a stale interpretation pin refuse only its own
+        ;; declaration.  This synthetic scale declaration owns no interpreted
+        ;; candidates, so do not relocate another declaration's recorded
+        ;; interpretation provenance into its temporary source directory.
+        d (assoc d :patterns {} :interpretation-receipts {} :candidates [])]
     (try (spit file (pr-str d)) (sources/load-declared (str dir))
          (finally (io/delete-file file true) (io/delete-file dir true)))))
 
@@ -83,12 +88,9 @@
         family (:problems assembled)
         good (live-c/family-scales family)
         bad (assoc-in family [0 :cascade-problem :preference-scales :lam :value] 2)]
-    (is (= [{:target target :kind :universe-not-admitted :missing :locators
-             :tokens-without-checkable-locator
-             [:change-authored-and-bound
-              :obligation-resolved-through-the-account
-              :premise-refused-before-work]}]
-           (:refusals assembled)))
+    ;; b2a6019b4 makes a stale interpretation pin refuse only its own
+    ;; declaration, so the refused EOI source is absent from this live family.
+    (is (= [] (:refusals assembled)))
     (is (= [1 0] [(:lam good) (:mu good)]))
     ;; every production declaration states both scales (live-c/preference-scales)
     (is (= 4 (count (:by-target good))))
