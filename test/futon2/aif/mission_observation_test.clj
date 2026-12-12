@@ -88,10 +88,14 @@
               (:reason (run baseline (assoc-in rows [0 :result :observed] nil)))))
        (is (= :after-authority-mismatch
               (:reason (run baseline (assoc-in rows [0 :result :evidence :resolved-sha] before)))))
-       (is (= :before-authority-mismatch
+       (is (= :before-authority-unavailable
               (:reason (mission/project {:baseline baseline :dispatch dispatch
                                          :repository (.getParent (java.io.File. repo-path))
-                                         :after-revision after :after-rows rows}))))))))
+                                         :after-revision after :after-rows rows})))
+           (str "a baseline captured over a different repository is no longer a "
+                "mismatch: the trusted re-read over that repository has unobserved "
+                "rows, which is refused :baseline-row-unobserved before any "
+                "comparison, and project reports the trusted read's unavailability"))))))
 
 (deftest historical-not-measured-is-not-a-baseline
   (is (= :before-authority-unavailable
@@ -116,6 +120,46 @@
            (:status (selected/receipt {:selected-action action
                                        :token-comparison comparison})))
         "absence of the new key retains the documented legacy contract")))
+
+(deftest unobserved-rows-are-not-a-captured-baseline
+  (testing "a row never looked at (:observed nil) refuses the whole baseline"
+    (scenario-with
+     ;; the locator's repository is not the fixture repository, so the read
+     ;; is :missing :different-artifact-repository with :observed nil
+     {:locators {:artifact {:class :C3 :repo "other" :sha "HEAD" :path "created.clj"}}}
+     (fn [{:keys [dispatch repo-path]}]
+       (let [before (get-in dispatch [:before :head])
+             baseline (mission/capture-before {:dispatch dispatch :repository repo-path
+                                               :revision before})]
+         (is (= :refused (:status baseline)))
+         (is (= :baseline-row-unobserved (:reason baseline)))
+         (is (= [["target" :artifact]] (get-in baseline [:details :tokens])))
+         (is (= :different-artifact-repository
+                (get-in baseline [:details :rows 0 :result :kind])))))))
+  (testing "an observed false row is an observation: the baseline is captured"
+    (scenario
+     (fn [{:keys [dispatch repo-path]}]
+       (let [before (get-in dispatch [:before :head])
+             baseline (mission/capture-before {:dispatch dispatch :repository repo-path
+                                               :revision before})]
+         (is (= :captured (:status baseline)))
+         (is (false? (get-in baseline [:rows 0 :observed])))))))
+  (testing "one unobserved row beside an observed one still refuses"
+    (scenario-with
+     {:action {:kind :cascade-candidate :id :C0 :target "target"
+               :want [:artifact :other]
+               :precedence [{:id :make-file :theta 1
+                             :produces #{["target" :artifact]}}]}
+      :universe #{["target" :artifact] ["target" :other]}
+      :locators {:other {:class :C3 :repo "other" :sha "HEAD" :path "created.clj"}}}
+     (fn [{:keys [dispatch repo-path]}]
+       (let [before (get-in dispatch [:before :head])
+             baseline (mission/capture-before {:dispatch dispatch :repository repo-path
+                                               :revision before})]
+         (is (= :refused (:status baseline)))
+         (is (= :baseline-row-unobserved (:reason baseline)))
+         (is (= [["target" :other]] (get-in baseline [:details :tokens]))
+             "only the unobserved row is named"))))))
 
 (deftest actual-reader-true-before-and-c4
   (testing "an actual C3 true baseline is a policy refusal, not a new achievement"
