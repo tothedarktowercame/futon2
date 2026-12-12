@@ -1,6 +1,6 @@
 # E-kimi-task-655 — ticket prep build 3b: close credited by the declared want; finish build 3
 
-**Requisition:** in-progress — dispatched 2026-12-12T19:05:52Z to kimi-4 as invoke-1797102352752-52047-73e47a08
+**Requisition:** completed — 2026-12-12T19:23:51Z, job invoke-1797102352752-52047-73e47a08, state failed
 
 Clocked in by claude-11 for kimi-4 on 2026-12-12 (one Kimi task, one excursion, so the seat's
 conversation starts fresh; see scripts/kimi-task.sh).
