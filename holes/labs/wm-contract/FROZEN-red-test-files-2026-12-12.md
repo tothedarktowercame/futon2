@@ -1,0 +1,46 @@
+# Failing test files, frozen 2026-12-12
+
+claude-11, after Joe (2026-12-12): "You are not convincing me that this is a bounded task." This is the whole list of already-failing test files that step 2 of "Before the first click" covers. It is frozen: files are struck off, never added. A test that a later change breaks is that change's defect, fixed in its own review, not added here.
+
+Source: claude-8's base run on main a692da78a (2026-12-12 19:45Z), 172 test files that load the click's code; /tmp/q9-b3-wide2-base.log (398 failures, 150 errors). Count = failing assertions plus errors in the file.
+
+| file | failures + errors | state |
+|---|---|---|
+| full_loop_runner_test.clj | 64 | open |
+| target_policy_field_decision_test.clj | 30 | open |
+| reading_family_decision_test.clj | 30 | open |
+| injury41_function_repair_test.clj | 24 | open |
+| observation_labels_consume_test.clj | 21 | open |
+| measured_a_decision_test.clj | 21 | open |
+| self_documenting_stack_redecision_replay_test.clj | 17 | open |
+| token_observation_initialization_test.clj | 16 | open |
+| scoring_input_receipts_test.clj | 16 | open |
+| habit_fold_call_test.clj | 16 | open |
+| full_loop_runtime_test.clj | 12 | open |
+| q1_preparation_runner_test.clj | 10 | green on main 12-12 (35f11af82) |
+| declared_preference_scales_test.clj | 10 | open |
+| resume_capability_contract_test.clj | 9 | open |
+| certified_zero_history_test.clj | 9 | open |
+| token_belief_carry_test.clj | 8 | open |
+| r20_reading_beta_test.clj | 8 | open |
+| uniform_run_record_test.clj | 7 | open |
+| token_belief_predecessor_test.clj | 7 | open |
+| eig_source_remaining_test.clj | 7 | open |
+| wm01_bindings_test.clj | 6 | open |
+| theta_consumption_test.clj | 6 | open |
+| standing_enacted_policy_is_cascade_g_test.clj | 6 | open |
+| open_cascade_relatedness_sut_test.clj | 6 | open |
+| class_consumed_record_test.clj | 5 | open |
+| ticket_queue_test.clj | 4 | open |
+| occurrence_identity_repair_test.clj | 4 | open |
+| temporal_consume_test.clj | 3 | open |
+| focus_class_terminal_preference_test.clj | 3 | open |
+| critical_source_registration_test.clj | 3 | open |
+| cascade_problems_test.clj | 3 | open |
+| outer_refusal_history_test.clj | 2 | open |
+| new_wanted_token_admission_test.clj | 2 | open |
+| cascade_runner_seam_test.clj | 2 | open |
+| zaif_full_loop_test.clj | 1 | open |
+| stop_after_selection_dispatch_test.clj | 1 | open |
+
+outer_selection_history_test.clj (3 errors) had already been listed elsewhere; it was green on main at 24cf4f566 (12-12) and is not in this count.
