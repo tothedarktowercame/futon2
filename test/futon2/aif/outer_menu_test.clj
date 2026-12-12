@@ -12,11 +12,28 @@
 (def library-root
   (or (System/getenv "L54D_LIBRARY_ROOT")
       "/home/joe/code/futon3/library/task-selection"))
-(def pass-root "/home/joe/code/storage/giraffe/20261101T044121.422Z-730407c5")
-(def pass-sha "a9ad27a8cb6fd0c808413ce639019b117aed746fbcb6b2945560cfc71423ff91")
-(def input-sha "730407c514e2fd21905da2b533d92e046a454372c919fbd89089fc953ebf1667")
+;; The live Giraffe pass 20261101T044121.422Z-730407c5 was re-encoded to CAS on
+;; 2026-11-18 (its manifest.edn :migrated-cas records the original shas), so the
+;; rows these tests read are extracted once into checked-in fixtures instead of
+;; reading live storage (the way ed5c1b97f did for outer-selection-wiring-test).
+;; giraffe-pass-20261101-rows.edn: the pass's 609 :order rows with CAS
+;; object-refs recursively resolved, extracted from pass
+;; 20261101T044121.422Z-730407c5 (original sha256
+;; a9ad27a8cb6fd0c808413ce639019b117aed746fbcb6b2945560cfc71423ff91).
+;; giraffe-pass-20261101/input.edn + manifest.edn: the re-encoded input index
+;; and the manifest row that pins it (original sha256
+;; 730407c514e2fd21905da2b533d92e046a454372c919fbd89089fc953ebf1667).
+(def pass-root (.getPath (io/resource "futon2/fixtures/giraffe-pass-20261101")))
+(def pass-rows-path (.getPath (io/resource "futon2/fixtures/giraffe-pass-20261101-rows.edn")))
+(def pass-sha "ebe650c1ad88a79a5da65b7b37876dc0d8ced8a7c5109ca87ece82895a8a9179")
+(def input-sha "58ccabac1b8a4e54754774bc26c1c66b567eb55e876877b779ee8ebbeb292030")
+;; The zero-arg state/load-makeup reads a scratch path under the hermetic test
+;; root (b13461d2e); supply the fixture makeup explicitly (a copy of the
+;; committed data/wm-learning/outer-makeup.edn, sha256
+;; 426eb4f45be779e55b5d6aca6077743f66da702ee943250be2cea37cfb19af2c).
+(def makeup-path (.getPath (io/resource "futon2/fixtures/outer-menu-makeup.edn")))
 (defn- read-bytes [f] (Files/readAllBytes (.toPath (io/file f))))
-(defn- makeup [] (state/load-makeup))
+(defn- makeup [] (state/load-makeup makeup-path))
 (defn- construct []
   (menu/construct library-root (makeup) {:giraffe/pass-sha256 pass-sha
                                        :giraffe/input-sha256 input-sha}))
@@ -32,14 +49,16 @@
     (spit path (pr-str (f (edn/read-string (slurp path)))))))
 
 (deftest real-library-partition-and-witness-digest
-  (is (= pass-sha (identity/sha256 (read-bytes (io/file pass-root "pass.edn")))))
+  (is (= pass-sha (identity/sha256 (read-bytes pass-rows-path))))
   (is (= input-sha (identity/sha256 (read-bytes (io/file pass-root "input.edn")))))
   (let [c (construct) lib (:library c) retrieval (:retrieval c)
         witness (edn/read-string (slurp "holes/labs/wm-contract/witnesses/outer-selection-conformant-2026-11-01.edn"))
         w (first (:cascades witness))
         giraffe (first (filter #(= :giraffe-order (:id %)) (:cascades c)))
         all (concat (:included retrieval) (map :pattern (:excluded retrieval)))]
-    (is (= 4 (:policy-count c)))
+    ;; Five since futon3 0343e01 (2026-11-24): :operator-focus joined the
+    ;; executable cascades.
+    (is (= 5 (:policy-count c)))
     (is (= 20 (:count lib) (count all) (count (set all))))
     (is (some #(= :serves-a-way (:id %)) (:cascades c)))
     (is (= (set (keys (:patterns lib))) (set all)))

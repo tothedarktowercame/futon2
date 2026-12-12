@@ -1,0 +1,49 @@
+{:schema :wm/outer-makeup-v1
+ ;; R20Step.Makeup.precisionIterations; C463-pymdp-spm-crosscheck.md:37,
+ ;; spm_MDP_VB_X.m:224-245, fixed Ni=16 (not convergence).
+ :precision-iterations 16
+ ;; Joe's 55/35/5/5 terminal ending-class starter kit. not-yet-evaluated is not terminal: its 15/100 is the
+ ;; null-outcome preference, the same named quantity as the scorer's 3/23 (geometric-mean null preference,
+ ;; Smith 2022 C{2}, smith2022.txt:476, :514), so kappa * c-kit gives the counts 55/35/5/5/15 (R19 piece 1,
+ ;; claude-11 2026-12-10).
+ :c-kit {:focused 55/100 :related 35/100 :unrelated 5/100 :stop-the-line 5/100
+         :not-yet-evaluated 15/100}
+ ;; Starter concentration chosen so κ·c-kit begins at counts 55/35/5/5.
+ :kappa 100
+ ;; Starter beliefs to be learned: ready leans doable, not-ready leans blocked, undetermined is even.
+ :state-kit {:ready {:doable 3 :blocked 1}
+             :not-ready {:doable 1 :blocked 3}
+             :undetermined {:doable 1 :blocked 1}}
+ ;; Starter gain preference to be learned; larger values favour more items made ready.
+ :gain-kit {:none 1 :one 2 :several 3}
+ ;; Learning rate η for ending preferences (Smith, Friston & Whyte 2022 §4 Eq. 34); 1 is the value in their worked example (refs smith2022 l.4228).
+ :eta-c 1
+ ;; Forgetting rate ω for ending preferences: 1, no forgetting. C follows SPM, whose c update has no forgetting
+ ;; (spm_MDP_VB_X.m:1146-1159; R19, claude-11 2026-12-10). It was 9/10, our starter choice.
+ :omega-c 1
+ ;; Learning rate η for readiness-state counts (Smith, Friston & Whyte 2022 §4 Eq. 34); 1 is the value in their worked example (refs smith2022 l.4228).
+ :eta-state 1
+ ;; Forgetting rate ω for readiness-state counts (Smith, Friston & Whyte 2022 §4 Eqs. 34, 37). 9/10 is our starter choice, not from the paper (their example uses ω = 1 and 0.1, l.4228-4229).
+ :omega-state 9/10
+ ;; Learning rate η for ready-gain counts (Smith, Friston & Whyte 2022 §4 Eq. 34); 1 is the value in their worked example (refs smith2022 l.4228).
+ :eta-gain 1
+ ;; Forgetting rate ω for ready-gain counts (Smith, Friston & Whyte 2022 §4 Eqs. 34, 37). 9/10 is our starter choice, not from the paper (their example uses ω = 1 and 0.1, l.4228-4229).
+ :omega-gain 9/10
+ ;; Learning rate eta for the habit/policy counts e (Parr 2022 B.12's e' = omega_e*e + eta_e*pi); 1 is the value in Smith, Friston & Whyte 2022's worked example (refs smith2022 l.4228).
+ :eta-e 1
+ ;; Forgetting rate omega for the habit/policy counts. 9/10 is our starter choice, not from a paper: omega < 1 encodes a prior belief that contingencies are unstable (refs/smith2022.txt:626), and SPM's spm_MDP_VB_X has no forgetting term.
+ :omega-e 9/10
+ ;; Starter habit count for a policy id never counted: Sajid 2021 Algorithm 1's uniform Dirichlet prior (refs/sajid2021.txt:301-310).
+ :e-seed 1
+ ;; Learned-A rates (A1, decided by claude-11 2026-12-10). Rates are makeup fields, never literals (Joe 2026-10-28).
+ ;; Concentration of the seed A's diagonal, a0(c, o) = a-kappa * [o = c] + a-seed: 100, as kappa is for C (Smith 2022's 100.A).
+ :a-kappa 100
+ ;; Seed count in every A cell, so no cell starts at 0 (a zero cell stays 0 under SPM's da.*(a>0) mask, spm_MDP_VB_X.m:1127).
+ :a-seed 1
+ ;; Learning rate eta for the A counts: 1, as for E and C.
+ :eta-a 1
+ ;; Forgetting rate omega for the A counts. SPM's a update has no forgetting (spm_MDP_VB_X.m:1115-1130); ours keeps 9/10 because Smith 2022 eq. 37 puts omega on the a update (refs/smith2022.txt:626).
+ :omega-a 9/10
+ ;; Runtime task reach is absent; this explicit starter value records that current modelling limit.
+ :default-reach 1/2
+}
