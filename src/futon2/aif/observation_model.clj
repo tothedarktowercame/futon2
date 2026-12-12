@@ -243,6 +243,19 @@
     (task-learning/emit-learned (:a-counts model) onehot)
     onehot))
 
+(defn- possible-terminal-costs
+  "The terminal cost each completed relevance would pay under MODEL's own
+  horizon entry {:completion c1 :relevance c2}, summed per modality as the
+  scorer sums them: -ln c1(:completed) - ln c2(r) (Q9 build 3). A horizon
+  entry that is not factorised states no costs: the scorer would refuse it."
+  [model]
+  (let [entry (get-in model [:class-preference (:horizon model)])]
+    (if (modality-preference? entry)
+      (into {} (for [r [:focused :related :unrelated]]
+                 [r (- (+ (Math/log (double (get-in entry [:completion :completed] 0)))
+                          (Math/log (double (get-in entry [:relevance r] 0)))))]))
+      {:status :absent :reason :terminal-entry-not-factorised})))
+
 (defn- class-of-state
   "PROOF-wm-works 1.3 handoff A (codex-20): the CANDIDATE's own target's
    ending class. Before the horizon every state emits
@@ -281,9 +294,7 @@
           (= :unknown c)
           (refuse! :class-unknown-no-scalar-g
                    {:target target
-                    :possible-costs {:focused (- (Math/log 0.55))
-                                     :related (- (Math/log 0.35))
-                                     :unrelated (- (Math/log 0.05))}})
+                    :possible-costs (possible-terminal-costs model)})
 
           (and c (contains? model :benefit-below-token)
                (not (contains? state (:benefit-below-token model))))

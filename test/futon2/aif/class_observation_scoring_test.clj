@@ -432,8 +432,17 @@
                              :preference joe-c})]
       (is (not= :computed (:status r)))
       (is (= :class-unknown-no-scalar-g (:kind r)))
-      (is (= {:focused (- (Math/log 0.55)) :related (- (Math/log 0.35)) :unrelated (- (Math/log 0.05))}
-             (:possible-costs r))))))
+      ;; Restated by the Q9 close-out (observation_model possible-terminal-costs):
+      ;; the costs are the model's own horizon entry (joe-entry), summed per
+      ;; modality: -ln(19/20) - ln(11/38) = ln(40/11), ln(40/7), ln 40.
+      (is (= {:focused (- (+ (Math/log (double 19/20)) (Math/log (double 11/38))))
+              :related (- (+ (Math/log (double 19/20)) (Math/log (double 7/38))))
+              :unrelated (- (+ (Math/log (double 19/20)) (Math/log (double 1/38))))}
+             (:possible-costs r)))
+      (is (every? (fn [[k v]] (< (abs (- v ({:focused (Math/log (/ 40.0 11)) :related (Math/log (/ 40.0 7))
+                                             :unrelated (Math/log 40.0)} k)))
+                                 1.0e-12))
+                  (:possible-costs r))))))
 
 ;; codex-20 corrections 1-3 on 84f81cb4.
 (deftest receipt-and-scorer-agree-through-real-receipt-construction
