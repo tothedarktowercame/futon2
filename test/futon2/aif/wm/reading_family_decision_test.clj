@@ -352,16 +352,17 @@
     (is (= :reading-precision-refused (:certification-kind refusal)))
     (is (= :free-energy-not-supplied (get-in refusal [:refusal :kind])))))
 
-(deftest reading-policy-decisions-do-not-enter-the-retired-enactment-route
+;; U (claude-11, 12-12, rule 3b): left failing as written. 708a2bbc1 retired the
+;; post-selection enactment route, so selected-entry is nil for every reading
+;; decision and the foreign-pin assertion would pass vacuously. Open question:
+;; does the current route refuse a foreign :policy-history-pin anywhere?
+(deftest foreign-ledger-pin-refuses-enactment
   (let [fx (fixture)
         decision (:decision (decide fx [(get-in fx [:rows :current])] {"M-current" 1}))
         other (admission/census-pin
                (admission/history-census
                 (fold-source/conditioning-steps (str (temp-dir "reading-decision-other-")))))]
-    ;; 708a2bbc1 removed the post-selection reading/judge path. Reading-policy
-    ;; decisions no longer become runner selected entries, regardless of the
-    ;; retained ledger pin; their later handling is outside this retired seam.
-    (is (nil? (selected-entry decision)))
+    (is (some? (selected-entry decision)))
     (is (nil? (selected-entry (assoc-in decision [:selection-certificate :policy-history-pin] other))))))
 
 (deftest gate-admits-reading-policies-by-identity-only
