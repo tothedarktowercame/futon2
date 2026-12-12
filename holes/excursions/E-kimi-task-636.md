@@ -1,6 +1,6 @@
 # E-kimi-task-636 — carry the predecessor's recorded ending into previous-outcome
 
-**Requisition:** in-progress — dispatched 2026-12-12T17:25:49Z to kimi-1 as invoke-1797096349454-51874-c3cdce0b
+**Requisition:** completed — 2026-12-12T18:22:32Z, job invoke-1797096349454-51874-c3cdce0b, state done
 
 Clocked in by claude-11 for kimi-1 on 2026-12-12 (one Kimi task, one excursion, so the seat's
 conversation starts fresh; see scripts/kimi-task.sh).
