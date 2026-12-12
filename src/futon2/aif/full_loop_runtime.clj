@@ -336,6 +336,14 @@
       (catch Exception _ {:status :absent :reason :priority-projection-unreadable}))
     {:status :absent :reason :giraffe-run-unavailable}))
 
+(defn ticket-readiness-evidence-root
+  "Where a readiness proposal WRITES its evidence pins (<root>/evidence) and
+  its retriever temp dir: a directory under the futon2 data root.  Sources are
+  READ through the mission registry, not from this root; the code root is
+  never a write root (~/code is read-only, Joe 2026-11-13)."
+  []
+  (data-paths/path "wm-ticket-readiness"))
+
 (defn ticket-readiness-refresh-config
   "Production preparation-only composition from existing canonical readers.
   The Agency response is retained beside the manifest before validation."
@@ -370,7 +378,7 @@
      :contact-resolver contact-resolver
      :prepare-fn (fn [ticket]
                    (interpretation-request/prepare-proposal!
-                    (:id ticket) :ticket mission-registry/default-code-root))
+                    (:id ticket) :ticket (ticket-readiness-evidence-root)))
      :answer-fn (fn [proposal]
                   (let [prompt-result (ticket-readiness-prompt opts proposal)
                         response (if (= :ready (:status prompt-result))

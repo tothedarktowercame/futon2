@@ -278,7 +278,13 @@
               (= #{:embedding :tier0} (set (map :kind retriever-specs))))
          :interpretation/retriever-set-invalid {})
   (let [dir (io/file root "evidence")
-         _ (.mkdirs dir)
+         ;; ROOT is where this request WRITES (pins here, the retriever's
+         ;; temp dir beside them).  An evidence root that cannot be created
+         ;; or written refuses here, naming the path, instead of failing later
+         ;; inside pin!.
+         _ (need! (and (or (.isDirectory dir) (.mkdirs dir)) (.canWrite dir))
+                  :interpretation/evidence-root-unwritable
+                  {:path (.getAbsolutePath dir)})
          ;; Stamp root follows the write-stamp convention used by the other
          ;; WM writers: the stamp directory sits beside the cohort data-root.
          ;; Only an authorized identity names that root; preselection
