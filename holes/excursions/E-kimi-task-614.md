@@ -1,6 +1,6 @@
 # E-kimi-task-614 — Why a pick epoch and a held epoch score the same G on the rehearsal (discovery)
 
-**Requisition:** in-progress — dispatched 2026-12-10T11:00:55Z to kimi-2 as invoke-1796900455161-50146-269afb1f
+**Requisition:** completed — 2026-12-10T11:31:27Z, job invoke-1796900455161-50146-269afb1f, state done
 
 Clocked in by claude-11 for kimi-2 on 2026-12-10 (one Kimi task, one excursion, so the seat's
 conversation starts fresh; see scripts/kimi-task.sh).
