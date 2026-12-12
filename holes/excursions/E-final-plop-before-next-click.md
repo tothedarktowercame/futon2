@@ -6842,3 +6842,23 @@ still records a :selector-seam that the tick no longer calls (a diagnostic
 script that never loads into the JVM; changing the receipt's shape is not worth
 it before the click), and two tests pass an unread :selected-reading-ask-fn
 (harmless). Reload: full_loop_runtime is already on the list. No click.
+
+**18:46 UTC.** E-644 (kimi-2, unobserved baseline rows) reviewed and merged:
+cef901381 (src: mission_observation capture-before refuses
+:baseline-row-unobserved when any row's :observed is not boolean, giving the
+tokens and results; false still captures), 789d340a5 (three cases:
+all-missing refused, observed-false captured, mixed refused naming only the
+unobserved row), 6b0d76de7 (w1-a gets its own temp git repository, so the
+fixture no longer walks into /home/joe/storage; expectation unchanged). On main,
+want-after-selection-click-test plus mission-observation-test: 27 tests, 174
+assertions, 0 failures. Consumers: project (a refusal becomes
+:before-authority-unavailable) and the runner's pre-author guard (stops at
+:construction with :pre-author-baseline-unavailable). One restatement accepted:
+project's foreign-repository case is now :before-authority-unavailable, not
+:before-authority-mismatch, because an unobserved baseline cannot be compared.
+Plants (unconditional :captured; false read as unobserved) caught. Three errors
+already on main before this work, in other namespaces that load
+mission_observation (deferred-test missing fixture x2; selected-mission-carrier
+excursion refusal): reproduced on the base and left to the red triage. For the
+rehearsal rerun: a live click whose pre-author census has an unread row now
+stops at construction. That is intended, but watch for it. No click.
