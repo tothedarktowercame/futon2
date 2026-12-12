@@ -15,6 +15,14 @@
   cascade-coapply-g's score-one turns the law on. No private function is
   called with #'.
 
+  Q9 build 3 (AUTH-q9-task-choice-factorized-c-2026-12-12): the scorer's
+  schedule entry is the factorised {:completion c1 :relevance c2}
+  (outcome-modalities/modality-entry of the terminal distribution), and its
+  want term is the SUM over the two modalities of the reference port's
+  want term on that modality's marginal prediction; its chance is the
+  PRODUCT of the per-modality chances. So port (1) is applied per modality
+  and summed; the flat sum_o q(o)*c(o) is no longer the scorer's chance.
+
   Agreement cases: a terminal point mass, and two two-outcome mixtures,
   all under the ruled terminal class preference, since H1 (e7cee6e29)
   counts 55/35/5/5/15 over 115:
@@ -36,6 +44,7 @@
             [futon2.aif.cascade-observation-scoring :as scorer]
             [futon2.aif.cascade-policy :as policy]
             [futon2.aif.cascade-shape-g :as shape]
+            [futon2.aif.outcome-modalities :as om]
             [futon2.aif.want-free-energy :as wfe]))
 
 (def a ["T" :a])
@@ -104,16 +113,30 @@
       (str "ports disagree: want-free-energy/want-term " x
            " vs scorer :want-term " y)))
 
-(defn agrees [theta prediction want-effect]
+(defn agrees
+  "PREDICTION is the flat terminal prediction; WANT-EFFECTS is
+  {:completion w1 :relevance w2}, the factorised C restricted to the keys
+  of each modality's marginal prediction (Q9 build 3)."
+  [theta prediction want-effects]
   (let [[total step] (scorer-want theta terminal)
-        direct (wfe/want-term prediction want-effect)]
+        entry (om/modality-entry terminal)
+        marginals (om/marginals prediction)
+        direct (+ (wfe/want-term (:completion marginals) (:completion want-effects))
+                  (wfe/want-term (:relevance marginals) (:relevance want-effects)))]
     ;; the prediction the candidate actually produced, verbatim from the
     ;; scorer's own certificate
     (is (= prediction (:prediction step)) (pr-str step))
-    ;; port 1 on that same prediction and the same C read as want effect
-    (is (= (reduce + 0 (for [[o p] prediction] (*' p (get terminal o 0))))
+    (is (= want-effects
+           {:completion (select-keys (:completion entry) (keys (:completion marginals)))
+            :relevance (select-keys (:relevance entry) (keys (:relevance marginals)))})
+        "the want effects are the scorer's factorised C, per modality")
+    ;; port 1 per modality on that prediction's marginals, product of chances
+    (is (= (*' (reduce + 0 (for [[o p] (:completion marginals)]
+                             (*' p (get-in entry [:completion o] 0))))
+               (reduce + 0 (for [[o p] (:relevance marginals)]
+                             (*' p (get-in entry [:relevance o] 0)))))
            (:chance step))
-        "the step's exact rational chance is sum_o q(o)*c(o)")
+        "the step's exact rational chance is prod_m sum_o q_m(o)*c_m(o)")
     (agree-within-1e-12 direct total)))
 
 (deftest point-mass-agrees
@@ -121,25 +144,39 @@
   ;; prediction is the point mass {:focused 1}; port 1's want effect is
   ;; {:focused 11/23} (the same ruled C, keys exactly the prediction's;
   ;; H1: 55/115 = 11/23, was 11/20). wantTerm = -ln(11/23) = 0.73760.
-  (agrees 1 {:focused 1} {:focused 11/23}))
+  ;; Q9 build 3: the flat 11/23 projects to completion {completed 19/23}
+  ;; and relevance {focused 11/38} (11/19 conditioned, halved by the
+  ;; :not-observed row); chance 19/23 * 11/38 = 11/46 (was 11/23), want
+  ;; term ln(46/11) = -ln(11/23) + ln 2.
+  (agrees 1 {:focused 1} {:completion {:completed 19/23}
+                          :relevance {:focused 11/38}})
+  (is (= 11/46 (:chance (second (scorer-want 1 terminal))))))
 
 (deftest two-outcome-mixture-agrees
   ;; theta 9/10: prediction {:focused 9/10 :stop-the-line 1/10} (the shape
   ;; of WantFreeEnergyWitness.chance_nine_in_ten); chance is exactly
   ;; 9/10*11/23 + 1/10*1/23 = 99/230 + 1/230 = 10/23 (H1; was 1/2 under
   ;; 11/20, 1/20).
+  ;; Q9 build 3: per modality, completion {completed 9/10 stopped 1/10}
+  ;; against {19/23 1/23} gives 86/115, relevance {focused 9/10
+  ;; not-observed 1/10} against {11/38 1/2} gives 59/190; chance is the
+  ;; product 2537/10925 (was 10/23).
   (agrees 9/10 {:focused 9/10 :stop-the-line 1/10}
-          {:focused 11/23 :stop-the-line 1/23})
-  (is (= 10/23 (:chance (second (scorer-want 9/10 terminal))))))
+          {:completion {:completed 19/23 :stopped 1/23}
+           :relevance {:focused 11/38 :not-observed 1/2}})
+  (is (= 2537/10925 (:chance (second (scorer-want 9/10 terminal))))))
 
 (deftest second-two-outcome-mixture-agrees
   ;; theta 1/4: prediction {:focused 1/4 :stop-the-line 3/4}; chance
   ;; exactly 1/4*11/23 + 3/4*1/23 = 11/92 + 3/92 = 7/46 (H1; was 7/40
   ;; under 11/20, 1/20; WantFreeEnergyIndexed.alignment_terminal_mass
   ;; says 7/46 since mathlib4 e3cd06ad1d).
+  ;; Q9 build 3: completion 1/4*19/23 + 3/4*1/23 = 11/46, relevance
+  ;; 1/4*11/38 + 3/4*1/2 = 17/38; chance 187/1748 (was 7/46).
   (agrees 1/4 {:focused 1/4 :stop-the-line 3/4}
-          {:focused 11/23 :stop-the-line 1/23})
-  (is (= 7/46 (:chance (second (scorer-want 1/4 terminal))))))
+          {:completion {:completed 19/23 :stopped 1/23}
+           :relevance {:focused 11/38 :not-observed 1/2}})
+  (is (= 187/1748 (:chance (second (scorer-want 1/4 terminal))))))
 
 (deftest recorded-difference-zero-preference-outcome
   ;; A terminal preference with 0 mass on :stop-the-line while the
