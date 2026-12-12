@@ -1,6 +1,6 @@
 # E-kimi-task-661 — red triage 3 resumed: r20-reading-beta held-input, 7 class-observation-scoring reds, 3 want-execution tie reds (report only)
 
-**Requisition:** in-progress — dispatched 2026-12-12T19:45:45Z to kimi-7 as invoke-1797104745258-52108-1ef2fc17
+**Requisition:** completed — 2026-12-12T19:45:51Z, job invoke-1797104745258-52108-1ef2fc17, state failed
 
 Clocked in by claude-11 for kimi-7 on 2026-12-12 (one Kimi task, one excursion, so the seat's
 conversation starts fresh; see scripts/kimi-task.sh).
