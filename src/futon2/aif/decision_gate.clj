@@ -327,13 +327,16 @@
 
 (defn- check-cascade-decision!
   [decision]
-  (check-stop! decision)
   (check-beta! decision)
   (let [posterior (get-in decision [:selection-law :posterior])]
     (when-not (and (map? posterior) (seq posterior))
       (refuse! :missing-recorded-posterior
                {:selection-law (:selection-law decision)}))
     (check-candidate-receipts! posterior)
+    ;; Validate posterior candidate identities before stop-score arithmetic:
+    ;; a forged action has no matching scored candidate and must receive its
+    ;; typed identity refusal, never fall through to a nil numeric comparison.
+    (check-stop! decision)
     (let [total (reduce + 0.0 (vals posterior))]
       (when (> (abs (- total 1.0)) mass-tolerance)
         (refuse! :posterior-not-normalised {:total total})))
