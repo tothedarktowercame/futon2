@@ -421,9 +421,12 @@
                               {:classification :unknown
                                :reason :inputs-changed-during-contact}))
             at (now-fn)
-            record (assoc assessed :schema schema :ticket-id (:id ticket)
-                          :source-pin (:source ticket) :inputs inputs :assessed-at at
-                          :external-reply-provenance (:provenance response))
+            provenance (:observation-provenance (meta inputs))
+            record (cond-> (assoc assessed :schema schema :ticket-id (:id ticket)
+                                  :source-pin (:source ticket) :inputs inputs :assessed-at at
+                                  :external-reply-provenance (:provenance response))
+                     ;; Retained, not compared: current-entry? reads :inputs.
+                     provenance (assoc :observation-provenance provenance))
             record-path (str manifest-path ".records/" (:id ticket) "-"
                              (subs (:sha256 (:source ticket)) 0 12) "-"
                              (subs (value-digest record) 0 20) ".edn")

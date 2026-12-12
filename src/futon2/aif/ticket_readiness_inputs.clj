@@ -70,7 +70,12 @@
   (some #(when (and (string? %) (re-matches root-task-id %)) %)
         [(:mission-id agent) (:excursion-id agent) (:ticket-id agent)]))
 
-(defn ownership-observation [task snapshot]
+(defn ownership-observation
+  "Who owns TASK, from the snapshot's Agency roster: the state and each
+  owner's agent and session.  Seat status and the roster's activity counters
+  are not ownership, and the roster's byte pin is provenance (see
+  `observation-provenance`), so neither enters the identity-bearing inputs."
+  [task snapshot]
   (let [source (:agency-source snapshot)
         agents (get-in snapshot [:agency :agents])
         owners (when (and (map? agents) (map? source))
@@ -78,14 +83,20 @@
                       (keep (fn [[agent-id agent]]
                               (when (= (:id task) (agency-target agent))
                                 {:agent-id (name agent-id)
-                                 :session-id (:session-id agent)
-                                 :status (:status agent)})))
+                                 :session-id (:session-id agent)})))
                       (sort-by :agent-id) vec))]
     (cond
       (nil? owners) {:state :unknown :reason :agency-evidence-unavailable}
-      (empty? owners) {:state :unowned :source source}
-      (= 1 (count owners)) {:state :active :owner (first owners) :source source}
-    :else {:state :ambiguous :owners owners :source source})))
+      (empty? owners) {:state :unowned}
+      (= 1 (count owners)) {:state :active :owner (first owners)}
+      :else {:state :ambiguous :owners owners})))
+
+(defn observation-provenance
+  "The byte pins the observation was read from.  Retained on the assessment
+  record, but not part of the inputs, so value-digest and currency do not
+  compare it."
+  [snapshot]
+  {:agency-source (:agency-source snapshot)})
 
 (defn ticket-readiness-input
   "Current preselection facts from existing canonical readers. Dependency and
@@ -93,11 +104,15 @@
   supplies them; preparation does not turn those unknowns into implementation
   authority."
   [task snapshot base-membership]
-  {:source (:source task)
-   :dependency-evidence {:status :unknown :scope :implementation}
-   :ownership-evidence (ownership-observation task snapshot)
-   :implementation-evidence {:status :unknown}
-   :operator-evidence {:status-class (:status-class task)
-                       :requisition (:requisition task)}
-   :root-route (if (contains? (:ids base-membership) (:id task))
-                 :admitted :standalone)})
+  ;; The provenance travels as metadata: beside the inputs, not inside them.
+  ;; Equality and pr-str (value-digest) ignore metadata.
+  (with-meta
+    {:source (:source task)
+     :dependency-evidence {:status :unknown :scope :implementation}
+     :ownership-evidence (ownership-observation task snapshot)
+     :implementation-evidence {:status :unknown}
+     :operator-evidence {:status-class (:status-class task)
+                         :requisition (:requisition task)}
+     :root-route (if (contains? (:ids base-membership) (:id task))
+                   :admitted :standalone)}
+   {:observation-provenance (observation-provenance snapshot)}))
