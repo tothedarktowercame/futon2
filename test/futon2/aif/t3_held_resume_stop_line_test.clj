@@ -5,7 +5,8 @@
             [futon2.aif.full-loop-runner :as runner]
             [futon2.aif.hermetic-repair-fixture :as hermetic]
             [futon2.aif.tripwire :as tripwire]
-            [futon2.aif.wm.cascade-runner-seam-test :as seam]))
+            [futon2.aif.wm.cascade-runner-seam-test :as seam]
+            [futon2.test-support.want-selection :as want-selection]))
 
 (use-fixtures :once hermetic/with-hermetic-stores)
 
@@ -65,10 +66,19 @@
    :repairable true
    :review-answer {:status :invalid}})
 
-(defn- held-resume-click [store producer phases at-end]
+(defn- held-resume-click
+  "Since 4b34a46ec a click with no :outer/selection abstains at
+  :no-outer-selection before cascade execution. The click holds a want
+  selection; the real execute-selected-cascade! holds the want cascade's
+  :compile phase open (no clause authored), and :open-cascade-resume-fn
+  answers it."
+  [store producer phases at-end]
   (let [root (:repair-root store)
-        result (#'seam/click!
+        result (want-selection/with-want-inputs
+                (fn []
+                (#'seam/click!
                 [seam/px seam/py]
+                (want-selection/opts
                 (merge store
                        {:repair-system-record-fn producer
                         :phase-log-fn
@@ -95,10 +105,10 @@
                           :analysis-digest (#'seam/hex [:analysis])}}
                         :cascade-occurrence-readings
                         (fn [_] seam/square-readings)
-                        :open-cascade-resume-fn (constantly resume-error)})
+                        :open-cascade-resume-fn (constantly resume-error)}))
                 {:task {:id "M-current"}
                  :bind-cascade-identity
-                 {:readings (fn [_] seam/square-readings)}})]
+                 {:readings (fn [_] seam/square-readings)}})))]
     (assoc result :captured-phases @phases
                   :at-end @at-end)))
 
