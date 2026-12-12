@@ -110,12 +110,15 @@
   "A want click on the token fixture's real mission whose author answers
   REFUSE :already-satisfied-at-base-head, claiming base HEAD: a fixture
   commit whose message names the selected mission (so the claim cites the
-  selected target, 3216b63c6) and whose one file is not the mission text
-  (a mission-text-only claim takes the UNMEASURED-CLAIM-NO-WAY-OUT
-  correction round instead of review). REVIEW is the reviewer's verdict
-  text. The mission repository, revision and dispatch occurrence are the
-  fixture's; primary-repos names only the fixture repository."
-  [review]
+  selected target, 3216b63c6) and whose one file is not the mission text.
+  The mission repository, revision and dispatch occurrence are the
+  fixture's; primary-repos names only the fixture repository. Runner
+  defaults throughout: the unmeasured-claim correction allowance is the
+  production one (1).
+
+  CORRECTION is the author's reply text to the correction round; REVIEW,
+  the claim reviewer's verdict text, answered only if the click asks."
+  [{:keys [correction review]}]
   (let [{:keys [root] :as cohort} (#'runner-test/retention-cohort "claim-review-")]
     (try
       (token-fixture/with-artifact
@@ -136,19 +139,24 @@
                       :things-to-try ["git show --stat <proof-ref> -> the evidence note"]
                       :proof-ref claimed}
                 findings (atom [])
-                author-job {:job-id "feature-author" :state "done" :artifact-ref claimed
-                            :result-summary "FULL_LOOP_AUTHOR: REFUSE :already-satisfied-at-base-head"
-                            :result (str "FULL_LOOP_FEATURE_CARD: " (pr-str card)
-                                         "\n\nFULL_LOOP_AUTHOR: REFUSE :already-satisfied-at-base-head")
-                            :feature-card card
-                            :execution {:executed true :tool-events 1 :command-events 1}}
+                claim-job (fn [job-id summary]
+                            {:job-id job-id :agent-id "zai-5" :state "done" :artifact-ref claimed
+                             :result-summary summary
+                             :result (str "FULL_LOOP_FEATURE_CARD: " (pr-str card)
+                                          "\n\n" summary)
+                             :feature-card card
+                             :execution {:executed true :tool-events 1 :command-events 1}})
+                author-job (claim-job "feature-author"
+                                      "FULL_LOOP_AUTHOR: REFUSE :already-satisfied-at-base-head")
+                ;; the harness's second dispatch to the author is "feature-cure"
+                correction-job (claim-job "feature-cure" correction)
                 ;; The harness reviewer's :result-summary is a fixed APPROVE,
                 ;; read before :result, so the claim's reviewer is polled here.
                 review-job {:job-id "feature-review" :agent-id "codex-7" :state "done"
                             :result-summary review
                             :execution {:executed true :tool-events 1 :command-events 1}}]
             (with-redefs [runner/primary-repos (fn [] [(.getPath (token-repo))])]
-              (let [{:keys [result dispatches]}
+              (let [{:keys [result dispatches dispatch-requests]}
                     (#'runner-test/run-token-feature-card-attempt
                      cohort (#'runner-test/token-loop-exercised-decision)
                      {:real-mission? true
@@ -159,17 +167,10 @@
                       {:tripwire/cohort-history []
                        :tripwire/a-matrix-events []
                        :tripwire/grounding-witnesses []
-                       ;; Every want locator of the token fixture's mission
-                       ;; is in the mission file, so claim-mode measurement
-                       ;; refuses any claim :claim-mission-text-not-an-artifact
-                       ;; and the default allowance (1) sends it back to the
-                       ;; author before review. Allowance 0, the runner's
-                       ;; documented no-round setting, lets the claim reach
-                       ;; review-already-satisfied-claim!, the route pinned here.
-                       :unmeasured-claim-corrections 0
                        :poll-fn (fn [_ job-id]
                                   (case job-id
                                     "feature-author" author-job
+                                    "feature-cure" correction-job
                                     "feature-review" review-job))
                        ;; both repair producers a close can write through
                        :repair-system-record-fn
@@ -177,19 +178,47 @@
                        :repair-record-fn
                        (fn [f] (swap! findings conj f) (assoc f :repair/id "claim-review-finding"))}})]
                 {:result result :dispatches dispatches :claimed claimed
+                 :dispatch-requests dispatch-requests
                  :findings @findings})))))
       (finally
         (doseq [f (reverse (file-seq (io/file root)))]
           (io/delete-file f true))))))
 
-(deftest want-click-already-satisfied-claim-is-reviewed-before-ordinary-refusal
-  (let [{:keys [result dispatches claimed findings]}
-        (token-claim-click "FULL_LOOP_REVIEW: REJECT the mission file is not the selected want")]
-    ;; the author, then the claim's reviewer: the claim is reviewed
-    (is (= ["zai-5" "codex-7"] dispatches))
+;; RETIRED (red fix 8): want-click-already-satisfied-claim-is-reviewed-before-
+;; ordinary-refusal (f62c5d292) reached review-already-satisfied-claim! only by
+;; setting :unmeasured-claim-corrections 0, the runner's legacy no-round mode,
+;; not production. On a mission click every selected want's locator is C4
+;; over the mission file itself (mission-hole-wants/hole-locator for checkbox
+;; rows, mission-criteria/wants for criteria), so claim-mode measurement
+;; refuses every already-satisfied claim :claim-mission-text-not-an-artifact,
+;; whatever the claimed commit holds, and the default allowance (1) sends it
+;; back to the author before any claim review. After that round a repeated
+;; claim is the typed refusal (no review); a typed REFUSE reason is the
+;; ordinary refusal; DONE <fresh sha> takes the normal build review. The
+;; production sequence is pinned below.
+
+(deftest want-click-already-satisfied-claim-gets-one-correction-round-then-typed-refusal
+  (let [{:keys [result dispatches dispatch-requests claimed findings]}
+        (token-claim-click
+         {:correction "FULL_LOOP_AUTHOR: REFUSE :already-satisfied-at-base-head"
+          :review "FULL_LOOP_REVIEW: REJECT the mission file is not the selected want"})
+        prompt (get-in dispatch-requests ["feature-cure" :prompt])
+        ;; the close keeps the terminal refusal's own data under :error-data
+        correction (get-in result [:data :error-data :unmeasured-claim-correction])]
+    ;; the author, then the author again for the one correction round; no
+    ;; claim reviewer is contacted
+    (is (= ["zai-5" "zai-5"] dispatches))
+    (is (str/includes? (str prompt) "FULL-LOOP UNMEASURED CLAIM CORRECTION"))
+    (is (str/includes? (str prompt) "holes/missions/M-aif-policy-conditioned-eig.md")
+        "the round names the mission-text locator of the unmeasured want")
+    (is (= :claim-mission-text-not-an-artifact
+           (get-in correction [:claim-observation :reason])))
+    (is (= [1 0 :repeated-claim]
+           ((juxt :allowance :remaining-allowance :status) correction)))
+    (is (= {:target token-fixture/target :author "zai-5"}
+           (select-keys (:binding correction) [:target :author])))
     (is (= :guardrail-refusal (:outcome result)))
-    (is (= :reviewed-claim-refused (get-in result [:data :failure-kind])))
-    (is (= claimed (get-in result [:data :grounded-commit :sha])))
-    (is (str/includes? (str (get-in result [:data :refusal-reason])) "REJECT"))
+    (is (= :already-satisfied-wants-unmeasured (get-in result [:data :failure-kind])))
+    (is (= claimed (get-in result [:data :author-job :artifact-ref])))
     (is (nil? (get-in result [:data :repair-obligation])))
     (is (empty? findings))))
