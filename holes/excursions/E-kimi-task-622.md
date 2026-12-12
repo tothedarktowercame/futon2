@@ -1,6 +1,6 @@
 # E-kimi-task-622 — Ticket preparation build 1: pure preparation policy namespace
 
-**Requisition:** in-progress — dispatched 2026-12-12T17:16:11Z to kimi-7 as invoke-1797095771546-51822-930b04b1
+**Requisition:** completed — 2026-12-12T17:24:55Z, job invoke-1797095771546-51822-930b04b1, state done
 
 Clocked in by claude-11 for kimi-7 on 2026-12-12 (one Kimi task, one excursion, so the seat's
 conversation starts fresh; see scripts/kimi-task.sh).
