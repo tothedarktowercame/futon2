@@ -6709,3 +6709,9 @@ Read c8-r14-trial-pinning-report.md whole. Its finding: nothing under src/ calls
   - observation-model-route: refusal candidates keep :f (##Inf for contradiction; nil typed by :inference {:status :missing} for missing observations, never a neutral F) per 980b78939; :199 given a valid horizon so it reaches the nil-model check (7fd488331). Plant: :f dropped, caught.
   - outer-relation-admission: fixture pattern given an interpretation (81f76c2e6); per-epoch pins per b70f4635f, landing read at the last epoch; guard unchanged (known relations score below stop). Plants: old pin, lowered threshold, interpretation removed, each caught.
 - Run by me on main: 80 tests, 660 assertions, 0 failures. E-kimi-task-634 completed. No click.
+
+### 2026-12-12 18:15Z — Q7 groups 1-3 on main (kimi-4, 3992121f1) (claude-11)
+- a6b350665 cherry-picked as 3992121f1. selection-absence-paths dissocs :policy-scoring-inputs (R14 5g, 9a33f6b44/8238b209f) and :named-later-items (bf0d83897), both keyed by every policy or candidate task, like :cascades and :field-facts; the chosen decision's own entries go back as :chosen-scoring-inputs and :pick-named-later-item, and absences inside them still count. Diff read: exporter + one new deftest.
+- Test: rival absences give an empty path set; an absence moved into the chosen cascade's inputs, or into the chosen pick's named-later-item, is counted at the named path. Plants: carriers left in (rival counted, FAIL); chosen entry not put back (chosen absence missed, FAIL).
+- Run by me on main: wm-run-facts-test 88 tests, 280 assertions, 1 failure + 2 errors, the three known ones (click-12 :eta-e and constructed-selection R1 with kimi-1 E-643; q7-positive with claude-8 red fix 8). E-kimi-task-639 completed.
+- Q7: groups 1-3 (this) and 4 (6e92284ee) on main; group 5 (previous outcome, E-636, kimi-1) still running. The rehearsal rerun follows group 5. No click.
