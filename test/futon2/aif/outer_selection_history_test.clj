@@ -8,9 +8,24 @@
             [futon2.aif.outer-state :as state]
             [wm-run-facts :as export]))
 
+(defn- constructed-r1
+  "Constructed R1 for the selection below: 2c7b1a672 made selection require an
+  r1-of, and futon3c (futon3c.cascade.live-r1/item-r1) is not on this
+  classpath, so the test supplies one through the *r1-of* seam
+  (outer_select.clj:422-444), as outer-menu-wiring-test does. Every item is
+  :linked at :below 1: selection_r1_test/linked-q-one-gives-the-unlinked-g
+  shows q = 1 scores exactly the pre-R1 point mass, and :linked keeps every
+  item admitted, so the selection these tests digest and project is the one
+  they were written against."
+  [_]
+  {:status :linked :below 1 :benefits ["fixture-benefit"]
+   :by-benefit [{:benefit "fixture-benefit" :below 1}]
+   :log-hash "fixture" :calibration #{:fixture}})
+
 (defn selection []
   (let [m (state/load-makeup "data/wm-learning/outer-makeup.edn")]
-    (select/select m (state/init-state m) fixture/observation)))
+    (binding [select/*r1-of* constructed-r1]
+      (select/select m (state/init-state m) fixture/observation))))
 
 (deftest choice-digest-is-scoped-to-compared-classes
   (let [s (selection) d #(get (select/choice-input-digest % "WM") :sha256)]
