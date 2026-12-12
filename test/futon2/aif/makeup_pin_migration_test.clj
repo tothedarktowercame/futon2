@@ -3,6 +3,7 @@
             [clojure.java.io :as io]
             [clojure.edn :as edn]
             [futon2.aif.outer-state :as state]
+            [futon2.aif.outer-refusal-index :as durable]
             [futon2.aif.full-loop-runtime :as runtime]))
 
 (defn fixture []
@@ -14,9 +15,27 @@
           path (io/file dir "state.edn")]
       {:dir dir :old old :new new :path path :before (state/read-state old path)})))
 
+(defn- verified-ending
+  "The ending outer-pending-observation/observe returns for a ready run:
+  run identity, the record pin and the completion pin (7ec89be6a made
+  consume-observation refuse :outer-observation-unverified without them).
+  The record is the f74df9cc record checked in beside the consumption
+  witness; the ending class is this test's choice, not the record's."
+  [run-id ending-class]
+  (let [file (io/file (io/resource (str "fixtures/outer-consumption/tick-run-record-"
+                                        run-id ".edn")))
+        record (edn/read-string (slurp file))]
+    {:run-id (:run/id record) :status :ready :ending-class ending-class
+     :record-pin {:path (str file) :sha256 (durable/sha256-file file)}
+     :completion-pin (get-in record [:q6 :terminal :sha256])}))
+
 (deftest live-state-roundtrip-and-pending-consumption
   (let [{:keys [old new path before dir]} (fixture)
         original (slurp path)
+        ;; M1 (claude-32 rehearsal migrate.log): unmigrated, the new makeup is refused.
+        unmigrated (try (state/read-state new path) (catch clojure.lang.ExceptionInfo e e))
+        run-id (get-in before [:pending :run-id])
+        ending (verified-ending run-id :related)
         migration (state/migrate-makeup-pin before old new)
         written (state/write-makeup-migration! path migration)
         after (state/read-state new path)
@@ -25,9 +44,19 @@
                      :field [{:target target :reach 1/2}]
                      :facts {target {:status :ready :unblocks 1 :cone 1}}}
         learned (with-redefs-fn
-                  {#'runtime/pending-run-ending (fn [_ _] {:status :ready :ending-class :related})
+                  {#'runtime/pending-run-ending (fn [_ _] ending)
                    #'runtime/previous-giraffe-observation (fn [& _] observation)}
                   #(#'runtime/resolve-pending-learning {} new after dir observation))]
+    (is (= :makeup-changed (:kind (ex-data unmigrated))))
+    ;; The pending's :steps (required of a legacy record since c70b31779) are
+    ;; the pinned makeup's own entry, not today's configuration.
+    (let [sel (get-in before [:pending :selection])
+          entry (nth (:cascades old) (:cascade-index sel))]
+      (is (= (:makeup/sha256 old) (:makeup/sha256 sel)))
+      (is (= (:cascade-id sel) (:id entry)))
+      (is (= (:steps entry) (:steps sel))))
+    (is (= run-id (:run-id ending)))
+    (is (string? (:completion-pin ending)))
     (is (= :migrated (:status written)))
     (is (= original (slurp (:backup written))))
     (is (= (dissoc before :makeup/sha256) (dissoc after :makeup/sha256)))
@@ -38,12 +67,28 @@
     (is (nil? (get-in learned [:state :pending])))
     (is (= (inc (:click-count before)) (get-in learned [:state :click-count])))
     (is (not= (:c before) (get-in learned [:state :c])))
+    ;; Since cbebb69bd (step 2b) next-state drops :c, so the line above holds
+    ;; for any input; what a consumption leaves is its receipt in the state.
+    (is (= run-id (get-in learned [:state :outer/consumptions run-id :run-id])))
     ;; The original immutable selection receipt has not been relabelled.
     (is (= (get-in before [:pending :selection]) (get-in after [:pending :selection])))
     ;; A pin change alone cannot authorize learning of an old-pinned receipt.
     (is (thrown-with-msg? clojure.lang.ExceptionInfo #"Outer state refused"
           (state/next-state new (with-meta after nil) (get-in after [:pending :selection])
                             observation {:ending-class :related :observed-gain :none})))
+    ;; The same bad case, by kind (claude-32 rehearsal migrate.log BAD CASE).
+    (is (= :pending-makeup-migration-required
+           (:kind (ex-data (try (state/next-state new (with-meta after nil)
+                                                  (get-in after [:pending :selection])
+                                                  observation {:ending-class :related
+                                                               :observed-gain :none})
+                                (catch clojure.lang.ExceptionInfo e e))))))
+    ;; The 7ec89be6a gate still refuses an ending with no record pin.
+    (is (= :outer-observation-unverified
+           (:kind (ex-data (try (state/consume-observation
+                                 new after (:pending after) observation
+                                 (assoc (dissoc ending :record-pin) :observed-gain :none))
+                                (catch clojure.lang.ExceptionInfo e e))))))
     (is (thrown? clojure.lang.ExceptionInfo
           (state/write-makeup-migration! path migration)))))
 
