@@ -7,13 +7,10 @@
    :anchor "(defn dispatch!"
    :contract :wm/run-local-job-ledger
    :transport :handoff/response-payload :status :verified-adapter}
-  {:id :selection/strategic-seat
-   :producer :outer-selection :consumer :strategic-selector-seat
-   :kind :agent-reply :source "src/futon2/aif/full_loop_runner.clj"
-   :anchor ":strategic-selection-invoke-fn"
-   :contract :wm/strategic-selection-request
-   :transport :handoff/response-payload :representation :service-map
-   :decoder :strategic-selection-attempt :status :verified-adapter}
+  ;; :selection/strategic-seat and :reading/selected-policy were removed
+  ;; (red fix 8): 708a2bbc1 deleted both runner call sites with the judge
+  ;; path and the strategic seat, and since 4f0a9f9c0 the click carries no
+  ;; judge. No production handoff remains at either site.
   {:id :reading/selected-target
    :producer :retained-outer-choice :consumer :wm-author
    :kind :agent-reply :source "src/futon2/aif/selected_target_reading.clj"
@@ -26,13 +23,6 @@
    :kind :agent-reply :source "src/futon2/aif/occurrence_square_authoring.clj"
    :anchor "exchange (handoff/exchange"
    :contract :wm/occurrence-square-authoring-request-v1
-   :transport :handoff/exchange :representation :json-object
-   :decoder :handoff/response-json-object :status :verified-shared}
-  {:id :reading/selected-policy
-   :producer :selected-reading-policy :consumer :wm-author
-   :kind :agent-reply :source "src/futon2/aif/full_loop_runner.clj"
-   :anchor ":decode handoff/response-json-object"
-   :contract :wm/selected-reading-request-v1
    :transport :handoff/exchange :representation :json-object
    :decoder :handoff/response-json-object :status :verified-shared}
   {:id :interpretation/want

@@ -19,7 +19,10 @@
         sites (:sites index)
         audit (sut/audit repo {"futon3c" futon3c-repo})]
     (is (= :verified (:status audit)) (pr-str (:problems audit)))
-    (is (= 22 (:site-count audit)))
+    ;; Restated (red fix 8): 22 -> 20. :selection/strategic-seat and
+    ;; :reading/selected-policy left the index; 708a2bbc1 deleted both call
+    ;; sites with the judge path and the strategic seat.
+    (is (= 20 (:site-count audit)))
     (is (= (count sites) (count (set (map :id sites)))))
     (is (every? #(and (:contract %) (:transport %) (:status %)) sites))
     (is (every? #(or (not= :agent-reply (:kind %))
