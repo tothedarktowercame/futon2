@@ -1,6 +1,6 @@
 # E-kimi-task-639 — Q7 exporter path rule for two population-wide carriers
 
-**Requisition:** in-progress — dispatched 2026-12-12T17:45:31Z to kimi-4 as invoke-1797097531396-51911-b7016c20
+**Requisition:** completed — 2026-12-12T18:12:19Z, job invoke-1797097531396-51911-b7016c20, state done
 
 Clocked in by claude-11 for kimi-4 on 2026-12-12 (one Kimi task, one excursion, so the seat's
 conversation starts fresh; see scripts/kimi-task.sh).
