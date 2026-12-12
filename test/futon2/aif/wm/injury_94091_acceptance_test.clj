@@ -28,8 +28,10 @@
             [futon2.aif.policy :as policy]
             [futon2.aif.terminal-publication-receipt :as terminal-publication]
             [futon2.aif.wm.loop-node-exercise :as loop-node-exercise]
+            [futon2.aif.want-execution :as want-execution]
             [futon2.aif.wm.reading-family-decision-test :as rfd]
-            [futon2.test-support.runner-fixture :as fixture])
+            [futon2.test-support.runner-fixture :as fixture]
+            [futon2.test-support.want-selection :as want-selection])
   (:import [java.nio.file Files]
            [java.nio.file.attribute FileAttribute]))
 
@@ -83,6 +85,7 @@
 
 (deftest cascade-resume-typed-error-is-not-an-abstention
   (let [selector-calls (atom 0)
+        after-selection-calls (atom 0)
         repairs (atom [])
         fx (@#'rfd/fixture [px py])
         select policy/select-action-cascades
@@ -100,8 +103,15 @@
         run-record-dir (temp-dir "injury-94091-records-")
         injury-root (temp-dir "injury-94091-injuries-")
         injury-ledger (io/file injury-root "ledger.edn")
+        ;; Since 4b34a46ec a click with no :outer/selection abstains at
+        ;; :no-outer-selection before cascade execution. The click holds a
+        ;; want selection; the real execute-selected-cascade! holds the want
+        ;; cascade's :compile phase open, and the resume fn answers it.
         result (with-redefs [runner/refuse-on-runner-source-drift! (fn [] nil)]
+                 (want-selection/with-want-inputs
+                  (fn []
                  (runner/run-opportunity!
+                  (want-selection/opts
                   (merge (fixture/isolated-runner-opts)
                          {:run-id "injury-94091-acceptance"
                           :run-record-dir (.getPath run-record-dir)
@@ -130,14 +140,27 @@
                           {"M-current" {:excerpt-digest (hex [:excerpt])
                                         :analysis-digest (hex [:analysis])}}
                           :cascade-occurrence-readings (fn [_] square-readings)
-                          :open-cascade-resume-fn (constantly resume-error)})))
+                          :want-execution-fn
+                          (fn [o selection]
+                            (swap! after-selection-calls inc)
+                            (want-execution/after-selection o selection))
+                          :open-cascade-resume-fn (constantly resume-error)}))))))
         cell (get-in result [:checkpoints :selection])
         sorry (:sorry cell)
         retained-decision (get-in cell [:judgment :decision])]
     (testing "the resume handler's typed error is never relabeled abstention"
-      (is (nil? (get-in result [:data :error]))
+      ;; Restated (df2eb94e6, 10-31): held-resume-data puts the held
+      ;; message on :data :error for diagnosis; it is not the abstention text.
+      (is (= "Selected cascade held in open-cascade phase" (get-in result [:data :error]))
           "no abstention error text on the result")
-      (is (empty? @repairs)
+      (is (not (re-find #"abstain" (str (get-in result [:data :error])))))
+      ;; Restated (cc050c0a7, 10-28): the held resume records one open
+      ;; :incomplete-recoverable stop line through the repair producer
+      ;; before the opportunity-end event (pinned in
+      ;; t3-held-resume-stop-line-test), never a system-failure obligation.
+      (is (= [{:repair-class :incomplete-recoverable :failure-stage :cascade-resume
+               :failure-kind :answer-holes-unresolved}]
+             (mapv #(select-keys % [:repair-class :failure-stage :failure-kind]) @repairs))
           "a typed cascade-resume handler error is not a system failure; no repair obligation is recorded"))
     (testing "the selection checkpoint survives with the typed condition retained"
       (is (map? cell) "the selection checkpoint is retained on the result")
@@ -146,7 +169,10 @@
           "the open-cascade held condition stays held, not converted to no-selection")
       (is (true? (get-in sorry [:held-phase :repairable]))))
     (testing "one G selection; the resume did not reselect"
-      (is (= 1 @selector-calls)))
+      ;; Restated (4b34a46ec): the click selects through :outer/selection
+      ;; and want-execution/after-selection, not the reading-family decision
+      ;; this test computes (its selector count no longer reaches the click).
+      (is (= 1 @after-selection-calls)))
     (testing "the required loop-node-evaluator receipt is retained on the held decision"
       (is (map? retained-decision))
       (let [annotated (loop-node-exercise/require-complete! retained-decision)]
