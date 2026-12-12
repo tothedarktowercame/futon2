@@ -59,6 +59,43 @@ NEXT = {("R16", "R1", "u"): "state", ("R16", "R2", "u"): "state", ("R16", "R2", 
         ("R17", "R6.posterior", "E"): "learning", ("R17", "SCAN", "a-conc"): "learning",
         ("R7", "R17", "wc"): "learning", ("R7", "R4.model", "rates"): "learning"}
 
+# Where what arrives from the turn before lands.  Same three corners.
+NEXT_CORNER = {("R1", "s-next"): "however", ("R1", "u"): "if", ("R2", "world"): "if", ("R2", "u"): "if",
+               ("R6.posterior", "E"): "because", ("SCAN", "a-conc"): "because",
+               ("R17", "wc"): "if", ("R4.model", "rates"): "however"}
+NEXT_WHY = {("R1", "s-next"): "the belief the last turn left, which the new observation is set against",
+            ("R6.posterior", "E"): "habit: a standing prior over the options, learned from earlier turns",
+            ("R4.model", "rates"): "how often each check has been wrong limits how far the model is trusted"}
+
+# GLOSS: each quantity in plain words, as the software factory has it.  Copied 2026-12-12 from
+# TERMS in futon3c/scripts/cascade_live_page.py (the Cascade Live page's own vocabulary).
+GLOSS = {"o": "what was observed", "μ": "the current belief", "π": "the chosen policy", "u": "the action taken",
+         "world": "the changed world", "ε": "the prediction error", "A": "how states show up as observations",
+         "B": "how states change", "C": "what is preferred", "C-τ": "what is preferred, by time",
+         "G": "the expected cost of each option", "F-π": "how badly each option fits what was seen",
+         "E": "habit: what has been chosen before", "Π": "how much each source is trusted",
+         "Q-π": "the weight given to each option", "Q-o-π": "what each option is expected to show",
+         "s-next": "the predicted next state", "a-conc": "the running counts of what was seen in each state",
+         "interp": "a pattern as it is read: what it needs, forbids and produces",
+         "r": "which use of a pattern sits inside which", "rates": "how often each check is wrong, in each direction",
+         "ref-label": "the reviewed judgement a check is measured against", "T": "how many steps ahead a policy looks",
+         "τ": "how sharply it chooses between options", "U-t": "the things a target's own text names",
+         "wc": "the verdict on one piece of work: its failures, or none"}
+
+# WM: what each square is in the War Machine.  The "War Machine:" line of the row's short pattern in
+# futon3/library/cascade-live/twenty-by-three.md (claude-27's compressions, 2026-12-04; R1 and R14
+# shortened here).  None for a square that file has no row for.
+WM = {"R1": "three beliefs: over items of work (where each stands), over patterns (does it hold), over benefits",
+      "R2": "the observation vector of a tick", "R3": "the filter step on each recorded event",
+      "R3a": None, "R4.model": "the forward model", "R4.rollout": "the forward model",
+      "R5": "the score of a cascade as what is wanted less what would be learned",
+      "R6.candidates": "the cascades of a click", "R6.posterior": "the cascades of a click",
+      "R7": "the per-channel precision", "R8": "free energy per tick", "R13": "the horizon of H tests; policy rollout",
+      "R14": "policy precision, updated from outcomes at the task choice",
+      "R16": "the commit that closes a row; the trail of marks in the hypergraph (designed)",
+      "R17": "model reduction over learned counts", "R19": "the class preference, with class read from the operator's focus",
+      "SCAN": None, "CTAU-TOKEN": None, "CTAU-CLASS": None}
+
 # CORNER: receiving square -> {quantity: corner}.  if / however / because.
 CORNER = {
     "R1": {"o": "if", "A": "because", "B": "because"},
@@ -155,51 +192,107 @@ def model(wires):
         sq[b][c].append({"q": q, "from": a, "lean": st, "why": WHY.get((b, q))})
         if q not in sq[a]["then"]: sq[a]["then"].append(q)
     for (a, b, q), way in NEXT.items():
-        sq[a]["next_out"].append({"q": q, "to": b, "way": way}); sq[b]["next_in"].append({"q": q, "from": a, "way": way})
+        sq[a]["next_out"].append({"q": q, "to": b, "way": way})
+        sq[b]["next_in"].append({"q": q, "from": a, "way": way, "corner": NEXT_CORNER[(b, q)], "why": NEXT_WHY.get((b, q))})
         if q not in sq[a]["then"]: sq[a]["then"].append(q)
     for s in sq.values():
         s["situation"] = SITUATION.get(s["id"])
         s["shape"] = ("pattern" if s["however"] else "situation" if s["situation"] else "unstated")
         s["starts"] = not (s["if"] or s["however"] or s["because"])
+        s["wm"] = WM.get(s["id"])
     return sq, within, order
 
 
 E = lambda x: html.escape(str(x))
 COL = {"if": "#1a1a1a", "however": "#8a3a2a", "because": "#2a5a8a"}
-S, GX, GY = 150, 235, 215
+S, GX, GY = 178, 262, 250
 
 
-def draw(sq, within, order):
+def layout(sq, within, order):
+    """Columns by depth; within a column, order by the average row of what feeds the square."""
     cols = collections.defaultdict(list)
     for n in order: cols[sq[n]["depth"]].append(n)
-    pos = {}
-    for d, ns in cols.items():
-        for i, n in enumerate(ns): pos[n] = (30 + d * GX, 40 + i * GY)
-    W = 60 + (max(cols) + 1) * GX; H = 70 + max(len(v) for v in cols.values()) * GY
-    corner_xy = {"if": (16, 16), "however": (S - 16, S - 16), "because": (16, S - 16)}
-    b = ['<defs>' + "".join(f'<marker id="m{k}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="{c}"/></marker>' for k, c in COL.items()) + '</defs>']
+    preds = collections.defaultdict(set)
+    for a, b, _, _ in within: preds[b].add(a)
+    row = {}
+    for d in sorted(cols):
+        ns = cols[d]
+        key = lambda n: (sum(row[p] for p in preds[n]) / len(preds[n]) if preds[n] else 99, n)
+        ns = sorted(ns, key=key) if d else sorted(ns, key=lambda n: ["R19", "R4.model", "R13", "R14"].index(n) if n in ("R19", "R4.model", "R13", "R14") else 9)
+        cols[d] = ns
+        for i, n in enumerate(ns): row[n] = i
+    pos = {n: (34 + sq[n]["depth"] * GX, 44 + row[n] * GY) for n in order}
+    W = 70 + (max(cols) + 1) * GX; H = 60 + max(len(v) for v in cols.values()) * GY
+    return pos, W, H
+
+
+def corner_label(s, k):
+    wired = list(dict.fromkeys(w["q"] for w in s[k]))
+    prev = ["↻ " + w["q"] for w in s["next_in"] if w["corner"] == k]
+    sit = ["+ the situation"] if (k == "however" and s["situation"]) else []
+    return ", ".join(wired + prev + sit) or "—"
+
+
+def draw(sq, within, order, doubled=False):
+    pos, W, H = layout(sq, within, order)
+    corner_xy = {"if": (14, 14), "however": (S - 14, S - 14), "because": (14, S - 14)}
+    b = ['<defs>' + "".join(f'<marker id="m{k}{int(doubled)}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="{c}"/></marker>' for k, c in COL.items()) + '</defs>']
     for a, bb, q, st in within:
         c = CORNER[bb][q]; ax, ay = pos[a]; bx, by = pos[bb]; dx, dy = corner_xy[c]
-        x1, y1, x2, y2 = ax + S - 16, ay + 16, bx + dx, by + dy
-        mx = (x1 + x2) / 2
-        b.append(f'<path d="M{x1},{y1} C{mx},{y1} {mx},{y2} {x2},{y2}" fill="none" stroke="{COL[c]}" stroke-width="1" opacity=".55" marker-end="url(#m{c})"><title>{E(q)}: THEN of {E(NAME[a])} → {c.upper()} of {E(NAME[bb])}</title></path>')
+        x1, y1, x2, y2 = ax + S - 14, ay + 14, bx + dx, by + dy
+        bend = max(40, abs(x2 - x1) * .45)
+        b.append(f'<path class="e" data-a="{E(a)}" data-b="{E(bb)}" d="M{x1},{y1} C{x1+bend},{y1} {x2-bend},{y2} {x2},{y2}" fill="none" stroke="{COL[c]}" stroke-width="1.1" opacity=".45" marker-end="url(#m{c}{int(doubled)})"><title>{E(q)} ({E(GLOSS.get(q, "no gloss"))}): THEN of {E(NAME[a])} → {c.upper()} of {E(NAME[bb])}</title></path>')
     for n in order:
         s = sq[n]; x, y = pos[n]
         fill = {"pattern": "#fff8e8", "situation": "#eef6ee", "unstated": "#ffffff"}[s["shape"]]
-        b.append(f'<rect x="{x}" y="{y}" width="{S}" height="{S}" rx="5" fill="{fill}" stroke="#1a1a1a"/>')
-        lab = lambda k: ", ".join(dict.fromkeys(w["q"] for w in s[k])) or ("the situation" if k == "however" and s["situation"] else "—")
-        b.append(f'<text x="{x+8}" y="{y+16}" font-size="10" fill="{COL["if"]}">IF {E(lab("if"))}</text>')
-        b.append(f'<text x="{x+S-8}" y="{y+S-22}" font-size="10" text-anchor="end" fill="{COL["however"]}">HOWEVER {E(lab("however"))}</text>')
-        b.append(f'<text x="{x+8}" y="{y+S-8}" font-size="10" fill="{COL["because"]}">BECAUSE {E(lab("because"))}</text>')
-        b.append(f'<text x="{x+S-8}" y="{y+30}" font-size="10.5" text-anchor="end" font-weight="700" fill="#8a3a2a">THEN {E(", ".join(s["then"]) or "—")}</text>')
-        b.append(f'<text x="{x+S/2}" y="{y+S/2+2}" font-size="11" text-anchor="middle" font-weight="600">{E(n.split(".")[0])}</text>')
-        b.append(f'<text x="{x+S/2}" y="{y+S/2+16}" font-size="9.5" text-anchor="middle" fill="#444">{E(s["name"].split(": ")[-1])}</text>')
-        if s["next_out"]:
-            b.append(f'<text x="{x+S/2}" y="{y+S+13}" font-size="9" text-anchor="middle" fill="#666">to the next turn: {E(", ".join(w["q"] for w in s["next_out"]))}</text>')
+        g = [f'<g class="sq" data-id="{E(n)}">']
+        if doubled:
+            g.append(f'<rect x="{x+9}" y="{y+9}" width="{S}" height="{S}" rx="5" fill="{"#f3ead8" if s["wm"] else "#f4f4f4"}" stroke="#777"{"" if s["wm"] else ' stroke-dasharray="4,3"'}/>')
+        g.append(f'<rect x="{x}" y="{y}" width="{S}" height="{S}" rx="5" fill="{fill}" stroke="#1a1a1a"/>')
+        for k, (dx, dy) in corner_xy.items():
+            g.append(f'<circle cx="{x+dx}" cy="{y+dy}" r="3.5" fill="#fff" stroke="{COL[k]}"/>')
+        g.append(f'<circle cx="{x+S-14}" cy="{y+14}" r="4.5" fill="#fff1d6" stroke="#8a3a2a" stroke-width="1.4"/>')
+        g.append(f'<text x="{x+24}" y="{y+18}" font-size="10" fill="{COL["if"]}">IF {E(corner_label(s, "if"))}</text>')
+        g.append(f'<text x="{x+S-24}" y="{y+34}" font-size="10.5" text-anchor="end" font-weight="700" fill="#8a3a2a">THEN {E(", ".join(s["then"]) or "—")}</text>')
+        g.append(f'<text x="{x+S/2}" y="{y+S/2-6}" font-size="12" text-anchor="middle" font-weight="700">{E(n.split(".")[0])}</text>')
+        g.append(f'<text x="{x+S/2}" y="{y+S/2+9}" font-size="10" text-anchor="middle" fill="#333">{E(s["name"].split(": ")[-1])}</text>')
         if n == "R16":
-            b.append(f'<rect x="{x+48}" y="{y+92}" width="54" height="34" rx="3" fill="none" stroke="#666" stroke-dasharray="3 3"/>')
-            b.append(f'<text x="{x+75}" y="{y+113}" font-size="8" text-anchor="middle" fill="#666">this drawing</text>')
+            g.append(f'<rect x="{x+S/2-34}" y="{y+S/2+16}" width="68" height="20" rx="3" fill="none" stroke="#666" stroke-dasharray="3,3"/>')
+            g.append(f'<text x="{x+S/2}" y="{y+S/2+30}" font-size="8.5" text-anchor="middle" fill="#666">this drawing again</text>')
+        g.append(f'<text x="{x+S-24}" y="{y+S-28}" font-size="10" text-anchor="end" fill="{COL["however"]}">HOWEVER {E(corner_label(s, "however"))}</text>')
+        g.append(f'<text x="{x+24}" y="{y+S-10}" font-size="10" fill="{COL["because"]}">BECAUSE {E(corner_label(s, "because"))}</text>')
+        below = []
+        if s["next_out"]: below.append("↻ to the next turn: " + ", ".join(dict.fromkeys(w["q"] for w in s["next_out"])))
+        if doubled: below.append(("in the War Machine: " + s["wm"]) if s["wm"] else "in the War Machine: not stated")
+        for i, line in enumerate(wrap(below, 44)):
+            g.append(f'<text x="{x+S/2}" y="{y+S+22+i*12}" font-size="9.3" text-anchor="middle" fill="#555">{E(line)}</text>')
+        g.append('</g>')
+        b.append("".join(g))
     return f'<svg viewBox="0 0 {W} {H}" width="{W}" xmlns="http://www.w3.org/2000/svg" style="font-family:Helvetica,Arial,sans-serif">{"".join(b)}</svg>'
+
+
+def wrap(lines, width):
+    import textwrap
+    out = []
+    for l in lines: out += textwrap.wrap(l, width)[:3]
+    return out
+
+
+def double_table(sq, order):
+    rows = []
+    for n in order:
+        s = sq[n]
+        def cell(k):
+            items = [(w["q"], "from " + NAME[w["from"]]) for w in s[k]]
+            items += [(w["q"], "from the turn before") for w in s["next_in"] if w["corner"] == k]
+            out = [f'<b>{E(q)}</b> {E(GLOSS.get(q, "(no gloss yet)"))} <span class=why>{E(src)}</span>' for q, src in dict.fromkeys(items)]
+            if k == "however" and s["situation"]: out.append(f'<span class=sit>from the situation: {E(s["situation"][1])}</span>')
+            return "<br>".join(out) or "—"
+        then = "<br>".join(f'<b>{E(q)}</b> {E(GLOSS.get(q, "(no gloss yet)"))}' for q in s["then"]) or "—"
+        rows.append(f'<tr><th>{E(s["name"])}<br><span class=why>{E(s["wm"] or "not stated for the War Machine")}</span></th>'
+                    f'<td>{cell("if")}</td><td>{cell("however")}</td><td>{cell("because")}</td><td>{then}</td></tr>')
+    return ('<table class=dbl><tr><th>square, and what it is in the War Machine</th><th>IF</th><th>HOWEVER</th><th>BECAUSE</th><th>THEN</th></tr>'
+            + "".join(rows) + "</table>")
 
 
 def read_back(sq, order):
@@ -214,7 +307,7 @@ def read_back(sq, order):
                     f'starting from {E(part("if"))}' if s["if"] else "with nothing wired to start from",
                     f'against {E(part("however"))}' if s["however"] else "with no quantity wired against it"]
             line = f'<b>{E(s["name"])}</b>: {", ".join(bits)}, it yields {E(", ".join(s["then"]) or "nothing a wire carries")}.'
-        if s["next_in"]: line += f' From the turn before it receives {E(", ".join(w["q"] + " (" + w["way"] + ")" for w in s["next_in"]))}.'
+        if s["next_in"]: line += f' From the turn before it receives {E(", ".join(w["q"] + " on its " + w["corner"].upper() for w in s["next_in"]))}.'
         whys = [f'{w["q"]}: {w["why"]}' for k in ("however", "because") for w in s[k] if w["why"]]
         if whys: line += " <span class=why>" + E("; ".join(whys)) + ".</span>"
         if s["situation"]: line += f' <span class=sit>Tension from the situation (glossary, {E(s["situation"][0])}): {E(s["situation"][1])}.</span>'
@@ -225,28 +318,60 @@ def read_back(sq, order):
 def page(sq, within, order):
     shapes = collections.Counter(s["shape"] for s in sq.values())
     types = collections.Counter(CORNER[b][q] for a, b, q, _ in within)
-    comp = [s["name"] for s in sq.values() if s["shape"] == "unstated"]
+    unstated = [s["name"] for s in sq.values() if s["shape"] == "unstated"]
+    nowm = [s["name"] for s in sq.values() if not s["wm"]]
+    ungloss = sorted({q for a, b, q, _ in within if q not in GLOSS} | {q for (_, _, q) in NEXT if q not in GLOSS})
+    key = (f'<p class=k>Lines run from a square\'s THEN to the corner of another square where that quantity is used: '
+           f'<span style="color:{COL["if"]}">black lands on IF</span> · <span style="color:{COL["however"]}">red on HOWEVER</span> · '
+           f'<span style="color:{COL["because"]}">blue on BECAUSE</span>. <b>↻</b> marks what arrives from the turn before or goes to the next. '
+           'Cream: the tension is a quantity another square yields. Green: the tension comes from the situation (some green squares also have one wired). White: none stated yet. '
+           'Rest the pointer on a square to pick out its lines, or on a line to see what it carries.</p>')
     return f"""<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Active inference as a cascade of squares</title>
-<style>body{{max-width:70rem;margin:2rem auto;padding:0 1rem;font-family:Georgia,serif;line-height:1.5;color:#222}}
-h1,h2{{font-family:Helvetica,Arial,sans-serif}} .fig{{overflow-x:auto;border:1px solid #ccc;background:#fff;padding:.5rem}}
-table{{border-collapse:collapse;font-size:.92rem}}td,th{{border:1px solid #bbb;padding:.25rem .6rem;text-align:left}}
-li{{margin:.35rem 0}} .why{{color:#666;font-size:.9em}} .sit{{color:#2e6b3a;font-size:.9em}} .k{{font-family:Helvetica,Arial,sans-serif;font-size:.85rem}}</style></head><body>
+<style>body{{max-width:78rem;margin:2rem auto;padding:0 1rem;font-family:Georgia,serif;line-height:1.5;color:#222}}
+h1,h2{{font-family:Helvetica,Arial,sans-serif}} h2{{margin-top:2.4rem;border-top:1px solid #ccc;padding-top:1rem}}
+.fig{{overflow-x:auto;border:1px solid #ccc;background:#fff;padding:.5rem}}
+table{{border-collapse:collapse;font-size:.9rem}}td,th{{border:1px solid #bbb;padding:.3rem .6rem;text-align:left;vertical-align:top}}
+table.dbl th:first-child{{width:13rem}} li{{margin:.35rem 0}} .why{{color:#666;font-size:.9em;font-weight:400}} .sit{{color:#2e6b3a;font-size:.95em}}
+.k{{font-family:Helvetica,Arial,sans-serif;font-size:.85rem}} svg .e.dim{{opacity:.06}} svg .e.lit{{opacity:1;stroke-width:1.8}}</style></head><body>
 <h1>Active inference as a cascade of squares</h1>
-<p><b>Draft, 12 December 2026, for Joe to correct.</b> One turn of the model. Each square is one component with four corners: IF and HOWEVER are its two inputs, BECAUSE is its ground, THEN is what it yields. A line runs from one square's THEN to the corner of another square where that quantity is used. The same drawing serves the outer loop, which selects a task, and the inner loop, which carries one out: the inner loop is this drawing again inside the Enactment square. They differ only in which patterns they look up.</p>
-<p class=k>Lines: <span style="color:{COL['if']}">black lands on IF</span> · <span style="color:{COL['however']}">red lands on HOWEVER</span> · <span style="color:{COL['because']}">blue lands on BECAUSE</span>. Squares: cream has its tension wired in, as a quantity another square yields; green has its tension from the situation the machine is in, as the glossary states it; white has no tension stated yet. Rest the pointer on a line to see what it carries.</p>
+<p><b>Draft, 12 December 2026, for Joe to correct.</b> Each square is one part of the model with four corners: IF and HOWEVER are its two inputs, BECAUSE is its ground, THEN is what it yields. A corner holds whatever is fitted to it; some of that may come from another square's THEN (a meeting) and some from the situation.</p>
+<p>The first drawing is the abstract machine: one turn of active inference, which should match the Lean. The second is the same machine fitted to one situation, building a software factory that runs on active inference. That fitted version is meant as the specification of the War Machine, and it is mostly still to be written: the drawing shows how much is.</p>
+<p>The outer loop (select a task) and the inner loop (carry it out) are this one drawing used twice: the inner turn is the outer turn's Enactment square opened up. They differ only in which patterns they look up.</p>
+
+<h2>1. The abstract machine: one turn</h2>
+{key}
 <div class=fig>{draw(sq, within, order)}</div>
-<h2>Counts</h2>
-<table><tr><th>squares</th><td>{len(sq)}: {shapes['pattern']} with the tension wired in, {shapes['situation']} with the tension from the situation, {shapes['unstated']} with none stated yet</td></tr>
+<table style="margin-top:1rem"><tr><th>squares</th><td>{len(sq)}: {shapes['pattern']} with a tension wired in from another square, {shapes['situation']} whose tension comes from the situation, {shapes['unstated']} with none stated yet ({E('; '.join(unstated))})</td></tr>
 <tr><th>meetings inside the turn</th><td>{len(within)}: {types['if']} on an IF, {types['however']} on a HOWEVER, {types['because']} on a BECAUSE</td></tr>
-<tr><th>carried to the next turn</th><td>{len(NEXT)}: {sum(1 for v in NEXT.values() if v=='state')} of state, {sum(1 for v in NEXT.values() if v=='learning')} of learning</td></tr>
+<tr><th>carried to the next turn</th><td>{len(NEXT)}: {sum(1 for v in NEXT.values() if v=='state')} of state, {sum(1 for v in NEXT.values() if v=='learning')} of what was learned</td></tr>
 <tr><th>not in the drawing</th><td>{E(', '.join(f'{k} {v}' for k, v in FREE.items()))}: the source figure gives them no wires</td></tr></table>
-<h2>Read back</h2>
-<p>Generated from the same data as the drawing, in the order the turn runs.</p>
+
+<h2>2. The double squares: the machine fitted to building a software factory</h2>
+<p>Each square is drawn twice: in front, the abstract square; behind it, the same square fitted to the War Machine. A solid back square has a stated War Machine reading (one line, under the square); a dashed one has none yet. The table under the drawing gives the fitted half corner by corner: each quantity in plain words, and where it comes from.</p>
+<div class=fig>{draw(sq, within, order, doubled=True)}</div>
+<h2>3. The double squares, corner by corner</h2>
+<p>This table is the beginning of the specification. Quantities are glossed in the Cascade Live page's words. What is missing here is what the specification still owes: {len(nowm)} squares with no War Machine reading ({E('; '.join(nowm))}){", and quantities with no gloss (" + E(", ".join(ungloss)) + ")" if ungloss else ""}. No corner is yet fitted to actual records of a run; the fitted half so far is words, not data.</p>
+{double_table(sq, order)}
+
+<h2>4. The turn, read back</h2>
+<p>Generated from the same data as the drawings, in the order the turn runs.</p>
 {read_back(sq, order)}
+
 <h2>What is whose</h2>
 <ul><li>The wires and the quantities on them are the harness figure's (hyperreal.enterprises/about.html, drawn 4 October 2026 from the Lean dependency data). It may be out of date.</li>
-<li>Three things are claude-15's first reading and nothing more: which corner each quantity lands on; that the forward model and selection are two squares each; and which {len(NEXT)} wires carry something to the next turn. They are three small tables at the top of <code>futon2/scripts/aif_cascade_squares.py</code>.</li>
-<li>Every quantity does something (Joe, 12 December). Where no wire carries a square's tension, the tension is with the situation, and the green squares quote the paper's glossary for it. Still with no tension stated: {E('; '.join(comp)) or 'none'}.</li></ul>
+<li>claude-15's first reading, for correction: which corner each quantity lands on; that the forward model and selection are two squares each; which {len(NEXT)} wires go to the next turn. They are small tables at the top of <code>futon2/scripts/aif_cascade_squares.py</code>.</li>
+<li>The tensions from the situation are the paper's glossary, shortened (<code>p4ng/sec-glossary.tex</code>). The War Machine readings are the short patterns' own lines (<code>futon3/library/cascade-live/twenty-by-three.md</code>). The plain-words glosses are the Cascade Live page's.</li></ul>
+<script>
+document.querySelectorAll('svg').forEach(svg => {{
+  const es = svg.querySelectorAll('.e');
+  svg.querySelectorAll('.sq').forEach(g => {{
+    g.addEventListener('mouseenter', () => es.forEach(e => {{
+      const on = e.dataset.a === g.dataset.id || e.dataset.b === g.dataset.id;
+      e.classList.toggle('lit', on); e.classList.toggle('dim', !on); }}));
+    g.addEventListener('mouseleave', () => es.forEach(e => e.classList.remove('lit', 'dim')));
+  }});
+}});
+</script>
 </body></html>"""
 
 

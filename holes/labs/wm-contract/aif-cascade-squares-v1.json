@@ -38,7 +38,8 @@
     "how far ahead to look is a choice with a cost"
    ],
    "shape": "situation",
-   "starts": true
+   "starts": true,
+   "wm": "the horizon of H tests; policy rollout"
   },
   "R14": {
    "id": "R14",
@@ -57,7 +58,8 @@
     "confidence in one's own ranking: commit too firmly or keep the field open too long"
    ],
    "shape": "situation",
-   "starts": true
+   "starts": true,
+   "wm": "policy precision, updated from outcomes at the task choice"
   },
   "R19": {
    "id": "R19",
@@ -77,7 +79,8 @@
     "with nothing stated as wanted there is nothing for predicted outcomes to be compared against"
    ],
    "shape": "situation",
-   "starts": true
+   "starts": true,
+   "wm": "the class preference, with class read from the operator's focus"
   },
   "R4.model": {
    "id": "R4.model",
@@ -95,7 +98,9 @@
     {
      "q": "rates",
      "from": "R7",
-     "way": "learning"
+     "way": "learning",
+     "corner": "however",
+     "why": "how often each check has been wrong limits how far the model is trusted"
     }
    ],
    "situation": [
@@ -103,7 +108,8 @@
     "the agent needs a theory of its own sensors: what each state would show"
    ],
    "shape": "situation",
-   "starts": true
+   "starts": true,
+   "wm": "the forward model"
   },
   "CTAU-CLASS": {
    "id": "CTAU-CLASS",
@@ -124,7 +130,8 @@
    "next_in": [],
    "situation": null,
    "shape": "unstated",
-   "starts": false
+   "starts": false,
+   "wm": null
   },
   "CTAU-TOKEN": {
    "id": "CTAU-TOKEN",
@@ -147,7 +154,8 @@
    "next_in": [],
    "situation": null,
    "shape": "unstated",
-   "starts": false
+   "starts": false,
+   "wm": null
   },
   "R2": {
    "id": "R2",
@@ -179,12 +187,16 @@
     {
      "q": "u",
      "from": "R16",
-     "way": "state"
+     "way": "state",
+     "corner": "if",
+     "why": null
     },
     {
      "q": "world",
      "from": "R16",
-     "way": "state"
+     "way": "state",
+     "corner": "if",
+     "why": null
     }
    ],
    "situation": [
@@ -192,7 +204,8 @@
     "'tests failed', 'operator objected' and 'diff got larger' cannot be compared unless normalised into named channels"
    ],
    "shape": "situation",
-   "starts": false
+   "starts": false,
+   "wm": "the observation vector of a tick"
   },
   "R1": {
    "id": "R1",
@@ -229,12 +242,16 @@
     {
      "q": "u",
      "from": "R16",
-     "way": "state"
+     "way": "state",
+     "corner": "if",
+     "why": null
     },
     {
      "q": "s-next",
      "from": "R3",
-     "way": "state"
+     "way": "state",
+     "corner": "however",
+     "why": "the belief the last turn left, which the new observation is set against"
     }
    ],
    "situation": [
@@ -242,7 +259,8 @@
     "the whole history cannot be reread every time, so a compact estimate is kept"
    ],
    "shape": "situation",
-   "starts": false
+   "starts": false,
+   "wm": "three beliefs: over items of work (where each stands), over patterns (does it hold), over benefits"
   },
   "R6.candidates": {
    "id": "R6.candidates",
@@ -269,7 +287,8 @@
     "it is tempting to read a composition as one thing after another; a cascade also composes side by side"
    ],
    "shape": "situation",
-   "starts": false
+   "starts": false,
+   "wm": "the cascades of a click"
   },
   "SCAN": {
    "id": "SCAN",
@@ -291,12 +310,15 @@
     {
      "q": "a-conc",
      "from": "R17",
-     "way": "learning"
+     "way": "learning",
+     "corner": "because",
+     "why": null
     }
    ],
    "situation": null,
    "shape": "unstated",
-   "starts": false
+   "starts": false,
+   "wm": null
   },
   "R3a": {
    "id": "R3a",
@@ -339,7 +361,8 @@
    "next_in": [],
    "situation": null,
    "shape": "pattern",
-   "starts": false
+   "starts": false,
+   "wm": null
   },
   "R4.rollout": {
    "id": "R4.rollout",
@@ -390,7 +413,8 @@
     "one step ahead is the greedy score; the best first step may be a poor step taken alone"
    ],
    "shape": "situation",
-   "starts": false
+   "starts": false,
+   "wm": "the forward model"
   },
   "R8": {
    "id": "R8",
@@ -429,7 +453,8 @@
     "how badly the current belief explains the current observation; the glossary's formula uses the precision and the error, which the figure does not wire into F"
    ],
    "shape": "situation",
-   "starts": false
+   "starts": false,
+   "wm": "free energy per tick"
   },
   "R7": {
    "id": "R7",
@@ -485,7 +510,8 @@
    "next_in": [],
    "situation": null,
    "shape": "pattern",
-   "starts": false
+   "starts": false,
+   "wm": "the per-channel precision"
   },
   "R5": {
    "id": "R5",
@@ -534,7 +560,8 @@
    "next_in": [],
    "situation": null,
    "shape": "pattern",
-   "starts": false
+   "starts": false,
+   "wm": "the score of a cascade as what is wanted less what would be learned"
   },
   "R3": {
    "id": "R3",
@@ -601,7 +628,8 @@
    "next_in": [],
    "situation": null,
    "shape": "pattern",
-   "starts": false
+   "starts": false,
+   "wm": "the filter step on each recorded event"
   },
   "R6.posterior": {
    "id": "R6.posterior",
@@ -640,12 +668,15 @@
     {
      "q": "E",
      "from": "R17",
-     "way": "learning"
+     "way": "learning",
+     "corner": "because",
+     "why": "habit: a standing prior over the options, learned from earlier turns"
     }
    ],
    "situation": null,
    "shape": "pattern",
-   "starts": false
+   "starts": false,
+   "wm": "the cascades of a click"
   },
   "R16": {
    "id": "R16",
@@ -694,7 +725,8 @@
     "a record the model writes about its own construction is not evidence that an act changed something"
    ],
    "shape": "situation",
-   "starts": false
+   "starts": false,
+   "wm": "the commit that closes a row; the trail of marks in the hypergraph (designed)"
   },
   "R17": {
    "id": "R17",
@@ -743,7 +775,9 @@
     {
      "q": "wc",
      "from": "R7",
-     "way": "learning"
+     "way": "learning",
+     "corner": "if",
+     "why": null
     }
    ],
    "situation": [
@@ -751,7 +785,8 @@
     "a simpler model may explain the evidence well enough; and repeated selection raises a habit without establishing that the policy is good"
    ],
    "shape": "pattern",
-   "starts": false
+   "starts": false,
+   "wm": "model reduction over learned counts"
   }
  }
 }
