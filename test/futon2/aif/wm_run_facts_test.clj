@@ -967,6 +967,37 @@
     (is (contains? paths [:outer/selection :argument :arguments 0 :facts :placement]))
     (is (= 2 (count paths)) "both retained narratives still expose the chosen placement absence")))
 
+(deftest selection-path-population-carriers-count-only-the-chosen-entries
+  (clojure.test/testing
+   "Q7 path rule (E-kimi-task-639): :policy-scoring-inputs (keyed by every
+   policy entry, 9a33f6b44 / 8238b209f) and :named-later-items (keyed by every
+   candidate task, bf0d83897) are population-wide carriers; only the chosen
+   cascade's scoring inputs and the chosen pick's named-later-item entry stay
+   on the path, and an absence inside those chosen entries still counts."
+    (let [absent {:status :absent :reason :no-placement-yet}
+          absent-nli {:status :absent :reason :zero-cone}
+          selection {:cascade-id :operator-focus
+                     :chosen-class "chosen-class-hash"
+                     :selection {:selected {:target "M-chosen"}}
+                     :policy-scoring-inputs
+                     {:giraffe-order {:facts {"M-rival" {:placement absent}}}
+                      :operator-focus {:facts {"M-chosen" {:reach {:status :present :value 1}}}}}
+                     :named-later-items {"M-rival" absent-nli
+                                         "M-chosen" {:status :present :finding :none}}}
+          record {:outer/selection selection}]
+      (clojure.test/testing "a rival cascade's absent scoring input and a rival task's named-later-item are off the path"
+        (is (= [] (facts/selection-absence-paths record))))
+      (clojure.test/testing "the same absence moved into the chosen cascade's inputs counts"
+        (let [record' (assoc-in record [:outer/selection :policy-scoring-inputs
+                                        :operator-focus :facts "M-chosen" :placement]
+                                absent)
+              paths (set (facts/selection-absence-paths record'))]
+          (is (contains? paths [:outer/selection :chosen-scoring-inputs :facts "M-chosen" :placement]))))
+      (clojure.test/testing "an absence in the chosen pick's own named-later-item entry counts"
+        (let [record' (assoc-in record [:outer/selection :named-later-items "M-chosen"] absent-nli)
+              paths (set (facts/selection-absence-paths record'))]
+          (is (contains? paths [:outer/selection :pick-named-later-item])))))))
+
 (deftest selection-source-header-absence-values-are-not-a-q7-envelope
   (let [record {:outer/selection
                 {:cascade-id :serves-a-way

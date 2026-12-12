@@ -1580,9 +1580,10 @@
                     argument))))))
 
 (defn selection-absence-paths
-  "Q7's rule on the selection path.  The field exclusions and knowledge requests
-  are population-wide evidence about alternatives, as the work path's rejected
-  candidates are, and stay out."
+  "Q7's rule on the selection path.  The field exclusions, knowledge requests,
+  and the population-wide :policy-scoring-inputs / :named-later-items maps are
+  evidence about alternatives, as the work path's rejected candidates are, and
+  stay out; the chosen decision's own entries of both stay on the path."
   [record]
   ;; No decision was enacted: alternatives are not a chosen execution path.
   ;; Refusal evidence stays retained, but contributes zero decision-path absences.
@@ -1598,15 +1599,33 @@
         ;; chosen cascade's row, its class, the chosen pick's own field fact, and
         ;; the section's own carriers (construction, abstention, previous,
         ;; forbidden, learning, prediction, receipt).
+        ;;
+        ;; Two later carriers are population-wide in the same sense and get the
+        ;; same treatment:
+        ;; - :policy-scoring-inputs (R14 piece 5g, 9a33f6b44 / 8238b209f):
+        ;;   per policy entry, the facts and the per-benefit R1 that entry's
+        ;;   score call read.  Every compared policy has an entry; only the
+        ;;   chosen cascade's entry is what its score read, so only that entry
+        ;;   stays, as :chosen-scoring-inputs.
+        ;; - :named-later-items (bf0d83897): the named-later-item fact of every
+        ;;   candidate task any policy picks.  Only the chosen pick's own entry
+        ;;   bears on the enacted decision (the prepare-the-ground consumer
+        ;;   reads its own target), so only it stays, as
+        ;;   :pick-named-later-item.
+        ;; Absences inside those chosen entries still count: absence on the
+        ;; path is never read as a value.
         on-path (-> selection
                     chosen-class-narrative
                     (dissoc :outer-field/excluded :outer-score/excluded :knowledge-producer-requests
                             :field-facts :cascades :classes :cascade-picks :cascade-pick-relations
-                            :cascade-scores :tied-cascades)
+                            :cascade-scores :tied-cascades
+                            :policy-scoring-inputs :named-later-items)
                     (assoc :previous (previous-path-facts (:previous selection)))
                     (assoc :chosen-cascade (first (filter #(= chosen-id (:id %)) (:cascades selection)))
                            :chosen-class-row (first (filter #(= chosen-class (:id %)) (:classes selection)))
-                           :pick-fact (when pick (get-in selection [:field-facts :admitted pick]))))
+                           :pick-fact (when pick (get-in selection [:field-facts :admitted pick]))
+                           :chosen-scoring-inputs (get (:policy-scoring-inputs selection) chosen-id)
+                           :pick-named-later-item (when pick (get (:named-later-items selection) pick))))
         roots [[[:outer/selection] on-path]
                [[:outer-task-selection] (:outer-task-selection record)]]]
     (vec
