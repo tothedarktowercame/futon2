@@ -6898,3 +6898,16 @@ review fix: 237373f68 adds a typed not-recomputable and a test; the plant
 wm-run-facts-test give 93 tests, 360 assertions, 0 failures. kondo shows no new
 warnings (the one at :270 was already there); parens OK. E-652 (kimi-1, also on
 wm_run_facts.clj) rebases onto this. No click.
+
+**19:05 UTC.** E-645 (kimi-6, Q9) ended failed with no summary at 19:04. Commit A
+(the null mass by the joint-GM rule; C{2} :not-observed row) was committed on its
+branch: reviewed and cherry-picked to main as 5383c949d. Checked: 22/100 is the
+GM of the kernel's terminal joint masses (12, 6, 4, 3 over 25); C{1} completed
+22/25, stopped 3/25; relevance conditioned on completed, with not-observed 1;
+order focused .48 > related .24 > null .22 > unrelated .16 > stopped .12. On
+main: outcome-modalities-test 7 tests, 33 assertions, 0 failures. Builds 1-2
+were already on main. Build 3 is uncommitted in the worktree (11 files, in the
+packet's scope: the two schedule builders and the readers of the entry shape).
+E-645 completed (failed); continuation E-kimi-task-654 to kimi-6
+(`invoke-1797102297520-52044-2b132046`): rebase keeping the work, find the
+reader that silently refuses the new shape, then commits. No click.
