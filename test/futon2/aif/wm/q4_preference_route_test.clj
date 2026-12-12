@@ -13,12 +13,22 @@
             [futon2.aif.hermetic-repair-fixture :as hermetic]
             [futon2.aif.policy-prefix-admission :as prefix-admission]
             [futon2.aif.q4-preference :as q4]
+            [futon2.test-support.class-history :as class-history]
             [futon2.test-support.reading-route :as route]
             [futon2.test-support.runner-fixture :as fixture]
             [wm-report-card :as card]
             [wm-run-facts :as facts]))
 
-(use-fixtures :once hermetic/with-hermetic-stores fixture/with-hermetic-traces)
+(use-fixtures :once hermetic/with-hermetic-stores fixture/with-hermetic-traces
+              ;; CONSTRUCTED fixture (see test/fixtures/q4-preference-route/):
+              ;; a retained terminal run record for the M-current reading
+              ;; policy this namespace scores (the default ["p/a" "p/b"]
+              ;; read's one cascade), ended :focused so class F's
+              ;; observation is possible and the decision computes instead
+              ;; of abstaining on :class-free-energy-unavailable
+              ;; (a8a4caec6 / bfcb2484b).
+              (partial class-history/with-class-history
+                       ["test/fixtures/q4-preference-route/tick-run-record-2026-12-12-class-history-fixture-ab.edn"]))
 (use-fixtures :each
   (fn [run]
     (binding [runner/*wm-status-reporting?* false]

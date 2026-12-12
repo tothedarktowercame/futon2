@@ -1,0 +1,19 @@
+;; CONSTRUCTED fixture (E-kimi-task-647): a retained terminal run record for
+;; the M-current reading policy over [["p/a" 0] ["p/b" 1]] that
+;; reading-route's default fixture (read ["p/a" "p/b"]) builds and
+;; q4-preference-route-test scores (the runner route over route/fixture).  Class F (reading-policy-class-free-energy)
+;; matches history on the exact policy-key; this key was probed from the
+;; production route on main 86eb3df8c (class-f/history-context argument).
+;; The run ends :focused, the target class of shape-g's
+;; terminal-class-preference, so the observation is possible under the
+;; policy and class F is computed (a8a4caec6 / bfcb2484b).
+{:run/id "class-history-fixture-q4-preference-route-ab"
+ :startedAt "2026-12-12T00:00:00Z"
+ :q6 {:terminal {:schema :wm/q6-terminal-v1
+                 :choice {:status :present
+                          :policy-key [:wm/reading-policy-v1 "M-current"
+                                       "M-current/policy-2a4abf917b86df2849f3"
+                                       {:nodes [[["p/a" 0] "p/a"] [["p/b" 1] "p/b"]]
+                                        :edges [[["p/a" 0] ["p/b" 1] :precedes]]
+                                        :order [["p/a" 0] ["p/b" 1]]}]}}}
+ :run-ending-classification {:class :focused}}
