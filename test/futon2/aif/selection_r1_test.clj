@@ -217,6 +217,10 @@
     ;;   3 ln(23/11) - 1/4 = 1.9627968, strictly lower than b;
     ;; - stopping emits :ending/not-yet-evaluated at 3/23 each epoch:
     ;;   3 ln(23/3) = 6.1106458, above b, so b is chosen, not abstention.
+    ;; Q9 build 3 (factorised seeds; each class costs -ln C1 - ln C2, the
+    ;; seeds' joint mass focused 12/61, related 6/61, null 11/122):
+    ;; a 3 ln(61/12) - 1/4 = 4.62790, b 3 ln(61/6) - 1/4 = 6.70734,
+    ;; stopping 3 ln(122/11) = 7.21838. The order a < b < stopping holds.
     (let [linked {:status :linked :below 1 :benefits ["B17"]
                   :by-benefit [{:benefit "B17" :below 1}]
                   :log-hash "h" :calibration #{:joe}}
@@ -225,8 +229,8 @@
                            (outer-select/select admission-makeup
                                                 outer-select-test/base-state
                                                 admission-observation))]
-      (is (< (Math/abs (- (g-of counterfactual :a) (- (* 3 (Math/log 23/11)) 1/4))) 1e-12)
-          "the unlinked item's G, were it linked: 3 ln(23/11) - 1/4")
+      (is (< (Math/abs (- (g-of counterfactual :a) (- (* 3 (Math/log 61/12)) 1/4))) 1e-12)
+          "the unlinked item's G, were it linked: 3 ln(61/12) - 1/4")
       (is (< (g-of counterfactual :a) (g-of counterfactual :b))
           "the unlinked item's G is strictly lower than b's")
       (is (= "M-ready" (get-in counterfactual [:selection :selected :target]))
@@ -242,10 +246,10 @@
                                    outer-select-test/base-state
                                    admission-observation)
             b (first (filter #(= :b (:id %)) (:cascades r)))]
-        (is (< (Math/abs (- (:G b) (- (* 3 (Math/log 23/7)) 1/4))) 1e-12)
-            "b: 3 ln(23/7) - 1/4")
-        (is (< (Math/abs (- (get-in r [:abstention :G]) (* 3 (Math/log 23/3)))) 1e-12)
-            "stopping's epoch sum: 3 ln(23/3)")
+        (is (< (Math/abs (- (:G b) (- (* 3 (Math/log 61/6)) 1/4))) 1e-12)
+            "b: 3 ln(61/6) - 1/4 (Q9 build 3; was 3 ln(23/7) - 1/4)")
+        (is (< (Math/abs (- (get-in r [:abstention :G]) (* 3 (Math/log 122/11)))) 1e-12)
+            "stopping's epoch sum: 3 ln(122/11) (Q9 build 3; was 3 ln(23/3))")
         (is (< (:G b) (get-in r [:abstention :G]))
             "stopping's sum lies above b's, so b is chosen, not abstention")
         (is (= {:status :chosen} (:outcome r)))
