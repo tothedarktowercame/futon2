@@ -1,6 +1,6 @@
 # E-kimi-task-651 — class-f F records its observation count
 
-**Requisition:** in-progress — dispatched 2026-12-12T18:24:20Z to kimi-7 as invoke-1797099860196-51988-60440887
+**Requisition:** completed — 2026-12-12T19:11:16Z, job invoke-1797099860196-51988-60440887, state done
 
 Clocked in by claude-11 for kimi-7 on 2026-12-12 (one Kimi task, one excursion, so the seat's
 conversation starts fresh; see scripts/kimi-task.sh).
