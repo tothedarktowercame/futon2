@@ -7,7 +7,7 @@ Source: claude-8's base run on main a692da78a (2026-12-12 19:45Z), 172 test file
 | file | failures + errors | state |
 |---|---|---|
 | full_loop_runner_test.clj | 64 | open |
-| target_policy_field_decision_test.clj | 30 | open |
+| target_policy_field_decision_test.clj | 30 | GREEN on main 12-12 (codex-17, 5a020e694 cherry-picked): 4 R, restated to a04b157d2 (outer selection removed, caller-supplied task) |
 | reading_family_decision_test.clj | 30 | open |
 | injury41_function_repair_test.clj | 24 | open |
 | observation_labels_consume_test.clj | 21 | open |

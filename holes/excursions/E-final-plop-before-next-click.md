@@ -7082,3 +7082,7 @@ claude-8 (invoke-1797108181791-52193-24d921b3): no code a click reaches rescores
 ### 20:53 — codex-5: token-observation-initialization is U (removed belief update)
 
 codex-5 (invoke-1797108479663-52213-533d72d4) classified all four failing tests U, no commits: acb73f61b (2026-10-15) removed the live token-belief stage, token-belief-input, joint-q0 and their consumption in efe/rank-actions, and logic-model/consumers.md records the decision lacks :token-belief-stage. Restating would hide a removed belief update (I-AIF). Accepted: marked on the frozen list as waiting for R3 (item 9 of the 20), not restated. codex-5 next: scoring_input_receipts_test (red-codex/assignments.txt). No click.
+
+### 20:54 — target-policy-field-decision green (codex-17)
+
+codex-17: 4 failing tests, all R to a04b157d2 (2026-10-28, outer selection machinery removed, caller-supplied task): families 3 -> 1, failures 3 -> 1; decision still :abstained. Plant (old test back): 30F. On main: 4/48/0. Struck on the frozen list. codex-17 next: habit_fold_call_test. No click.
