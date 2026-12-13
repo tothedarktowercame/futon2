@@ -352,26 +352,64 @@ shows that each step did what its Lean statement says."
     ;; pattern-and-cascade formalism, and come after. Each closes by a Lean statement or by a
     ;; reduction declared in a header with its literature reference.
     :aif-lock-list
-    [{:id :A1 :is "that a settled temperature exists, and so that a turn has a result; precisionError
-                   equal to PrecisionFromObservation's where F and G are finite" :state :open}
-     {:id :A2 :is "beliefs are filtered, not revised by later observations (the backward message of
-                   Friston 2017 eq. 2.7 is absent)" :state :declared-reduction}
-     {:id :A3 :is "beliefUnder reads the first observation; the census ExactBeliefTrajectory does not; no
-                   theorem relates them" :state :open}
-     {:id :A4 :is "how the world produces observations from executed actions is not stated; a run takes
-                   them as given" :state :open}
-     {:id :A5 :is "state estimates sum to 1, so a trial adds exactly T+1 counts; learning across several
-                   trials" :state :open}
-     {:id :A6 :is "the inner trial is indexed by the outer ACTION; the literature's deep temporal model
-                   (Parr 2022 appendix A.4; census TwoLevelModel) indexes the lower level by the upper
-                   level's state or outcome. No theorem relates the two forms"
-      :state :open :note "the one place the levels may not yet match the literature; study first"}
-     {:id :A7 :is "what the selected task supplies to the inner process (starting state, preferences,
-                   available actions) is not broken down" :state :open}
-     {:id :A8 :is "how inner learning reaches a later inner run is not stated" :state :open}
-     {:id :A9 :is "the outer observation at turn 0 is not explained by an inner run" :state :open}]
-    :order "A6 first (it decides whether SelectThenAct matches the theory), then A7 to A9 which depend on
-            it, then A1, A3 to A5; then the O items"
+    [{:id :A1 :is "a settled temperature exists; relation to PrecisionFromObservation" :state :open
+      :found "the reference does not solve the equation: 16 half-steps (spm_MDP_VB_X.m :244, :963-974).
+              PrecisionSettled is our strengthening, labelled so in the Turn header. Existence argued by
+              hand (intermediate value), for betaPrior > 0 and G finite on some policy; not in Lean"}
+     {:id :A2 :is "beliefs are filtered" :state :open
+      :found "for F a filtered belief is enough under exact inference (chain rule; claude-11). For the
+              beliefs it is not: the reference uses smoothed states for what is passed up (:655) and for
+              learning a (:1124-1126) and d (:1167)"}
+     {:id :A3 :is "beliefUnder against the census exactBeliefAt" :state :open
+      :found "the reference reads the first observation at step 1 (:844-846), as beliefUnder does;
+              exactBeliefAt is the prior before it. One update relates them; theorem owed"}
+     {:id :A4 :is "no generative process" :state :closed-by-declaration
+      :found "Parr 2022 refs/parr2022.txt:1250-1261 and :7747-7748; declared in the Turn header
+              (mathlib4 33d0492ec5)"}
+     {:id :A5 :is "counts added to c by a trial" :state :open
+      :found "the reference adds eta times the outcome vectors, only where c > 0, and c may be per step
+              (:1146-1157); under a link the outcome vectors are the ascended ones"}
+     {:id :A6 :is "how the levels join" :state :partly
+      :found "the reference joins levels by the upper STATE belief, not the action: predicted outcome
+              O = A.x, lower initial prior D = link.O, a whole lower trial, then O = link'.X passed up as
+              soft evidence; at every upper step including the first (spm_MDP_VB_X.m :445, :589-590,
+              :647, :655, :768-771; Da Costa 2020 A.4). Stated in DarkTower/AIF/DeepLink.lean (mathlib4
+              7a006b8b32, 33d0492ec5): Link, descend, ascend, the soft update with the hard observation
+              as its point-mass case, and SelectThenAct as a case on the descending side under two
+              stated assumptions"
+      :review "claude-11, whistle r5: two problems found and recorded in the header; it recommends
+               restating SelectThenAct in the reference's form with the present form as a corollary"}
+     {:id :A7 :is "what the selected task supplies" :state :partly
+      :found "the lower level's prior over its initial state; optionally its preferences and habit
+              (linkC, linkE, :625, :638). The first is stated (Trial.withInitial, lowerTrialAt_rest);
+              the other two are not"}
+     {:id :A8 :is "how inner learning reaches a later inner run" :state :open
+      :found "spm_MDP_update(MDP.MDP(t), mdp(t-1)) (:563-568); that file is not in our copy of SPM and
+              neither seat has read it"}
+     {:id :A9 :is "the first outer observation" :state :open
+      :found "in the reference it comes from a lower trial like every other (:445); SelectThenAct takes
+              it as given"}]
+    ;; Owed before the AIF specification is locked: claude-11's list after reviewing DeepLink (whistle
+    ;; r5), accepted by claude-15. Theory only. Each is a Lean statement unless marked.
+    :owed-to-lock
+    [{:n 1 :is "a smoothed belief for one policy (forward times backward), used by the link and by
+                learning; theorem that F is the same at filtered and smoothed exact beliefs" :closes [:A2]}
+     {:n 2 :is "F within a trial accumulated from soft evidence, so an upper trial can read what is
+                passed up" :closes [:A6]}
+     {:n 3 :is "SelectThenAct restated in the reference's form; the present form a corollary under
+                stated hypotheses; a lower trial at the first upper step" :closes [:A6 :A9]}
+     {:n 4 :is "carrying lower counts between lower trials; first obtain and read spm_MDP_update.m"
+      :closes [:A8]}
+     {:n 5 :is "linked preferences and habit, descending and in what is passed up; or declared out of
+                scope" :closes [:A7]}
+     {:n 6 :is "learning of c with eta, the c > 0 mask and per-step c; the same for a and d with the
+                smoothed belief" :closes [:A5]}
+     {:n 7 :is "precision: existence in Lean by the intermediate value theorem; the 16-step form stated
+                beside it as the reference's; precisionError related to PrecisionFromObservation"
+      :closes [:A1]}
+     {:n 8 :is "one theorem relating exactBeliefAt and beliefUnder" :closes [:A3]}]
+    :order "1 first (2, 3 and 6 need it), then 2, 3, 6, 8, 7, 5; 4 waits on the source file. Then the O
+            items"
     :done-when "every part builds with no sorry and each header states what it does not claim; the
                 supplement page is then corrected to match the Lean (Joe 2026-12-13), not before"
     :order-of-authority [:the-theory :our-pattern-and-cascade-formalism :implementation-details]}
