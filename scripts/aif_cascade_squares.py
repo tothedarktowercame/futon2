@@ -148,12 +148,8 @@ FOLDS = ["The two C-tau squares are one square, C over time, read on two channel
 TIMING = ["The learning wires (habit E, the counts, and C) go to the next TRIAL, a run of several clicks, not to the next turn; the state wires (action, world, next state) go to the next turn.",
           "One wire is missing from the October figure: policy precision carries from one click to the next within a trial, from the posterior to the next turn's posterior."]
 # Where the Lean layer itself has a gap (whistle 4; claude-11's grep of mathlib4/DarkTower).
-LEAN_GAPS = [
-    ("F", "Two Lean definitions of F, nothing joining them: AIF/Terms.variationalFreeEnergy (lik, prior, q), which has the complexity term; and Holes.variationalFreeEnergy (precision, error), the glossary's half mean of weighted squared error. No Lean F for what a click computes (trial-free-energy summed over observed epochs)."),
-    ("Belief update", "The Lean states the update (ExactBeliefTrajectory, BeliefTrajectory, LaplaceBeliefUpdate) for the token path whose Clojure was removed. None for the class belief or the task choice. Here the Lean exists and the code does not."),
-    ("The two levels", "Stated separately. The task choice's Lean (Q11Posterior, R20Step) uses the shared policyPosterior. The want choice's Lean (WantChoice) is the strict minimum of G and mentions no posterior. Nothing states that the two choices are one posterior, F and G applied twice."),
-    ("The square", "FittedSquarePattern and FittedPolicyG (5 December drafts) import only each other. No Lean states a cascade as squares joined THEN to IF, HOWEVER or BECAUSE."),
-]
+# LEAN_GAPS (section 5 until 2026-12-13) was merged into wm-defproject.clj :design-questions; the
+# defproject is the one authority (Joe 2026-12-13).
 ONE_MACHINE = {
     "nearer": "the task-choice family (task-posterior, task-policy-free-energy, task-epoch-choice, task-learned-model, selection-canonical-g, remaining-g): it has per-policy F over observed epochs, learned E, precision carried within a trial, G over the steps left, and Lean for each",
     "hand_it": ["the policy set, with a stopping policy that has a numeric G", "the outcome space and A for each policy",
@@ -570,13 +566,11 @@ table.dbl th:first-child{{width:13rem}} table.rec th:first-child{{width:11rem}} 
 <p><b>Counts.</b> {level_counts(sq)}</p>
 <p><b>Are the two loops one machine?</b> Not in the code: the task choice and the want choice follow the same formula, σ(ln E − F − γG), in separate code, and nothing makes them one machine looking up different patterns. Nearer to being the single machine: {E(ONE_MACHINE["nearer"])}. The other choice would have to hand it: {E("; ".join(ONE_MACHINE["hand_it"]))}. Fixed to the task level in it today: {E("; ".join(ONE_MACHINE["fixed_to_task_level"]))}.</p>
 <p>{E(ONE_MACHINE["lean"])}</p>
-<h2>5. Where the Lean layer itself has a gap</h2>
-<ul>{"".join(f"<li><b>{E(k)}.</b> {E(v)}</li>" for k, v in LEAN_GAPS)}</ul>
-<h2>6. Corrections to the drawing from the same exchange</h2>
+<h2>5. Corrections to the drawing from the same exchange</h2>
 <ul>{"".join(f"<li>{E(x)}</li>" for x in FOLDS + TIMING)}</ul>
 <p>These are not yet applied to the drawings above, which still follow the October figure.</p>
 
-<h2>7. The turn, read back</h2>
+<h2>6. The turn, read back</h2>
 <p>Generated from the same data as the drawings, in the order the turn runs.</p>
 {read_back(sq, order)}
 

@@ -471,6 +471,46 @@ shows that each step did what its Lean statement says."
          :use "fit the wires after selection from a 2026-11-07 record, and say on each wire which record it was read from; the code has changed since (the token-belief carry was removed in acb73f61b, among others), so a wire read from November is a November fact"}
         :first-facts ["latest run record: futon2 data/wm-runs/tick-run-record-2026-12-04-ca312a0d-....edn, 332 MB, ended at :selection (:failure :stage)"
                       "its :outer/selection holds 13 cascades with scores, field facts, 191 admitted items; the per-square readings in LEVELS of aif_cascade_squares.py are claude-11's by whistle, not checked against a record"]}
+       :design-questions
+       {:joe-2026-12-13 ["if ... we need to align our data layer and the AIF layer to make decisions, possibly *this* is where we need to start using design patterns"
+                         "let's try to resolve the remaining issues with new design patterns. /home/joe/code/futon3/library/aif/ exists as a place to put them. Rather than trying to maintain multiple specifications, let's delete the old section and merge it into the defproject which will remain authoritative"]
+        :authority "this defproject. Section 5 of wip/aif-cascade-squares.html ('Where the Lean layer itself has a gap', from claude-11 2026-12-12) was deleted from the page on 2026-12-13 and its four items are the first four rows here"
+        :read-against "futon2 data/wm-runs/tick-run-record-2026-11-07-ebafc353-...edn; holes/labs/wm-contract/data-flow-sketch.md; section 2b of the squares page"
+        :status-of-every-pattern "draft by claude-15 2026-12-13, for Joe to correct; none ruled"
+        :questions
+        [{:id :two-fs
+          :was "Two Lean definitions of F, nothing joining them: AIF/Terms.variationalFreeEnergy (lik, prior, q) with the complexity term, and Holes.variationalFreeEnergy (precision, error), a half mean of weighted squared error. No Lean F for what a click computes"
+          :since "Turn.freeEnergy is one F for a whole trial and Smoothing proves it is minus the log evidence; the Holes quantity is still called F"
+          :pattern "futon3 library/aif/the-belief-is-carried-and-f-comes-with-it.flexiarg"}
+         {:id :belief-update-for-a-removed-path
+          :was "The Lean states the update for the token path whose Clojure was removed; none for the class belief or the task choice"
+          :since "Turn.beliefUnder states the update for any trial; the record shows a belief at the task choice and no update step"
+          :pattern "futon3 library/aif/the-belief-is-carried-and-f-comes-with-it.flexiarg"}
+         {:id :the-two-levels
+          :was "Stated separately: the task choice's Lean uses a posterior, the want choice's Lean is the strict minimum of G; nothing states they are one posterior, F and G applied twice"
+          :since "SelectThenAct and DeepTrial join two levels; three levels and the record's two differently shaped choices remain"
+          :pattern "futon3 library/aif/each-level-is-a-run-to-the-level-above.flexiarg"}
+         {:id :the-square
+          :was "FittedSquarePattern and FittedPolicyG (5 December drafts) import only each other. No Lean states a cascade as squares joined THEN to IF, HOWEVER or BECAUSE"
+          :since "Construction.lean is a draft of the cascade; O1-O12 in :shortfalls are the open items"
+          :pattern "none yet; this is the pattern-and-cascade layer, not active inference"}
+         {:id :g-for-several-kinds
+          :was "the printed A.3 (divided by M) or the undivided A.10 form"
+          :pattern "futon3 library/aif/how-much-several-kinds-of-outcome-weigh.flexiarg"
+          :turns-on "should a choice that watches more kinds of outcome start out less decisive? Dividing G by M is the undivided G with the prior temperature multiplied by M"}
+         {:id :what-flows-back
+          :was "in the record a run made real progress and wants, patterns, valence and habit did not change"
+          :pattern "futon3 library/aif/what-a-finished-run-sends-back.flexiarg"}
+         {:id :ending-on-a-condition
+          :was "the third of the three changes agreed before code; a lower trial of fixed length"
+          :pattern "futon3 library/aif/a-lower-run-ends-when-the-question-from-above-is-answered.flexiarg"}
+         {:id :more-than-two-levels
+          :was "the second of the three changes; the paper's join stated for two levels only"
+          :pattern "futon3 library/aif/each-level-is-a-run-to-the-level-above.flexiarg"}]
+        :no-pattern-yet ["one count table per outcome kind, and novelty per kind"
+                         "a link per lower factor"
+                         "forgetting: counts that only grow stop learning (claude-11 would raise this next)"
+                         "the emoji marks on wires: try the xiaoxiang marks; where one fits the wire is a handoff between parties, where none fits it is arithmetic inside one seat"]}
        :claude-11-w11
        {:record "~/storage/c15/whistle-2026-12-13/w11.md, r11.md"
         :verdict "r10 verdict now unconditional for the nine modules at 96d6e91d78; Modalities not yet covered"
