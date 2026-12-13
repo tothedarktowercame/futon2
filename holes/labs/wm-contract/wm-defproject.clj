@@ -124,7 +124,18 @@ shows that each step did what its Lean statement says."
                          ruling: a semilattice, not a list)"
              :built-on ["WarMachine/FittedSquarePattern.lean" "WarMachine/CascadeOrder.lean"
                         "WarMachine/Proof2/CoApplicationKernel.lean"]
-             :awaiting-joe "the ground's particulars are treated as needed, like IF and HOWEVER (my choice)"
+             :ruled "Joe 2026-12-13: BECAUSE is needed, it is the common ground of the pattern; made concrete by
+                     data like the other parts: the causal factors behind the rationale may or may not exist in
+                     a given situation (mathlib4 bb56fe1c57)"
+             :to-study ["fitting" "the join of the build layer and the enact layer" "what each layer observes"
+                        "task selection as build-then-draw"]
+             :existing-work-to-build-on
+             ["holes/labs/wm-contract/CASCADE-SPEC-v3-draft-2026-10-05.md sections 2 to 4 (occurrence = the
+               four maps; combination by shared objects; quality order)"
+              "mathlib4 DarkTower/WarMachine/ThreeHalvesBlend.lean (Square, Gluing with a correspondence
+               map, Policy = squares + gluings + application order)"
+              "mathlib4 DarkTower/WarMachine/WantStep.lean (one observed step: a reader's verdict on one
+               pattern)"]
              :generates "a cascade is a pattern language (Joe 2026-12-13; Alexander's term). It generates
                          action sequences, not uniquely (Generates; two_generated_sequences, 969f8a30c8). No
                          proof that the orders agree is sought."
