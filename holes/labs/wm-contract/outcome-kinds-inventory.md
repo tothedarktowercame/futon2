@@ -11,7 +11,7 @@ G splits by kind (diagram queue DQ1). This note is about which kinds there are t
 It is an inventory with sources. Nothing here is decided. Sections 1 to 3 are read from code
 and records; section 4 is my reading of Joe's texts and is marked as such.
 
-## 1. Kinds the code already has (three)
+## 1. Kinds the code already has (two), and one read off a record
 
 | kind | levels | source |
 |---|---|---|
@@ -19,8 +19,13 @@ and records; section 4 is my reading of Joe's texts and is marked as such.
 | relevance to the operator's focus | focused, related, unrelated, not observed | same file (`relevance-levels`); observed only when completed |
 | unblocking | none, one, several | the 2026-11-07 run record, `:outer/selection :prediction :outcomes`: 15 pairs, five endings by three counts (`data-flow-sketch.md` section 1) |
 
+Unblocking is an outcome only in that record. In the code `:unblocks` is a feature used when
+selecting a task, not an outcome with levels (claude-11's reading, whistle r14; I did not
+check the two call sites it named).
+
 The four-way split (focused, related, unrelated, stop-the-line) is the first two of these
-flattened into one list; `Q9-FACTOR-C-DESIGN-2026-10-10.md` is where they were separated.
+flattened into one list. The code's list of endings has a fifth, "not yet evaluated", and
+both it and stop-the-line leave relevance not observed; `Q9-FACTOR-C-DESIGN-2026-10-10.md` is where they were separated.
 "Stop-the-line" has a second meaning in the April vocabulary (section 3): there it is not an
 outcome but a halt that overrides the mode ("Andon-cord semantics").
 
@@ -41,10 +46,13 @@ finished click and could be observed; at present none enters G as an outcome.
 In that record the run made progress and the first four of these did not move
 (`data-flow-sketch.md` section 4), so they are recorded but were not yet working as feedback.
 
-## 3. The April vocabulary: twelve channels and six modes
+## 3. The April vocabulary: twelve channels, six modes and one override
 
 `futon5a/data/war-machine-strategic-vocabulary.edn` (2026-04-12), carried into
-`src/futon2/aif/preferences.clj` as preferred ranges. These are observations of the whole
+`src/futon2/aif/preferences.clj` as preferred ranges. The code has thirteen: it adds
+`:annotation-health`. Its docstring names `war-machine-terminal-vocabulary.edn`; no file of
+that name is in `futon5a/data`, and the strategic vocabulary's own header calls itself the
+"War Machine Terminal Vocabulary". These are observations of the whole
 stack, each a number in [0,1] with a preferred range, not outcomes of one click.
 
 | group | channels |
@@ -56,8 +64,13 @@ stack, each a number in [0,1] with a preferred range, not outcomes of one click.
 | open holes | sorry-count-norm |
 | tripwires | ticks-firing-ratio |
 
+The tripwire channel is inconsistent in the code: its preferred range is [0, 0] and its
+avoided range [0.5, 1], so a high value is bad; its health sign is +1 with the comment
+"high = more ticks passing", so a high value is good (`preferences.clj` lines 23, 31, 94).
+This has to be settled before a kind is built on it.
+
 The hidden state there is a strategic mode: multiplied, depositing, foraging-trapped, hermit,
-stagnant, dark. Two of these name a failure of exteriority: "hermit" is "stack work feeding
+stagnant, dark; and stop-the-line as an override that pre-empts them. Two of these name a failure of exteriority: "hermit" is "stack work feeding
 stack work, no external sorrys closing", and "foraging-trapped" is high stack share with low
 consulting share.
 
