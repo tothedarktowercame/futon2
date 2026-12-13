@@ -6,7 +6,7 @@ each to be checked against. The drawing of the same turn as squares is at
 <a href="aif-cascade-squares.html">aif-cascade-squares.html</a>.</p>
 <p>Two modules so far, on mathlib4 branch <code>c15/aif-turn</code> (not yet merged to <code>darktower</code>):
 <code>DarkTower/AIF/Turn.lean</code> (commit <code>5d93f9ad8b</code>, 622 lines) and
-<code>DarkTower/AIF/TrialLearning.lean</code> (commit <code>5a132d43bf</code>, 272 lines). Both build with no
+<code>DarkTower/AIF/TrialLearning.lean</code> (commit <code>b6f75dbe7f</code>). Both build with no
 <code>sorry</code>. "Trial" is the literature's word for a sequence of turns followed by a learning step
 (Friston et al. 2017, friston2017.txt:716); it does not mean a test run of the machine.</p>
 <h3>One turn</h3>
@@ -62,6 +62,8 @@ result per turn. At the end:</p>
  <td><code>Concentrations.learn</code>, using the census <code>DirichletLearning.accumulate</code></td><td>Da Costa et al. 2020 eq. 21</td></tr>
 <tr><td>transition counts b</td><td>the final posterior, each policy's action at each step, its beliefs before and after</td>
  <td><code>TrialRun.transitionCount</code></td><td>Da Costa et al. 2020 eq. 32</td></tr>
+<tr><td>preference counts c</td><td>each step's observation, one count each</td>
+ <td><code>Concentrations.learn</code>; read by <code>Concentrations.preference</code></td><td>Parr et al. 2022 eq. B.12</td></tr>
 <tr><td>initial-state counts d</td><td>the state estimate at the first step</td>
  <td>the census <code>initialPriorLearning</code></td><td>Da Costa et al. 2020 eq. 33</td></tr>
 <tr><td>habit e</td><td>the final posterior over policies</td>
@@ -71,9 +73,7 @@ result per turn. At the end:</p>
 Proved: the model read from counts is a proper model, and no count decreases in learning.</p>
 <p><b>Not claimed in the trial module.</b></p>
 <ul>
-<li><b>C is not learned here, and this needs a ruling.</b> The census (<code>AIF/Learning.lean</code>) treats a change to C
- as a proposal that the operator adopts, and has no update rule for C. The R14 row further down this page says C is now
- learned from counts as in SPM. The two disagree. The module carries C unchanged until Joe rules.</li>
+<li>The tuning of C: what its outcomes are, how its counts are seeded, and whether it is read as the mean (here) or through digamma functions as in SPM. Joe, 2026-12-13: C is learned; its tuning is to be attended to later.</li>
 <li>How the world produces observations from the executed actions.</li>
 <li>That a trial adds exactly T counts to a.</li>
 <li>Forgetting of counts, and model reduction between trials.</li>

@@ -78,7 +78,7 @@ shows that each step did what its Lean statement says."
   [{:stage 1 :is "finish the abstract Lean specification" :changes-code false :who [claude-15 joe]
     :parts [{:part :turn   :status :done :at "mathlib4 c15/aif-turn 5d93f9ad8b, DarkTower/AIF/Turn.lean"}
             {:part :trial  :status :done :at "mathlib4 c15/aif-turn 5a132d43bf, DarkTower/AIF/TrialLearning.lean"
-             :awaiting-joe "is C learned from counts (page, R14) or adopted by ruling (census AIF/Learning.lean)?"}
+             :ruled "Joe 2026-12-13: C is learned (Parr 2022 eq. B.12); tuning the definition of C is to be attended to later"}
             {:part :levels :status :open :is "the lower trial is the upper turn's action, over TwoLevelModel"}]
     :done-when "the three parts build with no sorry and each header states what it does not claim"}
    {:stage 2 :is "read-only comparison against the specification" :changes-code false :who [claude-15]
