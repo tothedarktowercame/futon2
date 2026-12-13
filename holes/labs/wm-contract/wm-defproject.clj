@@ -98,9 +98,8 @@ shows that each step did what its Lean statement says."
               other way around'"
    :in-the-lean "one outer trial: observe, select a task, the inner trial as the execution, observe how
                  it went, learn. The trial length is a parameter of the Lean; no number is fixed."
-   :lean-correction-owed "a trial of T actions currently reads T observations, so the result of the last
-                 action is not observed or learned from inside the trial; it must read T+1 (SPM: T time
-                 points, T-1 actions) for a one-selection click to learn from its own outcome"
+   :lean-correction "done 2026-12-13, mathlib4 c15/aif-turn 598445656a: a trial of T actions reads T+1
+                 observations, so a click with one selection learns from how that selection went"
    :library-size "not a concern now (Joe): G is a bounded computation and an approximation; futon3a may
                   later assist query and construction"}
 
@@ -118,7 +117,9 @@ shows that each step did what its Lean statement says."
             {:part :construction :status :open
              :is "how candidate cascades are built from a library by filling and joining corners;
                   added 2026-12-13 after :no-precomputed-cascades"}]
-    :done-when "the three parts build with no sorry and each header states what it does not claim"}
+    :done-when "every part builds with no sorry and each header states what it does not claim; the
+                supplement page is then corrected to match the Lean (Joe 2026-12-13), not before"
+    :order-of-authority [:the-theory :our-pattern-and-cascade-formalism :implementation-details]}
    {:stage 2 :is "read-only comparison against the specification" :changes-code false :who [claude-15]
     :needs [1]
     :parts [{:part :choices :is "for the task choice and the want choice, which code computes each of the
