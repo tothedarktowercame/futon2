@@ -434,6 +434,19 @@ shows that each step did what its Lean statement says."
       "no likelihood or transition precisions, no Occam's window, no pruning of policies"
       "no forgetting, no Bayesian model reduction between trials"
       "two relations to older Lean modules not proved (PrecisionFromObservation; learning masses against smoothedBelief)"]
+     ;; Joe 2026-12-13: 'given that there are 20 limitations listed ... I'm concerned that we might not be
+     ;; ready to dive into Clojure yet. However that list may be out of date.' Checked: the list is
+     ;; current (each item is in a header at 96d6e91d78). Sorted by kind on the overview page.
+     :the-twenty-sorted
+     {:papers-followed-where-code-differs 5
+      :exact-statement-or-agent-boundary 3
+      :proofs-and-relations-not-done 4
+      :narrower-than-the-literature 8
+      :recommended-before-any-code-is-aligned
+      ["several state factors and outcome modalities (the machine's observations have many channels)"
+       "the literature's form of the join for more than two levels (the working model has three layers)"
+       "a lower trial that ends on a condition, not after a fixed number of steps"]
+      :status "claude-15's recommendation; not ruled by Joe"}
      :gap-review
      {:by "claude-11, whistles r9 and r10, 2026-12-13; the literature gone through element by element"
       :found ["the novelty term was missing from G" "the upper level read what is passed up over the wrong variable"

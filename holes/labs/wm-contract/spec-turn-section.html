@@ -127,36 +127,56 @@ marginals by sixteen iterations of a gradient scheme. The Lean states the exact 
 never the larger. Both facts are proved.</p>
 
 <h3>What is not stated</h3>
-<p>Each of these is written in the header of the module concerned. The list is claude-11's, from its final review.</p>
+<p>claude-11's final review listed twenty items. The list was checked against the module headers on 2026-12-13 at tip
+<code>96d6e91d78</code> and is current: each item is written in a header. The twenty are not twenty shortcomings of one
+kind. Sorted by kind:</p>
+
+<p><b>A. Places where the papers and the reference code differ, and the papers are followed (5).</b> These are choices
+that were made, not gaps.</p>
 <ol>
+<li>G covers future steps only, so it is 0 at the last step; the code includes the current step.</li>
+<li>What is passed up is read by the papers' average of the logarithm; the code's form is defined for comparison only.</li>
+<li>What passes up is the lower level's posterior, as the paper says; the upper prediction is then used twice.</li>
+<li>B is learned with the final posterior as weight; the code weights by the posterior at each step.</li>
+<li>Precision is the paper's equation; the code's sixteen half-steps are not stated.</li>
+</ol>
+
+<p><b>B. Exact statements in place of an approximation scheme, and the boundary of the agent (3).</b> These are what a
+specification should do.</p>
+<ol start="6">
 <li>Exact inference stands in place of mean-field marginals and the prediction-error dynamics of the process theory.</li>
-<li>Policies are scored by F at beliefs that are not revised; this equals F at the revised beliefs. The free energy of a
-whole trajectory is not defined.</li>
+<li>No generative process: how the world produces observations from actions is outside the agent's model (Parr 2022).</li>
+<li>Action is the most-mass rule; no sampling at an action precision, and ties are not fixed.</li>
+</ol>
+
+<p><b>C. Proofs and relations not done (4).</b> None changes what an implementation must compute.</p>
+<ol start="9">
+<li>The free energy of a whole trajectory is not defined; F at revised beliefs is shown through the evidence.</li>
 <li>The full free energy with its policy and precision terms (Parr B.16–B.17) is not stated; the posterior and the
 precision equation are its consequences.</li>
-<li>Precision: existence is proved, uniqueness is not shown, the reference's sixteen half-steps are not stated.</li>
-<li>G covers future steps; the reference includes the current step.</li>
-<li>Novelty covers the likelihood only, in the approximate form; not the exact form, and none for learned transitions or
-starting states.</li>
-<li>What is passed up is read by the papers' average of the logarithm; the code's form is defined for comparison
-only.</li>
-<li>What passes up is the lower posterior, in which the upper prediction is used twice.</li>
-<li>The upper level's perception reads the lower state through the link; its learning of a and c reads the corresponding
-weighting over outcomes. They agree when the link is one-to-one.</li>
-<li>Starting belief, preferences and habit are handed down. Reweighting of what is passed up by the lower preferences and
-policies is not stated.</li>
-<li>B is learned with the final posterior as weight.</li>
-<li>c is one vector; preferences handed down per step are not learned. C is read as the mean of its counts.</li>
-<li>Lower trials have a fixed length; the paper ends them when uncertainty falls below a threshold. One lower structure
-is used throughout.</li>
-<li>Two levels in the run definition.</li>
-<li>One state factor and one kind of outcome.</li>
-<li>No generative process: how the world produces observations from actions is outside the agent's model (Parr 2022).</li>
-<li>Action is the most-mass rule; no sampling, and ties are not fixed.</li>
-<li>No precisions on the likelihood or transitions, no Occam's window, no pruning of policies.</li>
-<li>No forgetting, and no Bayesian model reduction between trials.</li>
+<li>Uniqueness of the settled precision is not shown (existence is proved).</li>
 <li>Two relations to older Lean modules are not proved.</li>
 </ol>
+
+<p><b>D. Parts of the literature's model that are narrower here than in the papers (8).</b> These are the real
+restrictions. An implementation that needs any of them has nothing in the specification to be checked against.</p>
+<ol start="13">
+<li><b>One state factor and one kind of outcome.</b> The papers allow several of each.</li>
+<li><b>Two levels in the run definition.</b> The papers allow any number; the simple picture nests to any depth, the
+literature's form does not yet.</li>
+<li><b>Lower trials have a fixed length.</b> The paper ends a lower sequence when uncertainty falls below a threshold.</li>
+<li>Novelty covers the likelihood only, in the approximate form; none for learned transitions or starting states.</li>
+<li>c is one vector; preferences handed down per step are not learned. C is read as the mean of its counts.</li>
+<li>The upper level's perception reads the lower state through the link, its learning of a and c reads the
+corresponding weighting over outcomes; they agree when the link is one-to-one. Reweighting of what is passed up by the
+lower preferences and policies is not stated.</li>
+<li>No precisions on the likelihood or transitions, no Occam's window, no pruning of policies.</li>
+<li>No forgetting, and no Bayesian model reduction between trials.</li>
+</ol>
+<p><b>Which of group D matter before any code is aligned</b> (claude-15's reading, not a ruling). The first three bear
+directly on the machine as it has been described: its observations have many channels (13), the working model has three
+layers, select a task, build a cascade, select actions (14), and executing a task ends when it is done, not after a set
+number of steps (15). Items 16 to 20 are refinements the literature itself treats as optional or as later additions.</p>
 
 <h3>The review</h3>
 <p>claude-11 reviewed the modules in ten rounds on 2026-12-13, reading the papers and the reference code independently.
