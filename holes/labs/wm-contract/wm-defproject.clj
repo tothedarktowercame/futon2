@@ -114,9 +114,12 @@ shows that each step did what its Lean statement says."
              :ruled "Joe 2026-12-13: C is learned (Parr 2022 eq. B.12); tuning the definition of C is to be attended to later"}
             {:part :levels :status :done :at "mathlib4 c15/aif-turn 03175d8133, DarkTower/AIF/SelectThenAct.lean"
              :is "the selected task is data for the inner trial; the inner run is the outer observation"}
-            {:part :construction :status :open
-             :is "how candidate cascades are built from a library by filling and joining corners;
-                  added 2026-12-13 after :no-precomputed-cascades"}]
+            {:part :construction :status :drafted :at "mathlib4 c15/aif-turn 768dc39f50, DarkTower/AIF/Construction.lean"
+             :is "an action is a double square; a meeting is a THEN supplying another square's IF, HOWEVER
+                  or BECAUSE; the allowable policies are the sequences that join from the situation"
+             :awaiting-joe "the ground's particulars are treated as needed, like IF and HOWEVER (my choice)"
+             :not-stated ["fitting a library pattern to particulars" "judged correspondence of two particulars"
+                          "where a tension comes from; free parameters" "the search and when it stops"]}]
     :done-when "every part builds with no sorry and each header states what it does not claim; the
                 supplement page is then corrected to match the Lean (Joe 2026-12-13), not before"
     :order-of-authority [:the-theory :our-pattern-and-cascade-formalism :implementation-details]}
