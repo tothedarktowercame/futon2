@@ -1,12 +1,12 @@
-<section id="spec"><h2>The Lean specification: the turn and the trial</h2>
+<section id="spec"><h2>The Lean specification: the turn, the trial, and select-then-act</h2>
 <p>Started 2026-12-13 (claude-15, with Joe). The term census in <code>DarkTower/AIF/</code> defines each quantity of active
 inference separately. Until now no Lean statement said how they are used together in one turn. This one does. It is
 written from the literature, not from the War Machine's code, and it is the thing the task choice and the want choice are
 each to be checked against. The drawing of the same turn as squares is at
 <a href="aif-cascade-squares.html">aif-cascade-squares.html</a>.</p>
-<p>Two modules so far, on mathlib4 branch <code>c15/aif-turn</code> (not yet merged to <code>darktower</code>):
+<p>Three modules, on mathlib4 branch <code>c15/aif-turn</code> (not yet merged to <code>darktower</code>):
 <code>DarkTower/AIF/Turn.lean</code> (commit <code>5d93f9ad8b</code>, 622 lines) and
-<code>DarkTower/AIF/TrialLearning.lean</code> (commit <code>b6f75dbe7f</code>). Both build with no
+<code>DarkTower/AIF/TrialLearning.lean</code> (commit <code>b6f75dbe7f</code>). and <code>DarkTower/AIF/SelectThenAct.lean</code> (commit <code>03175d8133</code>). All three build with no
 <code>sorry</code>. "Trial" is the literature's word for a sequence of turns followed by a learning step
 (Friston et al. 2017, friston2017.txt:716); it does not mean a test run of the machine.</p>
 <h3>One turn</h3>
@@ -50,7 +50,7 @@ carries its own past actions.</p>
 <li>That a temperature satisfying the precision condition exists. So the existence of a result of a turn is not proved.</li>
 <li>Agreement of the precision condition here with the older module <code>PrecisionFromObservation</code>.</li>
 <li>Which action is taken when several have equal mass.</li>
-<li>Two nested levels. That is the next module.</li>
+<li>Two nested processes: see select-then-act below.</li>
 </ul>
 <h3>The trial and what is learned at its end</h3>
 <p>The model a trial uses is read from counts: each count divided by its column total (Da Costa et al. 2020, notation
@@ -78,7 +78,31 @@ Proved: the model read from counts is a proper model, and no count decreases in 
 <li>That a trial adds exactly T counts to a.</li>
 <li>Forgetting of counts, and model reduction between trials.</li>
 </ul>
-<p><b>Next.</b> (1) Two levels: the lower trial is the upper turn's action, over the census <code>TwoLevelModel</code>.
-(2) Then stage 2 of the build plan (<code>wm-defproject.clj</code>, <code>:build-plan</code>): the two choices and the
-failing tests read against this statement.</p>
+<h3>Select, then act</h3>
+<p>Two of the same process, nested. The outer one selects a task; that is its action. The inner one works on the selected
+task. The literature calls them the higher and lower level (Da Costa et al. 2020, appendix A.4, dacosta2020.txt:1285).</p>
+<ul>
+<li><b>The selected task is data for the inner process</b> (<code>SelectThenAct.inner</code>). The inner trial depends on
+ the outer process only through the selected task. The paper: the lower level is computed "by conditioning ... by the
+ variables from the higher levels".</li>
+<li><b>The inner run is what the outer process observes next</b> (<code>SelectThenAct.witness</code>,
+ <code>NestedRun.joined</code>). The paper: the higher level is computed "by treating the lower levels as outcomes". The
+ witness reads what the world showed the inner process, not the inner process's beliefs.</li>
+<li>Both are the same <code>Trial</code> with the same turn. The module defines no second kind of turn.</li>
+<li>One outer turn holds one inner trial. The outer counts are learned at the end of the outer trial by the same learning
+ step.</li>
+</ul>
+<p><b>Not claimed in this module.</b></p>
+<ul>
+<li>What the selected task supplies to the inner trial, broken down (starting state, wants, available actions).</li>
+<li>How what the inner process learns in one inner trial reaches a later one.</li>
+<li>How the candidate cascades are constructed at either level. No precomputed list is assumed; construction is not yet
+ specified (<code>wm-defproject.clj</code>, <code>:no-precomputed-cascades</code>).</li>
+<li>A theorem relating this to the census's <code>TwoLevelModel</code>, which indexes the lower model by the upper outcome,
+ not by the upper action.</li>
+</ul>
+<p><b>Next.</b> (1) Construction: how candidate cascades are built from a pattern library by filling and joining corners,
+first as a read-only experiment on the task-selection library. (2) Stage 2 of the build plan
+(<code>wm-defproject.clj</code>, <code>:build-plan</code>): the two choices and the failing tests read against this
+statement.</p>
 </section>

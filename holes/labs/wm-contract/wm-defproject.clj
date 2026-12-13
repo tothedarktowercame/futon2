@@ -98,7 +98,11 @@ shows that each step did what its Lean statement says."
     :parts [{:part :turn   :status :done :at "mathlib4 c15/aif-turn 5d93f9ad8b, DarkTower/AIF/Turn.lean"}
             {:part :trial  :status :done :at "mathlib4 c15/aif-turn 5a132d43bf, DarkTower/AIF/TrialLearning.lean"
              :ruled "Joe 2026-12-13: C is learned (Parr 2022 eq. B.12); tuning the definition of C is to be attended to later"}
-            {:part :levels :status :open :is "the lower trial is the upper turn's action, over TwoLevelModel"}]
+            {:part :levels :status :done :at "mathlib4 c15/aif-turn 03175d8133, DarkTower/AIF/SelectThenAct.lean"
+             :is "the selected task is data for the inner trial; the inner run is the outer observation"}
+            {:part :construction :status :open
+             :is "how candidate cascades are built from a library by filling and joining corners;
+                  added 2026-12-13 after :no-precomputed-cascades"}]
     :done-when "the three parts build with no sorry and each header states what it does not claim"}
    {:stage 2 :is "read-only comparison against the specification" :changes-code false :who [claude-15]
     :needs [1]
