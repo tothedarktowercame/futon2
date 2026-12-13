@@ -1,12 +1,15 @@
-<section id="spec"><h2>The Lean specification: one turn</h2>
+<section id="spec"><h2>The Lean specification: the turn and the trial</h2>
 <p>Started 2026-12-13 (claude-15, with Joe). The term census in <code>DarkTower/AIF/</code> defines each quantity of active
 inference separately. Until now no Lean statement said how they are used together in one turn. This one does. It is
 written from the literature, not from the War Machine's code, and it is the thing the task choice and the want choice are
 each to be checked against. The drawing of the same turn as squares is at
 <a href="aif-cascade-squares.html">aif-cascade-squares.html</a>.</p>
-<p>Module <code>DarkTower/AIF/Turn.lean</code>, mathlib4 branch <code>c15/aif-turn</code>, commit <code>5d93f9ad8b</code>
-(not yet merged to <code>darktower</code>). 622 lines, builds with no <code>sorry</code>; the theorems use only Lean's three
-standard axioms.</p>
+<p>Two modules so far, on mathlib4 branch <code>c15/aif-turn</code> (not yet merged to <code>darktower</code>):
+<code>DarkTower/AIF/Turn.lean</code> (commit <code>5d93f9ad8b</code>, 622 lines) and
+<code>DarkTower/AIF/TrialLearning.lean</code> (commit <code>5a132d43bf</code>, 272 lines). Both build with no
+<code>sorry</code>. "Trial" is the literature's word for a sequence of turns followed by a learning step
+(Friston et al. 2017, friston2017.txt:716); it does not mean a test run of the machine.</p>
+<h3>One turn</h3>
 <p><b>The setting.</b> A trial has a model (A, B, D), preferences C, a habit E, a prior temperature β and a length T.
 A policy is a sequence of T actions covering the whole trial. The world supplies observations; turn <i>t</i> reads the
 observations up to <i>t</i>.</p>
@@ -47,9 +50,35 @@ carries its own past actions.</p>
 <li>That a temperature satisfying the precision condition exists. So the existence of a result of a turn is not proved.</li>
 <li>Agreement of the precision condition here with the older module <code>PrecisionFromObservation</code>.</li>
 <li>Which action is taken when several have equal mass.</li>
-<li>Learning of A, C, D, E at the end of a trial, and two nested levels. These are the next two modules.</li>
+<li>Two nested levels. That is the next module.</li>
 </ul>
-<p><b>Next.</b> (1) The trial: T turns, then the learning step, giving the model for the following trial. (2) Two levels:
-the lower trial is the upper turn's action, over the census <code>TwoLevelModel</code>. (3) For each of the task choice and
-the want choice, a table of which of the six parts its code computes, read against this statement.</p>
+<h3>The trial and what is learned at its end</h3>
+<p>The model a trial uses is read from counts: each count divided by its column total (Da Costa et al. 2020, notation
+table, dacosta2020.txt:342). Within a trial the model does not change. A run of a trial is the observations and one
+result per turn. At the end:</p>
+<table>
+<tr><th>what is updated</th><th>from</th><th>Lean name</th><th>source</th></tr>
+<tr><td>likelihood counts a</td><td>each step's observation and state estimate</td>
+ <td><code>Concentrations.learn</code>, using the census <code>DirichletLearning.accumulate</code></td><td>Da Costa et al. 2020 eq. 21</td></tr>
+<tr><td>transition counts b</td><td>the final posterior, each policy's action at each step, its beliefs before and after</td>
+ <td><code>TrialRun.transitionCount</code></td><td>Da Costa et al. 2020 eq. 32</td></tr>
+<tr><td>initial-state counts d</td><td>the state estimate at the first step</td>
+ <td>the census <code>initialPriorLearning</code></td><td>Da Costa et al. 2020 eq. 33</td></tr>
+<tr><td>habit e</td><td>the final posterior over policies</td>
+ <td>the census <code>Habit.accumulate</code></td><td>as cited in <code>AIF/Learning.lean</code></td></tr>
+</table>
+<p>The state estimate is the beliefs under each policy averaged by the final posterior (Da Costa et al. 2020 eq. 12).
+Proved: the model read from counts is a proper model, and no count decreases in learning.</p>
+<p><b>Not claimed in the trial module.</b></p>
+<ul>
+<li><b>C is not learned here, and this needs a ruling.</b> The census (<code>AIF/Learning.lean</code>) treats a change to C
+ as a proposal that the operator adopts, and has no update rule for C. The R14 row further down this page says C is now
+ learned from counts as in SPM. The two disagree. The module carries C unchanged until Joe rules.</li>
+<li>How the world produces observations from the executed actions.</li>
+<li>That a trial adds exactly T counts to a.</li>
+<li>Forgetting of counts, and model reduction between trials.</li>
+</ul>
+<p><b>Next.</b> (1) Two levels: the lower trial is the upper turn's action, over the census <code>TwoLevelModel</code>.
+(2) Then stage 2 of the build plan (<code>wm-defproject.clj</code>, <code>:build-plan</code>): the two choices and the
+failing tests read against this statement.</p>
 </section>
