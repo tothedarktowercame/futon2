@@ -137,7 +137,7 @@ shows that each step did what its Lean statement says."
     [{:done true :c "the kinds index the observation, the likelihood and the preference; the product likelihood is a model that Turn applies to" :where "Modalities.lean: Modal, joint_sum, Modal.whole"}
      {:done true :c "ambiguity splits by kind; risk is the per-kind sum plus the total correlation" :where "Modalities.lean: ambiguity_whole, risk_split, totalCorrelation_nonneg"}
      {:done true :c "state factors: per-factor transitions and first state; prediction from a product start stays a product" :where "Modalities.lean: Factored, rolloutState_forward"}
-     {:done false :c "the trial's G on the whole observation equals the sum over steps of the per-kind terms plus the total correlation"}
+     {:done true :c "the trial's G on the whole observation equals the sum over steps of the per-kind terms plus the total correlation" :where "Modalities.lean: stepTerm_whole, horizonEFE_whole, planningModel_whole (stated for the risk-plus-ambiguity part that Trial.expectedFreeEnergy calls; no Trial over the whole observation is constructed)"}
      {:done false :c "learning keeps one count table per kind, with a prior per kind: each step adds the rate times (the kind's outcome with the smoothed state estimate); preference counts per kind likewise; growth of totals stated with the estimate's mass; and a line saying per-kind counts are a different prior from one table over whole observations"}
      {:done false :c "novelty on the whole observation is the sum of per-kind terms, proved (it has no extra term, unlike risk); needs the criterion above first"}
      {:done false :c "the link between levels is per lower factor, at most one upper kind each; a factor that is not linked starts from its own first-state belief; what goes up is each linked factor's marginal, so correlation between lower factors is not passed up, declared"}
@@ -206,7 +206,7 @@ shows that each step did what its Lean statement says."
     :is "the settled temperature"
     :criteria
     [{:done true :c "a settled temperature exists" :where "PrecisionExists.lean: exists_yields"}
-     {:done false :c "the Turn header says any root of the precision equation is admissible"}
+     {:done true :c "the Turn header says any root of the precision equation is admissible" :where "Turn.lean header"}
      {:done false :c "the relation to the older PrecisionFromObservation, or a statement that there is none"}]}
    {:id :DQ10 :kind :proof :squares [BELIEF]
     :is "one quantity called F"
@@ -219,12 +219,12 @@ shows that each step did what its Lean statement says."
     :is "the shape of what each square yields in a run, specified in Lean so that a run can be certified"
     :criteria
     [{:done true :c "one step: fields for each square, and a first validity relation" :where "StepRecord.lean: StepRecord, Valid"}
-     {:done false :from "r12 Q5.1" :c "the posterior check binds every policy that is not ruled out: log posteriors are recorded and their differences checked over all such pairs; the same for the prior over policies; a point mass on one policy among several live ones is refused, proved"}
-     {:done false :from "r12 Q5.2" :c "a policy with habit zero is ruled out (no log posterior, posterior zero), not scored as habit one"}
-     {:done false :from "r12 Q5.3" :c "each policy's belief before this step's observation is recorded; the belief is checked as that prior times the likelihood of the observation, renormalised; F is checked as F before this step minus the log of the evidence; at step 0 the prior is the first-state belief and F before is 0"}
-     {:done false :from "r12 Q5.4" :c "risk, ambiguity and novelty are each checked against a rollout from the recorded belief through the recorded model, policy and preferences, not only their sum"}
-     {:done false :from "r12 Q5.5" :c "the policy-averaged state is recorded and checked; what is handed down is checked as the likelihood applied to the policy-averaged predicted next state; there is no action and nothing handed down at the last step"}
-     {:done false :from "r12 Q5.6" :c "preferences are indexed by the steps of the trial and policies by its actions, so every clause ranges over a finite index; each step's preference is a positive distribution"}
+     {:done true :from "r12 Q5.1" :c "the posterior check binds every policy that is not ruled out: log posteriors are recorded and their differences checked over all such pairs; the same for the prior over policies; a point mass on one policy among several live ones is refused, proved" :where "StepRecord.lean: PosteriorValid.posterior_odds, Valid.exp_logPosterior_le, Valid.posterior_pos, Valid.posterior_odds_exact"}
+     {:done true :from "r12 Q5.2" :c "a policy with habit zero is ruled out (no log posterior, posterior zero), not scored as habit one" :where "StepRecord.lean: Live, PosteriorValid.logPosterior_iff, Valid.posterior_eq_zero_of_habit_zero"}
+     {:done true :from "r12 Q5.3" :c "each policy's belief before this step's observation is recorded; the belief is checked as that prior times the likelihood of the observation, renormalised; F is checked as F before this step minus the log of the evidence; at step 0 the prior is the first-state belief and F before is 0" :where "StepRecord.lean: priorUnder, FBefore, logEvidence, BeliefValid, Valid.belief_eq"}
+     {:done true :from "r12 Q5.4" :c "risk, ambiguity and novelty are each checked against a rollout from the recorded belief through the recorded model, policy and preferences, not only their sum" :where "StepRecord.lean: predState, riskOf, ambiguityOf, noveltyOf, GValid, Valid.G_last"}
+     {:done true :from "r12 Q5.5" :c "the policy-averaged state is recorded and checked; what is handed down is checked as the likelihood applied to the policy-averaged predicted next state; there is no action and nothing handed down at the last step" :where "StepRecord.lean: stateEstimate, predictedNext, ActionValid, HandedDownValid"}
+     {:done true :from "r12 Q5.6" :c "preferences are indexed by the steps of the trial and policies by its actions, so every clause ranges over a finite index; each step's preference is a positive distribution" :where "StepRecord.lean: C over Fin (H+1), policy over Fin H, PreferenceValid"}
      {:done false :c "proved: the quantities Turn defines give a valid record"}
      {:done false :c "an executable check over rationals, with a proof that passing it implies validity; the producer records every logarithm it used, so the relations are linear, and each recorded logarithm is checked against its value by rational bounds on the exponential"}
      {:done false :c "the record of a whole trial, with learning"}
