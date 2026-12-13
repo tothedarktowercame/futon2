@@ -454,7 +454,11 @@ shows that each step did what its Lean statement says."
                 "ambiguity is the sum over kinds, exactly (ambiguity_whole)"
                 "risk against a product preference = sum of per-kind risks + total correlation, which is nonnegative (risk_split, totalCorrelation_nonneg, sum_risk_le, risk_whole)"
                 "Factored: per-factor transitions and initial states, one action per factor; the predicted state under a policy is the product of per-factor predictions (rolloutState_forward); the belief after an observation is the exact joint belief, where the papers use a product (mean field)"]
-       :found "spm_MDP_G.m forms the distribution over whole observations, so the reference code agrees with the whole-observation form; the 2017 paper's eq. (A.3) for several kinds is blank in both copies, unread"
+       :found "spm_MDP_G.m forms the distribution over whole observations, so the reference code agrees with the whole-observation form"
+       :eq-A3 "read 2026-12-13 from the 2018 printing Joe supplied (refs/friston2018deep.pdf p. 498): G = (1/M) sum over steps and kinds of per-kind risk plus ambiguity. The paper states the per-kind average; the code computes the whole-observation form with no 1/M. Lean f498d426aa: kindAverageG (paper), wholeG (code), wholeG_eq (they differ by the factor M and the total correlation). By the 2026-12-13 ruling the paper's form is the specification's; putting it into Trial.expectedFreeEnergy is not yet done"
+       :also-read-there ["A.2: F is the per-factor marginal free energy averaged over the N factors; by the lemma A.5 it is the log evidence at its minimum, which is what Turn states exactly"
+                         "A.4: policies are sigma(-F - G) in this paper, with no habit and no precision"
+                         "A.3: the preference of kind m is conditioned on the upper level's state, which is PreferenceLink"]
        :still-narrower ["likelihood learned as one joint table, not one count table per kind"
                         "link between levels is for the whole lower state, not per factor"
                         "kinds and factors fixed for a trial; none added while the agent runs"]
