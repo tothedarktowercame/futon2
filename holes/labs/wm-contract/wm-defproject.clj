@@ -312,6 +312,11 @@ shows that each step did what its Lean statement says."
      {:done false :from "r24 (DQ4 leftover)" :c "the record of a stopped run: the stop, the temperature at the stop with no action, results of turns only for the steps before the stop; and no observation or passed-up value stored for a step after the stop"}
      {:done false :c "several kinds of outcome as an index on the fields"}
      {:done false :from "DQ2, moved on r18 Q3" :c "the step record holds the precision of each kind and its rate beside the likelihood, and G is for the whole observation (r19 Q3)"}
+     {:done false :from "r34" :c "the per-kind tables record the precision the step's likelihood was computed at, which is the prior precision (one over the prior rate), and the set of muted kinds, whose precision is exactly 0; the trial's precision is recorded once for the trial, as one over the larger of the floor and the rate, the rate being the one computed from the recorded end-of-run estimates and what was received, leaving out steps with nothing received"}
+     {:done false :from "r34" :c "the trial record holds a forgetting rate and a learning rate for each table, and learning is checked as rate times the counts before plus learning rate times what was received (the live settings forget, so without this no real run has a valid record)"}
+     {:done false :from "r34" :c "the stopping test: its value is recorded at each step run, it is met at the stop and at no earlier step, unless the run went to its planned length"}
+     {:done false :from "r34" :c "header: at the planned last step the precision equation with G = 0 forces the prior temperature (DQ4), so the stop's temperature needs no extra field; declared: the tie of a record's counts and rates to the settings file it ran under is outside the Lean"}
+     {:done false :from "r34 Q4" :c "a smallest record proved valid at tolerance 0 (one state, one outcome, one policy, no action), and the same record with one learned count off by one proved not valid; this shows the clauses are consistent and not vacuous and does not replace the proof that Turn gives a valid record"}
      {:done false :c "read by claude-11 with no open finding"}]}
    {:id :DQ12 :kind :data :squares [MODEL PREF HABIT TEMP0 POLICIES OBS BELIEF G POST ACT HAND LEARN]
     :is "the November record's values set against the twelve squares"
@@ -342,6 +347,7 @@ shows that each step did what its Lean statement says."
      {:done false :from "r33 K2" :c "the tied case stated: a precision per kind is one that does not depend on the state; its prior rate is one per kind, and its rate is that plus the sum over states of the per-state terms; 'per kind' is proposed for the War Machine and the choice is Joe's"}
      {:done false :from "r33 K3" :c "at the upper level a kind with no linked factor is observed directly, from outside the pair, as the reference does (spm_MDP_VB_X.m:550, read by claude-11), and learns from that; nothing received applies only where the outside supplies nothing"}
      {:done false :from "r33 K4" :c "minting a kind between trials is adding a kind with flat counts: no belief, posterior or action changes at that moment (AddKind); declared: the new kind's outcome levels are fixed at minting, its preference counts are a parameter that is then learned, and the observation that led to minting is not itself counted"}
+     {:done false :from "r34" :c "declared: through the per-factor join a kind with no linked factor is forgotten once per run and never added to, so at a rate below one its counts shrink and its novelty grows without bound, drawing G towards a kind the pair cannot observe (Smith's eq. 34 forgets regardless); this goes away once such a kind is fed from outside"}
      {:done false :c "read by claude-11 with no open finding"}]}
    {:id :DQ15 :kind :model :squares [MODEL LEARN OBS]
     :is "learning the likelihood precision from a run"
@@ -358,6 +364,8 @@ shows that each step did what its Lean statement says."
      {:done false :from "r33 P1" :c "a step at which a kind received nothing is left out of that kind's sum (the zero vector would move the precision on a step with no observation); a 'none due' level is an outcome and counts"}
      {:done false :from "r33 P5" :c "declared: a muted kind's precision is fixed at 0 and kept out of the update; the constant in F counts the steps at which the muted kind received an outcome"}
      {:done false :from "r33; Joe's residual" :c "Joe's word: whether the War Machine wants the precision carried between trials (the item's title says learning; the literature infers it within a trial)"}
+     {:done false :from "r34" :c "muted kinds are a set given as a parameter: their precision is 0 in the turns and in the trial's precision, and the settled precision is asked, and exists, off that set"}
+     {:done false :from "r34" :c "the header says what the specification implies: with turns at the prior precision and nothing carried, the trial's precision changes no belief, F, G, choice or count in any trial; it is a reported quantity"}
      {:done false :c "read by claude-11 with no open finding"}]}]
   ;; Rule (Joe, 2026-12-13): "any changes should probably feed through the defproject rather than hotfixing
   ;; the Lean itself so we don't desync". So: a finding from a review becomes a criterion here first, with
