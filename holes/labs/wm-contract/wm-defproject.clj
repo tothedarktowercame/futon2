@@ -178,8 +178,8 @@ shows that each step did what its Lean statement says."
      {:done true :from "r18 Q4" :c "the header says what a kind at precision zero changes: no belief and no F beyond a constant; the choice is unchanged only if its novelty does not vary with the belief, since novelty stays on the counts" :where "LikelihoodPrecision.lean header, first list"}
      {:done true :from "r18 Q4" :c "Joe's word: when a kind is muted, should the machine still explore it (novelty kept on the counts) or not (novelty muted with it)?" :where "Joe 2026-12-13: \"giving it a chance of being explored seems fair. If we really want it gone we can delete it.\" So novelty stays on the counts (KindCounts.trialζ), and removing a kind is the way to stop the machine attending to it"}
      {:done true :c "the declared reductions (DQ13) no longer list the likelihood precision as left out" :where "Turn.lean header; :declared-reductions; DQ13 :is"}
-     {:done false :from "r19 Q4" :c "the precision module's header claims only what the Lean shows: conservativity applies to a muted kind through the scaled-likelihood statements for beliefs and F, the instance not stated; the choice is unchanged where the muted kind's novelty does not vary with the belief and can change otherwise; the derivative is worked by hand, not proved"}
-     {:done false :c "read by claude-11 with no open finding"}]}
+     {:done true :from "r19 Q4" :c "the precision module's header claims only what the Lean shows: conservativity applies to a muted kind through the scaled-likelihood statements for beliefs and F, the instance not stated; the choice is unchanged where the muted kind's novelty does not vary with the belief and can change otherwise; the derivative is worked by hand, not proved" :where "LikelihoodPrecision.lean header and the docstring of precisionRate, mathlib4 30c9441388"}
+     {:done true :c "read by claude-11 with no open finding" :where "r19 (2026-12-13): every r18 finding met; no open finding once three header sentences were reworded, done at mathlib4 30c9441388 in the words r19 gave. Leftovers recorded under DQ11, DQ14 and DQ15"}]}
    {:id :DQ3 :kind :model :squares [HAND OBS]
     :is "more than two levels: every level is a run to the level above"
     :criteria
@@ -313,7 +313,8 @@ shows that each step did what its Lean statement says."
   :diagram-queue-rule {:finding-becomes-criterion-first true :lean-commit-names-criterion true
                        :unruled "which criteria may be ticked without claude-11's reading (at present: any, with the item's last criterion being its reading)"}
   :diagram-queue-working-on :DQ14
-  :diagram-queue-closed [{:id :DQ1 :at "2026-12-13" :lean "mathlib4 c15/aif-turn f4a150b165" :read-by "claude-11, whistle r17"}]
+  :diagram-queue-closed [{:id :DQ1 :at "2026-12-13" :lean "mathlib4 c15/aif-turn f4a150b165" :read-by "claude-11, whistle r17"}
+                         {:id :DQ2 :at "2026-12-13" :lean "mathlib4 c15/aif-turn 30c9441388" :read-by "claude-11, whistle r19" :answered-by "Joe: each kind counts in full; a likelihood precision weights a kind; the repaired literature; a muted kind may still be explored"}]
   ;; Order (claude-11, r12; claude-15 agrees): DQ1, DQ4, DQ3, DQ11, DQ5, DQ2, then the rest. DQ4 needs DQ1's
   ;; linked factors; DQ3's interface carries DQ4's length run; DQ11 records the shapes those three fix;
   ;; DQ5 is a reading of the code and can run beside any of them; DQ2 waits on Joe's answer.
