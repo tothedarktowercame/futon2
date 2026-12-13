@@ -128,8 +128,9 @@ shows that each step did what its Lean statement says."
                      data like the other parts: the causal factors behind the rationale may or may not exist in
                      a given situation (mathlib4 bb56fe1c57)"
              :ruled-connected "Joe 2026-12-13: 'I think cascades should be connected.' In the Lean as
-                               IsCascade.connected (mathlib4 c15/aif-turn). Whether the empty set counts is
-                               not ruled; the October module excludes it."
+                               IsCascade.connected (mathlib4 c15/aif-turn). The empty set counts."
+             :ruled-empty "Joe 2026-12-13: 'it is fine and appropriate to retain it as a \"do nothing\"
+                           construction' (isCascade_empty; the October module excludes it)"
              :counting "Joe 2026-12-12 (spoken) and 12-13: one doubled square is eight things, four pattern
                         parts and the four data fitted to them. At one meeting corner there are four of
                         those: the THEN of one square with its datum, the receiving part of the other with
@@ -194,6 +195,51 @@ shows that each step did what its Lean statement says."
              :not-stated ["fitting a library pattern to particulars" "judged correspondence of two particulars"
                           "where a tension comes from; free parameters" "the search and when it stops"
                           "changing cascade part-way through a trial"]}]
+    ;; Shortfalls of the Lean as it stands (Joe 2026-12-13: book-keep them here). Each closes by a
+    ;; Lean statement or by a ruling that it is out of scope; :traced says whether the existing work
+    ;; that bears on it has been read.
+    :shortfalls
+    [{:id :S1 :is "no occurrence: October's Square holds the four pattern parts, DoubleSquare the four
+                   data; nothing holds all eight" :state :open :traced true
+      :closes-by "an Occurrence definition, four maps from a Square's parts to particulars, with
+                  DoubleSquare as its image"}
+     {:id :S2 :is "who judges the fit is not stated" :state :open :traced :partly
+      :note "the code uses a reader (occurrence-square-authoring); WantStep states a reader's verdict
+             with error rates"
+      :closes-by "fit stated as an observation, or a ruling"}
+     {:id :S3 :is "two data judged to correspond (four at the corner) is not stated; only the shared
+                   datum (three at the corner)" :state :open :traced true
+      :closes-by "Meets generalised to a recorded correspondence"}
+     {:id :S4 :is "what the cascade-building layer observes" :state :open :traced false}
+     {:id :S5 :is "task selection as build-then-draw has only prose" :state :open :traced :partly
+      :closes-by "an instance of SelectThenAct over the task-selection library"}
+     {:id :S6 :is "the build layer and the enact layer are not joined in one definition" :state :open
+      :traced true :closes-by "threeLayers instantiated with Construction"}
+     {:id :S7 :is "two readings of following a cascade (apply what is offered together; one generated
+                   sequence) are both in the module, not reconciled" :state :open :traced true
+      :closes-by "a ruling, or a statement relating them"}
+     {:id :S8 :is "tensions and free parameters; the search and when it stops; changing cascade within
+                   a trial" :state :open :traced false
+      :note "OpenCascadeSearchReceipt and ValidOpenCascadeSearch exist in the Lean tree, unread"
+      :closes-by "a ruling on which are in scope for stage 1"}
+     {:id :S9 :is "the Construction header does not say how it relates to the October module"
+      :state :open :traced true :closes-by "written with S1"}
+     {:id :S10 :is "the Lean tree has at least eight structures named Cascade or CascadePolicy across 27
+                    files (CascadeSpec.Cascade, CascadeEFE.Policy, ThreeHalvesBlend.Policy,
+                    StructuralCascade, ExecutableCascade, PeripheralCascadePolicies.Cascade,
+                    ArrangedCascade, BoundedCascade, ...); today's IsCascade is one more"
+      :state :open :traced false
+      :closes-by "a census: each carrier marked build-on, superseded or unrelated, read by Joe"}
+     {:id :S11 :is "settled temperature: existence not shown; agreement with PrecisionFromObservation
+                    and the census TwoLevelModel not checked" :state :open :traced :partly}]
+    :handover-readiness
+    {:assessed "2026-12-13, claude-15"
+     :verdict :not-yet
+     :stage-1 "bounded once S10 is traced and Joe rules S8's scope: then it is S1, S2, S3, S5, S6, S9
+               as Lean statements, S4 and S7 as study then statement or ruling"
+     :stage-2 "bounded: two choices times six parts of the turn, and the 44-row frozen list"
+     :stage-4 "not bounded and no packet can be written until stage 2 names the differing parts"
+     :remaining-tracing ["S10 the census of cascade carriers" "S4" "S8's existing search modules"]}
     :done-when "every part builds with no sorry and each header states what it does not claim; the
                 supplement page is then corrected to match the Lean (Joe 2026-12-13), not before"
     :order-of-authority [:the-theory :our-pattern-and-cascade-formalism :implementation-details]}
