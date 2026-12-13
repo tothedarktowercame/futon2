@@ -70,6 +70,35 @@ shows that each step did what its Lean statement says."
    :no-lean-on-click-path [R2 R3 R7 R8 R9 R11 R15 R17 R18 S1]
    :also-need-click-data  [R5 R8 R12]}
 
+  ;; --- 2a. The build plan (Joe and claude-15, agreed 2026-12-13). ----------------------
+  ;; This is the order of work.  :stages and :before-first-click below are claude-11's
+  ;; earlier plans, kept as the record; where they disagree with this, this one holds.
+  ;; No click before stage 5.  Stages 1 to 3 change no Clojure.
+  :build-plan
+  [{:stage 1 :is "finish the abstract Lean specification" :changes-code false :who [claude-15 joe]
+    :parts [{:part :turn   :status :done :at "mathlib4 c15/aif-turn 5d93f9ad8b, DarkTower/AIF/Turn.lean"}
+            {:part :trial  :status :open :is "T turns, then learning of A, C, D, E for the next trial"}
+            {:part :levels :status :open :is "the lower trial is the upper turn's action, over TwoLevelModel"}]
+    :done-when "the three parts build with no sorry and each header states what it does not claim"}
+   {:stage 2 :is "read-only comparison against the specification" :changes-code false :who [claude-15]
+    :needs [1]
+    :parts [{:part :choices :is "for the task choice and the want choice, which code computes each of the
+                                 six parts of the turn, which are missing, which differ"}
+            {:part :red-tests :is "each file on the frozen list is put in one group: tests something the
+                                   specification requires / tests something removed or withdrawn / unrelated"
+             :ledger "holes/labs/wm-contract/FROZEN-red-test-files-2026-12-12.md"}]
+    :done-when "both tables are on the supplement page"}
+   {:stage 3 :is "Joe rules on the gaps" :changes-code false :who [joe] :needs [2]
+    :covers ["which copy of the selection code is deleted"
+             "the five :removals-awaiting-a-ruling under :test-repair"
+             "each differing or missing part from stage 2"]}
+   {:stage 4 :is "align the Clojure to the specification" :changes-code true :who [codex-22]
+    :reviewed-by claude-15 :needs [3]
+    :packet-rule "one part of the turn, one file, one test taken from the Lean statement"
+    :requires "Joe lifts :hold for this seat"}
+   {:stage 5 :is "rehearse on copies, then propose a click to Joe" :changes-code false :needs [4]
+    :who :to-be-agreed}]
+
   ;; Build order (the page's five stages).  A box leaves a stage only by turning :met.
   :stages
   [{:stage 1 :is "the task choice is a full active-inference choice"       :boxes [R8 R14 R6 R15 R4]}
