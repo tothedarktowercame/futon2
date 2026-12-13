@@ -230,9 +230,9 @@ shows that each step did what its Lean statement says."
    {:id :DQ6 :kind :model :squares [LEARN MODEL]
     :is "forgetting and model reduction: counts that only grow stop learning"
     :criteria
-    [{:done false :c "written as a design pattern against the record"}
+    [{:done true :c "written as a design pattern against the record" :where "futon3 library/aif/counts-that-only-grow-stop-learning.flexiarg (draft; against the settings file and the learning code, no run record read)"}
      {:done false :c "stated in Lean, or declared and left"}
-     {:done false :c "Joe's word on which"}]}
+     {:done true :c "Joe's word on which" :where "Joe 2026-12-13: \"this seems like the kind of thing that we would want to include in Lean\". Read as: state both in Lean, do not declare and leave"}]}
    {:id :DQ7 :kind :model :squares [POLICIES ACT]
     :is "the allowable policies are the cascades of squares"
     :criteria
