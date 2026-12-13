@@ -80,6 +80,13 @@ shows that each step did what its Lean statement says."
              and at task execution, over any library"
    :in-the-lean "Turn.lean takes every sequence of actions as a candidate policy; it has no list of
                  admitted cascades"
+   :refined "Joe 2026-12-13: the step file is a facade in the programming sense, a simple interface to
+             task selection, and it succeeds as one; the problem is that it is a stub not yet replaced by
+             the real thing. Task selection is a special case of cascade construction."
+   :construction-library "futon3/library/cascade-construction/ (12 patterns, 2026-09-17); its README says
+             the War Machine has no model of construction and gives state = the partial cascade,
+             actions = the construction moves; order-by-what-each-step-needs is the joining rule and
+             hand-over-when-acting-is-worth-more the stopping rule"
    :status  :not-built}
 
   ;; --- 2a. The build plan (Joe and claude-15, agreed 2026-12-13). ----------------------
