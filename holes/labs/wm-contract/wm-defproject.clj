@@ -459,6 +459,12 @@ shows that each step did what its Lean statement says."
        :also-read-there ["A.2: F is the per-factor marginal free energy averaged over the N factors; by the lemma A.5 it is the log evidence at its minimum, which is what Turn states exactly"
                          "A.4: policies are sigma(-F - G) in this paper, with no habit and no precision"
                          "A.3: the preference of kind m is conditioned on the upper level's state, which is PreferenceLink"]
+       :on-hold
+       {:joe-2026-12-13 "this question about G and M is hard to answer without knowing more about what we are talking about. I think maybe we should put the Lean specification of AIF on hold b/c we are into fine-tuning 'which AIF treatment exactly' and my sense is that this will go much better if we start to build the *data flow model* for the War Machine ... the quality assurances that are created are distinct from a map of 'what is sent from node to node'"
+        :state-at-hold "mathlib4 c15/aif-turn a786b90863. Nine modules reviewed complete by claude-11 at 96d6e91d78. Modalities stated, not covered by the verdict. Not started: counts per kind, link per factor, more than two levels, ending on a condition. Not ruled: which G for several kinds"
+        :next-instead "the data flow model: for each of the 53 wires of aif-harness-wires-2026-10-04.json (drawn by scripts/aif_cascade_squares.py, page wip/aif-cascade-squares.html), what a run actually sends: producer, the record and field it travels in, its shape, the consumer, and whether it is sent, recomputed on the far side, computed and unread, or absent. That page says of itself: 'No corner is yet fitted to actual records of a run; the fitted half so far is words, not data.'"
+        :first-facts ["latest run record: futon2 data/wm-runs/tick-run-record-2026-12-04-ca312a0d-....edn, 332 MB, ended at :selection (:failure :stage)"
+                      "its :outer/selection holds 13 cascades with scores, field facts, 191 admitted items; the per-square readings in LEVELS of aif_cascade_squares.py are claude-11's by whistle, not checked against a record"]}
        :claude-11-w11
        {:record "~/storage/c15/whistle-2026-12-13/w11.md, r11.md"
         :verdict "r10 verdict now unconditional for the nine modules at 96d6e91d78; Modalities not yet covered"
