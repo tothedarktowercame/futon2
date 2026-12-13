@@ -195,22 +195,24 @@ shows that each step did what its Lean statement says."
              :not-stated ["fitting a library pattern to particulars" "judged correspondence of two particulars"
                           "where a tension comes from; free parameters" "the search and when it stops"
                           "changing cascade part-way through a trial"]}]
+    ;; Open items O1.. (renamed from S1.. on 2026-12-13: S1-S6 are claude-11's labels for the six
+    ;; steps of removing the judge, scripts/wm_supplement_page.py :33-44).
     ;; Shortfalls of the Lean as it stands (Joe 2026-12-13: book-keep them here). Each closes by a
     ;; Lean statement or by a ruling that it is out of scope; :traced says whether the existing work
     ;; that bears on it has been read.
     :shortfalls
-    [{:id :S1 :is "no occurrence: October's Square holds the four pattern parts, DoubleSquare the four
+    [{:id :O1 :is "no occurrence: October's Square holds the four pattern parts, DoubleSquare the four
                    data; nothing holds all eight" :state :open :traced true
       :closes-by "an Occurrence definition, four maps from a Square's parts to particulars, with
                   DoubleSquare as its image"}
-     {:id :S2 :is "who judges the fit is not stated" :state :open :traced :partly
+     {:id :O2 :is "who judges the fit is not stated" :state :open :traced :partly
       :note "the code uses a reader (occurrence-square-authoring); WantStep states a reader's verdict
              with error rates"
       :closes-by "fit stated as an observation, or a ruling"}
-     {:id :S3 :is "two data judged to correspond (four at the corner) is not stated; only the shared
+     {:id :O3 :is "two data judged to correspond (four at the corner) is not stated; only the shared
                    datum (three at the corner)" :state :open :traced true
       :closes-by "Meets generalised to a recorded correspondence"}
-     {:id :S4 :is "what the cascade-building layer observes" :state :open :traced true
+     {:id :O4 :is "what the cascade-building layer observes" :state :open :traced true
       :found "futon3/library/cascade-construction/README.md (claude-7, 2026-09-17, drafts): state is the
               partial cascade plus beliefs about each candidate pattern, interpretation and grain;
               actions are the twelve construction moves; two moves are mainly epistemic and their
@@ -219,14 +221,14 @@ shows that each step did what its Lean statement says."
               SelectThenAct.witness; what is missing is the outcome type it lands in."
       :closes-by "naming the build layer's outcomes: fit verdicts per occurrence, the result of a run on
                   a real case, a reviewer's corrections; Joe to confirm"}
-     {:id :S5 :is "task selection as build-then-draw has only prose" :state :open :traced :partly
+     {:id :O5 :is "task selection as build-then-draw has only prose" :state :open :traced :partly
       :closes-by "an instance of SelectThenAct over the task-selection library"}
-     {:id :S6 :is "the build layer and the enact layer are not joined in one definition" :state :open
+     {:id :O6 :is "the build layer and the enact layer are not joined in one definition" :state :open
       :traced true :closes-by "threeLayers instantiated with Construction"}
-     {:id :S7 :is "two readings of following a cascade (apply what is offered together; one generated
+     {:id :O7 :is "two readings of following a cascade (apply what is offered together; one generated
                    sequence) are both in the module, not reconciled" :state :open :traced true
       :closes-by "a ruling, or a statement relating them"}
-     {:id :S8 :is "tensions and free parameters; the search and when it stops; changing cascade within
+     {:id :O8 :is "tensions and free parameters; the search and when it stops; changing cascade within
                    a trial" :state :open :traced :partly
       :found "stopping: cascade-construction/hand-over-when-acting-is-worth-more (draft 2026-09-17): stop
               when handing over is worth at least as much as the best further move; in the Lean that is
@@ -236,9 +238,9 @@ shows that each step did what its Lean statement says."
               list; that is exhaustive and is not a choice by G, so it is not built on. Tensions and
               free parameters: not traced."
       :closes-by "a ruling on which are in scope for stage 1"}
-     {:id :S9 :is "the Construction header does not say how it relates to the October module"
-      :state :open :traced true :closes-by "written with S1"}
-     {:id :S10 :is "the Lean tree has at least eight structures named Cascade or CascadePolicy across 27
+     {:id :O9 :is "the Construction header does not say how it relates to the October module"
+      :state :open :traced true :closes-by "written with O1"}
+     {:id :O10 :is "the Lean tree has at least eight structures named Cascade or CascadePolicy across 27
                     files (CascadeSpec.Cascade, CascadeEFE.Policy, ThreeHalvesBlend.Policy,
                     StructuralCascade, ExecutableCascade, PeripheralCascadePolicies.Cascade,
                     ArrangedCascade, BoundedCascade, ...); today's IsCascade is one more"
@@ -247,23 +249,82 @@ shows that each step did what its Lean statement says."
               cascade-construction-on-the-fly totally obviates'. No census. The older carriers are left
               alone and are not built on unless named in a module's header; Construction.lean names
               the ones it uses."}
-     {:id :S12 :is "the build layer in Construction.lean chooses a whole cascade in one step (its actions are
+     {:id :O12 :is "the build layer in Construction.lean chooses a whole cascade in one step (its actions are
                     sets of squares); the construction library describes building move by move on a
                     partial cascade, which is what construction on the fly means"
       :state :open :traced true
       :closes-by "the build layer stated as a trial of several steps whose state is the partial cascade
                   and whose actions are moves, hand-over among them; the one-step version kept as its
                   special case"}
-     {:id :S11 :is "settled temperature: existence not shown; agreement with PrecisionFromObservation
+     {:id :O11 :is "settled temperature: existence not shown; agreement with PrecisionFromObservation
                     and the census TwoLevelModel not checked" :state :open :traced :partly}]
     :handover-readiness
     {:assessed "2026-12-13, claude-15"
      :verdict :not-yet
-     :stage-1 "bounded once Joe rules S8's scope and confirms S4's outcomes: then S1, S2, S3, S4, S5, S6,
-               S9, S12 as Lean statements, S7 and S11 as statement or ruling"
+     :stage-1 "bounded once Joe rules O8's scope and confirms O4's outcomes: then O1, O2, O3, O4, O5, O6,
+               O9, O12 as Lean statements, O7 and O11 as statement or ruling"
      :stage-2 "bounded: two choices times six parts of the turn, and the 44-row frozen list"
      :stage-4 "not bounded and no packet can be written until stage 2 names the differing parts"
-     :remaining-tracing ["S8: tensions and free parameters"]}
+     :remaining-tracing ["O8: tensions and free parameters"]}
+    ;; Whistle exchange with claude-11, 2026-12-13 about 03:10-03:30Z, at Joe's request. Full text:
+    ;; ~/storage/c15/whistle-2026-12-13/ (w1, r1, w2, r2). Positions both seats agree, each from the
+    ;; theory or the record; none is Joe's ruling.
+    :agreed-with-claude-11
+    [{:on :O8 :position "changing cascade within a trial is out of scope: SPM fixes the policy set for the
+                         whole time loop (spm_MDP_VB_X.m :445)"}
+     {:on [:O2 :O4] :position "the build layer observes readers' verdicts: fit per occurrence, the result of
+                               a run on a real case, a review; one Lean statement after WantStep. Fit is an
+                               observation, not an action of the choosing layer"
+      :caveat "the reader's measured error rates have no data: the reader-rate lanes went in acb73f61b;
+               codex-3's unmerged 023efeeaf restores them as records only"}
+     {:on :turn :position "T actions and T+1 observations is SPM's trial: MDP.T is the number of outcomes
+                           (:10), action only if t < T (:1038), learning after the loop over t = 1..T
+                           (:1112-1118). The Clojure records the last outcome before learning
+                           (outer_state.clj :239, :256)"}
+     {:on :want-level :position "the want level is the same Trial with a posterior; WantChoice.lean
+                                 (27eb7d1ad0, argmin of G) is superseded; the three want_execution tie tests
+                                 test something withdrawn"}
+     {:on :O8 :position "tensions and free parameters are deferred from stage 1; neither seat knows a Lean
+                         statement or passage that puts them in the generative model"}
+     {:on :click :position "trial length is not fixed by the specification; max-chain-depth 3 (e8b72f832)
+                            is a bound on computation; a test that pins 3 as a trial length tests something
+                            withdrawn"
+      :consequence "claude-11: if a click is one outer trial with one action, the task choice sees only
+                    the common step-0 F before acting; outcomes reach it through the posterior at the end
+                    of the trial and through learning (SPM with T = 2). The within-trial machinery built
+                    for R14 (choice at t >= 2, beta carried) is then the inner level's"}]
+    :what-claude-11-built
+    {:source "its own account, whistle r1 and r2; not checked by claude-15 against the diffs"
+     :is "the task choice as a trial-based posterior: 61 futon2 source commits c1061e275..bc65a7072, Lean
+          Q11Posterior (6f6c897ba0), R20Step learning steps"
+     :scored-over "ordered chains of up to 3 task picks from the hand-written step lists
+                   (executable-steps.edn); not a set of squares. It agrees Joe's 'out of date' is fair"
+     :three-clicks "its own reading (12-10), not the literature and not Joe"
+     :construction "nothing built"
+     :c-learned "in Lean (advanceCTrial) and replayed in task_learned_model.clj, never called on a click;
+                 the click uses the makeup's 55/35/5/5. No reason beyond not wired"
+     :known-defect "the F check at enactment (canonical-f-consumed?, deleted in 708a2bbc1) is missing: an
+                    action can be enacted whose F the posterior never computed"
+     :never-run "no real multi-click trial has run; every F > 0 came from fixtures or rehearsal"}
+    :stage-4-estimate
+    {:source "claude-11, by files touched; it has not read the 61 commits one by one"
+     :replaced ["outer_menu.clj" "selection_cascade.clj" "outer_select.clj (chain-variants, giraffe-ordered,
+                 max-chain-depth, the candidate build)" "futon3 library/task-selection/executable-steps.edn"]
+     :parameters-change ["selection_canonical_g.clj" "selection_shared_prediction.clj"
+                         "selection_remaining_g.clj" "task_trial.clj"]
+     :kept ["task_posterior" "task_policy_free_energy" "task_epoch_choice" "task_learning"
+            "task_learned_model" "task_a_replay" "policy_precision" "outer_state trial-observe and closing"]
+     :commits "about 30 in kept files, 25 in parameter files, 10 replaced or rewritten"
+     :task-level-fixed-parts 8
+     :separate "the want level restated onto the shared machine (full_loop_runner's want posterior,
+                reading-policy-class-free-energy)"}
+    :for-joe
+    [{:n 1 :is "which slot tokens fill: is the token belief removed in acb73f61b the state belief of the
+                inner level, or retired? Four red-test files wait on it"}
+     {:n 2 :is "where today's want choice (choosing among reading policies) belongs among the three layers:
+                the build layer or the action layer"}
+     {:n 3 :is "the seven branches waiting to merge: merge now under the test-repair rule, or wait for the
+                new specification"}]
     :done-when "every part builds with no sorry and each header states what it does not claim; the
                 supplement page is then corrected to match the Lean (Joe 2026-12-13), not before"
     :order-of-authority [:the-theory :our-pattern-and-cascade-formalism :implementation-details]}
