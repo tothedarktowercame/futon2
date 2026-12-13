@@ -210,7 +210,15 @@ shows that each step did what its Lean statement says."
      {:id :S3 :is "two data judged to correspond (four at the corner) is not stated; only the shared
                    datum (three at the corner)" :state :open :traced true
       :closes-by "Meets generalised to a recorded correspondence"}
-     {:id :S4 :is "what the cascade-building layer observes" :state :open :traced false}
+     {:id :S4 :is "what the cascade-building layer observes" :state :open :traced true
+      :found "futon3/library/cascade-construction/README.md (claude-7, 2026-09-17, drafts): state is the
+              partial cascade plus beliefs about each candidate pattern, interpretation and grain;
+              actions are the twelve construction moves; two moves are mainly epistemic and their
+              results are what is observed: run-it-on-a-real-case and
+              separate-construction-from-meaning-review. In the Lean the slot is
+              SelectThenAct.witness; what is missing is the outcome type it lands in."
+      :closes-by "naming the build layer's outcomes: fit verdicts per occurrence, the result of a run on
+                  a real case, a reviewer's corrections; Joe to confirm"}
      {:id :S5 :is "task selection as build-then-draw has only prose" :state :open :traced :partly
       :closes-by "an instance of SelectThenAct over the task-selection library"}
      {:id :S6 :is "the build layer and the enact layer are not joined in one definition" :state :open
@@ -219,8 +227,14 @@ shows that each step did what its Lean statement says."
                    sequence) are both in the module, not reconciled" :state :open :traced true
       :closes-by "a ruling, or a statement relating them"}
      {:id :S8 :is "tensions and free parameters; the search and when it stops; changing cascade within
-                   a trial" :state :open :traced false
-      :note "OpenCascadeSearchReceipt and ValidOpenCascadeSearch exist in the Lean tree, unread"
+                   a trial" :state :open :traced :partly
+      :found "stopping: cascade-construction/hand-over-when-acting-is-worth-more (draft 2026-09-17): stop
+              when handing over is worth at least as much as the best further move; in the Lean that is
+              hand-over as one action of the build layer, compared by G like the others, so no new
+              rule. Search: WarMachine/F11OpenCascadeSearch.lean (2026-10-10) judges every member of a
+              pinned domain by an outside authority and takes the first admissible in a priority
+              list; that is exhaustive and is not a choice by G, so it is not built on. Tensions and
+              free parameters: not traced."
       :closes-by "a ruling on which are in scope for stage 1"}
      {:id :S9 :is "the Construction header does not say how it relates to the October module"
       :state :open :traced true :closes-by "written with S1"}
@@ -228,18 +242,28 @@ shows that each step did what its Lean statement says."
                     files (CascadeSpec.Cascade, CascadeEFE.Policy, ThreeHalvesBlend.Policy,
                     StructuralCascade, ExecutableCascade, PeripheralCascadePolicies.Cascade,
                     ArrangedCascade, BoundedCascade, ...); today's IsCascade is one more"
-      :state :open :traced false
-      :closes-by "a census: each carrier marked build-on, superseded or unrelated, read by Joe"}
+      :state :closed-by-ruling :traced false
+      :ruled "Joe 2026-12-13: a census of cascade structures is 'the bullshit job that
+              cascade-construction-on-the-fly totally obviates'. No census. The older carriers are left
+              alone and are not built on unless named in a module's header; Construction.lean names
+              the ones it uses."}
+     {:id :S12 :is "the build layer in Construction.lean chooses a whole cascade in one step (its actions are
+                    sets of squares); the construction library describes building move by move on a
+                    partial cascade, which is what construction on the fly means"
+      :state :open :traced true
+      :closes-by "the build layer stated as a trial of several steps whose state is the partial cascade
+                  and whose actions are moves, hand-over among them; the one-step version kept as its
+                  special case"}
      {:id :S11 :is "settled temperature: existence not shown; agreement with PrecisionFromObservation
                     and the census TwoLevelModel not checked" :state :open :traced :partly}]
     :handover-readiness
     {:assessed "2026-12-13, claude-15"
      :verdict :not-yet
-     :stage-1 "bounded once S10 is traced and Joe rules S8's scope: then it is S1, S2, S3, S5, S6, S9
-               as Lean statements, S4 and S7 as study then statement or ruling"
+     :stage-1 "bounded once Joe rules S8's scope and confirms S4's outcomes: then S1, S2, S3, S4, S5, S6,
+               S9, S12 as Lean statements, S7 and S11 as statement or ruling"
      :stage-2 "bounded: two choices times six parts of the turn, and the 44-row frozen list"
      :stage-4 "not bounded and no packet can be written until stage 2 names the differing parts"
-     :remaining-tracing ["S10 the census of cascade carriers" "S4" "S8's existing search modules"]}
+     :remaining-tracing ["S8: tensions and free parameters"]}
     :done-when "every part builds with no sorry and each header states what it does not claim; the
                 supplement page is then corrected to match the Lean (Joe 2026-12-13), not before"
     :order-of-authority [:the-theory :our-pattern-and-cascade-formalism :implementation-details]}
