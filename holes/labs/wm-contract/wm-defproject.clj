@@ -389,27 +389,42 @@ shows that each step did what its Lean statement says."
      {:id :A9 :is "the first outer observation" :state :open
       :found "in the reference it comes from a lower trial like every other (:445); SelectThenAct takes
               it as given"}]
-    ;; Owed before the AIF specification is locked: claude-11's list after reviewing DeepLink (whistle
-    ;; r5), accepted by claude-15. Theory only. Each is a Lean statement unless marked.
+    ;; Owed before the AIF specification is locked. First list: claude-11 after reviewing DeepLink
+    ;; (whistle r5). State below is after the work of 2026-12-13 morning and claude-11's second review
+    ;; (whistle r6). Theory only. All Lean on mathlib4 c15/aif-turn, building, no sorry.
     :owed-to-lock
-    [{:n 1 :is "a smoothed belief for one policy (forward times backward), used by the link and by
-                learning; theorem that F is the same at filtered and smoothed exact beliefs" :closes [:A2]}
-     {:n 2 :is "F within a trial accumulated from soft evidence, so an upper trial can read what is
-                passed up" :closes [:A6]}
-     {:n 3 :is "SelectThenAct restated in the reference's form; the present form a corollary under
-                stated hypotheses; a lower trial at the first upper step" :closes [:A6 :A9]}
-     {:n 4 :is "carrying lower counts between lower trials; first obtain and read spm_MDP_update.m"
-      :closes [:A8]}
-     {:n 5 :is "linked preferences and habit, descending and in what is passed up; or declared out of
-                scope" :closes [:A7]}
-     {:n 6 :is "learning of c with eta, the c > 0 mask and per-step c; the same for a and d with the
-                smoothed belief" :closes [:A5]}
-     {:n 7 :is "precision: existence in Lean by the intermediate value theorem; the 16-step form stated
-                beside it as the reference's; precisionError related to PrecisionFromObservation"
-      :closes [:A1]}
-     {:n 8 :is "one theorem relating exactBeliefAt and beliefUnder" :closes [:A3]}]
-    :order "1 first (2, 3 and 6 need it), then 2, 3, 6, 8, 7, 5; 4 waits on the source file. Then the O
-            items"
+    [{:n 1 :is "a smoothed belief for one policy; F the same at filtered and smoothed exact beliefs"
+      :state :done :at "DarkTower/AIF/Smoothing.lean 5b2378021e (fwd_bwd_evidence, smoothedBelief,
+                        freeEnergy_eq_neg_log_evidence, freeEnergy_eq_at_any_step)"
+      :remainder "F at the smoothed belief is shown through the evidence; the trajectory free energy is
+                  not defined (declared in the header)"}
+     {:n 2 :is "F within a trial accumulated from soft evidence" :state :open}
+     {:n 3 :is "SelectThenAct restated in the reference's form; a lower trial at the first upper step"
+      :state :open}
+     {:n 4 :is "carrying lower counts between lower trials" :state :done
+      :at "DeepLink.lean Link.carry; TrialLearning.lean Concentrations.learnFrom"
+      :found "spm_MDP_update is a local function of spm_MDP_VB_X.m (:1435-1458), not a missing file; it
+              moves the counts a to e only"
+      :remainder "the sequence of lower trials over one upper trial is not assembled into one run"}
+     {:n 5 :is "linked preferences and habit" :state :done
+      :at "DeepLink.lean HabitLink, Trial.withHabit (Parr 2022 refs/parr2022.txt:4855-4858, :7553-7567)"
+      :declared "linked preferences are out of scope: reference code only, no passage found by either
+                 seat; the reweighting of what is passed up by the lower policy posterior is not stated"}
+     {:n 6 :is "learning with the learning rate and the smoothed belief" :state :done
+      :at "TrialLearning.lean 155ef0fcfa: a, b, c, e scaled by eta, d not (:1164-1168); smoothed
+           beliefs; b weighted by the posterior at the later step as in the code"
+      :declared "the positive-count mask is vacuous here; per-step c not stated; for b the code and Da
+                 Costa eq. 32 differ and the code is what is stated"}
+     {:n 7 :is "precision: existence in Lean; the 16-step form; relation to PrecisionFromObservation"
+      :state :open :found "hand argument corrected by claude-11 (r5) and recorded in the Turn header"}
+     {:n 8 :is "one theorem relating exactBeliefAt and beliefUnder" :state :done
+      :at "Smoothing.lean 5e8d7933a2 Trial.beliefUnder_eq_exactBeliefAt"}
+     {:n 9 :is "G at the last step" :state :closed-by-declaration
+      :found "the reference code sums the current step into G (for j = t:S, :906); the literature's G is
+              over future steps (Da Costa 2020 refs/dacosta2020.txt:661, :1316). The literature is
+              followed: G = 0 at the last step; declared in the Turn and TrialLearning headers"
+      :raised-by "claude-11, whistle r6"}]
+    :order "3 with 2 (the join in the reference's form needs the soft trial), then 7. Then the O items"
     :done-when "every part builds with no sorry and each header states what it does not claim; the
                 supplement page is then corrected to match the Lean (Joe 2026-12-13), not before"
     :order-of-authority [:the-theory :our-pattern-and-cascade-formalism :implementation-details]}
