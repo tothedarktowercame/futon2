@@ -199,7 +199,7 @@ shows that each step did what its Lean statement says."
      {:done true :from "r12 Q6" :c "in the Lean-derived drawing, what is handed down also takes the transitions and the policies; learning takes the smoothed beliefs over the trial and the final posterior, with the policies and the model; what is handed down is drawn as passing between levels" :where "futon2 scripts/aif_cascade_squares.py LEAN_WIRES; mathlib4 d1ede2c7a7 CascadeOfSquaresLeanTurn.lean (changed before the criterion was written)"}
      {:done true :from "r12 Q6" :c "learning's wires also show the learning rate and, at the upper level, the link" :where "the same: RATE to LEARN, LINK to LEARN"}
      {:done true :from "r15 Q5" :c "the upper level reads the per-kind outcome vectors passed up: its likelihood of them is the product over kinds of each vector through that kind's likelihood, and at point masses this is the likelihood of the whole observation (without this the vectors sent up by FactorLink have nothing that reads them)" :where "LevelsKinds.lean: Modal.softJoint, softJoint_point, meanJoint, meanJoint_point, FactorLink.softLikelihood_join"}
-     {:done false :c "read by claude-11 with no open finding"}]}
+     {:done true :c "read by claude-11 with no open finding" :where "r22 (2026-12-13) at mathlib4 96b129ac4c: all three r21 findings met, no open finding; leftovers named under DQ4, DQ9 and DQ14. One nit left: the docstring of join_descend_of_not_linked mentions a product over factors that the theorem does not need"}]}
    {:id :DQ4 :kind :model :squares [BELIEF HAND LEARN PREF]
     :is "a lower run ends on a condition, with the planned length as an upper bound"
     :criteria
@@ -207,6 +207,7 @@ shows that each step did what its Lean statement says."
      {:done false :c "a stopping test on the estimate that would be passed up, read on the linked factors only (needs DQ1); whether it uses the joint uncertainty or the sum over factors is declared; the threshold is a field of the model; the run's length is the first step where it holds, else the planned length; what is passed up is the estimate at that step"}
      {:done false :c "no action at the step where it stops; learning covers the steps run"}
      {:done false :c "proved: when it stops, the estimate passed up meets the test"}
+     {:done false :from "r22" :c "the count of bottom-level steps in a tower (Level.tower_totalSteps) restated as an upper bound, since a run that ends on a condition takes fewer"}
      {:done false :c "a preference that depends on the step says where it counts from"}
      {:done false :c "read by claude-11 with no open finding"}]}
    {:id :DQ5 :kind :model :squares [OBS LEARN]
@@ -244,6 +245,7 @@ shows that each step did what its Lean statement says."
     :criteria
     [{:done true :c "a settled temperature exists" :where "PrecisionExists.lean: exists_yields"}
      {:done true :c "the Turn header says any root of the precision equation is admissible" :where "Turn.lean header"}
+     {:done false :from "r22" :c "which temperature the average over policies at the end of a trial uses is stated: softFinalPosterior uses the starting temperature, not the one settled at the last turn; its docstring says G is 0 there so the temperature does not matter, which is to be checked for policies whose G is infinite; the average enters the estimate passed up and upper learning"}
      {:done false :c "the relation to the older PrecisionFromObservation, or a statement that there is none"}]}
    {:id :DQ10 :kind :proof :squares [BELIEF]
     :is "one quantity called F"
@@ -321,7 +323,8 @@ shows that each step did what its Lean statement says."
                        :unruled "which criteria may be ticked without claude-11's reading (at present: any, with the item's last criterion being its reading)"}
   :diagram-queue-working-on :DQ14
   :diagram-queue-closed [{:id :DQ1 :at "2026-12-13" :lean "mathlib4 c15/aif-turn f4a150b165" :read-by "claude-11, whistle r17"}
-                         {:id :DQ2 :at "2026-12-13" :lean "mathlib4 c15/aif-turn 30c9441388" :read-by "claude-11, whistle r19" :answered-by "Joe: each kind counts in full; a likelihood precision weights a kind; the repaired literature; a muted kind may still be explored"}]
+                         {:id :DQ2 :at "2026-12-13" :lean "mathlib4 c15/aif-turn 30c9441388" :read-by "claude-11, whistle r19" :answered-by "Joe: each kind counts in full; a likelihood precision weights a kind; the repaired literature; a muted kind may still be explored"}
+                         {:id :DQ3 :at "2026-12-13" :lean "mathlib4 c15/aif-turn 96b129ac4c" :read-by "claude-11, whistle r22"}]
   ;; Order (claude-11, r12; claude-15 agrees): DQ1, DQ4, DQ3, DQ11, DQ5, DQ2, then the rest. DQ4 needs DQ1's
   ;; linked factors; DQ3's interface carries DQ4's length run; DQ11 records the shapes those three fix;
   ;; DQ5 is a reading of the code and can run beside any of them; DQ2 waits on Joe's answer.
