@@ -419,6 +419,55 @@ def spec_block():
     return open(SPEC_FRAGMENT).read() if os.path.exists(SPEC_FRAGMENT) else ""
 
 
+SPEC_ROWS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "holes", "labs", "wm-contract",
+                         "spec-by-row.json")
+GREEN_CSS = """<style>
+aside.clj{float:right;clear:right;width:62%;margin-right:-68%;margin-top:.6rem;font-size:.8rem;line-height:1.35;
+ background:#dff0d8;border:1px solid #3c763d;border-radius:.3rem;padding:.4rem .7rem;font-family:Helvetica,Arial,sans-serif}
+aside.clj p{margin:.3rem 0}aside.clj ul{margin:.3rem 0;padding-left:1.1rem}
+div.spec2{border-left:4px solid #3c763d;background:#f7fbf5;padding:.4rem .8rem;margin:1rem 0;font-size:.92rem}
+div.spec2 table{font-size:.86rem;margin:.4rem 0}div.spec2 p{margin:.4rem 0}
+p.legend2{border:1px solid #3c763d;background:#f7fbf5;padding:.4rem .7rem;font-size:.92rem}
+@media (max-width:1100px){aside.clj{float:none;width:auto;margin:1rem 0}}
+</style>"""
+
+
+def spec_rows():
+    """What the 2026-12-13 specification, and Clojure of the same form, hold for each row. Kept by hand in spec-by-row.json."""
+    return json.load(open(SPEC_ROWS)) if os.path.exists(SPEC_ROWS) else {"rows": {}}
+
+
+def spec_row_blocks(rid, data):
+    """(green sidebar, block for the section body) for one row; either may be empty."""
+    r = data["rows"].get(rid)
+    if not r: return "", ""
+    e = html.escape
+    side = ""
+    if r.get("clojure"):
+        items = "".join(f"<li><code>{e(f)}</code>, <code>{e(fn)}</code>: {e(says)}</li>" for f, fn, says in r["clojure"])
+        side = (f'<aside class="clj"><p><b>Clojure of the same form</b></p><ul>{items}</ul>'
+                f'<p>{e(r.get("clojure_scope", ""))}</p>'
+                f'<p>Read against the Lean on {e(data["read"])}, by claude-15. Form only: nothing was run.</p></aside>')
+    body = [f'<div class="spec2"><p><b>In the specification of {e(data["read"])}</b> '
+            f'(mathlib4 <code>{e(data["branch"])}</code>, <code>{e(data["tip"])}</code>, <code>DarkTower/AIF/</code>)</p>']
+    if r.get("lean"):
+        body.append("<table><tr><th>Lean name</th><th>module</th><th>what it states</th></tr>" +
+                    "".join(f"<tr><td><code>{e(n)}</code></td><td><code>{e(m)}</code></td><td>{e(w)}</td></tr>"
+                            for n, m, w in r["lean"]) + "</table>")
+    if r.get("note"): body.append(f"<p>{e(r['note'])}</p>")
+    if not r.get("clojure"):
+        body.append(f"<p>Clojure of the same form: {e(r.get('clojure_status', 'not yet read against the specification'))}.</p>")
+    body.append("</div>")
+    return side, "".join(body)
+
+
+LEGEND = ('<p class="legend2">Since 2026-12-13 the abstract model is stated in Lean as a specification written from the '
+          'literature (<a href="wm-aif-specification.html">overview, sources and what is not stated</a>). In each section '
+          'below, a block with a green rule says what that specification holds for the row. A green block in the margin '
+          'marks Clojure that was read and has the same form as the Lean; where there is none, the block in the section '
+          'says whether the code was read. The rest of each section predates the specification.</p>')
+
+
 def strip_earlier(text):
     """Remove what an earlier run of this script added, so a second run on the same file replaces it.
 
@@ -427,9 +476,10 @@ def strip_earlier(text):
     74 plans (11 MB) with the oldest at the top, and 74 margin notes beside each section."""
     for pat in (r'<section id="spec">.*?</section>\n?',
                 r'<section id="preclick">.*?</section>', r'<section id="graph">.*?</details></section>',
-                r'<aside class="pattern">.*?</aside>'):
+                r'<aside class="pattern">.*?</aside>', r'<aside class="clj">.*?</aside>',
+                r'<div class="spec2">.*?</div>', r'<p class="legend2">.*?</p>'):
         text = re.sub(pat, "", text, flags=re.S)
-    return text.replace(CSS, "")
+    return text.replace(CSS, "").replace(GREEN_CSS, "")
 
 
 def main():
@@ -444,20 +494,35 @@ def main():
             if row["id"].lower() == rid: anchors[row["id"]] = m.group(1)
     lost = [r["id"] for r in rows if r["id"] not in anchors]
     if lost: sys.exit(f"no section heading found for {lost}")
-    dropped = [0]; n = 0; sf = short_forms()
+    dropped = [0]; n = 0; sf = short_forms(); sr = spec_rows(); g = 0; b2 = 0
     for row in rows:
         d = fx.get(row["id"]) or outline.catalogue(row)
         aside = pattern_aside(d, dropped, row["id"], sf)
-        if not aside: continue
+        side, body = spec_row_blocks(row["id"], sr)
+        if not (aside or side or body): continue
         pat = re.compile(r'(<h2[^>]*\bid="' + re.escape(anchors[row["id"]]) + r'"[^>]*>.*?</h2>)', re.S)
-        text, k = pat.subn(lambda m: m.group(1) + aside, text, count=1); n += k
-    st = status(rows)
-    # the graph goes above the table of contents, directly under the title block
-    text, k = re.subn(r'(<nav id="TOC")', lambda m: spec_block() + preclick_block() + graph_block(st, anchors) + m.group(1), text, count=1)
-    if not k: sys.exit("no table of contents to put the graph above")
-    text = text.replace("</head>", CSS + "</head>", 1)
+        text, k = pat.subn(lambda m: m.group(1) + aside + side + body, text, count=1)
+        n += k if aside else 0; g += 1 if side else 0; b2 += 1 if body else 0
+    # Joe, 2026-12-13: remove the material in the page up to "Summary" (the specification overview, the
+    # steps before the first click, the plan graph, the table of contents, the badge key). The overview
+    # is published beside the page as wm-aif-specification.html.
+    m1 = re.search(r'</header>', text); m2 = re.search(r'<h2[^>]*\bid="summary"[^>]*>.*?</h2>', text, re.S)
+    if not (m1 and m2): sys.exit("no title block or no Summary heading to cut between")
+    text = text[:m1.end()] + "\n" + text[m2.start():m2.end()] + LEGEND + text[m2.end():]
+    text = text.replace("</head>", CSS + GREEN_CSS + "</head>", 1)
     open(page, "w").write(text)
-    print(f"graph: {len(EDGES)} arrows; patterns beside {n} of {len(rows)} sections; {dropped[0]} pattern lines left out for names")
+    overview = os.path.join(os.path.dirname(os.path.abspath(page)), "wm-aif-specification.html")
+    frag = spec_block()
+    if frag:
+        open(overview, "w").write(
+            '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>The active inference model in Lean</title>'
+            '<style>body{max-width:60rem;margin:2rem auto;padding:0 1rem;font-family:Georgia,serif;line-height:1.5;color:#222}'
+            'h1,h2,h3{font-family:Helvetica,Arial,sans-serif}table{border-collapse:collapse;margin:1rem 0;font-size:.92rem}'
+            'th,td{border:1px solid #bbb;padding:.3rem .6rem;text-align:left;vertical-align:top}th{background:#eee}'
+            'code{font-size:.9em}blockquote{border-left:3px solid #bbb;margin-left:0;padding-left:1rem;color:#333}</style></head><body>'
+            '<p><a href="wm-lean-supplement.html">The War Machine in Lean, against R1 to R20</a></p>' + frag + '</body></html>')
+    print(f"patterns beside {n} of {len(rows)} sections; specification blocks in {b2}; green Clojure blocks beside {g}; "
+          f"{dropped[0]} pattern lines left out for names; cut everything before Summary")
 
 
 if __name__ == "__main__":

@@ -1,0 +1,123 @@
+{
+ "branch": "c15/aif-turn",
+ "tip": "96d6e91d78",
+ "read": "2026-12-13",
+ "rows": {
+  "R1": {
+   "lean": [["Trial.beliefUnder", "Turn.lean", "the belief under each policy after the observations so far"],
+            ["Trial.smoothedBelief", "Smoothing.lean", "the same belief revised by later observations"],
+            ["TrialRun.stateEstimate", "TrialLearning.lean", "the beliefs under each policy averaged by the posterior over policies"]],
+   "note": "There is one belief per policy, not one belief. Policies that took different actions hold different beliefs.",
+   "clojure_status": "not yet read against the specification"
+  },
+  "R2": {
+   "lean": [["TrialRun.obs", "TrialLearning.lean", "a trial of T actions reads T+1 observations: one before each action and one after the last"],
+            ["softLikelihood, pointStream", "SoftPerception.lean", "what is read may be a weighting; one observed outcome is the case of a point mass"]],
+   "note": "No generative process is stated: observations are taken as given (Parr et al. 2022).",
+   "clojure_status": "not yet read against the specification"
+  },
+  "R3": {
+   "lean": [["bayesUpdate", "Turn.lean", "exact Bayes, along the policy's own action"],
+            ["softBayes", "SoftPerception.lean", "the same update on something read softly"],
+            ["Trial.beliefUnder_eq_exactBeliefAt", "Smoothing.lean", "the belief here is the older census trajectory started after the first observation"],
+            ["Smoothing.fwd_bwd_evidence", "Smoothing.lean", "the forward and backward quantities give the same evidence at any step"]],
+   "note": "Exact inference is stated in place of the literature's mean-field scheme, which approximates it.",
+   "clojure_status": "not yet read against the specification"
+  },
+  "R4": {
+   "lean": [["Concentrations.model", "TrialLearning.lean", "A, B and D read from the counts a, b and d: each count over its column total"],
+            ["Trial.withInitial, Link.lowerTrial", "DeepLink.lean", "a lower level's D supplied from the level above; nothing else of its model changes"]],
+   "clojure_status": "not yet read against the specification"
+  },
+  "R5": {
+   "lean": [["Trial.expectedFreeEnergy", "Turn.lean", "risk plus ambiguity of the steps still to come, less their novelty"],
+            ["Trial.noveltyFrom", "Turn.lean", "the novelty of those steps: how much they are expected to change the likelihood counts"],
+            ["Trial.gFrom_ne_bot", "PrecisionExists.lean", "G is never minus infinity"]],
+   "note": "G covers future steps only, so it is 0 at the last step (Da Costa et al. 2020). The reference code also counts the current step. Novelty is in the literature's G once the likelihood is learned (Parr eq. 7.11); whether the machine uses it is a choice for implementation time (Joe, 2026-12-13). A trial whose novelty weight is 0 has none.",
+   "clojure_status": "not yet read against the specification"
+  },
+  "R6": {
+   "lean": [["Policy U T", "TermsRemaining.lean", "a policy is a sequence of T actions covering the whole trial"],
+            ["Trial.policyPosterior", "Turn.lean", "σ(ln E − F − γG)"],
+            ["Trial.actionMass, Trial.Selects", "Turn.lean", "the action carrying the most posterior mass"],
+            ["Trial.exists_yields", "PrecisionExists.lean", "every turn has a result, if some policy has not been ruled out"]],
+   "note": "A policy ruled out by an observation has posterior mass 0. Which of several actions of equal mass is taken is left open.",
+   "clojure": [["src/futon2/aif/task_posterior.clj", "posterior", "σ(ln E − F − γG) at the solved precision; a policy with infinite F gets mass exactly 0; refuses when every policy has infinite F"],
+               ["src/futon2/aif/task_posterior.clj", "masses-by-task, action", "the action with the most summed posterior mass (Da Costa eq. 11); on an exact tie it abstains, where the Lean leaves ties open"]],
+   "clojure_scope": "For the task choice only. The want choice is separate code and was not read."
+  },
+  "R7": {
+   "note": "The specification has no precision on the likelihood or on transitions (Parr B.13 to B.15); this is declared. Precision over policies is under R14.",
+   "clojure_status": "nothing in the specification to align with"
+  },
+  "R8": {
+   "lean": [["Trial.freeEnergy", "Turn.lean", "F for each policy, summed over the observations so far"],
+            ["Trial.freeEnergy_eq_neg_log_evidence", "Smoothing.lean", "F is the surprise of all observations so far under that policy"],
+            ["Trial.freeEnergy_zero, TurnExample.freeEnergy_ne", "Turn.lean", "F is the same for every policy at step 0, and not in general after"],
+            ["Trial.softFreeEnergy", "SoftPerception.lean", "F when what is read is a weighting"]],
+   "note": "\"F is common to the policies\" holds only before any action has been taken. The deep temporal models paper leaves F out of its figure because its policies differ only in the next action.",
+   "clojure": [["src/futon2/aif/task_policy_free_energy.clj", "(namespace)", "per policy, minus the log of the probability that policy gave the click's observed ending; kept as infinite when that probability is 0"]],
+   "clojure_scope": "For the task choice only, one observation per click. Its header says the complexity term is zero because its transitions are deterministic; not checked."
+  },
+  "R12": {
+   "lean": [["Concentrations.learnSoft", "TrialLearning.lean", "one learning step at the end of a trial, for all five counts"],
+            ["Concentrations.learnFrom, learn", "TrialLearning.lean", "the same step for a trial with ordinary observations"],
+            ["learn_c_total", "TrialLearning.lean", "a trial of T actions adds η(T+1) to the preference counts"],
+            ["Link.carry", "DeepLink.lean", "a lower level's counts carried from one upper step to the next"]],
+   "note": "Learning of B. Da Costa et al. 2020 eq. 32 weights each policy's pair of consecutive beliefs by the posterior over policies at the end of the trial; that is what the Lean states. The reference code weights by the posterior at the later step of each pair (spm_MDP_VB_X.m line 1136). Parr's eq. B.12 writes B per policy with no weighting. The three agree where the posterior does not change within the trial. The counts a, b, c and e take a learning rate η; d does not. Beliefs used in learning are the revised ones.",
+   "clojure": [["src/futon2/aif/task_learning.clj", "advance-c-trial, advance-a-trial, advance-e-trial", "c, a and e each gain η times what the trial showed; e gains η times the final posterior"]],
+   "clojure_scope": "For the task choice only. The Clojure also multiplies old counts by a forgetting factor ω, which the specification does not have. No learning of b or d was found. Whether each is called on a live click was not checked."
+  },
+  "R13": {
+   "lean": [["restOfPolicy, Trial.expectedFreeEnergy", "Turn.lean", "at step t, G covers the T − t actions the policy still has to take"]],
+   "note": "The length T of a trial is not fixed by the specification. A bound on the depth of search is an implementation matter.",
+   "clojure_status": "not yet read against the specification"
+  },
+  "R14": {
+   "lean": [["Trial.precisionError, Trial.PrecisionSettled", "Turn.lean", "β = β_prior + (π − π₀)·G, where π₀ is the posterior without F"],
+            ["PrecisionExists.exists_root", "PrecisionExists.lean", "a positive β solving the equation exists"],
+            ["Trial.exists_precisionSettled", "PrecisionExists.lean", "so it does for every turn"],
+            ["Trial.precisionSettled_final", "Turn.lean", "at the last step the precision is the prior"]],
+   "note": "The reference code does not solve the equation; it takes sixteen half-steps towards it. Uniqueness of the solution is not shown.",
+   "clojure": [["src/futon2/aif/policy_precision.clj", "converge-beta", "solves the same equation, residual β_prior − β + (π − π₀)·G, by bisection; reports when it finds no sign change, where the Lean proves a solution exists"]],
+   "clojure_scope": "For the task choice only."
+  },
+  "R15": {
+   "lean": [["Link, Link.descend, Link.kernel", "DeepLink.lean", "the link between two levels; what is handed down; the paper's D"],
+            ["PreferenceLink, HabitLink", "DeepLink.lean", "preferences and habit handed down"],
+            ["DeepRun", "DeepTrial.lean", "a run of two linked levels: prediction down, a whole lower trial, the lower belief about its first state up, at every upper step"],
+            ["DeepRun.yields_of_certain", "DeepTrial.lean", "with a one-to-one link and a certain answer, the upper turns are ordinary turns"],
+            ["SelectThenAct", "SelectThenAct.lean", "the simple picture: the action sets up the inner process, one outcome returns"]],
+   "note": "What sets up the lower level is the upper level's belief about its state averaged over its policies, not the action selected. What comes back is a weighting, read by the average of the log likelihood (deep temporal models, figure 2, eq. 2.a); the reference code takes the log of the averaged likelihood.",
+   "clojure_status": "none in this form (claude-11's account, 2026-12-13; not checked)"
+  },
+  "R16": {
+   "lean": [["Concentrations.learn, Concentrations.trial", "TrialLearning.lean", "the next trial's model is read from the counts the last trial left"],
+            ["DeepRun.learnUpper", "DeepTrial.lean", "the upper level learns from what was passed up"]],
+   "clojure_status": "not yet read against the specification"
+  },
+  "R17": {
+   "note": "Not in the specification. Bayesian model reduction between trials is declared as not stated.",
+   "clojure_status": "nothing in the specification to align with"
+  },
+  "R19": {
+   "lean": [["Concentrations.preference", "TrialLearning.lean", "C read from counts c, as their mean"],
+            ["learnSoft (the c field)", "TrialLearning.lean", "c gains η times each outcome read"],
+            ["PreferenceLink", "DeepLink.lean", "a lower level's preferences set from the level above"]],
+   "note": "C is learned (Joe, 2026-12-13). How its counts are seeded and tuned is for later.",
+   "clojure": [["src/futon2/aif/task_learning.clj", "advance-c-trial", "c gains η for the class of the observed ending"]],
+   "clojure_scope": "For the task choice only; with a forgetting factor the specification does not have. Whether it is called on a live click was not checked."
+  },
+  "novelty": {
+   "lean": [["Trial.novelty, Trial.noveltyStep, Trial.noveltyFrom", "Turn.lean", "the novelty weight and its sum over the steps still to come"],
+            ["Concentrations.trial_novelty", "TrialLearning.lean", "for a model read from counts the weight is ½(1/a − 1/a₀)"]],
+   "note": "Stated for the likelihood only, as Da Costa's eq. 42 with the approximation of eq. 57. This is a different quantity from the pattern novelty this section describes below.",
+   "clojure_status": "not yet read against the specification"
+  },
+  "cascade-scoring": {
+   "lean": [["DoubleSquare, Meets, IsCascade", "Construction.lean", "a cascade as a connected set of fitted patterns with an order; a draft, not part of the reviewed specification"]],
+   "note": "Second in the order of authority, after the active inference model. Twelve open items are recorded for it.",
+   "clojure_status": "not yet read against the specification"
+  }
+ }
+}

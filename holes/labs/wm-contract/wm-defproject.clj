@@ -442,7 +442,15 @@ shows that each step did what its Lean statement says."
       :verdict "complete, every omission declared; given on tip 1d9b3b5d4b conditional on a docstring correction made in 96d6e91d78, which it has not re-read"}
      :page {:url "https://zone.hyperreal.enterprises/wip/wm-lean-supplement.html"
             :section "first section, from holes/labs/wm-contract/spec-turn-section.html; rebuilt 2026-12-13 by scripts/wm_supplement_html.sh"
-            :note "the rest of the page predates the specification and describes the machine against R1 to R20; the section says so"}
+            :note "Joe 2026-12-13: everything before Summary removed (overview, before-first-click, plan graph,
+                   contents, badge key). Each R section now opens with what the specification holds for the
+                   row; a light green block in the margin marks Clojure read and found to have the same form
+                   (five rows: R6, R8, R12, R14, R19, task choice only, form only, nothing run). Kept by hand
+                   in holes/labs/wm-contract/spec-by-row.json; rendered by scripts/wm_supplement_page.py"
+            :overview "https://zone.hyperreal.enterprises/wip/wm-aif-specification.html (the removed overview, from spec-turn-section.html)"
+            :not-done ["the other twelve rows' Clojure has not been read against the specification"
+                       "the want choice's code was not read"
+                       "the older text of each section is unchanged"]}
      :changed-understanding
      ["In the literature's form the lower level is set up by the upper level's belief about its state,
        averaged over policies, not by the selected action. An action changes what is handed down only
@@ -460,7 +468,10 @@ shows that each step did what its Lean statement says."
                 followed it. The code's forms are recorded as differences in the headers"
       :deferred-to-implementation
       ["whether to depart from the literature's formalism anywhere"
-       "which free energy to use: FEEF, VFE, GFE, EFE (Joe's list)"]}
+       "which free energy to use: FEEF, VFE, GFE, EFE (Joe's list)"
+       "whether the machine uses the novelty term. Joe 2026-12-13: 'this is warranted by the VFE + FEEF
+        literature but I'm not sure what choice we want to make in that regard.' The Lean states it as
+        the literature has it; a trial whose novelty weight is 0 has none, so the choice stays open"]}
      :from-the-2017-deep-paper
      ["Confirms: Bayesian model averages of states, not the selected action, set the lower level's
        initial states (section 3)."
