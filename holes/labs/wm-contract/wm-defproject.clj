@@ -417,9 +417,20 @@ shows that each step did what its Lean statement says."
       {:n 2 :is "the free energy of a whole trajectory is not defined; F at the smoothed belief is shown through the evidence"}
       {:n 3 :is "precision is the equation (Friston 2017 2.7/2.8) with existence proved; uniqueness not shown; the reference's 16 half-steps not stated"}
       {:n 4 :is "G is 0 at the last step (Da Costa 2020: future steps); the reference code also sums the current step"}
-      {:n 5 :is "what is passed up is the lower posterior, as in the reference; it contains the upper prediction, which is then used twice. The texts held are silent"
-       :would-settle "Friston, Rosch, Parr, Price and Bowman 2017, Deep temporal models and active inference; not held"}
-      {:n 6 :is "starting belief and habit are handed down (Parr 2022); handed-down preferences are out of scope, reference code only"}
+      {:n 5 :is "what is passed up is the lower posterior. This is the literature's stated form, not only the
+                 code's: Friston et al. 2017 (deep temporal models, refs/friston2017deep.txt, supplied by Joe
+                 2026-12-13) section 4, 'the sequence of posterior expectations following convergence at one
+                 level can be passed as (probabilistic) outcomes to the next'; it is the paper's asynchronous
+                 schedule, chosen for computational simplicity. Our observation that the upper prediction
+                 thereby enters twice stands as an observation; the paper does not discuss it"
+       :state :settled-by-the-paper}
+      {:n 6 :is "starting belief, habit and preferences are all handed down and all stated (DeepLink: Link,
+                 HabitLink, PreferenceLink; mathlib4 a later commit of 2026-12-13). The earlier 'preferences are
+                 code only' was wrong: the paper's Table 2 has C conditioned on the level above. Not stated:
+                 the reweighting of what is passed up by the lower preferences and policy posterior"
+       :state :corrected-by-the-paper}
+      {:n 14 :is "the lower trial has a fixed length; in the paper a lower sequence ends when uncertainty about
+                  the states prescribed from above is small enough (section 2.2)"}
       {:n 7 :is "learning of b weights each policy by its posterior at the later step, as in the code; Da Costa eq. 32 uses the final posterior"}
       {:n 8 :is "preference counts per step are not stated; the reference's positive-count mask is vacuous because counts are positive"}
       {:n 9 :is "no generative process: the boundary between agent and world (Parr 2022)"}
@@ -434,6 +445,17 @@ shows that each step did what its Lean statement says."
        prediction is certain and depends only on the last action; DeepRun is the reference's form."
       "The upper level reads what comes back as a weighting over outcomes, at every step including the
        first, before any action."]
+     :from-the-2017-deep-paper
+     ["Confirms: Bayesian model averages of states, not the selected action, set the lower level's
+       initial states (section 3)."
+      "Its figure 2 omits F 'because the policies in this paper differ only in the next action. This means
+       the evidence ... from past outcomes is the same for all policies.' That is the special case in
+       which F is common; with policies that differ in past actions it is not."
+      "Its equations are figures; only prose and Table 2 were read. The belief-update equations (Fig. 2,
+       A.1 to A.4) have not been checked against the Lean."]
+     :to-explain-on-the-supplement-page
+     ["Joe 2026-12-13: the difference between the code's learning of B and Da Costa's eq. 32 'we will have
+       to explain in the notes' (TrialLearning header has the three sources side by side)"]
      :distance-to-the-clojure
      "claude-11 (r8): a posterior with per-policy F, precision and learned E exists at the task level
       only, inside a three-click structure now withdrawn. Nothing on the live path joins levels this
