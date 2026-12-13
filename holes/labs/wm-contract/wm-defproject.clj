@@ -140,7 +140,7 @@ shows that each step did what its Lean statement says."
      {:done true :c "the risk-plus-ambiguity part of G on the whole observation equals the sum over steps of the per-kind terms plus the total correlation (reworded after r13 Q4: it was \"the trial's G\")" :where "Modalities.lean: stepTerm_whole, horizonEFE_whole, planningModel_whole (stated for the risk-plus-ambiguity part that Trial.expectedFreeEnergy calls; no Trial over the whole observation is constructed)"}
      {:done false :c "learning keeps one count table per kind, with a prior per kind: each step adds the rate times (the kind's outcome with the smoothed state estimate); preference counts per kind likewise; growth of totals stated with the estimate's mass; and a line saying per-kind counts are a different prior from one table over whole observations"}
      {:done false :c "novelty on the whole observation is the sum of per-kind terms, proved (it has no extra term, unlike risk); needs the criterion above first"}
-     {:done false :from "r13 Q4" :c "for a trial over the whole observation with the preference the product of per-kind preferences, Trial.expectedFreeEnergy equals the sum over steps of the per-kind risks and ambiguities plus the total correlation, less the per-kind novelties; needs the two criteria above and Turn's preference positive (DQ11)"}
+     {:done false :from "r13 Q4" :c "for a trial over the whole observation with the preference the product of per-kind preferences, Trial.expectedFreeEnergy equals the sum over steps of the per-kind risks and ambiguities plus the total correlation, less the per-kind novelties; needs the two criteria above and Turn's preference positive (DQ11)" :joe "2026-12-13: at the formal level the answer is \"yes, we want this\""}
      {:done false :c "the link between levels is per lower factor, at most one upper kind each; a factor that is not linked starts from its own first-state belief; what goes up is each linked factor's marginal, so correlation between lower factors is not passed up, declared"}
      {:done true :c "the header leaves the choice of form for several kinds open, and gives the sign of the paper's per-factor F correctly" :where "Modalities.lean after claude-11's r12 findings"}
      {:done false :c "read by claude-11 with no open finding" :where "read at f498d426aa and at a786b90863 (r11, r12): three header findings, all corrected; to re-read when the criteria above are met"}]
@@ -247,7 +247,16 @@ shows that each step did what its Lean statement says."
     :is "declared and left: action by most mass with no sampling; no likelihood or transition precisions, no pruning of policies; novelty for transitions and first state; the asymmetry between upper perception and learning; upward reweighting of preferences and habit; no generative process"
     :leave-declared true
     :criteria
-    [{:done true :c "each is declared in a module header" :where ":aif-specification :declared-reductions"}]}]
+    [{:done true :c "each is declared in a module header" :where ":aif-specification :declared-reductions"}]}
+   {:id :DQ14 :kind :data :squares [OBS PREF MODEL]
+    :is "which kinds of outcome there are: the four-way split is one dimension of preference; the rest are particulars of the War Machine, not of the theory"
+    :joe "2026-12-13: \"It is worth looking into what 'kinds' are available. The previous 4-way split featuring stop-the-line and 3 others was no doubt a preliminary take, and only one dimension of 'preferences'. So the details here are not 'formal' but have to do with particulars of a Deleuzian War Machine.\""
+    :criteria
+    [{:done true :c "an inventory with sources: the kinds the code has, what a click records that is not a kind, the April channels and modes, and a reading of what the war machine texts add" :where "holes/labs/wm-contract/outcome-kinds-inventory.md"}
+     {:done false :c "Joe's corrections to the inventory, and which kinds to take up"}
+     {:done false :c "for each kind taken up: its levels with a 'could not say' level, which level of the model observes it, its producer in a run, and whether any policy can change it"}
+     {:done false :c "each kind taken up checked against a run record: the value is there, or the record does not hold it"}
+     {:done false :c "the kinds as the index of StepRecord's observation and preference fields (with DQ11)"}]}]
   ;; Rule (Joe, 2026-12-13): "any changes should probably feed through the defproject rather than hotfixing
   ;; the Lean itself so we don't desync". So: a finding from a review becomes a criterion here first, with
   ;; :from naming the finding; the Lean commit that meets it names the item and criterion (DQ11.2); then the
@@ -258,7 +267,7 @@ shows that each step did what its Lean statement says."
   ;; Order (claude-11, r12; claude-15 agrees): DQ1, DQ4, DQ3, DQ11, DQ5, DQ2, then the rest. DQ4 needs DQ1's
   ;; linked factors; DQ3's interface carries DQ4's length run; DQ11 records the shapes those three fix;
   ;; DQ5 is a reading of the code and can run beside any of them; DQ2 waits on Joe's answer.
-  :diagram-queue-order [:DQ1 :DQ4 :DQ3 :DQ11 :DQ5 :DQ2 :DQ7 :DQ8 :DQ9 :DQ10 :DQ12 :DQ6]
+  :diagram-queue-order [:DQ1 :DQ14 :DQ4 :DQ3 :DQ11 :DQ5 :DQ2 :DQ7 :DQ8 :DQ9 :DQ10 :DQ12 :DQ6]
   :diagram-queue-review {:by "claude-11" :record "~/storage/c15/whistle-2026-12-13/w12.md, r12.md"
                          :drawing "three wires were wrong or missing in the Lean-derived drawing (what is handed down needs the transitions and the policies; learning takes the smoothed beliefs and the final posterior; what is handed down passes between levels); corrected the same day. The link between levels is still not drawn as a source"}
   ;; Moved off the defproject into Lean on 2026-12-13 (stated, not reviewed by claude-11, not ruled):
