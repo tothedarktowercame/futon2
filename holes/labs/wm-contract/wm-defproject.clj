@@ -430,16 +430,17 @@ shows that each step did what its Lean statement says."
                  code only' was wrong: the paper's Table 2 has C conditioned on the level above. Not stated:
                  the reweighting of what is passed up by the lower preferences and policy posterior"
        :state :corrected-by-the-paper}
-      {:n 15 :is "how a soft outcome is read. The paper (Friston et al. 2017 deep temporal models, Fig. 2 eq.
-                  2.a, read by eye from the PDF) uses the expected log likelihood, ln D . s; the reference
-                  code uses the log of the expected likelihood (spm_MDP_VB_X.m :768-771, :834-835). The
-                  Lean's perception uses the code's (softLikelihood); the paper's is stated beside it
-                  (expLogLikelihood) and agrees on a certain outcome"
-       :for-joe "a third place where paper and code differ, with G at the last step (4) and the weights in
-                 learning B (7). Here the code was followed; the other way round is a small change"}
+      {:n 15 :is "a soft outcome is read by the expected log likelihood (Friston et al. 2017 deep temporal
+                  models, Fig. 2 eq. 2.a): softLikelihood. The reference code takes the log of the expected
+                  likelihood (spm_MDP_VB_X.m :768-771, :834-835): meanLikelihood, stated for comparison
+                  only. They agree on a certain outcome. With the paper's reading a stream should be a
+                  distribution at each step; not enforced"
+       :state :literature-followed}
       {:n 14 :is "the lower trial has a fixed length; in the paper a lower sequence ends when uncertainty about
                   the states prescribed from above is small enough (section 2.2)"}
-      {:n 7 :is "learning of b weights each policy by its posterior at the later step, as in the code; Da Costa eq. 32 uses the final posterior"}
+      {:n 7 :is "learning of b weights each policy by the posterior at the end of the trial (Da Costa 2020 eq.
+                 32). The reference code weights by the posterior at the later step; not stated"
+       :state :literature-followed}
       {:n 8 :is "preference counts per step are not stated; the reference's positive-count mask is vacuous because counts are positive"}
       {:n 9 :is "no generative process: the boundary between agent and world (Parr 2022)"}
       {:n 10 :is "one lower structure for all upper steps"}
@@ -453,6 +454,17 @@ shows that each step did what its Lean statement says."
        prediction is certain and depends only on the last action; DeepRun is the reference's form."
       "The upper level reads what comes back as a weighting over outcomes, at every step including the
        first, before any action."]
+     :joe-2026-12-13-literature-not-code
+     {:said "having a formalism that follows the literature is worth writing down even if we end up
+             creating a different one. That's a decision to make that is separate from having a complete
+             specification. ... At this point, I don't think following the code is necessarily a useful
+             thing to do, since, for example, average of the log vs log of the average sounds like the
+             code was maybe just a mistake not an intentional choice."
+      :applied "mathlib4 c15/aif-turn: reductions 7 and 15 switched to the literature's forms; 4 already
+                followed it. The code's forms are recorded as differences in the headers"
+      :deferred-to-implementation
+      ["whether to depart from the literature's formalism anywhere"
+       "which free energy to use: FEEF, VFE, GFE, EFE (Joe's list)"]}
      :from-the-2017-deep-paper
      ["Confirms: Bayesian model averages of states, not the selected action, set the lower level's
        initial states (section 3)."
