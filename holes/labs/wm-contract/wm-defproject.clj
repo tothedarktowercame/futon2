@@ -157,7 +157,7 @@ shows that each step did what its Lean statement says."
      {:done true :from "r16 Q2" :c "the precision statement says why it holds: G is computed from the same belief as F, so a policy with infinite F has infinite G" :where "ScaledLikelihood.lean: docstring of PrecisionExists.sum_sub_mul_shift"}
      {:done true :from "r15 Q1" :c "declared in ModalLearning: in the trial from per-kind counts the transitions, first-state belief and habit are given and not learned there, and the given model's own likelihood is unused" :where "ModalLearning.lean header"}
      {:done true :c "the header leaves the choice of form for several kinds open, and gives the sign of the paper's per-factor F correctly" :where "Modalities.lean after claude-11's r12 findings"}
-     {:done false :c "read by claude-11 with no open finding" :where "read at f498d426aa and at a786b90863 (r11, r12): three header findings, all corrected; to re-read when the criteria above are met"}]
+     {:done true :c "read by claude-11 with no open finding" :where "r17 (2026-12-13), at mathlib4 c15/aif-turn f4a150b165: no open finding on DQ1 in Modalities, ModalLearning, FactorLink, ScaledLikelihood or AddKind; what remains is recorded under DQ3, DQ11 and DQ14. Earlier readings: r11 to r16"}]
     :criteria-by "claude-15, amended by claude-11 (whistle r12)"}
    {:id :DQ2 :kind :decision :squares [G POST TEMP0]
     :is "how much several kinds weigh: G for the whole observation, with the scale put in the starting temperature"
@@ -165,7 +165,7 @@ shows that each step did what its Lean statement says."
     [{:done true :c "the question written as a design pattern against a run record" :where "futon3 library/aif/how-much-several-kinds-of-outcome-weigh.flexiarg"}
      {:done true :c "both forms stated in Lean with the relation between them" :where "Modalities.lean: kindAverageG, wholeG, wholeG_eq"}
      {:done false :c "proved: the roots of the precision equation for G divided by the number of kinds correspond to those for the undivided G with the starting temperature multiplied by it" :where "argument checked by claude-11 (r12); not in Lean"}
-     {:done false :c "Joe's answer: should a choice that watches more kinds start out less decisive?"}
+     {:done false :c "Joe's answer: should a choice that watches more kinds start out less decisive?" :case "AddKind.lean kindAverageG_addFlat against expectedFreeEnergy_addFlat: a kind that says nothing about the state changes nothing under G for the whole observation, and under the average over kinds shrinks every difference between policies by M/(M+1). It does not say which form is right, and part of the shrinkage may be absorbed where the temperature is solved from the precision equation (claude-11, r17 Q4)"}
      {:done false :c "the answer recorded as the setting of the starting temperature in StepRecord's validity"}]}
    {:id :DQ3 :kind :model :squares [HAND OBS]
     :is "more than two levels: every level is a run to the level above"
@@ -285,7 +285,8 @@ shows that each step did what its Lean statement says."
   ;; criterion is ticked with :where. No Lean change to these modules without a criterion it answers.
   :diagram-queue-rule {:finding-becomes-criterion-first true :lean-commit-names-criterion true
                        :unruled "which criteria may be ticked without claude-11's reading (at present: any, with the item's last criterion being its reading)"}
-  :diagram-queue-working-on :DQ1
+  :diagram-queue-working-on :DQ14
+  :diagram-queue-closed [{:id :DQ1 :at "2026-12-13" :lean "mathlib4 c15/aif-turn f4a150b165" :read-by "claude-11, whistle r17"}]
   ;; Order (claude-11, r12; claude-15 agrees): DQ1, DQ4, DQ3, DQ11, DQ5, DQ2, then the rest. DQ4 needs DQ1's
   ;; linked factors; DQ3's interface carries DQ4's length run; DQ11 records the shapes those three fix;
   ;; DQ5 is a reading of the code and can run beside any of them; DQ2 waits on Joe's answer.
