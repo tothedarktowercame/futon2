@@ -127,6 +127,14 @@ shows that each step did what its Lean statement says."
              :ruled "Joe 2026-12-13: BECAUSE is needed, it is the common ground of the pattern; made concrete by
                      data like the other parts: the causal factors behind the rationale may or may not exist in
                      a given situation (mathlib4 bb56fe1c57)"
+             :ruled-connected "Joe 2026-12-13: 'I think cascades should be connected.' In the Lean as
+                               IsCascade.connected (mathlib4 c15/aif-turn). Whether the empty set counts is
+                               not ruled; the October module excludes it."
+             :counting "Joe 2026-12-12 (spoken) and 12-13: one doubled square is eight things, four pattern
+                        parts and the four data fitted to them. At one meeting corner there are four of
+                        those: the THEN of one square with its datum, the receiving part of the other with
+                        its datum; three when one datum serves both. Four is a count at the corner, not a
+                        reduced model of the square."
              :to-study ["fitting" "the join of the build layer and the enact layer" "what each layer observes"
                         "task selection as build-then-draw"]
              :existing-work-to-build-on
