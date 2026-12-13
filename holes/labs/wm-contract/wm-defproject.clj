@@ -161,6 +161,7 @@ shows that each step did what its Lean statement says."
      {:done false :c "a plain trial satisfies the interface"}
      {:done false :c "a two-level run satisfies the interface; what is passed up is the smoothed first-state estimate per linked factor (needs DQ1) and the length run (needs DQ4)"}
      {:done false :c "any depth, by induction over the interface, as its own statement"}
+     {:done false :from "r12 Q6" :c "the link between levels drawn as a source in the Lean-derived drawing, with what is handed down kept apart from the action"}
      {:done false :c "read by claude-11 with no open finding"}]}
    {:id :DQ4 :kind :model :squares [BELIEF HAND LEARN PREF]
     :is "a lower run ends on a condition, with the planned length as an upper bound"
@@ -218,7 +219,12 @@ shows that each step did what its Lean statement says."
     :is "the shape of what each square yields in a run, specified in Lean so that a run can be certified"
     :criteria
     [{:done true :c "one step: fields for each square, and a first validity relation" :where "StepRecord.lean: StepRecord, Valid"}
-     {:done false :c "the six defects claude-11 found are corrected: the posterior check binds every policy (log posteriors recorded); habit zero is ruled out, not scored as one; the belief before the observation is recorded and belief and F are checked against it; the terms of G are recomputed, not only summed; the policy-averaged state, what is handed down, and no action at the last step are recorded; preferences and policies are bounded by the horizon" :where "listed in the StepRecord.lean header as known defects"}
+     {:done false :from "r12 Q5.1" :c "the posterior check binds every policy that is not ruled out: log posteriors are recorded and their differences checked over all such pairs; the same for the prior over policies; a point mass on one policy among several live ones is refused, proved"}
+     {:done false :from "r12 Q5.2" :c "a policy with habit zero is ruled out (no log posterior, posterior zero), not scored as habit one"}
+     {:done false :from "r12 Q5.3" :c "each policy's belief before this step's observation is recorded; the belief is checked as that prior times the likelihood of the observation, renormalised; F is checked as F before this step minus the log of the evidence; at step 0 the prior is the first-state belief and F before is 0"}
+     {:done false :from "r12 Q5.4" :c "risk, ambiguity and novelty are each checked against a rollout from the recorded belief through the recorded model, policy and preferences, not only their sum"}
+     {:done false :from "r12 Q5.5" :c "the policy-averaged state is recorded and checked; what is handed down is checked as the likelihood applied to the policy-averaged predicted next state; there is no action and nothing handed down at the last step"}
+     {:done false :from "r12 Q5.6" :c "preferences are indexed by the steps of the trial and policies by its actions, so every clause ranges over a finite index; each step's preference is a positive distribution"}
      {:done false :c "proved: the quantities Turn defines give a valid record"}
      {:done false :c "an executable check over rationals, with a proof that passing it implies validity; the producer records every logarithm it used, so the relations are linear, and each recorded logarithm is checked against its value by rational bounds on the exponential"}
      {:done false :c "the record of a whole trial, with learning"}
@@ -236,6 +242,12 @@ shows that each step did what its Lean statement says."
     :leave-declared true
     :criteria
     [{:done true :c "each is declared in a module header" :where ":aif-specification :declared-reductions"}]}]
+  ;; Rule (Joe, 2026-12-13): "any changes should probably feed through the defproject rather than hotfixing
+  ;; the Lean itself so we don't desync". So: a finding from a review becomes a criterion here first, with
+  ;; :from naming the finding; the Lean commit that meets it names the item and criterion (DQ11.2); then the
+  ;; criterion is ticked with :where. No Lean change to these modules without a criterion it answers.
+  :diagram-queue-rule {:finding-becomes-criterion-first true :lean-commit-names-criterion true
+                       :unruled "which criteria may be ticked without claude-11's reading (at present: any, with the item's last criterion being its reading)"}
   :diagram-queue-working-on :DQ1
   ;; Order (claude-11, r12; claude-15 agrees): DQ1, DQ4, DQ3, DQ11, DQ5, DQ2, then the rest. DQ4 needs DQ1's
   ;; linked factors; DQ3's interface carries DQ4's length run; DQ11 records the shapes those three fix;
