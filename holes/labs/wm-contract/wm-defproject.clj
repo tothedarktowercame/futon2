@@ -135,9 +135,20 @@ shows that each step did what its Lean statement says."
                non-deterministic'; the designer 'can decide which pattern to apply next'"
               "futon4/holes/mission-lifecycle.md: IDENTIFY MAP DERIVE ARGUE VERIFY INSTANTIATE DOCUMENT, the
                usual kinds of action in a mission, each unique to circumstances (Joe 2026-12-13)"]
-             :open-question "choosing a concrete action sequence from a cascade: a third nested process?
-                             (Joe 2026-12-13: 'Maybe we need a *third* layer in our AIF hierarchy, not only
-                             to build the cascade, but to select concrete action sequences from it')"
+             :third-layer {:status :stated :at "mathlib4 c15/aif-turn f38180a2c5"
+                           :is "a trial that enacts a cascade: its actions are single squares, its candidates
+                                the sequences the cascade generates (IsEnactmentOf); nesting to any depth by
+                                Process and threeLayers in SelectThenAct.lean"
+                           :joe "2026-12-13: 'Maybe we need a *third* layer in our AIF hierarchy, not only to
+                                 build the cascade, but to select concrete action sequences from it'; 'our
+                                 theory-stick isn't a different theory after all, just a more articulated
+                                 version of hierarchical AIF'"}
+             :mission-phases {:joe "2026-12-13" :not-in-lean true
+                              :IDENTIFY "like task selection; sets the prior"
+                              :MAP "gathering the data layer that ARGUE subsequently fits"
+                              :ARGUE "roughly analogous to cascade construction"
+                              :VERIFY "corresponds to action selection"
+                              :unassigned [:DERIVE :INSTANTIATE :DOCUMENT]}
              :not-stated ["fitting a library pattern to particulars" "judged correspondence of two particulars"
                           "where a tension comes from; free parameters" "the search and when it stops"
                           "changing cascade part-way through a trial"]}]
