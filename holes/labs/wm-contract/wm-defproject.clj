@@ -166,13 +166,13 @@ shows that each step did what its Lean statement says."
      {:done true :c "both forms stated in Lean with the relation between them" :where "Modalities.lean: kindAverageG, wholeG, wholeG_eq"}
      {:done false :c "proved: the roots of the precision equation for G divided by the number of kinds correspond to those for the undivided G with the starting temperature multiplied by it" :where "argument checked by claude-11 (r12); not in Lean"}
      {:done true :c "Joe's answer: should a choice that watches more kinds start out less decisive?" :case "AddKind.lean kindAverageG_addFlat against expectedFreeEnergy_addFlat: a kind that says nothing about the state changes nothing under G for the whole observation, and under the average over kinds shrinks every difference between policies by M/(M+1). It does not say which form is right, and part of the shrinkage may be absorbed where the temperature is solved from the precision equation (claude-11, r17 Q4)" :where "Joe 2026-12-13, after the worked example and the cue-combination and dilution-effect grounding: \"I think B.13 to B.15 is the right answer; I wasn't fishing for that but it sounds very suitable\". Read as: no division by the number of kinds; the weight of a kind is its likelihood precision"}
-     {:done false :from "Joe 2026-12-13" :c "the likelihood with a precision stated in Lean: each entry raised to the precision and renormalised over outcomes (B.17, B.18); it is again a likelihood per kind, so everything proved for several kinds holds of it; at precision one it is the likelihood itself; at precision zero it does not depend on the state"}
-     {:done false :from "Joe 2026-12-13" :c "the precision's prior rate, its expected value as one over the rate (B.14, B.15), and the update of the rate from the outcomes expected under the precise likelihood against those observed (B.19), stated as the book prints them; where the printed update differs from the derivative of the book's own F, the difference is recorded"}
-     {:done false :from "Joe 2026-12-13" :c "declared: the book has one kind of outcome and one precision per state; which index the War Machine's precisions carry (per kind, per state, or both) is open, and the Lean form allows both"}
+     {:done true :from "Joe 2026-12-13" :c "the likelihood with a precision stated in Lean: each entry raised to the precision and renormalised over outcomes (B.17, B.18); it is again a likelihood per kind, so everything proved for several kinds holds of it; at precision one it is the likelihood itself; at precision zero it does not depend on the state" :where "LikelihoodPrecision.lean: Modal.partition, partition_pos, temper, temper_one, temper_zero, temper_zero_const"}
+     {:done true :from "Joe 2026-12-13" :c "the precision's prior rate, its expected value as one over the rate (B.14, B.15), and the update of the rate from the outcomes expected under the precise likelihood against those observed (B.19), stated as the book prints them; where the printed update differs from the derivative of the book's own F, the difference is recorded" :where "LikelihoodPrecision.lean: temperedOutcome, precisionRate, PrecisionSettled; header (Declared) records the difference from the derivative of B.17"}
+     {:done true :from "Joe 2026-12-13" :c "declared: the book has one kind of outcome and one precision per state; which index the War Machine's precisions carry (per kind, per state, or both) is open, and the Lean form allows both" :where "LikelihoodPrecision.lean header; the precision is indexed by kind and state"}
      {:done false :c "that a settled precision exists and is positive, or declared and left"}
-     {:done false :c "the pattern how-much-several-kinds-of-outcome-weigh updated with the answer and its grounding (cue combination adds evidence; the dilution effect is what averaging reproduces)"}
+     {:done true :c "the pattern how-much-several-kinds-of-outcome-weigh updated with the answer and its grounding (cue combination adds evidence; the dilution effect is what averaging reproduces)" :where "futon3 library/aif/how-much-several-kinds-of-outcome-weigh.flexiarg"}
      {:done false :c "the step record holds the precision of each kind beside its likelihood, and G is for the whole observation (with DQ11)"}
-     {:done false :c "the declared reductions (DQ13) no longer list the likelihood precision as left out"}
+     {:done true :c "the declared reductions (DQ13) no longer list the likelihood precision as left out" :where "Turn.lean header; :declared-reductions; DQ13 :is"}
      {:done false :c "read by claude-11 with no open finding"}]}
    {:id :DQ3 :kind :model :squares [HAND OBS]
     :is "more than two levels: every level is a run to the level above"
@@ -270,7 +270,7 @@ shows that each step did what its Lean statement says."
      {:done false :c "moved onto the twelve squares"}
      {:done false :c "each StepRecord validity clause marked: the November record would pass, would fail, or does not record it"}]}
    {:id :DQ13 :kind :model :squares []
-    :is "declared and left: action by most mass with no sampling; no likelihood or transition precisions, no pruning of policies; novelty for transitions and first state; the asymmetry between upper perception and learning; upward reweighting of preferences and habit; no generative process"
+    :is "declared and left: action by most mass with no sampling; the likelihood precision stated but not learned in a trial, no transition precision, no pruning of policies; novelty for transitions and first state; the asymmetry between upper perception and learning; upward reweighting of preferences and habit; no generative process"
     :leave-declared true
     :criteria
     [{:done true :c "each is declared in a module header" :where ":aif-specification :declared-reductions"}]}
@@ -628,7 +628,7 @@ shows that each step did what its Lean statement says."
       "one state factor and one outcome modality"
       "no generative process (Parr 2022)"
       "action by most posterior mass; no sampling at an action precision; ties not fixed"
-      "no likelihood or transition precisions, no Occam's window, no pruning of policies"
+      "the likelihood precision is stated (LikelihoodPrecision.lean) but no trial learns it; no transition precision, no Occam's window, no pruning of policies"
       "no forgetting, no Bayesian model reduction between trials"
       "two relations to older Lean modules not proved (PrecisionFromObservation; learning masses against smoothedBelief)"]
      ;; Joe 2026-12-13: 'given that there are 20 limitations listed ... I'm concerned that we might not be
