@@ -161,7 +161,7 @@ precision equation are its consequences.</li>
 <p><b>D. Parts of the literature's model that are narrower here than in the papers (8).</b> These are the real
 restrictions. An implementation that needs any of them has nothing in the specification to be checked against.</p>
 <ol start="13">
-<li><b>One state factor and one kind of outcome.</b> The papers allow several of each.</li>
+<li><b>Several state factors and several kinds of outcome: now stated</b> (<code>Modalities</code>, 2026-12-13). The set of kinds is a parameter, so the specification fixes no number of them. An observation is one outcome of each kind. Ambiguity splits by kind exactly. Risk is the sum of the per-kind risks plus a term that is zero when the kinds are independent under the predicted state. Still narrower: the likelihood is learned as one table, not one per kind; the link between levels is for the whole lower state, not per factor; kinds cannot be added while the agent runs.</li>
 <li><b>Two levels in the run definition.</b> The papers allow any number; the simple picture nests to any depth, the
 literature's form does not yet.</li>
 <li><b>Lower trials have a fixed length.</b> The paper ends a lower sequence when uncertainty falls below a threshold.</li>

@@ -446,7 +446,19 @@ shows that each step did what its Lean statement says."
       ["several state factors and outcome modalities (the machine's observations have many channels)"
        "the literature's form of the join for more than two levels (the working model has three layers)"
        "a lower trial that ends on a condition, not after a fixed number of steps"]
-      :status "claude-15's recommendation; not ruled by Joe"}
+      :status "Joe 2026-12-13: 'I agree with making three changes at minimum before we work on the Clojure.'"
+      :joe-on-outcome-kinds "we had four 'classes' of outcomes but that is pretty meagre compared to the different outcomes that could be observed or sought"
+      :first-of-three
+      {:module "DarkTower/AIF/Modalities.lean, mathlib4 c15/aif-turn 1a0b75e0a2; builds, no sorry; not yet read by claude-11"
+       :states ["Modal: one likelihood per outcome kind over a finite index type that is a parameter; a whole observation is one outcome of each kind; the joint likelihood is the product and is a ForwardModel, so Turn and the rest apply unchanged"
+                "ambiguity is the sum over kinds, exactly (ambiguity_whole)"
+                "risk against a product preference = sum of per-kind risks + total correlation, which is nonnegative (risk_split, totalCorrelation_nonneg, sum_risk_le, risk_whole)"
+                "Factored: per-factor transitions and initial states, one action per factor; the predicted state under a policy is the product of per-factor predictions (rolloutState_forward); the belief after an observation is the exact joint belief, where the papers use a product (mean field)"]
+       :found "spm_MDP_G.m forms the distribution over whole observations, so the reference code agrees with the whole-observation form; the 2017 paper's eq. (A.3) for several kinds is blank in both copies, unread"
+       :still-narrower ["likelihood learned as one joint table, not one count table per kind"
+                        "link between levels is for the whole lower state, not per factor"
+                        "kinds and factors fixed for a trial; none added while the agent runs"]
+       :for-implementation-time "what the kinds are in the machine (the four classes :result :no-result :failure :timeout in held_out_split.clj are one kind with four values; a want being met, a check passing, a reviewer's verdict would each be further kinds). Not ruled; not part of the specification"}}
      :gap-review
      {:by "claude-11, whistles r9 and r10, 2026-12-13; the literature gone through element by element"
       :found ["the novelty term was missing from G" "the upper level read what is passed up over the wrong variable"
