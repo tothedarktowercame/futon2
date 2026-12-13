@@ -250,6 +250,13 @@ shows that each step did what its Lean statement says."
      {:done false :c "what can be applied now, and following a cascade, restated for CascadeOfSquares (O6, O7, O12)"}
      {:done false :c "who judges the fit of an occurrence (O2)"}
      {:done false :c "what the cascade-building level observes (O4)"}
+     {:done false :from "r31 A" :c "following a cascade in the CascadeOfSquares form: applying together what can be applied fills every cascade within n rounds; a one-at-a-time list stays inside the rounds, can be continued until every square is applied, and one exists; declared: this form has no chances, and where squares yield with a chance the two readings can differ"}
+     {:done false :from "r31 B1, B7" :c "the build level as a trial of several moves (O12): add a square, add a joining, hand over; the state is the partial cascade; nothing changes after hand-over; declared: the order of moves is a real policy difference, since verdicts arrive between moves"}
+     {:done false :from "r31 B2" :c "the fit of each occurrence is a hidden state no move changes; a reader outside the level judges the square just added and the level receives the verdict as an outcome (fits, does not fit, could not say); at a state where no verdict is due the model predicts an outcome level 'none due' with probability 1, which is not DQ5's nothing received (that is a verdict that was due and did not arrive); the reader's error rates are the likelihood, per square and truth value as SPM learns a per column, or their tying over squares is declared"}
+     {:done false :from "r31 B3" :c "the two other kinds the level observes: the result of a run on a real case and a reviewer's verdict, each with the hidden state it reports on and the step at which it arrives"}
+     {:done false :from "r31 B4" :c "allowable move sequences are those whose state at hand-over is a cascade; a sequence that is not has posterior mass zero; allowability does not mention the hidden fit and is fixed before any verdict, so a cascade with a rejected square stays allowable and verdicts act only through G and the preferences"}
+     {:done false :from "r31 B5" :c "the one-step build layer against the move-by-move one: `built` maps the allowable sequences onto the cascades (given enough steps), so the two rule out the same structures; declared: the posteriors are not claimed to agree"}
+     {:done false :from "r31 B6" :c "the join with the level that enacts (O6): the built cascade is a deterministic outcome kind of the build level at hand-over, and the lower level is set up from it and run once; declared: not an instance of Level.stack, since SPM runs the lower level at every upper step (spm_MDP_VB_X.m:558-647, as read by claude-11) and here it runs once"}
      {:done false :c "read by claude-11 with no open finding"}]}
    {:id :DQ8 :kind :model :squares [POLICIES]
     :is "two joinings into one corner: in parallel, in sequence, or a choice; and whether equal data count once or once per source"
@@ -257,6 +264,9 @@ shows that each step did what its Lean statement says."
     [{:done true :c "juxtaposed, identified, and the count between them" :where "CascadeOfSquares.lean: Juxtaposed, Identified, card_supplied_add_card_overlap"}
      {:done false :c "the relation between feeders named: parallel, in sequence, or a choice"}
      {:done false :c "set against multiset as a corner's container, as a design pattern about how evidence is counted"}
+     {:done false :from "r31 C1" :c "the three relations cover every pair of joinings into one corner and Parallel excludes the other two; InSequence and Choice can both hold, so there is no trichotomy; removing a joining whose supply another covers keeps `covered` and `acyclic` (connectedness is not claimed); no pair is a Choice under the hypotheses of juxtaposed_of_disjoint_yields, stated as such"}
+     {:done false :from "r31 C2" :c "a multiset as the container: its size is the sum of the two supplies and an element counts twice exactly on the overlap; for evidence: two kinds reporting the same outcome through the same likelihood multiply it twice in the belief update, which is the tempered likelihood at precision 2 exactly when its normaliser is the same in every state; in learning each kind adds one count to its own table"}
+     {:done false :from "r31 C2" :c "the pattern states the assumption: two sources count twice only if they are conditionally independent given the state; two feeders that copy one upstream source are not; written as our pattern, with no literature source claimed"}
      {:done false :c "Joe's word on the pattern"}]}
    {:id :DQ9 :kind :proof :squares [POST]
     :is "the settled temperature"
