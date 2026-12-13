@@ -138,16 +138,18 @@ shows that each step did what its Lean statement says."
      {:done true :c "ambiguity splits by kind; risk is the per-kind sum plus the total correlation" :where "Modalities.lean: ambiguity_whole, risk_split, totalCorrelation_nonneg"}
      {:done true :c "state factors: per-factor transitions and first state; prediction from a product start stays a product" :where "Modalities.lean: Factored, rolloutState_forward"}
      {:done false :c "the trial's G on the whole observation equals the sum over steps of the per-kind terms plus the total correlation"}
-     {:done false :c "learning keeps one count table per kind"}
-     {:done false :c "novelty is the sum of per-kind terms"}
-     {:done false :c "the link between levels is per lower factor; a factor that is not linked starts from its own first-state belief"}
-     {:done false :c "read by claude-11 with no open finding" :where "read once at f498d426aa: one header error, fixed in a786b90863; not re-read"}]}
+     {:done false :c "learning keeps one count table per kind, with a prior per kind: each step adds the rate times (the kind's outcome with the smoothed state estimate); preference counts per kind likewise; growth of totals stated with the estimate's mass; and a line saying per-kind counts are a different prior from one table over whole observations"}
+     {:done false :c "novelty on the whole observation is the sum of per-kind terms, proved (it has no extra term, unlike risk); needs the criterion above first"}
+     {:done false :c "the link between levels is per lower factor, at most one upper kind each; a factor that is not linked starts from its own first-state belief; what goes up is each linked factor's marginal, so correlation between lower factors is not passed up, declared"}
+     {:done true :c "the header leaves the choice of form for several kinds open, and gives the sign of the paper's per-factor F correctly" :where "Modalities.lean after claude-11's r12 findings"}
+     {:done false :c "read by claude-11 with no open finding" :where "read at f498d426aa and at a786b90863 (r11, r12): three header findings, all corrected; to re-read when the criteria above are met"}]
+    :criteria-by "claude-15, amended by claude-11 (whistle r12)"}
    {:id :DQ2 :kind :decision :squares [G POST TEMP0]
     :is "how much several kinds weigh: G for the whole observation, with the scale put in the starting temperature"
     :criteria
     [{:done true :c "the question written as a design pattern against a run record" :where "futon3 library/aif/how-much-several-kinds-of-outcome-weigh.flexiarg"}
      {:done true :c "both forms stated in Lean with the relation between them" :where "Modalities.lean: kindAverageG, wholeG, wholeG_eq"}
-     {:done false :c "proved: dividing G by the number of kinds gives the same settled posterior as multiplying the starting temperature by it"}
+     {:done false :c "proved: the roots of the precision equation for G divided by the number of kinds correspond to those for the undivided G with the starting temperature multiplied by it" :where "argument checked by claude-11 (r12); not in Lean"}
      {:done false :c "Joe's answer: should a choice that watches more kinds start out less decisive?"}
      {:done false :c "the answer recorded as the setting of the starting temperature in StepRecord's validity"}]}
    {:id :DQ3 :kind :model :squares [HAND OBS]
@@ -157,13 +159,14 @@ shows that each step did what its Lean statement says."
      {:done true :c "two levels stated in the literature's form" :where "DeepTrial.lean: DeepRun"}
      {:done false :c "an interface for a lower run: a first-state belief and counts in; a first-state estimate and counts out"}
      {:done false :c "a plain trial satisfies the interface"}
-     {:done false :c "a two-level run satisfies the interface, so any depth follows"}
+     {:done false :c "a two-level run satisfies the interface; what is passed up is the smoothed first-state estimate per linked factor (needs DQ1) and the length run (needs DQ4)"}
+     {:done false :c "any depth, by induction over the interface, as its own statement"}
      {:done false :c "read by claude-11 with no open finding"}]}
    {:id :DQ4 :kind :model :squares [BELIEF HAND LEARN PREF]
     :is "a lower run ends on a condition, with the planned length as an upper bound"
     :criteria
     [{:done true :c "written as a design pattern" :where "futon3 library/aif/a-lower-run-ends-when-the-question-from-above-is-answered.flexiarg"}
-     {:done false :c "a stopping test on the estimate that would be passed up; the run's length is the first step where it holds, else the planned length"}
+     {:done false :c "a stopping test on the estimate that would be passed up, read on the linked factors only (needs DQ1); whether it uses the joint uncertainty or the sum over factors is declared; the threshold is a field of the model; the run's length is the first step where it holds, else the planned length; what is passed up is the estimate at that step"}
      {:done false :c "no action at the step where it stops; learning covers the steps run"}
      {:done false :c "proved: when it stops, the estimate passed up meets the test"}
      {:done false :c "a preference that depends on the step says where it counts from"}
@@ -174,7 +177,7 @@ shows that each step did what its Lean statement says."
     [{:done true :c "written as a design pattern" :where "futon3 library/aif/what-a-finished-run-sends-back.flexiarg"}
      {:done true :c "in Lean all learning is a function of the observations and the policy followed" :where "TrialLearning.lean: learnSoft"}
      {:done false :c "traced in the code (read only): what the next click does with the previous run's outcome"}
-     {:done false :c "the observation each level receives from below named as a type, with a value for 'could not say'"}
+     {:done false :c "the observation each level receives from below named as a type; 'could not say' is an outcome the likelihood models (a row of its own), and is kept apart from 'no observation', which updates nothing"}
      {:done false :c "Joe's correction or acceptance of the pattern"}]}
    {:id :DQ6 :kind :model :squares [LEARN MODEL]
     :is "forgetting and model reduction: counts that only grow stop learning"
@@ -209,13 +212,15 @@ shows that each step did what its Lean statement says."
     :criteria
     [{:done true :c "F for a trial is minus the log evidence" :where "Smoothing.lean: freeEnergy_eq_neg_log_evidence"}
      {:done true :c "written as a design pattern" :where "futon3 library/aif/the-belief-is-carried-and-f-comes-with-it.flexiarg"}
-     {:done false :c "the older half mean of weighted squared error given another name, or its header says it is a different quantity"}]}
+     {:done false :c "the older half mean of weighted squared error given another name, or its header says it is a different quantity"}
+     {:done true :c "the paper's per-factor F is related to Turn's F with the right sign" :where "Modalities.lean header, corrected after r12"}]}
    {:id :DQ11 :kind :data :squares [MODEL PREF HABIT TEMP0 POLICIES OBS BELIEF G POST ACT HAND LEARN]
     :is "the shape of what each square yields in a run, specified in Lean so that a run can be certified"
     :criteria
-    [{:done true :c "one step: fields for each square, and when a record is valid" :where "StepRecord.lean: StepRecord, Valid"}
+    [{:done true :c "one step: fields for each square, and a first validity relation" :where "StepRecord.lean: StepRecord, Valid"}
+     {:done false :c "the six defects claude-11 found are corrected: the posterior check binds every policy (log posteriors recorded); habit zero is ruled out, not scored as one; the belief before the observation is recorded and belief and F are checked against it; the terms of G are recomputed, not only summed; the policy-averaged state, what is handed down, and no action at the last step are recorded; preferences and policies are bounded by the horizon" :where "listed in the StepRecord.lean header as known defects"}
      {:done false :c "proved: the quantities Turn defines give a valid record"}
-     {:done false :c "an executable check over rationals, with a proof that passing it implies validity"}
+     {:done false :c "an executable check over rationals, with a proof that passing it implies validity; the producer records every logarithm it used, so the relations are linear, and each recorded logarithm is checked against its value by rational bounds on the exponential"}
      {:done false :c "the record of a whole trial, with learning"}
      {:done false :c "the record of two levels"}
      {:done false :c "several kinds of outcome as an index on the fields"}
@@ -232,6 +237,12 @@ shows that each step did what its Lean statement says."
     :criteria
     [{:done true :c "each is declared in a module header" :where ":aif-specification :declared-reductions"}]}]
   :diagram-queue-working-on :DQ1
+  ;; Order (claude-11, r12; claude-15 agrees): DQ1, DQ4, DQ3, DQ11, DQ5, DQ2, then the rest. DQ4 needs DQ1's
+  ;; linked factors; DQ3's interface carries DQ4's length run; DQ11 records the shapes those three fix;
+  ;; DQ5 is a reading of the code and can run beside any of them; DQ2 waits on Joe's answer.
+  :diagram-queue-order [:DQ1 :DQ4 :DQ3 :DQ11 :DQ5 :DQ2 :DQ7 :DQ8 :DQ9 :DQ10 :DQ12 :DQ6]
+  :diagram-queue-review {:by "claude-11" :record "~/storage/c15/whistle-2026-12-13/w12.md, r12.md"
+                         :drawing "three wires were wrong or missing in the Lean-derived drawing (what is handed down needs the transitions and the policies; learning takes the smoothed beliefs and the final posterior; what is handed down passes between levels); corrected the same day. The link between levels is still not drawn as a source"}
   ;; Moved off the defproject into Lean on 2026-12-13 (stated, not reviewed by claude-11, not ruled):
   ;;   O1 (occurrence), O3 (two data judged to correspond), O9 (how Construction relates to the October
   ;;   module): CascadeOfSquares.lean and its header. The October figure's four Lean gaps: see
