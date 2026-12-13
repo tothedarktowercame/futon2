@@ -128,6 +128,13 @@ shows that each step did what its Lean statement says."
              :generates "a cascade is a pattern language (Joe 2026-12-13; Alexander's term). It generates
                          action sequences, not uniquely (Generates; two_generated_sequences, 969f8a30c8). No
                          proof that the orders agree is sought."
+             :sources-for-the-third-layer
+             ["futon5a/essays/moran-1971-agent-cascades/reading-moran-1971.md"
+              "Moran 1971, Architectural Record March 1971 pp. 129-134 (metameso.org/~joe/docs/TPMoran.pdf):
+               the operating procedure of a production system, step 5 'choose one of them'; the system 'is
+               non-deterministic'; the designer 'can decide which pattern to apply next'"
+              "futon4/holes/mission-lifecycle.md: IDENTIFY MAP DERIVE ARGUE VERIFY INSTANTIATE DOCUMENT, the
+               usual kinds of action in a mission, each unique to circumstances (Joe 2026-12-13)"]
              :open-question "choosing a concrete action sequence from a cascade: a third nested process?
                              (Joe 2026-12-13: 'Maybe we need a *third* layer in our AIF hierarchy, not only
                              to build the cascade, but to select concrete action sequences from it')"
