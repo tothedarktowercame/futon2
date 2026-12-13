@@ -1,0 +1,55 @@
+<section id="spec"><h2>The Lean specification: one turn</h2>
+<p>Started 2026-12-13 (claude-15, with Joe). The term census in <code>DarkTower/AIF/</code> defines each quantity of active
+inference separately. Until now no Lean statement said how they are used together in one turn. This one does. It is
+written from the literature, not from the War Machine's code, and it is the thing the task choice and the want choice are
+each to be checked against. The drawing of the same turn as squares is at
+<a href="aif-cascade-squares.html">aif-cascade-squares.html</a>.</p>
+<p>Module <code>DarkTower/AIF/Turn.lean</code>, mathlib4 branch <code>c15/aif-turn</code>, commit <code>5d93f9ad8b</code>
+(not yet merged to <code>darktower</code>). 622 lines, builds with no <code>sorry</code>; the theorems use only Lean's three
+standard axioms.</p>
+<p><b>The setting.</b> A trial has a model (A, B, D), preferences C, a habit E, a prior temperature β and a length T.
+A policy is a sequence of T actions covering the whole trial. The world supplies observations; turn <i>t</i> reads the
+observations up to <i>t</i>.</p>
+<table>
+<tr><th>part of the turn</th><th>what it takes</th><th>Lean name</th><th>source</th></tr>
+<tr><td>1. Belief under each policy</td><td>A, B at that policy's own actions, D, the observations so far</td>
+ <td><code>Trial.beliefUnder</code>, using the census <code>exactBeliefUpdate</code></td><td>Bayes' rule, Parr et al. 2022 (parr2022.txt:938)</td></tr>
+<tr><td>2. F for each policy</td><td>the belief under that policy at each step, the observation at that step, the prior its transition gives</td>
+ <td><code>Trial.freeEnergy</code>, a sum of the census <code>variationalFreeEnergy</code></td><td>Parr et al. 2022 eq. B.4</td></tr>
+<tr><td>3. G for each policy</td><td>the belief under that policy now, the actions it still has to take, C at the remaining steps</td>
+ <td><code>Trial.expectedFreeEnergy</code>, using the census <code>expectedFreeEnergy</code></td><td>Da Costa et al. 2020 eq. 10</td></tr>
+<tr><td>4. Posterior over policies</td><td>E, F, G, β</td>
+ <td><code>Trial.policyPosterior</code>: the census <code>temperedPolicyPosterior</code> with F allowed to be infinite</td><td>Friston et al. 2017 eq. 2.7; Parr et al. 2022 eq. B.9</td></tr>
+<tr><td>5. Precision</td><td>the prior β, the posterior, the posterior without F, G</td>
+ <td><code>Trial.PrecisionSettled</code></td><td>Friston et al. 2017 eq. 2.7, 2.8</td></tr>
+<tr><td>6. Action</td><td>the posterior, each policy's action at this step</td>
+ <td><code>Trial.Selects</code></td><td>Da Costa et al. 2020 eq. 11</td></tr>
+</table>
+<p><code>Trial.Yields</code> says that a temperature and an action are a result of turn <i>t</i>. The next turn is turn
+<i>t</i>+1 of the same trial: nothing is handed forward except through the world's next observation, because each policy
+carries its own past actions.</p>
+<p><b>Proved.</b></p>
+<ul>
+<li>Each summand of F is the surprise of one observation under that policy (<code>stepFreeEnergy_succ</code>).</li>
+<li>F is infinite exactly when an observation has ruled the policy out, and such a policy has posterior mass exactly 0
+ (<code>freeEnergy_eq_top_iff</code>, <code>policyPosterior_of_ruledOut</code>).</li>
+<li>Where F is finite the posterior is the census law (<code>extendedPolicyPosterior_coe</code>).</li>
+<li>At the first turn of a trial F is the same for every policy, and a common finite F cancels
+ (<code>freeEnergy_zero</code>, <code>extendedPolicyPosterior_const</code>). This holds at turn 0 only. A worked case with two
+ policies shows F differing at turn 1 (<code>TurnExample.freeEnergy_ne</code>). This agrees with Joe's ruling of 2026-12-09
+ that withdrew "F is common at the choice".</li>
+<li>Some action is always selected (<code>exists_selects</code>).</li>
+</ul>
+<p><b>Not claimed.</b></p>
+<ul>
+<li>Nothing about the War Machine's code or run records. That comparison is still to be made, run by run.</li>
+<li>Beliefs are not revised by later observations (no backward message, no mean-field iteration).</li>
+<li>That a temperature satisfying the precision condition exists. So the existence of a result of a turn is not proved.</li>
+<li>Agreement of the precision condition here with the older module <code>PrecisionFromObservation</code>.</li>
+<li>Which action is taken when several have equal mass.</li>
+<li>Learning of A, C, D, E at the end of a trial, and two nested levels. These are the next two modules.</li>
+</ul>
+<p><b>Next.</b> (1) The trial: T turns, then the learning step, giving the model for the following trial. (2) Two levels:
+the lower trial is the upper turn's action, over the census <code>TwoLevelModel</code>. (3) For each of the task choice and
+the want choice, a table of which of the six parts its code computes, read against this statement.</p>
+</section>

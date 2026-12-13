@@ -410,13 +410,23 @@ aside.pattern .src{font-family:Helvetica,Arial,sans-serif;color:#555}
 </style>"""
 
 
+SPEC_FRAGMENT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "holes", "labs", "wm-contract",
+                             "spec-turn-section.html")
+
+
+def spec_block():
+    """The Lean specification of one turn (claude-15, 2026-12-13): a hand-written fragment, placed first on the page."""
+    return open(SPEC_FRAGMENT).read() if os.path.exists(SPEC_FRAGMENT) else ""
+
+
 def strip_earlier(text):
     """Remove what an earlier run of this script added, so a second run on the same file replaces it.
 
     Found 2026-12-12: the script was being run on the published page, not on pandoc's fresh output.
     Each run put a new plan above the table of contents and under the older ones, so the page held
     74 plans (11 MB) with the oldest at the top, and 74 margin notes beside each section."""
-    for pat in (r'<section id="preclick">.*?</section>', r'<section id="graph">.*?</details></section>',
+    for pat in (r'<section id="spec">.*?</section>\n?',
+                r'<section id="preclick">.*?</section>', r'<section id="graph">.*?</details></section>',
                 r'<aside class="pattern">.*?</aside>'):
         text = re.sub(pat, "", text, flags=re.S)
     return text.replace(CSS, "")
@@ -443,7 +453,7 @@ def main():
         text, k = pat.subn(lambda m: m.group(1) + aside, text, count=1); n += k
     st = status(rows)
     # the graph goes above the table of contents, directly under the title block
-    text, k = re.subn(r'(<nav id="TOC")', lambda m: preclick_block() + graph_block(st, anchors) + m.group(1), text, count=1)
+    text, k = re.subn(r'(<nav id="TOC")', lambda m: spec_block() + preclick_block() + graph_block(st, anchors) + m.group(1), text, count=1)
     if not k: sys.exit("no table of contents to put the graph above")
     text = text.replace("</head>", CSS + "</head>", 1)
     open(page, "w").write(text)
