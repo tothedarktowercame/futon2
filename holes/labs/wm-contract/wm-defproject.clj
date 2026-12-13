@@ -418,7 +418,8 @@ shows that each step did what its Lean statement says."
       {:n 3 :is "precision is the equation (Friston 2017 2.7/2.8) with existence proved; uniqueness not shown; the reference's 16 half-steps not stated"}
       {:n 4 :is "G is 0 at the last step (Da Costa 2020: future steps); the reference code also sums the current step"}
       {:n 5 :is "what is passed up is the lower posterior. This is the literature's stated form, not only the
-                 code's: Friston et al. 2017 (deep temporal models, refs/friston2017deep.txt, supplied by Joe
+                 code's: Friston et al. (deep temporal models; the file held is the 2018 republication, Neurosci.
+                 Biobehav. Rev. 90:486-501, of the 2017 paper; refs/friston2017deep.txt, supplied by Joe
                  2026-12-13) section 4, 'the sequence of posterior expectations following convergence at one
                  level can be passed as (probabilistic) outcomes to the next'; it is the paper's asynchronous
                  schedule, chosen for computational simplicity. Our observation that the upper prediction
