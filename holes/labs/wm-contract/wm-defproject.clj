@@ -430,6 +430,13 @@ shows that each step did what its Lean statement says."
                  code only' was wrong: the paper's Table 2 has C conditioned on the level above. Not stated:
                  the reweighting of what is passed up by the lower preferences and policy posterior"
        :state :corrected-by-the-paper}
+      {:n 15 :is "how a soft outcome is read. The paper (Friston et al. 2017 deep temporal models, Fig. 2 eq.
+                  2.a, read by eye from the PDF) uses the expected log likelihood, ln D . s; the reference
+                  code uses the log of the expected likelihood (spm_MDP_VB_X.m :768-771, :834-835). The
+                  Lean's perception uses the code's (softLikelihood); the paper's is stated beside it
+                  (expLogLikelihood) and agrees on a certain outcome"
+       :for-joe "a third place where paper and code differ, with G at the last step (4) and the weights in
+                 learning B (7). Here the code was followed; the other way round is a small change"}
       {:n 14 :is "the lower trial has a fixed length; in the paper a lower sequence ends when uncertainty about
                   the states prescribed from above is small enough (section 2.2)"}
       {:n 7 :is "learning of b weights each policy by its posterior at the later step, as in the code; Da Costa eq. 32 uses the final posterior"}
@@ -452,8 +459,14 @@ shows that each step did what its Lean statement says."
       "Its figure 2 omits F 'because the policies in this paper differ only in the next action. This means
        the evidence ... from past outcomes is the same for all policies.' That is the special case in
        which F is common; with policies that differ in past actions it is not."
-      "Its equations are figures; only prose and Table 2 were read. The belief-update equations (Fig. 2,
-       A.1 to A.4) have not been checked against the Lean."]
+      "Fig. 2's update equations were read by eye from the PDF Joe supplied and agree with the Lean in
+       form (per-policy state prediction error with forward and backward terms, risk plus ambiguity with
+       C conditioned on the level above, posterior sigma(-F - G), model average, action by most posterior
+       mass), except for reduction 15. The figure has no habit E and no precision."
+      "The appendix display equations (A.1 to A.9) are blank in the 2017 printing, which is why the 2018
+       republication exists, and were not recoverable from the saved 2018 page. Not read."
+      "In the paper a lower sequence ends when uncertainty about the states prescribed from above is
+       1/64 nats or less."]
      :to-explain-on-the-supplement-page
      ["Joe 2026-12-13: the difference between the code's learning of B and Da Costa's eq. 32 'we will have
        to explain in the notes' (TrialLearning header has the three sources side by side)"]
