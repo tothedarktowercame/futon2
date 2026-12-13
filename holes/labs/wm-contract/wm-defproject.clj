@@ -389,42 +389,58 @@ shows that each step did what its Lean statement says."
      {:id :A9 :is "the first outer observation" :state :open
       :found "in the reference it comes from a lower trial like every other (:445); SelectThenAct takes
               it as given"}]
-    ;; Owed before the AIF specification is locked. First list: claude-11 after reviewing DeepLink
-    ;; (whistle r5). State below is after the work of 2026-12-13 morning and claude-11's second review
-    ;; (whistle r6). Theory only. All Lean on mathlib4 c15/aif-turn, building, no sorry.
-    :owed-to-lock
-    [{:n 1 :is "a smoothed belief for one policy; F the same at filtered and smoothed exact beliefs"
-      :state :done :at "DarkTower/AIF/Smoothing.lean 5b2378021e (fwd_bwd_evidence, smoothedBelief,
-                        freeEnergy_eq_neg_log_evidence, freeEnergy_eq_at_any_step)"
-      :remainder "F at the smoothed belief is shown through the evidence; the trajectory free energy is
-                  not defined (declared in the header)"}
-     {:n 2 :is "F within a trial accumulated from soft evidence" :state :open}
-     {:n 3 :is "SelectThenAct restated in the reference's form; a lower trial at the first upper step"
-      :state :open}
-     {:n 4 :is "carrying lower counts between lower trials" :state :done
-      :at "DeepLink.lean Link.carry; TrialLearning.lean Concentrations.learnFrom"
-      :found "spm_MDP_update is a local function of spm_MDP_VB_X.m (:1435-1458), not a missing file; it
-              moves the counts a to e only"
-      :remainder "the sequence of lower trials over one upper trial is not assembled into one run"}
-     {:n 5 :is "linked preferences and habit" :state :done
-      :at "DeepLink.lean HabitLink, Trial.withHabit (Parr 2022 refs/parr2022.txt:4855-4858, :7553-7567)"
-      :declared "linked preferences are out of scope: reference code only, no passage found by either
-                 seat; the reweighting of what is passed up by the lower policy posterior is not stated"}
-     {:n 6 :is "learning with the learning rate and the smoothed belief" :state :done
-      :at "TrialLearning.lean 155ef0fcfa: a, b, c, e scaled by eta, d not (:1164-1168); smoothed
-           beliefs; b weighted by the posterior at the later step as in the code"
-      :declared "the positive-count mask is vacuous here; per-step c not stated; for b the code and Da
-                 Costa eq. 32 differ and the code is what is stated"}
-     {:n 7 :is "precision: existence in Lean; the 16-step form; relation to PrecisionFromObservation"
-      :state :open :found "hand argument corrected by claude-11 (r5) and recorded in the Turn header"}
-     {:n 8 :is "one theorem relating exactBeliefAt and beliefUnder" :state :done
-      :at "Smoothing.lean 5e8d7933a2 Trial.beliefUnder_eq_exactBeliefAt"}
-     {:n 9 :is "G at the last step" :state :closed-by-declaration
-      :found "the reference code sums the current step into G (for j = t:S, :906); the literature's G is
-              over future steps (Da Costa 2020 refs/dacosta2020.txt:661, :1316). The literature is
-              followed: G = 0 at the last step; declared in the Turn and TrialLearning headers"
-      :raised-by "claude-11, whistle r6"}]
-    :order "3 with 2 (the join in the reference's form needs the soft trial), then 7. Then the O items"
+    ;; The AIF specification: state after 2026-12-13. Worked through with claude-11 over eight whistles
+    ;; (~/storage/c15/whistle-2026-12-13/, w1..w8 and r1..r8); claude-11 read the reference source and
+    ;; reviewed each module; it made no edits. Its verdict (r8): on the theory side nothing further is
+    ;; owed. Joe has not yet read this and has not declared it locked.
+    :aif-specification
+    {:state :complete-pending-joe
+     :at "mathlib4 branch c15/aif-turn, tip e87b1cc8c3; worktree ~/worktrees/mathlib4-c15-turn; not merged
+          to darktower"
+     :builds "lake build DarkTower.AIF.DeepTrial DarkTower.AIF.PrecisionExists DarkTower.AIF.Construction:
+              success, no sorry in the nine modules"
+     :modules
+     [["Turn.lean" "one trial: per-policy belief and F, G over future steps, posterior, precision, action"]
+      ["Smoothing.lean" "beliefs revised by later observations; F is the surprise of all observations so far and is the same read at any step"]
+      ["SoftPerception.lean" "perception on soft outcomes; a turn from any perception; a hard observation is the point-mass case"]
+      ["TrialLearning.lean" "counts a b c d e; one learning step over soft outcome streams, learning rate, smoothed beliefs"]
+      ["PrecisionExists.lean" "a settled precision exists, so a turn has a result"]
+      ["SelectThenAct.lean" "the simple picture: the action sets up the inner process, a hard outcome comes back"]
+      ["DeepLink.lean" "the literature's link: starting belief and habit handed down, what is passed up, carrying lower learning"]
+      ["DeepTrial.lean" "a run of two linked levels in the reference's form, with upper learning"]]
+     :headline-theorems
+     ["Trial.freeEnergy_eq_at_any_step" "Trial.softYields_point" "Trial.exists_yields"
+      "Trial.exists_softYields" "Trial.beliefUnder_eq_exactBeliefAt" "DeepRun.yields_of_certain"]
+     ;; Carried as declared, each written in the header of the module concerned. claude-11's list (r8).
+     :declared-reductions
+     [{:n 1 :is "F uses filtered beliefs (equal to smoothed under exact inference); messages are exact where the reference's mean-field messages approximate"}
+      {:n 2 :is "the free energy of a whole trajectory is not defined; F at the smoothed belief is shown through the evidence"}
+      {:n 3 :is "precision is the equation (Friston 2017 2.7/2.8) with existence proved; uniqueness not shown; the reference's 16 half-steps not stated"}
+      {:n 4 :is "G is 0 at the last step (Da Costa 2020: future steps); the reference code also sums the current step"}
+      {:n 5 :is "what is passed up is the lower posterior, as in the reference; it contains the upper prediction, which is then used twice. The texts held are silent"
+       :would-settle "Friston, Rosch, Parr, Price and Bowman 2017, Deep temporal models and active inference; not held"}
+      {:n 6 :is "starting belief and habit are handed down (Parr 2022); handed-down preferences are out of scope, reference code only"}
+      {:n 7 :is "learning of b weights each policy by its posterior at the later step, as in the code; Da Costa eq. 32 uses the final posterior"}
+      {:n 8 :is "preference counts per step are not stated; the reference's positive-count mask is vacuous because counts are positive"}
+      {:n 9 :is "no generative process: the boundary between agent and world (Parr 2022)"}
+      {:n 10 :is "one lower structure for all upper steps"}
+      {:n 11 :is "one state factor and one outcome modality"}
+      {:n 12 :is "which of several actions of equal mass is taken is not fixed"}
+      {:n 13 :is "precisionError is not related to the older PrecisionFromObservation; the smoothed mass used in learning is not proved equal to Trial.smoothedBelief on point masses"}]
+     :changed-understanding
+     ["In the literature's form the lower level is set up by the upper level's belief about its state,
+       averaged over policies, not by the selected action. An action changes what is handed down only
+       through the posterior mass of the policies that take it. SelectThenAct is the case where that
+       prediction is certain and depends only on the last action; DeepRun is the reference's form."
+      "The upper level reads what comes back as a weighting over outcomes, at every step including the
+       first, before any action."]
+     :distance-to-the-clojure
+     "claude-11 (r8): a posterior with per-policy F, precision and learned E exists at the task level
+      only, inside a three-click structure now withdrawn. Nothing on the live path joins levels this
+      way: no upper prediction becomes a lower starting belief, nothing is passed up as a soft outcome,
+      beliefs are not smoothed, A B C D are not learned, cascades are hand-written step lists. The
+      task-posterior and precision code can be reused once its task-level assumptions are parameters."}
+    :next "the O items (our pattern-and-cascade formalism, second authority): O1 occurrence first"
     :done-when "every part builds with no sorry and each header states what it does not claim; the
                 supplement page is then corrected to match the Lean (Joe 2026-12-13), not before"
     :order-of-authority [:the-theory :our-pattern-and-cascade-formalism :implementation-details]}
