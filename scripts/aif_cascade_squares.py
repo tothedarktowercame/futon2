@@ -368,7 +368,8 @@ RECORD = {
 LEAN_NAME = {"MODEL": "The model", "PREF": "Preferences", "HABIT": "Habit", "TEMP0": "Starting temperature",
              "POLICIES": "The allowable policies", "OBS": "Observation", "BELIEF": "Belief under each policy, and F",
              "G": "Expected free energy G", "POST": "Posterior and temperature, settled together",
-             "ACT": "Action", "HAND": "What is handed to the level below", "LEARN": "Learning, at the end of the trial"}
+             "ACT": "Action", "HAND": "What is handed to the level below", "LEARN": "Learning, at the end of the trial",
+             "LINK": "The join between levels", "RATE": "Learning rate"}
 LEAN_SRC = {"MODEL": "GenerativeModel.model: A, B, q₀; Concentrations.trial (the novelty weight from the counts a)",
             "PREF": "GenerativeModel.C, a preference for each step; Preference.shift",
             "HABIT": "GenerativeModel.E", "TEMP0": "Trial.betaPrior",
@@ -379,7 +380,9 @@ LEAN_SRC = {"MODEL": "GenerativeModel.model: A, B, q₀; Concentrations.trial (t
             "POST": "Trial.policyPosterior, policyPrior, PrecisionSettled; PrecisionExists.exists_yields",
             "ACT": "Trial.actionMass, Selects, Yields",
             "HAND": "DeepTrial: predictedStateAt, predictedOutcomeAt; DeepLink.descend",
-            "LEARN": "TrialLearning: Concentrations.learnSoft, softStateEstimate, softTransitionCount"}
+            "LEARN": "TrialLearning: Concentrations.learnSoft, softStateEstimate, softTransitionCount",
+            "LINK": "Levels.Join: descend, up, kernel; DeepLink.Link.join; LevelsKinds.FactorLink.join",
+            "RATE": "the argument η of Concentrations.learnSoft and KindCounts.learn"}
 LEAN_WIRES = [  # (from, to, quantity, corner)
     ("OBS", "BELIEF", "o", "if"), ("MODEL", "BELIEF", "D", "however"), ("MODEL", "BELIEF", "A", "because"),
     ("MODEL", "BELIEF", "B", "because"), ("POLICIES", "BELIEF", "π", "because"),
@@ -391,11 +394,17 @@ LEAN_WIRES = [  # (from, to, quantity, corner)
     ("POST", "HAND", "Q-π", "if"), ("BELIEF", "HAND", "s-π", "if"), ("MODEL", "HAND", "A", "because"),
     ("MODEL", "HAND", "B", "because"), ("POLICIES", "HAND", "π", "because"),
     ("OBS", "LEARN", "o", "if"), ("BELIEF", "LEARN", "s-smoothed", "if"), ("POST", "LEARN", "Q-final", "if"),
-    ("POLICIES", "LEARN", "π", "because"), ("MODEL", "LEARN", "A", "because"), ("MODEL", "LEARN", "B", "because")]
+    ("POLICIES", "LEARN", "π", "because"), ("MODEL", "LEARN", "A", "because"), ("MODEL", "LEARN", "B", "because"),
+    ("LINK", "HAND", "join-down", "because"), ("LINK", "BELIEF", "join-up", "because"),
+    ("LINK", "LEARN", "join-up", "because"), ("RATE", "LEARN", "η", "because")]
+# Added 2026-12-13 (DQ3; claude-11 r12 Q6, r20 Q3 H): the join between levels as a source.  It enters what
+# is handed down (the descent), perception (what is passed up is read through its kernel) and learning;
+# and the learning rate as a source of learning.  What is handed down stays apart from the action: it
+# takes the posterior and the beliefs, not the action selected.
 # Corrected 2026-12-13 after claude-11's reading (whistle r12): HAND takes B and π as well (the predicted
 # next state under each policy's own action, DeepTrial.predictedStateAt); LEARN takes the beliefs
 # smoothed over the whole trial and the posterior at the last step, not this step's, and needs A, B and
-# the policies.  Not drawn: the link between levels (DeepLink) as a source; the rate of learning.
+# the policies.
 LEAN_NEXT = {("BELIEF", "BELIEF", "s-π"): "state", ("ACT", "OBS", "u"): "state", ("HAND", "OBS", "O-down"): "state",
              ("LEARN", "MODEL", "a-conc"): "learning", ("LEARN", "MODEL", "b-conc"): "learning",
              ("LEARN", "MODEL", "d-conc"): "learning", ("LEARN", "PREF", "c-conc"): "learning",
@@ -413,18 +422,23 @@ LEAN_SITUATION = {"OBS": ("Observation", "comes from the world, or is handed up 
                   "PREF": ("Preferences", "what is wanted, step by step"), "HABIT": ("Habit", "what has been done before"),
                   "ACT": ("Action", "one action must be taken though several policies have weight"),
                   "HAND": ("Handing down", "the level below needs a starting point before this level has finished choosing"),
-                  "LEARN": ("Learning", "one trial is little evidence against all that was counted before")}
+                  "LEARN": ("Learning", "one trial is little evidence against all that was counted before"),
+                  "LINK": ("The join between levels", "how this level's outcomes correspond to the states of the level below"),
+                  "RATE": ("Learning rate", "how much one trial counts against what was counted before")}
 LEAN_GLOSS = {"s-smoothed": "the belief under each policy at every step, revised in the light of the whole trial",
               "Q-final": "the weight given to each policy at the end of the trial", "D": "the belief before anything is seen", "s-π": "the belief under each policy", "W": "what would be learned about the model",
               "β0": "the starting temperature", "O-down": "what the level above expects this level to start from",
               "b-conc": "the running counts of how states changed", "c-conc": "the running counts of what was observed",
               "d-conc": "the running counts of where trials started", "e-conc": "the running counts of what was chosen",
-              "counts": "all the running counts"}
+              "counts": "all the running counts",
+              "join-down": "from what this level predicts to where the level below starts",
+              "join-up": "how what the level below passes up is read as this level's observation",
+              "η": "the learning rate"}
 # OCT_VS_LEAN: each square of the October figure, and what the Lean has in its place.
 OCT_VS_LEAN = [
     ("R1 Belief state, R3 Belief update", "one square", "Belief under each policy, and F. The belief is updated by exact Bayes along each policy's own actions, and carried from step to step. The figure has two squares and carries a single belief."),
     ("R3a Prediction error", "not in the Lean", "The Lean states the exact update, so no error signal is passed between squares. Declared in the Turn header."),
-    ("R7 Channel precision", "not in the Lean", "No precision on the likelihood is stated. Declared."),
+    ("R7 Channel precision", "stated beside the step", "A precision on each kind's likelihood is stated (LikelihoodPrecision), as a way of making the likelihood the model square holds; no trial learns it yet, so it is not a square of one step."),
     ("R8 Free energy F", "moved", "F is yielded together with the belief (it is the surprise of what was seen under each policy) and goes only to the posterior. The figure computes it separately and also feeds it to the belief update."),
     ("R4 Forward model: the model", "same", "The model, which also yields D and the novelty weight W."),
     ("R4 Forward model: the rollout", "inside another square", "The rollout is part of the definition of G; the Lean yields no separate predicted outcome within a level. Across levels it does: what is handed down."),

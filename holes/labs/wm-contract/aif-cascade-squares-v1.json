@@ -982,10 +982,12 @@
  "lean": {
   "order": [
    "HABIT",
+   "LINK",
    "MODEL",
    "OBS",
    "POLICIES",
    "PREF",
+   "RATE",
    "TEMP0",
    "BELIEF",
    "G",
@@ -1018,6 +1020,28 @@
     "situation": [
      "Habit",
      "what has been done before"
+    ],
+    "shape": "situation",
+    "starts": true,
+    "wm": null,
+    "levels": null
+   },
+   "LINK": {
+    "id": "LINK",
+    "name": "The join between levels",
+    "depth": 0,
+    "if": [],
+    "however": [],
+    "because": [],
+    "then": [
+     "join-down",
+     "join-up"
+    ],
+    "next_out": [],
+    "next_in": [],
+    "situation": [
+     "The join between levels",
+     "how this level's outcomes correspond to the states of the level below"
     ],
     "shape": "situation",
     "starts": true,
@@ -1156,6 +1180,27 @@
     "wm": null,
     "levels": null
    },
+   "RATE": {
+    "id": "RATE",
+    "name": "Learning rate",
+    "depth": 0,
+    "if": [],
+    "however": [],
+    "because": [],
+    "then": [
+     "η"
+    ],
+    "next_out": [],
+    "next_in": [],
+    "situation": [
+     "Learning rate",
+     "how much one trial counts against what was counted before"
+    ],
+    "shape": "situation",
+    "starts": true,
+    "wm": null,
+    "levels": null
+   },
    "TEMP0": {
     "id": "TEMP0",
     "name": "Starting temperature",
@@ -1213,6 +1258,12 @@
      {
       "q": "π",
       "from": "POLICIES",
+      "lean": "",
+      "why": null
+     },
+     {
+      "q": "join-up",
+      "from": "LINK",
       "lean": "",
       "why": null
      }
@@ -1425,6 +1476,12 @@
       "from": "POLICIES",
       "lean": "",
       "why": null
+     },
+     {
+      "q": "join-down",
+      "from": "LINK",
+      "lean": "",
+      "why": null
      }
     ],
     "then": [
@@ -1488,6 +1545,18 @@
      {
       "q": "B",
       "from": "MODEL",
+      "lean": "",
+      "why": null
+     },
+     {
+      "q": "join-up",
+      "from": "LINK",
+      "lean": "",
+      "why": null
+     },
+     {
+      "q": "η",
+      "from": "RATE",
       "lean": "",
       "why": null
      }
