@@ -275,6 +275,96 @@ def model(wires):
     return sq, within, order
 
 
+# RECORD: what one finished click recorded, by square.  Read 2026-12-13 by claude-15 from
+# data/wm-runs/tick-run-record-2026-11-07-ebafc353-4705-4166-bc0a-df99c6f5910d.edn (no failure, ended
+# :grounded-progress).  Every value is copied from that record; nothing was read from code, and which
+# square a recorded value belongs to is claude-15's first reading.  A November record: none of the
+# work of the week of 7 December is in it.
+# square -> (status, short line for the drawing, [(level, what, where in the record, value)])
+# status: "v" a value is recorded; "u" recorded but empty, unchanged or marked not applicable; "n" nothing found.
+RECORD_SRC = "tick-run-record-2026-11-07-ebafc353 (click wm-click-27369492, target T-arxana-direct-reads)"
+DSTAT = {"v": ("a value is recorded", "#dff0d8"), "u": ("recorded, but empty, unchanged or marked not applicable", "#fcf3cf"),
+         "n": ("nothing found in the record", "#eeeeee")}
+RECORD = {
+ "R1": ("v", "task: doable 0.99, blocked 0.01 · policy: q0 = nothing done yet, 1.0", [
+     ("task", "belief over two states", ":outer/selection :prediction :q", "{:doable 0.9907, :blocked 0.0093}"),
+     ("policy", "starting belief", ":decision :selection-certificate :pattern-prediction-input :q0", "{#{} 1}: all mass on 'no pattern done yet'"),
+     ("policy", "belief over tokens", ":selection-certificate :retired-diagnostics :token-belief-input", "marked retired")]),
+ "R2": ("v", "task: 350 items admitted, 174 excluded · policy: the ticket as read; 20 labels written", [
+     ("task", "the field of work", ":outer/selection :field-facts, :outer-field/admitted, :outer-field/excluded", "350 admitted; 174 excluded, each with a reason (976 KB)"),
+     ("task", "the world when choosing", ":world-at-selection", "open tasks, enumerated tasks, seat roster, pattern-library digest"),
+     ("policy", "the target as read", ":selected-target-reading", "path and hashes of the ticket; reader seat and model; one format correction allowed"),
+     ("policy", "observation labels", ":observation-labels", "5118 in total; this run wrote 20, skipped 40, dropped 12")]),
+ "R3": ("u", "a state hash and the previous tick's id; no update step recorded", [
+     ("policy", "accumulated state", ":decision :accumulation", "status :accumulated, a state hash, previous tick id, one entity"),
+     ("both", "a belief before and after an observation", "—", "not found")]),
+ "R3a": ("n", "nothing found", [("both", "prediction error", "—", "not found")]),
+ "R4.model": ("v", "policy: a named transition kernel and an observation model over 'pattern done' tokens", [
+     ("policy", "B", ":pattern-prediction-input :transition-kernel", ":co-application-frontier-theta-v1 (a name, not a table)"),
+     ("policy", "A", ":pattern-prediction-input :observation-model", "progress tokens: (target, :pattern-done, (pattern, index))"),
+     ("policy", "A as consumed by G", ":decision :g-term-decomposition :policies 0 :terms :A", "status :missing, reason :consumed-value-not-recorded"),
+     ("policy", "measured A", ":retired-diagnostics :measured-a", "marked retired"),
+     ("task", "A and B", "—", "not found; only the prediction they yield (see the rollout)")]),
+ "R4.rollout": ("v", "task: 15 outcome pairs, e.g. unrelated/none 0.74, stop-the-line/none 0.26 · policy: traces to step 10", [
+     ("task", "predicted outcome", ":outer/selection :prediction :outcomes", "a distribution over (not-yet-evaluated, stop-the-line, related, unrelated, focused) x (none, one, several); here [:unrelated :none] 0.743, [:stop-the-line :none] 0.257"),
+     ("task", "one prediction per candidate", ":outer/selection :cascades [i] :prediction, :classes [i] :prediction", "4 cascades in 3 classes"),
+     ("policy", "evaluation along the policy", ":selection-certificate :node-evaluation-traces", "1 trace, horizon 10 (304 KB)")]),
+ "R5": ("v", "task: G 2.44 = risk 1.88 + ambiguity 0.56 − novelty 0.005 · policy: g 1.93", [
+     ("task", "G and its terms per class", ":outer/selection :classes [i] :G, :terms", "e.g. 2.437 = 1.885 + 0.557 − 0.005; the chosen class 0.895"),
+     ("task", "G of every item", ":outer/selection :per-task-rating", "350 rows with G, rank, terms"),
+     ("task", "G of stopping", ":outer/selection :abstention", "11.251 = risk 1.251 + 10 nats read from a file"),
+     ("policy", "g of the candidate", ":selection-certificate :candidates 0 :g", "1.931; class risk 0.263, ambiguity 0.0"),
+     ("policy", "novelty of parameters", ":selection-certificate :parameter-novelty", "expected KL :absent, reason :trajectory-unavailable; mode :record-only"),
+     ("policy", "the decomposition as a whole", ":decision :g-term-decomposition :status", ":missing")]),
+ "R6.candidates": ("v", "task: 4 cascades in 3 classes, plus stopping · policy: 1 candidate", [
+     ("task", "candidate cascades", ":outer/selection :cascades, :cascade-picks, :cascade-scores", "4, each with a pick and its patterns"),
+     ("task", "classes compared", ":outer/selection :classes", "3; candidates with the same prediction are one class"),
+     ("policy", "candidate policies", ":selection-certificate :candidates, :policies, :q4 :compared", "1, so nothing was compared"),
+     ("policy", "what was proposed", ":selection-certificate :proposal-supply", "proposals, declines, files (678 KB)")]),
+ "R6.posterior": ("v", "task: least G, 0.90 against stopping 11.25 · policy: a posterior over 1 policy", [
+     ("task", "the choice", ":outer/selection :why :decision", "chose T-arxana-direct-reads, G 0.895; margin to stopping 10.355 nats; rule :strict-G-minimum-over-prediction-classes"),
+     ("task", "weights over the options", "—", "not found: the rule is least G, no posterior"),
+     ("policy", "posterior", ":decision :selection-law :posterior, :softmax-weights", "a map over 1 policy"),
+     ("policy", "the chosen policy", ":decision :chosen", "target, policy id, precedence")]),
+ "R7": ("u", "label counts and a carried trust of one half each way", [
+     ("policy", "trust in the reading", ":selection-certificate :reading-precision-carry :q", "{:pos 0.5 :neg 0.5}"),
+     ("both", "precision per channel", "—", "not found")]),
+ "R8": ("u", "policy: F computed, 0.135, then marked not applicable", [
+     ("policy", "F from the reading's fit", ":candidates 0 :computed-f", "0.135, source :xiang-reading-fit"),
+     ("policy", "F as used", ":candidates 0 :f, :f-status", "nil, :not-applicable, reason :certified-zero-history"),
+     ("task", "F", "—", "not found")]),
+ "R13": ("v", "horizon 10", [
+     ("policy", "T", ":pattern-prediction-input :horizon", "10"),
+     ("policy", "preference schedule", ":g-term-decomposition :policies 0 :terms :C :schedule", "[1 .. 10], one distribution per step")]),
+ "R14": ("u", "beta 1.25 before and after; 16 iterations", [
+     ("policy", "precision", ":selection-certificate :precision-row", "prior 1.25, posterior 1.25, 16 iterations, from the run before"),
+     ("policy", "valence", ":valence-carry", "q before and after {:pos 0.5 :neg 0.5}; charge 0.0; :gamma-applied false")]),
+ "R16": ("v", "a reviewed patch, one commit, outcome grounded-progress, want coverage 1/5", [
+     ("policy", "the author's answer", ":answer-delivery", "a reviewed patch (namespace, var, commit); the (pattern, index) pairs answered"),
+     ("policy", "what was built", ":run-output :summary", "one sentence; want coverage \"1/5\"; :matches-intent? true"),
+     ("policy", "the result", ":terminal-receipt, :grounded-commit", ":grounded-progress, commit sha and repo, reviewer id"),
+     ("policy", "who took part", ":participants :roles", "author, reviewer, repair reviewer, issuing caller"),
+     ("policy", "time and tokens", ":registered-run/timing, :registered-run/model-usage", "about 25 phases; tokens per job")]),
+ "R17": ("u", "wants refused on a census mismatch; patterns empty; habit not reinforced", [
+     ("policy", "wants met", ":cascade-feedback :mission-state", "5 selected; reached, progressed, blocked all empty; :refused, :selected-want-census-mismatch"),
+     ("policy", "patterns used", ":cascade-feedback :patterns", "selected, applications, reinforcement: all empty"),
+     ("policy", "habit", ":habit-reinforcement, :selection-event", ":legacy-habit-store-retired; reinforcement :none, :selection-is-not-outcome"),
+     ("policy", "model reduction", ":decision :accumulation-bmr", ":absent, :proposal-family-unavailable"),
+     ("task", "learning", ":outer/selection :outer/learning", ":deferred, :run-in-flight")]),
+ "R19": ("v", "focused 12/25, related 6/25, unrelated 4/25, stop-the-line 3/25; operator focus APM, patterns", [
+     ("policy", "preference over outcome classes", ":selection-certificate :factorized-preference :terminal-distribution", "{:focused 12/25, :related 6/25, :unrelated 4/25, :stop-the-line 3/25}"),
+     ("policy", "preference over progress", ":selection-certificate :preference", "a named function, cascade-shape-g/progress-preference; :live-c :observation-only"),
+     ("task", "operator focus", ":outer/selection :focus", "#{\"APM\" \"patterns\"}"),
+     ("task", "the price of stopping", ":outer/selection :abstention :altitude-source", "10 nats, from resources/wm/outer-abstention-altitude.edn")]),
+ "SCAN": ("u", "a scan report file is named; class model present in the candidate", [
+     ("policy", "scan report", ":scan-report", "a markdown file, 25 KB, with its hash"),
+     ("policy", "class observation model", ":candidates 0 :class-emission :model", "class universe (focused, ...)")]),
+ "CTAU-TOKEN": ("v", "a distribution per step, steps 1 to 10", [
+     ("policy", "preference by step", ":g-term-decomposition :policies 0 :terms :C", ":form :step-indexed, 10 steps, each a distribution over (count, done?) pairs")]),
+ "CTAU-CLASS": ("v", "class risk 0.263, added once", [
+     ("policy", "class risk", ":candidates 0 :class-emission", "risk 0.263, ambiguity 0.0, :composition :add-class-risk-and-ambiguity-once")]),
+}
+
 E = lambda x: html.escape(str(x))
 COL = {"if": "#1a1a1a", "however": "#8a3a2a", "because": "#2a5a8a"}
 S, GX, GY = 178, 262, 250
@@ -305,22 +395,24 @@ def corner_label(s, k):
     return ", ".join(wired + prev + sit) or "—"
 
 
-def draw(sq, within, order, doubled=False):
+def draw(sq, within, order, doubled=False, data=False):
     pos, W, H = layout(sq, within, order)
     corner_xy = {"if": (14, 14), "however": (S - 14, S - 14), "because": (14, S - 14)}
-    b = ['<defs>' + "".join(f'<marker id="m{k}{int(doubled)}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="{c}"/></marker>' for k, c in COL.items()) + '</defs>']
+    b = ['<defs>' + "".join(f'<marker id="m{k}{int(doubled)+int(data)}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="{c}"/></marker>' for k, c in COL.items()) + '</defs>']
     for a, bb, q, st in within:
         c = CORNER[bb][q]; ax, ay = pos[a]; bx, by = pos[bb]; dx, dy = corner_xy[c]
         x1, y1, x2, y2 = ax + S - 14, ay + 14, bx + dx, by + dy
         bend = max(40, abs(x2 - x1) * .45)
-        b.append(f'<path class="e" data-a="{E(a)}" data-b="{E(bb)}" d="M{x1},{y1} C{x1+bend},{y1} {x2-bend},{y2} {x2},{y2}" fill="none" stroke="{COL[c]}" stroke-width="1.1" opacity=".45" marker-end="url(#m{c}{int(doubled)})"><title>{E(q)} ({E(GLOSS.get(q, "no gloss"))}): THEN of {E(NAME[a])} → {c.upper()} of {E(NAME[bb])}</title></path>')
+        b.append(f'<path class="e" data-a="{E(a)}" data-b="{E(bb)}" d="M{x1},{y1} C{x1+bend},{y1} {x2-bend},{y2} {x2},{y2}" fill="none" stroke="{COL[c]}" stroke-width="1.1" opacity=".45" marker-end="url(#m{c}{int(doubled)+int(data)})"><title>{E(q)} ({E(GLOSS.get(q, "no gloss"))}): THEN of {E(NAME[a])} → {c.upper()} of {E(NAME[bb])}</title></path>')
     for n in order:
         s = sq[n]; x, y = pos[n]
         fill = {"pattern": "#fff8e8", "situation": "#eef6ee", "unstated": "#ffffff"}[s["shape"]]
         g = [f'<g class="sq" data-id="{E(n)}">']
+        if data: g = [f'<a href="#rec-{E(n)}"><g class="sq" data-id="{E(n)}">']
         if doubled:
             codes = {v[1] for v in (s["levels"] or {}).values()}
             back = "#dff0d8" if codes and codes <= {"M", "D"} else "#fde8e8" if codes & {"C", "L"} else "#fcf3cf"
+            if data: back = DSTAT[RECORD[n][0]][1] if n in RECORD else "#eeeeee"
             g.append(f'<rect x="{x+9}" y="{y+9}" width="{S}" height="{S}" rx="5" fill="{back}" stroke="#777"/>')
         g.append(f'<rect x="{x}" y="{y}" width="{S}" height="{S}" rx="5" fill="{fill}" stroke="#1a1a1a"/>')
         for k, (dx, dy) in corner_xy.items():
@@ -337,13 +429,15 @@ def draw(sq, within, order, doubled=False):
         g.append(f'<text x="{x+24}" y="{y+S-10}" font-size="10" fill="{COL["because"]}">BECAUSE {E(corner_label(s, "because"))}</text>')
         below = []
         if s["next_out"]: below.append("↻ to the next turn: " + ", ".join(dict.fromkeys(w["q"] for w in s["next_out"])))
-        if doubled:
+        if data:
+            below.append(RECORD[n][1] if n in RECORD else "nothing found")
+        elif doubled:
             lv = s["levels"]
             below.append(("in the War Machine: " + s["wm"]) if s["wm"] else "in the War Machine: no reading in the patterns")
             if lv: below.append(f'task choice: {lv["task"][1]} · want choice: {lv["want"][1]}')
         for i, line in enumerate(wrap(below, 44)):
             g.append(f'<text x="{x+S/2}" y="{y+S+22+i*12}" font-size="9.3" text-anchor="middle" fill="#555">{E(line)}</text>')
-        g.append('</g>')
+        g.append('</g></a>' if data else '</g>')
         b.append("".join(g))
     return f'<svg viewBox="0 0 {W} {H}" width="{W}" xmlns="http://www.w3.org/2000/svg" style="font-family:Helvetica,Arial,sans-serif">{"".join(b)}</svg>'
 
@@ -362,6 +456,23 @@ def levels_table(sq, order):
             for k in ("task", "want")) + "</tr>"
         for n in order if sq[n]["levels"])
     return '<table class=lv><tr><th>square</th><th>at the task choice (outer loop)</th><th>at the want choice (inner loop)</th></tr>' + rows + "</table>"
+
+
+def record_table(sq, order):
+    rows = []
+    for n in order:
+        st, _, items = RECORD.get(n, ("n", "", [("both", "—", "—", "not found")]))
+        for i, (lv, what, where, val) in enumerate(items):
+            head = (f'<th rowspan="{len(items)}" id="rec-{E(n)}" style="background:{DSTAT[st][1]}">{E(n.split(".")[0])} {E(sq[n]["name"])}'
+                    f'<br><span class=why>{E(DSTAT[st][0])}</span></th>') if i == 0 else ""
+            rows.append(f'<tr>{head}<td>{E(lv)}</td><td>{E(what)}</td><td><code>{E(where)}</code></td><td>{E(val)}</td></tr>')
+    return ('<table class=rec><tr><th>square</th><th>choice</th><th>what</th><th>where in the record</th><th>value in this record</th></tr>'
+            + "".join(rows) + "</table>")
+
+
+def record_counts(order):
+    c = collections.Counter(RECORD.get(n, ("n",))[0] for n in order)
+    return ", ".join(f"{c[k]} squares where {DSTAT[k][0]}" for k in "vun")
 
 
 def level_counts(sq):
@@ -423,7 +534,7 @@ def page(sq, within, order):
 h1,h2{{font-family:Helvetica,Arial,sans-serif}} h2{{margin-top:2.4rem;border-top:1px solid #ccc;padding-top:1rem}}
 .fig{{overflow-x:auto;border:1px solid #ccc;background:#fff;padding:.5rem}}
 table{{border-collapse:collapse;font-size:.9rem}}td,th{{border:1px solid #bbb;padding:.3rem .6rem;text-align:left;vertical-align:top}}
-table.dbl th:first-child{{width:13rem}} table.lv td{{width:42%}} td.gM,td.gD{{background:#eef7ea}} td.gR,td.gJ,td.gq{{background:#fdf8e2}} td.gC,td.gL{{background:#fdeeee}} li{{margin:.35rem 0}} .why{{color:#666;font-size:.9em;font-weight:400}} .sit{{color:#2e6b3a;font-size:.95em}}
+table.dbl th:first-child{{width:13rem}} table.rec th:first-child{{width:11rem}} table.rec code{{font-size:.78rem}} svg a{{cursor:pointer}} table.lv td{{width:42%}} td.gM,td.gD{{background:#eef7ea}} td.gR,td.gJ,td.gq{{background:#fdf8e2}} td.gC,td.gL{{background:#fdeeee}} li{{margin:.35rem 0}} .why{{color:#666;font-size:.9em;font-weight:400}} .sit{{color:#2e6b3a;font-size:.95em}}
 .k{{font-family:Helvetica,Arial,sans-serif;font-size:.85rem}} svg .e.dim{{opacity:.06}} svg .e.lit{{opacity:1;stroke-width:1.8}}</style></head><body>
 <h1>Active inference as a cascade of squares</h1>
 <p><b>Draft, 12 December 2026, for Joe to correct.</b> Each square is one part of the model with four corners: IF and HOWEVER are its two inputs, BECAUSE is its ground, THEN is what it yields. A corner holds whatever is fitted to it; some of that may come from another square's THEN (a meeting) and some from the situation.</p>
@@ -441,6 +552,14 @@ table.dbl th:first-child{{width:13rem}} table.lv td{{width:42%}} td.gM,td.gD{{ba
 <h2>2. The double squares: the machine fitted to building a software factory</h2>
 <p>Each square is drawn twice: in front, the abstract square; behind it, the same square fitted to the War Machine. Under each square is its one-line War Machine reading from the short patterns, and its gap code at each of the two choices (section 4 explains the codes and colours the back square). The table under the drawing gives the fitted half corner by corner: each quantity in plain words, and where it comes from.</p>
 <div class=fig>{draw(sq, within, order, doubled=True)}</div>
+<h2 id="record">2b. The same squares with what one finished click recorded</h2>
+<p><b>Added 13 December 2026.</b> The back square is now coloured by what a real run recorded for it, and the line under each square gives the values. <span style="background:#dff0d8">Green</span>: a value is recorded. <span style="background:#fcf3cf">Yellow</span>: recorded, but empty, unchanged or marked not applicable. <span style="background:#eeeeee">Grey</span>: nothing found. Select a square to go to its rows in the table below the drawing.</p>
+<p>Read from one record, {E(RECORD_SRC)}: a whole loop with no failure that ended in grounded progress. It is a sketch. The record is from November, so none of the work of the week of 7 December is in it, and where the code has changed since, this shows November. The values are copied from the record; which square each belongs to is claude-15's first reading; which function writes or reads each value is not yet named. "task" is the choice of a task (outer loop); "policy" is the choice of a policy within the task and its carrying out.</p>
+<div class=fig>{draw(sq, within, order, doubled=True, data=True)}</div>
+<p><b>Counts.</b> {E(record_counts(order))}.</p>
+{record_table(sq, order)}
+<p>In this run the work made real progress and nothing that should carry that back changed: wants were refused on a census mismatch, the patterns used are empty, valence and precision did not move, and habit was not reinforced (squares R14 and R17).</p>
+
 <h2>3. The double squares, corner by corner</h2>
 <p>This table is the beginning of the specification. Quantities are glossed in the Cascade Live page's words. What is missing here is what the specification still owes: {len(nowm)} squares with no War Machine reading ({E('; '.join(nowm))}){", and quantities with no gloss (" + E(", ".join(ungloss)) + ")" if ungloss else ""}. No corner is yet fitted to actual records of a run; the fitted half so far is words, not data.</p>
 {double_table(sq, order)}
