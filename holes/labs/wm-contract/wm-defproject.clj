@@ -317,13 +317,16 @@ shows that each step did what its Lean statement says."
      {:done false :from "r34" :c "the stopping test: its value is recorded at each step run, it is met at the stop and at no earlier step, unless the run went to its planned length"}
      {:done false :from "r34" :c "header: at the planned last step the precision equation with G = 0 forces the prior temperature (DQ4), so the stop's temperature needs no extra field; declared: the tie of a record's counts and rates to the settings file it ran under is outside the Lean"}
      {:done false :from "r34 Q4" :c "a smallest record proved valid at tolerance 0 (one state, one outcome, one policy, no action), and the same record with one learned count off by one proved not valid; this shows the clauses are consistent and not vacuous and does not replace the proof that Turn gives a valid record"}
+     {:done false :from "r35" :c "the trial's precision is computed from the same per-kind tables the steps record: the tables a stored step holds agree with the trial's on the likelihood, the prior rate, the muted set, the precision, the preference and the numbering of whole observations; header slip under the smallest record corrected"}
      {:done false :c "read by claude-11 with no open finding"}]}
    {:id :DQ12 :kind :data :squares [MODEL PREF HABIT TEMP0 POLICIES OBS BELIEF G POST ACT HAND LEARN]
     :is "the November record's values set against the twelve squares"
     :criteria
     [{:done true :c "the values read from one record and set against the October squares" :where "section 2b of the page; data-flow-sketch.md"}
      {:done false :c "moved onto the twelve squares"}
-     {:done false :c "each StepRecord validity clause marked: the November record would pass, would fail, or does not record it"}]}
+     {:done false :c "each StepRecord validity clause marked: the November record would pass, would fail, or does not record it"}
+     {:done false :from "r35" :c "markings corrected: the policy's F is 'does not record' (the clause asks only that F is present exactly where a belief is, and no belief is recorded; that a value was computed and set aside is a fact about the producer); the G-sum markings say they take the one recorded belief as each class's belief; counts 7 pass, 2 fail, 19 not recorded"}
+     {:done false :c "read by claude-11 with no open finding"}]}
    {:id :DQ13 :kind :model :squares []
     :is "declared and left: action by most mass with no sampling; the likelihood precision stated but not learned in a trial, no transition precision, no pruning of policies; novelty for transitions and first state; the asymmetry between upper perception and learning; upward reweighting of preferences and habit; no generative process; a lower level's run always passes up an estimate (Level.estimate is total), so a lower run that ends with nothing to pass up is not stated (Received.lean, Declared)"
     :leave-declared true
@@ -348,6 +351,7 @@ shows that each step did what its Lean statement says."
      {:done false :from "r33 K3" :c "at the upper level a kind with no linked factor is observed directly, from outside the pair, as the reference does (spm_MDP_VB_X.m:550, read by claude-11), and learns from that; nothing received applies only where the outside supplies nothing"}
      {:done false :from "r33 K4" :c "minting a kind between trials is adding a kind with flat counts: no belief, posterior or action changes at that moment (AddKind); declared: the new kind's outcome levels are fixed at minting, its preference counts are a parameter that is then learned, and the observation that led to minting is not itself counted"}
      {:done false :from "r34" :c "declared: through the per-factor join a kind with no linked factor is forgotten once per run and never added to, so at a rate below one its counts shrink and its novelty grows without bound, drawing G towards a kind the pair cannot observe (Smith's eq. 34 forgets regardless); this goes away once such a kind is fed from outside"}
+     {:done false :from "r35" :c "the document of kinds taken up says: whether the run completed is part of the task level's hidden state, so that completion and relevance are independent given the state; an outcome only known at a later click (taken up later; recovered afterwards) is a separate kind observed at that later click, not a second observation about the earlier one; unblocking has no producer and is not taken up until it has one; nothing received means no F term and no term in the precision's rate; the per-kind or per-state question is put to Joe together with carrying the precision, since as specified the precision has no effect"}
      {:done false :c "read by claude-11 with no open finding"}]}
    {:id :DQ15 :kind :model :squares [MODEL LEARN OBS]
     :is "learning the likelihood precision from a run"
