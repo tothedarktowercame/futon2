@@ -107,6 +107,77 @@ shows that each step did what its Lean statement says."
   ;; This is the order of work.  :stages and :before-first-click below are claude-11's
   ;; earlier plans, kept as the record; where they disagree with this, this one holds.
   ;; No click before stage 5.  Stages 1 to 3 change no Clojure.
+;; Joe 2026-12-13: "let's see if we can find a way to join our defproject with this formal object. Any
+  ;; remaining Lean or data changes in the defproject should now provide a queue or funnel for things to
+  ;; upgrade this diagram ... I'd like to start moving items off the defproject and into the formal model +
+  ;; data specification where that makes sense (again, this doesn't implicate writing any Clojure yet
+  ;; until we've flowed the formal backlog out of the defproject). ... the concept of 'aligned clojure' is
+  ;; somewhat underspecified, but the concept of 'run-time certificates' is pretty robust: Lean should be
+  ;; able to verify that when the Clojure runs, its functioning conforms to the Lean model, which means
+  ;; that the data structures/shapes need to be verifiable in Lean and therefore also specified in Lean
+  ;; to a suitable level. The November replays are in this regard only indicative, not definitive."
+  ;;
+  ;; The formal object is the drawing of one step of a trial read from the Lean (section 0 of
+  ;; wip/aif-cascade-squares.html; squares in scripts/aif_cascade_squares.py LEAN_NAME; proved a cascade in
+  ;; mathlib4 DarkTower/AIF/CascadeOfSquaresLeanTurn.lean). Each item below names the squares it would
+  ;; change. The page shows the queue beside the drawing, read from here. An item leaves this list when
+  ;; it is stated in Lean (model) or its shape is specified in Lean (data); the entry then keeps only
+  ;; :state and :where. Kinds: :model changes a square or a wire; :data is the shape of what a square
+  ;; yields, for run-time certificates; :proof changes nothing drawn; :decision needs Joe.
+  :diagram-queue
+  [{:id :DQ1 :kind :model :squares [OBS MODEL PREF G LEARN] :state :partly
+    :is "several kinds of outcome and several state factors"
+    :where "mathlib4 DarkTower/AIF/Modalities.lean (stated: the kinds index o, A and C; ambiguity and risk split)"
+    :left ["one count table per kind in Learning, and novelty per kind in G" "a link per lower factor in what is handed down"]}
+   {:id :DQ2 :kind :decision :squares [G POST TEMP0] :state :queued
+    :is "how much several kinds weigh: G for the whole observation, with the scale put in the starting temperature"
+    :pattern "futon3 library/aif/how-much-several-kinds-of-outcome-weigh.flexiarg"
+    :left ["Joe: should a choice that watches more kinds start out less decisive?" "the temperature argument proved in Lean"]}
+   {:id :DQ3 :kind :model :squares [HAND OBS] :state :queued
+    :is "more than two levels: every level is a run to the level above"
+    :pattern "futon3 library/aif/each-level-is-a-run-to-the-level-above.flexiarg"
+    :left ["an interface LowerRun that a plain trial and a two-level run both satisfy; depth by induction"]}
+   {:id :DQ4 :kind :model :squares [BELIEF HAND LEARN PREF] :state :queued
+    :is "a lower run ends on a condition, with the planned length as an upper bound"
+    :pattern "futon3 library/aif/a-lower-run-ends-when-the-question-from-above-is-answered.flexiarg"
+    :left ["a stopping test on the estimate passed up; learning over the length run; where a step-indexed preference counts from"]}
+   {:id :DQ5 :kind :model :squares [OBS LEARN] :state :queued
+    :is "what a finished run sends back is one observation in the kinds the choice predicted over"
+    :pattern "futon3 library/aif/what-a-finished-run-sends-back.flexiarg"
+    :left ["name the observation each level receives from below; 'could not say' as an outcome value"]}
+   {:id :DQ6 :kind :model :squares [LEARN MODEL] :state :queued
+    :is "forgetting and model reduction: counts that only grow stop learning"
+    :left ["a design pattern first; then a statement"]}
+   {:id :DQ7 :kind :model :squares [POLICIES ACT] :state :partly
+    :is "the allowable policies are the cascades of squares"
+    :where "mathlib4 DarkTower/AIF/CascadeOfSquares.lean (occurrence, joining, cascade, rounds); Construction.lean (allowable policies, what can be applied now)"
+    :left ["Construction's results restated for CascadeOfSquares (covers O6, O7, O12)" "who judges the fit (O2)"
+           "what the cascade-building level observes (O4)" "tensions, search and stopping (O8)"]}
+   {:id :DQ8 :kind :model :squares [POLICIES] :state :queued
+    :is "two joinings into one corner: in parallel, in sequence, or a choice; and whether equal data count once or once per source"
+    :where "CascadeOfSquares.lean has juxtaposed and identified"
+    :left ["the BV relations between feeders" "set against multiset as the corner's container; a design pattern about how evidence is counted"]}
+   {:id :DQ9 :kind :proof :squares [POST] :state :queued
+    :is "the settled temperature: any root is admissible; uniqueness; agreement with the older PrecisionFromObservation"
+    :left ["one sentence in the Turn header" "the relation to the census form, needed before code written against it is checked"]}
+   {:id :DQ10 :kind :proof :squares [BELIEF] :state :queued
+    :is "the older quantity called F (half mean of weighted squared error) renamed; trajectory F and the full F left declared"
+    :pattern "futon3 library/aif/the-belief-is-carried-and-f-comes-with-it.flexiarg"}
+   {:id :DQ11 :kind :data :squares [MODEL PREF HABIT TEMP0 POLICIES OBS BELIEF G POST ACT HAND LEARN] :state :partly
+    :is "the shape of what each square yields in a run, specified in Lean so that a run can be certified"
+    :where "mathlib4 DarkTower/AIF/StepRecord.lean (first statement); the existing pattern is AIF/Certificates.lean and CertificateChecker.lean"
+    :left ["an executable check over rationals with a soundness proof, as CertificateChecker has for G"
+           "the record of a whole trial and of two levels" "the kinds of outcome as an index on every field"
+           "the November record is indicative only: holes/labs/wm-contract/data-flow-sketch.md"]}
+   {:id :DQ12 :kind :data :squares [MODEL PREF HABIT TEMP0 POLICIES OBS BELIEF G POST ACT HAND LEARN] :state :queued
+    :is "the November record's values moved from the October squares (section 2b of the page) onto these twelve"}
+   {:id :DQ13 :kind :model :squares [] :state :leave-declared
+    :is "declared and left: action by most mass with no sampling; no likelihood or transition precisions, no pruning of policies; novelty for transitions and first state; the asymmetry between upper perception and learning; upward reweighting of preferences and habit; no generative process"
+    :where ":aif-specification :declared-reductions"}]
+  ;; Moved off the defproject into Lean on 2026-12-13 (stated, not reviewed by claude-11, not ruled):
+  ;;   O1 (occurrence), O3 (two data judged to correspond), O9 (how Construction relates to the October
+  ;;   module): CascadeOfSquares.lean and its header. The October figure's four Lean gaps: see
+  ;;   :design-questions. Their rows stay in :shortfalls for the record.
   :build-plan
   [{:stage 1 :is "finish the abstract Lean specification" :changes-code false :who [claude-15 joe]
     :parts [{:part :turn   :status :done :at "mathlib4 c15/aif-turn 5d93f9ad8b, DarkTower/AIF/Turn.lean"}
