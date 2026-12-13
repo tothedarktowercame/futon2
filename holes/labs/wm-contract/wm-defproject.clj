@@ -136,6 +136,29 @@ shows that each step did what its Lean statement says."
                map, Policy = squares + gluings + application order)"
               "mathlib4 DarkTower/WarMachine/WantStep.lean (one observed step: a reader's verdict on one
                pattern)"]
+             :study-findings
+             [{:question "is today's DoubleSquare the shadow of October's Square?"
+               :found "no: they are the two squares of the double square. ThreeHalvesBlend.Square is the
+                       pattern (four small theories and the four maps inside the pattern) with no situation;
+                       DoubleSquare is four sets of particulars with no maps. The occurrence that joins them
+                       (four maps from the pattern's parts to particulars) is not stated in ThreeHalvesBlend;
+                       it exists in Clojure (futon2.aif.three-halves-square/build-from-situation-maps,
+                       occurrence-square-registry)."
+               :differences
+               ["Gluing identifies a whole corner with a whole corner by a bijection at the pattern level;
+                 Meets asks for one shared particular"
+                "Gluing allows any pair of roles; Policy.constructionOrder keeps only gluings with exactly
+                 one blend end, which is the shape of Meets"
+                "October's cascade verdict is well-formed and connected; IsCascade is one maker, no cycle,
+                 every need supplied, and does not ask for connection"
+                "applicationOrder_independent: verdict and construction order do not depend on application
+                 order; its meaning is left to an external ApplicationOrderLaw, the place the third layer
+                 would fill"]
+               :status :read-only-nothing-built}
+              {:question "who does the matching in fitting?"
+               :found "in the code as it stands, a reader: occurrence-square-authoring prompts an agent for
+                       the four situation mappings (element and source each); the machine validates and
+                       voids on a missing part. Not yet a ruling on what the Lean should say."}]
              :generates "a cascade is a pattern language (Joe 2026-12-13; Alexander's term). It generates
                          action sequences, not uniquely (Generates; two_generated_sequences, 969f8a30c8). No
                          proof that the orders agree is sought."
