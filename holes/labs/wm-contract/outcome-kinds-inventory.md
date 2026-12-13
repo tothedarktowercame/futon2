@@ -102,4 +102,8 @@ its task and opened nothing above one that closed less and opened a line of work
   record and three files.
 - The Deleuze and Guattari texts themselves were not consulted; section 4 rests on Joe's own
   mission text.
-- No kind is proposed for adoption. Which to take up is Joe's.
+- Joe, 2026-12-13: "Those candidate kinds are good; NB on 'opening', kinds themselves could
+  be extensible later too". So the four candidates of section 4 are taken up, and the set of
+  kinds is itself open: a new kind can be added later, and minting one is an instance of
+  opening. Whether the candidates of section 2 and the channels of section 3 are also taken
+  up was not said.
