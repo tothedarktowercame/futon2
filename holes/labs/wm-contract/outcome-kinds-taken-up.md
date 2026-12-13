@@ -1,9 +1,9 @@
 # The kinds of outcome taken up: levels, observer, producer, and what one record holds
 
 Written 2026-12-13 (claude-15) for diagram queue DQ14, criteria 6 and 9
-(`wm-defproject.clj`). It follows `outcome-kinds-inventory.md`, section 5, for the seven
+(`wm-defproject.clj`). It follows `outcome-kinds-inventory.md`, section 5, for the
 kinds taken up: the three the code or a record already has, and the four candidates Joe
-accepted ("Those candidate kinds are good"). The formal side is in Lean
+accepted, two of which are split in two below ("Those candidate kinds are good"). The formal side is in Lean
 (`mathlib4 DarkTower/AIF`: `Modalities`, `AddKind`, `AddKindInformation`, `Received`,
 `CascadeBuild`); nothing here is Lean.
 
@@ -19,7 +19,8 @@ Three conventions from the specification apply to every kind:
 - **none due** is a level predicted with probability 1 at a step where the kind is not
   asked (`CascadeBuild`, the `none` level).
 - **nothing received** is not a level: the kind was due and nothing arrived; the step adds
-  no count (`Received.nothing`).
+  no count (`Received.nothing`), has no F term, and is left out of the rate of the
+  likelihood precision (`PrecisionLearning`, `Modal.precisionRateOn`).
 
 The code today has one null row per kind (`:not-observed`, `:not-yet-evaluated`) that
 serves for the first two. It has no "could not say" for a finished run
@@ -27,14 +28,34 @@ serves for the first two. It has no "could not say" for a finished run
 
 ## 1. The seven kinds
 
+Three points that the table depends on (corrected after claude-11's reading, whistle r35):
+
+- **Whether the run completed is part of the task level's hidden state.** Relevance is "none
+  due" when the run did not complete. The model multiplies the likelihoods of the kinds, which
+  is right only if the kinds are independent of each other given the hidden state. So
+  completion's outcome and relevance's "none due" must both follow from a hidden state that
+  includes whether the run completed; relevance is not predicted from completion's outcome.
+- **An outcome known only at a later click is a kind observed at that later click.** "Was
+  what this click opened taken up later" and "was this structure recovered afterwards" cannot
+  be observed at the click they are about. The likelihood ties an outcome at a step to the
+  state at that step. So each is split: what the click does at the time is one kind, and
+  "this click took up something an earlier click minted" (or "this click recovered a
+  structure made earlier") is a separate kind, observed at the later click.
+- **Unblocking is not taken up until it has a producer.** A kind that is never observed but
+  is forgotten at a rate below one loses its counts run by run, and its novelty grows and
+  draws the choice towards it (`KindsUpper`, Declared). It stays in this list as wanted,
+  with no counts of its own until something produces its outcome.
+
 | kind | levels | observed by | producer in a run | can a policy change it? |
 |---|---|---|---|---|
 | completion | completed, stopped, could not say; none due while the run is open (the code's `:not-yet-evaluated`) | the level that chooses the task, once per click, at the step after the run it set up ends | the run's terminal receipt (`:terminal-receipt :outcome`), classified at closing | yes: which task is chosen, and how it is carried out |
 | relevance to the operator's focus | focused, related, unrelated, could not say; none due when the run did not complete (the code's `:not-observed`) | the level that chooses the task, same step | the closing classification (`:run-ending-classification :class`) against `:focus` | yes: which task is chosen |
-| unblocking | none, one, several, could not say | the level that chooses the task, same step | **no producer found**: the record holds a prediction over it and no observed count | yes in the prediction; unobserved, so it cannot be learned |
-| opening (proposed) | nothing opened, opened (a goal, hole or mission was minted), opened and taken up later, could not say | the level that chooses the task; "taken up later" can only be known at a later click, so it is a second observation of the same kind about an earlier click | a count of what the click minted; whether a later click selected it | yes: carrying out a task can mint; a task choice can favour tasks that tend to |
+| unblocking (wanted; not taken up until it has a producer) | none, one, several, could not say | the level that chooses the task, same step | **no producer found**: the record holds a prediction over it and no observed count | yes in the prediction; unobserved, so it cannot be learned |
+| opening (proposed) | nothing opened, opened (a goal, hole or mission was minted), could not say | the level that chooses the task, at the step after the run ends | a count of what the click minted | yes: carrying out a task can mint; a task choice can favour tasks that tend to |
+| taking up (proposed, split from opening) | took up something an earlier click minted, did not, could not say | the level that chooses the task, at the later click | whether the target chosen was minted by an earlier click | yes: which task is chosen |
 | exteriority (proposed) | closed something outside the stack, fed the stack, neither, could not say | the level that chooses the task | the repository and workstream of the commit that landed | yes: which task is chosen |
-| declared or recovered (proposed) | declared as made, recovered afterwards, neither, could not say | the level that carries the task out, at the step a structure is recorded | the observation labels: written at the time, or skipped and filled by a later pass | yes: the carrying-out policy decides whether to declare |
+| declared (proposed) | declared as made, not declared, could not say | the level that carries the task out, at the step a structure is made | the observation labels written at the time | yes: the carrying-out policy decides whether to declare |
+| recovering (proposed, split from declared) | recovered a structure made earlier, did not, could not say | the level that carries the task out, at the later click | labels filled by a later pass | yes |
 | sovereignty (proposed) | proceeded without the operator, asked the operator, stopped the line, could not say | the level that chooses the task | whether the click raised an ask to the operator or a stop-the-line | yes: both levels |
 
 Also a kind in the specification, not in this list: the three kinds the level that builds a
@@ -64,6 +85,13 @@ raw datum for one (exteriority), a prediction without an observation for one (un
 and nothing for one (opening).
 
 ## 3. Whether the likelihood precision is per kind or per state (criterion 7)
+
+As the specification stands, the likelihood precision has no effect on what the machine does:
+the turns run at the prior precision and nothing is carried between trials
+(`PrecisionLearning`, "What that implies"). So this choice matters only if the precision is
+carried from trial to trial, which the literature does not do and which is Joe's to decide.
+The two are one question for him: should the precision be carried, and if so, one per kind or
+one per kind and state.
 
 The Lean has a precision for each kind and state, and the tied case of one per kind
 (`PrecisionLearning`: `Modal.precisionRateKind`, `exists_kindSettled`). **Proposed for the

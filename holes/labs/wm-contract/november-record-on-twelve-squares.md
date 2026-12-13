@@ -48,28 +48,29 @@ what the clause reads, in any form I found. The clauses are those of `StepRecord
 | **Starting temperature** positive | does not record | would pass (1.25) |
 | **Policies**: the action each takes at each step | does not record in that form (cascades and picks, not actions by step) | does not record in that form (one policy id) |
 | **Belief**: prior before the observation, Bayes, exact support | does not record (no belief before and after) | does not record |
-| **F** = F before − ln evidence; present exactly where there is a belief | does not record | **would fail**: a value was computed (0.135) and F is recorded as absent with status not applicable. An absent F means the policy is not live |
+| **F** = F before − ln evidence; present exactly where there is a belief | does not record | does not record: the clause asks that F is present exactly where a belief is, and no belief after the observation is recorded. That a value was computed (0.135) and then recorded as absent is a fact about the producer which no clause sees; what the clauses do catch is in the posterior row |
 | **G terms**: each is the rollout from the recorded belief through A, B, C, W | does not record what the rollout needs (no A, B) | does not record (decomposition missing) |
-| **G sum**: G = risk + ambiguity − novelty | would pass for the classes (1.885 + 0.557 − 0.005 = 2.437). **Would fail for stopping**: 11.251 includes 10 nats that are none of the three terms | does not record the terms that sum to 1.931 |
-| **Posterior**: a log posterior exactly for live policies; odds over all live pairs as ln E − F − G/β | does not record a posterior; the recorded rule, least G, is not the rule the clause checks | **would fail**: the one policy has posterior mass and no F, so it is not live and its posterior must be 0. Logarithms are not recorded |
+| **G sum**: G = risk + ambiguity − novelty (asked where a policy has a belief; both markings here take the one recorded belief over two states as the belief of each class and of stopping) | would pass for the classes (1.885 + 0.557 − 0.005 = 2.437). **Would fail for stopping**: 11.251 includes 10 nats that are none of the three terms | does not record the terms that sum to 1.931 |
+| **Posterior**: a log posterior exactly for live policies; odds over all live pairs as ln E − F − G/β | does not record a posterior; the recorded rule, least G, is not the rule the clause checks | **would fail**: F is recorded as absent, so the policy is not live, has no log posterior, and its posterior must be 0; the record gives it all the mass. This holds with or without a recorded belief. Logarithms are not recorded |
 | **Precision equation** β = β₀ + (π − π₀)·G | does not record | would pass as arithmetic: with one policy the posterior equals the prior, and β = β₀ = 1.25 |
 | **State estimate** is the posterior-weighted belief | does not record | does not record |
 | **Action** has the most posterior mass; none at the last step | does not record a posterior to check against | would pass trivially (one policy) |
 | **Handed down**: the likelihood applied to the predicted next state | does not record in that form: a pick is handed down, not a predicted outcome | not applicable |
 
-Counts, over the 14 clauses and two choices (27 cells; one is not applicable):
-would pass 7 (one of them only for the classes, see below), would fail 3, does not record 17,
-of which one is "recorded, not checked". The G-sum cell for the task is counted once as a
-pass and once as a fail, since it passes for the classes and fails for stopping.
+Counts, over the 14 clauses and two choices (28 cells, one not applicable; the task's G-sum
+cell is counted once as a pass and once as a fail, since it passes for the classes and fails
+for stopping, which makes 28 entries): would pass 7, would fail 2, does not record 19, of
+which one is "recorded, not checked". Corrected after claude-11's reading (whistle r35): the
+policy's F was first marked "would fail" and is "does not record".
 
 ## 3. What this says
 
 - The record of November holds outcomes of the computation (a G, a choice, a temperature)
   and not the tables they were computed from. A certifier that follows `StepRecord` could
   check almost nothing in it.
-- The three failures are of two sorts. The policy's F was computed and then set aside, and
-  the posterior was formed without it; `StepRecord` refuses that. Stopping's G contains a
-  fixed number that is not one of G's terms.
+- The two failures are of two sorts. The policy's F is recorded as absent and the posterior
+  was formed without it; `StepRecord` refuses a posterior on a policy with no F. Stopping's
+  G contains a fixed number that is not one of G's terms.
 - The task choice had no posterior in November. claude-11's account (whistles r1, r2) is
   that the code now has one; no record of it has been read.
 
