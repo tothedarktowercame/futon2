@@ -114,12 +114,22 @@ shows that each step did what its Lean statement says."
              :ruled "Joe 2026-12-13: C is learned (Parr 2022 eq. B.12); tuning the definition of C is to be attended to later"}
             {:part :levels :status :done :at "mathlib4 c15/aif-turn 03175d8133, DarkTower/AIF/SelectThenAct.lean"
              :is "the selected task is data for the inner trial; the inner run is the outer observation"}
-            {:part :construction :status :drafted :at "mathlib4 c15/aif-turn 768dc39f50, DarkTower/AIF/Construction.lean"
-             :is "an action is a double square; a meeting is a THEN supplying another square's IF, HOWEVER
-                  or BECAUSE; the allowable policies are the sequences that join from the situation"
+            {:part :construction :status :drafted :at "mathlib4 c15/aif-turn 51459ad9d2, DarkTower/AIF/Construction.lean"
+             :is "a cascade is a SET of double squares with an order (one maker per particular, no cycle,
+                  every need supplied by the situation or another square's THEN); it is not a sequence.
+                  Actions are got out by the enabled frontier: what the cascade offers now, several
+                  squares with no order among them, applied together. The theory's policy is 'follow
+                  this cascade'."
+             :corrected "768dc39f50 had defined a cascade as a sequence (Joe 2026-12-13; his 2026-10-05
+                         ruling: a semilattice, not a list)"
+             :built-on ["WarMachine/FittedSquarePattern.lean" "WarMachine/CascadeOrder.lean"
+                        "WarMachine/Proof2/CoApplicationKernel.lean"]
              :awaiting-joe "the ground's particulars are treated as needed, like IF and HOWEVER (my choice)"
+             :owed ["a theorem saying when the orders of an offered set all give the same result
+                     (serialising what the cascade offers)"]
              :not-stated ["fitting a library pattern to particulars" "judged correspondence of two particulars"
-                          "where a tension comes from; free parameters" "the search and when it stops"]}]
+                          "where a tension comes from; free parameters" "the search and when it stops"
+                          "changing cascade part-way through a trial"]}]
     :done-when "every part builds with no sorry and each header states what it does not claim; the
                 supplement page is then corrected to match the Lean (Joe 2026-12-13), not before"
     :order-of-authority [:the-theory :our-pattern-and-cascade-formalism :implementation-details]}
