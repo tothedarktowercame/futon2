@@ -395,7 +395,7 @@ shows that each step did what its Lean statement says."
     ;; owed. Joe has not yet read this and has not declared it locked.
     :aif-specification
     {:state :complete-pending-joe
-     :at "mathlib4 branch c15/aif-turn, tip e87b1cc8c3; worktree ~/worktrees/mathlib4-c15-turn; not merged
+     :at "mathlib4 branch c15/aif-turn, tip 96d6e91d78; worktree ~/worktrees/mathlib4-c15-turn; not merged
           to darktower"
      :builds "lake build DarkTower.AIF.DeepTrial DarkTower.AIF.PrecisionExists DarkTower.AIF.Construction:
               success, no sorry in the nine modules"
@@ -411,42 +411,38 @@ shows that each step did what its Lean statement says."
      :headline-theorems
      ["Trial.freeEnergy_eq_at_any_step" "Trial.softYields_point" "Trial.exists_yields"
       "Trial.exists_softYields" "Trial.beliefUnder_eq_exactBeliefAt" "DeepRun.yields_of_certain"]
-     ;; Carried as declared, each written in the header of the module concerned. claude-11's list (r8).
+     ;; Carried as declared, each written in the header of the module concerned. claude-11's final list
+     ;; (whistle r10, 2026-12-13), which replaces the earlier fifteen.
      :declared-reductions
-     [{:n 1 :is "F uses filtered beliefs (equal to smoothed under exact inference); messages are exact where the reference's mean-field messages approximate"}
-      {:n 2 :is "the free energy of a whole trajectory is not defined; F at the smoothed belief is shown through the evidence"}
-      {:n 3 :is "precision is the equation (Friston 2017 2.7/2.8) with existence proved; uniqueness not shown; the reference's 16 half-steps not stated"}
-      {:n 4 :is "G is 0 at the last step (Da Costa 2020: future steps); the reference code also sums the current step"}
-      {:n 5 :is "what is passed up is the lower posterior. This is the literature's stated form, not only the
-                 code's: Friston et al. (deep temporal models; the file held is the 2018 republication, Neurosci.
-                 Biobehav. Rev. 90:486-501, of the 2017 paper; refs/friston2017deep.txt, supplied by Joe
-                 2026-12-13) section 4, 'the sequence of posterior expectations following convergence at one
-                 level can be passed as (probabilistic) outcomes to the next'; it is the paper's asynchronous
-                 schedule, chosen for computational simplicity. Our observation that the upper prediction
-                 thereby enters twice stands as an observation; the paper does not discuss it"
-       :state :settled-by-the-paper}
-      {:n 6 :is "starting belief, habit and preferences are all handed down and all stated (DeepLink: Link,
-                 HabitLink, PreferenceLink; mathlib4 a later commit of 2026-12-13). The earlier 'preferences are
-                 code only' was wrong: the paper's Table 2 has C conditioned on the level above. Not stated:
-                 the reweighting of what is passed up by the lower preferences and policy posterior"
-       :state :corrected-by-the-paper}
-      {:n 15 :is "a soft outcome is read by the expected log likelihood (Friston et al. 2017 deep temporal
-                  models, Fig. 2 eq. 2.a): softLikelihood. The reference code takes the log of the expected
-                  likelihood (spm_MDP_VB_X.m :768-771, :834-835): meanLikelihood, stated for comparison
-                  only. They agree on a certain outcome. With the paper's reading a stream should be a
-                  distribution at each step; not enforced"
-       :state :literature-followed}
-      {:n 14 :is "the lower trial has a fixed length; in the paper a lower sequence ends when uncertainty about
-                  the states prescribed from above is small enough (section 2.2)"}
-      {:n 7 :is "learning of b weights each policy by the posterior at the end of the trial (Da Costa 2020 eq.
-                 32). The reference code weights by the posterior at the later step; not stated"
-       :state :literature-followed}
-      {:n 8 :is "preference counts per step are not stated; the reference's positive-count mask is vacuous because counts are positive"}
-      {:n 9 :is "no generative process: the boundary between agent and world (Parr 2022)"}
-      {:n 10 :is "one lower structure for all upper steps"}
-      {:n 11 :is "one state factor and one outcome modality"}
-      {:n 12 :is "which of several actions of equal mass is taken is not fixed"}
-      {:n 13 :is "precisionError is not related to the older PrecisionFromObservation; the smoothed mass used in learning is not proved equal to Trial.smoothedBelief on point masses"}]
+     ["exact inference in place of mean-field marginals and the process theory's prediction-error dynamics"
+      "F scored at filtered beliefs, equal to the smoothed exact F; the free energy of a trajectory is not defined"
+      "the full F with policy and precision terms (Parr B.16-B.17) is not stated"
+      "precision: existence proved, uniqueness not shown, the reference's 16 half-steps not stated"
+      "G covers steps after t, so 0 at the last step; the reference includes the current step"
+      "novelty for the likelihood only: eq. 42's expectation under eq. 57's form; not eq. 56 (digamma), not eq. 58's product; none for b or d"
+      "a soft input is read by the paper's expected log over lower states (deep temporal models Fig. 2 eq. 2.a); the reference's log of the expected likelihood is defined for comparison only"
+      "what passes up is the lower posterior (the paper's asynchronous schedule); the upper prediction is used twice"
+      "upper learning of a and c uses link'.X while upper perception uses D and X; they agree under a one-to-one link"
+      "D, C and E are handed down (C and E through the predicted outcome); upward reweighting by linkC and linkE is not stated"
+      "b is weighted by the final posterior (Da Costa eq. 32); the reference weights by the posterior at the later step"
+      "c is one vector; per-step C from above is not learned; C is read as the mean"
+      "lower trials have a fixed length (the paper ends them at an uncertainty threshold, 1/64 nats); one lower structure"
+      "two levels in DeepRun"
+      "one state factor and one outcome modality"
+      "no generative process (Parr 2022)"
+      "action by most posterior mass; no sampling at an action precision; ties not fixed"
+      "no likelihood or transition precisions, no Occam's window, no pruning of policies"
+      "no forgetting, no Bayesian model reduction between trials"
+      "two relations to older Lean modules not proved (PrecisionFromObservation; learning masses against smoothedBelief)"]
+     :gap-review
+     {:by "claude-11, whistles r9 and r10, 2026-12-13; the literature gone through element by element"
+      :found ["the novelty term was missing from G" "the upper level read what is passed up over the wrong variable"
+              "seven stale header lines"]
+      :closed "mathlib4 524428f622 (novelty), 1d9b3b5d4b (reading through the paper's D; headers), 96d6e91d78 (wording)"
+      :verdict "complete, every omission declared; given on tip 1d9b3b5d4b conditional on a docstring correction made in 96d6e91d78, which it has not re-read"}
+     :page {:url "https://zone.hyperreal.enterprises/wip/wm-lean-supplement.html"
+            :section "first section, from holes/labs/wm-contract/spec-turn-section.html; rebuilt 2026-12-13 by scripts/wm_supplement_html.sh"
+            :note "the rest of the page predates the specification and describes the machine against R1 to R20; the section says so"}
      :changed-understanding
      ["In the literature's form the lower level is set up by the upper level's belief about its state,
        averaged over policies, not by the selected action. An action changes what is handed down only

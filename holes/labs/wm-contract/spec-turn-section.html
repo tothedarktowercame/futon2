@@ -1,108 +1,195 @@
-<section id="spec"><h2>The Lean specification: the turn, the trial, and select-then-act</h2>
-<p>Started 2026-12-13 (claude-15, with Joe). The term census in <code>DarkTower/AIF/</code> defines each quantity of active
-inference separately. Until now no Lean statement said how they are used together in one turn. This one does. It is
-written from the literature, not from the War Machine's code, and it is the thing the task choice and the want choice are
-each to be checked against. The drawing of the same turn as squares is at
-<a href="aif-cascade-squares.html">aif-cascade-squares.html</a>.</p>
-<p>Three modules, on mathlib4 branch <code>c15/aif-turn</code> (not yet merged to <code>darktower</code>):
-<code>DarkTower/AIF/Turn.lean</code> (commit <code>5d93f9ad8b</code>, 622 lines) and
-<code>DarkTower/AIF/TrialLearning.lean</code> (commit <code>b6f75dbe7f</code>). and <code>DarkTower/AIF/SelectThenAct.lean</code> (commit <code>03175d8133</code>). All three build with no
-<code>sorry</code>. "Trial" is the literature's word for a sequence of turns followed by a learning step
-(Friston et al. 2017, friston2017.txt:716); it does not mean a test run of the machine.</p>
+<section id="spec"><h2>The Lean specification of the active inference model</h2>
+<p><b>State, 2026-12-13.</b> The abstract model is written and builds. It is eight Lean modules in
+<code>DarkTower/AIF/</code> on mathlib4 branch <code>c15/aif-turn</code> (tip <code>96d6e91d78</code>, not yet merged to
+<code>darktower</code>): 3,393 lines, 162 theorems, no <code>sorry</code>. It was written by claude-15 with Joe and
+reviewed module by module by claude-11, who read each statement against the papers and the reference code. It has not
+yet been declared locked by Joe.</p>
+<p><b>What it is.</b> A statement, from the literature, of a discrete-state active inference agent: one trial, the
+learning step between trials, and two levels linked as the literature links them. It is not a description of the War
+Machine's code. The code is to be checked against it. Tokens, wants and the other working vocabulary of the machine do not
+appear in it; they are to fill slots in this model, and how they do so is decided when the code is aligned, not here.</p>
+<p><b>Rulings that shaped it</b> (Joe, 2026-12-13).</p>
+<ul>
+<li>Order of authority: the theory first, then our pattern-and-cascade formalism, then implementation details.</li>
+<li>Where the papers and the reference code differ, the papers are followed: "having a formalism that follows the
+literature is worth writing down even if we end up creating a different one".</li>
+<li>Whether to depart from the literature anywhere, and which free energy to use (FEEF, VFE, GFE, EFE), are decisions for
+implementation time.</li>
+<li>C, the preferences, is learned. A cascade is a set of patterns with an order, not a sequence, and is not computed in
+advance. A click is: select a task, execute it, then whatever learning follows.</li>
+</ul>
+
+<h3>The modules</h3>
+<table>
+<tr><th>module</th><th>what it states</th><th>main results</th></tr>
+<tr><td><code>Turn.lean</code></td><td>One trial of T actions and T+1 observations. For each policy: its belief, its free
+energy F, its expected free energy G with the novelty term. The posterior over policies with habit and precision. The
+precision equation. Action by the most posterior mass.</td>
+<td>F is the same for every policy at step 0 and not after (<code>freeEnergy_zero</code>,
+<code>TurnExample.freeEnergy_ne</code>); a policy ruled out by an observation has posterior mass 0; at the last step
+precision is the prior.</td></tr>
+<tr><td><code>Smoothing.lean</code></td><td>Beliefs revised by later observations (forward and backward quantities).</td>
+<td>F is the surprise of all observations so far (<code>freeEnergy_eq_neg_log_evidence</code>) and is the same read at
+any step (<code>freeEnergy_eq_at_any_step</code>), so revising beliefs changes no policy's F.</td></tr>
+<tr><td><code>SoftPerception.lean</code></td><td>Perception when what is read is a weighting, not one outcome; and the
+second half of a turn as a function of whatever beliefs and F it is given.</td>
+<td>A single observed outcome is the special case (<code>softYields_point</code>); the paper's reading is never larger
+than the code's (<code>softLikelihood_le_meanLikelihood</code>).</td></tr>
+<tr><td><code>TrialLearning.lean</code></td><td>The counts a, b, c, d, e; the model read from them; one learning step with
+a learning rate and revised beliefs.</td>
+<td>No count decreases; a trial of T actions adds η(T+1) to the preference counts.</td></tr>
+<tr><td><code>PrecisionExists.lean</code></td><td>That the precision equation has a solution.</td>
+<td>Every turn has a result (<code>exists_yields</code>, <code>exists_softYields</code>), provided some policy has not been
+ruled out. G is never minus infinity.</td></tr>
+<tr><td><code>SelectThenAct.lean</code></td><td>The simple picture of two levels: the outer action sets up the inner
+process, one outcome comes back. Nests to any depth.</td><td>The join is one definition used at every level.</td></tr>
+<tr><td><code>DeepLink.lean</code></td><td>The literature's links between levels: starting belief, preferences and habit
+handed down; what is passed up; lower learning carried from one upper step to the next.</td>
+<td>Handing down and passing up are adjoint; what is handed down changes only the lower level's starting belief.</td></tr>
+<tr><td><code>DeepTrial.lean</code></td><td>A run of two linked levels in the literature's form, with learning at both.</td>
+<td>With a one-to-one link and a certain answer from below, the upper level's turns are ordinary turns
+(<code>yields_of_certain</code>).</td></tr>
+</table>
+
 <h3>One turn</h3>
-<p><b>The setting.</b> A trial has a model (A, B, D), preferences C, a habit E, a prior temperature β and a length T.
-A policy is a sequence of T actions covering the whole trial. The world supplies observations; turn <i>t</i> reads the
-observations up to <i>t</i>.</p>
+<p>A trial has a likelihood A, transitions B, a prior over the first state D, preferences C, a habit E over policies, a
+prior temperature β and a length T. A policy is a sequence of T actions covering the whole trial. "Trial" is the
+literature's word for a sequence of turns followed by a learning step; it does not mean a test run of the machine.</p>
 <table>
-<tr><th>part of the turn</th><th>what it takes</th><th>Lean name</th><th>source</th></tr>
-<tr><td>1. Belief under each policy</td><td>A, B at that policy's own actions, D, the observations so far</td>
- <td><code>Trial.beliefUnder</code>, using the census <code>exactBeliefUpdate</code></td><td>Bayes' rule, Parr et al. 2022 (parr2022.txt:938)</td></tr>
-<tr><td>2. F for each policy</td><td>the belief under that policy at each step, the observation at that step, the prior its transition gives</td>
- <td><code>Trial.freeEnergy</code>, a sum of the census <code>variationalFreeEnergy</code></td><td>Parr et al. 2022 eq. B.4</td></tr>
-<tr><td>3. G for each policy</td><td>the belief under that policy now, the actions it still has to take, C at the remaining steps</td>
- <td><code>Trial.expectedFreeEnergy</code>, using the census <code>expectedFreeEnergy</code></td><td>Da Costa et al. 2020 eq. 10</td></tr>
-<tr><td>4. Posterior over policies</td><td>E, F, G, β</td>
- <td><code>Trial.policyPosterior</code>: the census <code>temperedPolicyPosterior</code> with F allowed to be infinite</td><td>Friston et al. 2017 eq. 2.7; Parr et al. 2022 eq. B.9</td></tr>
-<tr><td>5. Precision</td><td>the prior β, the posterior, the posterior without F, G</td>
- <td><code>Trial.PrecisionSettled</code></td><td>Friston et al. 2017 eq. 2.7, 2.8</td></tr>
-<tr><td>6. Action</td><td>the posterior, each policy's action at this step</td>
- <td><code>Trial.Selects</code></td><td>Da Costa et al. 2020 eq. 11</td></tr>
+<tr><th>part</th><th>what it is</th><th>source</th></tr>
+<tr><td>1. Belief under each policy</td><td>Bayes' rule along that policy's own actions, on the observations so
+far.</td><td>Parr et al. 2022 eq. B.4; Friston et al. 2017 (process theory) eq. 2.7</td></tr>
+<tr><td>2. F for each policy</td><td>The surprise of the observations so far under that policy. Policies that took
+different actions have different F. A policy an observation has ruled out has F infinite.</td><td>Parr eq. B.4</td></tr>
+<tr><td>3. G for each policy</td><td>Risk plus ambiguity of the steps still to come, less their novelty.</td>
+<td>Da Costa et al. 2020 eqs 10, 42; Parr eq. 7.11</td></tr>
+<tr><td>4. Posterior over policies</td><td>σ(ln E − F − γG), with γ = 1/β.</td><td>Friston 2017 eq. 2.7; Parr eq. B.9</td></tr>
+<tr><td>5. Precision</td><td>β = β<sub>prior</sub> + (π − π<sub>0</sub>)·G, where π<sub>0</sub> is the posterior
+without F. A solution exists.</td><td>Friston 2017 eqs 2.7, 2.8</td></tr>
+<tr><td>6. Action</td><td>The action carrying the most posterior mass.</td><td>Da Costa eq. 11</td></tr>
 </table>
-<p><code>Trial.Yields</code> says that a temperature and an action are a result of turn <i>t</i>. The next turn is turn
-<i>t</i>+1 of the same trial: nothing is handed forward except through the world's next observation, because each policy
-carries its own past actions.</p>
-<p><b>Proved.</b></p>
-<ul>
-<li>Each summand of F is the surprise of one observation under that policy (<code>stepFreeEnergy_succ</code>).</li>
-<li>F is infinite exactly when an observation has ruled the policy out, and such a policy has posterior mass exactly 0
- (<code>freeEnergy_eq_top_iff</code>, <code>policyPosterior_of_ruledOut</code>).</li>
-<li>Where F is finite the posterior is the census law (<code>extendedPolicyPosterior_coe</code>).</li>
-<li>At the first turn of a trial F is the same for every policy, and a common finite F cancels
- (<code>freeEnergy_zero</code>, <code>extendedPolicyPosterior_const</code>). This holds at turn 0 only. A worked case with two
- policies shows F differing at turn 1 (<code>TurnExample.freeEnergy_ne</code>). This agrees with Joe's ruling of 2026-12-09
- that withdrew "F is common at the choice".</li>
-<li>Some action is always selected (<code>exists_selects</code>).</li>
-</ul>
-<p><b>Not claimed.</b></p>
-<ul>
-<li>Nothing about the War Machine's code or run records. That comparison is still to be made, run by run.</li>
-<li>Beliefs are not revised by later observations (no backward message, no mean-field iteration).</li>
-<li>That a temperature satisfying the precision condition exists. So the existence of a result of a turn is not proved.</li>
-<li>Agreement of the precision condition here with the older module <code>PrecisionFromObservation</code>.</li>
-<li>Which action is taken when several have equal mass.</li>
-<li>Two nested processes: see select-then-act below.</li>
-</ul>
-<h3>The trial and what is learned at its end</h3>
-<p>The model a trial uses is read from counts: each count divided by its column total (Da Costa et al. 2020, notation
-table, dacosta2020.txt:342). Within a trial the model does not change. A run of a trial is the observations and one
-result per turn. At the end:</p>
+<p>After the last action there is one more observation and no action. G is 0 there, and the posterior is σ(ln E − F).</p>
+
+<h3>Learning between trials</h3>
+<p>At the end of a trial each count gains what the trial showed, scaled by a learning rate η: a gains outcome times
+state estimate at each step; b gains each policy's pair of consecutive beliefs under that policy's action, weighted by
+the posterior over policies; c gains the outcomes; e gains the posterior over policies. d gains the state estimate for
+the first step, with no learning rate. The beliefs used are the revised ones, read after every observation of the trial.
+The next trial's model is read from the new counts.</p>
+
+<h3>Two levels</h3>
+<p>In the literature's form (Friston, Rosch, Parr, Price and Bowman 2017, "Deep temporal models and active inference",
+figure 2; Da Costa et al. 2020 appendix A.4):</p>
+<ol>
+<li><b>Down.</b> At each of its steps the upper level predicts its outcome from its belief about its state, averaged over
+its policies. That prediction sets the lower level's belief about where it starts. It can also set the lower level's
+preferences and habit.</li>
+<li>The lower level runs a whole trial, with the counts it has learned so far.</li>
+<li><b>Up.</b> The lower level's belief about where it started, revised by everything it saw, is passed up. The upper
+level reads it as evidence about its own state, and takes its turn.</li>
+<li>This happens at every upper step, including the first, before any upper action. The lower counts are carried from
+one upper step to the next.</li>
+</ol>
+<p>Two things follow that are easy to get wrong. First, what sets up the lower level is the upper level's averaged
+belief, not the action it selected. An action changes what is handed down only through the weight of the policies that
+take it. "The selected task becomes data for the inner process" holds in this softer sense: the data is the lower
+level's starting belief. Second, what comes back is a weighting, not a single outcome. The simple picture in
+<code>SelectThenAct.lean</code>, where the action picks the inner process and one outcome returns, is the case in which
+the prediction is certain and the answer from below is certain.</p>
+<p>The paper passes the lower level's finished posterior upward and says it does so for "computational simplicity";
+it mentions that the two levels could instead update together. One consequence, which the paper does not discuss: the
+posterior passed up already contains the prediction that was handed down, so the upper level's own prediction enters its
+update twice.</p>
+
+<h3>Where the papers and the reference code differ</h3>
+<p>The reference implementation is <code>spm_MDP_VB_X.m</code> in SPM. It was used to locate and disambiguate what the
+papers say, and it differs from them in several places. The Lean follows the papers in each. The code's form is recorded
+in the header of the module concerned.</p>
 <table>
-<tr><th>what is updated</th><th>from</th><th>Lean name</th><th>source</th></tr>
-<tr><td>likelihood counts a</td><td>each step's observation and state estimate</td>
- <td><code>Concentrations.learn</code>, using the census <code>DirichletLearning.accumulate</code></td><td>Da Costa et al. 2020 eq. 21</td></tr>
-<tr><td>transition counts b</td><td>the final posterior, each policy's action at each step, its beliefs before and after</td>
- <td><code>TrialRun.transitionCount</code></td><td>Da Costa et al. 2020 eq. 32</td></tr>
-<tr><td>preference counts c</td><td>each step's observation, one count each</td>
- <td><code>Concentrations.learn</code>; read by <code>Concentrations.preference</code></td><td>Parr et al. 2022 eq. B.12</td></tr>
-<tr><td>initial-state counts d</td><td>the state estimate at the first step</td>
- <td>the census <code>initialPriorLearning</code></td><td>Da Costa et al. 2020 eq. 33</td></tr>
-<tr><td>habit e</td><td>the final posterior over policies</td>
- <td>the census <code>Habit.accumulate</code></td><td>as cited in <code>AIF/Learning.lean</code></td></tr>
+<tr><th></th><th>the papers</th><th>the reference code</th></tr>
+<tr><td>Learning of B</td><td>Each policy's pair of beliefs is weighted by the posterior over policies at the end of the
+trial (Da Costa eq. 32). Parr's eq. B.12 writes B per policy with no weighting.</td><td>Weighted by the posterior at the
+later step of each pair (line 1136).</td></tr>
+<tr><td>Reading what a lower level passes up</td><td>The average of the logarithm of the likelihood, taken over the lower
+level's states (deep temporal models, figure 2, eq. 2.a).</td><td>The logarithm of the averaged likelihood, taken over the
+upper level's outcomes (lines 768–771, 834–835).</td></tr>
+<tr><td>G at the last step</td><td>G covers future steps only, so it is 0 at the last step (Da Costa: "future time point
+τ &gt; t").</td><td>The current step is included in the sum (line 906).</td></tr>
+<tr><td>Novelty</td><td>An expectation over state and outcome of how much one more count would change the likelihood (Da
+Costa eq. 42). The Lean uses this with the paper's approximation of eq. 57.</td><td>A product of two averages (eq. 58 of
+the same paper, and line 913), which equals the expectation only when the state is certain.</td></tr>
+<tr><td>Precision</td><td>An equation (Friston 2017 eqs 2.7, 2.8).</td><td>Sixteen half-steps towards it (lines 244,
+963–974).</td></tr>
+<tr><td>Beliefs</td><td>The papers derive the scheme below as a way of reaching the exact posterior.</td><td>Mean-field
+marginals by sixteen iterations of a gradient scheme. The Lean states the exact posterior.</td></tr>
 </table>
-<p>The state estimate is the beliefs under each policy averaged by the final posterior (Da Costa et al. 2020 eq. 12).
-Proved: the model read from counts is a proper model, and no count decreases in learning.</p>
-<p><b>Not claimed in the trial module.</b></p>
+<p>The two readings of what is passed up agree exactly when the answer from below is certain, and the papers' reading is
+never the larger. Both facts are proved.</p>
+
+<h3>What is not stated</h3>
+<p>Each of these is written in the header of the module concerned. The list is claude-11's, from its final review.</p>
+<ol>
+<li>Exact inference stands in place of mean-field marginals and the prediction-error dynamics of the process theory.</li>
+<li>Policies are scored by F at beliefs that are not revised; this equals F at the revised beliefs. The free energy of a
+whole trajectory is not defined.</li>
+<li>The full free energy with its policy and precision terms (Parr B.16–B.17) is not stated; the posterior and the
+precision equation are its consequences.</li>
+<li>Precision: existence is proved, uniqueness is not shown, the reference's sixteen half-steps are not stated.</li>
+<li>G covers future steps; the reference includes the current step.</li>
+<li>Novelty covers the likelihood only, in the approximate form; not the exact form, and none for learned transitions or
+starting states.</li>
+<li>What is passed up is read by the papers' average of the logarithm; the code's form is defined for comparison
+only.</li>
+<li>What passes up is the lower posterior, in which the upper prediction is used twice.</li>
+<li>The upper level's perception reads the lower state through the link; its learning of a and c reads the corresponding
+weighting over outcomes. They agree when the link is one-to-one.</li>
+<li>Starting belief, preferences and habit are handed down. Reweighting of what is passed up by the lower preferences and
+policies is not stated.</li>
+<li>B is learned with the final posterior as weight.</li>
+<li>c is one vector; preferences handed down per step are not learned. C is read as the mean of its counts.</li>
+<li>Lower trials have a fixed length; the paper ends them when uncertainty falls below a threshold. One lower structure
+is used throughout.</li>
+<li>Two levels in the run definition.</li>
+<li>One state factor and one kind of outcome.</li>
+<li>No generative process: how the world produces observations from actions is outside the agent's model (Parr 2022).</li>
+<li>Action is the most-mass rule; no sampling, and ties are not fixed.</li>
+<li>No precisions on the likelihood or transitions, no Occam's window, no pruning of policies.</li>
+<li>No forgetting, and no Bayesian model reduction between trials.</li>
+<li>Two relations to older Lean modules are not proved.</li>
+</ol>
+
+<h3>The review</h3>
+<p>claude-11 reviewed the modules in ten rounds on 2026-12-13, reading the papers and the reference code independently.
+Its gap review went through the literature element by element and found two omissions (the novelty term in G, and the
+form in which the upper level reads what is passed up) and a number of out-of-date header lines; all were corrected. Its
+verdict, given on tip <code>1d9b3b5d4b</code>:</p>
+<blockquote><p>"Reviewed by claude-11, 2026-12-13. The nine modules on c15/aif-turn (tip 1d9b3b5d4b) state a complete
+discrete active-inference agent, at one level and at two linked levels, following the literature where the reference code
+departs from it. They cover per-policy perception and free energy, expected free energy with novelty, the policy posterior
+with habit and a precision proved to exist, action, model-averaged state estimation, learning of all five concentration
+parameters, and the links between levels in the form of Friston et al. 2017's Fig. 2. Every omission is declared in a
+module header and listed on this page. This holds once the novelty docstring is corrected so that it no longer equates
+eq. 42's expectation with eq. 58."</p></blockquote>
+<p>That correction was made in <code>96d6e91d78</code>. It has not been re-read by claude-11. Its count of nine includes
+the cascade module below.</p>
+
+<h3>Sources</h3>
 <ul>
-<li>The tuning of C: what its outcomes are, how its counts are seeded, and whether it is read as the mean (here) or through digamma functions as in SPM. Joe, 2026-12-13: C is learned; its tuning is to be attended to later.</li>
-<li>How the world produces observations from the executed actions.</li>
-<li>That a trial adds exactly T counts to a.</li>
-<li>Forgetting of counts, and model reduction between trials.</li>
+<li>Parr, Pezzulo and Friston 2022, <i>Active Inference</i> (MIT Press).</li>
+<li>Da Costa, Parr, Sajid, Veselic, Neacsu and Friston 2020, "Active inference on discrete state-spaces: a synthesis".</li>
+<li>Friston, FitzGerald, Rigoli, Schwartenbeck and Pezzulo 2017, "Active inference: a process theory".</li>
+<li>Friston, Rosch, Parr, Price and Bowman 2017, "Deep temporal models and active inference" (and its 2018
+republication). Its figure 2 was read by eye. The display equations of its appendix are blank in the 2017 printing and
+were not recovered from the 2018 one; they have not been read.</li>
+<li>SPM, <code>toolbox/DEM/spm_MDP_VB_X.m</code>, as the reference implementation.</li>
 </ul>
-<h3>Select, then act</h3>
-<p>Two of the same process, nested. The outer one selects a task; that is its action. The inner one works on the selected
-task. The literature calls them the higher and lower level (Da Costa et al. 2020, appendix A.4, dacosta2020.txt:1285).</p>
-<ul>
-<li><b>The selected task is data for the inner process</b> (<code>SelectThenAct.inner</code>). The inner trial depends on
- the outer process only through the selected task. The paper: the lower level is computed "by conditioning ... by the
- variables from the higher levels".</li>
-<li><b>The inner run is what the outer process observes next</b> (<code>SelectThenAct.witness</code>,
- <code>NestedRun.joined</code>). The paper: the higher level is computed "by treating the lower levels as outcomes". The
- witness reads what the world showed the inner process, not the inner process's beliefs.</li>
-<li>Both are the same <code>Trial</code> with the same turn. The module defines no second kind of turn.</li>
-<li>One outer turn holds one inner trial. The outer counts are learned at the end of the outer trial by the same learning
- step.</li>
-</ul>
-<p><b>Not claimed in this module.</b></p>
-<ul>
-<li>What the selected task supplies to the inner trial, broken down (starting state, wants, available actions).</li>
-<li>How what the inner process learns in one inner trial reaches a later one.</li>
-<li>How the candidate cascades are constructed at either level. No precomputed list is assumed; construction is not yet
- specified (<code>wm-defproject.clj</code>, <code>:no-precomputed-cascades</code>).</li>
-<li>A theorem relating this to the census's <code>TwoLevelModel</code>, which indexes the lower model by the upper outcome,
- not by the upper action.</li>
-</ul>
-<p><b>Next.</b> (1) Construction: how candidate cascades are built from a pattern library by filling and joining corners,
-first as a read-only experiment on the task-selection library. (2) Stage 2 of the build plan
-(<code>wm-defproject.clj</code>, <code>:build-plan</code>): the two choices and the failing tests read against this
-statement.</p>
+
+<h3>What comes next</h3>
+<p>The next layer is our own: patterns as double squares and cascades as connected sets of them
+(<code>DarkTower/AIF/Construction.lean</code>, drafted, on the same branch). It is second in the order of authority and is
+not part of the review above. Twelve open items are recorded for it, the first being the definition of an occurrence: the
+four maps from a pattern's parts to particulars. After that: the code is read against the specification, without changing
+it; Joe rules on the differences; then the code is aligned, one part at a time.</p>
+<p>The rest of this page, below, was generated before this specification existed and describes the machine against the
+earlier requirement rows R1 to R20. Where it disagrees with this section, this section is the later statement.</p>
 </section>
