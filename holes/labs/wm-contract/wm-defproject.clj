@@ -89,6 +89,21 @@ shows that each step did what its Lean statement says."
              hand-over-when-acting-is-worth-more the stopping rule"
    :status  :not-built}
 
+  ;; --- 2a-1. What a click is (Joe 2026-12-13). ---------------------------------------
+  :click
+  {:is "a selection of a task, followed by execution of the task, followed by any learning or update
+        that happens post selection (Joe's words)"
+   :rejected "'a trial is three clicks' (supplement page, R14 row, claude-11): not Joe's; 'trials are an
+              implementation detail (part of the AIF terminology) ... clicks depend on trials, not the
+              other way around'"
+   :in-the-lean "one outer trial: observe, select a task, the inner trial as the execution, observe how
+                 it went, learn. The trial length is a parameter of the Lean; no number is fixed."
+   :lean-correction-owed "a trial of T actions currently reads T observations, so the result of the last
+                 action is not observed or learned from inside the trial; it must read T+1 (SPM: T time
+                 points, T-1 actions) for a one-selection click to learn from its own outcome"
+   :library-size "not a concern now (Joe): G is a bounded computation and an approximation; futon3a may
+                  later assist query and construction"}
+
   ;; --- 2a. The build plan (Joe and claude-15, agreed 2026-12-13). ----------------------
   ;; This is the order of work.  :stages and :before-first-click below are claude-11's
   ;; earlier plans, kept as the record; where they disagree with this, this one holds.
