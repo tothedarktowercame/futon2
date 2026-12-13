@@ -459,6 +459,16 @@ shows that each step did what its Lean statement says."
        :also-read-there ["A.2: F is the per-factor marginal free energy averaged over the N factors; by the lemma A.5 it is the log evidence at its minimum, which is what Turn states exactly"
                          "A.4: policies are sigma(-F - G) in this paper, with no habit and no precision"
                          "A.3: the preference of kind m is conditioned on the upper level's state, which is PreferenceLink"]
+       :claude-11-w11
+       {:record "~/storage/c15/whistle-2026-12-13/w11.md, r11.md"
+        :verdict "r10 verdict now unconditional for the nine modules at 96d6e91d78; Modalities not yet covered"
+        :for-joe "which G for several kinds: the printed A.3 (per-kind, divided by M) or the paper's own derivation A.10 applied to the whole observation (wholeG, which the code computes). claude-11 and claude-15 both recommend wholeG: adding a kind that is constant in every state leaves wholeG unchanged but divides the printed form by M, changing the policy posterior"
+        :required-to-close-1 ["one count table per kind (a product of Dirichlets is not a Dirichlet on the product), novelty per kind"
+                              "a link per lower factor, unlinked factors starting from their own D"
+                              "theorem: Trial.expectedFreeEnergy on Modal.whole is the sum of wholeG over steps"]
+        :for-2 "paper couples adjacent levels only; SPM recurses. State an interface LowerRun (prior over first state and counts in; first-state estimate and counts out), TrialRun and DeepRun both instances; depth by induction"
+        :for-3 "stop is a decidable predicate on the first-state estimate passed up (paper: entropy <= chi, chi a model field; spm_MDP_VB_X.m:1005-1018, :229); realised length the least t <= T where it holds; no action at the realised last step; b and e learn over the realised length; a time-indexed C needs a stated origin"
+        :of-the-other-seventeen "leave declared, except: say any root of the precision equation is admissible; the two census relations come first after the three; forgetting is the one to raise next"}
        :still-narrower ["likelihood learned as one joint table, not one count table per kind"
                         "link between levels is for the whole lower state, not per factor"
                         "kinds and factors fixed for a trial; none added while the agent runs"]
