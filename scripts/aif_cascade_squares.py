@@ -459,20 +459,27 @@ def diagram_queue(sq, order):
     """The defproject's :diagram-queue, read with bb, as a table by square.  The defproject is the authority."""
     import subprocess
     dp = os.path.join(ROOT, "holes/labs/wm-contract/wm-defproject.clj")
-    q = json.loads(subprocess.run(["bb", os.path.join(ROOT, "scripts/wm_diagram_queue.clj"), dp],
+    d = json.loads(subprocess.run(["bb", os.path.join(ROOT, "scripts/wm_diagram_queue.clj"), dp],
                                   capture_output=True, text=True, check=True).stdout)
-    col = {"queued": "#fcf3cf", "partly": "#eef6ee", "leave-declared": "#eeeeee"}
+    q, cur = d["items"], d["working-on"]
     def row(it):
-        sqs = ", ".join(sq[n]["name"] for n in it.get("squares", []) if n in sq) or "the whole drawing"
-        more = "".join(f"<li>{E(x)}</li>" for x in it.get("left", []))
-        ref = "".join(f'<br><span class=why>{E(k)}: {E(it[k])}</span>' for k in ("where", "pattern") if k in it)
-        return (f'<tr><th style="background:{col.get(it["state"], "#fff")}">{E(it["id"])}<br><span class=why>{E(it["kind"])}, {E(it["state"])}</span></th>'
-                f'<td>{E(sqs)}</td><td>{E(it["is"])}{ref}</td><td><ul style="margin:0;padding-left:1.1rem">{more}</ul></td></tr>')
-    per = collections.Counter(n for it in q for n in it.get("squares", []) if it["state"] != "leave-declared")
+        cs = it["criteria"]; k = sum(1 for c in cs if c["done"]); n = len(cs)
+        left = it.get("leave-declared")
+        bg = "#eeeeee" if left else "#dff0d8" if k == n else "#fcf3cf"
+        sqs = ", ".join(sq[x]["name"] for x in it.get("squares", []) if x in sq) or "the whole drawing"
+        lis = "".join(f'<li style="list-style:none">{"☑" if c["done"] else "☐"} {E(c["c"])}'
+                      + (f'<br><span class=why>{E(c["where"])}</span>' if c.get("where") else "") + "</li>" for c in cs)
+        mark = " ◀ working on this" if it["id"] == cur else ""
+        state = "declared and left" if left else f"{k} of {n}"
+        return (f'<tr><th style="background:{bg}" id="{E(it["id"])}">{E(it["id"])}{E(mark)}<br><b>{E(state)}</b><br><span class=why>{E(it["kind"])}</span></th>'
+                f'<td>{E(sqs)}</td><td>{E(it["is"])}</td><td><ul style="margin:0;padding-left:.2rem">{lis}</ul></td></tr>')
+    live = [it for it in q if not it.get("leave-declared")]
+    per = collections.Counter(n for it in live for n in it.get("squares", []) if not all(c["done"] for c in it["criteria"]))
     counts = "; ".join(f'{sq[n]["name"]}: {per[n]}' for n in order if per[n])
-    kinds = collections.Counter(it["kind"] for it in q)
-    return ('<table class=rec><tr><th>item</th><th>squares it would change</th><th>what</th><th>still to do</th></tr>'
-            + "".join(row(it) for it in q) + "</table>", counts, ", ".join(f"{v} {k}" for k, v in kinds.items()))
+    done = sum(1 for it in live for c in it["criteria"] if c["done"]); tot = sum(len(it["criteria"]) for it in live)
+    summary = f"{len(live)} items, {done} of {tot} criteria met, {sum(1 for it in live if all(c['done'] for c in it['criteria']))} items closed"
+    return ('<table class=rec><tr><th>item</th><th>squares it would change</th><th>what</th><th>criteria</th></tr>'
+            + "".join(row(it) for it in q) + "</table>", counts, summary)
 
 
 def lean_tables(sq, order):
@@ -669,7 +676,7 @@ table.dbl th:first-child{{width:13rem}} table.rec th:first-child{{width:11rem}} 
 <h3>The October figure against the Lean</h3>
 {lean_tables(LEAN[0], LEAN[2])[1]}
 <h3 id="queue">The queue: what is still to change in this drawing</h3>
-<p>Read from <code>:diagram-queue</code> in <code>wm-defproject.clj</code>, which is the authority; this table is regenerated from it. An item leaves the queue when it is stated in Lean (a change to the model) or its shape is specified in Lean (data a run must record, so that the run can be certified). No Clojure is written until the queue is worked through. {E(DQ[2])}. Open items per square: {E(DQ[1])}.</p>
+<p>Read from <code>:diagram-queue</code> in <code>wm-defproject.clj</code>, which is the authority; this table is regenerated from it. An item leaves the queue when it is stated in Lean (a change to the model) or its shape is specified in Lean (data a run must record, so that the run can be certified). No Clojure is written until the queue is worked through. Each item has a list of criteria; a criterion is ticked only when something named meets it, and an item's state is the number ticked of the number listed. Items are worked one at a time. {E(DQ[2])}. Open items per square: {E(DQ[1])}.</p>
 {DQ[0]}
 <p>The shape of what a run must record of one step, one group of fields per square, is in <code>DarkTower/AIF/StepRecord.lean</code>. The November record (section 2b) is indicative only.</p>
 <p>Not in this drawing: several kinds of outcome and several state factors (<code>Modalities</code>, each an index on the quantities here, not a new square); the pattern-and-cascade layer, which says what the allowable policies are.</p>
