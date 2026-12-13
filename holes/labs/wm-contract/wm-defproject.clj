@@ -222,7 +222,10 @@ shows that each step did what its Lean statement says."
     [{:done true :c "written as a design pattern" :where "futon3 library/aif/what-a-finished-run-sends-back.flexiarg"}
      {:done true :c "in Lean all learning is a function of the observations and the policy followed" :where "TrialLearning.lean: learnSoft"}
      {:done false :c "traced in the code (read only): what the next click does with the previous run's outcome"}
-     {:done false :c "the observation each level receives from below named as a type; 'could not say' is an outcome the likelihood models (a row of its own), and is kept apart from 'no observation', which updates nothing"}
+     {:done false :c "the observation each level receives from below named as a type; 'could not say' is an outcome the likelihood models (a row of its own), and is kept apart from 'no observation'. Reworded on r26 Q3 (was: which updates nothing): nothing received adds no likelihood or preference count and leaves the belief at the prediction; the step still counts towards the trial, and transitions through it are learned from the smoothed beliefs"}
+     {:done false :from "r26 Q1" :c "the trace corrected against the code: the habit learned from receipts is read live at every choice and only the likelihood and preference counts have no reader; the retired counts were retired, not left un-updated; the discharge of an unreadable ending appends to the open trial and advances its step; the code has 'nothing received' and no 'could not say' (not-yet-evaluated is the prediction for a run still open); the observed gain enters no score"}
+     {:done false :from "r26 Q2" :c "in Lean: nothing received adds no preference count; declared: the zero vector is 'nothing received' only in the expected-log form of the soft likelihood, and in the mean form (the reference's, and meanJoint) it is the vector of ones; declared: Received is the outer choice's observation of a finished run, and a lower Level always passes up an estimate, so a lower run that ends with nothing to pass up cannot be stated there"}
+     {:done false :from "r26" :c "read by claude-11 with no open finding"}
      {:done true :c "Joe's correction or acceptance of the pattern" :where "Joe 2026-12-13: \"I have looked at it and it looks quite clear\". Read as acceptance with no correction"}]}
    {:id :DQ6 :kind :model :squares [LEARN MODEL]
     :is "forgetting and model reduction: counts that only grow stop learning"
@@ -281,6 +284,7 @@ shows that each step did what its Lean statement says."
      {:done false :c "the record of a whole trial, with learning; it carries the chaining that one step cannot: the prior at a step is the previous belief pushed through the policy's last action, and F before is the previous F (r13 Q1)"}
      {:done false :from "r15 Q4" :c "in the whole-trial record the chained prior has exact support: it is zero at a state exactly when the previous belief pushed through the action is zero there"}
      {:done false :c "the record of two levels"}
+     {:done false :from "r26 (DQ5 leftover)" :c "for a step with nothing received the record marks the F term absent, not 0 (in the trial it computes to 0, since the evidence is 1; the code records no F there)"}
      {:done false :from "r24 (DQ4 leftover)" :c "the record of a stopped run: the stop, the temperature at the stop with no action, results of turns only for the steps before the stop; and no observation or passed-up value stored for a step after the stop"}
      {:done false :c "several kinds of outcome as an index on the fields"}
      {:done false :from "DQ2, moved on r18 Q3" :c "the step record holds the precision of each kind and its rate beside the likelihood, and G is for the whole observation (r19 Q3)"}
