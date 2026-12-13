@@ -278,13 +278,14 @@ shows that each step did what its Lean statement says."
     [{:done true :c "a settled temperature exists" :where "PrecisionExists.lean: exists_yields"}
      {:done true :c "the Turn header says any root of the precision equation is admissible" :where "Turn.lean header"}
      {:done true :from "r22, reworded on r23" :c "declared: at the last step our G is 0 for every policy, so precision settles at the prior temperature there and the end-of-trial average over policies is at the settled temperature (proved under DQ4); the reference differs in G, not in the temperature: its G at a step includes that step and the surprise about the first state (spm_MDP_VB_X.m:906-910, :912), so its temperature at the last step is not the prior one. Was (r22, withdrawn by claude-11 in r23): softFinalPosterior uses the starting temperature, not the one settled at the last turn" :where "mathlib4 597e40f164: Stopping.lean Trial.settledFrom_last_iff and header (Declared); TrialLearning.lean docstring of softFinalPosterior"}
-     {:done false :c "the relation to the older PrecisionFromObservation, or a statement that there is none"}]}
+     {:done false :c "the relation to the older PrecisionFromObservation, or a statement that there is none"}
+     {:done false :from "r33" :c "wording in PrecisionCensus: the case applies at the last step where no policy has been ruled out and the habit is positive"}]}
    {:id :DQ10 :kind :proof :squares [BELIEF]
     :is "one quantity called F"
     :criteria
     [{:done true :c "F for a trial is minus the log evidence" :where "Smoothing.lean: freeEnergy_eq_neg_log_evidence"}
      {:done true :c "written as a design pattern" :where "futon3 library/aif/the-belief-is-carried-and-f-comes-with-it.flexiarg"}
-     {:done false :c "the older half mean of weighted squared error given another name, or its header says it is a different quantity"}
+     {:done false :from "reworded on r33" :c "the older half mean of weighted squared error given another name, or a header that relates the two says it is a different quantity (HolesModelRelations; Holes.lean is not edited, since its declarations are cited by line in records); the header claims only what is proved: the only stated relation is that both are 0 in one degenerate case"}
      {:done true :c "the paper's per-factor F is related to Turn's F with the right sign" :where "Modalities.lean header, corrected after r12"}]}
    {:id :DQ11 :kind :data :squares [MODEL PREF HABIT TEMP0 POLICIES OBS BELIEF G POST ACT HAND LEARN]
     :is "the shape of what each square yields in a run, specified in Lean so that a run can be certified"
@@ -336,7 +337,12 @@ shows that each step did what its Lean statement says."
      {:done false :from "r19 Q3" :c "whether the War Machine's likelihood precision is one per kind, one per state, or both"}
      {:done false :from "r21 Q4" :c "the upper level of a pair for per-kind counts: learning from the soft per-kind vectors passed up (FactorLink.upKind), assembled with FactorLink.join so that two levels with several kinds and factors are a level; forgetting for per-kind counts, the same definition kind by kind (r28 Q5); and its stopping form, which is what would use FactorLink.entropyAtMost (r24)"}
      {:done false :c "each kind taken up checked against a run record: the value is there, or the record does not hold it"}
-     {:done false :c "the kinds as the index of StepRecord's observation and preference fields (with DQ11)"}]}
+     {:done false :c "the kinds as the index of StepRecord's observation and preference fields (with DQ11)"}
+     {:done false :from "r33 K1" :c "corollary: a new kind whose counts do not vary with the state has mutual information 0 with the others, which recovers AddKind's results"}
+     {:done false :from "r33 K2" :c "the tied case stated: a precision per kind is one that does not depend on the state; its prior rate is one per kind, and its rate is that plus the sum over states of the per-state terms; 'per kind' is proposed for the War Machine and the choice is Joe's"}
+     {:done false :from "r33 K3" :c "at the upper level a kind with no linked factor is observed directly, from outside the pair, as the reference does (spm_MDP_VB_X.m:550, read by claude-11), and learns from that; nothing received applies only where the outside supplies nothing"}
+     {:done false :from "r33 K4" :c "minting a kind between trials is adding a kind with flat counts: no belief, posterior or action changes at that moment (AddKind); declared: the new kind's outcome levels are fixed at minting, its preference counts are a parameter that is then learned, and the observation that led to minting is not itself counted"}
+     {:done false :c "read by claude-11 with no open finding"}]}
    {:id :DQ15 :kind :model :squares [MODEL LEARN OBS]
     :is "learning the likelihood precision from a run"
     :from "claude-11 r19 Q3, 2026-12-13: what DQ2 leaves once the precision and its update are stated"
@@ -346,6 +352,12 @@ shows that each step did what its Lean statement says."
      {:done false :c "a floor on the rate, or the gradient form (B.20) with a stopping rule, so that a precision always exists"}
      {:done false :from "r28 Q5" :c "declared: the precision's rate is not forgotten; the book's update (B.14 to B.19) has no forgetting rate and no source for one is known"}
      {:done false :c "a muted kind in the trial with a precision, against the trial without that kind: beliefs equal and F differing by a constant, as an instance of the scaled-likelihood statements, with its novelty term stated"}
+     {:done false :from "r33 P2" :c "the precision is inferred within the trial, as the book has it (B.14 a prior with a fixed rate; B.19 and B.20 updated beside the states) and as the reference restarts the policy temperature (spm_MDP_VB_X.m:433-434): the trial's turns are computed at the prior precision, the trial's precision is the settled one computed from the prior rate and that trial's own end-of-trial beliefs, and the next trial starts again from the prior rate. Nothing is carried between trials"}
+     {:done false :from "r33 P2" :c "with a floor on the rate a settled precision always exists, proved: at each kind and state the rate depends on the precision only through that entry, and the floored update is a continuous map of an interval into itself"}
+     {:done false :from "r33 P2" :c "declared: the beliefs that enter are from a run made at the prior precision, and a joint fixed point of beliefs and precision is not stated; carrying the precision or its rate from trial to trial has no source in Parr 2022 or Smith 2022 and is stated only as a variant"}
+     {:done false :from "r33 P1" :c "a step at which a kind received nothing is left out of that kind's sum (the zero vector would move the precision on a step with no observation); a 'none due' level is an outcome and counts"}
+     {:done false :from "r33 P5" :c "declared: a muted kind's precision is fixed at 0 and kept out of the update; the constant in F counts the steps at which the muted kind received an outcome"}
+     {:done false :from "r33; Joe's residual" :c "Joe's word: whether the War Machine wants the precision carried between trials (the item's title says learning; the literature infers it within a trial)"}
      {:done false :c "read by claude-11 with no open finding"}]}]
   ;; Rule (Joe, 2026-12-13): "any changes should probably feed through the defproject rather than hotfixing
   ;; the Lean itself so we don't desync". So: a finding from a review becomes a criterion here first, with
