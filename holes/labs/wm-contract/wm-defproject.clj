@@ -160,13 +160,20 @@ shows that each step did what its Lean statement says."
      {:done true :c "read by claude-11 with no open finding" :where "r17 (2026-12-13), at mathlib4 c15/aif-turn f4a150b165: no open finding on DQ1 in Modalities, ModalLearning, FactorLink, ScaledLikelihood or AddKind; what remains is recorded under DQ3, DQ11 and DQ14. Earlier readings: r11 to r16"}]
     :criteria-by "claude-15, amended by claude-11 (whistle r12)"}
    {:id :DQ2 :kind :decision :squares [G POST TEMP0]
-    :is "how much several kinds weigh: G for the whole observation, with the scale put in the starting temperature"
+    :is "how much several kinds weigh: each kind counts in full (G for the whole observation), and a kind is made to count less by a precision on its likelihood (Parr 2022 eqs B.13 to B.20), not by dividing by the number of kinds"
     :criteria
     [{:done true :c "the question written as a design pattern against a run record" :where "futon3 library/aif/how-much-several-kinds-of-outcome-weigh.flexiarg"}
      {:done true :c "both forms stated in Lean with the relation between them" :where "Modalities.lean: kindAverageG, wholeG, wholeG_eq"}
      {:done false :c "proved: the roots of the precision equation for G divided by the number of kinds correspond to those for the undivided G with the starting temperature multiplied by it" :where "argument checked by claude-11 (r12); not in Lean"}
-     {:done false :c "Joe's answer: should a choice that watches more kinds start out less decisive?" :case "AddKind.lean kindAverageG_addFlat against expectedFreeEnergy_addFlat: a kind that says nothing about the state changes nothing under G for the whole observation, and under the average over kinds shrinks every difference between policies by M/(M+1). It does not say which form is right, and part of the shrinkage may be absorbed where the temperature is solved from the precision equation (claude-11, r17 Q4)"}
-     {:done false :c "the answer recorded as the setting of the starting temperature in StepRecord's validity"}]}
+     {:done true :c "Joe's answer: should a choice that watches more kinds start out less decisive?" :case "AddKind.lean kindAverageG_addFlat against expectedFreeEnergy_addFlat: a kind that says nothing about the state changes nothing under G for the whole observation, and under the average over kinds shrinks every difference between policies by M/(M+1). It does not say which form is right, and part of the shrinkage may be absorbed where the temperature is solved from the precision equation (claude-11, r17 Q4)" :where "Joe 2026-12-13, after the worked example and the cue-combination and dilution-effect grounding: \"I think B.13 to B.15 is the right answer; I wasn't fishing for that but it sounds very suitable\". Read as: no division by the number of kinds; the weight of a kind is its likelihood precision"}
+     {:done false :from "Joe 2026-12-13" :c "the likelihood with a precision stated in Lean: each entry raised to the precision and renormalised over outcomes (B.17, B.18); it is again a likelihood per kind, so everything proved for several kinds holds of it; at precision one it is the likelihood itself; at precision zero it does not depend on the state"}
+     {:done false :from "Joe 2026-12-13" :c "the precision's prior rate, its expected value as one over the rate (B.14, B.15), and the update of the rate from the outcomes expected under the precise likelihood against those observed (B.19), stated as the book prints them; where the printed update differs from the derivative of the book's own F, the difference is recorded"}
+     {:done false :from "Joe 2026-12-13" :c "declared: the book has one kind of outcome and one precision per state; which index the War Machine's precisions carry (per kind, per state, or both) is open, and the Lean form allows both"}
+     {:done false :c "that a settled precision exists and is positive, or declared and left"}
+     {:done false :c "the pattern how-much-several-kinds-of-outcome-weigh updated with the answer and its grounding (cue combination adds evidence; the dilution effect is what averaging reproduces)"}
+     {:done false :c "the step record holds the precision of each kind beside its likelihood, and G is for the whole observation (with DQ11)"}
+     {:done false :c "the declared reductions (DQ13) no longer list the likelihood precision as left out"}
+     {:done false :c "read by claude-11 with no open finding"}]}
    {:id :DQ3 :kind :model :squares [HAND OBS]
     :is "more than two levels: every level is a run to the level above"
     :criteria
