@@ -223,7 +223,7 @@ shows that each step did what its Lean statement says."
      {:done true :c "in Lean all learning is a function of the observations and the policy followed" :where "TrialLearning.lean: learnSoft"}
      {:done false :c "traced in the code (read only): what the next click does with the previous run's outcome"}
      {:done false :c "the observation each level receives from below named as a type; 'could not say' is an outcome the likelihood models (a row of its own), and is kept apart from 'no observation', which updates nothing"}
-     {:done false :c "Joe's correction or acceptance of the pattern"}]}
+     {:done true :c "Joe's correction or acceptance of the pattern" :where "Joe 2026-12-13: \"I have looked at it and it looks quite clear\". Read as acceptance with no correction"}]}
    {:id :DQ6 :kind :model :squares [LEARN MODEL]
     :is "forgetting and model reduction: counts that only grow stop learning"
     :criteria
