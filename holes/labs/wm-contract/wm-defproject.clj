@@ -125,8 +125,12 @@ shows that each step did what its Lean statement says."
              :built-on ["WarMachine/FittedSquarePattern.lean" "WarMachine/CascadeOrder.lean"
                         "WarMachine/Proof2/CoApplicationKernel.lean"]
              :awaiting-joe "the ground's particulars are treated as needed, like IF and HOWEVER (my choice)"
-             :owed ["a theorem saying when the orders of an offered set all give the same result
-                     (serialising what the cascade offers)"]
+             :generates "a cascade is a pattern language (Joe 2026-12-13; Alexander's term). It generates
+                         action sequences, not uniquely (Generates; two_generated_sequences, 969f8a30c8). No
+                         proof that the orders agree is sought."
+             :open-question "choosing a concrete action sequence from a cascade: a third nested process?
+                             (Joe 2026-12-13: 'Maybe we need a *third* layer in our AIF hierarchy, not only
+                             to build the cascade, but to select concrete action sequences from it')"
              :not-stated ["fitting a library pattern to particulars" "judged correspondence of two particulars"
                           "where a tension comes from; free parameters" "the search and when it stops"
                           "changing cascade part-way through a trial"]}]
