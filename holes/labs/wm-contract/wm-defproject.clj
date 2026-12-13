@@ -318,13 +318,34 @@ shows that each step did what its Lean statement says."
      :task-level-fixed-parts 8
      :separate "the want level restated onto the shared machine (full_loop_runner's want posterior,
                 reading-policy-class-free-energy)"}
-    :for-joe
-    [{:n 1 :is "which slot tokens fill: is the token belief removed in acb73f61b the state belief of the
-                inner level, or retired? Four red-test files wait on it"}
-     {:n 2 :is "where today's want choice (choosing among reading policies) belongs among the three layers:
-                the build layer or the action layer"}
-     {:n 3 :is "the seven branches waiting to merge: merge now under the test-repair rule, or wait for the
-                new specification"}]
+    :for-joe []
+    :joe-2026-12-13-after-the-whistles
+    {:branches "hold; note their existence here as variants that need triage (see :held-variants)"
+     :tokens-and-want-choice
+     "not ruled in the abstract: 'these are implementation specific details that are not part of AIF.
+      If our AIF model is complete we can then look at the implementation details *in practice* as we
+      do the needed computing.' We may still specify such features in Lean, 'but there is no point
+      going into Clojure implementation or fine-tuning of our operational vocabulary until we have
+      locked in the AIF specification.'"
+     :deferred-until-the-aif-specification-is-locked
+     ["which slot tokens fill (the token belief removed in acb73f61b; four red-test files wait)"
+      "where today's want choice (among reading policies) belongs among the three layers"]}
+    ;; Seven futon2 branches with commits not on main (claude-11, whistle r3, checked by it with
+    ;; git cherry; not checked by claude-15). HELD. Each is a variant to triage against the locked
+    ;; specification, not a merge queue. Other c32/readiness-*, c32/ticket-prep-4 and c32/p4-horizon
+    ;; branches are also held and are not red-test fixes.
+    :held-variants
+    [{:branch "codex/red-r20-reading-beta-test" :tip "1927d756c" :seat codex-19 :touches :test-only}
+     {:branch "codex/red-full-loop-runner-test" :tip "59234a6bd" :seat codex-16 :touches :test-only}
+     {:branch "c32/red-uniform-run-record" :tip "f150e088c" :seat claude-32 :touches :test-only
+      :note "2 restated, 9 left failing"}
+     {:branch "codex/red-measured-a-decision-test" :tip "bdbb5bded" :seat codex-3 :touches :source-and-test
+      :note "023efeeaf puts back in cascade_decision.clj what acb73f61b removed (rate lanes, measured A),
+             recorded only and never read; turns one cascade-decision-test assertion red"}
+     {:branch "codex/red-wm01-bindings-test" :tip "9b6957808" :seat codex-4 :touches :test-only}
+     {:branch "codex/red-theta-consumption-test" :tip "f4c2d4623" :seat codex-17 :touches :test-only
+      :note "2 restated, 2 left failing; a comment '(F = 0)' needs correcting"}
+     {:branch "codex/red-standing-enacted-policy-test" :tip "e29783ad6" :seat codex-5 :touches :test-only}]
     :done-when "every part builds with no sorry and each header states what it does not claim; the
                 supplement page is then corrected to match the Lean (Joe 2026-12-13), not before"
     :order-of-authority [:the-theory :our-pattern-and-cascade-formalism :implementation-details]}
