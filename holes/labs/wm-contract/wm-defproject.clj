@@ -70,6 +70,18 @@ shows that each step did what its Lean statement says."
    :no-lean-on-click-path [R2 R3 R7 R8 R9 R11 R15 R17 R18 S1]
    :also-need-click-data  [R5 R8 R12]}
 
+  ;; --- 2a-0. No precomputed cascades (Joe 2026-12-13). ------------------------------
+  ;; "If there are six predetermined ones then this is a facade over task-selection."
+  :no-precomputed-cascades
+  {:found   "futon3/library/task-selection/executable-steps.edn: 11 hand-written cascades as step lists
+             (6 runnable, 5 marked not executable); outer_menu.clj and outer_select.clj read it"
+   :wanted  "candidate cascades are constructed at the time of choice from the patterns of the library,
+             fitted as double squares and joined at corners; the same construction at task selection
+             and at task execution, over any library"
+   :in-the-lean "Turn.lean takes every sequence of actions as a candidate policy; it has no list of
+                 admitted cascades"
+   :status  :not-built}
+
   ;; --- 2a. The build plan (Joe and claude-15, agreed 2026-12-13). ----------------------
   ;; This is the order of work.  :stages and :before-first-click below are claude-11's
   ;; earlier plans, kept as the record; where they disagree with this, this one holds.
