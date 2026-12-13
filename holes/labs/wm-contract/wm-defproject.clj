@@ -178,6 +178,7 @@ shows that each step did what its Lean statement says."
      {:done true :from "r18 Q4" :c "the header says what a kind at precision zero changes: no belief and no F beyond a constant; the choice is unchanged only if its novelty does not vary with the belief, since novelty stays on the counts" :where "LikelihoodPrecision.lean header, first list"}
      {:done true :from "r18 Q4" :c "Joe's word: when a kind is muted, should the machine still explore it (novelty kept on the counts) or not (novelty muted with it)?" :where "Joe 2026-12-13: \"giving it a chance of being explored seems fair. If we really want it gone we can delete it.\" So novelty stays on the counts (KindCounts.trialζ), and removing a kind is the way to stop the machine attending to it"}
      {:done true :c "the declared reductions (DQ13) no longer list the likelihood precision as left out" :where "Turn.lean header; :declared-reductions; DQ13 :is"}
+     {:done false :from "r19 Q4" :c "the precision module's header claims only what the Lean shows: conservativity applies to a muted kind through the scaled-likelihood statements for beliefs and F, the instance not stated; the choice is unchanged where the muted kind's novelty does not vary with the belief and can change otherwise; the derivative is worked by hand, not proved"}
      {:done false :c "read by claude-11 with no open finding"}]}
    {:id :DQ3 :kind :model :squares [HAND OBS]
     :is "more than two levels: every level is a run to the level above"
@@ -267,7 +268,7 @@ shows that each step did what its Lean statement says."
      {:done false :from "r15 Q4" :c "in the whole-trial record the chained prior has exact support: it is zero at a state exactly when the previous belief pushed through the action is zero there"}
      {:done false :c "the record of two levels"}
      {:done false :c "several kinds of outcome as an index on the fields"}
-     {:done false :from "DQ2, moved on r18 Q3" :c "the step record holds the precision of each kind beside its likelihood, and G is for the whole observation"}
+     {:done false :from "DQ2, moved on r18 Q3" :c "the step record holds the precision of each kind and its rate beside the likelihood, and G is for the whole observation (r19 Q3)"}
      {:done false :c "read by claude-11 with no open finding"}]}
    {:id :DQ12 :kind :data :squares [MODEL PREF HABIT TEMP0 POLICIES OBS BELIEF G POST ACT HAND LEARN]
     :is "the November record's values set against the twelve squares"
@@ -290,8 +291,18 @@ shows that each step did what its Lean statement says."
      {:done false :from "Joe 2026-12-13" :c "the set of kinds can grow: a kind is added without restating the others (see DQ1), and a run can mint a new kind, which is itself an opening"}
      {:done false :from "Joe 2026-12-13 (kinds extensible); r14 Q4; moved from DQ1 on r16 Q5, since conservativity does not need it" :c "adding a kind, at a fixed belief: the total correlation of the predicted outcomes grows by the mutual information between the new kind and the old ones, which is nonnegative; so G for the whole observation grows by the new kind's risk and ambiguity, less its novelty, plus that"}
      {:done false :c "for each kind taken up: its levels with a 'could not say' level, which level of the model observes it, its producer in a run, and whether any policy can change it"}
+     {:done false :from "r19 Q3" :c "whether the War Machine's likelihood precision is one per kind, one per state, or both"}
      {:done false :c "each kind taken up checked against a run record: the value is there, or the record does not hold it"}
-     {:done false :c "the kinds as the index of StepRecord's observation and preference fields (with DQ11)"}]}]
+     {:done false :c "the kinds as the index of StepRecord's observation and preference fields (with DQ11)"}]}
+   {:id :DQ15 :kind :model :squares [MODEL LEARN OBS]
+    :is "learning the likelihood precision from a run"
+    :from "claude-11 r19 Q3, 2026-12-13: what DQ2 leaves once the precision and its update are stated"
+    :criteria
+    [{:done false :c "the update takes its belief from the run's end-of-trial state estimate and its outcome vectors from the outcomes observed, as per-kind learning does"}
+     {:done false :c "which precision the next trial uses is stated"}
+     {:done false :c "a floor on the rate, or the gradient form (B.20) with a stopping rule, so that a precision always exists"}
+     {:done false :c "a muted kind in the trial with a precision, against the trial without that kind: beliefs equal and F differing by a constant, as an instance of the scaled-likelihood statements, with its novelty term stated"}
+     {:done false :c "read by claude-11 with no open finding"}]}]
   ;; Rule (Joe, 2026-12-13): "any changes should probably feed through the defproject rather than hotfixing
   ;; the Lean itself so we don't desync". So: a finding from a review becomes a criterion here first, with
   ;; :from naming the finding; the Lean commit that meets it names the item and criterion (DQ11.2); then the
@@ -306,7 +317,7 @@ shows that each step did what its Lean statement says."
   ;; Order (claude-11, r12; claude-15 agrees): DQ1, DQ4, DQ3, DQ11, DQ5, DQ2, then the rest. DQ4 needs DQ1's
   ;; linked factors; DQ3's interface carries DQ4's length run; DQ11 records the shapes those three fix;
   ;; DQ5 is a reading of the code and can run beside any of them; DQ2 waits on Joe's answer.
-  :diagram-queue-order [:DQ1 :DQ14 :DQ4 :DQ3 :DQ11 :DQ5 :DQ2 :DQ7 :DQ8 :DQ9 :DQ10 :DQ12 :DQ6]
+  :diagram-queue-order [:DQ1 :DQ2 :DQ14 :DQ4 :DQ3 :DQ11 :DQ5 :DQ15 :DQ7 :DQ8 :DQ9 :DQ10 :DQ12 :DQ6]
   :diagram-queue-review {:by "claude-11" :record "~/storage/c15/whistle-2026-12-13/w12.md, r12.md"
                          :drawing "three wires were wrong or missing in the Lean-derived drawing (what is handed down needs the transitions and the policies; learning takes the smoothed beliefs and the final posterior; what is handed down passes between levels); corrected the same day. The link between levels is still not drawn as a source"}
   ;; Moved off the defproject into Lean on 2026-12-13 (stated, not reviewed by claude-11, not ruled):
