@@ -978,5 +978,545 @@
     ]
    }
   }
+ },
+ "lean": {
+  "order": [
+   "HABIT",
+   "MODEL",
+   "OBS",
+   "POLICIES",
+   "PREF",
+   "TEMP0",
+   "BELIEF",
+   "G",
+   "POST",
+   "ACT",
+   "HAND",
+   "LEARN"
+  ],
+  "squares": {
+   "HABIT": {
+    "id": "HABIT",
+    "name": "Habit",
+    "depth": 0,
+    "if": [],
+    "however": [],
+    "because": [],
+    "then": [
+     "E"
+    ],
+    "next_out": [],
+    "next_in": [
+     {
+      "q": "e-conc",
+      "from": "LEARN",
+      "way": "learning",
+      "corner": "if",
+      "why": null
+     }
+    ],
+    "situation": [
+     "Habit",
+     "what has been done before"
+    ],
+    "shape": "situation",
+    "starts": true,
+    "wm": null,
+    "levels": null
+   },
+   "MODEL": {
+    "id": "MODEL",
+    "name": "The model",
+    "depth": 0,
+    "if": [],
+    "however": [],
+    "because": [],
+    "then": [
+     "D",
+     "A",
+     "B",
+     "W"
+    ],
+    "next_out": [],
+    "next_in": [
+     {
+      "q": "a-conc",
+      "from": "LEARN",
+      "way": "learning",
+      "corner": "if",
+      "why": null
+     },
+     {
+      "q": "b-conc",
+      "from": "LEARN",
+      "way": "learning",
+      "corner": "if",
+      "why": null
+     },
+     {
+      "q": "d-conc",
+      "from": "LEARN",
+      "way": "learning",
+      "corner": "if",
+      "why": null
+     }
+    ],
+    "situation": [
+     "The model",
+     "what is assumed about how states change and show"
+    ],
+    "shape": "situation",
+    "starts": true,
+    "wm": null,
+    "levels": null
+   },
+   "OBS": {
+    "id": "OBS",
+    "name": "Observation",
+    "depth": 0,
+    "if": [],
+    "however": [],
+    "because": [],
+    "then": [
+     "o"
+    ],
+    "next_out": [],
+    "next_in": [
+     {
+      "q": "u",
+      "from": "ACT",
+      "way": "state",
+      "corner": "if",
+      "why": null
+     },
+     {
+      "q": "O-down",
+      "from": "HAND",
+      "way": "state",
+      "corner": "because",
+      "why": "at a level with one above it: the upper level's predicted outcome sets this level's first state"
+     }
+    ],
+    "situation": [
+     "Observation",
+     "comes from the world, or is handed up by the level below as its estimate of its own first state"
+    ],
+    "shape": "situation",
+    "starts": true,
+    "wm": null,
+    "levels": null
+   },
+   "POLICIES": {
+    "id": "POLICIES",
+    "name": "The allowable policies",
+    "depth": 0,
+    "if": [],
+    "however": [],
+    "because": [],
+    "then": [
+     "π"
+    ],
+    "next_out": [],
+    "next_in": [],
+    "situation": [
+     "Allowable policies",
+     "which sequences of actions are considered at all; in the machine, the cascades"
+    ],
+    "shape": "situation",
+    "starts": true,
+    "wm": null,
+    "levels": null
+   },
+   "PREF": {
+    "id": "PREF",
+    "name": "Preferences",
+    "depth": 0,
+    "if": [],
+    "however": [],
+    "because": [],
+    "then": [
+     "C-τ"
+    ],
+    "next_out": [],
+    "next_in": [
+     {
+      "q": "c-conc",
+      "from": "LEARN",
+      "way": "learning",
+      "corner": "if",
+      "why": null
+     }
+    ],
+    "situation": [
+     "Preferences",
+     "what is wanted, step by step"
+    ],
+    "shape": "situation",
+    "starts": true,
+    "wm": null,
+    "levels": null
+   },
+   "TEMP0": {
+    "id": "TEMP0",
+    "name": "Starting temperature",
+    "depth": 0,
+    "if": [],
+    "however": [],
+    "because": [],
+    "then": [
+     "β0"
+    ],
+    "next_out": [],
+    "next_in": [],
+    "situation": [
+     "Starting temperature",
+     "how decisive to be before anything is known"
+    ],
+    "shape": "situation",
+    "starts": true,
+    "wm": null,
+    "levels": null
+   },
+   "BELIEF": {
+    "id": "BELIEF",
+    "name": "Belief under each policy, and F",
+    "depth": 1,
+    "if": [
+     {
+      "q": "o",
+      "from": "OBS",
+      "lean": "",
+      "why": null
+     }
+    ],
+    "however": [
+     {
+      "q": "D",
+      "from": "MODEL",
+      "lean": "",
+      "why": null
+     }
+    ],
+    "because": [
+     {
+      "q": "A",
+      "from": "MODEL",
+      "lean": "",
+      "why": null
+     },
+     {
+      "q": "B",
+      "from": "MODEL",
+      "lean": "",
+      "why": null
+     },
+     {
+      "q": "π",
+      "from": "POLICIES",
+      "lean": "",
+      "why": null
+     }
+    ],
+    "then": [
+     "s-π",
+     "F-π"
+    ],
+    "next_out": [
+     {
+      "q": "s-π",
+      "to": "BELIEF",
+      "way": "state"
+     }
+    ],
+    "next_in": [
+     {
+      "q": "s-π",
+      "from": "BELIEF",
+      "way": "state",
+      "corner": "however",
+      "why": "the belief the step before left, which the new observation is set against; D at the first step"
+     }
+    ],
+    "situation": null,
+    "shape": "pattern",
+    "starts": false,
+    "wm": null,
+    "levels": null
+   },
+   "G": {
+    "id": "G",
+    "name": "Expected free energy G",
+    "depth": 2,
+    "if": [
+     {
+      "q": "s-π",
+      "from": "BELIEF",
+      "lean": "",
+      "why": null
+     }
+    ],
+    "however": [
+     {
+      "q": "C-τ",
+      "from": "PREF",
+      "lean": "",
+      "why": null
+     }
+    ],
+    "because": [
+     {
+      "q": "A",
+      "from": "MODEL",
+      "lean": "",
+      "why": null
+     },
+     {
+      "q": "B",
+      "from": "MODEL",
+      "lean": "",
+      "why": null
+     },
+     {
+      "q": "W",
+      "from": "MODEL",
+      "lean": "",
+      "why": null
+     },
+     {
+      "q": "π",
+      "from": "POLICIES",
+      "lean": "",
+      "why": null
+     }
+    ],
+    "then": [
+     "G"
+    ],
+    "next_out": [],
+    "next_in": [],
+    "situation": null,
+    "shape": "pattern",
+    "starts": false,
+    "wm": null,
+    "levels": null
+   },
+   "POST": {
+    "id": "POST",
+    "name": "Posterior and temperature, settled together",
+    "depth": 3,
+    "if": [
+     {
+      "q": "G",
+      "from": "G",
+      "lean": "",
+      "why": null
+     }
+    ],
+    "however": [
+     {
+      "q": "F-π",
+      "from": "BELIEF",
+      "lean": "",
+      "why": null
+     }
+    ],
+    "because": [
+     {
+      "q": "E",
+      "from": "HABIT",
+      "lean": "",
+      "why": null
+     },
+     {
+      "q": "β0",
+      "from": "TEMP0",
+      "lean": "",
+      "why": null
+     }
+    ],
+    "then": [
+     "Q-π"
+    ],
+    "next_out": [],
+    "next_in": [],
+    "situation": null,
+    "shape": "pattern",
+    "starts": false,
+    "wm": null,
+    "levels": null
+   },
+   "ACT": {
+    "id": "ACT",
+    "name": "Action",
+    "depth": 4,
+    "if": [
+     {
+      "q": "Q-π",
+      "from": "POST",
+      "lean": "",
+      "why": null
+     }
+    ],
+    "however": [],
+    "because": [
+     {
+      "q": "π",
+      "from": "POLICIES",
+      "lean": "",
+      "why": null
+     }
+    ],
+    "then": [
+     "u"
+    ],
+    "next_out": [
+     {
+      "q": "u",
+      "to": "OBS",
+      "way": "state"
+     }
+    ],
+    "next_in": [],
+    "situation": [
+     "Action",
+     "one action must be taken though several policies have weight"
+    ],
+    "shape": "situation",
+    "starts": false,
+    "wm": null,
+    "levels": null
+   },
+   "HAND": {
+    "id": "HAND",
+    "name": "What is handed to the level below",
+    "depth": 4,
+    "if": [
+     {
+      "q": "Q-π",
+      "from": "POST",
+      "lean": "",
+      "why": null
+     },
+     {
+      "q": "s-π",
+      "from": "BELIEF",
+      "lean": "",
+      "why": null
+     }
+    ],
+    "however": [],
+    "because": [
+     {
+      "q": "A",
+      "from": "MODEL",
+      "lean": "",
+      "why": null
+     }
+    ],
+    "then": [
+     "O-down"
+    ],
+    "next_out": [
+     {
+      "q": "O-down",
+      "to": "OBS",
+      "way": "state"
+     }
+    ],
+    "next_in": [],
+    "situation": [
+     "Handing down",
+     "the level below needs a starting point before this level has finished choosing"
+    ],
+    "shape": "situation",
+    "starts": false,
+    "wm": null,
+    "levels": null
+   },
+   "LEARN": {
+    "id": "LEARN",
+    "name": "Learning, at the end of the trial",
+    "depth": 4,
+    "if": [
+     {
+      "q": "o",
+      "from": "OBS",
+      "lean": "",
+      "why": null
+     },
+     {
+      "q": "s-π",
+      "from": "BELIEF",
+      "lean": "",
+      "why": null
+     },
+     {
+      "q": "Q-π",
+      "from": "POST",
+      "lean": "",
+      "why": null
+     }
+    ],
+    "however": [],
+    "because": [],
+    "then": [
+     "a-conc",
+     "b-conc",
+     "d-conc",
+     "c-conc",
+     "e-conc",
+     "counts"
+    ],
+    "next_out": [
+     {
+      "q": "a-conc",
+      "to": "MODEL",
+      "way": "learning"
+     },
+     {
+      "q": "b-conc",
+      "to": "MODEL",
+      "way": "learning"
+     },
+     {
+      "q": "d-conc",
+      "to": "MODEL",
+      "way": "learning"
+     },
+     {
+      "q": "c-conc",
+      "to": "PREF",
+      "way": "learning"
+     },
+     {
+      "q": "e-conc",
+      "to": "HABIT",
+      "way": "learning"
+     },
+     {
+      "q": "counts",
+      "to": "LEARN",
+      "way": "learning"
+     }
+    ],
+    "next_in": [
+     {
+      "q": "counts",
+      "from": "LEARN",
+      "way": "learning",
+      "corner": "however",
+      "why": "what was counted before, which what was just seen is added to"
+     }
+    ],
+    "situation": [
+     "Learning",
+     "one trial is little evidence against all that was counted before"
+    ],
+    "shape": "situation",
+    "starts": false,
+    "wm": null,
+    "levels": null
+   }
+  }
  }
 }

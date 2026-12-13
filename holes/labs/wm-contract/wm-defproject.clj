@@ -511,6 +511,18 @@ shows that each step did what its Lean statement says."
            :on-settling ["within a turn the cascade gives a schedule: each square once, seven rounds"
                          "a cascade has no loop, so quantities that must settle together are either inside one square or carried to the next turn; the 8 carried wires are the ones that would close a loop"
                          "the drawing puts Commitment temperature in round 1 with no input from G or the posterior, which come in rounds 5 and 6. In the model the temperature and the posterior are settled together (beta = beta0 + (pi - pi0).G). So in this drawing that settling is not shown: it is either inside the posterior's square, or the temperature used is last turn's. The November record has both: 16 iterations inside selection, and a prior carried from the run before"]}
+          :the-lean-drawn-as-a-cascade
+          {:joe-2026-12-13 "now we are close to getting a unified picture of the formal model (Lean AIF) and the informal design (picture). I suspect that the drawing is the one that is incorrect b/c we have been quite careful with the formal model"
+           :done "section 0 of wip/aif-cascade-squares.html: one step of a trial drawn from the Lean definitions (tables LEAN_* in scripts/aif_cascade_squares.py, each square with the definitions it was read from). 12 squares, 23 meetings, 3 things carried to the next step, 6 to the next trial; fills in 5 rounds. Proved a cascade: mathlib4 DarkTower/AIF/CascadeOfSquaresLeanTurn.lean"
+           :where-the-october-figure-differs ["belief state and belief update are one square, per policy, with F yielded alongside; F goes only to the posterior"
+                                              "prediction error and channel precision are not in the Lean (exact update; declared)"
+                                              "posterior and temperature are one square, settled together; only the starting temperature comes from outside. The figure had the temperature as a round-1 source"
+                                              "G takes the novelty weight; the figure has no wire for it"
+                                              "the rollout is inside G; horizon is a parameter, not a quantity"
+                                              "preferences are one square (one preference per step), not three"
+                                              "enactment is two squares: action, and what is handed to the level below (the predicted outcome, not the chosen action)"
+                                              "learning yields five sets of counts, once per trial; the figure has E and the likelihood counts, every turn"]
+           :status "claude-15's reading of the Lean into squares, especially which corner each quantity lands on; not reviewed. Sections 1 to 6 of the page, including the record section 2b, still follow the October figure"}
           :why-not-gluing "October's Gluing is an isomorphism between whole parts. In Alexander's drawing a circle has several arrows in; several land on one corner, each supplying some of its elements. An isomorphism of whole parts cannot say that; a partial map can"
           :figure "refs/alexander1968-msc-cover.jpeg (the right way up), refs/moran1971.pdf p. 133 Fig. 1"
           :not-done ["a Gluing out of a blend as a special case of Joining (Gluing.wellFormed is private)"

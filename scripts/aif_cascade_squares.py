@@ -361,9 +361,105 @@ RECORD = {
      ("policy", "class risk", ":candidates 0 :class-emission", "risk 0.263, ambiguity 0.0, :composition :add-class-risk-and-ambiguity-once")]),
 }
 
+# LEAN_*: one step of a trial as the Lean specification states it (mathlib4 c15/aif-turn, DarkTower/AIF
+# Turn, Smoothing, TrialLearning, DeepTrial), read 2026-12-13 by claude-15 from the definitions named in
+# LEAN_SRC.  Joe, 2026-12-13: "I suspect that the drawing is the one that is incorrect b/c we have been
+# quite careful with the formal model."  Which corner a quantity lands on is claude-15's reading.
+LEAN_NAME = {"MODEL": "The model", "PREF": "Preferences", "HABIT": "Habit", "TEMP0": "Starting temperature",
+             "POLICIES": "The allowable policies", "OBS": "Observation", "BELIEF": "Belief under each policy, and F",
+             "G": "Expected free energy G", "POST": "Posterior and temperature, settled together",
+             "ACT": "Action", "HAND": "What is handed to the level below", "LEARN": "Learning, at the end of the trial"}
+LEAN_SRC = {"MODEL": "GenerativeModel.model: A, B, q₀; Concentrations.trial (the novelty weight from the counts a)",
+            "PREF": "GenerativeModel.C, a preference for each step; Preference.shift",
+            "HABIT": "GenerativeModel.E", "TEMP0": "Trial.betaPrior",
+            "POLICIES": "Policy U T; Construction.cascadeHabit gives a policy that follows no cascade the weight 0",
+            "OBS": "the argument o : ℕ → O of every definition; in DeepTrial, DeepRun.passedState",
+            "BELIEF": "Trial.beliefUnder, Trial.freeEnergy; Smoothing: freeEnergy_eq_neg_log_evidence",
+            "G": "Trial.expectedFreeEnergy: risk + ambiguity − novelty over the steps left, 0 at the last step",
+            "POST": "Trial.policyPosterior, policyPrior, PrecisionSettled; PrecisionExists.exists_yields",
+            "ACT": "Trial.actionMass, Selects, Yields",
+            "HAND": "DeepTrial: predictedStateAt, predictedOutcomeAt; DeepLink.descend",
+            "LEARN": "TrialLearning: Concentrations.learnSoft, softStateEstimate, softTransitionCount"}
+LEAN_WIRES = [  # (from, to, quantity, corner)
+    ("OBS", "BELIEF", "o", "if"), ("MODEL", "BELIEF", "D", "however"), ("MODEL", "BELIEF", "A", "because"),
+    ("MODEL", "BELIEF", "B", "because"), ("POLICIES", "BELIEF", "π", "because"),
+    ("BELIEF", "G", "s-π", "if"), ("PREF", "G", "C-τ", "however"), ("MODEL", "G", "A", "because"),
+    ("MODEL", "G", "B", "because"), ("MODEL", "G", "W", "because"), ("POLICIES", "G", "π", "because"),
+    ("G", "POST", "G", "if"), ("BELIEF", "POST", "F-π", "however"), ("HABIT", "POST", "E", "because"),
+    ("TEMP0", "POST", "β0", "because"),
+    ("POST", "ACT", "Q-π", "if"), ("POLICIES", "ACT", "π", "because"),
+    ("POST", "HAND", "Q-π", "if"), ("BELIEF", "HAND", "s-π", "if"), ("MODEL", "HAND", "A", "because"),
+    ("OBS", "LEARN", "o", "if"), ("BELIEF", "LEARN", "s-π", "if"), ("POST", "LEARN", "Q-π", "if")]
+LEAN_NEXT = {("BELIEF", "BELIEF", "s-π"): "state", ("ACT", "OBS", "u"): "state", ("HAND", "OBS", "O-down"): "state",
+             ("LEARN", "MODEL", "a-conc"): "learning", ("LEARN", "MODEL", "b-conc"): "learning",
+             ("LEARN", "MODEL", "d-conc"): "learning", ("LEARN", "PREF", "c-conc"): "learning",
+             ("LEARN", "HABIT", "e-conc"): "learning", ("LEARN", "LEARN", "counts"): "learning"}
+LEAN_NEXT_CORNER = {("BELIEF", "s-π"): "however", ("OBS", "u"): "if", ("OBS", "O-down"): "because",
+                    ("MODEL", "a-conc"): "if", ("MODEL", "b-conc"): "if", ("MODEL", "d-conc"): "if",
+                    ("PREF", "c-conc"): "if", ("HABIT", "e-conc"): "if", ("LEARN", "counts"): "however"}
+LEAN_NEXT_WHY = {("BELIEF", "s-π"): "the belief the step before left, which the new observation is set against; D at the first step",
+                 ("OBS", "O-down"): "at a level with one above it: the upper level's predicted outcome sets this level's first state",
+                 ("LEARN", "counts"): "what was counted before, which what was just seen is added to"}
+LEAN_SITUATION = {"OBS": ("Observation", "comes from the world, or is handed up by the level below as its estimate of its own first state"),
+                  "POLICIES": ("Allowable policies", "which sequences of actions are considered at all; in the machine, the cascades"),
+                  "TEMP0": ("Starting temperature", "how decisive to be before anything is known"),
+                  "MODEL": ("The model", "what is assumed about how states change and show"),
+                  "PREF": ("Preferences", "what is wanted, step by step"), "HABIT": ("Habit", "what has been done before"),
+                  "ACT": ("Action", "one action must be taken though several policies have weight"),
+                  "HAND": ("Handing down", "the level below needs a starting point before this level has finished choosing"),
+                  "LEARN": ("Learning", "one trial is little evidence against all that was counted before")}
+LEAN_GLOSS = {"D": "the belief before anything is seen", "s-π": "the belief under each policy", "W": "what would be learned about the model",
+              "β0": "the starting temperature", "O-down": "what the level above expects this level to start from",
+              "b-conc": "the running counts of how states changed", "c-conc": "the running counts of what was observed",
+              "d-conc": "the running counts of where trials started", "e-conc": "the running counts of what was chosen",
+              "counts": "all the running counts"}
+# OCT_VS_LEAN: each square of the October figure, and what the Lean has in its place.
+OCT_VS_LEAN = [
+    ("R1 Belief state, R3 Belief update", "one square", "Belief under each policy, and F. The belief is updated by exact Bayes along each policy's own actions, and carried from step to step. The figure has two squares and carries a single belief."),
+    ("R3a Prediction error", "not in the Lean", "The Lean states the exact update, so no error signal is passed between squares. Declared in the Turn header."),
+    ("R7 Channel precision", "not in the Lean", "No precision on the likelihood is stated. Declared."),
+    ("R8 Free energy F", "moved", "F is yielded together with the belief (it is the surprise of what was seen under each policy) and goes only to the posterior. The figure computes it separately and also feeds it to the belief update."),
+    ("R4 Forward model: the model", "same", "The model, which also yields D and the novelty weight W."),
+    ("R4 Forward model: the rollout", "inside another square", "The rollout is part of the definition of G; the Lean yields no separate predicted outcome within a level. Across levels it does: what is handed down."),
+    ("R5 Expected free energy G", "same, with one more input", "G also takes the novelty weight W; the figure has no wire for it."),
+    ("R6 Selection: the candidates", "same", "The allowable policies."),
+    ("R6 Selection: the posterior, R14 Commitment temperature", "one square", "The posterior and the temperature are settled together and both are yielded by one square. Only the starting temperature comes from outside. The figure has the temperature as a source in the first round, before G exists."),
+    ("R13 Horizon", "a parameter", "The length of the trial is a parameter of the trial and of the policies, not a quantity passed between squares."),
+    ("R19 Preferences, Token C-tau, Class C-tau", "one square", "One preference for each step."),
+    ("R2 Structured observation", "same, narrower", "The observation. The figure's interp and ref-label belong to the pattern layer, not to the active inference specification."),
+    ("Scan observation model", "not separate", "The likelihood is learned through the counts in Learning."),
+    ("R16 Enactment", "two squares", "Action, and what is handed to the level below. In the literature's form the level below is started from the predicted outcome, not from the chosen action."),
+    ("R17 Structure learning", "same, wider", "Learning yields five sets of counts (likelihood, transitions, preferences, first state, habit), once per trial. Reducing the model is not stated."),
+]
+
 E = lambda x: html.escape(str(x))
 COL = {"if": "#1a1a1a", "however": "#8a3a2a", "because": "#2a5a8a"}
 S, GX, GY = 178, 262, 250
+
+
+def lean_model():
+    """Build the Lean-derived squares with the same machinery, by swapping the tables."""
+    g = globals(); keep = {k: g[k] for k in ("NAME", "CORNER", "NEXT", "NEXT_CORNER", "NEXT_WHY", "SITUATION", "WM", "LEVELS", "WHY", "GLOSS")}
+    corner = collections.defaultdict(dict)
+    for a, b, q, c in LEAN_WIRES: corner[b][q] = c
+    g.update(NAME=LEAN_NAME, CORNER=dict(corner), NEXT=LEAN_NEXT, NEXT_CORNER=LEAN_NEXT_CORNER, NEXT_WHY=LEAN_NEXT_WHY,
+             SITUATION=LEAN_SITUATION, WM={}, LEVELS={}, WHY={}, GLOSS={**keep["GLOSS"], **LEAN_GLOSS})
+    try:
+        wires = [(a, b, q, "") for a, b, q, _ in LEAN_WIRES] + [(a, b, q, "") for (a, b, q) in LEAN_NEXT]
+        sq, within, order = model(wires)
+        fig = draw(sq, within, order)
+        rounds = "; ".join(f"round {d+1}: " + ", ".join(sq[n]["name"] for n in order if sq[n]["depth"] == d)
+                           for d in range(max(x["depth"] for x in sq.values()) + 1))
+        return sq, within, order, fig, rounds
+    finally:
+        g.update(keep)
+
+
+def lean_tables(sq, order):
+    src = "".join(f'<tr><th>{E(sq[n]["name"])}</th><td><code>{E(LEAN_SRC[n])}</code></td></tr>' for n in order)
+    diff = "".join(f'<tr><th>{E(a)}</th><td>{E(b)}</td><td>{E(c)}</td></tr>' for a, b, c in OCT_VS_LEAN)
+    return ('<table><tr><th>square</th><th>read from these Lean definitions</th></tr>' + src + '</table>',
+            '<table><tr><th>in the October figure</th><th>in the Lean</th><th>the difference</th></tr>' + diff + '</table>')
 
 
 def layout(sq, within, order):
@@ -515,6 +611,7 @@ def read_back(sq, order):
 
 
 def page(sq, within, order):
+    LEAN = lean_model()
     shapes = collections.Counter(s["shape"] for s in sq.values())
     types = collections.Counter(CORNER[b][q] for a, b, q, _ in within)
     unstated = [s["name"] for s in sq.values() if s["shape"] == "unstated"]
@@ -536,6 +633,21 @@ table.dbl th:first-child{{width:13rem}} table.rec th:first-child{{width:11rem}} 
 <p><b>Draft, 12 December 2026, for Joe to correct.</b> Each square is one part of the model with four corners: IF and HOWEVER are its two inputs, BECAUSE is its ground, THEN is what it yields. A corner holds whatever is fitted to it; some of that may come from another square's THEN (a meeting) and some from the situation.</p>
 <p>The first drawing is the abstract machine: one turn of active inference, which should match the Lean. The second is the same machine fitted to one situation, building a software factory that runs on active inference. That fitted version is meant as the specification of the War Machine, and it is mostly still to be written: the drawing shows how much is.</p>
 <p>The outer loop (select a task) and the inner loop (carry it out) are this one drawing used twice: the inner turn is the outer turn's Enactment square opened up. They differ only in which patterns they look up.</p>
+
+<h2 id="lean">0. One step of a trial, as the Lean specification states it</h2>
+<p><b>Added 13 December 2026.</b> Joe: "I suspect that the drawing is the one that is incorrect b/c we have been quite careful with the formal model." This drawing is read from the Lean definitions (table below), not from the October figure. Sections 1 to 6 still follow the October figure, and the table at the end of this section says where it differs. Which corner each quantity lands on is claude-15's reading, for correction.</p>
+{key}
+<div class=fig>{LEAN[3]}</div>
+<table style="margin-top:1rem"><tr><th>squares</th><td>{len(LEAN[0])}</td></tr>
+<tr><th>meetings inside the step</th><td>{len(LEAN[1])}</td></tr>
+<tr><th>carried</th><td>{sum(1 for v in LEAN_NEXT.values() if v == 'state')} to the next step of the same trial (the belief under each policy; the action, by way of the world; what is handed down), {sum(1 for v in LEAN_NEXT.values() if v == 'learning')} to the next trial (the counts)</td></tr>
+<tr><th>order of filling</th><td>{E(LEAN[4])}</td></tr>
+<tr><th>what settles together</th><td>The posterior and the temperature, inside one square: the Lean defines the turn's result as a temperature at which the precision equation holds and an action selected under the posterior at that temperature, and proves one exists. Nothing else in a step iterates.</td></tr></table>
+<h3>Where each square is read from</h3>
+{lean_tables(LEAN[0], LEAN[2])[0]}
+<h3>The October figure against the Lean</h3>
+{lean_tables(LEAN[0], LEAN[2])[1]}
+<p>Not in this drawing: several kinds of outcome and several state factors (<code>Modalities</code>, each an index on the quantities here, not a new square); the pattern-and-cascade layer, which says what the allowable policies are.</p>
 
 <h2>1. The abstract machine: one turn</h2>
 {key}
@@ -600,7 +712,8 @@ def main():
         print(f"ok: {len(sq)} squares, {len(within)} meetings inside the turn, {len(NEXT)} to the next turn, no cycle"); return
     out = next((a for a in sys.argv[1:] if not a.startswith("--")), OUT)
     open(out, "w").write(page(sq, within, order))
-    json.dump({"order": order, "squares": sq}, open(DUMP, "w"), ensure_ascii=False, indent=1)
+    L = lean_model()
+    json.dump({"order": order, "squares": sq, "lean": {"order": L[2], "squares": L[0]}}, open(DUMP, "w"), ensure_ascii=False, indent=1)
     c = collections.Counter(s["shape"] for s in sq.values())
     print(f"wrote {out}: {len(sq)} squares ({dict(c)}), {len(within)} meetings, {len(NEXT)} to the next turn")
 
