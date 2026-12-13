@@ -346,6 +346,32 @@ shows that each step did what its Lean statement says."
      {:branch "codex/red-theta-consumption-test" :tip "f4c2d4623" :seat codex-17 :touches :test-only
       :note "2 restated, 2 left failing; a comment '(F = 0)' needs correcting"}
      {:branch "codex/red-standing-enacted-policy-test" :tip "e29783ad6" :seat codex-5 :touches :test-only}]
+    ;; What locking the AIF specification takes (claude-15's list, 2026-12-13, drawn from the "does not
+    ;; claim" sections of Turn, TrialLearning and SelectThenAct; not yet read by Joe). These are
+    ;; first-authority items, the theory itself. The O items above are second-authority, our
+    ;; pattern-and-cascade formalism, and come after. Each closes by a Lean statement or by a
+    ;; reduction declared in a header with its literature reference.
+    :aif-lock-list
+    [{:id :A1 :is "that a settled temperature exists, and so that a turn has a result; precisionError
+                   equal to PrecisionFromObservation's where F and G are finite" :state :open}
+     {:id :A2 :is "beliefs are filtered, not revised by later observations (the backward message of
+                   Friston 2017 eq. 2.7 is absent)" :state :declared-reduction}
+     {:id :A3 :is "beliefUnder reads the first observation; the census ExactBeliefTrajectory does not; no
+                   theorem relates them" :state :open}
+     {:id :A4 :is "how the world produces observations from executed actions is not stated; a run takes
+                   them as given" :state :open}
+     {:id :A5 :is "state estimates sum to 1, so a trial adds exactly T+1 counts; learning across several
+                   trials" :state :open}
+     {:id :A6 :is "the inner trial is indexed by the outer ACTION; the literature's deep temporal model
+                   (Parr 2022 appendix A.4; census TwoLevelModel) indexes the lower level by the upper
+                   level's state or outcome. No theorem relates the two forms"
+      :state :open :note "the one place the levels may not yet match the literature; study first"}
+     {:id :A7 :is "what the selected task supplies to the inner process (starting state, preferences,
+                   available actions) is not broken down" :state :open}
+     {:id :A8 :is "how inner learning reaches a later inner run is not stated" :state :open}
+     {:id :A9 :is "the outer observation at turn 0 is not explained by an inner run" :state :open}]
+    :order "A6 first (it decides whether SelectThenAct matches the theory), then A7 to A9 which depend on
+            it, then A1, A3 to A5; then the O items"
     :done-when "every part builds with no sorry and each header states what it does not claim; the
                 supplement page is then corrected to match the Lean (Joe 2026-12-13), not before"
     :order-of-authority [:the-theory :our-pattern-and-cascade-formalism :implementation-details]}
