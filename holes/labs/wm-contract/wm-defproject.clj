@@ -492,8 +492,16 @@ shows that each step did what its Lean statement says."
           :pattern "futon3 library/aif/each-level-is-a-run-to-the-level-above.flexiarg"}
          {:id :the-square
           :was "FittedSquarePattern and FittedPolicyG (5 December drafts) import only each other. No Lean states a cascade as squares joined THEN to IF, HOWEVER or BECAUSE"
-          :since "Construction.lean is a draft of the cascade; O1-O12 in :shortfalls are the open items"
-          :pattern "none yet; this is the pattern-and-cascade layer, not active inference"}
+          :since "The row was out of date when written on 2026-12-13: Construction.lean (draft, same day) already states squares meeting at corners (DoubleSquare, Corner, Meets, IsCascade: one maker, no cycle, supplied, connected). What was missing was the join to October's ThreeHalvesBlend.Square"
+          :joe-2026-12-13 "the Lean code does talk about cascades, but we have a bit of a free hand to talk about what a 'cascade' is. We have previously specified patterns as blends relative to 3/2 categories. The double-square formalism is a minor change. The joining at boundaries is a bit more complicated but this is where recalling Figure 1 from Moran ... which is actually from Alexander's 'A Pattern Language Which Generates Multi-Service Centers'"
+          :now "mathlib4 c15/aif-turn, DarkTower/AIF/CascadeOfSquares.lean (builds, no sorry; claude-15's proposal, not reviewed, not ruled): Occurrence = a Square plus the particular each element of each of its four parts is fitted to (the eight things; O1). Joining = a partial map from one square's blend into a receiving corner of another, not an isomorphism of whole parts; agreement up to a relation R on particulars, with R = equality the shared datum and any other R two data judged to correspond (O3). holds_inter_nonempty: a joining that agrees by equality shows as Construction.Meets. IsCascade: joinings well formed and agreeing, no chain of arrows leads back, connected, every corner element supplied by a joining or by the situation; zero squares allowed"
+          :why-not-gluing "October's Gluing is an isomorphism between whole parts. In Alexander's drawing a circle has several arrows in; several land on one corner, each supplying some of its elements. An isomorphism of whole parts cannot say that; a partial map can"
+          :figure "refs/alexander1968-msc-cover.jpeg (the right way up), refs/moran1971.pdf p. 133 Fig. 1"
+          :not-done ["a Gluing out of a blend as a special case of Joining (Gluing.wellFormed is private)"
+                     "a corner fed by several joinings as a 3/2-colimit of what feeds it (Goguen 1999 App. B Thm 13, for connected diagrams)"
+                     "Construction's results (actionsNow, follow, the allowable policies) restated for this form"
+                     "one top circle, as in the drawing, is not required: the situation can supply several squares"]
+          :pattern "none; this is the pattern-and-cascade layer, not active inference"}
          {:id :g-for-several-kinds
           :was "the printed A.3 (divided by M) or the undivided A.10 form"
           :pattern "futon3 library/aif/how-much-several-kinds-of-outcome-weigh.flexiarg"
