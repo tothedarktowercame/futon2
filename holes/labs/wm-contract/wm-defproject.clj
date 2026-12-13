@@ -137,9 +137,10 @@ shows that each step did what its Lean statement says."
     [{:done true :c "the kinds index the observation, the likelihood and the preference; the product likelihood is a model that Turn applies to" :where "Modalities.lean: Modal, joint_sum, Modal.whole"}
      {:done true :c "ambiguity splits by kind; risk is the per-kind sum plus the total correlation" :where "Modalities.lean: ambiguity_whole, risk_split, totalCorrelation_nonneg"}
      {:done true :c "state factors: per-factor transitions and first state; prediction from a product start stays a product" :where "Modalities.lean: Factored, rolloutState_forward"}
-     {:done true :c "the trial's G on the whole observation equals the sum over steps of the per-kind terms plus the total correlation" :where "Modalities.lean: stepTerm_whole, horizonEFE_whole, planningModel_whole (stated for the risk-plus-ambiguity part that Trial.expectedFreeEnergy calls; no Trial over the whole observation is constructed)"}
+     {:done true :c "the risk-plus-ambiguity part of G on the whole observation equals the sum over steps of the per-kind terms plus the total correlation (reworded after r13 Q4: it was \"the trial's G\")" :where "Modalities.lean: stepTerm_whole, horizonEFE_whole, planningModel_whole (stated for the risk-plus-ambiguity part that Trial.expectedFreeEnergy calls; no Trial over the whole observation is constructed)"}
      {:done false :c "learning keeps one count table per kind, with a prior per kind: each step adds the rate times (the kind's outcome with the smoothed state estimate); preference counts per kind likewise; growth of totals stated with the estimate's mass; and a line saying per-kind counts are a different prior from one table over whole observations"}
      {:done false :c "novelty on the whole observation is the sum of per-kind terms, proved (it has no extra term, unlike risk); needs the criterion above first"}
+     {:done false :from "r13 Q4" :c "for a trial over the whole observation with the preference the product of per-kind preferences, Trial.expectedFreeEnergy equals the sum over steps of the per-kind risks and ambiguities plus the total correlation, less the per-kind novelties; needs the two criteria above and Turn's preference positive (DQ11)"}
      {:done false :c "the link between levels is per lower factor, at most one upper kind each; a factor that is not linked starts from its own first-state belief; what goes up is each linked factor's marginal, so correlation between lower factors is not passed up, declared"}
      {:done true :c "the header leaves the choice of form for several kinds open, and gives the sign of the paper's per-factor F correctly" :where "Modalities.lean after claude-11's r12 findings"}
      {:done false :c "read by claude-11 with no open finding" :where "read at f498d426aa and at a786b90863 (r11, r12): three header findings, all corrected; to re-read when the criteria above are met"}]
@@ -162,6 +163,8 @@ shows that each step did what its Lean statement says."
      {:done false :c "a two-level run satisfies the interface; what is passed up is the smoothed first-state estimate per linked factor (needs DQ1) and the length run (needs DQ4)"}
      {:done false :c "any depth, by induction over the interface, as its own statement"}
      {:done false :from "r12 Q6" :c "the link between levels drawn as a source in the Lean-derived drawing, with what is handed down kept apart from the action"}
+     {:done true :from "r12 Q6" :c "in the Lean-derived drawing, what is handed down also takes the transitions and the policies; learning takes the smoothed beliefs over the trial and the final posterior, with the policies and the model; what is handed down is drawn as passing between levels" :where "futon2 scripts/aif_cascade_squares.py LEAN_WIRES; mathlib4 d1ede2c7a7 CascadeOfSquaresLeanTurn.lean (changed before the criterion was written)"}
+     {:done false :from "r12 Q6" :c "learning's wires also show the learning rate and, at the upper level, the link"}
      {:done false :c "read by claude-11 with no open finding"}]}
    {:id :DQ4 :kind :model :squares [BELIEF HAND LEARN PREF]
     :is "a lower run ends on a condition, with the planned length as an upper bound"
@@ -225,9 +228,12 @@ shows that each step did what its Lean statement says."
      {:done true :from "r12 Q5.4" :c "risk, ambiguity and novelty are each checked against a rollout from the recorded belief through the recorded model, policy and preferences, not only their sum" :where "StepRecord.lean: predState, riskOf, ambiguityOf, noveltyOf, GValid, Valid.G_last"}
      {:done true :from "r12 Q5.5" :c "the policy-averaged state is recorded and checked; what is handed down is checked as the likelihood applied to the policy-averaged predicted next state; there is no action and nothing handed down at the last step" :where "StepRecord.lean: stateEstimate, predictedNext, ActionValid, HandedDownValid"}
      {:done true :from "r12 Q5.6" :c "preferences are indexed by the steps of the trial and policies by its actions, so every clause ranges over a finite index; each step's preference is a positive distribution" :where "StepRecord.lean: C over Fin (H+1), policy over Fin H, PreferenceValid"}
+     {:done false :from "r13 Q1" :c "tolerances on probabilities are relative: the recorded logarithm of the evidence is within the tolerance of the true logarithm, each posterior lies within a factor of its recorded logarithm's exponential, and Bayes is checked in quotient form; so a live policy has positive posterior at every tolerance, proved (the absolute form let a wrong posterior through when the observation was unlikely under every policy)"}
+     {:done false :from "r13 Q1" :c "what is handed down before the first step is recorded at step 0 and checked as the likelihood applied to the first-state belief"}
+     {:done false :from "r13 Q3" :c "Turn's preference is a positive distribution at each step, as a learned preference always is, so that the record's clause is not stricter than Turn; or the record's G may be absent and a policy with infinite G is not live"}
      {:done false :c "proved: the quantities Turn defines give a valid record"}
      {:done false :c "an executable check over rationals, with a proof that passing it implies validity; the producer records every logarithm it used, so the relations are linear, and each recorded logarithm is checked against its value by rational bounds on the exponential"}
-     {:done false :c "the record of a whole trial, with learning"}
+     {:done false :c "the record of a whole trial, with learning; it carries the chaining that one step cannot: the prior at a step is the previous belief pushed through the policy's last action, and F before is the previous F (r13 Q1)"}
      {:done false :c "the record of two levels"}
      {:done false :c "several kinds of outcome as an index on the fields"}
      {:done false :c "read by claude-11 with no open finding"}]}
