@@ -1094,7 +1094,7 @@
       "from": "HAND",
       "way": "state",
       "corner": "because",
-      "why": "at a level with one above it: the upper level's predicted outcome sets this level's first state"
+      "why": "between levels, not to this level's next step: what is handed down starts the level below, and that level's estimate of its own first state comes back as this level's next observation"
      }
     ],
     "situation": [
@@ -1219,7 +1219,8 @@
     ],
     "then": [
      "s-π",
-     "F-π"
+     "F-π",
+     "s-smoothed"
     ],
     "next_out": [
      {
@@ -1335,7 +1336,8 @@
      }
     ],
     "then": [
-     "Q-π"
+     "Q-π",
+     "Q-final"
     ],
     "next_out": [],
     "next_in": [],
@@ -1411,6 +1413,18 @@
       "from": "MODEL",
       "lean": "",
       "why": null
+     },
+     {
+      "q": "B",
+      "from": "MODEL",
+      "lean": "",
+      "why": null
+     },
+     {
+      "q": "π",
+      "from": "POLICIES",
+      "lean": "",
+      "why": null
      }
     ],
     "then": [
@@ -1445,20 +1459,39 @@
       "why": null
      },
      {
-      "q": "s-π",
+      "q": "s-smoothed",
       "from": "BELIEF",
       "lean": "",
       "why": null
      },
      {
-      "q": "Q-π",
+      "q": "Q-final",
       "from": "POST",
       "lean": "",
       "why": null
      }
     ],
     "however": [],
-    "because": [],
+    "because": [
+     {
+      "q": "π",
+      "from": "POLICIES",
+      "lean": "",
+      "why": null
+     },
+     {
+      "q": "A",
+      "from": "MODEL",
+      "lean": "",
+      "why": null
+     },
+     {
+      "q": "B",
+      "from": "MODEL",
+      "lean": "",
+      "why": null
+     }
+    ],
     "then": [
      "a-conc",
      "b-conc",

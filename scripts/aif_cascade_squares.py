@@ -389,7 +389,13 @@ LEAN_WIRES = [  # (from, to, quantity, corner)
     ("TEMP0", "POST", "β0", "because"),
     ("POST", "ACT", "Q-π", "if"), ("POLICIES", "ACT", "π", "because"),
     ("POST", "HAND", "Q-π", "if"), ("BELIEF", "HAND", "s-π", "if"), ("MODEL", "HAND", "A", "because"),
-    ("OBS", "LEARN", "o", "if"), ("BELIEF", "LEARN", "s-π", "if"), ("POST", "LEARN", "Q-π", "if")]
+    ("MODEL", "HAND", "B", "because"), ("POLICIES", "HAND", "π", "because"),
+    ("OBS", "LEARN", "o", "if"), ("BELIEF", "LEARN", "s-smoothed", "if"), ("POST", "LEARN", "Q-final", "if"),
+    ("POLICIES", "LEARN", "π", "because"), ("MODEL", "LEARN", "A", "because"), ("MODEL", "LEARN", "B", "because")]
+# Corrected 2026-12-13 after claude-11's reading (whistle r12): HAND takes B and π as well (the predicted
+# next state under each policy's own action, DeepTrial.predictedStateAt); LEARN takes the beliefs
+# smoothed over the whole trial and the posterior at the last step, not this step's, and needs A, B and
+# the policies.  Not drawn: the link between levels (DeepLink) as a source; the rate of learning.
 LEAN_NEXT = {("BELIEF", "BELIEF", "s-π"): "state", ("ACT", "OBS", "u"): "state", ("HAND", "OBS", "O-down"): "state",
              ("LEARN", "MODEL", "a-conc"): "learning", ("LEARN", "MODEL", "b-conc"): "learning",
              ("LEARN", "MODEL", "d-conc"): "learning", ("LEARN", "PREF", "c-conc"): "learning",
@@ -398,7 +404,7 @@ LEAN_NEXT_CORNER = {("BELIEF", "s-π"): "however", ("OBS", "u"): "if", ("OBS", "
                     ("MODEL", "a-conc"): "if", ("MODEL", "b-conc"): "if", ("MODEL", "d-conc"): "if",
                     ("PREF", "c-conc"): "if", ("HABIT", "e-conc"): "if", ("LEARN", "counts"): "however"}
 LEAN_NEXT_WHY = {("BELIEF", "s-π"): "the belief the step before left, which the new observation is set against; D at the first step",
-                 ("OBS", "O-down"): "at a level with one above it: the upper level's predicted outcome sets this level's first state",
+                 ("OBS", "O-down"): "between levels, not to this level's next step: what is handed down starts the level below, and that level's estimate of its own first state comes back as this level's next observation",
                  ("LEARN", "counts"): "what was counted before, which what was just seen is added to"}
 LEAN_SITUATION = {"OBS": ("Observation", "comes from the world, or is handed up by the level below as its estimate of its own first state"),
                   "POLICIES": ("Allowable policies", "which sequences of actions are considered at all; in the machine, the cascades"),
@@ -408,7 +414,8 @@ LEAN_SITUATION = {"OBS": ("Observation", "comes from the world, or is handed up 
                   "ACT": ("Action", "one action must be taken though several policies have weight"),
                   "HAND": ("Handing down", "the level below needs a starting point before this level has finished choosing"),
                   "LEARN": ("Learning", "one trial is little evidence against all that was counted before")}
-LEAN_GLOSS = {"D": "the belief before anything is seen", "s-π": "the belief under each policy", "W": "what would be learned about the model",
+LEAN_GLOSS = {"s-smoothed": "the belief under each policy at every step, revised in the light of the whole trial",
+              "Q-final": "the weight given to each policy at the end of the trial", "D": "the belief before anything is seen", "s-π": "the belief under each policy", "W": "what would be learned about the model",
               "β0": "the starting temperature", "O-down": "what the level above expects this level to start from",
               "b-conc": "the running counts of how states changed", "c-conc": "the running counts of what was observed",
               "d-conc": "the running counts of where trials started", "e-conc": "the running counts of what was chosen",
