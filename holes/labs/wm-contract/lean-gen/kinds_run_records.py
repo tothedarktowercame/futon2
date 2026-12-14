@@ -68,5 +68,7 @@ for name, value in (
     ("tight-F0", -tight_log_half),
     ("tight-F1", -2 * tight_log_half),
     ("tight-ambiguity", -2 * tight_log_half),
+    ("wrong-settled-exponent", Q(11, 10)),
+    ("wrong-settled-weight", Q(46652, 100000)),
 ):
     print(f"{name}: {value}")
