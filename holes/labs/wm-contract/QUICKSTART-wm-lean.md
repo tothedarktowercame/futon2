@@ -224,16 +224,13 @@ Each takes a few minutes once the modules are built.
 The list the Lean answers to is published as
 [the diagram queue](aif-cascade-squares.html): fifteen items, each with
 yes-or-no criteria and the commit that met each one. On 2026-12-14 it stood at
-228 of 234 criteria. The six open ones are all on one item, the run record,
+231 of 234 criteria. The three open ones are all on one item, the run record,
 and concern a trial with several kinds of outcome. The record of such a run is
 built and proved valid, including steps at which only some kinds received
-anything (`KindsRecordOfRun.lean`). What is open:
+anything (`KindsRecordOfRun.lean`, `record_kindsValid`). What is open:
 
-- three tidying points from a review: the record should not show counts over
-  whole observations as numbers when they are not recorded; "no policy is
-  ruled out" should be derived and not assumed; the per-kind relations should
-  be bundled so that one table serves all of them;
-- one header sentence in `KindsSoftRun.lean`;
+- the record should not show counts over whole observations as numbers when
+  they are not recorded (they are 1 today; they should be absent);
 - the check for the per-kind tables and the precision record;
 - the older criterion that every form of run gives a valid record, which
   closes when the ones above do.
