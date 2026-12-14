@@ -224,7 +224,7 @@ Each takes a few minutes once the modules are built.
 The list the Lean answers to is published as
 [the diagram queue](aif-cascade-squares.html): fifteen items, each with
 yes-or-no criteria and the commit that met each one. On 2026-12-14 it stood at
-236 of 239 criteria. Every part of a run record now has a check that is
+237 of 239 criteria. Every part of a run record now has a check that is
 proved sound, including a record with several kinds of outcome
 (`RationalCheckKinds.lean`, `checkKinds_sound`; whole worked records in
 `RationalCheckKindsExample.lean`). The three open criteria are all on one item,
