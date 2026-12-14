@@ -44,3 +44,29 @@ for name, value in (
     ("spread-settled-rate", Q(2) + spread_term + prior_point_term),
 ):
     print(f"{name}: {value}")
+
+
+# P6g: a tight record.  Both likelihood rows are uniform, the unmuted
+# exponent is one, and its received vector is the same uniform row.  Hence
+# the settled rate contribution is exactly zero and rate0 = rate = zeta = 1.
+# LogCert needs more terms, rather than a loose final tolerance, to certify
+# ln(1/2).
+tight_delta = Q(1, 200)
+tight_delta_log = Q(1, 2000)
+tight_epsilon = Q(1, 20)
+tight_terms = 1024
+tight_log_half = Q(-6931, 10000)
+tight_rate_slack = 8 * tight_delta * (abs(tight_log_half) + tight_delta_log)
+
+for name, value in (
+    ("tight-delta", tight_delta),
+    ("tight-delta-log", tight_delta_log),
+    ("tight-epsilon", tight_epsilon),
+    ("tight-terms", tight_terms),
+    ("tight-log-half", tight_log_half),
+    ("tight-rate-slack", tight_rate_slack),
+    ("tight-F0", -tight_log_half),
+    ("tight-F1", -2 * tight_log_half),
+    ("tight-ambiguity", -2 * tight_log_half),
+):
+    print(f"{name}: {value}")
