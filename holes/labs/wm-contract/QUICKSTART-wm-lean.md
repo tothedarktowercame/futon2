@@ -224,16 +224,19 @@ Each takes a few minutes once the modules are built.
 The list the Lean answers to is published as
 [the diagram queue](aif-cascade-squares.html): fifteen items, each with
 yes-or-no criteria and the commit that met each one. On 2026-12-14 it stood at
-231 of 234 criteria. The three open ones are all on one item, the run record,
+232 of 238 criteria. The six open ones are all on one item, the run record,
 and concern a trial with several kinds of outcome. The record of such a run is
 built and proved valid, including steps at which only some kinds received
 anything (`KindsRecordOfRun.lean`, `record_kindsValid`). What is open:
 
-- the record should not show counts over whole observations as numbers when
-  they are not recorded (they are 1 today; they should be absent);
+- a relation between the records of one such trial and the next (the counts
+  and the precision carried over);
+- a note in two headers on which stored fields are read;
 - the check for the per-kind tables and the precision record;
-- the older criterion that every form of run gives a valid record, which
-  closes when the ones above do.
+- a level with several kinds inside a stack of levels, which is the form the
+  War Machine's task level has;
+- the two older criteria (every form of run gives a valid record; an
+  executable check), which close when the ones above do.
 
 [The overview of the specification](wm-aif-specification.html) lists the
 sources and what is not stated.
