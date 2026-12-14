@@ -19,6 +19,10 @@ log_a = (Q(-13862, 10000), Q(-2877, 10000))
 settled = (Q(1, 4), Q(3, 4))
 point = (Q(0), Q(1))
 rate_term = sum((t - v) * l for t, v, l in zip(settled, point, log_a))
+spread = (Q(1, 2), Q(1, 2))
+spread_lik = math.sqrt(float(az[0] * az[1]))
+spread_term = sum((t - v) * l for t, v, l in zip(az, spread, log_a))
+prior_point_term = sum((t - v) * l for t, v, l in zip(az, point, log_a))
 
 for name, value in (
     ("A-low", whole[0]),
@@ -33,5 +37,10 @@ for name, value in (
     ("F1", q4(-2 * log_evidence)),
     ("settled-rate-term", rate_term),
     ("settled-rate", Q(2) + 2 * rate_term),
+    ("spread-likelihood", q4(spread_lik)),
+    ("spread-log-evidence", q4(math.log(spread_lik))),
+    ("spread-F0", q4(-math.log(spread_lik))),
+    ("spread-F1", q4(-math.log(spread_lik) - log_evidence)),
+    ("spread-settled-rate", Q(2) + spread_term + prior_point_term),
 ):
     print(f"{name}: {value}")
