@@ -54,7 +54,7 @@ for name, value in (
 tight_delta = Q(1, 200)
 tight_delta_log = Q(1, 2000)
 tight_epsilon = Q(1, 20)
-tight_terms = 1024
+tight_terms = 4096
 tight_log_half = Q(-6931, 10000)
 tight_rate_slack = 8 * tight_delta * (abs(tight_log_half) + tight_delta_log)
 
