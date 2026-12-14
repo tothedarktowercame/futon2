@@ -465,7 +465,9 @@ LEGEND = ('<p class="legend2">Since 2026-12-13 the abstract model is stated in L
           'literature (<a href="wm-aif-specification.html">overview, sources and what is not stated</a>). In each section '
           'below, a block with a green rule says what that specification holds for the row. A green block in the margin '
           'marks Clojure that was read and has the same form as the Lean; where there is none, the block in the section '
-          'says whether the code was read. The rest of each section predates the specification.</p>')
+          'says whether the code was read. The rest of each section predates the specification. To get and build the Lean, '
+          'see <a href="wm-lean-quickstart.html">the quickstart</a>; the per-row blocks were written on 2026-12-13 and do '
+          'not yet mention what was added on 2026-12-14 (three levels, the record of a run, the check).</p>')
 
 
 def strip_earlier(text):
