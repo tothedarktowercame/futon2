@@ -3,17 +3,17 @@
 
 from fractions import Fraction
 
-log_a0 = Fraction(-109861, 100000)  # stored ln(1/3)
-log_a1 = Fraction(-40547, 100000)   # stored ln(2/3)
-settled = (Fraction(1, 5), Fraction(4, 5))
+log_a0 = Fraction(-13862, 10000)  # stored ln(1/4)
+log_a1 = Fraction(-2877, 10000)   # stored ln(3/4)
+settled = (Fraction(1, 4), Fraction(3, 4))
 received = (Fraction(0), Fraction(1))
-target_rate = Fraction(1, 2)
+target_rate = Fraction(1)
 
 settled_term = sum((t - v) * l for t, v, l in
                    zip(settled, received, (log_a0, log_a1)))
 rate0 = target_rate - settled_term
 
-prior = (Fraction(1, 3), Fraction(2, 3))
+prior = (Fraction(1, 10), Fraction(9, 10))
 prior_term = sum((t - v) * l for t, v, l in
                  zip(prior, received, (log_a0, log_a1)))
 
