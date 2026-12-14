@@ -29,6 +29,20 @@ The Lean has three layers:
 The third layer is how real runs will be tied to the specification: a run
 exports its record, and the check accepts or refuses it.
 
+## Which repositories
+
+All three are public under `github.com/tothedarktowercame`.
+
+| Repository | Branch | What is in it | Needed for |
+|---|---|---|---|
+| `mathlib4` (a fork of Mathlib) | `c15/aif-turn` | The Lean: `DarkTower/AIF/` is the specification this page is about; `DarkTower/WarMachine/` is older Lean that the supplement reads against the code. | Everything below. This one is enough to build and check the Lean. |
+| `futon2` | `main` | The program (Clojure) and the working papers: `holes/labs/wm-contract/wm-defproject.clj` is the list of criteria the Lean answers to (the `:diagram-queue` entry); `scripts/aif_cascade_squares.py` makes the queue page from it; `holes/labs/wm-contract/lean-gen/` holds the script that generated the numbers of the two-level worked records. | Reading the criteria at source, and later the aligned program. |
+| `futon3` | `main` | The pattern library, `library/`; the patterns about active inference are in `library/aif/`. | Reading the design patterns the cascades are made of. |
+
+The branch `c15/aif-turn` is being worked on and moves several times a day.
+`git pull` before a session; a statement quoted here may have gained a
+hypothesis or a sibling since.
+
 ## Get it and build it
 
 The Lean lives in a fork of Mathlib, in the directory `DarkTower/AIF/`.
@@ -164,6 +178,28 @@ Worked records, each decided by Lean's kernel (`decide +kernel`):
 Changing a number in one of these records and rebuilding the module is a quick
 way to see the check work.
 
+## Things to try
+
+Each takes a few minutes once the modules are built.
+
+1. **Break a worked record.** Open `DarkTower/AIF/RationalCheckTrial.lean`,
+   find a record that passes, change one number in it (a posterior entry, say)
+   and rebuild the module. The `decide +kernel` line for that record should now
+   fail. Then find which clause refused it by evaluating the clauses one at a
+   time in a scratch file.
+2. **Read a refusal.** In `RationalCheckLevels.lean`, namespace
+   `QTwoStateLevels`, compare `check_rec` with `check_recLink`: the two records
+   differ in one table. Say which rule of the record the changed table breaks.
+3. **Check a statement against its description.** Take a row of the table
+   "Theorems to look at first", print the statement with `#check`, and list its
+   hypotheses. Compare with the sentence in the table.
+4. **Follow one equation to its source.** In `Turn.lean`, find the policy
+   posterior and the equation number its header cites, and compare the Lean
+   with the printed equation.
+5. **Look for a gap.** Pick a module, read its Declared list, and try to state
+   something a reader would expect to hold that neither the theorems nor the
+   Declared list covers.
+
 ## What the Lean does not claim
 
 - **Nothing about the running program yet.** No record of a real run has been
@@ -188,15 +224,15 @@ way to see the check work.
 The list the Lean answers to is published as
 [the diagram queue](aif-cascade-squares.html): fifteen items, each with
 yes-or-no criteria and the commit that met each one. On 2026-12-14 it stood at
-221 of 228 criteria. The seven open ones are all on one item, the run record:
+224 of 228 criteria. The four open ones are all on one item, the run record,
+and concern a trial with several kinds of outcome:
 
-- the carried precision for a run;
-- splitting a record's validity into the part every trial has and the part
-  that reads counts;
-- a trial with several kinds of outcome that stops and forgets;
-- the per-kind part of the record, with a run proved to meet it;
+- the per-kind part of the record, with a run proved to meet it (the record is
+  built and two of its three parts are proved; see `KindsRecordOfRun.lean`);
 - a step at which only some kinds received anything;
-- the check for the per-kind tables and the precision record.
+- the check for the per-kind tables and the precision record;
+- the older criterion that every form of run gives a valid record, which
+  closes when the ones above do.
 
 [The overview of the specification](wm-aif-specification.html) lists the
 sources and what is not stated.

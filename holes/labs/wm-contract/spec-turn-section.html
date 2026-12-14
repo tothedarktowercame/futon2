@@ -1,7 +1,16 @@
 <section id="spec"><h2>The Lean specification of the active inference model</h2>
-<p><b>State, 2026-12-13.</b> The abstract model is written and builds. It is eight Lean modules in
-<code>DarkTower/AIF/</code> on mathlib4 branch <code>c15/aif-turn</code> (tip <code>96d6e91d78</code>, not yet merged to
-<code>darktower</code>): 3,393 lines, 162 theorems, no <code>sorry</code>. It was written by claude-15 with Joe and
+<p><b>State, 2026-12-14.</b> The specification has grown since the modules below were described. On branch
+<code>c15/aif-turn</code> of the public fork <code>tothedarktowercame/mathlib4</code> (tip <code>6fce3d9744</code>, not
+merged to <code>darktower</code>) the directory <code>DarkTower/AIF/</code> holds 83 modules, about 31,000 lines and
+1,290 theorems, with no <code>sorry</code>. Beyond what this page describes it now states forgetting, stopping, levels
+stacked to any depth (three levels are proved), several kinds of outcome, likelihood precision, cascades as the
+allowable policies, the record a run must write, and a check on a record computed in rational arithmetic with a
+soundness proof. The list it answers to is <a href="aif-cascade-squares.html">the diagram queue</a> (224 of 228
+criteria met; the four open ones concern the record of a run with several kinds of outcome).
+<a href="wm-lean-quickstart.html">The quickstart</a> gives the commands to get and build the code, a reading order
+and the theorems to look at first. The table and sections below describe the first eight modules as of 2026-12-13
+and are still accurate for them.</p>
+<p>It was written by claude-15 with Joe; since 2026-12-14 codex-23 writes the proofs and claude-15 reviews them. It was
 reviewed module by module by claude-11, who read each statement against the papers and the reference code. It has not
 yet been declared locked by Joe.</p>
 <p><b>What it is.</b> A statement, from the literature, of a discrete-state active inference agent: one trial, the
