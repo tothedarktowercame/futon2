@@ -271,7 +271,7 @@ shows that each step did what its Lean statement says."
      {:done true :from "r31 C2" :c "a multiset as the container: its size is the sum of the two supplies and an element counts twice exactly on the overlap; for evidence: two kinds reporting the same outcome through the same likelihood multiply it twice in the belief update, which is the tempered likelihood at precision 2 exactly when its normaliser is the same in every state; in learning each kind adds one count to its own table" :where "CascadeOfSquaresFeeders.lean: card_suppliedMulti, toFinset_suppliedMulti, count_suppliedMulti_eq_two_iff, twoSources_joint_same, temper_two, twoSources_proportional_iff; header Declared (learning)"}
      {:done true :from "r31 C2" :c "the pattern states the assumption: two sources count twice only if they are conditionally independent given the state; two feeders that copy one upstream source are not; written as our pattern, with no literature source claimed" :where "futon3 library/aif/two-sources-count-twice-only-if-independent.flexiarg"}
      {:done true :from "r32" :c "wording: the proportionality theorem is for every outcome at once; exactly then are the two proportional, and then they give the same belief; otherwise they can differ (for one observed outcome a weaker condition suffices). Pattern step 4: a joining can be removed if everything it supplies is supplied by the other; step 5: 'can give different beliefs'" :where "mathlib4 88cc925cb3 CascadeOfSquaresFeeders.lean header; futon3 9a26335"}
-     {:done false :c "Joe's word on the pattern"}]}
+     {:done true :c "Joe's word on the pattern" :where "Joe 2026-12-14: \"It's clear enough\"; futon3 library/aif/two-sources-count-twice-only-if-independent accepted"}]}
    {:id :DQ9 :kind :proof :squares [POST]
     :is "the settled temperature"
     :criteria
@@ -342,7 +342,7 @@ shows that each step did what its Lean statement says."
      {:done true :from "Joe 2026-12-13" :c "the set of kinds can grow: a kind is added without restating the others (see DQ1), and a run can mint a new kind, which is itself an opening" :where "mathlib4 AddKindInformation.lean: wholeG_addKind (the other kinds' terms are unchanged), KindCounts.mint with AddKind's conservativity; outcome-kinds-inventory.md (minting is an instance of opening)"}
      {:done true :from "Joe 2026-12-13 (kinds extensible); r14 Q4; moved from DQ1 on r16 Q5, since conservativity does not need it" :c "adding a kind, at a fixed belief: the total correlation of the predicted outcomes grows by the mutual information between the new kind and the old ones, which is nonnegative; so G for the whole observation grows by the new kind's risk and ambiguity, less its novelty, plus that" :where "AddKindInformation.lean: Modal.newInformation, totalCorrelation_addKind, newInformation_nonneg, wholeG_addKind; novelty apart: PrecisionLearning.lean KindCounts.noveltyWhole_addKind"}
      {:done true :c "for each kind taken up: its levels with a 'could not say' level, which level of the model observes it, its producer in a run, and whether any policy can change it" :where "futon2 holes/labs/wm-contract/outcome-kinds-taken-up.md section 1 (19936fd2b); the four candidate kinds' levels are proposals for Joe to correct"}
-     {:done false :from "r19 Q3" :c "whether the War Machine's likelihood precision is one per kind, one per state, or both"}
+     {:done true :from "r19 Q3" :c "whether the War Machine's likelihood precision is one per kind, one per state, or both" :where "Joe 2026-12-14: one per kind for now, carried; one per kind and state may come later. Lean: PrecisionLearning.lean Modal.precisionRateKind"}
      {:done true :from "r21 Q4" :c "the upper level of a pair for per-kind counts: learning from the soft per-kind vectors passed up (FactorLink.upKind), assembled with FactorLink.join so that two levels with several kinds and factors are a level; forgetting for per-kind counts, the same definition kind by kind (r28 Q5); and its stopping form, which is what would use FactorLink.entropyAtMost (r24)" :where "mathlib4 13b2a0bb60 KindsUpper.lean: KindCounts.forget, StoppingUpper.ofKindCounts, Level.stackKinds, stackKinds_totalSteps_le; the lower level's test is FactorLink.entropyAtMost"}
      {:done true :c "each kind taken up checked against a run record: the value is there, or the record does not hold it" :where "outcome-kinds-taken-up.md section 2: observed for 2 of 7, counts for 2, the raw datum for 1, a prediction only for 1, nothing for 1"}
      {:done true :c "the kinds as the index of StepRecord's observation and preference fields (with DQ11)" :where "mathlib4 RunRecord.lean: KindTables, Flattens (likelihood, preference, outcome)"}
@@ -367,7 +367,8 @@ shows that each step did what its Lean statement says."
      {:done true :from "r33 P2" :c "declared: the beliefs that enter are from a run made at the prior precision, and a joint fixed point of beliefs and precision is not stated; carrying the precision or its rate from trial to trial has no source in Parr 2022 or Smith 2022 and is stated only as a variant" :where "PrecisionLearning.lean header Declared"}
      {:done true :from "r33 P1" :c "a step at which a kind received nothing is left out of that kind's sum (the zero vector would move the precision on a step with no observation); a 'none due' level is an outcome and counts" :where "PrecisionLearning.lean: Modal.precisionRateOn, precisionRateOn_all; RunRecord.lean KindTables.rateOf"}
      {:done true :from "r33 P5" :c "declared: a muted kind's precision is fixed at 0 and kept out of the update; the constant in F counts the steps at which the muted kind received an outcome" :where "PrecisionLearning.lean header Declared; FlooredSettledOff"}
-     {:done false :from "r33; Joe's residual" :c "Joe's word: whether the War Machine wants the precision carried between trials (the item's title says learning; the literature infers it within a trial)"}
+     {:done true :from "r33; Joe's residual" :c "Joe's word: whether the War Machine wants the precision carried between trials (the item's title says learning; the literature infers it within a trial)" :where "Joe 2026-12-14: \"Let's go with carried 'one per kind' for now, we could extend to 'one per kind and state' later\""}
+     {:done false :from "Joe 2026-12-14" :c "the precision is carried between trials, one per kind: what one trial infers is the next trial's prior, so the next trial's turns are computed at it; stated in Lean with what is and is not sourced, and with the earlier within-trial form kept as the case of no carrying"}
      {:done true :from "r34" :c "muted kinds are a set given as a parameter: their precision is 0 in the turns and in the trial's precision, and the settled precision is asked, and exists, off that set" :where "PrecisionLearning.lean: Modal.FlooredSettledOff, exists_flooredSettledOff, flooredSettledOff_none, KindCounts.priorPrecision, priorPrecision_muted"}
      {:done true :from "r34" :c "the header says what the specification implies: with turns at the prior precision and nothing carried, the trial's precision changes no belief, F, G, choice or count in any trial; it is a reported quantity" :where "PrecisionLearning.lean header (What that implies)"}
      {:done true :c "read by claude-11 with no open finding" :where "whistle r35, at mathlib4 9a7057a3e3 (PrecisionLearning.lean); the criterion asking Joe's word stays for him"}]}]
@@ -390,22 +391,29 @@ shows that each step did what its Lean statement says."
                          {:id :DQ7 :at "2026-12-13" :lean "mathlib4 c15/aif-turn 88cc925cb3" :read-by "claude-11, whistle r33" :modules "CascadeOfSquaresFollow, CascadeBuild"}
                          {:id :DQ9 :at "2026-12-13" :lean "mathlib4 c15/aif-turn 4344b98908" :read-by "claude-11, whistle r33" :modules "PrecisionCensus"}
                          {:id :DQ10 :at "2026-12-13" :lean "mathlib4 c15/aif-turn 4344b98908" :read-by "claude-11, whistle r33"}
+                         {:id :DQ8 :at "2026-12-14" :lean "mathlib4 c15/aif-turn 88cc925cb3" :read-by "claude-11, whistle r33" :answered-by "Joe: the pattern is clear enough"}
                          {:id :DQ12 :at "2026-12-13" :doc "futon2 holes/labs/wm-contract/november-record-on-twelve-squares.md (6fb96447f)" :read-by "claude-11, whistle r36"}]
   ;; Worked through on 2026-12-13 at Joe's direction (DQ7 to DQ15 built with claude-11 reading) and
   ;; NOT closed: what each still waits for. :joe is a question for Joe; :lean is Lean work nobody has
   ;; done; neither is a finding from a reading.
   :diagram-queue-waiting
-  [{:id :DQ8 :lean-at "mathlib4 c15/aif-turn 88cc925cb3" :read-by "claude-11, whistle r33"
-    :joe ["his word on the pattern futon3 library/aif/two-sources-count-twice-only-if-independent"]}
-   {:id :DQ11 :lean-at "mathlib4 c15/aif-turn 1e03cdf861" :read-by "claude-11, whistle r36"
+  [{:id :DQ11 :lean-at "mathlib4 c15/aif-turn 1e03cdf861" :read-by "claude-11, whistle r36"
     :lean ["proved: the quantities Turn and TrialLearning define give a valid record"
            "an executable check over rationals with a proof that passing it implies validity"]}
    {:id :DQ14 :lean-at "mathlib4 c15/aif-turn 9a7057a3e3" :read-by "claude-11, whistle r36"
-    :joe ["corrections to the levels proposed for the kinds taken up (outcome-kinds-taken-up.md)"
-          "whether the likelihood precision is one per kind or one per kind and state (asked together with DQ15's question)"]
     :lean ["a run that carries an outcome from outside the pair beside what is passed up, so that an upper kind with no linked factor is observed directly (r33 K3)"]}
    {:id :DQ15 :lean-at "mathlib4 c15/aif-turn 9a7057a3e3" :read-by "claude-11, whistle r35"
-    :joe ["whether the War Machine wants the likelihood precision carried between trials; as specified it is inferred within a trial and has no effect on what the machine does"]}]
+    :lean ["the precision carried between trials, one per kind (Joe 2026-12-14)"]}]
+  ;; Joe's answers, 2026-12-14, to the four residual questions of 2026-12-13:
+  :joe-2026-12-14
+  {:precision "carried, one per kind for now; one per kind and state could come later"
+   :dq8-pattern "clear enough (accepted)"
+   :kind-levels "OK with me (the levels proposed in outcome-kinds-taken-up.md, with taking up and recovering split off)"
+   :unblocking "saved as a residual: its producer can be added as an extension later, after the checks"
+   :next "the three pieces of Lean: Turn gives a valid record; an executable check; an upper kind observed from outside"}
+  :residual-extensions
+  [{:what "a producer for the unblocking kind" :from "Joe 2026-12-14" :when "after the record checks; until then the kind is wanted and has no counts"}
+   {:what "a likelihood precision per kind and state" :from "Joe 2026-12-14" :when "later, if wanted"}]
   ;; Order (claude-11, r12; claude-15 agrees): DQ1, DQ4, DQ3, DQ11, DQ5, DQ2, then the rest. DQ4 needs DQ1's
   ;; linked factors; DQ3's interface carries DQ4's length run; DQ11 records the shapes those three fix;
   ;; DQ5 is a reading of the code and can run beside any of them; DQ2 waits on Joe's answer.
