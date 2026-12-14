@@ -455,8 +455,18 @@ shows that each step did what its Lean statement says."
    :kind-levels "OK with me (the levels proposed in outcome-kinds-taken-up.md, with taking up and recovering split off)"
    :unblocking "saved as a residual: its producer can be added as an extension later, after the checks"
    :next "the three pieces of Lean: Turn gives a valid record; an executable check; an upper kind observed from outside"}
+  ;; Joe's answers, 2026-12-14 (second set), to the six questions on the task level's kinds
+  ;; (~/storage/c15/dispatch-2026-12-14/kinds-shapes-codex23.md):
+  :joe-2026-12-14-kinds
+  {:first-kinds "candidate B: completion, relevance and ready gain, to get a reasonable model working; the further kinds of outcome-kinds-taken-up.md are a bonus round later"
+   :unblocking "a legitimate outcome, part of Giraffe; Thor of the Gauntlet council knows about it"
+   :linked-kind "yes. A cascade is also a design pattern in a suitable sense (not necessarily equality): a pattern is a predictive unit, 'in regard to this tension, for these reasons, take this action', implicitly because that eases the tension; the BECAUSE is a warrant for the action, not itself the prediction. Work out how the link works for a single design pattern first, then build up to cascades"
+   :nothing-or-not-observed "not answered: the question was too condensed; to be asked again in full"
+   :precision "carry it per kind at the task level"
+   :first-extra-kind "residual, after the Clojure model works"}
   :residual-extensions
-  [{:what "a producer for the unblocking kind" :from "Joe 2026-12-14" :when "after the record checks; until then the kind is wanted and has no counts"}
+  [{:what "the further kinds of outcome-kinds-taken-up.md (exteriority, declared, sovereignty, opening, taking up, recovering), each with its classifier" :from "Joe 2026-12-14 (kinds)" :when "a bonus round after the Clojure model works with completion, relevance and ready gain"}
+   {:what "a producer for the unblocking kind" :from "Joe 2026-12-14" :when "after the record checks; until then the kind is wanted and has no counts"}
    {:what "a likelihood precision per kind and state" :from "Joe 2026-12-14" :when "later, if wanted"}]
   ;; Order (claude-11, r12; claude-15 agrees): DQ1, DQ4, DQ3, DQ11, DQ5, DQ2, then the rest. DQ4 needs DQ1's
   ;; linked factors; DQ3's interface carries DQ4's length run; DQ11 records the shapes those three fix;
