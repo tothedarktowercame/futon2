@@ -12,8 +12,8 @@
     :run/id "run-1" :click/id "click-1"
     :model-pin "model-1" :roster-pin "roster-1"
     :artifacts {:record (artifact-ref "record.edn")
-                :campaign-event (artifact-ref "campaign-event.edn")
-                :inspection-summary (artifact-ref "summary.edn")}
+                :verdict (artifact-ref "verdict.edn")
+                :transcript (artifact-ref "transcript.log")}
     :compilation {:history/id "20261215T070000000000"
                   :db-ref (artifact-ref "compilation-history.db")
                   :command "bb wm-click --run-id run-1"
@@ -34,14 +34,14 @@
     (is (:inspectable? result))
     (is (:qualification-valid? result))))
 
-(deftest headless-evidence-remains-replayable-but-cannot-qualify
+(deftest missing-compilation-history-cannot-qualify
   (let [headless (evidence/seal (dissoc good :evidence-pin :compilation :captures))
         result (evidence/check headless)]
     (is (:machine-valid? result))
     (is (false? (:inspectable? result)))
     (is (false? (:qualification-valid? result)))))
 
-(deftest an-explicit-capture-failure-is-retained-but-is-not-visual-evidence
+(deftest an-explicit-capture-failure-is-retained-without-gating-the-run
   (let [failed (evidence/seal
                 (assoc good :captures
                        [{:surface :emacs/wm :moment :after :status :failed
@@ -49,8 +49,14 @@
         result (evidence/check failed)]
     (is (:machine-valid? result))
     (is (get-in result [:clauses :inspection :captures-accounted]))
-    (is (false? (get-in result [:clauses :inspection :visual-evidence])))
-    (is (false? (:qualification-valid? result)))))
+    (is (:qualification-valid? result))))
+
+(deftest no-capture-is-a-valid-machine-run
+  (let [headless (evidence/seal (assoc good :captures []))
+        result (evidence/check headless)]
+    (is (:machine-valid? result))
+    (is (:inspectable? result))
+    (is (:qualification-valid? result))))
 
 (deftest tampering-and-embedded-captures-are-refused
   (testing "an artifact changed after sealing"

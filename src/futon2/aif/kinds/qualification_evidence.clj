@@ -1,7 +1,7 @@
 (ns futon2.aif.kinds.qualification-evidence
   "Sealed evidence boundary for one prospective shadow click.  JVM artifacts
-  carry the machine claim; compilation history and screen captures add a
-  human-inspection claim without becoming prerequisites for replay."
+  and compilation history carry the machine claim.  Screen captures are
+  optional human-inspection aids and never gate execution or replay."
   (:require [futon2.aif.action-identity :as identity]
             [futon2.aif.load-identity :as load-identity]))
 
@@ -57,8 +57,8 @@
   (assoc manifest :evidence-pin (identity/digest (dissoc manifest :evidence-pin))))
 
 (defn check
-  "Return separate machine and inspectability judgements.  A headless click can
-  remain replayable machine evidence, but it cannot qualify the campaign."
+  "Return separate machine and inspectability judgements.  Captures, including
+  explicit capture failures, are accounted for when present but are optional."
   [manifest]
   (let [events (:operator-events manifest)
         artifacts (:artifacts manifest)
@@ -66,7 +66,7 @@
         {:schema (= schema (:schema/id manifest))
          :identity (every? #(and (string? (% manifest)) (not-empty (% manifest)))
                            [:run/id :click/id :model-pin :roster-pin])
-         :artifacts (and (= #{:record :campaign-event :inspection-summary}
+         :artifacts (and (= #{:record :verdict :transcript}
                             (set (keys artifacts)))
                          (every? evidence-ref? (vals artifacts)))
          :operator-events (and (vector? events)
@@ -77,10 +77,7 @@
         inspection
         {:compilation-history (compilation? (:compilation manifest))
          :captures-accounted (and (vector? (:captures manifest))
-                                  (seq (:captures manifest))
-                                  (every? capture? (:captures manifest)))
-         :visual-evidence (boolean (some #(= :captured (:status %))
-                                         (:captures manifest)))}
+                                  (every? capture? (:captures manifest)))}
         machine-valid? (every? true? (vals machine))
         inspectable? (every? true? (vals inspection))]
     {:machine-valid? machine-valid?

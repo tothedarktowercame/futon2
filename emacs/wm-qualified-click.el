@@ -9,6 +9,12 @@
 (defconst wm-qualified-click-root "/home/joe/code/futon2")
 (defconst wm-qualified-click-dramaturge
   "/home/joe/code/futon4/dev/dramaturge-capture.el")
+(defconst wm-qualified-click-evidence-root
+  "/home/joe/storage/wm-evidence/runs")
+(defconst wm-qualified-click-ledger
+  "/home/joe/storage/wm-evidence-ledger")
+(defconst wm-qualified-click-lean-root
+  "/home/joe/worktrees/mathlib4-c15-turn")
 
 (defun wm-qualified-click--android-frame ()
   (seq-find (lambda (frame)
@@ -16,10 +22,10 @@
             (frame-list)))
 
 (defun wm-qualified-click-ready-p ()
-  "Return non-nil when history and visual capture can both record a click."
+  "Return non-nil when compilation history can record a click.
+Android capture is opportunistic and never gates a machine run."
   (and (bound-and-true-p compilation-history-mode)
        (file-writable-p compilation-history-db-file)
-       (wm-qualified-click--android-frame)
        (file-readable-p wm-qualified-click-dramaturge)))
 
 (defun wm-qualified-click-preflight ()
@@ -28,29 +34,97 @@
   (let ((default-directory wm-qualified-click-root))
     (compilation-start "scripts/wm_qualified_click.sh --preflight")))
 
+(defun wm-qualified-click--history-row (id)
+  "Return the persisted compilation-history row for ID."
+  (let ((db (sqlite-open compilation-history-db-file)))
+    (unwind-protect
+        (car (sqlite-select
+              db
+              "SELECT start_time, end_time, exit_code, killed, git_commit, compile_command FROM compilations WHERE id = ?"
+              (vector id)))
+      (sqlite-close db))))
+
+(defun wm-qualified-click--finalize (buffer evidence-dir)
+  "Generate, kernel-check, and commit BUFFER's certificate for EVIDENCE-DIR."
+  (with-current-buffer buffer
+    (let* ((record compilation-history-record)
+           (history-id (compilation-history-record-id record))
+           (row (wm-qualified-click--history-row history-id))
+           (started-at (aref row 0))
+           (ended-at (aref row 1))
+           (exit-code (or (aref row 2) -1))
+           (killed (not (zerop (or (aref row 3) 0))))
+           (git-commit (or (aref row 4) "unknown"))
+           (command (aref row 5))
+           (state (cond (killed "killed") ((zerop exit-code) "success") (t "failure")))
+           (authorization (expand-file-name "authorization.txt" evidence-dir))
+           (roster (expand-file-name "roster.json" evidence-dir))
+           (output (get-buffer-create "*wm-qualified-finalize*")))
+      (with-current-buffer output (erase-buffer))
+      (let ((status
+             (call-process
+              "clojure" nil output t "-M" "-m" "wm-qualified-finalize"
+              "--root" wm-qualified-click-root
+              "--dir" evidence-dir
+              "--history-id" history-id
+              "--db" compilation-history-db-file
+              "--command" command
+              "--started-at" started-at
+              "--ended-at" ended-at
+              "--state" state
+              "--exit-code" (number-to-string exit-code)
+              "--git-commit" git-commit
+              "--authorization" authorization
+              "--roster" roster
+              "--fallback" (file-name-nondirectory (directory-file-name evidence-dir))
+              "--lean-root" wm-qualified-click-lean-root
+              "--ledger" wm-qualified-click-ledger)))
+        (if (zerop status)
+            (message "WM runtime certificate committed; evidence: %s" evidence-dir)
+          (display-buffer output)
+          (message "WM evidence finalization failed (exit %s); raw evidence retained at %s"
+                   status evidence-dir))))))
+
 (defun wm-qualified-click (&optional task)
   "With explicit confirmation, run one visually recorded canonical click.
 TASK, when non-nil, is passed to the existing canonical launcher."
   (interactive (list (let ((value (read-string "Existing screened task (blank = select): ")))
                        (unless (string-empty-p value) value))))
   (unless (wm-qualified-click-ready-p)
-    (user-error "WM click needs compilation-history and an Android capture frame"))
+    (user-error "WM click needs writable compilation-history"))
   (unless (yes-or-no-p "Authorize one real War Machine click? ")
     (user-error "Click not authorized"))
   (load wm-qualified-click-dramaturge nil nil)
   (let* ((frame (wm-qualified-click--android-frame))
+         (stamp (format-time-string "%Y%m%dT%H%M%S" nil t))
+         (evidence-dir (expand-file-name
+                        (format "%s-%06x" stamp (random #x1000000))
+                        wm-qualified-click-evidence-root))
+         (authorization (expand-file-name "authorization.txt" evidence-dir))
          (default-directory wm-qualified-click-root)
-         (process-environment (cons "WM_CLICK_AUTHORIZED=1" process-environment))
+         (process-environment
+          (append (list "WM_CLICK_AUTHORIZED=1"
+                        (concat "WM_EVIDENCE_DIR=" evidence-dir)
+                        (concat "WM_AUTHORIZATION_REF=" authorization))
+                  process-environment))
          (command (concat "scripts/wm_qualified_click.sh --run"
                           (if task (concat " --task " (shell-quote-argument task)) ""))))
-    (with-selected-frame frame (dramaturge-capture-start))
+    (make-directory evidence-dir t)
+    (write-region
+     (format "authorized-at: %s\nsource: interactive yes-or-no-p\nbuffer: %s\ncommand: %s\n"
+             (format-time-string "%FT%TZ" nil t) (buffer-name) command)
+     nil authorization nil 'silent)
+    (when frame
+      (with-selected-frame frame (dramaturge-capture-start)))
     (let ((buffer (compilation-start command)))
       (with-current-buffer buffer
         (add-hook 'compilation-finish-functions
                   (lambda (_buffer _message)
-                    (with-selected-frame frame
-                      (let ((bundle (dramaturge-capture-stop 'wm-click-finished)))
-                        (message "WM click capture: %s" bundle))))
+                    (when frame
+                      (with-selected-frame frame
+                        (let ((bundle (dramaturge-capture-stop 'wm-click-finished)))
+                          (message "WM click capture: %s" bundle))))
+                    (wm-qualified-click--finalize _buffer evidence-dir))
                   nil t))
       buffer)))
 

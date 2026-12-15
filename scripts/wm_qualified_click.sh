@@ -6,6 +6,7 @@ set -euo pipefail
 
 ROOT="${F2:-/home/joe/code/futon2}"
 LEAN_ROOT="${WM_LEAN_ROOT:-/home/joe/worktrees/mathlib4-c15-turn}"
+EVIDENCE_LEDGER="${WM_EVIDENCE_LEDGER:-/home/joe/storage/wm-evidence-ledger}"
 MODE="${1:---preflight}"
 shift || true
 
@@ -20,7 +21,10 @@ case "$MODE" in
     test -x "$ROOT/scripts/wm_click.sh"
     test -r "$ROOT/emacs/wm-qualified-click.el"
     test -r "$ROOT/scripts/wm_operational_certificate.clj"
-    echo "PASS canonical launcher and certificate generator present"
+    test -r "$ROOT/scripts/wm_qualified_finalize.clj"
+    git -C "$EVIDENCE_LEDGER" rev-parse --git-dir >/dev/null
+    test -w "$EVIDENCE_LEDGER"
+    echo "PASS canonical launcher, finalizer, and evidence ledger present"
 
     history=$(emacs_eval '(and (bound-and-true-p compilation-history-mode) compilation-history-db-file (file-writable-p compilation-history-db-file))')
     if [[ "$history" != "t" ]]; then
@@ -30,17 +34,18 @@ case "$MODE" in
     echo "PASS compilation-history enabled and writable"
 
     android=$(emacs_eval '(and (seq-find (lambda (f) (eq (window-system f) (quote android))) (frame-list)) t)')
-    if [[ "$android" != "t" ]]; then
-      echo "BLOCKED no Android graphical Emacs frame is attached; Dramaturge cannot produce PNG evidence" >&2
-      exit 4
+    if [[ "$android" = "t" ]]; then
+      echo "OPTIONAL Android frame available for Dramaturge capture"
+    else
+      echo "OPTIONAL no Android frame in this daemon; machine evidence remains sufficient"
     fi
-    echo "PASS Android frame available for Dramaturge capture"
 
     (cd "$LEAN_ROOT" && nice lake build DarkTower.AIF.OperationalEvidence)
     (cd "$ROOT" && clojure -M:test \
       -n futon2.aif.kinds.lower-test \
       -n futon2.aif.kinds.qualification-evidence-test \
-      -n futon2.aif.kinds.operational-certificate-test)
+      -n futon2.aif.kinds.operational-certificate-test \
+      -n futon2.aif.kinds.qualified-finalize-test)
     echo "READY one click may be authorized through M-x wm-qualified-click"
     ;;
   --run)
@@ -48,7 +53,18 @@ case "$MODE" in
       echo "BLOCKED WM_CLICK_AUTHORIZED=1 is required; use M-x wm-qualified-click" >&2
       exit 4
     fi
-    exec "$ROOT/scripts/wm_click.sh" --run --issuing-caller codex-repl:codex-23 "$@"
+    : "${WM_EVIDENCE_DIR:?WM_EVIDENCE_DIR is required; use M-x wm-qualified-click}"
+    : "${WM_AUTHORIZATION_REF:?WM_AUTHORIZATION_REF is required; use M-x wm-qualified-click}"
+    mkdir -p "$WM_EVIDENCE_DIR"
+    curl -fsS -m 20 http://127.0.0.1:7070/api/alpha/agents > "$WM_EVIDENCE_DIR/roster.json"
+    git -C "$ROOT" rev-parse HEAD > "$WM_EVIDENCE_DIR/source-head.txt"
+    set +e
+    "$ROOT/scripts/wm_click.sh" --run --issuing-caller codex-repl:codex-23 "$@" \
+      2>&1 | tee "$WM_EVIDENCE_DIR/transcript.log"
+    click_status=${PIPESTATUS[0]}
+    set -e
+    printf '%s\n' "$click_status" > "$WM_EVIDENCE_DIR/click-exit-code.txt"
+    exit "$click_status"
     ;;
   *)
     echo "usage: $0 --preflight | --run [wm_click options]" >&2

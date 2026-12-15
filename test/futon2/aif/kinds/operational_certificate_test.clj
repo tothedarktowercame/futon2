@@ -11,8 +11,8 @@
                  (spit "{:fixture true}"))
         manifest {:run/id "run-1" :click/id "click-1"
                   :model-pin "model" :roster-pin "roster"
-                  :artifacts {:record (pin "r") :campaign-event (pin "c")
-                              :inspection-summary (pin "i")}
+                  :artifacts {:record (pin "r") :verdict (pin "v")
+                              :transcript (pin "i")}
                   :compilation {:history/id "history-1" :db-ref (pin "d")
                                 :command "wm-click" :started-at "start"
                                 :ended-at "end" :state :success :exit-code 0
