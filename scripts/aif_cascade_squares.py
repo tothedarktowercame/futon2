@@ -672,9 +672,9 @@ def page(sq, within, order):
            'Cream: the tension is a quantity another square yields. Green: the tension comes from the situation (some green squares also have one wired). White: none stated yet. '
            'Rest the pointer on a square to pick out its lines, or on a line to see what it carries.</p>')
     return f"""<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Active inference as a cascade of squares</title>
-<style>body{{max-width:78rem;margin:2rem auto;padding:0 1rem;font-family:Georgia,serif;line-height:1.5;color:#222}}
+<style>body{{max-width:none;margin:2rem auto;padding:0 .5rem;font-family:Georgia,serif;line-height:1.5;color:#222}}
 h1,h2{{font-family:Helvetica,Arial,sans-serif}} h2{{margin-top:2.4rem;border-top:1px solid #ccc;padding-top:1rem}}
-.fig{{overflow-x:auto;border:1px solid #ccc;background:#fff;padding:.5rem}}
+.fig{{overflow-x:auto;border:1px solid #ccc;background:#fff;padding:.5rem}} .fig svg{{display:block;width:100%;height:auto;min-width:70rem}}
 table{{border-collapse:collapse;font-size:.9rem}}td,th{{border:1px solid #bbb;padding:.3rem .6rem;text-align:left;vertical-align:top}}
 table.dbl th:first-child{{width:13rem}} table.rec th:first-child{{width:11rem}} table.rec code{{font-size:.78rem}} svg a{{cursor:pointer}} table.lv td{{width:42%}} td.gM,td.gD{{background:#eef7ea}} td.gR,td.gJ,td.gq{{background:#fdf8e2}} td.gC,td.gL{{background:#fdeeee}} li{{margin:.35rem 0}} .why{{color:#666;font-size:.9em;font-weight:400}} .sit{{color:#2e6b3a;font-size:.95em}}
 .k{{font-family:Helvetica,Arial,sans-serif;font-size:.85rem}} svg .e.dim{{opacity:.06}} svg .e.lit{{opacity:1;stroke-width:1.8}}</style></head><body>
