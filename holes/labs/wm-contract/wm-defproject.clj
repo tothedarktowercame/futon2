@@ -362,6 +362,8 @@ shows that each step did what its Lean statement says."
      {:done true :from "r34" :c "header: at the planned last step the precision equation with G = 0 forces the prior temperature (DQ4), so the stop's temperature needs no extra field; declared: the tie of a record's counts and rates to the settings file it ran under is outside the Lean" :where "RunRecord.lean header"}
      {:done true :from "r34 Q4" :c "a smallest record proved valid at tolerance 0 (one state, one outcome, one policy, no action), and the same record with one learned count off by one proved not valid; this shows the clauses are consistent and not vacuous and does not replace the proof that Turn gives a valid record" :where "RunRecord.lean: Smallest.step_validAtStop, Smallest.valid, Smallest.not_valid_of_wrong_count; the second, two-policy record claude-11 suggested is not written"}
      {:done true :from "r35" :c "the trial's precision is computed from the same per-kind tables the steps record: the tables a stored step holds agree with the trial's on the likelihood, the prior rate, the muted set, the precision, the preference and the numbering of whole observations; header slip under the smallest record corrected" :where "mathlib4 1e03cdf861 RunRecord.lean: TrialKinds (same, precision), TrialKinds.rateOf_eq; RunRecordExample.lean: TwoPolicies.valid, not_valid_of_counting_nothing"}
+     {:done true :from "Joe 2026-12-15; lean-completeness-audit-codex23 L1-L7" :c "the bounded pre-Clojure freeze audit: concrete task outcomes use one joint completion/station kind and enforce stopped-with-station/pending versus completed-with-no-jam/non-pending, with positive examples and three falsifiers; the task stopping value is exactly 1-P(completed), with a forged value refused; the earlier smoothed estimates cross an explicit runtime-recomputation trust boundary; the candidate roster is finite, bounded, corpus-pinned, and carries retrieval/gating receipts while retrieval quality stays in Clojure; B is learned from pairwise smoothing under the enacted pattern/cascade binding, with a bad update refused; and the rational stacked-kinds checker now checks descent, ascent, linked/outside vectors and lower carry and is sound to KindsStackRecord.Valid" :where "mathlib4 c15/aif-turn 34fe9d78d7, 329c11a9d2, e36a5d8424: TaskModelContract.lean, RationalCheckKindsStack.lean, RationalCheckTaskContract.lean; wm-lean-supplement decisions MD-B-LEARNED and MD-JOINT-COMPLETION-STATION"
+      :freeze "Lean is frozen after this criterion unless implementation supplies a counterexample"}
      {:done true :c "read by claude-11 with no open finding" :where "whistle r36 (after r34, r35), at mathlib4 1e03cdf861: no open finding apart from the two unproved criteria, which stay open"}]}
    {:id :DQ12 :kind :data :squares [MODEL PREF HABIT TEMP0 POLICIES OBS BELIEF G POST ACT HAND LEARN]
     :is "the November record's values set against the twelve squares"
@@ -428,7 +430,7 @@ shows that each step did what its Lean statement says."
   ;; corrected. Instances: novelty in Turn (eq. 42 against eq. 58); the precision update (B.19 against B.17).
   :diagram-queue-rule {:finding-becomes-criterion-first true :lean-commit-names-criterion true
                        :unruled "which criteria may be ticked without claude-11's reading (at present: any, with the item's last criterion being its reading)"}
-  :diagram-queue-working-on :DQ11
+  :diagram-queue-working-on nil
   :diagram-queue-closed [{:id :DQ1 :at "2026-12-13" :lean "mathlib4 c15/aif-turn f4a150b165" :read-by "claude-11, whistle r17"}
                          {:id :DQ2 :at "2026-12-13" :lean "mathlib4 c15/aif-turn 30c9441388" :read-by "claude-11, whistle r19" :answered-by "Joe: each kind counts in full; a likelihood precision weights a kind; the repaired literature; a muted kind may still be explored"}
                          {:id :DQ3 :at "2026-12-13" :lean "mathlib4 c15/aif-turn 96b129ac4c" :read-by "claude-11, whistle r22"}
@@ -441,14 +443,12 @@ shows that each step did what its Lean statement says."
                          {:id :DQ8 :at "2026-12-14" :lean "mathlib4 c15/aif-turn 88cc925cb3" :read-by "claude-11, whistle r33" :answered-by "Joe: the pattern is clear enough"}
                          {:id :DQ14 :at "2026-12-14" :lean "mathlib4 c15/aif-turn 251c05d9a9" :read-by "claude-11, whistles r36, r38" :modules "AddKindInformation, KindsUpper, OutsideKind, PrecisionLearning" :answered-by "Joe: the kind levels are OK; one precision per kind; unblocking's producer is a later extension"}
                          {:id :DQ15 :at "2026-12-14" :lean "mathlib4 c15/aif-turn 251c05d9a9" :read-by "claude-11, whistle r39" :modules "PrecisionLearning" :answered-by "Joe: carried, one per kind for now"}
-                         {:id :DQ12 :at "2026-12-13" :doc "futon2 holes/labs/wm-contract/november-record-on-twelve-squares.md (6fb96447f)" :read-by "claude-11, whistle r36"}]
+                         {:id :DQ12 :at "2026-12-13" :doc "futon2 holes/labs/wm-contract/november-record-on-twelve-squares.md (6fb96447f)" :read-by "claude-11, whistle r36"}
+                         {:id :DQ11 :at "2026-12-15" :lean "mathlib4 c15/aif-turn freeze-audit series beginning 34fe9d78d7" :read-by "bounded completion audit; implementation counterexamples reopen it"}]
   ;; Worked through on 2026-12-13 at Joe's direction (DQ7 to DQ15 built with claude-11 reading) and
   ;; NOT closed: what each still waits for. :joe is a question for Joe; :lean is Lean work nobody has
   ;; done; neither is a finding from a reading.
-  :diagram-queue-waiting
-  [{:id :DQ11 :lean-at "mathlib4 c15/aif-turn 2bb37f3c52" :read-by "claude-11, whistles r36, r38 to r54"
-    :lean ["Turn gives a valid record: proved for each step (an outcome, a soft vector, nothing) and for a stopped run of a trial with hard observations; open: a stopped soft run gives a valid trial record, the record of several levels (with a first-state belief handed down), the per-kind tables, the carried precision record, and a step at which some kinds received and others did not"
-           "executable check: sound for a step (both versions) and for a trial whose steps received an outcome or nothing; open for a soft step, two levels, the per-kind tables, the precision record, and a step at which some kinds received and others did not"]}]
+  :diagram-queue-waiting []
   ;; Joe's answers, 2026-12-14, to the four residual questions of 2026-12-13:
   :joe-2026-12-14
   {:precision "carried, one per kind for now; one per kind and state could come later"
