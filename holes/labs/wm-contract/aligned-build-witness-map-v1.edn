@@ -1,0 +1,86 @@
+{:schema/id :wm.aligned-build/witness-map-v1
+ :denominator {:path "holes/labs/wm-contract/aligned-build-manifest-v1.edn"
+               :schema :wm.aligned-build/manifest-v1
+               :version 1}
+ :source-revision {:repo :futon2 :commit "f2ba5420a083cf1205fc9cada3970bb24069c3ec"}
+ :receipt {:path "holes/labs/wm-contract/aligned-build-phase0-breadcrumb-tests-2026-12-15.edn"
+           :id :phase0-breadcrumb-tests-2026-12-15}
+ :witnesses
+ [{:witness/id :breadcrumb/task-posterior
+   :obligation/ref :model/posterior-temperature-action
+   :phase 0 :standing :breadcrumb
+   :preserves "pure posterior, precision response, action masses, and typed tie abstention"
+   :does-not-preserve "the new per-kind product model, learned B, or new record schemas"
+   :ports {:producer {:var futon2.aif.task-posterior/posterior}
+           :validator {:test-ns futon2.aif.task-posterior-test}
+           :positive {:test-var chain-variants-vote-for-their-first-task}
+           :falsifiers {:test-vars [infinite-f-rules-out-missing-f-refuses exact-tie-abstains]}
+           :receipt {:id :phase0-breadcrumb-tests-2026-12-15}}}
+  {:witness/id :breadcrumb/task-free-energy
+   :obligation/ref :model/free-energy-decomposition
+   :phase 0 :standing :breadcrumb
+   :preserves "pure observed ending contribution, no term for not-yet-evaluated, and trial sum"
+   :does-not-preserve "the complete decomposed G/F calculation over the first-model kinds"
+   :ports {:producer {:var futon2.aif.task-policy-free-energy/policy-free-energy}
+           :validator {:test-ns futon2.aif.task-policy-free-energy-test}
+           :positive {:test-var f-per-candidate-from-the-observed-ending}
+           :falsifiers {:test-vars [not-yet-evaluated-writes-no-f selection-without-ending-prediction-is-typed]}
+           :receipt {:id :phase0-breadcrumb-tests-2026-12-15}}}
+  {:witness/id :breadcrumb/task-trial
+   :obligation/ref :trial/identity-and-epochs
+   :phase 0 :standing :breadcrumb
+   :preserves "trial id, horizon, pinned policies, ordered epochs, close receipt, and typed malformed-trial refusal"
+   :does-not-preserve "the new kinds model pin, stop evidence, or multi-kind learning close"
+   :ports {:producer {:var futon2.aif.task-trial/open-trial}
+           :validator {:test-ns futon2.aif.task-trial-test}
+           :positive {:test-var an-opened-trial-has-t-epochs-for-every-policy-and-stopping}
+           :falsifiers {:test-vars [every-malformed-trial-kind-is-refused every-malformed-choice-or-pin-is-refused]}
+           :receipt {:id :phase0-breadcrumb-tests-2026-12-15}}}
+  {:witness/id :breadcrumb/flat-learning
+   :obligation/ref :trial/learn-once-at-close
+   :phase 0 :standing :breadcrumb
+   :preserves "pure A/C/E folds, once-per-trial forgetting, weighted learning, and deterministic replay"
+   :does-not-preserve "per-kind masks, learned B, stopped smoothing, or next-trial kinds carry"
+   :ports {:producer {:var futon2.aif.task-learning/replay-trials}
+           :validator {:test-ns futon2.aif.task-learning-test}
+           :positive {:test-var advance-a-trial-reproduces-q4-table}
+           :falsifiers {:test-vars [advance-a-trial-refuses-invalid-weight advance-e-trial-refuses-invalid-posterior]}
+           :receipt {:id :phase0-breadcrumb-tests-2026-12-15}}}
+  {:witness/id :breadcrumb/learned-model-replay
+   :obligation/ref :operation/deterministic-replay
+   :phase 0 :standing :breadcrumb
+   :preserves "rebuild from immutable receipts and cache keys bound to run id plus record pin"
+   :does-not-preserve "byte-identical replay of the new per-kind model and carry chain"
+   :ports {:producer {:var futon2.aif.task-learned-model/learned-model}
+           :validator {:test-ns futon2.aif.task-learned-model-test}
+           :positive {:test-var fixture-matches-hand-replay}
+           :falsifiers {:test-vars [missing-a-kappa-throws-missing-rate missing-e-rate-throws-missing-rate]}
+           :receipt {:id :phase0-breadcrumb-tests-2026-12-15}}}
+  {:witness/id :breadcrumb/precision-carry
+   :obligation/ref :trial/carry-chain
+   :phase 0 :standing :breadcrumb
+   :preserves "sealed predecessor, family and payload hashes with restart/tamper refusals"
+   :does-not-preserve "the likelihood precision per kind defined by TrialPrecision and KindsCarries"
+   :ports {:producer {:var futon2.aif.policy-precision-carry/advance}
+           :validator {:test-ns futon2.aif.policy-precision-carry-test}
+           :positive {:test-var exactly-once-restart-tamper-and-holds}
+           :falsifiers {:test-vars [evidence-boundaries-never-invent-a-successful-update]}
+           :receipt {:id :phase0-breadcrumb-tests-2026-12-15}}}
+  {:witness/id :candidate/verified-observation
+   :obligation/ref :kinds/producer-invariants
+   :phase 1 :standing :candidate
+   :preserves "run identity, completion and sha256 checks before a hard ending enters learning"
+   :does-not-preserve "five-kind masked vectors, joint completion/station rules, linked lower estimate, and named falsifiers for missing/tampered evidence"
+   :ports {:producer {:var futon2.aif.outer-pending-observation/observe}
+           :validator {:test-ns futon2.aif.outer-pending-observation-test}
+           :positive {:test-var retained-unknown-grounded-ending-is-derived-on-read}
+           :receipt {:id :phase0-breadcrumb-tests-2026-12-15}}
+   :missing [:falsifiers :first-model-adapter]}
+  {:witness/id :candidate/idempotent-consumption
+   :obligation/ref :trial/idempotent-consumption
+   :phase 1 :standing :candidate
+   :preserves "one pinned observation is consumed once and a changed duplicate is refused by input digest"
+   :does-not-preserve "an end-to-end prospective receipt for the new kinds observation"
+   :ports {:producer {:var futon2.aif.outer-state/consume-observation}
+           :validator {:test-ns futon2.aif.outer-state-wiring-test}}
+   :missing [:positive :falsifiers :receipt-in-selected-run]}]}

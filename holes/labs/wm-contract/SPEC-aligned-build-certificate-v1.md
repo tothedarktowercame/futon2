@@ -123,7 +123,22 @@ falsifiers before it emits a snapshot.
 
 ## Next specification step
 
-Add the witness-map schema and its first phase-0/phase-1 evidence. A transition
-from `blocked` to `discharged` must then be made through the validator from a
-complete producer/validator/positive/falsifiers/receipt witness; editing a
-status alone must fail.
+The witness-map schema is `aligned-build-witness-map-v1.edn`. Each witness has
+a stable id, obligation reference, phase, standing, preservation declaration,
+and five typed ports: producer, validator, positive fixture, falsifiers, and
+receipt. `breadcrumb` records reusable earlier behavior; `candidate` records a
+prospective boundary with missing ports; only `accepted` may discharge an
+obligation.
+
+`check_aligned_build_witnesses.clj` verifies that witness ids are unique,
+obligation references exist, accepted witnesses have all five ports, and no
+denominator obligation is discharged without an accepted witness. Its
+falsifiers cover duplicate witness ids, unknown obligations, an incomplete
+witness relabelled accepted, and a status edited to discharged without an
+accepted witness.
+
+The first witness map records six phase-0 breadcrumbs and two phase-1
+candidates. They retain the hard-won pure functions, hashes, replay, and
+typed refusals, but discharge nothing because they do not yet implement the
+new per-kind port. Next, specify the first-model carrier/observation schemas
+and add the missing phase-1 falsifiers.

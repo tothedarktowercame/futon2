@@ -1,0 +1,23 @@
+{:schema/id :wm.aligned-build/test-receipt-v1
+ :receipt/id :phase0-breadcrumb-tests-2026-12-15
+ :run/at "2026-12-15"
+ :source {:repo :futon2 :commit "f2ba5420a083cf1205fc9cada3970bb24069c3ec"}
+ :command ["clojure" "-M:test" "-r"
+           "futon2\\.aif\\.(task-posterior|task-policy-free-energy|task-trial|task-learning|task-learned-model|outer-pending-observation|outer-state|outer-state-update|policy-precision-carry)-test"]
+ :namespaces
+ [futon2.aif.task-posterior-test
+  futon2.aif.task-policy-free-energy-test
+  futon2.aif.task-trial-test
+  futon2.aif.task-learning-test
+  futon2.aif.task-learned-model-test
+  futon2.aif.outer-pending-observation-test
+  futon2.aif.outer-state-test
+  futon2.aif.outer-state-update-test
+  futon2.aif.policy-precision-carry-test]
+ :result {:tests 83 :assertions 449 :failures 0 :errors 0 :status :pass}
+ :elapsed :not-recorded
+ :scope "Existing flat-model behavior and evidence boundaries only. This receipt does not certify the new per-kind port."
+ :observations
+ ["The live learned-model replay read 53 trials."
+  "Historical receipts exposed missing selection pins and missing policy posteriors as skip reasons."
+  "The selected observation-adapter namespace has a positive derived-on-read test but no paired tamper or missing-record falsifier."]}
