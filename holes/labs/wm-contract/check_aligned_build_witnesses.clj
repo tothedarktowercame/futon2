@@ -27,6 +27,8 @@
                :let [missing (set/difference ports (set (keys (:ports w))))]
                :when (seq missing)]
            {:clause :accepted/ports :id (:witness/id w) :missing missing})
+         (for [w ws :when (and (= :accepted (:standing w)) (seq (:missing w)))]
+           {:clause :accepted/no-missing-work :id (:witness/id w) :missing (:missing w)})
          (for [o obs :when (= :discharged (:state o))
                :when (empty? (get accepted-by-obligation (:obligation/id o)))]
            {:clause :discharged/accepted-witness :id (:obligation/id o)}))]
@@ -50,6 +52,8 @@
                    (assoc-in wm [:witnesses 0 :obligation/ref] :missing/id) :witness/obligation-exists)
   (assert-invalid! "incomplete accepted witness" manifest
                    (assoc-in wm [:witnesses 6 :standing] :accepted) :accepted/ports)
+  (assert-invalid! "accepted witness with declared missing work" manifest
+                   (assoc-in wm [:witnesses 8 :standing] :accepted) :accepted/no-missing-work)
   (let [manifest' (assoc-in manifest [:obligations 0 :state] :discharged)]
     (assert-invalid! "discharged without accepted witness" manifest' wm
                      :discharged/accepted-witness))

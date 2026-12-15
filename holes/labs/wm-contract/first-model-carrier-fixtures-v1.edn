@@ -1,0 +1,61 @@
+{:schema/id :wm/first-model-carrier-fixtures-v1
+ :model
+ {:schema :wm/kinds-carrier-v1
+  :kind-order [:lower/eased-tension :task/completion-station :task/relevance :task/ready-gain]
+  :outcomes
+  {:lower/eased-tension [:open :eased]
+   :task/completion-station
+   [[:stopped :no-jam] [:stopped :setup] [:stopped :selection]
+    [:stopped :authoring] [:stopped :review] [:stopped :revision] [:stopped :close]
+    [:completed :no-jam] [:completed :setup] [:completed :selection]
+    [:completed :authoring] [:completed :review] [:completed :revision] [:completed :close]]
+   :task/relevance [:pending :irrelevant :relevant]
+   :task/ready-gain [:none :one :several]}}
+ :base
+ {:completed
+  {:schema :wm/kinds-observation-v1 :run/status :completed
+   :kind-order [:lower/eased-tension :task/completion-station :task/relevance :task/ready-gain]
+   :kinds
+   [{:id :lower/eased-tension :received? true :vector [1/4 3/4]
+     :source-pin {:path "lower.edn" :sha256 "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}}
+    {:id :task/completion-station :received? true :vector [0 0 0 0 0 0 0 1 0 0 0 0 0 0]}
+    {:id :task/relevance :received? true :vector [0 0 1]}
+    {:id :task/ready-gain :received? true :vector [0 1 0]}]}
+  :stopped
+  {:schema :wm/kinds-observation-v1 :run/status :stopped
+   :kind-order [:lower/eased-tension :task/completion-station :task/relevance :task/ready-gain]
+   :kinds
+   [{:id :lower/eased-tension :received? true :vector [3/4 1/4]
+     :source-pin {:path "lower.edn" :sha256 "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"}}
+    {:id :task/completion-station :received? true :vector [0 0 1 0 0 0 0 0 0 0 0 0 0 0]}
+    {:id :task/relevance :received? true :vector [1 0 0]}
+    {:id :task/ready-gain :received? false :vector [0 0 0]}]
+   :incident {:schema :wm/incident-evidence-v1 :station :selection :failure-kind :no-addressable-action
+              :report-pin {:path "incident.md" :sha256 "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"}}}}
+ :cases
+ [{:id :positive/completed :base :completed :expect {:valid? true}}
+  {:id :positive/stopped :base :stopped :expect {:valid? true}}
+  {:id :false/wrong-kind-order :base :completed
+   :change [:kind-order [:task/completion-station :lower/eased-tension :task/relevance :task/ready-gain]]
+   :expect {:valid? false :clause :carrier/kind-order}}
+  {:id :false/masked-nonzero :base :stopped
+   :change [:kind-vector :task/ready-gain {:received? false :vector [1 0 0]}]
+   :expect {:valid? false :clause :masked/false-nonzero}}
+  {:id :false/stopped-no-jam :base :stopped
+   :change [:kind-vector :task/completion-station {:received? true :vector [1 0 0 0 0 0 0 0 0 0 0 0 0 0]}]
+   :expect {:valid? false :clause :outcome/stopped-no-jam}}
+  {:id :false/completed-jam :base :completed
+   :change [:kind-vector :task/completion-station {:received? true :vector [0 0 0 0 0 0 0 0 0 1 0 0 0 0]}]
+   :expect {:valid? false :clause :outcome/completed-jam}}
+  {:id :false/stopped-relevance :base :stopped
+   :change [:kind-vector :task/relevance {:received? true :vector [0 0 1]}]
+   :expect {:valid? false :clause :outcome/stopped-relevance}}
+  {:id :false/completed-pending :base :completed
+   :change [:kind-vector :task/relevance {:received? true :vector [1 0 0]}]
+   :expect {:valid? false :clause :outcome/completed-pending}}
+  {:id :false/abstained-no-report :base :stopped
+   :change [:abstained-without-report true]
+   :expect {:valid? false :clause :incident/report-required}}
+  {:id :false/bad-lower-pin :base :completed
+   :change [:lower-pin {:path "lower.edn" :sha256 "not-a-sha"}]
+   :expect {:valid? false :clause :pin/sha256}}]}

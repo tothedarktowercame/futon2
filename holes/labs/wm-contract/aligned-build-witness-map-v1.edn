@@ -83,4 +83,28 @@
    :does-not-preserve "an end-to-end prospective receipt for the new kinds observation"
    :ports {:producer {:var futon2.aif.outer-state/consume-observation}
            :validator {:test-ns futon2.aif.outer-state-wiring-test}}
-   :missing [:positive :falsifiers :receipt-in-selected-run]}]}
+   :missing [:positive :falsifiers :receipt-in-selected-run]}
+  {:witness/id :candidate/first-model-carrier
+   :obligation/ref :kinds/finite-inventory
+   :phase 1 :standing :candidate
+   :preserves "the exact four-kind order, full finite joint carrier, relevance/ready orders, lower supplied order, masks, and pins"
+   :does-not-preserve "a live adapter from verified run and lower evidence"
+   :ports {:producer {:fixture "first-model-carrier-fixtures-v1.edn"}
+           :validator {:script "check_first_model_carrier.clj"}
+           :positive {:case-ids [:positive/completed :positive/stopped]}
+           :falsifiers {:case-ids [:false/wrong-kind-order :false/masked-nonzero :false/bad-lower-pin]}
+           :receipt {:hazel-room "wm-first-model-carrier-v1"}}
+   :missing [:runtime-producer :real-source-adapter]}
+  {:witness/id :candidate/joint-task-outcome-rules
+   :obligation/ref :kinds/joint-completion-station
+   :phase 1 :standing :candidate
+   :preserves "joint completion/station and cross-kind relevance rules with readable abstention incident evidence"
+   :does-not-preserve "mapping the historical stage vocabulary or producing prospective incidents"
+   :ports {:producer {:fixture "first-model-carrier-fixtures-v1.edn"}
+           :validator {:script "check_first_model_carrier.clj"}
+           :positive {:case-ids [:positive/completed :positive/stopped]}
+           :falsifiers {:case-ids [:false/stopped-no-jam :false/completed-jam
+                                   :false/stopped-relevance :false/completed-pending
+                                   :false/abstained-no-report]}
+           :receipt {:hazel-room "wm-first-model-carrier-v1"}}
+   :missing [:runtime-producer :historical-stage-map]}]}
