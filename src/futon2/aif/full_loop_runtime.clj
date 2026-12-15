@@ -2682,13 +2682,18 @@
                      ;; authority must not leak into ordinary terminal
                      ;; ingestion: the durable ledger contains observations
                      ;; from every standing scope, so a narrow verifier makes
-                     ;; valid history look tampered.  The ordinary path uses
-                     ;; the shared standing union at its store boundary.
+                     ;; valid history look tampered.  Supply the read-only
+                     ;; standing union explicitly: the store's verifier-free
+                     ;; arity is deliberately fail-closed, not a standing
+                     ;; default.  This verifies prior transitions; it does not
+                     ;; enable the disabled self-heal route.
                      :result (run-ordinary-opportunity!
-                              (dissoc opts
-                                      :meta-medic-authority-verifier
-                                      :meta-medic-authority-resolution
-                                      :meta-medic-authority-context))}
+                              (-> opts
+                                  (dissoc :meta-medic-authority-verifier
+                                          :meta-medic-authority-resolution
+                                          :meta-medic-authority-context)
+                                  (assoc :meta-medic-authority-verifier
+                                         (standing/standing-verifier))))}
                     (let [authority (resolve-medic-authority opts)]
                       (if (= :refused (:status authority))
                         {:bypass :authority-refusal

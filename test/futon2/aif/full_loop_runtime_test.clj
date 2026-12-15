@@ -14,6 +14,7 @@
             [futon2.aif.full-loop-runtime :as runtime]
             [futon2.aif.meta-repair-coordinator :as coordinator]
             [futon2.aif.meta-self-heal-production :as meta-self-heal]
+            [futon2.aif.standing-authority :as standing]
             [futon2.aif.outer-observation :as outer-observation]
             [futon2.aif.outer-state :as outer-state]
             [futon2.aif.placement-adapter :as placement-adapter]
@@ -744,9 +745,11 @@
         "the real production wrapper must pass the port on runner opts")
     (is (= [["M-production" "wm-author"]] @contacted))))
 
-(deftest disabled-self-heal-does-not-leak-medic-authority-into-ordinary-run
-  (let [seen (atom nil)]
+(deftest disabled-self-heal-replaces-narrow-authority-with-standing-ledger-verifier
+  (let [seen (atom nil)
+        standing-verifier (constantly true)]
     (with-redefs [runtime/self-heal-enabled? (constantly false)
+                  standing/standing-verifier (constantly standing-verifier)
                   runner/run-opportunity! (fn [opts]
                                             (reset! seen opts)
                                             {:status :ran})]
@@ -757,7 +760,7 @@
                 :meta-medic-authority-verifier (constantly false)
                 :meta-medic-authority-resolution {:stale true}
                 :meta-medic-authority-context {:stale true}}))))
-      (is (not (contains? @seen :meta-medic-authority-verifier)))
+      (is (identical? standing-verifier (:meta-medic-authority-verifier @seen)))
       (is (not (contains? @seen :meta-medic-authority-resolution)))
       (is (not (contains? @seen :meta-medic-authority-context))))))
 
