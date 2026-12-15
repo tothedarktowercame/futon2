@@ -32,8 +32,12 @@
                       (string? (:path v)) (string? (:sha256 v)))) refs)))
 
 (defn check [record epsilon]
-  (let [missing (seq (remove #(contains? record %) required-keys))
-        rebuilt-model (model/build-model (:model-input record)
+  (let [missing (seq (remove #(contains? record %) required-keys))]
+    (if missing
+      {:valid? false
+       :clauses {:required {:present false :missing (vec missing)}}
+       :recomputed {}}
+      (let [rebuilt-model (model/build-model (:model-input record)
                                          (get-in record [:model :precision]))
         rebuilt-transition
         (transitions/advance (get-in record [:transition-input :before])
@@ -77,9 +81,9 @@
         leaves (for [[_ values] clauses
                      [_ value] values
                      :when (boolean? value)] value)]
-    {:valid? (and (nil? missing) (every? true? leaves))
-     :clauses clauses
-     :recomputed {:model rebuilt-model :transition rebuilt-transition
-                  :counts rebuilt-counts :smoothing recomputed-smoothing
-                  :precision checked-precision
-                  :stack checked-stack}}))
+        {:valid? (every? true? leaves)
+         :clauses clauses
+         :recomputed {:model rebuilt-model :transition rebuilt-transition
+                      :counts rebuilt-counts :smoothing recomputed-smoothing
+                      :precision checked-precision
+                      :stack checked-stack}}))))
