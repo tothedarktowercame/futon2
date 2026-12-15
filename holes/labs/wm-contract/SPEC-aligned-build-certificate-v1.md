@@ -138,6 +138,12 @@ falsifiers cover duplicate witness ids, unknown obligations, an incomplete
 witness relabelled accepted, and a status edited to discharged without an
 accepted witness.
 
+The denominator manifest deliberately does not copy those five evidence ports
+into every obligation row. Its checker validates the finite partition and the
+residual declarations; the witness-map checker validates discharge evidence.
+`check_aligned_build_state.sh` always runs both, so neither half can greenlight
+alone.
+
 One executable producer may witness several denominator obligations when the
 same positive and adversarial tests exercise them together. Such a witness
 uses `:obligation/refs`; the validator expands it obligation by obligation,

@@ -5,7 +5,6 @@
 (def expected-families
   #{:F-model :F-kinds :F-trial :F-stack :F-roster :F-record :F-operation})
 (def states #{:discharged :reduced :residual :blocked})
-(def evidence-required #{:producer :validator :positive :falsifiers :receipt})
 (def residual-required
   #{:residual/id :obligation/ref :class :not-preserved :runtime-consequence
     :guard :evidence-needed :owner :reopen-when})
@@ -36,10 +35,6 @@
            {:clause :dependency/exists :id (:obligation/id o) :dependency dep})
          (for [o obs :when (some #{(:obligation/id o)} (:depends o))]
            {:clause :dependency/not-self :id (:obligation/id o)})
-         (for [o obs :when (= :discharged (:state o))
-               :let [missing (set/difference evidence-required (set (keys (:witness o))))]
-               :when (seq missing)]
-           {:clause :discharged/witness :id (:obligation/id o) :missing missing})
          (for [o obs :when (= :reduced (:state o))
                :let [missing (missing-keys (:reduction o) reduction-required)]
                :when (seq missing)]

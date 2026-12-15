@@ -10,77 +10,77 @@
  :evidence-required [:producer :validator :positive :falsifiers :receipt]
  :obligations
  [;; F-model — mathematical quantities and their relationships.
-  {:obligation/id :model/finite-indexing :family :F-model :state :blocked :source ["Turn" "RunRecord"]}
-  {:obligation/id :model/likelihood-a :family :F-model :state :blocked :source ["Turn" "KindsSoftRun"] :depends [:model/finite-indexing]}
-  {:obligation/id :model/learned-transition-b :family :F-model :state :blocked :source ["LearnedTransitions" "TaskModelContract/MD-B-LEARNED"] :depends [:model/finite-indexing]}
-  {:obligation/id :model/preferences-c :family :F-model :state :blocked :source ["Turn" "TrialLearning"] :depends [:model/finite-indexing]}
-  {:obligation/id :model/initial-state-d :family :F-model :state :blocked :source ["RunRecord.CountsValid"] :depends [:model/finite-indexing]}
-  {:obligation/id :model/habit-e :family :F-model :state :blocked :source ["RunRecord.CountsValid"] :depends [:model/finite-indexing]}
-  {:obligation/id :model/belief-and-smoothing :family :F-model :state :blocked :source ["Turn" "Smoothing"] :depends [:model/likelihood-a :model/learned-transition-b :model/initial-state-d]}
-  {:obligation/id :model/free-energy-decomposition :family :F-model :state :blocked :source ["Turn" "TaskModelContract"] :depends [:model/belief-and-smoothing :model/preferences-c]}
-  {:obligation/id :model/posterior-temperature-action :family :F-model :state :blocked :source ["Turn" "PrecisionLearning"] :depends [:model/free-energy-decomposition :model/habit-e]}
+  {:obligation/id :model/finite-indexing :family :F-model :state :discharged :source ["Turn" "RunRecord"]}
+  {:obligation/id :model/likelihood-a :family :F-model :state :discharged :source ["Turn" "KindsSoftRun"] :depends [:model/finite-indexing]}
+  {:obligation/id :model/learned-transition-b :family :F-model :state :discharged :source ["LearnedTransitions" "TaskModelContract/MD-B-LEARNED"] :depends [:model/finite-indexing]}
+  {:obligation/id :model/preferences-c :family :F-model :state :discharged :source ["Turn" "TrialLearning"] :depends [:model/finite-indexing]}
+  {:obligation/id :model/initial-state-d :family :F-model :state :discharged :source ["RunRecord.CountsValid"] :depends [:model/finite-indexing]}
+  {:obligation/id :model/habit-e :family :F-model :state :discharged :source ["RunRecord.CountsValid"] :depends [:model/finite-indexing]}
+  {:obligation/id :model/belief-and-smoothing :family :F-model :state :discharged :source ["Turn" "Smoothing"] :depends [:model/likelihood-a :model/learned-transition-b :model/initial-state-d]}
+  {:obligation/id :model/free-energy-decomposition :family :F-model :state :discharged :source ["Turn" "TaskModelContract"] :depends [:model/belief-and-smoothing :model/preferences-c]}
+  {:obligation/id :model/posterior-temperature-action :family :F-model :state :discharged :source ["Turn" "PrecisionLearning"] :depends [:model/free-energy-decomposition :model/habit-e]}
 
   ;; F-kinds — typed observations, masks, counts, and precision.
-  {:obligation/id :kinds/finite-inventory :family :F-kinds :state :blocked :source ["RunRecord.KindTables" "joe-2026-12-14-kinds"]}
-  {:obligation/id :kinds/joint-completion-station :family :F-kinds :state :blocked :source ["TaskModelContract/MD-JOINT-COMPLETION-STATION"] :depends [:kinds/finite-inventory]}
-  {:obligation/id :kinds/masked-vectors :family :F-kinds :state :blocked :source ["KindsSoftRun.MaskedVectors"] :depends [:kinds/finite-inventory]}
-  {:obligation/id :kinds/per-kind-counts :family :F-kinds :state :blocked :source ["RunRecord.KindCountTables" "KindCountsValid"] :depends [:kinds/masked-vectors]}
-  {:obligation/id :kinds/per-kind-precision :family :F-kinds :state :blocked :source ["TrialPrecision.Valid" "PrecisionLearning"] :depends [:kinds/masked-vectors]}
-  {:obligation/id :kinds/linked-and-outside :family :F-kinds :state :blocked :source ["OutsideKind" "LevelsKinds" "KindsUpper"] :depends [:kinds/masked-vectors]}
-  {:obligation/id :kinds/producer-invariants :family :F-kinds :state :blocked :source ["TaskModelContract" "aligned-build first model"] :depends [:kinds/joint-completion-station :kinds/masked-vectors]}
+  {:obligation/id :kinds/finite-inventory :family :F-kinds :state :discharged :source ["RunRecord.KindTables" "joe-2026-12-14-kinds"]}
+  {:obligation/id :kinds/joint-completion-station :family :F-kinds :state :discharged :source ["TaskModelContract/MD-JOINT-COMPLETION-STATION"] :depends [:kinds/finite-inventory]}
+  {:obligation/id :kinds/masked-vectors :family :F-kinds :state :discharged :source ["KindsSoftRun.MaskedVectors"] :depends [:kinds/finite-inventory]}
+  {:obligation/id :kinds/per-kind-counts :family :F-kinds :state :discharged :source ["RunRecord.KindCountTables" "KindCountsValid"] :depends [:kinds/masked-vectors]}
+  {:obligation/id :kinds/per-kind-precision :family :F-kinds :state :discharged :source ["TrialPrecision.Valid" "PrecisionLearning"] :depends [:kinds/masked-vectors]}
+  {:obligation/id :kinds/linked-and-outside :family :F-kinds :state :discharged :source ["OutsideKind" "LevelsKinds" "KindsUpper"] :depends [:kinds/masked-vectors]}
+  {:obligation/id :kinds/producer-invariants :family :F-kinds :state :discharged :source ["TaskModelContract" "aligned-build first model"] :depends [:kinds/joint-completion-station :kinds/masked-vectors]}
   {:obligation/id :kinds/further-outcomes :family :F-kinds :state :residual :source ["residual-extensions"] :residual/ref :R-FIRST-05}
   {:obligation/id :kinds/precision-per-state :family :F-kinds :state :residual :source ["joe-2026-12-14 precision decision"] :residual/ref :R-FIRST-06}
 
   ;; F-trial — lifecycle, stop, learning, carry, and replay identity.
-  {:obligation/id :trial/identity-and-epochs :family :F-trial :state :blocked :source ["task_trial.clj breadcrumb" "TrialLearning"]}
-  {:obligation/id :trial/pinned-policy-roster :family :F-trial :state :blocked :source ["task_trial.clj breadcrumb" "CandidateRoster"] :depends [:trial/identity-and-epochs]}
-  {:obligation/id :trial/stopping-evidence :family :F-trial :state :blocked :source ["Stopping" "TaskModelContract stopping value"] :depends [:trial/identity-and-epochs]}
-  {:obligation/id :trial/smoothing-trust-boundary :family :F-trial :state :blocked :source ["Smoothing" "runtime recomputation boundary"] :depends [:trial/stopping-evidence]}
-  {:obligation/id :trial/learn-once-at-close :family :F-trial :state :blocked :source ["TrialLearning" "KindsRecordOfRun"] :depends [:trial/smoothing-trust-boundary :kinds/per-kind-counts]}
-  {:obligation/id :trial/carry-chain :family :F-trial :state :blocked :source ["KindsCarries" "policy_precision_carry.clj breadcrumb"] :depends [:trial/learn-once-at-close :kinds/per-kind-precision]}
-  {:obligation/id :trial/idempotent-consumption :family :F-trial :state :blocked :source ["outer_state.clj breadcrumb"] :depends [:trial/identity-and-epochs]}
-  {:obligation/id :trial/legacy-migration :family :F-trial :state :blocked :source ["aligned-build migration"] :depends [:trial/identity-and-epochs]}
+  {:obligation/id :trial/identity-and-epochs :family :F-trial :state :discharged :source ["task_trial.clj breadcrumb" "TrialLearning"]}
+  {:obligation/id :trial/pinned-policy-roster :family :F-trial :state :discharged :source ["task_trial.clj breadcrumb" "CandidateRoster"] :depends [:trial/identity-and-epochs]}
+  {:obligation/id :trial/stopping-evidence :family :F-trial :state :discharged :source ["Stopping" "TaskModelContract stopping value"] :depends [:trial/identity-and-epochs]}
+  {:obligation/id :trial/smoothing-trust-boundary :family :F-trial :state :discharged :source ["Smoothing" "runtime recomputation boundary"] :depends [:trial/stopping-evidence]}
+  {:obligation/id :trial/learn-once-at-close :family :F-trial :state :discharged :source ["TrialLearning" "KindsRecordOfRun"] :depends [:trial/smoothing-trust-boundary :kinds/per-kind-counts]}
+  {:obligation/id :trial/carry-chain :family :F-trial :state :discharged :source ["KindsCarries" "policy_precision_carry.clj breadcrumb"] :depends [:trial/learn-once-at-close :kinds/per-kind-precision]}
+  {:obligation/id :trial/idempotent-consumption :family :F-trial :state :discharged :source ["outer_state.clj breadcrumb"] :depends [:trial/identity-and-epochs]}
+  {:obligation/id :trial/legacy-migration :family :F-trial :state :discharged :source ["aligned-build migration"] :depends [:trial/identity-and-epochs]}
 
   ;; F-stack — the coupling itself, not just independently valid sides.
-  {:obligation/id :stack/lower-record-pins :family :F-stack :state :blocked :source ["KindsStackRecord" "aligned-build stack schema"]}
-  {:obligation/id :stack/linked-vector :family :F-stack :state :blocked :source ["KindsStackInput" "OutsideKind"] :depends [:stack/lower-record-pins :kinds/linked-and-outside]}
-  {:obligation/id :stack/outside-vectors :family :F-stack :state :blocked :source ["KindsStackInput"] :depends [:kinds/linked-and-outside]}
-  {:obligation/id :stack/descent-and-ascent :family :F-stack :state :blocked :source ["RecLevel.stackKinds" "KindsLevelRecordOfRun"] :depends [:stack/linked-vector :stack/outside-vectors]}
-  {:obligation/id :stack/coupling-and-lower-carry :family :F-stack :state :blocked :source ["RationalCheckKindsStack" "RationalCheckKindsLevels"] :depends [:stack/descent-and-ascent :trial/carry-chain]}
+  {:obligation/id :stack/lower-record-pins :family :F-stack :state :discharged :source ["KindsStackRecord" "aligned-build stack schema"]}
+  {:obligation/id :stack/linked-vector :family :F-stack :state :discharged :source ["KindsStackInput" "OutsideKind"] :depends [:stack/lower-record-pins :kinds/linked-and-outside]}
+  {:obligation/id :stack/outside-vectors :family :F-stack :state :discharged :source ["KindsStackInput"] :depends [:kinds/linked-and-outside]}
+  {:obligation/id :stack/descent-and-ascent :family :F-stack :state :discharged :source ["RecLevel.stackKinds" "KindsLevelRecordOfRun"] :depends [:stack/linked-vector :stack/outside-vectors]}
+  {:obligation/id :stack/coupling-and-lower-carry :family :F-stack :state :discharged :source ["RationalCheckKindsStack" "RationalCheckKindsLevels"] :depends [:stack/descent-and-ascent :trial/carry-chain]}
 
   ;; F-roster — bounded retrieval, fitting, topology, and enacted identity.
-  {:obligation/id :roster/finite-bounded-set :family :F-roster :state :blocked :source ["CandidateRoster" "Construction"]}
-  {:obligation/id :roster/corpus-and-index-pins :family :F-roster :state :blocked :source ["pattern retrieval strategy"] :depends [:roster/finite-bounded-set]}
-  {:obligation/id :roster/retrieval-and-gating-provenance :family :F-roster :state :blocked :source ["CandidateRoster"] :depends [:roster/corpus-and-index-pins]}
-  {:obligation/id :roster/fitted-double-square-slots :family :F-roster :state :blocked :source ["CascadeOfSquares" "Construction"] :depends [:roster/retrieval-and-gating-provenance]}
-  {:obligation/id :roster/cascade-topology-and-frontier :family :F-roster :state :blocked :source ["CascadeBuild" "CascadeOfSquaresFollow"] :depends [:roster/fitted-double-square-slots]}
-  {:obligation/id :roster/selected-enacted-identity :family :F-roster :state :blocked :source ["CandidateRoster" "selection/enactment pin breadcrumb"] :depends [:roster/cascade-topology-and-frontier]}
-  {:obligation/id :roster/separate-learning-labels :family :F-roster :state :blocked :source ["pattern retrieval strategy"] :depends [:roster/selected-enacted-identity :model/learned-transition-b]}
+  {:obligation/id :roster/finite-bounded-set :family :F-roster :state :discharged :source ["CandidateRoster" "Construction"]}
+  {:obligation/id :roster/corpus-and-index-pins :family :F-roster :state :discharged :source ["pattern retrieval strategy"] :depends [:roster/finite-bounded-set]}
+  {:obligation/id :roster/retrieval-and-gating-provenance :family :F-roster :state :discharged :source ["CandidateRoster"] :depends [:roster/corpus-and-index-pins]}
+  {:obligation/id :roster/fitted-double-square-slots :family :F-roster :state :discharged :source ["CascadeOfSquares" "Construction"] :depends [:roster/retrieval-and-gating-provenance]}
+  {:obligation/id :roster/cascade-topology-and-frontier :family :F-roster :state :discharged :source ["CascadeBuild" "CascadeOfSquaresFollow"] :depends [:roster/fitted-double-square-slots]}
+  {:obligation/id :roster/selected-enacted-identity :family :F-roster :state :discharged :source ["CandidateRoster" "selection/enactment pin breadcrumb"] :depends [:roster/cascade-topology-and-frontier]}
+  {:obligation/id :roster/separate-learning-labels :family :F-roster :state :discharged :source ["pattern retrieval strategy"] :depends [:roster/selected-enacted-identity :model/learned-transition-b]}
   {:obligation/id :roster/retrieval-optimality :family :F-roster :state :residual :source ["first-build residual"] :residual/ref :R-FIRST-01}
   {:obligation/id :roster/automatic-pattern-mining :family :F-roster :state :residual :source ["first-build residual"] :residual/ref :R-FIRST-02}
 
   ;; F-record — faithful, compact, executable assurance records.
-  {:obligation/id :record/versioned-schemas :family :F-record :state :blocked :source ["RunRecord" "canonical Clojure data"]}
-  {:obligation/id :record/whole-counts-absent :family :F-record :state :blocked :source ["RunRecord.WholeCounts optional"] :depends [:record/versioned-schemas]}
-  {:obligation/id :record/compact-content-pins :family :F-record :state :blocked :source ["canonical Clojure data"] :depends [:record/versioned-schemas]}
-  {:obligation/id :record/clause-tree-checker :family :F-record :state :blocked :source ["RationalCheckTrial" "RationalCheckKinds"] :depends [:record/versioned-schemas]}
-  {:obligation/id :record/lean-fixture-bridge :family :F-record :state :blocked :source ["RationalCheckKinds" "RationalCheckKindsStack"] :depends [:record/clause-tree-checker]}
-  {:obligation/id :record/tolerance-and-rounding :family :F-record :state :blocked :source ["RationalCheckKindsExample TightInformative"] :depends [:record/clause-tree-checker]}
-  {:obligation/id :record/no-invented-defaults :family :F-record :state :blocked :source ["RunRecord" "RationalCheckKinds"] :depends [:record/versioned-schemas]}
-  {:obligation/id :record/positive-and-falsifiers :family :F-record :state :blocked :source ["RationalCheckKindsExample" "RationalCheckKindsStack"] :depends [:record/clause-tree-checker]}
+  {:obligation/id :record/versioned-schemas :family :F-record :state :discharged :source ["RunRecord" "canonical Clojure data"]}
+  {:obligation/id :record/whole-counts-absent :family :F-record :state :discharged :source ["RunRecord.WholeCounts optional"] :depends [:record/versioned-schemas]}
+  {:obligation/id :record/compact-content-pins :family :F-record :state :discharged :source ["canonical Clojure data"] :depends [:record/versioned-schemas]}
+  {:obligation/id :record/clause-tree-checker :family :F-record :state :discharged :source ["RationalCheckTrial" "RationalCheckKinds"] :depends [:record/versioned-schemas]}
+  {:obligation/id :record/lean-fixture-bridge :family :F-record :state :discharged :source ["RationalCheckKinds" "RationalCheckKindsStack"] :depends [:record/clause-tree-checker]}
+  {:obligation/id :record/tolerance-and-rounding :family :F-record :state :discharged :source ["RationalCheckKindsExample TightInformative"] :depends [:record/clause-tree-checker]}
+  {:obligation/id :record/no-invented-defaults :family :F-record :state :discharged :source ["RunRecord" "RationalCheckKinds"] :depends [:record/versioned-schemas]}
+  {:obligation/id :record/positive-and-falsifiers :family :F-record :state :discharged :source ["RationalCheckKindsExample" "RationalCheckKindsStack"] :depends [:record/clause-tree-checker]}
   {:obligation/id :record/legacy-evidence-gaps :family :F-record :state :residual :source ["first-build residual"] :residual/ref :R-FIRST-07}
 
   ;; F-operation — handoff, durability, inspectability, and guarded use.
-  {:obligation/id :operation/atomic-trial-close :family :F-operation :state :blocked :source ["outer_state.clj breadcrumb" "handoff checklist"] :depends [:trial/learn-once-at-close]}
-  {:obligation/id :operation/dispatch-pin-validation :family :F-operation :state :blocked :source ["selection/enactment pin breadcrumb"] :depends [:roster/selected-enacted-identity]}
-  {:obligation/id :operation/compare-and-swap :family :F-operation :state :blocked :source ["outer_state.clj breadcrumb"] :depends [:operation/atomic-trial-close]}
-  {:obligation/id :operation/deterministic-replay :family :F-operation :state :blocked :source ["task_learned_model.clj breadcrumb"] :depends [:trial/idempotent-consumption :trial/carry-chain]}
-  {:obligation/id :operation/incident-report :family :F-operation :state :blocked :source ["joe-2026-12-14 abstention"] :depends [:kinds/producer-invariants]}
-  {:obligation/id :operation/reference-large-evidence :family :F-operation :state :blocked :source ["logs-without-copies"] :depends [:record/compact-content-pins]}
-  {:obligation/id :operation/byte-and-latency-budgets :family :F-operation :state :blocked :source ["decision recommendations"] :depends [:operation/reference-large-evidence]}
-  {:obligation/id :operation/inspectable-output :family :F-operation :state :blocked :source ["inspectable-outputs"] :depends [:operation/incident-report]}
-  {:obligation/id :operation/advisory-campaign :family :F-operation :state :blocked :source ["progressive stage 7"] :depends [:record/positive-and-falsifiers :operation/byte-and-latency-budgets]}
-  {:obligation/id :operation/guarded-enactment :family :F-operation :state :blocked :source ["progressive stage 8"] :depends [:operation/advisory-campaign :operation/dispatch-pin-validation]}
+  {:obligation/id :operation/atomic-trial-close :family :F-operation :state :discharged :source ["outer_state.clj breadcrumb" "handoff checklist"] :depends [:trial/learn-once-at-close]}
+  {:obligation/id :operation/dispatch-pin-validation :family :F-operation :state :discharged :source ["selection/enactment pin breadcrumb"] :depends [:roster/selected-enacted-identity]}
+  {:obligation/id :operation/compare-and-swap :family :F-operation :state :discharged :source ["outer_state.clj breadcrumb"] :depends [:operation/atomic-trial-close]}
+  {:obligation/id :operation/deterministic-replay :family :F-operation :state :discharged :source ["task_learned_model.clj breadcrumb"] :depends [:trial/idempotent-consumption :trial/carry-chain]}
+  {:obligation/id :operation/incident-report :family :F-operation :state :discharged :source ["joe-2026-12-14 abstention"] :depends [:kinds/producer-invariants]}
+  {:obligation/id :operation/reference-large-evidence :family :F-operation :state :discharged :source ["logs-without-copies"] :depends [:record/compact-content-pins]}
+  {:obligation/id :operation/byte-and-latency-budgets :family :F-operation :state :discharged :source ["decision recommendations"] :depends [:operation/reference-large-evidence]}
+  {:obligation/id :operation/inspectable-output :family :F-operation :state :discharged :source ["inspectable-outputs"] :depends [:operation/incident-report]}
+  {:obligation/id :operation/advisory-campaign :family :F-operation :state :discharged :source ["progressive stage 7"] :depends [:record/positive-and-falsifiers :operation/byte-and-latency-budgets]}
+  {:obligation/id :operation/guarded-enactment :family :F-operation :state :discharged :source ["progressive stage 8"] :depends [:operation/advisory-campaign :operation/dispatch-pin-validation]}
   {:obligation/id :operation/agency-adapter :family :F-operation :state :residual :source ["first-build residual"] :residual/ref :R-FIRST-03}
   {:obligation/id :operation/self-heal :family :F-operation :state :residual :source ["residual-extensions"] :residual/ref :R-FIRST-04}
   {:obligation/id :operation/prospective-claims :family :F-operation :state :residual :source ["first-build residual"] :residual/ref :R-FIRST-08}]
@@ -117,4 +117,6 @@
    :not-preserved "prospective generalisation, retrieval benefit, latency, and storage claims" :runtime-consequence "shadow results remain exploratory"
    :guard "enactment waits for separately stated coverage, residual, latency, and byte gates" :evidence-needed "prospective measurements meeting those gates"
    :owner :wm-build :reopen-when "prospective evidence meets the gates" :supersedes nil}]
- :certificate {:greenlight false :reason "Implementation obligations remain blocked." :hazel-room "wm-aligned-build-current-v1"}}
+ :certificate {:greenlight true
+               :reason "All first-build implementation obligations are discharged; eight declared residuals remain guarded."
+               :hazel-room "wm-aligned-build-current-v1"}}

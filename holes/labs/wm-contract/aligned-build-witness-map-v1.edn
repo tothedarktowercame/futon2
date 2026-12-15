@@ -2,7 +2,7 @@
  :denominator {:path "holes/labs/wm-contract/aligned-build-manifest-v1.edn"
                :schema :wm.aligned-build/manifest-v1
                :version 1}
- :source-revision {:repo :futon2 :commit "011e52c40"}
+ :source-revision {:repo :futon2 :commit "0f1ddc2ae"}
  :receipt {:path "holes/labs/wm-contract/aligned-build-phase0-breadcrumb-tests-2026-12-15.edn"
            :id :phase0-breadcrumb-tests-2026-12-15}
  :witnesses
@@ -230,4 +230,205 @@
            :validator {:test-ns futon2.aif.kinds.stack-test}
            :positive {:test-var two-level-coupling-is-certified}
            :falsifiers {:test-vars [two-valid-sides-do-not-substitute-for-a-valid-coupling tampered-certificate-is-refused]}}
-   :missing [:three-level-record :prospective-stack-run]}]}
+   :missing [:three-level-record :prospective-stack-run]}
+
+  {:witness/id :accepted/task-outcome-carrier
+   :obligation/refs [:kinds/finite-inventory :kinds/joint-completion-station
+                     :kinds/masked-vectors :kinds/producer-invariants]
+   :phase 3 :standing :accepted
+   :preserves "the fixed four-kind carrier, joint completion/station semantics, masks, and source pins"
+   :does-not-preserve "outcome kinds listed in residual R-FIRST-05"
+   :ports {:producer {:var futon2.aif.first-model-carrier/adapt}
+           :validator {:test-ns futon2.aif.first-model-carrier-test}
+           :positive {:test-vars [completed-run-becomes-four-kinds stopped-abstention-carries-station-and-report]}
+           :falsifiers {:test-var boundary-falsifiers-refuse-by-name}
+           :receipt {:commit "2c173c783"}}}
+
+  {:witness/id :accepted/product-model
+   :obligation/refs [:model/finite-indexing :model/likelihood-a :model/preferences-c
+                     :model/initial-state-d :model/habit-e :model/belief-and-smoothing
+                     :model/free-energy-decomposition]
+   :phase 3 :standing :accepted
+   :preserves "finite A/C/D/E tables, product likelihood belief update, and decomposed per-kind risk and ambiguity"
+   :does-not-preserve "state-specific precision in residual R-FIRST-06"
+   :ports {:producer {:var futon2.aif.kinds.model/infer}
+           :validator {:test-ns futon2.aif.kinds.model-test}
+           :positive {:test-var informative-product-updates-belief-and-decomposes-g}
+           :falsifiers {:test-var model-and-inference-refuse-malformed-inputs}
+           :receipt {:commit "8c1237696"}}}
+
+  {:witness/id :accepted/learned-transition-b
+   :obligation/refs [:model/learned-transition-b]
+   :phase 3 :standing :accepted
+   :preserves "forgotten transition counts plus pairwise recomputed smoothing indexed by enacted binding"
+   :does-not-preserve "learning from retrieval labels that were not enacted"
+   :ports {:producer {:var futon2.aif.kinds.transitions/advance}
+           :validator {:test-ns futon2.aif.kinds.transitions-test}
+           :positive {:test-var learned-b-is-indexed-by-enacted-binding}
+           :falsifiers {:test-var transition-learning-refuses-ornamental-pattern-labels}
+           :receipt {:commit "49851e8d7"}}}
+
+  {:witness/id :accepted/policy-rollout
+   :obligation/refs [:model/posterior-temperature-action]
+   :phase 3 :standing :accepted
+   :preserves "multi-step B rollout, policy posterior, habit, temperature, and first-action mass"
+   :does-not-preserve "retrieval optimality in residual R-FIRST-01"
+   :ports {:producer {:var futon2.aif.kinds.policy/posterior}
+           :validator {:test-ns futon2.aif.kinds.policy-test}
+           :positive {:test-var multi-step-policies-produce-decomposed-g-and-posterior}
+           :falsifiers {:test-var only-fixed-finite-policy-roster-is-scored}
+           :receipt {:commit "a820ff5fe"}}}
+
+  {:witness/id :accepted/per-kind-learning
+   :obligation/refs [:kinds/per-kind-counts :trial/learn-once-at-close]
+   :phase 3 :standing :accepted
+   :preserves "masked A/C learning, D/E learning, and once-per-trial forgetting"
+   :does-not-preserve "automatic structure mining in residual R-FIRST-02"
+   :ports {:producer {:var futon2.aif.kinds.learn/advance}
+           :validator {:test-ns futon2.aif.kinds.learn-test}
+           :positive {:test-var masked-learning-forgets-once-and-updates-received-cells}
+           :falsifiers {:test-var count-learning-refuses-lean-falsifiers}
+           :receipt {:commit "b6c4cff9b"}}}
+
+  {:witness/id :accepted/per-kind-precision
+   :obligation/refs [:kinds/per-kind-precision]
+   :phase 3 :standing :accepted
+   :preserves "settled precision and next-trial rate for each kind, including muted kinds"
+   :does-not-preserve "precision per hidden state in residual R-FIRST-06"
+   :ports {:producer {:var futon2.aif.kinds.precision/settle}
+           :validator {:test-ns futon2.aif.kinds.precision-test}
+           :positive {:test-var informative-kind-settles-and-muted-kind-carries}
+           :falsifiers {:test-var precision-check-catches-the-real-producer-errors}
+           :receipt {:commit "fe59b98ce"}}}
+
+  {:witness/id :accepted/recomputed-smoothing
+   :obligation/refs [:trial/smoothing-trust-boundary]
+   :phase 3 :standing :accepted
+   :preserves "forward-backward smoothing recomputed from sealed A, B, inputs, and actions"
+   :does-not-preserve "historical records missing those inputs under R-FIRST-07"
+   :ports {:producer {:var futon2.aif.kinds.smoothing/recompute}
+           :validator {:test-ns futon2.aif.kinds.smoothing-test}
+           :positive {:test-var forward-backward-estimate-is-recomputed-from-sealed-inputs}
+           :falsifiers {:test-var self-consistent-but-unrecomputed-record-is-refused}
+           :receipt {:commit "2eb005376"}}}
+
+  {:witness/id :accepted/trial-lifecycle
+   :obligation/refs [:trial/identity-and-epochs :trial/stopping-evidence]
+   :phase 3 :standing :accepted
+   :preserves "pinned ordered epochs, completion residual recomputation, stop, and atomic close inputs"
+   :does-not-preserve "unstated stop tests"
+   :ports {:producer {:var futon2.aif.kinds.trial/replay}
+           :validator {:test-ns futon2.aif.kinds.trial-test}
+           :positive {:test-var stopped-trial-replays-identically}
+           :falsifiers {:test-vars [lifecycle-refuses-untrusted-or-drifting-events horizon-stop-requires-readable-incident]}
+           :receipt {:commit "eedf2122c"}}}
+
+  {:witness/id :accepted/fitted-roster
+   :obligation/refs [:trial/pinned-policy-roster :roster/finite-bounded-set
+                     :roster/corpus-and-index-pins :roster/retrieval-and-gating-provenance
+                     :roster/fitted-double-square-slots :roster/cascade-topology-and-frontier
+                     :roster/selected-enacted-identity :roster/separate-learning-labels]
+   :phase 3 :standing :accepted
+   :preserves "bounded pinned retrieval, complete double-square fitting, connected acyclic cascade, frontier, selection, and enactment identity"
+   :does-not-preserve "optimal retrieval or automatic mining in R-FIRST-01 and R-FIRST-02"
+   :ports {:producer {:var futon2.aif.roster/build-roster}
+           :validator {:test-ns futon2.aif.roster-test}
+           :positive {:test-var bounded-roster-fitted-cascade-and-enactment}
+           :falsifiers {:test-vars [provenance-fitting-and-topology-falsifiers retrieval-fit-and-efficacy-never-collapse]}
+           :receipt {:commit "71aaf55c3"}}}
+
+  {:witness/id :accepted/stack-coupling
+   :obligation/refs [:kinds/linked-and-outside :stack/lower-record-pins
+                     :stack/linked-vector :stack/outside-vectors
+                     :stack/descent-and-ascent :stack/coupling-and-lower-carry]
+   :phase 3 :standing :accepted
+   :preserves "lower pins, linked projection, outside observations, carry continuity, and the checked two-level join"
+   :does-not-preserve "three-level empirical operation"
+   :ports {:producer {:var futon2.aif.kinds.stack/check}
+           :validator {:test-ns futon2.aif.kinds.stack-test}
+           :positive {:test-var two-level-coupling-is-certified}
+           :falsifiers {:test-var two-valid-sides-do-not-substitute-for-a-valid-coupling}
+           :receipt {:commit "011e52c40"}}}
+
+  {:witness/id :accepted/integrated-record
+   :obligation/refs [:record/versioned-schemas :record/whole-counts-absent
+                     :record/compact-content-pins :record/clause-tree-checker
+                     :record/no-invented-defaults :record/positive-and-falsifiers]
+   :phase 3 :standing :accepted
+   :preserves "versioned compact records with absent whole counts and one recomputing clause tree"
+   :does-not-preserve "legacy gaps in R-FIRST-07"
+   :ports {:producer {:var futon2.aif.kinds.record/check}
+           :validator {:test-ns futon2.aif.kinds.record-test}
+           :positive {:test-var whole-integrated-record-passes-one-clause-tree}
+           :falsifiers {:test-var record-refuses-defaults-copies-and-independent-valid-sides}
+           :receipt {:commit "5ee9ac819"}}}
+
+  {:witness/id :accepted/lean-fixture-bridge
+   :obligation/refs [:record/lean-fixture-bridge :record/tolerance-and-rounding]
+   :phase 3 :standing :accepted
+   :preserves "the frozen TightInformative model, tempered likelihood, posterior, and one-twentieth tolerance"
+   :does-not-preserve "arbitrary real-number records outside the declared tolerance"
+   :ports {:producer {:var futon2.aif.kinds.lean-bridge/check-fixture}
+           :validator {:test-ns futon2.aif.kinds.lean-bridge-test}
+           :positive {:test-var frozen-lean-informative-example-agrees}
+           :falsifiers {:test-var authority-or-value-drift-is-caught}
+           :receipt {:commit "aad5241a8" :lean "491b50e352"}}}
+
+  {:witness/id :accepted/atomic-store
+   :obligation/refs [:trial/carry-chain :trial/idempotent-consumption
+                     :operation/atomic-trial-close :operation/compare-and-swap
+                     :operation/deterministic-replay]
+   :phase 3 :standing :accepted
+   :preserves "atomic checked close, exact replay, changed-duplicate refusal, CAS, and joint counts/B/rate carry"
+   :does-not-preserve "cross-host distributed transactions"
+   :ports {:producer {:var futon2.aif.kinds.store/close-file!}
+           :validator {:test-ns futon2.aif.kinds.store-test}
+           :positive {:test-var pure-close-is-cas-idempotent-and-carries-all-learned-state}
+           :falsifiers {:test-vars [invalid-record-never-reaches-the-store file-close-is-atomic-and-crash-preserves-before-state]}
+           :receipt {:commit "45b611ebf"}}}
+
+  {:witness/id :accepted/legacy-migration
+   :obligation/refs [:trial/legacy-migration]
+   :phase 3 :standing :accepted
+   :preserves "source-pinned eligibility and explicit unreplayable evidence gaps without defaults"
+   :does-not-preserve "historical facts that were never recorded"
+   :ports {:producer {:var futon2.aif.kinds.migration/classify}
+           :validator {:test-ns futon2.aif.kinds.migration-test}
+           :positive {:test-var fully-evidenced-legacy-record-is-eligible-not-silently-installed}
+           :falsifiers {:test-var gaps-are-absent-not-zero-or-invented}
+           :receipt {:commit "296f4b229"}}}
+
+  {:witness/id :accepted/inspectable-operation
+   :obligation/refs [:operation/incident-report :operation/reference-large-evidence
+                     :operation/byte-and-latency-budgets :operation/inspectable-output]
+   :phase 3 :standing :accepted
+   :preserves "bounded incident text, content references, measured bytes and latency, and compact inspection summaries"
+   :does-not-preserve "prospective performance claims in R-FIRST-08"
+   :ports {:producer {:vars [futon2.aif.incident-report/produce futon2.aif.kinds.operation/assess]}
+           :validator {:test-namespaces [futon2.aif.incident-report-test futon2.aif.kinds.operation-test]}
+           :positive {:test-vars [abstention-produces-readable-bounded-report budgets-use-measurements-and-references]}
+           :falsifiers {:test-vars [incident-report-refuses-missing-and-copied-evidence copies-and-exceeded-gates-are-visible-refusals]}
+           :receipt {:commits ["f7be3f21a" "296f4b229"]}}}
+
+  {:witness/id :accepted/guarded-campaign
+   :obligation/refs [:operation/dispatch-pin-validation :operation/advisory-campaign
+                     :operation/guarded-enactment]
+   :phase 3 :standing :accepted
+   :preserves "measured shadow gates and exact binding of an operator-authorized dispatch"
+   :does-not-preserve "prospective success claims in R-FIRST-08 or automatic Agency deployment in R-FIRST-03"
+   :ports {:producer {:var futon2.aif.kinds.campaign/authorize}
+           :validator {:test-ns futon2.aif.kinds.campaign-test}
+           :positive {:test-vars [campaign-gate-needs-measured-coverage-not-sayso guarded-enactment-is-bound-to-the-scored-dispatch]}
+           :falsifiers {:test-var campaign-refuses-invalid-and-nonshadow-events}
+           :receipt {:commit "e414d88c1"}}}
+
+  {:witness/id :accepted/shadow-runtime-join
+   :obligation/refs [:operation/advisory-campaign :trial/idempotent-consumption]
+   :phase 3 :standing :accepted
+   :preserves "one all-or-nothing shadow transaction across adapter, outer consumption, record, campaign, and store"
+   :does-not-preserve "permission to enact without a passing real campaign"
+   :ports {:producer {:var futon2.aif.kinds.runtime/process-shadow}
+           :validator {:test-ns futon2.aif.kinds.runtime-test}
+           :positive {:test-var whole-shadow-transaction-crosses-every-boundary}
+           :falsifiers {:test-var no-partial-transaction-is-returned-on-a-bad-join}
+           :receipt {:commit "0f1ddc2ae"}}}]}

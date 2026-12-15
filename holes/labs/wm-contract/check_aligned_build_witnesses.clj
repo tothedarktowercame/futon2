@@ -61,8 +61,12 @@
                    (assoc-in wm [:witnesses 6 :standing] :accepted) :accepted/ports)
   (assert-invalid! "accepted witness with declared missing work" manifest
                    (assoc-in wm [:witnesses 8 :standing] :accepted) :accepted/no-missing-work)
-  (let [manifest' (assoc-in manifest [:obligations 0 :state] :discharged)]
-    (assert-invalid! "discharged without accepted witness" manifest' wm
+  (let [target (get-in manifest [:obligations 0 :obligation/id])
+        wm' (update wm :witnesses
+                    (fn [ws]
+                      (vec (remove #(and (= :accepted (:standing %))
+                                         (contains? (refs-of %) target)) ws))))]
+    (assert-invalid! "discharged without accepted witness" manifest wm'
                      :discharged/accepted-witness))
   true)
 
