@@ -2,7 +2,7 @@
  :denominator {:path "holes/labs/wm-contract/aligned-build-manifest-v1.edn"
                :schema :wm.aligned-build/manifest-v1
                :version 1}
- :source-revision {:repo :futon2 :commit "0f1ddc2ae"}
+ :source-revision {:repo :futon2 :commit "a7ac0d8743"}
  :receipt {:path "holes/labs/wm-contract/aligned-build-phase0-breadcrumb-tests-2026-12-15.edn"
            :id :phase0-breadcrumb-tests-2026-12-15}
  :witnesses
@@ -360,7 +360,9 @@
    :ports {:producer {:var futon2.aif.kinds.record/check}
            :validator {:test-ns futon2.aif.kinds.record-test}
            :positive {:test-var whole-integrated-record-passes-one-clause-tree}
-           :falsifiers {:test-var record-refuses-defaults-copies-and-independent-valid-sides}
+           :falsifiers {:test-vars [record-refuses-defaults-copies-and-independent-valid-sides
+                                    futon2.aif.kinds.alignment-property-test/every-required-field-really-is-required
+                                    futon2.aif.kinds.alignment-property-test/linked-vector-tampering-never-passes-or-crashes]}
            :receipt {:commit "5ee9ac819"}}}
 
   {:witness/id :accepted/lean-fixture-bridge
