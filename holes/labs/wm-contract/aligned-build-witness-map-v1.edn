@@ -124,18 +124,23 @@
    :phase 1 :standing :candidate
    :preserves "pinned real run identity, finite ending and stage projection, linked lower vector, joint task outcomes, and readable abstention report evidence"
    :does-not-preserve "a live lower producer, a runtime-produced incident report, or installation in observation consumption"
-   :ports {:producer {:spec "SPEC-run-to-carrier-adapter-v1.md"
+   :ports {:producer {:var futon2.aif.first-model-carrier/adapt
+                      :spec "SPEC-run-to-carrier-adapter-v1.md"
                       :fixtures "run-to-carrier-fixtures-v1.edn"}
-           :validator {:script "check_run_to_carrier_adapter.clj"}
+           :validator {:script "check_run_to_carrier_adapter.clj"
+                       :test-ns futon2.aif.first-model-carrier-test}
            :positive {:case-ids [:positive/completed
-                                 :positive/abstained-with-fixture-report]}
+                                 :positive/abstained-with-fixture-report]
+                      :test-vars [completed-run-becomes-four-kinds
+                                  stopped-abstention-carries-station-and-report]}
            :falsifiers {:case-ids [:false/abstained-real-record-no-report
                                    :false/tampered-record-pin
                                    :false/missing-ending
                                    :false/missing-lower
                                    :false/tampered-lower-pin
                                    :false/unmapped-ending
-                                   :false/completed-with-failure]}
+                                   :false/completed-with-failure]
+                        :test-var boundary-falsifiers-refuse-by-name}
            :receipt {:hazel-room "wm-run-to-carrier-adapter-v1"}}
    :missing [:live-lower-producer :runtime-incident-report :runtime-installation]}
   {:witness/id :candidate/lower-producer-receipt
