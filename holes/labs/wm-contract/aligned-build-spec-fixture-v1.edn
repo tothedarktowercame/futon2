@@ -1,0 +1,29 @@
+{:schema/id :wm.aligned-build/manifest-v1
+ :manifest/kind :specification-fixture
+ :claim "The certificate rules are satisfiable and their falsifiers are caught; this is not an implementation certificate."
+ :authorities
+ {:lean {:repo :mathlib4 :commit "491b50e352"}
+  :defproject {:repo :futon2 :commit "88c92d2ba"
+               :path "holes/labs/wm-contract/wm-defproject.clj"}
+  :design {:path "/home/joe/storage/c15/dispatch-2026-12-14/aligned-clojure-build-codex23.md"}}
+ :families [:F-model :F-kinds :F-trial :F-stack :F-roster :F-record :F-operation]
+ :obligations
+ [{:obligation/id :fixture/model :family :F-model :state :discharged}
+  {:obligation/id :fixture/kinds :family :F-kinds :state :discharged}
+  {:obligation/id :fixture/trial :family :F-trial :state :discharged}
+  {:obligation/id :fixture/stack :family :F-stack :state :discharged}
+  {:obligation/id :fixture/roster :family :F-roster :state :reduced
+   :reduction {:preserved "finite pinned roster and selected/enacted identity"
+               :not-preserved "claim that retrieval quality is optimal"
+               :agreement-when "the bounded roster and provenance contract hold"}}
+  {:obligation/id :fixture/record :family :F-record :state :discharged}
+  {:obligation/id :fixture/operation :family :F-operation :state :residual
+   :residual/ref :R-FIRST-08}]
+ :residuals
+ [{:residual/id :R-FIRST-08 :obligation/ref :fixture/operation
+   :class :empirical-unknown
+   :not-preserved "prospective transition generalisation, retrieval benefit, latency, and storage claims"
+   :runtime-consequence "shadow results remain exploratory"
+   :guard "enactment waits for separately stated coverage, residual, latency, and byte gates"
+   :evidence-needed "prospective measurements meeting those gates"
+   :owner :wm-build :reopen-when "prospective evidence is available" :supersedes nil}]}

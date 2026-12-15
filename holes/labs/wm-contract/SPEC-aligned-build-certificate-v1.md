@@ -55,9 +55,11 @@ F-model F-kinds F-trial F-stack F-roster F-record F-operation
 
 Every obligation has a stable id and exactly one family. Evidence may satisfy
 dependencies across families, but membership is unique. The complete v1
-denominator is not yet enumerated; `aligned-build-manifest-v1.edn` is therefore
-marked `:specification-fixture`, and cannot be consumed as a greenlight
-certificate.
+denominator is enumerated in `aligned-build-manifest-v1.edn`. Its present
+states are an honest actual-side snapshot: the eight ruled deferrals are
+residuals and every unimplemented first-build obligation is blocked.
+`aligned-build-spec-fixture-v1.edn` is the smaller satisfiability fixture and
+cannot be consumed as a greenlight certificate.
 
 Each obligation has exactly one accounting state:
 
@@ -112,11 +114,16 @@ It also checks five adversarial traces independently:
 The room's final tuple must report the conforming certificate `true`, every
 adversary `false`, and `all_falsifiers_caught = true`.
 
+`check_aligned_build_manifest.clj` validates the complete EDN denominator and
+generates `~/hazel/demo/wm-aligned-build-current-v1.hz`. The generated room
+reports schema validity, family and state counts, denominator accounting, and
+the current greenlight decision. The validator self-tests missing-family,
+duplicate-id, missing-dependency, unguarded-residual, and residual-state
+falsifiers before it emits a snapshot.
+
 ## Next specification step
 
-Enumerate the complete obligation denominator from the seven-family table,
-the frozen Lean declarations, the defproject decisions, and the staged build.
-Only then generate a Hazel room from the EDN rather than maintaining a
-hand-written fixture. The generator and room must expose counts per family so
-dense record-checking evidence cannot conceal an empty stack or operation
-family.
+Add the witness-map schema and its first phase-0/phase-1 evidence. A transition
+from `blocked` to `discharged` must then be made through the validator from a
+complete producer/validator/positive/falsifiers/receipt witness; editing a
+status alone must fail.
