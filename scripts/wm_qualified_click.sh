@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Instrumented entrypoint for an operator-authorized real War Machine click.
 # It deliberately delegates machine execution to wm_click.sh; the added
-# boundary is compilation history + Android-frame capture + certificate checks.
+# boundary is compilation history + machine artifacts + certificate checks.
+# GUI capture is optional supporting evidence and never an admission gate.
 set -euo pipefail
 
 ROOT="${F2:-/home/joe/code/futon2}"

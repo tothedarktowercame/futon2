@@ -1,7 +1,8 @@
 ;;; wm-qualified-click.el --- Inspectable War Machine click entrypoint -*- lexical-binding: t; -*-
 
-;; A click is launched as a compilation-history compilation while Dramaturge
-;; records the Android frame.  This file does not grant firing authority: the
+;; A click is launched as a compilation-history compilation.  Dramaturge may
+;; record an Android frame when one is attached, but GUI capture is not part of
+;; admission or qualification.  This file does not grant firing authority: the
 ;; interactive command asks for it and the shell wrapper requires the grant.
 
 (require 'compile)
@@ -25,8 +26,7 @@
   "Return non-nil when compilation history can record a click.
 Android capture is opportunistic and never gates a machine run."
   (and (bound-and-true-p compilation-history-mode)
-       (file-writable-p compilation-history-db-file)
-       (file-readable-p wm-qualified-click-dramaturge)))
+       (file-writable-p compilation-history-db-file)))
 
 (defun wm-qualified-click-preflight ()
   "Run the non-firing qualification preflight in compilation history."
@@ -86,7 +86,7 @@ Android capture is opportunistic and never gates a machine run."
                    status evidence-dir))))))
 
 (defun wm-qualified-click (&optional task)
-  "With explicit confirmation, run one visually recorded canonical click.
+  "With explicit confirmation, run one evidence-recorded canonical click.
 TASK, when non-nil, is passed to the existing canonical launcher."
   (interactive (list (let ((value (read-string "Existing screened task (blank = select): ")))
                        (unless (string-empty-p value) value))))
@@ -94,7 +94,6 @@ TASK, when non-nil, is passed to the existing canonical launcher."
     (user-error "WM click needs writable compilation-history"))
   (unless (yes-or-no-p "Authorize one real War Machine click? ")
     (user-error "Click not authorized"))
-  (load wm-qualified-click-dramaturge nil nil)
   (let* ((frame (wm-qualified-click--android-frame))
          (stamp (format-time-string "%Y%m%dT%H%M%S" nil t))
          (evidence-dir (expand-file-name
@@ -114,13 +113,14 @@ TASK, when non-nil, is passed to the existing canonical launcher."
      (format "authorized-at: %s\nsource: interactive yes-or-no-p\nbuffer: %s\ncommand: %s\n"
              (format-time-string "%FT%TZ" nil t) (buffer-name) command)
      nil authorization nil 'silent)
-    (when frame
+    (when (and frame (file-readable-p wm-qualified-click-dramaturge))
+      (load wm-qualified-click-dramaturge nil nil)
       (with-selected-frame frame (dramaturge-capture-start)))
     (let ((buffer (compilation-start command)))
       (with-current-buffer buffer
         (add-hook 'compilation-finish-functions
                   (lambda (_buffer _message)
-                    (when frame
+                    (when (and frame (fboundp 'dramaturge-capture-stop))
                       (with-selected-frame frame
                         (let ((bundle (dramaturge-capture-stop 'wm-click-finished)))
                           (message "WM click capture: %s" bundle))))
