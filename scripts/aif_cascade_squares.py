@@ -405,7 +405,7 @@ LEAN_WIRES = [  # (from, to, quantity, corner)
 # next state under each policy's own action, DeepTrial.predictedStateAt); LEARN takes the beliefs
 # smoothed over the whole trial and the posterior at the last step, not this step's, and needs A, B and
 # the policies.
-LEAN_NEXT = {("BELIEF", "BELIEF", "s-π"): "state", ("ACT", "OBS", "u"): "state", ("HAND", "OBS", "O-down"): "state",
+LEAN_NEXT = {("BELIEF", "BELIEF", "s-π"): "state", ("ACT", "OBS", "u"): "state", ("HAND", "OBS", "O-down"): "layer",
              ("LEARN", "MODEL", "a-conc"): "learning", ("LEARN", "MODEL", "b-conc"): "learning",
              ("LEARN", "MODEL", "d-conc"): "learning", ("LEARN", "PREF", "c-conc"): "learning",
              ("LEARN", "HABIT", "e-conc"): "learning", ("LEARN", "LEARN", "counts"): "learning"}
@@ -538,12 +538,41 @@ def corner_label(s, k):
 def draw(sq, within, order, doubled=False, data=False):
     pos, W, H = layout(sq, within, order)
     corner_xy = {"if": (14, 14), "however": (S - 14, S - 14), "because": (14, S - 14)}
-    b = ['<defs>' + "".join(f'<marker id="m{k}{int(doubled)+int(data)}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="{c}"/></marker>' for k, c in COL.items()) + '</defs>']
+    carry_col = {"state": "#6b4c9a", "learning": "#1f7a4d", "layer": "#c56a00"}
+    suffix = int(doubled) + int(data)
+    markers = "".join(f'<marker id="m{k}{suffix}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="{c}"/></marker>' for k, c in COL.items())
+    markers += "".join(f'<marker id="mwrap{k}{suffix}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="{c}"/></marker>' for k, c in carry_col.items())
+    b = ['<defs>' + markers + '</defs>']
+    # A carried quantity is not an edge of this acyclic turn.  Two matching
+    # dashed stubs show where it leaves this drawing and where the next turn
+    # or neighbouring level consumes it, without closing a visual cycle.
+    carries = [(a, w["to"], w["q"], w["way"]) for a in order for w in sq[a]["next_out"]]
+    out_groups = collections.defaultdict(list)
+    for a, bb, q, way in carries: out_groups[(a, way)].append((bb, q))
+    out_seen = collections.Counter()
+    for (a, way), items in out_groups.items():
+        oi = out_seen[a]; out_seen[a] += 1
+        ax, ay = pos[a]; col = carry_col[way]
+        x1, y1 = ax + S - 14, ay + 14 + oi * 8
+        xo, yo = min(W - 8, x1 + 72), y1 - 16
+        qs = ", ".join(q for _, q in items); dests = ", ".join(NAME[bb] for bb, _ in items)
+        title = f'{qs}: {way} carry from {NAME[a]} to {dests}'
+        b.append(f'<path class="e wrap {way}" data-a="{E(a)}" data-b="{E(items[0][0])}" d="M{x1},{y1} C{x1+28},{y1} {xo-24},{yo} {xo},{yo}" fill="none" stroke="{col}" stroke-width="1.7" stroke-dasharray="5,4"><title>{E(title)}</title></path>')
+        b.append(f'<circle cx="{xo}" cy="{yo}" r="3" fill="white" stroke="{col}" stroke-width="1.5"><title>{E(title)}; continues at the matching stubs</title></circle>')
+        b.append(f'<text x="{xo-4}" y="{yo-6}" font-size="8.5" text-anchor="end" fill="{col}">↻ {E(qs)}</text>')
+    in_seen = collections.Counter()
+    for a, bb, q, way in carries:
+        ii = in_seen[bb]; in_seen[bb] += 1
+        bx, by = pos[bb]; c = NEXT_CORNER[(bb, q)]; dx, dy = corner_xy[c]; col = carry_col[way]
+        x2, y2 = bx + dx, by + dy + ii * 5
+        xi, yi = max(8, x2 - 72), y2 + 16
+        title = f'{q} ({GLOSS.get(q, "no gloss")}): {way} carry from {NAME[a]} to {NAME[bb]}'
+        b.append(f'<path class="e wrap {way}" data-a="{E(a)}" data-b="{E(bb)}" d="M{xi},{yi} C{xi+24},{yi} {x2-28},{y2} {x2},{y2}" fill="none" stroke="{col}" stroke-width="1.7" stroke-dasharray="5,4" marker-end="url(#mwrap{way}{suffix})"><title>{E(title)}</title></path>')
     for a, bb, q, st in within:
         c = CORNER[bb][q]; ax, ay = pos[a]; bx, by = pos[bb]; dx, dy = corner_xy[c]
         x1, y1, x2, y2 = ax + S - 14, ay + 14, bx + dx, by + dy
         bend = max(40, abs(x2 - x1) * .45)
-        b.append(f'<path class="e" data-a="{E(a)}" data-b="{E(bb)}" d="M{x1},{y1} C{x1+bend},{y1} {x2-bend},{y2} {x2},{y2}" fill="none" stroke="{COL[c]}" stroke-width="1.1" opacity=".45" marker-end="url(#m{c}{int(doubled)+int(data)})"><title>{E(q)} ({E(GLOSS.get(q, "no gloss"))}): THEN of {E(NAME[a])} → {c.upper()} of {E(NAME[bb])}</title></path>')
+        b.append(f'<path class="e" data-a="{E(a)}" data-b="{E(bb)}" d="M{x1},{y1} C{x1+bend},{y1} {x2-bend},{y2} {x2},{y2}" fill="none" stroke="{COL[c]}" stroke-width="1.1" opacity=".45" marker-end="url(#m{c}{suffix})"><title>{E(q)} ({E(GLOSS.get(q, "no gloss"))}): THEN of {E(NAME[a])} → {c.upper()} of {E(NAME[bb])}</title></path>')
     for n in order:
         s = sq[n]; x, y = pos[n]
         fill = {"pattern": "#fff8e8", "situation": "#eef6ee", "unstated": "#ffffff"}[s["shape"]]
@@ -666,9 +695,13 @@ def page(sq, within, order):
     unstated = [s["name"] for s in sq.values() if s["shape"] == "unstated"]
     nowm = [s["name"] for s in sq.values() if not s["wm"]]
     ungloss = sorted({q for a, b, q, _ in within if q not in GLOSS} | {q for (_, _, q) in NEXT if q not in GLOSS})
-    key = (f'<p class=k>Lines run from a square\'s THEN to the corner of another square where that quantity is used: '
+    key = (f'<p class=k>Solid lines stay inside one pass through the drawing: '
+           f'they run from a square\'s THEN to the corner where another square uses the quantity. '
            f'<span style="color:{COL["if"]}">black lands on IF</span> · <span style="color:{COL["however"]}">red on HOWEVER</span> · '
-           f'<span style="color:{COL["because"]}">blue on BECAUSE</span>. <b>↻</b> marks what arrives from the turn before or goes to the next. '
+           f'<span style="color:{COL["because"]}">blue lands on BECAUSE</span>. Matching broken stubs show a continuation outside this pass: '
+           '<span style="color:#6b4c9a">purple continues at the next step</span> · '
+           '<span style="color:#1f7a4d">green continues in the next trial after learning</span> · '
+           '<span style="color:#c56a00">orange crosses to the neighbouring level</span>. '
            'Cream: the tension is a quantity another square yields. Green: the tension comes from the situation (some green squares also have one wired). White: none stated yet. '
            'Rest the pointer on a square to pick out its lines, or on a line to see what it carries.</p>')
     return f"""<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Active inference as a cascade of squares</title>
@@ -681,7 +714,7 @@ table.dbl th:first-child{{width:13rem}} table.rec th:first-child{{width:11rem}} 
 <h1>Active inference as a cascade of squares</h1>
 <p><b>Regenerated 15 December 2026 from the current Lean-layer map and defproject.</b> Each square is one part of the model with four corners: IF and HOWEVER are its two inputs, BECAUSE is its ground, THEN is what it yields. A corner holds whatever is fitted to it; some of that may come from another square's THEN (a meeting) and some from the situation.</p>
 <p>The first drawing is the abstract machine: one turn of active inference, which should match the Lean. The second is the same machine fitted to one situation, building a software factory that runs on active inference. That fitted version is meant as the specification of the War Machine, and it is mostly still to be written: the drawing shows how much is.</p>
-<p>The outer loop (select a task) and the inner loop (carry it out) are this one drawing used twice: the inner turn is the outer turn's Enactment square opened up. They differ only in which patterns they look up.</p>
+<p><b>The machine repeats the same perception, choice, action and learning loop at different scales.</b> The task level chooses work; the level below chooses how to act; enactment changes the world and supplies the next observation. The inner turn is the outer turn's Enactment square opened up. The levels differ in the states, actions, outcomes and pattern library they use, and are joined by the orange continuation.</p>
 
 <h2 id="lean">0. One step of a trial, as the Lean specification states it</h2>
 <p><b>Added 13 December and checked again 15 December 2026.</b> Joe: "I suspect that the drawing is the one that is incorrect b/c we have been quite careful with the formal model." This drawing is read from the Lean definitions (table below), not from the October figure. The later record, stopping, roster and rational-check modules certify or constrain these quantities without adding a new within-turn wire; they are named below as the evidence boundary around the drawing. Sections 1 to 6 still follow the October figure, and the table at the end of this section says where it differs. Which corner each quantity lands on is claude-15's reading, for correction.</p>
@@ -689,7 +722,7 @@ table.dbl th:first-child{{width:13rem}} table.rec th:first-child{{width:11rem}} 
 <div class=fig>{LEAN[3]}</div>
 <table style="margin-top:1rem"><tr><th>squares</th><td>{len(LEAN[0])}</td></tr>
 <tr><th>meetings inside the step</th><td>{len(LEAN[1])}</td></tr>
-<tr><th>carried</th><td>{sum(1 for v in LEAN_NEXT.values() if v == 'state')} to the next step of the same trial (the belief under each policy; the action, by way of the world; what is handed down), {sum(1 for v in LEAN_NEXT.values() if v == 'learning')} to the next trial (the counts)</td></tr>
+<tr><th>continued outside this pass</th><td>{sum(1 for v in LEAN_NEXT.values() if v == 'state')} purple continuations to the next step of the same trial (the belief under each policy and the action by way of the world); {sum(1 for v in LEAN_NEXT.values() if v == 'learning')} green continuations to the next trial (the learned counts); {sum(1 for v in LEAN_NEXT.values() if v == 'layer')} orange continuation to the neighbouring level (what is handed down)</td></tr>
 <tr><th>order of filling</th><td>{E(LEAN[4])}</td></tr>
 <tr><th>what settles together</th><td>The posterior and the temperature, inside one square: the Lean defines the turn's result as a temperature at which the precision equation holds and an action selected under the posterior at that temperature, and proves one exists. Nothing else in a step iterates.</td></tr></table>
 <h3>Where each square is read from</h3>

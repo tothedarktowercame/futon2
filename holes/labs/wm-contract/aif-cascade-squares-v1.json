@@ -1116,7 +1116,7 @@
      {
       "q": "O-down",
       "from": "HAND",
-      "way": "state",
+      "way": "layer",
       "corner": "because",
       "why": "between levels, not to this level's next step: what is handed down starts the level below, and that level's estimate of its own first state comes back as this level's next observation"
      }
@@ -1491,7 +1491,7 @@
      {
       "q": "O-down",
       "to": "OBS",
-      "way": "state"
+      "way": "layer"
      }
     ],
     "next_in": [],
