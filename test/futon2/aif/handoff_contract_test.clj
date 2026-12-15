@@ -98,7 +98,16 @@
     (is (= :designated-author-unavailable
            (:reason (run {:state :not-contacted
                           :reason :designated-author-unavailable}))))
-    (is (= :job-not-done (:reason (run {:state "failed" :job-id "j"}))))
+    (is (= {:reason :job-not-done
+            :job-id "j"
+            :state "failed"
+            :terminal-code "invoke-error"
+            :terminal-message "HTTP 429"}
+           (select-keys
+            (run {:state "failed" :job-id "j"
+                  :terminal-code "invoke-error"
+                  :terminal-message "HTTP 429"})
+            [:reason :job-id :state :terminal-code :terminal-message])))
     (is (= :response-decode-threw
            (:reason (run {:state "done" :result "not-json"}))))
     (is (= :contact-threw

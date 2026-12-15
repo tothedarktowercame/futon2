@@ -336,6 +336,25 @@
         "the exhausted correction round is retained as evidence")
     (is (map? (get-in record [:answer-evidence :defect])))))
 
+(deftest failed-author-contact-retains-the-provider-terminal-message
+  (let [reading-root (temp-root)
+        reading (reading! reading-root)
+        record (sut/repair!
+                {:author "wm-author"
+                 :target-reading-root reading-root
+                 :occurrence-square-root (temp-root)
+                 :answer-fn (constantly
+                             {:state "failed" :job-id "job-quota"
+                              :terminal-code "invoke-error"
+                              :terminal-message "HTTP 429: insufficient balance"})}
+                (judgement reading))]
+    (is (= :occurrence-square-answer-invalid (:kind record)))
+    (is (= "invoke-error" (get-in record [:answer :terminal-code])))
+    (is (= "HTTP 429: insufficient balance"
+           (get-in record [:answer :terminal-message])))
+    (is (= "HTTP 429: insufficient balance"
+           (get-in record [:answer-evidence :defect :message])))))
+
 (deftest a-given-pattern-resolver-replaces-the-library-resolver
   ;; PC-R1: the click passes a resolver that also reads proposed patterns.
   ;; Bad case: a resolver that knows no pattern refuses the occurrence the

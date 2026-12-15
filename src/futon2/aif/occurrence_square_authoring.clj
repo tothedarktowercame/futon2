@@ -168,7 +168,8 @@
           (cond
             (not= :validated (:status exchange))
             {:schema schema :status :error :kind :occurrence-square-answer-invalid
-             :answer (select-keys exchange [:reason :job-id :message])
+             :answer (select-keys exchange [:reason :job-id :state :message
+                                            :terminal-code :terminal-message])
              :format-correction (:format-correction formatted)
              :answer-evidence
              (answer-evidence/retain
@@ -177,6 +178,7 @@
                :job-id (:job-id exchange)
                :defect {:kind (:reason exchange)
                         :message (or (:message exchange)
+                                     (:terminal-message exchange)
                                      (handoff/response-parse-error
                                       (:raw-answer exchange)))}})}
 

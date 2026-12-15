@@ -225,9 +225,15 @@
 
         (and (map? answer) (contains? answer :state)
              (not= "done" (:state answer)))
-        {:schema :wm/handoff-exchange-v1 :status :refused
-         :reason :job-not-done :contacted? true :state (:state answer)
-         :job-id (:job-id answer)}
+        (merge
+         {:schema :wm/handoff-exchange-v1 :status :refused
+          :reason :job-not-done :contacted? true :state (:state answer)
+          :job-id (:job-id answer)}
+         ;; A terminal Agency failure is evidence, not an invalid answer.
+         ;; Preserve the provider's bounded terminal classification so the
+         ;; calling seam can report the actual external blocker instead of
+         ;; reducing every failed contact to `job-not-done`.
+         (select-keys answer [:terminal-code :terminal-message]))
 
         :else
         (let [raw (cond
