@@ -2,7 +2,7 @@
  :denominator {:path "holes/labs/wm-contract/aligned-build-manifest-v1.edn"
                :schema :wm.aligned-build/manifest-v1
                :version 1}
- :source-revision {:repo :futon2 :commit "f2ba5420a083cf1205fc9cada3970bb24069c3ec"}
+ :source-revision {:repo :futon2 :commit "011e52c40"}
  :receipt {:path "holes/labs/wm-contract/aligned-build-phase0-breadcrumb-tests-2026-12-15.edn"
            :id :phase0-breadcrumb-tests-2026-12-15}
  :witnesses
@@ -147,40 +147,87 @@
    :obligation/ref :stack/linked-vector
    :phase 1 :standing :candidate
    :preserves "lower run and model identity, stopped smoothed estimate, finite vector, mask, and its checker receipt"
-   :does-not-preserve "a live lower producer or proof that a concrete lower checker certified the receipt"
-   :ports {:producer {:spec "SPEC-runtime-boundaries-v1.md"
-                      :fixture-path [:base :lower]}
-           :validator {:script "check_runtime_boundaries.clj"}
-           :positive {:case-id :positive/all-three-boundaries}
+   :does-not-preserve "installation in the live lower runner or a prospective persisted receipt"
+   :ports {:producer {:var futon2.aif.kinds.lower/produce}
+           :validator {:test-ns futon2.aif.kinds.lower-test}
+           :positive {:test-var recomputed-stopped-estimate-is-receipted}
            :falsifiers {:case-ids [:false/lower-no-checker
                                    :false/lower-defaulted-zero]}
            :receipt {:hazel-room "wm-runtime-boundaries-v1"}}
-   :missing [:live-lower-producer :lower-record-checker]}
+   :missing [:live-lower-runner-installation :prospective-receipt]}
   {:witness/id :candidate/runtime-incident-report
    :obligation/ref :operation/incident-report
    :phase 1 :standing :candidate
    :preserves "stopped run identity, failure and station projection, source pin, report pin, and four readable report sections"
-   :does-not-preserve "runtime report production, prose quality review, or delivery to Joe's inspection surface"
-   :ports {:producer {:spec "SPEC-runtime-boundaries-v1.md"
-                      :fixture-path [:base :incident]}
-           :validator {:script "check_runtime_boundaries.clj"}
-           :positive {:case-id :positive/all-three-boundaries}
+   :does-not-preserve "delivery to Joe's inspection surface or prospective prose quality review"
+   :ports {:producer {:var futon2.aif.incident-report/produce}
+           :validator {:test-ns futon2.aif.incident-report-test}
+           :positive {:test-var abstention-produces-readable-bounded-report}
            :falsifiers {:case-ids [:false/incident-station-mismatch
                                    :false/incident-unreadable]}
            :receipt {:hazel-room "wm-runtime-boundaries-v1"}}
-   :missing [:runtime-report-producer :human-review :inspection-surface]}
+   :missing [:human-review :inspection-surface :prospective-receipt]}
   {:witness/id :candidate/adapter-installation-receipt
    :obligation/ref :trial/idempotent-consumption
    :phase 1 :standing :candidate
    :preserves "adapter code identity and exact run/output equality at one observation consumer invocation"
-   :does-not-preserve "a deployed adapter, restart evidence, or prospective end-to-end consumption"
-   :ports {:producer {:spec "SPEC-runtime-boundaries-v1.md"
-                      :fixture-path [:base :installation]}
-           :validator {:script "check_runtime_boundaries.clj"}
-           :positive {:case-id :positive/all-three-boundaries}
+   :does-not-preserve "deployment in outer-state or prospective end-to-end consumption"
+   :ports {:producer {:var futon2.aif.kinds.observe/adapt-and-consume}
+           :validator {:test-ns futon2.aif.kinds.observe-test}
+           :positive {:test-var consumption-is-exactly-once-and-replayable}
            :falsifiers {:case-ids [:false/installation-other-run
                                    :false/installation-other-output
                                    :false/installation-duplicate
                                    :false/installation-no-test]}
            :receipt {:hazel-room "wm-runtime-boundaries-v1"}}
-   :missing [:runtime-installation :restart-test :prospective-receipt]}]}
+   :missing [:outer-state-installation :prospective-receipt]}
+  {:witness/id :candidate/masked-kind-learning
+   :obligation/ref :kinds/per-kind-counts
+   :phase 2 :standing :candidate
+   :preserves "per-kind A/C/D/E formulas, once-only forgetting, received masks, deterministic replay, and carry hashes"
+   :does-not-preserve "a prospectively persisted trial close or learned transition B"
+   :ports {:producer {:var futon2.aif.kinds.learn/learn}
+           :validator {:test-ns futon2.aif.kinds.learn-test}
+           :positive {:test-var masked-learning-forgets-once-and-updates-received-cells}
+           :falsifiers {:test-vars [count-learning-refuses-lean-falsifiers replay-is-deterministic]}}
+   :missing [:prospective-trial-close]}
+  {:witness/id :candidate/product-kind-model
+   :obligation/ref :model/belief-and-smoothing
+   :phase 2 :standing :candidate
+   :preserves "normalized and tempered likelihoods, product-kernel belief update, soft evidence, and decomposed per-kind risk and ambiguity"
+   :does-not-preserve "learned transition B or a prospective policy-selection campaign"
+   :ports {:producer {:var futon2.aif.kinds.model/infer-step}
+           :validator {:test-ns futon2.aif.kinds.model-test}
+           :positive {:test-var informative-product-updates-belief-and-decomposes-g}
+           :falsifiers {:test-vars [model-and-inference-refuse-malformed-inputs shadow-ranking-is-finite-and-reproducible]}}
+   :missing [:learned-transition-b :prospective-shadow-campaign]}
+  {:witness/id :candidate/per-kind-precision
+   :obligation/ref :kinds/per-kind-precision
+   :phase 2 :standing :candidate
+   :preserves "settled likelihood precision from stopped smoothed estimates, muted kinds, and next-trial rate carry"
+   :does-not-preserve "a persisted precision receipt from a prospective run"
+   :ports {:producer {:var futon2.aif.kinds.precision/settle}
+           :validator {:test-ns futon2.aif.kinds.precision-test}
+           :positive {:test-var informative-kind-settles-and-muted-kind-carries}
+           :falsifiers {:test-vars [precision-check-catches-the-real-producer-errors]}}
+   :missing [:prospective-precision-receipt]}
+  {:witness/id :candidate/kinds-trial-lifecycle
+   :obligation/ref :trial/stopping-evidence
+   :phase 2 :standing :candidate
+   :preserves "pinned trial identity, ordered epochs, recomputed completion stopping value, deterministic replay, and atomic learning/carry close"
+   :does-not-preserve "compare-and-swap persistence or a live scheduler"
+   :ports {:producer {:var futon2.aif.kinds.trial/replay}
+           :validator {:test-ns futon2.aif.kinds.trial-test}
+           :positive {:test-var stopped-trial-replays-identically}
+           :falsifiers {:test-vars [lifecycle-refuses-untrusted-or-drifting-events horizon-stop-requires-readable-incident]}}
+   :missing [:compare-and-swap-store :prospective-scheduled-run]}
+  {:witness/id :candidate/stack-coupling-check
+   :obligation/ref :stack/coupling-and-lower-carry
+   :phase 2 :standing :candidate
+   :preserves "lower run pin, linked-vector projection, outside vectors, lower carry continuity, and validity of both levels"
+   :does-not-preserve "a three-level run or prospective lower producer integration"
+   :ports {:producer {:var futon2.aif.kinds.stack/check}
+           :validator {:test-ns futon2.aif.kinds.stack-test}
+           :positive {:test-var two-level-coupling-is-certified}
+           :falsifiers {:test-vars [two-valid-sides-do-not-substitute-for-a-valid-coupling tampered-certificate-is-refused]}}
+   :missing [:three-level-record :prospective-stack-run]}]}
