@@ -3084,15 +3084,8 @@
 (defn- want-refusal! [kind data]
   (let [failure-kind (keyword "want-execution" (name kind))
         typed (ex-info (str "Want execution input refused: " (name kind))
-                       (assoc data :failure-kind failure-kind))
-        ordinary? (or (contains? want-operating-conditions kind)
-                      ;; No unserved rows means the selected mission has no
-                      ;; outstanding want for a reading cascade to serve. It
-                      ;; is a lawful no-work observation, unlike a nonempty
-                      ;; unserved set for which construction failed.
-                      (and (= :no-want-served kind)
-                           (empty? (:unserved data))))]
-    (throw (if ordinary?
+                       (assoc data :failure-kind failure-kind))]
+    (throw (if (contains? want-operating-conditions kind)
              ;; the outer map carries :outcome and no :failure-kind, so
              ;; explicit-failure-kind reads :abstained; the typed refusal
              ;; stays in :want-refusal and as the cause

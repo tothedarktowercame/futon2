@@ -357,16 +357,6 @@
     (is (= {:status :refused :refusal {:kind :no-want-served :unserved [3]}}
            (select-keys (:after-selection w) [:status :refusal])))))
 
-(deftest no-unserved-wants-is-a-lawful-no-work-abstention
-  (let [{:keys [result record]}
-        (click! "want-none-unserved" (constantly nil)
-                {:want-execution-fn
-                 (fn [_ _] {:refusal {:kind :no-want-served :unserved []}})})
-        w (retained record)]
-    (is (= :abstained (:outcome result)))
-    (is (= :abstained (get-in result [:morning-brief-ref :failure :kind])))
-    (is (= [] (get-in w [:after-selection :refusal :unserved])))))
-
 (defn- tied-node [i]
   {:pool {:status :known :value "library"} :why "open" :judgement "strong"
    :row-id (str "M-test#row" i) :relation "explains-why-open"
