@@ -510,8 +510,17 @@ def main():
     # is published beside the page as wm-aif-specification.html.
     m1 = re.search(r'</header>', text); m2 = re.search(r'<h2[^>]*\bid="summary"[^>]*>.*?</h2>', text, re.S)
     if not (m1 and m2): sys.exit("no title block or no Summary heading to cut between")
-    text = text[:m1.end()] + "\n" + text[m2.start():m2.end()] + LEGEND + text[m2.end():]
-    text = text.replace("</head>", CSS + GREEN_CSS + "</head>", 1)
+    cascade = (
+        '<section id="lean-pattern-cascade"><h2>The Lean model as a pattern cascade</h2>'
+        '<p>This is the regenerated Lean-derived drawing. It shows the semantic quantities passed within one turn; '
+        'the record, stopping, roster and certified-check layers constrain the evidence around those quantities rather '
+        'than adding hidden wires. <a href="aif-cascade-squares.html#lean">Open the drawing and its source table</a>.</p>'
+        '<iframe class="cascade-frame" src="aif-cascade-squares.html#lean" '
+        'title="The Lean active-inference model as a pattern cascade"></iframe></section>')
+    text = text[:m1.end()] + "\n" + cascade + "\n" + text[m2.start():m2.end()] + LEGEND + text[m2.end():]
+    frame_css = ('<style>.cascade-frame{width:100%;height:44rem;border:1px solid #bbb;background:#fff}'
+                 '@media(max-width:700px){.cascade-frame{height:34rem}}</style>')
+    text = text.replace("</head>", CSS + GREEN_CSS + frame_css + "</head>", 1)
     open(page, "w").write(text)
     overview = os.path.join(os.path.dirname(os.path.abspath(page)), "wm-aif-specification.html")
     frag = spec_block()

@@ -370,17 +370,17 @@ LEAN_NAME = {"MODEL": "The model", "PREF": "Preferences", "HABIT": "Habit", "TEM
              "G": "Expected free energy G", "POST": "Posterior and temperature, settled together",
              "ACT": "Action", "HAND": "What is handed to the level below", "LEARN": "Learning, at the end of the trial",
              "LINK": "The join between levels", "RATE": "Learning rate"}
-LEAN_SRC = {"MODEL": "GenerativeModel.model: A, B, q₀; Concentrations.trial (the novelty weight from the counts a)",
+LEAN_SRC = {"MODEL": "GenerativeModel.model: A, B, q₀; Concentrations.trial (the novelty weight from counts a); TaskModelContract.LearnedTransitions records the enacted-binding update of B",
             "PREF": "GenerativeModel.C, a preference for each step; Preference.shift",
             "HABIT": "GenerativeModel.E", "TEMP0": "Trial.betaPrior",
-            "POLICIES": "Policy U T; Construction.cascadeHabit gives a policy that follows no cascade the weight 0",
-            "OBS": "the argument o : ℕ → O of every definition; in DeepTrial, DeepRun.passedState",
+            "POLICIES": "Policy U T; Construction.cascadeHabit; TaskModelContract.CandidateRoster fixes a finite, corpus-pinned roster with retrieval and gating receipts",
+            "OBS": "the argument o : ℕ → O; KindTables carries masked per-kind vectors; TaskOutcome gives the joint completion/station rule; in DeepTrial, DeepRun.passedState",
             "BELIEF": "Trial.beliefUnder, Trial.freeEnergy; Smoothing: freeEnergy_eq_neg_log_evidence",
             "G": "Trial.expectedFreeEnergy: risk + ambiguity − novelty over the steps left, 0 at the last step",
             "POST": "Trial.policyPosterior, policyPrior, PrecisionSettled; PrecisionExists.exists_yields",
             "ACT": "Trial.actionMass, Selects, Yields",
             "HAND": "DeepTrial: predictedStateAt, predictedOutcomeAt; DeepLink.descend",
-            "LEARN": "TrialLearning: Concentrations.learnSoft, softStateEstimate, softTransitionCount",
+            "LEARN": "TrialLearning: Concentrations.learnSoft, softStateEstimate, softTransitionCount; KindsSoftRun.learnStoppedMasked; LearnedTransitions.Valid ties B to the enacted pattern/cascade binding",
             "LINK": "Levels.Join: descend, up, kernel; DeepLink.Link.join; LevelsKinds.FactorLink.join",
             "RATE": "the argument η of Concentrations.learnSoft and KindCounts.learn"}
 LEAN_WIRES = [  # (from, to, quantity, corner)
@@ -679,12 +679,12 @@ table{{border-collapse:collapse;font-size:.9rem}}td,th{{border:1px solid #bbb;pa
 table.dbl th:first-child{{width:13rem}} table.rec th:first-child{{width:11rem}} table.rec code{{font-size:.78rem}} svg a{{cursor:pointer}} table.lv td{{width:42%}} td.gM,td.gD{{background:#eef7ea}} td.gR,td.gJ,td.gq{{background:#fdf8e2}} td.gC,td.gL{{background:#fdeeee}} li{{margin:.35rem 0}} .why{{color:#666;font-size:.9em;font-weight:400}} .sit{{color:#2e6b3a;font-size:.95em}}
 .k{{font-family:Helvetica,Arial,sans-serif;font-size:.85rem}} svg .e.dim{{opacity:.06}} svg .e.lit{{opacity:1;stroke-width:1.8}}</style></head><body>
 <h1>Active inference as a cascade of squares</h1>
-<p><b>Draft, 12 December 2026, for Joe to correct.</b> Each square is one part of the model with four corners: IF and HOWEVER are its two inputs, BECAUSE is its ground, THEN is what it yields. A corner holds whatever is fitted to it; some of that may come from another square's THEN (a meeting) and some from the situation.</p>
+<p><b>Regenerated 15 December 2026 from the current Lean-layer map and defproject.</b> Each square is one part of the model with four corners: IF and HOWEVER are its two inputs, BECAUSE is its ground, THEN is what it yields. A corner holds whatever is fitted to it; some of that may come from another square's THEN (a meeting) and some from the situation.</p>
 <p>The first drawing is the abstract machine: one turn of active inference, which should match the Lean. The second is the same machine fitted to one situation, building a software factory that runs on active inference. That fitted version is meant as the specification of the War Machine, and it is mostly still to be written: the drawing shows how much is.</p>
 <p>The outer loop (select a task) and the inner loop (carry it out) are this one drawing used twice: the inner turn is the outer turn's Enactment square opened up. They differ only in which patterns they look up.</p>
 
 <h2 id="lean">0. One step of a trial, as the Lean specification states it</h2>
-<p><b>Added 13 December 2026.</b> Joe: "I suspect that the drawing is the one that is incorrect b/c we have been quite careful with the formal model." This drawing is read from the Lean definitions (table below), not from the October figure. Sections 1 to 6 still follow the October figure, and the table at the end of this section says where it differs. Which corner each quantity lands on is claude-15's reading, for correction.</p>
+<p><b>Added 13 December and checked again 15 December 2026.</b> Joe: "I suspect that the drawing is the one that is incorrect b/c we have been quite careful with the formal model." This drawing is read from the Lean definitions (table below), not from the October figure. The later record, stopping, roster and rational-check modules certify or constrain these quantities without adding a new within-turn wire; they are named below as the evidence boundary around the drawing. Sections 1 to 6 still follow the October figure, and the table at the end of this section says where it differs. Which corner each quantity lands on is claude-15's reading, for correction.</p>
 {key}
 <div class=fig>{LEAN[3]}</div>
 <table style="margin-top:1rem"><tr><th>squares</th><td>{len(LEAN[0])}</td></tr>
