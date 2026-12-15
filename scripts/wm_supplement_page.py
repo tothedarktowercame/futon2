@@ -405,7 +405,7 @@ aside.pattern details{margin-top:.4rem}
 aside.pattern .src{font-family:Helvetica,Arial,sans-serif;color:#555}
 #graph{width:170%}#graph .graph{overflow-x:auto;border:1px solid #ccc;padding:.5rem;background:#fff}
 #graph table{font-size:.85rem}
-@media (max-width:1100px){body{width:92%}#graph{width:100%}
+@media (max-width:800px){body{width:92%}#graph{width:100%}
  aside.pattern{float:none;width:auto;margin:1rem 0}}
 </style>"""
 
@@ -428,7 +428,7 @@ aside.clj p{margin:.3rem 0}aside.clj ul{margin:.3rem 0;padding-left:1.1rem}
 div.spec2{border-left:4px solid #3c763d;background:#f7fbf5;padding:.4rem .8rem;margin:1rem 0;font-size:.92rem}
 div.spec2 table{font-size:.86rem;margin:.4rem 0}div.spec2 p{margin:.4rem 0}
 p.legend2{border:1px solid #3c763d;background:#f7fbf5;padding:.4rem .7rem;font-size:.92rem}
-@media (max-width:1100px){aside.clj{float:none;width:auto;margin:1rem 0}}
+@media (max-width:800px){aside.clj{float:none;width:auto;margin:1rem 0}}
 </style>"""
 
 
