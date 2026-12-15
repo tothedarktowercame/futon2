@@ -1,0 +1,23 @@
+{:schema/id :wm/runtime-alignment-observation-v1
+ :click/id "wm-click-8313ac87-a07d-4312-b23f-6cbb2e65dac5"
+ :run/id "2026-12-15-7abbbb06-d39b-47de-b288-206c89976473"
+ :source-commit "aeb4f31941e2568d536d3b26dd0284cd23a28d3a"
+ :actual
+ {:outcome :outer-selection-refused
+  :reason :makeup-changed
+  :self-heal-entered? false
+  :incident-report
+  {:path "data/wm-runs/incident-wm-click-8313ac87-a07d-4312-b23f-6cbb2e65dac5.md"
+   :sha256 "ca2b82da6577da5588bb4b345de818c7917831bf9e95e2d39d0c1641c5289dee"
+   :receipt "data/wm-runs/incident-wm-click-8313ac87-a07d-4312-b23f-6cbb2e65dac5.md.receipt.edn"}
+  :operational-certificate
+  {:ledger-commit "e8b3c6d4c10b8e5147d0db29895636d42b56fa0a"
+   :axioms [propext Classical.choice Quot.sound]}}
+ :ideal-actual-gap
+ {:closed [:runtime/self-heal-disabled :runtime/incident-report-installed]
+  :open [:runtime/aligned-entrypoint-installed]
+  :why "the aligned hook result was returned in memory but not retained in the selection completion or another pinned artifact"}
+ :does-not-claim
+ ["that task selection succeeded"
+  "that a complete kinds record was supplied"
+  "that the aligned hook result is durably witnessed"]}

@@ -140,11 +140,15 @@
                              :tests "futon2.aif.runtime-alignment-test"}
               :needed "a prospective click receipt pinning the installed aligned entrypoint and its output"}}
   {:gate/id :runtime/incident-report-installed
-   :state :missing
+   :state :witnessed
    :claim "every stopped or refused canonical click emits a readable, pinned incident report"
    :evidence {:static-ready {:producer "futon2.aif.incident-report/persist-refusal!"
                              :tests "futon2.aif.incident-report-test"}
-              :needed "a prospective refused-click receipt with report content and source-record pins"}}]
+              :prospective {:click/id "wm-click-8313ac87-a07d-4312-b23f-6cbb2e65dac5"
+                            :run/id "2026-12-15-7abbbb06-d39b-47de-b288-206c89976473"
+                            :receipt "data/wm-runs/incident-wm-click-8313ac87-a07d-4312-b23f-6cbb2e65dac5.md.receipt.edn"
+                            :source-record-sha256 "77836b3e1d71e03a53db4adfca5dba708e1b6852e352e1e91f0545993d351402"
+                            :report-sha256 "ca2b82da6577da5588bb4b345de818c7917831bf9e95e2d39d0c1641c5289dee"}}}]
  :certificate {:greenlight false
                :reason "The first-build implementation is accounted for, but live greenlight is withheld until every runtime gate is witnessed."
                :hazel-room "wm-aligned-build-current-v1"}}

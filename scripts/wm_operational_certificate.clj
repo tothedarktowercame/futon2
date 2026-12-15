@@ -73,6 +73,7 @@
          "    compilation := " (compilation-term (:compilation manifest)) "\n"
          "    captures := [" (str/join ", " (map capture-term (:captures manifest))) "]\n"
          "    operatorEvents := [" (str/join ", " (map event-term (:operator-events manifest))) "] }\n\n"
+         "set_option maxRecDepth 100000 in\n"
          "theorem operationalEvidenceValid : click.Valid := by decide\n\n"
          "#print axioms operationalEvidenceValid\n\n"
          "end DarkTower.AIF.GeneratedOperationalEvidence\n")))

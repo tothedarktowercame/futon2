@@ -23,6 +23,7 @@
                                      :at "before" :turn-ref (pin "t")}]}
         text (certificate/render (.getPath source) manifest)]
     (is (.contains text "GENERATED FILE - DO NOT EDIT"))
+    (is (.contains text "set_option maxRecDepth 100000 in"))
     (is (.contains text "SCOPE: certifies operational evidence completeness only"))
     (is (.contains text "run-id: run-1"))
     (is (.contains text "theorem operationalEvidenceValid : click.Valid := by decide"))
