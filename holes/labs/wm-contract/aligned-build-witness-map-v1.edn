@@ -447,4 +447,17 @@
                                     tampering-and-embedded-captures-are-refused
                                     operator-interventions-are-typed-and-ordered]}
            :receipt {:commit "6c61d19dc6"}}
-   :missing [:live-click :compilation-history-row :dramaturge-capture :prospective-campaign]}]}
+   :missing [:live-click :compilation-history-row :dramaturge-capture :prospective-campaign]}
+
+  {:witness/id :candidate/runtime-lean-certificate
+   :obligation/ref :record/runtime-lean-certificates
+   :phase 4 :standing :candidate
+   :preserves "a frozen informative Lean fixture, the rational checkKinds and stacked-check soundness theorems, and explicit numerical tolerances"
+   :does-not-preserve "rationalization and certificate generation from an arbitrary live Clojure click"
+   :ports {:producer {:var futon2.aif.kinds.lean-bridge/check-fixture}
+           :validator {:test-ns futon2.aif.kinds.lean-bridge-test}
+           :positive {:test-var frozen-lean-informative-example-agrees}
+           :falsifiers {:test-var authority-or-value-drift-is-caught}
+           :receipt {:commit "aad5241a8" :lean "491b50e352"}}
+   :missing [:runtime-rationalization :temper-and-log-certificates
+             :generated-lean-input :kernel-check-receipt :stack-certificate]}]}

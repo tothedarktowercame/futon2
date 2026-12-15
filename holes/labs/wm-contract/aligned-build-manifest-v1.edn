@@ -65,6 +65,7 @@
   {:obligation/id :record/compact-content-pins :family :F-record :state :discharged :source ["canonical Clojure data"] :depends [:record/versioned-schemas]}
   {:obligation/id :record/clause-tree-checker :family :F-record :state :discharged :source ["RationalCheckTrial" "RationalCheckKinds"] :depends [:record/versioned-schemas]}
   {:obligation/id :record/lean-fixture-bridge :family :F-record :state :discharged :source ["RationalCheckKinds" "RationalCheckKindsStack"] :depends [:record/clause-tree-checker]}
+  {:obligation/id :record/runtime-lean-certificates :family :F-record :state :residual :source ["F8 runtime certificate boundary"] :depends [:record/lean-fixture-bridge] :residual/ref :R-FIRST-09}
   {:obligation/id :record/tolerance-and-rounding :family :F-record :state :discharged :source ["RationalCheckKindsExample TightInformative"] :depends [:record/clause-tree-checker]}
   {:obligation/id :record/no-invented-defaults :family :F-record :state :discharged :source ["RunRecord" "RationalCheckKinds"] :depends [:record/versioned-schemas]}
   {:obligation/id :record/positive-and-falsifiers :family :F-record :state :discharged :source ["RationalCheckKindsExample" "RationalCheckKindsStack"] :depends [:record/clause-tree-checker]}
@@ -116,7 +117,13 @@
   {:residual/id :R-FIRST-08 :obligation/ref :operation/prospective-claims :class :empirical-unknown
    :not-preserved "prospective generalisation, retrieval benefit, latency, and storage claims" :runtime-consequence "shadow results remain exploratory"
    :guard "enactment waits for separately stated coverage, residual, latency, and byte gates" :evidence-needed "prospective measurements meeting those gates"
-   :owner :wm-build :reopen-when "prospective evidence meets the gates" :supersedes nil}]
+   :owner :wm-build :reopen-when "prospective evidence meets the gates" :supersedes nil}
+  {:residual/id :R-FIRST-09 :obligation/ref :record/runtime-lean-certificates :class :bounded-extension
+   :not-preserved "serialization of a live Clojure run into Lean's rational records, tempering/log certificates, and stacked checker input"
+   :runtime-consequence "the frozen TightInformative fixture checks correspondence but does not certify an arbitrary live click"
+   :guard "no live record is labelled Lean-certified without a kernel-checked receipt pinned to that record"
+   :evidence-needed "a rationalization policy, certificate generator, generated Lean input, decide+kernel success, and a pinned checkKinds or stacked-check receipt"
+   :owner :wm-build :reopen-when "the runtime certificate generator and independent kernel verifier exist" :supersedes nil}]
  :certificate {:greenlight true
-               :reason "All first-build implementation obligations are discharged; eight declared residuals remain guarded."
+               :reason "All first-build implementation obligations are discharged; nine declared residuals remain guarded."
                :hazel-room "wm-aligned-build-current-v1"}}
