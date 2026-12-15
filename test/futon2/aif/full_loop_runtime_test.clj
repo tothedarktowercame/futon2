@@ -744,6 +744,23 @@
         "the real production wrapper must pass the port on runner opts")
     (is (= [["M-production" "wm-author"]] @contacted))))
 
+(deftest disabled-self-heal-does-not-leak-medic-authority-into-ordinary-run
+  (let [seen (atom nil)]
+    (with-redefs [runtime/self-heal-enabled? (constantly false)
+                  runner/run-opportunity! (fn [opts]
+                                            (reset! seen opts)
+                                            {:status :ran})]
+      (is (= :ran
+             (:status
+              (run-supplied-task!
+               {:run-id "ordinary-with-disabled-self-heal"
+                :meta-medic-authority-verifier (constantly false)
+                :meta-medic-authority-resolution {:stale true}
+                :meta-medic-authority-context {:stale true}}))))
+      (is (not (contains? @seen :meta-medic-authority-verifier)))
+      (is (not (contains? @seen :meta-medic-authority-resolution)))
+      (is (not (contains? @seen :meta-medic-authority-context))))))
+
 (deftest production-runner-receives-occurrence-square-authoring-port
   (let [dir (f32-root)
         isolated {:meta-injury-ledger-path (str dir "/ledger.edn")

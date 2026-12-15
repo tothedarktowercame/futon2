@@ -2670,7 +2670,18 @@
         attempt (try
                   (if-not self-heal?
                     {:bypass :self-heal-disabled
-                     :result (run-ordinary-opportunity! opts)}
+                     ;; A caller may retain a narrow verifier for an approved
+                     ;; medic operation.  With self-heal disabled that
+                     ;; authority must not leak into ordinary terminal
+                     ;; ingestion: the durable ledger contains observations
+                     ;; from every standing scope, so a narrow verifier makes
+                     ;; valid history look tampered.  The ordinary path uses
+                     ;; the shared standing union at its store boundary.
+                     :result (run-ordinary-opportunity!
+                              (dissoc opts
+                                      :meta-medic-authority-verifier
+                                      :meta-medic-authority-resolution
+                                      :meta-medic-authority-context))}
                     (let [authority (resolve-medic-authority opts)]
                       (if (= :refused (:status authority))
                         {:bypass :authority-refusal
