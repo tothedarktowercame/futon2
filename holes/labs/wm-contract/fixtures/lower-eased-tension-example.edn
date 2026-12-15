@@ -1,0 +1,5 @@
+{:schema/id :wm/lower-estimate-v1
+ :run/id :fixture/lower-linked-run
+ :outcomes [:open :eased]
+ :received? true
+ :vector [1/4 3/4]}

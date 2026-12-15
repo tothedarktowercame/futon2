@@ -1,0 +1,47 @@
+{:schema/id :wm/run-to-carrier-fixtures-v1
+ :lower
+ {:path "holes/labs/wm-contract/fixtures/lower-eased-tension-example.edn"
+  :sha256 "193d5ea377701107ff12eed415afe090193b1ea811244945bc890f5ac9f9cb8b"}
+ :incident-report
+ {:path "holes/labs/wm-contract/fixtures/incident-selection-abstention.md"
+  :sha256 "9a74fe1e69286431a24e1479adf5bc1e2d014735ee47ac9227eaff018d99f978"}
+ :envelopes
+ {:completed
+  {:run/id "2026-11-06-3d4f20d2-d185-4490-abf9-08f2e8d06d30"
+   :record-pin
+   {:path "data/wm-runs/tick-run-record-2026-11-06-3d4f20d2-d185-4490-abf9-08f2e8d06d30.edn"
+    :sha256 "7dda5b89d3a1f6096885028ab156ec93be9337771ffa93be1726e4d910444be3"}
+   :ending {:class :unrelated :observed-gain :none
+            :completion-pin "f29cdfe6c787c29a02ce9436bd5682edc8d5e378eb5888aeaa4d11b5b092dc47"}}
+  :abstained
+  {:run/id "2026-11-06-ac25ea50-265f-4370-b9ed-1c2f0be4463e"
+   :record-pin
+   {:path "data/wm-runs/tick-run-record-2026-11-06-ac25ea50-265f-4370-b9ed-1c2f0be4463e.edn"
+    :sha256 "cb89135f797d4b67c8b56550e84965ab913a3265df476c55621bfd563898a241"}
+   :ending {:class :stop-the-line :observed-gain :none
+            :completion-pin "c7f10f7ec6827357f23413951c51371d7238ff4d7e9df8566351c296a8bc4fc8"}
+   :incident-report-ref :fixture}}
+ :cases
+ [{:id :positive/completed :base :completed :expect {:valid? true}}
+  {:id :positive/abstained-with-fixture-report :base :abstained :expect {:valid? true}}
+  {:id :false/abstained-real-record-no-report :base :abstained
+   :change [:dissoc :incident-report-ref]
+   :expect {:valid? false :clause :incident/report-required}}
+  {:id :false/tampered-record-pin :base :completed
+   :change [:assoc-in [:record-pin :sha256] "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"]
+   :expect {:valid? false :clause :pin/record}}
+  {:id :false/missing-ending :base :completed
+   :change [:dissoc :ending]
+   :expect {:valid? false :clause :ending/required}}
+  {:id :false/missing-lower :base :completed
+   :change [:root-dissoc :lower]
+   :expect {:valid? false :clause :lower/required}}
+  {:id :false/tampered-lower-pin :base :completed
+   :change [:assoc-in-root [:lower :sha256] "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"]
+   :expect {:valid? false :clause :pin/lower}}
+  {:id :false/unmapped-ending :base :completed
+   :change [:assoc-in [:ending :class] :new-ending]
+   :expect {:valid? false :clause :ending/unmapped}}
+  {:id :false/completed-with-failure :base :completed
+   :change [:assoc-in [:ending :class] :stop-the-line]
+   :expect {:valid? false :clause :ending/failure-mismatch}}]}
