@@ -1,0 +1,122 @@
+# Aligned Clojure build certificate v1
+
+Status: specification fixture, not an implementation certificate.
+
+This specification turns the first-build accounting rule into a finite
+interface that Hazel can check. It does not claim that the aligned Clojure War
+Machine has been implemented.
+
+## Authorities
+
+The fixed comparison boundary is:
+
+- Lean AIF contracts at mathlib4 `491b50e352`;
+- `wm-defproject.clj` at futon2 `88c92d2ba`; and
+- `aligned-clojure-build-codex23.md`, including its explicit residual.
+
+Changing an authority creates a new denominator version. A checker cannot
+silently follow the branch head and continue to issue the old certificate.
+
+## Interface signature
+
+### Input ports
+
+| Name | Type | Source | Carries |
+|---|---|---|---|
+| `denominator` | `AlignedBuildDenominator/v1` EDN | frozen Lean, defproject, and build design | every obligation id, exactly one family, dependencies, and required evidence |
+| `witness-map` | `AlignedBuildWitnessMap/v1` EDN | Clojure producers and checkers | producer, validator, positive fixture, falsifiers, artifact SHA, and receipt for each discharged obligation |
+| `reductions` | `AlignedBuildReduction/v1` EDN | operator-reviewed design decisions | what is not preserved and the conditions under which agreement holds |
+| `residuals` | `AlignedBuildResidual/v1` EDN | versioned first-build residual | consequence, guard, evidence needed, owner, and reopening condition |
+| `evidence` | pinned receipts | build, test, replay, and runtime tools | measured results tied to exact source and artifact revisions |
+
+### Output ports
+
+| Name | Type | Consumer | Provides |
+|---|---|---|---|
+| `alignment-result` | `AlignedBuildAlignment/v1` | greenlight review and later Cascade Live | valid/invalid plus violations and per-family coverage |
+| `residual-snapshot` | `AlignedBuildResidualSnapshot/v1` | greenlight review and later Cascade Live | exact accepted omissions and their active guards |
+| `certificate` | `AlignedBuildCertificate/v1` | advisory/enactment gate | authority pins, denominator digest, witness digest, result, and residual digest |
+
+### Composition constraint
+
+The certificate is valid only when all inputs name the same denominator and
+authority revisions. Every output is specified here, produced by a named
+compiler, checked by Hazel with positive and adversarial fixtures, and consumed
+without strengthening its claim. Until those producer and consumer modules
+exist, this file and its Hazel room certify only the specification fixture.
+
+## Denominator
+
+The denominator is the disjoint union of exactly seven named families:
+
+```text
+F-model F-kinds F-trial F-stack F-roster F-record F-operation
+```
+
+Every obligation has a stable id and exactly one family. Evidence may satisfy
+dependencies across families, but membership is unique. The complete v1
+denominator is not yet enumerated; `aligned-build-manifest-v1.edn` is therefore
+marked `:specification-fixture`, and cannot be consumed as a greenlight
+certificate.
+
+Each obligation has exactly one accounting state:
+
+```text
+discharged | reduced | residual | blocked
+```
+
+- `discharged` requires a producer, validator, positive fixture, relevant
+  falsifiers, and pinned receipt.
+- `reduced` additionally requires the preserved subset, lost property, and
+  agreement condition.
+- `residual` additionally requires observable consequence, active guard,
+  evidence needed, owner, and reopening condition.
+- `blocked` is required work without a valid discharge, reduction, or
+  residual.
+
+The pre-greenlight rule is:
+
+```text
+all seven families occur
+and every denominator obligation occurs exactly once
+and the four accounting sets are pairwise disjoint
+and their union is the denominator
+and blocked is empty
+and every reduction and residual is fully declared
+and every witness and receipt is pinned to the same authorities
+```
+
+The allowed conclusion is only:
+
+> The first-build specification is aligned and completely accounted for
+> relative to denominator F and residual snapshot R.
+
+It is not a claim that the residual is empty, that empirical unknowns have
+resolved, or that the machine is operational.
+
+## Hazel fixture
+
+`~/hazel/demo/wm-aligned-build-manifest-v1.hz` contains one representative
+obligation per family. Its conforming trace has a complete seven-family
+partition, one state per obligation, no blocker, a guarded residual, and
+matching authority pins.
+
+It also checks five adversarial traces independently:
+
+1. one family absent;
+2. one obligation placed in two accounting states;
+3. one blocker hidden behind otherwise passing evidence;
+4. one residual without its guard; and
+5. one witness pinned to the wrong authority revision.
+
+The room's final tuple must report the conforming certificate `true`, every
+adversary `false`, and `all_falsifiers_caught = true`.
+
+## Next specification step
+
+Enumerate the complete obligation denominator from the seven-family table,
+the frozen Lean declarations, the defproject decisions, and the staged build.
+Only then generate a Hazel room from the EDN rather than maintaining a
+hand-written fixture. The generator and room must expose counts per family so
+dense record-checking evidence cannot conceal an empty stack or operation
+family.
