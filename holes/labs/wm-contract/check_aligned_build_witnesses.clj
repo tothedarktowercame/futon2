@@ -5,6 +5,9 @@
 (def standings #{:breadcrumb :candidate :accepted})
 (def ports #{:producer :validator :positive :falsifiers :receipt})
 
+(defn refs-of [w]
+  (set (concat (when-let [r (:obligation/ref w)] [r]) (:obligation/refs w))))
+
 (defn duplicates [xs]
   (->> xs frequencies (keep (fn [[x n]] (when (> n 1) x))) set))
 
@@ -12,15 +15,19 @@
   (let [obs (:obligations manifest)
         obligation-ids (set (map :obligation/id obs))
         ws (:witnesses wm)
-        accepted-by-obligation (group-by :obligation/ref (filter #(= :accepted (:standing %)) ws))
+        accepted-by-obligation
+        (group-by first
+                  (for [w ws :when (= :accepted (:standing w)) r (refs-of w)] [r w]))
         violations
         (concat
          (when-not (= :wm.aligned-build/witness-map-v1 (:schema/id wm))
            [{:clause :schema/id}])
          (for [id (duplicates (map :witness/id ws))]
            {:clause :witness/unique :id id})
-         (for [w ws :when (not (contains? obligation-ids (:obligation/ref w)))]
-           {:clause :witness/obligation-exists :id (:witness/id w)})
+         (for [w ws r (refs-of w) :when (not (contains? obligation-ids r))]
+           {:clause :witness/obligation-exists :id (:witness/id w) :obligation/ref r})
+         (for [w ws :when (empty? (refs-of w))]
+           {:clause :witness/obligation-required :id (:witness/id w)})
          (for [w ws :when (not (contains? standings (:standing w)))]
            {:clause :witness/standing :id (:witness/id w)})
          (for [w ws :when (= :accepted (:standing w))
@@ -36,7 +43,7 @@
      :counts {:witnesses (count ws)
               :standings (frequencies (map :standing ws))
               :phases (frequencies (map :phase ws))
-              :obligations-with-witnesses (count (set (map :obligation/ref ws)))}
+              :obligations-with-witnesses (count (set (mapcat refs-of ws)))}
      :violations (vec violations)}))
 
 (defn assert-invalid! [label manifest wm clause]

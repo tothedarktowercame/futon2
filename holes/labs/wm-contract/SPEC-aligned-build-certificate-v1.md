@@ -124,7 +124,8 @@ falsifiers before it emits a snapshot.
 ## Next specification step
 
 The witness-map schema is `aligned-build-witness-map-v1.edn`. Each witness has
-a stable id, obligation reference, phase, standing, preservation declaration,
+a stable id, one obligation reference or an explicit vector of obligation
+references, phase, standing, preservation declaration,
 and five typed ports: producer, validator, positive fixture, falsifiers, and
 receipt. `breadcrumb` records reusable earlier behavior; `candidate` records a
 prospective boundary with missing ports; only `accepted` may discharge an
@@ -136,6 +137,13 @@ denominator obligation is discharged without an accepted witness. Its
 falsifiers cover duplicate witness ids, unknown obligations, an incomplete
 witness relabelled accepted, and a status edited to discharged without an
 accepted witness.
+
+One executable producer may witness several denominator obligations when the
+same positive and adversarial tests exercise them together. Such a witness
+uses `:obligation/refs`; the validator expands it obligation by obligation,
+checks every reference against the denominator, and counts each covered
+obligation once. This avoids copying one receipt into several cosmetically
+different entries while retaining total traceability.
 
 The witness map records six phase-0 breadcrumbs and five phase-1 candidates.
 Two candidates are the executable first-model carrier and joint outcome
