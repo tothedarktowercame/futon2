@@ -72,7 +72,9 @@
     (is (= record (reading/replay (:path result))))
     (is (= contact-count (count @contacts)))
     (is (= search-count (count @search-calls)))
-    (is (every? #(str/starts-with? (:prompt %) "Requisition: M-typed-memories") @contacts))))
+    (is (every? #(= "M-typed-memories" (:target %)) @contacts))
+    (is (every? #(str/starts-with? (:prompt %) "Target: M-typed-memories") @contacts))
+    (is (every? #(not (str/includes? (:prompt %) "Requisition:")) @contacts))))
 
 (deftest raw-replies-use-the-same-route
   (let [search-calls (atom [])
@@ -131,8 +133,10 @@
                                          (filterv #(= 89 (:row %)) (:wants statements-reply))
                                          candidates)
         prompt-1 (reading/statements-prompt "M-typed-memories" mission-text rows)]
-    (is (str/starts-with? prompt "Requisition: M-typed-memories"))
-    (is (str/starts-with? prompt-1 "Requisition: M-typed-memories"))
+    (is (str/starts-with? prompt "Target: M-typed-memories"))
+    (is (str/starts-with? prompt-1 "Target: M-typed-memories"))
+    (is (not (str/includes? prompt "Requisition:")))
+    (is (not (str/includes? prompt-1 "Requisition:")))
     (is (str/includes? prompt "P4 records a real declare"))
     (is (str/includes? prompt "P4 why-open"))
     (is (str/includes? prompt "P4 why-close"))

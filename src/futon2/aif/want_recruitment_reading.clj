@@ -34,7 +34,11 @@
 
 (defn statements-prompt
   [target mission-text open-rows]
-  (str "Requisition: " target " — War Machine recruitment statements\n\n"
+  ;; The Agency boundary supplies the single Requisition line from the
+  ;; request's :target.  Repeating it inside :prompt made the brief contain
+  ;; two different targets (the operation name and the mission), which the
+  ;; handoff validator correctly refuses before the reader can answer.
+  (str "Target: " target " — War Machine recruitment statements\n\n"
        (slurp (io/resource statements-resource))
        "\n\nOPEN ACCEPTANCE ROWS (JSON):\n"
        (json/generate-string open-rows {:pretty true})
@@ -43,7 +47,7 @@
 
 (defn judgement-prompt
   [target rows statements candidates]
-  (str "Requisition: " target " — War Machine recruitment judgement\n\n"
+  (str "Target: " target " — War Machine recruitment judgement\n\n"
        (slurp (io/resource judgement-resource))
        "\n\nRECRUITMENT INPUTS (JSON):\n"
        (json/generate-string
@@ -60,8 +64,8 @@
   (and (map? value) (vector? (:wants value))))
 
 (defn- dispatch!
-  [contact seat prompt kind contract]
-  (let [request {:kind kind :target (name kind) :prompt prompt}
+  [contact seat target prompt kind contract]
+  (let [request {:kind kind :target target :prompt prompt}
         formatted (when (fn? contact)
                     (handoff/contact-with-format-correction
                      {:contact contact :request request :decode handoff/response-map}))
@@ -361,7 +365,7 @@
         job-ids (vec (or statements-job-ids (when statements-job-id [statements-job-id])))
         stages (if raw-replies
                  (vec (map-indexed #(injected %2 reader-seat (get job-ids %1)) raw-replies))
-                 (mapv (fn [_] (dispatch! reader-contact reader-seat prompt-1
+                 (mapv (fn [_] (dispatch! reader-contact reader-seat target prompt-1
                                           :want-recruitment-statements statements-contract))
                        (range (max 1 readings))))
         stage-1 (first stages)
@@ -398,7 +402,7 @@
         stage-2 (when searchable?
                   (if (some? judgement-raw-reply)
                     (injected judgement-raw-reply reader-seat judgement-job-id)
-                    (dispatch! reader-contact reader-seat prompt-2
+                    (dispatch! reader-contact reader-seat target prompt-2
                                :want-recruitment-judgement judgement-contract)))
         judgement-ok? (= :validated (get-in stage-2 [:exchange :status]))
         judgement-part (cond
