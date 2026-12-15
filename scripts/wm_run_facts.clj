@@ -1847,7 +1847,8 @@
          "The record supports one target reaching scoring, one target with numeric G, one constructed cascade, one compared policy, horizon 4 with only zero-based preference step 3, and risk without recorded ambiguity/information gain; these agree with the Lean witness. The current independently scanned world is 141 missions + 305 excursions + 183 tickets = 629, not Lean's historical 221 + 373 + 43 = 637: click 20 did not persist its canonical task snapshots, so neither historical triple can be recomputed from that record and the Lean constants must not be treated as record facts. The current library snapshot agrees at 1,431 files. The record does not carry query-time slice ids, so Lean's two-element slice/pool and `sliceFromWholeLibrary=false` are incident reconstructions, not recomputable RunFacts. This exporter counts 62 typed absent/missing/not-supplied/refused maps under exactly `:decision`, `:selection-event`, `:interpretation-ask`, `:terminal-receipt`, and `:failure`; Lean says 155 without specifying or persisting the counted paths, so the Lean constant is not reproducible and is the disagreement. Previous/current complete input digests, temporal interpretation order, and click-time roster are likewise absent and are reported NR rather than copied from Lean.\n")))
 
 (defn -main [& args]
-  (if (= "--run" (first args))
+  (try
+   (if (= "--run" (first args))
     (let [path (second args)
           {:strs [--kind --makeup --phase-log --selection-record-dir]} (apply hash-map (drop 2 args))
           snap (snapshot)]
@@ -1870,7 +1871,12 @@
         rows (history-rows paths snap)]
       (spit out (markdown rows))
       (println (json/generate-string {:runs (count rows) :output out
-                                      :snapshot (:pins snap)})))))
+                                      :snapshot (:pins snap)}))))
+   (finally
+     ;; HTTP and future-backed readers may start Clojure agent-pool threads.
+     ;; This namespace is also a command-line evidence exporter: after its
+     ;; result is printed those threads must not keep wm_run_alert.py waiting.
+     (shutdown-agents))))
 
 (when (= *file* (System/getProperty "babashka.file"))
   (apply -main *command-line-args*))
