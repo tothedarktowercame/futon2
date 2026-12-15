@@ -2,7 +2,7 @@
  :denominator {:path "holes/labs/wm-contract/aligned-build-manifest-v1.edn"
                :schema :wm.aligned-build/manifest-v1
                :version 1}
- :source-revision {:repo :futon2 :commit "a7ac0d8743"}
+ :source-revision {:repo :futon2 :commit "6c61d19dc6"}
  :receipt {:path "holes/labs/wm-contract/aligned-build-phase0-breadcrumb-tests-2026-12-15.edn"
            :id :phase0-breadcrumb-tests-2026-12-15}
  :witnesses
@@ -433,4 +433,18 @@
            :validator {:test-ns futon2.aif.kinds.runtime-test}
            :positive {:test-var whole-shadow-transaction-crosses-every-boundary}
            :falsifiers {:test-var no-partial-transaction-is-returned-on-a-bad-join}
-           :receipt {:commit "0f1ddc2ae"}}}]}
+           :receipt {:commit "0f1ddc2ae"}}}
+
+  {:witness/id :candidate/prospective-click-evidence
+   :obligation/refs [:operation/agency-adapter :operation/prospective-claims]
+   :phase 4 :standing :candidate
+   :preserves "a sealed separation between replayable JVM evidence, compilation history, visual captures, and typed operator interventions"
+   :does-not-preserve "an installed Agency adapter, an actual compilation-history row, an actual Dramaturge capture, or prospective campaign success"
+   :ports {:producer {:var futon2.aif.kinds.qualification-evidence/seal}
+           :validator {:test-ns futon2.aif.kinds.qualification-evidence-test}
+           :positive {:test-var complete-evidence-is-machine-valid-and-inspectable}
+           :falsifiers {:test-vars [headless-evidence-remains-replayable-but-cannot-qualify
+                                    tampering-and-embedded-captures-are-refused
+                                    operator-interventions-are-typed-and-ordered]}
+           :receipt {:commit "6c61d19dc6"}}
+   :missing [:live-click :compilation-history-row :dramaturge-capture :prospective-campaign]}]}
