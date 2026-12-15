@@ -1,0 +1,29 @@
+{:schema/id :wm/stage-projection-v1
+ :task-stations [:no-jam :setup :selection :authoring :review :revision :close]
+ :mapped
+ {:setup [:initialization :runner-source :code-state :agent-readiness
+          :substrate-preflight :preference-refresh :ticket-readiness-refresh]
+  :selection [:selection-world :selection :selected-target-reading]
+  :authoring [:occurrence-square-authoring :construction :author-dispatch
+              :author-wait :artifact-binding :build-resolution]
+  :review [:reviewer-dispatch :reviewer-wait :review-evidence-correction-wait]
+  :revision [:cascade-resume :cascade-revision-interpretation :revision-wait :revision-build]
+  :close [:grounding :standing-completion :delivery-qa :discovery-close :close]}
+ :outside-trial [:parked]
+ :inventory/count 29
+ :real-cases
+ [{:id :real/selection-abstention
+   :path "data/wm-runs/tick-run-record-2026-11-06-ac25ea50-265f-4370-b9ed-1c2f0be4463e.edn"
+   :sha256 "cb89135f797d4b67c8b56550e84965ab913a3265df476c55621bfd563898a241"
+   :expect {:runtime-stage :selection :task-station :selection}}
+  {:id :real/authoring-abort
+   :path "data/wm-runs/tick-run-record-2026-11-06-73839343-2a5f-4601-ae1b-453bb4e194eb.edn"
+   :sha256 "6ca4971a96b52adbde94bdc8c49701c5426b1fa737affde1418bf933f0db3b12"
+   :expect {:runtime-stage :occurrence-square-authoring :task-station :authoring}}
+  {:id :real/reviewer-dispatch
+   :path "data/wm-runs/tick-run-record-2026-11-06-152a1490-23bd-4b2b-a7d3-0c4b86e1ec75.edn"
+   :sha256 "4ee5e588d10d56973c8adc308c26e67681ce07c48d54bd86b6dd442e0c6aebcf"
+   :expect {:runtime-stage :reviewer-dispatch :task-station :review}}]
+ :synthetic-cases
+ [{:id :false/parked :runtime-stage :parked :expect {:refusal :stage/outside-trial}}
+  {:id :false/unknown :runtime-stage :new-undeclared-stage :expect {:refusal :stage/unmapped}}]}

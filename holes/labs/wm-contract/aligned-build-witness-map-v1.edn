@@ -107,4 +107,15 @@
                                    :false/stopped-relevance :false/completed-pending
                                    :false/abstained-no-report]}
            :receipt {:hazel-room "wm-first-model-carrier-v1"}}
-   :missing [:runtime-producer :historical-stage-map]}]}
+   :missing [:runtime-producer]}
+  {:witness/id :candidate/stage-projection
+   :obligation/ref :kinds/producer-invariants
+   :phase 1 :standing :candidate
+   :preserves "finite projection of all 29 inventoried runtime stages into six jam stations or an outside-trial refusal; completed work supplies no-jam"
+   :does-not-preserve "apparatus/content classification or the complete run-to-carrier adapter"
+   :ports {:producer {:table "stage-projection-v1.edn"}
+           :validator {:script "check_stage_projection.clj"}
+           :positive {:real-records 3}
+           :falsifiers {:case-ids [:false/parked :false/unknown]}
+           :receipt {:hazel-room "wm-stage-projection-v1"}}
+   :missing [:runtime-adapter :apparatus-content-classifier]}]}

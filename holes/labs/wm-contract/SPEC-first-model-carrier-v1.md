@@ -117,7 +117,9 @@ refused by its expected clause.
   vector remains blocked until a lower producer supplies it.
 - This contract checks carrier and producer semantics, not A/F/G, learning,
   precision, or stacked coupling.
-- The station carrier is the seven-value Lean station vocabulary. Mapping the
-  larger historical runtime stage vocabulary to it remains a producer task.
+- The station carrier is the seven-value Lean station vocabulary. The finite
+  historical projection is specified and exercised in
+  `SPEC-stage-projection-v1.md`; installing it in a runtime producer and
+  classifying apparatus versus content failures remain producer tasks.
 - Content bytes are not embedded; the fixture uses pins and does not claim the
   named paths currently exist.

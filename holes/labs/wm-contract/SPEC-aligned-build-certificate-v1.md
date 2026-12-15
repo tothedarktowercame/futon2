@@ -137,13 +137,15 @@ falsifiers cover duplicate witness ids, unknown obligations, an incomplete
 witness relabelled accepted, and a status edited to discharged without an
 accepted witness.
 
-The witness map records six phase-0 breadcrumbs and four phase-1 candidates.
+The witness map records six phase-0 breadcrumbs and five phase-1 candidates.
 Two candidates are the executable first-model carrier and joint outcome
 contract; their two positives and eight falsifiers pass, while their missing
 runtime producer and adapter remain explicit. The validator rejects both an
 accepted witness missing a required port and one with all ports populated but
 declared runtime work still missing. No candidate discharges an obligation.
 
-Next, specify the historical-stage-to-seven-station projection and a pure
-adapter from verified existing run records into this carrier, with named
-completed, stopped, abstained, missing-evidence, and tampered-pin fixtures.
+The historical-stage-to-seven-station projection now covers all 29 inventoried
+runner stages, checks three real pinned records, and refuses parked/unknown
+stages. Next, specify a pure adapter from verified existing run records into
+the carrier, with named completed, stopped, abstained, missing-evidence, and
+tampered-pin fixtures; apparatus/content classification remains separate.
