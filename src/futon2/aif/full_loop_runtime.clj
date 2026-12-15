@@ -2114,7 +2114,8 @@
                 facts (:facts observation)
                 receipt (get-in (if (fn? facts) (facts u) (get facts u)) [:relation :receipt])
                 retained (merge section sel
-                                {:selected-relation ((:relation observation) (:focus observation) u)
+                                {:selected-source (get-in observation [:source-by-target u])
+                                 :selected-relation ((:relation observation) (:focus observation) u)
                                  ;; the chosen task's relation receipt, as the
                                  ;; observation holds it (click 1 digests the
                                  ;; same receipt, outer_select.clj cascade-record)

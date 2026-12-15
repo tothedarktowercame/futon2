@@ -117,6 +117,17 @@
       (is (= 0 @ran))
       (is (= before (slurp (:state-file e))) "nothing written"))))
 
+(deftest a-trial-click-carries-the-selected-mission-source
+  (let [e (env)
+        source {:path "/fixture/M-selected.md" :sha256 (apply str (repeat 64 "a"))}
+        obs (assoc (chain-obs) :source-by-target {"T-08" source "T-10" source})
+        _ (click! e {:obs obs :select-fn (constantly (#'tct/fixture-selection obs))})
+        seen (atom nil)
+        _ (click! e {:obs obs :ending (@#'tct/ready :related)
+                     :runner (fn [opts] (reset! seen opts) {:ran (:run-id opts)})})]
+    (is (= source (get-in @seen [:outer/selection :selected-source]))
+        "click t carries the registry source for the action chosen from its trial")))
+
 ;;; --- 2. :outcome at every producing site --------------------------------------
 
 (def deferred-table
