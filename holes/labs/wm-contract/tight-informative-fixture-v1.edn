@@ -1,0 +1,23 @@
+{:schema/id :wm/lean-tight-informative-v1
+ :authority {:repo :mathlib4
+             :commit "491b50e352"
+             :module "DarkTower.AIF.RationalCheckKindsExample"
+             :namespace "TightInformative"
+             :theorem "check_record"}
+ :tolerance 1/20
+ :model-input
+ {:kind-order [:muted :informative]
+  :outcomes [[:zero :one] [:zero :one]]
+  :a [[[1/2 1/2] [1/2 1/2]]
+      [[1/4 3/4] [3/4 1/4]]]
+  :c [[1/2 1/2] [1/2 1/2]]
+  :d [1/2 1/2]
+  :e [1]}
+ :precision {:zeta [0 10000/11367] :muted [true false]}
+ :prior [1/2 1/2]
+ :observation [{:received? false :vector [0 0]}
+               {:received? true :vector [0 1]}]
+ :expected {:tempered-informative [[27558/100000 72442/100000]
+                                    [72442/100000 27558/100000]]
+            :posterior [72442/100000 27558/100000]}
+ :falsifier {:wrong-settled-zeta 11/10}}
