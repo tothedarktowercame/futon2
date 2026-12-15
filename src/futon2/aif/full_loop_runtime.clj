@@ -1884,6 +1884,13 @@
                   retained (-> (merge initial-selection result)
                                (update :selection #(some-> % (dissoc :candidates)))
                                (assoc :reading-reselection reselection
+                                      ;; Reselection changes the target after
+                                      ;; the initial selection was annotated.
+                                      ;; Rebind provenance to the replacement;
+                                      ;; never retain the old target's source
+                                      ;; or silently drop the new one.
+                                      :selected-source
+                                      (get-in observation [:source-by-target target])
                                       :selected-relation ((:relation observation) (:focus observation) target)))]
               (let [ref (retain-decision! retained {:status :chosen :class (:chosen-class retained) :pick target}
                                           {:kind :reader-refusal :target (:target row) :pin (:pin row)})]

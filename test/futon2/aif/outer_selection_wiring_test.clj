@@ -648,6 +648,11 @@
                                        (assoc row :pin (get-in row [:dependency-reading :record-pin :sha256]))]) rows))
         field (mapv #(hash-map :target % :reach 3/4) targets)
         observation {:field field :facts facts :focus (first targets)
+                     :source-by-target
+                     (into {} (map (fn [target]
+                                     [target {:path (str "/fixture/" target ".md")
+                                              :sha256 (str "sha-" target)}])
+                                   targets))
                      :relation (fn [_ t] (if (= t (first targets)) :focus :associated))
                      :field-facts {:enumerated targets :admitted facts :excluded []}}
         ;; Each cascade enacts only-what-can-start-now (the rows are ready); under
@@ -671,6 +676,8 @@
             :pin (identity/digest refusal) :receipt refusal} (first (:forbidden retained))))
     (is (= [retained] @persisted))
     (is (= (second targets) (get-in @carrier [:task :id])))
+    (is (= (get-in observation [:source-by-target (second targets)])
+           (:selected-source retained)))
     (is (nil? (port refusal)))
     (is (= 1 (count @persisted)))))
 
