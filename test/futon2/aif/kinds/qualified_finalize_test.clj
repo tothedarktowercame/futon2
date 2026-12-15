@@ -22,3 +22,7 @@
     (let [r (finalize/evidence-ref path)]
       (is (= (.getCanonicalPath path) (:path r)))
       (is (= 64 (count (:sha256 r)))))))
+
+(deftest lake-command-does-not-depend-on-emacs-path
+  (is (= "/home/joe/.elan/bin/lake" (finalize/lake-command nil)))
+  (is (= "/opt/elan/bin/lake" (finalize/lake-command "/opt/elan/bin/lake"))))

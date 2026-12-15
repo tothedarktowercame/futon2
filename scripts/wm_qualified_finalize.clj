@@ -97,6 +97,12 @@
       (throw (ex-info "command failed" {:args args :exit exit :out out :err err})))
     {:out out :err err}))
 
+(defn lake-command
+  "Return a PATH-independent Lake executable for Emacs-launched finalization."
+  ([] (lake-command (System/getenv "WM_LAKE")))
+  ([override]
+   (if (str/blank? override) "/home/joe/.elan/bin/lake" override)))
+
 (defn finalize! [opts]
   (required! opts [:root :dir :history-id :db :command :started-at :ended-at
                    :state :git-commit :authorization :roster :fallback
@@ -114,7 +120,7 @@
     (spit manifest-path (str (pr-str manifest) "\n"))
     (spit lean-path (certificate/render manifest-path manifest))
     (let [{:keys [out err]}
-          (exec! "nice" "lake" "env" "lean" (.getCanonicalPath lean-path)
+          (exec! "/usr/bin/nice" (lake-command) "env" "lean" (.getCanonicalPath lean-path)
                 :dir (:lean-root opts))]
       (spit check-path (str out err)))
     (spit (io/file dir "qualification.edn") (str (pr-str check) "\n"))
