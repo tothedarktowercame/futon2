@@ -72,8 +72,9 @@
 
 (defn- refused? [x] (and (map? x) (= :refused (:status x))))
 
-(defn- load-context []
-  (let [text (read-resource policy-resource)]
+(defn- load-context
+  ([] (load-context (read-resource policy-resource)))
+  ([text]
     (cond
       (nil? text) (refused :policy/missing {:resource policy-resource})
       :else
@@ -105,7 +106,13 @@
   deterministic and cwd/JVM-history independent because every input is a
   classpath resource with pinned hashes."
   []
-  (swap! !context #(or % (load-context))))
+  (let [text (read-resource policy-resource)
+        policy-sha (when text (sha256-of text))]
+    (swap! !context
+           (fn [cached]
+             (if (= policy-sha (::policy-sha cached))
+               cached
+               (assoc (load-context text) ::policy-sha policy-sha))))))
 
 (defn standing-status [] (:status (standing-context)))
 
