@@ -3456,6 +3456,22 @@
               :source [:judgment :want-execution/after-selection]
               :sha256 (sha256 after)}}))
 
+(defn- admitted-selection-checkpoint-cell
+  "Represent an observed but unvalidated want selection as a typed sorry.
+  The cohort selection contract describes a validated choice and requires its
+  four choice fields.  An early refusal has useful observation evidence but
+  no such choice; retaining the original judgment beside a typed sorry keeps
+  that evidence without pretending the final selection contract was met."
+  [cell]
+  (if (false? (get-in cell [:judgment :want-selection/validated?]))
+    (assoc cell :sorry {:kind :want-selection-not-validated
+                        :outcome :incomplete
+                        :reason (or (get-in cell [:judgment
+                                                  :want-execution/after-selection
+                                                  :refusal :kind])
+                                    :validation-not-reached)})
+    cell))
+
 (defn- want-scored-from
   "R8 piece 2: what the want scorer read to score RESULT's policies, from
   the OPTS after-selection was given: the test history's source as
@@ -8930,10 +8946,12 @@
         persist-selection!
         (fn [trace-path]
           (when (and @pending-selection (not @selection-persisted?))
-            (let [cell (update @pending-selection :judgment assoc
-                               :belief-source
-                               (cond-> {:run/id (:run-id opts)}
-                                 trace-path (assoc :trace-path trace-path)))]
+            (let [cell (-> @pending-selection
+                           (update :judgment assoc
+                                   :belief-source
+                                   (cond-> {:run/id (:run-id opts)}
+                                     trace-path (assoc :trace-path trace-path)))
+                           admitted-selection-checkpoint-cell)]
               (swap! checkpoints assoc :selection cell)
               (when cohort?
                 (let [append (fn [c]
