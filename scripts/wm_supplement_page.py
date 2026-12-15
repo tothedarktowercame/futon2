@@ -520,7 +520,7 @@ def main():
     text = text[:m1.end()] + "\n" + cascade + "\n" + text[m2.start():m2.end()] + LEGEND + text[m2.end():]
     frame_css = ('<style>#lean-pattern-cascade{position:relative;left:calc(-4vw + 1rem);'
                  'width:calc(100vw - 2rem);max-width:none}'
-                 '.cascade-frame{display:block;width:100%;height:calc(100vh - 2rem);min-height:32rem;'
+                 '.cascade-frame{display:block;width:100%;height:max(52rem, calc(100dvh - 2rem));'
                  'border:1px solid #bbb;background:#fff}'
                  '@media(max-width:700px){#lean-pattern-cascade{left:calc(-4vw + .5rem);width:calc(100vw - 1rem)}}'
                  '</style>')
