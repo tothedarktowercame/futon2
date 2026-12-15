@@ -778,9 +778,21 @@ child = (json.load(sys.stdin).get("child") or {})
 completion = child.get("completion") or {}
 if completion.get("status") == "complete" and completion.get("run-record"):
     print(completion["run-record"])' 2>/dev/null || true)
-if ! ownership=$(python3 - "$run_record" "$binding_file" "$RUNID" "$clickid" "$child_record" <<'PY'
+# A run record contains retained nested records, including historical
+# :run/id values.  Regex-first-match confused one of those with the record's
+# own identity on 2026-12-15.  Decode EDN and pass only the top-level pair to
+# the ownership checker.
+record_top_run=""
+record_top_click=""
+if [ -f "$run_record" ]; then
+  mapfile -t record_top_identity < <(
+    bb -cp "$F2/src" -m futon2.aif.run-record-identity "$run_record")
+  record_top_run="${record_top_identity[0]:-}"
+  record_top_click="${record_top_identity[1]:-}"
+fi
+if ! ownership=$(python3 - "$run_record" "$binding_file" "$RUNID" "$clickid" "$child_record" "$record_top_run" "$record_top_click" <<'PY'
 import pathlib, re, sys
-record_path, binding_path, expected_run, expected_click, child_record = sys.argv[1:]
+record_path, binding_path, expected_run, expected_click, child_record, record_run, record_click = sys.argv[1:]
 
 def value(text, key):
     match = re.search(re.escape(key) + r'\s+"([^"]+)"', text)
@@ -811,9 +823,8 @@ if binding.exists():
 
 record = pathlib.Path(record_path)
 if record.exists():
-    text = record.read_text(encoding="utf-8")
-    actual_run = value(text, ":run/id")
-    actual_click = value(text, ":click/id")
+    actual_run = record_run or None
+    actual_click = record_click or None
     if (actual_run, actual_click) == (expected_run, expected_click):
         print("run-record")
         raise SystemExit(0)

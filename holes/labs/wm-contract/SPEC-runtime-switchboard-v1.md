@@ -50,3 +50,8 @@ The first is checked before both `--preflight` and `--run`; the other three
 are checked by their producer/consumer boundaries. These additions explain
 why the earlier model did not catch the glitches: they were outside the
 three-variable switchboard it represented, not counterexamples to it.
+
+Artifact identity is structural: ownership fields are read from the top-level
+EDN map. A retained nested historical `:run/id` is evidence carried by the
+record, not the identity of the record that carries it. Textual first-match
+extraction is therefore outside the admitted producer/consumer boundary.
