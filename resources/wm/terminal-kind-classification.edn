@@ -116,6 +116,7 @@
  :source-unavailable {:class :repairable-error :lean-basis nil :raise-sites ["interpretation_evidence.clj:329" "full_loop_runner.clj:8405-8460"]}
  :stale-outer-selection-composition {:class :repairable-error :lean-basis nil :raise-sites ["full_loop_runner.clj:819-827"]}
  :stale-runner-source {:class :repairable-error :lean-basis nil :raise-sites ["full_loop_runner.clj:819-827"]}
+ :store/tampered-ledger {:class :repairable-error :lean-basis nil :raise-sites ["src/futon2/aif/meta_injury_store.clj:71" "src/futon2/aif/meta_injury_store.clj:91" "src/futon2/aif/meta_injury_store.clj:205" "src/futon2/aif/meta_injury_store.clj:248"]}
  :standing-evidence-insufficient {:class :repairable-error :lean-basis nil :raise-sites ["src/futon2/aif/full_loop_runner.clj:6730"]}
  :substrate-unavailable {:class :repairable-error :lean-basis nil :raise-sites ["full_loop_runner.clj:2090"]}
  :terminal-route-missing {:class :repairable-error :lean-basis nil :raise-sites ["full_loop_runner.clj:1726"]}

@@ -46,7 +46,8 @@
     :repair-lifecycle-census-unavailable :repair-machine-failure
     :repeat-choice-after-refusal :resume-error-unknown-class
     :reviewed-claim-refused :revision-unchanged :source-unavailable
-    :unparseable-second-review :wm/open-cascade-execution-error})
+    :store/tampered-ledger :unparseable-second-review
+    :wm/open-cascade-execution-error})
 
 (defn- source-files []
   (map io/file
@@ -108,6 +109,10 @@
     (is (= #{:test/new-stop} produced))
     (is (= #{:test/new-stop}
            (set/difference produced (set (keys (classification-table))))))))
+
+(deftest durable-ledger-integrity-refusal-is-repairable
+  (is (= :repairable-error
+         (get-in (classification-table) [:store/tampered-ledger :class]))))
 
 (deftest unclassified-agency-kind-stops-as-unclassified-when-attached
   (debugger/attach!)
