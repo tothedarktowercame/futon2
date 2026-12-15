@@ -178,14 +178,16 @@
 
 (deftest authority-refusal-and-arbitration-exception-carry-their-labels
   (let [dir (temp-dir)]
-    (with-redefs-fn {#'runtime/resolve-medic-authority (constantly {:status :refused :reason :no-authority})}
+    (with-redefs-fn {#'runtime/self-heal-enabled? (constantly true)
+                     #'runtime/resolve-medic-authority (constantly {:status :refused :reason :no-authority})}
       #(let [record (store/read-reference
                      (:selection-record (runtime/run-opportunity!
                                          {:run-id "a" :startedAt (at 0) :run-record-dir dir})))]
          (is (= :authority-refusal (get-in record [:selection-outcome :path])))
          (is (= :authority-refusal (get-in record [:outer/selection :reason])))
          (is (= :no-authority (get-in record [:selection-outcome :reason])))))
-    (with-redefs-fn {#'runtime/resolve-medic-authority (fn [_] (throw (ex-info "boom" {})))}
+    (with-redefs-fn {#'runtime/self-heal-enabled? (constantly true)
+                     #'runtime/resolve-medic-authority (fn [_] (throw (ex-info "boom" {})))}
       #(let [state (atom nil)]
          (with-redefs [store/complete! (fn [ref _] (reset! state ref) nil)]
            (is (thrown? clojure.lang.ExceptionInfo
@@ -195,7 +197,8 @@
 
 (deftest a-self-heal-route-keeps-its-own-label
   (let [dir (temp-dir)]
-    (with-redefs-fn {#'runtime/resolve-medic-authority (constantly {:status :ready})
+    (with-redefs-fn {#'runtime/self-heal-enabled? (constantly true)
+                     #'runtime/resolve-medic-authority (constantly {:status :ready})
                      #'runtime/run-opportunity-with-authority!
                      (constantly {:status :refused :reason :meta-self-heal/production-config-required
                                   :route :dedicated-meta-self-heal})}

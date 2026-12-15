@@ -99,12 +99,20 @@
     (let [resource (io/resource self-heal-runtime-config-resource)
           config (when resource (edn/read-string (slurp resource)))]
       (if (and (= :wm/self-heal-runtime-v1 (:schema config))
+               (boolean? (:enabled? config))
                (nat-int? (:acceptance-static-correction-limit config))
                (nat-int? (:acceptance-return-limit config))
                (boolean? (:cause-scope-required? config)))
         config
         {}))
     (catch Throwable _ {})))
+
+(defn self-heal-enabled?
+  "True only when the source-controlled production declaration enables
+  A-self-heal.  The first aligned build keeps this false; changing the one
+  declaration is the explicit future re-enablement boundary."
+  []
+  (true? (:enabled? (self-heal-runtime-config))))
 
 (defn production-self-heal-options
   "Compose declared self-heal runtime limits into the options consumed by
@@ -2648,17 +2656,21 @@
   (let [opts (selection-context (dissoc opts :selection-record/state :selection-record/evidence
                                              :selection-record/census :selection-record/census-bracket
                                              :selection-record))
+        self-heal? (self-heal-enabled?)
         attempt (try
-                  (let [authority (resolve-medic-authority opts)]
-                    (if (= :refused (:status authority))
-                      {:bypass :authority-refusal
-                       :result {:status :refused :reason (:reason authority)
-                                :route :dedicated-meta-self-heal :ordinary-selection-called? false}}
-                      {:result (run-opportunity-with-authority! opts authority)}))
+                  (if-not self-heal?
+                    {:bypass :self-heal-disabled
+                     :result (run-ordinary-opportunity! opts)}
+                    (let [authority (resolve-medic-authority opts)]
+                      (if (= :refused (:status authority))
+                        {:bypass :authority-refusal
+                         :result {:status :refused :reason (:reason authority)
+                                  :route :dedicated-meta-self-heal :ordinary-selection-called? false}}
+                        {:result (run-opportunity-with-authority! opts authority)})))
                   (catch Exception e {:exception e :bypass :arbitration-exception
                                       :result {:status :threw :reason :opportunity-exception}}))
         result (:result attempt)
-        bypass (or (:bypass attempt) :meta-self-heal)
+        bypass (or (:bypass attempt) (if self-heal? :meta-self-heal :self-heal-disabled))
         ref (or @(:selection-record/state opts)
                 (retain-selection! opts {:status :not-exercised
                                          :reason (if (= :meta-self-heal bypass) :meta-self-heal-route bypass)}

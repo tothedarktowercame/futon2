@@ -38,6 +38,10 @@
 (defn- run-supplied-task! [opts]
   (runtime/run-opportunity! (merge {:task {:id "M-production"}} opts)))
 
+(defn- run-self-heal-task! [opts]
+  (with-redefs [runtime/self-heal-enabled? (constantly true)]
+    (run-supplied-task! opts)))
+
 (defn- digest [x] (evidence/value-digest x))
 
 (deftest pending-learning-replays-the-selection-pinned-placements
@@ -174,6 +178,8 @@
   (let [declared (runtime/self-heal-runtime-config)
         composed (runtime/production-self-heal-options {})]
     (is (= :wm/self-heal-runtime-v1 (:schema declared)))
+    (is (false? (:enabled? declared)))
+    (is (false? (runtime/self-heal-enabled?)))
     (is (= (:acceptance-static-correction-limit declared)
            (:meta-acceptance-static-correction-limit composed)))
     (is (= 1 (:meta-acceptance-static-correction-limit composed)))
@@ -403,7 +409,7 @@
                :retry #(f32-seal % :failed {:reason :unused})}
         _ (spit ledger-path (str (pr-str history) "\n"))
         _ (spit transaction-path (str (pr-str transaction) "\n"))
-        result (run-supplied-task!
+        result (run-self-heal-task!
                 {:meta-injury-ledger-path ledger-path
                  :meta-repair-transaction-path transaction-path
                  :meta-diagnosis-fn (never :diagnosis)
@@ -499,7 +505,7 @@
         ledger-path (str dir "/ledger.edn")
         calls (atom 0)
         _ (spit ledger-path (str (pr-str (f32-fixture "ledger")) "\n"))
-        result (run-supplied-task!
+        result (run-self-heal-task!
                 {:meta-injury-ledger-path ledger-path
                  :meta-repair-transaction-path (str dir "/missing.edn")
                  :meta-diagnosis-fn (fn [& _]

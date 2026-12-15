@@ -39,27 +39,31 @@
               "the refused selection is retained (0c513020a, 348ebf176)"))
         (is (zero? @calls))))))
 
-(deftest no-task-still-reaches-meta-injury-arbitration
-  ;; Repair goes first: a missing task must not skip the self-heal route.
+(deftest disabled-self-heal-never-reaches-meta-injury-arbitration
   (let [arbitrated (atom 0)]
-    (with-redefs-fn {#'runtime/resolve-medic-authority (fn [_] {:status :ready})
+    (with-redefs-fn {#'runtime/self-heal-enabled? (constantly false)
+                     #'runtime/resolve-medic-authority
+                     (fn [_] (swap! arbitrated inc) (throw (ex-info "must not run" {})))
                      #'runtime/run-opportunity-with-authority!
-                     (fn [_ _] (swap! arbitrated inc) {:route :dedicated-meta-self-heal})}
+                     (fn [_ _] (swap! arbitrated inc) (throw (ex-info "must not run" {})))}
       (fn []
-        ;; 0c513020a ("Retain selection decision chains including refused
-        ;; clicks") and 348ebf176 ("Project refused selections consistently
-        ;; and retain their learning status") added :selection-record and
-        ;; :selection-completion ({:path ... :sha256 ...}) to the result;
-        ;; the pin is restated to the current shape and the guarded route
-        ;; is kept.
         (let [result (runtime/run-opportunity! {})]
-          (is (= :dedicated-meta-self-heal (:route result)))
+          (is (= :no-verified-giraffe-run (:absent result)))
           (is (and (string? (get-in result [:selection-record :path]))
                    (string? (get-in result [:selection-record :sha256]))
                    (string? (get-in result [:selection-completion :path]))
                    (string? (get-in result [:selection-completion :sha256])))
-              "the refused selection and its completion are retained (0c513020a, 348ebf176)"))
-        (is (= 1 @arbitrated))))))
+              "ordinary refusal and completion remain retained"))
+        (is (zero? @arbitrated))))))
+
+(deftest explicitly-enabled-self-heal-retains-the-deferred-route
+  (let [arbitrated (atom 0)]
+    (with-redefs-fn {#'runtime/self-heal-enabled? (constantly true)
+                     #'runtime/resolve-medic-authority (fn [_] {:status :ready})
+                     #'runtime/run-opportunity-with-authority!
+                     (fn [_ _] (swap! arbitrated inc) {:route :dedicated-meta-self-heal})}
+      #(do (is (= :dedicated-meta-self-heal (:route (runtime/run-opportunity! {}))))
+           (is (= 1 @arbitrated))))))
 
 (deftest removed-outer-handoff-does-not-select
   (is (= {:absent :no-task-selection-policy}
