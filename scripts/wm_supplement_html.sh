@@ -5,6 +5,10 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 SRC="$ROOT/holes/labs/wm-contract/SUPPLEMENT-wm.md"
 OUT="${1:-/var/www/zone.hyperreal.enterprises/wip/wm-lean-supplement.html}"
+LEAN_REPO="${WM_LEAN_REPO:-/home/joe/worktrees/mathlib4-c15-turn}"
+LEAN_SHA="$(git -C "$LEAN_REPO" rev-parse HEAD)"
+SNAPSHOT_DATE="${WM_SUPPLEMENT_DATE:-$(date -u +%F)}"
+SNAPSHOT="${OUT%.html}-v${SNAPSHOT_DATE}-${LEAN_SHA:0:10}.html"
 CSS="$(mktemp)"
 cat > "$CSS" <<'CSSEOF'
 <style>
@@ -27,6 +31,20 @@ pandoc "$SRC" -s --toc --toc-depth=2 -H "$CSS" \
 sed -i -e 's|<strong>\[Artifact Exists\]</strong>|<strong class="badge-exists">Artifact Exists</strong>|g' \
        -e 's|<strong>\[Artifact Evaluated\]</strong>|<strong class="badge-evaluated">Artifact Evaluated</strong>|g' "$OUT.tmp"
 python3 "$ROOT/scripts/wm_supplement_page.py" "$OUT.tmp"
+python3 - "$OUT.tmp" "$LEAN_SHA" "$SNAPSHOT_DATE" <<'PY'
+import html, pathlib, sys
+p = pathlib.Path(sys.argv[1])
+sha, day = sys.argv[2:]
+s = p.read_text()
+banner = ('<aside style="border:1px solid #9a7d0a;background:#fcf3cf;padding:.6rem 1rem;margin:1rem 0">'
+          '<strong>Versioned snapshot:</strong> ' + html.escape(day) +
+          '; Lean authority <code>' + html.escape(sha) + '</code>. '
+          '<a href="wm-hazel-supplement.html">Hazel alignment supplement</a>.</aside>')
+s = s.replace('<body>', '<body>' + banner, 1)
+p.write_text(s)
+PY
 mv "$OUT.tmp" "$OUT"
+cp "$OUT" "$SNAPSHOT"
 rm -f "$CSS"
 echo "wrote $OUT"
+echo "wrote $SNAPSHOT"

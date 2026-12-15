@@ -1,0 +1,54 @@
+{:schema/id :wm/hazel-lean-crosswalk-v1
+ :snapshot/id "2026-12-15-491b50e352-b2cf2fb8a7"
+ :lean {:repo "/home/joe/worktrees/mathlib4-c15-turn"
+        :revision "491b50e352e8b29204fd68a472ac7ab2c2fe1328"}
+ :hazel {:repo "/home/joe/hazel"
+         :revision "b2cf2fb8a788fb16b75826daa4d929fc8a8967d3"}
+ :entries
+ [{:id :carrier
+   :hazel {:path "demo/wm-first-model-carrier-v1.hz"
+           :sha256 "fb71fe91d428e8311ee4098416c86467e76b98da7bbe4cbc930afc9ef9536cca"}
+   :lean [{:path "DarkTower/AIF/TaskModelContract.lean"
+           :declarations ["TaskStation" "TaskCompletion" "TaskRelevance"
+                          "ReadyGain" "CompletionStation" "TaskOutcome.Valid"]}
+          {:path "DarkTower/AIF/KindsSoftRun.lean"
+           :declarations ["MaskedVectors"]}]
+   :preserves "finite task outcomes, their joint completion/station rule, masks, and nonnegative vectors"
+   :reductions ["the Hazel fixture carries rational finite data and does not prove a live producer"]}
+  {:id :stage-projection
+   :hazel {:path "demo/wm-stage-projection-v1.hz"
+           :sha256 "baa275ce15f1e166bb963ff2d61060822247b7d9b23f8d7ada3c6ab91b6323b2"}
+   :lean [{:path "DarkTower/AIF/TaskModelContract.lean"
+           :declarations ["TaskStation" "TaskOutcome.Valid"]}]
+   :preserves "the finite station codomain and stopped versus completed validity rule"
+   :reductions ["the 29 historical Clojure stages are an adapter vocabulary outside Lean"]}
+  {:id :run-to-carrier
+   :hazel {:path "demo/wm-run-to-carrier-adapter-v1.hz"
+           :sha256 "49dfe473affb0ced4ddcb071e411a079e09b09256ae3c602b67ebdaeead4496e"}
+   :lean [{:path "DarkTower/AIF/TaskModelContract.lean"
+           :declarations ["TaskOutcome.Valid"]}
+          {:path "DarkTower/AIF/RunRecord.lean"
+           :declarations ["TrialKinds" "TrialRecord.KindsValid"]}]
+   :preserves "a verified run's task outcome and ordered kinds input"
+   :reductions ["ending verification is supplied by the existing Clojure receipt"
+                "the lower vector and readable incident report are specification fixtures"]}
+  {:id :runtime-boundaries
+   :hazel {:path "demo/wm-runtime-boundaries-v1.hz"
+           :sha256 "9f29f47ca3840513934dcfd3f9c26592fe914cc5c823d24cd1810c0fad369f02"}
+   :lean [{:path "DarkTower/AIF/KindsLevelRecordOfRun.lean"
+           :declarations ["KindsStackInput"]}
+          {:path "DarkTower/AIF/TaskModelContract.lean"
+           :declarations ["TrialRecord.RecomputedSmoothing"]}]
+   :preserves "linked lower evidence and the explicit recomputation trust boundary"
+   :reductions ["incident readability and runtime installation are operational contracts not propositions in Lean"
+                "the lower checker receipt is opaque to this Hazel room"]}
+  {:id :build-witnesses
+   :hazel {:path "demo/wm-aligned-build-witnesses-v1.hz"
+           :sha256 "dc9085d1116b8ff503ca7855557d7cf94511b8b4e61efcff2aed7dced714e27c"}
+   :lean [{:path "DarkTower/AIF/TaskModelContract.lean"
+           :declarations ["CandidateRoster" "LearnedTransitions.Valid"]}
+          {:path "DarkTower/AIF/RunRecord.lean"
+           :declarations ["TrialRecord.KindsValid"]}]
+   :preserves "the authority pins and explicit distinction among breadcrumb, candidate, and accepted evidence"
+   :reductions ["manifest coverage is a project accounting theorem, not an AIF theorem"
+                "zero accepted witnesses means no implementation greenlight"]}]}
