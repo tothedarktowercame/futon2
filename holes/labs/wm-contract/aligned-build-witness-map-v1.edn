@@ -137,4 +137,45 @@
                                    :false/unmapped-ending
                                    :false/completed-with-failure]}
            :receipt {:hazel-room "wm-run-to-carrier-adapter-v1"}}
-   :missing [:live-lower-producer :runtime-incident-report :runtime-installation]}]}
+   :missing [:live-lower-producer :runtime-incident-report :runtime-installation]}
+  {:witness/id :candidate/lower-producer-receipt
+   :obligation/ref :stack/linked-vector
+   :phase 1 :standing :candidate
+   :preserves "lower run and model identity, stopped smoothed estimate, finite vector, mask, and its checker receipt"
+   :does-not-preserve "a live lower producer or proof that a concrete lower checker certified the receipt"
+   :ports {:producer {:spec "SPEC-runtime-boundaries-v1.md"
+                      :fixture-path [:base :lower]}
+           :validator {:script "check_runtime_boundaries.clj"}
+           :positive {:case-id :positive/all-three-boundaries}
+           :falsifiers {:case-ids [:false/lower-no-checker
+                                   :false/lower-defaulted-zero]}
+           :receipt {:hazel-room "wm-runtime-boundaries-v1"}}
+   :missing [:live-lower-producer :lower-record-checker]}
+  {:witness/id :candidate/runtime-incident-report
+   :obligation/ref :operation/incident-report
+   :phase 1 :standing :candidate
+   :preserves "stopped run identity, failure and station projection, source pin, report pin, and four readable report sections"
+   :does-not-preserve "runtime report production, prose quality review, or delivery to Joe's inspection surface"
+   :ports {:producer {:spec "SPEC-runtime-boundaries-v1.md"
+                      :fixture-path [:base :incident]}
+           :validator {:script "check_runtime_boundaries.clj"}
+           :positive {:case-id :positive/all-three-boundaries}
+           :falsifiers {:case-ids [:false/incident-station-mismatch
+                                   :false/incident-unreadable]}
+           :receipt {:hazel-room "wm-runtime-boundaries-v1"}}
+   :missing [:runtime-report-producer :human-review :inspection-surface]}
+  {:witness/id :candidate/adapter-installation-receipt
+   :obligation/ref :trial/idempotent-consumption
+   :phase 1 :standing :candidate
+   :preserves "adapter code identity and exact run/output equality at one observation consumer invocation"
+   :does-not-preserve "a deployed adapter, restart evidence, or prospective end-to-end consumption"
+   :ports {:producer {:spec "SPEC-runtime-boundaries-v1.md"
+                      :fixture-path [:base :installation]}
+           :validator {:script "check_runtime_boundaries.clj"}
+           :positive {:case-id :positive/all-three-boundaries}
+           :falsifiers {:case-ids [:false/installation-other-run
+                                   :false/installation-other-output
+                                   :false/installation-duplicate
+                                   :false/installation-no-test]}
+           :receipt {:hazel-room "wm-runtime-boundaries-v1"}}
+   :missing [:runtime-installation :restart-test :prospective-receipt]}]}

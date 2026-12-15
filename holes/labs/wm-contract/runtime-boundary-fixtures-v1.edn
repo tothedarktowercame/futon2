@@ -1,0 +1,56 @@
+{:schema/id :wm/runtime-boundary-fixtures-v1
+ :base
+ {:lower
+  {:schema/id :wm/lower-producer-receipt-v1
+   :producer/id :wm/lower-stopped-estimate
+   :run/id "lower-run-17"
+   :model-pin {:path "models/lower-17.edn" :sha256 "1111111111111111111111111111111111111111111111111111111111111111"}
+   :record-pin {:path "records/lower-run-17.edn" :sha256 "2222222222222222222222222222222222222222222222222222222222222222"}
+   :outcomes [:open :eased]
+   :received? true
+   :vector [1/4 3/4]
+   :estimate {:kind :smoothed-at-stop :stop 2 :temperature 5/4}
+   :checker-receipt-pin {:path "checks/lower-run-17.edn" :sha256 "3333333333333333333333333333333333333333333333333333333333333333"}}
+  :incident
+  {:schema/id :wm/incident-report-receipt-v1
+   :run/id "upper-run-23"
+   :failure-kind :abstained
+   :runtime-stage :selection
+   :task-station :selection
+   :report-pin {:path "reports/upper-run-23.md" :sha256 "4444444444444444444444444444444444444444444444444444444444444444"}
+   :readable-sections [:station :cause :needed-outside :paths]
+   :source-record-pin {:path "records/upper-run-23.edn" :sha256 "5555555555555555555555555555555555555555555555555555555555555555"}}
+  :installation
+  {:schema/id :wm/adapter-installation-receipt-v1
+   :adapter/id :wm/run-to-carrier-v1
+   :code-pin {:path "src/futon2/aif/run_to_carrier.clj" :sha256 "6666666666666666666666666666666666666666666666666666666666666666"}
+   :run/id "upper-run-23"
+   :input-digest "7777777777777777777777777777777777777777777777777777777777777777"
+   :output-digest "8888888888888888888888888888888888888888888888888888888888888888"
+   :consumption {:consumer/id :wm/outer-state
+                 :run/id "upper-run-23"
+                 :observation-digest "8888888888888888888888888888888888888888888888888888888888888888"
+                 :count 1}
+   :test-receipt-pin {:path "checks/run-to-carrier-installation.edn"
+                      :sha256 "9999999999999999999999999999999999999999999999999999999999999999"}}}
+ :cases
+ [{:id :positive/all-three-boundaries :expect {:valid? true}}
+  {:id :false/lower-no-checker :change [:dissoc-in [:lower :checker-receipt-pin]]
+   :expect {:valid? false :clause :lower/checker-receipt}}
+  {:id :false/lower-defaulted-zero :change [:assoc-in [:lower :received?] false]
+   :expect {:valid? false :clause :lower/masked-zero}}
+  {:id :false/incident-station-mismatch :change [:assoc-in [:incident :task-station] :authoring]
+   :expect {:valid? false :clause :incident/station-projection}}
+  {:id :false/incident-unreadable :change [:assoc-in [:incident :readable-sections]
+                                           [:station :cause :paths]]
+   :expect {:valid? false :clause :incident/readable-sections}}
+  {:id :false/installation-other-run :change [:assoc-in [:installation :consumption :run/id]
+                                               "upper-run-24"]
+   :expect {:valid? false :clause :installation/run-identity}}
+  {:id :false/installation-other-output :change [:assoc-in [:installation :consumption :observation-digest]
+                                                  "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"]
+   :expect {:valid? false :clause :installation/output-identity}}
+  {:id :false/installation-duplicate :change [:assoc-in [:installation :consumption :count] 2]
+   :expect {:valid? false :clause :installation/exactly-once}}
+  {:id :false/installation-no-test :change [:dissoc-in [:installation :test-receipt-pin]]
+   :expect {:valid? false :clause :installation/test-receipt}}]}
