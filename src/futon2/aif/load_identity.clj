@@ -77,6 +77,13 @@
    'futon2.aif.cascade-revision-producer "/home/joe/code/futon2/src/futon2/aif/cascade_revision_producer.clj"
    'futon2.aif.cascade-problems "/home/joe/code/futon2/src/futon2/aif/cascade_problems.clj"
    'futon2.aif.cascade-structure "/home/joe/code/futon2/src/futon2/aif/cascade_structure.clj"
+   ;; The ordinary click closes by depositing its terminal result in the
+   ;; durable injury ledger.  These are therefore click-path sources even
+   ;; while autonomous self-heal is disabled: stale verifier code can turn a
+   ;; valid ledger into a false :store/tampered-ledger refusal.
+   'futon2.aif.meta-medic-authority "/home/joe/code/futon2/src/futon2/aif/meta_medic_authority.clj"
+   'futon2.aif.standing-authority "/home/joe/code/futon2/src/futon2/aif/standing_authority.clj"
+   'futon2.aif.meta-injury-store "/home/joe/code/futon2/src/futon2/aif/meta_injury_store.clj"
    ;; --- click-path additions (runner-service -> full-loop-runner requires) ---
    'futon3c.wm.runner-service "/home/joe/code/futon3c/src/futon3c/wm/runner_service.clj"
    'futon2.aif.c-fold-config "/home/joe/code/futon2/src/futon2/aif/c_fold_config.clj"
