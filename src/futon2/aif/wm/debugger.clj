@@ -83,14 +83,7 @@
   not bounce back into a second stop when the same throwable propagates
   through run-phase!'s catch (:debugger/discharged? marks it)."
   [throwable]
-  (let [data (ex-data throwable)
-        lawful-no-work?
-        (and (= :abstained (:outcome data))
-             (= :want-execution/no-want-served
-                (get-in data [:want-refusal :kind]))
-             (empty? (get-in data [:want-refusal :unserved])))]
-    (and (not lawful-no-work?)
-         (not (discharged? throwable)))))
+  (not (discharged? throwable)))
 
 (defn stopped
   "Public descriptions of run threads currently waiting for a restart."

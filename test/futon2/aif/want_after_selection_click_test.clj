@@ -367,18 +367,6 @@
     (is (= :abstained (get-in result [:morning-brief-ref :failure :kind])))
     (is (= [] (get-in w [:after-selection :refusal :unserved])))))
 
-(deftest lawful-no-work-abstention-does-not-open-the-debugger
-  (let [lawful (ex-info "no work"
-                        {:outcome :abstained
-                         :want-refusal {:kind :want-execution/no-want-served
-                                        :unserved []}})
-        failed (ex-info "unserved work"
-                        {:outcome :abstained
-                         :want-refusal {:kind :want-execution/no-want-served
-                                        :unserved [:w]}})]
-    (is (false? (debugger/stoppable-failure? lawful)))
-    (is (true? (debugger/stoppable-failure? failed)))))
-
 (defn- tied-node [i]
   {:pool {:status :known :value "library"} :why "open" :judgement "strong"
    :row-id (str "M-test#row" i) :relation "explains-why-open"
