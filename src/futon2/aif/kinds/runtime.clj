@@ -53,3 +53,15 @@
                             :campaign-event event :store (:receipt closed)}}))
             (catch clojure.lang.ExceptionInfo e
               (refusal :runtime/outer-attachment (ex-data e)))))))))
+
+(defn observe-live
+  "Canonical-entrypoint seam for the aligned runtime.  Invocation is recorded
+  even when a legacy click cannot yet supply the complete shadow transaction.
+  Supplying :aligned-shadow executes the same process-shadow function tested by
+  the aligned build; absence is typed and never replaced with fixture data."
+  [opts]
+  (if-let [{:keys [states input]} (:aligned-shadow opts)]
+    (assoc (process-shadow states input) :invoked? true)
+    {:status :input-absent
+     :reason :runtime/aligned-shadow-input-absent
+     :invoked? true}))

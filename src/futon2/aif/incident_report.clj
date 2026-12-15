@@ -1,9 +1,12 @@
 (ns futon2.aif.incident-report
   "Bounded, human-readable incident report producer for stopped runs."
   (:require [clojure.string :as str]
+            [clojure.java.io :as io]
             [futon2.aif.action-identity :as identity]
             [futon2.aif.first-model-carrier :as carrier]
-            [futon2.aif.load-identity :as load-identity]))
+            [futon2.aif.load-identity :as load-identity])
+  (:import [java.nio.file Files StandardCopyOption]
+           [java.util UUID]))
 
 (load-identity/register! *ns* *file*)
 
@@ -59,3 +62,42 @@
                      :readable-sections required-sections
                      :source-record-pin record-pin
                      :bytes byte-count}})))))
+
+(defn- write-new! [path content]
+  (io/make-parents path)
+  (let [target (io/file path)
+        bytes (.getBytes content java.nio.charset.StandardCharsets/UTF_8)
+        tmp (io/file (str path "." (UUID/randomUUID) ".tmp"))]
+    (try
+      (with-open [out (io/output-stream tmp)] (.write out bytes))
+      (Files/move (.toPath tmp) (.toPath target) (make-array StandardCopyOption 0))
+      {:path (.getCanonicalPath target) :sha256 (identity/digest content)}
+      (finally (Files/deleteIfExists (.toPath tmp))))))
+
+(defn persist-refusal!
+  "Persist a bounded report for a canonical-click refusal.  The selection
+  record remains the source; the report contains paths and pins, not copies."
+  [{:keys [run-id click-id record-ref report-dir reason]}]
+  (let [safe-id (when (and (string? click-id)
+                           (re-matches #"[A-Za-z0-9._-]+" click-id)) click-id)
+        report-path (when safe-id (str (io/file report-dir (str "incident-" safe-id ".md"))))
+        receipt-path (when report-path (str report-path ".receipt.edn"))
+        built (produce {:run-id run-id
+                        :failure {:kind (or reason :click-refused)
+                                  :stage :selection
+                                  :error (str "Canonical click refused: " (name (or reason :unknown))) }
+                        :record-pin record-ref
+                        :record-path (:path record-ref)
+                        :full-causes-path (:path record-ref)
+                        :needed-outside "Inspect the pinned record and repair the machine externally before retrying."
+                        :report-path report-path})]
+    (if-not (= :ready (:status built))
+      built
+      (try
+        (let [report-ref (write-new! report-path (:content built))
+              receipt (assoc (:receipt built) :report-ref report-ref
+                             :prospective? true)
+              receipt-ref (write-new! receipt-path (str (pr-str receipt) "\n"))]
+          {:status :written :report report-ref :receipt receipt-ref})
+        (catch java.nio.file.FileAlreadyExistsException _
+          {:status :refused :reason :incident/already-exists})))))

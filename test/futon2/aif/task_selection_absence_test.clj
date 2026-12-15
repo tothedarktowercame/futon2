@@ -49,6 +49,9 @@
       (fn []
         (let [result (runtime/run-opportunity! {})]
           (is (= :no-verified-giraffe-run (:absent result)))
+          (is (= :aligned (get-in result [:runtime-alignment :status])))
+          (is (= :input-absent (get-in result [:aligned-runtime :status])))
+          (is (= :written (get-in result [:incident-report :status])))
           (is (and (string? (get-in result [:selection-record :path]))
                    (string? (get-in result [:selection-record :sha256]))
                    (string? (get-in result [:selection-completion :path]))

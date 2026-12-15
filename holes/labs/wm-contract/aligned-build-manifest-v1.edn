@@ -135,11 +135,16 @@
   {:gate/id :runtime/aligned-entrypoint-installed
    :state :missing
    :claim "the canonical click invokes the aligned kinds runtime rather than only the legacy full-loop path"
-   :evidence {:needed "a prospective click receipt pinning the installed aligned entrypoint and its output"}}
+   :evidence {:static-ready {:producer "futon2.aif.kinds.runtime/observe-live"
+                             :comparison "futon2.aif.runtime-alignment/assess"
+                             :tests "futon2.aif.runtime-alignment-test"}
+              :needed "a prospective click receipt pinning the installed aligned entrypoint and its output"}}
   {:gate/id :runtime/incident-report-installed
    :state :missing
    :claim "every stopped or refused canonical click emits a readable, pinned incident report"
-   :evidence {:needed "a prospective refused-click receipt with report content and source-record pins"}}]
+   :evidence {:static-ready {:producer "futon2.aif.incident-report/persist-refusal!"
+                             :tests "futon2.aif.incident-report-test"}
+              :needed "a prospective refused-click receipt with report content and source-record pins"}}]
  :certificate {:greenlight false
                :reason "The first-build implementation is accounted for, but live greenlight is withheld until every runtime gate is witnessed."
                :hazel-room "wm-aligned-build-current-v1"}}

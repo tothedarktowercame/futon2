@@ -1,5 +1,6 @@
 (ns futon2.aif.incident-report-test
   (:require [clojure.test :refer [deftest is testing]]
+            [clojure.java.io :as io]
             [futon2.aif.incident-report :as report]))
 
 (def input
@@ -35,3 +36,19 @@
                                               (apply str (repeat 5000 "x")))]]]
     (testing (name reason)
       (is (= reason (:reason (report/produce changed)))))))
+
+(deftest canonical-refusal-is-persisted-with-pinned-source
+  (let [dir (.toFile (java.nio.file.Files/createTempDirectory
+                      "wm-incident" (make-array java.nio.file.attribute.FileAttribute 0)))
+        source (io/file dir "selection.edn")
+        _ (spit source "source")
+        result (report/persist-refusal!
+                {:run-id "run-1" :click-id "click-1" :report-dir (.getPath dir)
+                 :reason :no-task
+                 :record-ref {:path (.getCanonicalPath source)
+                              :sha256 (apply str (repeat 64 "a"))}})]
+    (is (= :written (:status result)) (pr-str result))
+    (is (.isFile (io/file (get-in result [:report :path]))))
+    (is (.isFile (io/file (get-in result [:receipt :path]))))
+    (is (re-find #"repair the machine externally"
+                 (slurp (get-in result [:report :path]))))))

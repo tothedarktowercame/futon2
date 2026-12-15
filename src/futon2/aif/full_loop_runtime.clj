@@ -19,6 +19,9 @@
             [futon2.aif.full-loop-runner :as runner]
             [futon2.aif.flight-runner :as flight-runner]
             [futon2.aif.load-identity :as load-identity]
+            [futon2.aif.incident-report :as incident-report]
+            [futon2.aif.kinds.runtime :as kinds-runtime]
+            [futon2.aif.runtime-alignment :as runtime-alignment]
             [futon2.aif.meta-pipeline-selector :as meta-pipeline]
             [futon2.aif.meta-field-observation :as meta-field]
             [futon2.aif.meta-injury-store :as injury-store]
@@ -2676,10 +2679,29 @@
                                          :reason (if (= :meta-self-heal bypass) :meta-self-heal-route bypass)}
                                    {:status :not-exercised :path bypass
                                     :reason (or (:reason result) :dedicated-meta-self-heal)}))
-        completion (selection-record/complete! ref result)]
+        completion (selection-record/complete! ref result)
+        click-id (or (:click-id opts) (:run-id opts))
+        aligned-hook (kinds-runtime/observe-live opts)
+        refused? (or (= :refused (:status result))
+                     (= :threw (:status result))
+                     (contains? result :absent))
+        incident (if refused?
+                   (incident-report/persist-refusal!
+                    {:run-id (:run-id opts) :click-id click-id
+                     :record-ref ref
+                     :report-dir (or (:run-record-dir opts) runner/default-run-record-dir)
+                     :reason (or (:reason result) (:absent result) :click-refused)})
+                   {:status :not-required})
+        alignment (runtime-alignment/assess
+                   {:run-id (:run-id opts) :click-id click-id
+                    :self-heal-enabled? self-heal?
+                    :aligned-hook aligned-hook
+                    :incident-hook {:installed? true :status (:status incident)}})]
     (if-let [e (:exception attempt)]
       (throw e)
-      (assoc result :selection-record ref :selection-completion completion))))
+      (assoc result :selection-record ref :selection-completion completion
+             :aligned-runtime aligned-hook :incident-report incident
+             :runtime-alignment alignment))))
 
 (defn resume-on-prod-cascade!
   "Resume the production cascade-execution boundary from a sealed checkpoint.
