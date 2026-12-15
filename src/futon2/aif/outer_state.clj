@@ -253,6 +253,31 @@
                             (assoc-in [:outer/consumptions run-id] receipt))
                   trial (assoc :outer/trial trial))}))))
 
+(defn attach-kinds-shadow
+  "Attach the separately checked kinds-adapter receipt to an already consumed
+  outer observation.  This is shadow evidence only: it changes no selection,
+  count, or task state.  Identical replay is harmless; a changed attachment
+  for the same run is refused."
+  [state installation-result]
+  (let [receipt (:receipt installation-result)
+        run-id (:run/id receipt)
+        outer (get-in state [:outer/consumptions run-id])
+        previous (get-in state [:outer/kinds-shadow run-id])]
+    (cond
+      (not (contains? #{:consumed :duplicate} (:status installation-result)))
+      (refuse! :kinds-shadow-installation-refused
+               {:status (:status installation-result) :reason (:reason installation-result)})
+      (not= :wm/adapter-installation-receipt-v1 (:schema/id receipt))
+      (refuse! :kinds-shadow-receipt-schema {:run-id run-id})
+      (nil? outer) (refuse! :kinds-shadow-outer-not-consumed {:run-id run-id})
+      (not (and (string? (:input-digest receipt)) (string? (:output-digest receipt))))
+      (refuse! :kinds-shadow-digests {:run-id run-id})
+      (= previous receipt) {:status :already-attached :state state :receipt receipt}
+      previous (refuse! :kinds-shadow-changed-duplicate {:run-id run-id})
+      :else
+      {:status :attached :receipt receipt
+       :state (assoc-in state [:outer/kinds-shadow run-id] receipt)})))
+
 (defn close-complete-trial
   "R14 piece 6: move a complete :outer/trial (task-trial/complete-reason) out
   of STATE into :outer/closed-trials {trial-id receipt}, the receipt being
