@@ -1513,12 +1513,19 @@
 (defn- outer-selection-refusal
   "Every outer refusal carries an :outcome, so the serving runner never
   records :unknown for it (rehearsal defect D5): a trial refusal's outcome is
-  its reason, any other refusal's is :outer-selection-refused."
+  its reason, any other refusal's is :outer-selection-refused.  A plain
+  exception has no typed ex-data, so retain its class and message as incident
+  evidence instead of replacing the only diagnosis with an empty map."
   [e]
-  (let [reason (or (:kind (ex-data e)) :outer-selection-failed)]
+  (let [data (ex-data e)
+        reason (or (:kind data) :outer-selection-failed)
+        details (if data
+                  (dissoc data :kind)
+                  {:exception/class (.getName (class e))
+                   :exception/message (or (ex-message e) (str e))})]
     {:absent :outer-selection-refused
      :reason reason
-     :details (dissoc (ex-data e) :kind)
+     :details details
      :outcome (if (contains? trial-refusal-outcomes reason)
                 reason
                 :outer-selection-refused)}))

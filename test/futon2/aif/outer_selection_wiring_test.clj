@@ -725,3 +725,12 @@
     (is (= :outer-selection-refused (:absent result)) (pr-str result))
     (is (= :substrate-unreachable (:reason result)))
     (is (= {} (:details result)) "outer-selection-refusal reads only the ex-data")))
+
+(deftest plain-outer-selection-exception-retains-incident-evidence
+  (let [result (#'runtime/outer-selection-refusal
+                (IllegalStateException. "selection implementation broke"))]
+    (is (= :outer-selection-failed (:reason result)))
+    (is (= :outer-selection-refused (:outcome result)))
+    (is (= {:exception/class "java.lang.IllegalStateException"
+            :exception/message "selection implementation broke"}
+           (:details result)))))
