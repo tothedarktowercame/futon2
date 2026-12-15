@@ -484,6 +484,69 @@ def strip_earlier(text):
     return text.replace(CSS, "").replace(GREEN_CSS, "")
 
 
+# The fixed denominator for the first aligned Clojure build.  The family
+# partition is from aligned-clojure-build-codex23.md design v3 (storage
+# e9de10e0); this page records the implementation evidence available now.
+# A family turns green only with a runtime producer, validator and falsifier.
+FIRST_BUILD_FAMILIES = [
+    ("F-model", "reuse", "The model and its choices",
+     "A, learned B, C, D, E, belief, decomposed G, F, posterior, action mass and temperature",
+     ("R1", "R3", "R4", "R5", "R6", "R8", "R14", "R19"),
+     "Task-level Clojure computes several quantities, but not yet as one current contract."),
+    ("F-kinds", "specified", "What each run observes",
+     "typed kinds; point, spread and absent vectors; per-kind precision; joint completion and stop station",
+     ("R2", "R7"),
+     "Lean and record checks are frozen; today's task observation remains a flat ending class."),
+    ("F-trial", "reuse", "What persists through time",
+     "stopping, smoothing, learned transitions, trial lifecycle, carry and idempotent consumption",
+     ("R12", "R13", "R17"),
+     "Trials and receipts exist, but their learned-B, stop and smoothing evidence is not yet aligned."),
+    ("F-stack", "blocked", "How levels are coupled",
+     "descent, ascent, linked versus outside kinds, lower carry and the checked join between levels",
+     ("R15",),
+     "Blocked for live use until the lower level produces a pinned stopped state estimate."),
+    ("F-roster", "reuse", "Which patterns may become actions",
+     "finite roster, corpus pin, retrieval and gating receipts, fitted slots and selected/enacted identity",
+     ("R6",),
+     "Retrieval and fitting machinery exists across futon3 and the donkey agent; the canonical receipt is not built."),
+    ("F-record", "reuse", "How a result proves what happened",
+     "faithful records, schemas, rational checks, tolerances, digests and no invented defaults",
+     ("R9", "R18", "R20"),
+     "Run records and checks exist; the complete producer-to-certified-record path is not yet witnessed."),
+    ("F-operation", "reuse", "How the machine runs safely",
+     "atomic handoff, inspectable incidents, bounded copies, bytes and latency, migration and the Agency adapter boundary",
+     ("R10", "R11", "R16"),
+     "Hard-won handoff practices are reusable; the aligned runtime and its measurements are not yet built."),
+]
+
+
+def first_build_block(anchors):
+    state = {
+        "discharged": ("Discharged", "producer, validator and falsifier witnessed"),
+        "specified": ("Contract ready", "Lean and design are frozen; Clojure is not built"),
+        "reuse": ("Reuse to audit", "older Clojure exists; agreement with the current contract is unproved"),
+        "blocked": ("Blocked", "a required producer or safe-use prerequisite is absent"),
+    }
+    def refs(ids):
+        return ", ".join(f'<a href="#{html.escape(anchors[i])}">{html.escape(i)}</a>' for i in ids)
+    rows = "".join(
+        f'<tr class="f-{st}"><th><code>{html.escape(fid)}</code><br>{html.escape(title)}</th>'
+        f'<td><b>{state[st][0]}</b><br><span class="why">{state[st][1]}</span></td>'
+        f'<td>{html.escape(scope)}</td><td>{refs(ids)}</td><td>{html.escape(evidence)}</td></tr>'
+        for fid, st, title, scope, ids, evidence in FIRST_BUILD_FAMILIES)
+    legend = " ".join(f'<span class="f-key f-{k}">{v[0]}</span>' for k, v in state.items())
+    return (
+        '<section id="first-build-f"><h2>The first Clojure build, in seven parts</h2>'
+        '<p><b>The first build is ready only when every required part is accounted for; strong results in one part '
+        'cannot hide an unbuilt part elsewhere.</b> These colours report Clojure build evidence, not Lean completeness. '
+        'Today no family is discharged: implementation has not started.</p>'
+        f'<p class="f-legend">{legend}</p>'
+        '<table><tr><th>part</th><th>build state</th><th>what it preserves</th><th>page rows</th><th>evidence now</th></tr>'
+        f'{rows}</table><p>The denominator and residual rules are defined in '
+        '<code>aligned-clojure-build-codex23.md</code>, design v3. A later certificate must report each family '
+        'separately and name every reduction or residual; aggregate green is not enough.</p></section>')
+
+
 def main():
     page = sys.argv[1]
     GRAPH_DIR[0] = os.path.dirname(os.path.abspath(page))
@@ -517,11 +580,18 @@ def main():
         'than adding hidden wires. <a href="aif-cascade-squares.html#lean">Open the drawing and its source table</a>.</p>'
         '<iframe class="cascade-frame" src="aif-cascade-squares.html#lean" '
         'title="The Lean active-inference model as a pattern cascade"></iframe></section>')
-    text = text[:m1.end()] + "\n" + cascade + "\n" + text[m2.start():m2.end()] + LEGEND + text[m2.end():]
+    build = first_build_block(anchors)
+    text = text[:m1.end()] + "\n" + cascade + "\n" + build + "\n" + text[m2.start():m2.end()] + LEGEND + text[m2.end():]
     frame_css = ('<style>#lean-pattern-cascade{position:relative;left:calc(-4vw + 1rem);'
                  'width:calc(100vw - 2rem);max-width:none}'
                  '.cascade-frame{display:block;width:100%;height:max(52rem, calc(100dvh - 2rem));'
                  'border:1px solid #bbb;background:#fff}'
+                 '#first-build-f table{font-size:.84rem}#first-build-f tr.f-discharged{background:#dff0d8}'
+                 '#first-build-f tr.f-specified{background:#e8f1fb}#first-build-f tr.f-reuse{background:#fcf3cf}'
+                 '#first-build-f tr.f-blocked{background:#fde8e8}.f-key{display:inline-block;padding:.15rem .4rem;'
+                 'margin-right:.35rem;border:1px solid #999;border-radius:.25rem}.f-key.f-discharged{background:#dff0d8}'
+                 '.f-key.f-specified{background:#e8f1fb}.f-key.f-reuse{background:#fcf3cf}'
+                 '.f-key.f-blocked{background:#fde8e8}'
                  '@media(max-width:700px){#lean-pattern-cascade{left:calc(-4vw + .5rem);width:calc(100vw - 1rem)}}'
                  '</style>')
     text = text.replace("</head>", CSS + GREEN_CSS + frame_css + "</head>", 1)
