@@ -520,9 +520,10 @@ def main():
     text = text[:m1.end()] + "\n" + cascade + "\n" + text[m2.start():m2.end()] + LEGEND + text[m2.end():]
     frame_css = ('<style>#lean-pattern-cascade{position:relative;left:calc(-4vw + 1rem);'
                  'width:calc(100vw - 2rem);max-width:none}'
-                 '.cascade-frame{display:block;width:100%;height:52rem;border:1px solid #bbb;background:#fff}'
-                 '@media(max-width:700px){#lean-pattern-cascade{left:calc(-4vw + .5rem);width:calc(100vw - 1rem)}'
-                 '.cascade-frame{height:38rem}}</style>')
+                 '.cascade-frame{display:block;width:100%;height:calc(100vh - 2rem);min-height:32rem;'
+                 'border:1px solid #bbb;background:#fff}'
+                 '@media(max-width:700px){#lean-pattern-cascade{left:calc(-4vw + .5rem);width:calc(100vw - 1rem)}}'
+                 '</style>')
     text = text.replace("</head>", CSS + GREEN_CSS + frame_css + "</head>", 1)
     open(page, "w").write(text)
     overview = os.path.join(os.path.dirname(os.path.abspath(page)), "wm-aif-specification.html")
