@@ -137,6 +137,45 @@ def reach_of(fn):
     return True, "a click reaches it"
 
 
+def model_decisions(decisions):
+    """Render accepted modelling choices carried through the checklist JSON.
+
+    These are not badges and do not claim a matching live implementation.
+    They make the bounded choices that shape subsequent Lean declarations
+    visible on the public supplement, with their sources and falsifiers.
+    """
+    out = [
+        "## Accepted model decisions\n",
+        "These decisions constrain the next Lean declarations. They are not "
+        "**[Artifact Exists]** or **[Artifact Evaluated]** claims. Each entry "
+        "comes from `wm-r-checklist.edn`, so the public page and the review "
+        "source carry the same stable id.\n",
+    ]
+    for d in decisions or []:
+        did = str(d.get("id") or "unnamed")
+        out.append(f"### {did}: {d.get('title', '')}\n")
+        out.append(
+            f"Status: **{d.get('status', 'unknown')}**. Decided by "
+            f"{d.get('decided-by', 'unknown')}, {d.get('date', 'undated')}.\n"
+        )
+        for label, key in (
+            ("Decision", "decision"),
+            ("Literature and modelling basis", "literature-basis"),
+            ("Lean work this authorises", "lean-plan"),
+        ):
+            if d.get(key):
+                out.append(f"**{label}.** {d[key]}\n")
+        if d.get("falsifiers"):
+            out.append("**Required falsifiers.**\n")
+            out.extend(f"- {x}" for x in d["falsifiers"])
+            out.append("")
+        if d.get("trace"):
+            out.append("**Trace.**\n")
+            out.extend(f"- `{x}`" for x in d["trace"])
+            out.append("")
+    return "\n".join(out)
+
+
 def row_section(row, counts):
     rid = row["id"]; out = []
     lp = row["ends"]["lean"]["pointers"]
@@ -229,6 +268,7 @@ def main():
                     f"{lost} |"
                     for rid, t, m, v, a, b, c, lost in counts["table"]) + "\n",
         "Alternatives that were recorded and not chosen are in `OPTIONS-wm.md`; the gap table is `MAP-wm.md`.\n",
+        model_decisions(chk.get("model-decisions")),
     ]
     open(out, "w").write("\n".join(head) + "\n" + "\n".join(sections))
     print(f"wrote {out}: [Artifact Exists] {counts['match']}/{len(rows)}, same-value {counts['value']}/{len(rows)}, "

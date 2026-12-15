@@ -167,6 +167,7 @@
              :checked-at (str (java.time.Instant/now))
              :checklist-commit commit
              :checklist-uncommitted dirty
+             :model-decisions (vec (:model-decisions data))
              :rows (vec (for [row checked]
                           {:id (name (:id row))
                            :title (some-> row :catalogue first :title)

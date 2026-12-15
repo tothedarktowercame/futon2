@@ -1,4 +1,44 @@
 {:schema :wm/r-checklist-v1,
+ :model-decisions
+ [{:id :MD-B-LEARNED,
+   :status :accepted,
+   :date "2026-12-15",
+   :decided-by "Joe",
+   :title "The fitted pattern or cascade has a learned transition model",
+   :decision
+   "B is learned from observed task-state transitions indexed by the fitted, enacted pattern application or cascade. A retrieved pattern id by itself is not an action and does not receive transition credit.",
+   :literature-basis
+   "Da Costa et al. equation 32 and the comparison already recorded in the TrialLearning header supply transition learning; the exact War Machine action carrier is our specialization.",
+   :lean-plan
+   "Add transition-count before/after tables, pairwise smoothed transition statistics, learning, carry and rational record checks. The action index is the finite fitted-application/cascade roster fixed for the trial.",
+   :falsifiers
+   ["transition evidence credited to a retrieved but unenacted pattern"
+    "transition evidence credited to the wrong fitted action"
+    "after-counts not equal to forgotten before-counts plus the checked transition statistic"
+    "the next trial does not carry the preceding after-counts"],
+   :trace
+   ["wm-defproject.clj :aif-specification :papers :to-explain-on-the-supplement-page"
+    "storage/c15/dispatch-2026-12-15/pattern-retrieval-application-learning-strategy-codex23.md"]}
+  {:id :MD-JOINT-COMPLETION-STATION,
+   :status :accepted,
+   :date "2026-12-15",
+   :decided-by "Joe",
+   :title "Completion and stop station form one joint likelihood kind",
+   :decision
+   "The first task model uses one joint completion/stop-station likelihood kind. Completion and station remain projections for preferences, reports and incident inspection; they are not multiplied as conditionally independent likelihood kinds.",
+   :literature-basis
+   "Parr 2022 chapter 7 states that each outcome modality has its own A tensor (refs/parr2022.txt:6532-6543) and that C is indexed like A (refs/parr2022.txt:13534-13541). It does not prescribe that these two War Machine observations are separate modalities. DQ8 records the accepted modelling rule that two sources count twice only when conditionally independent given the state; completion is determined by where the line stopped, so the joint carrier avoids an unsupported independence assumption.",
+   :lean-plan
+   "Add an additive task-specific joint outcome type, its completion and station projections, admissible pairs, likelihood/preference tables and exact rational checker. Connect the stopping value to the recorded completion belief. Do not change generic TrialKinds.",
+   :falsifiers
+   ["completed paired with a jam station"
+    "stopped paired with no-jam"
+    "completed paired with pending relevance"
+    "a stop asserted while the recorded completion belief does not meet the stopping bound"],
+   :trace
+   ["wm-defproject.clj DQ8 criterion r31 C2"
+    "outcome-kinds-taken-up.md"
+    "storage/c15/dispatch-2026-12-15/lean-completeness-audit-codex23.md"]}],
  :rows
  [{:id :wm-r/R1,
    :catalogue
