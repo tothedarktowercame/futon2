@@ -1,7 +1,8 @@
 (ns futon2.aif.incident-report-test
   (:require [clojure.test :refer [deftest is testing]]
             [clojure.java.io :as io]
-            [futon2.aif.incident-report :as report]))
+            [futon2.aif.incident-report :as report]
+            [futon2.aif.load-identity :as load-identity]))
 
 (def input
   {:run-id "2026-11-06-ac25ea50-265f-4370-b9ed-1c2f0be4463e"
@@ -46,9 +47,22 @@
                 {:run-id "run-1" :click-id "click-1" :report-dir (.getPath dir)
                  :reason :no-task
                  :record-ref {:path (.getCanonicalPath source)
-                              :sha256 (apply str (repeat 64 "a"))}})]
+                              :sha256 (load-identity/sha256
+                                       (java.nio.file.Files/readAllBytes (.toPath source)))}})]
     (is (= :written (:status result)) (pr-str result))
     (is (.isFile (io/file (get-in result [:report :path]))))
     (is (.isFile (io/file (get-in result [:receipt :path]))))
     (is (re-find #"repair the machine externally"
                  (slurp (get-in result [:report :path]))))))
+
+(deftest canonical-refusal-rejects-a-changed-source
+  (let [dir (.toFile (java.nio.file.Files/createTempDirectory
+                      "wm-incident-bad" (make-array java.nio.file.attribute.FileAttribute 0)))
+        source (io/file dir "selection.edn")
+        _ (spit source "changed")]
+    (is (= :incident/source-pin-invalid
+           (:reason (report/persist-refusal!
+                     {:run-id "run-1" :click-id "click-1" :report-dir (.getPath dir)
+                      :reason :no-task
+                      :record-ref {:path (.getCanonicalPath source)
+                                   :sha256 (apply str (repeat 64 "a"))}}))))))
