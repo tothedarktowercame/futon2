@@ -148,5 +148,11 @@
         {:manifest manifest :qualification check :ledger-commit commit}))))
 
 (defn -main [& args]
-  (let [result (finalize! (parse-args args))]
-    (println (pr-str (select-keys result [:ledger-commit])))))
+  (try
+    (let [result (finalize! (parse-args args))]
+      (println (pr-str (select-keys result [:ledger-commit]))))
+    (finally
+      ;; HTTP and other libraries used while reading the roster may create
+      ;; agent-pool threads.  This command is a one-shot finalizer; retaining
+      ;; those threads leaves one JVM behind after every completed click.
+      (shutdown-agents))))
