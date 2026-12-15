@@ -70,6 +70,9 @@ class ClickServer:
                 self.reply(404, {})
 
             def do_POST(self):
+                if self.path.startswith("/api/alpha/park"):
+                    self.reply(400, {"error": "invalid-json"})
+                    return
                 length = int(self.headers.get("Content-Length", "0"))
                 payload = json.loads(self.rfile.read(length))
                 run_id = payload["run-id"]
@@ -117,6 +120,22 @@ class ClickServer:
                 ':ordinary-selection-called? false}, '
                 ':run-id-observation {:status :absent, '
                 ':reason :runner-did-not-return-run-id}}\n')
+        elif self.mode == "trial-stopped":
+            binding.write_text(
+                '{:schema :wm-click-run-binding-v1, '
+                f':click/id "{CLICK}", :outcome :trial-stopped, '
+                ':binding-status :absent, '
+                ':run-record-absence :runner-did-not-return-run-record, '
+                ':run-id-observation {:status :absent, '
+                ':reason :runner-did-not-return-run-id}, '
+                ':run-record-status :absent}\n')
+        elif self.mode == "trial-stopped-foreign-click":
+            binding.write_text(
+                '{:schema :wm-click-run-binding-v1, '
+                ':click/id "foreign-click", :outcome :trial-stopped, '
+                ':binding-status :absent, '
+                ':run-record-absence :runner-did-not-return-run-record, '
+                ':run-record-status :absent}\n')
         elif self.mode == "medic-foreign-click":
             binding.write_text(
                 '{:schema :wm-click-run-binding-v1, '
@@ -158,6 +177,7 @@ class MedicOnlyReportingTest(unittest.TestCase):
 import os,sys
 name = os.path.basename(sys.argv[1]) if len(sys.argv) > 1 else ""
 if name == "wm_click_prepare.py": sys.exit(0)
+if name == "wm_click_select_jvm.py": print("123"); sys.exit(0)
 if name == "wm_click_wait_child.py": sys.exit(0)
 if name == "wm_run_alert.py":
     record = sys.argv[sys.argv.index("--run-record") + 1]
@@ -168,6 +188,16 @@ if name == "wm_click_record_child_verdict.py": sys.exit(0)
 os.execv({sys.executable!r}, [{sys.executable!r}] + sys.argv[1:])
 ''')
             executable(bin_dir / "sleep", "#!/bin/sh\nexit 0\n")
+            executable(bin_dir / "jcmd", '''#!/bin/sh
+if [ "$1" = "-l" ]; then echo "123 clojure.main -m futon3c.dev"; exit 0; fi
+if [ "$2" = "GC.run" ]; then echo "Command executed successfully"; exit 0; fi
+if [ "$2" = "GC.heap_info" ]; then
+  echo "garbage-first heap total 12582912K, used 1048576K [0x1, 0x2)"
+  echo "region size 1024K, 0 young (0K), 0 survivors (0K)"
+  exit 0
+fi
+exit 1
+''')
             executable(f3c / "scripts/proof-eval.sh",
                        '#!/bin/sh\necho "{:tripping [] :will-defer [] :stop-lines-queued 0}"\n')
 
@@ -202,6 +232,21 @@ os.execv({sys.executable!r}, [{sys.executable!r}] + sys.argv[1:])
         self.assertEqual(1, result.returncode, result.stdout + result.stderr)
         self.assertIn("ALERT FOR JOE", result.stdout)
         self.assertIn("click binding ownership mismatch", result.stdout)
+        self.assertEqual([], events)
+
+    def test_trial_stop_reports_success_without_inventing_a_run(self):
+        result, events = self.run_case("trial-stopped")
+        self.assertEqual(0, result.returncode, result.stdout + result.stderr)
+        self.assertIn("trial stopped by the model's empty action", result.stdout)
+        self.assertIn("requirements not applicable", result.stdout)
+        self.assertNotIn("ALERT FOR JOE", result.stdout)
+        self.assertEqual([], events)
+
+    def test_foreign_click_trial_stop_still_alerts(self):
+        result, events = self.run_case("trial-stopped-foreign-click")
+        self.assertEqual(1, result.returncode, result.stdout + result.stderr)
+        self.assertIn("ALERT FOR JOE", result.stdout)
+        self.assertIn("foreign-click", result.stdout)
         self.assertEqual([], events)
 
     def test_foreign_click_medic_binding_still_alerts(self):

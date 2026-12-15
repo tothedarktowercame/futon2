@@ -814,6 +814,17 @@ if child_record and binding.exists():
 # never selected.  The binding's disposition is the authority here.
 if binding.exists():
     text = binding.read_text(encoding="utf-8")
+    # R14 piece 5g: choosing the trial's empty action deliberately starts no
+    # work run.  The click binding is the authoritative terminal record for
+    # this outcome; requiring the launcher's reserved run id would turn a
+    # specified stop into a false ownership failure.
+    if (value(text, ":click/id") == expected_click
+            and re.search(r':outcome\s+:trial-stopped\b', text)
+            and re.search(r':binding-status\s+:absent\b', text)
+            and re.search(r':run-record-status\s+:absent\b', text)
+            and re.search(r':run-record-absence\s+:runner-did-not-return-run-record\b', text)):
+        print("trial-stopped")
+        raise SystemExit(0)
     if (value(text, ":click/id") == expected_click
             and re.search(r':runtime-disposition\s*\{[^}]*:status\s+:discharged', text)
             and re.search(r':runtime-disposition\s*\{[^}]*:route\s+:open-out-of-band-medic\b', text)
@@ -869,10 +880,17 @@ PY
   echo "requirements NOT CHECKED: recovered click ownership not established"
   exit 1
 fi
-# A medic-only discharge is a terminal, reported outcome of its own: no
-# ordinary run was attempted, so the Q1--Q10 requirements checker has no run
-# record to read and it is explicitly not applicable here.
+# A medic-only discharge and a trial stop are terminal, reported outcomes of
+# their own: no ordinary run was attempted, so the Q1--Q10 requirements
+# checker has no run record to read and is explicitly not applicable.
 case "$ownership" in
+  trial-stopped)
+    emit_phase_since "ownership-verification" "$ownership_started_ns"
+    echo "trial stopped by the model's empty action: no ordinary run was attempted"
+    echo "requirements not applicable: ordinary Q1--Q10 check needs an ordinary run record; none exists by design for :trial-stopped"
+    echo "stop evidence: click-run-binding $binding_file (outcome trial-stopped)"
+    exit 0
+    ;;
   medic-only-discharge)
     emit_phase_since "ownership-verification" "$ownership_started_ns"
     echo "medic-only discharge: no ordinary run was attempted (ordinary selection not called)"
