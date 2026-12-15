@@ -42,6 +42,14 @@
        (slurp (io/resource statements-resource))
        "\n\nOPEN ACCEPTANCE ROWS (JSON):\n"
        (json/generate-string open-rows {:pretty true})
+       "\n\nOUTPUT ROW SKELETON (JSON; keep every row integer unchanged):\n"
+       (json/generate-string
+        {:wants (mapv (fn [{:keys [line]}]
+                        {:row line
+                         :why-open {:text "..." :general "..." :cite [line line] :quote "..."}
+                         :why-close {:text "..." :general "..." :cite [line line] :quote "..."}})
+                      open-rows)}
+        {:pretty true})
        "\n\nMISSION TEXT (1-BASED LINES):\n" (numbered-text mission-text)
        "\n\n" (handoff/prompt-block statements-contract)))
 
@@ -56,6 +64,12 @@
                          ;; one entry per statements reading of this row
                          :statements (filterv #(= (:line row) (:row %)) statements)
                          :candidates (get candidates (:line row))})
+                      rows)}
+        {:pretty true})
+       "\n\nOUTPUT ROW SKELETON (JSON; keep every row integer unchanged):\n"
+       (json/generate-string
+        {:wants (mapv (fn [{:keys [line]}]
+                        {:row line :recruited [] :thin false :drafted nil})
                       rows)}
         {:pretty true})
        "\n\n" (handoff/prompt-block judgement-contract)))

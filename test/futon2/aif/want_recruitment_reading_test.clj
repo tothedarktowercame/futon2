@@ -142,6 +142,17 @@
     (is (str/includes? prompt "P4 why-close"))
     (is (str/includes? prompt "Declaration is what makes an edge witnessable"))))
 
+(deftest prompts-carry-real-row-identities-instead-of-a-literal-example
+  (let [rows [{:line 9 :text "- [ ] first"}
+              {:line 11 :text "- [ ] second"}]
+        statements (reading/statements-prompt "M-x" "one\ntwo" rows)
+        judgement (reading/judgement-prompt "M-x" rows [] {})]
+    (doseq [prompt [statements judgement]]
+      (is (str/includes? prompt "OUTPUT ROW SKELETON"))
+      (is (re-find #"\"row\"\s*:\s*9" prompt))
+      (is (re-find #"\"row\"\s*:\s*11" prompt))
+      (is (not (re-find #"\"row\"\s*:\s*86" prompt))))))
+
 (deftest general-phrasing-is-searched-and-a-thin-draft-becomes-a-proposal-record
   (let [search-calls (atom []) proposals-dir (temp-dir)
         statements (update-in statements-reply [:wants 0 :why-open] assoc :general "P1b as a general rule")

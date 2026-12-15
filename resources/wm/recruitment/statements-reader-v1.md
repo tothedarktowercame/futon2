@@ -13,10 +13,9 @@ Each statement has `text` (one or two sentences), `general` (the same claim
 as one sentence about any system of this kind: the rule this would be a case
 of, with none of this mission's names in it), `cite` as consecutive
 1-based mission lines `[first,last]`, and a verbatim `quote` from those lines.
-Use only the supplied mission. Reply with exactly one JSON object:
-
-```json
-{"wants":[{"row":86,"why-open":{"text":"...","general":"...","cite":[1,2],"quote":"..."},"why-close":{"text":"...","general":"...","cite":[3,4],"quote":"..."}}]}
-```
+Use only the supplied mission. Reply with exactly one JSON object. The prompt
+provides an output skeleton containing every real open-row line number. Keep
+those integers unchanged and fill its statement fields; do not copy a row
+number from an example or use one row number for several wants.
 
 This is brief mode: reply only, use no tools, and deliver nowhere else.
