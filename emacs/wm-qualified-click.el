@@ -45,7 +45,7 @@ Android capture is opportunistic and never gates a machine run."
       (sqlite-close db))))
 
 (defun wm-qualified-click--finalize (buffer evidence-dir)
-  "Generate, kernel-check, and commit BUFFER's certificate for EVIDENCE-DIR."
+  "Asynchronously generate and check BUFFER's certificate for EVIDENCE-DIR."
   (with-current-buffer buffer
     (let* ((record compilation-history-record)
            (history-id (compilation-history-record-id record))
@@ -61,41 +61,55 @@ Android capture is opportunistic and never gates a machine run."
            (state (cond (killed "killed") ((zerop exit-code) "success") (t "failure")))
            (authorization (expand-file-name "authorization.txt" evidence-dir))
            (roster (expand-file-name "roster.json" evidence-dir))
-           (output (get-buffer-create "*wm-qualified-finalize*")))
+           (output (get-buffer-create "*wm-qualified-finalize*"))
+           (command
+            (list "clojure" "-M" "-m" "wm-qualified-finalize"
+                  "--root" wm-qualified-click-root
+                  "--dir" evidence-dir
+                  "--history-id" history-id
+                  "--db" compilation-history-db-file
+                  "--command" command
+                  "--started-at" started-at
+                  "--ended-at" ended-at
+                  "--state" state
+                  "--exit-code" (number-to-string exit-code)
+                  "--git-commit" git-commit
+                  "--authorization" authorization
+                  "--roster" roster
+                  "--fallback" (file-name-nondirectory
+                                  (directory-file-name evidence-dir))
+                  "--lean-root" wm-qualified-click-lean-root
+                  "--ledger" wm-qualified-click-ledger)))
       (with-current-buffer output (erase-buffer))
-      (let ((status
-             (call-process
-              "clojure" nil output t "-M" "-m" "wm-qualified-finalize"
-              "--root" wm-qualified-click-root
-              "--dir" evidence-dir
-              "--history-id" history-id
-              "--db" compilation-history-db-file
-              "--command" command
-              "--started-at" started-at
-              "--ended-at" ended-at
-              "--state" state
-              "--exit-code" (number-to-string exit-code)
-              "--git-commit" git-commit
-              "--authorization" authorization
-              "--roster" roster
-              "--fallback" (file-name-nondirectory (directory-file-name evidence-dir))
-              "--lean-root" wm-qualified-click-lean-root
-              "--ledger" wm-qualified-click-ledger)))
-        (if (zerop status)
-            (message "WM runtime certificate committed; evidence: %s" evidence-dir)
-          (display-buffer output)
-          (message "WM evidence finalization failed (exit %s); raw evidence retained at %s"
-                   status evidence-dir))))))
+      (message "WM click finished; certificate finalization started asynchronously")
+      (make-process
+       :name "wm-qualified-finalize"
+       :buffer output
+       :command command
+       :noquery t
+       :sentinel
+       (lambda (process _event)
+         (when (memq (process-status process) '(exit signal))
+           (if (and (eq (process-status process) 'exit)
+                    (zerop (process-exit-status process)))
+               (message "WM runtime certificate committed; evidence: %s"
+                        evidence-dir)
+             (display-buffer output)
+             (message
+              "WM evidence finalization failed (exit %s); raw evidence retained at %s"
+              (process-exit-status process) evidence-dir))))))))
 
 (defun wm-qualified-click (&optional task)
-  "With explicit confirmation, run one evidence-recorded canonical click.
-TASK, when non-nil, is passed to the existing canonical launcher."
-  (interactive (list (let ((value (read-string "Existing screened task (blank = select): ")))
-                       (unless (string-empty-p value) value))))
+  "Run one evidence-recorded canonical click.
+Invoking this command is the explicit authorization.  With a prefix argument,
+ask for TASK; the ordinary command performs task selection without entering a
+minibuffer before its status buffer exists."
+  (interactive
+   (list (when current-prefix-arg
+           (let ((value (read-string "Existing screened task: ")))
+             (unless (string-empty-p value) value)))))
   (unless (wm-qualified-click-ready-p)
     (user-error "WM click needs writable compilation-history"))
-  (unless (yes-or-no-p "Authorize one real War Machine click? ")
-    (user-error "Click not authorized"))
   (let* ((frame (wm-qualified-click--android-frame))
          (stamp (format-time-string "%Y%m%dT%H%M%S" nil t))
          (evidence-dir (expand-file-name
@@ -112,13 +126,15 @@ TASK, when non-nil, is passed to the existing canonical launcher."
                           (if task (concat " --task " (shell-quote-argument task)) ""))))
     (make-directory evidence-dir t)
     (write-region
-     (format "authorized-at: %s\nsource: interactive yes-or-no-p\nbuffer: %s\ncommand: %s\n"
+     (format "authorized-at: %s\nsource: interactive M-x wm-qualified-click\nbuffer: %s\ncommand: %s\n"
              (format-time-string "%FT%TZ" nil t) (buffer-name) command)
      nil authorization nil 'silent)
     (when (and frame (file-readable-p wm-qualified-click-dramaturge))
       (load wm-qualified-click-dramaturge nil nil)
       (with-selected-frame frame (dramaturge-capture-start)))
     (let ((buffer (compilation-start command)))
+      (display-buffer buffer)
+      (message "WM qualified click started; evidence: %s" evidence-dir)
       (with-current-buffer buffer
         (add-hook 'compilation-finish-functions
                   (lambda (_buffer _message)
