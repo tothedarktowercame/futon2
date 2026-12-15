@@ -12,6 +12,7 @@
             [clojure.java.io :as io]
             [futon2.aif.outer-state :as state]
             [futon2.aif.outer-pending-observation :as pending]
+            [futon2.aif.selection-record :as selection-record]
             [futon2.aif.makeup-pin-migration-test :as migration]))
 
 (def run-id "2026-11-06-d6886778-4db3-4ce1-b036-ffe475c85b02")
@@ -112,6 +113,28 @@
       (is (= :pending-step-recoverable (:kind (ex-data failure))))
       (is (= bytes (slurp path)) "nothing written")
       (is (empty? (receipt-files path))))))
+
+(deftest chosen-selection-refused-before-work-is-abandoned
+  (let [run-id "selection-refused-before-work"
+        dir (stream-dir {:event :started :run/id run-id
+                         :startedAt "2026-12-15T19:00:00Z"})
+        ref (selection-record/write-decision!
+             dir {:run-id run-id :click-id "click-refused-before-work"
+                  :startedAt "2026-12-15T19:00:00Z"}
+             {:selection {:selected {:target "M-test"}}}
+             {:status :chosen :pick "M-test"})]
+    (selection-record/complete!
+     ref {:outcome :outer-selection-refused :run-record nil})
+    (let [ending (binding [pending/*jvm-start*
+                           (java.time.Instant/parse "2026-12-15T18:00:00Z")]
+                   (pending/observe dir run-id))]
+      (is (= :run-abandoned (:reason ending)))
+      (is (= :selection-terminated-before-work
+             (get-in ending [:abandonment-evidence :kind])))
+      (is (= "click-refused-before-work"
+             (get-in ending [:abandonment-evidence :click-id])))
+      (is (= :outer-selection-refused
+             (get-in ending [:abandonment-evidence :end-status]))))))
 
 (deftest receipt-without-abandonment-evidence-refuses-the-read
   (let [dir (stream-dir started-event)

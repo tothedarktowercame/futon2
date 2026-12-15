@@ -119,6 +119,43 @@
           (throw (ex-info "Invalid selection completion" {:kind :selection-record/completion-invalid})))
         r))))
 
+(defn terminal-without-work
+  "Return pinned evidence that RUN-ID's chosen selection terminated before a
+  work record was produced, or nil.  This is deliberately narrower than a
+  generic absent tick: only the typed outer-selection refusal proves that the
+  started run cannot still be executing.  Ambiguous or invalid index evidence
+  is not repaired by guessing; callers continue to treat the run as pending."
+  [dir run-id]
+  (try
+    (let [index (io/file dir index-name)
+          rows (when (.isFile index)
+                 (->> (str/split-lines (slurp index))
+                      (remove str/blank?)
+                      (map edn/read-string)
+                      (filter #(= run-id (:run/id %)))))
+          max-chain (when (seq rows) (apply max (map :chain-index rows)))
+          terminal-rows (filter #(= max-chain (:chain-index %)) rows)]
+      (when (= 1 (count terminal-rows))
+        (let [ref (:reference (first terminal-rows))
+              chain (read-chain ref)
+              record (read-reference ref)
+              completion (read-completion ref)]
+          (when (and (= max-chain (:length chain))
+                     (= :chosen (get-in record [:selection-outcome :status]))
+                     (= {:status :absent :reason :work-record-not-produced}
+                        (:tick-record completion))
+                     (= :outer-selection-refused (:end-status completion)))
+            {:kind :selection-terminated-before-work
+             :run-id run-id
+             :click-id (:click/id record)
+             :selection-record ref
+             :selection-completion
+             {:path (str (get-in completion [:selection-root :path]) ".completion.edn")
+              :sha256 (file-sha (str (get-in completion [:selection-root :path])
+                                     ".completion.edn"))}
+             :end-status (:end-status completion)}))))
+    (catch Exception _ nil)))
+
 (defn latest
   "Latest indexed decision strictly preceding this start, never latest filename.
   Invalid index, ties, missing or changed bytes refuse; they do not skip backwards."

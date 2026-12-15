@@ -9,6 +9,7 @@
             [futon2.aif.outer-refusal-index :as durable]
             [futon2.aif.reading-policy-class-history-index :as history]
             [futon2.aif.run-ending-classification :as ending-classification]
+            [futon2.aif.selection-record :as selection-record]
             [futon2.aif.load-identity :as load-identity]))
 (load-identity/register! *ns* *file*)
 (def terminal-classes #{:focused :related :unrelated :stop-the-line})
@@ -73,7 +74,8 @@
         (not= :present (:status stream)) (defer :run-stream-unreadable)
         (empty? closed)
         (if (some #(= :started (:event %)) events)
-          (if-let [evidence (abandonment-evidence all-events run-id)]
+          (if-let [evidence (or (selection-record/terminal-without-work dir run-id)
+                                (abandonment-evidence all-events run-id))]
             (defer :run-abandoned {:run-id run-id :abandonment-evidence evidence})
             (defer :run-in-flight {:run-id run-id}))
           (defer :run-completion-absent {:run-id run-id}))
