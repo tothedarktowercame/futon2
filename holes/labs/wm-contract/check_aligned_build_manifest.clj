@@ -9,6 +9,8 @@
   #{:residual/id :obligation/ref :class :not-preserved :runtime-consequence
     :guard :evidence-needed :owner :reopen-when})
 (def reduction-required #{:preserved :not-preserved :agreement-when})
+(def runtime-gate-required #{:gate/id :state :claim :evidence})
+(def runtime-gate-states #{:witnessed :missing})
 
 (defn duplicates [xs]
   (->> xs frequencies (keep (fn [[x n]] (when (> n 1) x))) set))
@@ -17,6 +19,7 @@
 (defn validate [m]
   (let [obs (:obligations m)
         residuals (:residuals m)
+        runtime-gates (:runtime-gates m)
         ids (map :obligation/id obs)
         id-set (set ids)
         residual-by-id (into {} (map (juxt :residual/id identity) residuals))
@@ -50,12 +53,28 @@
          (for [r residuals
                :let [o (first (filter #(= (:obligation/id %) (:obligation/ref r)) obs))]
                :when (and o (not= :residual (:state o)))]
-           {:clause :residual/state :id (:residual/id r)}))]
+           {:clause :residual/state :id (:residual/id r)})
+         (when-not (seq runtime-gates)
+           [{:clause :runtime-gates/present}])
+         (for [id (duplicates (map :gate/id runtime-gates))]
+           {:clause :runtime-gate/unique :id id})
+         (for [g runtime-gates
+               :let [missing (missing-keys g runtime-gate-required)]
+               :when (seq missing)]
+           {:clause :runtime-gate/declaration :id (:gate/id g) :missing missing})
+         (for [g runtime-gates :when (not (contains? runtime-gate-states (:state g)))]
+           {:clause :runtime-gate/state :id (:gate/id g) :state (:state g)}))
+        runtime-ready? (and (seq runtime-gates)
+                            (every? #(= :witnessed (:state %)) runtime-gates))]
     {:valid? (empty? violations)
-     :greenlight? (and (empty? violations) (not-any? #(= :blocked (:state %)) obs))
+     :greenlight? (and (empty? violations)
+                       (not-any? #(= :blocked (:state %)) obs)
+                       runtime-ready?)
+     :runtime-ready? runtime-ready?
      :counts {:obligations (count obs)
               :families (frequencies (map :family obs))
-              :states (frequencies (map :state obs))}
+              :states (frequencies (map :state obs))
+              :runtime-gates (frequencies (map :state runtime-gates))}
      :violations (vec violations)}))
 
 (defn assert-invalid! [label m clause]
@@ -77,10 +96,20 @@
         i (first (keep-indexed #(when (= rid (:obligation/id %2)) %1) (:obligations m)))]
     (assert-invalid! "residual hidden as blocked"
                      (assoc-in m [:obligations i :state] :blocked) :residual/state))
+  (assert-invalid! "runtime gates absent"
+                   (dissoc m :runtime-gates) :runtime-gates/present)
+  (assert-invalid! "runtime gate declaration incomplete"
+                   (update-in m [:runtime-gates 0] dissoc :evidence)
+                   :runtime-gate/declaration)
+  (let [all-witnessed (update m :runtime-gates
+                              #(mapv (fn [g] (assoc g :state :witnessed)) %))]
+    (assert (:greenlight? (validate all-witnessed)))
+    (assert (not (:greenlight? (validate m)))))
   true)
 
 (defn hazel [report]
-  (let [state (:states (:counts report))]
+  (let [state (:states (:counts report))
+        runtime (:runtime-gates (:counts report))]
     (str "let schema_valid = " (:valid? report) " in\n"
          "let expected_family_count = 7 in\n"
          "let represented_family_count = " (count (:families (:counts report))) " in\n"
@@ -89,10 +118,13 @@
          "let reduced_count = " (get state :reduced 0) " in\n"
          "let residual_count = " (get state :residual 0) " in\n"
          "let blocked_count = " (get state :blocked 0) " in\n"
+         "let runtime_witnessed_count = " (get runtime :witnessed 0) " in\n"
+         "let runtime_missing_count = " (get runtime :missing 0) " in\n"
          "let partition_count = discharged_count + reduced_count + residual_count + blocked_count in\n"
          "let denominator_accounted = partition_count == obligation_count in\n"
-         "let greenlight = schema_valid && represented_family_count == expected_family_count && denominator_accounted && blocked_count == 0 in\n"
-         "(schema_valid, represented_family_count, obligation_count, discharged_count, reduced_count, residual_count, blocked_count, denominator_accounted, greenlight)\n")))
+         "let runtime_ready = runtime_missing_count == 0 && runtime_witnessed_count > 0 in\n"
+         "let greenlight = schema_valid && represented_family_count == expected_family_count && denominator_accounted && blocked_count == 0 && runtime_ready in\n"
+         "(schema_valid, represented_family_count, obligation_count, discharged_count, reduced_count, residual_count, blocked_count, runtime_witnessed_count, runtime_missing_count, denominator_accounted, runtime_ready, greenlight)\n")))
 
 (defn -main [& [manifest-path hazel-path]]
   (when-not manifest-path

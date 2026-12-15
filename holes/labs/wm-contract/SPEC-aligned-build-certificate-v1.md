@@ -86,6 +86,7 @@ and their union is the denominator
 and blocked is empty
 and every reduction and residual is fully declared
 and every witness and receipt is pinned to the same authorities
+and every required live-runtime gate has a prospective witness
 ```
 
 The allowed conclusion is only:
@@ -93,8 +94,10 @@ The allowed conclusion is only:
 > The first-build specification is aligned and completely accounted for
 > relative to denominator F and residual snapshot R.
 
-It is not a claim that the residual is empty, that empirical unknowns have
-resolved, or that the machine is operational.
+It is not a claim that the residual is empty or that empirical unknowns have
+resolved. A live greenlight additionally requires every `:runtime-gates`
+entry to be `:witnessed`; implementation accounting alone cannot imply that
+the canonical click has installed the aligned entrypoint or its failure path.
 
 ## Hazel fixture
 
@@ -116,10 +119,13 @@ adversary `false`, and `all_falsifiers_caught = true`.
 
 `check_aligned_build_manifest.clj` validates the complete EDN denominator and
 generates `~/hazel/demo/wm-aligned-build-current-v1.hz`. The generated room
-reports schema validity, family and state counts, denominator accounting, and
-the current greenlight decision. The validator self-tests missing-family,
+reports schema validity, family and state counts, denominator accounting,
+runtime-gate counts, and the current greenlight decision. The validator
+self-tests missing-family,
 duplicate-id, missing-dependency, unguarded-residual, and residual-state
-falsifiers before it emits a snapshot.
+falsifiers, plus absent and incomplete runtime-gate declarations, before it
+emits a snapshot. A declared `:missing` runtime gate is valid bookkeeping but
+forces greenlight false.
 
 ## Next specification step
 

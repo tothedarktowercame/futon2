@@ -1,0 +1,29 @@
+{:schema/id :wm/runtime-alignment-decision-v1
+ :decision/id :runtime-alignment/2026-12-15-self-heal-displacement
+ :author :joe
+ :operator-turn "OK please effect those changes"
+ :finding
+ {:uncovered-region :canonical-click-failure-path
+  :observed-click "wm-click-a646c7d6-f6de-4cd1-8a0e-5c4371055fb3"
+  :observed-run "2026-12-15-eac1c003-8c61-41ab-ae95-5d302c84873f"
+  :record {:path "data/wm-runs/selection-record-2026-12-15-wm-click-a646c7d6-f6de-4cd1-8a0e-5c4371055fb3.edn"
+           :sha256 "86d54cb4d86c9944072fa1bd2a3281a47efe1772160ba459ecafd717ad353b14"}
+  :actual "legacy canonical entrypoint entered deferred self-heal before ordinary selection"
+  :intended "self-heal remains off; stopped or refused runs are repaired externally from readable incident reports"}
+ :decision
+ {:replacement-authority "no operative runtime is replaced merely because a fixture or Hazel room is green"
+  :checker-jurisdiction "greenlight includes canonical-entrypoint installation, deferred-feature guards, and failure-path incident reports"
+  :self-heal-switch {:path "resources/wm/self-heal-runtime.edn"
+                     :key :enabled?
+                     :off false
+                     :on true
+                     :default-commit "79dce6181ba102f5a402e806b7596b8354a38a9b"}}
+ :current-result
+ {:manifest-valid true
+  :live-greenlight false
+  :why [:runtime/aligned-entrypoint-installed
+        :runtime/incident-report-installed]}
+ :does-not-preserve
+ ["autonomous repair while self-heal is off"
+  "a claim that the aligned pure implementation is installed in the canonical click"
+  "a claim that the refused 2026-12-15 click emitted the required incident report"]}

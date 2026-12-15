@@ -124,6 +124,22 @@
    :guard "no live record is labelled Lean-certified without a kernel-checked receipt pinned to that record"
    :evidence-needed "a rationalization policy, certificate generator, generated Lean input, decide+kernel success, and a pinned checkKinds or stacked-check receipt"
    :owner :wm-build :reopen-when "the runtime certificate generator and independent kernel verifier exist" :supersedes nil}]
- :certificate {:greenlight true
-               :reason "All first-build implementation obligations are discharged; nine declared residuals remain guarded."
+ :runtime-gates
+ [{:gate/id :runtime/self-heal-disabled
+   :state :witnessed
+   :claim "the canonical click bypasses self-heal arbitration while the deferred feature is disabled"
+   :evidence {:resource "resources/wm/self-heal-runtime.edn"
+              :key :enabled?
+              :value false
+              :source-commit "79dce6181ba102f5a402e806b7596b8354a38a9b"}}
+  {:gate/id :runtime/aligned-entrypoint-installed
+   :state :missing
+   :claim "the canonical click invokes the aligned kinds runtime rather than only the legacy full-loop path"
+   :evidence {:needed "a prospective click receipt pinning the installed aligned entrypoint and its output"}}
+  {:gate/id :runtime/incident-report-installed
+   :state :missing
+   :claim "every stopped or refused canonical click emits a readable, pinned incident report"
+   :evidence {:needed "a prospective refused-click receipt with report content and source-record pins"}}]
+ :certificate {:greenlight false
+               :reason "The first-build implementation is accounted for, but live greenlight is withheld until every runtime gate is witnessed."
                :hazel-room "wm-aligned-build-current-v1"}}

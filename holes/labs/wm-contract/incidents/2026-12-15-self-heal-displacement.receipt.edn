@@ -1,0 +1,11 @@
+{:schema/id :wm/retrospective-incident-report-receipt-v1
+ :run/id "2026-12-15-eac1c003-8c61-41ab-ae95-5d302c84873f"
+ :click/id "wm-click-a646c7d6-f6de-4cd1-8a0e-5c4371055fb3"
+ :station :selection
+ :report {:path "holes/labs/wm-contract/incidents/2026-12-15-self-heal-displacement.md"
+          :sha256 "dc8b9fd655139043c7fefa59bd7cf12c8292606530e5be7059b03ddbd7e46795"}
+ :source-record {:path "data/wm-runs/selection-record-2026-12-15-wm-click-a646c7d6-f6de-4cd1-8a0e-5c4371055fb3.edn"
+                 :sha256 "86d54cb4d86c9944072fa1bd2a3281a47efe1772160ba459ecafd717ad353b14"}
+ :scope {:retrospective true
+         :satisfies-prospective-runtime-gate false
+         :reason "the live click did not emit this report; it was reconstructed during external repair"}}
