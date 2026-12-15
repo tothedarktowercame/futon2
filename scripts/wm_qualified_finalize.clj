@@ -35,9 +35,12 @@
 
 (defn- selection-record [root click-id]
   (first (filter #(and (.isFile %)
-                       (str/starts-with? (.getName %) "selection-record-")
-                       (str/includes? (.getName %) click-id)
-                       (str/ends-with? (.getName %) ".edn"))
+                       (let [name (.getName %)]
+                         (and (str/starts-with? name "selection-record-")
+                              (str/includes? name click-id)
+                              (str/ends-with? name ".edn")
+                              (not (str/ends-with? name ".completion.edn"))
+                              (not (str/ends-with? name ".requirements.edn")))))
                  (file-seq (io/file root "data/wm-runs")))))
 
 (defn- absent-artifact! [dir name reason]

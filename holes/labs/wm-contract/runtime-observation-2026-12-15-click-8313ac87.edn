@@ -11,7 +11,7 @@
    :sha256 "ca2b82da6577da5588bb4b345de818c7917831bf9e95e2d39d0c1641c5289dee"
    :receipt "data/wm-runs/incident-wm-click-8313ac87-a07d-4312-b23f-6cbb2e65dac5.md.receipt.edn"}
   :operational-certificate
-  {:ledger-commit "e8b3c6d4c10b8e5147d0db29895636d42b56fa0a"
+  {:ledger-commit "5a2a566dd73475a22f00a1d9d32bb9709e2d78b4"
    :axioms [propext Classical.choice Quot.sound]}}
  :ideal-actual-gap
  {:closed [:runtime/self-heal-disabled :runtime/incident-report-installed]
