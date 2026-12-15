@@ -87,13 +87,20 @@
   "No decision is restated. Tick absence is typed; it never means work succeeded."
   [ref result]
   (let [tick (:run-record result)
-        receipt {:schema :wm/selection-completion-v1 :selection-record ref
-                 :selection-root (:root (read-chain ref))
-                 :tick-record (if (and tick (.isFile (io/file tick)))
-                                {:path (str tick) :sha256 (file-sha tick)}
-                                {:status :absent :reason :work-record-not-produced})
-                 :end-status (or (:outcome result) (:status result) (:absent result)
-                                 :returned-without-status)}]
+        receipt (cond->
+                  {:schema :wm/selection-completion-v1 :selection-record ref
+                   :selection-root (:root (read-chain ref))
+                   :tick-record (if (and tick (.isFile (io/file tick)))
+                                  {:path (str tick) :sha256 (file-sha tick)}
+                                  {:status :absent :reason :work-record-not-produced})
+                   :end-status (or (:outcome result) (:status result) (:absent result)
+                                   :returned-without-status)}
+                  (:runtime-alignment result)
+                  (assoc :runtime-alignment (:runtime-alignment result))
+                  (:aligned-runtime result)
+                  (assoc :aligned-runtime (:aligned-runtime result))
+                  (:incident-report result)
+                  (assoc :incident-report (:incident-report result)))]
     (write-new! (str (get-in receipt [:selection-root :path]) ".completion.edn") receipt)))
 
 (defn read-completion

@@ -52,6 +52,11 @@
           (is (= :aligned (get-in result [:runtime-alignment :status])))
           (is (= :input-absent (get-in result [:aligned-runtime :status])))
           (is (= :written (get-in result [:incident-report :status])))
+          (let [completion (futon2.aif.selection-record/read-completion
+                            (:selection-record result))]
+            (is (= (:runtime-alignment result) (:runtime-alignment completion)))
+            (is (= (:aligned-runtime result) (:aligned-runtime completion)))
+            (is (= (:incident-report result) (:incident-report completion))))
           (is (and (string? (get-in result [:selection-record :path]))
                    (string? (get-in result [:selection-record :sha256]))
                    (string? (get-in result [:selection-completion :path]))

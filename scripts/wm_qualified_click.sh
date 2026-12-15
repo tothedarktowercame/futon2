@@ -18,7 +18,6 @@ emacs_eval() {
 case "$MODE" in
   --preflight)
     echo "WM qualified-click preflight (fires nothing)"
-    "$ROOT/scripts/wm_click.sh"
     test -x "$ROOT/scripts/wm_click.sh"
     test -r "$ROOT/emacs/wm-qualified-click.el"
     test -r "$ROOT/scripts/wm_operational_certificate.clj"
@@ -33,6 +32,9 @@ case "$MODE" in
       exit 4
     fi
     echo "PASS compilation-history enabled and writable"
+
+    (cd "$ROOT" && clojure -M -m wm-runtime-preflight)
+    echo "PASS live makeup/state agree and self-heal is disabled"
 
     android=$(emacs_eval '(and (seq-find (lambda (f) (eq (window-system f) (quote android))) (frame-list)) t)')
     if [[ "$android" = "t" ]]; then
@@ -56,6 +58,7 @@ case "$MODE" in
     fi
     : "${WM_EVIDENCE_DIR:?WM_EVIDENCE_DIR is required; use M-x wm-qualified-click}"
     : "${WM_AUTHORIZATION_REF:?WM_AUTHORIZATION_REF is required; use M-x wm-qualified-click}"
+    (cd "$ROOT" && clojure -M -m wm-runtime-preflight)
     mkdir -p "$WM_EVIDENCE_DIR"
     curl -fsS -m 20 http://127.0.0.1:7070/api/alpha/agents > "$WM_EVIDENCE_DIR/roster.json"
     git -C "$ROOT" rev-parse HEAD > "$WM_EVIDENCE_DIR/source-head.txt"

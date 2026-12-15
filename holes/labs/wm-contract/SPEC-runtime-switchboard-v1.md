@@ -32,3 +32,21 @@ prospective runtime gates. The next click must retain its
 `:runtime-alignment`, `:aligned-runtime`, and (on refusal) `:incident-report`
 references. Only those serving-JVM artifacts may promote the two missing
 runtime gates.
+
+## Admission invariants learned from the first two clicks
+
+The model initially described only the desired runtime branch. It therefore
+could not reject failures in the evidence machinery surrounding that branch.
+The qualified-click admission boundary now also requires:
+
+1. the durable outer state is pinned to the current makeup bytes;
+2. each evidence sidecar has one unambiguous artifact role;
+3. generated Lean certificates carry an explicit bounded reduction budget;
+4. runtime alignment is retained in the durable completion receipt, rather
+   than existing only in the serving JVM's return value.
+
+The Hazel room contains one single-defect falsifier for each requirement.
+The first is checked before both `--preflight` and `--run`; the other three
+are checked by their producer/consumer boundaries. These additions explain
+why the earlier model did not catch the glitches: they were outside the
+three-variable switchboard it represented, not counterexamples to it.

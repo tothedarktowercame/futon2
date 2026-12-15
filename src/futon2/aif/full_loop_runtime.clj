@@ -2679,7 +2679,6 @@
                                          :reason (if (= :meta-self-heal bypass) :meta-self-heal-route bypass)}
                                    {:status :not-exercised :path bypass
                                     :reason (or (:reason result) :dedicated-meta-self-heal)}))
-        completion (selection-record/complete! ref result)
         click-id (or (:click-id opts) (:run-id opts))
         aligned-hook (kinds-runtime/observe-live opts)
         refused? (or (= :refused (:status result))
@@ -2696,12 +2695,13 @@
                    {:run-id (:run-id opts) :click-id click-id
                     :self-heal-enabled? self-heal?
                     :aligned-hook aligned-hook
-                    :incident-hook {:installed? true :status (:status incident)}})]
+                    :incident-hook {:installed? true :status (:status incident)}})
+        result (assoc result :aligned-runtime aligned-hook
+                      :incident-report incident :runtime-alignment alignment)
+        completion (selection-record/complete! ref result)]
     (if-let [e (:exception attempt)]
       (throw e)
-      (assoc result :selection-record ref :selection-completion completion
-             :aligned-runtime aligned-hook :incident-report incident
-             :runtime-alignment alignment))))
+      (assoc result :selection-record ref :selection-completion completion))))
 
 (defn resume-on-prod-cascade!
   "Resume the production cascade-execution boundary from a sealed checkpoint.
