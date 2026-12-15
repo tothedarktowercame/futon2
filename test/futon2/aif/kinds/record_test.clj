@@ -4,6 +4,7 @@
             [futon2.aif.kinds.model :as model]
             [futon2.aif.kinds.precision :as precision]
             [futon2.aif.kinds.record :as record]
+            [futon2.aif.kinds.smoothing :as smoothing]
             [futon2.aif.kinds.stack :as stack]
             [futon2.aif.kinds.transitions :as transitions]
             [futon2.aif.kinds.trial :as trial]))
@@ -14,14 +15,21 @@
                   :c [[1 2] [1 1]] :d [1 1] :e [1]})
 (def model-precision {:zeta [1 0] :muted [false true]})
 (def built-model (:model (model/build-model model-input model-precision)))
+(def smoothing-observations
+  [[{:received? true :vector [1 0]} {:received? false :vector [0 0]}]
+   [{:received? true :vector [0 1]} {:received? true :vector [1 0]}]])
+(def transition-before [[[2 1] [1 2]]])
+(def recomputed-smoothed
+  (get-in (smoothing/recompute built-model (transitions/kernel transition-before)
+                               [1/2 1/2] smoothing-observations [0])
+          [:result :smoothed]))
 (def steps [{:kinds [{:kind-index 0 :received? true :vector [1 0]}
                      {:kind-index 1 :received? false :vector [0 0]}]
-             :smoothed [1/2 1/2] :posterior [1]
+             :smoothed (get recomputed-smoothed 0) :posterior [1]
              :action-index 0 :enactment-receipt-pin "enact-a"}
             {:kinds [{:kind-index 0 :received? true :vector [0 1]}
                      {:kind-index 1 :received? true :vector [1 0]}]
-             :smoothed [1/4 3/4] :posterior [1]}])
-(def transition-before [[[2 1] [1 2]]])
+             :smoothed (get recomputed-smoothed 1) :posterior [1]}])
 (def transition-rates {:omega 3/4 :eta 1 :enacted-binding-count 1})
 (def transition-after (:after (transitions/advance transition-before steps transition-rates)))
 (def counts-before (assoc model-input :schema/id :wm/kind-counts-v1))
@@ -35,9 +43,11 @@
               :roster-pin "roster-pin" :policy-pin "policy-pin"
               :stop-test {:kind :completion-residual :state-index 1 :bound 1/3}})
 (def trial-steps [{:epoch 0 :model-pin "model-pin" :roster-pin "roster-pin"
-                   :policy-pin "policy-pin" :smoothed [1/2 1/2] :test-value 1/2}
+                   :policy-pin "policy-pin" :smoothed (get recomputed-smoothed 0)
+                   :test-value (- 1.0 (get-in recomputed-smoothed [0 1]))}
                   {:epoch 1 :model-pin "model-pin" :roster-pin "roster-pin"
-                   :policy-pin "policy-pin" :smoothed [1/4 3/4] :test-value 1/4}])
+                   :policy-pin "policy-pin" :smoothed (get recomputed-smoothed 1)
+                   :test-value (- 1.0 (get-in recomputed-smoothed [1 1]))}])
 (def closed-trial (:trial (trial/replay opening trial-steps
                                         {:learning-receipt {:counts "after"}
                                          :carry-receipt {:rate "next"}})))
@@ -58,6 +68,9 @@
    :model-input model-input :model built-model
    :transition-input {:before transition-before :rates transition-rates}
    :transition transition-after
+   :smoothing-input {:initial-belief [1/2 1/2]
+                     :observations smoothing-observations :actions [0]}
+   :recorded-smoothed (mapv :smoothed steps)
    :count-input {:before counts-before :rates count-rates} :count-learning count-after
    :precision settled :precision-settings precision-settings :steps steps
    :trial closed-trial :stack stack-cert
@@ -79,6 +92,8 @@
             [:clauses :pins :no-embedded-evidence]]
            [:invented-transition (update-in good-record [:transition 0 0 0] + 1)
             [:clauses :transitions :equal]]
+           [:forged-smoothing (assoc good-record :recorded-smoothed [[1/2 1/2] [1/2 1/2]])
+            [:clauses :smoothing :equal]]
            [:bad-join (assoc-in good-record [:stack :upper :kind-vectors 0] [1 0])
             [:clauses :stack :linked-vector]]]]
     (testing label

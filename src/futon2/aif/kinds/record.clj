@@ -6,6 +6,7 @@
             [futon2.aif.kinds.learn :as learn]
             [futon2.aif.kinds.model :as model]
             [futon2.aif.kinds.precision :as precision]
+            [futon2.aif.kinds.smoothing :as smoothing]
             [futon2.aif.kinds.stack :as stack]
             [futon2.aif.kinds.transitions :as transitions]
             [futon2.aif.load-identity :as load-identity]))
@@ -15,7 +16,8 @@
 (def schema :wm/kinds-run-record-v1)
 (def required-keys
   #{:schema/id :schema/version :run/id :whole-counts :source-pins
-    :model-input :model :transition-input :transition :count-input :count-learning
+    :model-input :model :transition-input :transition :smoothing-input :recorded-smoothed
+    :count-input :count-learning
     :precision :precision-settings :steps :trial :stack :evidence-refs})
 
 (defn- sealed-trial? [trial]
@@ -38,6 +40,14 @@
                              (:steps record) (get-in record [:transition-input :rates]))
         rebuilt-counts (learn/advance (get-in record [:count-input :before])
                                       (:steps record) (get-in record [:count-input :rates]))
+        recomputed-smoothing
+        (smoothing/recompute (:model record)
+                             (transitions/kernel (get-in record [:transition-input :before]))
+                             (get-in record [:smoothing-input :initial-belief])
+                             (get-in record [:smoothing-input :observations])
+                             (get-in record [:smoothing-input :actions]))
+        checked-smoothing (smoothing/certify-recorded recomputed-smoothing
+                                                      (:recorded-smoothed record))
         checked-precision (precision/validate (:model record) (:steps record)
                                               (:precision record) epsilon)
         checked-stack (stack/check (:stack record))
@@ -55,6 +65,10 @@
                  :equal (= (:model rebuilt-model) (:model record))}
          :transitions {:recomputed (= :ready (:status rebuilt-transition))
                        :equal (= (:after rebuilt-transition) (:transition record))}
+         :smoothing {:recomputed (= :ready (:status recomputed-smoothing))
+                     :equal (:valid? checked-smoothing)
+                     :steps-equal (= (:recorded-smoothed record)
+                                     (mapv :smoothed (:steps record)))}
          :counts {:recomputed (= :ready (:status rebuilt-counts))
                   :equal (= (:after rebuilt-counts) (:count-learning record))}
          :precision (:clauses checked-precision)
@@ -66,5 +80,6 @@
     {:valid? (and (nil? missing) (every? true? leaves))
      :clauses clauses
      :recomputed {:model rebuilt-model :transition rebuilt-transition
-                  :counts rebuilt-counts :precision checked-precision
+                  :counts rebuilt-counts :smoothing recomputed-smoothing
+                  :precision checked-precision
                   :stack checked-stack}}))
