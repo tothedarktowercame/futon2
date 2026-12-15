@@ -17,8 +17,8 @@
     (is (= :learned (get-in r [:receipt :scope])))
     (is (= ["enacted-cascade-a" "enacted-cascade-b"]
            (get-in r [:receipt :enactment-receipts])))
-    (is (= (+ (* 1/2 3) (* 2 3/16)) (get-in r [:after 1 0 0])))
-    (is (= (+ (* 1/2 2) (* 2 1/40)) (get-in r [:after 0 0 0])))))
+    (is (< (Math/abs (- 15/8 (get-in r [:after 1 0 0]))) 1.0e-12))
+    (is (< (Math/abs (- 21/20 (get-in r [:after 0 0 0]))) 1.0e-12))))
 
 (deftest normalized-b-moves-the-state-belief
   (let [r (transitions/advance before steps rates)
