@@ -65,7 +65,7 @@
         machine
         {:schema (= schema (:schema/id manifest))
          :identity (every? #(and (string? (% manifest)) (not-empty (% manifest)))
-                           [:run/id :model-pin :roster-pin])
+                           [:run/id :click/id :model-pin :roster-pin])
          :artifacts (and (= #{:record :campaign-event :inspection-summary}
                             (set (keys artifacts)))
                          (every? evidence-ref? (vals artifacts)))
@@ -76,9 +76,11 @@
                     (identity/digest (dissoc manifest :evidence-pin)))}
         inspection
         {:compilation-history (compilation? (:compilation manifest))
-         :captures (and (vector? (:captures manifest))
-                        (seq (:captures manifest))
-                        (every? capture? (:captures manifest)))}
+         :captures-accounted (and (vector? (:captures manifest))
+                                  (seq (:captures manifest))
+                                  (every? capture? (:captures manifest)))
+         :visual-evidence (boolean (some #(= :captured (:status %))
+                                         (:captures manifest)))}
         machine-valid? (every? true? (vals machine))
         inspectable? (every? true? (vals inspection))]
     {:machine-valid? machine-valid?

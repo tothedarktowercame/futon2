@@ -9,7 +9,8 @@
 (def good
   (evidence/seal
    {:schema/id evidence/schema
-    :run/id "run-1" :model-pin "model-1" :roster-pin "roster-1"
+    :run/id "run-1" :click/id "click-1"
+    :model-pin "model-1" :roster-pin "roster-1"
     :artifacts {:record (artifact-ref "record.edn")
                 :campaign-event (artifact-ref "campaign-event.edn")
                 :inspection-summary (artifact-ref "summary.edn")}
@@ -38,6 +39,17 @@
         result (evidence/check headless)]
     (is (:machine-valid? result))
     (is (false? (:inspectable? result)))
+    (is (false? (:qualification-valid? result)))))
+
+(deftest an-explicit-capture-failure-is-retained-but-is-not-visual-evidence
+  (let [failed (evidence/seal
+                (assoc good :captures
+                       [{:surface :emacs/wm :moment :after :status :failed
+                         :reason :dramaturge/unavailable}]))
+        result (evidence/check failed)]
+    (is (:machine-valid? result))
+    (is (get-in result [:clauses :inspection :captures-accounted]))
+    (is (false? (get-in result [:clauses :inspection :visual-evidence])))
     (is (false? (:qualification-valid? result)))))
 
 (deftest tampering-and-embedded-captures-are-refused

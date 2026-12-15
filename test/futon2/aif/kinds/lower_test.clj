@@ -35,3 +35,26 @@
       (is (= reason (:reason (lower/produce changed
                                             (if (= reason :lower/checker-receipt)
                                               nil checker-pin))))))))
+
+(deftest absent-lower-estimate-is-explicitly-masked
+  (let [result (lower/produce-absent
+                (-> source
+                    (dissoc :recorded-vector :recomputed-vector :stop :temperature)
+                    (assoc :reason :lower-estimate-not-recorded))
+                checker-pin)]
+    (is (= :ready (:status result)))
+    (is (false? (get-in result [:receipt :received?])))
+    (is (= [0 0] (get-in result [:receipt :vector])))
+    (is (= {:kind :absent :reason :lower-estimate-not-recorded}
+           (get-in result [:receipt :estimate])))))
+
+(deftest absent-lower-estimate-refuses-unpinned-or-untyped-absence
+  (is (= :lower/absence-receipt
+         (:reason (lower/produce-absent
+                   (assoc (select-keys source [:run/id :model-pin :record-pin :outcomes])
+                          :reason :not-recorded)
+                   nil))))
+  (is (= :lower/absence-reason
+         (:reason (lower/produce-absent
+                   (select-keys source [:run/id :model-pin :record-pin :outcomes])
+                   checker-pin)))))

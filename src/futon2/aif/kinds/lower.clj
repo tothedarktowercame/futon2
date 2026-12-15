@@ -58,3 +58,35 @@
                                     :stop stop :temperature temperature}
                          :checker-receipt-pin checker-receipt-pin
                          :evidence-digest (identity/digest evidence))}))))
+
+(defn produce-absent
+  "Produce an explicit masked receipt when the lower level supplied no
+  stopped estimate.  This is not a zero-valued observation: RECEIVED? is
+  false, and the zero vector exists only to satisfy the masked-vector shape.
+  SOURCE must still pin the run and the evidence that establishes absence."
+  [source absence-receipt-pin]
+  (let [{:keys [outcomes reason]} source]
+    (cond
+      (not (string? (:run/id source))) (refusal :lower/run-identity)
+      (not (and (carrier/content-pin? (:model-pin source))
+                (carrier/content-pin? (:record-pin source))))
+      (refusal :lower/source-pins)
+      (not (carrier/content-pin? absence-receipt-pin))
+      (refusal :lower/absence-receipt)
+      (or (not (vector? outcomes)) (empty? outcomes))
+      (refusal :lower/dimension)
+      (not (keyword? reason)) (refusal :lower/absence-reason)
+      :else
+      (let [evidence {:run/id (:run/id source)
+                      :model-pin (:model-pin source)
+                      :record-pin (:record-pin source)
+                      :outcomes outcomes
+                      :absence-reason reason}]
+        {:status :ready
+         :receipt (assoc evidence
+                         :schema/id schema
+                         :received? false
+                         :vector (mapv (constantly 0) outcomes)
+                         :estimate {:kind :absent :reason reason}
+                         :checker-receipt-pin absence-receipt-pin
+                         :evidence-digest (identity/digest evidence))}))))
