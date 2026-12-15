@@ -3787,10 +3787,26 @@
     ;; A returned refusal takes the same typed route as the inputs' refusals:
     ;; a kind in want-operating-conditions closes :abstained; any other
     ;; closes :want-execution/<kind> with :refusal on the ex-data, as before.
-    (when-let [refusal (:refusal result)]
-      (want-refusal! (:kind refusal)
-                     (assoc (dissoc refusal :kind) :refusal refusal)))
-    (let [entry (validate-want-score! opts (:entry result))
+    (if-let [refusal (:refusal result)]
+      (if (and (= :no-want-served (:kind refusal))
+               (empty? (:unserved refusal))
+               (:selected-target-reading-reselect-fn opts))
+        ;; The target producer admitted a mission for which the want reader
+        ;; found no outstanding work. Do not emit that target as a terminal
+        ;; refusal: forbid it at the existing one-reselection port and ask the
+        ;; unchanged outer field for another target. RefusalLegality remains
+        ;; the authority if reselection is unavailable or also fails.
+        (if-let [replacement
+                 ((:selected-target-reading-reselect-fn opts)
+                  {:target (get-in selection [:selection :selected :target])
+                   :kind :no-actionable-want
+                   :receipt refusal})]
+          (run-want-selection opts (:selection replacement))
+          (want-refusal! (:kind refusal)
+                         (assoc (dissoc refusal :kind) :refusal refusal)))
+        (want-refusal! (:kind refusal)
+                       (assoc (dissoc refusal :kind) :refusal refusal)))
+      (let [entry (validate-want-score! opts (:entry result))
           ;; R14 B2b: each row's F status from the census; the rules of
           ;; want-selection-precision are unchanged
           f (want-f-statuses opts (:policies result) (:policy-arrangements result))
@@ -3819,7 +3835,7 @@
                     ;; beside the action so its digests are unchanged
                     (contains? result :want-holes)
                     (assoc :want-holes (:want-holes result)))
-       :entry entry})))
+       :entry entry}))))
 
 (defn- no-entry-failure-data
   "Classify the terminal exception when selection produced no enactable entry.

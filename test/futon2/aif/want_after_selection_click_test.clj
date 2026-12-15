@@ -357,6 +357,30 @@
     (is (= {:status :refused :refusal {:kind :no-want-served :unserved [3]}}
            (select-keys (:after-selection w) [:status :refusal])))))
 
+(deftest no-unserved-wants-reselects-before-emitting-a-terminal
+  (let [calls (atom 0)
+        reselections (atom [])
+        replacement (outer-selection "want-none-reselect")
+        {:keys [result]}
+        (click! "want-none-reselect" (constantly nil)
+                {:want-execution-fn
+                 (fn [_ _]
+                   (if (= 1 (swap! calls inc))
+                     {:refusal {:kind :no-want-served :unserved []}}
+                     {:refusal {:kind :no-want-served :unserved [:still-open]}}))
+                 :selected-target-reading-reselect-fn
+                 (fn [refusal]
+                   (swap! reselections conj refusal)
+                   {:target target :selection replacement})})]
+    (is (= 2 @calls) "the replacement target is evaluated in the same click")
+    (is (= [{:target target
+             :kind :no-actionable-want
+             :receipt {:kind :no-want-served :unserved []}}]
+           @reselections))
+    (is (= :want-execution/no-want-served
+           (get-in result [:morning-brief-ref :failure :kind]))
+        "a replacement that still has an unserved want remains a real refusal")))
+
 (defn- tied-node [i]
   {:pool {:status :known :value "library"} :why "open" :judgement "strong"
    :row-id (str "M-test#row" i) :relation "explains-why-open"
