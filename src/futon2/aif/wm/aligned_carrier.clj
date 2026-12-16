@@ -11,6 +11,8 @@
             [futon2.aif.wm-profile :as profile]))
 
 (def schema :wm/aligned-preselection-carrier-v1)
+(def required-source-ids
+  #{:meta-field :pattern-corpus :operator-turns})
 
 (defn- pin? [x]
   (and (string? x) (not (str/blank? x))))
@@ -27,10 +29,12 @@
          :exact-layer-types (= profile/layers (:layer-types carrier))
          :lean-authority-pinned (pin? (:lean-revision authority))
          :hazel-authority-pinned (pin? (:hazel-revision authority))
-         :source-inventory-nonempty (boolean (and (map? sources) (seq sources)))
+         :exact-source-inventory (and (map? sources)
+                                      (= required-source-ids (set (keys sources))))
          :source-inventory-pinned
          (boolean
-          (and (map? sources) (seq sources)
+          (and (map? sources)
+               (= required-source-ids (set (keys sources)))
                (every? (fn [[source-id source-pin]]
                          (and (keyword? source-id) (pin? source-pin)))
                        sources)))}]

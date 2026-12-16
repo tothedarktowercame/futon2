@@ -37,7 +37,11 @@
             :exact-layer-types]
            [:four-layers (update input :layer-types conj :other)
             :exact-layer-types]
-           [:sources (assoc input :sources {}) :source-inventory-nonempty]
+           [:sources (assoc input :sources {}) :exact-source-inventory]
+           [:missing-source (update input :sources dissoc :operator-turns)
+            :exact-source-inventory]
+           [:extra-source (assoc-in input [:sources :other] "sha256:other")
+            :exact-source-inventory]
            [:source-pin (assoc-in input [:sources :meta-field] "")
             :source-inventory-pinned]]]
     (testing (name label)
