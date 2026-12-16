@@ -417,6 +417,38 @@
      run-ordinary-opportunity! run-ordinary-opportunity-impl!
      run-ordinary-opportunity-with-task! trial-click!})
 
+(def runner-preserved-vars
+  '#{abstention-carrier action-paths capture-selection-world!
+     cascade-over-mission? choice-precision-row chosen-candidate
+     chosen-precedence chosen-summary classify-grounded-outcome
+     co-apply-product-census construct-for-decision construction-wiring-result
+     decision-ground enacted-step-pattern epsilon-distinct-count
+     ground-cascade-policy-holes historical-admission-failures
+     historical-transition-failures judge-discrimination
+     judge-ranked-candidates mission-close-action? mission-entry
+     mission-fold-candidate mission-for-decision
+     mission-measurement-applicable? mint-action-occurrence-once!
+     observation-shaped-step? observed-route outer-task-selection-record
+     production-harm-world ranked-candidates reviewed-mission-observation
+     run-ending-focus-input run-want-selection selected-cascade
+     selected-cascade-line selected-entry selected-target
+     selected-want-locator-block selection-checkpoint-decision
+     selection-discrimination terminal-measurement-action
+     terminal-run-ending-classification terminal-want-delta
+     validate-want-execution! validate-want-score! validated-close!
+     vector-enacted-step-pattern want-accounting-input want-authoring-inputs
+     want-choice-rank want-click? want-close-for want-discrimination
+     want-entry-thetas want-f-status want-f-statuses want-facts-absence
+     want-mission-inputs want-operating-conditions want-ranked-candidates
+     want-recruitment-inputs want-refusal! want-scored-from
+     want-selection-carried want-selection-cell want-selection-precision
+     want-selection-record want-selection-tie-rule want-test-history
+     want-uniform-habit})
+
+(def runner-residual-vars
+  '#{construct-selected-action run-opportunity! run-opportunity-core!
+     selection-enaction-record})
+
 (defn mixed-root-var-policy [[namespace var-name]]
   (cond
     (= namespace 'futon2.aif.full-loop-runtime)
@@ -442,9 +474,21 @@
        :reason "supports configuration, provenance, provider contact, or process operation"})
 
     (= namespace 'futon2.aif.full-loop-runner)
-    {:gateway/id :wm.gateway/mixed-canonical-runner
-     :disposition :residual
-     :reason "runner var still requires selection, conduct, or legacy-path review"}))
+    (cond
+      (contains? runner-preserved-vars var-name)
+      {:gateway/id :wm.gateway/runner-layer-component
+       :disposition :preserve
+       :reason "implements reviewed observation, selection, construction, or enactment behavior"}
+
+      (contains? runner-residual-vars var-name)
+      {:gateway/id :wm.gateway/legacy-runner-control
+       :disposition :residual
+       :reason "controls legacy construction, coupling, or execution before the aligned profile governs effects"}
+
+      :else
+      {:gateway/id :wm.gateway/runner-process-support
+       :disposition :infrastructure
+       :reason "supports prompts, transport, evidence, persistence, or process conduct"})))
 
 (defn component-policy [namespace]
   (cond

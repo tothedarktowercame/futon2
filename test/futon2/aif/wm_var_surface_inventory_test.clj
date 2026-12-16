@@ -174,7 +174,7 @@
            (get-in decisions [(:surface/id cascade) :gateway/id])))
     (is (= :wm.gateway/action-layer-component
            (get-in decisions [(:surface/id action) :gateway/id])))
-    (is (= :residual
+    (is (= :infrastructure
            (get-in decisions [(:surface/id root) :disposition])))))
 
 (deftest observations-are-preserved-and-their-packaging-is-infrastructure
@@ -339,3 +339,21 @@
            (get-in decisions [(:surface/id self-heal) :disposition])))
     (is (= :infrastructure
            (get-in decisions [(:surface/id support) :disposition])))))
+
+(deftest runner-review-preserves-layer-helpers-but-keeps-coupling-red
+  (let [selection {:surface/id ['futon2.aif.full-loop-runner
+                                'outer-task-selection-record]
+                   :sha256 pin}
+        coupling {:surface/id ['futon2.aif.full-loop-runner
+                               'selection-enaction-record]
+                  :sha256 pin}
+        conduct {:surface/id ['futon2.aif.full-loop-runner 'reviewer-prompt]
+                 :sha256 pin}
+        decisions (vars/reviewed-decisions
+                   {:surfaces [selection coupling conduct]})]
+    (is (= :preserve
+           (get-in decisions [(:surface/id selection) :disposition])))
+    (is (= :residual
+           (get-in decisions [(:surface/id coupling) :disposition])))
+    (is (= :infrastructure
+           (get-in decisions [(:surface/id conduct) :disposition])))))
