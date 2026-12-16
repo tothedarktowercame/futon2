@@ -11,14 +11,16 @@
    :sha256 "86e3ab748b3aefc48dbb1986503566edf50ba33c93e716f85f1bb754f0056604"
    :reachability :direct}
   {:surface/id :wm/legacy-click :kind :entrypoint :disposition :residual
-   :path "scripts/wm_click.sh" :reachability :direct
+   :path "scripts/wm_click.sh"
+   :sha256 "ddffabbf3ed94efad2b8cf2f8b1996c4c75ce1e30cdfb31d779077f4243eac42"
+   :reachability :direct
    :reason "the qualified shell delegates execution here; its transitive surface is not yet enumerated"}
   {:surface/id :wm/aligned-kinds-runtime :kind :var :disposition :build
    :path "src/futon2/aif/kinds/runtime.clj"
    :var futon2.aif.kinds.runtime/observe-live
-   :sha256 "711447e74368d9faef0534f178e4ba89ac77f4a197c3aef562fb27b46cd42bb6"
-   :reachability :not-reached
-   :reason "tested aligned seam, but the canonical qualified click does not invoke it"}]
+   :sha256 "d3da74ec6415f4eb4ba3788f0b703f4eb7c2cf635746c79b149e8c75b7d39ab6"
+   :reachability :transitive
+   :reason "the canonical runtime invokes it, but the required aligned-shadow input is absent"}]
  :coverage {:status :incomplete
             :unknown-reachability true
             :method :source-pinned-seed
