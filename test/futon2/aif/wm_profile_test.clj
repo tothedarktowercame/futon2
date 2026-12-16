@@ -1,5 +1,6 @@
 (ns futon2.aif.wm-profile-test
   (:require [clojure.test :refer [deftest is testing]]
+            [futon2.aif.wm-layer-trial :as layer-trial]
             [futon2.aif.wm-profile :as profile]))
 
 (def conforming
@@ -109,6 +110,45 @@
                     (catch clojure.lang.ExceptionInfo e e))]
       (is (= :wm-profile/incomplete-receipts (:kind (ex-data failure))))
       (is (= (profile/receipt-gaps partial) (:gaps (ex-data failure)))))))
+
+(defn- layer [role id candidates]
+  (layer-trial/produce
+   {:role role :trial-id id :roster-pin (str "sha256:" id)
+    :beta 1.0 :counts (zipmap (map :id candidates) (repeat 1))
+    :witness {:source-pin (str "sha256:witness-" id)}
+    :candidates candidates}))
+
+(deftest three-finite-trials-join-without-parallel-identities
+  (let [candidate (fn [id g] {:id id :habit 1 :f 0 :g g})
+        task (layer :task-selection "task/run-1"
+                    [(candidate "T-1" 0.1) (candidate "T-2" 0.9)])
+        planning (layer :cascade-construction "planning/run-1"
+                        [(candidate "cascade-1" 0.1) (candidate "cascade-2" 0.9)])
+        action (layer :action-selection "action/run-1"
+                      [(candidate "square-a" 0.1) (candidate "square-b" 0.9)])
+        joined (profile/assemble-from-layer-trials!
+                {:task-trial task :planning-trial planning :action-trial action
+                 :authority (:authority conforming)
+                 :provenance (:provenance conforming)})]
+    (is (:valid? (profile/check joined)))
+    (is (= ["T-1" "T-1" "T-1"]
+           [(get-in joined [:task :selected])
+            (get-in joined [:planning :task])
+            (get-in joined [:action :task])]))
+    (is (= ["cascade-1" "cascade-1"]
+           [(get-in joined [:planning :selected-cascade])
+            (get-in joined [:action :cascade])]))
+    (is (= #{"square-a" "square-b"}
+           (get-in joined [:action :generated-policies])))
+    (let [failure (try
+                    (profile/assemble-from-layer-trials!
+                     {:task-trial task :planning-trial planning
+                      :action-trial (assoc action :role :cascade-construction)
+                      :authority (:authority conforming)
+                      :provenance (:provenance conforming)})
+                    nil
+                    (catch clojure.lang.ExceptionInfo e e))]
+      (is (= :wm-profile/layer-trial-role-mismatch (:kind (ex-data failure)))))))
 
 (deftest effect-boundary-is-fail-closed
   (let [calls (atom [])
