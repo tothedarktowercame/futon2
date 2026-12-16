@@ -7,6 +7,7 @@
             [clojure.string :as str]
             [clojure.java.io :as io]
             [futon2.aif.interpretation-evidence :as evidence]
+            [futon2.aif.wm.action-construction :as action-construction]
             [futon2.aif.wm.cascade-capability-dispatch :as dispatch]
             [futon2.aif.wm.executable-cascade :as cascade]
             [futon2.aif.wm.execution-journal :as journal])
@@ -98,6 +99,11 @@
                   :selected-cascade-digest (:selected-cascade-digest packet)
                   :cascade-digest (:cascade-digest packet)
                   :frontier (:frontier packet)
+                  :available-frontier (:available-frontier packet)
+                  :selected-action-unit (get-in packet [:action-decision
+                                                        :selected-unit])
+                  :action-decision-digest (get-in packet [:action-decision
+                                                          :decision-digest])
                   :effect-receipt-digests (mapv :digest
                                                 (:effect-receipts packet))
                   :effect-receipts (:effect-receipts packet)
@@ -131,6 +137,8 @@
                   :selected-cascade-digest (:selected-cascade-digest packet)
                   :cascade-digest (:cascade-digest packet)
                   :frontier (:frontier packet)
+                  :available-frontier (:available-frontier packet)
+                  :action-decision-digest (:action-decision-digest packet)
                   :failed-occurrence-id (:failed-occurrence-id packet)
                   :failed-pattern (:failed-pattern packet)
                   :kind (:kind packet)
@@ -169,15 +177,26 @@
       {:status :error :kind :failure-record-unverified
        :message (.getMessage t)})))
 
+(defn- bound-action-members [decision selected compiled frontier]
+  (try
+    {:status :ok
+     :members (action-construction/require-bound-decision!
+               decision selected compiled frontier)}
+    (catch clojure.lang.ExceptionInfo e
+      {:status :error
+       :kind :continuation-action-decision-invalid
+       :repair (ex-data e)})))
+
 (defn continue-certified-cascade!
   "Consume one certified :cascade-ready carrier.
 
-  EXECUTORS maps a capability to an executor returning a sealed verified
-  effect receipt. CLOSE-FN is called only after every frontier occurrence has
-  such a receipt and the append-only execution journal certifies. It receives
-  the complete evidence packet and must return a digest-bound :closed result.
-  Missing ports and malformed evidence are typed errors, never abstentions."
-  [{:keys [ready executable-cascade-root execution-journal-root executors
+  ACTION-DECISION is the already-scored third-layer result. EXECUTORS maps a
+  capability to an executor returning a sealed verified effect receipt.
+  CLOSE-FN is called only after every member of the one selected action unit
+  has such a receipt and the append-only execution journal certifies. The
+  complete enabled frontier remains recorded as construction context. Missing
+  ports and malformed evidence are typed errors, never abstentions."
+  [{:keys [ready action-decision executable-cascade-root execution-journal-root executors
            close-fn failure-fn instant-fn]
     :or {instant-fn #(Instant/now)}}]
   (let [selected (:cascade-digest ready)
@@ -206,18 +225,26 @@
           :else
           (let [validation (cascade/validate-cascade record)
                 frontier (:frontier record)
-                expected (mapv :occurrence-id frontier)
+                available (mapv :occurrence-id frontier)
                 offered (mapv :occurrence-id routed)]
             (cond
               (not (cascade/certified? validation))
               (fail :continuation-cascade-not-certified
                     {:validation validation})
-              (not= expected offered)
+              (not= available offered)
               (fail :continuation-routing-mismatch
-                    {:expected expected :offered offered})
+                    {:expected available :offered offered})
               :else
-              (let [journal-store (io/file execution-journal-root compiled)]
-              (loop [nodes frontier receipts [] appends [] n 0]
+              (let [binding (bound-action-members action-decision selected compiled available)]
+                (if (= :error (:status binding))
+                  binding
+                  (let [expected (:members binding)
+                        expected-set (set expected)
+                        selected-nodes (filterv #(contains? expected-set
+                                                            (:occurrence-id %))
+                                                frontier)
+                        journal-store (io/file execution-journal-root compiled)]
+              (loop [nodes selected-nodes receipts [] appends [] n 0]
                 (if-let [node (first nodes)]
                   (let [effect (dispatch/dispatch-node executors compiled node)]
                     (if-not (= :enacted (:status effect))
@@ -234,6 +261,9 @@
                                   {:selected-cascade-digest selected
                                    :cascade-digest compiled
                                    :frontier expected
+                                   :available-frontier available
+                                   :action-decision-digest
+                                   (:decision-digest action-decision)
                                    :failed-occurrence-id (:occurrence-id node)
                                    :failed-pattern (or (:pattern node)
                                                        (get-in node [:structural-node :pattern]))
@@ -280,6 +310,8 @@
                                      :selected-cascade-digest selected
                                      :cascade-digest compiled
                                      :frontier expected
+                                     :available-frontier available
+                                     :action-decision action-decision
                                      :effect-receipts receipts
                                      :journal-certificate certificate
                                      :journal-replay replay})]
@@ -294,6 +326,8 @@
                            :schema schema
                            :selected-cascade-digest selected
                            :cascade-digest compiled
+                           :selected-action-unit (:selected-unit action-decision)
+                           :enacted-members expected
                            :effect-receipts receipts
                            :journal-append appends
                            :journal-certificate certificate
@@ -301,4 +335,4 @@
                            :selection-ran false
                            :clicks-spent 0}
                           (fail :continuation-close-unverified
-                                {:close-result closed})))))))))))))))
+                                {:close-result closed})))))))))))))))))

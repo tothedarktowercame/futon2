@@ -42,6 +42,17 @@
     :steps (mapv #(select-keys % [:occurrence-id :operation :capability])
                  (:frontier record))}})
 
+(defn- action-decision [record]
+  (let [members (mapv :occurrence-id (:frontier record))
+        unit-id (str "test-unit:" (evidence/value-digest members))]
+    {:schema :wm/action-construction-decision-v1
+     :selected-cascade-digest (evidence/value-digest [:selected])
+     :compiled-cascade-digest (:digest record)
+     :trial {:selected unit-id}
+     :selected-unit {:unit-id unit-id :kind :co-application :members members}
+     :enacted-members members
+     :decision-digest (evidence/value-digest [:decision members])}))
+
 (defn- sealed-executor [n]
   (fn [{:keys [cascade-digest node]}]
     (dispatch/seal-receipt
@@ -63,6 +74,7 @@
     (assoc
      (sut/continue-certified-cascade!
       (merge {:ready (ready record)
+              :action-decision (action-decision record)
               :executable-cascade-root cascades
               :execution-journal-root (temp-dir "continuation-failure-journals-")
               :close-fn (fn [packet]
@@ -135,6 +147,7 @@
         failures (atom 0)
         result (sut/continue-certified-cascade!
                 {:ready (ready record)
+                 :action-decision (action-decision record)
                  :executable-cascade-root cascades
                  :execution-journal-root (temp-dir "continuation-success-journals-")
                  :executors {:wm/pattern-apply (sealed-executor 1)}

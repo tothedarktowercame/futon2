@@ -78,6 +78,8 @@
       {:schema schema
        :trial trial
        :roster-pin (:roster-pin roster)
+       :selected-cascade-digest (:selected-cascade-digest roster)
+       :compiled-cascade-digest (:compiled-cascade-digest roster)
        :selected-unit selected
        :enacted-members (:members selected)
        :score-authority score-authority
@@ -98,3 +100,33 @@
              {:selected (:enacted-members decision)
               :offered (vec members)}))
   (vec members))
+
+(defn require-bound-decision!
+  "Return the selected member vector only when DECISION belongs to the exact
+  selected/compiled cascade and its selected trial identity and enactment
+  projection agree.  FRONTIER is the complete enabled occurrence inventory;
+  the selected unit may be empty, singleton, or a witnessed subset of it."
+  [decision selected-cascade-digest compiled-cascade-digest frontier]
+  (when-not (= schema (:schema decision))
+    (refuse! :action-decision-invalid (:schema decision)))
+  (when-not (= selected-cascade-digest (:selected-cascade-digest decision))
+    (refuse! :selected-cascade-mismatch
+             {:expected selected-cascade-digest
+              :actual (:selected-cascade-digest decision)}))
+  (when-not (= compiled-cascade-digest (:compiled-cascade-digest decision))
+    (refuse! :compiled-cascade-mismatch
+             {:expected compiled-cascade-digest
+              :actual (:compiled-cascade-digest decision)}))
+  (when-not (= (get-in decision [:selected-unit :unit-id])
+               (get-in decision [:trial :selected]))
+    (refuse! :trial-selected-unit-mismatch
+             {:trial-selected (get-in decision [:trial :selected])
+              :unit-id (get-in decision [:selected-unit :unit-id])}))
+  (let [members (require-enactment! decision
+                                    (get-in decision [:selected-unit :members]))
+        frontier-set (set frontier)]
+    (when-let [outside (seq (remove frontier-set members))]
+      (refuse! :selected-unit-outside-frontier (vec outside)))
+    (when-not (= (count members) (count (set members)))
+      (refuse! :selected-unit-duplicates members))
+    members))

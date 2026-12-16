@@ -2853,6 +2853,7 @@
       (assoc resumed :continuation
              (cascade-continuation/continue-certified-cascade!
               {:ready ready
+               :action-decision (:action-decision opts)
                :executable-cascade-root
                (or (:executable-cascade-root opts)
                    cascade-decision/default-executable-cascade-root)

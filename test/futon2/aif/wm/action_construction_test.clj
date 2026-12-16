@@ -42,7 +42,11 @@
     (is (= (:unit-id selected) (get-in decision [:trial :selected])))
     (is (= (:members selected) (:enacted-members decision)))
     (is (= (:members selected)
-           (sut/require-enactment! decision (:members selected))))))
+           (sut/require-enactment! decision (:members selected))))
+    (is (= (:members selected)
+           (sut/require-bound-decision!
+            decision "sha256:selected" "sha256:compiled"
+            [[:learn 0] [:post 0]])))))
 
 (deftest refuses-incomplete-or-cross-layer-score-evidence
   (testing "every generated unit must be scored"
@@ -63,3 +67,24 @@
     (is (= :selected-enacted-mismatch
            (refusal-reason
             #(sut/require-enactment! decision [[:forged 0]]))))))
+
+(deftest decision-cannot-cross-cascade-or-frontier-boundaries
+  (let [decision (sut/produce (input))]
+    (is (= :selected-cascade-mismatch
+           (refusal-reason
+            #(sut/require-bound-decision!
+              decision "sha256:other" "sha256:compiled"
+              [[:learn 0] [:post 0]]))))
+    (is (= :compiled-cascade-mismatch
+           (refusal-reason
+            #(sut/require-bound-decision!
+              decision "sha256:selected" "sha256:other"
+              [[:learn 0] [:post 0]]))))
+    (let [changed (-> decision
+                      (assoc-in [:selected-unit :members] [[:outside 0]])
+                      (assoc :enacted-members [[:outside 0]]))]
+      (is (= :selected-unit-outside-frontier
+             (refusal-reason
+              #(sut/require-bound-decision!
+                changed "sha256:selected" "sha256:compiled"
+                [[:learn 0] [:post 0]])))))))

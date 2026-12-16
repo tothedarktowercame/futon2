@@ -39,6 +39,17 @@
                     :route :full-loop-build-review-close})
                  (:frontier record))}})
 
+(defn- action-decision [record]
+  (let [members (mapv :occurrence-id (:frontier record))
+        unit-id (str "test-unit:" (evidence/value-digest members))]
+    {:schema :wm/action-construction-decision-v1
+     :selected-cascade-digest (evidence/value-digest [:selected])
+     :compiled-cascade-digest (:digest record)
+     :trial {:selected unit-id}
+     :selected-unit {:unit-id unit-id :kind :co-application :members members}
+     :enacted-members members
+     :decision-digest (evidence/value-digest [:decision members])}))
+
 (deftest verified-effects-are-journalled-before-close
   (let [record (fixture)
         cascades (temp-dir "continuation-cascades-")
@@ -47,6 +58,7 @@
         close-calls (atom [])
         result (sut/continue-certified-cascade!
                 {:ready (ready record)
+                 :action-decision (action-decision record)
                  :executable-cascade-root cascades
                  :execution-journal-root journals
                  :executors
@@ -75,11 +87,68 @@
         calls (atom 0)
         result (sut/continue-certified-cascade!
                 {:ready (ready record)
+                 :action-decision (action-decision record)
                  :executable-cascade-root cascades
                  :execution-journal-root (temp-dir "continuation-journals-")
                  :executors {:wm/pattern-apply (constantly {:status :ok})}
                  :close-fn (fn [_] (swap! calls inc))})]
     (is (= :capability-effect-receipt-invalid (:kind result)))
+    (is (zero? @calls))))
+
+(deftest only-the-selected-action-unit-is-enacted
+  (let [record (fixture)
+        cascades (temp-dir "continuation-cascades-")
+        _ (cascade/save! record cascades)
+        selected-node (second (:frontier record))
+        selected-id (:occurrence-id selected-node)
+        unit-id (str "test-unit:" (evidence/value-digest [selected-id]))
+        decision (assoc (action-decision record)
+                        :trial {:selected unit-id}
+                        :selected-unit {:unit-id unit-id :kind :singleton
+                                        :members [selected-id]}
+                        :enacted-members [selected-id])
+        calls (atom [])
+        result (sut/continue-certified-cascade!
+                {:ready (ready record)
+                 :action-decision decision
+                 :executable-cascade-root cascades
+                 :execution-journal-root (temp-dir "continuation-journals-")
+                 :executors
+                 {:wm/pattern-apply
+                  (fn [{:keys [cascade-digest node]}]
+                    (swap! calls conj (:occurrence-id node))
+                    (dispatch/seal-receipt
+                     {:schema dispatch/receipt-schema
+                      :cascade-digest cascade-digest
+                      :occurrence-id (:occurrence-id node)
+                      :operation (get-in node [:clause :operation])
+                      :capability (get-in node [:clause :capability])
+                      :evidence-kind :verified-effect
+                      :effect {:status :verified
+                               :grounding {:kind :test
+                                           :digest (evidence/value-digest [:one])}}}))}
+                 :close-fn
+                 (fn [packet]
+                   {:status :closed :cascade-digest (:cascade-digest packet)
+                    :close-receipt {:evidence-kind :verified-effect
+                                    :digest (evidence/value-digest packet)}})})]
+    (is (= :closed (:status result)))
+    (is (= [selected-id] @calls))
+    (is (= [selected-id] (:enacted-members result)))
+    (is (= (:selected-unit decision) (:selected-action-unit result)))))
+
+(deftest missing-action-decision-is-a-pre-effect-refusal
+  (let [record (fixture)
+        cascades (temp-dir "continuation-cascades-")
+        _ (cascade/save! record cascades)
+        calls (atom 0)
+        result (sut/continue-certified-cascade!
+                {:ready (ready record)
+                 :executable-cascade-root cascades
+                 :execution-journal-root (temp-dir "continuation-journals-")
+                 :executors {:wm/pattern-apply (fn [_] (swap! calls inc))}
+                 :close-fn identity})]
+    (is (= :continuation-action-decision-invalid (:kind result)))
     (is (zero? @calls))))
 
 (deftest route-order-and-close-evidence-are-bound
@@ -89,6 +158,7 @@
         reversed (update-in (ready record) [:capability-routing :steps]
                             #(vec (reverse %)))
         common {:executable-cascade-root cascades
+                :action-decision (action-decision record)
                 :execution-journal-root (temp-dir "continuation-journals-")
                 :executors {}
                 :close-fn identity}]
