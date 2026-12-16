@@ -60,6 +60,7 @@
             [futon2.aif.wm.cascade-decision :as cascade-decision]
             [futon2.aif.wm.debugger :as debugger]
             [futon2.aif.wm.aligned-carrier :as aligned-carrier]
+            [futon2.aif.wm-layer-trial :as wm-layer-trial]
             [futon2.report.war-machine :as wm])
   (:import [java.time Instant]
            [java.util UUID]))
@@ -83,6 +84,31 @@
       :sources {:meta-field (str "sha256:" (:giraffe/input-sha256 observation))
                 :pattern-corpus (str "sha256:" pattern-sha)
                 :operator-turns (str "sha256:" (:sha256 focus-pin))}})))
+
+(defn produce-task-selection-trial!
+  "Retain the live outer selector's task posterior against CARRIER.
+
+  The roster pin covers the ordered finite policy inventory handed to the
+  selector.  The witness pin is the already-checked preselection carrier, so
+  this receipt cannot be detached from the observations and authorities that
+  preceded selection."
+  [run-id carrier selection]
+  (when-not (and (aligned-carrier/bound-to-click? carrier run-id (:click-id carrier))
+                 (= (:carrier-digest carrier)
+                    (action-identity/digest (dissoc carrier :carrier-digest))))
+    (throw (ex-info "Task trial carrier does not belong to this run"
+                    {:kind :wm-task-trial/carrier-mismatch
+                     :run-id run-id :carrier-run-id (:run-id carrier)})))
+  (let [posterior (:policy-posterior selection)
+        policy-roster (mapv :id (:candidates posterior))]
+    (wm-layer-trial/retain-task-selection
+     {:trial-id run-id
+      :roster-pin (str "sha256:" (action-identity/digest policy-roster))
+      :policy-posterior posterior
+      :witness {:source-pin (str "sha256:" (:carrier-digest carrier))
+                :carrier-schema (:schema carrier)
+                :run-id (:run-id carrier)
+                :click-id (:click-id carrier)}})))
 (def default-reading-precision-campaign-path
   (data-paths/local-path
    "/home/joe/code/futon2/resources/wm/reading-precision-beta/wm-readiness-2026-10-17-campaign.edn"))
@@ -2308,6 +2334,13 @@
                                  :outer-score/excluded (:outer-score/excluded data)
                                  :outcome {:status :abstained :case :empty-field}}
                                 (throw e)))))
+              task-selection-trial
+              (when (get-in selection [:selection :selected :target])
+                (produce-task-selection-trial! (:run-id opts)
+                                               preselection-carrier selection))
+              selection (cond-> selection
+                          task-selection-trial
+                          (assoc :wm/task-selection-trial task-selection-trial))
               ;; Wall-clock time the outer choice was made. Want execution
               ;; refuses recruitment that starts before it (PC-R2' b0-1).
               selection-completed-at (str (Instant/now))
