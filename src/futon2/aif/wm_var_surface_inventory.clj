@@ -40,7 +40,83 @@
    'futon2.aif.medic-ticket-closure
    {:gateway/id :wm.gateway/external-repair-only
     :disposition :retract
-    :reason "automatic source staging and commit are excluded from ordinary clicks"}})
+    :reason "automatic source staging and commit are excluded from ordinary clicks"}
+   'futon2.aif.tripwire
+   {:gateway/id :wm.gateway/tripwire-infrastructure
+    :disposition :infrastructure
+    :reason "stop-line probes, parking, and notices observe or halt but do not select work"}
+   'futon2.aif.incident-report
+   {:gateway/id :wm.gateway/incident-evidence
+    :disposition :infrastructure
+    :reason "constructs the bounded human-readable report after a stop"}
+   'futon2.aif.realized-recording
+   {:gateway/id :wm.gateway/realized-evidence
+    :disposition :infrastructure
+    :reason "constructs and persists realized-outcome evidence"}
+   'futon2.aif.registered-run-telemetry
+   {:gateway/id :wm.gateway/provenance-evidence
+    :disposition :infrastructure
+    :reason "collects repository provenance for registered run telemetry"}
+   'futon2.aif.repair-discharge-receipt
+   {:gateway/id :wm.gateway/discharge-evidence
+    :disposition :infrastructure
+    :reason "constructs a deterministic receipt from external repair evidence"}
+   'futon2.aif.run-record-io
+   {:gateway/id :wm.gateway/run-record-evidence
+    :disposition :infrastructure
+    :reason "reads and atomically persists the production run record"}
+   'futon2.aif.terminal-publication-receipt
+   {:gateway/id :wm.gateway/terminal-receipt-evidence
+    :disposition :infrastructure
+    :reason "constructs and writes the post-run terminal receipt"}
+   'futon2.aif.wm.delivery-failure-evidence
+   {:gateway/id :wm.gateway/delivery-failure-evidence
+    :disposition :infrastructure
+    :reason "constructs content-addressed delivery-failure evidence"}
+   'futon2.aif.wm.execution-journal
+   {:gateway/id :wm.gateway/execution-journal-evidence
+    :disposition :infrastructure
+    :reason "constructs and appends cascade execution evidence"}
+   'futon2.aif.write-stamp
+   {:gateway/id :wm.gateway/write-attribution
+    :disposition :infrastructure
+    :reason "attributes click ownership to an already occurring write"}
+   'futon2.aif.meta-injury-store
+   {:gateway/id :wm.gateway/injury-observation-evidence
+    :disposition :infrastructure
+    :reason "retains typed injury observations for external repair"}
+   'futon2.aif.observation-label-store
+   {:gateway/id :wm.gateway/observation-label-evidence
+    :disposition :infrastructure
+    :reason "retains independently reviewable observation labels"}
+   'futon2.aif.outer-refusal-index
+   {:gateway/id :wm.gateway/refusal-index-evidence
+    :disposition :infrastructure
+    :reason "indexes typed refusals without changing the selected policy"}
+   'futon2.aif.selection-record
+   {:gateway/id :wm.gateway/selection-record-evidence
+    :disposition :infrastructure
+    :reason "records an already-computed selection and its index"}
+   'futon2.aif.trace
+   {:gateway/id :wm.gateway/trace-evidence
+    :disposition :infrastructure
+    :reason "constructs the source-pinned execution trace"}
+   'futon2.aif.full-loop-cohort
+   {:gateway/id :wm.gateway/cohort-evidence
+    :disposition :infrastructure
+    :reason "constructs cohort receipts and human-readable reports"}
+   'futon2.aif.cause-scope
+   {:gateway/id :wm.gateway/cause-scope-evidence
+    :disposition :infrastructure
+    :reason "checks and retains a pinned cause-boundary receipt"}
+   'futon2.aif.fact-measurement
+   {:gateway/id :wm.gateway/fact-measurement-evidence
+    :disposition :infrastructure
+    :reason "constructs frozen pre-run and end-run measurements"}
+   'futon2.aif.job-text-retention
+   {:gateway/id :wm.gateway/job-text-evidence
+    :disposition :infrastructure
+    :reason "retains prompt and reply bytes already held by the runner"}})
 
 (defn- sha256-text [text]
   (let [digest (MessageDigest/getInstance "SHA-256")]

@@ -87,4 +87,20 @@
     (is (= pin
            (get-in decisions [(:surface/id repair)
                               :reviewed-source-sha256])))
-    (is (nil? (get decisions (:surface/id injury))))))
+    (is (= :infrastructure
+           (get-in decisions [(:surface/id injury) :disposition])))))
+
+(deftest evidence-only-vars-are-infrastructure-not-decision-authorities
+  (let [tripwire {:surface/id ['futon2.aif.tripwire 'observe!]
+                  :sha256 pin}
+        trace {:surface/id ['futon2.aif.trace 'trace-record]
+               :sha256 pin}
+        decision {:surface/id ['futon2.aif.outer-select 'select]
+                  :sha256 pin}
+        decisions (vars/reviewed-decisions
+                   {:surfaces [tripwire trace decision]})]
+    (is (= :infrastructure
+           (get-in decisions [(:surface/id tripwire) :disposition])))
+    (is (= :wm.gateway/trace-evidence
+           (get-in decisions [(:surface/id trace) :gateway/id])))
+    (is (nil? (get decisions (:surface/id decision))))))
