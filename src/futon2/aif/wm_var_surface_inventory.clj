@@ -234,6 +234,57 @@
     :disposition :infrastructure
     :reason "seals continuation attempt and discharge evidence"}})
 
+(def preserved-model-component-namespaces
+  '#{futon2.aif.c-vector futon2.aif.token-outcome-pair
+     futon2.aif.affective-level futon2.aif.conditioned-trajectory
+     futon2.aif.observation-model futon2.aif.token-outcome
+     futon2.aif.outcome-modalities futon2.aif.bmr
+     futon2.aif.accumulation-bmr futon2.aif.zeta-posterior
+     futon2.aif.policy-precision futon2.aif.task-policy-free-energy
+     futon2.aif.task-posterior futon2.aif.selection-remaining-g
+     futon2.aif.shadow-cascade-g futon2.aif.cascade-coapply-g})
+
+(def preserved-task-component-namespaces
+  '#{futon2.aif.task-trial futon2.aif.choice-facts
+     futon2.aif.outer-select futon2.aif.outer-observation
+     futon2.aif.outer-menu futon2.aif.outer-argue
+     futon2.aif.selection-canonical-g futon2.aif.task-epoch-choice
+     futon2.aif.task-learning futon2.aif.learning-trial})
+
+(def preserved-cascade-component-namespaces
+  '#{futon2.aif.cascade-model-manifest futon2.aif.cascade-plan
+     futon2.aif.cascade-sources futon2.aif.cascade-policy
+     futon2.aif.cascade-observation-scoring futon2.aif.cascade-feedback
+     futon2.aif.cascade-habit-reinforcement futon2.aif.selection-cascade
+     futon2.aif.proposed-pattern-resolver})
+
+(def preserved-action-component-namespaces
+  '#{futon2.aif.wm.executable-cascade
+     futon2.aif.wm.cascade-enactment-compiler
+     futon2.aif.action-identity futon2.aif.want-execution})
+
+(defn component-policy [namespace]
+  (cond
+    (contains? preserved-model-component-namespaces namespace)
+    {:gateway/id :wm.gateway/aif-model-computation
+     :disposition :preserve
+     :reason "implements a reusable AIF quantity without asserting live profile closure"}
+
+    (contains? preserved-task-component-namespaces namespace)
+    {:gateway/id :wm.gateway/task-layer-component
+     :disposition :preserve
+     :reason "implements a reusable task-layer component; the controlling live trial remains separate"}
+
+    (contains? preserved-cascade-component-namespaces namespace)
+    {:gateway/id :wm.gateway/cascade-layer-component
+     :disposition :preserve
+     :reason "implements a reusable cascade-construction component; the controlling live trial remains separate"}
+
+    (contains? preserved-action-component-namespaces namespace)
+    {:gateway/id :wm.gateway/action-layer-component
+     :disposition :preserve
+     :reason "implements a reusable action-layer component; the selected-cascade coupling remains separate"}))
+
 (defn- sha256-text [text]
   (let [digest (MessageDigest/getInstance "SHA-256")]
     (.update digest (.getBytes ^String text "UTF-8"))
@@ -344,9 +395,10 @@
   [inventory]
   (into {}
         (keep (fn [{:keys [surface/id sha256]}]
-                (when-let [policy (get reviewed-namespace-policies (first id))]
+                (when-let [policy (or (get reviewed-namespace-policies (first id))
+                                      (component-policy (first id)))]
                   [id (assoc policy
-                             :authority "AUDIT-wm-adapter-add-remove-2026-12-16.md P03,P08"
+                             :authority "AUDIT-wm-adapter-add-remove-2026-12-16.md A01-A14,P01-P08,R01-R08"
                              :reviewed-source-sha256 sha256)])))
         (:surfaces inventory)))
 

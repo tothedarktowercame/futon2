@@ -103,7 +103,8 @@
            (get-in decisions [(:surface/id tripwire) :disposition])))
     (is (= :wm.gateway/trace-evidence
            (get-in decisions [(:surface/id trace) :gateway/id])))
-    (is (nil? (get decisions (:surface/id decision))))))
+    (is (= :preserve
+           (get-in decisions [(:surface/id decision) :disposition])))))
 
 (deftest retrieval-support-forms-candidates-without-becoming-a-selector
   (let [reading {:surface/id ['futon2.aif.selected-target-reading 'read!]
@@ -118,7 +119,8 @@
            (get-in decisions [(:surface/id reading) :disposition])))
     (is (= :wm.gateway/interpretation-evidence
            (get-in decisions [(:surface/id interpretation) :gateway/id])))
-    (is (nil? (get decisions (:surface/id selector))))))
+    (is (= :preserve
+           (get-in decisions [(:surface/id selector) :disposition])))))
 
 (deftest learning-and-observation-state-retains-its-audited-disposition
   (let [task-state {:surface/id ['futon2.aif.outer-state 'save!]
@@ -149,4 +151,24 @@
            (get-in decisions [(:surface/id handoff) :disposition])))
     (is (= :wm.gateway/selected-handoff-dispatch
            (get-in decisions [(:surface/id dispatch) :gateway/id])))
-    (is (nil? (get decisions (:surface/id action))))))
+    (is (= :preserve
+           (get-in decisions [(:surface/id action) :disposition])))))
+
+(deftest three-layer-components-are-preserved-without-claiming-the-live-join
+  (let [task {:surface/id ['futon2.aif.task-trial 'open]
+              :sha256 pin}
+        cascade {:surface/id ['futon2.aif.cascade-plan 'construct]
+                 :sha256 pin}
+        action {:surface/id ['futon2.aif.want-execution 'execute!]
+                :sha256 pin}
+        root {:surface/id ['futon2.aif.full-loop-runtime 'run-opportunity!]
+              :sha256 pin}
+        decisions (vars/reviewed-decisions
+                   {:surfaces [task cascade action root]})]
+    (is (= :wm.gateway/task-layer-component
+           (get-in decisions [(:surface/id task) :gateway/id])))
+    (is (= :wm.gateway/cascade-layer-component
+           (get-in decisions [(:surface/id cascade) :gateway/id])))
+    (is (= :wm.gateway/action-layer-component
+           (get-in decisions [(:surface/id action) :gateway/id])))
+    (is (nil? (get decisions (:surface/id root))))))
