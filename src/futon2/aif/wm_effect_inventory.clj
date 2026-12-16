@@ -2,7 +2,8 @@
   "Syntactic candidate inventory for state-changing calls in the reachable WM
   namespace surface.  Detection is intentionally broader than admission:
   every candidate still needs a gateway identity and disposition."
-  (:require [clojure.string :as str])
+  (:require [clojure.set :as set]
+            [clojure.string :as str])
   (:import [java.security MessageDigest]))
 
 (def candidate-patterns
@@ -14,6 +15,9 @@
     #"\((http/post|http/put|http/delete|client/post|client/put|client/delete)(?:\s|\))"]
    [:agent-dispatch
     #"\((ask-agent|ask-agent-async|dispatch!|invoke-agent)(?:\s|\))"]])
+
+(def dispositions
+  #{:preserve :build :retract :infrastructure :residual})
 
 (defn- sha256-text [text]
   (let [digest (MessageDigest/getInstance "SHA-256")]
@@ -71,3 +75,47 @@
     {:valid? (every? true? (vals clauses))
      :clauses clauses
      :counts (:counts inventory)}))
+
+(defn review-ledger
+  "Join decisions to candidates by exact effect identity.  Missing and surplus
+  decisions are both visible; neither is silently dropped."
+  [inventory decisions]
+  (let [candidate-ids (set (map :effect/id (:candidates inventory)))
+        decision-ids (set (keys decisions))
+        rows (mapv (fn [candidate]
+                     (let [decision (get decisions (:effect/id candidate))]
+                       (merge candidate decision
+                              {:review/status (if decision :decided :pending)})))
+                   (:candidates inventory))]
+    {:schema/id :wm.aligned-build/effect-review-ledger-v1
+     :inventory-digest (sha256-text
+                        (pr-str (mapv #(select-keys % [:effect/id
+                                                      :source-sha256
+                                                      :line-sha256])
+                                      (:candidates inventory))))
+     :rows rows
+     :missing-decision-ids (vec (sort (set/difference candidate-ids decision-ids)))
+     :surplus-decision-ids (vec (sort (set/difference decision-ids candidate-ids)))}))
+
+(defn check-review-ledger [ledger]
+  (let [rows (:rows ledger)
+        clauses
+        {:schema (= :wm.aligned-build/effect-review-ledger-v1
+                    (:schema/id ledger))
+         :inventory-digest-pinned (boolean
+                                   (re-matches #"[0-9a-f]{64}"
+                                               (:inventory-digest ledger)))
+         :no-missing-decisions (empty? (:missing-decision-ids ledger))
+         :no-surplus-decisions (empty? (:surplus-decision-ids ledger))
+         :all-gateways-named (every? (comp some? :gateway/id) rows)
+         :all-dispositions-allowed (every? #(contains? dispositions
+                                                       (:disposition %))
+                                            rows)
+         :all-reasons-present (every? #(and (string? (:reason %))
+                                            (not (str/blank? (:reason %))))
+                                      rows)}]
+    {:valid? (every? true? (vals clauses))
+     :clauses clauses
+     :counts {:rows (count rows)
+              :pending (count (filter #(= :pending (:review/status %)) rows))
+              :decided (count (filter #(= :decided (:review/status %)) rows))}}))

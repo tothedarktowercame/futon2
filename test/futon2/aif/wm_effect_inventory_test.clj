@@ -43,3 +43,25 @@
                    :coverage {:status :complete}})]
       (is (false? (:valid? result)))
       (is (false? (get-in result [:clauses :unique-identities]))))))
+
+(deftest review-ledger-is-an-exact-identity-join
+  (let [row (first (effects/candidates-in-text
+                    'wm.entry "src/wm/entry.clj" pin "(spit path body)"))
+        inventory {:candidates [row]}
+        decision {:gateway/id :wm.gateway/evidence-write
+                  :disposition :infrastructure
+                  :reason "writes the source-pinned evidence envelope"}
+        good (effects/review-ledger inventory {(:effect/id row) decision})
+        missing (effects/review-ledger inventory {})
+        surplus (effects/review-ledger
+                 inventory {(:effect/id row) decision
+                            [:invented 1 :network-write "x"] decision})]
+    (is (:valid? (effects/check-review-ledger good)))
+    (is (= {:rows 1 :pending 0 :decided 1}
+           (:counts (effects/check-review-ledger good))))
+    (is (false? (:valid? (effects/check-review-ledger missing))))
+    (is (false? (get-in (effects/check-review-ledger missing)
+                        [:clauses :no-missing-decisions])))
+    (is (false? (:valid? (effects/check-review-ledger surplus))))
+    (is (false? (get-in (effects/check-review-ledger surplus)
+                        [:clauses :no-surplus-decisions])))))
