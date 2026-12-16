@@ -53,6 +53,8 @@
           (is (false? (get-in result [:runtime-alignment :clauses
                                       :aligned-carrier-accepted])))
           (is (= :input-absent (get-in result [:aligned-runtime :status])))
+          (is (= :runtime/wm-profile-input-absent
+                 (get-in result [:aligned-runtime :reason])))
           (is (= :written (get-in result [:incident-report :status])))
           (let [completion (futon2.aif.selection-record/read-completion
                             (:selection-record result))]

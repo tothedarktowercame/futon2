@@ -5,7 +5,8 @@
             [futon2.aif.kinds.observe-test :as adapter-fixture]
             [futon2.aif.kinds.record-test :as record-fixture]
             [futon2.aif.kinds.runtime :as runtime]
-            [futon2.aif.kinds.store :as store]))
+            [futon2.aif.kinds.store :as store]
+            [futon2.aif.wm-profile-test :as profile-fixture]))
 
 (def campaign-config
   {:campaign-id "runtime-shadow" :model-pin "model-pin" :roster-pin "roster-pin"
@@ -39,3 +40,18 @@
     (is (= :refused (:status r)))
     (is (= :runtime/run-join (:reason r)))
     (is (nil? (:states r)))))
+
+(deftest live-seam-requires-profile-and-shadow-together
+  (let [shadow {:states states :input input}]
+    (is (= :runtime/wm-profile-input-absent
+           (:reason (runtime/observe-live {:aligned-shadow shadow}))))
+    (is (= :runtime/aligned-shadow-input-absent
+           (:reason (runtime/observe-live {:wm-profile profile-fixture/conforming}))))
+    (is (= :runtime/wm-profile-invalid
+           (:reason (runtime/observe-live
+                     {:wm-profile (assoc profile-fixture/conforming :layers [:task-selection])
+                      :aligned-shadow shadow}))))
+    (let [r (runtime/observe-live {:wm-profile profile-fixture/conforming
+                                   :aligned-shadow shadow})]
+      (is (= :ready (:status r)) (pr-str r))
+      (is (true? (get-in r [:profile-check :valid?]))))))

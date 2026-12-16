@@ -8,7 +8,8 @@
             [futon2.aif.kinds.record :as record]
             [futon2.aif.kinds.store :as store]
             [futon2.aif.load-identity :as load-identity]
-            [futon2.aif.outer-state :as outer]))
+            [futon2.aif.outer-state :as outer]
+            [futon2.aif.wm-profile :as wm-profile]))
 
 (load-identity/register! *ns* *file*)
 
@@ -56,12 +57,28 @@
 
 (defn observe-live
   "Canonical-entrypoint seam for the aligned runtime.  Invocation is recorded
-  even when a legacy click cannot yet supply the complete shadow transaction.
-  Supplying :aligned-shadow executes the same process-shadow function tested by
-  the aligned build; absence is typed and never replaced with fixture data."
+  even when a legacy click cannot yet supply the complete profile and shadow
+  transaction.  A ready result requires BOTH the exact three-layer WM profile
+  carrier and :aligned-shadow; neither may stand in for the other.  Absence is
+  typed and never replaced with fixture data."
   [opts]
-  (if-let [{:keys [states input]} (:aligned-shadow opts)]
-    (assoc (process-shadow states input) :invoked? true)
-    {:status :input-absent
-     :reason :runtime/aligned-shadow-input-absent
-     :invoked? true}))
+  (let [profile (:wm-profile opts)
+        profile-check (when profile (wm-profile/check profile))
+        shadow (:aligned-shadow opts)]
+    (cond
+      (nil? profile)
+      {:status :input-absent :reason :runtime/wm-profile-input-absent
+       :invoked? true}
+
+      (not (:valid? profile-check))
+      {:status :refused :reason :runtime/wm-profile-invalid
+       :profile-check profile-check :invoked? true}
+
+      (nil? shadow)
+      {:status :input-absent :reason :runtime/aligned-shadow-input-absent
+       :profile-check profile-check :invoked? true}
+
+      :else
+      (let [{:keys [states input]} shadow]
+        (assoc (process-shadow states input)
+               :profile-check profile-check :invoked? true)))))
