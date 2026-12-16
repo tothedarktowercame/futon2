@@ -79,6 +79,9 @@ class ClickServer:
             def do_POST(self):
                 length = int(self.headers.get("Content-Length", "0"))
                 payload = json.loads(self.rfile.read(length))
+                if self.path.startswith("/api/alpha/park"):
+                    self.reply(400, {"error": "invalid-json"})
+                    return
                 owner.run_id = payload["run-id"]
                 owner.posted.set()
                 time.sleep(0.05)
@@ -244,75 +247,49 @@ sys.exit(0)
         self.assertIn("giraffe field id       run-old", result.stdout)
         self.assertEqual(["post"], posted)
 
-    def test_stale_field_mints_one_run_then_fires(self):
+    def test_stale_field_refuses_before_post(self):
         result, calls, posted = self.run_case("medic", "stale")
-        self.assertEqual(0, result.returncode, result.stdout + result.stderr)
-        # exactly one mint per launch and no third JVM: the mint prints
-        # the input sha of the run it wrote, the gate compares it with the
-        # probe's adapter sha, and the pre-POST pass re-reports the field
-        # id without running clojure again
-        self.assertEqual(["PROBE", "MINT"], calls)
-        self.assertIn("minted run-new (input sha matched the probe; no re-probe)", result.stdout)
-        self.assertIn("giraffe field id       run-new", result.stdout)
-        self.assertIn("already checked this launch", result.stdout)
-        self.assertEqual(["post"], posted)
+        self.assertEqual(3, result.returncode, result.stdout + result.stderr)
+        self.assertEqual(["PROBE"], calls)
+        self.assertIn("CANNOT", result.stdout)
+        self.assertIn("is stale", result.stdout)
+        self.assertEqual([], posted)
 
-    def test_failing_mint_is_a_finding_and_the_click_fires_on_the_stale_field(self):
+    def test_stale_field_does_not_attempt_legacy_launcher_mint(self):
         result, calls, posted = self.run_case("medic", "stale", mint_fail=True)
-        self.assertEqual(0, result.returncode, result.stdout + result.stderr)
-        # one mint attempt per launch; the stub fails before writing and
-        # the field id stays the pre-mint one
-        self.assertEqual(["PROBE", "MINT"], calls)
-        self.assertIn("FINDING", result.stdout)
-        self.assertIn("mint failed", result.stdout)
-        self.assertIn("firing on the newest verified field run-old", result.stdout)
-        self.assertIn("giraffe field id       run-old", result.stdout)
-        self.assertEqual(["post"], posted)
-        # no second run: the mint stub failed before any write and the
-        # field id the launcher recorded is still the pre-mint one
+        self.assertEqual(3, result.returncode, result.stdout + result.stderr)
+        self.assertEqual(["PROBE"], calls)
+        self.assertIn("is stale", result.stdout)
+        self.assertEqual([], posted)
 
-    def test_failing_probe_is_a_finding_and_the_click_fires(self):
+    def test_failing_probe_refuses_before_post(self):
         result, calls, posted = self.run_case("medic", "probe-fail")
-        self.assertEqual(0, result.returncode, result.stdout + result.stderr)
+        self.assertEqual(3, result.returncode, result.stdout + result.stderr)
         self.assertEqual(["PROBE"], calls)
-        self.assertIn("FINDING", result.stdout)
+        self.assertIn("CANNOT", result.stdout)
         self.assertIn("freshness probe failed", result.stdout)
-        self.assertIn("giraffe field id       (unknown -- probe failed)", result.stdout)
-        self.assertEqual(["post"], posted)
+        self.assertEqual([], posted)
 
-    def test_mint_refused_while_a_click_is_running_is_a_finding_and_the_click_fires(self):
+    def test_stale_field_refuses_regardless_of_running_status(self):
         result, calls, posted = self.run_case("running", "stale")
-        self.assertEqual(0, result.returncode, result.stdout + result.stderr)
-        # pass 1: probe, finding, no mint.  pass 2 (immediately before
-        # POST) is locked out by the once-per-launch guard: no second
-        # mint attempt in one launch
+        self.assertEqual(3, result.returncode, result.stdout + result.stderr)
         self.assertEqual(["PROBE"], calls)
-        self.assertIn("FINDING", result.stdout)
-        self.assertIn("a click is running", result.stdout)
-        self.assertIn("firing on it", result.stdout)
-        self.assertIn("giraffe field id       run-old", result.stdout)
-        self.assertEqual(["post"], posted)
+        self.assertIn("is stale", result.stdout)
+        self.assertEqual([], posted)
 
-    def test_mint_refused_from_a_dirty_checkout_is_a_finding_and_the_click_fires(self):
+    def test_stale_field_refuses_regardless_of_checkout_state(self):
         result, calls, posted = self.run_case("medic", "stale", dirty=True)
-        self.assertEqual(0, result.returncode, result.stdout + result.stderr)
+        self.assertEqual(3, result.returncode, result.stdout + result.stderr)
         self.assertEqual(["PROBE"], calls)
-        self.assertIn("FINDING", result.stdout)
-        self.assertIn("futon3c checkout is dirty", result.stdout)
-        self.assertIn("firing on it", result.stdout)
-        self.assertIn("giraffe field id       run-old", result.stdout)
-        self.assertEqual(["post"], posted)
+        self.assertIn("is stale", result.stdout)
+        self.assertEqual([], posted)
 
-    def test_minted_run_not_verified_is_a_finding_and_the_click_fires_on_the_old_field(self):
+    def test_stale_field_never_reaches_a_second_probe(self):
         result, calls, posted = self.run_case("medic", "stale", mint_stays_stale=True)
-        self.assertEqual(0, result.returncode, result.stdout + result.stderr)
-        # one mint attempt per launch; the sha it prints does not match
-        # the probe's, so the full re-probe runs and still reports stale
-        self.assertEqual(["PROBE", "MINT", "PROBE"], calls)
-        self.assertIn("FINDING", result.stdout)
-        self.assertIn("did not verify as the newest field run", result.stdout)
-        self.assertIn("giraffe field id       run-old", result.stdout)
-        self.assertEqual(["post"], posted)
+        self.assertEqual(3, result.returncode, result.stdout + result.stderr)
+        self.assertEqual(["PROBE"], calls)
+        self.assertIn("is stale", result.stdout)
+        self.assertEqual([], posted)
 
 
 if __name__ == "__main__":

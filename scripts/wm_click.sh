@@ -168,9 +168,10 @@ emit_phase_since "agency-budget-preflight" "$preflight_started_ns"
 # daemon.  A failing probe or mint is a FINDING, not a stop (claude-1,
 # 2026-10-31): the probe's population equality check throws
 # :reading/adapter-population-mismatch whenever one corpus member drifts, and
-# members drift daily -- refusing would stop every click.  A stale field
-# already carries typed exclusions, so the click continues on the newest
-# verified field and the launcher records that field id.  Dry-run preflight
+# members drift daily, but that does not make an unidentified or stale field
+# admissible evidence.  A failed probe or stale newest field refuses before
+# POST; the Giraffe service can refresh it and a later click can retry. Dry-run
+# preflight
 # never reaches here: prepare_sources runs only for --run.  Env overrides
 # exist for hermetic tests: GIRAFFE_ROOT, GIRAFFE_EDGES,
 # GIRAFFE_READINGS_ROOT, GIRAFFE_MINT=0 skips the gate entirely.
@@ -215,13 +216,8 @@ giraffe_field_freshness() {
               --readings-root "$readings" --root "$root" --check-fresh) 2>&1)
   rc=$?
   if [ "$rc" -ne 0 ]; then
-    # A FINDING, not a stop (claude-1, 2026-10-31): the probe's population
-    # equality check throws on any corpus drift, and members drift daily.
-    # The click continues on the newest verified field, whose id the probe
-    # could not name -- so record that explicitly.
-    finding "giraffe field" "freshness probe failed (exit $rc); firing on the newest verified field, id unknown: $probe"
-    giraffe_field_id "(unknown -- probe failed)"
-    return 0
+    cannot "giraffe field" "freshness probe failed (exit $rc); field identity and freshness are unverified: $probe"
+    return 3
   fi
   fresh=$(printf '%s\n' "$probe" | sed -n 's/^fresh: //p')
   newest=$(printf '%s\n' "$probe" | sed -n 's/^newest-verified-run-id: //p')
@@ -231,14 +227,8 @@ giraffe_field_freshness() {
     giraffe_field_id "$newest"
     return 0
   fi
-  giraffe_field_id "$newest"
-  # The launcher no longer mints a field (WM-S1, 2026-12-04): giraffe's own
-  # service in the serving JVM mints fields as the sources change, and a
-  # second mint from here took ~4 minutes and lost the SQLite write race
-  # (SQLITE_BUSY) before the click fired on the newest verified field anyway.
-  # So fire on that field now, and say it is stale.
-  finding "giraffe field" "stale; firing on the newest verified field ${newest:--} (giraffe's service refreshes it)"
-  return 0
+  cannot "giraffe field" "newest verified field ${newest:--} is stale; waiting for Giraffe's service to refresh it"
+  return 3
 }
 
 # Source preparation is not an informational tripwire. No campaign/abort loop.
