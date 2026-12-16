@@ -80,3 +80,24 @@
     {:schema/id :wm/active-inference-profile-check-v1
      :valid? (every? true? (vals clauses))
      :clauses clauses}))
+
+(defn authorize-effect!
+  "Run EFFECT only after PROFILE passes the complete WM adapter check.
+
+  This is the fail-closed boundary intended for the canonical runner's first
+  external effect.  Absence is distinct from an invalid carrier, and neither
+  case calls EFFECT.  The caller remains responsible for producing PROFILE
+  from the three real trial receipts; this function never fills missing data."
+  [profile effect]
+  (when-not (fn? effect)
+    (throw (ex-info "War Machine effect port is not callable"
+                    {:kind :wm-profile/effect-port-invalid})))
+  (when-not profile
+    (throw (ex-info "War Machine profile carrier absent before effect"
+                    {:kind :wm-profile/carrier-absent-before-effect})))
+  (let [result (check profile)]
+    (when-not (:valid? result)
+      (throw (ex-info "War Machine profile carrier invalid before effect"
+                      {:kind :wm-profile/carrier-invalid-before-effect
+                       :check result})))
+    (effect)))

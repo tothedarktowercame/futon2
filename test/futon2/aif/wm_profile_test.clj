@@ -86,3 +86,26 @@
                       (catch clojure.lang.ExceptionInfo e e))]
         (is (= :wm-profile/invalid-carrier (:kind (ex-data failure))))
         (is (false? (get-in (ex-data failure) [:check :clauses clause])))))))
+
+(deftest effect-boundary-is-fail-closed
+  (let [calls (atom [])
+        effect #(swap! calls conj :called)]
+    (is (= [:called] (profile/authorize-effect! conforming effect)))
+    (is (= [:called] @calls))
+    (doseq [[carrier kind]
+            [[nil :wm-profile/carrier-absent-before-effect]
+             [(assoc-in conforming [:action :selected-policy] "outside")
+              :wm-profile/carrier-invalid-before-effect]]]
+      (let [failure (try
+                      (profile/authorize-effect! carrier effect)
+                      nil
+                      (catch clojure.lang.ExceptionInfo e e))]
+        (is (= kind (:kind (ex-data failure))))
+        (is (= [:called] @calls)
+            "a refused profile must not invoke the external effect")))
+    (let [failure (try
+                    (profile/authorize-effect! conforming :not-a-function)
+                    nil
+                    (catch clojure.lang.ExceptionInfo e e))]
+      (is (= :wm-profile/effect-port-invalid (:kind (ex-data failure))))
+      (is (= [:called] @calls)))))
