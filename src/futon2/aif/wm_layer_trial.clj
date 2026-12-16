@@ -80,6 +80,81 @@
      :temperature-pin (identity/digest beta)
      :witness-pin (identity/digest witness)}))
 
+(defn retain-planning-selection
+  "Retain the reading-family selector's fitted-cascade decision as the
+  planning-layer trial for TASK.
+
+  The production selector chooses the strict minimum prediction class by G;
+  its posterior is evidence, not the chooser.  This function therefore does
+  not route the decision through `produce`, whose unique-posterior-maximum
+  rule is a different law.  It checks that the finite posterior roster is
+  exactly the certificate roster, that every candidate has a canonical
+  cascade identity, and that the selected canonical record, action and task
+  all name the same fitted cascade before retaining the existing result."
+  [{:keys [trial-id roster-pin task task-trial decision witness]}]
+  (when-not (pin? trial-id) (refuse! :trial-id-absent trial-id))
+  (when-not (pin? roster-pin) (refuse! :roster-pin-absent roster-pin))
+  (when-not (= task (:selected task-trial))
+    (refuse! :planning-task-mismatch
+             {:task task :task-trial-selected (:selected task-trial)}))
+  (when-not (= :cascade-selection-posterior
+               (get-in decision [:selection-law :applied]))
+    (refuse! :selection-law-mismatch
+             (get-in decision [:selection-law :applied])))
+  (let [action (:action decision)
+        posterior (get-in decision [:selection-law :posterior])
+        candidates (get-in decision [:selection-certificate :candidates])
+        canonical (get-in decision [:selection-certificate
+                                    :selected-canonical-cascade])
+        selected (:cascade-digest action)
+        candidate-actions (mapv :id candidates)]
+    (when-not (= task (:target action))
+      (refuse! :selected-cascade-task-mismatch
+               {:task task :action-target (:target action)}))
+    (when-not (and (map? posterior) (seq posterior))
+      (refuse! :finite-roster-absent posterior))
+    (when-not (= (set candidate-actions) (set (keys posterior)))
+      (refuse! :certificate-roster-mismatch
+               {:certificate candidate-actions :posterior (vec (keys posterior))}))
+    (when-not (and (every? finite-number? (vals posterior))
+                   (every? #(<= 0.0 (double %)) (vals posterior))
+                   (< (Math/abs (- 1.0 (reduce + 0.0
+                                              (map double (vals posterior)))))
+                      1.0e-9))
+      (refuse! :posterior-invalid posterior))
+    (let [candidate-digests (mapv :cascade-digest candidate-actions)]
+      (when-not (and (every? pin? candidate-digests)
+                     (= (count candidate-digests)
+                        (count (distinct candidate-digests))))
+        (refuse! :canonical-candidate-identity-absent candidate-digests))
+      (when-not (some #{action} candidate-actions)
+        (refuse! :selected-cascade-outside-roster action))
+      (when-not (and (pin? selected)
+                     (= selected (:digest canonical)))
+        (refuse! :selected-cascade-identity-mismatch
+                 {:action-digest selected :canonical-digest (:digest canonical)}))
+      (when-not (= selected
+                   (:cascade-digest
+                    (first (filter #(= action %) candidate-actions))))
+        (refuse! :selected-cascade-outside-roster action))
+      (when-not (finite-number? (get-in decision [:beta :value]))
+        (refuse! :invalid-temperature (:beta decision)))
+      (when-not (and (map? witness) (pin? (:source-pin witness)))
+        (refuse! :witness-unpinned witness))
+      {:schema schema
+       :role :cascade-construction
+       :trial-id trial-id
+       :roster-pin roster-pin
+       :candidate-ids candidate-digests
+       :posterior (into {} (map (fn [[candidate mass]]
+                                  [(:cascade-digest candidate) mass])) posterior)
+       :selected selected
+       :selection-law :strict-G-minimum-over-prediction-classes
+       :counts-pin (identity/digest
+                    (mapv #(select-keys % [:id :habit :habit-provenance]) candidates))
+       :temperature-pin (identity/digest (get-in decision [:beta :value]))
+       :witness-pin (identity/digest witness)})))
+
 (defn produce
   [{:keys [role trial-id roster-pin candidates beta counts witness]}]
   (when-not (contains? #{:task-selection :cascade-construction :action-selection} role)

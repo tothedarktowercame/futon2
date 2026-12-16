@@ -90,3 +90,60 @@
                          nil
                          (catch clojure.lang.ExceptionInfo e e))]
         (is (= reason (:reason (ex-data failure))))))))
+
+(def cascade-a {:target "M-a" :policy-key "policy-a"
+                :cascade-digest "cascade-digest-a"})
+(def cascade-b {:target "M-a" :policy-key "policy-b"
+                :cascade-digest "cascade-digest-b"})
+
+(def retained-planning-input
+  {:trial-id "planning/run-1"
+   :roster-pin "sha256:planning-roster"
+   :task "M-a"
+   :task-trial {:selected "M-a"}
+   :witness {:source-pin "sha256:task-trial"}
+   :decision
+   {:action cascade-a
+    :beta {:value 0.75 :status :r20-computed}
+    :selection-law {:applied :cascade-selection-posterior
+                    :law :strict-G-minimum-over-prediction-classes
+                    :posterior {cascade-a 0.4 cascade-b 0.6}}
+    :selection-certificate
+    {:candidates [{:id cascade-a :habit 2.0
+                   :habit-provenance {:source :enactment-fold}}
+                  {:id cascade-b :habit 3.0
+                   :habit-provenance {:source :enactment-fold}}]
+     :selected-canonical-cascade {:digest "cascade-digest-a"
+                                  :nodes [{:id "p/a"}]}}}})
+
+(deftest retained-planning-selection-preserves-strict-g-decision
+  (let [receipt (trial/retain-planning-selection retained-planning-input)]
+    (is (= :cascade-construction (:role receipt)))
+    (is (= ["cascade-digest-a" "cascade-digest-b"] (:candidate-ids receipt)))
+    (is (= "cascade-digest-a" (:selected receipt)))
+    (is (= {"cascade-digest-a" 0.4 "cascade-digest-b" 0.6}
+           (:posterior receipt)))
+    (is (= :strict-G-minimum-over-prediction-classes (:selection-law receipt)))
+    (doseq [k [:counts-pin :temperature-pin :witness-pin]]
+      (is (re-matches #"[0-9a-f]{64}" (get receipt k))))))
+
+(deftest retained-planning-selection-falsifiers
+  (doseq [[label alter reason]
+          [[:task #(assoc % :task "M-other") :planning-task-mismatch]
+           [:target #(assoc-in % [:decision :action :target] "M-other")
+            :selected-cascade-task-mismatch]
+           [:law #(assoc-in % [:decision :selection-law :applied] :other-law)
+            :selection-law-mismatch]
+           [:roster #(update-in % [:decision :selection-certificate :candidates] pop)
+            :certificate-roster-mismatch]
+           [:identity #(assoc-in % [:decision :selection-certificate
+                                    :selected-canonical-cascade :digest]
+                                "forged")
+            :selected-cascade-identity-mismatch]
+           [:witness #(assoc % :witness {}) :witness-unpinned]]]
+    (testing (name label)
+      (let [failure (try (trial/retain-planning-selection
+                          (alter retained-planning-input))
+                         nil
+                         (catch clojure.lang.ExceptionInfo e e))]
+        (is (= reason (:reason (ex-data failure))))))))
