@@ -1,0 +1,30 @@
+{
+  "schema": "futon.cascade-live-registry-event/v1",
+  "event_id": "wm-hazel-transition-2026-12-16T214428Z-d83fcaf6",
+  "kind": "holder-transition",
+  "transaction_id": "wm-hazel-current-alignment-2026-12-16T214428Z",
+  "subject_id": "hall/war-machine",
+  "holder_id": "wm/hazel-alignment",
+  "predecessor_revision": "2026-12-16/80b66650",
+  "revision": "2026-12-16/d83fcaf6",
+  "content_digest": "d83fcaf6840d5c2673a529b65dc71a7c37e48a82add9c5eddc78db9ade148a15",
+  "path": "/home/joe/code/futon2/holes/labs/wm-contract/receipts/wm-hazel-holder-observation-20261216-214428.edn",
+  "observation_id": "wm-hazel-observation-2026-12-16T214428Z",
+  "observed_at": "2026-12-16T21:44:28Z",
+  "standing": "conformant",
+  "checker_results": [
+    {"checker_id": "aligned-manifest", "status": "pass", "result_id": "sha256:ba7cd47bbc32fa60bac5f8322f834c1346a37d6ce681678f8a0499745f83526c", "residual_ids": []},
+    {"checker_id": "aligned-witnesses", "status": "pass", "result_id": "sha256:20d88e644a00c7d8803c912524adbcc5af288b95f90d711bfb3aa8e11522ccc2", "residual_ids": []},
+    {"checker_id": "aligned-snapshots-fresh", "status": "pass", "result_id": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855", "residual_ids": []},
+    {"checker_id": "hazel-manifest-analyze", "status": "pass", "result_id": "sha256:624162cd3064c93bbd2a04a354c8bb10c1f7c38b8520a678a7725918c27fa145", "residual_ids": []},
+    {"checker_id": "hazel-manifest-run", "status": "pass", "result_id": "sha256:7345f89c7d536902505c2c1836f6564155959ba2493963dba99c953e3dc22d36", "residual_ids": []},
+    {"checker_id": "hazel-witness-analyze", "status": "pass", "result_id": "sha256:624162cd3064c93bbd2a04a354c8bb10c1f7c38b8520a678a7725918c27fa145", "residual_ids": []},
+    {"checker_id": "hazel-witness-run", "status": "pass", "result_id": "sha256:4542928cbb4a966543ab7271300410a98099489e06b78aee0edf76fc5abd5a18", "residual_ids": []},
+    {"checker_id": "hazel-lean-crosswalk", "status": "pass", "result_id": "sha256:1295ca06941f0966a72683bd876d74b641c93b0a4386b05692df497caeb6b428", "residual_ids": []},
+    {"checker_id": "concrete-three-layer-denominator", "status": "pass", "result_id": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855", "residual_ids": []}
+  ],
+  "predecessor_node": "room/wm-hazel-realignment",
+  "successor_node": "room/wm-hazel-alignment",
+  "relation_id": "relation/wm-hazel-current-alignment-2026-12-16T214428Z",
+  "rationale": "The current Hazel 58989904e5 and futon2 ee0bc805c revisions pass the scoped alignment, snapshot, crosswalk, and concrete three-layer denominator checks; semantic equivalence, runtime reachability closure, and live-run certification remain outside this holder claim."
+}

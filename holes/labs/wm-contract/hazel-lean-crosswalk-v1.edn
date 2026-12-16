@@ -44,12 +44,12 @@
                 "the lower checker receipt is opaque to this Hazel room"]}
   {:id :aif-wiring-preservation
    :hazel {:path "demo/wm-aif-wiring-preservation-v1.hz"
-           :sha256 "420bab5a2e57b0686683dde77b98026934e8fc0cdc6d3144e0671c95e534b080"}
+           :sha256 "15cc71d45ffcc4716b877e548a0f7d4952dfdb5ab5624b0427e2db2f8b3e9c7a"}
    :lean [{:path "DarkTower/WarMachine/ActiveInferenceProfile.lean"
            :declarations ["AIFLayer" "LayerTrace.Conforming"
                           "ActiveInferenceProfile" "PreservesAIFWiring"
                           "preserves_aif_wiring"]}]
-   :preserves "the exact three-layer inventory, both joins' counts, temperature and witness, the selected action process, and cascade coupling"
+   :preserves "the exact three-layer inventory, both joins' counts, temperature and witness, the selected action process, cascade coupling, full-support task and planning likelihoods, and refusal of a declared zero"
    :reductions ["this is a War Machine application profile, not a restriction on generic AIF nesting"
                 "the room proves wiring preservation over a finite fixture, not logical equivalence with Lean"
                 "oracle provenance is unobserved and remains an open runtime-certificate residual"]}

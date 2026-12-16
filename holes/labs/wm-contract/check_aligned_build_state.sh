@@ -88,6 +88,9 @@ if ! three_layer_denominator_present; then
 fi
 
 observed_at="${WM_HOLDER_OBSERVED_AT:-$(date -u +%Y-%m-%dT%H:%M:%SZ)}"
+predecessor_revision="${WM_HOLDER_PREDECESSOR_REVISION:-2026-12-16/afe550a0}"
+predecessor_node="${WM_HOLDER_PREDECESSOR_NODE:-room/wm-hazel-alignment}"
+successor_node="${WM_HOLDER_SUCCESSOR_NODE:-room/wm-hazel-realignment}"
 stamp="$(printf '%s' "$observed_at" | tr -d ':-' | sed 's/T/-/; s/Z$//')"
 receipt="${WM_HOLDER_RECEIPT_PATH:-$receipts_dir/wm-hazel-holder-observation-$stamp.edn}"
 receipt_tmp="$receipt.tmp.$$"
@@ -99,9 +102,9 @@ futon2_revision="$(git -C "$futon2_root" rev-parse HEAD)"
   printf '{:schema/id :wm/hazel-holder-observation-v1\n'
   printf ' :holder/id :wm/hazel-alignment\n'
   printf ' :subject/id :hall/war-machine\n'
-  printf ' :predecessor/revision "2026-12-16/afe550a0"\n'
-  printf ' :predecessor/node :room/wm-hazel-alignment\n'
-  printf ' :successor/node :room/wm-hazel-realignment\n'
+  printf ' :predecessor/revision "%s"\n' "$predecessor_revision"
+  printf ' :predecessor/node :%s\n' "$predecessor_node"
+  printf ' :successor/node :%s\n' "$successor_node"
   printf ' :observed-at "%s"\n' "$observed_at"
   printf ' :standing :%s\n' "$standing"
   printf ' :claim/scope "Directional Hazel-to-Lean alignment and aligned-build accounting for the pinned War Machine sources; not semantic equivalence, runtime reachability closure, or live-run certification."\n'
