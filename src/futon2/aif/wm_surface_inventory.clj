@@ -11,6 +11,47 @@
 (def dynamic-heads
   '#{require requiring-resolve resolve ns-resolve load load-file})
 
+(defn classify-dynamic-site
+  "Classify a dynamic call only when its authority shape is explicit.
+  Unknown shapes remain unclassified and therefore keep A13 red."
+  [{:keys [head source namespace] :as site}]
+  (let [literal-target (second (re-find
+                                #"requiring-resolve\s+'([^\s\)]+)"
+                                (or source "")))]
+    (cond
+      literal-target
+      (assoc site :classification :fixed-symbol
+             :target (symbol literal-target))
+
+      (and (= namespace 'futon2.aif.full-loop-runtime)
+           (#{'require 'ns-resolve} head))
+      (assoc site :classification :reviewed-patch-descriptor
+             :authority :source-digest-and-load-identity)
+
+      (and (= namespace 'futon2.aif.cause-scope)
+           (= 'requiring-resolve head))
+      (assoc site :classification :sealed-cause-scope
+             :authority :pinned-cause-scope-receipt)
+
+      (and (= namespace 'futon2.aif.meta-self-heal-production)
+           (= 'requiring-resolve head))
+      (assoc site :classification :dark-self-heal
+             :authority :self-heal-disabled)
+
+      (and (= namespace 'futon2.aif.ticket-readiness-inputs)
+           (= 'requiring-resolve head))
+      (assoc site :classification :bounded-local-producer
+             :authority :literal-call-sites-in-fetch-pipeline-snapshot)
+
+      :else (assoc site :classification :unclassified))))
+
+(defn classify-dynamic-sites [sites]
+  (let [classified (mapv classify-dynamic-site sites)]
+    {:sites classified
+     :counts (frequencies (map :classification classified))
+     :all-classified? (every? #(not= :unclassified (:classification %))
+                              classified)}))
+
 (defn- sha256 [file]
   (with-open [in (io/input-stream file)]
     (let [digest (MessageDigest/getInstance "SHA-256")
@@ -112,15 +153,17 @@
                         (sort local))
          dynamic (mapcat (fn [{:keys [surface/id path dynamic-sites]}]
                            (map #(assoc % :namespace id :path path) dynamic-sites))
-                         surfaces)]
+                         surfaces)
+         dynamic-result (classify-dynamic-sites dynamic)]
      {:schema/id :wm.aligned-build/static-namespace-inventory-v1
       :entrypoint entry
       :surfaces surfaces
       :external-dependencies (vec (sort external))
-      :dynamic-resolution-sites (vec dynamic)
+      :dynamic-resolution-sites (:sites dynamic-result)
+      :dynamic-resolution-counts (:counts dynamic-result)
       :coverage {:status (if (and (every? :disposition surfaces)
-                                  (empty? dynamic))
+                                  (:all-classified? dynamic-result))
                            :complete :incomplete)
-                 :unknown-reachability (boolean (seq dynamic))
+                 :unknown-reachability (not (:all-classified? dynamic-result))
                  :boundary :static-namespace-closure-only
                  :not-covered [:var-reachability :effect-reachability]}})))

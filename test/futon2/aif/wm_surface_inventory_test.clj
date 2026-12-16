@@ -32,3 +32,20 @@
           sites (inventory/find-dynamic-sites forms)]
       (is (= 'require (get-in sites [0 :head])))
       (is (= 1 (count sites))))))
+
+(deftest dynamic-sites-require-an-explicit-authority-shape
+  (let [fixed (inventory/classify-dynamic-site
+               {:namespace 'wm.x :head 'requiring-resolve
+                :source "(requiring-resolve 'wm.target/run)"})
+        patch (inventory/classify-dynamic-site
+               {:namespace 'futon2.aif.full-loop-runtime :head 'ns-resolve
+                :source "(ns-resolve n v)"})
+        unknown (inventory/classify-dynamic-site
+                 {:namespace 'wm.x :head 'requiring-resolve
+                  :source "(requiring-resolve user-input)"})]
+    (is (= :fixed-symbol (:classification fixed)))
+    (is (= 'wm.target/run (:target fixed)))
+    (is (= :reviewed-patch-descriptor (:classification patch)))
+    (is (= :unclassified (:classification unknown)))
+    (is (false? (:all-classified?
+                 (inventory/classify-dynamic-sites [fixed unknown]))))))
