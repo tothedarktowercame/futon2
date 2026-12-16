@@ -152,3 +152,29 @@ explicit fitted-cascade trial before `build-entry`, retain that exact trial on
 the selection checkpoint, and refuse before `:cascade-execution` when the
 trial is absent or invalid.  Only then may the Hazel planning-wiring fact turn
 green.
+
+Resolved by `af9625331`: the canonical route now constructs every fitted
+cascade identity, runs the finite planning trial, requires agreement with the
+entry it would enact, and retains the receipt before cascade execution.
+
+### Canonical action-route finding (2026-12-16)
+
+The selected canonical cascade supplies a finite occurrence inventory and the
+compiled cascade supplies an executable frontier.  Neither is yet a complete
+action-selection AIF trial.  In particular, the canonical route supplies no
+action-layer counts, temperature, observation witness or G values over
+`Option occurrence-id`.  `cascade-continuation` iterates every frontier node;
+it does not choose one policy by an action-layer posterior.  Conversely,
+`policy/enacted-step-of` computes a guard-enabled step for older policy
+records, but the canonical want-cascade entry deliberately records that this
+reader is absent and asks every compiled step.  These are useful breadcrumbs,
+not an authority for inventing the missing action model.
+
+Therefore A04/A05 are blocked on a WM-adapter ruling that instantiates Lean's
+abstract `actionTrial` for a fitted cascade: it must state the finite action
+policies (one occurrence, a coherent co-application subset, and/or no-op),
+their counts, temperature, observation/witness and G law, plus whether one
+policy or the complete enabled frontier is enacted per tick.  Until that
+ruling exists, choosing the first frontier node, treating all frontier nodes
+as one unnamed policy, or copying the planning score downward is prohibited
+by R06 and R07.
