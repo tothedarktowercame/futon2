@@ -116,7 +116,47 @@
    'futon2.aif.job-text-retention
    {:gateway/id :wm.gateway/job-text-evidence
     :disposition :infrastructure
-    :reason "retains prompt and reply bytes already held by the runner"}})
+    :reason "retains prompt and reply bytes already held by the runner"}
+   'futon2.aif.pattern-graph-pin
+   {:gateway/id :wm.gateway/retrieval-provenance
+    :disposition :infrastructure
+    :reason "pins retrieval input bytes and graph provenance without selecting a policy"}
+   'futon2.aif.reading-policy-class-history-index
+   {:gateway/id :wm.gateway/retrieval-history
+    :disposition :infrastructure
+    :reason "indexes prior reading-policy classes used to construct candidates"}
+   'futon2.aif.selected-target-reading
+   {:gateway/id :wm.gateway/retrieval-evidence
+    :disposition :infrastructure
+    :reason "validates and retains source-pinned selected-target reading evidence"}
+   'futon2.aif.target-reading-registry
+   {:gateway/id :wm.gateway/retrieval-registry
+    :disposition :infrastructure
+    :reason "stores bounded target-reading evidence without selecting an action"}
+   'futon2.aif.interpretation-job
+   {:gateway/id :wm.gateway/interpretation-evidence
+    :disposition :infrastructure
+    :reason "dispatches and retains bounded pattern-interpretation work"}
+   'futon2.aif.interpretation-request
+   {:gateway/id :wm.gateway/interpretation-evidence
+    :disposition :infrastructure
+    :reason "pins and exchanges one bounded interpretation request"}
+   'futon2.aif.ticket-readiness
+   {:gateway/id :wm.gateway/retrieval-readiness
+    :disposition :infrastructure
+    :reason "constructs source-pinned ticket-readiness evidence"}
+   'futon2.aif.want-interpretation
+   {:gateway/id :wm.gateway/interpretation-evidence
+    :disposition :infrastructure
+    :reason "constructs the bounded interpretation used to form candidates"}
+   'futon2.aif.legacy-three-halves-registry
+   {:gateway/id :wm.gateway/legacy-source-evidence
+    :disposition :infrastructure
+    :reason "reads pinned historical source for an explicit migration certificate"}
+   'futon2.aif.placement-adapter
+   {:gateway/id :wm.gateway/placement-observation
+    :disposition :infrastructure
+    :reason "adapts pinned external placement observations into candidate evidence"}})
 
 (defn- sha256-text [text]
   (let [digest (MessageDigest/getInstance "SHA-256")]

@@ -104,3 +104,18 @@
     (is (= :wm.gateway/trace-evidence
            (get-in decisions [(:surface/id trace) :gateway/id])))
     (is (nil? (get decisions (:surface/id decision))))))
+
+(deftest retrieval-support-forms-candidates-without-becoming-a-selector
+  (let [reading {:surface/id ['futon2.aif.selected-target-reading 'read!]
+                 :sha256 pin}
+        interpretation {:surface/id ['futon2.aif.interpretation-request 'request!]
+                        :sha256 pin}
+        selector {:surface/id ['futon2.aif.outer-select 'select]
+                  :sha256 pin}
+        decisions (vars/reviewed-decisions
+                   {:surfaces [reading interpretation selector]})]
+    (is (= :infrastructure
+           (get-in decisions [(:surface/id reading) :disposition])))
+    (is (= :wm.gateway/interpretation-evidence
+           (get-in decisions [(:surface/id interpretation) :gateway/id])))
+    (is (nil? (get decisions (:surface/id selector))))))
