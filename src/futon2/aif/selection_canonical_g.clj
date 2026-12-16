@@ -23,7 +23,10 @@
             [futon2.aif.cascade-model-manifest :as model]
             [futon2.aif.cascade-observation-scoring :as scorer]
             [futon2.aif.cascade-shape-g :as shape]
+            [futon2.aif.load-identity :as load-identity]
             [futon2.aif.outcome-modalities :as om]))
+
+(load-identity/register! *ns* *file*)
 
 (def interpretations
   "Lean SelectionGOverCascades.interpret, from each pattern's @guard and @predicts."

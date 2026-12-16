@@ -3,6 +3,7 @@
   (:require [clojure.java.io :as io]
             [clojure.string :as str]
             [futon2.aif.action-identity :as identity]
+            [futon2.aif.load-identity :as load-identity]
             [futon2.aif.outer-argue :as outer-argue]
             [futon2.aif.outer-menu :as menu]
             [futon2.aif.outer-observation :as observation]
@@ -15,6 +16,8 @@
             [futon2.aif.task-learned-model :as task-learned-model]
             [futon2.aif.task-policy-free-energy :as policy-f]
             [futon2.aif.task-posterior :as task-posterior]))
+
+(load-identity/register! *ns* *file*)
 
 (declare value-of)
 

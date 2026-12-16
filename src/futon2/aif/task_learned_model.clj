@@ -66,8 +66,11 @@
   run-id under a DIFFERENT record-pin sha is a different key (a receipt
   re-pinned to another record is another read), and a receipt with no
   record-pin is never cached (there is nothing immutable to key on)."
-  (:require [futon2.aif.task-a-replay :as a-replay]
+  (:require [futon2.aif.load-identity :as load-identity]
+            [futon2.aif.task-a-replay :as a-replay]
             [futon2.aif.task-learning :as task-learning]))
+
+(load-identity/register! *ns* *file*)
 
 (set! *warn-on-reflection* true)
 
