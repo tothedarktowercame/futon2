@@ -63,6 +63,7 @@
     (is (= 3 T (:T tr)))
     (is (= 1 (:epoch tr)))
     (is (= trial/likelihood-contract (:likelihood-contract tr)))
+    (is (= (:likelihood-a-counts sel) (:a-counts tr)))
     (is (= [] (:observed tr)))
     (is (every? #(= 3 (count (:actions %)) (count (:q %))) (:policies tr)))
     (is (= [:stop :stop :stop] (:actions (policy tr policy-f/stopping-id))))

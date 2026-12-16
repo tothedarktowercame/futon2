@@ -22,7 +22,9 @@
   epoch 1 predicts :focused at 4/5 (p-a) and 1/20 (p-b); epoch 2 predicts
   :related at 3/5 (p-a) and 3/10 (p-b). Epoch-1 q puts different mass on
   :related, so scoring epoch 2 against q[0] gives other numbers."
-  {:schema task-trial/trial-schema :trial-id "run-1" :T 3 :epoch 1
+  {:schema task-trial/trial-schema
+   :likelihood-contract task-trial/likelihood-contract
+   :trial-id "run-1" :T 3 :epoch 1
    :opened-by {:run-id "run-1" :selection-id "sel-1" :selection-sha "abc" :chosen-task "T-1"}
    :precision {} :f-source :trial-epoch-1-common :e-source :uniform
    :policies [{:id "p-a" :cascade-id "p-a" :enactment-mode :implementation

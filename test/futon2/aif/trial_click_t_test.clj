@@ -18,7 +18,8 @@
             [futon2.aif.placement-adapter :as placement-adapter]
             [futon2.aif.selection-world :as selection-world]
             [futon2.aif.task-policy-free-energy :as policy-f]
-            [futon2.aif.task-trial :as task-trial]))
+            [futon2.aif.task-trial :as task-trial]
+            [futon2.aif.wm.aligned-carrier :as aligned-carrier]))
 
 (use-fixtures :each menu-fixture/with-fixture-constructor)
 
@@ -26,10 +27,10 @@
 
 ;;; --- fixture selections (as trial-open-close-test builds them) -------------
 
-;; :eta-e :omega-e :e-seed: select reads the learned E from them once
-;; E-kimi-task-587 is on main (no default rate)
+;; Select reads learned A and E and deliberately supplies no default rates.
 (def chain-makeup
-  {:eta-e 1 :omega-e 9/10 :e-seed 1
+  {:a-kappa 100 :a-seed 1 :eta-a 1 :omega-a 1
+   :eta-e 1 :omega-e 9/10 :e-seed 1
    :cascades [{:id :start :patterns ["only-what-can-start-now"] :steps [:ready-gate]}
               {:id :discover :patterns ["find-out-before-building"]
                :steps [{:gate-status :undetermined}]}]})
@@ -82,6 +83,15 @@
                                                        :reason :no-pinned-source})
       #'placement-adapter/retain-sources! (fn [p _] p)
       #'selection-world/capture-census (constantly {:fixture true})
+      #'runtime/produce-preselection-carrier!
+      (fn [opts _ _]
+        (aligned-carrier/produce!
+         {:run-id (:run-id opts) :click-id (or (:click-id opts) (:run-id opts))
+          :authority {:lean-revision "fixture-lean" :hazel-revision "fixture-hazel"}
+          :layer-types [:task-selection :cascade-construction :action-selection]
+          :sources {:meta-field (str "sha256:" (apply str (repeat 64 "a")))
+                    :pattern-corpus (str "sha256:" (apply str (repeat 64 "b")))
+                    :operator-turns (str "sha256:" (apply str (repeat 64 "c")))}}))
       #'outer-select/select (or select-fn select-never)
       #'runtime/run-ordinary-opportunity-with-task! (or runner (fn [o] {:ran (:run-id o) :task (:task o)}))}
      (when ending
@@ -253,7 +263,9 @@
                   :q [{:stop-the-line 1} {:stop-the-line 1} {:stop-the-line 1}]})
         choice (fn [k a] {:epoch k :beta 0.9 :gamma (/ 1.0 0.9) :masses {a 0.9 :stop 0.1} :action a
                           :G-at-t (zipmap (map :id ps) (repeat 1.0))})
-        tr {:schema task-trial/trial-schema :trial-id "trial-h" :T 3 :epoch 1
+        tr {:schema task-trial/trial-schema
+            :likelihood-contract task-trial/likelihood-contract
+            :trial-id "trial-h" :T 3 :epoch 1
             :opened-by {:run-id "trial-h" :selection-id "s" :selection-sha "sha-h" :chosen-task "T-1"}
             :precision {:beta-prior 1.0 :beta 0.9 :gamma (/ 1.0 0.9)}
             :f-source :trial-epoch-1-common :e-source :uniform-start

@@ -17,14 +17,15 @@
             [futon2.aif.task-learned-model :as learned-model]
             [futon2.aif.task-policy-free-energy :as policy-f]
             [futon2.aif.task-trial :as task-trial]
-            [futon2.aif.selection-world :as selection-world]))
+            [futon2.aif.selection-world :as selection-world]
+            [futon2.aif.wm.aligned-carrier :as aligned-carrier]))
 
 (use-fixtures :each menu-fixture/with-fixture-constructor)
 
-;; :eta-e :omega-e :e-seed: select reads the learned E from them once
-;; E-kimi-task-587 is on main (no default rate)
+;; Select reads learned A and E and deliberately supplies no default rates.
 (def chain-makeup
-  {:eta-e 1 :omega-e 9/10 :e-seed 1
+  {:a-kappa 100 :a-seed 1 :eta-a 1 :omega-a 1
+   :eta-e 1 :omega-e 9/10 :e-seed 1
    :cascades [{:id :start :patterns ["only-what-can-start-now"] :steps [:ready-gate]}
               {:id :discover :patterns ["find-out-before-building"]
                :steps [{:gate-status :undetermined}]}]})
@@ -64,6 +65,15 @@
                                                       :reason :no-pinned-source})
      #'placement-adapter/retain-sources! (fn [p _] p)
      #'selection-world/capture-census (constantly {:fixture true})
+     #'runtime/produce-preselection-carrier!
+     (fn [opts _ _]
+       (aligned-carrier/produce!
+        {:run-id (:run-id opts) :click-id (or (:click-id opts) (:run-id opts))
+         :authority {:lean-revision "fixture-lean" :hazel-revision "fixture-hazel"}
+         :layer-types [:task-selection :cascade-construction :action-selection]
+         :sources {:meta-field (str "sha256:" (apply str (repeat 64 "a")))
+                   :pattern-corpus (str "sha256:" (apply str (repeat 64 "b")))
+                   :operator-turns (str "sha256:" (apply str (repeat 64 "c")))}}))
      #'outer-select/select select-fn
      #'runtime/run-ordinary-opportunity-with-task! runner}
     (fn []

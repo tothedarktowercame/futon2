@@ -38,7 +38,9 @@
                             :scoring-entry {:id cid :pick (first actions)}}))
                        policies)
                  {:id :stopping :actions [:stop :stop :stop] :q (q 1/2) :G 1.0 :ln-E ln-e})]
-    {:schema task-trial/trial-schema :trial-id "run-1" :T 3 :epoch 1
+    {:schema task-trial/trial-schema
+     :likelihood-contract task-trial/likelihood-contract
+     :trial-id "run-1" :T 3 :epoch 1
      :opened-by {:run-id "run-1" :selection-id "s" :selection-sha "click-1-sha" :chosen-task "T-1"}
      :precision {:beta-prior 1.0 :beta 0.9 :gamma (/ 1.0 0.9)}
      :f-source :trial-epoch-1-common :e-source :uniform-start

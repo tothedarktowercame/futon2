@@ -1863,12 +1863,14 @@
                    ;; A pick with no pinned R1 refuses typed, naming the
                    ;; policy and the pick (claude-32): score is never handed
                    ;; a nil reading.
-                   (selection-g/scoring-context [(:scoring-entry p)] facts interps
-                                                (fn [pick]
-                                                  (if (contains? r1 pick)
-                                                    (get r1 pick)
-                                                    (trial-refuse! :trial-scoring-inputs-absent
-                                                                   {:policy (:id p) :pick pick}))))))
+                   (selection-g/scoring-context
+                    [(:scoring-entry p)] facts interps
+                    (fn [pick]
+                      (if (contains? r1 pick)
+                        (get r1 pick)
+                        (trial-refuse! :trial-scoring-inputs-absent
+                                       {:policy (:id p) :pick pick})))
+                    (:a-counts trial))))
         _ (when (empty? tasks) (trial-refuse! :trial-scoring-inputs-absent {:policy nil}))
         first-ctx (ctx-of (first tasks))
         g-of (fn [ctx p]

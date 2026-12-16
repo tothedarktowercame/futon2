@@ -1056,6 +1056,10 @@
           scores (mapv :G cascades)
           evidence (cond-> {:outer-score/admitted (mapv :target (:field partition))
                     :outer-score/excluded (:excluded partition)
+                    ;; Trial continuation must replay the exact likelihood
+                    ;; used at click 1; rebuilding without this pin silently
+                    ;; reintroduces the retired one-hot fallback.
+                    :likelihood-a-counts a-counts
                     :knowledge-producer-requests (:requests partition)
                     :library library :construction construction :cascades cascades :abstention abstention
                     :named-later-items (:named-later-items canonical)

@@ -280,6 +280,7 @@
           trial {:schema trial-schema
                  :trial-id run-id
                  :likelihood-contract likelihood-contract
+                 :a-counts (:likelihood-a-counts selection)
                  :T T
                  :epoch 1
                  ;; D8 (claude-11, 8ec37cb2f): the selection's id is the
