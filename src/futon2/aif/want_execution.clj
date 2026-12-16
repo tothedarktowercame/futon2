@@ -48,6 +48,12 @@
             :manifest-dir (:manifest-dir opts)
             :proposals-dir (:proposals-dir opts)
             :search-fn (search/search-fn search-opts)
+            ;; The production search module has a batch port precisely so one
+            ;; recruitment does not launch one model process per statement.
+            ;; Construct that port from the same pinned search options.  An
+            ;; explicitly injected function remains available to tests and
+            ;; replay callers below.
+            :search-all-fn (search/search-all-fn search-opts)
             :searched (search/searched search-opts)
             :as-of (str started)
             :selection-record-id (:id selection)

@@ -41,9 +41,14 @@
 
 (defn- default-run
   "A real subprocess: (fn [argv stdin]) -> {:exit :out :err}. sh buffers
-   both streams, so a big reply cannot deadlock."
+   both streams, so a big reply cannot deadlock.  The external search is a
+   fallible observation producer, not an authority allowed to hold the whole
+   click indefinitely: GNU timeout terminates it after two minutes (and sends
+   KILL five seconds later if it ignores TERM).  Exit 124 is reported through
+   the ordinary typed :search-failed path below."
   [argv stdin]
-  (apply shell/sh (concat argv [:in stdin])))
+  (apply shell/sh (concat ["timeout" "--kill-after=5s" "120s"]
+                          argv [:in stdin])))
 
 (defn- clip
   "The first 500 characters of stderr, as the search-failed ex-info

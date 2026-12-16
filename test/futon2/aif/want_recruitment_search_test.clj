@@ -36,6 +36,19 @@
   (let [f (search/search-fn (assoc base-opts :run run))]
     (f "text" 5)))
 
+(deftest real-runner-bounds-the-external-search
+  (let [called (atom nil)
+        default-run (ns-resolve 'futon2.aif.want-recruitment-search
+                                'default-run)]
+    (with-redefs [clojure.java.shell/sh
+                  (fn [& args]
+                    (reset! called args)
+                    {:exit 124 :out "" :err "timed out"})]
+      (is (= 124 (:exit (default-run ["python3" "because_search.py"] "{}"))))
+      (is (= ["timeout" "--kill-after=5s" "120s"
+              "python3" "because_search.py" :in "{}"]
+             @called)))))
+
 (deftest argv-and-stdin-shape
   ;; (a): python, script, --library, --cache, one --proposals per
   ;; directory in the order given; stdin JSON has the text, the top and
