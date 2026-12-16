@@ -9,6 +9,7 @@
  :aliases
  {:war-machine {:main-opts ["-m" "futon2.report.war-machine-visual"]}
   :war-machine-text {:main-opts ["-m" "futon2.report.war-machine"]}
+  :wm-run-brief {:main-opts ["-m" "futon2.aif.wm.operator-brief"]}
   ;; Authoritative real-actuation entrypoint. The historical judgement/fold
   ;; runner remains available only under its honest diagnostic name.
   :wm-scheduled {:main-opts ["-m" "futon2.aif.combined-wm-entrypoint" "scheduled"]}

@@ -1,0 +1,29 @@
+{:schema :wm/qualified-build-state-ledger-v1
+ :occasion/id "run-2026-12-16-439fd9c3"
+ :claims
+ [{:schema :wm/qualified-build-state-claim-v1
+   :build-state/id "run-brief-tests"
+   :build-state/value 7
+   :build-state/classification :established
+   :build-state/basis
+   {:status :present
+    :source "test/futon2/aif/wm/run_brief_test.clj"
+    :revision "4c3a7d537718170594e0b553c59d53626bb26273"}}
+  {:schema :wm/qualified-build-state-claim-v1
+   :build-state/id "decision-ledger-open-claims"
+   :build-state/value 2
+   :build-state/classification :stale
+   :build-state/basis
+   {:status :present
+    :source "holes/missions/M-run-produces-its-own-brief/run-decisions.edn"
+    :revision "4c3a7d537718170594e0b553c59d53626bb26273"
+    :stale/by 1
+    :stale/unit :implementation-parcel}}
+  {:schema :wm/qualified-build-state-claim-v1
+   :build-state/id "participating-lane-handoffs"
+   :build-state/value 0
+   :build-state/classification :declared-unestablishable
+   :build-state/basis
+   {:status :absent
+    :source "run architecture lane-output record"
+    :reason :producer-not-implemented}}]}

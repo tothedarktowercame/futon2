@@ -4,7 +4,12 @@
    :occasion/id "run-2026-10-c1293ae5"
    :occasion/seq 1
    :occasion/summary
-   "First run of the M-run-produces-its-own-brief compiled cascade (selected digest 9e79cd21da6114b6c2733939ab679294ece7011738aa93480ef0441d536bc49b): three operational clauses authored, reviewed and enacted for the mission's decisions half."}]
+   "First run of the M-run-produces-its-own-brief compiled cascade (selected digest 9e79cd21da6114b6c2733939ab679294ece7011738aa93480ef0441d536bc49b): three operational clauses authored, reviewed and enacted for the mission's decisions half."}
+  {:schema :wm/occasion-v1
+   :occasion/id "run-2026-12-16-439fd9c3"
+   :occasion/seq 2
+   :occasion/summary
+   "Build-state producer and joined operator surface implementation dispatched by task 439fd9c3d22598685897306e6fa6938a27e5b4bda712a3c53c037cbc41bd5c99."}]
  :decisions
  [{:schema :wm/run-decision-entry-v1
    :decision/id "D-run-brief-1"
@@ -35,6 +40,14 @@
    :occasion/id "run-2026-10-c1293ae5"
    :decision/status :outstanding
    :decision/summary
-   "Lane handoff/output recording and a named operator surface presenting decisions and build state together remain open."
+   "Lane handoff/output recording remains open."
    :decision/basis
-   "mission checklist lines 10-11 remain unticked; no lane-handoff record or operator command exists yet"}]}
+   "mission checklist line 10 remains unticked; no lane-handoff record exists yet"}
+  {:schema :wm/run-decision-entry-v1
+   :decision/id "D-run-brief-5"
+   :occasion/id "run-2026-12-16-439fd9c3"
+   :decision/status :settled
+   :decision/summary
+   "The run now emits qualified numeric build-state claims and presents them with its generated decisions on one named operator surface."
+   :decision/basis
+   "futon2.aif.wm.qualified-build-state and futon2.aif.wm.operator-brief; :wm-run-brief alias; tests qualified_build_state_test.clj and operator_brief_test.clj"}]}
