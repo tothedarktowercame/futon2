@@ -4,12 +4,22 @@
   The input is clj-kondo analysis data.  This producer does not claim that
   static var usages cover protocol, multimethod, reflection, eval, or other
   dynamic dispatch; those boundaries remain explicit residuals."
-  (:require [clojure.java.io :as io])
+  (:require [clojure.java.io :as io]
+            [clojure.set :as set]
+            [clojure.string :as str])
   (:import [java.security MessageDigest]))
 
 (def dynamic-boundaries
   [:protocol-dispatch :multimethod-dispatch :reflection :eval-generated-calls
    :runtime-var-resolution])
+
+(def dispositions
+  #{:preserve :build :retract :infrastructure :residual})
+
+(defn- sha256-text [text]
+  (let [digest (MessageDigest/getInstance "SHA-256")]
+    (.update digest (.getBytes ^String text "UTF-8"))
+    (apply str (map #(format "%02x" (bit-and 255 %)) (.digest digest)))))
 
 (defn- sha256-file [path]
   (with-open [in (io/input-stream path)]
@@ -91,3 +101,45 @@
      :clauses clauses
      :counts (:counts inventory)
      :coverage (:coverage inventory)}))
+
+(defn review-ledger
+  "Join reviewed decisions to exact, source-pinned var identities."
+  [inventory decisions]
+  (let [candidate-ids (set (map :surface/id (:surfaces inventory)))
+        decision-ids (set (keys decisions))
+        rows (mapv (fn [candidate]
+                     (let [decision (get decisions (:surface/id candidate))]
+                       (merge candidate decision
+                              {:review/status (if decision :decided :pending)})))
+                   (:surfaces inventory))]
+    {:schema/id :wm.aligned-build/static-var-review-ledger-v1
+     :inventory-digest
+     (sha256-text (pr-str (mapv #(select-keys % [:surface/id :sha256 :line])
+                                (:surfaces inventory))))
+     :rows rows
+     :missing-decision-ids (vec (sort (set/difference candidate-ids decision-ids)))
+     :surplus-decision-ids (vec (sort (set/difference decision-ids candidate-ids)))}))
+
+(defn check-review-ledger [ledger]
+  (let [rows (:rows ledger)
+        clauses
+        {:schema (= :wm.aligned-build/static-var-review-ledger-v1
+                    (:schema/id ledger))
+         :inventory-digest-pinned (boolean
+                                   (re-matches #"[0-9a-f]{64}"
+                                               (:inventory-digest ledger)))
+         :no-missing-decisions (empty? (:missing-decision-ids ledger))
+         :no-surplus-decisions (empty? (:surplus-decision-ids ledger))
+         :all-gateways-named (every? (comp some? :gateway/id) rows)
+         :all-dispositions-allowed (every? #(contains? dispositions
+                                                       (:disposition %)) rows)
+         :reviewed-source-current
+         (every? #(= (:reviewed-source-sha256 %) (:sha256 %)) rows)
+         :all-reasons-present (every? #(and (string? (:reason %))
+                                            (not (str/blank? (:reason %))))
+                                      rows)}]
+    {:valid? (every? true? (vals clauses))
+     :clauses clauses
+     :counts {:rows (count rows)
+              :pending (count (filter #(= :pending (:review/status %)) rows))
+              :decided (count (filter #(= :decided (:review/status %)) rows))}}))

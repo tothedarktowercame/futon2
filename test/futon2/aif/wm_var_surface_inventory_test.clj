@@ -40,3 +40,33 @@
                         ['wm.dynamic 'chosen-at-runtime])))
     (is (some #{:runtime-var-resolution}
               (get-in inventory [:coverage :not-covered])))))
+
+(deftest var-review-ledger-is-an-exact-source-bound-join
+  (let [inventory (vars/produce analysis [['wm.entry 'run!]] (constantly pin))
+        id ['wm.entry 'run!]
+        decision {:gateway/id :wm.gateway/task-selection
+                  :disposition :preserve
+                  :reason "computes the selected task"
+                  :reviewed-source-sha256 pin}
+        complete-decisions
+        (into {} (map (fn [{:keys [surface/id sha256]}]
+                        [id (assoc decision :reviewed-source-sha256 sha256)]))
+              (:surfaces inventory))
+        good (vars/review-ledger inventory complete-decisions)
+        missing (vars/review-ledger inventory (dissoc complete-decisions id))
+        surplus (vars/review-ledger inventory
+                                    (assoc complete-decisions
+                                           ['wm.unseen 'surplus] decision))
+        stale (vars/review-ledger inventory
+                                  (assoc-in complete-decisions
+                                            [id :reviewed-source-sha256]
+                                            (apply str (repeat 64 "b"))))]
+    (is (:valid? (vars/check-review-ledger good)))
+    (is (= {:rows 3 :pending 0 :decided 3}
+           (:counts (vars/check-review-ledger good))))
+    (is (false? (get-in (vars/check-review-ledger missing)
+                        [:clauses :no-missing-decisions])))
+    (is (false? (get-in (vars/check-review-ledger surplus)
+                        [:clauses :no-surplus-decisions])))
+    (is (false? (get-in (vars/check-review-ledger stale)
+                        [:clauses :reviewed-source-current])))))
