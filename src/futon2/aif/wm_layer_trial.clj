@@ -80,6 +80,68 @@
      :temperature-pin (identity/digest beta)
      :witness-pin (identity/digest witness)}))
 
+(defn retain-cascade-construction
+  "Project the live policy posterior into the planning trial conditioned on
+  SELECTED-TASK.  Policies for that task are grouped by their fitted cascade;
+  their posterior masses and effective E counts are summed, then the masses
+  are normalized within the selected task.  This makes the construction
+  layer explicit without inventing another score or selecting by a single
+  representative entry."
+  [{:keys [trial-id roster-pin selected-task policy-posterior
+           cascade-id-of witness]}]
+  (when-not (pin? trial-id) (refuse! :trial-id-absent trial-id))
+  (when-not (pin? roster-pin) (refuse! :roster-pin-absent roster-pin))
+  (when-not (= :da-costa-2020-eq-11 (:rule policy-posterior))
+    (refuse! :selection-law-mismatch (:rule policy-posterior)))
+  (let [eligible (filterv #(= selected-task (:first-task %))
+                          (:candidates policy-posterior))
+        ids (mapv :id eligible)
+        missing (vec (remove #(contains? cascade-id-of %) ids))]
+    (when-not (seq eligible)
+      (refuse! :planning-roster-absent {:selected-task selected-task}))
+    (when (seq missing)
+      (refuse! :cascade-identity-absent missing))
+    (let [terms (:terms policy-posterior)
+          counts (:e-counts-effective policy-posterior)
+          invalid (vec (filter (fn [id]
+                                 (not (and (finite-number? (get-in terms [id :pi]))
+                                           (finite-number? (get counts id)))))
+                               ids))]
+      (when (seq invalid)
+        (refuse! :planning-evidence-absent invalid))
+      (let [raw-masses (reduce (fn [m id]
+                                 (update m (get cascade-id-of id) (fnil + 0.0)
+                                         (double (get-in terms [id :pi]))))
+                               {} ids)
+            total (reduce + 0.0 (vals raw-masses))]
+        (when-not (pos? total)
+          (refuse! :planning-posterior-zero raw-masses))
+        (let [posterior (into {} (map (fn [[cascade mass]]
+                                        [cascade (/ mass total)])) raw-masses)
+              cascade-counts (reduce (fn [m id]
+                                       (update m (get cascade-id-of id) (fnil + 0.0)
+                                               (double (get counts id))))
+                                     {} ids)
+              maximum (apply max (vals posterior))
+              winners (vec (for [[cascade mass] posterior
+                                 :when (== (double maximum) (double mass))]
+                             cascade))]
+          (when-not (= 1 (count winners))
+            (refuse! :posterior-tie {:winners winners :posterior posterior}))
+          (when-not (and (map? witness) (pin? (:source-pin witness)))
+            (refuse! :witness-unpinned witness))
+          {:schema schema
+           :role :cascade-construction
+           :trial-id trial-id
+           :roster-pin roster-pin
+           :candidate-ids (vec (keys posterior))
+           :posterior posterior
+           :selected (first winners)
+           :selection-law :task-conditioned-policy-mass-by-cascade
+           :counts-pin (identity/digest cascade-counts)
+           :temperature-pin (identity/digest (:beta policy-posterior))
+           :witness-pin (identity/digest witness)})))))
+
 (defn produce
   [{:keys [role trial-id roster-pin candidates beta counts witness]}]
   (when-not (contains? #{:task-selection :cascade-construction :action-selection} role)
