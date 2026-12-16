@@ -65,3 +65,25 @@
     (is (false? (:valid? (effects/check-review-ledger surplus))))
     (is (false? (get-in (effects/check-review-ledger surplus)
                         [:clauses :no-surplus-decisions])))))
+
+(deftest dark-self-heal-decisions-require-the-disabled-fact
+  (let [self-heal (assoc (first (effects/candidates-in-text
+                                 'futon2.aif.meta-self-heal-production
+                                 "src/self_heal.clj" pin
+                                 "(spit path body)"))
+                         :namespace 'futon2.aif.meta-self-heal-production)
+        tripwire (assoc (first (effects/candidates-in-text
+                               'futon2.aif.tripwire "src/tripwire.clj" pin
+                               "(http/post url body)"))
+                        :namespace 'futon2.aif.tripwire)
+        inventory {:candidates [self-heal tripwire]}
+        disabled (effects/reviewed-namespace-decisions
+                  inventory {:self-heal-disabled? true})
+        enabled (effects/reviewed-namespace-decisions
+                 inventory {:self-heal-disabled? false})]
+    (is (= :retract (get-in disabled [(:effect/id self-heal) :disposition])))
+    (is (= :wm.gateway/dark-self-heal
+           (get-in disabled [(:effect/id self-heal) :gateway/id])))
+    (is (nil? (get enabled (:effect/id self-heal))))
+    (is (= :infrastructure
+           (get-in enabled [(:effect/id tripwire) :disposition])))))

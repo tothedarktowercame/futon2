@@ -19,6 +19,19 @@
 (def dispositions
   #{:preserve :build :retract :infrastructure :residual})
 
+(def reviewed-namespace-policies
+  {'futon2.aif.meta-self-heal-production
+   {:gateway/id :wm.gateway/dark-self-heal
+    :disposition :retract
+    :condition :self-heal-disabled?
+    :reason "autonomous repair effects are dark and unreachable from ordinary clicks"
+    :authority "AUDIT-wm-adapter-add-remove-2026-12-16.md P08"}
+   'futon2.aif.tripwire
+   {:gateway/id :wm.gateway/tripwire-infrastructure
+    :disposition :infrastructure
+    :reason "tripwire probes, stop-line parking, and notices observe or halt but do not select work"
+    :authority "AUDIT-wm-adapter-add-remove-2026-12-16.md P01-P03"}})
+
 (defn- sha256-text [text]
   (let [digest (MessageDigest/getInstance "SHA-256")]
     (.update digest (.getBytes ^String text "UTF-8"))
@@ -96,6 +109,15 @@
      :rows rows
      :missing-decision-ids (vec (sort (set/difference candidate-ids decision-ids)))
      :surplus-decision-ids (vec (sort (set/difference decision-ids candidate-ids)))}))
+
+(defn reviewed-namespace-decisions [inventory facts]
+  (into {}
+        (keep (fn [{:keys [effect/id namespace]}]
+                (when-let [{:keys [condition] :as policy}
+                           (get reviewed-namespace-policies namespace)]
+                  (when (or (nil? condition) (true? (get facts condition)))
+                    [id (dissoc policy :condition)]))))
+        (:candidates inventory)))
 
 (defn check-review-ledger [ledger]
   (let [rows (:rows ledger)
