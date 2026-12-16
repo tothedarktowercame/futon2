@@ -61,14 +61,17 @@
                                   (assoc-in complete-decisions
                                             [id :reviewed-source-sha256]
                                             (apply str (repeat 64 "b"))))]
-    (is (:valid? (vars/check-review-ledger good)))
+    (is (:valid? (vars/check-review-ledger good (:inventory-digest good))))
     (is (= {:rows 3 :pending 0 :decided 3}
-           (:counts (vars/check-review-ledger good))))
-    (is (false? (get-in (vars/check-review-ledger missing)
+           (:counts (vars/check-review-ledger good (:inventory-digest good)))))
+    (is (false? (get-in (vars/check-review-ledger missing
+                                                   (:inventory-digest good))
                         [:clauses :no-missing-decisions])))
-    (is (false? (get-in (vars/check-review-ledger surplus)
+    (is (false? (get-in (vars/check-review-ledger surplus
+                                                   (:inventory-digest good))
                         [:clauses :no-surplus-decisions])))
-    (is (false? (get-in (vars/check-review-ledger stale)
+    (is (false? (get-in (vars/check-review-ledger stale
+                                                   (:inventory-digest good))
                         [:clauses :reviewed-source-current])))))
 
 (deftest dark-repair-vars-are-retracted-without-classifying-neighbours
@@ -297,7 +300,21 @@
         inventory {:surfaces [runner runtime]}
         decisions (vars/reviewed-decisions inventory)
         ledger (vars/review-ledger inventory decisions)
-        result (vars/check-review-ledger ledger)]
+        result (vars/check-review-ledger ledger (:inventory-digest ledger))]
     (is (= #{:residual} (set (map :disposition (vals decisions)))))
     (is (:valid? result))
     (is (= {:rows 2 :pending 0 :decided 2} (:counts result)))))
+
+(deftest a-current-looking-source-hash-cannot-refresh-the-reviewed-inventory
+  (let [row {:surface/id ['wm.entry 'run!]
+             :sha256 pin :line 1}
+        decision {:gateway/id :wm.gateway/task-selection
+                  :disposition :preserve
+                  :reason "reviewed fixture"
+                  :reviewed-source-sha256 pin}
+        ledger (vars/review-ledger {:surfaces [row]}
+                                   {(:surface/id row) decision})
+        result (vars/check-review-ledger ledger)]
+    (is (re-matches #"[0-9a-f]{64}" (:inventory-digest ledger)))
+    (is (false? (:valid? result)))
+    (is (false? (get-in result [:clauses :reviewed-inventory-current])))))

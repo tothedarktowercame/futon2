@@ -16,6 +16,11 @@
 (def dispositions
   #{:preserve :build :retract :infrastructure :residual})
 
+(def reviewed-inventory-digest
+  "Digest of the exact var identities, source hashes, and definition lines
+  reviewed below.  This is deliberately independent of the current scan."
+  "8d9111c6df807643953e85811ceab8596a5ec6d2d15f560a533a24c9d3b505b5")
+
 (def reviewed-namespace-policies
   {'futon2.aif.meta-self-heal-production
    {:gateway/id :wm.gateway/dark-self-heal
@@ -594,7 +599,9 @@
                              :reviewed-source-sha256 sha256)])))
         (:surfaces inventory)))
 
-(defn check-review-ledger [ledger]
+(defn check-review-ledger
+  ([ledger] (check-review-ledger ledger reviewed-inventory-digest))
+  ([ledger expected-inventory-digest]
   (let [rows (:rows ledger)
         clauses
         {:schema (= :wm.aligned-build/static-var-review-ledger-v1
@@ -602,6 +609,8 @@
          :inventory-digest-pinned (boolean
                                    (re-matches #"[0-9a-f]{64}"
                                                (:inventory-digest ledger)))
+         :reviewed-inventory-current (= expected-inventory-digest
+                                        (:inventory-digest ledger))
          :no-missing-decisions (empty? (:missing-decision-ids ledger))
          :no-surplus-decisions (empty? (:surplus-decision-ids ledger))
          :all-gateways-named (every? (comp some? :gateway/id) rows)
@@ -616,4 +625,4 @@
      :clauses clauses
      :counts {:rows (count rows)
               :pending (count (filter #(= :pending (:review/status %)) rows))
-              :decided (count (filter #(= :decided (:review/status %)) rows))}}))
+              :decided (count (filter #(= :decided (:review/status %)) rows))}})))
