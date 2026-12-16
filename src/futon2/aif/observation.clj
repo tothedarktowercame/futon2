@@ -2,7 +2,7 @@
   "AIF observation layer for the War Machine.
 
    Normalises raw scan data (from `futon2.report.war-machine`'s
-   `scan-*` projection functions) into a 14-channel observation
+   `scan-*` projection functions) into a 15-channel observation
    vector in [0,1]. This is the War Machine's g-observe — the bridge
    between scan data and the AIF loop.
 
@@ -29,6 +29,7 @@
    :ticks-firing-ratio    ;; firing ticks / total ticks [0,1] — from logic model
    :depositing-signal     ;; depositing cardinal direction [0,1] — from daily scan frames
    :annotation-health     ;; 1 − (lift-anomalies / sections) — from stack-annotations.edn (v0.10; R3a-likelihood-derived)
+   :operator-turn         ;; typed operator turn strength, retaining mark and source pin
    ])
 
 (def ^:private missing ::missing)
@@ -124,6 +125,28 @@
 (def ^:private ticks-firing-path [:graph :summary :ticks-firing])
 (def ^:private ticks-path [:graph :dynamics :ticks])
 
+(def ^:private operator-marks
+  #{"㊥" "㊭" "㊣" "🈚" "㊟" "🈖" "🖖" "🈯" "㊢" "㊩" "㊬" "🈹"
+    "🈡" "🈳" "🈲" "🈸" "㊯" "㊝" "㊮" "🈕" "🈰" "🈝" "🈘" "㊫"})
+
+(defn- operator-turn-reading
+  "Read one typed operator turn.  VALUE is already normalized by the turn
+  adapter; this boundary additionally requires a known mark and a content pin.
+  The mark and pin remain in provenance instead of being erased by projection."
+  [data]
+  (let [{:keys [mark turn-pin value] :as turn} (:operator-turn data)]
+    (cond
+      (nil? turn) {:value 0.0 :status (absent-status [[:operator-turn]])}
+      (not (operator-marks mark))
+      {:value 0.0 :status {:variant :invalid :reason :unknown-operator-mark
+                           :raw (pr-str mark)}}
+      (not (and (string? turn-pin) (re-matches #"[0-9a-f]{64}" turn-pin)))
+      {:value 0.0 :status {:variant :invalid :reason :operator-turn-pin-invalid
+                           :raw (pr-str turn-pin)}}
+      (not (number? value))
+      {:value 0.0 :status (invalid-status value)}
+      :else {:value value :status {:variant :observed :mark mark :turn-pin turn-pin}})))
+
 (defn- active-repo-reading
   "active-repos / total-repos. Denominator must be a positive number."
   [data]
@@ -206,7 +229,8 @@
          {:active-repo-ratio (active-repo-reading data)
           :sorry-count-norm (sorry-count-reading data)
           :coupling-density (coupling-reading data)
-          :ticks-firing-ratio (ticks-reading data)}))
+          :ticks-firing-ratio (ticks-reading data)
+          :operator-turn (operator-turn-reading data)}))
 
 (defn observation-status
   "Return the tagged provenance for CHANNEL in an observation from `observe`."
@@ -243,7 +267,7 @@
                      (= :observed (:variant status))
                      (if-let [reason (invalid-observed-reason value)]
                        {:variant :invalid :reason reason :raw (pr-str value)}
-                       {:variant :observed :value value})
+                       (assoc status :value value))
 
                      (= :invalid (:variant status))
                      status

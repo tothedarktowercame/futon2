@@ -6,6 +6,7 @@
    part of the M-war-machine-aif-completion namespace carve."
   (:require [clojure.edn :as edn]
             [clojure.test :refer [deftest is testing]]
+            [futon2.aif.free-energy :as fe]
             [futon2.aif.observation :as obs]))
 
 (def ^:private sample-data
@@ -36,12 +37,36 @@
                      :ticks-firing 1}}})
 
 (deftest observation-channels-test
-  (testing "14 channels declared (v0.10 added :annotation-health), all keywords, no duplicates"
-    (is (= 14 (count obs/observation-channels)))
+  (testing "15 channels declared, all keywords, no duplicates"
+    (is (= 15 (count obs/observation-channels)))
     (is (every? keyword? obs/observation-channels))
     (is (= (count obs/observation-channels)
            (count (set obs/observation-channels))))
     (is (contains? (set obs/observation-channels) :annotation-health))))
+
+(deftest typed-operator-turn-enters-inference
+  (let [pin (apply str (repeat 64 "a"))
+        without (obs/observe sample-data)
+        with (obs/observe (assoc sample-data :operator-turn
+                                 {:mark "🈯" :turn-pin pin :value 3/4}))
+        absent-result (fe/channel-prediction-error
+                       without :operator-turn {:mean 1/4 :variance 1/4})
+        present-result (fe/channel-prediction-error
+                        with :operator-turn {:mean 1/4 :variance 1/4})]
+    (is (= :absent (:status absent-result)))
+    (is (= :present (:status present-result)))
+    (is (= 2.0 (:weighted-error present-result)))
+    (is (= {:variant :observed :mark "🈯" :turn-pin pin}
+           (obs/observation-status with :operator-turn)))
+    (doseq [[turn reason]
+            [[{:mark "?" :turn-pin pin :value 3/4} :unknown-operator-mark]
+             [{:mark "🈯" :turn-pin "unpinned" :value 3/4}
+              :operator-turn-pin-invalid]]]
+      (let [entry (get-in (obs/observation-envelope
+                           (obs/observe (assoc sample-data :operator-turn turn)))
+                          [:channels :operator-turn])]
+        (is (= :invalid (:variant entry)))
+        (is (= reason (:reason entry)))))))
 
 (deftest observe-test
   (testing "observation vector has all expected channels"
@@ -125,12 +150,12 @@
   (testing "missing :annotation-graph yields 0.0"
     (let [o (obs/observe {})]
       (is (= 0.0 (:annotation-health o)))))
-  (testing ":annotation-health appears in sense->vector at the last position"
+  (testing ":annotation-health appears at its declared position in sense->vector"
     (let [data {:annotation-graph {:health 0.7}}
           o (obs/observe data)
           v (obs/sense->vector o (obs/observation-envelope o))]
-      (is (= 0.7 (last v))
-          ":annotation-health is the last channel and matches its observed value"))))
+      (is (= 0.7 (nth v (.indexOf obs/observation-channels :annotation-health)))
+          ":annotation-health matches its declared channel position"))))
 
 (deftest observe-empty-data-test
   (testing "observe handles empty/nil data gracefully"
@@ -229,7 +254,8 @@
 
 (deftest valid-input-values-pinned-test
   (testing "a full valid input gives exactly the values main gave before this change"
-    (let [data {:loop-health {:overall 0.65}
+    (let [pin (apply str (repeat 64 "a"))
+          data {:loop-health {:overall 0.65}
                 :support-attack {:support-coverage 0.8 :attack-coverage 0.5}
                 :mission-triage {:health 0.4}
                 :graph {:dynamics {:commit-percentages {:stack 0.7 :consulting 0.1
@@ -238,7 +264,8 @@
                         :summary {:total-repos 16 :active-repos 10 :total-sorrys 8
                                   :coupling-edges 12 :ticks-firing 1}}
                 :frames {:depositing-signal 0.3}
-                :annotation-graph {:health 0.85}}
+                :annotation-graph {:health 0.85}
+                :operator-turn {:mark "🈯" :turn-pin pin :value 0.75}}
           o (obs/observe data)]
       (is (= {:loop-health 0.65
               :support-coverage 0.8
@@ -253,7 +280,8 @@
               :coupling-density 0.1
               :ticks-firing-ratio 0.5
               :depositing-signal 0.3
-              :annotation-health 0.85}
+              :annotation-health 0.85
+              :operator-turn 0.75}
              (into {} o))
           "values pinned from a run on main (bb81943) before this change")
       (is (every? #(= :observed (:variant (obs/observation-status o %)))
