@@ -10,11 +10,14 @@
                   "rm -f -- \"$tmp\"\n"
                   "\"$ROOT/scripts/child.sh\" --run\n"
                   "echo ignored > /dev/null\n"
+                  "echo \"curl failed (curl exit 7)\"\n"
+                  "echo \"status: $(printf x | sed s/x/y/)\"\n"
+                  "# old -> new and <OTHER>\n"
                   "echo harmless\n")
         rows (shell/candidates-in-text "scripts/run.sh" pin text)]
-    (is (= {:process-launch 5 :network-write 1 :filesystem-write 3}
+    (is (= {:process-launch 6 :network-write 1 :filesystem-write 3}
            (frequencies (map :effect/class rows))))
-    (is (= 9 (count rows)))))
+    (is (= 10 (count rows)))))
 
 (deftest undispositioned-shell-surface-refuses
   (let [rows (shell/candidates-in-text "scripts/run.sh" pin
@@ -68,3 +71,26 @@
            (get-in decisions [(:effect/id transcript) :disposition])))
     (is (false? (get-in (shell/check-review-ledger stale)
                         [:clauses :reviewed-source-current])))))
+
+(deftest delegated-launcher-decisions-preserve-only-authorized-click-post
+  (let [source "ddffabbf3ed94efad2b8cf2f8b1996c4c75ce1e30cdfb31d779077f4243eac42"
+        candidate (fn [line class digest]
+                    {:effect/id ["scripts/wm_click.sh" line class digest]
+                     :path "scripts/wm_click.sh" :line line
+                     :effect/class class :source-sha256 source})
+        readiness (candidate 112 :process-launch "read")
+        probe-post (candidate 129 :network-write "probe")
+        click-post (candidate 637 :network-write "click")
+        incident (candidate 909 :process-launch "alert")
+        inventory {:candidates [readiness probe-post click-post incident]}
+        decisions (shell/reviewed-decisions inventory)]
+    (is (= :infrastructure
+           (get-in decisions [(:effect/id readiness) :disposition])))
+    (is (= :infrastructure
+           (get-in decisions [(:effect/id probe-post) :disposition])))
+    (is (= :preserve
+           (get-in decisions [(:effect/id click-post) :disposition])))
+    (is (= :infrastructure
+           (get-in decisions [(:effect/id incident) :disposition])))
+    (is (:valid? (shell/check-review-ledger
+                  (shell/review-ledger inventory decisions))))))
