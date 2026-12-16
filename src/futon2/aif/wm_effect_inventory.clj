@@ -246,7 +246,21 @@
    'futon2.aif.wm.pattern-graph-diff
    {:gateway/id :wm.gateway/unapplied-pattern-diff :disposition :infrastructure
     :reason "writes an inspectable proposal without applying it to the pattern graph"
-    :authority "AUDIT-wm-adapter-add-remove-2026-12-16.md P06"}})
+    :authority "AUDIT-wm-adapter-add-remove-2026-12-16.md P06"}
+   'futon2.aif.lane-futility
+   {:gateway/id :wm.gateway/lane-futility-state :disposition :preserve
+    :reason "persists per-lane outcome evidence and futility state"
+    :authority "AUDIT-wm-adapter-add-remove-2026-12-16.md A11"}
+   'futon2.aif.want-recruitment-reading
+   {:gateway/id :wm.gateway/recruitment-candidate-construction
+    :disposition :infrastructure
+    :reason "dispatches bounded readings and retains candidate proposals without selecting one"
+    :authority "AUDIT-wm-adapter-add-remove-2026-12-16.md P06"}
+   'futon2.aif.full-loop-runtime
+   {:gateway/id :wm.gateway/placement-source-recovery
+    :disposition :infrastructure
+    :reason "reads repository history and retains only bytes matching the expected placement digest"
+    :authority "AUDIT-wm-adapter-add-remove-2026-12-16.md A09"}})
 
 (defn- sha256-text [text]
   (let [digest (MessageDigest/getInstance "SHA-256")]

@@ -153,3 +153,17 @@
     (is (= :build (get-in decisions [(:effect/id cascade) :disposition])))
     (is (= :infrastructure
            (get-in decisions [(:effect/id report) :disposition])))))
+
+(deftest recruitment-does-not-become-selection-authority
+  (let [row (fn [namespace source]
+              (assoc (first (effects/candidates-in-text
+                             namespace "src/effect.clj" pin source))
+                     :namespace namespace))
+        recruitment (row 'futon2.aif.want-recruitment-reading
+                         "(dispatch! contact seat target prompt)")
+        futility (row 'futon2.aif.lane-futility "(spit path state)")
+        decisions (effects/reviewed-namespace-decisions
+                   {:candidates [recruitment futility]} {})]
+    (is (= :infrastructure
+           (get-in decisions [(:effect/id recruitment) :disposition])))
+    (is (= :preserve (get-in decisions [(:effect/id futility) :disposition])))))
