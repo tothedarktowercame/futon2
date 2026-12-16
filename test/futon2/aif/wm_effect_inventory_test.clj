@@ -87,3 +87,16 @@
     (is (nil? (get enabled (:effect/id self-heal))))
     (is (= :infrastructure
            (get-in enabled [(:effect/id tripwire) :disposition])))))
+
+(deftest evidence-writers-are-infrastructure-not-decision-authorities
+  (let [row (assoc (first (effects/candidates-in-text
+                           'futon2.aif.incident-report "src/incident.clj" pin
+                           "(spit path report)"))
+                   :namespace 'futon2.aif.incident-report)
+        decision (get (effects/reviewed-namespace-decisions
+                       {:candidates [row]} {})
+                      (:effect/id row))]
+    (is (= :infrastructure (:disposition decision)))
+    (is (= :wm.gateway/incident-evidence-write (:gateway/id decision)))
+    (is (string? (:authority decision)))
+    (is (string? (:reason decision)))))

@@ -30,7 +30,43 @@
    {:gateway/id :wm.gateway/tripwire-infrastructure
     :disposition :infrastructure
     :reason "tripwire probes, stop-line parking, and notices observe or halt but do not select work"
-    :authority "AUDIT-wm-adapter-add-remove-2026-12-16.md P01-P03"}})
+    :authority "AUDIT-wm-adapter-add-remove-2026-12-16.md P01-P03"}
+   'futon2.aif.incident-report
+   {:gateway/id :wm.gateway/incident-evidence-write :disposition :infrastructure
+    :reason "persists the bounded human-readable report after a stop"
+    :authority "AUDIT-wm-adapter-add-remove-2026-12-16.md P03"}
+   'futon2.aif.realized-recording
+   {:gateway/id :wm.gateway/realized-evidence-write :disposition :infrastructure
+    :reason "persists the realized-outcome evidence envelope"
+    :authority "AUDIT-wm-adapter-add-remove-2026-12-16.md P05"}
+   'futon2.aif.registered-run-telemetry
+   {:gateway/id :wm.gateway/provenance-read :disposition :infrastructure
+    :reason "reads repository provenance for registered run telemetry"
+    :authority "AUDIT-wm-adapter-add-remove-2026-12-16.md P05"}
+   'futon2.aif.repair-discharge-receipt
+   {:gateway/id :wm.gateway/discharge-evidence-write :disposition :infrastructure
+    :reason "publishes a deterministic receipt derived from the immutable resolution store"
+    :authority "AUDIT-wm-adapter-add-remove-2026-12-16.md P03"}
+   'futon2.aif.run-record-io
+   {:gateway/id :wm.gateway/run-record-write :disposition :infrastructure
+    :reason "atomically persists the production run record"
+    :authority "AUDIT-wm-adapter-add-remove-2026-12-16.md P05"}
+   'futon2.aif.terminal-publication-receipt
+   {:gateway/id :wm.gateway/terminal-receipt-write :disposition :infrastructure
+    :reason "writes a post-run sidecar without modifying the run record"
+    :authority "AUDIT-wm-adapter-add-remove-2026-12-16.md P05"}
+   'futon2.aif.wm.delivery-failure-evidence
+   {:gateway/id :wm.gateway/delivery-failure-write :disposition :infrastructure
+    :reason "retains content-addressed delivery-failure evidence"
+    :authority "AUDIT-wm-adapter-add-remove-2026-12-16.md P04-P05"}
+   'futon2.aif.wm.execution-journal
+   {:gateway/id :wm.gateway/execution-journal-write :disposition :infrastructure
+    :reason "appends identity-bound cascade execution evidence"
+    :authority "AUDIT-wm-adapter-add-remove-2026-12-16.md P04-P05"}
+   'futon2.aif.write-stamp
+   {:gateway/id :wm.gateway/write-attribution :disposition :infrastructure
+    :reason "appends click ownership for an already occurring write"
+    :authority "AUDIT-wm-adapter-add-remove-2026-12-16.md P05"}})
 
 (defn- sha256-text [text]
   (let [digest (MessageDigest/getInstance "SHA-256")]
