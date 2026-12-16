@@ -136,3 +136,79 @@ operator-turn provenance cannot be represented as honest boundary/interface
 data, keep them in the interpretation receipt and rewrite only the faithful
 structural projection. Do not distort internal evidence into fake wires merely
 to obtain a DPO check.
+
+## Representation decision: wires, hypergraphs, and Arxana
+
+The current DiagramProver is already more general than a wire-only graph.
+`graph/add-edge` creates an ordered hyperedge from any vector of source vertices
+to any vector of target vertices, and preserves arbitrary payload on vertices
+and edges. The string-diagram presentation and equal input/output boundary rule
+are the narrower parts.
+
+Arxana's intended object is a recursive attributed hypergraph. A 'clusion has
+named endpoint roles, provenance, evidence, standing, dynamics and convergence
+policy; a hyperedge may itself be the endpoint of another relation. The present
+DiagramProver kernel lacks four corresponding capabilities:
+
+1. hyperedge-as-endpoint recursion (only vertices are edge endpoints);
+2. role-labelled endpoints as identity, rather than position alone;
+3. rewrite laws over attributed evidence/standing, not merely preserved payload;
+4. an explicit caller-supplied interface `K` when preservation is not identical
+   to the external open boundary.
+
+Do not encode evidence or a residual as a fake causal wire. For the first spike,
+use a **typed incidence encoding**:
+
+- every Arxana content object becomes a DiagramProver vertex;
+- every Arxana 'clusion becomes a typed relation-vertex;
+- each named endpoint becomes a role-typed incidence hyperedge between the
+  relation-vertex and its endpoint;
+- provenance, standing and source digests remain attributed records, with the
+  identity-bearing subset included in matching and the rest pinned by the
+  interpretation receipt;
+- a recursive 'clusion endpoint points to the relation-vertex representing that
+  inner 'clusion.
+
+This is not a lossy flattening if an encoder/decoder round trip preserves the
+Arxana clusion key (type revision, ordered role-labelled endpoints, and asserted
+identity content) byte-for-byte. The round-trip is the admission test; a graph
+which cannot decode to the same clusion identities is refused.
+
+### Extension sequence
+
+1. **Adapter first:** implement the incidence encoder/decoder and test identity
+   round trips, recursive endpoints, named roles, residual retention, and DPO
+   rewrite on one WM and one Arxana fixture.
+2. **Measure friction:** record which rule interfaces require internal
+   relation/evidence objects to be exposed as the open boundary and which
+   attributed constraints remain outside the matcher.
+3. **Extend only at the demonstrated seam:** if honest rules repeatedly require
+   it, add explicit span rules `L <- K -> R` and attributed gluing conditions;
+   if incidence expansion itself prevents useful matching or critical-pair
+   analysis, add a native recursive-hypergraph category behind a common rewrite
+   protocol.
+4. **Preserve the string-diagram engine:** it remains the efficient special case
+   for genuine process/wiring diagrams and the Multi-Service Centre-style
+   directional cascade. Do not replace it merely to obtain a more general name.
+
+The target architecture is therefore one rewrite interface with at least two
+faithful models: typed open hypergraphs for process wires, and recursive
+attributed hypergraphs for Arxana. Shared receipts expose matches, preserved
+interfaces and results; each model owns its own legality and gluing laws.
+
+## G remains a separate obligation
+
+DiagramProver can construct the finite legal candidate roster and prove how
+each candidate changes the graph. That does not define `G` over a cascade.
+For every layer, the evaluator must separately declare:
+
+- the outcome variables read from the rewritten candidate graph;
+- the preference distribution and horizon used at that layer;
+- epistemic and pragmatic terms, their units and reductions;
+- what residual/evidence attributes are visible to the score;
+- a stopping/no-op candidate on the same numeric footing;
+- falsifiers where two structurally legal candidates exchange rank when one
+  declared observation or preference changes.
+
+Until those are validated for R5, DiagramProver integration yields a checked
+candidate constructor, not a faithful active-inference selector.
