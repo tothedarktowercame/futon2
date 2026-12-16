@@ -2821,15 +2821,19 @@
     (is (= :construction-wiring-port-missing
            (get-in result [:findings 0 :finding])))))
 
-(deftest selection-enaction-comparison-is-explicit
+(deftest selection-enaction-divergence-refuses
   (let [selected {:type :advance-mission :target "M-f11"}
         other {:type :repair-machine-failure :target "repair-1"}]
     (is (= :match
            (:verdict (runner/selection-enaction-record selected selected
                                                        {:source :test}))))
-    (is (= :typed-divergence
-           (:verdict (runner/selection-enaction-record selected other
-                                                       {:source :test}))))))
+    (let [failure (try
+                    (runner/selection-enaction-record selected other {:source :test})
+                    nil
+                    (catch clojure.lang.ExceptionInfo e e))]
+      (is (= :selection-enaction-divergence
+             (:failure-kind (ex-data failure))))
+      (is (= :construction (:failure-stage (ex-data failure)))))))
 
 (deftest rejected-review-preserves-authored-commit-in-morning-brief
   (let [queued (atom [])

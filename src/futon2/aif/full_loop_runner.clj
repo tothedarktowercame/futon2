@@ -4513,12 +4513,21 @@
 
 (defn selection-enaction-record
   "Persist the comparison between the selected decision and the action that
-  actually entered construction. A non-match is explicit rather than absent."
+  actually entered construction. A non-match refuses at this boundary: it is
+  evidence of an unsanctioned action, not a result an effectful run may retain
+  and continue past."
   [selected enacted evidence]
-  {:verdict (if (= selected enacted) :match :typed-divergence)
-   :selected selected
-   :enacted enacted
-   :evidence evidence})
+  (if (= selected enacted)
+    {:verdict :match
+     :selected selected
+     :enacted enacted
+     :evidence evidence}
+    (throw (ex-info "Enacted action differs from selected action"
+                    {:failure-kind :selection-enaction-divergence
+                     :failure-stage :construction
+                     :selected selected
+                     :enacted enacted
+                     :evidence evidence}))))
 
 (defn- mission-for-decision [entry target & [repair-root]]
   (let [action (:action entry)]
