@@ -6,7 +6,9 @@
   {:selected-cascade-digest "selected-cascade"
    :compiled-cascade-digest "compiled-cascade"
    :occurrence-ids ["p/a" "p/b" "p/c"]
-   :frontier [{:occurrence-id "p/a"} {:occurrence-id "p/b"}]})
+   :frontier [{:occurrence-id "p/a"} {:occurrence-id "p/b"}]
+   :co-application-witness {:source-pin "sha256:witness"
+                            :members ["p/a" "p/b"]}})
 
 (deftest roster-names-noop-singletons-and-coapplication
   (let [roster (sut/produce input)
@@ -22,8 +24,26 @@
                            (:candidates roster))))))))
 
 (deftest duplicate-full-frontier-collapses-for-singleton
-  (let [roster (sut/produce (assoc input :frontier [{:occurrence-id "p/a"}]))]
+  (let [roster (sut/produce (assoc input
+                              :frontier [{:occurrence-id "p/a"}]
+                              :co-application-witness
+                              {:source-pin "sha256:single"
+                               :members ["p/a"]}))]
     (is (= #{[] ["p/a"]} (set (map :members (:candidates roster)))))))
+
+(deftest enabled-conflicting-frontier-is-not-implicitly-coherent
+  (let [roster (sut/produce (dissoc input :co-application-witness))]
+    (is (= #{[] ["p/a"] ["p/b"]}
+           (set (map :members (:candidates roster)))))))
+
+(deftest mismatched-coapplication-witness-refuses
+  (let [failure (try
+                  (sut/produce
+                   (assoc input :co-application-witness
+                          {:source-pin "sha256:witness" :members ["p/a"]}))
+                  nil
+                  (catch clojure.lang.ExceptionInfo e e))]
+    (is (= :co-application-witness-invalid (:reason (ex-data failure))))))
 
 (deftest outside-frontier-occurrence-refuses
   (let [failure (try

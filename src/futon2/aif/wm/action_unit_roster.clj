@@ -2,9 +2,10 @@
   "Pure finite action-unit roster for the third WM AIF layer.
 
   The selected fitted cascade determines the allowable occurrence identities.
-  From the compiled enabled frontier this producer emits the empty no-op, each
-  singleton occurrence, and (when nonempty) the complete co-application unit.
-  It does not score, select, or enact a unit."
+  From the compiled enabled frontier this producer emits the empty no-op and
+  each singleton occurrence. It emits the complete co-application unit only
+  when a source-pinned witness names exactly those members. It does not score,
+  select, or enact a unit."
   (:require [clojure.string :as str]
             [futon2.aif.action-identity :as identity]))
 
@@ -32,7 +33,8 @@
 
   The complete frontier is one named co-application candidate, not an
   instruction to run it. Duplicate candidates collapse by member vector."
-  [{:keys [selected-cascade-digest compiled-cascade-digest occurrence-ids frontier]}]
+  [{:keys [selected-cascade-digest compiled-cascade-digest occurrence-ids frontier
+           co-application-witness]}]
   (when-not (pin? selected-cascade-digest)
     (refuse! :selected-cascade-digest-absent selected-cascade-digest))
   (when-not (pin? compiled-cascade-digest)
@@ -52,9 +54,16 @@
       (refuse! :duplicate-frontier-occurrence enabled))
     (when-let [outside (seq (remove selected-set enabled))]
       (refuse! :frontier-outside-selected-cascade (vec outside)))
+    (when (and co-application-witness
+               (not (and (map? co-application-witness)
+                         (pin? (:source-pin co-application-witness))
+                         (= enabled (vec (:members co-application-witness))))))
+      (refuse! :co-application-witness-invalid co-application-witness))
     (let [raw (concat [(unit :no-op [])]
                       (map #(unit :singleton [%]) enabled)
-                      (when (seq enabled) [(unit :co-application enabled)]))
+                      (when (and (seq enabled) co-application-witness)
+                        [(assoc (unit :co-application enabled)
+                                :coherence-witness co-application-witness)]))
           candidates (->> raw
                           (reduce (fn [m candidate]
                                     (assoc m (:members candidate) candidate)) {})
