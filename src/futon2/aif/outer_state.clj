@@ -300,6 +300,44 @@
                     (assoc-in [:outer/closed-trials (:trial-id receipt)] receipt))})
       {:status :none :state state})))
 
+(def retired-trial-schema :wm/outer-trial-retired-v1)
+
+(defn retire-stale-trial
+  "Move an open trial built under an obsolete likelihood contract into an
+  append-only retirement receipt before selection.  A missing contract is
+  the pre-contract legacy case, never evidence of currency.  The trial is
+  retained whole in the receipt; it is not rewritten to resemble the current
+  model.  An unconsumed pending run blocks retirement because its ending still
+  belongs to that trial."
+  ([state] (retire-stale-trial state task-trial/likelihood-contract))
+  ([state current-contract]
+   (let [trial (:outer/trial state)
+         pinned (:likelihood-contract trial)]
+     (cond
+       (nil? trial) {:status :none :state state}
+       (= current-contract pinned) {:status :current :state state}
+       (:pending state)
+       (refuse! :trial-model-superseded-pending
+                {:trial-id (:trial-id trial)
+                 :pinned-likelihood-contract (or pinned :absent)
+                 :current-likelihood-contract current-contract
+                 :pending-run-id (get-in state [:pending :run-id])})
+       :else
+       (let [base {:schema retired-trial-schema
+                   :trial-id (:trial-id trial)
+                   :reason :likelihood-contract-superseded
+                   :pinned-likelihood-contract (or pinned :absent)
+                   :current-likelihood-contract current-contract
+                   :retired-trial trial}
+             receipt (assoc base :sha256 (identity/digest base))]
+         (when (contains? (:outer/retired-trials state) (:trial-id trial))
+           (refuse! :trial-already-retired {:trial-id (:trial-id trial)}))
+         {:status :retired
+          :receipt receipt
+          :state (-> state
+                     (dissoc :outer/trial)
+                     (assoc-in [:outer/retired-trials (:trial-id trial)] receipt))})))))
+
 (def absent-ending-reasons
   "R14 piece 5h (claude-11, 2026-12-10): the deferral reasons whose ending
   can never be read. Such an ending is an absent observation: no F, no
@@ -378,6 +416,16 @@
                       (= (:sha256 r) (identity/digest (dissoc r :sha256)))))
                closed)))
 
+(defn- valid-retired-trials? [retired]
+  (and (map? retired)
+       (every? (fn [[id r]]
+                 (and (= retired-trial-schema (:schema r))
+                      (= id (:trial-id r))
+                      (= :likelihood-contract-superseded (:reason r))
+                      (map? (:retired-trial r))
+                      (= (:sha256 r) (identity/digest (dissoc r :sha256)))))
+               retired)))
+
 (defn replace-pending
   "Stage replacement in the same value as the consumed counts and receipt.
   An unconsumed different run may not be silently overwritten. A click-local
@@ -407,7 +455,9 @@
            (task-trial/valid-trial? (:outer/trial state)))
        ;; R14 piece 6: closed-trial receipts, when present, are well formed
        (or (not (contains? state :outer/closed-trials))
-           (valid-closed-trials? (:outer/closed-trials state)))))
+           (valid-closed-trials? (:outer/closed-trials state)))
+       (or (not (contains? state :outer/retired-trials))
+           (valid-retired-trials? (:outer/retired-trials state)))))
 
 (defn- state-bytes [state]
   (.getBytes (str (pr-str (dissoc state :source)) "\n") "UTF-8"))

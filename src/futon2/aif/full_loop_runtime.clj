@@ -2297,6 +2297,18 @@
                                               :classification-provenance
                                               :ending-class :observed-gain :receipt :discharge :abandonment-evidence]))
               state (:state learning)
+              ;; WM adapter recency boundary: trial likelihoods are frozen
+              ;; within a trial, but a trial opened under a superseded
+              ;; likelihood CONTRACT may not cross that contract change.
+              ;; Retain it whole as a retirement receipt before selecting
+              ;; under the current contract.  This is wiring/model recency,
+              ;; not an AIF state update.
+              trial-retirement (outer-state/retire-stale-trial state)
+              _ (when (= :retired (:status trial-retirement))
+                  (outer-state/write-state!
+                   (or (:outer/state-path opts) outer-state/default-state-path)
+                   (:state trial-retirement)))
+              state (:state trial-retirement)
               ;; R14 piece 6: close a complete trial, or refuse before select
               trial-closing (close-or-refuse-trial state learning)
               state (:state trial-closing)

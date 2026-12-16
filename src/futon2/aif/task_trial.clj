@@ -42,6 +42,14 @@
 
 (def trial-schema :wm/outer-trial-v1)
 
+(def likelihood-contract
+  "The WM adapter contract under which a trial's pinned q_pi(o) was built.
+  This is not the learned A's changing data revision: a trial deliberately
+  freezes that data for its lifetime.  It changes only when the adapter's
+  interpretation of likelihood changes, so an older open trial must be
+  retired rather than silently continued under new semantics."
+  :wm/learned-a-full-support-v1)
+
 (def stop-action
   "The empty action (outer-select/stop-action)."
   :stop)
@@ -271,6 +279,7 @@
           policies (mapv policy (:candidates pp))
           trial {:schema trial-schema
                  :trial-id run-id
+                 :likelihood-contract likelihood-contract
                  :T T
                  :epoch 1
                  ;; D8 (claude-11, 8ec37cb2f): the selection's id is the

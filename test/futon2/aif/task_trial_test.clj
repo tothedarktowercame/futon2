@@ -15,10 +15,12 @@
 
 (def T outer-select/max-chain-depth)
 
-;; :eta-e :omega-e :e-seed: select reads the learned E from them since
-;; E-kimi-task-587 (5bd42d917); there is no default rate.
+;; A and E rates are explicit because select reads both learned models and
+;; deliberately supplies no defaults.  Keeping the complete authority pin in
+;; this fixture makes it fail when a future learned-model contract is added.
 (def chain-makeup
-  {:eta-e 1 :omega-e 9/10 :e-seed 1
+  {:a-kappa 100 :a-seed 1 :eta-a 1 :omega-a 1
+   :eta-e 1 :omega-e 9/10 :e-seed 1
    :cascades [{:id :start :patterns ["only-what-can-start-now"] :steps [:ready-gate]}
               {:id :discover :patterns ["find-out-before-building"]
                :steps [{:gate-status :undetermined}]}]})
@@ -60,6 +62,7 @@
     (is (nil? (trial/trial-refusal tr T)))
     (is (= 3 T (:T tr)))
     (is (= 1 (:epoch tr)))
+    (is (= trial/likelihood-contract (:likelihood-contract tr)))
     (is (= [] (:observed tr)))
     (is (every? #(= 3 (count (:actions %)) (count (:q %))) (:policies tr)))
     (is (= [:stop :stop :stop] (:actions (policy tr policy-f/stopping-id))))
@@ -86,6 +89,31 @@
             :selection-sha (get-in sel [:enactment :selection-sha])
             :chosen-task (get-in sel [:selection :selected :target])}
            (:opened-by tr)))))
+
+(deftest stale-likelihood-trials-are-retired-without-rewriting-them
+  (let [current (open (select (chain-obs 1 3)))
+        legacy (dissoc current :likelihood-contract)
+        state {:schema :wm/outer-state-v1
+               :makeup/sha256 (apply str (repeat 64 "a"))
+               :click-count 7
+               :outer/trial legacy}
+        result (state/retire-stale-trial state)
+        receipt (:receipt result)]
+    (is (= :retired (:status result)))
+    (is (nil? (get-in result [:state :outer/trial])))
+    (is (= legacy (:retired-trial receipt))
+        "the obsolete trial is evidence, not bytes to coerce")
+    (is (= :absent (:pinned-likelihood-contract receipt)))
+    (is (= trial/likelihood-contract (:current-likelihood-contract receipt)))
+    (is (= receipt (get-in result [:state :outer/retired-trials (:trial-id legacy)])))
+    (is (= :current (:status (state/retire-stale-trial
+                              (assoc state :outer/trial current)))))
+    (is (= :trial-model-superseded-pending
+           (:kind (try
+                    (state/retire-stale-trial
+                     (assoc state :pending {:run-id "still-running"}))
+                    nil
+                    (catch clojure.lang.ExceptionInfo e (ex-data e))))))))
 
 (deftest actions-are-the-click-1-picks-not-the-chain-id
   ;; The same chain id names different picks when the field's order
