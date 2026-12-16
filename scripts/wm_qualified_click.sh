@@ -7,12 +7,24 @@ set -euo pipefail
 
 ROOT="${F2:-/home/joe/code/futon2}"
 LEAN_ROOT="${WM_LEAN_ROOT:-/home/joe/worktrees/mathlib4-c15-turn}"
+HAZEL_ROOT="${WM_HAZEL_ROOT:-/home/joe/hazel}"
 EVIDENCE_LEDGER="${WM_EVIDENCE_LEDGER:-/home/joe/storage/wm-evidence-ledger}"
 MODE="${1:---preflight}"
 shift || true
 
 emacs_eval() {
   emacsclient --eval "$1" 2>/dev/null
+}
+
+authority_revision() {
+  local label="$1" repo="$2" dirty
+  git -C "$repo" rev-parse --git-dir >/dev/null
+  dirty=$(git -C "$repo" status --porcelain --untracked-files=no)
+  if [[ -n "$dirty" ]]; then
+    echo "BLOCKED $label authority has tracked changes not covered by HEAD" >&2
+    return 4
+  fi
+  git -C "$repo" rev-parse HEAD
 }
 
 case "$MODE" in
@@ -24,6 +36,8 @@ case "$MODE" in
     test -r "$ROOT/scripts/wm_qualified_finalize.clj"
     git -C "$EVIDENCE_LEDGER" rev-parse --git-dir >/dev/null
     test -w "$EVIDENCE_LEDGER"
+    authority_revision "Lean" "$LEAN_ROOT" >/dev/null
+    authority_revision "Hazel" "$HAZEL_ROOT" >/dev/null
     echo "PASS canonical launcher, finalizer, and evidence ledger present"
 
     history=$(emacs_eval '(and (bound-and-true-p compilation-history-mode) compilation-history-db-file (file-writable-p compilation-history-db-file))')
@@ -58,6 +72,9 @@ case "$MODE" in
     fi
     : "${WM_EVIDENCE_DIR:?WM_EVIDENCE_DIR is required; use M-x wm-qualified-click}"
     : "${WM_AUTHORIZATION_REF:?WM_AUTHORIZATION_REF is required; use M-x wm-qualified-click}"
+    WM_ALIGNED_LEAN_REVISION=$(authority_revision "Lean" "$LEAN_ROOT")
+    WM_ALIGNED_HAZEL_REVISION=$(authority_revision "Hazel" "$HAZEL_ROOT")
+    export WM_ALIGNED_LEAN_REVISION WM_ALIGNED_HAZEL_REVISION
     (cd "$ROOT" && clojure -M -m wm-runtime-preflight)
     mkdir -p "$WM_EVIDENCE_DIR"
     curl -fsS -m 20 http://127.0.0.1:7070/api/alpha/agents > "$WM_EVIDENCE_DIR/roster.json"
