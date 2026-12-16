@@ -8,9 +8,9 @@
    :click-id "click-1"
    :authority {:lean-revision "lean:abc" :hazel-revision "hazel:def"}
    :layer-types profile/layers
-   :sources {:meta-field "sha256:meta"
-             :pattern-corpus "sha256:patterns"
-             :operator-turns "sha256:turns"}})
+   :sources {:meta-field (str "sha256:" (apply str (repeat 64 "a")))
+             :pattern-corpus (str "sha256:" (apply str (repeat 64 "b")))
+             :operator-turns (str "sha256:" (apply str (repeat 64 "c")))}})
 
 (deftest produces-source-pinned-preselection-carrier
   (let [result (carrier/produce! input)]
@@ -40,7 +40,8 @@
            [:sources (assoc input :sources {}) :exact-source-inventory]
            [:missing-source (update input :sources dissoc :operator-turns)
             :exact-source-inventory]
-           [:extra-source (assoc-in input [:sources :other] "sha256:other")
+           [:extra-source (assoc-in input [:sources :other]
+                                    (str "sha256:" (apply str (repeat 64 "d"))))
             :exact-source-inventory]
            [:source-pin (assoc-in input [:sources :meta-field] "")
             :source-inventory-pinned]]]

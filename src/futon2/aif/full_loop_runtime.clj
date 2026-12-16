@@ -59,6 +59,7 @@
             [futon2.aif.wm.cascade-continuation :as cascade-continuation]
             [futon2.aif.wm.cascade-decision :as cascade-decision]
             [futon2.aif.wm.debugger :as debugger]
+            [futon2.aif.wm.aligned-carrier :as aligned-carrier]
             [futon2.report.war-machine :as wm])
   (:import [java.time Instant]
            [java.util UUID]))
@@ -69,6 +70,19 @@
   (data-paths/local-path "/home/joe/code/storage/operator-turns/mined-pattern-graph.json"))
 (def default-pattern-graph-diff-dir
   (data-paths/path "wm-pattern-graph-diffs"))
+
+(defn- produce-preselection-carrier!
+  [opts observation focus-pin]
+  (let [pattern-path (or (:pattern-graph-path opts) default-pattern-graph-path)
+        pattern-sha (action-identity/sha256 (slurp pattern-path))]
+    (aligned-carrier/produce!
+     {:run-id (:run-id opts)
+      :click-id (or (:click-id opts) (:run-id opts))
+      :authority (:wm/aligned-authority opts)
+      :layer-types [:task-selection :cascade-construction :action-selection]
+      :sources {:meta-field (str "sha256:" (:giraffe/input-sha256 observation))
+                :pattern-corpus (str "sha256:" pattern-sha)
+                :operator-turns (str "sha256:" (:sha256 focus-pin))}})))
 (def default-reading-precision-campaign-path
   (data-paths/local-path
    "/home/joe/code/futon2/resources/wm/reading-precision-beta/wm-readiness-2026-10-17-campaign.edn"))
@@ -2270,9 +2284,13 @@
                                  (previous-run/selection-predecessor
                                   (or (:run-record-dir opts) runner/default-run-record-dir)
                                   (:run-id opts) (or (:startedAt opts) (str (Instant/now)))))
+              preselection-carrier (produce-preselection-carrier!
+                                    opts observation focus-pin)
+              opts (assoc opts :aligned-preselection-carrier preselection-carrier)
               _ (swap! (:selection-record/evidence opts) merge
                         (assoc (select-keys observation [:giraffe/run-id :giraffe/manifest-sha256
                                                          :focus :focus/source :field-facts :placement/source])
+                               :aligned-preselection-carrier preselection-carrier
                                :makeup/sha256 (:makeup/sha256 makeup)
                                :previous (:previous-selection observation)))
               ]

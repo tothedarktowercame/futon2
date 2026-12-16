@@ -17,6 +17,9 @@
 (defn- pin? [x]
   (and (string? x) (not (str/blank? x))))
 
+(defn- sha256-pin? [x]
+  (and (string? x) (boolean (re-matches #"sha256:[0-9a-f]{64}" x))))
+
 (defn check
   "Check the information that must be fixed before ordinary selection."
   [carrier]
@@ -36,7 +39,7 @@
           (and (map? sources)
                (= required-source-ids (set (keys sources)))
                (every? (fn [[source-id source-pin]]
-                         (and (keyword? source-id) (pin? source-pin)))
+                         (and (keyword? source-id) (sha256-pin? source-pin)))
                        sources)))}]
     {:schema :wm/aligned-preselection-carrier-check-v1
      :valid? (every? true? (vals clauses))
