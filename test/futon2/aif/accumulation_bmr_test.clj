@@ -22,7 +22,11 @@
 ;; not a hand-built matrix: all-ones init, one tick with o_c = c/14 and
 ;; mu_s = s/28, so A[c,s] = 1 + c*s/392 (exact rationals).
 
-(def ^:private channels (vec (sort obs/observation-channels)))
+;; ITEM6's committed historical fixture has fourteen channels.  Keep its
+;; declared support fixed: later observation-schema additions are tested by
+;; accumulation-bootstrap-test and must not silently rewrite this receipt.
+(def ^:private channels
+  (vec (sort (remove #{:operator-turn} obs/observation-channels))))
 (def ^:private statuses (vec (sort belief/status-set)))
 
 (defn- fixture-state []
