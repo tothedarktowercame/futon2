@@ -188,3 +188,19 @@
            (get-in decisions [(:surface/id outcome) :gateway/id])))
     (is (= :infrastructure
            (get-in decisions [(:surface/id receipt) :disposition])))))
+
+(deftest injury-state-routes-to-external-repair-without-actuation
+  (let [injury {:surface/id ['futon2.aif.meta-injury-ledger 'record!]
+                :sha256 pin}
+        discharge {:surface/id ['futon2.aif.repair-discharge 'check]
+                   :sha256 pin}
+        actuator {:surface/id ['futon2.aif.meta-self-heal-production 'run!]
+                  :sha256 pin}
+        decisions (vars/reviewed-decisions
+                   {:surfaces [injury discharge actuator]})]
+    (is (= :infrastructure
+           (get-in decisions [(:surface/id injury) :disposition])))
+    (is (= :wm.gateway/external-repair-evidence
+           (get-in decisions [(:surface/id discharge) :gateway/id])))
+    (is (= :retract
+           (get-in decisions [(:surface/id actuator) :disposition])))))

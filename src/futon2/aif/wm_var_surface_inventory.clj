@@ -277,6 +277,14 @@
      futon2.aif.evidence-manifest futon2.aif.receipt-construction
      futon2.aif.find-receipt})
 
+(def injury-and-external-repair-namespaces
+  '#{futon2.aif.repair-obligation futon2.aif.meta-injury-ledger
+     futon2.aif.meta-terminal-injury futon2.aif.medic-disposition
+     futon2.aif.limb-evidence futon2.aif.meta-injury-observation
+     futon2.aif.injury-ticket-join futon2.aif.stop-line
+     futon2.aif.repair-discharge futon2.aif.repair-discharge-evidence
+     futon2.aif.cause-reattribution futon2.aif.finding-ticket})
+
 (defn component-policy [namespace]
   (cond
     (contains? preserved-model-component-namespaces namespace)
@@ -307,7 +315,12 @@
     (contains? observation-evidence-namespaces namespace)
     {:gateway/id :wm.gateway/observation-evidence
      :disposition :infrastructure
-     :reason "packages or checks observation provenance without selecting a policy"}))
+     :reason "packages or checks observation provenance without selecting a policy"}
+
+    (contains? injury-and-external-repair-namespaces namespace)
+    {:gateway/id :wm.gateway/external-repair-evidence
+     :disposition :infrastructure
+     :reason "classifies or records machine injury for external repair without autonomous actuation"}))
 
 (defn- sha256-text [text]
   (let [digest (MessageDigest/getInstance "SHA-256")]
