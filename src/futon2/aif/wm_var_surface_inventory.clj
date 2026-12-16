@@ -196,7 +196,43 @@
    'futon2.aif.previous-run
    {:gateway/id :wm.gateway/previous-run-state
     :disposition :preserve
-    :reason "implements sealed previous-run state consumed by the next trial"}})
+    :reason "implements sealed previous-run state consumed by the next trial"}
+   'futon2.aif.accepted-increment
+   {:gateway/id :wm.gateway/accepted-increment-check
+    :disposition :infrastructure
+    :reason "checks the selected increment's process-conduct evidence"}
+   'futon2.aif.flight-runner
+   {:gateway/id :wm.gateway/selected-handoff-dispatch
+    :disposition :infrastructure
+    :reason "dispatches the selected handoff without choosing a replacement action"}
+   'futon2.aif.handoff-contract
+   {:gateway/id :wm.gateway/handoff-contract-check
+    :disposition :infrastructure
+    :reason "checks handoff assurances for the already-selected action"}
+   'futon2.aif.increment-attestation
+   {:gateway/id :wm.gateway/increment-attestation
+    :disposition :infrastructure
+    :reason "checks an existing registered warrant without synthesizing one"}
+   'futon2.aif.reviewer-falsifier
+   {:gateway/id :wm.gateway/reviewer-falsifier
+    :disposition :infrastructure
+    :reason "checks reviewer falsifier evidence for the selected work"}
+   'futon2.aif.task-execution-evidence
+   {:gateway/id :wm.gateway/task-execution-evidence
+    :disposition :infrastructure
+    :reason "constructs execution evidence for an already-selected task"}
+   'futon2.aif.ticket-publication-io
+   {:gateway/id :wm.gateway/ticket-publication
+    :disposition :infrastructure
+    :reason "publishes the selected ticket artifact without selecting its content"}
+   'futon2.aif.wm.apparatus-certificates
+   {:gateway/id :wm.gateway/apparatus-certificate
+    :disposition :infrastructure
+    :reason "checks apparatus and process-conduct certificates around selected work"}
+   'futon2.aif.wm.cascade-continuation
+   {:gateway/id :wm.gateway/cascade-continuation-evidence
+    :disposition :infrastructure
+    :reason "seals continuation attempt and discharge evidence"}})
 
 (defn- sha256-text [text]
   (let [digest (MessageDigest/getInstance "SHA-256")]

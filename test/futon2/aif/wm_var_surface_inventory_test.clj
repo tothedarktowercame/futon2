@@ -135,3 +135,18 @@
            (get-in decisions [(:surface/id kinds-state) :disposition])))
     (is (= :wm.gateway/operator-turn-observation
            (get-in decisions [(:surface/id operator-turn) :gateway/id])))))
+
+(deftest process-conduct-checks-cannot-substitute-an-action
+  (let [handoff {:surface/id ['futon2.aif.handoff-contract 'check]
+                 :sha256 pin}
+        dispatch {:surface/id ['futon2.aif.flight-runner 'run-flight!]
+                  :sha256 pin}
+        action {:surface/id ['futon2.aif.want-execution 'execute!]
+                :sha256 pin}
+        decisions (vars/reviewed-decisions
+                   {:surfaces [handoff dispatch action]})]
+    (is (= :infrastructure
+           (get-in decisions [(:surface/id handoff) :disposition])))
+    (is (= :wm.gateway/selected-handoff-dispatch
+           (get-in decisions [(:surface/id dispatch) :gateway/id])))
+    (is (nil? (get decisions (:surface/id action))))))
