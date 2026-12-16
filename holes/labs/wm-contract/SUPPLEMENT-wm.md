@@ -42,6 +42,7 @@ Machine.
 | depth | `AIF.SelectThenAct` permits processes to nest to any depth | `WarMachine.AIFLayer` has exactly task selection, cascade construction and action selection |
 | adjacent joins | `AIF.threeLayers` applies the same `SelectThenAct` join twice | task selection conditions construction; construction conditions action selection |
 | construction | `AIF.Construction.IsEnactmentOf` relates a selected cascade to the policies it generates | `ActiveInferenceProfile.actionEnacts` requires every lower trial to enact the cascade selected in the middle |
+| preservation | generic joins expose their counts, temperature, witness and selected inner process | `PreservesAIFWiring` proves that both joins commute with those projections and that enactment keeps the selected cascade |
 | bypasses | AIF itself does not name these three operational roles | `AIFLayer.no_task_to_action` rules out a direct task-to-action edge in this profile |
 | runtime evidence | AIF record predicates can validate individual and stacked trials | a whole three-layer rational record and certificate remain an explicit boundary; this page does not claim them |
 | retrieval, dispatch and handoff | not consequences of AIF | separate War Machine engineering contracts, even when they supply actions or observations to an AIF layer |
@@ -52,6 +53,13 @@ the ordered three-layer trace.  Kernel-checked falsifiers reject a missing
 construction layer, a task-to-action bypass, swapped roles and an unexplained
 fourth layer.  The generic sources it instantiates are
 `DarkTower/AIF/SelectThenAct.lean` and `DarkTower/AIF/Construction.lean`.
+
+The preservation theorem is intentionally not an oracle-provenance theorem.
+It proves that the adapter adds no extra input to the generic joins and does
+not replace their recorded fields.  A function already supplied to the
+profile could still have been computed from an undeclared source.  Excluding
+that case requires a source-pinned runtime record and certificate; Lean cannot
+recover provenance from an extensional function value.
 
 </div>
 
