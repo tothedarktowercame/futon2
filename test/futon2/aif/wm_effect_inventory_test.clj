@@ -137,3 +137,19 @@
     (is (= :retract (get-in decisions [(:effect/id repair) :disposition])))
     (is (= :wm.gateway/external-repair-only
            (get-in decisions [(:effect/id repair) :gateway/id])))))
+
+(deftest model-inputs-and-built-cascade-are-not-flattened-to-infrastructure
+  (let [row (fn [namespace]
+              (assoc (first (effects/candidates-in-text
+                             namespace "src/effect.clj" pin
+                             "(spit path value)"))
+                     :namespace namespace))
+        focus (row 'futon2.aif.operator-focus)
+        cascade (row 'futon2.aif.wm.executable-cascade)
+        report (row 'futon2.aif.scan-report)
+        decisions (effects/reviewed-namespace-decisions
+                   {:candidates [focus cascade report]} {})]
+    (is (= :preserve (get-in decisions [(:effect/id focus) :disposition])))
+    (is (= :build (get-in decisions [(:effect/id cascade) :disposition])))
+    (is (= :infrastructure
+           (get-in decisions [(:effect/id report) :disposition])))))

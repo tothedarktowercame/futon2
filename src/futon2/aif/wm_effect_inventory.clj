@@ -166,7 +166,87 @@
    'futon2.aif.repair-evaluators
    {:gateway/id :wm.gateway/external-repair-only :disposition :retract
     :reason "repair driver construction and evaluation are excluded from ordinary clicks"
-    :authority "AUDIT-wm-adapter-add-remove-2026-12-16.md P03,P08"}})
+    :authority "AUDIT-wm-adapter-add-remove-2026-12-16.md P03,P08"}
+   'futon2.aif.cause-scope
+   {:gateway/id :wm.gateway/cause-scope-receipt :disposition :infrastructure
+    :reason "retains the result of an independently pinned cause-boundary check"
+    :authority "AUDIT-wm-adapter-add-remove-2026-12-16.md P03,P05"}
+   'futon2.aif.d-predecessor-task-authority
+   {:gateway/id :wm.gateway/task-authority-evidence :disposition :infrastructure
+    :reason "retains executed-with-artifacts authority evidence"
+    :authority "AUDIT-wm-adapter-add-remove-2026-12-16.md A09"}
+   'futon2.aif.fact-measurement
+   {:gateway/id :wm.gateway/fact-measurement-write :disposition :infrastructure
+    :reason "retains frozen pre/end measurement evidence without inferring disposition"
+    :authority "AUDIT-wm-adapter-add-remove-2026-12-16.md A09,P05"}
+   'futon2.aif.increment-attestation
+   {:gateway/id :wm.gateway/test-registry-attestation :disposition :infrastructure
+    :reason "requests an existing registered warrant; it does not synthesize one"
+    :authority "AUDIT-wm-adapter-add-remove-2026-12-16.md P04-P05"}
+   'futon2.aif.intrinsic-values
+   {:gateway/id :wm.gateway/intrinsic-learning-store :disposition :preserve
+    :reason "persists slower-loop intrinsic-value learning consumed by policy scoring"
+    :authority "AUDIT-wm-adapter-add-remove-2026-12-16.md A11"}
+   'futon2.aif.job-text-retention
+   {:gateway/id :wm.gateway/job-text-retention :disposition :infrastructure
+    :reason "retains prompt and reply bytes already held by the runner"
+    :authority "AUDIT-wm-adapter-add-remove-2026-12-16.md P04-P05"}
+   'futon2.aif.legacy-three-halves-registry
+   {:gateway/id :wm.gateway/legacy-source-read :disposition :infrastructure
+    :reason "reads pinned historical source for an explicit migration certificate"
+    :authority "AUDIT-wm-adapter-add-remove-2026-12-16.md P06"}
+   'futon2.aif.morning-brief
+   {:gateway/id :wm.gateway/operator-qa-observation :disposition :preserve
+    :reason "retains operator QA that becomes a typed next-run observation"
+    :authority "AUDIT-wm-adapter-add-remove-2026-12-16.md A12"}
+   'futon2.aif.observation-labels
+   {:gateway/id :wm.gateway/blind-observation-labels :disposition :infrastructure
+    :reason "retains independently recomputed blinded labels"
+    :authority "AUDIT-wm-adapter-add-remove-2026-12-16.md A09"}
+   'futon2.aif.occurrence-square-registry
+   {:gateway/id :wm.gateway/occurrence-square-store :disposition :preserve
+    :reason "persists source-bound occurrence squares consumed before G"
+    :authority "AUDIT-wm-adapter-add-remove-2026-12-16.md A03,A09,P06"}
+   'futon2.aif.operator-focus
+   {:gateway/id :wm.gateway/operator-focus-observation :disposition :preserve
+    :reason "retains the source-pinned operator-turn observation manifest"
+    :authority "AUDIT-wm-adapter-add-remove-2026-12-16.md A12"}
+   'futon2.aif.placement-adapter
+   {:gateway/id :wm.gateway/placement-observation :disposition :infrastructure
+    :reason "retains pinned external placement observations"
+    :authority "AUDIT-wm-adapter-add-remove-2026-12-16.md A09"}
+   'futon2.aif.previous-run
+   {:gateway/id :wm.gateway/previous-run-state :disposition :preserve
+    :reason "appends the sealed previous-run state used by the next trial"
+    :authority "AUDIT-wm-adapter-add-remove-2026-12-16.md A02,A11"}
+   'futon2.aif.repair-obligation
+   {:gateway/id :wm.gateway/repair-obligation-write :disposition :infrastructure
+    :reason "retains stop-the-line evidence for external repair"
+    :authority "AUDIT-wm-adapter-add-remove-2026-12-16.md P03"}
+   'futon2.aif.route-attestation
+   {:gateway/id :wm.gateway/route-attestation-write :disposition :infrastructure
+    :reason "records supplied attestation evidence without updating decisions"
+    :authority "AUDIT-wm-adapter-add-remove-2026-12-16.md P04-P05"}
+   'futon2.aif.scan-report
+   {:gateway/id :wm.gateway/scan-report-write :disposition :infrastructure
+    :reason "retains a rendering of supplied scan and judgement data"
+    :authority "AUDIT-wm-adapter-add-remove-2026-12-16.md P05"}
+   'futon2.aif.want-selection-census
+   {:gateway/id :wm.gateway/selection-census-cache :disposition :infrastructure
+    :reason "persists the validated-selection census cache"
+    :authority "AUDIT-wm-adapter-add-remove-2026-12-16.md A09"}
+   'futon2.aif.wm.executable-cascade
+   {:gateway/id :wm.gateway/executable-cascade-store :disposition :build
+    :reason "persists the canonical selected cascade artifact"
+    :authority "AUDIT-wm-adapter-add-remove-2026-12-16.md A03-A07"}
+   'futon2.aif.wm.on-prod-history
+   {:gateway/id :wm.gateway/production-checkpoint-write :disposition :infrastructure
+    :reason "retains a selection-free production continuation checkpoint"
+    :authority "AUDIT-wm-adapter-add-remove-2026-12-16.md P04-P05"}
+   'futon2.aif.wm.pattern-graph-diff
+   {:gateway/id :wm.gateway/unapplied-pattern-diff :disposition :infrastructure
+    :reason "writes an inspectable proposal without applying it to the pattern graph"
+    :authority "AUDIT-wm-adapter-add-remove-2026-12-16.md P06"}})
 
 (defn- sha256-text [text]
   (let [digest (MessageDigest/getInstance "SHA-256")]
