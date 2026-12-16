@@ -204,3 +204,19 @@
            (get-in decisions [(:surface/id discharge) :gateway/id])))
     (is (= :retract
            (get-in decisions [(:surface/id actuator) :disposition])))))
+
+(deftest stopping-rules-are-preserved-while-closure-receipts-are-infrastructure
+  (let [stop-test {:surface/id ['futon2.aif.completion-check 'complete?]
+                   :sha256 pin}
+        legality {:surface/id ['futon2.aif.refusal-legality 'legal?]
+                  :sha256 pin}
+        receipt {:surface/id ['futon2.aif.wm.terminal-receipt 'emit]
+                 :sha256 pin}
+        decisions (vars/reviewed-decisions
+                   {:surfaces [stop-test legality receipt]})]
+    (is (= :preserve
+           (get-in decisions [(:surface/id stop-test) :disposition])))
+    (is (= :wm.gateway/admission-and-stopping-rule
+           (get-in decisions [(:surface/id legality) :gateway/id])))
+    (is (= :infrastructure
+           (get-in decisions [(:surface/id receipt) :disposition])))))

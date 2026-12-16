@@ -285,6 +285,21 @@
      futon2.aif.repair-discharge futon2.aif.repair-discharge-evidence
      futon2.aif.cause-reattribution futon2.aif.finding-ticket})
 
+(def preserved-admission-and-stopping-namespaces
+  '#{futon2.aif.refusal-legality futon2.aif.completion-check
+     futon2.aif.harm-rules futon2.aif.policy-satisfaction
+     futon2.aif.want-cascade-acceptance futon2.aif.run-ending-classification
+     futon2.aif.selected-mission-contract futon2.aif.mission-criteria})
+
+(def closure-evidence-namespaces
+  '#{futon2.aif.outer-refusal-history futon2.aif.ordinary-author-refusal
+     futon2.aif.reading-refusal-history futon2.aif.terminal-kind-classification
+     futon2.aif.close-retention futon2.aif.delivery-qa
+     futon2.aif.wm.terminal-receipt futon2.aif.route-attestation
+     futon2.aif.serving-envelope futon2.aif.pinned-file-delivery
+     futon2.aif.matched-observation-evidence futon2.aif.scan-report
+     futon2.aif.answer-evidence futon2.aif.standing-authority})
+
 (defn component-policy [namespace]
   (cond
     (contains? preserved-model-component-namespaces namespace)
@@ -320,7 +335,17 @@
     (contains? injury-and-external-repair-namespaces namespace)
     {:gateway/id :wm.gateway/external-repair-evidence
      :disposition :infrastructure
-     :reason "classifies or records machine injury for external repair without autonomous actuation"}))
+     :reason "classifies or records machine injury for external repair without autonomous actuation"}
+
+    (contains? preserved-admission-and-stopping-namespaces namespace)
+    {:gateway/id :wm.gateway/admission-and-stopping-rule
+     :disposition :preserve
+     :reason "constrains admission or justifies stopping without substituting a policy"}
+
+    (contains? closure-evidence-namespaces namespace)
+    {:gateway/id :wm.gateway/closure-evidence
+     :disposition :infrastructure
+     :reason "records refusal, delivery, attestation, or closure evidence after a decision"}))
 
 (defn- sha256-text [text]
   (let [digest (MessageDigest/getInstance "SHA-256")]
