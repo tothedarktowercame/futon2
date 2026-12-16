@@ -1,0 +1,47 @@
+(ns futon2.aif.wm.aligned-carrier-test
+  (:require [clojure.test :refer [deftest is testing]]
+            [futon2.aif.wm.aligned-carrier :as carrier]
+            [futon2.aif.wm-profile :as profile]))
+
+(def input
+  {:run-id "run-1"
+   :click-id "click-1"
+   :authority {:lean-revision "lean:abc" :hazel-revision "hazel:def"}
+   :layer-types profile/layers
+   :sources {:meta-field "sha256:meta"
+             :pattern-corpus "sha256:patterns"
+             :operator-turns "sha256:turns"}})
+
+(deftest produces-source-pinned-preselection-carrier
+  (let [result (carrier/produce! input)]
+    (is (:valid? (carrier/check result)))
+    (is (string? (:carrier-digest result)))
+    (is (carrier/bound-to-click? result "run-1" "click-1"))
+    (is (not (carrier/bound-to-click? result "other" "click-1")))
+    (is (= profile/layers (:layer-types result)))))
+
+(deftest every-preselection-binding-has-a-falsifier
+  (doseq [[label malformed clause]
+          [[:run (dissoc input :run-id) :run-id-pinned]
+           [:click (dissoc input :click-id) :click-id-pinned]
+           [:lean (assoc-in input [:authority :lean-revision] "")
+            :lean-authority-pinned]
+           [:hazel (update input :authority dissoc :hazel-revision)
+            :hazel-authority-pinned]
+           [:two-layers (assoc input :layer-types
+                               [:task-selection :action-selection])
+            :exact-layer-types]
+           [:swapped (assoc input :layer-types
+                            [:cascade-construction :task-selection
+                             :action-selection])
+            :exact-layer-types]
+           [:four-layers (update input :layer-types conj :other)
+            :exact-layer-types]
+           [:sources (assoc input :sources {}) :source-inventory-nonempty]
+           [:source-pin (assoc-in input [:sources :meta-field] "")
+            :source-inventory-pinned]]]
+    (testing (name label)
+      (let [failure (try (carrier/produce! malformed) nil
+                         (catch clojure.lang.ExceptionInfo e e))]
+        (is (= :wm-aligned-carrier/invalid (:kind (ex-data failure))))
+        (is (false? (get-in (ex-data failure) [:check :clauses clause])))))))
