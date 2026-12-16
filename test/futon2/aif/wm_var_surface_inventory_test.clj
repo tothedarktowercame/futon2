@@ -172,3 +172,19 @@
     (is (= :wm.gateway/action-layer-component
            (get-in decisions [(:surface/id action) :gateway/id])))
     (is (nil? (get decisions (:surface/id root))))))
+
+(deftest observations-are-preserved-and-their-packaging-is-infrastructure
+  (let [world {:surface/id ['futon2.aif.meta-field-observation 'observe]
+               :sha256 pin}
+        outcome {:surface/id ['futon2.aif.selected-want-outcome 'observe]
+                 :sha256 pin}
+        receipt {:surface/id ['futon2.aif.scoring-input-receipts 'seal]
+                 :sha256 pin}
+        decisions (vars/reviewed-decisions
+                   {:surfaces [world outcome receipt]})]
+    (is (= :preserve
+           (get-in decisions [(:surface/id world) :disposition])))
+    (is (= :wm.gateway/source-pinned-observation
+           (get-in decisions [(:surface/id outcome) :gateway/id])))
+    (is (= :infrastructure
+           (get-in decisions [(:surface/id receipt) :disposition])))))

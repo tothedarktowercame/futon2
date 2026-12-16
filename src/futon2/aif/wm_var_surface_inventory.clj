@@ -263,6 +263,20 @@
      futon2.aif.wm.cascade-enactment-compiler
      futon2.aif.action-identity futon2.aif.want-execution})
 
+(def preserved-observation-component-namespaces
+  '#{futon2.aif.mission-registry futon2.aif.meta-field-observation
+     futon2.aif.mission-observation futon2.aif.environmental-probe
+     futon2.aif.selection-world futon2.aif.area-focus
+     futon2.aif.focus-receipt futon2.aif.first-model-carrier
+     futon2.aif.observation-checks futon2.aif.observation-admission
+     futon2.aif.outer-pending-observation futon2.aif.pattern-observation
+     futon2.aif.selected-want-outcome futon2.aif.effective-run-history})
+
+(def observation-evidence-namespaces
+  '#{futon2.aif.observation-labels futon2.aif.scoring-input-receipts
+     futon2.aif.evidence-manifest futon2.aif.receipt-construction
+     futon2.aif.find-receipt})
+
 (defn component-policy [namespace]
   (cond
     (contains? preserved-model-component-namespaces namespace)
@@ -283,7 +297,17 @@
     (contains? preserved-action-component-namespaces namespace)
     {:gateway/id :wm.gateway/action-layer-component
      :disposition :preserve
-     :reason "implements a reusable action-layer component; the selected-cascade coupling remains separate"}))
+     :reason "implements a reusable action-layer component; the selected-cascade coupling remains separate"}
+
+    (contains? preserved-observation-component-namespaces namespace)
+    {:gateway/id :wm.gateway/source-pinned-observation
+     :disposition :preserve
+     :reason "implements a source-pinned world or outcome observation consumed by a layer"}
+
+    (contains? observation-evidence-namespaces namespace)
+    {:gateway/id :wm.gateway/observation-evidence
+     :disposition :infrastructure
+     :reason "packages or checks observation provenance without selecting a policy"}))
 
 (defn- sha256-text [text]
   (let [digest (MessageDigest/getInstance "SHA-256")]
