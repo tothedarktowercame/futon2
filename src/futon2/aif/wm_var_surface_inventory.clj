@@ -396,6 +396,56 @@
 (def mixed-canonical-root-namespaces
   '#{futon2.aif.full-loop-runner futon2.aif.full-loop-runtime})
 
+(def runtime-preserved-vars
+  '#{acceptance-pipeline-refusal census-moves close-or-refuse-trial
+     direct-task-entry legal-terminal-empty-field? learning-observation
+     no-task-cause observe-bracketed! observe-ordinary-click-budget
+     open-cascade-resume-handler open-incomplete-trial outer-selection-failure
+     outer-selection-refusal pending-run-ending previous-giraffe-observation
+     ready-gain ready-targets recordable-choice registry-exhausted-empty-field?
+     retain-selection! selection-context selection-refusal-history
+     stopping-no-task-cases trial-awaiting-ending-reasons
+     trial-choice-input-digest trial-deferred-outcome
+     trial-ending-unrecoverable-reasons trial-g-at-t trial-refusal-outcomes
+     trial-refuse! with-opened-trial work-exhausted-refusal})
+
+(def runtime-retracted-vars
+  '#{run-meta-self-heal-route! self-heal-acceptance-intake})
+
+(def runtime-residual-vars
+  '#{patch-loader run-opportunity! run-opportunity-with-authority!
+     run-ordinary-opportunity! run-ordinary-opportunity-impl!
+     run-ordinary-opportunity-with-task! trial-click!})
+
+(defn mixed-root-var-policy [[namespace var-name]]
+  (cond
+    (= namespace 'futon2.aif.full-loop-runtime)
+    (cond
+      (contains? runtime-preserved-vars var-name)
+      {:gateway/id :wm.gateway/runtime-trial-component
+       :disposition :preserve
+       :reason "implements reviewed trial, observation, refusal, or stopping behavior"}
+
+      (contains? runtime-retracted-vars var-name)
+      {:gateway/id :wm.gateway/dark-self-heal
+       :disposition :retract
+       :reason "autonomous self-heal routing is excluded from ordinary clicks"}
+
+      (contains? runtime-residual-vars var-name)
+      {:gateway/id :wm.gateway/legacy-runtime-control
+       :disposition :residual
+       :reason "controls the legacy opportunity path before the aligned profile governs effects"}
+
+      :else
+      {:gateway/id :wm.gateway/runtime-support
+       :disposition :infrastructure
+       :reason "supports configuration, provenance, provider contact, or process operation"})
+
+    (= namespace 'futon2.aif.full-loop-runner)
+    {:gateway/id :wm.gateway/mixed-canonical-runner
+     :disposition :residual
+     :reason "runner var still requires selection, conduct, or legacy-path review"}))
+
 (defn component-policy [namespace]
   (cond
     (contains? preserved-model-component-namespaces namespace)
@@ -592,7 +642,8 @@
   [inventory]
   (into {}
         (keep (fn [{:keys [surface/id sha256]}]
-                (when-let [policy (or (get reviewed-namespace-policies (first id))
+                (when-let [policy (or (mixed-root-var-policy id)
+                                      (get reviewed-namespace-policies (first id))
                                       (component-policy (first id)))]
                   [id (assoc policy
                              :authority "AUDIT-wm-adapter-add-remove-2026-12-16.md A01-A14,P01-P08,R01-R08"

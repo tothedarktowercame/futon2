@@ -318,3 +318,24 @@
     (is (re-matches #"[0-9a-f]{64}" (:inventory-digest ledger)))
     (is (false? (:valid? result)))
     (is (false? (get-in result [:clauses :reviewed-inventory-current])))))
+
+(deftest runtime-root-review-keeps-legacy-control-red
+  (let [trial {:surface/id ['futon2.aif.full-loop-runtime 'trial-g-at-t]
+               :sha256 pin}
+        legacy {:surface/id ['futon2.aif.full-loop-runtime 'run-opportunity!]
+                :sha256 pin}
+        self-heal {:surface/id ['futon2.aif.full-loop-runtime
+                                'run-meta-self-heal-route!]
+                   :sha256 pin}
+        support {:surface/id ['futon2.aif.full-loop-runtime 'file-sha256]
+                 :sha256 pin}
+        decisions (vars/reviewed-decisions
+                   {:surfaces [trial legacy self-heal support]})]
+    (is (= :preserve
+           (get-in decisions [(:surface/id trial) :disposition])))
+    (is (= :residual
+           (get-in decisions [(:surface/id legacy) :disposition])))
+    (is (= :retract
+           (get-in decisions [(:surface/id self-heal) :disposition])))
+    (is (= :infrastructure
+           (get-in decisions [(:surface/id support) :disposition])))))
