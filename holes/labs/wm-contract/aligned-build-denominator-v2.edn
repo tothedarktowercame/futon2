@@ -1,0 +1,40 @@
+{:schema/id :wm.aligned-build/denominator-v2
+ :extends {:path "holes/labs/wm-contract/aligned-build-manifest-v1.edn"
+           :sha256 "7cb920bd9c671d78acf940b263700d5fb8da4ea175d0910ef1aa3f1d934a1405"}
+ :claim "Additive overlay for the concrete three-layer War Machine profile and implementation closure. It does not greenlight a click."
+ :families-added [:F-profile :F-closure]
+ :obligations
+ [{:obligation/id :profile/exact-three-layers :family :F-profile :state :discharged
+   :authority "DarkTower.WarMachine.ActiveInferenceProfile"}
+  {:obligation/id :profile/aif-wiring-preserved :family :F-profile :state :discharged
+   :authority "PreservesAIFWiring"}
+  {:obligation/id :profile/runtime-three-layer-certificate :family :F-profile :state :residual
+   :residual/ref :R-CLOSURE-01}
+  {:obligation/id :closure/runtime-surface-census :family :F-closure :state :residual
+   :residual/ref :R-CLOSURE-02}
+  {:obligation/id :closure/no-surplus-behaviour :family :F-closure :state :residual
+   :residual/ref :R-CLOSURE-03}
+  {:obligation/id :closure/effect-gateways :family :F-closure :state :residual
+   :residual/ref :R-CLOSURE-04}]
+ :residuals
+ [{:residual/id :R-CLOSURE-01
+   :not-preserved "the canonical click does not yet emit a certificate for task selection, cascade construction, and action selection"
+   :guard "do not describe a click as the concrete three-layer WM without that certificate"}
+  {:residual/id :R-CLOSURE-02
+   :not-preserved "the complete transitive runtime surface of the sanctioned click has not been mechanically enumerated"
+   :guard "unknown reachability remains unknown; the witness map is not substituted for a call graph"}
+  {:residual/id :R-CLOSURE-03
+   :not-preserved "absence of runtime behaviour outside the Lean/WM adapter denominator is not established"
+   :guard "each discovered behaviour needs preserve, build, retract, infrastructure, or residual disposition"}
+  {:residual/id :R-CLOSURE-04
+   :not-preserved "all state-changing effects have not been shown to pass through enumerated gateways"
+   :guard "no no-surplus claim until effect gateways and their callers are censused"}]
+ :authorities
+ {:lean {:revision "b44585af2da00201cd4a58589375b3c5e30bb600"
+         :path "DarkTower/WarMachine/ActiveInferenceProfile.lean"
+         :sha256 "01cfa20a99810f19a9221ba87a2cb17b63e2018824529b093509cf0ff910a3f1"}
+  :hazel {:revision "129cc1c79eb458627cb6b0e2d5c3fbe69906bc0e"
+          :path "demo/wm-aif-wiring-preservation-v1.hz"
+          :sha256 "420bab5a2e57b0686683dde77b98026934e8fc0cdc6d3144e0671c95e534b080"}}
+ :certificate {:greenlight false
+               :reason "The profile is formalized, but runtime reachability and no-surplus closure remain open."}}

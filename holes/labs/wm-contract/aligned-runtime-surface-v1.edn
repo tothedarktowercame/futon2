@@ -1,0 +1,27 @@
+{:schema/id :wm.aligned-build/runtime-surface-v1
+ :captured-at "2026-12-16T00:00:00Z"
+ :entrypoint {:id :wm/canonical-qualified-click
+              :path "emacs/wm-qualified-click.el"
+              :sha256 "6918d46d8222376f258f143b4d9db65403a53a1b6f657fb9d96eb1b0ceff8fc3"}
+ :classpath {:path "deps.edn"
+             :sha256 "1c4dbfcfe010c7e5f6dd7d1456d0cc71152c20bcf3ee465e104658d6087f5a00"}
+ :surfaces
+ [{:surface/id :wm/qualified-shell :kind :entrypoint :disposition :preserve
+   :path "scripts/wm_qualified_click.sh"
+   :sha256 "86e3ab748b3aefc48dbb1986503566edf50ba33c93e716f85f1bb754f0056604"
+   :reachability :direct}
+  {:surface/id :wm/legacy-click :kind :entrypoint :disposition :residual
+   :path "scripts/wm_click.sh" :reachability :direct
+   :reason "the qualified shell delegates execution here; its transitive surface is not yet enumerated"}
+  {:surface/id :wm/aligned-kinds-runtime :kind :var :disposition :build
+   :path "src/futon2/aif/kinds/runtime.clj"
+   :var futon2.aif.kinds.runtime/observe-live
+   :sha256 "711447e74368d9faef0534f178e4ba89ac77f4a197c3aef562fb27b46cd42bb6"
+   :reachability :not-reached
+   :reason "tested aligned seam, but the canonical qualified click does not invoke it"}]
+ :coverage {:status :incomplete
+            :unknown-reachability true
+            :method :source-pinned-seed
+            :needed "mechanical transitive namespace/var/effect census from the sanctioned entrypoint"}
+ :allowed-dispositions [:preserve :build :retract :infrastructure :residual]
+ :greenlight false}

@@ -1,0 +1,40 @@
+{:schema/id :wm.aligned-build/convergence-fixtures-v1
+ :fixtures
+ [{:fixture/id :conforming
+   :before #{:legacy-self-heal :qualified-shell}
+   :desired #{:qualified-shell :three-layer-certificate}
+   :after #{:qualified-shell :three-layer-certificate}
+   :change/add #{:three-layer-certificate}
+   :change/retract #{:legacy-self-heal}
+   :tests {:positive [{:id :three-layers :pass? true}]
+           :falsifiers [{:id :fourth-layer :caught? true}
+                        {:id :self-heal-reachable :caught? true}]}
+   :disagreements [{:id :legacy-self-heal :attributed-to :clojure}]
+   :authority-pins {:lean "b44585af2da00201cd4a58589375b3c5e30bb600"
+                    :hazel "129cc1c79eb458627cb6b0e2d5c3fbe69906bc0e"}
+   :rollback-commit "fixture-rollback-commit"
+   :cascade-live {:holder-id "wm/hazel-alignment" :event-id "fixture-event"}}
+  {:fixture/id :missing-addition
+   :before #{:legacy-self-heal :qualified-shell}
+   :desired #{:qualified-shell :three-layer-certificate}
+   :after #{:qualified-shell}
+   :change/add #{:three-layer-certificate}
+   :change/retract #{:legacy-self-heal}
+   :tests {:positive [{:id :three-layers :pass? true}]
+           :falsifiers [{:id :self-heal-reachable :caught? true}]}
+   :disagreements [{:id :legacy-self-heal :attributed-to :clojure}]
+   :authority-pins {:lean "pinned" :hazel "pinned"}
+   :rollback-commit "fixture-rollback-commit"
+   :cascade-live {:holder-id "wm/hazel-alignment" :event-id "fixture-event"}}
+  {:fixture/id :unretracted-surplus
+   :before #{:legacy-self-heal :qualified-shell}
+   :desired #{:qualified-shell :three-layer-certificate}
+   :after #{:legacy-self-heal :qualified-shell :three-layer-certificate}
+   :change/add #{:three-layer-certificate}
+   :change/retract #{:legacy-self-heal}
+   :tests {:positive [{:id :three-layers :pass? true}]
+           :falsifiers [{:id :self-heal-reachable :caught? true}]}
+   :disagreements [{:id :legacy-self-heal :attributed-to :clojure}]
+   :authority-pins {:lean "pinned" :hazel "pinned"}
+   :rollback-commit "fixture-rollback-commit"
+   :cascade-live {:holder-id "wm/hazel-alignment" :event-id "fixture-event"}}]}
