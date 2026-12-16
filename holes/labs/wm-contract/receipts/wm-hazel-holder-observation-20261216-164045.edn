@@ -1,0 +1,32 @@
+{:schema/id :wm/hazel-holder-observation-v1
+ :holder/id :wm/hazel-alignment
+ :subject/id :hall/war-machine
+ :predecessor/revision "2026-12-16/afe550a0"
+ :predecessor/node :room/wm-hazel-alignment
+ :successor/node :room/wm-hazel-realignment
+ :observed-at "2026-12-16T16:40:45Z"
+ :standing :nonconformant
+ :claim/scope "Directional Hazel-to-Lean alignment and aligned-build accounting for the pinned War Machine sources; not semantic equivalence, runtime reachability closure, or live-run certification."
+ :authorities {:lean {:revision "e9f9aa09903aceb380a36f066bc68e23445c0e37" :profile-sha256 "2accfc72ebcaf29d65c2c8fe9053cc754d72ed31c960983cb9d5a38af92d7180"}
+               :hazel {:revision "f9f638d327e755504725af1f4f1048242d3093b7" :wiring-room-sha256 "420bab5a2e57b0686683dde77b98026934e8fc0cdc6d3144e0671c95e534b080"}
+               :futon2 {:revision "f2ac396b699afd40293dc40ea084c42faebf7bc7"}}
+ :inputs {:manifest {:path "/home/joe/code/futon2/holes/labs/wm-contract/aligned-build-manifest-v1.edn" :sha256 "7cb920bd9c671d78acf940b263700d5fb8da4ea175d0910ef1aa3f1d934a1405"}
+          :witness-map {:path "/home/joe/code/futon2/holes/labs/wm-contract/aligned-build-witness-map-v1.edn" :sha256 "06c1270ef2309f34407286eb85af1b495714426a91bdafcb8ba27c72e2a93368"}
+          :crosswalk {:path "/home/joe/code/futon2/holes/labs/wm-contract/hazel-lean-crosswalk-v1.edn" :sha256 "c6d34499704e08cb21d5c25ebad82f9dad5760b8ec539ac6667d95fd54457d89"}
+          :manifest-room {:path "/home/joe/hazel/demo/wm-aligned-build-current-v1.hz" :sha256 "3fb821feec911f383f5e5a49eb07da548764672a308521d37fe19af10c5cad2e"}
+          :witness-room {:path "/home/joe/hazel/demo/wm-aligned-build-witnesses-v1.hz" :sha256 "a2b797a72cc42ae97246739c5c50512de41b9d63332733ca638e34b753eef24b"}}
+ :checker/results [
+  {:checker/id :aligned-manifest :status :pass :exit 0 :result/id "sha256:ba7cd47bbc32fa60bac5f8322f834c1346a37d6ce681678f8a0499745f83526c"}
+  {:checker/id :aligned-witnesses :status :pass :exit 0 :result/id "sha256:20d88e644a00c7d8803c912524adbcc5af288b95f90d711bfb3aa8e11522ccc2"}
+  {:checker/id :aligned-snapshots-fresh :status :pass :exit 0 :result/id "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"}
+  {:checker/id :hazel-manifest-analyze :status :pass :exit 0 :result/id "sha256:624162cd3064c93bbd2a04a354c8bb10c1f7c38b8520a678a7725918c27fa145"}
+  {:checker/id :hazel-manifest-run :status :pass :exit 0 :result/id "sha256:7345f89c7d536902505c2c1836f6564155959ba2493963dba99c953e3dc22d36"}
+  {:checker/id :hazel-witness-analyze :status :pass :exit 0 :result/id "sha256:624162cd3064c93bbd2a04a354c8bb10c1f7c38b8520a678a7725918c27fa145"}
+  {:checker/id :hazel-witness-run :status :pass :exit 0 :result/id "sha256:4542928cbb4a966543ab7271300410a98099489e06b78aee0edf76fc5abd5a18"}
+  {:checker/id :hazel-lean-crosswalk :status :pass :exit 0 :result/id "sha256:1295ca06941f0966a72683bd876d74b641c93b0a4386b05692df497caeb6b428"}
+  {:checker/id :concrete-three-layer-denominator :status :fail :exit 1 :result/id "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"}
+ ]
+ :result/id :wm-result/hazel-alignment-20261216-164045
+ :residual/ids [:wm-residual/missing-concrete-three-layer-denominator]
+ :receipt/digest-contract {:algorithm :sha256 :scope :exact-file-bytes :value-in :sidecar}
+ :receipt/digest-sidecar "/home/joe/code/futon2/holes/labs/wm-contract/receipts/wm-hazel-holder-observation-20261216-164045.edn.sha256"}
