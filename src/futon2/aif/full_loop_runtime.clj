@@ -110,31 +110,6 @@
                 :run-id (:run-id carrier)
                 :click-id (:click-id carrier)}})))
 
-(defn produce-cascade-construction-trial!
-  "Retain the task-conditioned cascade posterior and require it to agree
-  with the cascade the legacy selector would enact.  A disagreement is a
-  pre-effect specification refusal, never an alternate cascade chosen later
-  by the runner."
-  [run-id task-trial selection]
-  (let [posterior (:policy-posterior selection)
-        cascade-id-of (into {} (map (juxt :entry-id :cascade-id))
-                            (:benefit-entries selection))
-        planning (wm-layer-trial/retain-cascade-construction
-                  {:trial-id run-id
-                   :roster-pin (str "sha256:" (action-identity/digest cascade-id-of))
-                   :selected-task (:selected task-trial)
-                   :policy-posterior posterior
-                   :cascade-id-of cascade-id-of
-                   :witness {:source-pin (str "sha256:"
-                                             (action-identity/digest task-trial))
-                             :task-trial-id (:trial-id task-trial)
-                             :selected-task (:selected task-trial)}})]
-    (when-not (= (:selected planning) (:cascade-id selection))
-      (throw (ex-info "Planning trial disagrees with legacy cascade selection"
-                      {:kind :wm-planning-trial/legacy-selection-mismatch
-                       :planning-selected (:selected planning)
-                       :legacy-selected (:cascade-id selection)})))
-    planning))
 (def default-reading-precision-campaign-path
   (data-paths/local-path
    "/home/joe/code/futon2/resources/wm/reading-precision-beta/wm-readiness-2026-10-17-campaign.edn"))
@@ -2364,16 +2339,9 @@
               (when (get-in selection [:selection :selected :target])
                 (produce-task-selection-trial! (:run-id opts)
                                                preselection-carrier selection))
-              cascade-construction-trial
-              (when task-selection-trial
-                (produce-cascade-construction-trial! (:run-id opts)
-                                                     task-selection-trial selection))
               selection (cond-> selection
                           task-selection-trial
-                          (assoc :wm/task-selection-trial task-selection-trial)
-                          cascade-construction-trial
-                          (assoc :wm/cascade-construction-trial
-                                 cascade-construction-trial))
+                          (assoc :wm/task-selection-trial task-selection-trial))
               ;; Wall-clock time the outer choice was made. Want execution
               ;; refuses recruitment that starts before it (PC-R2' b0-1).
               selection-completed-at (str (Instant/now))
