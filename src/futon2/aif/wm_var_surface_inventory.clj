@@ -16,6 +16,32 @@
 (def dispositions
   #{:preserve :build :retract :infrastructure :residual})
 
+(def reviewed-namespace-policies
+  {'futon2.aif.meta-self-heal-production
+   {:gateway/id :wm.gateway/dark-self-heal
+    :disposition :retract
+    :reason "autonomous self-heal remains dark and unreachable from ordinary clicks"}
+   'futon2.aif.meta-repair-coordinator
+   {:gateway/id :wm.gateway/dark-self-heal
+    :disposition :retract
+    :reason "autonomous repair coordination is excluded from ordinary clicks"}
+   'futon2.aif.meta-medic-authority
+   {:gateway/id :wm.gateway/dark-self-heal
+    :disposition :retract
+    :reason "automatic medic authority is excluded from ordinary clicks"}
+   'futon2.aif.out-of-band-fix
+   {:gateway/id :wm.gateway/external-repair-only
+    :disposition :retract
+    :reason "out-of-band source and dependency edits require external repair authority"}
+   'futon2.aif.repair-evaluators
+   {:gateway/id :wm.gateway/external-repair-only
+    :disposition :retract
+    :reason "automatic repair driver evaluation is excluded from ordinary clicks"}
+   'futon2.aif.medic-ticket-closure
+   {:gateway/id :wm.gateway/external-repair-only
+    :disposition :retract
+    :reason "automatic source staging and commit are excluded from ordinary clicks"}})
+
 (defn- sha256-text [text]
   (let [digest (MessageDigest/getInstance "SHA-256")]
     (.update digest (.getBytes ^String text "UTF-8"))
@@ -119,6 +145,18 @@
      :rows rows
      :missing-decision-ids (vec (sort (set/difference candidate-ids decision-ids)))
      :surplus-decision-ids (vec (sort (set/difference decision-ids candidate-ids)))}))
+
+(defn reviewed-decisions
+  "Return only decisions supported by an explicit namespace policy.
+  Every decision is bound to the candidate's exact source digest."
+  [inventory]
+  (into {}
+        (keep (fn [{:keys [surface/id sha256]}]
+                (when-let [policy (get reviewed-namespace-policies (first id))]
+                  [id (assoc policy
+                             :authority "AUDIT-wm-adapter-add-remove-2026-12-16.md P03,P08"
+                             :reviewed-source-sha256 sha256)])))
+        (:surfaces inventory)))
 
 (defn check-review-ledger [ledger]
   (let [rows (:rows ledger)

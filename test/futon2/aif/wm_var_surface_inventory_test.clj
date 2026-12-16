@@ -70,3 +70,21 @@
                         [:clauses :no-surplus-decisions])))
     (is (false? (get-in (vars/check-review-ledger stale)
                         [:clauses :reviewed-source-current])))))
+
+(deftest dark-repair-vars-are-retracted-without-classifying-neighbours
+  (let [repair {:surface/id ['futon2.aif.meta-self-heal-production 'run!]
+                :sha256 pin}
+        external {:surface/id ['futon2.aif.out-of-band-fix 'apply!]
+                  :sha256 pin}
+        injury {:surface/id ['futon2.aif.meta-injury-store 'observe!]
+                :sha256 pin}
+        decisions (vars/reviewed-decisions
+                   {:surfaces [repair external injury]})]
+    (is (= :retract
+           (get-in decisions [(:surface/id repair) :disposition])))
+    (is (= :wm.gateway/external-repair-only
+           (get-in decisions [(:surface/id external) :gateway/id])))
+    (is (= pin
+           (get-in decisions [(:surface/id repair)
+                              :reviewed-source-sha256])))
+    (is (nil? (get decisions (:surface/id injury))))))
