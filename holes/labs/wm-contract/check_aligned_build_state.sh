@@ -1,48 +1,138 @@
 #!/usr/bin/env bash
-# One gate for the aligned-build ledger and its generated Hazel snapshot.
-# Use --refresh after an intentional witness-map change; ordinary check mode
-# refuses when the committed Hazel room is stale.
-set -euo pipefail
+# One gate for the aligned-build ledger, Hazel snapshots, and Hazel/Lean
+# crosswalk. Every invocation emits a canonical holder observation after all
+# checks have run, including failed checks. Cascade Live consumes the receipt;
+# this script does not write its registry.
+set -uo pipefail
 
 contract_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 futon2_root="$(cd "$contract_dir/../../.." && pwd)"
 hazel_root="${WM_HAZEL_ROOT:-/home/joe/hazel}"
+lean_root="${WM_LEAN_ROOT:-/home/joe/worktrees/mathlib4-c15-turn}"
 manifest="$contract_dir/aligned-build-manifest-v1.edn"
 witnesses="$contract_dir/aligned-build-witness-map-v1.edn"
+crosswalk="$contract_dir/hazel-lean-crosswalk-v1.edn"
 manifest_snapshot="$hazel_root/demo/wm-aligned-build-current-v1.hz"
 witness_snapshot="$hazel_root/demo/wm-aligned-build-witnesses-v1.hz"
-expected_manifest="$(mktemp)"
-expected_witness="$(mktemp)"
-trap 'rm -f "$expected_manifest" "$expected_witness"' EXIT
-
-cd "$futon2_root"
-bb "$contract_dir/check_aligned_build_manifest.clj" "$manifest" "$expected_manifest"
-bb "$contract_dir/check_aligned_build_witnesses.clj" \
-  "$manifest" "$witnesses" "$expected_witness"
+receipts_dir="$contract_dir/receipts"
+work_dir="$(mktemp -d)"
+expected_manifest="$work_dir/expected-manifest.hz"
+expected_witness="$work_dir/expected-witness.hz"
+results_file="$work_dir/results.edn"
+refresh="false"
 
 if [[ "${1:-}" == "--refresh" ]]; then
-  cp "$expected_manifest" "$manifest_snapshot"
-  cp "$expected_witness" "$witness_snapshot"
-else
-  stale=0
-  if ! cmp -s "$expected_manifest" "$manifest_snapshot"; then
-    echo "STALE: $manifest_snapshot does not match $manifest" >&2
-    diff -u "$manifest_snapshot" "$expected_manifest" || true
-    stale=1
-  fi
-  if ! cmp -s "$expected_witness" "$witness_snapshot"; then
-    echo "STALE: $witness_snapshot does not match $witnesses" >&2
-    diff -u "$witness_snapshot" "$expected_witness" || true
-    stale=1
-  fi
-  if [[ "$stale" -ne 0 ]]; then
-    echo "Run $0 --refresh, review both repositories, then commit each explicit path." >&2
-    exit 1
-  fi
+  refresh="true"
+elif [[ -n "${1:-}" ]]; then
+  echo "usage: $0 [--refresh]" >&2
+  exit 64
 fi
 
-cd "$hazel_root"
-for snapshot in "$manifest_snapshot" "$witness_snapshot"; do
-  ./hazel --built analyze "$snapshot"
-  ./hazel --built run "$snapshot"
-done
+mkdir -p "$receipts_dir"
+trap 'rm -rf "$work_dir"' EXIT
+: > "$results_file"
+
+sha256_file() {
+  sha256sum "$1" | cut -d' ' -f1
+}
+
+record_check() {
+  local checker_id="$1"
+  shift
+  local output="$work_dir/${checker_id}.log"
+  "$@" >"$output" 2>&1
+  local rc=$?
+  local status="fail"
+  if [[ "$rc" -eq 0 ]]; then status="pass"; fi
+  local result_id="sha256:$(sha256_file "$output")"
+  printf '  {:checker/id :%s :status :%s :exit %d :result/id "%s"}\n' \
+    "$checker_id" "$status" "$rc" "$result_id" >> "$results_file"
+  return 0
+}
+
+snapshots_fresh() {
+  cmp -s "$expected_manifest" "$manifest_snapshot" &&
+    cmp -s "$expected_witness" "$witness_snapshot"
+}
+
+three_layer_denominator_present() {
+  rg -q ':model/concrete-three-layer-profile' "$manifest"
+}
+
+cd "$futon2_root"
+record_check aligned-manifest bb "$contract_dir/check_aligned_build_manifest.clj" \
+  "$manifest" "$expected_manifest"
+record_check aligned-witnesses bb "$contract_dir/check_aligned_build_witnesses.clj" \
+  "$manifest" "$witnesses" "$expected_witness"
+
+if [[ "$refresh" == "true" && -s "$expected_manifest" && -s "$expected_witness" ]]; then
+  install -m 0664 "$expected_manifest" "$manifest_snapshot"
+  install -m 0664 "$expected_witness" "$witness_snapshot"
+fi
+
+record_check aligned-snapshots-fresh snapshots_fresh
+record_check hazel-manifest-analyze "$hazel_root/hazel" --built analyze "$manifest_snapshot"
+record_check hazel-manifest-run "$hazel_root/hazel" --built run "$manifest_snapshot"
+record_check hazel-witness-analyze "$hazel_root/hazel" --built analyze "$witness_snapshot"
+record_check hazel-witness-run "$hazel_root/hazel" --built run "$witness_snapshot"
+record_check hazel-lean-crosswalk bb "$contract_dir/check_hazel_lean_alignment.clj" "$crosswalk"
+record_check concrete-three-layer-denominator three_layer_denominator_present
+
+standing="conformant"
+residuals='[]'
+if rg -q ':status :(fail|error)' "$results_file"; then
+  standing="nonconformant"
+fi
+if ! three_layer_denominator_present; then
+  residuals='[:wm-residual/missing-concrete-three-layer-denominator]'
+fi
+
+observed_at="${WM_HOLDER_OBSERVED_AT:-$(date -u +%Y-%m-%dT%H:%M:%SZ)}"
+stamp="$(printf '%s' "$observed_at" | tr -d ':-' | sed 's/T/-/; s/Z$//')"
+receipt="${WM_HOLDER_RECEIPT_PATH:-$receipts_dir/wm-hazel-holder-observation-$stamp.edn}"
+receipt_tmp="$receipt.tmp.$$"
+lean_revision="$(git -C "$lean_root" rev-parse HEAD)"
+hazel_revision="$(git -C "$hazel_root" rev-parse HEAD)"
+futon2_revision="$(git -C "$futon2_root" rev-parse HEAD)"
+
+{
+  printf '{:schema/id :wm/hazel-holder-observation-v1\n'
+  printf ' :holder/id :wm/hazel-alignment\n'
+  printf ' :subject/id :hall/war-machine\n'
+  printf ' :predecessor/revision "2026-12-16/afe550a0"\n'
+  printf ' :predecessor/node :room/wm-hazel-alignment\n'
+  printf ' :successor/node :room/wm-hazel-realignment\n'
+  printf ' :observed-at "%s"\n' "$observed_at"
+  printf ' :standing :%s\n' "$standing"
+  printf ' :claim/scope "Directional Hazel-to-Lean alignment and aligned-build accounting for the pinned War Machine sources; not semantic equivalence, runtime reachability closure, or live-run certification."\n'
+  printf ' :authorities {:lean {:revision "%s" :profile-sha256 "%s"}\n' \
+    "$lean_revision" "$(sha256_file "$lean_root/DarkTower/WarMachine/ActiveInferenceProfile.lean")"
+  printf '               :hazel {:revision "%s" :wiring-room-sha256 "%s"}\n' \
+    "$hazel_revision" "$(sha256_file "$hazel_root/demo/wm-aif-wiring-preservation-v1.hz")"
+  printf '               :futon2 {:revision "%s"}}\n' "$futon2_revision"
+  printf ' :inputs {:manifest {:path "%s" :sha256 "%s"}\n' "$manifest" "$(sha256_file "$manifest")"
+  printf '          :witness-map {:path "%s" :sha256 "%s"}\n' "$witnesses" "$(sha256_file "$witnesses")"
+  printf '          :crosswalk {:path "%s" :sha256 "%s"}\n' "$crosswalk" "$(sha256_file "$crosswalk")"
+  printf '          :manifest-room {:path "%s" :sha256 "%s"}\n' "$manifest_snapshot" "$(sha256_file "$manifest_snapshot")"
+  printf '          :witness-room {:path "%s" :sha256 "%s"}}\n' "$witness_snapshot" "$(sha256_file "$witness_snapshot")"
+  printf ' :checker/results [\n'
+  cat "$results_file"
+  printf ' ]\n'
+  printf ' :result/id :wm-result/hazel-alignment-%s\n' "$stamp"
+  printf ' :residual/ids %s\n' "$residuals"
+  printf ' :receipt/digest-contract {:algorithm :sha256 :scope :exact-file-bytes :value-in :sidecar}\n'
+  printf ' :receipt/digest-sidecar "%s.sha256"}\n' "$receipt"
+} > "$receipt_tmp"
+
+mv "$receipt_tmp" "$receipt"
+receipt_digest="$(sha256_file "$receipt")"
+printf '%s  %s\n' "$receipt_digest" "$receipt" > "$receipt.sha256.tmp.$$"
+mv "$receipt.sha256.tmp.$$" "$receipt.sha256"
+
+printf 'WM_HAZEL_HOLDER_RECEIPT=%s\n' "$receipt"
+printf 'WM_HAZEL_HOLDER_RECEIPT_SHA256=%s\n' "$receipt_digest"
+printf 'WM_HAZEL_HOLDER_STANDING=%s\n' "$standing"
+
+if [[ "$standing" != "conformant" ]]; then
+  exit 1
+fi
