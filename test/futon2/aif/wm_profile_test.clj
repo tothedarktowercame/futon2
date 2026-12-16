@@ -57,3 +57,32 @@
     (let [r (profile/check bad)]
       (is (false? (:valid? r)))
       (is (false? (get-in r [:clauses clause]))))))
+
+(deftest assembler-preserves-three-receipts-without-defaults
+  (let [assembled
+        (profile/assemble!
+         {:task-trial (:task conforming)
+          :planning-trial (:planning conforming)
+          :action-trial (:action conforming)
+          :authority (:authority conforming)
+          :provenance (:provenance conforming)})]
+    (is (= conforming assembled))
+    (is (:valid? (profile/check assembled)))
+    (doseq [[missing clause]
+            [[:task-trial :task-to-planning]
+             [:planning-trial :task-to-planning]
+             [:action-trial :planning-to-action-task]
+             [:authority :authority-pinned]
+             [:provenance :provenance-pinned]]]
+      (let [failure (try
+                      (profile/assemble!
+                       (dissoc {:task-trial (:task conforming)
+                                :planning-trial (:planning conforming)
+                                :action-trial (:action conforming)
+                                :authority (:authority conforming)
+                                :provenance (:provenance conforming)}
+                               missing))
+                      nil
+                      (catch clojure.lang.ExceptionInfo e e))]
+        (is (= :wm-profile/invalid-carrier (:kind (ex-data failure))))
+        (is (false? (get-in (ex-data failure) [:check :clauses clause])))))))
