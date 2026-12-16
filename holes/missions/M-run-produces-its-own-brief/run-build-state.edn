@@ -1,29 +1,36 @@
-{:schema :wm/qualified-build-state-ledger-v1
- :occasion/id "run-2026-12-16-439fd9c3"
+{:schema :wm/qualified-build-state-ledger-v1,
+ :occasion/id "run-2026-12-16-439fd9c3",
  :claims
- [{:schema :wm/qualified-build-state-claim-v1
-   :build-state/id "run-brief-tests"
-   :build-state/value 7
-   :build-state/classification :established
+ [{:schema :wm/qualified-build-state-claim-v1,
+   :build-state/id "run-brief-tests",
+   :build-state/value 7,
+   :build-state/classification :established,
    :build-state/basis
-   {:status :present
-    :source "test/futon2/aif/wm/run_brief_test.clj"
+   {:status :present,
+    :source "test/futon2/aif/wm/run_brief_test.clj",
     :revision "4c3a7d537718170594e0b553c59d53626bb26273"}}
-  {:schema :wm/qualified-build-state-claim-v1
-   :build-state/id "decision-ledger-open-claims"
-   :build-state/value 2
-   :build-state/classification :stale
+  {:schema :wm/qualified-build-state-claim-v1,
+   :build-state/id "decision-ledger-open-claims",
+   :build-state/value 2,
+   :build-state/classification :stale,
    :build-state/basis
-   {:status :present
-    :source "holes/missions/M-run-produces-its-own-brief/run-decisions.edn"
-    :revision "4c3a7d537718170594e0b553c59d53626bb26273"
-    :stale/by 1
+   {:status :present,
+    :source
+    "holes/missions/M-run-produces-its-own-brief/run-decisions.edn",
+    :revision "4c3a7d537718170594e0b553c59d53626bb26273",
+    :stale/by 1,
     :stale/unit :implementation-parcel}}
-  {:schema :wm/qualified-build-state-claim-v1
-   :build-state/id "participating-lane-handoffs"
-   :build-state/value 0
-   :build-state/classification :declared-unestablishable
+  {:schema :wm/qualified-build-state-claim-v1,
+   :build-state/id "participating-lane-handoffs",
+   :build-state/value 0,
+   :build-state/classification :declared-unestablishable,
    :build-state/basis
-   {:status :absent
-    :source "run architecture lane-output record"
-    :reason :producer-not-implemented}}]}
+   {:status :absent,
+    :source "run architecture lane-output record",
+    :reason :producer-not-implemented}}],
+ :production/source
+ {:path
+  "holes/missions/M-run-produces-its-own-brief/run-build-observations.edn",
+  :sha256
+  "9bfb9e25ca0ebdac269f884351afbebd3a379f0c2cf4376dcbb05c6afcb89d30",
+  :producer :futon2.aif.wm.qualified-build-state}}

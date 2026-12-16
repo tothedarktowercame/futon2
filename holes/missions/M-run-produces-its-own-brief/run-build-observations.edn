@@ -1,0 +1,25 @@
+{:schema :wm/run-build-state-observations-v1
+ :occasion/id "run-2026-12-16-439fd9c3"
+ :observations
+ [{:schema :wm/run-build-state-observation-v1
+   :observation/id "run-brief-tests"
+   :observation/value 7
+   :observation/status :observed
+   :observation/source "test/futon2/aif/wm/run_brief_test.clj"
+   :observation/observed-revision "4c3a7d537718170594e0b553c59d53626bb26273"
+   :observation/current-revision "4c3a7d537718170594e0b553c59d53626bb26273"}
+  {:schema :wm/run-build-state-observation-v1
+   :observation/id "decision-ledger-open-claims"
+   :observation/value 2
+   :observation/status :observed
+   :observation/source "holes/missions/M-run-produces-its-own-brief/run-decisions.edn"
+   :observation/observed-revision "4c3a7d537718170594e0b553c59d53626bb26273"
+   :observation/current-revision "40410045dfd90427a5591e01e5b8449973205a0a"
+   :observation/stale-by 1
+   :observation/stale-unit :implementation-parcel}
+  {:schema :wm/run-build-state-observation-v1
+   :observation/id "participating-lane-handoffs"
+   :observation/value 0
+   :observation/status :not-observable
+   :observation/source "run architecture lane-output record"
+   :observation/reason :producer-not-implemented}]}
