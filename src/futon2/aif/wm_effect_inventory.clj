@@ -10,7 +10,7 @@
   [[:filesystem-write
     #"\((spit|io/writer|io/output-stream|Files/write|Files/move|Files/delete|Files/deleteIfExists)(?:\s|\.)"]
    [:process-launch
-    #"\((shell/sh|clojure\.java\.shell/sh|\.start)(?:\s|\))"]
+    #"\((shell/sh|clojure\.java\.shell/sh|ProcessBuilder\.)(?:\s|\))"]
    [:network-write
     #"\((http/post|http/put|http/delete|client/post|client/put|client/delete)(?:\s|\))"]
    [:agent-dispatch

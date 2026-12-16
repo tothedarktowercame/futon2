@@ -7,13 +7,16 @@
 (deftest detects-representative-state-changing-candidates
   (let [text (str "(spit path body)\n"
                   "(shell/sh \"git\" \"status\")\n"
+                  "(ProcessBuilder. [\"bb\" \"script.clj\"])\n"
                   "(http/post url request)\n"
                   "(ask-agent seat prompt)\n"
+                  "(.start regex-matcher)\n"
                   "(slurp path)\n")
         rows (effects/candidates-in-text 'wm.entry "src/wm/entry.clj" pin text)]
     (is (= #{:filesystem-write :process-launch :network-write :agent-dispatch}
            (set (map :effect/class rows))))
-    (is (= 4 (count rows)))
+    (is (= 5 (count rows)))
+    (is (= 2 (count (filter #(= :process-launch (:effect/class %)) rows))))
     (is (every? #(re-matches #"[0-9a-f]{64}" (:line-sha256 %)) rows))))
 
 (deftest unassigned-candidate-refuses-closure
