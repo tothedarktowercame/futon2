@@ -257,25 +257,35 @@
     (is (= :preserve
            (get-in decisions [(:surface/id selector) :disposition])))))
 
-(deftest tail-components-distinguish-preserve-build-infrastructure-and-residual
+(deftest tail-components-distinguish-preserve-build-and-infrastructure
   (let [model {:surface/id ['futon2.aif.exact-belief-core 'update]
                :sha256 pin}
         aligned {:surface/id ['futon2.aif.kinds.runtime 'process-shadow]
                  :sha256 pin}
         support {:surface/id ['futon2.aif.interoceptive-store-lock 'with-lock]
                  :sha256 pin}
-        oracle {:surface/id ['futon2.aif.fold-llm 'fold]
-                :sha256 pin}
+        injected-fold {:surface/id ['futon2.aif.fold-llm 'llm-fold]
+                       :sha256 pin}
         decisions (vars/reviewed-decisions
-                   {:surfaces [model aligned support oracle]})]
+                   {:surfaces [model aligned support injected-fold]})]
     (is (= :preserve
            (get-in decisions [(:surface/id model) :disposition])))
     (is (= :build
            (get-in decisions [(:surface/id aligned) :disposition])))
     (is (= :infrastructure
            (get-in decisions [(:surface/id support) :disposition])))
-    (is (= :residual
-           (get-in decisions [(:surface/id oracle) :disposition])))))
+    (is (= :preserve
+           (get-in decisions [(:surface/id injected-fold) :disposition])))))
+
+(deftest dormant-meta-selector-helpers-are-not-a-second-selection-authority
+  (let [helper {:surface/id ['futon2.aif.meta-pipeline-selector
+                             'pipeline-membership]
+                :sha256 pin}
+        decisions (vars/reviewed-decisions {:surfaces [helper]})]
+    (is (= :infrastructure
+           (get-in decisions [(:surface/id helper) :disposition])))
+    (is (= :wm.gateway/runtime-support
+           (get-in decisions [(:surface/id helper) :gateway/id])))))
 
 (deftest small-tail-closes-without-classifying-the-mixed-runtime-roots
   (let [close {:surface/id ['futon2.aif.close-loop 'close]

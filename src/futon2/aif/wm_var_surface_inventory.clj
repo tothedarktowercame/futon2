@@ -359,7 +359,7 @@
      futon2.aif.want-cascade-testing futon2.aif.want-cascade-scoring
      futon2.aif.open-cascade-refinement futon2.aif.wm.pattern-graph-view
      futon2.aif.cascade-want-projection futon2.aif.flight
-     futon2.aif.occurrence-index})
+     futon2.aif.occurrence-index futon2.aif.fold-llm})
 
 (def aligned-build-component-namespaces
   '#{futon2.aif.wm-profile futon2.aif.kinds.transitions
@@ -374,10 +374,8 @@
 (def tail-infrastructure-namespaces
   '#{futon2.aif.interoceptive-store-lock futon2.aif.observation-label-wire
      futon2.aif.wm.cascade-patch-delivery
-     futon2.aif.wm.cascade-capability-dispatch})
-
-(def competing-or-oracular-namespaces
-  '#{futon2.aif.fold-llm futon2.aif.meta-pipeline-selector})
+     futon2.aif.wm.cascade-capability-dispatch
+     futon2.aif.meta-pipeline-selector})
 
 (def final-small-namespace-policies
   {'futon2.aif.close-loop
@@ -563,11 +561,6 @@
     {:gateway/id :wm.gateway/runtime-support
      :disposition :infrastructure
      :reason "provides locking, labeling, delivery, or dispatch support without selecting a policy"}
-
-    (contains? competing-or-oracular-namespaces namespace)
-    {:gateway/id :wm.gateway/unresolved-selection-boundary
-     :disposition :residual
-     :reason "may introduce an external oracle or competing selection authority and needs a separate ruling"}
 
     (contains? mixed-canonical-root-namespaces namespace)
     {:gateway/id :wm.gateway/mixed-canonical-root
