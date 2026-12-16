@@ -12407,6 +12407,25 @@
                               {:status :absent
                                :reason :selection-judgement-not-observed}))
         persisted (persist-run-record! @effective-opts run-id started-at final-result)
+        ;; A trial's explicit :stop action is a real click but deliberately
+        ;; produces no ordinary run record.  run-opportunity! has nevertheless
+        ;; appended this click's :started event before outer selection.  Close
+        ;; that event with a sealed chose-nothing terminal so Q6 can pass over
+        ;; it on the next click.  Leaving it open poisons the next predecessor
+        ;; as :previous-run-not-closed and eventually presents nil as policy
+        ;; precision to the action-construction layer.
+        _ (when (and (= :trial-stopped (:outcome final-result))
+                     (not= :present (:run-record-status persisted)))
+            (let [valence-carry (affective-level/valence-carry q6-predecessor nil)
+                  terminal (previous-run/terminal
+                            {:run-id run-id
+                             :started-at started-at
+                             :decision nil
+                             :outcome :trial-stopped
+                             :valence-carry valence-carry})]
+              (previous-run/close!
+               (or (:run-record-dir raw-opts) default-run-record-dir)
+               terminal nil nil)))
         terminal-publication
         (when (= :present (:run-record-status persisted))
           (let [context {:opportunity-id (:click-id raw-opts)
