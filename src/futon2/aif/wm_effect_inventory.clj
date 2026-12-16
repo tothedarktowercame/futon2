@@ -122,7 +122,51 @@
    'futon2.aif.trace
    {:gateway/id :wm.gateway/trace-provenance-read :disposition :infrastructure
     :reason "reads repository identity while constructing the trace"
-    :authority "AUDIT-wm-adapter-add-remove-2026-12-16.md P05"}})
+    :authority "AUDIT-wm-adapter-add-remove-2026-12-16.md P05"}
+   'futon2.aif.flight-runner
+   {:gateway/id :wm.gateway/selected-handoff-dispatch :disposition :preserve
+    :reason "dispatches and checks the selected handoff process"
+    :authority "AUDIT-wm-adapter-add-remove-2026-12-16.md P04"}
+   'futon2.aif.full-loop-cohort
+   {:gateway/id :wm.gateway/cohort-evidence-write :disposition :infrastructure
+    :reason "retains cohort receipts and human-readable reports"
+    :authority "AUDIT-wm-adapter-add-remove-2026-12-16.md P04-P05"}
+   'futon2.aif.interpretation-job
+   {:gateway/id :wm.gateway/interpretation-job :disposition :infrastructure
+    :reason "dispatches and retains bounded pattern-interpretation work"
+    :authority "AUDIT-wm-adapter-add-remove-2026-12-16.md P06"}
+   'futon2.aif.interpretation-request
+   {:gateway/id :wm.gateway/interpretation-request :disposition :infrastructure
+    :reason "pins source provenance and exchanges one bounded interpretation request"
+    :authority "AUDIT-wm-adapter-add-remove-2026-12-16.md P06"}
+   'futon2.aif.ticket-readiness
+   {:gateway/id :wm.gateway/ticket-readiness-evidence :disposition :infrastructure
+    :reason "reads source provenance and persists ticket-readiness evidence"
+    :authority "AUDIT-wm-adapter-add-remove-2026-12-16.md P02,P06"}
+   'futon2.aif.want-interpretation
+   {:gateway/id :wm.gateway/want-interpretation-write :disposition :infrastructure
+    :reason "persists the bounded interpretation used to form candidates"
+    :authority "AUDIT-wm-adapter-add-remove-2026-12-16.md P06"}
+   'futon2.aif.wm.cascade-continuation
+   {:gateway/id :wm.gateway/cascade-continuation-evidence :disposition :infrastructure
+    :reason "seals continuation attempt and discharge evidence"
+    :authority "AUDIT-wm-adapter-add-remove-2026-12-16.md P04-P05"}
+   'futon2.aif.ticket-publication-io
+   {:gateway/id :wm.gateway/ticket-publication-write :disposition :infrastructure
+    :reason "atomically publishes the selected ticket artefact"
+    :authority "AUDIT-wm-adapter-add-remove-2026-12-16.md P04"}
+   'futon2.aif.medic-ticket-closure
+   {:gateway/id :wm.gateway/external-repair-only :disposition :retract
+    :reason "automatic source staging and commit are excluded from ordinary clicks"
+    :authority "AUDIT-wm-adapter-add-remove-2026-12-16.md P03,P08"}
+   'futon2.aif.out-of-band-fix
+   {:gateway/id :wm.gateway/external-repair-only :disposition :retract
+    :reason "out-of-band source and dependency edits require external repair authority"
+    :authority "AUDIT-wm-adapter-add-remove-2026-12-16.md P03,P08"}
+   'futon2.aif.repair-evaluators
+   {:gateway/id :wm.gateway/external-repair-only :disposition :retract
+    :reason "repair driver construction and evaluation are excluded from ordinary clicks"
+    :authority "AUDIT-wm-adapter-add-remove-2026-12-16.md P03,P08"}})
 
 (defn- sha256-text [text]
   (let [digest (MessageDigest/getInstance "SHA-256")]

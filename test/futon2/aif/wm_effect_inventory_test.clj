@@ -119,3 +119,21 @@
     (is (= :build (get-in decisions [(:effect/id kinds) :disposition])))
     (is (= :infrastructure
            (get-in decisions [(:effect/id reading) :disposition])))))
+
+(deftest selected-dispatch-is-preserved-but-repair-actuation-is-retracted
+  (let [row (fn [namespace source]
+              (assoc (first (effects/candidates-in-text
+                             namespace "src/effect.clj" pin source))
+                     :namespace namespace))
+        dispatch (row 'futon2.aif.flight-runner
+                      "(dispatch! opts seat caller target prompt)")
+        repair (row 'futon2.aif.medic-ticket-closure
+                    "(shell/sh \"git\" \"commit\")")
+        decisions (effects/reviewed-namespace-decisions
+                   {:candidates [dispatch repair]} {})]
+    (is (= :preserve (get-in decisions [(:effect/id dispatch) :disposition])))
+    (is (= :wm.gateway/selected-handoff-dispatch
+           (get-in decisions [(:effect/id dispatch) :gateway/id])))
+    (is (= :retract (get-in decisions [(:effect/id repair) :disposition])))
+    (is (= :wm.gateway/external-repair-only
+           (get-in decisions [(:effect/id repair) :gateway/id])))))
