@@ -56,6 +56,7 @@
             [futon2.aif.seat-call-index :as seat-call-index]
             [futon2.aif.wm.open-cascade-resume :as open-resume]
             [futon2.aif.wm.on-prod-history :as on-prod-history]
+            [futon2.aif.wm.action-construction :as action-construction]
             [futon2.aif.wm.cascade-continuation :as cascade-continuation]
             [futon2.aif.wm.cascade-decision :as cascade-decision]
             [futon2.aif.wm.debugger :as debugger]
@@ -117,6 +118,32 @@
   (data-paths/path "wm-cascade-continuation-closes"))
 (def default-cascade-continuation-failure-root
   (data-paths/path "wm-cascade-continuation-failures"))
+
+(defn resolve-action-decision
+  "Resolve the one third-layer decision consumed by production continuation.
+
+  A caller may supply a previously retained decision or the complete pure
+  construction input, but never both. Missing evidence and construction
+  refusals remain typed and occur before capability dispatch."
+  [{:keys [action-decision action-construction-input]}]
+  (cond
+    (and action-decision action-construction-input)
+    {:status :error :kind :action-decision-source-ambiguous}
+
+    action-decision
+    {:status :ready :decision action-decision :source :retained}
+
+    action-construction-input
+    (try
+      {:status :ready
+       :decision (action-construction/produce action-construction-input)
+       :source :constructed}
+      (catch clojure.lang.ExceptionInfo e
+        {:status :error :kind :action-construction-refused
+         :repair (ex-data e)}))
+
+    :else
+    {:status :error :kind :action-decision-absent}))
 ;; one manifest path for the refresh (here) and the want-path seam (runner)
 (def default-ticket-readiness-manifest runner/default-ticket-readiness-manifest)
 (def default-ticket-readiness-prompt-budget-chars
@@ -2845,15 +2872,18 @@
                (nil? (:job-liveness/state opts))
                (assoc :job-liveness/state (atom [])))
         resumed (resume-on-prod-cascade! opts)
-        ready (:result resumed)]
+        ready (:result resumed)
+        action-resolution (resolve-action-decision opts)]
     (if-not (= :cascade-ready (:status ready))
       (assoc resumed :continuation
              {:status :error :kind :continuation-cascade-not-ready
               :repair {:result ready}})
       (assoc resumed :continuation
-             (cascade-continuation/continue-certified-cascade!
+             (if-not (= :ready (:status action-resolution))
+               action-resolution
+               (cascade-continuation/continue-certified-cascade!
               {:ready ready
-               :action-decision (:action-decision opts)
+               :action-decision (:decision action-resolution)
                :executable-cascade-root
                (or (:executable-cascade-root opts)
                    cascade-decision/default-executable-cascade-root)
@@ -2875,4 +2905,4 @@
                     {:root (or (:cascade-continuation-failure-root opts)
                                default-cascade-continuation-failure-root)
                      :source-run-id (:source-run-id opts)
-                     :source-attempt-id (:source-attempt-id opts)}))})))))
+                     :source-attempt-id (:source-attempt-id opts)}))}))))))

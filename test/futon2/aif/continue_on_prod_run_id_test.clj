@@ -22,7 +22,8 @@
                   cascade-continuation/continue-certified-cascade!
                   (fn [_] {:status :stubbed})]
       (runtime/continue-on-prod-cascade!
-       (merge {:source-run-id "run-a" :source-attempt-id "attempt-001"}
+       (merge {:source-run-id "run-a" :source-attempt-id "attempt-001"
+               :action-decision {:schema :wm/action-construction-decision-v1}}
               opts)))
     @seen))
 
