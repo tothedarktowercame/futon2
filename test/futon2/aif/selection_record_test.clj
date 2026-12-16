@@ -49,10 +49,21 @@
     (is (= :not-recomputable (:status (previous/selection-predecessor dir "second" "2026-11-01T12:01:00Z"))))))
 
 (deftest tick-reference-is-authoritative-and-completion-proves-work
-  (let [dir (temp-dir) ref (store/write-decision! dir opts section {:status :chosen})
+  (let [full-section (assoc section
+                            :q6 {:status :present}
+                            :world-census {:missions 1})
+        dir (temp-dir) ref (store/write-decision! dir opts full-section {:status :chosen})
         tick (io/file dir "tick.edn")
         record {:run/id "first" :selection-record ref :outer/selection section}
         projected (facts/selection-facts-for-record record (str tick) snap {})]
+    (testing "the tick may omit carriers retained by its immutable authority"
+      (is (facts/selection-projection-agrees? section full-section))
+      (is (nil? (get-in projected [:diagnostics :selectionRecordDisagreement]))))
+    (testing "a changed or invented projected field remains a loud fault"
+      (is (false? (facts/selection-projection-agrees?
+                   (assoc section :chosen-class "wrong") full-section)))
+      (is (false? (facts/selection-projection-agrees?
+                   (assoc section :invented true) full-section))))
     (is (= {"target" "M-task" "cascade" "class-1"} (get-in projected [:facts "currentChoice"])))
     (is (= {"not-recomputable" "selection-reselected-after-decision"}
            (get-in (facts/selection-facts-for-record (assoc record :outer/selection {:chosen-class "wrong"}) (str tick) snap {})

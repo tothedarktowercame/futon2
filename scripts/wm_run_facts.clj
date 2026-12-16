@@ -49,6 +49,20 @@
 
 (defn not-recomputable [s] {"not-recomputable" s})
 
+(defn selection-projection-agrees?
+  "True when every field retained in a tick's selection projection has the
+  same value in the immutable selection record.  The immutable record is the
+  authority and may contain additional carriers (notably :q6 and
+  :world-census) which the tick links rather than copies.  A projected field
+  absent from, or different in, the authority is a disagreement."
+  [projection authority]
+  (and (map? projection)
+       (map? authority)
+       (every? (fn [[k v]]
+                 (and (contains? authority k)
+                      (= v (get authority k))))
+               projection)))
+
 ;; Q11 compares exact rationals, so a recorded double is rounded to one declared
 ;; scale.  Scores within a unit of it can become an exact tie, which Q11 refuses:
 ;; arithmetic noise must not decide a selection.
@@ -1673,7 +1687,9 @@
         chain (when terminal-ref (selection-record/read-chain terminal-ref))
         source (if chain (:record (last (:entries chain))) record)
         disagreement? (and reference (contains? record :outer/selection)
-                           (not= (:outer/selection record) (:outer/selection source)))
+                           (not (selection-projection-agrees?
+                                 (:outer/selection record)
+                                 (:outer/selection source))))
         record-path (or (:path terminal-ref) record-path)
         record (if reference (assoc source :decision (:decision record)
                                    :world-at-selection (:world-at-selection record)) source)
