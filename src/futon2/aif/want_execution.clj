@@ -585,8 +585,9 @@
                             {:record record
                              :candidates (get-in manifest [:manifest :candidates])
                              :test-history (:test-history opts)})
-                    policy (first (remove #(contains? (:score %) :refusal)
-                                          (:policies result)))]
+                    scored-policies (vec (remove #(contains? (:score %) :refusal)
+                                                 (:policies result)))
+                    policy (first scored-policies)]
                 (cond
                   (not= square-registry/schema (:schema squares))
                   (refuse (or (:kind squares) :occurrence-squares-unavailable)
@@ -597,14 +598,20 @@
 
                   :else
                   ;; :want-holes rides beside :entry, not in its :action
-                  (let [built (build-entry opts selection policy published squares)]
-                    (cond-> (assoc built
-                                   :policies (:policies result)
-                                   :want-holes (want-holes record (:wants policy)))
-                      ;; R14 B2b: every scored policy's key material, for the
-                      ;; census of validated selections; not on a refusal
-                      (not (:refusal built))
-                      (assoc :policy-arrangements
+                  (let [built-menu (mapv #(build-entry opts selection % published squares)
+                                         scored-policies)
+                        failed (first (keep :refusal built-menu))
+                        built (first built-menu)]
+                    (if failed
+                      (refuse :planning-candidate-identity-unavailable
+                              {:candidate-refusal failed})
+                      (assoc built
+                             :policies (:policies result)
+                             :planning-entries (mapv :entry built-menu)
+                             :want-holes (want-holes record (:wants policy))
+                             ;; R14 B2b: every scored policy's key material,
+                             ;; for the census of validated selections.
+                             :policy-arrangements
                              (policy-arrangements opts (:policies result)
                                                   published squares)))))))))
           retained (assoc :recruitment retained))))))

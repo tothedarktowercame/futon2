@@ -93,6 +93,7 @@
             [futon2.aif.effective-run-history :as effective-run-history]
             [futon2.aif.revision-pattern-use :as revision-pattern-use]
             [futon2.aif.action-identity :as identity]
+            [futon2.aif.wm-layer-trial :as wm-layer-trial]
             [futon2.aif.pattern-registry :as patterns]
             [futon2.aif.previous-run :as previous-run]
             [futon2.aif.affective-level :as affective-level]
@@ -3010,6 +3011,57 @@
                     :habit habit-source}
              :selection-order want-selection-tie-rule}))))))
 
+(defn produce-want-planning-trial!
+  "Produce the canonical click's explicit fitted-cascade trial from the exact
+  scored want menu and canonical entries returned by after-selection.
+
+  No candidate identity or AIF quantity is reconstructed from the selected
+  entry alone.  Every scored policy must join one canonical entry; missing
+  task evidence, precision, F admission or identity refuses before cascade
+  execution."
+  [run-id task-trial policies planning-entries precision]
+  (when-not (= :task-selection (:role task-trial))
+    (throw (ex-info "Planning trial requires the canonical task trial"
+                    {:kind :wm-planning-trial/task-trial-absent
+                     :task-trial task-trial})))
+  (let [entry-by-id (into {} (map (juxt :policy-id identity)) planning-entries)
+        candidate (fn [policy]
+                    (let [entry (get entry-by-id (:cascade-id policy))
+                          digest (get-in entry [:canonical-cascade :digest])
+                          f (or (:f policy) (get-in policy [:score :F]))]
+                      (when-not (and entry (string? digest) (seq digest))
+                        (throw (ex-info "Planning candidate has no canonical identity"
+                                        {:kind :wm-planning-trial/candidate-identity-absent
+                                         :cascade-id (:cascade-id policy)})))
+                      {:id digest
+                       :habit 1.0
+                       :f f
+                       :f-status (or (:f-status policy)
+                                     (get-in policy [:score :f-status])
+                                     :not-supplied)
+                       :g (get-in policy [:score :G])}))
+        scored (vec (remove #(contains? (:score %) :refusal) policies))
+        candidates (mapv candidate scored)
+        counts (into {} (map (juxt :id (constantly 1.0))) candidates)
+        receipt (wm-layer-trial/produce
+                 {:role :cascade-construction
+                  :trial-id run-id
+                  :roster-pin (str "sha256:" (identity/digest (mapv :id candidates)))
+                  :candidates candidates
+                  :beta (get-in precision [:beta :value])
+                  :counts counts
+                  :witness {:source-pin (str "sha256:" (identity/digest task-trial))
+                            :task-trial-id (:trial-id task-trial)
+                            :selected-task (:selected task-trial)}})
+        selected-entry (first planning-entries)
+        selected-digest (get-in selected-entry [:canonical-cascade :digest])]
+    (when-not (= selected-digest (:selected receipt))
+      (throw (ex-info "Explicit planning trial disagrees with constructed entry"
+                      {:kind :wm-planning-trial/selected-entry-mismatch
+                       :trial-selected (:selected receipt)
+                       :entry-selected selected-digest})))
+    receipt))
+
 (defn validate-want-score!
   [opts entry]
   (let [scored (want-acceptance/score (:action entry) (or (:test-history opts) {}))
@@ -3811,11 +3863,20 @@
           ;; want-selection-precision are unchanged
           f (want-f-statuses opts (:policies result) (:policy-arrangements result))
           precision (want-selection-precision opts (:policies f))
+          planning-trial
+          (produce-want-planning-trial!
+           (:run-id opts)
+           (:wm/task-selection-trial selection)
+           (:policies f)
+           (:planning-entries result)
+           precision)
           selection (merge selection precision
                            {:test-history-source (:test-history-source opts)
-                            :f-census (:f-census f)})]
+                            :f-census (:f-census f)
+                            :wm/planning-trial planning-trial})]
       {:selection selection
        :judgement (cond-> {:outer-task-selection selection
+                   :wm/planning-trial planning-trial
                    :want-execution/entry entry
                    :decision {:action (:action entry)
                               :controller-score (:controller-score entry)

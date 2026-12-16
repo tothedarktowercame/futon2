@@ -111,6 +111,10 @@
     (is (= :certified (:status (executable/validate-cascade
                                 (:canonical-cascade entry)))))
     (is (= :verified (:status verification)))
+    (is (seq (:planning-entries result)))
+    (is (every? #(re-matches #"[0-9a-f]{64}"
+                             (get-in % [:canonical-cascade :digest]))
+                (:planning-entries result)))
     (is (= (get-in entry [:canonical-cascade :digest])
            (get-in entry [:action :cascade-digest])))
     (is (re-matches #"[0-9a-f]{64}" (get-in entry [:reading-pin :excerpt-digest]))
