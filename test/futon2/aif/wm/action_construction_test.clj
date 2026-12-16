@@ -29,8 +29,16 @@
      :beta 1.0
      :counts {:source-pin "sha256:counts" :observations 3}
      :witness {:source-pin "sha256:observation" :state :observed}
-     :diagram-receipt {:source-pin "sha256:diagram-input"
-                       :result-digest "sha256:diagram-result"}}))
+     :diagram-receipt
+     {:schema sut/diagram-schema
+      :claim-scope :structural-construction-not-G-or-enactment
+      :source-pin "sha256:diagram-input"
+      :result-digest "sha256:diagram-result"
+      :roster-pin (:roster-pin r)
+      :candidates (mapv (fn [{:keys [unit-id]}]
+                          {:unit-id unit-id :application-count 1
+                           :result-digest "sha256:result"})
+                        (:candidates r))}}))
 
 (defn- refusal-reason [f]
   (try (f) nil (catch clojure.lang.ExceptionInfo e (:reason (ex-data e)))))
@@ -61,6 +69,17 @@
   (testing "structural construction is independently pinned"
     (is (= :diagram-receipt-unpinned
            (refusal-reason #(sut/produce (dissoc (input) :diagram-receipt)))))))
+
+(deftest diagram-receipt-must-cover-the-exact-roster
+  (is (= :diagram-receipt-unpinned
+         (refusal-reason
+          #(sut/produce
+            (update-in (input) [:diagram-receipt :candidates] pop)))))
+  (is (= :diagram-receipt-unpinned
+         (refusal-reason
+          #(sut/produce
+            (assoc-in (input) [:diagram-receipt :claim-scope]
+                      :also-proves-G))))))
 
 (deftest selected-members-and-enacted-members-cannot-diverge
   (let [decision (sut/produce (input))]

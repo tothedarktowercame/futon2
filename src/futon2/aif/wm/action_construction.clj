@@ -12,6 +12,7 @@
 
 (def schema :wm/action-construction-decision-v1)
 (def score-authority :wm/action-generative-model-v1)
+(def diagram-schema :diagramprover/wm-action-construction-roster-v1)
 
 (defn- pin? [x]
   (and (string? x) (not (str/blank? x))))
@@ -56,8 +57,17 @@
           (refuse! :action-score-unpinned
                    {:unit-id unit-id :source-pin (:source-pin score)}))))
     (when-not (and (map? diagram-receipt)
+                   (= diagram-schema (:schema diagram-receipt))
+                   (= :structural-construction-not-G-or-enactment
+                      (:claim-scope diagram-receipt))
                    (pin? (:source-pin diagram-receipt))
-                   (pin? (:result-digest diagram-receipt)))
+                   (pin? (:result-digest diagram-receipt))
+                   (= (:roster-pin roster) (:roster-pin diagram-receipt))
+                   (= candidate-ids
+                      (mapv :unit-id (:candidates diagram-receipt)))
+                   (every? #(and (= 1 (:application-count %))
+                                 (pin? (:result-digest %)))
+                           (:candidates diagram-receipt)))
       (refuse! :diagram-receipt-unpinned diagram-receipt))
     (let [trial (layer-trial/produce
                  {:role :action-selection
