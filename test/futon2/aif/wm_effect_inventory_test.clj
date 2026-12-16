@@ -103,3 +103,19 @@
     (is (= :wm.gateway/incident-evidence-write (:gateway/id decision)))
     (is (string? (:authority decision)))
     (is (string? (:reason decision)))))
+
+(deftest state-stores-and-observation-registries-have-distinct-dispositions
+  (let [row (fn [namespace]
+              (assoc (first (effects/candidates-in-text
+                             namespace "src/store.clj" pin
+                             "(spit path value)"))
+                     :namespace namespace))
+        outer (row 'futon2.aif.outer-state)
+        kinds (row 'futon2.aif.kinds.store)
+        reading (row 'futon2.aif.target-reading-registry)
+        decisions (effects/reviewed-namespace-decisions
+                   {:candidates [outer kinds reading]} {})]
+    (is (= :preserve (get-in decisions [(:effect/id outer) :disposition])))
+    (is (= :build (get-in decisions [(:effect/id kinds) :disposition])))
+    (is (= :infrastructure
+           (get-in decisions [(:effect/id reading) :disposition])))))

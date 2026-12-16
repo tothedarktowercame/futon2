@@ -66,6 +66,62 @@
    'futon2.aif.write-stamp
    {:gateway/id :wm.gateway/write-attribution :disposition :infrastructure
     :reason "appends click ownership for an already occurring write"
+    :authority "AUDIT-wm-adapter-add-remove-2026-12-16.md P05"}
+   'futon2.aif.outer-state
+   {:gateway/id :wm.gateway/task-state-store :disposition :preserve
+    :reason "persists the outer task trial and learning state"
+    :authority "AUDIT-wm-adapter-add-remove-2026-12-16.md A02,A11"}
+   'futon2.aif.kinds.store
+   {:gateway/id :wm.gateway/kinds-state-store :disposition :build
+    :reason "persists the aligned kinds state under checked updates"
+    :authority "AUDIT-wm-adapter-add-remove-2026-12-16.md A01-A11"}
+   'futon2.aif.cascade-habit-store
+   {:gateway/id :wm.gateway/cascade-learning-store :disposition :preserve
+    :reason "persists learned cascade habit counts without selecting an action"
+    :authority "AUDIT-wm-adapter-add-remove-2026-12-16.md A11"}
+   'futon2.aif.temporal-update
+   {:gateway/id :wm.gateway/temporal-update-store :disposition :preserve
+    :reason "persists a source-pinned temporal model update"
+    :authority "AUDIT-wm-adapter-add-remove-2026-12-16.md A11"}
+   'futon2.aif.outer-learning-manifest
+   {:gateway/id :wm.gateway/learning-manifest-write :disposition :preserve
+    :reason "persists the versioned outer-learning manifest"
+    :authority "AUDIT-wm-adapter-add-remove-2026-12-16.md A11"}
+   'futon2.aif.meta-injury-store
+   {:gateway/id :wm.gateway/injury-observation-store :disposition :infrastructure
+    :reason "retains typed injury observations for external repair"
+    :authority "AUDIT-wm-adapter-add-remove-2026-12-16.md P03"}
+   'futon2.aif.observation-label-store
+   {:gateway/id :wm.gateway/observation-label-store :disposition :infrastructure
+    :reason "retains independently reviewable observation labels"
+    :authority "AUDIT-wm-adapter-add-remove-2026-12-16.md A09,P05"}
+   'futon2.aif.outer-refusal-index
+   {:gateway/id :wm.gateway/refusal-index-write :disposition :infrastructure
+    :reason "indexes typed refusals without changing the selected policy"
+    :authority "AUDIT-wm-adapter-add-remove-2026-12-16.md P05"}
+   'futon2.aif.pattern-graph-pin
+   {:gateway/id :wm.gateway/pattern-graph-pin-write :disposition :infrastructure
+    :reason "pins retrieval input bytes and graph provenance"
+    :authority "AUDIT-wm-adapter-add-remove-2026-12-16.md P06"}
+   'futon2.aif.reading-policy-class-history-index
+   {:gateway/id :wm.gateway/reading-history-index-write :disposition :infrastructure
+    :reason "indexes prior reading-policy classes for observation"
+    :authority "AUDIT-wm-adapter-add-remove-2026-12-16.md P06"}
+   'futon2.aif.selected-target-reading
+   {:gateway/id :wm.gateway/selected-reading-evidence :disposition :infrastructure
+    :reason "runs the reading validator and retains its source-pinned evidence"
+    :authority "AUDIT-wm-adapter-add-remove-2026-12-16.md P06"}
+   'futon2.aif.target-reading-registry
+   {:gateway/id :wm.gateway/target-reading-registry :disposition :infrastructure
+    :reason "persists the target-reading registry; matcher offsets are not effects"
+    :authority "AUDIT-wm-adapter-add-remove-2026-12-16.md P06"}
+   'futon2.aif.selection-record
+   {:gateway/id :wm.gateway/selection-record-write :disposition :infrastructure
+    :reason "records an already-computed selection and its index"
+    :authority "AUDIT-wm-adapter-add-remove-2026-12-16.md P05"}
+   'futon2.aif.trace
+   {:gateway/id :wm.gateway/trace-provenance-read :disposition :infrastructure
+    :reason "reads repository identity while constructing the trace"
     :authority "AUDIT-wm-adapter-add-remove-2026-12-16.md P05"}})
 
 (defn- sha256-text [text]
