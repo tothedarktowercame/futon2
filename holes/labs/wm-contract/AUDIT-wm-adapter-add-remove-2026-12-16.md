@@ -132,3 +132,23 @@ three-layer object.  It runs the legacy process, invokes the aligned hook with
 its required carrier absent, and then reports that alignment status.  The
 next build must combine construction with retraction, rather than wrapping the
 legacy result in another green receipt.
+
+### Canonical planning-route finding (2026-12-16)
+
+The fitted-cascade retainer does not yet have a conforming production input.
+The canonical runner calls `run-want-selection`, which calls
+`want-execution/after-selection`.  That function scores the recruited want
+policies, rejects an exact minimum-G tie, takes the first remaining minimum-G
+policy and builds its entry.  It does not call
+`wm.family-selection/select-over-families`, does not retain a finite
+fitted-cascade posterior/count/temperature/witness trial, and therefore cannot
+yet satisfy A03.  The separately verified family-selection path is reusable
+machinery, not evidence about the canonical click.  Treating its output as the
+click's planning receipt without first changing the canonical route would
+violate R04 and recreate the facade this audit is intended to remove.
+
+The next canonical-route change must make `run-want-selection` consume one
+explicit fitted-cascade trial before `build-entry`, retain that exact trial on
+the selection checkpoint, and refuse before `:cascade-execution` when the
+trial is absent or invalid.  Only then may the Hazel planning-wiring fact turn
+green.
