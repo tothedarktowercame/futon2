@@ -1,0 +1,88 @@
+{:schema :wm/alexander-worked-cascade-fixture-v1
+ :status :transcription-not-authority
+ :source {:title "A Collection of Patterns Which Generate Multi-Service Centres"
+          :authors ["Christopher Alexander" "Sara Ishikawa" "Murray Silverstein"]
+          :pdf-sha256 "da15d43d1be30700b24ef3b009a7fac6382fdf14259a499a3d69ee418035cd09"
+          :svg-sha256 "926e67646a70f3eb7894ad7e5ba1ac5a5e22b9e31eecdaacbe7c663503ad6571"
+          :note "PDF is source evidence; SVG is a provisional translation."}
+ :channels {:highlighted "Pattern numbers printed beside the stage mini-graph."
+            :narrative "Pattern numbers explicitly invoked in the stage prose."
+            :difference "Neither channel is silently treated as complete."}
+ :cases
+ [{:case-id :hunts-point
+   :pdf-page 29
+   :printed-page 169
+   :shape :linear-seven-stage-with-grouped-moves
+   :stages
+   [{:stage :A
+     :highlighted [1 2 3]
+     :narrative [1 2 3 8 5]
+     :change "Reject the too-small triangular site; retain major-intersection location by choosing a larger rectangular site half a block away."
+     :qualification "Pattern 1 is overridden for political reasons; 8 is minor and 5 was not yet formulated."}
+    {:stage :B
+     :highlighted [16]
+     :narrative [16]
+     :change "Reserve the live edge for community projects and confine services to the dead edge."}
+    {:stage :C
+     :highlighted [4 7 9 11]
+     :narrative [11 7]
+     :change "Because the arena cannot be open, develop it as an interior street and orient that street from local entrance conditions."}
+    {:stage :D
+     :highlighted [12 13 14 15 18]
+     :narrative [13 14 15]
+     :change "Establish arena size and its relation to waiting and services, then shape the arena accordingly."}
+    {:stage :E
+     :highlighted [10 23 30 34]
+     :narrative [30 10 23 34]
+     :change "Bury the arena in the building heart but make it externally legible with a high truss and deep-cut entrances."}
+    {:stage :F
+     :highlighted [19 21 27 28 32 37]
+     :narrative [21 27 28 32 33 40 25]
+     :change "Allocate the north to services, the south to core and entry functions, establish service layout, and rake the arena back with a second-floor gallery."
+     :qualification "The prose invokes 25, 33 and 40, which are not in the adjacent highlighted list; the highlighted list includes 19 and 37, not named in this paragraph."}
+    {:stage :G
+     :highlighted [20 35 36 42 43 51]
+     :narrative [20 35 43 42]
+     :change "Shape and fill activity pockets in the arena."
+     :qualification "The highlighted list additionally includes 36 and 51."}]}
+
+  {:case-id :brooklyn
+   :pdf-page 33
+   :printed-page 173
+   :shape :branched-site-and-two-arena-plan
+   :stages
+   [{:stage :A
+     :highlighted [2 6 8]
+     :narrative [2 6]
+     :change "Bind a corner lot and a rear expansion lot; keep the latter as parking in the first stage."
+     :branch "The design explicitly retains a first-stage and expanded state."}
+    {:stage :B
+     :highlighted [7 9]
+     :narrative [9]
+     :change "Carry two shortcuts across the joined site from different corners."
+     :branch "Two routes converge through the building rather than forming one prescribed traversal."}
+    {:stage :C
+     :highlighted [4 10 12 13 16]
+     :narrative []
+     :change "Step the building down the sloping lots and align the two arenas and connecting stair along a direct line."
+     :qualification "The paragraph describes the state constraints without attaching explicit pattern numbers."}
+    {:stage :D
+     :highlighted [19 21 37 44 54]
+     :narrative [44 19 37 20]
+     :change "Place community projects, two arenas and services along the converging route; share stair/elevator, core, overview and self-service at the junction."
+     :qualification "The narrative names 20 for self-service while the highlighted list prints 21."}
+    {:stage :E
+     :highlighted [5 10 11 15 17 28 32 45 48]
+     :narrative [10 11 15 17 5 28 45 32]
+     :change "Keep the centre street-open but weather-protected; retain existing shops and arrange services, community projects, workers and child care around route and entrance."
+     :qualification "The prose calls 15 a necklace, while the paper elsewhere labels 16 Necklace; this fixture preserves the printed discrepancy."}
+    {:stage :F
+     :highlighted [24 25 41 47 58 59]
+     :narrative []
+     :change "Refine the expanded plan with watchdog, setback, town-meeting and clustered meeting-room patterns."
+     :qualification "The visible page supplies highlighted names but no corresponding F paragraph."}] }]
+ :reader-expectations
+ {:occurrence-identity "Same pattern number in two cases is a distinct bound occurrence."
+  :stage-boundary "Re-observe the changed design before reading the next stage."
+  :grouping "A stage is a witnessed group from the worked example, not proof that every enabled group is coherent."
+  :unknowns "Channel disagreements remain typed residuals."}}
