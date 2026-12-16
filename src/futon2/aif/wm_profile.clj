@@ -18,13 +18,40 @@
 
 (declare check)
 
+(def required-receipt-fields
+  {:task-trial [:selected :counts-pin :temperature-pin :witness-pin]
+   :planning-trial [:task :selected-cascade :counts-pin :temperature-pin :witness-pin]
+   :action-trial [:task :cascade :selected-policy :generated-policies :process-pin]
+   :authority [:lean-revision :hazel-revision]})
+
+(defn receipt-gaps
+  "Name every absent field that prevents assembly of the complete profile.
+  This is a producer diagnostic, not a defaulting adapter: empty collections,
+  blank pins and absent values remain gaps."
+  [receipts]
+  (vec
+   (for [[section fields] required-receipt-fields
+         field fields
+         :let [value (get-in receipts [section field])]
+         :when (or (nil? value)
+                   (and (string? value) (str/blank? value))
+                   (and (coll? value) (empty? value)))]
+     [section field])))
+
 (defn assemble!
   "Assemble the WM adapter carrier from three already-recorded trial receipts.
   No value is inferred or defaulted here: each layer producer must supply its
   selected identity, preserved AIF projections, and source pins.  The returned
   value has passed `check`; otherwise assembly refuses with the failed clauses."
   [{:keys [task-trial planning-trial action-trial authority provenance]}]
-  (let [carrier {:schema/id schema
+  (let [input {:task-trial task-trial :planning-trial planning-trial
+               :action-trial action-trial :authority authority}
+        gaps (receipt-gaps input)
+        _ (when (seq gaps)
+            (throw (ex-info "War Machine profile receipts incomplete"
+                            {:kind :wm-profile/incomplete-receipts
+                             :gaps gaps})))
+        carrier {:schema/id schema
                  :layers layers
                  :direct-edges edges
                  :task {:selected (:selected task-trial)

@@ -83,9 +83,32 @@
                                 :provenance (:provenance conforming)}
                                missing))
                       nil
-                      (catch clojure.lang.ExceptionInfo e e))]
-        (is (= :wm-profile/invalid-carrier (:kind (ex-data failure))))
-        (is (false? (get-in (ex-data failure) [:check :clauses clause])))))))
+                      (catch clojure.lang.ExceptionInfo e e))
+            data (ex-data failure)]
+        (if (= missing :provenance)
+          (do (is (= :wm-profile/invalid-carrier (:kind data)))
+              (is (false? (get-in data [:check :clauses clause]))))
+          (do (is (= :wm-profile/incomplete-receipts (:kind data)))
+              (is (seq (:gaps data)))))))))
+
+(deftest producer-diagnostic-names-the-unbuilt-trials
+  (let [partial {:task-trial (:task conforming)
+                 :planning-trial {:task "T-1" :selected-cascade "cascade-1"}
+                 :action-trial {:task "T-1" :cascade "cascade-1"}
+                 :authority (:authority conforming)}]
+    (is (= [[:planning-trial :counts-pin]
+            [:planning-trial :temperature-pin]
+            [:planning-trial :witness-pin]
+            [:action-trial :selected-policy]
+            [:action-trial :generated-policies]
+            [:action-trial :process-pin]]
+           (profile/receipt-gaps partial)))
+    (let [failure (try
+                    (profile/assemble! partial)
+                    nil
+                    (catch clojure.lang.ExceptionInfo e e))]
+      (is (= :wm-profile/incomplete-receipts (:kind (ex-data failure))))
+      (is (= (profile/receipt-gaps partial) (:gaps (ex-data failure)))))))
 
 (deftest effect-boundary-is-fail-closed
   (let [calls (atom [])
