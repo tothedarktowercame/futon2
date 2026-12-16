@@ -262,6 +262,72 @@
     :reason "reads repository history and retains only bytes matching the expected placement digest"
     :authority "AUDIT-wm-adapter-add-remove-2026-12-16.md A09"}})
 
+(def ^:private full-loop-runner-source
+  "ac58f28c9afea937eecf527c3a5485b62e6d5ad2cc464fabdeb200627952832f")
+
+(def reviewed-call-policies
+  {['futon2.aif.full-loop-runner 258 :network-write
+    "63ac244940a98d6b15e260c5173cd16d0d8fe0e29cf483bf6be8bc7d53d1c9d2"]
+   {:gateway/id :wm.gateway/status-publication :disposition :infrastructure
+    :reason "publishes runner status without changing the selected work"}
+   ['futon2.aif.full-loop-runner 278 :network-write
+    "2f52d981087016afa10e1f529c86b75f88abc38ee5f4d54482cbd340002f785b"]
+   {:gateway/id :wm.gateway/dispatch-seat-registration :disposition :infrastructure
+    :reason "idempotently registers the reply seat for process conduct"}
+   ['futon2.aif.full-loop-runner 431 :filesystem-write
+    "dfbb782b57479e4a2b91ce075a8c373c8f70863643ec7b007b773b40212d2b59"]
+   {:gateway/id :wm.gateway/phase-log-write :disposition :infrastructure
+    :reason "appends an already-observed phase event"}
+   ['futon2.aif.full-loop-runner 1232 :filesystem-write
+    "56bb0f7274aeeb3c0238df392c4bfca65ed96b7b4f3baec0bf65820f860bab12"]
+   {:gateway/id :wm.gateway/refusal-overflow-write :disposition :infrastructure
+    :reason "retains refusal causes omitted from the bounded summary"}
+   ['futon2.aif.full-loop-runner 2147 :network-write
+    "ffe71bd945f02728d064c729e41e793d240f7f0383be44362eeadae73361bd4d"]
+   {:gateway/id :wm.gateway/readiness-wake :disposition :infrastructure
+    :reason "performs one bounded readiness wake before selected dispatch"}
+   ['futon2.aif.full-loop-runner 2365 :network-write
+    "41b33bd30ed6c1e79fd2076ced8b8eda412342e24737db532b38f84efd921682"]
+   {:gateway/id :wm.gateway/selected-handoff-dispatch :disposition :preserve
+    :reason "sends or cancels work within the selected handoff process"}
+   ['futon2.aif.full-loop-runner 3105 :process-launch
+    "67b16fa29e9c4f684fe080614af648b14cb6c5f0aa3cb5ef9a2878c9f762c07b"]
+   {:gateway/id :wm.gateway/library-provenance-read :disposition :infrastructure
+    :reason "reads the pattern-library commit"}
+   ['futon2.aif.full-loop-runner 3107 :process-launch
+    "bf3b8e93b7cc7b0de60be6ea163ddc035d445edda380657f93be77e67a45c35b"]
+   {:gateway/id :wm.gateway/library-provenance-read :disposition :infrastructure
+    :reason "refuses uncommitted pattern-library inputs"}
+   ['futon2.aif.full-loop-runner 8104 :filesystem-write
+    "79594efcc593b8d424f76632334901612f906ea7a97651f9b8e04311281ce22d"]
+   {:gateway/id :wm.gateway/learning-receipt-write :disposition :preserve
+    :reason "retains token and pattern learning receipts"}
+   ['futon2.aif.full-loop-runner 8105 :filesystem-write
+    "1adb880af7950c8df0b7a302ed9bf7fc60288c56f82de12980ae5452e778deb4"]
+   {:gateway/id :wm.gateway/learning-receipt-write :disposition :preserve
+    :reason "retains the surprises consumed beside learning receipts"}
+   ['futon2.aif.full-loop-runner 8131 :filesystem-write
+    "79594efcc593b8d424f76632334901612f906ea7a97651f9b8e04311281ce22d"]
+   {:gateway/id :wm.gateway/kernel-example-write :disposition :infrastructure
+    :reason "retains a digest-checked kernel example"}
+   ['futon2.aif.full-loop-runner 8144 :filesystem-write
+    "79594efcc593b8d424f76632334901612f906ea7a97651f9b8e04311281ce22d"]
+   {:gateway/id :wm.gateway/run-ending-write :disposition :preserve
+    :reason "retains the stopping classification used by the trial"}
+   ['futon2.aif.full-loop-runner 9881 :filesystem-write
+    "1921d94ea328d7c1047f46878f56eaf9b00c6ce263116003497fb83699799bee"]
+   {:gateway/id :wm.gateway/transition-update-write :disposition :preserve
+    :reason "retains the post-close B update and dedup evidence"}
+   ['futon2.aif.full-loop-runner 9944 :filesystem-write
+    "0ca61ce7813803e0e030a8ba1b1f506051759ec58cb8f52efb1a2b19f7883a82"]
+   {:gateway/id :wm.gateway/canary-report-write :disposition :infrastructure
+    :reason "writes the optional human-readable canary result"}})
+
+(defn- bind-reviewed-source [policy]
+  (assoc policy
+         :authority "AUDIT-wm-adapter-add-remove-2026-12-16.md A09-A14,P04-P05"
+         :reviewed-source-sha256 full-loop-runner-source))
+
 (defn- sha256-text [text]
   (let [digest (MessageDigest/getInstance "SHA-256")]
     (.update digest (.getBytes ^String text "UTF-8"))
@@ -343,10 +409,12 @@
 (defn reviewed-namespace-decisions [inventory facts]
   (into {}
         (keep (fn [{:keys [effect/id namespace]}]
-                (when-let [{:keys [condition] :as policy}
-                           (get reviewed-namespace-policies namespace)]
-                  (when (or (nil? condition) (true? (get facts condition)))
-                    [id (dissoc policy :condition)]))))
+                (if-let [policy (get reviewed-call-policies id)]
+                  [id (bind-reviewed-source policy)]
+                  (when-let [{:keys [condition] :as policy}
+                             (get reviewed-namespace-policies namespace)]
+                    (when (or (nil? condition) (true? (get facts condition)))
+                      [id (dissoc policy :condition)])))))
         (:candidates inventory)))
 
 (defn check-review-ledger [ledger]
@@ -363,6 +431,10 @@
          :all-dispositions-allowed (every? #(contains? dispositions
                                                        (:disposition %))
                                             rows)
+         :reviewed-source-current
+         (every? #(or (nil? (:reviewed-source-sha256 %))
+                      (= (:reviewed-source-sha256 %) (:source-sha256 %)))
+                 rows)
          :all-reasons-present (every? #(and (string? (:reason %))
                                             (not (str/blank? (:reason %))))
                                       rows)}]

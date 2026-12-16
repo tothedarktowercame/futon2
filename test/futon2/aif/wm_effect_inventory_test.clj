@@ -167,3 +167,18 @@
     (is (= :infrastructure
            (get-in decisions [(:effect/id recruitment) :disposition])))
     (is (= :preserve (get-in decisions [(:effect/id futility) :disposition])))))
+
+(deftest exact-runner-decisions-bind-the-reviewed-whole-source
+  (let [id ['futon2.aif.full-loop-runner 2365 :network-write
+            "41b33bd30ed6c1e79fd2076ced8b8eda412342e24737db532b38f84efd921682"]
+        candidate {:effect/id id :namespace 'futon2.aif.full-loop-runner
+                   :source-sha256 "ac58f28c9afea937eecf527c3a5485b62e6d5ad2cc464fabdeb200627952832f"}
+        decision (get (effects/reviewed-namespace-decisions
+                       {:candidates [candidate]} {}) id)
+        stale-ledger (effects/review-ledger
+                      {:candidates [(assoc candidate :source-sha256 pin)]}
+                      {id decision})]
+    (is (= :preserve (:disposition decision)))
+    (is (= :wm.gateway/selected-handoff-dispatch (:gateway/id decision)))
+    (is (false? (get-in (effects/check-review-ledger stale-ledger)
+                        [:clauses :reviewed-source-current])))))
