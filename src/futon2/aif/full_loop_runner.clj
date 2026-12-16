@@ -6076,9 +6076,17 @@
    :validator 'futon2.aif.task-execution-evidence/review-execution-gate})
 
 (defn- retained-review-job [job]
-  (select-keys job [:job-id :agent-id :state :request :result :result-summary
+  (select-keys job [:job-id :agent-id :state :prompt :request :result :result-summary
                     :terminal-message :events :execution :artifact-ref
                     :repo-observed-artifact-ref]))
+
+(defn- bind-dispatched-prompt
+  "Retain the exact prompt beside a polled Agency job. Agency's durable prompt
+  event is deliberately bounded and can end in `…[trimmed]`; a downstream
+  grounding check must read the bytes actually dispatched, not mistake that
+  transport projection for the dispatch."
+  [job prompt]
+  (assoc job :prompt prompt :prompt-sha256 (sha256 prompt)))
 
 (defn- retained-author-job [job]
   "The author response retained by a correction is evidence about one Agency
@@ -6603,9 +6611,11 @@
                                    dispatch-once)
               expected-job-id (:job-id response)
               corrected-job
-              (run-phase! opts phase-context :review-evidence-correction-wait
-                          #((or (:poll-fn opts) poll-job!) opts expected-job-id)
-                          nil review-evidence-correction-wait-terminal-condition)
+              (bind-dispatched-prompt
+               (run-phase! opts phase-context :review-evidence-correction-wait
+                           #((or (:poll-fn opts) poll-job!) opts expected-job-id)
+                           nil review-evidence-correction-wait-terminal-condition)
+               prompt)
               after (observe-repo-head opts repo)
               correction-before-check
               (assoc base-record
@@ -6980,12 +6990,14 @@
                #(charge-dispatched-turn! opts dispatched-turns reviewer
                   "wm-full-loop" target re-review-prompt-text)))
             re-review-job
-            (if retry-re-review?
-              (run-phase! opts phase-context :re-review-retry-wait
-                          #((or (:poll-fn opts) poll-job!) opts
-                            (:job-id retry-re-review-response))
-                          nil re-review-retry-wait-terminal-condition)
-              initial-re-review-job)
+            (bind-dispatched-prompt
+             (if retry-re-review?
+               (run-phase! opts phase-context :re-review-retry-wait
+                           #((or (:poll-fn opts) poll-job!) opts
+                             (:job-id retry-re-review-response))
+                           nil re-review-retry-wait-terminal-condition)
+               initial-re-review-job)
+             re-review-prompt-text)
             _ (throw-if-cancelled! re-review-job :re-review-wait)
             re-review-gate
             (review-execution-gate (:files revision-build) re-review-job)
@@ -11507,14 +11519,16 @@
                          #(charge-dispatched-turn! opts dispatched-turns reviewer
                             "wm-full-loop" target reviewer-prompt-text)))
                       initial-effective-review-job
-                      (if retry-review?
-                        (run-phase! opts @phase-context :reviewer-retry-wait
-                                    #((or (:poll-fn opts) poll-job!) opts
-                                      (:job-id retry-review-response))
-                                    nil
-                                    #(handoff-wait-terminal-condition
-                                      :reviewer-retry-wait %))
-                        initial-review-job)
+                      (bind-dispatched-prompt
+                       (if retry-review?
+                         (run-phase! opts @phase-context :reviewer-retry-wait
+                                     #((or (:poll-fn opts) poll-job!) opts
+                                       (:job-id retry-review-response))
+                                     nil
+                                     #(handoff-wait-terminal-condition
+                                       :reviewer-retry-wait %))
+                         initial-review-job)
+                       reviewer-prompt-text)
                       _ (throw-if-cancelled! initial-effective-review-job
                                              :reviewer-wait)
                       initial-review-gate

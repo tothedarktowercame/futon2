@@ -1528,6 +1528,21 @@
              (tripwire/evaluate-wire
               :T5 (assoc observation :reviewer-job reviewer-job)))))))
 
+(deftest dispatched-review-prompt-survives-a-truncated-agency-event
+  ;; Live run 2026-12-16-84176cf2: Agency retained only the first 1511 prompt
+  ;; characters and ended the event in `…[trimmed]`. T5 then could not see the
+  ;; amendment SHA even though it was in the actual re-review dispatch.
+  (let [sha "5d453887cfa04ca08016148c68aa8b58c65e4e02"
+        full-prompt (str "large construction ... AMENDMENT COMMIT: " sha)
+        job {:job-id "review-live-shape"
+             :events [{:type "prompt" :text "large construction …[trimmed]"}]}
+        retained (#'runner/bind-dispatched-prompt job full-prompt)]
+    (is (= full-prompt (:prompt retained)))
+    (is (= 64 (count (:prompt-sha256 retained))))
+    (is (empty? (tripwire/evaluate-wire
+                 :T5 {:grounded-commit sha :cohort? true
+                      :reviewer-job retained})))))
+
 (deftest cure-claiming-an-unresolvable-commit-fails-closed
   ;; A cure turn that claims a NEW commit the runner cannot resolve to any
   ;; repository must not be accepted: new-repo/new-files used to fall back to
