@@ -228,6 +228,40 @@
                  :cache @stats}
       :skipped skipped})))
 
+(defn learned-a
+  "The learned ending likelihood A replayed from OUTER-STATE without also
+  replaying C or E. The seed is task-learning/initial-a, whose positive
+  :a-seed gives every declared terminal class support before the first
+  observation. Returns {:a-counts :a-source :skipped}."
+  ([makeup outer-state] (learned-a makeup outer-state {}))
+  ([makeup outer-state {:keys [replay-one]
+                        :or {replay-one a-replay/replay-one}}]
+   (let [trials (ordered-trials outer-state)
+         {:keys [a-counts skipped]}
+         (reduce
+          (fn [{:keys [a-counts skipped]} receipts]
+            (let [{:keys [pairs skipped]}
+                  (reduce (fn [{:keys [pairs skipped]} receipt]
+                            (let [r (pairs-for-receipt replay-one a-counts receipt)]
+                              (if (:skip r)
+                                {:pairs pairs :skipped (conj skipped (:skip r))}
+                                {:pairs (into pairs (:pairs r)) :skipped skipped})))
+                          {:pairs [] :skipped skipped}
+                          receipts)]
+              {:a-counts (task-learning/advance-a-trial makeup a-counts pairs)
+               :skipped skipped}))
+          {:a-counts (task-learning/initial-a makeup) :skipped []}
+          trials)]
+     {:a-counts a-counts
+      :a-source {:seed :task-learning/initial-a
+                 :step :task-learning/advance-a-trial
+                 :pairs :task-a-replay/pairs-for-a
+                 :replay-one (if (= replay-one a-replay/replay-one)
+                               :task-a-replay/replay-one
+                               :opts-supplied)
+                 :rates [:a-kappa :a-seed :eta-a :omega-a]}
+      :skipped skipped})))
+
 (defn learned-model
   "The learned model replayed from OUTER-STATE's consumption receipts
   (the parsed map, read read-only; this function does not touch the file):
@@ -251,21 +285,8 @@
                              selection-of a-replay/pinned-selection}}]
    (let [c (task-learning/replay-consumptions makeup outer-state trial-key-of)
          trials (ordered-trials outer-state)
-         {:keys [a-counts skipped]}
-         (reduce
-          (fn [{:keys [a-counts skipped]} receipts]
-            (let [{:keys [pairs skipped]}
-                  (reduce (fn [{:keys [pairs skipped]} receipt]
-                            (let [r (pairs-for-receipt replay-one a-counts receipt)]
-                              (if (:skip r)
-                                {:pairs pairs :skipped (conj skipped (:skip r))}
-                                {:pairs (into pairs (:pairs r)) :skipped skipped})))
-                          {:pairs [] :skipped skipped}
-                          receipts)]
-              {:a-counts (task-learning/advance-a-trial makeup a-counts pairs)
-               :skipped skipped}))
-          {:a-counts (task-learning/initial-a makeup) :skipped []}
-          trials)
+         {:keys [a-counts skipped a-source]}
+         (learned-a makeup outer-state {:replay-one replay-one})
          {:keys [e-counts skipped e-source trials]}
          ;; One E fold, shared with the task choice's learned-e caller: the
          ;; A skips computed above seed the skip list so :skipped reports
@@ -281,12 +302,6 @@
       :trials trials
       :c-source {:fn :task-learning/replay-consumptions
                  :rates [:kappa :c-kit :eta-c :omega-c]}
-      :a-source {:seed :task-learning/initial-a
-                 :step :task-learning/advance-a-trial
-                 :pairs :task-a-replay/pairs-for-a
-                 :replay-one (if (= replay-one a-replay/replay-one)
-                               :task-a-replay/replay-one
-                               :opts-supplied)
-                 :rates [:a-kappa :a-seed :eta-a :omega-a]}
+      :a-source a-source
       :e-source e-source
       :skipped skipped})))

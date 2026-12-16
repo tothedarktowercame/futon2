@@ -59,10 +59,11 @@
                           "Serves way-alpha, also way-beta (work)."))))
 
 (def e-rates
-  "The three E rates the task choice's learned E reads (E-kimi-task-587):
-  the rates come only from the makeup and there is no default, so every
-  makeup handed to select must carry them."
-  {:eta-e 1 :omega-e 1 :e-seed 1})
+  "The A and E rates the task choice reads. There is no default: every
+  makeup handed to select must carry the positive A seed and both replay
+  schedules."
+  {:a-kappa 100 :a-seed 1 :eta-a 1 :omega-a 1
+   :eta-e 1 :omega-e 1 :e-seed 1})
 (def base-makeup
   ;; Real task-selection patterns for the two gate roles, so the canonical
   ;; selection G interprets each by its own @guard / @predicts.
@@ -351,8 +352,11 @@
   (let [r (outer-select/select base-makeup base-state base-observation)]
     (is (= 2 (count (:cascades r))))
     (doseq [c (:cascades r)]
-      (let [{:keys [risk ambiguity novelty altitude]} (:terms c)]
-        (is (< (Math/abs (- (:G c) (+ (- (+ risk ambiguity) novelty) (or altitude 0)))) 1.0e-9)))
+      (let [{:keys [risk want-term ambiguity novelty altitude]} (:terms c)
+            pragmatic (or want-term risk)]
+        (is (< (Math/abs (- (:G c) (+ (- (+ pragmatic ambiguity) novelty)
+                                         (or altitude 0))))
+               1.0e-9)))
       (is (= :ok (get-in c [:prediction :trajectory :status])))
       (is (string? (get-in c [:prediction :trajectory :trajectory-digest])))
       (is (pos? (get-in c [:prediction :trajectory :steps])))
@@ -371,6 +375,16 @@
     (is (= :ok (get-in r [:abstention :prediction :trajectory :status])))
     (is (< (nth (:cascade-scores r) (:cascade-index r)) (get-in r [:abstention :G])))
     (is (= :pinned (get-in r [:library :status])))))
+
+(deftest outer-selection-uses-positive-learned-a-from-the-first-trial
+  (let [r (outer-select/select base-makeup base-state base-observation)
+        terminal #{:focused :related :unrelated :stop-the-line}
+        qs (map :ending-prediction (:benefit-entries r))]
+    (is (seq qs))
+    (doseq [q qs]
+      (is (= terminal (set (keys q))))
+      (is (every? pos? (vals q))
+          "an unseen declared ending is uncertain, not impossible"))))
 
 (deftest single-unknown-relation-field-refuses-with-typed-exclusions
   (let [r (try (outer-select/select (update base-makeup :cascades #(vec (take 1 %))) base-state

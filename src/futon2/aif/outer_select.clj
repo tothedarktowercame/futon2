@@ -573,8 +573,8 @@
   (stopping under task-policy-free-energy/stopping-id), or, when remaining-g
   refuses, the refusal as every policy's result ({:status :refused
   :refusal ex-data}). R1-OF is the call's recording view."
-  [cands facts interps r1-of]
-  (let [ctx (selection-g/scoring-context cands facts interps r1-of)
+  [cands facts interps r1-of a-counts]
+  (let [ctx (selection-g/scoring-context cands facts interps r1-of a-counts)
         pad (fn [picks] (vec (take max-chain-depth (concat picks (repeat stop-action)))))
         picks-of (fn [c] (remove #(or (nil? %) (= :no-pick %)) (or (:picks c) [(:pick c)])))
         policies (conj (mapv (fn [c] {:id (:id c) :cascade-id (:id c) :actions (pad (picks-of c))})
@@ -638,7 +638,7 @@
   (first entry in menu order): no task-selection pattern consumes a
   benefit-below token (selection-canonical-g/benefit-below-token), so the
   stopping figure reads no pick's benefit."
-  [entries facts interps r1-of]
+  [entries facts interps r1-of a-counts]
   (let [entry->candidate (fn [entry]
                            (cond-> {:id (:id entry) :patterns (:patterns entry)
                                     :pick (:pick entry)
@@ -666,11 +666,11 @@
                      ;; between policies); score pads shorter policies with
                      ;; the empty action.
                      cands (mapv entry->candidate group)
-                     result (selection-g/score cands facts interps recording max-chain-depth)
+                     result (selection-g/score cands facts interps recording max-chain-depth a-counts)
                      ;; R14 H2: the click-1 G of each entry and of stopping
                      ;; is the epoch sum over 1..T, read through the same
                      ;; recording view (no second R1 resolution).
-                     epoch-sum (click-1-epoch-sum cands facts interps recording)
+                     epoch-sum (click-1-epoch-sum cands facts interps recording a-counts)
                      seen @reads]
                  (assoc result :epoch-sum epoch-sum
                         :read-r1
@@ -849,15 +849,18 @@
 (defn select
   "Score every cascade and stopping; only a unique minimum strictly below
   abstention can select. Refusals retain the same evidence as successful selection.
-  STATE is the parsed outer-state map: the decision reads it only to replay
-  the learned E counts from its consumption receipts
-  (task-learned-model/learned-e — pi reads the learned habit, not uniform
-  counts); nothing else in the decision reads it."
+  STATE is the parsed outer-state map: the decision replays the learned A and
+  E counts from its consumption receipts. A supplies the full-support ending
+  likelihood used by every policy prediction; E supplies the learned habit.
+  Neither is reconstructed from a downstream score."
   [makeup state observation]
-  (let [;; E-kimi-task-587: the choice's ln E is the learned E.  Computed
-        ;; once here; refuses {:kind :missing-rate} when the makeup lacks
-        ;; :eta-e / :omega-e / :e-seed — no default, no uniform fallback.
+  (let [;; Replay A and E together from the same ordered trial evidence.
+        ;; initial-a supplies strictly positive support for all four declared
+        ;; terminal classes; no live selection may fall back to a synthetic
+        ;; point mass merely because the history is young.
+        learned-a (task-learned-model/learned-a makeup state {})
         learned-e (task-learned-model/learned-e makeup state {})
+        a-counts (:a-counts learned-a)
         library-root (.getCanonicalPath
                       (io/file (or (:task-selection-library-root makeup)
                                    (configured-task-selection-library-root))))
@@ -937,7 +940,7 @@
           canonical (one-benefit-score entries facts-map
                                         (merge selection-g/interpretations
                                                (:task-selection-interpretations makeup))
-                                        r1-of)
+                                        r1-of a-counts)
           canonical-g (fn [record e es]
                         (epoch-sum-g-record record e es (:refusal canonical)))
           ;; Requirements Q11: a cascade predicts the shared scorer's

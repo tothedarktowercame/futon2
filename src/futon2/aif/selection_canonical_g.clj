@@ -275,7 +275,9 @@
   and the empty action's candidate and model. Built from the same arguments
   as score (TRIAL-LENGTH is not needed here). Pure; holds no beliefs beyond D.
   Callers outside score pass it to epoch-step."
-  [entries facts interps r1-of]
+  ([entries facts interps r1-of]
+   (scoring-context entries facts interps r1-of nil))
+  ([entries facts interps r1-of a-counts]
   (let [stop-id ::stopping
         all (conj (vec entries) {:id stop-id :patterns [] :pick :no-pick})
         interps (merge interps *extra-interpretations*)
@@ -306,14 +308,16 @@
         model-for (fn [{:keys [id pick relation-class]}]
                     (if (or (nil? pick) (= :no-pick pick))
                       [id (assoc (shape/class-emission-model :no-pick universe #{stop-acceptance} h :unrelated
-                                                             {:status :synthetic :source "selection stopping: the empty policy observes the null outcome"})
+                                                             {:status :synthetic :source "selection stopping: the empty policy observes the null outcome"}
+                                                             shape/ruled-terminal-distribution a-counts)
                                  ;; E-kimi-task-592: the empty policy reaches no
                                  ;; acceptance; its ending is the null outcome
                                  ;; (Smith 2022 :514), not :stop-the-line.
                                  :no-acceptance-ending :ending/not-yet-evaluated)]
                       [id (assoc (shape/class-emission-model pick universe #{[pick :can-begin]} h
                                                              (get class-of-relation relation-class :unknown)
-                                                             {:status :synthetic :source "selection class route: pick class once can-begin holds (Joe 2026-11-13)"})
+                                                             {:status :synthetic :source "selection class route: pick class once can-begin holds (Joe 2026-11-13)"}
+                                                             shape/ruled-terminal-distribution a-counts)
                                  ;; SelectionR1 (E4): the pick's class counts
                                  ;; as its ending only while its linked
                                  ;; benefit is below CAPABILITY.
@@ -342,6 +346,7 @@
         opts {:horizon-steps h
               :pattern-counts (into {} (map (fn [c] [(:id c) (counts-for c)])) cands)
               :observation-model-of (into {} (map model-for all))
+              :a-counts a-counts
               :authorized-class-preference schedule
               :require-ruled-class-kernel? true
               :prediction-context {:occurrence-id [:selection-comparison (mapv :id all)] :tau h}}
@@ -363,7 +368,7 @@
      :entry-by-id (into {} (map (juxt :id identity)) all)
      :candidate-by-id (into {} (map (juxt :id identity)) cands)
      :stop-cand stop-cand
-     :stop-model (second (model-for {:id (:id stop-cand) :pick :no-pick}))}))
+     :stop-model (second (model-for {:id (:id stop-cand) :pick :no-pick}))})))
 
 (defn- horizon-step
   "Run CAND from belief B under MODEL with PATTERN-COUNTS through
@@ -508,7 +513,9 @@
           (let [model (assoc (shape/class-emission-model
                               pk universe #{[pk :can-begin]} h
                               (get class-of-relation rel :unknown)
-                              {:status :synthetic :source "R14 2a: pick k's class at click epoch k"})
+                              {:status :synthetic :source "R14 2a: pick k's class at click epoch k"}
+                              shape/ruled-terminal-distribution
+                              (get-in ctx [:opts :a-counts]))
                              :benefit-below-token (benefit-below-token pk))
                 units (get-in cand [:precedence :co-apply :units])
                 ;; ca062096f (2026-11-13): a pattern's unit on pick k starts
@@ -559,6 +566,8 @@
                                  (constantly {:status :unlinked})))
   ([entries facts interps r1-of] (score entries facts interps r1-of nil))
   ([entries facts interps r1-of trial-length]
+   (score entries facts interps r1-of trial-length nil))
+  ([entries facts interps r1-of trial-length a-counts]
   (when (some? trial-length)
     (when-not (and (integer? trial-length) (pos? trial-length))
       (throw (ex-info "Trial length must be a positive integer"
@@ -568,7 +577,7 @@
                       {:status :refused :kind :chain-longer-than-trial :trial-length trial-length
                        :entries (mapv :id long-chains)}))))
   (let [{:keys [stop-id cands picks state belief r1 h opts entry-by-id] :as ctx}
-        (scoring-context entries facts interps r1-of)
+        (scoring-context entries facts interps r1-of a-counts)
         results (canonical/compare-at-horizon {:cascade-belief belief} cands opts)
         rows (if (vector? results) results (:candidates results))
         ;; R14 piece 2a (Parr 2022 B.3/B.4): a chain is a policy over click
