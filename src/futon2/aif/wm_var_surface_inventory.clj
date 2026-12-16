@@ -156,7 +156,47 @@
    'futon2.aif.placement-adapter
    {:gateway/id :wm.gateway/placement-observation
     :disposition :infrastructure
-    :reason "adapts pinned external placement observations into candidate evidence"}})
+    :reason "adapts pinned external placement observations into candidate evidence"}
+   'futon2.aif.outer-state
+   {:gateway/id :wm.gateway/task-state
+    :disposition :preserve
+    :reason "implements the persistent outer task trial and learning state"}
+   'futon2.aif.kinds.store
+   {:gateway/id :wm.gateway/kinds-state
+    :disposition :build
+    :reason "implements aligned kinds state under checked updates"}
+   'futon2.aif.cascade-habit-store
+   {:gateway/id :wm.gateway/cascade-learning-state
+    :disposition :preserve
+    :reason "implements learned cascade habit counts consumed by later scoring"}
+   'futon2.aif.temporal-update
+   {:gateway/id :wm.gateway/transition-learning-state
+    :disposition :preserve
+    :reason "implements source-pinned temporal model updates"}
+   'futon2.aif.outer-learning-manifest
+   {:gateway/id :wm.gateway/learning-manifest
+    :disposition :preserve
+    :reason "implements the versioned outer-learning manifest"}
+   'futon2.aif.intrinsic-values
+   {:gateway/id :wm.gateway/intrinsic-learning-state
+    :disposition :preserve
+    :reason "implements slower-loop intrinsic-value learning consumed by scoring"}
+   'futon2.aif.morning-brief
+   {:gateway/id :wm.gateway/operator-qa-observation
+    :disposition :preserve
+    :reason "turns retained operator QA into a typed later-run observation"}
+   'futon2.aif.occurrence-square-registry
+   {:gateway/id :wm.gateway/occurrence-square-state
+    :disposition :preserve
+    :reason "implements source-bound occurrence squares consumed before G"}
+   'futon2.aif.operator-focus
+   {:gateway/id :wm.gateway/operator-turn-observation
+    :disposition :preserve
+    :reason "implements the source-pinned typed operator-turn observation"}
+   'futon2.aif.previous-run
+   {:gateway/id :wm.gateway/previous-run-state
+    :disposition :preserve
+    :reason "implements sealed previous-run state consumed by the next trial"}})
 
 (defn- sha256-text [text]
   (let [digest (MessageDigest/getInstance "SHA-256")]

@@ -119,3 +119,19 @@
     (is (= :wm.gateway/interpretation-evidence
            (get-in decisions [(:surface/id interpretation) :gateway/id])))
     (is (nil? (get decisions (:surface/id selector))))))
+
+(deftest learning-and-observation-state-retains-its-audited-disposition
+  (let [task-state {:surface/id ['futon2.aif.outer-state 'save!]
+                    :sha256 pin}
+        kinds-state {:surface/id ['futon2.aif.kinds.store 'update!]
+                     :sha256 pin}
+        operator-turn {:surface/id ['futon2.aif.operator-focus 'observe]
+                       :sha256 pin}
+        decisions (vars/reviewed-decisions
+                   {:surfaces [task-state kinds-state operator-turn]})]
+    (is (= :preserve
+           (get-in decisions [(:surface/id task-state) :disposition])))
+    (is (= :build
+           (get-in decisions [(:surface/id kinds-state) :disposition])))
+    (is (= :wm.gateway/operator-turn-observation
+           (get-in decisions [(:surface/id operator-turn) :gateway/id])))))
