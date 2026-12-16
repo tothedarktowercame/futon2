@@ -18,6 +18,68 @@
 (defn- pin? [x]
   (and (string? x) (not (str/blank? x))))
 
+(defn- finite-number? [x]
+  (and (number? x) (Double/isFinite (double x))))
+
+(defn retain-task-selection
+  "Retain the task selector's already-computed Da Costa posterior as the
+  task-layer trial receipt.
+
+  This function deliberately does not recompute selection with `produce`:
+  the live outer selector chooses a task from posterior mass summed across
+  policies, whereas `produce` chooses one policy.  It checks the complete
+  finite task roster, normalization, unique winning task, learned effective
+  E counts, temperature, and source-pinned witness before issuing the common
+  finite-layer receipt used by `wm-profile`."
+  [{:keys [trial-id roster-pin policy-posterior witness]}]
+  (when-not (pin? trial-id) (refuse! :trial-id-absent trial-id))
+  (when-not (pin? roster-pin) (refuse! :roster-pin-absent roster-pin))
+  (when-not (= :da-costa-2020-eq-11 (:rule policy-posterior))
+    (refuse! :selection-law-mismatch (:rule policy-posterior)))
+  (let [action (:action policy-posterior)
+        posterior (:masses action)
+        selected (:task action)
+        counts (:e-counts-effective policy-posterior)
+        beta (:beta policy-posterior)]
+    (when (:abstain action)
+      (refuse! :task-selection-abstained action))
+    (when-not (and (map? posterior) (seq posterior))
+      (refuse! :finite-roster-absent posterior))
+    (when-not (every? finite-number? (vals posterior))
+      (refuse! :posterior-mass-invalid posterior))
+    (when-not (every? #(<= 0.0 (double %)) (vals posterior))
+      (refuse! :posterior-mass-negative posterior))
+    (when-not (< (Math/abs (- 1.0 (reduce + 0.0 (map double (vals posterior)))))
+                 1.0e-9)
+      (refuse! :posterior-not-normalized posterior))
+    (when-not (contains? posterior selected)
+      (refuse! :selected-task-outside-roster selected))
+    (let [maximum (apply max (vals posterior))
+          winners (vec (for [[task mass] posterior :when (== (double maximum)
+                                                               (double mass))]
+                         task))]
+      (when-not (= [selected] winners)
+        (refuse! :selected-task-not-unique-maximum
+                 {:selected selected :winners winners :posterior posterior})))
+    (when-not (and (map? counts) (seq counts)
+                   (every? finite-number? (vals counts)))
+      (refuse! :counts-absent counts))
+    (when-not (finite-number? beta)
+      (refuse! :invalid-temperature beta))
+    (when-not (and (map? witness) (pin? (:source-pin witness)))
+      (refuse! :witness-unpinned witness))
+    {:schema schema
+     :role :task-selection
+     :trial-id trial-id
+     :roster-pin roster-pin
+     :candidate-ids (vec (keys posterior))
+     :posterior posterior
+     :selected selected
+     :selection-law :da-costa-2020-eq-11
+     :counts-pin (identity/digest counts)
+     :temperature-pin (identity/digest beta)
+     :witness-pin (identity/digest witness)}))
+
 (defn produce
   [{:keys [role trial-id roster-pin candidates beta counts witness]}]
   (when-not (contains? #{:task-selection :cascade-construction :action-selection} role)

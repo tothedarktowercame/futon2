@@ -817,6 +817,12 @@
      :enactable-tasks (vec (sort-by pr-str enactable))
      :action action
      :f-source :trial-epoch-1-common
+     ;; Retain the exact counts the posterior read, including the declared
+     ;; seed for policies not yet seen.  This is evidence for the WM task
+     ;; layer; downstream adapters must not reconstruct it from :ln-E.
+     :e-counts-effective (into {} (map (fn [id]
+                                         [id (get e-counts id (:e-seed makeup))])
+                                       ids))
      :e-source (assoc (:e-source learned-e)
                       :e-seed-fallbacks (count (remove #(contains? e-counts %) ids)))
      :same-as-stopping (mapv :id empty-policy)

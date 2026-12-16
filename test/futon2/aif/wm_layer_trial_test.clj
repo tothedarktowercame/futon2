@@ -48,3 +48,45 @@
         failure (try (trial/produce tied) nil
                      (catch clojure.lang.ExceptionInfo e e))]
     (is (= :posterior-tie (:reason (ex-data failure))))))
+
+(def retained-task-input
+  {:trial-id "run/run-1"
+   :roster-pin "sha256:task-roster"
+   :witness {:source-pin "sha256:preselection-carrier"}
+   :policy-posterior
+   {:rule :da-costa-2020-eq-11
+    :beta 0.75
+    :e-counts-effective {:policy-a 3.0 :policy-b 1.0 :stopping 1.0}
+    :action {:task "M-a" :mass 0.7 :masses {"M-a" 0.7 "M-b" 0.2 :stop 0.1}}}})
+
+(deftest retained-task-selection-preserves-live-posterior
+  (let [receipt (trial/retain-task-selection retained-task-input)]
+    (is (= trial/schema (:schema receipt)))
+    (is (= :task-selection (:role receipt)))
+    (is (= :da-costa-2020-eq-11 (:selection-law receipt)))
+    (is (= ["M-a" "M-b" :stop] (:candidate-ids receipt)))
+    (is (= "M-a" (:selected receipt)))
+    (is (= {"M-a" 0.7 "M-b" 0.2 :stop 0.1} (:posterior receipt)))
+    (doseq [k [:counts-pin :temperature-pin :witness-pin]]
+      (is (re-matches #"[0-9a-f]{64}" (get receipt k))))))
+
+(deftest retained-task-selection-falsifiers
+  (doseq [[label alter reason]
+          [[:law #(assoc-in % [:policy-posterior :rule] :other-law)
+            :selection-law-mismatch]
+           [:winner #(assoc-in % [:policy-posterior :action :task] "M-b")
+            :selected-task-not-unique-maximum]
+           [:mass #(assoc-in % [:policy-posterior :action :masses "M-b"] 0.4)
+            :posterior-not-normalized]
+           [:counts #(assoc-in % [:policy-posterior :e-counts-effective] {})
+            :counts-absent]
+           [:witness #(assoc % :witness {}) :witness-unpinned]
+           [:abstain #(assoc-in % [:policy-posterior :action]
+                                {:abstain :tie :tasks ["M-a" "M-b"]
+                                 :masses {"M-a" 0.5 "M-b" 0.5}})
+            :task-selection-abstained]]]
+    (testing (name label)
+      (let [failure (try (trial/retain-task-selection (alter retained-task-input))
+                         nil
+                         (catch clojure.lang.ExceptionInfo e e))]
+        (is (= reason (:reason (ex-data failure))))))))

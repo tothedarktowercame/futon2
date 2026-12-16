@@ -42,6 +42,8 @@
         pi (into {} (map (fn [[id t]] [id (:pi t)])) (:terms r))]
     (println :r14-p0-fixture {:pi pi :masses (:masses r) :action (:action r)
                               :beta (:beta r) :gamma (:gamma r)})
+    (is (= (set (map :id (:candidates r)))
+           (set (keys (:e-counts-effective r)))))
     (testing "the single cascade is the mode of pi and the least G"
       (is (> (pi :single) (pi :c--chain-2)))
       (is (= (pi :c--chain-2) (pi :c--chain-3))))
