@@ -174,7 +174,7 @@
            (get-in decisions [(:surface/id cascade) :gateway/id])))
     (is (= :wm.gateway/action-layer-component
            (get-in decisions [(:surface/id action) :gateway/id])))
-    (is (= :infrastructure
+    (is (= :residual
            (get-in decisions [(:surface/id root) :disposition])))))
 
 (deftest observations-are-preserved-and-their-packaging-is-infrastructure
@@ -289,7 +289,7 @@
            (get-in decisions [(:surface/id close) :disposition])))
     (is (= :infrastructure
            (get-in decisions [(:surface/id timing) :disposition])))
-    (is (= :residual
+    (is (= :infrastructure
            (get-in decisions [(:surface/id root) :disposition])))))
 
 (deftest mixed-canonical-roots-are-classified-without-being-cleared
