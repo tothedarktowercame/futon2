@@ -53,7 +53,7 @@ but it neither validates nor controls the live click.  The earlier
 | A01 | Produce one source-pinned `:aligned-shadow` carrier before ordinary selection. It must name run/click, authority revisions and the finite types for all three layers. | `kinds/runtime.clj:55-68`; `runner_service.clj:1636-1651` | Missing carrier refuses before action; positive carrier reaches `process-shadow`. |
 | A02 | Make the canonical click execute one explicit task-selection AIF trial, with finite candidates, counts, temperature, witness, chosen task and stopping evidence. | `full_loop_runtime.clj:2154-2207` selects from the outer field; `full_loop_runner.clj:1387-1434` validates its receipt. | Positive task trial plus falsifiers for absent roster pin, unrelated chosen task and wrong stop test. |
 | A03 | Make cascade construction the second AIF trial, not merely a post-selection construction procedure. Record its finite fitted-cascade roster, G terms/posterior, selected cascade, counts, temperature, witness and stopping evidence. | `full_loop_runner.clj:4374-4512` constructs and validates wiring; `:cascade-execution` begins after the existing selection at `10278-10370`. | Changing construction evidence changes the planning posterior; missing/invalid fitting refuses. |
-| A04 | Derive the third layer's finite action-policy roster only from the selected fitted cascade. | Lean `actionEnacts`; Clojure breadcrumbs `policy.clj:155-211,399-608`. | A policy outside the selected cascade is rejected; a permitted square is selectable. |
+| A04 | Derive the third layer's finite coherent-unit policy roster only from the selected fitted cascade. Each action is a singleton occurrence, a coherent co-application subset, or the empty no-op; one unit is selected per step and all members of it enact together. | Lean `GeneratesUnits`, `IsUnitEnactmentOf`, and `actionEnacts` at `e9f9aa0990`; Clojure breadcrumbs `policy.clj:155-211,399-608`. | An action unit outside the selected cascade is rejected; singleton, coherent subset, and no-op fixtures are selectable; a selected subset enacts all and only its members. |
 | A05 | Bind selected cascade, selected action policy and enacted square in one identity-preserving record. | `selection-enaction-record` exists at `full_loop_runner.clj:4514-4521`; `policy/enacted-step-of` exists. | Selected and enacted identities match, or the click refuses rather than merely recording `:typed-divergence`. |
 | A06 | Carry and check all `PreservesAIFWiring` projections: task counts/temperature/witness, planning counts/temperature/witness, and the exact action process. | No live whole-profile carrier. | Planted substitution of each field is independently refused. |
 | A07 | Emit the ordered layer trace and reject two layers, a task→action bypass, swapped layers and a fourth layer. | Lean `LayerTrace.Conforming`; Hazel layer-count fixture. | Runtime certificate contains exactly the three named roles and all four Lean falsifiers fail. |
@@ -170,11 +170,18 @@ records, but the canonical want-cascade entry deliberately records that this
 reader is absent and asks every compiled step.  These are useful breadcrumbs,
 not an authority for inventing the missing action model.
 
-Therefore A04/A05 are blocked on a WM-adapter ruling that instantiates Lean's
-abstract `actionTrial` for a fitted cascade: it must state the finite action
-policies (one occurrence, a coherent co-application subset, and/or no-op),
-their counts, temperature, observation/witness and G law, plus whether one
-policy or the complete enabled frontier is enacted per tick.  Until that
-ruling exists, choosing the first frontier node, treating all frontier nodes
-as one unnamed policy, or copying the planning score downward is prohibited
-by R06 and R07.
+The upstream grain decision is now resolved by Lean `e9f9aa0990` and the O7
+ruling in `wm-defproject.clj`: the third-layer action type is `Finset I`; a
+generated policy is a sequence of non-repeating, supplied, enabled coherent
+units from the selected cascade.  A singleton is one occurrence, a larger
+unit is co-applied, and the empty unit is the no-op.  One unit is selected at
+a step and all members of that unit enact together.  The old `Option I`
+single-square formulation remains only the serial special case.
+
+A04/A05 are therefore no longer blocked on a model decision.  They remain red
+implementation obligations: Clojure must construct the finite generated-unit
+roster, supply the action trial's counts, temperature, observation/witness and
+G values from their pinned sources, select one unit, and bind its complete
+member set to what was enacted.  Choosing the first frontier node, treating
+the entire frontier as an unnamed policy, or copying the planning score
+downward remains prohibited by R06 and R07.
