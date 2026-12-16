@@ -235,3 +235,19 @@
     (is (= :wm.gateway/authority-and-diagnostic-evidence
            (get-in decisions [(:surface/id authority) :gateway/id])))
     (is (nil? (get decisions (:surface/id runtime-root))))))
+
+(deftest recruitment-support-populates-the-roster-without-selecting-the-winner
+  (let [search {:surface/id ['futon2.aif.want-recruitment-search 'search]
+                :sha256 pin}
+        readiness {:surface/id ['futon2.aif.ticket-readiness-inputs 'read]
+                   :sha256 pin}
+        selector {:surface/id ['futon2.aif.outer-select 'select]
+                  :sha256 pin}
+        decisions (vars/reviewed-decisions
+                   {:surfaces [search readiness selector]})]
+    (is (= :infrastructure
+           (get-in decisions [(:surface/id search) :disposition])))
+    (is (= :wm.gateway/recruitment-and-reading-support
+           (get-in decisions [(:surface/id readiness) :gateway/id])))
+    (is (= :preserve
+           (get-in decisions [(:surface/id selector) :disposition])))))

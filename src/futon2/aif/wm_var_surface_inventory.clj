@@ -312,6 +312,16 @@
      futon2.aif.seat-call-index futon2.aif.run-participants
      futon2.aif.meta-outcome-dataset futon2.aif.runtime-alignment})
 
+(def recruitment-and-reading-support-namespaces
+  '#{futon2.aif.want-recruitment-reading futon2.aif.want-recruitment
+     futon2.aif.want-recruitment-search futon2.aif.want-recruitment-publish
+     futon2.aif.want-recruitment-analysis futon2.aif.want-reading-policies
+     futon2.aif.ticket-readiness-inputs futon2.aif.mission-reading
+     futon2.aif.reading-preparation-outcome futon2.aif.want-ticket-preparation
+     futon2.aif.find-designation futon2.aif.find-expectations
+     futon2.aif.mission-hole-wants futon2.aif.task-requisition
+     futon2.aif.ticket-queue futon2.aif.occurrence-square-authoring})
+
 (defn component-policy [namespace]
   (cond
     (contains? preserved-model-component-namespaces namespace)
@@ -362,7 +372,12 @@
     (contains? authority-and-diagnostic-namespaces namespace)
     {:gateway/id :wm.gateway/authority-and-diagnostic-evidence
      :disposition :infrastructure
-     :reason "pins authority or reports diagnostics without governing the selected policy"}))
+     :reason "pins authority or reports diagnostics without governing the selected policy"}
+
+    (contains? recruitment-and-reading-support-namespaces namespace)
+    {:gateway/id :wm.gateway/recruitment-and-reading-support
+     :disposition :infrastructure
+     :reason "constructs bounded candidates or readiness evidence without choosing the winner"}))
 
 (defn- sha256-text [text]
   (let [digest (MessageDigest/getInstance "SHA-256")]
