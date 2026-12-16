@@ -1,0 +1,29 @@
+{
+  "event_id": "wm-hazel-transition-2026-12-16T030500Z-80b66650",
+  "kind": "holder-transition",
+  "transaction_id": "wm-hazel-realignment-attempt-2026-12-16T030500Z",
+  "subject_id": "hall/war-machine",
+  "holder_id": "wm/hazel-alignment",
+  "predecessor_revision": "2026-12-16/afe550a0",
+  "revision": "2026-12-16/80b66650",
+  "content_digest": "80b666505de310066a1f34964378debcd6686d39d7c8a09cac2d6b69ab45cd0b",
+  "path": "/home/joe/code/futon2/holes/labs/wm-contract/receipts/wm-hazel-holder-observation-2026-12-16T030500Z.edn",
+  "observation_id": "wm-hazel-observation-2026-12-16T030500Z",
+  "observed_at": "2026-12-16T03:05:00Z",
+  "standing": "nonconformant",
+  "checker_results": [
+    {"checker_id": "aligned-manifest", "status": "pass", "result_id": "sha256:ba7cd47bbc32fa60bac5f8322f834c1346a37d6ce681678f8a0499745f83526c", "residual_ids": []},
+    {"checker_id": "aligned-witnesses", "status": "pass", "result_id": "sha256:20d88e644a00c7d8803c912524adbcc5af288b95f90d711bfb3aa8e11522ccc2", "residual_ids": []},
+    {"checker_id": "aligned-snapshots-fresh", "status": "pass", "result_id": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855", "residual_ids": []},
+    {"checker_id": "hazel-manifest-analyze", "status": "pass", "result_id": "sha256:624162cd3064c93bbd2a04a354c8bb10c1f7c38b8520a678a7725918c27fa145", "residual_ids": []},
+    {"checker_id": "hazel-manifest-run", "status": "pass", "result_id": "sha256:7345f89c7d536902505c2c1836f6564155959ba2493963dba99c953e3dc22d36", "residual_ids": []},
+    {"checker_id": "hazel-witness-analyze", "status": "pass", "result_id": "sha256:624162cd3064c93bbd2a04a354c8bb10c1f7c38b8520a678a7725918c27fa145", "residual_ids": []},
+    {"checker_id": "hazel-witness-run", "status": "pass", "result_id": "sha256:4542928cbb4a966543ab7271300410a98099489e06b78aee0edf76fc5abd5a18", "residual_ids": []},
+    {"checker_id": "hazel-lean-crosswalk", "status": "pass", "result_id": "sha256:1295ca06941f0966a72683bd876d74b641c93b0a4386b05692df497caeb6b428", "residual_ids": []},
+    {"checker_id": "concrete-three-layer-denominator", "status": "fail", "result_id": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855", "residual_ids": ["wm-residual/missing-concrete-three-layer-denominator"]}
+  ],
+  "predecessor_node": "room/wm-hazel-alignment",
+  "successor_node": "room/wm-hazel-realignment",
+  "relation_id": "relation/wm-hazel-realignment-2026-12-16T030500Z",
+  "rationale": "The crosswalk and refreshed Hazel witness digest pass, but the concrete three-layer War Machine profile is still absent from the aligned-build denominator; the repair attempt remains nonconformant evidence."
+}
