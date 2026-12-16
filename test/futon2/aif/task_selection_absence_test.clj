@@ -49,7 +49,9 @@
       (fn []
         (let [result (runtime/run-opportunity! {})]
           (is (= :no-verified-giraffe-run (:absent result)))
-          (is (= :aligned (get-in result [:runtime-alignment :status])))
+          (is (= :refused (get-in result [:runtime-alignment :status])))
+          (is (false? (get-in result [:runtime-alignment :clauses
+                                      :aligned-carrier-accepted])))
           (is (= :input-absent (get-in result [:aligned-runtime :status])))
           (is (= :written (get-in result [:incident-report :status])))
           (let [completion (futon2.aif.selection-record/read-completion

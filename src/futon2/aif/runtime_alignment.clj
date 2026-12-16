@@ -11,6 +11,7 @@
   (let [clauses {:identity (and (string? run-id) (string? click-id))
                  :self-heal-disabled (false? self-heal-enabled?)
                  :aligned-hook-invoked (true? (:invoked? aligned-hook))
+                 :aligned-carrier-accepted (= :ready (:status aligned-hook))
                  :incident-hook-installed (true? (:installed? incident-hook))}]
     {:schema/id schema
      :run/id run-id
