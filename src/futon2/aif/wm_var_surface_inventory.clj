@@ -300,6 +300,18 @@
      futon2.aif.matched-observation-evidence futon2.aif.scan-report
      futon2.aif.answer-evidence futon2.aif.standing-authority})
 
+(def authority-and-diagnostic-namespaces
+  '#{futon2.aif.d-predecessor-task-authority
+     futon2.aif.interpretation-evidence futon2.aif.learning-trial-ledger
+     futon2.aif.want-selection-census futon2.aif.wm.loop-node-exercise
+     futon2.aif.wm.debugger futon2.aif.wm.pattern-graph-diff
+     futon2.data-paths futon2.aif.load-identity futon2.aif.registry-port
+     futon2.aif.row-id futon2.aif.enumeration-completeness
+     futon2.aif.kernel-example futon2.aif.wm.run-output
+     futon2.aif.wm.on-prod-history futon2.aif.pattern-registry
+     futon2.aif.seat-call-index futon2.aif.run-participants
+     futon2.aif.meta-outcome-dataset futon2.aif.runtime-alignment})
+
 (defn component-policy [namespace]
   (cond
     (contains? preserved-model-component-namespaces namespace)
@@ -345,7 +357,12 @@
     (contains? closure-evidence-namespaces namespace)
     {:gateway/id :wm.gateway/closure-evidence
      :disposition :infrastructure
-     :reason "records refusal, delivery, attestation, or closure evidence after a decision"}))
+     :reason "records refusal, delivery, attestation, or closure evidence after a decision"}
+
+    (contains? authority-and-diagnostic-namespaces namespace)
+    {:gateway/id :wm.gateway/authority-and-diagnostic-evidence
+     :disposition :infrastructure
+     :reason "pins authority or reports diagnostics without governing the selected policy"}))
 
 (defn- sha256-text [text]
   (let [digest (MessageDigest/getInstance "SHA-256")]

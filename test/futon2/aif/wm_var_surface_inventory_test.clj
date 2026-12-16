@@ -220,3 +220,18 @@
            (get-in decisions [(:surface/id legality) :gateway/id])))
     (is (= :infrastructure
            (get-in decisions [(:surface/id receipt) :disposition])))))
+
+(deftest post-hoc-alignment-report-is-evidence-not-a-governing-check
+  (let [reporter {:surface/id ['futon2.aif.runtime-alignment 'assess]
+                  :sha256 pin}
+        authority {:surface/id ['futon2.aif.d-predecessor-task-authority 'check]
+                   :sha256 pin}
+        runtime-root {:surface/id ['futon2.aif.full-loop-runtime 'run-opportunity!]
+                      :sha256 pin}
+        decisions (vars/reviewed-decisions
+                   {:surfaces [reporter authority runtime-root]})]
+    (is (= :infrastructure
+           (get-in decisions [(:surface/id reporter) :disposition])))
+    (is (= :wm.gateway/authority-and-diagnostic-evidence
+           (get-in decisions [(:surface/id authority) :gateway/id])))
+    (is (nil? (get decisions (:surface/id runtime-root))))))
