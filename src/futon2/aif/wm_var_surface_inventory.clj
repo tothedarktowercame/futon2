@@ -388,6 +388,9 @@
     :disposition :infrastructure
     :reason "measures selection timing without influencing the selected policy"}})
 
+(def mixed-canonical-root-namespaces
+  '#{futon2.aif.full-loop-runner futon2.aif.full-loop-runtime})
+
 (defn component-policy [namespace]
   (cond
     (contains? preserved-model-component-namespaces namespace)
@@ -466,6 +469,11 @@
     {:gateway/id :wm.gateway/unresolved-selection-boundary
      :disposition :residual
      :reason "may introduce an external oracle or competing selection authority and needs a separate ruling"}
+
+    (contains? mixed-canonical-root-namespaces namespace)
+    {:gateway/id :wm.gateway/mixed-canonical-root
+     :disposition :residual
+     :reason "shares a canonical root containing preserved, missing, and legacy behavior; requires var-specific review"}
 
     :else (get final-small-namespace-policies namespace)))
 

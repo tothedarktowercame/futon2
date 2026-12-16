@@ -171,7 +171,8 @@
            (get-in decisions [(:surface/id cascade) :gateway/id])))
     (is (= :wm.gateway/action-layer-component
            (get-in decisions [(:surface/id action) :gateway/id])))
-    (is (nil? (get decisions (:surface/id root))))))
+    (is (= :residual
+           (get-in decisions [(:surface/id root) :disposition])))))
 
 (deftest observations-are-preserved-and-their-packaging-is-infrastructure
   (let [world {:surface/id ['futon2.aif.meta-field-observation 'observe]
@@ -234,7 +235,8 @@
            (get-in decisions [(:surface/id reporter) :disposition])))
     (is (= :wm.gateway/authority-and-diagnostic-evidence
            (get-in decisions [(:surface/id authority) :gateway/id])))
-    (is (nil? (get decisions (:surface/id runtime-root))))))
+    (is (= :residual
+           (get-in decisions [(:surface/id runtime-root) :disposition])))))
 
 (deftest recruitment-support-populates-the-roster-without-selecting-the-winner
   (let [search {:surface/id ['futon2.aif.want-recruitment-search 'search]
@@ -284,4 +286,18 @@
            (get-in decisions [(:surface/id close) :disposition])))
     (is (= :infrastructure
            (get-in decisions [(:surface/id timing) :disposition])))
-    (is (nil? (get decisions (:surface/id root))))))
+    (is (= :residual
+           (get-in decisions [(:surface/id root) :disposition])))))
+
+(deftest mixed-canonical-roots-are-classified-without-being-cleared
+  (let [runner {:surface/id ['futon2.aif.full-loop-runner 'run-opportunity!]
+                :sha256 pin}
+        runtime {:surface/id ['futon2.aif.full-loop-runtime 'run-opportunity!]
+                 :sha256 pin}
+        inventory {:surfaces [runner runtime]}
+        decisions (vars/reviewed-decisions inventory)
+        ledger (vars/review-ledger inventory decisions)
+        result (vars/check-review-ledger ledger)]
+    (is (= #{:residual} (set (map :disposition (vals decisions)))))
+    (is (:valid? result))
+    (is (= {:rows 2 :pending 0 :decided 2} (:counts result)))))
