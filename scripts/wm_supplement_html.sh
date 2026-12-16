@@ -13,6 +13,8 @@ CSS="$(mktemp)"
 cat > "$CSS" <<'CSSEOF'
 <style>
 body{max-width:60rem;margin:2rem auto;padding:0 1rem;font-family:Georgia,serif;line-height:1.5;color:#222}
+.wm-application-boundary{border:3px solid #6b3fa0;border-left-width:1rem;background:#f7f1ff;padding:1rem 1.25rem;margin:1.25rem 0 2rem}
+.wm-application-boundary>p:first-child{font-size:1.12rem}
 h1,h2,h3{font-family:Helvetica,Arial,sans-serif}
 h2{border-top:1px solid #ccc;padding-top:1rem;margin-top:2.5rem}
 table{border-collapse:collapse;margin:1rem 0;font-size:.92rem}
