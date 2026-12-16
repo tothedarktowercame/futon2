@@ -1,7 +1,8 @@
 (ns futon2.aif.wm-shell-effect-inventory
   "Fail-visible syntactic inventory for effects in the sanctioned shell
   launcher chain.  This complements, and does not widen, the Clojure census."
-  (:require [clojure.string :as str])
+  (:require [clojure.set :as set]
+            [clojure.string :as str])
   (:import [java.security MessageDigest]))
 
 (def command-pattern
@@ -73,3 +74,46 @@
                  :coverage-complete (= :complete (get-in inventory [:coverage :status]))}]
     {:valid? (every? true? (vals clauses)) :clauses clauses
      :counts (:counts inventory)}))
+
+(def dispositions
+  #{:preserve :build :retract :infrastructure :residual})
+
+(defn review-ledger [inventory decisions]
+  (let [candidate-ids (set (map :effect/id (:candidates inventory)))
+        decision-ids (set (keys decisions))
+        rows (mapv (fn [candidate]
+                     (let [decision (get decisions (:effect/id candidate))]
+                       (merge candidate decision
+                              {:review/status (if decision :decided :pending)})))
+                   (:candidates inventory))]
+    {:schema/id :wm.aligned-build/shell-effect-review-ledger-v1
+     :inventory-digest
+     (sha256-text (pr-str (mapv #(select-keys % [:effect/id
+                                                 :source-sha256
+                                                 :line-sha256])
+                                 (:candidates inventory))))
+     :rows rows
+     :missing-decision-ids (vec (sort (set/difference candidate-ids decision-ids)))
+     :surplus-decision-ids (vec (sort (set/difference decision-ids candidate-ids)))}))
+
+(defn check-review-ledger [ledger]
+  (let [rows (:rows ledger)
+        clauses
+        {:schema (= :wm.aligned-build/shell-effect-review-ledger-v1
+                    (:schema/id ledger))
+         :inventory-digest-pinned (boolean
+                                   (re-matches #"[0-9a-f]{64}"
+                                               (:inventory-digest ledger)))
+         :no-missing-decisions (empty? (:missing-decision-ids ledger))
+         :no-surplus-decisions (empty? (:surplus-decision-ids ledger))
+         :all-gateways-named (every? (comp some? :gateway/id) rows)
+         :all-dispositions-allowed (every? #(contains? dispositions
+                                                       (:disposition %)) rows)
+         :all-reasons-present (every? #(and (string? (:reason %))
+                                            (not (str/blank? (:reason %))))
+                                      rows)}]
+    {:valid? (every? true? (vals clauses))
+     :clauses clauses
+     :counts {:rows (count rows)
+              :pending (count (filter #(= :pending (:review/status %)) rows))
+              :decided (count (filter #(= :decided (:review/status %)) rows))}}))
