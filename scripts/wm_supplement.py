@@ -277,9 +277,9 @@ fourth layer.  The generic sources it instantiates are
         "and gives the Lean statements that have been read against the code a click runs and found to say the "
         "same thing, with the Lean source. Lean that exists for the row but does not match what a click does is "
         "listed by name only, under its reason.\n",
-        application_boundary,
         "## Badges\n", BADGE_KEY + "\n",
         "## Summary\n",
+        application_boundary,
         f"| | rows | of |\n|---|---|---|\n| **[Artifact Exists]** | {counts['match']} | {len(rows)} |\n"
         f"| same-value script agrees | {counts['value']} | {len(rows)} |\n| **[Artifact Evaluated]** | 0 | {len(rows)} |\n",
         f"The selection change is merged (futon2 `e8c237186`, 2026-12-07). Since S6 piece 1 (futon2 `d940f8b7c`, "
