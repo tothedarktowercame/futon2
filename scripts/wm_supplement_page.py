@@ -580,8 +580,21 @@ def main():
         'than adding hidden wires. <a href="aif-cascade-squares.html#lean">Open the drawing and its source table</a>.</p>'
         '<iframe class="cascade-frame" src="aif-cascade-squares.html#lean" '
         'title="The Lean active-inference model as a pattern cascade"></iframe></section>')
+    action_grain = (
+        '<section id="wm-action-grain"><h2>War Machine ruling: the action grain</h2>'
+        '<p><strong>This is a War Machine application decision, not active inference per se.</strong> '
+        'The planning layer selects a fitted cascade. The action layer then selects one generated coherent unit: '
+        'a singleton unit enacts one fitted pattern occurrence, a larger unit co-applies a coherent sub-cascade, '
+        'and the empty unit is the no-op. Every member of the selected unit enacts together; other enabled units '
+        'remain candidates rather than running automatically.</p>'
+        '<p>Lean authority: <code>Construction.GeneratesUnits</code>, '
+        '<code>Construction.IsUnitEnactmentOf</code>, and '
+        '<code>WarMachine.ActiveInferenceProfile.actionEnacts</code>. This closes defproject shortfall O7. '
+        'The Clojure action trial remains red until it constructs and records this roster, its AIF inputs, '
+        'the selected unit, and the exact enacted member set.</p></section>')
     build = first_build_block(anchors)
-    text = text[:m1.end()] + "\n" + cascade + "\n" + build + "\n" + text[m2.start():m2.end()] + LEGEND + text[m2.end():]
+    text = (text[:m1.end()] + "\n" + cascade + "\n" + action_grain + "\n" + build + "\n" +
+            text[m2.start():m2.end()] + LEGEND + text[m2.end():])
     frame_css = ('<style>#lean-pattern-cascade{position:relative;left:calc(-4vw + 1rem);'
                  'width:calc(100vw - 2rem);max-width:none}'
                  '.cascade-frame{display:block;width:100%;height:max(52rem, calc(100dvh - 2rem));'
