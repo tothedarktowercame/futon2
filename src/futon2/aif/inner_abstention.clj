@@ -8,6 +8,16 @@
             [futon2.aif.action-identity :as identity]))
 
 (def no-action-rule-version 1)
+(def stopping-test :wm/stop-under-selected-minimum-v1)
+
+(defn trial-id
+  "Identity of the exact finite policy trial whose stop is being compared.
+  It is derived only from the retained candidate identities, so a carrier from
+  another menu cannot justify stopping this trial."
+  [candidates]
+  (identity/digest
+   {:schema :wm/inner-stopping-trial-v1
+    :candidate-ids (->> candidates (map #(get-in % [:id :id])) (sort-by pr-str) vec)}))
 (defn- refuse! [kind detail]
   (throw (ex-info "Inner stopping comparison refused" {:kind kind :detail detail})))
 
@@ -76,6 +86,8 @@
   (let [ids (set (map #(get-in % [:id :id]) candidates))
         per (:per-policy carrier)]
     (when-not (and (= :stop-under-the-minimum (:rule carrier))
+                   (= stopping-test (:test carrier))
+                   (= (trial-id candidates) (:trial-id carrier))
                    (boolean? (:cross-lens carrier))
                    (= ids (set (keys per)))
                    (contains? ids (:chosen-reference carrier))
@@ -92,6 +104,8 @@
     (let [per (into {} (map #(vector (get-in % [:action :id]) (:abstention %)) ranked))
           ref (get-in minimum [:action :id])
           carrier {:per-policy per :chosen-reference ref :rule :stop-under-the-minimum
+                   :test stopping-test
+                   :trial-id (trial-id (map #(hash-map :id (:action %)) ranked))
                    :cross-lens (> (count per) 1)}
           _ (validate! carrier (map #(hash-map :id (:action %)) ranked))
           beats? (fn [e] (< (:controller-score e) (:G (per (get-in e [:action :id])))))

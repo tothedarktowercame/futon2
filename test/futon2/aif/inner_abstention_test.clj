@@ -22,6 +22,9 @@
         a (get-in d [:selection-certificate :abstention])]
     (is (= :abstained (:status d)))
     (is (= :abstain-on-task (get-in d [:abstention :case])))
+    (is (= stop/stopping-test (:test a)))
+    (is (= (stop/trial-id (get-in d [:selection-certificate :candidates]))
+           (:trial-id a)))
     (is (.endsWith (:chosen-reference a) "policy-34c85cf68e52022bd8ae"))
     (is (true? (:cross-lens a)))
     (is (= d (gate/emit! d)))
@@ -46,6 +49,8 @@
     (is (= 10000000 (get-in (facts/inner-abstention-facts r) ["abstentionG" "numerator"])))
     (is (string? (get (facts/inner-abstention-facts r) "abstentionPrediction")))
     (doseq [[path v] [[[:chosen-reference] "missing"]
+                     [[:test] :wm/unrelated-stop-test]
+                     [[:trial-id] "another-trial"]
                      [[:per-policy ref :G] 11.0]
                      [[:per-policy ref :prediction-digest] "wrong"]]]
       (is (thrown? clojure.lang.ExceptionInfo
