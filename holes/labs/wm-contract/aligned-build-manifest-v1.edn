@@ -2,6 +2,28 @@
  :manifest/kind :denominator
  :manifest/version 1
  :claim "Complete first-build accounting denominator; current states do not constitute a greenlight."
+ :model/concrete-three-layer-profile
+ {:cardinality 3
+  :order [:task-selection :cascade-construction :action-construction]
+  :shared-law "finite candidate roster, pinned observations and model terms, G over candidates, one selected policy, enactment/observation carry"
+  :layers
+  [{:layer :task-selection
+    :policy-object :task-selection-cascade
+    :producer futon2.aif.full-loop-runtime/produce-task-selection-trial!
+    :receipt-role :task-selection}
+   {:layer :cascade-construction
+    :policy-object :fitted-pattern-cascade
+    :producer futon2.aif.wm-layer-trial/retain-planning-selection
+    :receipt-role :cascade-construction}
+   {:layer :action-construction
+    :policy-object :generated-action-unit
+    :structural-producer futon3c.diagramprover.wm-action-construction/produce
+    :trial-producer futon2.aif.wm.action-construction/produce
+    :effect-gate futon2.aif.wm.cascade-continuation/continue-certified-cascade!
+    :receipt-role :action-selection}]
+  :standing :implementation-complete-live-action-evidence-missing
+  :not-preserved "a static implementation receipt is not evidence that a live click supplied action scores, selected a unit, enacted it, and re-observed"
+  :agreement-when "the live action decision pins this denominator, its DiagramProver receipt, action-model inputs, and exact selected/enacted members"}
  :authorities
  {:lean {:repo :mathlib4 :commit "491b50e352"}
   :defproject {:repo :futon2 :commit "88c92d2ba" :path "holes/labs/wm-contract/wm-defproject.clj"}
