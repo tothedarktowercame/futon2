@@ -251,3 +251,37 @@
            (get-in decisions [(:surface/id readiness) :gateway/id])))
     (is (= :preserve
            (get-in decisions [(:surface/id selector) :disposition])))))
+
+(deftest tail-components-distinguish-preserve-build-infrastructure-and-residual
+  (let [model {:surface/id ['futon2.aif.exact-belief-core 'update]
+               :sha256 pin}
+        aligned {:surface/id ['futon2.aif.kinds.runtime 'process-shadow]
+                 :sha256 pin}
+        support {:surface/id ['futon2.aif.interoceptive-store-lock 'with-lock]
+                 :sha256 pin}
+        oracle {:surface/id ['futon2.aif.fold-llm 'fold]
+                :sha256 pin}
+        decisions (vars/reviewed-decisions
+                   {:surfaces [model aligned support oracle]})]
+    (is (= :preserve
+           (get-in decisions [(:surface/id model) :disposition])))
+    (is (= :build
+           (get-in decisions [(:surface/id aligned) :disposition])))
+    (is (= :infrastructure
+           (get-in decisions [(:surface/id support) :disposition])))
+    (is (= :residual
+           (get-in decisions [(:surface/id oracle) :disposition])))))
+
+(deftest small-tail-closes-without-classifying-the-mixed-runtime-roots
+  (let [close {:surface/id ['futon2.aif.close-loop 'close]
+               :sha256 pin}
+        timing {:surface/id ['futon2.aif.selection-timing 'measure]
+                :sha256 pin}
+        root {:surface/id ['futon2.aif.full-loop-runner 'run]
+              :sha256 pin}
+        decisions (vars/reviewed-decisions {:surfaces [close timing root]})]
+    (is (= :preserve
+           (get-in decisions [(:surface/id close) :disposition])))
+    (is (= :infrastructure
+           (get-in decisions [(:surface/id timing) :disposition])))
+    (is (nil? (get decisions (:surface/id root))))))

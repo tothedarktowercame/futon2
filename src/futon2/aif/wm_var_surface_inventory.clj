@@ -322,6 +322,72 @@
      futon2.aif.mission-hole-wants futon2.aif.task-requisition
      futon2.aif.ticket-queue futon2.aif.occurrence-square-authoring})
 
+(def preserved-model-tail-namespaces
+  '#{futon2.aif.lane-futility futon2.aif.three-halves-square
+     futon2.aif.substrate futon2.aif.fold futon2.aif.fold-semilattice
+     futon2.aif.fold-cascade futon2.aif.fold-eval futon2.aif.fold-classical
+     futon2.aif.cascade-shape-g futon2.aif.c2-question
+     futon2.aif.c1-exclusion futon2.aif.c2-exclusion futon2.aif.c3-exclusion
+     futon2.aif.q2-construction futon2.aif.likelihood-precision
+     futon2.aif.parameter-novelty futon2.aif.selection-shared-prediction
+     futon2.aif.outcome-modality-seeds futon2.aif.want-free-energy
+     futon2.aif.exact-belief-core futon2.aif.surprise
+     futon2.aif.forward-model futon2.aif.live-c
+     futon2.aif.g-term-decomposition futon2.aif.token-initialization-policy
+     futon2.aif.ruled-outcome-c futon2.aif.factorized-preference-sut
+     futon2.aif.reading-policy-precision futon2.aif.policy-prefix-admission
+     futon2.aif.c-fold-config})
+
+(def preserved-learning-tail-namespaces
+  '#{futon2.aif.pattern-trial-read futon2.aif.pattern-trial-edges
+     futon2.aif.attempt-learning futon2.aif.revision-pattern-use
+     futon2.aif.pattern-belief futon2.aif.temporal-input
+     futon2.aif.task-learned-model futon2.aif.policy-precision-carry
+     futon2.aif.cascade-prior futon2.aif.task-a-replay})
+
+(def preserved-cascade-tail-namespaces
+  '#{futon2.aif.wm.open-cascade-resume futon2.aif.pattern-retraction
+     futon2.aif.cascade-revision futon2.aif.analysis-cascade
+     futon2.aif.loaded-displacement futon2.aif.wm.cascade-decision
+     futon2.aif.cascade-selection futon2.aif.full-loop-enactment
+     futon2.aif.want-cascade futon2.aif.wm.selection-cascade-identity
+     futon2.aif.want-cascade-testing futon2.aif.want-cascade-scoring
+     futon2.aif.open-cascade-refinement futon2.aif.wm.pattern-graph-view
+     futon2.aif.cascade-want-projection futon2.aif.flight
+     futon2.aif.occurrence-index})
+
+(def aligned-build-component-namespaces
+  '#{futon2.aif.wm-profile futon2.aif.kinds.transitions
+     futon2.aif.kinds.model futon2.aif.kinds.learn futon2.aif.kinds.record
+     futon2.aif.kinds.observe futon2.aif.kinds.smoothing
+     futon2.aif.kinds.stack futon2.aif.kinds.runtime
+     futon2.aif.kinds.campaign futon2.aif.kinds.precision
+     futon2.aif.exact-belief-adapter
+     futon2.aif.wm.compiled-cascade-construction
+     futon2.aif.wm.construction-inputs})
+
+(def tail-infrastructure-namespaces
+  '#{futon2.aif.interoceptive-store-lock futon2.aif.observation-label-wire
+     futon2.aif.wm.cascade-patch-delivery
+     futon2.aif.wm.cascade-capability-dispatch})
+
+(def competing-or-oracular-namespaces
+  '#{futon2.aif.fold-llm futon2.aif.meta-pipeline-selector})
+
+(def final-small-namespace-policies
+  {'futon2.aif.close-loop
+   {:gateway/id :wm.gateway/learning-close-loop
+    :disposition :preserve
+    :reason "closes an observed trial and carries its learning into later state"}
+   'futon2.aif.observation
+   {:gateway/id :wm.gateway/source-pinned-observation
+    :disposition :preserve
+    :reason "constructs an observation consumed by reviewed model components"}
+   'futon2.aif.selection-timing
+   {:gateway/id :wm.gateway/selection-timing-evidence
+    :disposition :infrastructure
+    :reason "measures selection timing without influencing the selected policy"}})
+
 (defn component-policy [namespace]
   (cond
     (contains? preserved-model-component-namespaces namespace)
@@ -377,7 +443,31 @@
     (contains? recruitment-and-reading-support-namespaces namespace)
     {:gateway/id :wm.gateway/recruitment-and-reading-support
      :disposition :infrastructure
-     :reason "constructs bounded candidates or readiness evidence without choosing the winner"}))
+     :reason "constructs bounded candidates or readiness evidence without choosing the winner"}
+
+    (or (contains? preserved-model-tail-namespaces namespace)
+        (contains? preserved-learning-tail-namespaces namespace)
+        (contains? preserved-cascade-tail-namespaces namespace))
+    {:gateway/id :wm.gateway/reusable-model-tail
+     :disposition :preserve
+     :reason "implements reviewed model, learning, or cascade behavior without closing the live join"}
+
+    (contains? aligned-build-component-namespaces namespace)
+    {:gateway/id :wm.gateway/aligned-build-component
+     :disposition :build
+     :reason "implements an aligned profile component that is not yet controlling the canonical click"}
+
+    (contains? tail-infrastructure-namespaces namespace)
+    {:gateway/id :wm.gateway/runtime-support
+     :disposition :infrastructure
+     :reason "provides locking, labeling, delivery, or dispatch support without selecting a policy"}
+
+    (contains? competing-or-oracular-namespaces namespace)
+    {:gateway/id :wm.gateway/unresolved-selection-boundary
+     :disposition :residual
+     :reason "may introduce an external oracle or competing selection authority and needs a separate ruling"}
+
+    :else (get final-small-namespace-policies namespace)))
 
 (defn- sha256-text [text]
   (let [digest (MessageDigest/getInstance "SHA-256")]
