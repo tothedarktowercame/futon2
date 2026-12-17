@@ -392,7 +392,7 @@
            :cascade-refinement-budget
            (or (some-> (System/getenv "FUTON_WM_CASCADE_REFINEMENT_BUDGET")
                        parse-long)
-               0)
+               4)
            :observation-labels-path (data-paths/path "wm-observation-labels" "labels.edn")
            :poll-ms 2000
            :window-days 14
