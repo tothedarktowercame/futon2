@@ -17,6 +17,12 @@
 (defconst wm-qualified-click-lean-root
   "/home/joe/worktrees/mathlib4-c15-turn")
 
+(defcustom wm-qualified-click-replay-recording t
+  "When non-nil, retain compact digest-chained WM replay milestones.
+Set this to nil after the qualification build to stop replay recording."
+  :type 'boolean
+  :group 'tools)
+
 (defun wm-qualified-click--android-frame ()
   (seq-find (lambda (frame)
               (eq (window-system frame) 'android))
@@ -120,7 +126,9 @@ minibuffer before its status buffer exists."
          (process-environment
           (append (list "WM_CLICK_AUTHORIZED=1"
                         (concat "WM_EVIDENCE_DIR=" evidence-dir)
-                        (concat "WM_AUTHORIZATION_REF=" authorization))
+                        (concat "WM_AUTHORIZATION_REF=" authorization)
+                        (concat "FUTON_WM_REPLAY_RECORDING="
+                                (if wm-qualified-click-replay-recording "1" "0")))
                   process-environment))
          (command (concat "scripts/wm_qualified_click.sh --run"
                           (if task (concat " --task " (shell-quote-argument task)) ""))))

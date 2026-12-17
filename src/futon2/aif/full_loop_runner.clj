@@ -127,6 +127,7 @@
             [futon2.aif.stop-line :as stop-line]
             [futon2.aif.harm-rules :as harm-rules]
             [futon2.aif.refusal-legality :as refusal-legality]
+            [futon2.aif.replay-progress :as replay-progress]
             [futon2.aif.repair-obligation :as repair]
             [futon2.aif.repair-discharge :as repair-discharge]
             [futon2.aif.repair-discharge-receipt :as discharge-receipt]
@@ -386,6 +387,8 @@
                        parse-long)
                default-agent-budget-ms)
            :phase-log (or (System/getenv "FUTON_WM_PHASE_LOG") default-phase-log)
+           :replay-recording? (= "1" (System/getenv "FUTON_WM_REPLAY_RECORDING"))
+           :replay-recording-root (System/getenv "FUTON_WM_REPLAY_ROOT")
            :observation-labels-path (data-paths/path "wm-observation-labels" "labels.edn")
            :poll-ms 2000
            :window-days 14
@@ -432,6 +435,7 @@
         (spit path (str line "\n") :append true)))
     (when-let [events (:phase-events opts)]
       (swap! events conj record))
+    (replay-progress/phase-event! opts record)
     record))
 
 (declare claim-mode-observation)
@@ -8872,6 +8876,85 @@
         (previous-run/close! dir terminal nil nil)
         {:status :closed :run-id run-id :terminal terminal}))))
 
+(defn recover-open-run!
+  "Close one historical started-only run from pinned external evidence.
+
+  Recovery never claims work or learning. Every evidence file must match its
+  supplied SHA-256, the Q6 predecessor must be readable, and the stream must
+  contain exactly one matching start and no close. The resulting sealed
+  terminal carries a digest-bound recovery receipt and the last valid Q6
+  posterior unchanged."
+  [{:keys [dir run-id started-at evidence-pins outcome receipt-dir]
+    :or {outcome :run-abandoned}}]
+  (let [events (:events (previous-run/read-stream dir))
+        starts (filter #(and (= :started (:event %)) (= run-id (:run/id %))) events)
+        closes (filter #(and (= :closed (:event %)) (= run-id (:run/id %))) events)]
+    (cond
+      (= 1 (count closes)) {:status :already-closed :run-id run-id}
+      (seq closes) (throw (ex-info "Recovery found ambiguous closes"
+                                   {:kind :wm/recovery-close-ambiguous
+                                    :run-id run-id :count (count closes)}))
+      (not= 1 (count starts))
+      (throw (ex-info "Recovery requires one matching start"
+                      {:kind :wm/recovery-start-ambiguous
+                       :run-id run-id :count (count starts)}))
+      (not= started-at (:startedAt (first starts)))
+      (throw (ex-info "Recovery start instant mismatch"
+                      {:kind :wm/recovery-start-mismatch :run-id run-id
+                       :expected (:startedAt (first starts)) :actual started-at}))
+      (empty? evidence-pins)
+      (throw (ex-info "Recovery requires pinned evidence"
+                      {:kind :wm/recovery-evidence-absent :run-id run-id}))
+      :else
+      (let [checked
+            (mapv (fn [{:keys [path sha256] :as pin}]
+                    (let [actual (load-identity/sha256 (load-identity/read-bytes path))]
+                      (when-not (and actual (= sha256 actual))
+                        (throw (ex-info "Recovery evidence digest mismatch"
+                                        {:kind :wm/recovery-evidence-digest-mismatch
+                                         :run-id run-id :path path
+                                         :expected sha256 :actual actual})))
+                      pin))
+                  evidence-pins)
+            predecessor (previous-run/predecessor dir run-id started-at)
+            prior (affective-level/carried-valence-prior predecessor)
+            _ (when (= :absent (:status prior))
+                (throw (ex-info "Recovery predecessor is unreadable"
+                                {:kind :wm/recovery-predecessor-unreadable
+                                 :run-id run-id :reason (:reason prior)})))
+            receipt-base {:schema :wm/open-run-recovery-v1
+                          :run/id run-id :startedAt started-at
+                          :classification outcome
+                          :claim-scope {:work-performed false
+                                        :learning-performed false
+                                        :effect :close-started-only-q6-history}
+                          :predecessor {:run/id (:previous-run/id predecessor)
+                                        :sha256 (:sha256 predecessor)}
+                          :evidence checked}
+            receipt (assoc receipt-base :sha256
+                           (interpretation-evidence/value-digest receipt-base))
+            receipt-file (io/file (or receipt-dir (io/file dir "recovery-receipts"))
+                                  (str "open-run-recovery-" run-id ".edn"))
+            _ (io/make-parents receipt-file)
+            _ (spit receipt-file (str (pr-str receipt) "\n"))
+            receipt-pin {:path (.getCanonicalPath receipt-file)
+                         :sha256 (load-identity/sha256
+                                  (load-identity/read-bytes receipt-file))}
+            terminal-base {:schema previous-run/terminal-schema
+                           :run/id run-id :startedAt started-at
+                           :choice {:status :absent :reason :chose-nothing}
+                           :outcome {:status :present :outcome :invalid :raw outcome}
+                           :input-digest nil
+                           :focus {:status :absent :reason :focus-not-retained}
+                           :enactment {:status :absent
+                                      :reason :recovered-run-has-no-enactment}
+                           :valence-carry (affective-level/valence-carry predecessor nil)
+                           :recovery receipt-pin}
+            terminal (previous-run/seal terminal-base)]
+        (previous-run/close! dir terminal (.getCanonicalPath receipt-file) nil)
+        {:status :recovered :run-id run-id :receipt receipt-pin
+         :terminal terminal}))))
+
 (defn- run-opportunity-core!
   "Run one opportunity synchronously. Dependencies may be injected in opts for tests."
   [raw-opts]
@@ -9092,6 +9175,7 @@
                              #(swap! checkpoint-events assoc checkpoint %)
                              checkpoint cell)))
                         (swap! checkpoints assoc checkpoint cell)
+                        (replay-progress/checkpoint-event! opts checkpoint cell)
                         cell))
 
         persist-selection!
@@ -10461,13 +10545,18 @@
             want-cascade-entry? (= :want-cascade (get-in ordinary-entry [:action :kind]))
             on-prod-history-checkpoint
             (when want-cascade-entry?
-              (on-prod-history/checkpoint!
-               (or (:on-prod-history-root opts) on-prod-history/default-root)
-               {:run-id (:run-id opts)
-                :attempt-id attempt-id
-                :selected-entry ordinary-entry
-                :selection-receipt (:outer-task-selection judgement0)
-                :world-at-selection world-at-selection}))
+              (let [checkpoint
+                    (on-prod-history/checkpoint!
+                     (or (:on-prod-history-root opts) on-prod-history/default-root)
+                     {:run-id (:run-id opts)
+                      :attempt-id attempt-id
+                      :selected-entry ordinary-entry
+                      :selection-receipt (:outer-task-selection judgement0)
+                      :world-at-selection world-at-selection})]
+                (replay-progress/artifact-event!
+                 opts :cascade-constructed
+                 (select-keys checkpoint [:path :sha256 :run-id :attempt-id]))
+                checkpoint))
             ;; Packet D3: a selected reading-family policy no longer stops
             ;; at the old execution-semantics refusal.  After the ONE G
             ;; selection the production seam binds and verifies the

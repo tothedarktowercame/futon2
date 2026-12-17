@@ -1,6 +1,10 @@
 (ns futon2.aif.nonacting-trial-checkpoint-test
   (:require [clojure.test :refer [deftest is]]
+            [clojure.java.io :as io]
+            [clojure.edn :as edn]
+            [futon2.aif.affective-level :as affect]
             [futon2.aif.full-loop-runner :as runner]
+            [futon2.aif.load-identity :as load-identity]
             [futon2.aif.previous-run :as previous-run])
   (:import [java.nio.file Files]
            [java.nio.file.attribute FileAttribute]))
@@ -111,3 +115,36 @@
           (runner/ensure-readable-valence-predecessor!
            {:q6/predecessor
             {:status :absent :reason :no-earlier-started-run}})))))
+
+(deftest pinned-recovery-closes-an-open-run-once-without-claiming-work
+  (let [dir (temp-dir)
+        prior-id "prior"
+        prior-at "2026-12-17T00:00:00Z"
+        cold (previous-run/start! dir prior-id prior-at)
+        prior-terminal (previous-run/terminal
+                        {:run-id prior-id :started-at prior-at :decision nil
+                         :outcome :trial-stopped
+                         :valence-carry (affect/valence-carry cold nil)})
+        _ (previous-run/close! dir prior-terminal nil)
+        run-id "open"
+        started-at "2026-12-17T00:01:00Z"
+        _ (previous-run/start! dir run-id started-at)
+        evidence (io/file dir "incident.edn")
+        _ (spit evidence "{:status :outer-selection-refused}\n")
+        pin {:path (.getCanonicalPath evidence)
+             :sha256 (load-identity/sha256 (load-identity/read-bytes evidence))}
+        recovered (runner/recover-open-run!
+                   {:dir dir :run-id run-id :started-at started-at
+                    :outcome :outer-selection-refused :evidence-pins [pin]})
+        again (runner/recover-open-run!
+               {:dir dir :run-id run-id :started-at started-at
+                :outcome :outer-selection-refused :evidence-pins [pin]})
+        terminal (:terminal recovered)]
+    (is (= :recovered (:status recovered)))
+    (is (= :already-closed (:status again)))
+    (is (= false (get-in (edn/read-string
+                          (slurp (get-in recovered [:receipt :path])))
+                         [:claim-scope :work-performed])))
+    (is (= :outer-selection-refused (get-in terminal [:outcome :raw])))
+    (is (= {:pos 0.5 :neg 0.5}
+           (get-in terminal [:valence-carry :q-after])))))
