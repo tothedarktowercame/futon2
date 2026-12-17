@@ -801,6 +801,24 @@
     (is (fn? (:ticket-readiness-refresh @seen))
         "the runner reads readiness refresh from explicit options")))
 
+(deftest production-runner-receives-cascade-observation-builders
+  (let [dir (f32-root)
+        seen (atom nil)]
+    (with-redefs [runner/run-opportunity!
+                  (fn [opts]
+                    (reset! seen opts)
+                    {:status :ran})]
+      (is (= :ran (:status
+                   (run-supplied-task!
+                    {:meta-injury-ledger-path (str dir "/ledger.edn")
+                     :meta-repair-transaction-path (str dir "/transaction.edn")
+                     :run-id "production-cascade-observation-builders"
+                     :author "wm-author" :reviewer "wm-reviewer"})))))
+    (is (fn? (:cascade-test-reader-builder @seen))
+        "the runner receives the live discriminating-observation port builder")
+    (is (fn? (:cascade-observation-intent-builder @seen))
+        "the runner receives the durable observation-intent builder")))
+
 (deftest readiness-dispatch-uses-the-run-local-job-ledger
   (let [dir (f32-root)
         seat-call-path (str dir "/seat-calls.jsonl")

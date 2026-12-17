@@ -2621,7 +2621,11 @@
                            :want-recruitment-contact-builder
                            (:want-recruitment-contact-builder defaults)
                            :want-square-author-builder
-                           (:want-square-author-builder defaults))
+                           (:want-square-author-builder defaults)
+                           :cascade-test-reader-builder
+                           (:cascade-test-reader-builder defaults)
+                           :cascade-observation-intent-builder
+                           (:cascade-observation-intent-builder defaults))
         ;; Construct D4 only now: RUNNER-OPTS carries the live job ledger and
         ;; exact cast.  Closing over the earlier OPTS recreated the stale
         ;; handoff bug this composition root exists to prevent.
