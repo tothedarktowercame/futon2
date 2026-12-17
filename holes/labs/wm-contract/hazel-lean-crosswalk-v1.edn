@@ -1,9 +1,9 @@
 {:schema/id :wm/hazel-lean-crosswalk-v1
- :snapshot/id "2026-12-16-b44585af2d-edccf5b229"
+ :snapshot/id "2026-12-17-8fdd5b88d6-a96c2ce4be"
  :lean {:repo "/home/joe/worktrees/mathlib4-c15-turn"
-        :revision "b44585af2da00201cd4a58589375b3c5e30bb600"}
+        :revision "8fdd5b88d667c0d3cd76d56cfc8bc4cc233eb024"}
  :hazel {:repo "/home/joe/hazel"
-         :revision "edccf5b2291e8d32efcba82de85dd3654ef18b56"}
+         :revision "a96c2ce4be26fa502f29d8d6e1cb80fdb1a31590"}
  :entries
  [{:id :carrier
    :hazel {:path "demo/wm-first-model-carrier-v1.hz"
@@ -62,4 +62,16 @@
            :declarations ["TrialRecord.KindsValid"]}]
    :preserves "the authority pins and explicit distinction among breadcrumb, candidate, and accepted evidence"
    :reductions ["manifest coverage is a project accounting theorem, not an AIF theorem"
-                "zero accepted witnesses means no implementation greenlight"]}]}
+                "zero accepted witnesses means no implementation greenlight"]}
+  {:id :bounded-cascade-refinement
+   :hazel {:path "demo/wm-bounded-cascade-refinement-v1.hz"
+           :sha256 "86b3c606e5df751b18f433b9e56bdf6e9700bd36becfc23bdd7b3c4241f5c002"}
+   :lean [{:path "DarkTower/WarMachine/BoundedCascadeRefinement.lean"
+           :declarations ["RefinementKind" "State" "Next" "LegalNext"
+                          "tie_with_budget_not_exhausted"
+                          "tie_with_budget_refines" "consume"
+                          "consume_decreases"]}]
+   :preserves "a tie with remaining construction budget requests a structural refinement, each accepted refinement changes the family and consumes budget, and exhaustion is distinct from no legal refinement"
+   :reductions ["this is a War Machine adapter contract, not a new AIF policy posterior"
+                "the Hazel room exercises one extend operation and falsifiers; it does not search pattern space"
+                "the refinement heuristic and evidence provenance remain runtime obligations"]}]}
