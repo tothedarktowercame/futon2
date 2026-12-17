@@ -58,6 +58,7 @@
                  :test-history {}
                  :budget 2
                  :observation-budget 1
+                 :persist-observation-intent (fn [_] {:path "fixture-ledger" :sequence 0})
                  :observe (fn [request]
                             (swap! seen conj request)
                             {:status :observed
@@ -80,6 +81,7 @@
                  :test-history {}
                  :budget 2
                  :observation-budget 1
+                 :persist-observation-intent (fn [_] {:path "fixture-ledger" :sequence 0})
                  :observe (fn [request]
                             {:status :observed :pattern (:pattern request)
                              :outcome :stood})})]
@@ -87,6 +89,38 @@
            (get-in result [:observation-loop :reason])))
     (is (= {} (:test-history result)))
     (is (= 1 (count (:observation-replay result))))))
+
+(deftest observation-port-is-never-called-before-durable-intent
+  (let [calls (atom 0)
+        result (sut/construct-with-observations
+                {:target "M-usage-hacking"
+                 :policies exact-live-family :test-history {}
+                 :budget 2 :observation-budget 1
+                 :persist-observation-intent (fn [_] nil)
+                 :observe (fn [_] (swap! calls inc) nil)})
+        intent (get-in result [:observation-replay 0 :intent])]
+    (is (zero? @calls))
+    (is (= :observation-intent-not-persisted
+           (get-in result [:observation-loop :reason])))
+    (is (string? (:dispatch/id intent)))
+    (is (map? (:dispatch/parameters intent)))
+    (is (string? (:pre-state/digest intent)))
+    (is (map? (:expected/postcondition intent)))))
+
+(deftest resumed-intent-does-not-dispatch-a-second-reader-job
+  (let [calls (atom 0)
+        result (sut/construct-with-observations
+                {:target "M-usage-hacking"
+                 :policies exact-live-family :test-history {}
+                 :budget 2 :observation-budget 1
+                 :persist-observation-intent
+                 (fn [_] {:path "fixture-ledger" :sequence 0
+                          :already-persisted? true})
+                 :observe (fn [_] (swap! calls inc) nil)})]
+    (is (zero? @calls))
+    (is (= :observation-intent-awaiting-reconciliation
+           (get-in result [:observation-loop :reason])))
+    (is (string? (get-in result [:observation-loop :dispatch/id])))))
 
 (deftest existing-want-test-checker-is-the-observation-authority
   (let [pattern "usage/capture-one-full-reset-window"

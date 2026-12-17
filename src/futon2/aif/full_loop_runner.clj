@@ -393,6 +393,10 @@
            (or (some-> (System/getenv "FUTON_WM_CASCADE_REFINEMENT_BUDGET")
                        parse-long)
                4)
+           :cascade-observation-budget
+           (or (some-> (System/getenv "FUTON_WM_CASCADE_OBSERVATION_BUDGET")
+                       parse-long)
+               2)
            :observation-labels-path (data-paths/path "wm-observation-labels" "labels.edn")
            :poll-ms 2000
            :window-days 14
@@ -3845,6 +3849,10 @@
                  (merge o (ticket-preparation-inputs o))
                  (merge o (want-recruitment-inputs o))
                  (merge o (want-authoring-inputs o))
+                 (merge o (when-let [builder (:cascade-test-reader-builder o)]
+                            {:cascade-test-reader (builder o)}))
+                 (merge o (when-let [builder (:cascade-observation-intent-builder o)]
+                            {:cascade-observation-intent-fn (builder o)}))
                  ;; the instant is passed in for this call only: the merged
                  ;; opts after-selection sees do not gain the key
                  (merge o (want-test-history

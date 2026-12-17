@@ -349,7 +349,8 @@
   `{:status :observed :pattern ... :outcome :stood|:refuted :receipt {...}}`.
   Hypothetical counterfactuals are never promoted to history. Every request,
   checked result, history delta and successor construction is retained."
-  [{:keys [target policies test-history observation-budget observe] :as opts}]
+  [{:keys [target policies test-history observation-budget observe
+           persist-observation-intent] :as opts}]
   (if-not (fn? observe)
     (assoc (construct opts) :observation-loop {:status :unavailable
                                                 :reason :observe-port-absent})
@@ -370,9 +371,30 @@
                                     :next-request request})
 
           :else
-          (let [response (observe request)
-                checked (checked-observation request response)
-                event {:request request :response response :checked checked}]
+          (let [intent {:dispatch/id (evidence/value-digest request)
+                        :dispatch/action :observe-cascade-regularity
+                        :dispatch/parameters request
+                        :pre-state/version 1
+                        :pre-state/digest (evidence/value-digest
+                                           {:family (:family construction)
+                                            :test-history history})
+                        :expected/postcondition
+                        {:checker 'futon2.aif.want-cascade-testing/check-test-reply
+                         :pattern (:pattern request)
+                         :outcome-one-of observation-outcomes}}
+                intent-receipt (when (fn? persist-observation-intent)
+                                 (persist-observation-intent intent))
+                resume? (true? (:already-persisted? intent-receipt))
+                response (when (and intent-receipt (not resume?)) (observe request))
+                checked (cond
+                          (nil? intent-receipt)
+                          {:status :refused :reason :observation-intent-not-persisted}
+                          resume?
+                          {:status :refused :reason :observation-intent-awaiting-reconciliation
+                           :dispatch/id (:dispatch/id intent)}
+                          :else (checked-observation request response))
+                event {:intent intent :intent-receipt intent-receipt
+                       :request request :response response :checked checked}]
             (if-not (= :accepted (:status checked))
               (assoc construction :test-history history
                      :observation-replay (conj replay event)

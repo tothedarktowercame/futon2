@@ -542,6 +542,8 @@
                              :test-history (:test-history opts)
                              :budget (:cascade-refinement-budget opts)
                              :observation-budget (or (:cascade-observation-budget opts) 0)
+                             :persist-observation-intent
+                             (:cascade-observation-intent-fn opts)
                              :observe cascade-observer}))
             constructed? (= :chosen (:status construction))
             effective-policies (if constructed? (:family construction) (:policies pre-score))

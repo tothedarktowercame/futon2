@@ -1400,6 +1400,42 @@
        (let [live-opts (merge opts runner-opts)]
          (designated-agent-answer-fn live-opts (:author live-opts)
                                      square-authoring/prompt "brief")))
+     :cascade-test-reader-builder
+     (fn [runner-opts]
+       (let [live-opts (merge opts runner-opts)
+             contact (designated-agent-answer-fn
+                      live-opts (:reviewer live-opts)
+                      (fn [issued] (:prompt issued)) "brief")]
+         (fn [prompt]
+           (let [issued {:target "war-machine/cascade-tie-observation"
+                         :kind :cascade-discriminating-observation
+                         :request-id (action-identity/digest prompt)
+                         :prompt prompt}
+                 answer (contact issued)]
+             (if (= "done" (some-> (:state answer) name))
+               {:status :ok :raw (:text answer) :job-id (:job-id answer)
+                :reader-seat (:seat answer)}
+               {:status :refused :reason :designated-reader-unavailable
+                :answer answer})))))
+     :cascade-observation-intent-builder
+     (fn [runner-opts]
+       (let [live-opts (merge opts runner-opts)]
+         (fn [intent]
+           (let [prior (some (fn [event]
+                               (when (= (:dispatch/id intent)
+                                        (get-in event [:payload :intent :dispatch/id]))
+                                 event))
+                             (replay-progress/read-events live-opts))]
+             (if prior
+               {:path (.getCanonicalPath (replay-progress/progress-file live-opts))
+                :sequence (:sequence prior) :sha256 (:sha256 prior)
+                :already-persisted? true}
+               (some-> (replay-progress/record!
+                        live-opts
+                        {:kind :persisted-intent
+                         :milestone :cascade-discriminating-observation
+                         :intent intent})
+                       (assoc :already-persisted? false)))))))
      :want-recruitment-contact-builder
      (fn [runner-opts seat]
        (designated-agent-answer-fn (merge opts runner-opts) seat
