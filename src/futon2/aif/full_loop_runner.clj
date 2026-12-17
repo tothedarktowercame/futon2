@@ -3131,7 +3131,8 @@
     :no-outer-selection :direct-task-has-no-outer-selection
     :duplicate-want-row-text
     :trial-store-unavailable
-    :want-tie-at-minimum})
+    :want-tie-at-minimum
+    :reading-precision-predecessor-unavailable})
 
 (defn- want-refusal! [kind data]
   (let [failure-kind (keyword "want-execution" (name kind))
@@ -3146,6 +3147,19 @@
                        :want-refusal (assoc data :kind failure-kind)}
                       typed)
              typed))))
+
+(defn ensure-readable-valence-predecessor!
+  "Refuse before input reads, recruitment, or authoring when Q6 cannot
+  supply the prior required by R20. A declared cold start remains valid."
+  [opts]
+  (let [predecessor (or (:q6/predecessor opts) previous-run/*predecessor*)
+        prior (affective-level/carried-valence-prior predecessor)]
+    (when (= :absent (:status prior))
+      (want-refusal! :reading-precision-predecessor-unavailable
+                     {:stage :pre-input
+                      :reason (:reason prior)
+                      :previous-run/id (:previous-run/id predecessor)}))
+    prior))
 
 (defn- library-commit
   "HEAD of the pattern library's repository, or nil when git cannot say.
@@ -3804,6 +3818,14 @@
         ;; selection itself, identified by the pin's sha of the outer choice
         pin (outer-select/validate-enactment-pin! selection)
         selection (assoc selection :id (str "outer-selection/" (:selection-sha pin)))
+        ;; Check the R20 predecessor before mission reads, recruitment,
+        ;; authoring, or model calls. The selection is retained as evidence,
+        ;; but expensive construction never starts from an invented prior.
+        _ (try
+            (ensure-readable-valence-predecessor! opts)
+            (catch Throwable t
+              (retain-want-selection! opts selection {::threw t ::stage :pre-input})
+              (throw t)))
         ;; whenever the click held an outer selection, the run record names
         ;; it (claude-27): a refusal while reading the inputs is retained
         ;; with the selection, as a throw from after-selection is
@@ -8820,6 +8842,36 @@
           (assoc cell :ground
                  (decision-ground (get-in cell decision-path))))))))
 
+(defn close-nonacting-trial!
+  "Close the Q6 stream entry for an explicit trial stop that intentionally
+  produced no ordinary run record. This checkpoint is idempotent and never
+  claims that work ran."
+  [dir run-id started-at predecessor]
+  (let [events (:events (previous-run/read-stream dir))
+        starts (filter #(and (= :started (:event %)) (= run-id (:run/id %))) events)
+        closes (filter #(and (= :closed (:event %)) (= run-id (:run/id %))) events)]
+    (cond
+      (= 1 (count closes)) {:status :already-closed :run-id run-id}
+      (seq closes) (throw (ex-info "Nonacting trial has ambiguous close history"
+                                   {:kind :wm/nonacting-trial-close-ambiguous
+                                    :run-id run-id :close-count (count closes)}))
+      (not= 1 (count starts))
+      (throw (ex-info "Nonacting trial has no unique start checkpoint"
+                      {:kind :wm/nonacting-trial-start-ambiguous
+                       :run-id run-id :start-count (count starts)}))
+      (not= started-at (:startedAt (first starts)))
+      (throw (ex-info "Nonacting trial start instant does not match"
+                      {:kind :wm/nonacting-trial-start-mismatch
+                       :run-id run-id :expected (:startedAt (first starts))
+                       :actual started-at}))
+      :else
+      (let [valence-carry (affective-level/valence-carry predecessor nil)
+            terminal (previous-run/terminal
+                      {:run-id run-id :started-at started-at :decision nil
+                       :outcome :trial-stopped :valence-carry valence-carry})]
+        (previous-run/close! dir terminal nil nil)
+        {:status :closed :run-id run-id :terminal terminal}))))
+
 (defn- run-opportunity-core!
   "Run one opportunity synchronously. Dependencies may be injected in opts for tests."
   [raw-opts]
@@ -9041,6 +9093,7 @@
                              checkpoint cell)))
                         (swap! checkpoints assoc checkpoint cell)
                         cell))
+
         persist-selection!
         (fn [trace-path]
           (when (and @pending-selection (not @selection-persisted?))
@@ -12407,6 +12460,12 @@
                               {:status :absent
                                :reason :selection-judgement-not-observed}))
         persisted (persist-run-record! @effective-opts run-id started-at final-result)
+        nonacting-checkpoint
+        (when (and (= :trial-stopped (:outcome final-result))
+                   (not= :present (:run-record-status persisted)))
+          (close-nonacting-trial!
+           (or (:run-record-dir raw-opts) default-run-record-dir)
+           run-id started-at q6-predecessor))
         terminal-publication
         (when (= :present (:run-record-status persisted))
           (let [context {:opportunity-id (:click-id raw-opts)
@@ -12464,6 +12523,8 @@
     ;; tick record therefore carries :runner/source (round-2 review: the
     ;; durable record never included it).
     (cond-> (merge final-result {:run/id run-id} persisted)
+      nonacting-checkpoint
+      (assoc :nonacting-trial-checkpoint nonacting-checkpoint)
       terminal-publication
       (assoc :terminal-publication terminal-publication)
       injury-deposit

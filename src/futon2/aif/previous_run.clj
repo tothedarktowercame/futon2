@@ -201,14 +201,31 @@
                              (fn [start]
                                (and skip-undecided?
                                (let [closed (closed-for start)
-                                     terminal (:q6 (first closed))]
+                                     terminal (:q6 (first closed))
+                                     carry (:valence-carry terminal)
+                                     no-belief-update?
+                                     (and (= :not-performed
+                                             (get-in carry [:update :status]))
+                                          (contains? #{:absent :not-recomputable}
+                                                     (get-in carry [:q-after :status])))]
                                  (and (= 1 (count closed))
                                       (= terminal-schema (:schema terminal))
                                       (intact? terminal)
-                                      (= :absent (get-in terminal [:choice :status]))
-                                      (= :chose-nothing (get-in terminal [:choice :reason]))
-                                      (nil? (:input-digest terminal))
-                                      (not= :abstained (get-in terminal [:outcome :outcome]))))))
+                                      (or
+                                       ;; No inner choice was made.
+                                       (and (= :absent (get-in terminal [:choice :status]))
+                                            (= :chose-nothing
+                                               (get-in terminal [:choice :reason]))
+                                            (nil? (:input-digest terminal))
+                                            (not= :abstained
+                                                  (get-in terminal [:outcome :outcome])))
+                                       ;; An infrastructure gap prevented any
+                                       ;; mathematically valid valence update.
+                                       ;; Carry the last valid posterior across
+                                       ;; the gap and retain the skipped run in
+                                       ;; :previous-skipped; never manufacture
+                                       ;; a flat prior or numeric zero.
+                                       no-belief-update?)))))
                              ordered)
                     latest (first (drop (count skipped) ordered))
                     at (some-> latest :startedAt instant)
