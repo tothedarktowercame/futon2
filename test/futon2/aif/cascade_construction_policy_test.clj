@@ -50,6 +50,68 @@
     (is (= exact-live-g (:G result)))
     (is (= 2 (:remaining-budget result)))))
 
+(deftest observation-port-closes-the-exact-live-tie-and-retains-replay
+  (let [seen (atom [])
+        result (sut/construct-with-observations
+                {:target "M-usage-hacking"
+                 :policies exact-live-family
+                 :test-history {}
+                 :budget 2
+                 :observation-budget 1
+                 :observe (fn [request]
+                            (swap! seen conj request)
+                            {:status :observed
+                             :pattern (:pattern request)
+                             :outcome :stood
+                             :receipt {:checker :fixture-falsifier
+                                       :result :stood}})})]
+    (is (= :chosen (:status result)))
+    (is (= 1 (count @seen)))
+    (is (= sut/observation-request-schema (:schema (first @seen))))
+    (is (= 1 (count (:observation-replay result))))
+    (is (= sut/observation-receipt-schema
+           (get-in result [:observation-replay 0 :checked :receipt :schema])))
+    (is (= 1 (get-in result [:test-history (:pattern (first @seen)) :stood])))))
+
+(deftest observation-without-producer-receipt-cannot-enter-history
+  (let [result (sut/construct-with-observations
+                {:target "M-usage-hacking"
+                 :policies exact-live-family
+                 :test-history {}
+                 :budget 2
+                 :observation-budget 1
+                 :observe (fn [request]
+                            {:status :observed :pattern (:pattern request)
+                             :outcome :stood})})]
+    (is (= :observation-receipt-absent
+           (get-in result [:observation-loop :reason])))
+    (is (= {} (:test-history result)))
+    (is (= 1 (count (:observation-replay result))))))
+
+(deftest existing-want-test-checker-is-the-observation-authority
+  (let [pattern "usage/capture-one-full-reset-window"
+        request {:pattern pattern
+                 :test-inputs [(node "reset" pattern)]}
+        raw (str "{\"tests\":[{\"row-id\":\"reset\","
+                 "\"pattern\":\"" pattern "\","
+                 "\"in-effect\":\"yes\",\"predicted\":\"not-seen\","
+                 "\"observation\":\"checked source observation\","
+                 "\"evidence\":[{\"path\":\"/home/joe/code/futon2/src/futon2/aif/cascade_construction_policy.clj\","
+                 "\"quote\":\"This is the slow structure-learning seam, not a tie breaker.\"}]}]}" )
+        observer (sut/checked-test-observer
+                  {:target "M-usage-hacking"
+                   :mission-path "/home/joe/code/futon2/holes/missions/not-the-evidence.md"
+                   :allowed-roots ["/home/joe/code"]
+                   :ask (fn [_] {:status :ok :raw raw :job-id "reader-1797479999000"
+                                 :reader-seat "wm-reviewer"})})
+        result (observer request)]
+    (is (= :observed (:status result)))
+    (is (= :stood (:outcome result)))
+    (is (= 'futon2.aif.want-cascade-testing/check-test-reply
+           (get-in result [:receipt :checker])))
+    (is (string? (get-in result [:receipt :raw-sha256])))
+    (is (= 1 (count (get-in result [:receipt :kept]))))))
+
 (deftest retained-0-495-tie-also-yields-executable-probes
   (let [family [{:cascade-id "M-emacs-cursor-peripheral#c-005c0f589e2f"
                  :nodes [(node "diagnosis" "futon-theory/rapid-debugging")

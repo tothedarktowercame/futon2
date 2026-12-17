@@ -7,8 +7,10 @@
   whole family is rescored."
   (:require [clojure.set :as set]
             [futon2.aif.cascade-refinement :as refinement]
+            [futon2.aif.action-identity :as identity]
             [futon2.aif.interpretation-evidence :as evidence]
             [futon2.aif.want-cascade-acceptance :as acceptance]
+            [futon2.aif.want-cascade-testing :as testing]
             [futon2.aif.want-reading-policies :as reading-policies]))
 
 (def schema :wm/live-cascade-construction-v1)
@@ -16,6 +18,9 @@
 (def operations [:extend :replace :split :reconnect])
 
 (def observation-outcomes [:stood :refuted])
+
+(def observation-request-schema :wm/cascade-discriminating-observation-request-v1)
+(def observation-receipt-schema :wm/cascade-discriminating-observation-receipt-v1)
 
 (defn- scored [policy history]
   (assoc policy :score (acceptance/score
@@ -83,6 +88,10 @@
                            separations (keep :G-separation counterfactuals)]
                        {:pattern pattern
                         :carried-by (vec (sort ids))
+                        :test-inputs (vec (for [cascade tied
+                                                node (:nodes cascade)
+                                                :when (= pattern (:pattern node))]
+                                            node))
                         :current-history :absent
                         :counterfactuals counterfactuals
                         :distinguishes? (every? :progress? counterfactuals)
@@ -254,3 +263,127 @@
                                         :delta-G (- (get-in s [:score :G]) (:G tie))}))
                                    proposed)
                              :family-digest (evidence/value-digest family)}})))}))
+
+(defn- observation-request [target construction]
+  (when-let [probe (first (get-in construction [:receipt :probes]))]
+    {:schema observation-request-schema
+     :target target
+     :pattern (:pattern probe)
+     :carried-by (:carried-by probe)
+     :test-inputs (:test-inputs probe)
+     :counterfactuals (:counterfactuals probe)
+     :construction-receipt-digest (evidence/value-digest (:receipt construction))}))
+
+(defn- checked-observation [request response]
+  (cond
+    (not (map? response))
+    {:status :refused :reason :observation-response-absent}
+
+    (not= :observed (:status response))
+    {:status :refused :reason :observation-not-observed :response response}
+
+    (not= (:pattern request) (:pattern response))
+    {:status :refused :reason :observation-pattern-mismatch
+     :expected (:pattern request) :actual (:pattern response)}
+
+    (not (contains? (set observation-outcomes) (:outcome response)))
+    {:status :refused :reason :observation-outcome-invalid
+     :outcome (:outcome response)}
+
+    (not (map? (:receipt response)))
+    {:status :refused :reason :observation-receipt-absent}
+
+    :else
+    {:status :accepted
+     :pattern (:pattern response)
+     :outcome (:outcome response)
+     :receipt {:schema observation-receipt-schema
+               :request-digest (evidence/value-digest request)
+               :producer-receipt (:receipt response)}}))
+
+(defn checked-test-observer
+  "Adapt the existing want-cascade-testing reader/checker port to the
+  construction observation boundary. ASK receives the generated test prompt
+  and returns {:status :ok :raw string :job-id ... :reader-seat ...}."
+  [{:keys [target mission-path ask read-file allowed-roots]
+    :or {read-file slurp allowed-roots []}}]
+  (fn [request]
+    (let [cascade {:cascade-id (str target "#tie-probe")
+                   :nodes (:test-inputs request)}
+          prompt (testing/test-prompt target cascade mission-path)
+          reply (when (fn? ask) (ask prompt))]
+      (cond
+        (not (fn? ask)) {:status :refused :reason :test-reader-port-absent}
+        (not= :ok (:status reply)) {:status :refused :reason :test-reader-refused
+                                    :reader-response reply}
+        (not (string? (:raw reply))) {:status :refused :reason :test-reader-raw-absent}
+        :else
+        (let [checked (testing/check-test-reply
+                       cascade (:raw reply)
+                       {:mission-path mission-path :read-file read-file
+                        :allowed-roots allowed-roots})
+              entries (filterv #(= (:pattern request) (:pattern %)) (:kept checked))
+              outcomes (set (map :outcome entries))]
+          (cond
+            (empty? entries) {:status :refused :reason :test-reader-no-checked-entry
+                              :checked checked}
+            (not= 1 (count outcomes))
+            {:status :refused :reason :test-reader-conflicting-outcomes
+             :outcomes outcomes :checked checked}
+            :else
+            {:status :observed
+             :pattern (:pattern request)
+             :outcome (keyword (first outcomes))
+             :receipt {:checker 'futon2.aif.want-cascade-testing/check-test-reply
+                       :raw-sha256 (identity/sha256 (:raw reply))
+                       :job-id (:job-id reply)
+                       :reader-seat (:reader-seat reply)
+                       :kept entries
+                       :dropped (:dropped checked)}}))))))
+
+(defn construct-with-observations
+  "Run construction and, when its honest result is observation-required, use
+  OBSERVE to obtain one checked stood/refuted result and replay the same family.
+
+  OBSERVE is the effect boundary. It receives a typed request and must return
+  `{:status :observed :pattern ... :outcome :stood|:refuted :receipt {...}}`.
+  Hypothetical counterfactuals are never promoted to history. Every request,
+  checked result, history delta and successor construction is retained."
+  [{:keys [target policies test-history observation-budget observe] :as opts}]
+  (if-not (fn? observe)
+    (assoc (construct opts) :observation-loop {:status :unavailable
+                                                :reason :observe-port-absent})
+    (loop [history (or test-history {})
+           remaining (or observation-budget 0)
+           replay []]
+      (let [construction (construct (assoc opts :test-history history))
+            request (observation-request target construction)]
+        (cond
+          (or (= :chosen (:status construction)) (nil? request))
+          (assoc construction :test-history history :observation-replay replay)
+
+          (zero? remaining)
+          (assoc construction :test-history history
+                 :observation-replay replay
+                 :observation-loop {:status :budget-exhausted
+                                    :remaining-budget 0
+                                    :next-request request})
+
+          :else
+          (let [response (observe request)
+                checked (checked-observation request response)
+                event {:request request :response response :checked checked}]
+            (if-not (= :accepted (:status checked))
+              (assoc construction :test-history history
+                     :observation-replay (conj replay event)
+                     :observation-loop checked)
+              (let [pattern (:pattern checked)
+                    outcome (:outcome checked)
+                    next-history (update history pattern
+                                         #(update (merge {:stood 0 :refuted 0} %)
+                                                  outcome inc))]
+                (recur next-history (dec remaining)
+                       (conj replay
+                             (assoc event
+                                    :history-before history
+                                    :history-after next-history)))))))))))

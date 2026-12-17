@@ -525,13 +525,24 @@
             ;; known here, before publishing and before the author seat works
             initial-tie (when-not (or (:refusal manifest) (:refusal pre-score))
                           (tie-at-minimum (:policies pre-score)))
+            cascade-observer
+            (or (:cascade-observer opts)
+                (when (fn? (:cascade-test-reader opts))
+                  (construction-policy/checked-test-observer
+                   {:target (:target record)
+                    :mission-path (:source-path opts)
+                    :ask (:cascade-test-reader opts)
+                    :read-file (or (:read-file opts) slurp)
+                    :allowed-roots (or (:allowed-roots opts) [])})))
             construction (when (and initial-tie
                                     (pos-int? (:cascade-refinement-budget opts)))
-                           (construction-policy/construct
+                           (construction-policy/construct-with-observations
                             {:target (:target record)
                              :policies (:policies pre-score)
                              :test-history (:test-history opts)
-                             :budget (:cascade-refinement-budget opts)}))
+                             :budget (:cascade-refinement-budget opts)
+                             :observation-budget (or (:cascade-observation-budget opts) 0)
+                             :observe cascade-observer}))
             constructed? (= :chosen (:status construction))
             effective-policies (if constructed? (:family construction) (:policies pre-score))
             tied (when (and initial-tie (not constructed?))
@@ -539,7 +550,13 @@
                      (assoc initial-tie
                             :construction-status (:status construction)
                             :construction-replay (:trail construction)
-                            :construction-receipt (:receipt construction))
+                            :construction-receipt (:receipt construction)
+                            :construction-observation-replay
+                            (:observation-replay construction)
+                            :construction-observation-loop
+                            (:observation-loop construction)
+                            :construction-test-history
+                            (:test-history construction))
                      initial-tie))
             published (when-not (or (:refusal manifest) (:refusal pre-score) tied)
                         (publish/publish!
