@@ -3137,7 +3137,12 @@
 
   :want-tie-at-minimum (item 18) is returned by after-selection when two or
   more unrefused policies have exactly the minimum :G: nothing is bound. It
-  clears when more is known (a trial that separates them), not by a repair."
+  clears when more is known (a trial that separates them), not by a repair.
+
+  An empty :no-want-served result likewise is an observation, not an injury.
+  The first-click path uses its reselection port when present.  A later trial
+  epoch cannot rewrite the trial's chosen action, so the empty reading closes
+  as an ordinary abstention and becomes evidence for subsequent learning."
   #{:library-tree-dirty :mission-file-uncommitted
     :mission-text-changed-since-selection
     :no-outer-selection :direct-task-has-no-outer-selection
@@ -3148,9 +3153,13 @@
 
 (defn- want-refusal! [kind data]
   (let [failure-kind (keyword "want-execution" (name kind))
+        operating-condition?
+        (or (contains? want-operating-conditions kind)
+            (and (= :no-want-served kind)
+                 (empty? (:unserved data))))
         typed (ex-info (str "Want execution input refused: " (name kind))
                        (assoc data :failure-kind failure-kind))]
-    (throw (if (contains? want-operating-conditions kind)
+    (throw (if operating-condition?
              ;; the outer map carries :outcome and no :failure-kind, so
              ;; explicit-failure-kind reads :abstained; the typed refusal
              ;; stays in :want-refusal and as the cause

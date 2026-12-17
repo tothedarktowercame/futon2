@@ -357,6 +357,18 @@
     (is (= {:status :refused :refusal {:kind :no-want-served :unserved [3]}}
            (select-keys (:after-selection w) [:status :refusal])))))
 
+(deftest an-empty-want-reading-without-reselection-is-an-observation
+  (let [{:keys [result record]}
+        (click! "want-empty-observation" (constantly nil)
+                {:want-execution-fn
+                 (fn [_ _] {:refusal {:kind :no-want-served :unserved []}})})
+        w (retained record)]
+    (is (= :abstained (get-in result [:morning-brief-ref :failure :kind]))
+        (pr-str (get-in result [:morning-brief-ref :failure])))
+    (is (= {:status :refused
+            :refusal {:kind :no-want-served :unserved []}}
+           (select-keys (:after-selection w) [:status :refusal])))))
+
 (deftest no-unserved-wants-reselects-before-emitting-a-terminal
   (let [calls (atom 0)
         reselections (atom [])
