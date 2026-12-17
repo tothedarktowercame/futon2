@@ -1,6 +1,7 @@
 (ns futon2.aif.want-execution
   "Off-click pre-execution pipeline for a selected mission's recruited wants."
   (:require [futon2.aif.load-identity :as identity]
+            [futon2.aif.cascade-construction-policy :as construction-policy]
             [futon2.aif.mission-hole-wants :as mission-hole-wants]
             [futon2.aif.occurrence-index :as occurrence-index]
             [futon2.aif.occurrence-square-authoring :as square-authoring]
@@ -522,8 +523,24 @@
             ;; item 18 follow-up: policies is pure and the binding point
             ;; scores the same record, candidates and history, so a tie is
             ;; known here, before publishing and before the author seat works
-            tied (when-not (or (:refusal manifest) (:refusal pre-score))
-                   (tie-at-minimum (:policies pre-score)))
+            initial-tie (when-not (or (:refusal manifest) (:refusal pre-score))
+                          (tie-at-minimum (:policies pre-score)))
+            construction (when (and initial-tie
+                                    (pos-int? (:cascade-refinement-budget opts)))
+                           (construction-policy/construct
+                            {:target (:target record)
+                             :policies (:policies pre-score)
+                             :test-history (:test-history opts)
+                             :budget (:cascade-refinement-budget opts)}))
+            constructed? (= :chosen (:status construction))
+            effective-policies (if constructed? (:family construction) (:policies pre-score))
+            tied (when (and initial-tie (not constructed?))
+                   (if construction
+                     (assoc initial-tie
+                            :construction-status (:status construction)
+                            :construction-replay (:trail construction)
+                            :construction-receipt (:receipt construction))
+                     initial-tie))
             published (when-not (or (:refusal manifest) (:refusal pre-score) tied)
                         (publish/publish!
                        (:target-reading-root opts)
@@ -554,9 +571,9 @@
           (assoc (refuse :want-tie-at-minimum
                          (assoc tied
                                 :target (:target record)
-                                :tied-cascades (tied-cascades (:policies pre-score) tied)
+                                :tied-cascades (tied-cascades effective-policies tied)
                                 :test-history-source (:test-history-source opts)))
-                 :policies (:policies pre-score))
+                 :policies effective-policies)
 
           ;; b0-6: a recruited proposal missing an IF/HOWEVER/THEN/BECAUSE
           ;; field has no text to render; the refusal names the field.
@@ -587,10 +604,12 @@
               (let [squares (square-registry/current
                              (:occurrence-square-root opts) (:mission-id opts)
                              (:analysis-digest published) resolver)
-                    result (reading-policies/policies
-                            {:record record
-                             :candidates (get-in manifest [:manifest :candidates])
-                             :test-history (:test-history opts)})
+                    result (if constructed?
+                             (assoc pre-score :policies effective-policies)
+                             (reading-policies/policies
+                              {:record record
+                               :candidates (get-in manifest [:manifest :candidates])
+                               :test-history (:test-history opts)}))
                     scored-policies (vec (remove #(contains? (:score %) :refusal)
                                                  (:policies result)))
                     policy (first scored-policies)]
@@ -611,7 +630,7 @@
                     (if failed
                       (refuse :planning-candidate-identity-unavailable
                               {:candidate-refusal failed})
-                      (assoc built
+                      (cond-> (assoc built
                              :policies (:policies result)
                              :planning-entries (mapv :entry built-menu)
                              :want-holes (want-holes record (:wants policy))
@@ -619,5 +638,6 @@
                              ;; for the census of validated selections.
                              :policy-arrangements
                              (policy-arrangements opts (:policies result)
-                                                  published squares)))))))))
+                                                  published squares))
+                        construction (assoc :cascade-refinement construction)))))))))
           retained (assoc :recruitment retained))))))

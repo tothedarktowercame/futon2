@@ -389,6 +389,10 @@
            :phase-log (or (System/getenv "FUTON_WM_PHASE_LOG") default-phase-log)
            :replay-recording? (= "1" (System/getenv "FUTON_WM_REPLAY_RECORDING"))
            :replay-recording-root (System/getenv "FUTON_WM_REPLAY_ROOT")
+           :cascade-refinement-budget
+           (or (some-> (System/getenv "FUTON_WM_CASCADE_REFINEMENT_BUDGET")
+                       parse-long)
+               0)
            :observation-labels-path (data-paths/path "wm-observation-labels" "labels.edn")
            :poll-ms 2000
            :window-days 14

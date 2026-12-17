@@ -128,7 +128,10 @@ minibuffer before its status buffer exists."
                         (concat "WM_EVIDENCE_DIR=" evidence-dir)
                         (concat "WM_AUTHORIZATION_REF=" authorization)
                         (concat "FUTON_WM_REPLAY_RECORDING="
-                                (if wm-qualified-click-replay-recording "1" "0")))
+                                (if wm-qualified-click-replay-recording "1" "0"))
+                        ;; Build-time bounded structural search.  This may be
+                        ;; set to 0 later without changing the selection law.
+                        "FUTON_WM_CASCADE_REFINEMENT_BUDGET=4")
                   process-environment))
          (command (concat "scripts/wm_qualified_click.sh --run"
                           (if task (concat " --task " (shell-quote-argument task)) ""))))
