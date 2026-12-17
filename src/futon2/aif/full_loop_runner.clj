@@ -3889,6 +3889,18 @@
           ;; want-selection-precision are unchanged
           f (want-f-statuses opts (:policies result) (:policy-arrangements result))
           precision (want-selection-precision opts (:policies f))
+          ;; A typed R20 absence is not a temperature.  Passing its missing
+          ;; :value into wm-layer-trial/produce used to turn the precise
+          ;; producer finding (for example :missing-f) into the downstream,
+          ;; generic :invalid-temperature refusal.  Stop here, while the
+          ;; menu and reason are still attributable to the precision
+          ;; producer; never manufacture a beta and never ask the trial
+          ;; producer to diagnose somebody else's absent input.
+          _ (when-not (and (= :r20-computed (get-in precision [:beta :status]))
+                           (number? (get-in precision [:beta :value])))
+              (want-refusal! :want-selection-precision-absent
+                             {:precision (:beta precision)
+                              :selection-order (:selection-order precision)}))
           planning-trial
           (produce-want-planning-trial!
            (:run-id opts)
