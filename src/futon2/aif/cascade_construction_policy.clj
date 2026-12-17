@@ -5,7 +5,8 @@
   successors justified by the retained family and current test history.  A
   proposal is never a lexical tie-break: it is appended to the family and the
   whole family is rescored."
-  (:require [futon2.aif.cascade-refinement :as refinement]
+  (:require [clojure.set :as set]
+            [futon2.aif.cascade-refinement :as refinement]
             [futon2.aif.interpretation-evidence :as evidence]
             [futon2.aif.want-cascade-acceptance :as acceptance]
             [futon2.aif.want-reading-policies :as reading-policies]))
@@ -13,6 +14,8 @@
 (def schema :wm/live-cascade-construction-v1)
 
 (def operations [:extend :replace :split :reconnect])
+
+(def observation-outcomes [:stood :refuted])
 
 (defn- scored [policy history]
   (assoc policy :score (acceptance/score
@@ -34,18 +37,116 @@
              :tied-cascade-ids (mapv :cascade-id winners)
              :G-decompositions (mapv #(select-keys % [:cascade-id :score]) winners)})))
 
+(defn discriminating-observations
+  "Find source-grounded observations that would distinguish the tied minimum.
+
+  This is the slow structure-learning seam, not a tie breaker.  For every
+  regularity occurring in only some tied cascades and having no recorded
+  trials, rescore the *same* family under one hypothetical stood/refuted
+  observation. Retain only probes whose every outcome removes at least one
+  tied candidate; some probes yield a strict choice immediately and others
+  narrow a larger tie for the next observation. The probe eliminating the
+  most candidates in its worst case is most informative, but no hypothetical
+  score is enacted as though it had been observed."
+  [family history tie]
+  (let [tied? (set (:tied-cascade-ids tie))
+        tied (filterv #(tied? (:cascade-id %)) family)
+        carriers (reduce (fn [m {:keys [cascade-id nodes]}]
+                           (reduce (fn [m pattern]
+                                     (update m pattern (fnil conj #{}) cascade-id))
+                                   m (distinct (map :pattern nodes))))
+                         {} tied)
+        candidates (for [[pattern ids] carriers
+                         :when (and (< (count ids) (count tied))
+                                    (nil? (get history pattern)))]
+                     (let [counterfactuals
+                           (mapv (fn [outcome]
+                                   (let [next-history (assoc history pattern {outcome 1})
+                                         result (evaluate-family family next-history)]
+                                     {:outcome outcome
+                                      :result result
+                                      :strict-winner? (= :chosen (:status result))
+                                      :remaining-ties (case (:status result)
+                                                        :chosen 1
+                                                        :tie (count (:tied-cascade-ids result))
+                                                        (count tied))
+                                      :progress? (or (= :chosen (:status result))
+                                                     (and (= :tie (:status result))
+                                                          (< (count (:tied-cascade-ids result))
+                                                             (count tied))))
+                                      :G-separation
+                                      (when (= :chosen (:status result))
+                                        (let [scores (sort (map #(get-in % [:score :G])
+                                                                (map #(scored % next-history) tied)))]
+                                          (- (second scores) (first scores))))}))
+                                 observation-outcomes)
+                           separations (keep :G-separation counterfactuals)]
+                       {:pattern pattern
+                        :carried-by (vec (sort ids))
+                        :current-history :absent
+                        :counterfactuals counterfactuals
+                        :distinguishes? (every? :progress? counterfactuals)
+                        :worst-case-eliminated
+                        (apply min (map #(- (count tied) (:remaining-ties %))
+                                        counterfactuals))
+                        :worst-case-separation (when (seq separations)
+                                                 (apply min separations))}))]
+    (->> candidates
+         (filter :distinguishes?)
+         (sort-by (juxt (comp - :worst-case-eliminated)
+                        (comp - #(or % 0.0) :worst-case-separation)
+                        :pattern))
+         vec)))
+
 (defn- successor-id [target operation nodes]
   (str target "#ref-" (name operation) "-"
        (subs (evidence/value-digest
               {:operation operation
                :nodes (mapv #(select-keys % [:row-id :pattern]) nodes)}) 0 12)))
 
-(defn- policy [target operation nodes]
+(defn- policy [target operation nodes predecessors]
   (let [nodes (vec (distinct nodes))]
     {:cascade-id (successor-id target operation nodes)
      :wants (vec (sort (distinct (map :row-id nodes))))
      :nodes nodes
+     :construction-predecessors (mapv :cascade-id predecessors)
+     :required-predecessor-rows
+     (set (mapcat #(map :row-id (:nodes %)) predecessors))
      :construction-operation operation}))
+
+(defn- structurally-grounded?
+  "A low G is not itself authority to change topology. REPLACE is grounded by
+  its same-row substitution. EXTEND and RECONNECT require an actual shared row
+  or regularity. SPLIT needs a family-level successor (all pieces together),
+  which this one-candidate producer does not yet implement."
+  [proposal family]
+  (let [by-id (into {} (map (juxt :cascade-id identity)) family)
+        predecessors (mapv by-id (:construction-predecessors proposal))
+        signatures (mapv (fn [p] {:rows (set (map :row-id (:nodes p)))
+                                  :patterns (set (map :pattern (:nodes p)))})
+                         predecessors)
+        predecessor-nodes (set (mapcat :nodes predecessors))
+        introduced (remove predecessor-nodes (:nodes proposal))
+        predecessor-rows (set (map :row-id predecessor-nodes))
+        predecessor-patterns (set (map :pattern predecessor-nodes))
+        introduced-rows (set (map :row-id introduced))
+        introduced-patterns (set (map :pattern introduced))
+        pair-overlap?
+        (boolean
+         (some true?
+               (for [i (range (count signatures))
+                     j (range (inc i) (count signatures))]
+                 (or (seq (set/intersection (:rows (signatures i))
+                                            (:rows (signatures j))))
+                     (seq (set/intersection (:patterns (signatures i))
+                                            (:patterns (signatures j))))))))]
+    (case (:construction-operation proposal)
+      :replace true
+      :split false
+      :extend (boolean (or (seq (set/intersection introduced-rows predecessor-rows))
+                           (seq (set/intersection introduced-patterns predecessor-patterns))))
+      :reconnect pair-overlap?
+      false)))
 
 (defn proposals
   "Return every legal one-step structural successor, in live-policy order.
@@ -60,21 +161,21 @@
         tied-ids (set (:tied-cascade-ids tie))
         untied (remove #(tied-ids (:cascade-id %)) family)
         reconnect (when (< 1 (count tied))
-                    [(policy target :reconnect (vec (mapcat :nodes tied)))])
+                    [(policy target :reconnect (vec (mapcat :nodes tied)) tied)])
         split (for [p tied
                     :when (< 1 (count (distinct (map :row-id (:nodes p)))))
                     [_ nodes] (sort-by key (group-by :row-id (:nodes p)))]
-                (policy target :split nodes))
+                (policy target :split nodes [p]))
         extend (for [p tied, q untied, n (:nodes q)
                      :when (not (some #(= (select-keys % [:row-id :pattern])
                                           (select-keys n [:row-id :pattern]))
                                       (:nodes p)))]
-                 (policy target :extend (conj (vec (:nodes p)) n)))
+                 (policy target :extend (conj (vec (:nodes p)) n) [p]))
         replacements (for [p tied, old (:nodes p), q family, n (:nodes q)
                            :when (and (= (:row-id old) (:row-id n))
                                       (not= (:pattern old) (:pattern n)))]
                        (policy target :replace
-                               (mapv #(if (= % old) n %) (:nodes p))))]
+                               (mapv #(if (= % old) n %) (:nodes p)) [p]))]
     (->> (concat reconnect split extend replacements)
          (reduce (fn [m p] (assoc m (:cascade-id p) p)) {})
          vals
@@ -92,15 +193,28 @@
     :budget budget
     :evaluate #(evaluate-family % test-history)
     :refine (fn [{:keys [tie family trail]}]
-              (let [used (set (keep #(get-in % [:receipt :candidate :cascade-id]) trail))
-                    candidate (first (remove #(used (:cascade-id %))
-                                             (proposals target family tie)))]
-                (if-not candidate
-                  {:status :no-legal-refinement
-                   :receipt {:schema schema
-                             :target target
-                             :searched-operations operations
-                             :family-digest (evidence/value-digest family)}}
+              (let [probes (discriminating-observations family test-history tie)
+                    used (set (keep #(get-in % [:receipt :candidate :cascade-id]) trail))
+                    proposed (remove #(used (:cascade-id %))
+                                     (proposals target family tie))
+                    candidate (first
+                               (for [proposal proposed
+                                     :let [scored-proposal (scored proposal test-history)
+                                           candidate-rows (set (map :row-id (:nodes proposal)))
+                                           preserves-scope?
+                                           (every? candidate-rows
+                                                   (:required-predecessor-rows proposal))
+                                           grounded? (structurally-grounded? proposal family)
+                                           delta (- (get-in scored-proposal [:score :G])
+                                                    (:G tie))]
+                                     :when (and preserves-scope? grounded? (neg? delta))]
+                                 (assoc scored-proposal
+                                        :structural-hypothesis
+                                        {:term :G
+                                         :predicted-delta delta
+                                         :basis :rescored-current-evidence})))]
+                (cond
+                  candidate
                   (let [candidate (assoc candidate :precedence
                                          (reading-policies/precedence
                                           {:id (:cascade-id candidate)
@@ -114,4 +228,29 @@
                                :target target
                                :predecessor-digest (evidence/value-digest family)
                                :candidate (scored candidate test-history)
-                               :successor-digest (evidence/value-digest successor)}}))))}))
+                               :successor-digest (evidence/value-digest successor)}})
+
+                  (seq probes)
+                  {:status :no-legal-refinement
+                   :receipt {:schema schema
+                             :target target
+                             :reason :discriminating-observation-required
+                             :tie-G (:G tie)
+                             :probes probes
+                             :family-digest (evidence/value-digest family)}}
+
+                  :else
+                  {:status :no-legal-refinement
+                   :receipt {:schema schema
+                             :target target
+                             :reason :no-evidence-improving-structural-proposal
+                             :searched-operations operations
+                             :rejected-proposals
+                             (mapv (fn [proposal]
+                                     (let [s (scored proposal test-history)]
+                                       {:operation (:construction-operation proposal)
+                                        :cascade-id (:cascade-id proposal)
+                                        :G (get-in s [:score :G])
+                                        :delta-G (- (get-in s [:score :G]) (:G tie))}))
+                                   proposed)
+                             :family-digest (evidence/value-digest family)}})))}))
