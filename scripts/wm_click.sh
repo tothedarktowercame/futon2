@@ -627,7 +627,7 @@ while [ -z "$clickid" ]; do
     fi
   fi
   payload=$(python3 - "$RUNID" "$AUTHOR" "$REVIEWER" "$REPAIR" "$ISSUING_CALLER" "$G_LAW" "$ASK_SEATS" "$TASK" "${WM_ALIGNED_LEAN_REVISION:-}" "${WM_ALIGNED_HAZEL_REVISION:-}" <<'PYJSON'
-import json, sys
+import json, os, sys
 payload = dict(zip(
     ["run-id", "author", "reviewer", "repair-reviewer", "issuing-caller"],
     sys.argv[1:6]), trigger="duree-click-on-demand")
