@@ -88,7 +88,7 @@ cannot() { printf '  %-22s CANNOT LAUNCH: %s\n' "$1" "$2"; }
 phase_now_ns() { python3 -c 'import time; print(time.monotonic_ns())'; }
 emit_phase_ns() {
   python3 - "$1" "$2" <<'PY'
-import json, sys
+import json, os, sys
 print("WM_COST_PHASE " + json.dumps({"phase": sys.argv[1],
                                       "wall-ms": int(sys.argv[2]) // 1_000_000,
                                       "source": "launcher-monotonic"},
@@ -638,6 +638,8 @@ if sys.argv[8].strip(): payload["task"] = sys.argv[8]
 if sys.argv[9] and sys.argv[10]:
     payload["aligned-authority"] = {
         "lean-revision": sys.argv[9], "hazel-revision": sys.argv[10]}
+if os.environ.get("FUTON_WM_REPLAY_RECORDING") == "1":
+    payload["replay-recording"] = True
 print(json.dumps(payload))
 PYJSON
 )
