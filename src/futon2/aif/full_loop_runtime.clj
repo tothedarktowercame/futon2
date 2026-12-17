@@ -33,6 +33,7 @@
             [futon2.aif.outer-select :as outer-select]
             [futon2.aif.previous-run :as previous-run]
             [futon2.aif.refusal-legality :as refusal-legality]
+            [futon2.aif.replay-progress :as replay-progress]
             [futon2.aif.selection-record :as selection-record]
             [futon2.aif.task-trial :as task-trial]
             [futon2.aif.task-epoch-choice :as epoch-choice]
@@ -2073,6 +2074,14 @@
                           (assoc :q6 (:selection/q6 opts)))
                    outcome)]
           (reset! state ref)
+          ;; The outer loop may legitimately stop before full-loop-runner is
+          ;; entered. Index its immutable selection record here so replay
+          ;; still says how far the click got; retain only the pin and compact
+          ;; outcome identity, never the large scored field.
+          (replay-progress/artifact-event!
+           opts :task-selected
+           {:selection-record ref
+            :outcome (select-keys outcome [:status :trial-id :epoch :action])})
           ref))))
 
 (defn- direct-task-entry
