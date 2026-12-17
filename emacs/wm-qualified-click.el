@@ -131,7 +131,11 @@ minibuffer before its status buffer exists."
                                 (if wm-qualified-click-replay-recording "1" "0"))
                         ;; Build-time bounded structural search.  This may be
                         ;; set to 0 later without changing the selection law.
-                        "FUTON_WM_CASCADE_REFINEMENT_BUDGET=4")
+                        "FUTON_WM_CASCADE_REFINEMENT_BUDGET=4"
+                        ;; Independent checked observations used to resolve a
+                        ;; tied cascade family.  Each spends one reviewer-seat
+                        ;; call only after its replay intent is durable.
+                        "FUTON_WM_CASCADE_OBSERVATION_BUDGET=2")
                   process-environment))
          (command (concat "scripts/wm_qualified_click.sh --run"
                           (if task (concat " --task " (shell-quote-argument task)) ""))))
