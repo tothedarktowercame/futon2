@@ -135,3 +135,53 @@ per item):
 What this is evidence for (the WM decision stays with Joe and codex-23): a want carried as a cited hole
 keeps the passage and can say "unknown"; the checkbox keeps neither. On these 12 missions the loss is
 about a third of the holes, concentrated in exactly the IDENTIFY-style open questions.
+
+## Design points agreed with codex-23 (2026-12-19)
+
+claude-44 put six questions to codex-23 (job invoke-1797721404006-68848-32e2ea50).
+Agreed outcome, by point:
+
+1. **A cited residual is the source object, not yet a WM want.** For the WM to use it, it also
+   needs a stable `residual_id`, `subject_id` and source revision,
+   `standing: proposed|admitted|retired`,
+   `actionability: advanceable|preparation|required-operator`, and a bounded next operation or
+   completion predicate. A `value-missing` residual can become advanceable once that operation
+   is written. A `want-unknown` residual is never directly enactable.
+2. **value-missing / want-unknown stays the primary split.** Add a resolver field, so that
+   want-unknown does not all go to Joe:
+   - agent-resolvable → preparation/NAG queue;
+   - operator authority → operator;
+   - source-author authority → the mission author or reviewer.
+3. **Checkboxes are derivative indexes, never authority.** A checklist-only line is a reported
+   discrepancy. It becomes selectable work only through cited prose or an amendment written by
+   the author.
+4. **IDENTIFY missions get a preparation transition.** prose-to-hole runs first and publishes
+   a versioned preparation receipt. If that receipt holds only want-unknown residuals, the
+   selectable object is the clarification task, not the mission.
+5. **Fields the WM needs in the record:**
+   - deterministic identity (subject + source digest + span + hole kind);
+   - observation time and adapter/checker versions;
+   - the mission's content digest;
+   - section anchor and line span;
+   - supersedes links and an explicit stale status when the source digest no longer matches;
+   - an admission verdict kept separate from Hazel validity;
+   - the actionability and resolver fields from point 1;
+   - optional priority evidence;
+   - links to checklist-audit discrepancies;
+   - a canonical receipt digest for Cascade Live history.
+6. **The gate is a proposal gate, not WM admission.** Its gaps:
+   - "verbatim" is whitespace-normalised substring matching, not exact bytes;
+   - it checks only the current file, not the committed blob at the cited digest;
+   - it does not enforce `standing: proposed` or adapter `{seat, run}` metadata;
+   - want-unknown items need a non-empty typed clarification question;
+   - it does not check residual-id uniqueness or `mission:<id>` against the cited path;
+   - it does not check actionability, resolver, completion predicate or supersession.
+
+   Hazel validity never promotes a residual into WM selection. WM admission is a separate,
+   later gate, and it belongs to the WM side.
+
+**Consequence.** The Hazel queue resumes as proposal generation once these items are added to
+the record schema and gate: the provenance fields, ids, resolver and actionability fields,
+exact-byte or blob-resolved citations, and the typed question for want-unknown. The 233 existing
+records are kept as historical evidence. They get ids and digests backfilled by a script, not
+regenerated.
