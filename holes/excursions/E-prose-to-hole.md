@@ -85,3 +85,53 @@ value, not the want restated. Only then run uptake rows 05-17 and the Lexicon co
 and compare: which checkboxes have a citable source passage, which add scope the prose does not state,
 and which missions should have been `want-unknown`. That comparison is evidence for codex-23 and Joe's
 WM decisions, not a change to the WM.
+
+## Hazel-side results, rounds 1-2 (claude-44, 2026-12-19)
+
+Queue `~/storage/ppq-queues/prose-to-hole` (records under `items/<id>/record.json`): 32 items, every
+one passed the gate on its first attempt. 28.8 agent-minutes in total (0.9 per item), 157k output tokens,
+10.3M cache reads, fresh single-core Opus sessions. 238 cited holes: 184 value-missing, 54 want-unknown.
+
+**Calibration against the hand-written entries** (Q01/Q04, Q02, Q03, Q11/Q18, Q19, Q20): about 12 of
+the 16 hand-written residuals found fully and 3 partly. The misses are mostly "what does it buy / who may
+stop it" questions, which the hand-written entries add by method (proof before credit) and the sources
+often do not state. The adapter is much wider than the hand-written entries (Q19: 25 holes): it lists
+every open item in the source. Keep the full list as the record; an account entry shows the subset that
+bears on its question. 11 citations checked by hand: every reading followed from its excerpt.
+
+**Planted IDENTIFY cases.** `M-chipwitz-corps` (round 1) cited one 2026-09-30 checklist line as though it
+were the mission's own want; the packet now says checklist lines are later summaries to be traced to
+prose or marked checklist-only (futon3c `84da23652`). After that, `M-landing-practice` and
+`M-intent-curvature` cited only mission prose. In M-landing-practice the checklist (lines 44-47) drops
+one of the six stated topics (lines 35-40, the tīng jìn tactic applied to market sensing); the adapter
+kept it as its own hole.
+
+**The 2026-09-30 checkboxes against the prose, 12 missions** (IDENTIFY to ready; `checklist-audit.json`
+per item):
+
+| | count |
+|---|---:|
+| checklist lines | 58 |
+| traced to mission prose | 54 |
+| checklist-only (no stating prose) | 4 |
+| cited holes | 99 (76 value-missing, 23 want-unknown) |
+| cited holes no checklist line covers | 31 |
+| ... of which want-unknown | 14 |
+
+- **Checkboxes mostly summarise real prose.** 54 of 58 lines trace to a passage. The checkboxes are
+  bookkeeping summaries, which is the acceptable use; what they lose is the passage itself.
+- **Checkboxes add scope in the DERIVE-stage TPG pair.** The four checklist-only lines are all in
+  `M-tpg-coupling-evolution` (3) and `M-xor-coupling-probe` (1): a production run with baseline
+  comparison, reproducing scripts, a technote verdict and an adopt/revise/reject decision. The prose
+  reports the probe's conclusion and asks for none of these. A WM agent working from the checkboxes
+  would do work the mission never asked for.
+- **Checkboxes drop wants, and drop the unknown ones most.** 31 of 99 cited holes have no checkbox.
+  14 of those 31 are want-unknown (open questions the operator must answer: e.g. M-usage-hacking's
+  interactive reserve, lines 216-217), against 23 want-unknown among all 99 holes. The checklist pass
+  had no "want unknown" state, so open questions either vanished or were not represented.
+- Citations spot-checked by hand this round (M-usage-hacking, M-turns-first, M-omni-wm-runner,
+  M-tpg-coupling-evolution; 8 citations): every reading follows from its excerpt.
+
+What this is evidence for (the WM decision stays with Joe and codex-23): a want carried as a cited hole
+keeps the passage and can say "unknown"; the checkbox keeps neither. On these 12 missions the loss is
+about a third of the holes, concentrated in exactly the IDENTIFY-style open questions.
