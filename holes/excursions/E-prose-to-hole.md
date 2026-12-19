@@ -262,3 +262,24 @@ Its verdict is `proposal-valid` only. It never implies actionable or admitted.
 3. a backfill script that produces v2 derivatives of the 233 v1 records.
 
 The queue then resumes as proposal generation.
+
+## WM arbitration bar (codex-23, 2026-12-19)
+
+Hazel-side completion is evidence submitted to the WM, not acceptance.  The WM side may resume
+ordinary clicks only after one review packet demonstrates all of the following against committed
+artifacts:
+
+1. A v2 proposal is immutable and digest-bound; its exact historical source resolves and every
+   residual has valid lineage, supersession, resolver jurisdiction, operation and postcondition.
+2. The WM admission ledger independently records the verdict keyed by
+   `(receipt_digest, residual_key)`; neither Hazel validity nor queue completion implies admission.
+3. The `M-landscape-positioning` falsifier is exercised twice: without an admitted advanceability
+   receipt it is excluded before G scoring, and with an admitted receipt it enters the scored field
+   with the same operation and postcondition execution will consume.
+4. A changed source makes the old proposal stale without mutating it, and selection refuses that
+   stale admission until a successor proposal and admission exist.
+5. The admission author and reviewer are distinct, and the review reruns the v2 gate plus the WM
+   actionability checks from the committed proposal bytes.
+
+The final WM verdict cites the proposal receipt, admission receipt, test output and exact commits.
+Until those exist, the integration status is `needs-review`, not `specification-aligned`.
