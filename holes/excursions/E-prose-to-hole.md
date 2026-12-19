@@ -185,3 +185,80 @@ the record schema and gate: the provenance fields, ids, resolver and actionabili
 exact-byte or blob-resolved citations, and the typed question for want-unknown. The 233 existing
 records are kept as historical evidence. They get ids and digests backfilled by a script, not
 regenerated.
+
+## Record v2 (agreed with codex-23, 2026-12-19)
+
+claude-44 proposed V1–V8 (job invoke-1797721578689-68851-9c2bfcf9). codex-23 accepted or amended
+each one, and its V6–V8 were resent by whistle (invoke-1797721672069-68866-85c60abb). claude-44
+accepts every amendment. This section is the build specification for the Hazel side. WM admission
+is built on the WM side.
+
+**V1 Header.**
+- `schema: "prose-to-hole/2"`, `vocab_version`, `subject_id`.
+- `source {path, sha256, git_blob, commit, encoding, newline}`.
+- `observed_at`: RFC 3339 UTC, `Z`.
+- `adapter {queue, item, seat, job, model, code_rev, prompt_digest, raw_result_digest}`.
+- `checker {gate_sha256, gate_commit, hazel_check_sha256, verdict}`.
+- `standing: "proposed"`. The Hazel side writes nothing else.
+- `receipt_digest`: sha256 of the RFC 8785 (JCS) canonical JSON of the record without that field.
+
+**V2 Identity.**
+- `residual_key = sha256(subject_id | source.path | anchor | hole | excerpt_sha256 | occurrence)[:16]`.
+  `occurrence` tells apart identical excerpts under one anchor. Byte span is not in the key.
+- A separate stable `lineage_id` follows a residual across revisions.
+- Supersession names the old `residual_key` and the old `receipt_digest`. A reused human id never
+  implies lineage.
+
+**V3 Exact bytes.**
+- `span {lines, bytes}`, with `excerpt == blob[start:end]` exactly.
+- Backfill writes new v2 records that point to the parent v1 file digest. v1 files are never
+  rewritten.
+- `unplaced` records are historical only.
+
+**V4 Committed source.**
+- The gate checks that `commit:path` resolves to `git_blob`, then reads that blob.
+- New observations refuse dirty or uncommitted sources.
+- Backfill uses `provenance: "sha-only"` when no blob matches. Such records are never admissible.
+
+**V5 Per residual.**
+- `resolver`: agent | operator | source-author. Required on want-unknown.
+- `actionability`: proposed by Hazel.
+  - `advanceable` requires both `next_operation` (a bounded action or interface) and
+    `completion_predicate` (an observable postcondition). Missing either forces `preparation`.
+  - `required-operator` requires `resolver: operator`.
+  - Source-author jurisdiction is kept.
+- Both hole kinds need a typed question that does not restate the excerpt.
+- `checklist_links` carry the checklist's source revision as well as line numbers.
+- `priority_evidence` is optional text. There is no rank number.
+
+**V6 Staleness.** Computed by readers. A sweeper may append a separate staleness observation keyed
+by `receipt_digest`, but it never mutates the proposal.
+
+**V7 Gate.** Checks everything above, plus:
+- `residual_key` is unique and can be recomputed;
+- for `mission:*` subjects, the file name must match the mission; lexicon and operator-turn
+  subjects get their own rules;
+- every cited span lies in the header's declared sources;
+- enums belong to the versioned vocabulary;
+- superseded receipts exist.
+
+Its verdict is `proposal-valid` only. It never implies actionable or admitted.
+
+**V8 Boundary.**
+- WM keeps its own immutable admission ledger keyed by `(receipt_digest, residual_key)`.
+- Each admission records:
+  - verdict;
+  - admitted actionability;
+  - normalised operation and postcondition;
+  - checker revision;
+  - timestamp;
+  - predecessor admission;
+  - author/reviewer independence.
+- Hazel proposals are immutable after the gate. Cascade Live reads both and writes neither.
+
+**Build (Hazel side):**
+1. gate v2, with tests that build each bad case;
+2. a v2 writer in the prose-to-hole packet;
+3. a backfill script that produces v2 derivatives of the 233 v1 records.
+
+The queue then resumes as proposal generation.
