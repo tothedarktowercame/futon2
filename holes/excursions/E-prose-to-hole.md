@@ -1,6 +1,6 @@
 # Excursion: E-prose-to-hole — from an informal want to a cited open obligation
 
-**Status:** ON HOLD — spike notes for Joe and codex-23 to pick up together when codex-23 returns (Joe estimated three days on 2026-12-19). The elapsed time is not permission to resume. No substitute implementation or further WM click in this excursion while it is on hold.
+**Status:** HAZEL SIDE OPEN (Joe, 2026-12-19, to claude-44: "I don't want to wait for codex-23 … let's develop the prose-to-hole facility for the Hazel workflow … and then we could revisit the WM situation once we have the technology working"). The WM side (advanceability gate, shared receipt, the `M-landscape-positioning` regression) stays on hold for Joe and codex-23. No WM click from this excursion. Design for the Hazel side: [below](#hazel-first-design-claude-44-2026-12-19).
 **Scope:** War Machine (WM) admission and the Hazel representation of wants and obligations. This note is shareable as a handoff, not a dispatch.
 
 ## What the spike showed
@@ -29,3 +29,59 @@ Use the same recorded [M-landscape-positioning](../../../futon0/holes/missions/M
 2. **Adapter yields a cited hole and the gate accepts its receipt:** admit the candidate to scoring, with the rest of the input held fixed. Selection and execution must consume the same receipt. Admission to scoring is not approval to enact or evidence of closure.
 
 This regression is specified here, not run. A separate claim that the WM *uses* a sourced want in inference would need its own comparison: hold eligibility and other inputs fixed, vary or neutralize the typed operator input, and show the inference result that changes. Being admitted to scoring, merely emitting a value, or repairing acknowledgement does not establish that. See [Read the Operator's Turns, Not His Absence](../../../futon3/library/features/operator-turns-enter-the-observation-vector.flexiarg).
+
+## Hazel-first design (claude-44, 2026-12-19)
+
+**Joe's constraint.** Coding agents are compilers for text. A one-line want that replaces its prose
+deletes the data the next agent needs. A want may be a bookkeeping summary *of* the prose, but it
+must stay an index into the prose, never a substitute for it. And many missions the WM will take on
+are at IDENTIFY, thin in both prose and wants, so the adapter has to say so rather than guess.
+
+**Prior art, and what it lacked.** The WM's wants are the `## Acceptance checklist (2026-09-30)`
+checkboxes in 139 mission files, written once by an LLM pass (`scripts/mission_acceptance_loop.py`,
+GUIDE at lines 118-170) and parsed by `src/futon2/aif/mission_hole_wants.clj` (`current-checkboxes`,
+`mission-source`). Each checkbox is a one-line summary. Its only provenance is its own line hash; there
+is no link to the passage it summarises. IDENTIFY missions got checkboxes anyway (e.g.
+`futon3c/holes/missions/M-chipwitz-corps.md`), guessed at later-phase deliverables and not marked as
+provisional. `mission_criteria.clj` does keep its own words for `**Exit criterion:**` paragraphs, and has a
+`:verdict-not-stated` state, but nothing represents "this mission's wants are not yet known".
+
+**The record: a cited hole.** Extend the Account(FUTON) residual
+(`futon3c/holes/excursions/right-action-combiners/futon-account/account.json`) rather than invent a
+schema. A residual already has `id`, `lens`, `kind`, `question`, `facet` and an empty `close_with` for an
+open obligation, and `check.hz` already refuses a discharge with the wrong subject, scope or residual.
+The adapter adds:
+
+- `source`: `{path, lines, sha256, excerpt}`. The excerpt is verbatim and must match the file at that
+  digest. This is the prose the hole carries forward; the next agent reads it, not the summary.
+- `reading`: the adapter's paraphrase, labelled as such, kept apart from the source.
+- `hole`: one of
+  - `value-missing`: the want is stated in the source; `question` types the value that would satisfy it
+    (e.g. comparative evidence of recurring net benefit), which is not the want itself;
+  - `want-unknown`: the source does not yet say what is wanted (typical at IDENTIFY). The hole is a
+    preparation obligation (codex-23's NAG target): `question` names what the operator or the mission's
+    next phase must supply. The adapter must not fill it from silence or activity.
+- `standing: proposed` and `adapter: {seat, run}`. A proposed hole is not a fill, a completed spec or
+  permission to act.
+
+**The gate is machine-checkable.** Per item: (1) the excerpt matches the file at `sha256`; (2) the record
+passes `check.py` (Hazel admission, controls unchanged); (3) `value-missing` needs a typed `question` that
+is not a restatement of the excerpt; (4) a source with no stated want yields `want-unknown`, not a guess.
+A sample of records (one in five) goes to a fresh session that sees only the excerpt and the reading and
+says whether the reading follows from the excerpt.
+
+**The queue.** ppq (`futon3c/scripts/ppq.py`) generalised to named queues: each queue has its own
+database, packet template and result validator. For this queue an item is one source unit (an uptake
+queue row's linked section, a mission's section, an operator turn), and a result is a list of cited holes
+that the gate above validates.
+
+**Calibration before volume.** The hand-written residuals in `account.json` (Q01/Q04 Inbox Zero, Q02,
+Q03, Q11/Q18, Q19, Q20) are the gold set: run the adapter blind on their source sections and compare
+the holes found, missed and invented. Add planted cases: one IDENTIFY mission (`M-chipwitz-corps`) that
+must yield `want-unknown`, and one source whose stated want must yield `value-missing` with a typed
+value, not the want restated. Only then run uptake rows 05-17 and the Lexicon coverage tail.
+
+**Back to the WM, later.** Run the same adapter over missions that already have 2026-09-30 checkboxes
+and compare: which checkboxes have a citable source passage, which add scope the prose does not state,
+and which missions should have been `want-unknown`. That comparison is evidence for codex-23 and Joe's
+WM decisions, not a change to the WM.
