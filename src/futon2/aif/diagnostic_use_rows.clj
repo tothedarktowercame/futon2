@@ -40,8 +40,8 @@
                            (not (or (= :none (:artifact row))
                                     (and (map? (:artifact row))
                                          (string? (get-in row [:artifact :path]))
-                                         (re-matches #"[0-9a-f]{40,64}"
-                                                     (str (get-in row [:artifact :sha256]))))))
+                                         (re-matches #"[0-9a-f]{40}"
+                                                     (str (get-in row [:artifact :commit]))))))
                            (not (and (string? (:added row))
                                      (not (str/blank? (:added row)))))))
                      valid)]
@@ -57,23 +57,29 @@
   (let [rows (parse-rows text)
         failures (errors expected text)]
     (if (seq failures)
-      {:schema schema :status :refused :errors failures}
       {:schema schema :status :diagnostic :effect :none
+       :verification {:status :unverified :errors failures}
+       :rows rows
+       :not-read-by [:selection :G :habit-mass :pattern-credit
+                     :want-accounting :learning-update]}
+      {:schema schema :status :diagnostic :effect :none
+       :verification {:status :verified}
        :rows rows
        :not-read-by [:selection :G :habit-mass :pattern-credit
                      :want-accounting :learning-update]})))
 
 (defn- grounded-artifact?
-  [repo commit {:keys [path sha256]}]
-  (and (string? repo)
+  [repo commit artifact]
+  (let [{:keys [path]} artifact]
+    (and (string? repo)
        (string? commit)
-       (= commit sha256)
+       (= commit (:commit artifact))
        (string? path)
        (not (str/blank? path))
        (not (.isAbsolute (java.io.File. path)))
        (not-any? #{".."} (str/split path #"/"))
        (zero? (:exit (shell/sh "git" "-C" repo "cat-file" "-e"
-                                (str commit ":" path))))))
+                                (str commit ":" path)))))))
 
 (defn bind-artifacts
   "Verify each claimed artifact against the grounded implementing commit.
@@ -85,11 +91,9 @@
                              (and (not= :none artifact)
                                   (not (grounded-artifact? repo commit artifact))))
                            (:rows use-receipt))]
-      (if (seq unbound)
-        {:schema schema
-         :status :refused
-         :errors [{:kind :diagnostic-use-artifact-not-grounded
-                   :rows unbound
-                   :commit commit}]}
-        (assoc use-receipt :artifact-binding
+      (assoc use-receipt :artifact-binding
+             (if (seq unbound)
+               {:status :unverified
+                :errors [{:kind :diagnostic-use-artifact-not-grounded
+                          :rows unbound :commit commit}]}
                {:status :verified :repo repo :commit commit})))))

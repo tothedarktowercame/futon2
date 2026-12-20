@@ -111,8 +111,8 @@
   {:obligation/id :operation/reference-large-evidence :family :F-operation :state :discharged :source ["logs-without-copies"] :depends [:record/compact-content-pins]}
   {:obligation/id :operation/byte-and-latency-budgets :family :F-operation :state :discharged :source ["decision recommendations"] :depends [:operation/reference-large-evidence]}
   {:obligation/id :operation/inspectable-output :family :F-operation :state :discharged :source ["inspectable-outputs"] :depends [:operation/incident-report]}
-  {:obligation/id :operation/preclick-author-reach :family :F-operation :state :discharged
-   :source ["author_reach_readiness.clj" "wm_author_reach_preflight.clj"]
+  {:obligation/id :operation/preclick-author-reach :family :F-operation :state :residual
+   :source ["WM causal health review 2026-12-20"] :residual/ref :R-FIRST-12
    :depends [:roster/selected-enacted-identity :operation/dispatch-pin-validation]}
   {:obligation/id :operation/advisory-campaign :family :F-operation :state :discharged :source ["progressive stage 7"] :depends [:record/positive-and-falsifiers :operation/byte-and-latency-budgets]}
   {:obligation/id :operation/guarded-enactment :family :F-operation :state :discharged :source ["progressive stage 8"] :depends [:operation/advisory-campaign :operation/dispatch-pin-validation]}
@@ -169,7 +169,13 @@
    :runtime-consequence "the run retains the author request, occurrence decisions, review request, and reviewed commit; machine decisions do not read this envelope"
    :guard "selection, G, habit mass, pattern credit, want accounting, and learning updates do not read this diagnostic record"
    :evidence-needed "retention test and a grounded run record carrying the envelope"
-   :owner :wm-build :reopen-when "Joe authorises implementation-input lineage to change machine behaviour" :supersedes nil}]
+   :owner :wm-build :reopen-when "Joe authorises implementation-input lineage to change machine behaviour" :supersedes nil}
+  {:residual/id :R-FIRST-12 :obligation/ref :operation/preclick-author-reach :class :bounded-extension
+   :not-preserved "an inert producer that exercises the real outer-selection and cascade-construction path before allocating an author"
+   :runtime-consequence "the qualified-click launcher blocks every click; a hand-authored preview packet cannot authorize one"
+   :guard "no click is authorized until the preview is bound to the click by selection digest and time, and selection divergence has a typed stop"
+   :evidence-needed "producer tests for abstention, no-want-served, source absence, real occurrence decisions, stale packets, and selection divergence"
+   :owner :wm-build :reopen-when "the real inert preview producer and click binding are implemented and reviewed" :supersedes nil}]
  :runtime-gates
  [{:gate/id :runtime/self-heal-disabled
    :state :witnessed

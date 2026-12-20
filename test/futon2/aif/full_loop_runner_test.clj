@@ -2294,6 +2294,26 @@
     (is (= "work" (get-in @request [:body :mode])))
     (is (= "request" (get-in @request [:body :type])))))
 
+(deftest live-dispatch-binds-the-same-enactment-identity-into-author-and-reviewer-prompts
+  (let [requests (atom [])
+        dispatch {:status :captured
+                  :dispatch {:occurrence {:action/value {:target "M-bound"}}
+                             :selection {:identity "selection-1"}}}
+        expected (d-task/prompt-binding (:dispatch dispatch))]
+    (with-redefs-fn
+      {#'runner/post-json!
+       (fn [_ body]
+         (swap! requests conj body)
+         {:job-id (str "job-" (count @requests))})}
+      #(do (runner/dispatch! {:agency-base "http://agency"
+                              :d-task-dispatch-state (atom dispatch)}
+                             "codex-7" "wm" :target "author prompt")
+           (runner/dispatch! {:agency-base "http://agency"
+                              :d-task-dispatch-state (atom dispatch)}
+                             "claude-7" "wm" :target "reviewer prompt")))
+    (is (= 2 (count @requests)))
+    (is (every? #(str/starts-with? (:prompt %) expected) @requests))))
+
 (deftest reviewer-receives-the-capability-construction-contract
   (let [contract {:construction-kind :capability-gap-repair
                   :selected-action {:type :learn-action-class

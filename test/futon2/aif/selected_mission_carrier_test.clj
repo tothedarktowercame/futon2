@@ -133,3 +133,21 @@
   (doseq [action [{:target "T-example"}
                   {:target target :type :repair-machine-failure}]]
     (is (= action (contract/require-before-author! action)))))
+
+(deftest selected-want-acceptance-is-source-pinned-before-author
+  (let [action {:target target :want [[target :done]]}
+        acceptance {:token :done
+                    :locator {:class :C4 :path "mission.md"}
+                    :provenance {:source-file "resources/wm/cascade-sources/M.edn"
+                                 :source-sha256 (apply str (repeat 64 "a"))
+                                 :target target}}
+        ready (contract/require-acceptance-before-author! action acceptance)]
+    (is (= :ready (:status ready)))
+    (is (= [[target :done]] (mapv :want (:by-want ready))))
+    (is (= (:provenance acceptance)
+           (get-in ready [:by-want 0 :acceptance :provenance])))
+    (is (= :target-has-no-mechanical-acceptance-declaration
+           (try (contract/require-acceptance-before-author! action nil)
+                nil
+                (catch clojure.lang.ExceptionInfo e
+                  (:failure-kind (ex-data e))))))))

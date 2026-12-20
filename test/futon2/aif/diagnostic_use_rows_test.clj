@@ -10,7 +10,7 @@
 (defn row [occurrence use]
   {:occurrence occurrence :use use :completion-check :held
    :artifact {:path "src/x.clj"
-              :sha256 "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}
+              :commit "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}
    :added "constrained the implementation beyond the mission text"})
 
 (defn text [rows]
@@ -20,25 +20,27 @@
   (testing "incomplete census is rejected"
     (is (= :diagnostic-use-census-incomplete
            (-> (sut/receipt occurrences (text [(row (first occurrences) :applied)]))
-               :errors first :kind))))
+               :verification :errors first :kind))))
   (testing "an occurrence outside the job-2 decisions is rejected"
     (is (= :diagnostic-use-occurrence-unknown
            (-> (sut/receipt occurrences
                             (text [(row (first occurrences) :applied)
                                    (row ["p/other" 9] :obvious)]))
-               :errors second :kind))))
+               :verification :errors second :kind))))
   (testing "duplicate occurrence is rejected"
     (is (some #(= :diagnostic-use-occurrence-duplicate (:kind %))
-              (:errors (sut/receipt occurrences
-                                    (text [(row (first occurrences) :applied)
-                                           (row (first occurrences) :obvious)
-                                           (row (second occurrences) :rejected)])))))))
+              (get-in (sut/receipt occurrences
+                                   (text [(row (first occurrences) :applied)
+                                          (row (first occurrences) :obvious)
+                                          (row (second occurrences) :rejected)]))
+                      [:verification :errors])))))
 
 (deftest valid-rows-are-retained-verbatim-as-diagnostic
   (let [rows [(row (first occurrences) :applied)
               (row (second occurrences) :obvious)]
         receipt (sut/receipt occurrences (text rows))]
     (is (= :diagnostic (:status receipt)))
+    (is (= :verified (get-in receipt [:verification :status])))
     (is (= rows (:rows receipt))
         "parent failure before implementation: expected retained rows, got nil")))
 
@@ -55,7 +57,7 @@
     (shell/sh "git" "-C" repo "commit" "-q" "-m" "fixture")
     (let [commit (str/trim (:out (shell/sh "git" "-C" repo "rev-parse" "HEAD")))
           rows (mapv #(assoc (row % :applied)
-                             :artifact {:path "proof.edn" :sha256 commit})
+                             :artifact {:path "proof.edn" :commit commit})
                      occurrences)
           parsed (sut/receipt occurrences (text rows))]
       (is (= :verified
@@ -65,13 +67,18 @@
              (-> (sut/bind-artifacts
                   (assoc-in parsed [:rows 0 :artifact :path] "missing.edn")
                   repo commit)
-                 :errors first :kind)))
+                 :artifact-binding :errors first :kind)))
       (is (= :diagnostic-use-artifact-not-grounded
              (-> (sut/bind-artifacts
-                  (assoc-in parsed [:rows 0 :artifact :sha256]
-                            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa")
+                  (assoc-in parsed [:rows 0 :artifact :commit]
+                            (apply str (repeat 64 "a")))
                   repo commit)
-                 :errors first :kind))))))
+                 :artifact-binding :errors first :kind)))
+      (is (= :diagnostic
+             (:status (sut/bind-artifacts
+                       (assoc-in parsed [:rows 0 :artifact :path] "missing.edn")
+                       repo commit)))
+          "diagnostic verification must never control the run"))))
 
 (def base-feedback-input
   {:run-id "run" :target "M" :outcome :grounded-change

@@ -6172,7 +6172,7 @@
        "Name in your reply which pattern(s) your change enacts. For every job-2 "
        "occurrence in the selected cascade, emit exactly one diagnostic line:\n"
        "FULL_LOOP_PATTERN_USE: {:occurrence [\"pattern/id\" 0] :use :applied "
-       ":completion-check :held :artifact {:path \"path\" :sha256 \"grounded sha\"} "
+       ":completion-check :held :artifact {:path \"path\" :commit \"40-hex implementing commit id\"} "
        ":added \"one clause saying what the pattern contributed beyond the mission text\"}\n"
        "Allowed :use values are :applied, :adapted, :rejected, and :obvious. "
        ":obvious means you would have done the same from the mission text alone. "
@@ -6327,10 +6327,10 @@
        ":blocked row must name a typed blocker and an existing source whose sha256 matches. "
        "Request changes for a missing, duplicate, invented, or unpinned row.\n"
        "DIAGNOSTIC PATTERN-USE CENSUS: inspect every FULL_LOOP_PATTERN_USE row. "
-       "Require exactly one row joined to each job-2 occurrence decision and no extras. "
-       "Check :completion-check against the artifact, verify the artifact path and grounded "
-       "sha, and require the :added clause to state what the pattern contributed beyond the "
-       "mission text. :obvious and :rejected are valid honest results.\n"
+       "Inspect whether one row joins to each job-2 occurrence decision. "
+       "Check :completion-check against the artifact, verify its path and implementing "
+       "commit, and inspect :added. Record defects, but do not request changes or reject "
+       "because these rows are diagnostic-only. :obvious and :rejected are valid.\n"
        "For every code change you MUST execute the repository gates yourself: run clj-kondo "
        "on every changed .clj/.cljc/.cljs file, run futon4/dev/check-parens.el on every changed "
        "Lisp/Clojure file, and run the relevant tests in a fresh JVM. Report the exact commands "
@@ -11440,6 +11440,13 @@
                                                  :observation-locators]))
                    target mission construction stop-lines))
                 _ (mission-contract/require-before-author! (:selected-action construction))
+                acceptance-readiness
+                (mission-contract/require-acceptance-before-author!
+                 (:selected-action construction)
+                 (cascade-sources/acceptance-of target))
+                construction (assoc construction
+                                    :preauthor-acceptance-readiness
+                                    acceptance-readiness)
                 mission-applicable?
                 (mission-measurement-applicable?
                  mission (:selected-action construction)
@@ -11866,15 +11873,6 @@
                       (diagnostic-use-rows/occurrence-ids construction)
                       (job-text author-job))
                      repo commit)
-                    _ (when (= :refused (:status diagnostic-use-receipt))
-                        (throw
-                         (ex-info "Author response does not cover the occurrence-use census"
-                                  {:outcome :build-failed
-                                   :failure-kind :diagnostic-use-report-invalid
-                                   :failure-stage :author-wait
-                                   :target target
-                                   :errors (:errors diagnostic-use-receipt)
-                                   :author-job author-job})))
                     artifact-snapshot
                       (when bound-author?
                         {:artifact-binding/fresh-author? true

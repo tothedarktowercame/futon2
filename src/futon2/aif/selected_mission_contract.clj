@@ -90,3 +90,36 @@
                           " states no checkable want in its own source; it "
                           "should not be selected until it states one.")})))
   action)
+
+(defn acceptance-readiness
+  "Record whether every selected want has a source-pinned mechanical
+  acceptance declaration.  The target declaration is shared by the wants,
+  but the census remains per want so none can disappear at dispatch."
+  [action acceptance]
+  (let [selected-wants (vec (:want action))
+        present? (and (map? acceptance)
+                      (map? (:locator acceptance))
+                      (string? (get-in acceptance [:provenance :source-file]))
+                      (string? (get-in acceptance [:provenance :source-sha256])))
+        rows (mapv (fn [want]
+                     {:want want
+                      :status (if present? :present :absent)
+                      :acceptance (when present? acceptance)})
+                   selected-wants)]
+    {:schema :wm/selected-want-acceptance-readiness-v1
+     :target (:target action)
+     :status (if (or (empty? selected-wants) (not present?)) :refused :ready)
+     :by-want rows}))
+
+(defn require-acceptance-before-author!
+  [action acceptance]
+  (let [receipt (acceptance-readiness action acceptance)]
+    (when (and (want-contract-target? action)
+               (= :refused (:status receipt)))
+      (throw (ex-info "Selected wants have no source-pinned mechanical acceptance declaration"
+                      {:outcome :refused
+                       :failure-kind :target-has-no-mechanical-acceptance-declaration
+                       :failure-stage :pre-author
+                       :target (:target action)
+                       :acceptance-readiness receipt})))
+    receipt))
