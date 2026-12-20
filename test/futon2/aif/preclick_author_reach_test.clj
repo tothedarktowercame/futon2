@@ -50,17 +50,19 @@
         (is (= :want-execution/preclick-author-reach-diverged
                (:failure-kind (ex-data failure))))))))
 
-(deftest target-without-acceptance-never-produces-a-ready-preview
+(deftest declared-target-without-acceptance-is-record-only-in-preview
   (with-redefs [cascade-sources/acceptances-of (constantly [])
                 cascade-sources/target-declared? (constantly true)]
     (let [receipt (runtime/author-reach-preview-receipt
                    {:selection selection :retained-selection selection
                     :makeup {} :state {} :observation {} :focus-pin {}
                     :decision-as-of (str (Instant/now))})]
-      (is (= :refused (:status receipt)))
-      (is (= :acceptance-declaration-absent (:boundary receipt)))
-      (is (= :target-has-no-mechanical-acceptance-declaration
-             (:reason receipt))))))
+      (is (= :ready (:status receipt)))
+      (is (= :outer-target-selected (:boundary receipt)))
+      (is (= :absent
+             (get-in receipt [:target-acceptance-declarations :status])))
+      (is (= :none
+             (get-in receipt [:target-acceptance-declarations :effect]))))))
 
 (deftest live-field-target-outside-cascade-sources-is-record-only
   (with-redefs [cascade-sources/acceptances-of (constantly [])
@@ -104,7 +106,7 @@
                    :provenance {:source-file "m" :source-sha256 "s"}}
                   {:token :hole/b :locator {:class :C4 :line 2}
                    :provenance {:source-file "m" :source-sha256 "s"}}])]
-    (is (= :ready (:status receipt)))
+    (is (= :record-only (:status receipt)))
     (is (= [:present :present :absent] (mapv :status (:by-want receipt))))
     (is (= [{:class :C4 :line 1} {:class :C4 :line 2}]
            (mapv #(get-in % [:acceptance :locator])
@@ -143,7 +145,7 @@
     (is (= (:selected-want-census judgment)
            (:selected-want-census (runner/want-selection-carried judgment))))))
 
-(deftest uncovered-want-is-pretyped-blocked-and-cannot-be-reached
+(deftest historical-acceptance-does-not-control-author-want-report
   (let [action {:target "M" :want [["M" :hole/a] ["M" :hole/b]]}
         acceptance {:token :hole/a :locator {:class :C4}
                     :provenance {:source-file "/tmp/M.md"
@@ -158,10 +160,9 @@
     (with-redefs [cascade-sources/acceptances-of (constantly [acceptance])
                   cascade-sources/target-declared? (constantly true)]
       (is (empty? (runner/author-want-report-errors action good)))
-      (is (some #(= :author-want-uncovered-claimed-reached (:kind %))
-                (runner/author-want-report-errors action bad))))))
+      (is (empty? (runner/author-want-report-errors action bad))))))
 
-(deftest author-prompt-spells-out-uncovered-want-row
+(deftest author-prompt-does-not-pretype-from-historical-acceptance
   (let [action {:target "M" :want [["M" :hole/a] ["M" :hole/b]]}
         acceptance {:token :hole/a :locator {:class :C4}
                     :provenance {:source-file "/tmp/M.md"
@@ -172,10 +173,8 @@
                     {:author "a" :reviewer "r" :target-repository "/tmp"
                      :repository-plan {:allowed []}}
                     "M" {:id "M"} {:selected-action action} [])]
-        (is (str/includes? prompt "PRE-TYPED BLOCKED WANTS"))
-        (is (str/includes? prompt ":want [\"M\" :hole/b]"))
-        (is (str/includes? prompt
-                           ":kind :target-has-no-mechanical-acceptance-declaration"))))))
+        (is (not (str/includes? prompt "PRE-TYPED BLOCKED WANTS")))
+        (is (str/includes? prompt "diagnostics only"))))))
 
 (deftest no-actionable-want-replacement-is-an-explicit-allowed-transition
   (let [replacement (assoc-in selection [:selection :selected :target]

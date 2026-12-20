@@ -93,8 +93,9 @@
 
 (defn acceptance-readiness
   "Record which selected wants have a source-pinned mechanical acceptance
-  declaration. A declaration for one token never licenses a different
-  selected want; the selection may proceed when at least one is covered."
+  declaration. Cascade-source declarations are historical diagnostics, never
+  click acceptance authority: presence or absence cannot refuse, pre-type, or
+  bar a selected want from :reached."
   ([action acceptance]
    (acceptance-readiness action acceptance true))
   ([action acceptance cascade-source-declared?]
@@ -122,11 +123,8 @@
                    selected-wants)]
     {:schema :wm/selected-want-acceptance-readiness-v1
      :target (:target action)
-     :status (cond
-               (not cascade-source-declared?) :not-declared-in-cascade-sources
-               (and (seq selected-wants)
-                    (some #(= :present (:status %)) rows)) :ready
-               :else :refused)
+     :status :record-only
+     :effect :none
      :by-want rows})))
 
 (defn require-acceptance-before-author!
@@ -134,12 +132,4 @@
    (require-acceptance-before-author! action acceptance true))
   ([action acceptance cascade-source-declared?]
   (let [receipt (acceptance-readiness action acceptance cascade-source-declared?)]
-    (when (and (want-contract-target? action)
-               (= :refused (:status receipt)))
-      (throw (ex-info "Selected wants have no source-pinned mechanical acceptance declaration"
-                      {:outcome :refused
-                       :failure-kind :target-has-no-mechanical-acceptance-declaration
-                       :failure-stage :pre-author
-                       :target (:target action)
-                       :acceptance-readiness receipt})))
     receipt)))

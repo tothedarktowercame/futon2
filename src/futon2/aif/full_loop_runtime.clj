@@ -96,22 +96,19 @@
     :else x))
 
 (defn author-reach-preview-receipt
-  "Build the bounded receipt after production outer selection. Targets with a
-  cascade-source file retain its strict acceptance contract; targets outside
-  that registry record the absence without making it a machine input."
+  "Build the bounded receipt after production outer selection. Historical
+  cascade-source acceptance declarations are reported but never gate a live
+  click."
   [{:keys [selection retained-selection makeup state observation focus-pin
            decision-as-of]}]
   (let [target (get-in selection [:selection :selected :target])
         declarations (when target (cascade-sources/acceptances-of target))
         declared? (and target (cascade-sources/target-declared? target))
-        ready? (and target (or (not declared?) (seq declarations)))]
+        ready? (some? target)]
     {:schema :wm/preclick-author-reach-preview-v2
      :status (if ready? :ready :refused)
-     :boundary (cond ready? :outer-target-selected
-                     (and target declared?) :acceptance-declaration-absent
-                     :else :outer-selection-refused)
-     :reason (when (and target declared? (empty? declarations))
-               :target-has-no-mechanical-acceptance-declaration)
+     :boundary (if ready? :outer-target-selected :outer-selection-refused)
+     :reason nil
      :target target
      :selected-action-digest (outer-select/enactment-selection-sha
                               retained-selection)
@@ -127,6 +124,7 @@
      :target-acceptance-declarations
      (if (seq declarations)
        {:status :present
+        :effect :none
         :declared-want-tokens (mapv :token declarations)
         :declarations (mapv (fn [declaration]
                               {:want (:token declaration)
@@ -134,6 +132,7 @@
                                :source-pin (:provenance declaration)})
                             declarations)}
        {:status (if declared? :absent :not-declared-in-cascade-sources)
+        :effect :none
         :target target})
      :click-budget-effect :none
      :created-at decision-as-of

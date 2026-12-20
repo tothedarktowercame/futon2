@@ -5745,10 +5745,9 @@
         readiness (mission-contract/acceptance-readiness
                    selected-action acceptances
                    (cascade-sources/target-declared? target))
-        uncovered (if (seq acceptances)
-                    (set (map :want (filter #(= :absent (:status %))
-                                            (:by-want readiness))))
-                    #{})
+        ;; Joe 2026-12-20: the September cascade-source files are not live
+        ;; acceptance authority. Their rows are retained diagnostics only.
+        uncovered #{}
         source-pin {:path (get-in (first acceptances) [:provenance :source-file])
                     :sha256 (get-in (first acceptances) [:provenance :source-sha256])}
         reported (mapv :want rows)
@@ -6181,8 +6180,7 @@
         (mission-contract/acceptance-readiness
          (:selected-action cascade-entry) acceptance
          (cascade-sources/target-declared? target))
-        uncovered-rows (filterv #(= :absent (:status %))
-                                (:by-want acceptance-readiness))
+        uncovered-rows []
         uncovered-source {:path (get-in (first acceptance) [:provenance :source-file])
                           :sha256 (get-in (first acceptance) [:provenance :source-sha256])}
         surprise-text
@@ -6216,10 +6214,10 @@
        ":kind :<typed-kind> :source {:path \"<absolute path>\" :sha256 \"<sha256>\"}}. "
        "A blocked source must exist and match its hash. The runner rejects missing, "
        "duplicate, extra, or untyped rows; the reviewer rejects invented evidence.\n\n"
-       "MECHANICAL ACCEPTANCE AUTHORITY: the target/mission owner supplies the "
-       "acceptance declaration in the pinned target source. You may satisfy an existing "
-       "declaration, but neither author, reviewer, nor runner may invent one during this "
-       "click. When absence is your own finding, you may report the affected want "
+       "MECHANICAL ACCEPTANCE AUTHORITY: neither author, reviewer, nor runner may invent "
+       "an acceptance declaration during this click. Historical cascade-source declaration "
+       "rows are diagnostics only: neither presence nor absence controls a want outcome. "
+       "When absence is your own finding, you may report the affected want "
        ":blocked with kind :target-has-no-mechanical-acceptance-declaration and pin the "
        "target source. For targets outside the cascade-source registry, absence is "
        "record-only and does not itself forbid :reached; the ordinary grounded-checkbox "

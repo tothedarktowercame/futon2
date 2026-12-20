@@ -142,19 +142,16 @@
                                  :source-sha256 (apply str (repeat 64 "a"))
                                  :target target}}
         ready (contract/require-acceptance-before-author! action acceptance)]
-    (is (= :ready (:status ready)))
+    (is (= :record-only (:status ready)))
     (is (= [[target :done]] (mapv :want (:by-want ready))))
     (is (= (:provenance acceptance)
            (get-in ready [:by-want 0 :acceptance :provenance])))
-    (is (= :target-has-no-mechanical-acceptance-declaration
-           (try (contract/require-acceptance-before-author! action nil)
-                nil
-                (catch clojure.lang.ExceptionInfo e
-                  (:failure-kind (ex-data e))))))))
+    (is (= :record-only
+           (:status (contract/require-acceptance-before-author! action nil))))))
 
 (deftest undeclared-live-field-target-passes-preauthor-record-only
   (let [action {:target "M-live-field" :want [["M-live-field" :done]]}
         receipt (contract/require-acceptance-before-author! action [] false)]
-    (is (= :not-declared-in-cascade-sources (:status receipt)))
+    (is (= :record-only (:status receipt)))
     (is (= [:not-declared-in-cascade-sources]
            (mapv :status (:by-want receipt))))))
