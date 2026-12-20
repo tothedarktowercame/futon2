@@ -16,6 +16,7 @@
             [futon2.aif.outer-state :as outer-state]
             [futon2.aif.outer-state-wiring-test :as wiring]
             [futon2.aif.placement-adapter :as placement-adapter]
+            [futon2.aif.previous-run :as previous-run]
             [futon2.aif.selection-world :as selection-world]
             [futon2.aif.task-policy-free-energy :as policy-f]
             [futon2.aif.task-trial :as task-trial]
@@ -199,6 +200,14 @@
              "trial epoch" (:epoch tr2) "observed" (pr-str (peek (:observed tr2)))
              "complete" (task-trial/complete-reason tr2) "runner calls" @ran)
     (is (= :trial-empty-action (:absent r2)))
+    (is (string? (:run/id r2)) "the nonacting click retains its run identity")
+    (is (= :closed (get-in r2 [:nonacting-trial-checkpoint :status])))
+    (is (= :nonacting-trial-has-no-ordinary-run-record
+           (:run-record-absence r2)))
+    (let [events (:events (previous-run/read-stream (.getPath (:records e))))
+          this-run (filter #(= (:run/id r2) (:run/id %)) events)]
+      (is (= [:started :closed] (mapv :event this-run))
+          "the no-work observation still has one durable start/close pair"))
     (is (= 0 @ran) "no run")
     (is (not (contains? st2 :pending)) "no pending: nothing was enacted")
     (is (= 3 (:epoch tr2)))

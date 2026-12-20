@@ -2417,7 +2417,28 @@
               ]
           (if-let [open-trial (open-incomplete-trial state)]
             ;; R14 piece 5g: click t of an open trial never reaches select
-            (trial-click! opts makeup state observation learning decision-as-of open-trial)
+            (let [result (trial-click! opts makeup state observation learning
+                                       decision-as-of open-trial)]
+              ;; A deliberate empty action is a terminal click observation,
+              ;; even though it intentionally has no ordinary work record.
+              ;; Mint and close the Q6 stream entry here: this branch returns
+              ;; before full-loop-runner/run-opportunity!, so doing it in the
+              ;; runner leaves the service with neither run identity nor a
+              ;; closure (live witness wm-click-1cf6744a, 2026-12-20).
+              (if (= :trial-stopped (:outcome result))
+                (let [dir (or (:run-record-dir opts)
+                              runner/default-run-record-dir)
+                      run-id (:run-id opts)
+                      started-at (:startedAt opts)
+                      predecessor (previous-run/start! dir run-id started-at)
+                      checkpoint (runner/close-nonacting-trial!
+                                  dir run-id started-at predecessor)]
+                  (assoc result
+                         :run/id run-id
+                         :nonacting-trial-checkpoint checkpoint
+                         :run-record-absence
+                         :nonacting-trial-has-no-ordinary-run-record))
+                result))
           (let [
               selection (try
                           (outer-select/select makeup state observation)
