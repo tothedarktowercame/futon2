@@ -160,3 +160,9 @@ A demonstration click under the gate would not have been.
 - 2026-12-20: pattern written (futon3 6cf6f6d); acceptance gate ordered
   record-only (codex-23 job invoke-1797793129871-72142-37f650e8); reader
   inventory requested (invoke-1797793417252-72169-e4b592cd); this note.
+- 2026-12-20: general rule added as the first section of `~/code/CLAUDE.md` and
+  `~/code/AGENTS.md` (Joe approved); pattern given a GENERALISES clause (futon3).
+  Retirement plan ordered from codex-23 (invoke-1797794332750-72272-97aa5442);
+  Lean discovery `~/storage/c67/LF-1-live-field-clause.md` (current Lean takes an
+  arbitrary `field : List Candidate`; draft clause awaiting Joe's wording);
+  live-field wants survey ordered from codex-78 (invoke-1797794339224-72276-24ce45ec).
