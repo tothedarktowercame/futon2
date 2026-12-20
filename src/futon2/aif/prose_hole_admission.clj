@@ -1,0 +1,156 @@
+(ns futon2.aif.prose-hole-admission
+  "WM-owned admission boundary for immutable prose-to-hole proposals.
+
+  Hazel proposes holes.  This namespace never edits those proposals: it
+  classifies each residual, emits IDENTIFY preparation work where warranted,
+  and appends independently reviewed admission decisions to an immutable
+  JSONL ledger keyed by proposal receipt and residual key."
+  (:require [cheshire.core :as json]
+            [clojure.java.io :as io]
+            [clojure.string :as str])
+  (:import [java.nio ByteBuffer]
+           [java.nio.channels FileChannel]
+           [java.nio.file StandardOpenOption]
+           [java.security MessageDigest]
+           [java.time Instant]))
+
+(def admission-schema "wm/prose-hole-admission/1")
+
+(defn- nonblank? [x]
+  (and (string? x) (not (str/blank? x))))
+
+(defn- sha256 [s]
+  (format "%064x"
+          (BigInteger. 1 (.digest (doto (MessageDigest/getInstance "SHA-256")
+                                    (.update (.getBytes (str s) "UTF-8")))))))
+
+(defn read-proposal [path]
+  (json/parse-string (slurp path) true))
+
+(defn proposal-errors [proposal]
+  (cond-> []
+    (not= "prose-to-hole/2" (:schema proposal))
+    (conj :wrong-schema)
+    (not= "proposed" (:standing proposal))
+    (conj :not-proposed)
+    (not= "proposal-valid" (get-in proposal [:checker :verdict]))
+    (conj :proposal-gate-failed)
+    (not (nonblank? (:receipt_digest proposal)))
+    (conj :missing-receipt-digest)))
+
+(defn residual-decision
+  "Return the WM decision for one proposed residual. Defaulted judgments are
+  held until Hazel produces a freshly judged successor. A concrete operation
+  and completion predicate are both required for autonomous advanceability."
+  [proposal residual]
+  (let [key [(:receipt_digest proposal) (:residual_key residual)]
+        defaults (vec (:defaulted residual))
+        op (:next_operation residual)
+        done (:completion_predicate residual)
+        base {:proposal-key key
+              :subject-id (:subject_id proposal)
+              :residual-id (:id residual)
+              :question (:question residual)}]
+    (cond
+      (seq (proposal-errors proposal))
+      (assoc base :verdict :refused
+             :reason :invalid-proposal
+             :errors (proposal-errors proposal))
+
+      (seq defaults)
+      (assoc base :verdict :held
+             :reason :defaulted-judgment
+             :defaulted defaults
+             :rearm {:condition :fresh-residual-judgment
+                     :lineage-id (:lineage_id residual)})
+
+      (= "required-operator" (:actionability residual))
+      (assoc base :verdict :preparation
+             :reason :operator-clarification-required
+             :task {:kind :identify/clarify-want
+                    :resolver :operator
+                    :question (:question residual)})
+
+      (= "preparation" (:actionability residual))
+      (assoc base :verdict :preparation
+             :reason :identify-preparation-required
+             :task {:kind :identify/prepare-hole
+                    :resolver (:resolver residual)
+                    :operation op
+                    :completion-predicate done
+                    :question (:question residual)})
+
+      (and (= "advanceable" (:actionability residual))
+           (nonblank? op) (nonblank? done))
+      (assoc base :verdict :admissible
+             :operation op
+             :completion-predicate done)
+
+      (= "advanceable" (:actionability residual))
+      (assoc base :verdict :refused
+             :reason :incomplete-advanceability
+             :missing (cond-> []
+                        (not (nonblank? op)) (conj :next-operation)
+                        (not (nonblank? done)) (conj :completion-predicate)))
+
+      :else
+      (assoc base :verdict :refused :reason :unknown-actionability))))
+
+(defn identify-decisions [proposal]
+  (mapv #(residual-decision proposal %)
+        (get-in proposal [:entry :residuals])))
+
+(defn admission-record
+  "Build an immutable decision record. The reviewer must be independent of the
+  proposal author/seat and the admission author."
+  [proposal residual decision {:keys [author reviewer admitted-at checker-revision]}]
+  (let [proposal-seat (get-in proposal [:adapter :seat])]
+    (when (or (not (nonblank? author)) (not (nonblank? reviewer))
+              (= author reviewer) (= proposal-seat reviewer))
+      (throw (ex-info "Admission requires an independent named reviewer"
+                      {:kind :non-independent-review})))
+    (let [body {:schema admission-schema
+                :proposal-receipt (:receipt_digest proposal)
+                :residual-key (:residual_key residual)
+                :subject-id (:subject_id proposal)
+                :verdict (:verdict decision)
+                :reason (:reason decision)
+                :operation (:operation decision)
+                :completion-predicate (:completion-predicate decision)
+                :proposal-source (:source proposal)
+                :checker-revision checker-revision
+                :author author :reviewer reviewer
+                :admitted-at (or admitted-at (str (Instant/now)))}]
+      (assoc body :admission-id (sha256 (json/generate-string body {:pretty false}))))))
+
+(defn append-admission!
+  "Append RECORD once. An exact replay is idempotent; another decision for the
+  same proposal/residual key is refused rather than overwriting history."
+  [ledger-path record]
+  (let [file (io/file ledger-path)]
+    (io/make-parents file)
+    (with-open [channel (FileChannel/open (.toPath file)
+                                          (into-array StandardOpenOption
+                                                      [StandardOpenOption/CREATE
+                                                       StandardOpenOption/READ
+                                                       StandardOpenOption/WRITE]))
+                lock (.lock channel)]
+      (let [bytes (byte-array (.size channel))]
+        (.position channel 0)
+        (.read channel (ByteBuffer/wrap bytes))
+        (let [prior (->> (str/split-lines (String. bytes "UTF-8"))
+                         (remove str/blank?)
+                         (map #(json/parse-string % true)))
+              key (juxt :proposal-receipt :residual-key)
+              existing (some #(when (= (key %) (key record)) %) prior)]
+          (cond
+            (= (:admission-id existing) (:admission-id record))
+            {:status :already-recorded :record existing}
+            existing (throw (ex-info "Admission key already has a decision"
+                                     {:kind :admission-conflict :existing existing}))
+            :else
+            (let [line (.getBytes (str (json/generate-string record) "\n") "UTF-8")]
+              (.position channel (.size channel))
+              (.write channel (ByteBuffer/wrap line))
+              (.force channel true)
+              {:status :appended :record record})))))))
