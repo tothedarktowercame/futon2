@@ -348,7 +348,7 @@
 (defn main*
   "The driver without process exit: returns {:plan … :ran …}. :ran is nil
   unless ARGS carry --run."
-  [args & [{:keys [load-sources] :or {load-sources #(cs/with-context-fn (cs/load-declared cs/default-dir))}}]]
+  [args & [{:keys [load-sources] :or {load-sources #(cs/with-context-fn {})}}]]
   (let [opts (parse-args args)
         _ (check-args! opts)
         opts (cond-> opts

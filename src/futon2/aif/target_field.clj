@@ -477,7 +477,8 @@
                 :excursions (:excursions (mr/load-excursions code-root))}
         opts {:code-root code-root :store (or store wi/default-store)
               :served-by-cascades served-by-cascades :served-by-quotes served-by-quotes
-              :sources (or sources (cs/with-context-fn (cs/load-declared cs/default-dir)))}]
+              ;; Live-field inspection never imports a prepared target list.
+              :sources (or sources (cs/with-context-fn {}))}]
     {:field (target-field opts loaded) :opts opts}))
 
 (defn -main

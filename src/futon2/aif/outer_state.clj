@@ -528,10 +528,15 @@
                           (dissoc (makeup-values new) :precision-iterations)))
                   (and (contains? old :cascades) (not (contains? new :cascades))
                        (= (dissoc (makeup-values old) :cascades) (makeup-values new)))
+                  (and (not (contains? old :inner-cascade))
+                       (contains? new :inner-cascade)
+                       (= (makeup-values old)
+                          (dissoc (makeup-values new) :inner-cascade)))
                   extension)
       (refuse! :makeup-migration-not-precision-only
                {:old (makeup-values old) :new (makeup-values new)
-                :allowed [:precision-extension :menu-removal-only :learned-rate-extension
+                :allowed [:precision-extension :menu-removal-only :inner-cascade-declaration
+                          :learned-rate-extension
                           :learning-parameter-change]}))
     (or (:changed extension) [])))
 

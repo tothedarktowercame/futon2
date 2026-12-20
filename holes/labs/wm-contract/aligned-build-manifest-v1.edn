@@ -101,6 +101,8 @@
    :source ["Joe 2026-12-20 diagnostic ruling"] :residual/ref :R-FIRST-10}
   {:obligation/id :record/diagnostic-implementation-input :family :F-record :state :residual
    :source ["WM causal health review 2026-12-20"] :residual/ref :R-FIRST-11}
+  {:obligation/id :model/live-field-inner-cascade-makeup :family :F-model :state :residual
+   :source ["Joe 2026-12-20 live-field ruling"] :residual/ref :R-FIRST-13}
 
   ;; F-operation — handoff, durability, inspectability, and guarded use.
   {:obligation/id :operation/atomic-trial-close :family :F-operation :state :discharged :source ["outer_state.clj breadcrumb" "handoff checklist"] :depends [:trial/learn-once-at-close]}
@@ -176,7 +178,14 @@
    :guard "the qualified-click script requires the preview; the runner validates it when supplied but legacy/non-qualified callers without a preview remain outside this gate. The preview replays the production selector over current stores without writes, expires after five minutes, and the live runner compares its selected-action digest before recruitment; divergence consumes an allocated click but contacts no author"
    :evidence-needed "independent review plus one retained preview/click pair; credit and prior movement require later demonstration clicks"
    :implementation "read-only replay through full-loop-runtime/select-outer-action, not a plan/effect split"
-   :owner :wm-build :reopen-when "the replay drifts from production input assembly or Joe requires a guarantee beyond the pre-recruitment boundary" :supersedes nil}]
+   :owner :wm-build :reopen-when "the replay drifts from production input assembly or Joe requires a guarantee beyond the pre-recruitment boundary" :supersedes nil}
+  {:residual/id :R-FIRST-13 :obligation/ref :model/live-field-inner-cascade-makeup :class :declared-constant
+   :not-preserved "derivation of beta, c-schedule, lam, mu, and horizon from the live field or learning"
+   :runtime-consequence "the live WM uses five openly declared makeup constants instead of target-local prepared declarations"
+   :guard "the click and preview read only current mission/ticket/excursion projections; no hand-authored target list supplies a candidate, interpretation, want, or parameter"
+   :evidence-needed "a live-field derivation or learned replacement for each declared constant"
+   :owner :wm-build :reopen-when "the values are derived from the live field or learned"
+   :supersedes nil}]
  :runtime-gates
  [{:gate/id :runtime/self-heal-disabled
    :state :witnessed

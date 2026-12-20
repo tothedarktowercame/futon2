@@ -268,12 +268,9 @@
   "Add live ticket closure wants to an already scheduled/scaled source family."
   [declared code-root tickets context]
   (let [{:keys [sources coverage]} (ticket-sources code-root tickets)
-        declared-targets (set (keys (:universes declared)))
-        one-of (fn [m] (let [vs (distinct (keep #(get m %) declared-targets))]
-                         (when (= 1 (count vs)) (first vs))))
-        schedule (one-of (:preference-schedules declared))
-        scales (one-of (:preference-scales declared))
-        fresh (if (and schedule scales) sources [])
+        schedule (:wm/preference-schedule declared)
+        scales (:wm/preference-scales declared)
+        fresh sources
         by (fn [k] (into {} (map (juxt :target k)) fresh))]
     (-> declared
         (update :preference-schedules merge
@@ -289,9 +286,7 @@
         (assoc :ticket-closure-coverage
                (assoc coverage :targets-added (count fresh)
                       :adopted-schedule schedule :adopted-scales scales
-                      :not-generated-reason
-                      (when-not (and schedule scales)
-                        :declared-sources-lack-one-agreed-schedule-or-scales))))))
+                      :parameter-authority :outer-makeup)))))
 
 (defn merge-into-sources
   "Merge mission-stated wants into the declared source map, so a mission's own
@@ -303,26 +298,9 @@
    orders are reconstructed for the current problem."
   [declared code-root missions context]
   (let [{:keys [sources coverage]} (mission-sources code-root missions)
-        declared-targets (set (keys (:universes declared)))
-        ;; `live-c/family-schedule` and `family-scales` require ONE value
-        ;; across every problem in the compared family, and a target carrying
-        ;; none falls back to the defaulted :every-step / default scales. A
-        ;; generated target without them therefore makes the family
-        ;; incommensurable and the tick refuses to select at all -- observed
-        ;; 2026-09-20 in run 2026-09-20-1789940260, which produced no cascade
-        ;; selection because these sources defaulted to :every-step beside a
-        ;; declared :terminal.
-        ;;
-        ;; So ADOPT the one value the declared sources already agree on. This
-        ;; namespace reads documents; it has no authority to choose a schedule
-        ;; or a scale. When the declared sources do not agree on exactly one,
-        ;; generate NOTHING and say why -- an unusable family is worse than an
-        ;; unextended one.
-        one-of (fn [m] (let [vs (distinct (keep #(get m %) declared-targets))]
-                         (when (= 1 (count vs)) (first vs))))
-        schedule (one-of (:preference-schedules declared))
-        scales (one-of (:preference-scales declared))
-        fresh (if (and schedule scales) sources [])
+        schedule (:wm/preference-schedule declared)
+        scales (:wm/preference-scales declared)
+        fresh sources
         by (fn [k] (into {} (map (juxt :target k)) fresh))]
     (-> declared
         (update :preference-schedules merge
@@ -342,9 +320,6 @@
                (assoc coverage
                       :adopted-schedule schedule
                       :adopted-scales scales
-                      :not-generated-reason
-                      (when-not (and schedule scales)
-                        :declared-sources-lack-one-agreed-schedule-or-scales)
+                      :parameter-authority :outer-makeup
                       :targets-added (count fresh)
-                      :declared-targets-refreshed
-                      (mapv :target (filter #(contains? declared-targets (:target %)) sources)))))))
+                      :declared-targets-refreshed [])))))

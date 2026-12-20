@@ -43,6 +43,7 @@
             [clojure.string :as str]
             [futon2.aif.anticipation :as anticipation]
             [futon2.aif.policy-depth :as policy-depth]
+            [futon2.aif.outer-state :as outer-state]
             [futon2.aif.beta-habit :as beta-habit]
             [futon2.aif.cascade-feedback :as cascade-feedback]
             [futon2.aif.interpretation-construction :as interpretation-construction]
@@ -6083,19 +6084,33 @@
         (selection-timing/checkpoint! (:selection-timing/state judge-opts)
                                       (:nano-time-fn judge-opts)
                                       :declaration-interpretation-loading)
-        declared-sources (when-not (:cascade-sources judge-opts)
-                           (cascade-sources/with-context-fn
-                           (mission-hole-wants/merge-ticket-sources
-                            (mission-hole-wants/merge-into-sources
-                             (cascade-sources/load-declared
-                              (or (:cascade-sources-dir judge-opts) cascade-sources/default-dir))
-                             mission-registry/default-code-root
-                             (:missions loaded-missions)
-                             :WM)
-                            mission-registry/default-code-root
-                            (:tickets loaded-tickets)
-                            :WM)))
-        cascade-source-base (or (:cascade-sources judge-opts) declared-sources {})
+        makeup (outer-state/load-makeup)
+        inner (:inner-cascade makeup)
+        schedule {:placement {:value (get-in inner [:c-schedule :value :placement])
+                              :status :declared}
+                  :elsewhere {:value (get-in inner [:c-schedule :value :elsewhere])
+                              :status :declared}}
+        scales {:lam (select-keys (:lam inner) [:value :status])
+                :mu (select-keys (:mu inner) [:value :status])}
+        live-source-base {:beta-by-context {:WM {:beta (get-in inner [:beta :value])
+                                                 :status :declared}}
+                          :wm/preference-schedule schedule
+                          :wm/preference-scales scales
+                          :horizon-steps (get-in inner [:horizon :value])
+                          :horizon-steps-declarations
+                          [{:authority (get-in inner [:horizon :authority])
+                            :horizon-steps (get-in inner [:horizon :value])}]
+                          :makeup-parameters inner
+                          :interpretations {} :interpretation-receipts {}
+                          :candidates {} :universes {} :wants {} :locators {}
+                          :context-by-target {}}
+        live-sources (cascade-sources/with-context-fn
+                      (mission-hole-wants/merge-ticket-sources
+                       (mission-hole-wants/merge-into-sources
+                        live-source-base mission-registry/default-code-root
+                        (:missions loaded-missions) :WM)
+                       mission-registry/default-code-root (:tickets loaded-tickets) :WM))
+        cascade-source-base (or (:cascade-sources judge-opts) live-sources {})
         ;; Past cascades are not declarations.  Their selected/applied/outcome
         ;; receipts enter the next construction only as target-local metadata;
         ;; current mission bytes and current interpretations still construct
@@ -6422,10 +6437,8 @@
            true
            (assoc :cascade-sources
                   (cond (:cascade-sources judge-opts) :supplied-by-caller
-                        declared-sources {:declared-files (:files declared-sources)
-                                          :observations (:observations declared-sources)
-                                          :read-occurrences (:read-occurrences declared-sources)
-                                          :target-collisions (:target-collisions declared-sources)}
+                        live-sources {:authority :live-field
+                                      :makeup-parameters (:makeup-parameters live-sources)}
                         :else :none-supplied)))
           active-mission)
          mission-c-fields)

@@ -46,7 +46,7 @@
     (is (= {:patterns {:p {}}} (get-in merged [:interpretations "M-probe"])))
     (is (= [] (get-in merged [:candidates "M-probe"])))
     (is (= 1 (get-in merged [:mission-hole-coverage :targets-added])))
-    (is (= ["M-probe"] (get-in merged [:mission-hole-coverage :declared-targets-refreshed])))))
+    (is (= [] (get-in merged [:mission-hole-coverage :declared-targets-refreshed])))))
 
 (deftest coverage-accounts-for-what-was-not-projected
   (let [{:keys [coverage]} (mhw/mission-sources "/root" [mission])]
@@ -94,7 +94,8 @@
 (defn- declared-with [schedules scales-map]
   {:universes {"M-declared" {:t false}} :wants {"M-declared" [:t]}
    :locators {} :interpretations {} :candidates {} :context-by-target {}
-   :preference-schedules schedules :preference-scales scales-map})
+   :preference-schedules schedules :preference-scales scales-map
+   :wm/preference-schedule terminal-schedule :wm/preference-scales scales})
 
 (deftest generated-targets-adopt-the-family-schedule-and-scales
   (testing "a generated target carries the declared family's schedule and scales"
@@ -107,23 +108,13 @@
       (is (= scales (get-in merged [:preference-scales "M-probe"])))
       (is (= 1 (get-in merged [:mission-hole-coverage :targets-added]))))))
 
-(deftest disagreeing-declared-sources-generate-nothing
-  (testing "two declared schedules mean no single family value to adopt"
-    (let [other {:placement {:value :every-step :status :declared}}
-          declared (-> (declared-with {"M-declared" terminal-schedule "M-two" other}
-                                      {"M-declared" scales "M-two" scales})
-                       (assoc-in [:universes "M-two"] {:t false}))
-          merged (mhw/merge-into-sources declared "/root" [mission] :WM)]
-      (is (= 0 (get-in merged [:mission-hole-coverage :targets-added]))
-          "generating here would produce a family the tick cannot score at all")
-      (is (= :declared-sources-lack-one-agreed-schedule-or-scales
-             (get-in merged [:mission-hole-coverage :not-generated-reason])))
-      (is (nil? (get-in merged [:wants "M-probe"])))))
-  (testing "the generator never invents a value when the declared side has none"
-    (let [merged (mhw/merge-into-sources
-                  (declared-with {} {}) "/root" [mission] :WM)]
-      (is (= 0 (get-in merged [:mission-hole-coverage :targets-added])))
-      (is (nil? (get-in merged [:mission-hole-coverage :adopted-schedule]))))))
+(deftest historical-target-rows-cannot-change-live-mission-parameters
+  (let [other {:placement {:value :every-step :status :declared}}
+        declared (declared-with {"M-old" other} {"M-old" {:lam {:value 9} :mu {:value 9}}})
+        merged (mhw/merge-into-sources declared "/root" [mission] :WM)]
+    (is (= terminal-schedule (get-in merged [:preference-schedules "M-probe"])))
+    (is (= scales (get-in merged [:preference-scales "M-probe"])))
+    (is (= :outer-makeup (get-in merged [:mission-hole-coverage :parameter-authority])))))
 
 (deftest want-tokens-survive-a-print-read-round-trip
   (testing "a hex-digest id yields a keyword the READER accepts"

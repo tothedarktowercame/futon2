@@ -11,7 +11,6 @@
             [clojure.set :as set]
             [clojure.string :as str]
             [futon2.aif.cascade-feedback :as cascade-feedback]
-            [futon2.aif.cascade-sources :as cascade-sources]
             [futon2.aif.area-focus :as area-focus]
             [futon2.aif.operator-focus :as operator-focus]
             [futon2.aif.action-identity :as action-identity]
@@ -96,14 +95,10 @@
     :else x))
 
 (defn author-reach-preview-receipt
-  "Build the bounded receipt after production outer selection. Historical
-  cascade-source acceptance declarations are reported but never gate a live
-  click."
+  "Build the bounded receipt after production outer selection."
   [{:keys [selection retained-selection makeup state observation focus-pin
            decision-as-of]}]
   (let [target (get-in selection [:selection :selected :target])
-        declarations (when target (cascade-sources/acceptances-of target))
-        declared? (and target (cascade-sources/target-declared? target))
         ready? (some? target)]
     {:schema :wm/preclick-author-reach-preview-v2
      :status (if ready? :ready :refused)
@@ -121,19 +116,6 @@
                     :selected-want-acceptance :undetermined
                     :occurrence-decisions :undetermined
                     :implementing-author :undetermined}
-     :target-acceptance-declarations
-     (if (seq declarations)
-       {:status :present
-        :effect :none
-        :declared-want-tokens (mapv :token declarations)
-        :declarations (mapv (fn [declaration]
-                              {:want (:token declaration)
-                               :locator (:locator declaration)
-                               :source-pin (:provenance declaration)})
-                            declarations)}
-       {:status (if declared? :absent :not-declared-in-cascade-sources)
-        :effect :none
-        :target target})
      :click-budget-effect :none
      :created-at decision-as-of
      :expires-at (str (.plusSeconds (Instant/parse decision-as-of) 300))}))

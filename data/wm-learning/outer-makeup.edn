@@ -46,4 +46,19 @@
  :omega-a 9/10
  ;; Runtime task reach is absent; this explicit starter value records that current modelling limit.
  :default-reach 1/2
+ ;; Inner-cascade constants declared by Joe when the September prepared-target
+ ;; facade was retired.  These are makeup, not facts inferred from a target.
+ :inner-cascade
+ {:beta {:value 1 :status :declared
+         :authority "Joe 2026-12-20, carried from the retired September declarations"}
+  :c-schedule {:value {:placement :terminal
+                       :elsewhere :uniform-over-non-ruled-zero}
+               :status :declared
+               :authority "Joe 2026-12-20, carried from the retired September declarations"}
+  :lam {:value 1 :status :declared
+        :authority "Joe 2026-12-20, carried from the retired September declarations"}
+  :mu {:value 0 :status :declared
+       :authority "Joe 2026-12-20, carried from the retired September declarations"}
+  :horizon {:value 4 :status :declared
+            :authority "Joe 2026-12-20, carried from the retired September declarations"}}
 }

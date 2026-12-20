@@ -5740,15 +5740,8 @@
   (let [target (:target selected-action)
         expected (mapv #(if (vector? %) % [target %]) (:want selected-action))
         rows (parse-author-want-report author-text)
-        acceptances (cascade-sources/acceptances-of target)
-        readiness (mission-contract/acceptance-readiness
-                   selected-action acceptances
-                   (cascade-sources/target-declared? target))
-        ;; Joe 2026-12-20: the September cascade-source files are not live
-        ;; acceptance authority. Their rows are retained diagnostics only.
         uncovered #{}
-        source-pin {:path (get-in (first acceptances) [:provenance :source-file])
-                    :sha256 (get-in (first acceptances) [:provenance :source-sha256])}
+        source-pin nil
         reported (mapv :want rows)
         duplicates (->> reported frequencies
                         (keep (fn [[want n]] (when (> n 1) want))) vec)]
@@ -6175,14 +6168,8 @@
                               {:status :unavailable
                                :kind :surprise-store-unreadable
                                :exception-class (.getName (class e))})))
-        acceptance (cascade-sources/acceptances-of target)
-        acceptance-readiness
-        (mission-contract/acceptance-readiness
-         (:selected-action cascade-entry) acceptance
-         (cascade-sources/target-declared? target))
         uncovered-rows []
-        uncovered-source {:path (get-in (first acceptance) [:provenance :source-file])
-                          :sha256 (get-in (first acceptance) [:provenance :source-sha256])}
+        uncovered-source nil
         surprise-text
         (case (:status surprise-result)
           :ok (apply str
@@ -11536,14 +11523,6 @@
                                                  :observation-locators]))
                    target mission construction stop-lines))
                 _ (mission-contract/require-before-author! (:selected-action construction))
-                acceptance-readiness
-                (mission-contract/require-acceptance-before-author!
-                 (:selected-action construction)
-                 (cascade-sources/acceptances-of target)
-                 (cascade-sources/target-declared? target))
-                construction (assoc construction
-                                    :preauthor-acceptance-readiness
-                                    acceptance-readiness)
                 mission-applicable?
                 (mission-measurement-applicable?
                  mission (:selected-action construction)

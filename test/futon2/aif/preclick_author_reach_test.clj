@@ -50,19 +50,16 @@
         (is (= :want-execution/preclick-author-reach-diverged
                (:failure-kind (ex-data failure))))))))
 
-(deftest declared-target-without-acceptance-is-record-only-in-preview
-  (with-redefs [cascade-sources/acceptances-of (constantly [])
-                cascade-sources/target-declared? (constantly true)]
+(deftest preview-does-not-read-prepared-acceptance
+  (with-redefs [cascade-sources/acceptances-of (fn [& _] (throw (ex-info "forbidden" {})))
+                cascade-sources/target-declared? (fn [& _] (throw (ex-info "forbidden" {})))]
     (let [receipt (runtime/author-reach-preview-receipt
                    {:selection selection :retained-selection selection
                     :makeup {} :state {} :observation {} :focus-pin {}
                     :decision-as-of (str (Instant/now))})]
       (is (= :ready (:status receipt)))
       (is (= :outer-target-selected (:boundary receipt)))
-      (is (= :absent
-             (get-in receipt [:target-acceptance-declarations :status])))
-      (is (= :none
-             (get-in receipt [:target-acceptance-declarations :effect]))))))
+      (is (not (contains? receipt :target-acceptance-declarations))))))
 
 (deftest live-field-target-outside-cascade-sources-is-record-only
   (with-redefs [cascade-sources/acceptances-of (constantly [])
@@ -73,8 +70,7 @@
                     :decision-as-of (str (Instant/now))})]
       (is (= :ready (:status receipt)))
       (is (= :outer-target-selected (:boundary receipt)))
-      (is (= :not-declared-in-cascade-sources
-             (get-in receipt [:target-acceptance-declarations :status]))))))
+      (is (not (contains? receipt :target-acceptance-declarations))))))
 
 (deftest missing-production-verifier-is-a-preview-environment-refusal
   (with-redefs [clojure.core/requiring-resolve
@@ -112,7 +108,7 @@
            (mapv #(get-in % [:acceptance :locator])
                  (take 2 (:by-want receipt)))))))
 
-(deftest preview-lists-every-declared-want-token
+(deftest preview-ignores-declared-want-tokens
   (let [declarations [{:token :hole/a :locator {:line 1} :provenance {:sha "a"}}
                       {:token :hole/b :locator {:line 2} :provenance {:sha "b"}}]]
     (with-redefs [cascade-sources/acceptances-of (constantly declarations)]
@@ -120,13 +116,7 @@
                      {:selection selection :retained-selection selection
                       :makeup {} :state {} :observation {} :focus-pin {}
                       :decision-as-of (str (Instant/now))})]
-        (is (= [:hole/a :hole/b]
-               (get-in receipt [:target-acceptance-declarations
-                                :declared-want-tokens])))
-        (is (= [{:line 1} {:line 2}]
-               (mapv :locator
-                     (get-in receipt [:target-acceptance-declarations
-                                      :declarations]))))))))
+        (is (not (contains? receipt :target-acceptance-declarations)))))))
 
 (deftest want-census-is-retained-at-the-selection-stage
   (let [selected {:id "outer/1"}
