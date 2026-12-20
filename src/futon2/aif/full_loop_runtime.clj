@@ -2246,6 +2246,9 @@
                 retained (assoc retained :run-id run-id)
                 outcome {:status :chosen :trial-id (:trial-id trial) :epoch t :pick u
                          :policy (get-in sel [:trial :policy])}
+                task-selection-trial
+                (wm-layer-trial/retain-task-epoch-selection
+                 {:trial-id run-id :trial trial :choice choice})
                 execution-identity-state (atom nil)
                 retain-for-execution!
                 (fn [identity]
@@ -2256,6 +2259,7 @@
             (reset! (:selection-record/decided opts) {:section retained :outcome outcome})
             (run-ordinary-opportunity-with-task!
              (assoc opts :run-id run-id :task {:id u}
+                    :wm/task-selection-trial task-selection-trial
                     :outer/selection retained
                     :selection-record/retain-fn retain-for-execution!
                     :reading-reselection/state (atom {:task {:id u} :outer/selection retained})))))))))

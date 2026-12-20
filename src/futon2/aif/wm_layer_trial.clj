@@ -80,6 +80,47 @@
      :temperature-pin (identity/digest beta)
      :witness-pin (identity/digest witness)}))
 
+(defn retain-task-epoch-selection
+  "Retain a later-epoch Da Costa task choice from an open task trial."
+  [{:keys [trial-id trial choice]}]
+  (when-not (pin? trial-id) (refuse! :trial-id-absent trial-id))
+  (when-not (= :chosen (:status choice))
+    (refuse! :task-selection-abstained choice))
+  (let [posterior (:masses choice)
+        selected (:action choice)
+        beta (:beta choice)
+        counts (into {} (map (juxt :id :ln-E)) (:policies trial))
+        witness {:source-pin (str "sha256:" (identity/digest trial))
+                 :trial-id (:trial-id trial) :epoch (:epoch choice)}]
+    (when-not (= (:epoch trial) (:epoch choice))
+      (refuse! :choice-epoch-mismatch
+               {:trial-epoch (:epoch trial) :choice-epoch (:epoch choice)}))
+    (when-not (and (map? posterior) (seq posterior)
+                   (every? finite-number? (vals posterior))
+                   (< (Math/abs (- 1.0 (reduce + 0.0 (map double (vals posterior)))))
+                      1.0e-9))
+      (refuse! :posterior-invalid posterior))
+    (when-not (contains? posterior selected)
+      (refuse! :selected-task-outside-roster selected))
+    (let [maximum (apply max (vals posterior))
+          winners (vec (for [[task mass] posterior
+                             :when (== (double maximum) (double mass))]
+                         task))]
+      (when-not (= [selected] winners)
+        (refuse! :selected-task-not-unique-maximum
+                 {:selected selected :winners winners :posterior posterior})))
+    (when-not (and (map? counts) (seq counts)
+                   (every? finite-number? (vals counts)))
+      (refuse! :counts-absent counts))
+    (when-not (finite-number? beta) (refuse! :invalid-temperature beta))
+    {:schema schema :role :task-selection :trial-id trial-id
+     :roster-pin (str "sha256:" (identity/digest (vec (keys posterior))))
+     :candidate-ids (vec (keys posterior)) :posterior posterior
+     :selected selected :selection-law :da-costa-2020-eq-11-at-epoch
+     :counts-pin (identity/digest counts)
+     :temperature-pin (identity/digest beta)
+     :witness-pin (identity/digest witness)}))
+
 (defn retain-planning-selection
   "Retain the reading-family selector's fitted-cascade decision as the
   planning-layer trial for TASK.

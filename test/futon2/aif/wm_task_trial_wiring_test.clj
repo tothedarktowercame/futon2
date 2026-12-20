@@ -1,7 +1,8 @@
 (ns futon2.aif.wm-task-trial-wiring-test
   (:require [clojure.test :refer [deftest is]]
             [futon2.aif.action-identity :as identity]
-            [futon2.aif.full-loop-runtime :as runtime]))
+            [futon2.aif.full-loop-runtime :as runtime]
+            [futon2.aif.wm-layer-trial :as layer-trial]))
 
 (def carrier-base
   {:schema :wm/aligned-preselection-carrier-v1
@@ -45,3 +46,16 @@
                     nil
                     (catch clojure.lang.ExceptionInfo e e))]
       (is (= :wm-task-trial/carrier-mismatch (:kind (ex-data failure)))))))
+
+(deftest later-epoch-choice-retains-a-task-layer-receipt
+  (let [trial {:trial-id "outer-trial" :epoch 2
+               :policies [{:id :p-a :ln-E -0.5}
+                          {:id :p-b :ln-E -0.7}]}
+        choice {:status :chosen :epoch 2 :action "M-b" :beta 0.9
+                :masses {"M-a" 0.3 "M-b" 0.7}}
+        receipt (layer-trial/retain-task-epoch-selection
+                 {:trial-id "run-2" :trial trial :choice choice})]
+    (is (= :task-selection (:role receipt)))
+    (is (= :da-costa-2020-eq-11-at-epoch (:selection-law receipt)))
+    (is (= "M-b" (:selected receipt)))
+    (is (= ["M-a" "M-b"] (:candidate-ids receipt)))))
