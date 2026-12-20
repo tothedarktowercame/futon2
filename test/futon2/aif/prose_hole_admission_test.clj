@@ -97,6 +97,28 @@
     (is (= :advance-mission (:type candidate)))
     (is (= "M-example" (:target candidate)))))
 
+(deftest known-proposal-without-admission-is-excluded-before-scoring
+  (let [mission {:id "M-example" :path "/tmp/M-example.md" :title "Example"
+                 :status-class :identify :source {:sha256 "abc"}}
+        no-receipt (registry/open-mission-census
+                    {:missions [mission]} {"mission:M-example" []})
+        admitted {:verdict :admissible :proposal-key ["receipt" "residual"]
+                  :operation "map-counterparts"
+                  :completion-predicate "every-entry-decided"}
+        with-receipt (registry/open-mission-census
+                      {:missions [mission]}
+                      {"mission:M-example" [admitted]})
+        [candidate] (futon2.aif.action-proposer/propose
+                     registry/mission-enumerator-proposer
+                     {:missions (:open with-receipt)})]
+    (is (empty? (:open no-receipt)))
+    (is (= :identify-preparation-not-admitted
+           (get-in no-receipt [:exclusions 0 :reason])))
+    (is (= "map-counterparts"
+           (get-in candidate [:prose-hole/admission :operation])))
+    (is (= ["receipt" "residual"]
+           (get-in candidate [:prose-hole/admission :proposal-key])))))
+
 (deftest multiple-admitted-holes-refuse-generic-mission-selection
   (let [mission {:id "M-example" :path "/tmp/M-example.md"
                  :status-class :identify :source {:sha256 "abc"}}
