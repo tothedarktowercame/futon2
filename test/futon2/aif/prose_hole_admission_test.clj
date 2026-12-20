@@ -63,9 +63,24 @@
                           (sut/admission-record p r d
                                                 (assoc admission-opts
                                                        :author "same" :reviewer "same"))))
+    (is (thrown-with-msg? clojure.lang.ExceptionInfo #"independent"
+                          (sut/admission-record p r d
+                                                (assoc admission-opts
+                                                       :reviewer "hazel-seat"))))
     (is (thrown-with-msg? clojure.lang.ExceptionInfo #"index digest"
                           (sut/admission-record p r d
                                                 (dissoc admission-opts :index-digest))))))
+
+(deftest proposal-receipt-digest-is-required
+  (let [r {:id "A" :residual_key "rk" :lineage_id "line" :question "q"
+           :actionability "advanceable" :next_operation "do-x"
+           :completion_predicate "x-is-observed"}
+        p (dissoc (proposal r) :receipt_digest)
+        d (sut/residual-decision p r)]
+    (is (= [:missing-receipt-digest] (sut/proposal-errors p)))
+    (is (= :refused (:verdict d)))
+    (is (= :invalid-proposal (:reason d)))
+    (is (= [:missing-receipt-digest] (:errors d)))))
 
 (deftest identify-gate-removes-original-mission-and-surfaces-preparation
   (let [mission {:id "M-example" :path "/tmp/M-example.md" :title "Example"
