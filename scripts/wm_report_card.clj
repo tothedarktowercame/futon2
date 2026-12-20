@@ -423,6 +423,7 @@
                 (if (seq xs) (vec xs) (absent "commit evidence absent")))
      :review-verdict (or (get-in record [:failure :detail :review-job :result-summary])
                          (get-in record [:terminal :review-verdict])
+                         (get-in record [:run-output :review])
                          (absent "review verdict absent"))
      :falsifier-verdict (or falsifier (absent "falsifier verdict absent"))
      :grounding (or (:grounded-commit record)
@@ -452,6 +453,8 @@
          (absent "grounded collateral progress absent")))
      :outer-learning
      (or (get-in record [:outer-task-selection :outer-learning])
+         (get-in record [:outer-task-selection :observed-receipt :outer/learning])
+         (get-in record [:outer/selection :outer/learning])
          (absent "outer-learning certificate absent"))
      :delivery-qa (first-key record :delivery-qa "Field Desk delivery-QA note absent")
      :morning-brief-addendum-id

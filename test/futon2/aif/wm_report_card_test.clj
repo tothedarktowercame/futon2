@@ -91,6 +91,23 @@
     (is (re-find #"selected-want-effects" md))
     (is (re-find #"outer-learning" md))))
 
+(deftest card-reads-reviewed-output-and-observed-outer-learning-receipt
+  (let [record (-> full-record
+                   (assoc-in [:run-output :review]
+                             {:reviewer-note "bounded reviewed progress"})
+                   (assoc :outer-task-selection
+                          {:observed-receipt
+                           {:outer/learning
+                            {:schema :wm/outer-learning-certificate-v1
+                             :status :shadow-consumed
+                             :source-digest "source-bound"}}}))
+        result (card/build-card record "fixture.edn" snap)
+        outcome (get-in result [:sections 3 :data])]
+    (is (= "bounded reviewed progress"
+           (get-in outcome [:review-verdict :reviewer-note])))
+    (is (= :shadow-consumed (get-in outcome [:outer-learning :status])))
+    (is (= "source-bound" (get-in outcome [:outer-learning :source-digest])))))
+
 (deftest public-html-removes-host-paths-and-secret-url-components
   (let [r (-> full-record
               (assoc :run/id "public")
