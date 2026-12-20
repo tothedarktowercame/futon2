@@ -5,6 +5,7 @@
   (:require [clojure.edn :as edn]
             [clojure.java.io :as io]
             [clojure.java.shell :as shell]
+            [clojure.pprint :as pprint]
             [clojure.string :as str]
             [futon2.aif.action-identity :as action-identity]
             [futon2.aif.load-identity :as identity]
@@ -190,7 +191,9 @@
                                    {:authorized-by "Joe" :authorized-at "2026-12-20"
                                     :verbatim "Either these should fixed or wontfix b/c they are not part of the recent spec."
                                     :contract contract-path}))]
-        (spit policy-path (edn-text next-policy)))
+        (with-open [writer (io/writer policy-path)]
+          (binding [*out* writer]
+            (pprint/pprint next-policy))))
       (standing/reset-context!)
       (let [verifier (:verifier (standing/standing-resolution))
             persisted (store/persist-ledger! ledger-path (:ledger result) verifier)

@@ -65,8 +65,8 @@
 (deftest standing-context-ready-and-bounded
   (let [ctx (standing/standing-context)]
     (is (= :ready (:status ctx)) "policy + evidence + composition all resolve")
-    (is (= 11 (count (get-in ctx [:identity :scopes])))
-        "exactly the 11 retained bundles, no more")
+    (is (= 17 (count (get-in ctx [:identity :scopes])))
+        "exactly 11 retained bundles plus six backlog-catch-up bundles, no more")
     (standing/reset-context!)
     (is (= (:identity ctx) (:identity (standing/standing-context)))
         "restart repeat: fresh resolution is identical")))

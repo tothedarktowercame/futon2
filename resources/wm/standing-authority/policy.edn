@@ -1522,4 +1522,653 @@
     {:seat "codex-11",
      :session "01a16136-8ec4-7972-8723-f8afda943b96"}},
    :ledger-entry-id
-   "c1ee4cc03461515d5bee8efe688b1bf7195d92ee80af190769bf60e984a74b33"}]}
+   "c1ee4cc03461515d5bee8efe688b1bf7195d92ee80af190769bf60e984a74b33"}
+  {:intent-schema :wm/meta-medic-intent-v1,
+   :authorization-pin
+   {:path
+    "/home/joe/notes/wm-next/injury-catchup/30644dfd/authorization.edn",
+    :sha256
+    "d103702041bd5ab92b5a6f14d568302d1f630d239e7cbe80197f21f73fc9085d"},
+   :evidence
+   [{:path
+     "/home/joe/code/futon2/data/wm-runs/tick-run-record-2026-12-16-3e8b4065-ee64-437f-a090-1b413c9d6522.edn",
+     :sha256
+     "672d4d6902c34cb0f03ca8156b7539a7e665226d54afc638090e49d5422b0441",
+     :recovered-from nil}
+    {:path
+     "holes/labs/wm-contract/retired-self-heal-injury-catchup-2026-12-20.md",
+     :sha256
+     "701344ca1904df149ed684d793713a4882b84006993fd2e663c8e46ee7ba5eae",
+     :recovered-from nil}
+    {:path
+     "/home/joe/notes/wm-next/injury-catchup/30644dfd/evaluation.edn",
+     :sha256
+     "996ec5fbc901c4d551358785678d4a57969c0e9610a7f07862d045eff635fc6c",
+     :recovered-from nil}
+    {:path
+     "/home/joe/notes/wm-next/injury-catchup/30644dfd/review.edn",
+     :sha256
+     "8864a6fe456cb748c6160f22b02797fdd788437f4daeab12f7a5effa09aec7a8",
+     :recovered-from nil}
+    {:path
+     "/home/joe/notes/wm-next/injury-catchup/30644dfd/authorization.edn",
+     :sha256
+     "d103702041bd5ab92b5a6f14d568302d1f630d239e7cbe80197f21f73fc9085d",
+     :recovered-from nil}],
+   :review-pin
+   {:path "/home/joe/notes/wm-next/injury-catchup/30644dfd/review.edn",
+    :sha256
+    "8864a6fe456cb748c6160f22b02797fdd788437f4daeab12f7a5effa09aec7a8"},
+   :operation-id
+   "b26b39d2ca0d515773090938e106856588d7d555da68bddc4a540696c1057bd4",
+   :ordinal 249,
+   :trusted-tuples
+   #{{:kind :evaluation,
+      :identity
+      {:seat "codex-23", :session "injury-catchup-2026-12-20"},
+      :intent-digest
+      "e96a90eb1a52cdc2bbb9f20dc92c6cab1a3435c61a7656ac2b5f2f4e982e4250",
+      :receipt-pin
+      {:path
+       "/home/joe/notes/wm-next/injury-catchup/30644dfd/evaluation.edn",
+       :sha256
+       "996ec5fbc901c4d551358785678d4a57969c0e9610a7f07862d045eff635fc6c"}}
+     {:kind :review,
+      :identity {:seat "joe", :session "operator-turn-2026-12-20"},
+      :intent-digest
+      "e96a90eb1a52cdc2bbb9f20dc92c6cab1a3435c61a7656ac2b5f2f4e982e4250",
+      :receipt-pin
+      {:path
+       "/home/joe/notes/wm-next/injury-catchup/30644dfd/review.edn",
+       :sha256
+       "8864a6fe456cb748c6160f22b02797fdd788437f4daeab12f7a5effa09aec7a8"}}
+     {:kind :authorization,
+      :identity {:seat "joe", :session "operator-turn-2026-12-20"},
+      :intent-digest
+      "e96a90eb1a52cdc2bbb9f20dc92c6cab1a3435c61a7656ac2b5f2f4e982e4250",
+      :receipt-pin
+      {:path
+       "/home/joe/notes/wm-next/injury-catchup/30644dfd/authorization.edn",
+       :sha256
+       "d103702041bd5ab92b5a6f14d568302d1f630d239e7cbe80197f21f73fc9085d"}}},
+   :injury-id "injury/30644dfd7d89e5e19349114c43ad2107ecf27bd7",
+   :evaluation-pin
+   {:path
+    "/home/joe/notes/wm-next/injury-catchup/30644dfd/evaluation.edn",
+    :sha256
+    "996ec5fbc901c4d551358785678d4a57969c0e9610a7f07862d045eff635fc6c"},
+   :intent
+   {:classifier-revision "e6488855991ef5417c2109e62fc39784d28286f8",
+    :schema :wm/meta-medic-intent-v1,
+    :predecessor-entry-id nil,
+    :replay :producer-qualified-non-injury,
+    :original-record-pin
+    {:path
+     "/home/joe/code/futon2/data/wm-runs/tick-run-record-2026-12-16-3e8b4065-ee64-437f-a090-1b413c9d6522.edn",
+     :sha256
+     "672d4d6902c34cb0f03ca8156b7539a7e665226d54afc638090e49d5422b0441"},
+    :ordinal 249,
+    :state :open,
+    :scope :retired-self-heal-30644dfd,
+    :patch-revision "e6488855991ef5417c2109e62fc39784d28286f8",
+    :injury-id "injury/30644dfd7d89e5e19349114c43ad2107ecf27bd7",
+    :acceptance-contract-pin
+    {:path
+     "holes/labs/wm-contract/retired-self-heal-injury-catchup-2026-12-20.md",
+     :sha256
+     "701344ca1904df149ed684d793713a4882b84006993fd2e663c8e46ee7ba5eae"},
+    :disposition-kind :historical-misclassification,
+    :reviewer {:seat "joe", :session "operator-turn-2026-12-20"},
+    :attempt 1,
+    :ledger-root
+    {:path "meta-injury-ledger/ledger.edn",
+     :sha256
+     "b3837d4bdf9b503ebed855f52b18208702c6d604bb74f76284962c027416764f"},
+    :ledger-entry-id
+    "e72e42a8c30b4479d8888936c08a57a1d6e7cae7198b3834105b27b73f8010c4",
+    :evaluator
+    {:seat "codex-23", :session "injury-catchup-2026-12-20"}},
+   :ledger-entry-id
+   "e72e42a8c30b4479d8888936c08a57a1d6e7cae7198b3834105b27b73f8010c4"}
+  {:intent-schema :wm/meta-medic-intent-v1,
+   :authorization-pin
+   {:path
+    "/home/joe/notes/wm-next/injury-catchup/5d6e7e6f/authorization.edn",
+    :sha256
+    "78eb05df67d172202f90e5ffd5032623cfe752e17a5f1d7eb41b5e56193d8b0a"},
+   :evidence
+   [{:path
+     "/home/joe/code/futon2/data/wm-runs/tick-run-record-2026-12-15-2cc96ef0-0ceb-4844-9363-0875c5ebc62c.edn",
+     :sha256
+     "e3a952ea44ae02b419c3e104849706fb77a4ef8b50cc155725fb5a2b2341d2ff",
+     :recovered-from nil}
+    {:path
+     "holes/labs/wm-contract/retired-self-heal-injury-catchup-2026-12-20.md",
+     :sha256
+     "701344ca1904df149ed684d793713a4882b84006993fd2e663c8e46ee7ba5eae",
+     :recovered-from nil}
+    {:path
+     "/home/joe/notes/wm-next/injury-catchup/5d6e7e6f/evaluation.edn",
+     :sha256
+     "61924d2b05d2d61b2ff3fa7952d4c80af54ff144a137eee6270af80daf057419",
+     :recovered-from nil}
+    {:path
+     "/home/joe/notes/wm-next/injury-catchup/5d6e7e6f/review.edn",
+     :sha256
+     "14352861206c1db3d8698197a7eaa39dc1a577d969f9b6a523e7f59116ccdd0c",
+     :recovered-from nil}
+    {:path
+     "/home/joe/notes/wm-next/injury-catchup/5d6e7e6f/authorization.edn",
+     :sha256
+     "78eb05df67d172202f90e5ffd5032623cfe752e17a5f1d7eb41b5e56193d8b0a",
+     :recovered-from nil}],
+   :review-pin
+   {:path "/home/joe/notes/wm-next/injury-catchup/5d6e7e6f/review.edn",
+    :sha256
+    "14352861206c1db3d8698197a7eaa39dc1a577d969f9b6a523e7f59116ccdd0c"},
+   :operation-id
+   "7ea185c4c4a9a003c34cb8c8311a2ea08c7d03d25175650b02341671267b53de",
+   :ordinal 238,
+   :trusted-tuples
+   #{{:kind :review,
+      :identity {:seat "joe", :session "operator-turn-2026-12-20"},
+      :intent-digest
+      "3ed11a182fbfee66b775ed5c76763443466e3f5f54689c597af52fd6d05bac26",
+      :receipt-pin
+      {:path
+       "/home/joe/notes/wm-next/injury-catchup/5d6e7e6f/review.edn",
+       :sha256
+       "14352861206c1db3d8698197a7eaa39dc1a577d969f9b6a523e7f59116ccdd0c"}}
+     {:kind :evaluation,
+      :identity
+      {:seat "codex-23", :session "injury-catchup-2026-12-20"},
+      :intent-digest
+      "3ed11a182fbfee66b775ed5c76763443466e3f5f54689c597af52fd6d05bac26",
+      :receipt-pin
+      {:path
+       "/home/joe/notes/wm-next/injury-catchup/5d6e7e6f/evaluation.edn",
+       :sha256
+       "61924d2b05d2d61b2ff3fa7952d4c80af54ff144a137eee6270af80daf057419"}}
+     {:kind :authorization,
+      :identity {:seat "joe", :session "operator-turn-2026-12-20"},
+      :intent-digest
+      "3ed11a182fbfee66b775ed5c76763443466e3f5f54689c597af52fd6d05bac26",
+      :receipt-pin
+      {:path
+       "/home/joe/notes/wm-next/injury-catchup/5d6e7e6f/authorization.edn",
+       :sha256
+       "78eb05df67d172202f90e5ffd5032623cfe752e17a5f1d7eb41b5e56193d8b0a"}}},
+   :injury-id "injury/5d6e7e6fddc097672581554c02046a3957b14d11",
+   :evaluation-pin
+   {:path
+    "/home/joe/notes/wm-next/injury-catchup/5d6e7e6f/evaluation.edn",
+    :sha256
+    "61924d2b05d2d61b2ff3fa7952d4c80af54ff144a137eee6270af80daf057419"},
+   :intent
+   {:classifier-revision "e6488855991ef5417c2109e62fc39784d28286f8",
+    :schema :wm/meta-medic-intent-v1,
+    :predecessor-entry-id nil,
+    :replay :producer-qualified-non-injury,
+    :original-record-pin
+    {:path
+     "/home/joe/code/futon2/data/wm-runs/tick-run-record-2026-12-15-2cc96ef0-0ceb-4844-9363-0875c5ebc62c.edn",
+     :sha256
+     "e3a952ea44ae02b419c3e104849706fb77a4ef8b50cc155725fb5a2b2341d2ff"},
+    :ordinal 238,
+    :state :open,
+    :scope :retired-self-heal-5d6e7e6f,
+    :patch-revision "e6488855991ef5417c2109e62fc39784d28286f8",
+    :injury-id "injury/5d6e7e6fddc097672581554c02046a3957b14d11",
+    :acceptance-contract-pin
+    {:path
+     "holes/labs/wm-contract/retired-self-heal-injury-catchup-2026-12-20.md",
+     :sha256
+     "701344ca1904df149ed684d793713a4882b84006993fd2e663c8e46ee7ba5eae"},
+    :disposition-kind :historical-misclassification,
+    :reviewer {:seat "joe", :session "operator-turn-2026-12-20"},
+    :attempt 1,
+    :ledger-root
+    {:path "meta-injury-ledger/ledger.edn",
+     :sha256
+     "26d0dcbf70d1e84b90b68124359055db2911c6774b11946ca4f285b0744540c2"},
+    :ledger-entry-id
+    "c8ec4712d757f142416823762e85f483b0cbf16d749092ce8cc9bd2588b2f44e",
+    :evaluator
+    {:seat "codex-23", :session "injury-catchup-2026-12-20"}},
+   :ledger-entry-id
+   "c8ec4712d757f142416823762e85f483b0cbf16d749092ce8cc9bd2588b2f44e"}
+  {:intent-schema :wm/meta-medic-intent-v1,
+   :authorization-pin
+   {:path
+    "/home/joe/notes/wm-next/injury-catchup/6279313c/authorization.edn",
+    :sha256
+    "051a76f3bad7d07907379af08b2ea0edab17884c82ba3d586f0334d975e5a61a"},
+   :evidence
+   [{:path
+     "/home/joe/code/futon2/data/wm-runs/tick-run-record-2026-12-15-b2d425eb-3af7-4d2b-bdd7-b837dc66266f.edn",
+     :sha256
+     "c3a802864148a8b9c487a79b4f677e3c9ab11ba434e8ff89f5c75d2c52e90fe9",
+     :recovered-from nil}
+    {:path
+     "holes/labs/wm-contract/retired-self-heal-injury-catchup-2026-12-20.md",
+     :sha256
+     "701344ca1904df149ed684d793713a4882b84006993fd2e663c8e46ee7ba5eae",
+     :recovered-from nil}
+    {:path
+     "/home/joe/notes/wm-next/injury-catchup/6279313c/evaluation.edn",
+     :sha256
+     "6d39577bc571bb6e4b8a7d7803b76cc224403386770002e37548a5007e61ce49",
+     :recovered-from nil}
+    {:path
+     "/home/joe/notes/wm-next/injury-catchup/6279313c/review.edn",
+     :sha256
+     "4da05df1bb19fd1646b391166e548d762e59d1a516b470096e74bf1cdebe61c6",
+     :recovered-from nil}
+    {:path
+     "/home/joe/notes/wm-next/injury-catchup/6279313c/authorization.edn",
+     :sha256
+     "051a76f3bad7d07907379af08b2ea0edab17884c82ba3d586f0334d975e5a61a",
+     :recovered-from nil}],
+   :review-pin
+   {:path "/home/joe/notes/wm-next/injury-catchup/6279313c/review.edn",
+    :sha256
+    "4da05df1bb19fd1646b391166e548d762e59d1a516b470096e74bf1cdebe61c6"},
+   :operation-id
+   "c5605c5fc3bec75e665bca3237571ba4eac3cf6578a6f469921e3ca4c9d1344f",
+   :ordinal 239,
+   :trusted-tuples
+   #{{:kind :review,
+      :identity {:seat "joe", :session "operator-turn-2026-12-20"},
+      :intent-digest
+      "6fb4737babd2d5e9587644681661273407c897c46b684ce67db495f8a3558d93",
+      :receipt-pin
+      {:path
+       "/home/joe/notes/wm-next/injury-catchup/6279313c/review.edn",
+       :sha256
+       "4da05df1bb19fd1646b391166e548d762e59d1a516b470096e74bf1cdebe61c6"}}
+     {:kind :authorization,
+      :identity {:seat "joe", :session "operator-turn-2026-12-20"},
+      :intent-digest
+      "6fb4737babd2d5e9587644681661273407c897c46b684ce67db495f8a3558d93",
+      :receipt-pin
+      {:path
+       "/home/joe/notes/wm-next/injury-catchup/6279313c/authorization.edn",
+       :sha256
+       "051a76f3bad7d07907379af08b2ea0edab17884c82ba3d586f0334d975e5a61a"}}
+     {:kind :evaluation,
+      :identity
+      {:seat "codex-23", :session "injury-catchup-2026-12-20"},
+      :intent-digest
+      "6fb4737babd2d5e9587644681661273407c897c46b684ce67db495f8a3558d93",
+      :receipt-pin
+      {:path
+       "/home/joe/notes/wm-next/injury-catchup/6279313c/evaluation.edn",
+       :sha256
+       "6d39577bc571bb6e4b8a7d7803b76cc224403386770002e37548a5007e61ce49"}}},
+   :injury-id "injury/6279313cca903feed129275b03d8cddc3809804a",
+   :evaluation-pin
+   {:path
+    "/home/joe/notes/wm-next/injury-catchup/6279313c/evaluation.edn",
+    :sha256
+    "6d39577bc571bb6e4b8a7d7803b76cc224403386770002e37548a5007e61ce49"},
+   :intent
+   {:classifier-revision "e6488855991ef5417c2109e62fc39784d28286f8",
+    :schema :wm/meta-medic-intent-v1,
+    :predecessor-entry-id nil,
+    :replay :producer-qualified-non-injury,
+    :original-record-pin
+    {:path
+     "/home/joe/code/futon2/data/wm-runs/tick-run-record-2026-12-15-b2d425eb-3af7-4d2b-bdd7-b837dc66266f.edn",
+     :sha256
+     "c3a802864148a8b9c487a79b4f677e3c9ab11ba434e8ff89f5c75d2c52e90fe9"},
+    :ordinal 239,
+    :state :open,
+    :scope :retired-self-heal-6279313c,
+    :patch-revision "e6488855991ef5417c2109e62fc39784d28286f8",
+    :injury-id "injury/6279313cca903feed129275b03d8cddc3809804a",
+    :acceptance-contract-pin
+    {:path
+     "holes/labs/wm-contract/retired-self-heal-injury-catchup-2026-12-20.md",
+     :sha256
+     "701344ca1904df149ed684d793713a4882b84006993fd2e663c8e46ee7ba5eae"},
+    :disposition-kind :historical-misclassification,
+    :reviewer {:seat "joe", :session "operator-turn-2026-12-20"},
+    :attempt 1,
+    :ledger-root
+    {:path "meta-injury-ledger/ledger.edn",
+     :sha256
+     "76f366ab16e301287ed856a5f35c1d89129dbe9119c115abb28be9af807fbbed"},
+    :ledger-entry-id
+    "5d5fafb631108f079ca40f1b7cbfd5a5676d3a2f09829ac07410a210d9646fdd",
+    :evaluator
+    {:seat "codex-23", :session "injury-catchup-2026-12-20"}},
+   :ledger-entry-id
+   "5d5fafb631108f079ca40f1b7cbfd5a5676d3a2f09829ac07410a210d9646fdd"}
+  {:intent-schema :wm/meta-medic-intent-v1,
+   :authorization-pin
+   {:path
+    "/home/joe/notes/wm-next/injury-catchup/6705f581/authorization.edn",
+    :sha256
+    "c6712c654806e9847657d9f102925cb6053089dac09b33ad812a02c4d9336430"},
+   :evidence
+   [{:path
+     "/home/joe/code/futon2/data/wm-runs/tick-run-record-2026-12-15-e4a25669-9b4d-40de-b09c-6f8f3daa7015.edn",
+     :sha256
+     "f6e3923ea068a362478ac3989bcf7f75fc16d22ca2dcdefbfb4fcedc9211518c",
+     :recovered-from nil}
+    {:path
+     "holes/labs/wm-contract/retired-self-heal-injury-catchup-2026-12-20.md",
+     :sha256
+     "701344ca1904df149ed684d793713a4882b84006993fd2e663c8e46ee7ba5eae",
+     :recovered-from nil}
+    {:path
+     "/home/joe/notes/wm-next/injury-catchup/6705f581/evaluation.edn",
+     :sha256
+     "d9df1b812c9cd1ee78c3f37419d2b3a218ec86ef60027f3f0e0d04adce512e18",
+     :recovered-from nil}
+    {:path
+     "/home/joe/notes/wm-next/injury-catchup/6705f581/review.edn",
+     :sha256
+     "b3c7ca7fbcbe1583b5bc9148efb5d16fad06386135d2ae010557b45e6bb01961",
+     :recovered-from nil}
+    {:path
+     "/home/joe/notes/wm-next/injury-catchup/6705f581/authorization.edn",
+     :sha256
+     "c6712c654806e9847657d9f102925cb6053089dac09b33ad812a02c4d9336430",
+     :recovered-from nil}],
+   :review-pin
+   {:path "/home/joe/notes/wm-next/injury-catchup/6705f581/review.edn",
+    :sha256
+    "b3c7ca7fbcbe1583b5bc9148efb5d16fad06386135d2ae010557b45e6bb01961"},
+   :operation-id
+   "ba5f1cb7908326bd032438b8cfef790293f35385ab00f19268aa1fa076f2430c",
+   :ordinal 244,
+   :trusted-tuples
+   #{{:kind :authorization,
+      :identity {:seat "joe", :session "operator-turn-2026-12-20"},
+      :intent-digest
+      "c54c3568b290c2580f231f5621f7cf642551fadf01ae9609f6388dce0a936d25",
+      :receipt-pin
+      {:path
+       "/home/joe/notes/wm-next/injury-catchup/6705f581/authorization.edn",
+       :sha256
+       "c6712c654806e9847657d9f102925cb6053089dac09b33ad812a02c4d9336430"}}
+     {:kind :review,
+      :identity {:seat "joe", :session "operator-turn-2026-12-20"},
+      :intent-digest
+      "c54c3568b290c2580f231f5621f7cf642551fadf01ae9609f6388dce0a936d25",
+      :receipt-pin
+      {:path
+       "/home/joe/notes/wm-next/injury-catchup/6705f581/review.edn",
+       :sha256
+       "b3c7ca7fbcbe1583b5bc9148efb5d16fad06386135d2ae010557b45e6bb01961"}}
+     {:kind :evaluation,
+      :identity
+      {:seat "codex-23", :session "injury-catchup-2026-12-20"},
+      :intent-digest
+      "c54c3568b290c2580f231f5621f7cf642551fadf01ae9609f6388dce0a936d25",
+      :receipt-pin
+      {:path
+       "/home/joe/notes/wm-next/injury-catchup/6705f581/evaluation.edn",
+       :sha256
+       "d9df1b812c9cd1ee78c3f37419d2b3a218ec86ef60027f3f0e0d04adce512e18"}}},
+   :injury-id "injury/6705f581111242be555ad76204ad13cab0170693",
+   :evaluation-pin
+   {:path
+    "/home/joe/notes/wm-next/injury-catchup/6705f581/evaluation.edn",
+    :sha256
+    "d9df1b812c9cd1ee78c3f37419d2b3a218ec86ef60027f3f0e0d04adce512e18"},
+   :intent
+   {:classifier-revision "e6488855991ef5417c2109e62fc39784d28286f8",
+    :schema :wm/meta-medic-intent-v1,
+    :predecessor-entry-id nil,
+    :replay :producer-qualified-non-injury,
+    :original-record-pin
+    {:path
+     "/home/joe/code/futon2/data/wm-runs/tick-run-record-2026-12-15-e4a25669-9b4d-40de-b09c-6f8f3daa7015.edn",
+     :sha256
+     "f6e3923ea068a362478ac3989bcf7f75fc16d22ca2dcdefbfb4fcedc9211518c"},
+    :ordinal 244,
+    :state :open,
+    :scope :retired-self-heal-6705f581,
+    :patch-revision "e6488855991ef5417c2109e62fc39784d28286f8",
+    :injury-id "injury/6705f581111242be555ad76204ad13cab0170693",
+    :acceptance-contract-pin
+    {:path
+     "holes/labs/wm-contract/retired-self-heal-injury-catchup-2026-12-20.md",
+     :sha256
+     "701344ca1904df149ed684d793713a4882b84006993fd2e663c8e46ee7ba5eae"},
+    :disposition-kind :historical-misclassification,
+    :reviewer {:seat "joe", :session "operator-turn-2026-12-20"},
+    :attempt 1,
+    :ledger-root
+    {:path "meta-injury-ledger/ledger.edn",
+     :sha256
+     "f3b42d17c76d0ac7a411f5cdf20854295e68170eadb644a1fae68acf8ac4b0f8"},
+    :ledger-entry-id
+    "1010f861560f4796de98a7f26a50a73f246f8e85ea31b2f8d3a7e1c5c3ef1d4f",
+    :evaluator
+    {:seat "codex-23", :session "injury-catchup-2026-12-20"}},
+   :ledger-entry-id
+   "1010f861560f4796de98a7f26a50a73f246f8e85ea31b2f8d3a7e1c5c3ef1d4f"}
+  {:intent-schema :wm/meta-medic-intent-v1,
+   :authorization-pin
+   {:path
+    "/home/joe/notes/wm-next/injury-catchup/7edb7694/authorization.edn",
+    :sha256
+    "f79ce2ef4d0d117d766b551f02af748b915f7c7fe02c508a51e0d443c5ef5101"},
+   :evidence
+   [{:path
+     "/home/joe/code/futon2/data/wm-runs/tick-run-record-2026-12-04-ca312a0d-8e00-43d9-9022-de315b8e3812.edn",
+     :sha256
+     "2a2a1488d5b386904c83d13f3b06b135e5cde22fb998bf927d61e602fb73d8cf",
+     :recovered-from nil}
+    {:path
+     "holes/labs/wm-contract/retired-self-heal-injury-catchup-2026-12-20.md",
+     :sha256
+     "701344ca1904df149ed684d793713a4882b84006993fd2e663c8e46ee7ba5eae",
+     :recovered-from nil}
+    {:path
+     "/home/joe/notes/wm-next/injury-catchup/7edb7694/evaluation.edn",
+     :sha256
+     "cc8016a4cf74367e2ae977e0868c78e933287ac1676b7bb6bc8079433f5921b4",
+     :recovered-from nil}
+    {:path
+     "/home/joe/notes/wm-next/injury-catchup/7edb7694/review.edn",
+     :sha256
+     "b94507e5051a35124e91d02240b9a0adf39ac81155efb181fc00726b0007aebb",
+     :recovered-from nil}
+    {:path
+     "/home/joe/notes/wm-next/injury-catchup/7edb7694/authorization.edn",
+     :sha256
+     "f79ce2ef4d0d117d766b551f02af748b915f7c7fe02c508a51e0d443c5ef5101",
+     :recovered-from nil}],
+   :review-pin
+   {:path "/home/joe/notes/wm-next/injury-catchup/7edb7694/review.edn",
+    :sha256
+    "b94507e5051a35124e91d02240b9a0adf39ac81155efb181fc00726b0007aebb"},
+   :operation-id
+   "32a288f2ff0967cbd2226a7c5fef99c1ab8319fb3b2d962e75cbe52a98fb7541",
+   :ordinal 237,
+   :trusted-tuples
+   #{{:kind :review,
+      :identity {:seat "joe", :session "operator-turn-2026-12-20"},
+      :intent-digest
+      "173be661358a6ab3a8537f7bb4a7e6841996ccdc7e518b197a97a704a32feeb2",
+      :receipt-pin
+      {:path
+       "/home/joe/notes/wm-next/injury-catchup/7edb7694/review.edn",
+       :sha256
+       "b94507e5051a35124e91d02240b9a0adf39ac81155efb181fc00726b0007aebb"}}
+     {:kind :evaluation,
+      :identity
+      {:seat "codex-23", :session "injury-catchup-2026-12-20"},
+      :intent-digest
+      "173be661358a6ab3a8537f7bb4a7e6841996ccdc7e518b197a97a704a32feeb2",
+      :receipt-pin
+      {:path
+       "/home/joe/notes/wm-next/injury-catchup/7edb7694/evaluation.edn",
+       :sha256
+       "cc8016a4cf74367e2ae977e0868c78e933287ac1676b7bb6bc8079433f5921b4"}}
+     {:kind :authorization,
+      :identity {:seat "joe", :session "operator-turn-2026-12-20"},
+      :intent-digest
+      "173be661358a6ab3a8537f7bb4a7e6841996ccdc7e518b197a97a704a32feeb2",
+      :receipt-pin
+      {:path
+       "/home/joe/notes/wm-next/injury-catchup/7edb7694/authorization.edn",
+       :sha256
+       "f79ce2ef4d0d117d766b551f02af748b915f7c7fe02c508a51e0d443c5ef5101"}}},
+   :injury-id "injury/7edb7694101ba34458fc9cd89fd3d21ac99c0c21",
+   :evaluation-pin
+   {:path
+    "/home/joe/notes/wm-next/injury-catchup/7edb7694/evaluation.edn",
+    :sha256
+    "cc8016a4cf74367e2ae977e0868c78e933287ac1676b7bb6bc8079433f5921b4"},
+   :intent
+   {:classifier-revision "e6488855991ef5417c2109e62fc39784d28286f8",
+    :schema :wm/meta-medic-intent-v1,
+    :predecessor-entry-id nil,
+    :replay :producer-qualified-non-injury,
+    :original-record-pin
+    {:path
+     "/home/joe/code/futon2/data/wm-runs/tick-run-record-2026-12-04-ca312a0d-8e00-43d9-9022-de315b8e3812.edn",
+     :sha256
+     "2a2a1488d5b386904c83d13f3b06b135e5cde22fb998bf927d61e602fb73d8cf"},
+    :ordinal 237,
+    :state :open,
+    :scope :retired-self-heal-7edb7694,
+    :patch-revision "e6488855991ef5417c2109e62fc39784d28286f8",
+    :injury-id "injury/7edb7694101ba34458fc9cd89fd3d21ac99c0c21",
+    :acceptance-contract-pin
+    {:path
+     "holes/labs/wm-contract/retired-self-heal-injury-catchup-2026-12-20.md",
+     :sha256
+     "701344ca1904df149ed684d793713a4882b84006993fd2e663c8e46ee7ba5eae"},
+    :disposition-kind :historical-misclassification,
+    :reviewer {:seat "joe", :session "operator-turn-2026-12-20"},
+    :attempt 1,
+    :ledger-root
+    {:path "meta-injury-ledger/ledger.edn",
+     :sha256
+     "41787460078b2a8bc0d3752b74b6462ad9810bdce4e9d19be0c111a78cfda975"},
+    :ledger-entry-id
+    "ac40b6d0121d3feb99c2691fb94c402d65e8b751d8f7aa365f1dbaa44802894f",
+    :evaluator
+    {:seat "codex-23", :session "injury-catchup-2026-12-20"}},
+   :ledger-entry-id
+   "ac40b6d0121d3feb99c2691fb94c402d65e8b751d8f7aa365f1dbaa44802894f"}
+  {:intent-schema :wm/meta-medic-intent-v1,
+   :authorization-pin
+   {:path
+    "/home/joe/notes/wm-next/injury-catchup/b8291665/authorization.edn",
+    :sha256
+    "a263ed179210d061aea27953b52998d72c4bcbb731a2f87e1f7845c7349fbc5b"},
+   :evidence
+   [{:path
+     "/home/joe/code/futon2/data/wm-runs/tick-run-record-2026-12-17-2ea44c91-ccba-4385-9fb8-48192883fade.edn",
+     :sha256
+     "b5b563499285943de2acbb18d52e1c7077fe15eee6e26ee449d276055f4b793c",
+     :recovered-from nil}
+    {:path
+     "holes/labs/wm-contract/retired-self-heal-injury-catchup-2026-12-20.md",
+     :sha256
+     "701344ca1904df149ed684d793713a4882b84006993fd2e663c8e46ee7ba5eae",
+     :recovered-from nil}
+    {:path
+     "/home/joe/notes/wm-next/injury-catchup/b8291665/evaluation.edn",
+     :sha256
+     "5e591f35dc4a6901721fa4f164eab4803365a4603c5484bd0d9c1c0d3f80315f",
+     :recovered-from nil}
+    {:path
+     "/home/joe/notes/wm-next/injury-catchup/b8291665/review.edn",
+     :sha256
+     "bb35f3ce9d3ebce2ca79f26c76a8cd37e00acd3f79cc9596472242b545bf32a7",
+     :recovered-from nil}
+    {:path
+     "/home/joe/notes/wm-next/injury-catchup/b8291665/authorization.edn",
+     :sha256
+     "a263ed179210d061aea27953b52998d72c4bcbb731a2f87e1f7845c7349fbc5b",
+     :recovered-from nil}],
+   :review-pin
+   {:path "/home/joe/notes/wm-next/injury-catchup/b8291665/review.edn",
+    :sha256
+    "bb35f3ce9d3ebce2ca79f26c76a8cd37e00acd3f79cc9596472242b545bf32a7"},
+   :operation-id
+   "e0373311620f4e1733afda05a62bf68a533d494ae87f515f69d8d470c36a9b95",
+   :ordinal 251,
+   :trusted-tuples
+   #{{:kind :review,
+      :identity {:seat "joe", :session "operator-turn-2026-12-20"},
+      :intent-digest
+      "0f34b752fd5a3cc4f72f8c6c64756ad7487841057e95e4dfd3ba971fd87fa354",
+      :receipt-pin
+      {:path
+       "/home/joe/notes/wm-next/injury-catchup/b8291665/review.edn",
+       :sha256
+       "bb35f3ce9d3ebce2ca79f26c76a8cd37e00acd3f79cc9596472242b545bf32a7"}}
+     {:kind :evaluation,
+      :identity
+      {:seat "codex-23", :session "injury-catchup-2026-12-20"},
+      :intent-digest
+      "0f34b752fd5a3cc4f72f8c6c64756ad7487841057e95e4dfd3ba971fd87fa354",
+      :receipt-pin
+      {:path
+       "/home/joe/notes/wm-next/injury-catchup/b8291665/evaluation.edn",
+       :sha256
+       "5e591f35dc4a6901721fa4f164eab4803365a4603c5484bd0d9c1c0d3f80315f"}}
+     {:kind :authorization,
+      :identity {:seat "joe", :session "operator-turn-2026-12-20"},
+      :intent-digest
+      "0f34b752fd5a3cc4f72f8c6c64756ad7487841057e95e4dfd3ba971fd87fa354",
+      :receipt-pin
+      {:path
+       "/home/joe/notes/wm-next/injury-catchup/b8291665/authorization.edn",
+       :sha256
+       "a263ed179210d061aea27953b52998d72c4bcbb731a2f87e1f7845c7349fbc5b"}}},
+   :injury-id "injury/b8291665ae4a90170e478016b76e904995481723",
+   :evaluation-pin
+   {:path
+    "/home/joe/notes/wm-next/injury-catchup/b8291665/evaluation.edn",
+    :sha256
+    "5e591f35dc4a6901721fa4f164eab4803365a4603c5484bd0d9c1c0d3f80315f"},
+   :intent
+   {:classifier-revision "e6488855991ef5417c2109e62fc39784d28286f8",
+    :schema :wm/meta-medic-intent-v1,
+    :predecessor-entry-id nil,
+    :replay :producer-qualified-non-injury,
+    :original-record-pin
+    {:path
+     "/home/joe/code/futon2/data/wm-runs/tick-run-record-2026-12-17-2ea44c91-ccba-4385-9fb8-48192883fade.edn",
+     :sha256
+     "b5b563499285943de2acbb18d52e1c7077fe15eee6e26ee449d276055f4b793c"},
+    :ordinal 251,
+    :state :open,
+    :scope :retired-self-heal-b8291665,
+    :patch-revision "e6488855991ef5417c2109e62fc39784d28286f8",
+    :injury-id "injury/b8291665ae4a90170e478016b76e904995481723",
+    :acceptance-contract-pin
+    {:path
+     "holes/labs/wm-contract/retired-self-heal-injury-catchup-2026-12-20.md",
+     :sha256
+     "701344ca1904df149ed684d793713a4882b84006993fd2e663c8e46ee7ba5eae"},
+    :disposition-kind :historical-misclassification,
+    :reviewer {:seat "joe", :session "operator-turn-2026-12-20"},
+    :attempt 1,
+    :ledger-root
+    {:path "meta-injury-ledger/ledger.edn",
+     :sha256
+     "876d9cca16ad11173b23a67ca4ae7756f42fe94b72f209b9d94d2a59457ae44d"},
+    :ledger-entry-id
+    "d58ab5b43640502ab3a72f9f03dde8073e55e2133399c2d318eff924a6c7f9f7",
+    :evaluator
+    {:seat "codex-23", :session "injury-catchup-2026-12-20"}},
+   :ledger-entry-id
+   "d58ab5b43640502ab3a72f9f03dde8073e55e2133399c2d318eff924a6c7f9f7"}],
+ :latest-operator-authorization
+ {:authorized-by "Joe",
+  :authorized-at "2026-12-20",
+  :verbatim
+  "Either these should fixed or wontfix b/c they are not part of the recent spec.",
+  :contract
+  "holes/labs/wm-contract/retired-self-heal-injury-catchup-2026-12-20.md"}}
