@@ -119,7 +119,7 @@
 (defn token-preference-schedule
   "Write-only receipt from R5's effective scoring spec. An absent placement
    has preference-member's constant (every-step) semantics. Source ids are
-   the target ids that key cascade-sources' declarations."
+   the target ids projected from the live field."
   [spec source-id]
   {:schema :wm/preference-schedule-v1
    :placement (or (get-in spec [:c-schedule :placement :value]) :every-step)

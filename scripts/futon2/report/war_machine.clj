@@ -6073,17 +6073,12 @@
         ;; over the flat ranking (selection-gain, habit-prior, β/F_π dark) —
         ;; is DELETED, not flagged.
         ;;
-        ;; Targets are the mission/ticket substrate identities; sources come
-        ;; from judge-opts :cascade-sources. Absent sources are {} — every
-        ;; target is then refused and the decision is the gated abstention.
-        ;; No source is invented.
+        ;; Targets and their source values are projected from the live
+        ;; mission/ticket substrate. No caller-supplied target list exists.
         ;; -----------------------------------------------------------------
         ;; Missions state their own remaining work; those statements are the
         ;; wants live-C's per-mission weight needs in order to reach a
-        ;; decision. Without them exactly one mission had declared outcome
-        ;; tokens, so the decision reached 3 of 465 live-C entries (~0.47% of
-        ;; corpus weight) and 464 sat unreached. A hand-written declaration
-        ;; still wins on any target it names.
+        ;; decision.
         ;; WM-MISSION-READ-ONCE-I: the registry is read once per selection,
         ;; here, unconditionally, and both the declared sources and the
         ;; cascade's targets take this doc (they were two reads of the same
@@ -6112,18 +6107,18 @@
         live-sources (live-cascade-source-map
                       makeup (:missions loaded-missions) (:tickets loaded-tickets)
                       mission-registry/default-code-root)
-        cascade-source-base live-sources
+        live-source-base live-sources
         ;; Past cascades are not declarations.  Their selected/applied/outcome
         ;; receipts enter the next construction only as target-local metadata;
         ;; current mission bytes and current interpretations still construct
         ;; the candidate family afresh.
         pattern-feedback
         (or (:cascade-feedback-metadata judge-opts)
-            (:pattern-feedback cascade-source-base)
+            (:pattern-feedback live-source-base)
             (cascade-feedback/load-construction-metadata
              (or (:cascade-feedback-path judge-opts)
                  cascade-feedback/default-path)))
-        cascade-sources (assoc cascade-source-base :pattern-feedback pattern-feedback)
+        live-construction-sources (assoc live-source-base :pattern-feedback pattern-feedback)
         cascade-proposal-supply
         (or (:cascade-proposal-supply judge-opts)
             (cascade-proposals/load-supply
@@ -6144,14 +6139,14 @@
          (:flight judge-opts)
          {:targets cascade-targets
           :target-sources
-          (construction-inputs/target-source-declarations
+          (construction-inputs/target-source-records
            cascade-targets
            {:loaded-missions loaded-missions
             :loaded-tickets loaded-tickets
             :loaded-excursions loaded-excursions
-            :declared-files (:files cascade-sources)
+            :live-source-files (:files live-construction-sources)
             :proposals (:proposals cascade-proposal-supply)
-            :declared-targets (keys (:universes cascade-sources))
+            :live-source-targets (keys (:universes live-construction-sources))
             :proposal-targets (map :target (:proposals cascade-proposal-supply))
             :ticket-targets (concat substrate-tickets
                                     (map :ticket (:entries ticket-queue-declaration)))
@@ -6159,7 +6154,7 @@
                                                 (:excursions loaded-excursions)))})
           ;; the horizon is resolved after the flight's input and the
           ;; published interpretations are merged (resolve-cascade-horizon)
-          :sources (cond-> cascade-sources
+          :sources (cond-> live-construction-sources
                      ;; A target with admitted interpretations and no
                      ;; declared candidate is constructed here rather than
                      ;; refused (E-cascade-real D4). G is the lane's own
@@ -6169,10 +6164,10 @@
                      ;; the tick, not in G's units, and a positive cost made
                      ;; the constructor decline a plan G preferred (M-aif-eig:
                      ;; improvement 0.33 < cost 1, :acting-worth-more).
-                     (not (contains? cascade-sources :construction))
+                     (not (contains? live-construction-sources :construction))
                      (assoc :construction
                             {:construct interpretation-construction/construct
-                             :budget (:value (construction-budget cascade-sources))
+                             :budget (:value (construction-budget live-construction-sources))
                              :move-cost (:value construction-move-cost)
                              :evaluate-g (fn [problem candidate]
                                            (constructed-candidate-g problem candidate judge-opts))}))})
@@ -6202,7 +6197,7 @@
         cascade-horizon (:cascade-horizon raw-cascade-assembled)
         cascade-assembled
         (cascade-proposals/record-supply
-         raw-cascade-assembled cascade-sources
+         raw-cascade-assembled live-construction-sources
          cascade-proposal-supply)
         _cascade-assembled
         (selection-timing/checkpoint! (:selection-timing/state judge-opts)
@@ -6225,7 +6220,7 @@
                           cascade-assembled
                           (assoc judge-opts
                                :constructor-scored-with
-                               (if (contains? cascade-sources :construction)
+                               (if (contains? live-construction-sources :construction)
                                  :caller-supplied-evaluator :same-observation-labels-snapshot)
                                :ticket-queue ticket-queue-declaration
                                :token-belief-predecessor-trace prev-trace-record
@@ -6235,12 +6230,6 @@
                                         :prospective-carry])
                                :token-belief-context
                                {:occurrence-id (str "wm-live-selection-" wm-as-of)}
-                               ;; B4 slice 2c: hand the declared sources map to
-                               ;; the decision fn so the P0 carrier's
-                               ;; :source-content-sha256 and :acceptance
-                               ;; populate from :files / acceptance-of instead
-                               ;; of typed absences.
-                               :cascade-sources cascade-sources
                                :pattern-feedback (when (seq pattern-feedback)
                                                    pattern-feedback)
                                ;; WM-HABIT-FOLD-CALL-I: E, folded from the
@@ -6418,7 +6407,7 @@
                   ;; what decided a constructed plan was worth taking, beside
                   ;; the horizon: values with their authority
                   :construction-parameters
-                  {:budget (construction-budget cascade-sources)
+                  {:budget (construction-budget live-construction-sources)
                    :move-cost construction-move-cost}
                   :wm/route route3
                   :input-status (current-input-status)})
@@ -6433,11 +6422,9 @@
            ;; the key off the record entirely.
            run-id
            (assoc :run/id run-id)
-           ;; H5b: no cascade sources supplied is recorded honestly — every
-           ;; substrate target was refused and the decision is the gated
-           ;; abstention. No source was invented.
+           ;; Record the live-field makeup authority used by construction.
            true
-           (assoc :cascade-sources
+           (assoc :live-cascade-source-authority
                   (cond live-sources {:authority :live-field
                                       :makeup-parameters (:makeup-parameters live-sources)}
                         :else :none-supplied)))

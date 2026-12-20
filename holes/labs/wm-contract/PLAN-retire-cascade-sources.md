@@ -209,3 +209,45 @@ to settle from the survey of the 599 live items.
 9. Repeat the 599/selectable/preview census against the then-current live field.
 
 No click is authorized by this plan.
+
+## Test disposition after removal (2026-12-20)
+
+The named fixture used by rewritten tests is a current mission document plus
+the outer makeup record, projected through `live-cascade-source-map`.  A copy
+of the retired declared-target EDN is not a live-shaped fixture.
+
+| Test namespace | Disposition | Reason / replacement |
+|---|---|---|
+| `report.eig-source-remaining-test` | DELETE | Tested one retired declaration end-to-end; the live machine no longer admits that authority. |
+| `aif.click2-replay-fixture-test` | DELETE | Replayed the retired five-target declaration manifest. |
+| `aif.witness-reference-test` | DELETE | Checked witness references embedded in retired declarations. |
+| `aif.preference-family-test` | DELETE | Read preference families from declared files; makeup is now the authority. |
+| `aif.eoi-declaration-test` | DELETE | Tested the retired EoI declaration file. |
+| `aif.cascade-sources-spelling-test` | DELETE | Tested spelling in the retired source schema. |
+| `aif.declared-preference-scales-test` | DELETE | Tested scales declared by retired files; live makeup carries the declared constants and residual. |
+| `aif.cascade-sources-test` | DELETE | Unit-tested the retired production loader; archival loader coverage is test-only. |
+| `report.preference-schedule-decision-test` | DELETE | Its subject is the schedule carried by the retired F11 declaration. |
+| `aif.self-documenting-stack-redecision-replay-test` | DELETE | Replays declaration-derived candidates rather than a live mission projection. |
+| `report.cascade-habit-accumulation-test` | REWRITE | Habit accumulation remains live behavior; use a live mission+makeup projection fixture. |
+| `report.war-machine-construction-test` | REWRITE | Construction remains live behavior; use production projection and constructor. |
+| `aif.cascade-proposals-test` | REWRITE | Proposal enrichment remains, but cannot introduce a target outside the selected live mission. |
+| `aif.abstention-record-test` | REWRITE | Abstention records remain; construct an unanswerable live mission fixture. |
+| `aif.theta-consumption-test` | REWRITE | Theta consumption remains; source the target and wants from a live mission projection. |
+| `aif.class-observation-scoring-test` | REWRITE | Class scoring remains; replace declaration setup with a live mission projection. |
+| `aif.registry-orthogonality-test` | REWRITE | Registry/live-selection orthogonality remains; remove declared-target setup. |
+| `aif.accepted-increment-test` | REWRITE | Increment admission remains; bind it to a live candidate. |
+| `aif.runner-acceptance-criterion-test` | REWRITE | Runner acceptance remains; use current want accounting and live source pins. |
+| `aif.cascade-proposals-withhold-test` | REWRITE | Withholding remains; use a proposal concerning the selected live fixture only. |
+| `aif.d-predecessor-task-authority-test` | REWRITE | D-predecessor authority remains; use live mission bytes and outer makeup. |
+| `aif.enacted-step-test` | REWRITE | Enactment remains; use a live selected candidate fixture. |
+| `aif.enacted-step-dispatch-test` | REWRITE | Dispatch remains; use a live selected candidate fixture. |
+| `aif.token-observation-initialization-test` | EXPECTED-GAP | Live projection reports token initialisation held/absent; assert that typed absence until a live authority exists. |
+| `aif.observation-label-wire-test` | REWRITE | Observation label wiring remains; construct labels from live wants. |
+| `aif.interpretation-construction-test` | EXPECTED-GAP | Live candidates currently type missing interpretation/construction receipts when they are not carried; assert those reasons, do not synthesize receipts. |
+| `aif.candidate-derivations-test` | EXPECTED-GAP | Provenance now exposes missing live revision/content and receipt pins explicitly; tests must assert those typed reasons until carriers land. |
+
+`live-field-only-test`, `mission-hole-wants-test`, and
+`preclick-author-reach-test` are already rewritten against named live-shaped
+fixtures.  The DELETE rows remove only tests whose subject was the retired
+authority.  REWRITE and EXPECTED-GAP rows must be green before this retirement
+is considered test-complete.

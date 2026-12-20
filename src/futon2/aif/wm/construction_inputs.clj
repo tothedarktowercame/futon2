@@ -57,13 +57,13 @@
          (or (:mission-hole-coverage sources)
              {:status :absent :reason :source-coverage-not-supplied})))
 
-(defn target-source-declarations
+(defn target-source-records
   "Describe the already-enumerated TARGETS from the records which enumerated
   them. Sources are copied from records already read by the report; no path or
   item line is guessed from a target id. Conflicting byte authorities produce
   one typed conflict row retaining every claim."
   [targets {:keys [loaded-missions loaded-tickets loaded-excursions
-                   declared-files proposals declared-targets proposal-targets
+                   live-source-files proposals live-source-targets proposal-targets
                    ticket-targets excursion-targets]}]
   (let [missions (into {} (map (juxt :id identity)
                                (mission-registry/open-missions loaded-missions)))
@@ -72,9 +72,9 @@
         excursions-by-id (into {} (map (juxt :id identity)
                                        (filter mission-registry/live-excursion?
                                                (:excursions loaded-excursions))))
-        declared-by-id (group-by :target declared-files)
+        live-source-by-id (group-by :target live-source-files)
         proposals-by-id (group-by :target proposals)
-        declared (set declared-targets)
+        live-source-ids (set live-source-targets)
         proposals (set proposal-targets)
         tickets (set ticket-targets)
         excursions (set excursion-targets)]
@@ -88,10 +88,10 @@
                                                    :source-path (:path ticket)}
                                             item? (assoc :item-line (:item-line ticket)))))
                                       (get tickets-by-id target))
-                  declared-claims (mapv (fn [{:keys [path sha256]}]
+                  live-source-claims (mapv (fn [{:keys [path sha256]}]
                                           {:source-kind :inline-bytes :source-path path
-                                           :source-sha256 sha256 :source-origin :declared})
-                                        (get declared-by-id target))
+                                           :source-sha256 sha256 :source-origin :live-field})
+                                        (get live-source-by-id target))
                   proposal-claims
                   (vec (for [proposal (get proposals-by-id target)
                              :let [{:keys [path sha256]} (get-in proposal [:evidence :finding-source])]
@@ -105,7 +105,7 @@
                            mission [{:source-kind :head :source-path (:path mission)}]
                            excursion [{:source-kind :head :source-path (:path excursion)}]
                            (and (tickets target) (seq ticket-claims)) ticket-claims
-                           (and (declared target) (seq declared-claims)) declared-claims
+                           (and (live-source-ids target) (seq live-source-claims)) live-source-claims
                            (and (proposals target) (seq proposal-claims)) proposal-claims
                            :else [])
                   authorities (set (map (juxt :source-path :source-sha256) claims))]
@@ -126,13 +126,17 @@
                 :else
                 (let [kind (cond (tickets target) :item-section
                                  (excursions target) :head
-                                 (declared target) :inline-bytes
+                                 (live-source-ids target) :inline-bytes
                                  (proposals target) :inline-bytes
                                  mission :head
                                  :else :unknown)]
                   {:target-id target :source-kind kind :source-path nil
                    :source-absent :target-source-path-absent}))))
           targets)))
+
+(def target-source-declarations
+  "Compatibility alias; production uses target-source-records."
+  target-source-records)
 
 (def construction-move-cost
   {:value 0

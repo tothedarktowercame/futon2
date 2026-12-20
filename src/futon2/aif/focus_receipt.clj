@@ -21,7 +21,7 @@
 
 (defn- facets [paths]
   ;; resources/wm/ counts as WM (PROOF-wm-works 1.3, 2026-09-22): the machine's
-  ;; own runtime resources live there (cascade-sources, rechecks, eig), and
+  ;; own runtime resources live there (rechecks and eig), and
   ;; classing them unrelated mis-faceted every WM repair. The segment must be
   ;; exactly wm (anchored by / on both sides), so wmx/, wm/ inside other names,
   ;; or a path merely containing "wm" still does not match.
