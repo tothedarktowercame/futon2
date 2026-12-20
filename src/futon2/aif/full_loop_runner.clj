@@ -5603,7 +5603,7 @@
           ;; entries may carry bare tokens — handle both
           produced (vec (sort-by pr-str (map (fn [tok] (if (vector? tok) (second tok) tok))
                                              (:produces first-action))))
-          sources (cascade-sources/load-declared)
+          live-locators (:observation-locators action)
           render-locator (fn [token locator]
                            (str "  " (pr-str token) " — "
                                 (case (:class locator)
@@ -5617,14 +5617,13 @@
                            (for [token produced
                                  :let [qualified (if (vector? token) token [target token])
                                        bare (if (vector? token) (second token) token)
-                                       locator (get-in sources [:locators target bare])]]
+                                       locator (or (get live-locators qualified)
+                                                   (get live-locators bare))]]
                              (if (map? locator)
                                (render-locator qualified locator)
                                (str "  " (pr-str qualified)
                                     " — LOCATOR NOT DECLARED: the token has no locator in the source"))))
-          acceptance (cascade-sources/acceptance-of target)
-          acceptance-line (when acceptance
-                            (render-locator [target (:token acceptance)] (:locator acceptance)))
+          acceptance-line nil
           ;; A want cascade has no enacted step and so no declared products
           ;; here (enacted-step-pattern); say so by name rather than render
           ;; it as a step that declared nothing.
@@ -5918,11 +5917,12 @@
           :grounded-progress)
 
         :else
-        (let [sources (cascade-sources/load-declared)
-              bare (mapv #(if (vector? %) (second %) %) declared)
+        (let [bare (mapv #(if (vector? %) (second %) %) declared)
+              live-locators (:observation-locators action)
               locators (into {}
                              (for [token bare
-                                   :let [locator (get-in sources [:locators target token])]
+                                   :let [locator (or (get live-locators [target token])
+                                                     (get live-locators token))]
                                    :when locator]
                                [token locator]))
               ;; A declared product whose target has no locator in the
@@ -5939,7 +5939,7 @@
                                          (get-in data [:validation :artifact-binding]))
                             :produced-tokens locators
                             :declared-tokens bare
-                            :acceptance (cascade-sources/acceptance-of target)
+                            :acceptance (get-in action [:accepted-increment :acceptance])
                             :after-revision (:commit data)})]
               (if (true? (:accepted? verdict))
                 :grounded-change
@@ -10029,10 +10029,9 @@
                          ;; (source file, target). A target whose source
                          ;; declares none yields nil, and the predicate says
                          ;; :no-acceptance-declared, never invented language.
-                         :acceptance (or (get-in selection-judgment
-                                                [:controller-decision :action :accepted-increment :acceptance])
-                                         (cascade-sources/acceptance-of
-                                          (:target (get-in selection-judgment [:controller-decision :action]))))
+                         :acceptance (get-in selection-judgment
+                                             [:controller-decision :action
+                                              :accepted-increment :acceptance])
                          :after-revision (:commit data)
                          ;; ⟨1⟩6 finding 3: the enacted step's DECLARED
                          ;; products, so (b) can fail when nothing was

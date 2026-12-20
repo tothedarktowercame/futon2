@@ -145,22 +145,22 @@
                        {:sources (update-in sources [:files 0] assoc :target "T-someone-else")})]
     (is (= "feedface" (:source-content-sha256 (:C2 with-sources))))
     (is (= (:sha256 (:source (:construction (:C2 with-sources)))) "feedface"))
-    (is (= (cascade-sources/acceptance-of target {:sources sources})
-           (:acceptance (:C2 with-sources))) "acceptance equals acceptance-of's value")
+    (is (= {:status :missing :reason :cascade-source-not-live-acceptance-authority}
+           (:acceptance (:C2 with-sources))))
     (is (= {:status :missing :reason :declared-source-sha-not-retained
             :target target}
            (:source-content-sha256 (:C2 without-sources)))
         "no sources supplied: typed absence, never a fabricated sha")
-    (is (= {:status :missing :reason :declared-acceptance-not-in-decision-scope}
+    (is (= {:status :missing :reason :cascade-source-not-live-acceptance-authority}
            (:acceptance (:C2 without-sources)))
         "no sources supplied: no acceptance invented from the candidate map")
     (is (= {:status :missing :reason :declared-source-sha-not-retained
             :target target}
            (:source-content-sha256 (:C2 other-target)))
         "a declared file for ANOTHER target never joins this candidate")
-    (is (= {:status :missing :reason :acceptance-source-file-not-found-for-target}
+    (is (= {:status :missing :reason :cascade-source-not-live-acceptance-authority}
            (:acceptance (:C2 other-target)))
-        "acceptance-of keys wants by target even when :files mismatches; the carrier must not accept a declaration whose declaring file does not resolve")))
+        "historical cascade sources never populate live acceptance")))
 
 (deftest payload-hash-and-schema-conformance
   ;; B4 slice 2d / CERT-S v1 (corrected: the symbol/string claim was

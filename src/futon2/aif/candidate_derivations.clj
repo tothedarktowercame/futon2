@@ -95,21 +95,8 @@
               :review-publication {:status :missing
                                    :reason :no-review-publication-for-declared-candidates}
               :admission {:kind :declared-file-load :admitted-by :war-machine-judge}
-              :acceptance (or (when-let [a (and (:sources opts)
-                                                (cascade-sources/acceptance-of
-                                                 target {:sources (:sources opts)}))]
-                                ;; acceptance-of keys by the target's own want
-                                ;; and locator and can return them even when
-                                ;; :files has no entry for the target (nil
-                                ;; provenance sha). Accept only a declaration
-                                ;; whose declaring file actually resolves.
-                                (when (get-in a [:provenance :source-sha256])
-                                  a))
-                              (if (:sources opts)
-                                {:status :missing
-                                 :reason :acceptance-source-file-not-found-for-target}
-                                {:status :missing
-                                 :reason :declared-acceptance-not-in-decision-scope}))
+              :acceptance {:status :missing
+                           :reason :cascade-source-not-live-acceptance-authority}
               :locators (or (get-in candidate [:id :observation-locators])
                             {:status :missing :reason :locators-not-carried-on-candidate})
               :scope {:status :missing :reason :feasible-scope-not-declared}

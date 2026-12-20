@@ -21,6 +21,9 @@
                {:id id
                 :produces (set (map (fn [x] [t x]) (:produces m)))}))]
     {:kind :cascade-candidate :id which :target t
+     :observation-locators
+     (into {} (for [[token locator] (get-in sources [:locators t])]
+                [[t token] locator]))
      :precedence (mapv pm (:precedence cand))}))
 
 (defn- author-prompt-of [which]
@@ -41,12 +44,14 @@
         "the exact required declaration head, quoted")
     (is (re-find #"must contain the exact head" prompt) "the exact-head rule")
     (is (re-find #"at the start of a line" prompt) "the line-initial rule stated")
-    (is (re-find #"\*\*Status:\*\* DONE" prompt)
-        "the target's own acceptance locator stated")))
+    (is (not (re-find #"\*\*Status:\*\* DONE" prompt))
+        "historical target acceptance is not live authority")))
 
 (deftest block-renders-c4-and-absent-cases
   (let [f @#'flr/acceptance-criterion-block
+        locator (get-in (cs/load-declared) [:locators t :repair/split-declared-valid])
         c2 (f {:action {:kind :cascade-candidate :id :C2 :target t
+                        :observation-locators {[t :repair/split-declared-valid] locator}
                         :precedence [{:id :aif/declare-the-conditioning
                                       :produces #{:repair/split-declared-valid}}]}})
         ;; absent: no acceptance, no produced tokens
@@ -76,7 +81,9 @@
   (let [f @#'flr/acceptance-criterion-block
         ;; synthesize: target the ticket but produce the token whose locator
         ;; we render as C3 by class-swap on a copy
+        locator (get-in (cs/load-declared) [:locators t :restoration-accepted])
         rendered (f {:action {:kind :cascade-candidate :id :CT :target t
+                              :observation-locators {[t :restoration-accepted] locator}
                               :precedence [{:id :x :produces #{:restoration-accepted}}]}})]
     (is (string? rendered))
     (is (re-find #"C4 declaration-head" rendered) "the real locator's kind renders")))
