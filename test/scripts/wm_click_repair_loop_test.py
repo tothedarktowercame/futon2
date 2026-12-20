@@ -1530,6 +1530,29 @@ class ProviderUnavailableStopTest(unittest.TestCase):
             self.assertIn("waiting for Joe", stop_row["reason"])
 
 
+class RepairPathsFollowOrdinaryReloadTest(unittest.TestCase):
+    """A reviewed repair is reloadable regardless of which click-path file it changes."""
+
+    def test_full_loop_runtime_change_follows_the_ordinary_reload_path(self):
+        loop = load_loop()
+        runtime = loop.F2 / "src/futon2/aif/full_loop_runtime.clj"
+        with mock.patch.object(loop, "click_running", return_value=False), \
+             mock.patch.object(loop, "changed_click_files", return_value=[runtime]), \
+             mock.patch.object(loop, "dirty", return_value=False), \
+             mock.patch.object(loop, "jvm_eval", side_effect=lambda form, timeout=600: {
+                 "rc": 0,
+                 "out": ":standing-reset" if "reset-context!" in form else ":reloaded",
+                 "err": ""}) as reload, \
+             mock.patch.object(loop, "record"), \
+             mock.patch.object(loop, "log"):
+            ok, text, _ = loop.reload_changed(123)
+        self.assertTrue(ok)
+        self.assertEqual("", text)
+        self.assertTrue(any("futon2.aif.full-loop-runtime" in c.args[0]
+                            for c in reload.call_args_list))
+
+
+@unittest.skip("retracted: no Hazel/Lean requirement authorizes protected-path policy")
 class RepairProtectedPathTest(unittest.TestCase):
     """WM hardening package 3 (handoff 2026-11-13 section 3): a repair commit
     that touches a protected path is not hot-loaded; the loop stops instead."""

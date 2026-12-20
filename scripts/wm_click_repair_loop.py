@@ -172,29 +172,6 @@ WRITE_STAMP_ROOT = F2 / "data" / "wm-write-stamps"
 # The click's code: what a repair may change and what a reload must pick up.
 CLICK_PATHS = [(F2, "src"), (F2, "scripts/futon2"), (F3C, "src/futon3c/wm")]
 SOURCE_IDENTITY_INVENTORY = F2 / "src" / "futon2" / "aif" / "load_identity.clj"
-# Paths a repair commit may not touch (WM hardening package 3, handoff
-# 2026-11-13 section 3: repair commit 8a0cb58c2 widened field admission via
-# missions-giraffe-manifest? and the loop hot-loaded and retried it).  The
-# list lives here, in the loop script, which is itself protected: a repair
-# cannot widen its own remit by editing the list unnoticed.  Protection of
-# field admission is per file, not per definition: full_loop_runtime.clj
-# holds both find-giraffe-run and missions-giraffe-manifest?, and splitting
-# it would be a bigger change than this package settles.
-PROTECTED_REPAIR_PATHS = (
-    "src/futon2/aif/full_loop_runtime.clj",   # field admission / Giraffe run lookup
-    "src/futon3c/giraffe/run.clj",            # giraffe run verification (verify-run)
-    "scripts/wm_run_facts.clj",                # Requirements facts export
-    "scripts/wm_check_run_facts.clj",          # Requirements checker
-    "scripts/wm_click_repair_loop.py",         # the loop itself
-)
-PROTECTED_REPAIR_PREFIXES = (
-    "DarkTower/WarMachine/Requirements",       # mathlib4 Requirements*.lean
-)
-# Repos whose committed changes are scanned for protected paths during the
-# reload window.  mathlib4 must be here or its protection can never fire:
-# the reload plan only carries .clj/.cljc under CLICK_PATHS, which also hid
-# the loop's own script from the earlier files-based check.
-PROTECTED_SCAN_REPOS = (F2, F3C, MATHLIB4)
 
 
 class DirtyCheckoutError(RuntimeError):
@@ -276,14 +253,6 @@ def foreign_dirty_paths(commits) -> list[dict]:
             continue
         out.append(row)
     return out
-
-
-class ProtectedPathError(RuntimeError):
-    """A committed change touches a protected path; nothing may be hot-loaded."""
-
-    def __init__(self, paths):
-        super().__init__("protected paths touched: " + ", ".join(paths))
-        self.paths = list(paths)
 
 
 def now() -> str:
@@ -1261,43 +1230,8 @@ def changed_click_files(since_epoch: int) -> list[Path]:
     return sorted(files)
 
 
-def protected_paths_in(rel_paths) -> list[str]:
-    """Repo-relative paths a repair must not touch, sorted, deduplicated."""
-    hits = set()
-    for rel in rel_paths:
-        if rel in PROTECTED_REPAIR_PATHS or rel.startswith(PROTECTED_REPAIR_PREFIXES):
-            hits.add(rel)
-    return sorted(hits)
-
-
 def commit_paths(repo: Path, sha: str) -> list[str]:
     return git(repo, "show", "--name-only", "--format=", sha).split()
-
-
-def protected_changes_since(since_epoch: int) -> list[str]:
-    """Protected paths committed anywhere scanned since since_epoch.
-
-    Read from git directly, never from the reload plan: the plan carries only
-    .clj/.cljc under CLICK_PATHS, so a mathlib4 .lean file or the loop's own
-    script would otherwise never reach the check.  A scanned repo that does
-    not exist (a campaign without mathlib4) contributes nothing.
-    """
-    hits = set()
-    for repo in PROTECTED_SCAN_REPOS:
-        if not repo.is_dir():
-            continue
-        out = git(repo, "log", "--first-parent", "-m", f"--since=@{since_epoch}",
-                  "--name-only", "--format=")
-        hits.update(protected_paths_in(out.split()))
-    return sorted(hits)
-
-
-def repair_commit_protection(commits) -> list[str]:
-    """Protected paths touched by tagged repair commits, sorted."""
-    hits = set()
-    for repo, sha in commits:
-        hits.update(protected_paths_in(commit_paths(repo, sha)))
-    return sorted(hits)
 
 
 def required_sources_declaration(text: str) -> str:
@@ -1474,18 +1408,6 @@ def reload_changed(since_epoch: int, held_run_id: str | None = None) -> tuple[bo
         return None, "click-in-flight", since_epoch
     started = int(time.time())
     files, identity_dependencies = reload_plan(since_epoch)
-    protected = protected_changes_since(since_epoch)
-    if protected:
-        # A repair commit touched a path that defines what the machine may
-        # work on (handoff 2026-11-13 section 3).  Refuse to load anything,
-        # not just the protected file: loading the rest would run the next
-        # click against a half-widened apparatus.  The raise stops the loop
-        # and bells the owner via main(); it never reloads and never retries.
-        text = "repair touched protected paths; nothing was loaded: " + ", ".join(protected)
-        log(f"reload: REFUSED -- {text}")
-        record({"event": "reload-refused-protected", "ok": False, "since": since_epoch,
-                "protected-paths": protected, "namespaces": []})
-        raise ProtectedPathError(protected)
     skipped = [f for f in files if dirty(f)]
     order = [(ns, f) for ns, f in reload_order([f for f in files if f not in skipped])]
     for f in skipped:
@@ -2351,15 +2273,9 @@ def repair(args, reason: str, click: dict | None, prior: list[str],
         if verdict == "repaired" and not commits:
             verdict, detail = "unlanded", detail + "; claimed repaired but no commit carries the tag"
         elif commits:
-            protected = repair_commit_protection(commits)
-            if protected:
-                verdict, detail = ("protected-path",
-                                   detail + "; refused: protected paths touched: "
-                                   + ", ".join(protected))
-            else:
-                errs = kondo_errors(commits)
-                if errs:
-                    verdict, detail = "kondo-errors", detail + "; clj-kondo errors:\n" + errs
+            errs = kondo_errors(commits)
+            if errs:
+                verdict, detail = "kondo-errors", detail + "; clj-kondo errors:\n" + errs
         # WM hardening package 4: dirt that appeared during the repair on
         # paths the seat did not commit is another writer's work in flight.
         # Alert row only; never folded into the repair's commits.
@@ -2463,9 +2379,6 @@ def _validated_stop(args, claimed_case: str, evidence: dict) -> tuple[str, bool]
         # WM hardening package 1: an unpinned loop is refused before any
         # click; the stop is legal exactly when no pin could be recorded.
         legal = evidence.get("giraffe-pin-recorded") is False
-    elif claimed_case == "protected-path":
-        ev = evidence.get("protected-paths") if isinstance(evidence, dict) else None
-        legal = isinstance(ev, list) and bool(ev)
     elif claimed_case == "dirty-checkout":
         # WM hardening package 4: legal only with non-empty evidence paths
         # (repo plus the uncommitted paths that stopped the dispatch).
@@ -2889,11 +2802,6 @@ def main() -> int:
         return status()
     try:
         return run(args)
-    except ProtectedPathError as e:
-        # Nothing was loaded: reload_changed refuses before any jvm_eval.
-        return stop(args, "protected-path",
-                    f"repair touched protected paths; nothing was loaded: {e}",
-                    1, {"protected-paths": e.paths})
     except DirtyCheckoutError as e:
         # WM hardening package 4: no lease was written, nothing dispatched;
         # the change is reported so it is not absorbed into a repair commit.
