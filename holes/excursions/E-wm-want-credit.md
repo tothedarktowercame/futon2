@@ -36,6 +36,41 @@ Not checked: what the author prompt asks for; why `005c0923` had no demo
 receipt; how `:untouched` feeds the next selection; run `1a01fb13` (no target,
 no wants recorded); the Lean profile.
 
+## Addendum, same day: the author is told to stop after one parcel (Joe's point)
+
+Joe: the seat that needs the equivalent of an autorunner is the author, not
+codex-23. "It's a known defect of Codex agents that they won't do work unless
+you make them"; codex-43 by contrast has worked one turn of about two hours
+against a criteria file.
+
+The author request in `full_loop_runner.clj` (near lines 6013-6082, wording
+from `d0be5e662a`, 2026-07-14) asks for exactly what the runs show:
+
+- "If a bounded parcel can make real progress but cannot close the enacted
+  step, leave the token false and state that limitation; the run will record
+  grounded progress rather than closure."
+- "1. Inspect the mission and repository state; choose a bounded
+  implementation parcel that genuinely advances its open work."
+
+So `grounded-progress` with every want `:untouched` is the instructed result,
+not a failure of the author. In `512e33df` the author's three jobs took about
+3.5 minutes of waiting in total; the click took 23.
+
+- [ ] C0 (do before C2). Change the author request so the author works the
+      selected wants as criteria in one long turn: continue until each
+      selected want's locator is mechanically satisfied with a pinned demo
+      receipt, or until it can name, per want, what blocks it. The reply
+      gives one line per selected want: reached (with the demo), or blocked
+      (kind and pinned source). The blocked lines are the producer that
+      `:want-blockers` lacks. With that, `:progressed` may not be needed at
+      all, which would settle C2 as option (b).
+      Check first: whether the Lean profile or Hazel fixes the size of the
+      enacted step (one parcel per click); the Agency job time limit and the
+      click POST timeout against a turn of an hour or more; that the reviewer
+      reviews the whole turn; and that the 200-character first-line rule
+      still fits a per-want report. Test: a recorded author reply with one
+      reached and one blocked want classifies as `:reached` and `:blocked`.
+
 ## Criteria (work them in order; stop conditions at the end)
 
 - [ ] C1. Say from the Lean profile and Hazel whether progress on a want
