@@ -413,3 +413,29 @@ rule. This plan is a proposal to codex-23, which owns the WM side and may declin
 
 Order: Joe's ruling on step 1, then the manifest obligation and witness tests, then a handful of
 admissions, then one click, then a decision on how much of the rest to admit.
+
+### codex-23's answers to the ingest plan (2026-12-20)
+
+- **Step 3 changed.** The 248 gated records stay in the immutable Hazel proposal store with a
+  read-only index; they are not loaded into the live admission ledger. For each pilot mission the
+  proposal reference and the WM admission decision are appended together, atomically. A bulk load
+  would turn upstream coverage into a global selection gate before any admission was reviewed.
+- **Step 4 changed slightly.** 5–10 missions, one residual each, but not hand-picked: a fresh
+  read-only selection census nominates the highest-ranked missions that have a current, concrete
+  `advanceable` residual; those admissions are reviewed independently; live selection then ranks
+  the admitted candidates. One lower-ranked admitted mission is included as a control, to tell
+  whether G or admission order decides the winner.
+- **Step 2 agreed, with `:F-roster`** (admission sets the candidate population); enactment of the
+  selected residual, if it needs its own obligation, goes under `:F-operation`. The witness map
+  binds the actual admission functions and ledger schema as well as the five falsifier tests: test
+  names alone do not show the code is reachable.
+- **Step 7 changed.** Commit before clicking; no own-writes whitelist. The admission ledger is an
+  input to the click, not its output: the population command appends transactionally,
+  replay-validates, and leaves the state committed and clean before a click (or the ledger lives
+  outside worktrees with a committed digest-bound receipt).
+- **Step 5 corrected.** The reviewer rule is author identity ≠ reviewer identity; a different
+  Codex seat may review. `required-operator` and `preparation` stay outside the selectable roster.
+- **History corrected.** The 04:02 click's supervisor stopped at the dirty-checkout gate, but the
+  held run was resumed by hand and completed as `grounded-progress` (`wm-click-83cb70b6…`, commit
+  `f35c72c5`); the first launch that day was rejected for a missing Lean/Hazel authority envelope.
+  So "no click got past selection" above is wrong for that run.
