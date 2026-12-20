@@ -181,7 +181,11 @@
               key (juxt :proposal-receipt :residual-key)
               existing (some #(when (= (key %) (key record)) %) prior)]
           (cond
-            (= (:admission-id existing) (:admission-id record))
+            (or (= (:admission-id existing) (:admission-id record))
+                (= (dissoc existing :admission-id :admitted-at)
+                   (json/parse-string
+                    (json/generate-string
+                     (dissoc record :admission-id :admitted-at)) true)))
             {:status :already-recorded :record existing}
             existing (throw (ex-info "Admission key already has a decision"
                                      {:kind :admission-conflict :existing existing}))
@@ -191,6 +195,52 @@
               (.write channel (ByteBuffer/wrap line))
               (.force channel true)
               {:status :appended :record record})))))))
+
+(defn append-event!
+  "Append one provenance-bearing operational event and fsync it. Population
+  attempts use this separate log so refusals outlive the invoking process."
+  [event-path event]
+  (let [file (io/file event-path)
+        line (.getBytes (str (json/generate-string event) "\n") "UTF-8")]
+    (io/make-parents file)
+    (with-open [channel (FileChannel/open (.toPath file)
+                                          (into-array StandardOpenOption
+                                                      [StandardOpenOption/CREATE
+                                                       StandardOpenOption/WRITE]))
+                lock (.lock channel)]
+      (.position channel (.size channel))
+      (.write channel (ByteBuffer/wrap line))
+      (.force channel true))
+    event))
+
+(defn populate-proposal!
+  "Classify and append every residual in PROPOSAL. Each attempted append emits
+  a durable event, including typed refusals. Intended for reviewed population
+  jobs; it does not manufacture reviewer identity."
+  [proposal {:keys [ledger-path event-path author reviewer checker-revision observed-at]}]
+  (mapv
+   (fn [[residual decision]]
+     (let [base {:schema "wm/prose-hole-population-event/1"
+                 :proposal-receipt (:receipt_digest proposal)
+                 :residual-key (:residual_key residual)
+                 :subject-id (:subject_id proposal)
+                 :observed-at (or observed-at (str (Instant/now)))}
+           event (try
+                   (let [record (admission-record
+                                 proposal residual decision
+                                 {:author author :reviewer reviewer
+                                  :admitted-at observed-at
+                                  :checker-revision checker-revision})
+                         result (append-admission! ledger-path record)]
+                     (assoc base :outcome (:status result)
+                            :admission-id (:admission-id record)))
+                   (catch clojure.lang.ExceptionInfo e
+                     (assoc base :outcome :refused
+                            :refusal (merge {:message (.getMessage e)}
+                                            (ex-data e)))))]
+       (append-event! event-path event)))
+   (map vector (get-in proposal [:entry :residuals])
+        (identify-decisions proposal))))
 
 (defn- record->decision [record]
   (let [task (cond-> (:task record)

@@ -49,6 +49,10 @@
         path (.getPath (java.io.File/createTempFile "wm-admissions" ".jsonl"))]
     (is (= :appended (:status (sut/append-admission! path record))))
     (is (= :already-recorded (:status (sut/append-admission! path record))))
+    (is (= :already-recorded
+           (:status (sut/append-admission!
+                     path (assoc record :admitted-at "2026-12-21T00:00:00Z"
+                                        :admission-id "retry-id")))))
     (is (thrown-with-msg? clojure.lang.ExceptionInfo #"already has a decision"
                           (sut/append-admission! path
                                                  (assoc record :verdict :refused
@@ -100,3 +104,22 @@
                        [:preparation-tasks 0 :kind])))))
     (spit path (str (slurp path) "{}\n"))
     (is (= :refused (:status (sut/read-admission-ledger path))))))
+
+(deftest population-persists-warrants-and-refusals
+  (let [r {:id "A" :residual_key "rk" :lineage_id "line" :question "q"
+           :actionability "advanceable" :next_operation "do-x"
+           :completion_predicate "x-is-observed"}
+        p (proposal r)
+        ledger (.getPath (java.io.File/createTempFile "wm-pop-ledger" ".jsonl"))
+        events (.getPath (java.io.File/createTempFile "wm-pop-events" ".jsonl"))
+        opts {:ledger-path ledger :event-path events :author "author"
+              :reviewer "reviewer" :observed-at "2026-12-20T00:00:00Z"
+              :checker-revision "test"}]
+    (is (= [:appended] (mapv :outcome (sut/populate-proposal! p opts))))
+    (is (= [:already-recorded]
+           (mapv :outcome (sut/populate-proposal! p opts))))
+    (is (= [:refused]
+           (mapv :outcome
+                 (sut/populate-proposal! p (assoc opts :author "same"
+                                                       :reviewer "same")))))
+    (is (= 3 (count (clojure.string/split-lines (slurp events)))))))
