@@ -208,3 +208,19 @@ A demonstration click under the gate would not have been.
   already 99 failures / 101 errors of 264 tests at the parent `7449e6340`
   (112 failing test names; 92 at HEAD, a subset). Test migration sent.
 
+- 2026-12-20 23:40Z, specification audit, second line (codex-63 SP-1b, read-only;
+  report `~/storage/c67/SP-1b-two-spec-lines.{md,tsv}`). There are two Lean
+  specification lines: `darktower` (`6ba572884f`, holds `LiveField.lean`) and
+  `c15/aif-turn` (`ed1fa3fd56`), diverged 5 / 187 from `6b06cdbca4`. The
+  aligned-build manifest, the Hazel crosswalk and rooms, and the WM-profile
+  certificate read the c15 line; `wm_run_alert.py` reads `darktower`. So the
+  code is being aligned to one line while the per-click requirements check
+  reads the other, and the live-field clause is on the line Hazel does not
+  cite. 12 further hazards on the c15 side (7 permit a façade), among them
+  `CandidateRoster.Selection` ("Selection is over exactly the fixed roster")
+  and `CandidateRoster.Valid` (pins checked only as `≠ 0`). The five SP-1
+  findings re-checked persist on c15. `git merge-tree` shows no textual
+  conflict; which declarations are normative is undecided. No merge made;
+  the choice of line is Joe's. claude-67 confirmed three quotes by
+  `git show c15/aif-turn:<file>` (one cited line range was off:
+  `LegalNext.noLegalRefinement` is at BoundedCascadeRefinement.lean:89-101).
