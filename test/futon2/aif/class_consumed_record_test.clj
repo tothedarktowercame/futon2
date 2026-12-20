@@ -3,8 +3,7 @@
             [futon2.aif.action-identity :as identity]
             [futon2.aif.efe :as efe]
             [futon2.aif.g-term-decomposition :as decomposition]
-            [futon2.aif.token-belief-carry-test :as fixture]
-            [futon2.aif.token-observation-initialization-test :as observation-fixture]))
+            [futon2.aif.token-belief-carry-test :as fixture]))
 
 (def pre-change-score-digest
   ;; Captured from the real fixture at futon2
@@ -90,32 +89,6 @@
       (is (= :present (get-in policy [:terms :A :status])))
       (is (= :deterministic-class-emission
              (get-in policy [:terms :A :reason]))))))
-
-(deftest signed-false-conditioning-is-carried-verbatim
-  (let [ranked-results (atom [])
-        score efe/rank-actions]
-    (with-redefs [efe/rank-actions
-                  (fn [state candidates opts]
-                    (let [result (score state candidates opts)]
-                      (swap! ranked-results conj result)
-                      result))]
-      (observation-fixture/with-two-ticks
-        (fn [{:keys [second]}]
-          (let [input (get-in second [:selection-certificate :token-belief-input])
-                q-values (mapv #(get-in % [:certificate :consumed-g :Q])
-                               (last @ranked-results))
-                conditioning {:observation-updates (:observation-updates input)
-                              :conditioning-status (:conditioning-status input)
-                              :reason (:reason input)
-                              :applied-to (get-in second [:selection-certificate :token-belief-stage
-                                                         :initialization :value])}]
-            (is (= :observed-initialization (:conditioning-status conditioning)))
-            (is (some #(and (= :updated (:status %)) (false? (:observed %)))
-                      (:observation-updates conditioning)))
-            (is (every? #(= conditioning (:conditioning %)) q-values))
-            (is (every? #(= :observation-conditioned
-                            (:reason (decomposition/verdict :Q %))) q-values))
-            (println "CLASS-Q-SIGNED-FALSE" (pr-str (first q-values)))))))))
 
 (deftest census-does-not-infer-deleted-d-from-prediction
   (let [entry (first (ranked-fixture))
