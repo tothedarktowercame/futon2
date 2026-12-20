@@ -376,6 +376,48 @@
     (is (not (contains? absent :meta-self-heal/readiness))
         "absence is retained as absent, never defaulted to success or exhaustion")))
 
+(deftest process-conduct-receipts-are-retained-from-the-crossed-cells
+  (let [record-dir (.getPath
+                    (.toFile (Files/createTempDirectory
+                              "wm-process-receipts-"
+                              (make-array FileAttribute 0))))
+        interpretation {:schema :wm/interpretation-receipt-v1 :id "i-1"}
+        source {:path "futon0/holes/missions/M-receipts.md"
+                :sha256 (apply str (repeat 64 "a"))}
+        falsifier {:status :verified :approved? true}
+        result {:outcome :grounded-progress
+                :wm/route [{:node :SELECTION :via :ordinary-selection}]
+                :morning-brief-ref {:brief-id "brief-1" :attempt-id "a-1"}
+                :checkpoints
+                {:selection
+                 {:judgment
+                  {:selected-action
+                   {:target "M-receipts"
+                    :mission-want-source source
+                    :interpretation-receipts [interpretation]}
+                   :controller-decision {:status :selected}}}
+                 :build
+                 {:judgment
+                  {:validation
+                   {:author {:request-receipt {:sha256 "request-pin"}}
+                    :review-job "review-1"
+                    :approved? true
+                    :review-gate {:status :passed}
+                    :reviewer-falsifier {:sha256 "falsifier-pin"}
+                    :reviewer-falsifier-verification falsifier}}}}}
+        written (runner/persist-run-record!
+                 {:run-record-dir record-dir :click-id "click-receipts"}
+                 "process-receipts" "2026-12-20T00:00:00Z" result)
+        receipts (:process-receipts
+                  (edn/read-string (slurp (:run-record written))))]
+    (is (= :wm/process-receipts-v1 (:schema receipts)))
+    (is (= [interpretation] (get-in receipts [:interpretation :receipts])))
+    (is (= "request-pin" (get-in receipts [:author-request :sha256])))
+    (is (= "review-1" (get-in receipts [:review-verdict :review-job])))
+    (is (= falsifier (get-in receipts [:falsifier-verdict :verification])))
+    (is (= source (:target-document receipts)))
+    (is (= "brief-1" (get-in receipts [:morning-brief :brief-id])))))
+
 (deftest every-terminal-wrapper-category-persists-a-run-record
   (let [record-dir (.getPath
                     (.toFile

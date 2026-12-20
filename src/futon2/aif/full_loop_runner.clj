@@ -1580,6 +1580,49 @@
                            (selected-target-reading/current-options raw-opts))}
         (run-ending-focus-input decision)))))
 
+(defn- process-receipts
+  "Retain process-conduct evidence from the exact cells that crossed the run.
+  Missing evidence is typed; this projection never reconstructs a receipt
+  from a newer file or a later job."
+  [result]
+  (let [selection (get-in result [:checkpoints :selection :judgment])
+        construction (get-in result [:checkpoints :construction :judgment])
+        build (get-in result [:checkpoints :build :judgment])
+        validation (:validation build)
+        action (or (:selected-action selection) (:selected-action construction))
+        interpretations (or (:interpretation-receipts action)
+                            (:interpretation-receipts construction))]
+    {:schema :wm/process-receipts-v1
+     :interpretation (if (seq interpretations)
+                       {:status :present :receipts (vec interpretations)}
+                       {:status :absent :reason :not-retained-by-producer})
+     :selection-redecision
+     (or (:selected-target-reading-redecision selection)
+         {:status :not-applicable
+          :reason :no-redecision-crossed-this-run})
+     :author-request
+     (or (get-in validation [:author :request-receipt])
+         {:status :absent :reason :author-request-not-retained-by-producer})
+     :review-verdict
+     (if (contains? validation :review-gate)
+       {:status :present
+        :review-job (:review-job validation)
+        :approved? (:approved? validation)
+        :gate (:review-gate validation)}
+       {:status :absent :reason :review-not-reached})
+     :falsifier-verdict
+     (if (contains? validation :reviewer-falsifier-verification)
+       {:status :present
+        :verification (:reviewer-falsifier-verification validation)
+        :receipt (:reviewer-falsifier validation)}
+       {:status :absent :reason :falsifier-review-not-reached})
+     :target-document
+     (or (:mission-want-source action)
+         {:status :absent :reason :selected-action-has-no-document-source})
+     :morning-brief
+     (or (:morning-brief-ref result)
+         {:status :absent :reason :morning-brief-not-produced})}))
+
 (defn persist-run-record!
   [raw-opts run-id started-at result]
   (let [observed (observed-route (:wm/route result))
@@ -1713,6 +1756,7 @@
                     :registered-run/model-usage usage
                     :registered-run/chronology chronology
                     :run-output (run-output/receipt result grounded-commit)
+                    :process-receipts (process-receipts result)
                     :apparatus-certificates
                     (apparatus-certificates/receipt
                      {:decision decision :participants participants-record
