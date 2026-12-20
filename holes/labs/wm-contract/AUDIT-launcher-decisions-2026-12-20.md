@@ -105,10 +105,12 @@ Audit rows P01–P08, R01–R08 are in `AUDIT-wm-adapter-add-remove-2026-12-16.m
    `wm_qualified_click.sh` do not run unless the caller reproduces them by hand.
    codex-23 reports that the 03:47Z attempt failed for lack of the authority envelope,
    which is this gap.
-3. **Counts.** 49 rows: 16 required, 9 retract (QC-7, WC-9, WC-11, WC-12, RL-7, RL-8,
-   RL-10, RL-16, RL-17) plus the dispatch half of RL-4, 24 residual. Of the 16 required,
-   8 rest on a Hazel fact; the others rest on an operator instruction, an audit row, or are
-   trivial pass-throughs (WC-1, WC-17, RL-12, RL-20).
+3. **Counts.** 49 rows: 16 required, 10 retract (QC-7, WC-9, WC-11, WC-12, WC-22, RL-7,
+   RL-8, RL-10, RL-16, RL-17; WC-22 only once the three-layer certificate exists),
+   22 residual, and RL-4 split (reload required, dispatch retract). Of the 16 required,
+   8 rest on a Hazel fact (QC-1, QC-2, QC-4, WC-4, WC-5, WC-7, WC-15, WC-20); the others
+   rest on an operator instruction or audit row (QC-3, QC-6, RL-5, RL-6) or are trivial
+   pass-throughs (WC-1, WC-17, RL-12, RL-20).
 
 ## Smallest coherent retraction batch (proposed, not implemented)
 
