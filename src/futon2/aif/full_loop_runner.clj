@@ -24,6 +24,7 @@
             [futon2.aif.cascade-sources :as cascade-sources]
             [futon2.aif.cascade-structure :as cascade-structure]
             [futon2.aif.cascade-feedback :as cascade-feedback]
+            [futon2.aif.diagnostic-use-rows :as diagnostic-use-rows]
             [futon2.aif.cascade-revision :as cascade-revision]
             [futon2.aif.cascade-habit-reinforcement :as habit-reinforcement]
             [futon2.aif.cascade-plan :as cascade-plan]
@@ -6161,7 +6162,17 @@
               "Read the full finding for its backtrace and nested evidence; "
               "the discharge contract is unchanged.\n"))
        "PATTERN CASCADE:\n" (cascade-plan/cascade-plan-text cascade-entry)
-       "Name in your reply which pattern(s) your change enacts.\n"
+       "Name in your reply which pattern(s) your change enacts. For every job-2 "
+       "occurrence in the selected cascade, emit exactly one diagnostic line:\n"
+       "FULL_LOOP_PATTERN_USE: {:occurrence [\"pattern/id\" 0] :use :applied "
+       ":completion-check :held :artifact {:path \"path\" :sha256 \"grounded sha\"} "
+       ":added \"one clause saying what the pattern contributed beyond the mission text\"}\n"
+       "Allowed :use values are :applied, :adapted, :rejected, and :obvious. "
+       ":obvious means you would have done the same from the mission text alone. "
+       ":obvious and :rejected are acceptable and preferred to a claimed use that is not real. "
+       "Allowed :completion-check values are :held, :not-held, and :not-attempted; "
+       "use :artifact :none when there is no grounded artifact. These rows are retained "
+       "diagnostics only and do not affect selection, G, credit, wants, or learning.\n"
        "CONSTRUCTION CONTRACT: " (pr-str (select-keys cascade-entry
                                                   [:mission :psi :shown :semilattice
                                                    :cascade-score
@@ -6308,6 +6319,11 @@
        "row must have a mechanically repeatable demo pinned to the reviewed commit; a "
        ":blocked row must name a typed blocker and an existing source whose sha256 matches. "
        "Request changes for a missing, duplicate, invented, or unpinned row.\n"
+       "DIAGNOSTIC PATTERN-USE CENSUS: inspect every FULL_LOOP_PATTERN_USE row. "
+       "Require exactly one row joined to each job-2 occurrence decision and no extras. "
+       "Check :completion-check against the artifact, verify the artifact path and grounded "
+       "sha, and require the :added clause to state what the pattern contributed beyond the "
+       "mission text. :obvious and :rejected are valid honest results.\n"
        "For every code change you MUST execute the repository gates yourself: run clj-kondo "
        "on every changed .clj/.cljc/.cljs file, run futon4/dev/check-parens.el on every changed "
        "Lisp/Clojure file, and run the relevant tests in a fresh JVM. Report the exact commands "
@@ -9943,6 +9959,8 @@
                            :selected-action selected-action
                            :outcome outcome
                            :want-outcome-accounting want-outcome-accounting
+                           :diagnostic-occurrence-use
+                           (:diagnostic/occurrence-use data)
                            :failure {:kind (:failure-kind data)
                                      :stage (:failure-stage data)}
                            :accepted-increment accepted-increment-result
@@ -11835,6 +11853,19 @@
                                    :target target
                                    :errors want-report-errors
                                    :author-job author-job})))
+                    diagnostic-use-receipt
+                    (diagnostic-use-rows/receipt
+                     (diagnostic-use-rows/occurrence-ids construction)
+                     (job-text author-job))
+                    _ (when (= :refused (:status diagnostic-use-receipt))
+                        (throw
+                         (ex-info "Author response does not cover the occurrence-use census"
+                                  {:outcome :build-failed
+                                   :failure-kind :diagnostic-use-report-invalid
+                                   :failure-stage :author-wait
+                                   :target target
+                                   :errors (:errors diagnostic-use-receipt)
+                                   :author-job author-job})))
                     artifact-snapshot
                       (when bound-author?
                         {:artifact-binding/fresh-author? true
@@ -12286,6 +12317,7 @@
                                 :author-job author-job :review-job review-job
                                 :author-want-report
                                 (parse-author-want-report (job-text author-job))
+                                :diagnostic/occurrence-use diagnostic-use-receipt
                                 :want-blockers (author-want-blockers author-job)
                                 :artifact-binding artifact-binding
                                 :build-retries (vec build-retries)}

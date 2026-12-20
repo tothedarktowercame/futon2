@@ -97,6 +97,8 @@
   {:obligation/id :record/no-invented-defaults :family :F-record :state :discharged :source ["RunRecord" "RationalCheckKinds"] :depends [:record/versioned-schemas]}
   {:obligation/id :record/positive-and-falsifiers :family :F-record :state :discharged :source ["RationalCheckKindsExample" "RationalCheckKindsStack"] :depends [:record/clause-tree-checker]}
   {:obligation/id :record/legacy-evidence-gaps :family :F-record :state :residual :source ["first-build residual"] :residual/ref :R-FIRST-07}
+  {:obligation/id :record/diagnostic-occurrence-use :family :F-record :state :residual
+   :source ["Joe 2026-12-20 diagnostic ruling"] :residual/ref :R-FIRST-10}
 
   ;; F-operation — handoff, durability, inspectability, and guarded use.
   {:obligation/id :operation/atomic-trial-close :family :F-operation :state :discharged :source ["outer_state.clj breadcrumb" "handoff checklist"] :depends [:trial/learn-once-at-close]}
@@ -150,7 +152,13 @@
    :runtime-consequence "the frozen TightInformative fixture checks correspondence but does not certify an arbitrary live click"
    :guard "no live record is labelled Lean-certified without a kernel-checked receipt pinned to that record"
    :evidence-needed "a rationalization policy, certificate generator, generated Lean input, decide+kernel success, and a pinned checkKinds or stacked-check receipt"
-   :owner :wm-build :reopen-when "the runtime certificate generator and independent kernel verifier exist" :supersedes nil}]
+   :owner :wm-build :reopen-when "the runtime certificate generator and independent kernel verifier exist" :supersedes nil}
+  {:residual/id :R-FIRST-10 :obligation/ref :record/diagnostic-occurrence-use :class :diagnostic-only
+   :not-preserved "occurrence-use rows as a causal or learning input"
+   :runtime-consequence "rows are retained and readable, but selection, G, habit mass, pattern credit, want accounting, and learning updates do not read them"
+   :guard "all-applied and all-obvious rows produce identical machine outputs; only the named diagnostic projection may differ"
+   :evidence-needed "operator ruling plus census, join, retention, reviewer, and non-interference tests; no Lean or Hazel obligation while diagnostic-only"
+   :owner :wm-build :reopen-when "Joe authorises the diagnostic to change settings or behaviour" :supersedes nil}]
  :runtime-gates
  [{:gate/id :runtime/self-heal-disabled
    :state :witnessed

@@ -50,7 +50,8 @@
    want was reached or progressed records each pattern as :no-want-effect
    with no reinforcement: the pattern counts are unchanged by it."
   [{:keys [run-id target selected-action outcome failure accepted-increment
-           d-task-enactment cascade-revision artifact want-outcome-accounting]}]
+           d-task-enactment cascade-revision artifact want-outcome-accounting
+           diagnostic-occurrence-use]}]
   (let [target (or target (:target selected-action))
         selected-read (selected-patterns selected-action)
         ;; a precedence that cannot be read credits no pattern; the receipt
@@ -167,7 +168,9 @@
                                  :grounded? grounded?)
                           {:status :absent :reason :no-grounded-artifact})}
         receipt-id (identity/digest base)]
-    (assoc base :receipt/id receipt-id)))
+    (cond-> (assoc base :receipt/id receipt-id)
+      diagnostic-occurrence-use
+      (assoc :diagnostic/occurrence-use diagnostic-occurrence-use))))
 
 (defn- read-events* [file]
   (if-not (.isFile file)
