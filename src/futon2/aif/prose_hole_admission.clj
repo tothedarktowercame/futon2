@@ -117,7 +117,8 @@
    (fn [out mission]
      (let [subject (str "mission:" (:id mission))
            decisions (vec (get decisions-by-subject subject))
-           admitted? (some #(= :admissible (:verdict %)) decisions)
+           admitted (filterv #(= :admissible (:verdict %)) decisions)
+           admitted? (= 1 (count admitted))
            tasks (keep :task decisions)]
        (cond-> out
          (seq decisions)
@@ -125,7 +126,9 @@
                  (cond-> (assoc mission :prose-hole/decisions decisions)
                    (not admitted?)
                    (assoc :mission/unselectable-reason
-                          :identify-preparation-not-admitted)))
+                          (if (> (count admitted) 1)
+                            :multiple-prose-holes-require-construction
+                            :identify-preparation-not-admitted))))
          (empty? decisions) (update :missions conj mission)
          (seq tasks) (update :preparation-tasks into
                              (map #(assoc % :subject-id subject) tasks)))))

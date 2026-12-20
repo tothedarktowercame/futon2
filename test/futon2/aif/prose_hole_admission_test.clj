@@ -79,6 +79,37 @@
            (registry/open-missions {:missions [mission]} {}))
         "no proposal decision means the existing census is unchanged")))
 
+(deftest exactly-one-admission-carries-the-reviewed-operation-into-selection
+  (let [mission {:id "M-example" :path "/tmp/M-example.md" :title "Example"
+                 :status-class :identify :source {:sha256 "abc"}}
+        admitted {:verdict :admissible :proposal-key ["receipt" "residual"]
+                  :operation "do-the-reviewed-thing"
+                  :completion-predicate "reviewed-result-exists"}
+        census (registry/open-mission-census
+                {:missions [mission]} {"mission:M-example" [admitted]})
+        [candidate] (futon2.aif.action-proposer/propose
+                     registry/mission-enumerator-proposer
+                     {:missions (:open census)})]
+    (is (= {:proposal-key ["receipt" "residual"]
+            :operation "do-the-reviewed-thing"
+            :completion-predicate "reviewed-result-exists"}
+           (:prose-hole/admission candidate)))
+    (is (= :advance-mission (:type candidate)))
+    (is (= "M-example" (:target candidate)))))
+
+(deftest multiple-admitted-holes-refuse-generic-mission-selection
+  (let [mission {:id "M-example" :path "/tmp/M-example.md"
+                 :status-class :identify :source {:sha256 "abc"}}
+        admitted {:verdict :admissible :proposal-key ["receipt" "one"]
+                  :operation "one" :completion-predicate "one-done"}
+        census (registry/open-mission-census
+                {:missions [mission]}
+                {"mission:M-example"
+                 [admitted (assoc admitted :proposal-key ["receipt" "two"])]})]
+    (is (empty? (:open census)))
+    (is (= :multiple-prose-holes-require-construction
+           (get-in census [:exclusions 0 :reason])))))
+
 (deftest ledger-replay-drives-default-mission-census-and-detects-damage
   (let [r {:id "W" :residual_key "rk" :lineage_id "line"
            :question "What is wanted?" :resolver "operator"

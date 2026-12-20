@@ -962,17 +962,23 @@
   (reify ap/ActionProposer
     (propose [_ state]
       (for [m (:missions state)]
-        {:type :advance-mission
-         :target (:id m)
-         :weight 1.0
-         :mission-path (:path m)
-         ;; carried so the forward model can be TARGET-SENSITIVE without a
-         ;; registry dependency cycle (predict reads the action, not the
-         ;; registry) — same pattern as :intrinsic-value on address-sorry.
-         :open-hole-count (:open-hole-count m)
-         :rationale (str "mission substrate: " (:title m)
-                         " [" (name (:status-class m))
-                         "; advance open holes]")}))
+        (let [admission (some #(when (= :admissible (:verdict %)) %)
+                              (:prose-hole/decisions m))]
+          (cond-> {:type :advance-mission
+                   :target (:id m)
+                   :weight 1.0
+                   :mission-path (:path m)
+                   ;; carried so the forward model can be TARGET-SENSITIVE without a
+                   ;; registry dependency cycle (predict reads the action, not the
+                   ;; registry) — same pattern as :intrinsic-value on address-sorry.
+                   :open-hole-count (:open-hole-count m)
+                   :rationale (str "mission substrate: " (:title m)
+                                   " [" (name (:status-class m))
+                                   "; advance open holes]")}
+            admission
+            (assoc :prose-hole/admission
+                   (select-keys admission [:proposal-key :operation
+                                           :completion-predicate]))))))
     (proposer-id [_] :mission-enumerator)))
 
 ;; Ticket status table (Joe / claude-20, packet 21033, 2026-09-15):
