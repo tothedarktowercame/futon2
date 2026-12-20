@@ -44,6 +44,16 @@
                   %)
               (:problems result)))))
 
+(deftest digest-bound-census-has-no-unregistered-or-unverified-handoffs
+  (let [c (sut/certificate repo {"futon3c" futon3c-repo})]
+    (is (= :verified (:status c)) (pr-str (get-in c [:audit :problems])))
+    (is (re-matches #"[0-9a-f]{64}" (:source-digest c)))
+    (is (re-matches #"[0-9a-f]{64}" (:registry-digest c)))
+    (is (empty? (:unregistered c)))
+    (is (empty? (:unverified c)))
+    (is (every? (set (:registered c)) (:discovered c)))
+    (is (= (set (:registered c)) (set (:verified c))))))
+
 (deftest proof-carrying-site-binds-adapter-and-lean-contract
   (let [site (some #(when (= :hygiene/test-registry-currency (:id %)) %)
                    (:sites (sut/read-index)))]

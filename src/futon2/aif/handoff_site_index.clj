@@ -2,12 +2,17 @@
   "Executable index of independently represented production WM handoffs."
   (:require [clojure.edn :as edn]
             [clojure.java.io :as io]
-            [clojure.string :as str]))
+            [clojure.string :as str])
+  (:import [java.security MessageDigest]))
 
 (def resource "wm/handoff-sites.edn")
 
 (def source-declaration-pattern
   #"HANDOFF-SITE\s+(:[A-Za-z0-9._/-]+)")
+
+(defn sha256-bytes [bytes]
+  (let [digest (.digest (MessageDigest/getInstance "SHA-256") bytes)]
+    (apply str (map #(format "%02x" (bit-and 0xff %)) digest))))
 
 (defn read-index []
   (-> resource io/resource slurp edn/read-string))
@@ -111,3 +116,32 @@
       :site-count (count sites)
       :source-declared-count (count declared)
       :problems (vec problems)})))
+
+(defn certificate
+  "Digest-bound finite populations for the generic Lean handoff census.
+  Discovery is deliberately the source-declaration scanner's population;
+  the registry and verification populations come from the independently
+  parsed index and audit. A consumer must reject unless :status is :verified."
+  ([repo] (certificate repo {}))
+  ([repo repos]
+   (let [declared (source-declared-sites repo)
+         registered (read-index)
+         result (audit repo repos)
+         source-rows (for [{:keys [source]} (sort-by :source declared)
+                           :let [file (io/file repo source)]]
+                       [source (sha256-bytes
+                                (java.nio.file.Files/readAllBytes (.toPath file)))])
+         registry-bytes (with-open [in (io/input-stream (io/resource resource))]
+                          (.readAllBytes in))
+         registered-ids (vec (sort (map (comp str :id) (:sites registered))))]
+     {:schema :wm/handoff-census-certificate-v1
+      :status (:status result)
+      :source-digest (sha256-bytes (.getBytes (pr-str (vec source-rows)) "UTF-8"))
+      :registry-digest (sha256-bytes registry-bytes)
+      :discovered (vec (sort (map (comp str :id) declared)))
+      :registered registered-ids
+      :verified (if (= :verified (:status result)) registered-ids [])
+      :unregistered (vec (sort (remove (set registered-ids)
+                                       (map (comp str :id) declared))))
+      :unverified (if (= :verified (:status result)) [] registered-ids)
+      :audit result})))
