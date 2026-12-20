@@ -1785,7 +1785,8 @@
   Retry resolves the implementation Var again, so a namespace reload made
   while stopped supplies the next attempt rather than a stale closure."
   [opts throwable]
-  (if-not (and (debugger/attached?)
+  (if-not (and (not (:preclick/preview? opts))
+               (debugger/attached?)
                (debugger/stoppable-failure? throwable)
                (nil? (some-> opts :selection-record/decided deref)))
     (outer-selection-refusal throwable)

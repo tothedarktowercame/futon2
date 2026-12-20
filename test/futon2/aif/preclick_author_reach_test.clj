@@ -12,6 +12,7 @@
             [futon2.aif.outer-select :as outer-select]
             [futon2.aif.placement-adapter :as placement-adapter]
             [futon2.aif.previous-run :as previous-run]
+            [futon2.aif.wm.debugger :as debugger]
             [futon2.aif.selected-mission-contract :as mission-contract])
   (:import [java.time Instant]))
 
@@ -71,6 +72,17 @@
       (is (= :preview-environment (:kind (ex-data failure))))
       (is (= :futon3c.giraffe.run/verify-run
              (:component (ex-data failure)))))))
+
+(deftest preview-refusals-never-enter-the-restart-debugger
+  (let [waited? (atom false)
+        failure (ex-info "preview failure" {:kind :preview-test})]
+    (with-redefs [debugger/attached? (constantly true)
+                  debugger/stoppable-failure? (constantly true)
+                  debugger/await-restart! (fn [& _] (reset! waited? true))]
+      (is (= :preview-test
+             (:reason (#'runtime/outer-selection-failure
+                       {:preclick/preview? true} failure))))
+      (is (false? @waited?)))))
 
 (deftest declarations-are-matched-per-selected-want
   (let [receipt (mission-contract/acceptance-readiness
