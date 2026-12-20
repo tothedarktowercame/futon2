@@ -11,6 +11,7 @@
             [clojure.set :as set]
             [clojure.string :as str]
             [futon2.aif.cascade-feedback :as cascade-feedback]
+            [futon2.aif.cascade-sources :as cascade-sources]
             [futon2.aif.area-focus :as area-focus]
             [futon2.aif.operator-focus :as operator-focus]
             [futon2.aif.action-identity :as action-identity]
@@ -74,6 +75,12 @@
   (data-paths/local-path "/home/joe/code/storage/operator-turns/mined-pattern-graph.json"))
 (def default-pattern-graph-diff-dir
   (data-paths/path "wm-pattern-graph-diffs"))
+
+(defn select-outer-action
+  "The single production selector seam used by both a click and its inert
+  preview.  Keeping this call in one Var makes drift mechanically testable."
+  [makeup state observation]
+  (outer-select/select makeup state observation))
 
 (defn- produce-preselection-carrier!
   [opts observation focus-pin]
@@ -2313,7 +2320,12 @@
               ;; one code root for the focus read and the census bracket
               census-root (or (:code-root opts) (System/getenv "FUTON_CODE_ROOT")
                               mission-registry/default-code-root)
-              focus-pin (area-focus/acquire-focus!
+              focus-pin ((if (:preclick/preview? opts)
+                           (fn [{:keys [decision-as-of manifest-dir]}]
+                             (or (area-focus/newest-retained manifest-dir decision-as-of 60)
+                                 (throw (ex-info "No current retained focus"
+                                                 {:kind :preclick/focus-absent}))))
+                           area-focus/acquire-focus!)
                          {:reader-contact (designated-agent-answer-fn
                                            opts (or (:operator-focus/reader-seat opts) "猴-1")
                                            operator-focus/reader-prompt "brief")
@@ -2340,8 +2352,9 @@
                           (if-let [tsv (:outer/placements-path opts)]
                             (assoc placement-adapter/default-paths :tsv tsv)
                             placement-adapter/default-paths))
-              placements (placement-adapter/retain-sources!
-                          placements (placement-store-dir opts))
+              placements (if (:preclick/preview? opts) placements
+                           (placement-adapter/retain-sources!
+                            placements (placement-store-dir opts)))
               observation (placement-adapter/annotate observation placements)
               ;; R14 piece 5h: an unrecoverable ending (:run-abandoned,
               ;; :terminal-ending-class-absent) is an absent observation; the
@@ -2362,7 +2375,8 @@
               ;; under the current contract.  This is wiring/model recency,
               ;; not an AIF state update.
               trial-retirement (outer-state/retire-stale-trial state)
-              _ (when (= :retired (:status trial-retirement))
+              _ (when (and (not (:preclick/preview? opts))
+                           (= :retired (:status trial-retirement)))
                   (outer-state/write-state!
                    (or (:outer/state-path opts) outer-state/default-state-path)
                    (:state trial-retirement)))
@@ -2408,8 +2422,12 @@
                                  (previous-run/selection-predecessor
                                   (or (:run-record-dir opts) runner/default-run-record-dir)
                                   (:run-id opts) (or (:startedAt opts) (str (Instant/now)))))
-              preselection-carrier (produce-preselection-carrier!
-                                    opts observation focus-pin)
+              preselection-carrier (if (:preclick/preview? opts)
+                                     {:schema :wm/preclick-carrier-v1
+                                      :carrier-digest (action-identity/digest
+                                                       {:observation observation
+                                                        :focus (select-keys focus-pin [:path :sha256])})}
+                                     (produce-preselection-carrier! opts observation focus-pin))
               opts (assoc opts :aligned-preselection-carrier preselection-carrier)
               _ (swap! (:selection-record/evidence opts) merge
                         (assoc (select-keys observation [:giraffe/run-id :giraffe/manifest-sha256
@@ -2418,7 +2436,15 @@
                                :makeup/sha256 (:makeup/sha256 makeup)
                                :previous (:previous-selection observation)))
               ]
-          (if-let [open-trial (open-incomplete-trial state)]
+          (if (and (:preclick/preview? opts) (open-incomplete-trial state))
+            {:schema :wm/preclick-author-reach-preview-v2
+             :status :refused
+             :boundary :open-trial
+             :reason :open-trial-requires-stateful-click
+             :click-budget-effect :none
+             :created-at decision-as-of
+             :expires-at (str (.plusSeconds (Instant/parse decision-as-of) 300))}
+            (if-let [open-trial (open-incomplete-trial state)]
             ;; R14 piece 5g: click t of an open trial never reaches select
             (let [result (trial-click! opts makeup state observation learning
                                        decision-as-of open-trial)]
@@ -2444,7 +2470,7 @@
                 result))
           (let [
               selection (try
-                          (outer-select/select makeup state observation)
+                          (select-outer-action makeup state observation)
                           (catch clojure.lang.ExceptionInfo e
                             (let [data (ex-data e)]
                               (if (and (= :outer-score/no-admitted-tasks (:kind data))
@@ -2455,7 +2481,8 @@
                                 (throw e)))))
               ;; HANDOFF-SITE :selection/task-trial-to-runner
               task-selection-trial
-              (when (get-in selection [:selection :selected :target])
+              (when (and (not (:preclick/preview? opts))
+                         (get-in selection [:selection :selected :target]))
                 (produce-task-selection-trial! (:run-id opts)
                                                preselection-carrier selection))
               selection (cond-> selection
@@ -2521,7 +2548,34 @@
               retained-selection (cond-> retained-selection
                                    refusal-disposition
                                    (assoc :refusal/disposition refusal-disposition))]
-          (if-let [target (get-in selection [:selection :selected :target])]
+          (if (:preclick/preview? opts)
+            (let [target (get-in selection [:selection :selected :target])]
+              {:schema :wm/preclick-author-reach-preview-v2
+               :status (if target :ready :refused)
+               :boundary (if target :outer-target-selected :outer-selection-refused)
+               :target target
+               :selected-action-digest (outer-select/enactment-selection-sha
+                                        retained-selection)
+               :input-digests
+               {:makeup (action-identity/digest makeup)
+                :state (action-identity/digest state)
+                :observation (action-identity/digest observation)
+                :focus (action-identity/digest (select-keys focus-pin [:path :sha256]))}
+               :later-stages {:recruitment :undetermined
+                              :selected-want-acceptance :undetermined
+                              :occurrence-decisions :undetermined
+                              :implementing-author :undetermined}
+               :target-acceptance-declaration
+               (if-let [declaration (cascade-sources/acceptance-of target)]
+                 {:status :present
+                  :want (:token declaration)
+                  :locator (:locator declaration)
+                  :source-pin (:provenance declaration)}
+                 {:status :absent :target target})
+               :click-budget-effect :none
+               :created-at decision-as-of
+               :expires-at (str (.plusSeconds (Instant/parse decision-as-of) 300))})
+            (if-let [target (get-in selection [:selection :selected :target])]
             (let [run-id (or (:run-id opts) (new-run-id))]
               (when-not (= :deferred (:status learning))
                 (outer-state/write-state!
@@ -2583,7 +2637,7 @@
                 (outer-state/write-state! state-path state))
               (cond-> {:absent :no-task-selected :outer/selection retained-selection}
                 refusal-disposition
-                (assoc :refusal/disposition refusal-disposition)))))))
+                (assoc :refusal/disposition refusal-disposition)))))))))
         (catch clojure.lang.ExceptionInfo e
           (outer-selection-failure opts e))
         (catch Exception e
@@ -2612,6 +2666,30 @@
                     {:status :refused :kind (or (:reason result) (:absent result))
                      :detail (:details result)})))]
     (assoc result :selection-record ref)))
+
+(defn preview-author-reach
+  "Replay the current production outer selector without contact or writes.
+  The honest boundary is before agent-backed recruitment."
+  [opts]
+  (let [opts (-> opts selection-context
+                 (assoc :preclick/preview? true
+                        :selection-record/evidence (atom {})
+                        :decision-as-of (or (:decision-as-of opts) (str (Instant/now)))))
+        result (run-ordinary-opportunity-impl! opts)]
+    (if (= :wm/preclick-author-reach-preview-v2 (:schema result))
+      result
+      {:schema :wm/preclick-author-reach-preview-v2
+       :status :refused
+       :boundary :preselection
+       :reason (or (:reason result) (:absent result) :preview-refused)
+       :later-stages {:outer-target-selection :undetermined
+                      :recruitment :undetermined
+                      :selected-want-acceptance :undetermined
+                      :occurrence-decisions :undetermined
+                      :implementing-author :undetermined}
+       :click-budget-effect :none
+       :created-at (:decision-as-of opts)
+       :expires-at (str (.plusSeconds (Instant/parse (:decision-as-of opts)) 300))})))
 
 (defn- run-ordinary-opportunity-with-task!
   [opts]

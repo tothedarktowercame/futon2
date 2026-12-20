@@ -636,6 +636,10 @@ if sys.argv[8].strip(): payload["task"] = sys.argv[8]
 if sys.argv[9] and sys.argv[10]:
     payload["aligned-authority"] = {
         "lean-revision": sys.argv[9], "hazel-revision": sys.argv[10]}
+preview_path = os.environ.get("WM_AUTHOR_REACH_PREVIEW")
+if preview_path:
+    with open(preview_path, encoding="utf-8") as fh:
+        payload["author-reach-preview"] = json.load(fh)
 if os.environ.get("FUTON_WM_REPLAY_RECORDING") == "1":
     payload["replay-recording"] = True
 print(json.dumps(payload))

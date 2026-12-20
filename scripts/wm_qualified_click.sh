@@ -50,8 +50,14 @@ case "$MODE" in
     (cd "$ROOT" && clojure -M -m wm-runtime-preflight)
     echo "PASS live makeup/state agree and self-heal is disabled"
 
-    echo "BLOCKED the real inert author-reach preview producer is not implemented; a supplied packet is not evidence" >&2
-    exit 4
+    preview_file=$(mktemp)
+    if ! (cd "$ROOT" && clojure -M -m wm-author-reach-preview --output "$preview_file"); then
+      echo "BLOCKED current production replay does not reach outer-target selection" >&2
+      rm -f "$preview_file"
+      exit 4
+    fi
+    rm -f "$preview_file"
+    echo "PASS inert production replay reaches outer-target selection"
 
     android=$(emacs_eval '(and (seq-find (lambda (f) (eq (window-system f) (quote android))) (frame-list)) t)')
     if [[ "$android" = "t" ]]; then
@@ -81,6 +87,10 @@ case "$MODE" in
     export WM_ALIGNED_LEAN_REVISION WM_ALIGNED_HAZEL_REVISION
     (cd "$ROOT" && clojure -M -m wm-runtime-preflight)
     mkdir -p "$WM_EVIDENCE_DIR"
+    WM_AUTHOR_REACH_PREVIEW="$WM_EVIDENCE_DIR/author-reach-preview.json"
+    export WM_AUTHOR_REACH_PREVIEW
+    (cd "$ROOT" && clojure -M -m wm-author-reach-preview \
+      --output "$WM_AUTHOR_REACH_PREVIEW")
     curl -fsS -m 20 http://127.0.0.1:7070/api/alpha/agents > "$WM_EVIDENCE_DIR/roster.json"
     git -C "$ROOT" rev-parse HEAD > "$WM_EVIDENCE_DIR/source-head.txt"
     set +e

@@ -3889,10 +3889,36 @@
                   :observation-locators {want (:increment-locator row)})
           (update :reading-pin assoc :derived-text (:derived-text prep))))))
 
+(defn validate-author-reach-preview!
+  "Bind a read-only preview to the live outer choice.  This runs before
+  recruitment, so divergence cannot allocate a reader or author seat."
+  [preview selection]
+  (when preview
+    (let [now (Instant/now)
+          expires (try (Instant/parse (:expires-at preview))
+                       (catch Throwable _ nil))
+          actual (outer-select/enactment-selection-sha selection)
+          checks {:schema (= :wm/preclick-author-reach-preview-v2
+                             (some-> (:schema preview) keyword))
+                  :ready (= :ready (some-> (:status preview) keyword))
+                  :unexpired (and expires (.isAfter expires now))
+                  :target (= (get-in selection [:selection :selected :target])
+                             (:target preview))
+                  :selected-action (= actual (:selected-action-digest preview))}]
+      (when-not (every? true? (vals checks))
+        (want-refusal! :preclick-author-reach-diverged
+                       {:checks checks
+                        :expected (:selected-action-digest preview)
+                        :actual actual
+                        :click-budget-effect :allocated-but-no-author-contact}))))
+  preview)
+
 (defn run-want-selection
   "Run the single post-outer-selection route and carry its bound entry."
   [opts selection]
-  (let [;; a direct task names its target itself: there is no outer choice
+  (let [_ (validate-author-reach-preview!
+           (:preclick/author-reach-preview opts) selection)
+        ;; a direct task names its target itself: there is no outer choice
         ;; to execute, and no pin to validate (claude-27's ruling: refuse
         ;; before pin validation)
         _ (when (= :direct-task-entry (:reason selection))
