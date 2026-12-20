@@ -13,6 +13,27 @@
            :world-pattern-manifest-fn (fn [_] {:file-count 2 :digest "patterns"})
            :world-now-fn (constantly "2026-09-30T00:00:00Z")})
 
+(deftest selection-world-reuses-the-census-that-bracketed-selection
+  (let [sealed {:source :files
+                :open-tasks {:missions ["M-before"] :excursions [] :tickets []}}
+        reads (atom 0)
+        outer {:schema :wm/outer-task-selection-v1
+               :support [{:id "M-before" :kind :mission}]
+               :excluded []}
+        x (world/capture {} {} nil outer
+                         (assoc opts
+                                :selection-record/census (delay sealed)
+                                :world-task-sets-fn
+                                (fn [_]
+                                  (swap! reads inc)
+                                  {:missions ["M-before" "M-created-later"]
+                                   :excursions [] :tickets []})))]
+    (is (zero? @reads) "the post-selection registry is not reread")
+    (is (= ["M-before"] (get-in x [:open-tasks :missions :ids])))
+    (is (= ["M-before"] (get-in x [:enumerated-tasks :ids])))
+    (is (= 0 (get-in x [:q1-diagnostic :open-tasks-missing-from-outer-population
+                        :count])))))
+
 (deftest independent-census-omits-requisitions-but-keeps-parent-tickets
   (let [requisition {:id "E-requisition" :path "/fixture/E-requisition.md"
                      :status-class :open :requisition-record? true

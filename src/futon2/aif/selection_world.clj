@@ -194,12 +194,18 @@
                                #(outer-task-population outer-selection))
         retained-outer-population? (and outer-selection
                                         (not= :failed (:status outer-population)))
-        ;; Q1's open side is an independent census. Reading it once here keeps
-        ;; the three registry sets coherent with one another while ensuring
-        ;; the selector's retained field cannot define both sides of Q1.
+        ;; Q1's open side is the independent census which bracketed the
+        ;; selector's registry read. Do not take a later third registry read:
+        ;; a mission created after selection would otherwise appear open in
+        ;; this record while being absent from the already sealed population.
+        ;; The census remains independent of the selector's retained field.
+        bracketed-census (when-let [carrier (:selection-record/census opts)]
+                            (if (instance? clojure.lang.IDeref carrier)
+                              @carrier carrier))
         task-sets (part :open-tasks
-                        #((or (:world-task-sets-fn opts)
-                              default-task-sets) code-root))
+                        #(or (:open-tasks bracketed-census)
+                             ((or (:world-task-sets-fn opts)
+                                  default-task-sets) code-root)))
         enumerated (part :enumerated-tasks
                          #(if retained-outer-population?
                             (map :id outer-population)
