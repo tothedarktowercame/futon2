@@ -5640,6 +5640,49 @@
        (= (identity/digest selected-action)
           (identity/digest mission-action))))
 
+(defn parse-author-want-report
+  "Read the author's one-row-per-want terminal report. Reached rows remain
+  claims for locator/demo verification; blocked rows feed the existing want
+  accounting boundary, which verifies their source hashes and census."
+  [author-text]
+  (let [prefix "FULL_LOOP_WANT:"]
+    (->> (str/split-lines (str author-text))
+         (keep (fn [line]
+                 (when (str/starts-with? line prefix)
+                   (try
+                     (let [row (edn/read-string (str/trim (subs line (count prefix))))]
+                       (when (and (map? row)
+                                  (vector? (:want row))
+                                  (= 2 (count (:want row)))
+                                  (contains? #{:reached :blocked} (:status row)))
+                         row))
+                     (catch Throwable _ nil)))))
+         vec)))
+
+(defn- author-want-blockers [author-job]
+  (->> (parse-author-want-report (job-text author-job))
+       (filter #(= :blocked (:status %)))
+       (mapv #(-> (select-keys % [:want :kind :source])
+                  (assoc :token (:want %))))))
+
+(defn author-want-report-errors [selected-action author-text]
+  (let [target (:target selected-action)
+        expected (mapv #(if (vector? %) % [target %]) (:want selected-action))
+        rows (parse-author-want-report author-text)
+        reported (mapv :want rows)
+        duplicates (->> reported frequencies
+                        (keep (fn [[want n]] (when (> n 1) want))) vec)]
+    (cond-> []
+      (and (seq expected) (not= (set expected) (set reported)))
+      (conj {:kind :author-want-census-mismatch
+             :expected expected :reported reported})
+      (seq duplicates)
+      (conj {:kind :author-want-report-duplicate :wants duplicates})
+      (some #(and (= :blocked (:status %))
+                  (or (not (keyword? (:kind %)))
+                      (not (map? (:source %))))) rows)
+      (conj {:kind :author-want-blocker-untyped}))))
+
 (defn- want-accounting-input
   "The input of selected-want-outcome/receipt at close, less :token-comparison
   (the caller adds it where it has one). OUTCOME builds the demo receipt: the
@@ -6056,13 +6099,20 @@
           nil)]
     (str author ": FULL-LOOP IMPLEMENTATION OPPORTUNITY. You are the author; "
        reviewer " is the independent reviewer.\n\n"
-       "Implement the enacted step of the selected War Machine action. "
+       "Work every selected want as a criterion in this one author turn. "
        "This is NOT a request for a fold-turn deposit, wiring diagram, report-only artifact, "
        "or prose claiming that work could be done. Change the actual mission/code world. "
        "A declared produced token is a closure claim, not an aspiration: mark it true only "
-       "when its stated locator is mechanically satisfied. If a bounded parcel can make "
-       "real progress but cannot close the enacted step, leave the token false and state "
-       "that limitation; the run will record grounded progress rather than closure.\n\n"
+       "when its stated locator is mechanically satisfied. Continue autonomously until each "
+       "selected want is mechanically satisfied with a demo receipt pinned to the committed "
+       "revision, or until a concrete blocker prevents it. Do not stop merely because one "
+       "bounded parcel landed. For every selected want, emit exactly one terminal line after "
+       "the feature card: FULL_LOOP_WANT: {:want [\"<target>\" \"<token>\"] "
+       ":status :reached :demo {:command \"...\" :observation \"...\"}} or "
+       "FULL_LOOP_WANT: {:want [\"<target>\" \"<token>\"] :status :blocked "
+       ":kind :<typed-kind> :source {:path \"<absolute path>\" :sha256 \"<sha256>\"}}. "
+       "A blocked source must exist and match its hash. The runner rejects missing, "
+       "duplicate, extra, or untyped rows; the reviewer rejects invented evidence.\n\n"
        "SELECTED TARGET: " (pr-str target) "\n"
        (selected-cascade-line cascade-entry)
        "TARGET REPOSITORY: " (pr-str target-repository) "\n"
@@ -6122,8 +6172,8 @@
                                      measured-acquisition?)
        "\n"
        "Requirements:\n"
-       "1. Inspect the mission and repository state; choose a bounded implementation parcel "
-       "that genuinely advances its open work.\n"
+       "1. Inspect the mission and repository state; work the selected wants to reached or "
+       "to a typed, source-pinned blocker in this turn.\n"
        "2. Preserve global invariants; do not special-case or bypass a gate.\n"
        "3. Run the repository-required static checks and relevant tests.\n"
        "4. Commit only your coherent changes. Do not include unrelated dirty files.\n"
@@ -6238,6 +6288,11 @@
        "ticked want against the work actually present in the commit. A tick whose want's work "
        "is not demonstrated in the commit must be reported and refused; the machine will "
        "classify it :checkbox-only regardless.\n"
+       "SELECTED WANT CENSUS: inspect every FULL_LOOP_WANT line in the complete author "
+       "response. Require exactly one row for every selected want and no extras. A :reached "
+       "row must have a mechanically repeatable demo pinned to the reviewed commit; a "
+       ":blocked row must name a typed blocker and an existing source whose sha256 matches. "
+       "Request changes for a missing, duplicate, invented, or unpinned row.\n"
        "For every code change you MUST execute the repository gates yourself: run clj-kondo "
        "on every changed .clj/.cljc/.cljs file, run futon4/dev/check-parens.el on every changed "
        "Lisp/Clojure file, and run the relevant tests in a fresh JVM. Report the exact commands "
@@ -11752,6 +11807,19 @@
                       (build-cure-loop opts @phase-context author dispatched-turns
                                        target commit repo files author-job
                                        bound-author? artifact-binding)
+                    want-report-errors
+                    (author-want-report-errors
+                     (get-in construction [:selected-action])
+                     (job-text author-job))
+                    _ (when (seq want-report-errors)
+                        (throw
+                         (ex-info "Author response does not cover the selected want census"
+                                  {:outcome :build-failed
+                                   :failure-kind :author-want-report-invalid
+                                   :failure-stage :author-wait
+                                   :target target
+                                   :errors want-report-errors
+                                   :author-job author-job})))
                     artifact-snapshot
                       (when bound-author?
                         {:artifact-binding/fresh-author? true
@@ -12201,6 +12269,9 @@
                               (cond->
                                {:target target :commit commit :witness witness
                                 :author-job author-job :review-job review-job
+                                :author-want-report
+                                (parse-author-want-report (job-text author-job))
+                                :want-blockers (author-want-blockers author-job)
                                 :artifact-binding artifact-binding
                                 :build-retries (vec build-retries)}
                                 @standing-readback-state

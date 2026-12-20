@@ -56,7 +56,7 @@ So `grounded-progress` with every want `:untouched` is the instructed result,
 not a failure of the author. In `512e33df` the author's three jobs took about
 3.5 minutes of waiting in total; the click took 23.
 
-- [ ] C0 (do before C2). Change the author request so the author works the
+- [x] C0 (do before C2). Change the author request so the author works the
       selected wants as criteria in one long turn: continue until each
       selected want's locator is mechanically satisfied with a pinned demo
       receipt, or until it can name, per want, what blocks it. The reply
@@ -70,6 +70,21 @@ not a failure of the author. In `512e33df` the author's three jobs took about
       reviews the whole turn; and that the 200-character first-line rule
       still fits a per-want report. Test: a recorded author reply with one
       reached and one blocked want classifies as `:reached` and `:blocked`.
+
+      **Landed 2026-12-20.** `full_loop_runner/author-prompt` now requires one
+      long author turn through every selected want and one `FULL_LOOP_WANT`
+      reached-or-blocked row per want. The runner refuses census mismatch,
+      duplicates, and untyped blockers before review; source-pinned blocker
+      rows enter `:want-blockers`; the independent reviewer checks the whole
+      response and its demos. The feature card remains the <=200-character
+      first line; want rows follow it. Constraint check: no Lean/Hazel
+      one-parcel declaration was found; Agency's default job cap is a 24-hour
+      soft overrun signal with no default hard ceiling
+      (`futon3c.transport.http/job-cap-ms`, `job-ceiling-ms`); the async click
+      route polls the retained job rather than bounding the turn by its POST;
+      and the reviewer prompt receives the complete author job. Focused test:
+      2 tests / 22 assertions, including one parsed reply whose two wants
+      classify `:reached` and `:blocked`.
 
 ## Criteria (work them in order; stop conditions at the end)
 

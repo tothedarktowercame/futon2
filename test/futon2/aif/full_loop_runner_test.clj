@@ -9047,3 +9047,62 @@
            (hermetic/production-file-set
             hermetic/production-meta-injury-transaction-path))
         "production transaction file untouched")))
+(deftest author-want-report-produces-source-pinned-blockers
+  (let [text (str "FULL_LOOP_FEATURE_CARD: {:built \"x\"}\n"
+                  "FULL_LOOP_WANT: {:want [\"M-x\" \"W-reached\"] :status :reached "
+                  ":demo {:command \"bb check\" :observation \"PASS\"}}\n"
+                  "FULL_LOOP_WANT: {:want [\"M-x\" \"W-blocked\"] :status :blocked "
+                  ":kind :missing-corpus :source {:path \"/tmp/corpus.edn\" :sha256 \"abc\"}}\n")
+        rows (runner/parse-author-want-report text)]
+    (is (= [:reached :blocked] (mapv :status rows)))
+    (is (= ["M-x" "W-blocked"] (:want (second rows))))
+    (is (= :missing-corpus (:kind (second rows))))
+    (is (empty? (runner/author-want-report-errors
+                 {:target "M-x" :want ["W-reached" "W-blocked"]} text)))
+    (is (= :author-want-census-mismatch
+           (-> (runner/author-want-report-errors
+                {:target "M-x" :want ["W-reached" "W-missing"]} text)
+               first :kind)))
+    (let [reached ["M-x" "W-reached"]
+          blocked ["M-x" "W-blocked"]
+          locator {:class :C8 :repo "futon2" :path "check"}
+          source-path "test/futon2/aif/full_loop_runner_test.clj"
+          source {:path source-path
+                  :sha256 (futon2.aif.meta-field-observation/sha256
+                           (.getBytes (slurp source-path) "UTF-8"))}
+          parsed-blocker (-> (second rows)
+                             (select-keys [:kind])
+                             (assoc :token blocked :source source))
+          receipt (selected-want-outcome/receipt
+                   {:selected-action
+                    {:target "M-x" :want [reached blocked]
+                     :observation-locators {reached locator blocked locator}}
+                    :token-comparison
+                    {:status :compared :prediction {:initial-belief {#{} 1}}
+                     :tokens
+                     [{:token reached :observed true
+                       :measurement {:declared-locator locator
+                                     :after-locator (assoc locator :sha "commit")
+                                     :result {:evidence {:resolved-sha "commit"}}}}
+                      {:token blocked :observed false
+                       :measurement {:declared-locator locator
+                                     :after-locator (assoc locator :sha "commit")
+                                     :result {:evidence {:resolved-sha "commit"}}}}]}
+                    :blockers [parsed-blocker]})]
+      (is (= [reached] (get-in receipt [:by-class :reached])))
+      (is (= [blocked] (get-in receipt [:by-class :blocked]))))))
+
+(deftest author-and-reviewer-prompts-require-complete-want-census
+  (let [opts {:author "author" :reviewer "reviewer"
+              :target-repository "/repo" :target-repository-head "base"
+              :repository-plan {:allowed []}}
+        author (#'runner/author-prompt opts "M-x" {:id "M-x"} {} [])
+        reviewer (#'runner/reviewer-prompt
+                  {:author "author" :reviewer "reviewer"}
+                  "M-x" {} "/repo" "commit"
+                  {:job-id "job" :state "done" :result-summary "done"} [])]
+    (is (str/includes? author "Continue autonomously until each selected want"))
+    (is (str/includes? author "FULL_LOOP_WANT:"))
+    (is (not (str/includes? author "choose a bounded implementation parcel")))
+    (is (str/includes? reviewer "SELECTED WANT CENSUS"))
+    (is (str/includes? reviewer "complete author response"))))
