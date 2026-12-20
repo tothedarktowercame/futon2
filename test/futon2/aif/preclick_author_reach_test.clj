@@ -2,7 +2,16 @@
   (:require [clojure.test :refer [deftest is testing]]
             [futon2.aif.full-loop-runner :as runner]
             [futon2.aif.full-loop-runtime :as runtime]
-            [futon2.aif.outer-select :as outer-select])
+            [futon2.aif.cascade-sources :as cascade-sources]
+            [futon2.aif.area-focus :as area-focus]
+            [futon2.aif.c1-exclusion :as c1-exclusion]
+            [futon2.aif.effective-run-history :as effective-run-history]
+            [futon2.aif.outer-observation :as outer-observation]
+            [futon2.aif.outer-state :as outer-state]
+            [futon2.aif.outer-select :as outer-select]
+            [futon2.aif.placement-adapter :as placement-adapter]
+            [futon2.aif.previous-run :as previous-run]
+            [futon2.aif.selected-mission-contract :as mission-contract])
   (:import [java.time Instant]))
 
 (def selection
@@ -38,3 +47,73 @@
         (is (some? failure))
         (is (= :want-execution/preclick-author-reach-diverged
                (:failure-kind (ex-data failure))))))))
+
+(deftest target-without-acceptance-never-produces-a-ready-preview
+  (with-redefs [cascade-sources/acceptance-of (constantly nil)]
+    (let [receipt (runtime/author-reach-preview-receipt
+                   {:selection selection :retained-selection selection
+                    :makeup {} :state {} :observation {} :focus-pin {}
+                    :decision-as-of (str (Instant/now))})]
+      (is (= :refused (:status receipt)))
+      (is (= :acceptance-declaration-absent (:boundary receipt)))
+      (is (= :target-has-no-mechanical-acceptance-declaration
+             (:reason receipt))))))
+
+(deftest one-want-declaration-never-licenses-another-want
+  (let [receipt (mission-contract/acceptance-readiness
+                 {:target "M" :want [["M" :hole/a] ["M" :hole/b]]}
+                 {:token :hole/a :locator {:class :C4}
+                  :provenance {:source-file "m" :source-sha256 "s"}})]
+    (is (= :refused (:status receipt)))
+    (is (= [:present :absent] (mapv :status (:by-want receipt))))))
+
+(deftest no-actionable-want-replacement-is-an-explicit-allowed-transition
+  (let [replacement (assoc-in selection [:selection :selected :target]
+                              "M-replacement")
+        transition (runner/preclick-replacement-transition
+                    {:selected-action-digest
+                     (outer-select/enactment-selection-sha selection)}
+                    selection replacement)]
+    (is (= :allowed (:status transition)))
+    (is (= :no-actionable-want (:reason transition)))
+    (is (not= (:from-selected-action-digest transition)
+              (:to-selected-action-digest transition)))))
+
+(deftest preview-author-reach-calls-the-production-selector-seam-once
+  (let [calls (atom 0)
+        observation {:giraffe/run-id "g"
+                     :giraffe/manifest-sha256 "gm"
+                     :field [] :outer-field/excluded []
+                     :focus :f :focus/source {:path "focus"}
+                     :relation (fn [_ _] :related)
+                     :source-by-target {"M-ready" {:path "mission"}}}]
+    (with-redefs-fn
+      {#'runtime/find-giraffe-run (constantly "/tmp/g")
+       #'outer-state/load-makeup (constantly {:makeup/sha256 "m"})
+       #'outer-state/read-state (constantly {})
+       #'area-focus/load-corpus (constantly [])
+       #'area-focus/newest-retained
+       (constantly {:path "focus" :sha256 "f" :manifest {}})
+       #'outer-observation/outer-observation (constantly observation)
+       #'runtime/observe-bracketed! (fn [_ _ f] (f))
+       #'placement-adapter/load-placements (constantly {})
+       #'placement-adapter/annotate (fn [o _] o)
+       #'runtime/resolve-pending-learning
+       (fn [_ _ state _ _] {:status :none :state state})
+       #'outer-state/discharge-absent-ending identity
+       #'outer-state/retire-stale-trial (fn [state] {:status :unchanged :state state})
+       #'runtime/close-or-refuse-trial (fn [state _] {:status :open :state state})
+       #'effective-run-history/index-rows (constantly [])
+       #'c1-exclusion/field-exclusions (constantly [])
+       #'previous-run/selection-predecessor (constantly nil)
+       #'runtime/open-incomplete-trial (constantly nil)
+       #'runtime/select-outer-action
+       (fn [_ _ _] (swap! calls inc) selection)
+       #'cascade-sources/acceptance-of
+       (constantly {:token :hole/x :locator {:class :C4}
+                    :provenance {:source-file "m" :source-sha256 "s"}})}
+      #(let [receipt (runtime/preview-author-reach
+                      {:selection-record/census (delay {})
+                       :operator-focus/manifest-dir "/tmp"})]
+         (is (= 1 @calls) (pr-str receipt))
+         (is (= :ready (:status receipt)) (pr-str receipt))))))

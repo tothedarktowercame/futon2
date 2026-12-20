@@ -82,6 +82,57 @@
   [makeup state observation]
   (outer-select/select makeup state observation))
 
+(defn preview-data
+  "Remove executable adapters from a live input before content hashing.  The
+  selector sees the original value; the receipt binds only its data inputs."
+  [x]
+  (cond
+    (fn? x) :preclick/executable-adapter
+    (map? x) (into (empty x) (map (fn [[k v]] [k (preview-data v)])) x)
+    (vector? x) (mapv preview-data x)
+    (set? x) (set (map preview-data x))
+    (sequential? x) (mapv preview-data x)
+    :else x))
+
+(defn author-reach-preview-receipt
+  "Build the bounded receipt after production outer selection.  A target
+  without its own source-pinned acceptance declaration is known not to reach
+  an implementing author and is therefore refused here."
+  [{:keys [selection retained-selection makeup state observation focus-pin
+           decision-as-of]}]
+  (let [target (get-in selection [:selection :selected :target])
+        declaration (when target (cascade-sources/acceptance-of target))
+        ready? (and target declaration)]
+    {:schema :wm/preclick-author-reach-preview-v2
+     :status (if ready? :ready :refused)
+     :boundary (cond ready? :outer-target-selected
+                     target :acceptance-declaration-absent
+                     :else :outer-selection-refused)
+     :reason (when (and target (not declaration))
+               :target-has-no-mechanical-acceptance-declaration)
+     :target target
+     :selected-action-digest (outer-select/enactment-selection-sha
+                              retained-selection)
+     :input-digests
+     {:makeup (action-identity/digest makeup)
+      :state (action-identity/digest state)
+      :observation (action-identity/digest (preview-data observation))
+      :focus (action-identity/digest (select-keys focus-pin [:path :sha256]))}
+     :later-stages {:recruitment :undetermined
+                    :selected-want-acceptance :undetermined
+                    :occurrence-decisions :undetermined
+                    :implementing-author :undetermined}
+     :target-acceptance-declaration
+     (if declaration
+       {:status :present
+        :want (:token declaration)
+        :locator (:locator declaration)
+        :source-pin (:provenance declaration)}
+       {:status :absent :target target})
+     :click-budget-effect :none
+     :created-at decision-as-of
+     :expires-at (str (.plusSeconds (Instant/parse decision-as-of) 300))}))
+
 (defn- produce-preselection-carrier!
   [opts observation focus-pin]
   (let [pattern-path (or (:pattern-graph-path opts) default-pattern-graph-path)
@@ -2425,7 +2476,7 @@
               preselection-carrier (if (:preclick/preview? opts)
                                      {:schema :wm/preclick-carrier-v1
                                       :carrier-digest (action-identity/digest
-                                                       {:observation observation
+                                      {:observation (preview-data observation)
                                                         :focus (select-keys focus-pin [:path :sha256])})}
                                      (produce-preselection-carrier! opts observation focus-pin))
               opts (assoc opts :aligned-preselection-carrier preselection-carrier)
@@ -2549,32 +2600,10 @@
                                    refusal-disposition
                                    (assoc :refusal/disposition refusal-disposition))]
           (if (:preclick/preview? opts)
-            (let [target (get-in selection [:selection :selected :target])]
-              {:schema :wm/preclick-author-reach-preview-v2
-               :status (if target :ready :refused)
-               :boundary (if target :outer-target-selected :outer-selection-refused)
-               :target target
-               :selected-action-digest (outer-select/enactment-selection-sha
-                                        retained-selection)
-               :input-digests
-               {:makeup (action-identity/digest makeup)
-                :state (action-identity/digest state)
-                :observation (action-identity/digest observation)
-                :focus (action-identity/digest (select-keys focus-pin [:path :sha256]))}
-               :later-stages {:recruitment :undetermined
-                              :selected-want-acceptance :undetermined
-                              :occurrence-decisions :undetermined
-                              :implementing-author :undetermined}
-               :target-acceptance-declaration
-               (if-let [declaration (cascade-sources/acceptance-of target)]
-                 {:status :present
-                  :want (:token declaration)
-                  :locator (:locator declaration)
-                  :source-pin (:provenance declaration)}
-                 {:status :absent :target target})
-               :click-budget-effect :none
-               :created-at decision-as-of
-               :expires-at (str (.plusSeconds (Instant/parse decision-as-of) 300))})
+            (author-reach-preview-receipt
+             {:selection selection :retained-selection retained-selection
+              :makeup makeup :state state :observation observation
+              :focus-pin focus-pin :decision-as-of decision-as-of})
             (if-let [target (get-in selection [:selection :selected :target])]
             (let [run-id (or (:run-id opts) (new-run-id))]
               (when-not (= :deferred (:status learning))
@@ -2682,6 +2711,7 @@
        :status :refused
        :boundary :preselection
        :reason (or (:reason result) (:absent result) :preview-refused)
+       :details (:details result)
        :later-stages {:outer-target-selection :undetermined
                       :recruitment :undetermined
                       :selected-want-acceptance :undetermined

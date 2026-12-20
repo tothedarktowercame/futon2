@@ -21,6 +21,8 @@
                  {:run-id (str "preclick-" (java.util.UUID/randomUUID))})]
     (io/make-parents --output)
     (spit --output (str (json/generate-string receipt {:pretty true}) "\n"))
-    (println (name (or (:status receipt) :unknown)) --output)
+    (println (name (or (:status receipt) :unknown))
+             (name (or (:reason receipt) (:boundary receipt) :no-reason))
+             --output)
     (when-not (= :ready (:status receipt))
       (System/exit 4))))

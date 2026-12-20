@@ -93,8 +93,8 @@
 
 (defn acceptance-readiness
   "Record whether every selected want has a source-pinned mechanical
-  acceptance declaration.  The target declaration is shared by the wants,
-  but the census remains per want so none can disappear at dispatch."
+  acceptance declaration.  A declaration for one token never licenses a
+  different selected want."
   [action acceptance]
   (let [selected-wants (vec (:want action))
         present? (and (map? acceptance)
@@ -102,13 +102,17 @@
                       (string? (get-in acceptance [:provenance :source-file]))
                       (string? (get-in acceptance [:provenance :source-sha256])))
         rows (mapv (fn [want]
-                     {:want want
-                      :status (if present? :present :absent)
-                      :acceptance (when present? acceptance)})
+                     (let [token (if (vector? want) (last want) want)
+                           covered? (and present? (= token (:token acceptance)))]
+                       {:want want
+                        :status (if covered? :present :absent)
+                        :acceptance (when covered? acceptance)}))
                    selected-wants)]
     {:schema :wm/selected-want-acceptance-readiness-v1
      :target (:target action)
-     :status (if (or (empty? selected-wants) (not present?)) :refused :ready)
+     :status (if (and (seq selected-wants)
+                      (every? #(= :present (:status %)) rows))
+               :ready :refused)
      :by-want rows}))
 
 (defn require-acceptance-before-author!

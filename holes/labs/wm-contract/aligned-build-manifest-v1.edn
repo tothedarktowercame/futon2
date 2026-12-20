@@ -173,7 +173,7 @@
   {:residual/id :R-FIRST-12 :obligation/ref :operation/preclick-author-reach :class :bounded-extension
    :not-preserved "proof that agent-backed recruitment, occurrence decisions, and the implementing author will succeed"
    :runtime-consequence "the replay can admit only through outer-target selection; all later stages remain explicitly undetermined"
-   :guard "the preview replays the production selector over current stores without writes, expires after five minutes, and the live runner compares its selected-action digest before recruitment; divergence consumes an allocated click but contacts no author"
+   :guard "the qualified-click script requires the preview; the runner validates it when supplied but legacy/non-qualified callers without a preview remain outside this gate. The preview replays the production selector over current stores without writes, expires after five minutes, and the live runner compares its selected-action digest before recruitment; divergence consumes an allocated click but contacts no author"
    :evidence-needed "independent review plus one retained preview/click pair; credit and prior movement require later demonstration clicks"
    :implementation "read-only replay through full-loop-runtime/select-outer-action, not a plan/effect split"
    :owner :wm-build :reopen-when "the replay drifts from production input assembly or Joe requires a guarantee beyond the pre-recruitment boundary" :supersedes nil}]

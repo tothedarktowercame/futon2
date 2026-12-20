@@ -3913,11 +3913,27 @@
                         :click-budget-effect :allocated-but-no-author-contact}))))
   preview)
 
+(defn preclick-replacement-transition
+  "Record the one existing no-actionable-want rescue.  The preview claims
+  only the initial outer choice, so a replacement is an allowed, visible
+  post-recruitment transition rather than a second preview validation."
+  [preview from-selection to-selection]
+  {:schema :wm/preclick-replacement-transition-v1
+   :status :allowed
+   :reason :no-actionable-want
+   :preview-selected-action-digest (:selected-action-digest preview)
+   :from-selected-action-digest
+   (outer-select/enactment-selection-sha from-selection)
+   :to-selected-action-digest
+   (outer-select/enactment-selection-sha to-selection)})
+
 (defn run-want-selection
   "Run the single post-outer-selection route and carry its bound entry."
   [opts selection]
-  (let [_ (validate-author-reach-preview!
-           (:preclick/author-reach-preview opts) selection)
+  (let [_ (if (:preclick/replacement-transition selection)
+            (:preclick/replacement-transition selection)
+            (validate-author-reach-preview!
+             (:preclick/author-reach-preview opts) selection))
         ;; a direct task names its target itself: there is no outer choice
         ;; to execute, and no pin to validate (claude-27's ruling: refuse
         ;; before pin validation)
@@ -3993,7 +4009,12 @@
                   {:target (get-in selection [:selection :selected :target])
                    :kind :no-actionable-want
                    :receipt refusal})]
-          (run-want-selection opts (:selection replacement))
+          (let [next-selection (:selection replacement)
+                transition (preclick-replacement-transition
+                            (:preclick/author-reach-preview opts)
+                            selection next-selection)]
+            (run-want-selection
+             opts (assoc next-selection :preclick/replacement-transition transition)))
           (want-refusal! (:kind refusal)
                          (assoc (dissoc refusal :kind) :refusal refusal)))
         (want-refusal! (:kind refusal)

@@ -53,6 +53,7 @@ case "$MODE" in
     preview_file=$(mktemp)
     if ! (cd "$ROOT" && clojure -M -m wm-author-reach-preview --output "$preview_file"); then
       echo "BLOCKED current production replay does not reach outer-target selection" >&2
+      echo "If the receipt says preclick/focus-absent, trigger the canonical Circus/Monkey operator-focus reader, then rerun preflight; the preview itself never acquires focus." >&2
       rm -f "$preview_file"
       exit 4
     fi
