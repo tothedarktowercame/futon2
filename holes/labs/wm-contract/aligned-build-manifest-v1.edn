@@ -74,6 +74,10 @@
   {:obligation/id :roster/finite-bounded-set :family :F-roster :state :discharged :source ["CandidateRoster" "Construction"]}
   {:obligation/id :roster/corpus-and-index-pins :family :F-roster :state :discharged :source ["pattern retrieval strategy"] :depends [:roster/finite-bounded-set]}
   {:obligation/id :roster/retrieval-and-gating-provenance :family :F-roster :state :discharged :source ["CandidateRoster"] :depends [:roster/corpus-and-index-pins]}
+  {:obligation/id :roster/admitted-prose-hole-targets :family :F-roster :state :open
+   :source ["Hazel prose-to-hole/2 proposal gate (futon3c scripts/prose_to_hole_gate.py)"
+            "E-prose-to-hole arbitration bar 1-5"]
+   :depends [:roster/retrieval-and-gating-provenance]}
   {:obligation/id :roster/fitted-double-square-slots :family :F-roster :state :discharged :source ["CascadeOfSquares" "Construction"] :depends [:roster/retrieval-and-gating-provenance]}
   {:obligation/id :roster/cascade-topology-and-frontier :family :F-roster :state :discharged :source ["CascadeBuild" "CascadeOfSquaresFollow"] :depends [:roster/fitted-double-square-slots]}
   {:obligation/id :roster/selected-enacted-identity :family :F-roster :state :discharged :source ["CandidateRoster" "selection/enactment pin breadcrumb"] :depends [:roster/cascade-topology-and-frontier]}

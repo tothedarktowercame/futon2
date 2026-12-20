@@ -337,6 +337,22 @@
            :falsifiers {:test-vars [provenance-fitting-and-topology-falsifiers retrieval-fit-and-efficacy-never-collapse]}
            :receipt {:commit "71aaf55c3"}}}
 
+  {:witness/id :candidate/admitted-prose-hole-targets
+   :obligation/refs [:roster/admitted-prose-hole-targets]
+   :phase 3 :standing :candidate
+   :preserves "index- and proposal-pinned reviewed admission of exactly one concrete residual per pilot mission"
+   :does-not-preserve "bulk admission, operator-only wants, preparation work, stale proposals, or automatic completion"
+   :ports {:producer {:vars [futon2.aif.prose-hole-admission/admission-record
+                             futon2.aif.prose-hole-admission/append-admission!]}
+           :validator {:test-ns futon2.aif.prose-hole-admission-test}
+           :positive {:receipt "data/wm-prose-hole-admissions/pilot-receipt-2026-12-20.edn"}
+           :falsifiers {:test-vars [identify-backfill-is-held-not-selected
+                                    identify-preparation-and-advanceability-are-distinct
+                                    ledger-is-immutable-idempotent-and-independently-reviewed
+                                    known-proposal-without-admission-is-excluded-before-scoring
+                                    multiple-admitted-holes-refuse-generic-mission-selection]}
+           :replay {:var futon2.aif.prose-hole-admission/read-admission-ledger}}}
+
   {:witness/id :accepted/stack-coupling
    :obligation/refs [:kinds/linked-and-outside :stack/lower-record-pins
                      :stack/linked-vector :stack/outside-vectors

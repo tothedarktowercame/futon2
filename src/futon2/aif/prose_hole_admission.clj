@@ -139,8 +139,12 @@
 (defn admission-record
   "Build an immutable decision record. The reviewer must be independent of the
   proposal author/seat and the admission author."
-  [proposal residual decision {:keys [author reviewer admitted-at checker-revision]}]
+  [proposal residual decision {:keys [author reviewer admitted-at checker-revision
+                                      index-digest]}]
   (let [proposal-seat (get-in proposal [:adapter :seat])]
+    (when-not (nonblank? index-digest)
+      (throw (ex-info "Admission requires the exact proposal-index digest"
+                      {:kind :missing-index-digest})))
     (when (or (not (nonblank? author)) (not (nonblank? reviewer))
               (= author reviewer) (= proposal-seat reviewer))
       (throw (ex-info "Admission requires an independent named reviewer"
@@ -159,6 +163,7 @@
                 :errors (:errors decision)
                 :missing (:missing decision)
                 :proposal-source (:source proposal)
+                :proposal-index-digest index-digest
                 :checker-revision checker-revision
                 :author author :reviewer reviewer
                 :admitted-at (or admitted-at (str (Instant/now)))}]
@@ -221,7 +226,8 @@
   "Classify and append every residual in PROPOSAL. Each attempted append emits
   a durable event, including typed refusals. Intended for reviewed population
   jobs; it does not manufacture reviewer identity."
-  [proposal {:keys [ledger-path event-path author reviewer checker-revision observed-at]}]
+  [proposal {:keys [ledger-path event-path author reviewer checker-revision observed-at
+                    index-digest]}]
   (mapv
    (fn [[residual decision]]
      (let [base {:schema "wm/prose-hole-population-event/1"
@@ -234,6 +240,7 @@
                                  proposal residual decision
                                  {:author author :reviewer reviewer
                                   :admitted-at observed-at
+                                  :index-digest index-digest
                                   :checker-revision checker-revision})
                          result (append-admission! ledger-path record)]
                      (assoc base :outcome (:status result)

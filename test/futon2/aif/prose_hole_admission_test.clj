@@ -13,6 +13,11 @@
    :source {:path "M-example.md" :sha256 "abc"}
    :entry {:residuals [residual]}})
 
+(def admission-opts
+  {:author "wm-author" :reviewer "wm-reviewer"
+   :admitted-at "2026-12-20T00:00:00Z"
+   :checker-revision "test" :index-digest "index-digest-1"})
+
 (deftest identify-backfill-is-held-not-selected
   (let [decisions (sut/identify-decisions (sut/read-proposal identify-sample))]
     (is (= 6 (count decisions)))
@@ -42,10 +47,7 @@
            :completion_predicate "x-is-observed"}
         p (proposal r)
         d (sut/residual-decision p r)
-        record (sut/admission-record p r d {:author "wm-author"
-                                             :reviewer "wm-reviewer"
-                                             :admitted-at "2026-12-20T00:00:00Z"
-                                             :checker-revision "test"})
+        record (sut/admission-record p r d admission-opts)
         path (.getPath (java.io.File/createTempFile "wm-admissions" ".jsonl"))]
     (is (= :appended (:status (sut/append-admission! path record))))
     (is (= :already-recorded (:status (sut/append-admission! path record))))
@@ -58,7 +60,12 @@
                                                  (assoc record :verdict :refused
                                                                :admission-id "different"))))
     (is (thrown-with-msg? clojure.lang.ExceptionInfo #"independent"
-                          (sut/admission-record p r d {:author "same" :reviewer "same"})))))
+                          (sut/admission-record p r d
+                                                (assoc admission-opts
+                                                       :author "same" :reviewer "same"))))
+    (is (thrown-with-msg? clojure.lang.ExceptionInfo #"index digest"
+                          (sut/admission-record p r d
+                                                (dissoc admission-opts :index-digest))))))
 
 (deftest identify-gate-removes-original-mission-and-surfaces-preparation
   (let [mission {:id "M-example" :path "/tmp/M-example.md" :title "Example"
@@ -138,10 +145,7 @@
            :actionability "required-operator"}
         p (proposal r)
         d (sut/residual-decision p r)
-        record (sut/admission-record p r d {:author "wm-author"
-                                             :reviewer "wm-reviewer"
-                                             :admitted-at "2026-12-20T00:00:00Z"
-                                             :checker-revision "test"})
+        record (sut/admission-record p r d admission-opts)
         path (.getPath (java.io.File/createTempFile "wm-admissions-replay" ".jsonl"))
         mission {:id "M-example" :path "/tmp/M-example.md" :status-class :identify
                  :source {:sha256 "abc"}}]
@@ -167,7 +171,7 @@
         events (.getPath (java.io.File/createTempFile "wm-pop-events" ".jsonl"))
         opts {:ledger-path ledger :event-path events :author "author"
               :reviewer "reviewer" :observed-at "2026-12-20T00:00:00Z"
-              :checker-revision "test"}]
+              :checker-revision "test" :index-digest "index-digest-1"}]
     (is (= [:appended] (mapv :outcome (sut/populate-proposal! p opts))))
     (is (= [:already-recorded]
            (mapv :outcome (sut/populate-proposal! p opts))))
