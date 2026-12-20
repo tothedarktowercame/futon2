@@ -166,3 +166,13 @@ A demonstration click under the gate would not have been.
   Lean discovery `~/storage/c67/LF-1-live-field-clause.md` (current Lean takes an
   arbitrary `field : List Candidate`; draft clause awaiting Joe's wording);
   live-field wants survey ordered from codex-78 (invoke-1797794339224-72276-24ce45ec).
+- 2026-12-20: codex-23 inventory (job invoke-1797793417252-72169-e4b592cd): no
+  September target selected in the 31 runs; acceptance authority removed
+  (`9576e3eaf`, `1e8a299af`). Hidden inheritance found: every live mission took
+  beta=1, c-schedule terminal, lam=1, mu=0 and horizon 4 from the September
+  files via `mission_hole_wants.clj:296-345` / `war_machine.clj:6086-6097`.
+  Joe's ruling: declare the five values openly in the WM makeup record now,
+  recorded as a known gap, with derivation from the live field / learning as
+  the follow-up; then remove the files. Joe also asked for a real-time Lean
+  tripwire for this rule (E-wm-run-certificates C7).
+

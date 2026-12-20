@@ -74,6 +74,23 @@ abort the run.
 - **C6. Stated in the click declaration.** Until C2 holds, any declaration of
   what a click demonstrates says that no Lean certificate is produced by it.
 
+- **C7. Tripwires are checked in the click, not after it (Joe, 2026-12-20).**
+  "Maybe we really need the Lean run-time certificates to be really-realtime
+  runtime for some 'tripwire' issues like this one so that any relaxation of
+  the rules shows up immediately as a provable fault." First tripwire: the
+  live-field clause (`futon2/holes/TN-wm-facade-live.md`; draft in
+  `~/storage/c67/LF-1-live-field-clause.md`). The predicate is defined in Lean
+  and decidable; the click evaluates it at the selection boundary, before any
+  reader or author is contacted, and again at close. A violation stops the
+  line with a typed fault naming the Lean declaration and the failing
+  conjunct, and is retained in the run record. The check that runs in the
+  click must be the Lean definition itself (a compiled Lean executable or a
+  checked term), not a Clojure restatement of it; if a Clojure mirror is used
+  as a stopgap the receipt says `:clojure-mirror` and the after-the-fact Lean
+  check (C2) covers the same run. Unlike C1-C6, a tripwire is allowed to stop
+  a run; that is its purpose. It still feeds nothing into selection, G,
+  credit or learning.
+
 Order suggested: C5 and C2 first (they make the absence and the first real
 Lean check visible on the next run), then C1, C3, C4.
 
