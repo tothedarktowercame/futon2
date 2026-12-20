@@ -1,5 +1,6 @@
 (ns futon2.aif.preclick-author-reach-test
   (:require [clojure.test :refer [deftest is testing]]
+            [clojure.string :as str]
             [futon2.aif.full-loop-runner :as runner]
             [futon2.aif.full-loop-runtime :as runtime]
             [futon2.aif.cascade-sources :as cascade-sources]
@@ -64,8 +65,40 @@
                  {:target "M" :want [["M" :hole/a] ["M" :hole/b]]}
                  {:token :hole/a :locator {:class :C4}
                   :provenance {:source-file "m" :source-sha256 "s"}})]
-    (is (= :refused (:status receipt)))
+    (is (= :ready (:status receipt)))
     (is (= [:present :absent] (mapv :status (:by-want receipt))))))
+
+(deftest uncovered-want-is-pretyped-blocked-and-cannot-be-reached
+  (let [action {:target "M" :want [["M" :hole/a] ["M" :hole/b]]}
+        acceptance {:token :hole/a :locator {:class :C4}
+                    :provenance {:source-file "/tmp/M.md"
+                                 :source-sha256 "abc"}}
+        good (str "FULL_LOOP_WANT: "
+                  (pr-str {:want ["M" :hole/a] :status :reached :demo {}}) "\n"
+                  "FULL_LOOP_WANT: "
+                  (pr-str {:want ["M" :hole/b] :status :blocked
+                           :kind :target-has-no-mechanical-acceptance-declaration
+                           :source {:path "/tmp/M.md" :sha256 "abc"}}))
+        bad (str/replace good ":status :blocked" ":status :reached")]
+    (with-redefs [cascade-sources/acceptance-of (constantly acceptance)]
+      (is (empty? (runner/author-want-report-errors action good)))
+      (is (some #(= :author-want-uncovered-claimed-reached (:kind %))
+                (runner/author-want-report-errors action bad))))))
+
+(deftest author-prompt-spells-out-uncovered-want-row
+  (let [action {:target "M" :want [["M" :hole/a] ["M" :hole/b]]}
+        acceptance {:token :hole/a :locator {:class :C4}
+                    :provenance {:source-file "/tmp/M.md"
+                                 :source-sha256 "abc"}}]
+    (with-redefs [cascade-sources/acceptance-of (constantly acceptance)]
+      (let [prompt (#'runner/author-prompt
+                    {:author "a" :reviewer "r" :target-repository "/tmp"
+                     :repository-plan {:allowed []}}
+                    "M" {:id "M"} {:selected-action action} [])]
+        (is (str/includes? prompt "PRE-TYPED BLOCKED WANTS"))
+        (is (str/includes? prompt ":want [\"M\" :hole/b]"))
+        (is (str/includes? prompt
+                           ":kind :target-has-no-mechanical-acceptance-declaration"))))))
 
 (deftest no-actionable-want-replacement-is-an-explicit-allowed-transition
   (let [replacement (assoc-in selection [:selection :selected :target]

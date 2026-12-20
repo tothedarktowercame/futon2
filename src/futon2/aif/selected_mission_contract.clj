@@ -111,7 +111,7 @@
     {:schema :wm/selected-want-acceptance-readiness-v1
      :target (:target action)
      :status (if (and (seq selected-wants)
-                      (every? #(= :present (:status %)) rows))
+                      (some #(= :present (:status %)) rows))
                :ready :refused)
      :by-want rows}))
 

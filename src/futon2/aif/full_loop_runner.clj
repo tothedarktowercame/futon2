@@ -5733,6 +5733,14 @@
   (let [target (:target selected-action)
         expected (mapv #(if (vector? %) % [target %]) (:want selected-action))
         rows (parse-author-want-report author-text)
+        acceptance (cascade-sources/acceptance-of target)
+        readiness (mission-contract/acceptance-readiness selected-action acceptance)
+        uncovered (if acceptance
+                    (set (map :want (filter #(= :absent (:status %))
+                                            (:by-want readiness))))
+                    #{})
+        source-pin {:path (get-in acceptance [:provenance :source-file])
+                    :sha256 (get-in acceptance [:provenance :source-sha256])}
         reported (mapv :want rows)
         duplicates (->> reported frequencies
                         (keep (fn [[want n]] (when (> n 1) want))) vec)]
@@ -5745,7 +5753,19 @@
       (some #(and (= :blocked (:status %))
                   (or (not (keyword? (:kind %)))
                       (not (map? (:source %))))) rows)
-      (conj {:kind :author-want-blocker-untyped}))))
+      (conj {:kind :author-want-blocker-untyped})
+      (some #(and (contains? uncovered (:want %))
+                  (= :reached (:status %))) rows)
+      (conj {:kind :author-want-uncovered-claimed-reached
+             :wants (mapv :want (filter #(and (contains? uncovered (:want %))
+                                               (= :reached (:status %))) rows))})
+      (some #(and (contains? uncovered (:want %))
+                  (or (not= :blocked (:status %))
+                      (not= :target-has-no-mechanical-acceptance-declaration
+                            (:kind %))
+                      (not= source-pin (:source %)))) rows)
+      (conj {:kind :author-want-uncovered-blocker-mismatch
+             :uncovered (vec uncovered) :required-source source-pin}))))
 
 (defn- want-accounting-input
   "The input of selected-want-outcome/receipt at close, less :token-comparison
@@ -6146,6 +6166,14 @@
                               {:status :unavailable
                                :kind :surprise-store-unreadable
                                :exception-class (.getName (class e))})))
+        acceptance (cascade-sources/acceptance-of target)
+        acceptance-readiness
+        (mission-contract/acceptance-readiness (:selected-action cascade-entry)
+                                               acceptance)
+        uncovered-rows (filterv #(= :absent (:status %))
+                                (:by-want acceptance-readiness))
+        uncovered-source {:path (get-in acceptance [:provenance :source-file])
+                          :sha256 (get-in acceptance [:provenance :source-sha256])}
         surprise-text
         (case (:status surprise-result)
           :ok (apply str
@@ -6183,6 +6211,17 @@
        "click. If it is absent, report the affected want :blocked with kind "
        ":target-has-no-mechanical-acceptance-declaration and pin the target source; do "
        "not claim :reached.\n\n"
+       (when (seq uncovered-rows)
+         (str "PRE-TYPED BLOCKED WANTS (emit exactly these statuses; they may not be "
+              "claimed :reached):\n"
+              (str/join
+               "\n"
+               (for [{:keys [want]} uncovered-rows]
+                 (str "FULL_LOOP_WANT: "
+                      (pr-str {:want want :status :blocked
+                               :kind :target-has-no-mechanical-acceptance-declaration
+                               :source uncovered-source}))))
+              "\n\n"))
        "SELECTED TARGET: " (pr-str target) "\n"
        (selected-cascade-line cascade-entry)
        "TARGET REPOSITORY: " (pr-str target-repository) "\n"
