@@ -110,8 +110,9 @@
 
   DECISIONS-BY-SUBJECT is explicit replay input, never a hidden live read.
   A mission with only held/preparation/refused residuals is marked
-  unselectable and its preparation tasks are returned separately. A mission
-  is left selectable only when at least one residual is :admissible."
+  unselectable and its preparation tasks are returned separately. One or more
+  admissible residuals leave the parent mission selectable; the mission
+  proposer expands them into distinct residual-level action candidates."
   [loaded decisions-by-subject]
   (reduce
    (fn [out mission]
@@ -119,7 +120,7 @@
            subject-known? (contains? decisions-by-subject subject)
            decisions (vec (get decisions-by-subject subject))
            admitted (filterv #(= :admissible (:verdict %)) decisions)
-           admitted? (= 1 (count admitted))
+           admitted? (pos? (count admitted))
            tasks (keep :task decisions)]
        (cond-> out
          subject-known?
@@ -127,9 +128,7 @@
                  (cond-> (assoc mission :prose-hole/decisions decisions)
                    (not admitted?)
                    (assoc :mission/unselectable-reason
-                          (if (> (count admitted) 1)
-                            :multiple-prose-holes-require-construction
-                            :identify-preparation-not-admitted))))
+                          :identify-preparation-not-admitted)))
          (not subject-known?) (update :missions conj mission)
          (seq tasks) (update :preparation-tasks into
                              (map #(assoc % :subject-id subject) tasks)))))

@@ -1,5 +1,7 @@
 (ns futon2.aif.prose-hole-admission-test
-  (:require [clojure.test :refer [deftest is testing]]
+  (:require [clojure.string :as str]
+            [clojure.test :refer [deftest is testing]]
+            [futon2.aif.action-proposer :as action-proposer]
             [futon2.aif.mission-registry :as registry]
             [futon2.aif.prose-hole-admission :as sut]))
 
@@ -104,12 +106,13 @@
 (deftest exactly-one-admission-carries-the-reviewed-operation-into-selection
   (let [mission {:id "M-example" :path "/tmp/M-example.md" :title "Example"
                  :status-class :identify :source {:sha256 "abc"}}
-        admitted {:verdict :admissible :proposal-key ["receipt" "residual"]
+        admitted {:verdict :admissible :subject-id "mission:M-example"
+                  :proposal-key ["receipt" "residual"]
                   :operation "do-the-reviewed-thing"
                   :completion-predicate "reviewed-result-exists"}
         census (registry/open-mission-census
                 {:missions [mission]} {"mission:M-example" [admitted]})
-        [candidate] (futon2.aif.action-proposer/propose
+        [candidate] (action-proposer/propose
                      registry/mission-enumerator-proposer
                      {:missions (:open census)})]
     (is (= {:proposal-key ["receipt" "residual"]
@@ -117,7 +120,10 @@
             :completion-predicate "reviewed-result-exists"}
            (:prose-hole/admission candidate)))
     (is (= :advance-mission (:type candidate)))
-    (is (= "M-example" (:target candidate)))))
+    (is (= "M-example" (:target candidate)))
+    (is (= ["mission:M-example" "residual"]
+           (:prose-hole/candidate-key candidate)))
+    (is (= "M-example" (:prose-hole/parent-mission candidate)))))
 
 (deftest known-proposal-without-admission-is-excluded-before-scoring
   (let [mission {:id "M-example" :path "/tmp/M-example.md" :title "Example"
@@ -130,7 +136,7 @@
         with-receipt (registry/open-mission-census
                       {:missions [mission]}
                       {"mission:M-example" [admitted]})
-        [candidate] (futon2.aif.action-proposer/propose
+        [candidate] (action-proposer/propose
                      registry/mission-enumerator-proposer
                      {:missions (:open with-receipt)})]
     (is (empty? (:open no-receipt)))
@@ -141,18 +147,36 @@
     (is (= ["receipt" "residual"]
            (get-in candidate [:prose-hole/admission :proposal-key])))))
 
-(deftest multiple-admitted-holes-refuse-generic-mission-selection
+(deftest two-admitted-holes-produce-two-parented-action-candidates
   (let [mission {:id "M-example" :path "/tmp/M-example.md"
-                 :status-class :identify :source {:sha256 "abc"}}
-        admitted {:verdict :admissible :proposal-key ["receipt" "one"]
+                 :title "Example" :status-class :identify
+                 :source {:sha256 "abc"}}
+        admitted {:verdict :admissible :subject-id "mission:M-example"
+                  :proposal-key ["receipt" "one"]
                   :operation "one" :completion-predicate "one-done"}
         census (registry/open-mission-census
                 {:missions [mission]}
                 {"mission:M-example"
-                 [admitted (assoc admitted :proposal-key ["receipt" "two"])]})]
-    (is (empty? (:open census)))
-    (is (= :multiple-prose-holes-require-construction
-           (get-in census [:exclusions 0 :reason])))))
+                 [admitted (assoc admitted
+                                  :proposal-key ["receipt" "two"]
+                                  :operation "two"
+                                  :completion-predicate "two-done")]})
+        candidates (vec (action-proposer/propose
+                         registry/mission-enumerator-proposer
+                         {:missions (:open census)}))]
+    (is (= [mission] (mapv #(dissoc % :prose-hole/decisions) (:open census))))
+    (is (empty? (:exclusions census)))
+    (is (= 2 (count candidates)))
+    (is (= #{["mission:M-example" "one"]
+             ["mission:M-example" "two"]}
+           (set (map :prose-hole/candidate-key candidates))))
+    (is (= #{"M-example"} (set (map :target candidates))))
+    (is (= #{"M-example"} (set (map :prose-hole/parent-mission candidates))))
+    (is (= #{"one" "two"}
+           (set (map #(get-in % [:prose-hole/admission :operation])
+                     candidates))))
+    (is (= 2 (count (set candidates)))
+        "construction/G receives two distinct action values to score")))
 
 (deftest ledger-replay-drives-default-mission-census-and-detects-damage
   (let [r {:id "W" :residual_key "rk" :lineage_id "line"
@@ -194,4 +218,4 @@
            (mapv :outcome
                  (sut/populate-proposal! p (assoc opts :author "same"
                                                        :reviewer "same")))))
-    (is (= 3 (count (clojure.string/split-lines (slurp events)))))))
+    (is (= 3 (count (str/split-lines (slurp events)))))))
