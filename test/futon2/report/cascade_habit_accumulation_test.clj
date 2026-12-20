@@ -25,17 +25,20 @@
          (finally (doseq [file (reverse (file-seq dir))] (.delete file))))))
 
 (defn- production-menu []
-  ;; Read the declared production IDs and interpretation, not a string-only
-  ;; facsimile. No observation jobs or real runner are invoked by this replay.
-  (let [d (edn/read-string (slurp (io/resource "wm/cascade-sources/M-wm-08-external-f2.edn")))
-        c (first (:candidates d))
-        base {:kind :cascade-candidate :target (:target d)
-              :interpretation-receipts (:interpretation-receipts d)}]
+  ;; A live-shaped constructor result. The target is a current mission
+  ;; projection and the receipt names construction rather than a declaration.
+  (let [target "M-live-habit-fixture"
+        pattern (cascade/token-interpretation
+                 :cascade-construction/run-it-on-a-real-case
+                 {:guard {:needs #{:mission/stated} :forbids #{:mission/done}}
+                  :produces #{:mission/done}})
+        base {:kind :cascade-candidate :target target
+              :source-fixture {:kind :live-mission-projection}}]
     [(assoc base :id :empty :precedence []
-            :construction-receipt {:kind :construction-receipt :construction :empty-cascade})
-     (assoc base :id :work :construction-receipt (:construction-receipt c)
-            :precedence (mapv #(cascade/token-interpretation % (get (:patterns d) %))
-                              (:precedence c)))]))
+            :construction-receipt {:kind :machine-constructed :construction :empty-cascade})
+     (assoc base :id :work
+            :construction-receipt {:kind :machine-constructed :by :constructor}
+            :precedence [pattern])]))
 
 (deftest identities-include-empty-and-preserve-types
   (let [base {:mission :m :semilattice {}}

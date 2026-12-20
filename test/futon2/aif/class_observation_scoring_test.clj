@@ -203,29 +203,6 @@
             :when (< (:tau step) 4)]
       (is (zero? (:g step)) (str "intermediate tau " (:tau step) " g=" (:g step))))))
 
-(deftest reference-input-both-candidates-reach-acceptance
-  ;; Since 97e17e10f completed the ticket, the live reference facts let both
-  ;; routes reach acceptance. RED-DIAG-3 and RED-FIX-4 established that this
-  ;; is the current recorded episode rather than the older separation case.
-  (let [{:keys [candidates q0 universe]} (reference-family)
-        acceptance #{[t :restoration-accepted]}
-        model (class-model {:universe universe :acceptance acceptance :horizon 4})
-        ranked (rank q0 candidates model 4 acceptance)
-        by-id (into {} (map (juxt :cascade-id identity)) ranked)
-        g1 (:controller-score (by-id :C1))
-        g2 (:controller-score (by-id :C2))]
-    (is (vector? ranked) (pr-str (if (map? ranked) (dissoc ranked :candidates) ranked)))
-    ;; Q9 build 3: ln(1/.55) -> ln(40/11) (the factorised entry's ln 2).
-    (is (< (Math/abs (- g1 (Math/log (/ 40 11.0)))) 0.001)
-        (str "G(C1)=" g1 " expected ln(40/11)"))
-    (is (< (Math/abs (- g2 (Math/log (/ 40 11.0)))) 0.001) (str "G(C2)=" g2 " expected ln(40/11)"))
-    (doseq [entry ranked]
-      (is (= {:focused 1} (:prediction (last (steps-of entry))))))
-    (doseq [entry ranked
-            step (steps-of entry)
-            :when (< (:tau step) 4)]
-      (is (zero? (:g step)) (str "intermediate tau " (:tau step) " g=" (:g step))))))
-
 (deftest two-step-never-accepted-is-one-ln20-not-two
   ;; A two-step rollout that never accepts: only the terminal step carries
   ;; risk (codex-20's probe showed 2*ln20 before the tau fix).

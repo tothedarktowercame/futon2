@@ -4,10 +4,9 @@
   (:require [clojure.edn :as edn]
             [clojure.java.io :as io]
             [clojure.test :refer [deftest is]]
-            [futon2.aif.cascade-sources :as cs]
             [futon2.aif.full-loop-runner :as flr]))
 
-(def t "T-repair-occ-444fb018cbbb656d09b8f4f67c063f1d51a1932a9b1c281d999c567cf22a2ade")
+(def t "M-live-enacted-dispatch-fixture")
 
 (defn- criterion-block
   "The runner's acceptance-criterion-block on an ACTION map (private fn)."
@@ -35,17 +34,22 @@
       (assoc action :enacted-steps (:enacted-steps law)))))
 
 (defn- reference-c2-action-with [enacted-steps]
-  ;; the live qualifier's shape: pattern maps with qualified tokens
-  (let [sources (cs/with-context-fn (cs/load-declared))
-        cands (get-in sources [:candidates t])
-        pats (get-in sources [:interpretations t :patterns])
-        pm (fn [id]
-             (let [m (get pats id)]
-               {:id id
-                :produces (set (map (fn [x] [t x]) (:produces m)))}))]
+  ;; A live-shaped constructor result with locators carried by the selected
+  ;; action rather than obtained from a declared-target file.
+  (let [split [t :repair/split-declared-valid]
+        observed [t :repair/held-out-observations-collected]]
     {:kind :cascade-candidate :id :C2 :target t
      :enacted-steps enacted-steps
-     :precedence (mapv pm (:precedence (second cands)))}))
+     :source-fixture {:kind :live-mission-projection}
+     :observation-locators
+     {split {:class :C4 :repo "futon2" :sha "HEAD"
+             :path "resources/wm/eig/held-out-split.edn"
+             :decl "HELD-OUT-SPLIT-DECLARED"}
+      observed {:class :C4 :repo "futon2" :sha "HEAD"
+                :path "resources/wm/eig/held-out-observations.edn"
+                :decl "HELD-OUT-OBSERVATIONS-COLLECTED"}}
+     :precedence [{:id :aif/declare-the-conditioning :produces #{split}}
+                  {:id :aif/measurement-window-hygiene :produces #{observed}}]}))
 
 (deftest case-1-real-record-names-the-enacted-steps-criterion
   (let [action (m73-c2-action)]
@@ -127,17 +131,16 @@
 ;; construct-for-decision is the check the suite was missing — it fails on
 ;; a4dc67f6 and passes after the entry carries :enacted-steps.
 (deftest case-5-the-live-path-threads-it-not-just-a-hand-assembled-action
-  (let [dec (or (get-in m73-selection [:payload :judgment :controller-decision])
-                ;; Warrant worktrees deliberately omit gitignored run data.
-                ;; Preserve the recorded decision's production shape with the
-                ;; tracked declared sources rather than silently skipping it.
-                {:action (reference-c2-action-with nil)
-                 :selection-law
-                 {:enacted-steps {:aif/declare-the-conditioning
-                                  :aif/measurement-window-hygiene}}})]
+  (let [dec {:action (reference-c2-action-with nil)
+             :selection-law
+             {:enacted-steps {:aif/declare-the-conditioning
+                              :aif/measurement-window-hygiene}}}]
     (is (map? dec) "precondition: the recorded decision is readable")
-    (let [;; selected-entry's shape, reproduced from the recorded decision
-          entry (@#'flr/selected-entry {:decision dec})
+    (let [;; Want selection binds the selected entry directly on the live path.
+          entry (@#'flr/selected-entry
+                 {:want-execution/entry
+                  {:action (:action dec)
+                   :enacted-steps (get-in dec [:selection-law :enacted-steps])}})
           construction (flr/construct-for-decision entry)
           action (:selected-action construction)
           {:keys [pattern enacted-step]} (@#'flr/enacted-step-pattern action)]

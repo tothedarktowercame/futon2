@@ -194,17 +194,6 @@
     (is (= :observation-required (:kind r)))
     (is (= [:q] (:tokens r)))))
 
-(deftest recorded-declaration-shape-does-not-invent-missing-producers
-  ;; Actual three wants / one interpretation from the reference run declaration.
-  (let [d (edn/read-string (slurp "resources/wm/cascade-sources/M-aif-policy-conditioned-eig.edn"))
-        r (sut/construct (merge input {:target (:target d) :want (:want d)
-                                      :observation (zipmap (:facts d) (repeat false))
-                                      :interpretations (:patterns d)
-                                      :interpretation-receipts (:interpretation-receipts d)}))]
-    (is (= :no-supported-order (:kind r)))
-    (is (empty? (:candidates r)))
-    (is (some #(= :unproduced-need (:kind %)) (:findings r)))))
-
 (deftest alternative-producers-remain-separate-and-observed-needs-need-no-producer
   (let [with-alternative (-> input
                              (assoc-in [:interpretations :P2] (:P interpretations))

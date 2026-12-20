@@ -4,25 +4,24 @@
   tie-break's identity); :enacted-steps records the first-enabled step
   alongside it, each labelled."
   (:require [clojure.test :refer [deftest is]]
-            [futon2.aif.cascade-sources :as cs]
             [futon2.aif.policy :as policy]))
 
-(def t "T-repair-occ-444fb018cbbb656d09b8f4f67c063f1d51a1932a9b1c281d999c567cf22a2ade")
+(def t "M-live-shaped-enactment-fixture")
 
 (defn- reference-action [which]
-  ;; the live qualifier's shape: pattern maps with qualified tokens
-  (let [sources (cs/with-context-fn (cs/load-declared))
-        cands (get-in sources [:candidates t])
-        cand (case which :C1 (first cands) (second cands))
-        pats (get-in sources [:interpretations t :patterns])
-        pm (fn [id]
-             (let [m (get pats id)]
-               {:id id
-                :guard {:clauses [{:present (set (map (fn [x] [t x]) (get-in m [:guard :needs])))
-                                   :absent (set (map (fn [x] [t x]) (get-in m [:guard :forbids])))}]}
-                :produces (set (map (fn [x] [t x]) (:produces m)))}))]
+  ;; A live-shaped candidate: its tokens are qualified by the current mission
+  ;; target and its order is a constructor result, not a declared-target file.
+  (let [first-step {:id :aif/declare-the-conditioning
+                    :guard {:clauses [{:present #{[t :admission/task-stated]}
+                                       :absent #{[t :repair/split-declared-valid]}}]}
+                    :produces #{[t :repair/split-declared-valid]}}
+        second-step {:id :aif/measurement-window-hygiene
+                     :guard {:clauses [{:present #{[t :repair/split-declared-valid]}
+                                        :absent #{[t :repair/held-out-observations-collected]}}]}
+                     :produces #{[t :repair/held-out-observations-collected]}}]
     {:kind :cascade-candidate :id which :target t
-     :precedence (mapv pm (:precedence cand))}))
+     :source-fixture {:kind :live-mission-projection}
+     :precedence (if (= which :C1) [first-step] [first-step second-step])}))
 
 (deftest head-is-the-marginal-key-and-stays-so
   ;; the existing key is the chain head — unchanged by this work

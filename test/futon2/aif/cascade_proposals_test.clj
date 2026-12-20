@@ -4,7 +4,6 @@
             [clojure.test :refer [deftest is]]
             [futon2.aif.cascade-proposals :as proposals]
             [futon2.aif.cascade-problems :as problems]
-            [futon2.aif.cascade-sources :as sources]
             [futon2.aif.mission-hole-wants :as wants]
             [futon2.aif.wm.cascade-decision :as wm-cd])
   (:import [java.nio.file Files]
@@ -112,31 +111,3 @@
         (is (= (:proposals supply)
                (get-in decision [:decision :selection-certificate :proposal-supply :proposals])))))))
 
-(deftest agent-authored-proposal-uses-the-existing-declaration-loader
-  (with-sources
-    (fn [{:keys [root options]}]
-      (let [original (edn/read-string (slurp (io/resource "wm/cascade-sources/M-wm-08-external-f2.edn")))
-            pattern :cascade-construction/run-it-on-a-real-case
-            pattern-file (io/file "/home/joe/code" (get-in original [:interpretation-receipts pattern :source :path]))
-            supply (:record (proposals/generate-retrieval!
-                             "M-proposal" :mission root
-                             (assoc options :library-fn (constantly [(str pattern-file)])
-                                    :retrieve-fn (constantly [{:pattern (subs (str pattern) 1)}]))))
-            proposal (first (:proposals supply))
-            dir (doto (io/file root "declarations") .mkdirs)
-            ;; The real hand-admitted declaration structure and source bytes.
-            ;; Facts omitted only to isolate document loading from git observations.
-            declaration (-> original (assoc :target "M-proposal" :facts [])
-                            (assoc-in [:interpretation-receipts pattern :proposal-id] (:proposal-id proposal)))
-            file (io/file dir "admission.edn")
-            _ (spit file (pr-str declaration))
-            loaded (sources/with-context-fn (sources/load-declared (str dir)))
-            recorded (proposals/record-supply {:problems []} loaded supply)]
-        (is (= (:patterns original) (get-in loaded [:interpretations "M-proposal" :patterns])))
-        (is (= (:candidates original) (get-in loaded [:candidates "M-proposal"])))
-        (is (= (:proposal-id proposal) (get-in recorded [:proposal-supply :admissions 0 :proposal-id])))
-        (is (empty? (:dropped-candidates recorded)))
-        (is (thrown? clojure.lang.ExceptionInfo
-                     (proposals/record-supply {} loaded (assoc-in supply [:proposals 0 :target] "different-target"))))
-        (is (thrown? clojure.lang.ExceptionInfo
-                     (proposals/record-supply {} loaded (assoc-in supply [:proposals 0 :evidence :pattern-source :sha256] "different-bytes"))))))))

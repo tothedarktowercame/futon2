@@ -3,20 +3,19 @@
   (:require [clojure.edn :as edn]
             [clojure.java.io :as io]
             [clojure.test :refer [deftest is]]
-            [futon2.aif.accepted-increment :as ai]
-            [futon2.aif.cascade-sources :as cs]))
+            [futon2.aif.accepted-increment :as ai]))
 
-(def t "T-repair-occ-444fb018cbbb656d09b8f4f67c063f1d51a1932a9b1c281d999c567cf22a2ade")
+(def t "M-live-accepted-increment")
+(def live-path "test/fixtures/live-acceptance/M-live-accepted-increment.md")
+(def live-decl "- [ ] Observe the live mission token.")
 
 ;; The reference source's real locators (resources/wm/cascade-sources/…).
 (def task-stated-locator
-  {:class :C4 :repo "futon2" :sha "HEAD"
-   :path (str "holes/tickets/" t ".md")
-   :decl "# Verify or restore guardrail refusal"})
+  {:class :C4 :repo "/home/joe/code/futon2" :sha "HEAD"
+   :path live-path :decl live-decl})
 (def restoration-locator
-  {:class :C4 :repo "futon2" :sha "HEAD"
-   :path (str "holes/tickets/" t ".md")
-   :decl "**Status:** DONE"})
+  {:class :C4 :repo "/home/joe/code/futon2" :sha "HEAD"
+   :path live-path :decl live-decl})
 
 (deftest constructed-missing-commit-is-false-naming-conjunct-a
   ;; r4-2 (machinery-70 attempt-001) is a revision-REFUSAL close: the author
@@ -153,22 +152,6 @@
     (is (= :refused (:accepted? r)))
     (is (= :predicate-evaluation-failed (:reason r)))))
 
-;; ⟨1⟩6 part 1: the acceptance declaration travels from the source to the close.
-(deftest acceptance-of-extracts-the-declared-acceptance-with-provenance
-  (let [t "T-repair-occ-444fb018cbbb656d09b8f4f67c063f1d51a1932a9b1c281d999c567cf22a2ade"
-        a (cs/acceptance-of t)]
-    (is (some? a) "the reference ticket's source declares an acceptance")
-    (is (= :restoration-accepted (:token a)))
-    (is (= :C4 (:class (:locator a))))
-    (is (= "**Status:** DONE" (:decl (:locator a))))
-    (is (= t (get-in a [:provenance :target])))
-    (is (re-find #"T-repair-occ-444fb018\.edn" (str (get-in a [:provenance :source-file]))))
-    (is (some? (get-in a [:provenance :source-sha256])))))
-
-(deftest acceptance-of-yields-nil-when-nothing-declared
-  ;; a target with no cascade source at all declares no acceptance
-  (is (nil? (cs/acceptance-of "T-nonexistent-target-0000"))))
-
 ;; ⟨1⟩6 ruling: (b) reads the candidate's own produced tokens. The wiring
 ;; shape: d-task evidence rows filtered to the first action's :produces,
 ;; wrapped as {:token … :measurement <d-task row>} (the predicate reads
@@ -230,14 +213,10 @@
            {:binding {:repo "futon2" :commit "c" :pre-dispatch-head "p"
                       :descendant? true :corroborates? true
                       :claim-in-author-window? true}
-            :produced-tokens {[:admission/task-stated] {:class :C4 :repo "futon2" :sha "HEAD"
-                                                         :path (str "holes/tickets/" t ".md")
-                                                         :decl "# Verify or restore guardrail refusal"}}
+            :produced-tokens {[:admission/task-stated] task-stated-locator}
             :declared-tokens [:admission/task-stated]
             :acceptance {:token :admission/task-stated
-                         :locator {:class :C4 :repo "futon2" :sha "HEAD"
-                                   :path (str "holes/tickets/" t ".md")
-                                   :decl "# Verify or restore guardrail refusal"}}
+                         :locator task-stated-locator}
             :after-revision "HEAD"})]
     (is (true? (:accepted? r)) (pr-str r))))
 
@@ -284,14 +263,9 @@
            {:binding {:repo "futon2" :commit "c" :pre-dispatch-head "p"
                       :descendant? true :corroborates? true
                       :claim-in-author-window? true}
-            :produced-tokens {[:admission/task-stated]
-                              {:class :C4 :repo "futon2" :sha "HEAD"
-                               :path (str "holes/tickets/" t ".md")
-                               :decl "# Verify or restore guardrail refusal"}}
+            :produced-tokens {[:admission/task-stated] task-stated-locator}
             :acceptance {:token :admission/task-stated
-                         :locator {:class :C4 :repo "futon2" :sha "HEAD"
-                                   :path (str "holes/tickets/" t ".md")
-                                   :decl "# Verify or restore guardrail refusal"}}
+                         :locator task-stated-locator}
             :after-revision "HEAD"})
         b (get-in r [:evidence :binding])]
     (is (true? (:accepted? r)) (pr-str r))

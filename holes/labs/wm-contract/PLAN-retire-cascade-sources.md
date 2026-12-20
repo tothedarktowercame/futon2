@@ -234,10 +234,10 @@ of the retired declared-target EDN is not a live-shaped fixture.
 | `aif.abstention-record-test` | REWRITE | Abstention records remain; construct an unanswerable live mission fixture. |
 | `aif.theta-consumption-test` | REWRITE | Theta consumption remains; source the target and wants from a live mission projection. |
 | `aif.class-observation-scoring-test` | REWRITE | Class scoring remains; replace declaration setup with a live mission projection. |
-| `aif.registry-orthogonality-test` | REWRITE | Registry/live-selection orthogonality remains; remove declared-target setup. |
+| `aif.registry-orthogonality-test` | DELETE | Its assertions exercise the retired loader and declaration-read recording, not live registry projection. |
 | `aif.accepted-increment-test` | REWRITE | Increment admission remains; bind it to a live candidate. |
-| `aif.runner-acceptance-criterion-test` | REWRITE | Runner acceptance remains; use current want accounting and live source pins. |
-| `aif.cascade-proposals-withhold-test` | REWRITE | Withholding remains; use a proposal concerning the selected live fixture only. |
+| `aif.runner-acceptance-criterion-test` | DELETE | Its four criteria are locators read from the retired repair declaration; current want accounting has separate live-field coverage. |
+| `aif.cascade-proposals-withhold-test` | DELETE | Its subject is the declared-source/sourceless distinction; live selection has no declared-source class. |
 | `aif.d-predecessor-task-authority-test` | REWRITE | D-predecessor authority remains; use live mission bytes and outer makeup. |
 | `aif.enacted-step-test` | REWRITE | Enactment remains; use a live selected candidate fixture. |
 | `aif.enacted-step-dispatch-test` | REWRITE | Dispatch remains; use a live selected candidate fixture. |
