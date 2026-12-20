@@ -620,11 +620,9 @@ while [ -z "$clickid" ]; do
   # endpoint refuses as :wm-click-run-id-malformed.
   RUNID="$(date -u +%Y-%m-%d)-$(cat /proc/sys/kernel/random/uuid)"
   echo; echo "firing click, run-id $RUNID"
-  if [ -n "${WM_ALIGNED_LEAN_REVISION:-}" ] || [ -n "${WM_ALIGNED_HAZEL_REVISION:-}" ]; then
-    if [ -z "${WM_ALIGNED_LEAN_REVISION:-}" ] || [ -z "${WM_ALIGNED_HAZEL_REVISION:-}" ]; then
-      cannot "aligned authority" "Lean and Hazel revisions must be supplied together"
-      exit 3
-    fi
+  if [ -z "${WM_ALIGNED_LEAN_REVISION:-}" ] || [ -z "${WM_ALIGNED_HAZEL_REVISION:-}" ]; then
+    cannot "aligned authority" "exact Lean and Hazel revisions are mandatory"
+    exit 3
   fi
   payload=$(python3 - "$RUNID" "$AUTHOR" "$REVIEWER" "$REPAIR" "$ISSUING_CALLER" "$G_LAW" "$ASK_SEATS" "$TASK" "${WM_ALIGNED_LEAN_REVISION:-}" "${WM_ALIGNED_HAZEL_REVISION:-}" <<'PYJSON'
 import json, os, sys

@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
-"""Run WM clicks one after another, repairing the apparatus between them
-(Joe, 2026-09-29: "I'd like the run-repair cycles to start working reliably;
-perhaps we could go back to the loop variant rather than relying on bells").
+"""Run and observe WM clicks without actuating repairs.
 
 Modelled on apm-lean's solve-loop.py and topology-supervisor.sh: this process
-fires each click, waits for it, judges it from files, and sends repair work as
-an Agency job whose job id it waits on. No step waits on a bellback or a park.
+fires each click, waits for it, and judges it from durable evidence.  A held
+phase remains held and gets a resume receipt; a failed launch or click stops
+with evidence.  Repair is an operator-authorized activity outside this
+supervisor (Joe, 2026-12-20: "the supervisor observes and holds; it does not
+repair").
 
   wm_click_repair_loop.py status
   wm_click_repair_loop.py run --clicks 18 [--ticks 20] \
@@ -17,27 +18,20 @@ Per click:
    futon3c/src/futon3c/wm) whose file was committed after the last reload.
    The first reload uses the JVM's start time. A file with uncommitted edits is
    never reloaded: that would load someone's half-finished work.
-2. Fire with scripts/wm_click.sh --run (it waits for seats and the
-   single-flight boundary) and read the click's last-result.
+2. Fire through scripts/wm_qualified_click.sh --run (it checks the authority
+   envelope, waits for seats and the single-flight boundary) and read the
+   click's last-result.
 3. The click CARRIED a tick when its run id appears in data/wm-trace. That is
    the count toward --ticks.
 4. A click that selected nothing (abstained) gets a debugger page,
    data/wm-click-loop/debugger/<click-id>.md: every refused target and what it
    was refused on, and whether that changed since the previous abstention. The
-   page goes to the repair seat, which debugs why nothing was selectable
-   (read-only evaluation in the serving JVM allowed) and fixes the cause.
-   When the named refusals change, or the unadmitted-universe count falls,
-   the obstruction has moved and the repair count starts again.
-   A failed click (build-failed, error, service-failed, ...) or a failed
-   reload goes to the repair seat with the evidence. The repair is judged by
-   the world: a commit tagged with the repair id, clj-kondo with no errors on
-   the files it changed, and a clean reload. A seat that finds no apparatus
-   defect says so and the loop clicks again.
+   Held Farolero phases get an immutable continuation receipt and remain held.
+   A failed click or reload stops with evidence; neither commissions a worker.
 5. The loop stops when the click budget or the tick target is reached, when
    --stall clicks in a row carry nothing without failing (the wall repeats),
-   when --max-repairs repairs of one fault do not produce a carrying click,
-   when a repair seat answers that an abstention is correct (a human decides),
-   or when the stop file exists. Every stop bells --owner once.
+   on the first defect or held phase, or when the stop file exists. Every stop
+   bells --owner once.
 
 State: data/wm-click-loop/ledger.jsonl (one line per event), loop.log beside it.
 Stop file: data/wm-click-loop/STOP (touch it; the loop stops before the next click).
@@ -99,15 +93,6 @@ GIRAFFE_PIN = STATE / "giraffe-pin.edn"
 # are excluded only from the repeat comparison, so a known gap awaiting a
 # decision cannot pause the loop while other defects are being found.
 ACKNOWLEDGED = STATE / "acknowledged.json"
-# WM hardening package 4 (handoff 2026-11-13 section 3, "Shared-tree races"):
-# while a repair seat holds a run, the loop records a one-writer-per-checkout
-# lease in its own state dir (outside the source tree): seat, job, repos,
-# start time, plus the guidance that other writers work in worktrees under
-# ~/worktrees/<repo>/<name> until the lease is cleared at repair end.
-REPAIR_LEASE = STATE / "repair-lease.json"
-# Loop-own writes, repo-relative, that never count as a dirty checkout even
-# if git were ever made to see them (they are gitignored under data/*).
-OWN_DIRTY_PREFIXES = ("data/wm-click-loop", "data/wm-click-loop/")
 AGENCY = os.environ.get("BASE", "http://127.0.0.1:7070").rstrip("/")
 SEND = F3C / "scripts" / "agency_send.py"
 EVAL = F3C / "scripts" / "proof-eval.sh"
@@ -172,87 +157,6 @@ WRITE_STAMP_ROOT = F2 / "data" / "wm-write-stamps"
 # The click's code: what a repair may change and what a reload must pick up.
 CLICK_PATHS = [(F2, "src"), (F2, "scripts/futon2"), (F3C, "src/futon3c/wm")]
 SOURCE_IDENTITY_INVENTORY = F2 / "src" / "futon2" / "aif" / "load_identity.clj"
-
-
-class DirtyCheckoutError(RuntimeError):
-    """A checkout a repair seat may write holds uncommitted changes; nothing
-    may be dispatched until they are reported and dealt with (package 4)."""
-
-    def __init__(self, dirty):
-        rendered = "; ".join(f"{row['repo']}: {', '.join(row['paths'])}" for row in dirty)
-        super().__init__("uncommitted changes in " + rendered)
-        self.dirty = list(dirty)
-
-
-def dirty_checkout_changes() -> list[dict]:
-    """Uncommitted changes in the checkouts a repair seat may write.
-
-    `git status --porcelain` already hides gitignored paths, so the loop's own
-    state writes (under its state dir) never appear; OWN_DIRTY_PREFIXES is a
-    second belt for the day a whitelist un-ignores one.  A repo that does not
-    exist (a campaign without mathlib4) contributes nothing.
-    """
-    rows = []
-    for repo in (F2, F3C, MATHLIB4):
-        if not (repo / ".git").exists():
-            continue
-        paths = []
-        for line in git(repo, "status", "--porcelain").splitlines():
-            if not line.strip():
-                continue
-            path = line[3:]
-            if " -> " in path:
-                path = path.split(" -> ", 1)[1]
-            path = path.strip('"')
-            if path.startswith(OWN_DIRTY_PREFIXES):
-                continue
-            paths.append(path)
-        if paths:
-            rows.append({"repo": str(repo), "paths": paths})
-    return rows
-
-
-def write_repair_lease(tag: str, job: str, seat: str) -> Path:
-    """Record the one-writer-per-checkout lease for a live repair (package 4)."""
-    lease = {
-        "seat": seat,
-        "job": job,
-        "tag": tag,
-        "repos": [str(r) for r in (F2, F3C, MATHLIB4) if (r / ".git").exists()],
-        "started-at": now(),
-        "note": "one writer per checkout: while this lease exists, other "
-                f"writers work in worktrees under {WORKTREE_ROOT}/<repo>/<name>, "
-                "not the shared checkout",
-    }
-    note_own_write(REPAIR_LEASE)
-    REPAIR_LEASE.write_text(json.dumps(lease, indent=1) + "\n", encoding="utf-8")
-    return REPAIR_LEASE
-
-
-def clear_repair_lease(tag: str | None = None) -> None:
-    """End the repair lease; never raises (a crash path must not mask itself)."""
-    if REPAIR_LEASE.exists():
-        REPAIR_LEASE.unlink()
-        record({"event": "repair-lease-cleared", "tag": tag})
-
-
-def foreign_dirty_paths(commits) -> list[dict]:
-    """Dirty checkout paths the repair's own commits do not cover.
-
-    A checkout that became dirty during the repair with paths the seat did
-    not commit is someone else's work in flight: it is reported, never folded
-    into the repair's commits.
-    """
-    committed: dict[Path, set[str]] = {}
-    for repo, sha in commits:
-        committed.setdefault(repo, set()).update(commit_paths(repo, sha))
-    out = []
-    for row in dirty_checkout_changes():
-        repo = Path(row["repo"])
-        if committed.get(repo, set()) >= set(row["paths"]):
-            continue
-        out.append(row)
-    return out
 
 
 def now() -> str:
@@ -1693,99 +1597,42 @@ def attach_debugger() -> dict:
     return _debugger_eval("(futon2.aif.wm.debugger/attach!)")
 
 
-def retry_held_run(run_id: str) -> dict:
+def held_continuation_receipt(stop: dict, live_page: Path,
+                              launcher_pid: int | None = None) -> Path:
+    """Persist how an operator can resume or abort a phase we leave held."""
+    run_id = stop["run-id"]
     safe = run_id.replace("\\", "\\\\").replace('"', '\\"')
-    return jvm_eval(f'(futon2.aif.wm.debugger/continue! "{safe}" :retry)', timeout=30)
-
-
-def abort_held_run(run_id: str) -> dict:
-    safe = run_id.replace("\\", "\\\\").replace('"', '\\"')
-    return jvm_eval(f'(futon2.aif.wm.debugger/continue! "{safe}" :abort)', timeout=30)
-
-
-def handle_held_stop(args, stop: dict, in_flight_repairs: list,
-                     live_page: Path, since_epoch: int) -> int:
-    """Dispose one debugger stop according to the campaign's repair policy.
-
-    Observation-only means no repair agent may be invoked, including from the
-    debugger-held path.  Abort releases the single-flight boundary while
-    preserving the stop as the run's observed terminal evidence.
-    """
-    reason = (f"held run {stop['run-id']} stopped at {stop['phase']} "
-              f"({stop['condition-kind']})")
-    if (stop["run-id"], stop["phase"]) in HELD_RETRIED:
-        # The retry re-held at the same phase: the repair did not remove the
-        # cause.  Do not repair again inside this run; abort so the click
-        # ends and the next round's self-heal sees it.  (2026-11-05: run
-        # 6d57248a re-held at close-refusal after a "repaired" retry and sat
-        # unattended for 20 minutes, because the repeat matched a handled
-        # signature and was skipped.)
-        result = abort_held_run(stop["run-id"])
-        record({"event": "debugger-resumed", "run-id": stop["run-id"],
-                "phase": stop["phase"], "choice": "abort-repeat-hold",
-                "result": result["out"][-500:]})
-        log(f"{reason} again after a retry; aborting the held phase")
-        return since_epoch
-    if args.observe_only:
-        result = abort_held_run(stop["run-id"])
-        record({"event": "external-repair-skipped", "run-id": stop["run-id"],
-                "phase": stop["phase"], "condition-kind": stop["condition-kind"],
-                "reason": "META self-heal observation trial"})
-        record({"event": "debugger-resumed", "run-id": stop["run-id"],
-                "phase": stop["phase"], "choice": "abort-observation-only",
-                "result": result["out"][-500:]})
-        log(f"observation-only: {reason}; external repair skipped and held phase aborted")
-        return since_epoch
-
-    verdict, detail = repair(args, reason, None, in_flight_repairs, live_page)
-    in_flight_repairs.append(detail)
-    if verdict == "repaired":
-        ok, reload_text, since_epoch = reload_when_idle(
-            since_epoch, held_run_id=stop["run-id"])
-        if ok:
-            HELD_RETRIED.add((stop["run-id"], stop["phase"]))
-            resumed = retry_held_run(stop["run-id"])
-            record({"event": "debugger-resumed", "run-id": stop["run-id"],
-                    "phase": stop["phase"], "choice": "retry",
-                    "result": resumed["out"][-500:]})
-            log("repaired, hot-loaded and retried the held phase")
-        else:
-            abort_held_run(stop["run-id"])
-            log(f"reload failed while held: {reload_text[:300]}")
-    elif verdict == "no-defect" and not _retried_no_defect(stop):
-        # The repair seat found the machine behaving to contract: the stop is
-        # environmental (e.g. a typed :clock/store-busy refusal), and the
-        # designed recovery is the debugger's :retry.  One retry per held
-        # (run, phase); a second hold there is aborted below.
-        HELD_NO_DEFECT_RETRIES.add((stop["run-id"], stop["phase"]))
-        HELD_RETRIED.add((stop["run-id"], stop["phase"]))
-        resumed = retry_held_run(stop["run-id"])
-        record({"event": "debugger-resumed", "run-id": stop["run-id"],
-                "phase": stop["phase"], "choice": "retry-no-defect",
-                "result": resumed["out"][-500:]})
-        log("held repair ended no-defect; retried the held phase once")
-    else:
-        abort_held_run(stop["run-id"])
-        log(f"held repair ended {verdict}; aborting the held phase")
-    return since_epoch
-
-
-# (run-id, phase) pairs already retried after a no-defect verdict.
-HELD_NO_DEFECT_RETRIES: set = set()
-
-# (run-id, phase) pairs already retried after any repair verdict; a second
-# hold at one of them is aborted, not repaired again.
-HELD_RETRIED: set = set()
+    target = DEBUGGER / f"continuation-{run_id}.json"
+    receipt = {
+        "schema": "wm/held-continuation-v1",
+        "at": now(),
+        "run-id": run_id,
+        "phase": stop["phase"],
+        "condition-kind": stop["condition-kind"],
+        "stopped-at": stop.get("stopped-at"),
+        "live-page": str(live_page.resolve()),
+        "launcher-pid": launcher_pid,
+        "launcher-state": "alive-held" if launcher_pid else "unknown-held",
+        "authority": "operator-decision-required",
+        "resume-form": ("(do (require 'futon2.aif.wm.debugger) "
+                        f"(futon2.aif.wm.debugger/continue! \"{safe}\" :continue))"),
+        "abort-form": ("(do (require 'futon2.aif.wm.debugger) "
+                       f"(futon2.aif.wm.debugger/continue! \"{safe}\" :abort))"),
+    }
+    DEBUGGER.mkdir(parents=True, exist_ok=True)
+    note_own_write(target)
+    target.write_text(json.dumps(receipt, sort_keys=True, indent=2) + "\n",
+                      encoding="utf-8")
+    record({"event": "debugger-held-for-operator", "run-id": run_id,
+            "phase": stop["phase"], "receipt": str(target),
+            "launcher-pid": launcher_pid})
+    return target
 
 # The click poll sleeps ten seconds. Thirty consecutive unreadable debugger
 # samples therefore allow about five minutes for a transient Drawbridge or
 # evaluator failure before the child launcher is killed and supervision stops.
 DEBUGGER_POLL_SECONDS = 10
 DEBUGGER_UNREADABLE_LIMIT = 30
-
-
-def _retried_no_defect(stop: dict) -> bool:
-    return (stop["run-id"], stop["phase"]) in HELD_NO_DEFECT_RETRIES
 
 
 def fire(n: int, args, since_epoch: int) -> dict:
@@ -1795,13 +1642,17 @@ def fire(n: int, args, since_epoch: int) -> dict:
     out = STATE / f"click-{n:03d}-{int(time.time())}.log"
     note_own_write(out)
     before = budget_lines()
-    cmd = [F2 / "scripts" / "wm_click.sh", "--run", "--issuing-caller", args.issuing_caller,
+    cmd = [F2 / "scripts" / "wm_qualified_click.sh", "--run",
            "--author", args.author, "--reviewer", args.reviewer, "--repair-reviewer", args.repair_reviewer]
     if args.task:
         cmd.extend(["--task", args.task])
     log(f"click {n}: firing ({out.name})")
-    in_flight_repairs = []
-    handled_stops = set()
+    env = os.environ.copy()
+    env.update({"WM_CLICK_AUTHORIZED": "1",
+                "WM_AUTHORIZATION_REF": args.authorization_ref,
+                "WM_EVIDENCE_DIR": str((Path(args.evidence_dir) /
+                                        f"click-{n:03d}-{int(time.time())}").resolve()),
+                "WM_ISSUING_CALLER": args.issuing_caller})
     debugger_unreadable_streak = 0
     debugger_unreadable = None
     # w+ so the log can be read back through this descriptor: on 2026-11-05
@@ -1809,7 +1660,8 @@ def fire(n: int, args, since_epoch: int) -> dict:
     # out.read_text() then crashed the loop with FileNotFoundError.
     with out.open("w+", errors="replace") as fh:
         proc = subprocess.Popen(list(map(str, cmd)), cwd=F2, stdout=fh,
-                                stderr=subprocess.STDOUT)
+                                stderr=subprocess.STDOUT, env=env,
+                                start_new_session=True)
         deadline = time.time() + 3 * 3600
         while proc.poll() is None:
             if time.time() >= deadline:
@@ -1830,20 +1682,19 @@ def fire(n: int, args, since_epoch: int) -> dict:
                     proc.wait()
                     break
             if stop:
-                signature = (stop["run-id"], stop["phase"], stop["condition-kind"],
-                             stop.get("stopped-at"))
-                if signature not in handled_stops:
-                    handled_stops.add(signature)
-                    record({"event": "debugger-held", **{k: stop[k] for k in
-                            ("run-id", "phase", "condition-kind")}})
-                    log(f"click {n}: debugger held {stop['run-id']} at {stop['phase']} "
-                        f"({stop['condition-kind']})")
-                    live_page = DEBUGGER / f"held-{stop['run-id']}.md"
-                    DEBUGGER.mkdir(parents=True, exist_ok=True)
-                    note_own_write(live_page)
-                    live_page.write_text("# Live held phase\n\n" + stop["raw"] + "\n")
-                    since_epoch = handle_held_stop(
-                        args, stop, in_flight_repairs, live_page, since_epoch)
+                record({"event": "debugger-held", **{k: stop[k] for k in
+                        ("run-id", "phase", "condition-kind")}})
+                log(f"click {n}: debugger held {stop['run-id']} at {stop['phase']} "
+                    f"({stop['condition-kind']})")
+                live_page = DEBUGGER / f"held-{stop['run-id']}.md"
+                DEBUGGER.mkdir(parents=True, exist_ok=True)
+                note_own_write(live_page)
+                live_page.write_text("# Live held phase\n\n" + stop["raw"] + "\n")
+                receipt = held_continuation_receipt(stop, live_page, proc.pid)
+                return {"n": n, "held": True, "held-stop": stop,
+                        "continuation-receipt": str(receipt), "launcher-pid": proc.pid,
+                        "spent": False, "carried": False, "since-epoch": since_epoch,
+                        "reset-wall-ms": reset_wall_ms}
             time.sleep(DEBUGGER_POLL_SECONDS)
         rc = proc.returncode
         fh.flush()
@@ -1875,7 +1726,7 @@ def fire(n: int, args, since_epoch: int) -> dict:
     return {"n": n, "rc": rc, "click-id": click_id, "spent": spent, "outcome": lr.get("outcome", "unknown"),
             "run-id": run_id, "carried": carried(run_id), "last-result": lr, "log": str(out),
             "run-record": record_path, "verdict": verdict, "alert": click_alert(verdict), "why": why,
-            "since-epoch": since_epoch, "in-flight-repairs": in_flight_repairs,
+            "since-epoch": since_epoch, "in-flight-repairs": [],
             "reset-wall-ms": reset_wall_ms,
             "debugger-unreadable": (debugger_unreadable
                                     if debugger_unreadable_streak >= DEBUGGER_UNREADABLE_LIMIT
@@ -2002,7 +1853,13 @@ def phase_tail(n: int = 40) -> str:
     return "".join(p.read_text(errors="replace").splitlines(True)[-n:]) if p.exists() else "(no phase log)"
 
 
-GUIDE = """HOW TO REPAIR
+"""RETRACTED 2026-12-20: automatic repair-seat guidance, packet construction,
+dispatch, commit discovery, and repair judgement lived here.  The launcher is
+now an observer: failures stop with evidence and Farolero stops remain held.
+See AUDIT-launcher-decisions-2026-12-20.md.
+"""
+
+"""HOW TO REPAIR
 
 You are the repair seat of wm_click_repair_loop.py (futon2/scripts). The loop
 fires WM clicks one after another. It stopped because the apparatus failed,
@@ -2203,7 +2060,7 @@ def kondo_errors(commits: list[tuple[Path, str]]) -> str:
     return r.stdout[-2000:] if r.returncode >= 3 else ""
 
 
-def repair(args, reason: str, click: dict | None, prior: list[str],
+def _retracted_repair(args, reason: str, click: dict | None, prior: list[str],
            page: Path | None = None) -> tuple[str, str]:
     """Send one repair job and judge it. Returns (verdict, detail)."""
     tag = f"wm-click-loop-repair-{uuid.uuid4().hex[:8]}"
@@ -2467,8 +2324,8 @@ def run(args) -> int:
                     "click unpinned (a pinless loop can be widened to any "
                     "run, WM hardening package 1)",
                     1, {"giraffe-pin-recorded": False})
-    log(f"=== start: clicks={args.clicks} ticks={args.ticks} stall={args.stall} "
-        f"max-repairs={args.max_repairs} repair-seat={args.repair_seat} ===")
+    log(f"=== start: clicks={args.clicks} ticks={args.ticks} stall={args.stall}; "
+        "observer-only supervisor ===")
     record({"event": "start", "args": vars(args)})
     if reason := drawbridge_cwd_guard():
         return stop(args, "debugger-error", reason, 1, {})
@@ -2476,15 +2333,11 @@ def run(args) -> int:
     initial_reload_started_ns = time.monotonic_ns()
     ok, text, since = reload_when_idle(since)
     initial_reload_ms = max(0, (time.monotonic_ns() - initial_reload_started_ns) // 1_000_000)
-    fault_repairs: list[str] = []
-    while not ok:  # a namespace that will not load is a repair before any click
-        if len(fault_repairs) >= args.max_repairs:
-            return stop(args, "debugger-error", f"reload still failing after {len(fault_repairs)} repairs: {text[:300]}", 1, {})
-        verdict, detail = repair(args, text, None, fault_repairs)
-        fault_repairs.append(detail)
-        if verdict in ("cannot-repair", "no-defect"):
-            return stop(args, "debugger-error", f"reload failing and the repair seat answered {verdict}: {detail[:300]}", 1, {})
-        ok, text, since = reload_when_idle(since)
+    if not ok:
+        record({"event": "stop-evidence", "kind": "reload-failed", "detail": text[:2000]})
+        return stop(args, "debugger-error",
+                    f"reload failed; supervisor does not actuate repairs: {text[:300]}", 1,
+                    {"reload-detail": text[:2000]})
 
     spent = ticks = quiet = 0
     last_abstention: dict | None = None
@@ -2524,8 +2377,12 @@ def run(args) -> int:
             DEBUGGER.mkdir(parents=True, exist_ok=True)
             note_own_write(live_page)
             live_page.write_text("# Live held phase\n\n" + held["raw"] + "\n")
-            since = handle_held_stop(args, held, [], live_page, since)
-            continue
+            receipt = held_continuation_receipt(held, live_page)
+            return stop(args, "debugger-held",
+                        f"run {held['run-id']} remains held at {held['phase']}; "
+                        f"operator continuation receipt: {receipt}", 0,
+                        {"run-id": held["run-id"], "phase": held["phase"],
+                         "continuation-receipt": str(receipt)})
         try:
             attached = debugger_attached()
             if not attached:
@@ -2549,6 +2406,15 @@ def run(args) -> int:
         c["reset-wall-ms"] = c.get("reset-wall-ms", 0) + reload_ms
         initial_reload_pending = False
         since = c.pop("since-epoch")
+        if c.get("held"):
+            return stop(args, "debugger-held",
+                        f"run {c['held-stop']['run-id']} remains held at "
+                        f"{c['held-stop']['phase']}; operator continuation receipt: "
+                        f"{c['continuation-receipt']}", 0,
+                        {"run-id": c["held-stop"]["run-id"],
+                         "phase": c["held-stop"]["phase"],
+                         "launcher-pid": c["launcher-pid"],
+                         "continuation-receipt": c["continuation-receipt"]})
         if c.get("debugger-unreadable"):
             return stop(args, "debugger-error",
                         f"debugger-unreadable: {c['debugger-unreadable']}", 1, {})
@@ -2565,11 +2431,12 @@ def run(args) -> int:
             fields = {key: failure.get(key) for key in
                       ("route", "status", "reason", "phase", "injury-id", "attempt")
                       if failure.get(key) is not None}
-            record({"event": "stop-evidence", "kind": "machine-self-heal-failed",
+            record({"event": "stop-evidence", "kind": "unexpected-self-heal-route",
                     "click-id": c["click-id"], **fields})
             detail = ", ".join(f"{key} {value}" for key, value in fields.items())
-            reason = (f"machine-self-heal-failed: click {c['click-id']}"
-                      f"{', ' if detail else ''}{detail}; no next iteration started")
+            reason = (f"specification violation: self-heal route appeared while disabled; "
+                      f"click {c['click-id']}{', ' if detail else ''}{detail}; "
+                      "supervisor did not actuate repair")
             return stop(args, "debugger-error", reason, 1, {})
         provider = provider_unavailable(c)
         if provider:
@@ -2628,7 +2495,7 @@ def run(args) -> int:
                         f"outer selector exhausted work in {c['run-record']}", 0,
                         {"run-record": c["run-record"]})
         if c["carried"]:
-            quiet, fault_repairs = 0, []
+            quiet = 0
             stopping_digest = None
             continue
         if args.continuous:
@@ -2674,37 +2541,15 @@ def run(args) -> int:
                             {"previous-page": previous_page["page"],
                              "current-page": summary["page"]})
             if page_moved:
-                log(f"click {c['n']}: the abstention moved since {last_abstention['page']}; repair count reset")
-                fault_repairs = []
+                log(f"click {c['n']}: the abstention moved since {last_abstention['page']}")
             last_abstention = summary
-        if args.observe_only or args.continuous:
-            record({"event": "external-repair-skipped",
-                    "click-id": c["click-id"],
-                    "reason": ("continuous: alert queued for the owner" if args.continuous
-                               else "META self-heal observation trial")})
-            log(f"click {c['n']}: no external repair dispatched "
-                f"({'continuous' if args.continuous else 'observation-only'})")
-            continue
-        # The apparatus failed, or the machine had nothing to select. Repair,
-        # reload, click again.
-        if len(fault_repairs) >= args.max_repairs:
-            return stop(args, "debugger-error",
-                        f"{len(fault_repairs)} repairs did not produce a carrying click or move "
-                        f"the obstruction; last outcome {c['outcome']}", 1, {})
-        reason = f"click {c['click-id']} ended {c['outcome']} (wm_click.sh rc={c['rc']})"
-        verdict, detail = repair(args, reason, c, fault_repairs, page)
-        fault_repairs.append(f"{reason} -> {detail}")
-        if verdict == "cannot-repair" or (page and verdict == "no-defect"):
-            return stop(args, "debugger-error", f"repair seat answered {verdict}: {detail[:300]}", 1, {})
-        ok, text, since = reload_when_idle(since)
-        while not ok:
-            if len(fault_repairs) >= args.max_repairs:
-                return stop(args, "debugger-error", f"reload failing after repairs: {text[:300]}", 1, {})
-            verdict, detail = repair(args, text, None, fault_repairs)
-            fault_repairs.append(f"{text[:200]} -> {detail}")
-            if verdict in ("cannot-repair", "no-defect"):
-                return stop(args, "debugger-error", f"reload failing; repair seat answered {verdict}", 1, {})
-            ok, text, since = reload_when_idle(since)
+        reason = (f"click {c['click-id']} ended {c['outcome']} "
+                  f"(qualified launcher rc={c['rc']}); supervisor does not actuate repairs")
+        record({"event": "external-repair-required", "click-id": c["click-id"],
+                "outcome": c["outcome"], "debugger-page": str(page) if page else None})
+        return stop(args, "debugger-error", reason, 1,
+                    {"click-id": c["click-id"], "outcome": c["outcome"],
+                     "debugger-page": str(page) if page else None})
     return stop(args, "operator-override", f"done: {spent} clicks spent, {ticks} carried a tick", 0,
                 {"operator-signal": "cli-budget-spent", "spent": spent,
                  "click-budget": args.clicks, "ticks": ticks, "tick-budget": args.ticks})
@@ -2727,15 +2572,13 @@ def parse_args(argv=None):
     r.add_argument("--clicks", type=int, required=True, help="clicks this run may spend")
     r.add_argument("--ticks", type=int, default=10**6, help="stop after this many carrying clicks")
     r.add_argument("--stall", type=int, default=3)
-    r.add_argument("--max-repairs", type=int, default=3)
-    r.add_argument("--observe-only", action="store_true",
-                   help="capture debugger evidence but never dispatch external repairs")
     r.add_argument("--continuous", action="store_true",
                    help="record every click's Lean verdict, queue alerts for --owner, dispatch no "
                         "repair seat, pause only when the same requirements fail on consecutive clicks")
-    r.add_argument("--repair-seat", help="repair worker; defaults to the explicit repair reviewer")
-    r.add_argument("--seat-model", default="gpt-5.6-sol")
-    r.add_argument("--repair-timeout", type=int, default=5400)
+    r.add_argument("--authorization-ref", required=True,
+                   help="operator authority reference recorded by the qualified launcher")
+    r.add_argument("--evidence-dir", required=True,
+                   help="root under which each qualified click writes its evidence")
     r.add_argument("--owner", required=True)
     r.add_argument("--issuing-caller", required=True)
     r.add_argument("--task", help="direct task id for a staged or otherwise preselected run")
@@ -2747,10 +2590,7 @@ def parse_args(argv=None):
     r.add_argument("--author", required=True)
     r.add_argument("--reviewer", required=True)
     r.add_argument("--repair-reviewer", required=True)
-    args = ap.parse_args(argv)
-    if args.cmd == "run" and not args.repair_seat:
-        args.repair_seat = args.repair_reviewer
-    return args
+    return ap.parse_args(argv)
 
 
 def main() -> int:
@@ -2760,12 +2600,6 @@ def main() -> int:
         return status()
     try:
         return run(args)
-    except DirtyCheckoutError as e:
-        # WM hardening package 4: no lease was written, nothing dispatched;
-        # the change is reported so it is not absorbed into a repair commit.
-        return stop(args, "dirty-checkout",
-                    f"checkout dirty before repair dispatch; no repair sent: {e}",
-                    1, {"dirty-checkouts": e.dirty})
     except Exception as e:  # a crash is a stop like any other: the owner hears of it
         import traceback
         log(traceback.format_exc())

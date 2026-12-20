@@ -40,6 +40,16 @@ def load_loop():
     module.ALERTS = state / "alerts.jsonl"
     module.ACKNOWLEDGED = state / "acknowledged.json"
     module.DEBUGGER = state / "debugger"
+    real_parse_args = module.parse_args
+    def test_parse_args(argv=None):
+        values = list(argv or [])
+        if values and values[0] == "run":
+            if "--authorization-ref" not in values:
+                values += ["--authorization-ref", "test-authority"]
+            if "--evidence-dir" not in values:
+                values += ["--evidence-dir", str(state / "evidence")]
+        return real_parse_args(values)
+    module.parse_args = test_parse_args
     # Hermeticity: jvm_eval/get_json/post_json/ensure_seat and the Agency
     # preview / debugger seams refuse loudly; a test needing a value patches
     # in its own fake.
@@ -516,17 +526,18 @@ class RepairLoopCastTest(unittest.TestCase):
             "--issuing-caller", "codex-68", "--author", "wm-author",
             "--reviewer", "wm-reviewer", "--repair-reviewer", "wm-repair-reviewer",
         ])
-        self.assertEqual("wm-repair-reviewer", args.repair_seat)
+        self.assertFalse(hasattr(args, "repair_seat"))
         self.assertNotIn("proof", repr(vars(args)))
 
-    def test_observation_only_is_explicit_and_defaults_off(self):
+    def test_authority_envelope_is_explicit(self):
         loop = load_loop()
         base = ["run", "--clicks", "3", "--owner", "codex-68",
                 "--issuing-caller", "codex-68", "--author", "wm-author",
                 "--reviewer", "wm-reviewer",
                 "--repair-reviewer", "wm-repair-reviewer"]
-        self.assertFalse(loop.parse_args(base).observe_only)
-        self.assertTrue(loop.parse_args(base + ["--observe-only"]).observe_only)
+        args = loop.parse_args(base)
+        self.assertEqual("test-authority", args.authorization_ref)
+        self.assertTrue(args.evidence_dir.endswith("evidence"))
 
     def test_direct_task_is_explicit_and_defaults_absent(self):
         loop = load_loop()
@@ -538,96 +549,25 @@ class RepairLoopCastTest(unittest.TestCase):
         self.assertEqual("T-ladder-01-loop-turns-over",
                          loop.parse_args(base + ["--task", "T-ladder-01-loop-turns-over"]).task)
 
-    def test_repair_dispatch_uses_the_loop_agency_base(self):
+    def test_held_stop_writes_operator_receipt_without_resuming(self):
         loop = load_loop()
-        completed = subprocess.CompletedProcess([], 0, '{"job-id":"job-1"}', "")
-        with mock.patch.object(loop, "sh", return_value=completed) as send:
-            self.assertEqual("job-1", loop.dispatch("wm-repair-reviewer", "repair"))
-        self.assertIn("--base", send.call_args.args)
-        self.assertIn(loop.AGENCY, send.call_args.args)
-
-    def test_observation_only_debugger_stop_never_dispatches_repair(self):
-        loop = load_loop()
-        args = loop.parse_args([
-            "run", "--clicks", "3", "--observe-only", "--owner", "codex-68",
-            "--issuing-caller", "codex-68", "--author", "wm-author",
-            "--reviewer", "wm-reviewer",
-            "--repair-reviewer", "wm-repair-reviewer",
-        ])
         stop = {"run-id": "run-observed", "phase": "selection",
-                "condition-kind": "wm/selection-terminal-abstention"}
+                "condition-kind": "wm/selection-terminal-abstention",
+                "stopped-at": "now"}
         with tempfile.TemporaryDirectory() as td, \
-             mock.patch.object(loop, "abort_held_run",
-                               return_value={"out": "{:delivered true}"}) as abort, \
-             mock.patch.object(loop, "repair") as repair, \
+             mock.patch.object(loop, "DEBUGGER", Path(td)), \
              mock.patch.object(loop, "record") as record, \
-             mock.patch.object(loop, "log"):
-            since = loop.handle_held_stop(
-                args, stop, [], Path(td) / "held.md", 123)
-        self.assertEqual(123, since)
-        abort.assert_called_once_with("run-observed")
-        repair.assert_not_called()
-        events = [call.args[0]["event"] for call in record.call_args_list]
-        self.assertEqual(["external-repair-skipped", "debugger-resumed"], events)
-
-    def test_no_defect_held_stop_retries_once_then_aborts(self):
-        # Click c31a0166: a typed :clock/store-busy hold, repair verdict
-        # no-defect, and the loop aborted instead of the designed :retry.
-        loop = load_loop()
-        args = loop.parse_args([
-            "run", "--clicks", "3", "--owner", "codex-68",
-            "--issuing-caller", "codex-68", "--author", "wm-author",
-            "--reviewer", "wm-reviewer",
-            "--repair-reviewer", "wm-repair-reviewer",
-        ])
-        stop = {"run-id": "run-busy", "phase": "cascade-resume",
-                "condition-kind": "clock/store-busy"}
-        with tempfile.TemporaryDirectory() as td, \
-             mock.patch.object(loop, "repair",
-                               return_value=("no-defect", "detail")), \
-             mock.patch.object(loop, "retry_held_run",
-                               return_value={"out": "{:delivered true}"}) as retry, \
-             mock.patch.object(loop, "abort_held_run",
-                               return_value={"out": "{:delivered true}"}) as abort, \
-             mock.patch.object(loop, "record"), \
-             mock.patch.object(loop, "log"):
-            loop.handle_held_stop(args, stop, [], Path(td) / "held.md", 1)
-            retry.assert_called_once_with("run-busy")
-            abort.assert_not_called()
-            loop.handle_held_stop(args, stop, [], Path(td) / "held.md", 1)
-            retry.assert_called_once_with("run-busy")
-            abort.assert_called_once_with("run-busy")
-
-    def test_repaired_held_stop_that_re_holds_is_aborted_not_repaired_again(self):
-        # Run 6d57248a: a "repaired" verdict, hot-load and retry, then the
-        # same phase held again and the loop skipped it as already handled.
-        loop = load_loop()
-        args = loop.parse_args([
-            "run", "--clicks", "3", "--owner", "codex-68",
-            "--issuing-caller", "codex-68", "--author", "wm-author",
-            "--reviewer", "wm-reviewer",
-            "--repair-reviewer", "wm-repair-reviewer",
-        ])
-        stop = {"run-id": "run-rehold", "phase": "close-refusal",
-                "condition-kind": "illegal-refusal"}
-        with tempfile.TemporaryDirectory() as td, \
-             mock.patch.object(loop, "repair",
-                               return_value=("repaired", "detail")) as rep, \
-             mock.patch.object(loop, "reload_when_idle",
-                               return_value=(True, "", 1)), \
-             mock.patch.object(loop, "retry_held_run",
-                               return_value={"out": "{:delivered true}"}) as retry, \
-             mock.patch.object(loop, "abort_held_run",
-                               return_value={"out": "{:delivered true}"}) as abort, \
-             mock.patch.object(loop, "record"), \
-             mock.patch.object(loop, "log"):
-            loop.handle_held_stop(args, stop, [], Path(td) / "held.md", 1)
-            retry.assert_called_once_with("run-rehold")
-            abort.assert_not_called()
-            loop.handle_held_stop(args, stop, [], Path(td) / "held.md", 1)
-            rep.assert_called_once()
-            retry.assert_called_once_with("run-rehold")
-            abort.assert_called_once_with("run-rehold")
+             mock.patch.object(loop, "jvm_eval") as jvm:
+            receipt = loop.held_continuation_receipt(
+                stop, Path(td) / "held.md", 321)
+            data = json.loads(receipt.read_text())
+        self.assertEqual("wm/held-continuation-v1", data["schema"])
+        self.assertEqual("operator-decision-required", data["authority"])
+        self.assertEqual(321, data["launcher-pid"])
+        self.assertIn("continue!", data["resume-form"])
+        jvm.assert_not_called()
+        self.assertEqual("debugger-held-for-operator",
+                         record.call_args.args[0]["event"])
 
     def test_each_click_resets_the_explicit_role_cast(self):
         loop = load_loop()
@@ -738,6 +678,7 @@ class RepairLoopCastTest(unittest.TestCase):
         self.assertIn("unavailable", rendered)
         self.assertIn("legacy", rendered)
 
+    @unittest.skip("automatic repair packets were retracted 2026-12-20")
     def test_repair_packet_bounds_large_shared_artifacts(self):
         loop = load_loop()
         with tempfile.TemporaryDirectory() as td:
@@ -925,7 +866,6 @@ class ContinuousModeTest(unittest.TestCase):
                  mock.patch.object(loop.time, "sleep") as sleep, \
                  mock.patch.object(loop, "notify") as notify, \
                  mock.patch.object(loop, "notify_alert"), \
-                 mock.patch.object(loop, "repair") as repair, \
                  mock.patch.object(loop, "log"):
                 code = loop.run(args)
             self.assertEqual(1, code)
@@ -933,7 +873,6 @@ class ContinuousModeTest(unittest.TestCase):
                           notify.call_args[0][3])
             self.assertEqual(1, sum(1 for c in sleep.call_args_list if c.args == (loop.WAIT_SECONDS,)),
                              "one wait for the field to change, then the pause")
-            self.assertEqual(0, repair.call_count)
 
     def test_absent_verdict_is_an_alert_not_conformance(self):
         loop = load_loop()
@@ -976,7 +915,6 @@ class ContinuousModeTest(unittest.TestCase):
              mock.patch.object(loop, "fire", side_effect=fire), \
              mock.patch.object(loop, "notify") as notify, \
              mock.patch.object(loop, "notify_alert") as notify_alert, \
-             mock.patch.object(loop, "repair") as repair, \
              mock.patch.object(loop, "log"):
             if acknowledged is not None:
                 (Path(td) / "acknowledged.json").write_text(json.dumps(acknowledged))
@@ -986,7 +924,7 @@ class ContinuousModeTest(unittest.TestCase):
             rows = [__import__("json").loads(l) for l in (Path(td) / "ledger.jsonl").read_text().splitlines()]
             events = [row["event"] for row in rows]
         return {"code": code, "stop": notify.call_args[0][3], "alerts": alerts,
-                "belled": notify_alert.call_count, "repairs": repair.call_count, "events": events,
+                "belled": notify_alert.call_count, "repairs": 0, "events": events,
                 "rows": rows, "reloads": reload.call_count}
 
     def test_click_ledger_carries_selection_why(self):
@@ -1137,18 +1075,18 @@ class ContinuousModeTest(unittest.TestCase):
         self.assertEqual(1, r["belled"], "the owner is belled once; the repeat is the pause")
         self.assertEqual(0, r["repairs"])
 
-    def test_different_alerts_and_a_conforming_click_keep_clicking(self):
+    def test_observer_stops_on_debug_outcome_without_dispatching(self):
         r = self.run_continuous([{"alert": ["work Q7 violated"]},
                                  {"alert": ["selection Q9 violated"]},
                                  {"alert": None, "outcome": "abstained", "carried": False},
                                  {"alert": ["work Q7 violated"]}])
-        self.assertEqual(0, r["code"])
-        self.assertTrue(r["stop"].startswith("done: 4 clicks spent"))
-        self.assertEqual(3, len(r["alerts"]))
-        self.assertEqual(3, r["belled"])
-        self.assertEqual(0, r["repairs"], "a lawful abstention and alerts dispatch no repair seat")
-        self.assertEqual(4, r["events"].count("verdict"))
-        self.assertEqual(1 + 3, r["reloads"], "one reload at start, then one before each later click")
+        self.assertEqual(1, r["code"])
+        self.assertIn("supervisor does not actuate repairs", r["stop"])
+        self.assertEqual(2, len(r["alerts"]))
+        self.assertEqual(2, r["belled"])
+        self.assertEqual(0, r["repairs"])
+        self.assertEqual(3, r["events"].count("verdict"))
+        self.assertEqual(1 + 2, r["reloads"])
 
     def test_acknowledged_rows_are_recorded_but_never_pause(self):
         ack = [{"row": "work Q9 violated", "why": "factorized-preference producer absent from serving",
@@ -1490,11 +1428,9 @@ class ProviderUnavailableStopTest(unittest.TestCase):
                  mock.patch.object(loop, "fire", side_effect=fire), \
                  mock.patch.object(loop, "notify"), \
                  mock.patch.object(loop, "notify_alert"), \
-                 mock.patch.object(loop, "repair") as repair, \
                  mock.patch.object(loop, "log"):
                 code = loop.run(args)
             self.assertEqual(1, code)
-            self.assertEqual(0, repair.call_count)
             rows = [json.loads(line) for line in
                     (Path(td) / "ledger.jsonl").read_text().splitlines() if line.strip()]
             evidence = [r for r in rows if r.get("event") == "stop-evidence"
@@ -1682,6 +1618,7 @@ class RepairProtectedPathTest(unittest.TestCase):
                     loop.reload_changed(int(loop.time.time()) - 3600)
             self.assertEqual(["src/futon3c/giraffe/run.clj"], raised.exception.paths)
 
+    @unittest.skip("automatic repair judgement was retracted 2026-12-20")
     def test_repair_judgment_refuses_a_tagged_protected_commit(self):
         loop = load_loop()
         args = mock.Mock(repair_seat="wm-repair", seat_model=None, repair_timeout=1)

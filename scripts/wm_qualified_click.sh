@@ -72,6 +72,7 @@ case "$MODE" in
     fi
     : "${WM_EVIDENCE_DIR:?WM_EVIDENCE_DIR is required; use M-x wm-qualified-click}"
     : "${WM_AUTHORIZATION_REF:?WM_AUTHORIZATION_REF is required; use M-x wm-qualified-click}"
+    : "${WM_ISSUING_CALLER:?WM_ISSUING_CALLER is required; authority identity has no default}"
     WM_ALIGNED_LEAN_REVISION=$(authority_revision "Lean" "$LEAN_ROOT")
     WM_ALIGNED_HAZEL_REVISION=$(authority_revision "Hazel" "$HAZEL_ROOT")
     export WM_ALIGNED_LEAN_REVISION WM_ALIGNED_HAZEL_REVISION
@@ -80,7 +81,7 @@ case "$MODE" in
     curl -fsS -m 20 http://127.0.0.1:7070/api/alpha/agents > "$WM_EVIDENCE_DIR/roster.json"
     git -C "$ROOT" rev-parse HEAD > "$WM_EVIDENCE_DIR/source-head.txt"
     set +e
-    "$ROOT/scripts/wm_click.sh" --run --issuing-caller codex-repl:codex-23 "$@" \
+    "$ROOT/scripts/wm_click.sh" --run --issuing-caller "$WM_ISSUING_CALLER" "$@" \
       2>&1 | tee "$WM_EVIDENCE_DIR/transcript.log"
     click_status=${PIPESTATUS[0]}
     set -e
