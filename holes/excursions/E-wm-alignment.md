@@ -18,8 +18,8 @@ Not read: the Lean profile, `wm-defproject.clj`, the test bodies behind the witn
    `canonical_click_produces_carrier`, `canonical_click_checks_before_effects`,
    `runtime_certificate_kernel_checked`) and the action-layer trial
    (`canonical_action_trial_model_instantiated`). `wm-aligned-build-current-v1.hz` has
-   54 of 63 obligations discharged, 9 residual, `greenlight` false. No completed click since
-   the rebuild has shown otherwise.
+   54 of 63 obligations discharged, 9 residual, `greenlight` false. See the correction
+   below: one click completed on 20 Dec.
 
 2. **Hazel does not look at the Clojure.** Every room is a list of `let name = true|false`
    lines combined with `&&`. Two rooms are regenerated from the EDN manifest (counts only);
@@ -94,4 +94,21 @@ Not read: the Lean profile, `wm-defproject.clj`, the test bodies behind the witn
 
 - Whether each of the 54 discharged obligations' tests pins what its obligation says.
 - Whether any of the 144 infrastructure items is in fact required by the Lean WM adapter.
-- How far the click of 04:02Z got; it was in its selection phase when I wrote this.
+
+## Correction, 2026-12-20 04:40Z (from codex-23, checked against the run records)
+
+- The 04:02Z click completed. The dirty-checkout stop at 04:14Z only stopped the
+  supervisor from dispatching an automatic repair; the run stayed held in the debugger at
+  its selection breakpoint and codex-23 resumed it by hand through cascade execution,
+  construction, author/reviewer revision, grounding, learning and terminal publication.
+  Click `wm-click-83cb70b6-da2b-45d0-8e23-351864e4475b`, run
+  `2026-12-20-005c0923-3247-4cfb-a482-b3be2ab75acb`, reported outcome `grounded-progress`.
+  `data/wm-runs/terminal-publication-2026-12-20-005c0923-….edn` exists. I have not read
+  the run record itself; its injury-evidence file reports `:loop-node-exercise` as
+  `:incomplete` (2 present, 1 refused, 1 not applicable).
+- The 03:47Z attempt was `not-launched` because the loop omitted the Lean/Hazel authority
+  envelope the admission endpoint requires, not because of load.
+- codex-23 agrees that prose-hole admission is specification-residual until an obligation
+  admits it, and that "infrastructure" is not sufficient authority to keep an item.
+- So point 1 stands as a statement about the Hazel rooms (they have not been updated for
+  this run), but "no completed click" was wrong.
