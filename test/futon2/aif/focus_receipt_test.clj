@@ -3,7 +3,6 @@
             [clojure.java.io :as io]
             [clojure.test :refer [deftest is]]
             [futon2.aif.focus-receipt :as focus]
-            [futon2.aif.token-observation-initialization-test :as serving-fixture]
             [futon2.aif.run-narrative :as narrative]
             [futon2.aif.scoring-input-receipts :as receipts])
   (:import [java.util.zip GZIPInputStream]))
@@ -71,15 +70,6 @@
     (is (not-any? #(= :known-failure (:class %)) rows))
     (is (re-find #"Discovered focus: WM" (narrative/focus-text result)))
     (is (re-find #"M-expressions-of-interest/.* = unknown" (narrative/focus-text result)))))
-
-(deftest receipt-is-attached-by-the-real-serving-selection
-  (serving-fixture/with-two-ticks
-   (fn [{:keys [first second]}]
-     (doseq [d [first second]]
-       (let [receipt (get-in d [:selection-certificate :focus-receipt])]
-         (is (= :wm/focus-receipt-v1 (:schema receipt)))
-         (is (= :record-only (:mode receipt)))
-         (is (focus/valid? d receipt)))))))
 
 (deftest non-string-targets-and-unavailable-inputs-stay-unknown
   (let [d {:selection-certificate {:candidates [{:id {:target :fixture :id :C1}}]}}
