@@ -281,6 +281,30 @@ def hash_file(path: Path) -> str:
     return digest.hexdigest()
 
 
+def write_scope(path: str) -> dict:
+    """Classify ownership scope without pretending to identify a writer.
+
+    Runtime output roots belong to this click apparatus. Canonical source
+    checkouts and /tmp are shared with other agents/processes, so an
+    unattributed change there is explicitly foreign-scope evidence rather
+    than an implicit WM write claim.
+    """
+    candidate = Path(path).resolve()
+    wm_roots = [F2 / "data", F2 / "evidence", F3C / "data",
+                WORKTREE_ROOT / "futon2" / "self-heal"]
+    if any(candidate == root.resolve() or candidate.is_relative_to(root.resolve())
+           for root in wm_roots):
+        return {"scope": "wm-runtime-output", "scope-owner": "wm-click"}
+    if any(candidate == root.resolve() or candidate.is_relative_to(root.resolve())
+           for root in CANONICAL_FUTON_ROOTS):
+        return {"scope": "shared-source-checkout",
+                "scope-owner": "foreign-to-wm-runtime"}
+    if candidate == Path("/tmp") or candidate.is_relative_to(Path("/tmp")):
+        return {"scope": "shared-transient",
+                "scope-owner": "foreign-to-wm-runtime"}
+    return {"scope": "declared-other", "scope-owner": "unknown"}
+
+
 def read_write_stamps(click_id: str | None) -> tuple[dict[str, dict], int, Path | None]:
     """Read valid attribution stamps for one click, skipping malformed lines."""
     if not isinstance(click_id, str) or not click_id.strip():
@@ -456,12 +480,15 @@ def write_click_manifest(click: dict, started: str, ended: str,
                         "writer": stamp["writer"] if stamp else "write-stamp",
                         "run-id": stamp.get("run-id") if stamp else click.get("run-id")}
                        if stamped else {"attribution": "click-window/unattributed"})
+        scope = write_scope(raw_path)
         if new is None:
-            entries.append({"path": raw_path, "change": "removed", **attribution})
+            entries.append({"path": raw_path, "change": "removed", **scope,
+                            **attribution})
             continue
         path = Path(raw_path)
         entry = {"path": raw_path, "size": new[0],
                  "change": "new" if old is None else "modified",
+                 **scope,
                  **attribution}
         try:
             if new[0] > WRITE_HASH_LIMIT:
@@ -482,6 +509,11 @@ def write_click_manifest(click: dict, started: str, ended: str,
     attributed_count = sum(entry["attribution"] == "attributed" for entry in entries)
     unattributed_count = sum(
         entry["attribution"] == "click-window/unattributed" for entry in entries)
+    wm_unattributed_count = sum(
+        entry["attribution"] == "click-window/unattributed"
+        and entry["scope-owner"] == "wm-click" for entry in entries)
+    foreign_scope_count = sum(
+        entry["scope-owner"] == "foreign-to-wm-runtime" for entry in entries)
     manifest = {
         "schema": "wm-click-write-manifest-v1",
         "click": {"id": click.get("click-id"), "number": click.get("n"),
@@ -494,6 +526,8 @@ def write_click_manifest(click: dict, started: str, ended: str,
         "stamped_count": stamped_count,
         "attributed_count": attributed_count,
         "unattributed_count": unattributed_count,
+        "wm_unattributed_count": wm_unattributed_count,
+        "foreign_scope_count": foreign_scope_count,
         "stamp_lines_unreadable": stamp_lines_unreadable,
         "attribution_note": ("click-window/unattributed means the path changed while this "
                              "click ran and no writer claimed it; it does not prove that the "
@@ -518,7 +552,9 @@ def write_click_manifest(click: dict, started: str, ended: str,
                "sha256": hashlib.sha256(encoded).hexdigest(),
                "count": len(entries), "stamped": stamped_count,
                "attributed": attributed_count,
-               "unattributed": unattributed_count}
+               "unattributed": unattributed_count,
+               "wm-unattributed": wm_unattributed_count,
+               "foreign-scope": foreign_scope_count}
     if unattributed_count > 0:
         log(f"click {click.get('click-id')} has {unattributed_count} unattributed "
             f"write(s) in {summary['path']}")

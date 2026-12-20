@@ -81,6 +81,17 @@ class RepairLoopRootTest(unittest.TestCase):
 
 
 class RepairLoopCastTest(unittest.TestCase):
+    def test_write_scope_separates_runtime_output_from_shared_foreign_scope(self):
+        loop = load_loop()
+        self.assertEqual(
+            {"scope": "wm-runtime-output", "scope-owner": "wm-click"},
+            loop.write_scope(str(loop.F2 / "data" / "wm-runs" / "run.edn")))
+        self.assertEqual("foreign-to-wm-runtime",
+                         loop.write_scope(str(loop.F2 / "src" / "x.clj"))[
+                             "scope-owner"])
+        self.assertEqual("foreign-to-wm-runtime",
+                         loop.write_scope("/tmp/another-agent.txt")["scope-owner"])
+
     def test_click_write_manifest_applies_writer_stamps_and_skips_malformed(self):
         loop = load_loop()
         with tempfile.TemporaryDirectory() as td:
