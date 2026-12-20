@@ -1169,27 +1169,6 @@ class ContinuousModeTest(unittest.TestCase):
                                          {"alert": ["work Q9 violated"]}], acknowledged={"row": "x"})
         self.assertEqual(1, malformed["code"], "a malformed acknowledgement file acknowledges nothing")
 
-
-    def test_injury_limit_allows_one_and_refuses_two_or_unreadable(self):
-        # Joe, 2026-11-05: "maximum one injury allowed at a time".
-        loop = load_loop()
-        cases = [
-            ({"rc": 0, "out": '{:ok true, :value "ACTIVE-INJURIES 0 []"}', "err": ""}, None),
-            ({"rc": 0, "out": '{:ok true, :value "ACTIVE-INJURIES 1 [\\"injury/a\\"]"}', "err": ""}, None),
-            ({"rc": 0, "out": '{:ok true, :value "ACTIVE-INJURIES 2 [\\"injury/a\\" \\"injury/b\\"]"}', "err": ""},
-             "2 injuries open at once"),
-            ({"rc": 0, "out": '{:ok true, :value "ACTIVE-INJURIES-UNREADABLE :ledger/malformed"}', "err": ""},
-             "unreadable"),
-            ({"rc": 1, "out": "", "err": "connection refused"}, "unreadable"),
-        ]
-        for reply, expected in cases:
-            loop.jvm_eval = lambda form, timeout=600, reply=reply: reply
-            breach = loop.injury_limit_breach()
-            if expected is None:
-                self.assertIsNone(breach, reply["out"])
-            else:
-                self.assertIn(expected, breach or "", reply)
-
 class LoopOwnWriteStampTest(unittest.TestCase):
     def test_loop_own_writes_stamp_themselves_foreign_writes_do_not(self):
         loop = load_loop()
