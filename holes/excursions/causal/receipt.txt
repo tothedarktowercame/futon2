@@ -1,4 +1,4 @@
-wm-click-v0.2: 22 variables, 30 arrows {"established" 22, "conjectured" 4, "derived" 4}; acyclic, all references known
+wm-click-v0.3: 22 variables, 30 arrows {"established" 20, "conjectured" 4, "derived" 6}; acyclic, all references known
 W1  holds     cascade _||_ implementation_commit                             graph says connected   via cascade - author_request - implementation_commit
 W2  holds     cascade _||_ implementation_commit | occurrence_decisions, author_request, mission_file graph says separated   
 W3  holds     implementation_commit _||_ want_outcome | checkbox_state, demo_receipt graph says separated   
@@ -9,4 +9,4 @@ W8  holds     occurrence_decisions _||_ pattern_applications | cascade, want_out
 W7  CONTROL   pattern_library _||_ pattern_applications | cascade            graph says connected   via pattern_library - cascade - selected_wants - selection_g - open_wants - mission_file - implementation_commit - checkbox_state - want_outcome - pattern_applications
 W9  holds     want_outcome _||_ pattern_applications | d_task_enactment      graph says connected   via want_outcome - checkbox_state - implementation_commit - author_request - cascade - pattern_applications
 MODEL CHECK OK
-engine: futon3c f87ca38d0; model sha256 6140a6078294474b; run 2026-12-20T15:02:02Z
+engine: futon3c 6d64e8f86; model sha256 883f792b10a9dfdc; run 2026-12-20T15:51:21Z

@@ -42,9 +42,19 @@
 
 (def base-feedback-input
   {:run-id "run" :target "M" :outcome :grounded-change
-   :selected-action {:target "M" :want [] :precedence []}
-   :want-outcome-accounting {:status :verified :by-class {}}
-   :d-task-enactment {}})
+   :selected-action {:target "M" :want [["M" :done]]
+                     :precedence [{:id "p/a"} {:id "p/b"}]}
+   :accepted-increment {:accepted? true
+                        :criterion-step {:id "p/a" :source :recorded-decision}}
+   :want-outcome-accounting {:status :verified
+                             :by-class {:reached [["M" :done]]
+                                        :progressed [] :blocked [] :untouched []}}
+   :d-task-enactment
+   {:verification {:status :admitted
+                   :candidate-to-minted-join
+                   {:status :verified
+                    :selected-action-sha256 "same-action"
+                    :enacted-action-sha256 "same-action"}}}})
 
 (deftest diagnostic-rows-do-not-change-pattern-credit-or-learning-values
   (let [applied (sut/receipt occurrences
@@ -55,7 +65,17 @@
                                    :diagnostic-occurrence-use applied))
         b (feedback/receipt (assoc base-feedback-input
                                    :diagnostic-occurrence-use obvious))]
+    (is (seq (get-in a [:patterns :applications])))
     (is (= (:applications a) (:applications b)))
     (is (= (:selected-only a) (:selected-only b)))
     (is (= (dissoc a :diagnostic/occurrence-use)
-           (dissoc b :diagnostic/occurrence-use)))))
+           (dissoc b :diagnostic/occurrence-use)))
+    (let [ma (feedback/construction-metadata {:events [a]})
+          mb (feedback/construction-metadata {:events [b]})
+          pa (feedback/pattern-evidence-prior (get ma "M")
+                                              (:selected-action base-feedback-input))
+          pb (feedback/pattern-evidence-prior (get mb "M")
+                                              (:selected-action base-feedback-input))]
+      (is (= ma mb))
+      (is (= pa pb))
+      (is (> (:factor pa) 1.0)))))

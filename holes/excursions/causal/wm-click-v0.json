@@ -1,8 +1,8 @@
 {
  "meta": {
-  "model_id": "wm-click-v0.2",
+  "model_id": "wm-click-v0.3",
   "title": "One War Machine click, from selection to want credit: what changes what",
-  "status": "v0.1, 2026-12-20, claude-67. Drawn from ONE run (2026-12-20-512e33df, M-descriptive-essay-of-the-stack) plus the classifier and author-request code. 'established' = I read a record or code that shows the arrow in this run; 'derived' = follows from code I read but the run's record of it is missing; 'conjectured' = plausible, no record read. Not read: the Lean profile, the reviewer request, the callers of attach-pattern-evidence, codex-23's b58595f96 (author want rows). v0.1: learning side redrawn after reading cascade_feedback.clj and the run's .learning.edn. v0.2: codex-23's answers recorded (Agency job invoke-1797778851561-71476-7a7f1214): why the enactment record was empty, the invalid outer-selection receipt, what b58595f96 changes, and that the per-occurrence use row fits.",
+  "status": "v0.1, 2026-12-20, claude-67. Drawn from ONE run (2026-12-20-512e33df, M-descriptive-essay-of-the-stack) plus the classifier and author-request code. 'established' = I read a record or code that shows the arrow in this run; 'derived' = follows from code I read but the run's record of it is missing; 'conjectured' = plausible, no record read. Not read: the Lean profile, the reviewer request, the callers of attach-pattern-evidence, codex-23's b58595f96 (author want rows). v0.1: learning side redrawn after reading cascade_feedback.clj and the run's .learning.edn. v0.2: codex-23's answers recorded (Agency job invoke-1797778851561-71476-7a7f1214): why the enactment record was empty, the invalid outer-selection receipt, what b58595f96 changes, and that the per-occurrence use row fits. v0.3: codex-78's DP-1 survey of 31 terminal runs (arrow-locators.edn, arrow-by-run.tsv, DP-1-notes.md) applied: two arrows lowered from established to derived, durable locators cited in place of Agency job results.",
   "run": "2026-12-20-512e33df-47d1-45a3-87d5-9a87e555fa7a"
  },
  "assumptions": [
@@ -185,7 +185,7 @@
    "to": "occurrence_squares",
    "status": "established",
    "mechanism": "The author is asked to map each occurrence.",
-   "evidence": "Agency job invoke-1797744985670-70426-0b8a9c08 result"
+   "evidence": "run record [:want-selection :after-selection :entry :canonical-cascade :structural :nodes * :square] (DP-1)"
   },
   {
    "from": "cascade",
@@ -206,7 +206,7 @@
    "to": "reviewer_patch",
    "status": "established",
    "mechanism": "Same requisition id and cascade digest.",
-   "evidence": "Agency job invoke-1797745213804-70431-7f965368 result"
+   "evidence": "run record :answer-delivery (:source :reviewed-patch-function, requisition id, answered occurrences) (DP-1)"
   },
   {
    "from": "cascade",
@@ -218,9 +218,9 @@
   {
    "from": "mission_file",
    "to": "implementation_commit",
-   "status": "established",
+   "status": "derived",
    "mechanism": "The request says to inspect the mission; the commit edits the mission file.",
-   "evidence": "full_loop_runner.clj requirement 1; git show 1f53631 --stat"
+   "evidence": "full_loop_runner.clj requirement 1; git show 1f53631 --stat | DP-1: code rule and one compatible result; no per-run link."
   },
   {
    "from": "author_request",
@@ -241,7 +241,7 @@
    "to": "implementation_commit",
    "status": "conjectured",
    "mechanism": "Unknown whether the patched decisions reach the implementing job.",
-   "evidence": "none"
+   "evidence": "none. DP-1: :answer-delivery shows reviewed decisions existed, not that the implementing job consumed them."
   },
   {
    "from": "implementation_commit",
@@ -255,7 +255,7 @@
    "to": "checkbox_state",
    "status": "established",
    "mechanism": "C4 is evaluated at the grounded sha.",
-   "evidence": "futon2/data/wm-runs/tick-run-record-2026-12-20-512e33df-47d1-45a3-87d5-9a87e555fa7a.edn execution-outcomes :after-locator :sha"
+   "evidence": "futon2/data/wm-runs/tick-run-record-2026-12-20-512e33df-47d1-45a3-87d5-9a87e555fa7a.edn execution-outcomes :after-locator :sha | DP-1: test is grounded sha == every :after-locator :sha; held in all 4 measured runs."
   },
   {
    "from": "implementation_commit",
@@ -295,9 +295,9 @@
   {
    "from": "demo_receipt",
    "to": "want_outcome",
-   "status": "established",
+   "status": "derived",
    "mechanism": "Second instrument for a checkbox want.",
-   "evidence": "selected_want_outcome.clj demo-corroborates?"
+   "evidence": "selected_want_outcome.clj demo-corroborates? | DP-1: code rule and one compatible result; no per-run link."
   },
   {
    "from": "cascade",
@@ -339,7 +339,7 @@
    "to": "next_cascade_choice",
    "status": "derived",
    "mechanism": "attach-pattern-evidence multiplies the candidate's habit mass; G is untouched.",
-   "evidence": "cascade_feedback.clj pattern-evidence-prior, attach-pattern-evidence docstrings; callers not read"
+   "evidence": "cascade_feedback.clj pattern-evidence-prior, attach-pattern-evidence docstrings; callers not read | DP-1: visible per run at [:outer/selection :policy-scoring-inputs], present in 16 of 31 runs."
   },
   {
    "from": "selection_path",
@@ -498,6 +498,12 @@
    "edge": "d_task_enactment in run 512e33df",
    "status": "explained",
    "prediction": "Cause: want-selection path, no D-task completion (see selection_path arrow). Not repaired by the author-request change; codex-23 expects the click running on 2026-12-20 afternoon to show whether the live path now records the selected/enacted link. Outer-task-selection: the retained object had no :schema and the reader accepts only :wm/outer-task-selection-v1; it kept the malformed object under :observed-receipt."
+  },
+  {
+   "id": "O6",
+   "edge": "survey of 31 terminal runs, 2026-12-15 to 12-20",
+   "status": "measured (DP-1)",
+   "prediction": "4 grounded-progress, 0 wants reached in any run; 27 runs ended before or at selection/want execution (9 abstained, 7 no-want-served, others typed). 22 of 30 arrows have a per-run locator, 4 are code-only, 4 have no record: squares->decisions, decisions->implementation, reviewer patch->implementation, reviewer note->terminal outcome."
   }
  ],
  "removed_arrows": [],
@@ -507,6 +513,22 @@
    "query": "cascade _||_ implementation_commit | occurrence_decisions, author_request",
    "removed": "v0 draft",
    "reason": "The engine failed it: cascade - selected_wants - selection_g - open_wants - mission_file - implementation_commit. The mission file is a common cause of the cascade (through the wants and the selection) and of the commit (the author reads the mission). So agreement between a cascade decision and the commit does not by itself show that the cascade caused the work; the mission text could produce both. A per-occurrence use record has to say what the pattern added beyond the mission text."
+  }
+ ],
+ "changed_arrows": [
+  {
+   "from": "mission_file",
+   "to": "implementation_commit",
+   "was": "established",
+   "now": "derived",
+   "reason": "DP-1: code-only; no per-run record links the two. v0.2 was too generous."
+  },
+  {
+   "from": "demo_receipt",
+   "to": "want_outcome",
+   "was": "established",
+   "now": "derived",
+   "reason": "DP-1: code-only; no per-run record links the two. v0.2 was too generous."
   }
  ]
 }
