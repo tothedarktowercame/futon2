@@ -1381,7 +1381,9 @@
       (assoc :retention-error (:want-selection/retention-error judgment))
       ;; R8 piece 2: what the want scorer read
       (contains? judgment :want-selection/scored-from)
-      (assoc :scored-from (:want-selection/scored-from judgment)))
+      (assoc :scored-from (:want-selection/scored-from judgment))
+      (contains? judgment :selected-want-census)
+      (assoc :selected-want-census (:selected-want-census judgment)))
     {:schema :wm/want-selection-v1 :status :absent
      :reason :no-want-selection-retained}))
 
@@ -1397,7 +1399,8 @@
   (select-keys pending-judgment [:want-execution/after-selection
                                  :want-selection/validated?
                                  :want-selection/retention-error
-                                 :want-selection/scored-from]))
+                                 :want-selection/scored-from
+                                 :selected-want-census]))
 
 (defn outer-task-selection-record
   "Validate and return the exact outer selection receipt retained at selection.
@@ -3605,6 +3608,11 @@
     ;; the {:judgment :ground} shape term builds (term is defined below)
     {:judgment {:outer-task-selection selection
                 :want-execution/after-selection after
+                :selected-want-census
+                {:schema :wm/selected-want-census-v1
+                 :status :recorded
+                 :target (get-in result [:entry :action :target])
+                 :wants (vec (get-in result [:entry :action :want]))}
                 :want-selection/validated? false}
      :ground {:kind :content-addressed-after-selection
               :source [:judgment :want-execution/after-selection]
@@ -5733,14 +5741,14 @@
   (let [target (:target selected-action)
         expected (mapv #(if (vector? %) % [target %]) (:want selected-action))
         rows (parse-author-want-report author-text)
-        acceptance (cascade-sources/acceptance-of target)
-        readiness (mission-contract/acceptance-readiness selected-action acceptance)
-        uncovered (if acceptance
+        acceptances (cascade-sources/acceptances-of target)
+        readiness (mission-contract/acceptance-readiness selected-action acceptances)
+        uncovered (if (seq acceptances)
                     (set (map :want (filter #(= :absent (:status %))
                                             (:by-want readiness))))
                     #{})
-        source-pin {:path (get-in acceptance [:provenance :source-file])
-                    :sha256 (get-in acceptance [:provenance :source-sha256])}
+        source-pin {:path (get-in (first acceptances) [:provenance :source-file])
+                    :sha256 (get-in (first acceptances) [:provenance :source-sha256])}
         reported (mapv :want rows)
         duplicates (->> reported frequencies
                         (keep (fn [[want n]] (when (> n 1) want))) vec)]
@@ -6166,14 +6174,14 @@
                               {:status :unavailable
                                :kind :surprise-store-unreadable
                                :exception-class (.getName (class e))})))
-        acceptance (cascade-sources/acceptance-of target)
+        acceptance (cascade-sources/acceptances-of target)
         acceptance-readiness
         (mission-contract/acceptance-readiness (:selected-action cascade-entry)
                                                acceptance)
         uncovered-rows (filterv #(= :absent (:status %))
                                 (:by-want acceptance-readiness))
-        uncovered-source {:path (get-in acceptance [:provenance :source-file])
-                          :sha256 (get-in acceptance [:provenance :source-sha256])}
+        uncovered-source {:path (get-in (first acceptance) [:provenance :source-file])
+                          :sha256 (get-in (first acceptance) [:provenance :source-sha256])}
         surprise-text
         (case (:status surprise-result)
           :ok (apply str
@@ -11529,7 +11537,7 @@
                 acceptance-readiness
                 (mission-contract/require-acceptance-before-author!
                  (:selected-action construction)
-                 (cascade-sources/acceptance-of target))
+                 (cascade-sources/acceptances-of target))
                 construction (assoc construction
                                     :preauthor-acceptance-readiness
                                     acceptance-readiness)

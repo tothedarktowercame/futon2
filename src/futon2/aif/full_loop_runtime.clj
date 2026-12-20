@@ -101,14 +101,14 @@
   [{:keys [selection retained-selection makeup state observation focus-pin
            decision-as-of]}]
   (let [target (get-in selection [:selection :selected :target])
-        declaration (when target (cascade-sources/acceptance-of target))
-        ready? (and target declaration)]
+        declarations (when target (cascade-sources/acceptances-of target))
+        ready? (and target (seq declarations))]
     {:schema :wm/preclick-author-reach-preview-v2
      :status (if ready? :ready :refused)
      :boundary (cond ready? :outer-target-selected
                      target :acceptance-declaration-absent
                      :else :outer-selection-refused)
-     :reason (when (and target (not declaration))
+     :reason (when (and target (empty? declarations))
                :target-has-no-mechanical-acceptance-declaration)
      :target target
      :selected-action-digest (outer-select/enactment-selection-sha
@@ -122,12 +122,15 @@
                     :selected-want-acceptance :undetermined
                     :occurrence-decisions :undetermined
                     :implementing-author :undetermined}
-     :target-acceptance-declaration
-     (if declaration
+     :target-acceptance-declarations
+     (if (seq declarations)
        {:status :present
-        :want (:token declaration)
-        :locator (:locator declaration)
-        :source-pin (:provenance declaration)}
+        :declared-want-tokens (mapv :token declarations)
+        :declarations (mapv (fn [declaration]
+                              {:want (:token declaration)
+                               :locator (:locator declaration)
+                               :source-pin (:provenance declaration)})
+                            declarations)}
        {:status :absent :target target})
      :click-budget-effect :none
      :created-at decision-as-of

@@ -92,21 +92,29 @@
   action)
 
 (defn acceptance-readiness
-  "Record whether every selected want has a source-pinned mechanical
-  acceptance declaration.  A declaration for one token never licenses a
-  different selected want."
+  "Record which selected wants have a source-pinned mechanical acceptance
+  declaration. A declaration for one token never licenses a different
+  selected want; the selection may proceed when at least one is covered."
   [action acceptance]
   (let [selected-wants (vec (:want action))
-        present? (and (map? acceptance)
-                      (map? (:locator acceptance))
-                      (string? (get-in acceptance [:provenance :source-file]))
-                      (string? (get-in acceptance [:provenance :source-sha256])))
+        acceptances (cond (map? acceptance) [acceptance]
+                          (vector? acceptance) acceptance
+                          (sequential? acceptance) (vec acceptance)
+                          :else [])
+        by-token (into {}
+                       (keep (fn [a]
+                               (when (and (map? (:locator a))
+                                          (string? (get-in a [:provenance :source-file]))
+                                          (string? (get-in a [:provenance :source-sha256])))
+                                 [(:token a) a])))
+                       acceptances)
         rows (mapv (fn [want]
                      (let [token (if (vector? want) (last want) want)
-                           covered? (and present? (= token (:token acceptance)))]
+                           declaration (get by-token token)
+                           covered? (some? declaration)]
                        {:want want
                         :status (if covered? :present :absent)
-                        :acceptance (when covered? acceptance)}))
+                        :acceptance declaration}))
                    selected-wants)]
     {:schema :wm/selected-want-acceptance-readiness-v1
      :target (:target action)

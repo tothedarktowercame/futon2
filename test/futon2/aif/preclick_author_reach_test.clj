@@ -50,7 +50,7 @@
                (:failure-kind (ex-data failure))))))))
 
 (deftest target-without-acceptance-never-produces-a-ready-preview
-  (with-redefs [cascade-sources/acceptance-of (constantly nil)]
+  (with-redefs [cascade-sources/acceptances-of (constantly [])]
     (let [receipt (runtime/author-reach-preview-receipt
                    {:selection selection :retained-selection selection
                     :makeup {} :state {} :observation {} :focus-pin {}
@@ -60,13 +60,51 @@
       (is (= :target-has-no-mechanical-acceptance-declaration
              (:reason receipt))))))
 
-(deftest one-want-declaration-never-licenses-another-want
+(deftest declarations-are-matched-per-selected-want
   (let [receipt (mission-contract/acceptance-readiness
-                 {:target "M" :want [["M" :hole/a] ["M" :hole/b]]}
-                 {:token :hole/a :locator {:class :C4}
-                  :provenance {:source-file "m" :source-sha256 "s"}})]
+                 {:target "M" :want [["M" :hole/a] ["M" :hole/b] ["M" :hole/c]]}
+                 [{:token :hole/a :locator {:class :C4 :line 1}
+                   :provenance {:source-file "m" :source-sha256 "s"}}
+                  {:token :hole/b :locator {:class :C4 :line 2}
+                   :provenance {:source-file "m" :source-sha256 "s"}}])]
     (is (= :ready (:status receipt)))
-    (is (= [:present :absent] (mapv :status (:by-want receipt))))))
+    (is (= [:present :present :absent] (mapv :status (:by-want receipt))))
+    (is (= [{:class :C4 :line 1} {:class :C4 :line 2}]
+           (mapv #(get-in % [:acceptance :locator])
+                 (take 2 (:by-want receipt)))))))
+
+(deftest preview-lists-every-declared-want-token
+  (let [declarations [{:token :hole/a :locator {:line 1} :provenance {:sha "a"}}
+                      {:token :hole/b :locator {:line 2} :provenance {:sha "b"}}]]
+    (with-redefs [cascade-sources/acceptances-of (constantly declarations)]
+      (let [receipt (runtime/author-reach-preview-receipt
+                     {:selection selection :retained-selection selection
+                      :makeup {} :state {} :observation {} :focus-pin {}
+                      :decision-as-of (str (Instant/now))})]
+        (is (= [:hole/a :hole/b]
+               (get-in receipt [:target-acceptance-declarations
+                                :declared-want-tokens])))
+        (is (= [{:line 1} {:line 2}]
+               (mapv :locator
+                     (get-in receipt [:target-acceptance-declarations
+                                      :declarations]))))))))
+
+(deftest want-census-is-retained-at-the-selection-stage
+  (let [selected {:id "outer/1"}
+        cell (#'runner/want-selection-cell selected {:entry {:id "entry/1"
+                                                             :action {:target "M"
+                                                                      :want [["M" :hole/a]
+                                                                             ["M" :hole/b]]}}
+                                                     :policies []})
+        judgment (:judgment cell)
+        record (runner/want-selection-record judgment)]
+    (is (= {:schema :wm/selected-want-census-v1
+            :status :recorded
+            :target "M"
+            :wants [["M" :hole/a] ["M" :hole/b]]}
+           (:selected-want-census record)))
+    (is (= (:selected-want-census judgment)
+           (:selected-want-census (runner/want-selection-carried judgment))))))
 
 (deftest uncovered-want-is-pretyped-blocked-and-cannot-be-reached
   (let [action {:target "M" :want [["M" :hole/a] ["M" :hole/b]]}
@@ -80,7 +118,7 @@
                            :kind :target-has-no-mechanical-acceptance-declaration
                            :source {:path "/tmp/M.md" :sha256 "abc"}}))
         bad (str/replace good ":status :blocked" ":status :reached")]
-    (with-redefs [cascade-sources/acceptance-of (constantly acceptance)]
+    (with-redefs [cascade-sources/acceptances-of (constantly [acceptance])]
       (is (empty? (runner/author-want-report-errors action good)))
       (is (some #(= :author-want-uncovered-claimed-reached (:kind %))
                 (runner/author-want-report-errors action bad))))))
@@ -90,7 +128,7 @@
         acceptance {:token :hole/a :locator {:class :C4}
                     :provenance {:source-file "/tmp/M.md"
                                  :source-sha256 "abc"}}]
-    (with-redefs [cascade-sources/acceptance-of (constantly acceptance)]
+    (with-redefs [cascade-sources/acceptances-of (constantly [acceptance])]
       (let [prompt (#'runner/author-prompt
                     {:author "a" :reviewer "r" :target-repository "/tmp"
                      :repository-plan {:allowed []}}
@@ -142,9 +180,9 @@
        #'runtime/open-incomplete-trial (constantly nil)
        #'runtime/select-outer-action
        (fn [_ _ _] (swap! calls inc) selection)
-       #'cascade-sources/acceptance-of
-       (constantly {:token :hole/x :locator {:class :C4}
-                    :provenance {:source-file "m" :source-sha256 "s"}})}
+       #'cascade-sources/acceptances-of
+       (constantly [{:token :hole/x :locator {:class :C4}
+                     :provenance {:source-file "m" :source-sha256 "s"}}])}
       #(let [receipt (runtime/preview-author-reach
                       {:selection-record/census (delay {})
                        :operator-focus/manifest-dir "/tmp"})]

@@ -343,6 +343,34 @@
                    (apply max (map :horizon-steps
                                    (:horizon-steps-declarations merged))))))))))
 
+(defn acceptances-of
+  "All source-pinned acceptance declarations for TARGET, one per declared
+  want that has its own locator.  Source order is preserved."
+  ([target]
+   (acceptances-of target nil))
+  ([target {:keys [dir sources]}]
+   (let [srcs (or sources (load-declared (or dir default-dir)))
+         wants (get-in srcs [:wants target])
+         file (some (fn [f] (when (= target (:target f)) f)) (:files srcs))]
+     (->> wants
+          (keep (fn [want]
+                  (when-let [locator (get-in srcs [:locators target want])]
+                    (when (map? locator)
+                      {:token want
+                       :locator locator
+                       :provenance {:source-file (:path file)
+                                    :source-sha256 (:sha256 file)
+                                    :target target
+                                    :declaration :cascade-source-want-locator}}))))
+          vec))))
+
+(defn acceptance-for
+  "The declaration for exactly [TARGET TOKEN], or nil."
+  ([target token]
+   (acceptance-for target token nil))
+  ([target token opts]
+   (some #(when (= token (:token %)) %) (acceptances-of target opts))))
+
 (defn acceptance-of
   "PROOF-wm-works ⟨1⟩6 part 1: a target's OWN acceptance declaration from its
    cascade source — the declared want token with its locator, carried WITH
@@ -353,17 +381,7 @@
   ([target]
    (acceptance-of target nil))
   ([target {:keys [dir sources]}]
-   (let [srcs (or sources (load-declared (or dir default-dir)))
-         want (first (get-in srcs [:wants target]))
-         locator (get-in srcs [:locators target want])
-         file (some (fn [f] (when (= target (:target f)) f)) (:files srcs))]
-     (when (and (some? want) (map? locator))
-       {:token want
-        :locator locator
-        :provenance {:source-file (:path file)
-                     :source-sha256 (:sha256 file)
-                     :target target
-                     :declaration :cascade-source-want-locator}}))))
+   (first (acceptances-of target {:dir dir :sources sources}))))
 
 (defn with-context-fn
   "Add the :context-of function cascade-problems needs (it cannot live in data)."

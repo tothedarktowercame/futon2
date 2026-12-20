@@ -1,0 +1,243 @@
+[{:from :mission_file,
+  :to :open_wants,
+  :locator
+  [:cascade-feedback
+   :mission-state
+   :execution-outcomes
+   :outcomes
+   :*
+   :after
+   :measurement
+   :declared-locator],
+  :rule
+  "present when at least one selected want retains its declared C4 locator",
+  :note
+  "This records the declaration used, not the census traversal itself."}
+ {:from :open_wants,
+  :to :selection_g,
+  :locator [:decision :g-term-decomposition :policies :* :terms],
+  :rule "present when scored policies retain want/row/recruit terms",
+  :note "The earlier report-card citation was less specific."}
+ {:from :selection_g,
+  :to :selected_wants,
+  :locator [:decision :g-term-decomposition],
+  :rule
+  "present when :chosen equals the unique rank-1/minimum-G policy under the recorded rule",
+  :note "Comparison is machine-checkable in one record."}
+ {:from :selected_wants,
+  :to :cascade,
+  :locator
+  [:want-selection :after-selection :entry :canonical-cascade],
+  :rule
+  "present when canonical cascade policy-id/digest and nodes are retained for the chosen policy",
+  :note "More direct than interpretation receipts."}
+ {:from :pattern_library,
+  :to :cascade,
+  :locator
+  [:want-selection
+   :after-selection
+   :entry
+   :canonical-cascade
+   :structural
+   :nodes
+   :*
+   :provenance
+   :source-sha256],
+  :rule "present when cascade nodes identify pattern source content",
+  :note
+  "Path/source text is nested beside the digest in newer records."}
+ {:from :cascade,
+  :to :occurrence_squares,
+  :locator
+  [:want-selection
+   :after-selection
+   :entry
+   :canonical-cascade
+   :structural
+   :nodes
+   :*
+   :square],
+  :rule "present when every canonical occurrence node has a square",
+  :note "No Agency result lookup is needed in current record shape."}
+ {:from :cascade,
+  :to :occurrence_decisions,
+  :locator [:answer-delivery],
+  :rule
+  "present when delivery is claim-matching and :answered covers canonical occurrence ids",
+  :note
+  "The decision function is retained, not its complete returned value."}
+ {:from :occurrence_squares,
+  :to :occurrence_decisions,
+  :locator :no-record,
+  :rule
+  "not-recorded; co-presence does not establish that squares caused decisions",
+  :note
+  "Would require request/input provenance or declared dependencies."}
+ {:from :occurrence_decisions,
+  :to :reviewer_patch,
+  :locator [:answer-delivery :patch],
+  :rule
+  "present when source is :reviewed-patch-function and patch namespace/var/digest are retained",
+  :note
+  "This is stronger and more durable than a compacting Agency result."}
+ {:from :cascade,
+  :to :author_request,
+  :locator :code-only,
+  :rule
+  "n-a; selected-cascade-line is a construction rule and request text is not retained",
+  :note "No per-run request locator."}
+ {:from :mission_file,
+  :to :implementation_commit,
+  :locator :code-only,
+  :rule
+  "n-a; prompt rule requires mission inspection, but record only shows target and resulting commit",
+  :note
+  "Editing a mission file in one commit does not establish this causal arrow generally."}
+ {:from :author_request,
+  :to :implementation_commit,
+  :locator [:registered-run/model-usage :jobs :*],
+  :rule
+  "present only if an author-dispatch job is complete; its request/result remains in the Agency job record, not this run record",
+  :note
+  "Run record gives job id and phase; compacted job payloads make historical evaluation not-recorded."}
+ {:from :occurrence_decisions,
+  :to :implementation_commit,
+  :locator :no-record,
+  :rule
+  "not-recorded; matching prose or operation names is insufficient",
+  :note
+  "Needs per-occurrence execution receipts linked to the commit."}
+ {:from :reviewer_patch,
+  :to :implementation_commit,
+  :locator :no-record,
+  :rule
+  "not-recorded; reviewed decision delivery does not say the implementing job consumed it",
+  :note "Needs author-request input provenance."}
+ {:from :implementation_commit,
+  :to :author_use_claim,
+  :locator [:run-output :summary],
+  :rule
+  "present when run-output summary is retained alongside grounded commit",
+  :note
+  "Summary is a claim, but newer records do not preserve the old free-text use sentence."}
+ {:from :implementation_commit,
+  :to :checkbox_state,
+  :locator
+  [:cascade-feedback
+   :mission-state
+   :execution-outcomes
+   :outcomes
+   :*
+   :after
+   :measurement],
+  :rule
+  "present when every measurement after-locator/result SHA equals grounded commit SHA",
+  :note "The v0 evidence omitted the necessary equality test."}
+ {:from :implementation_commit,
+  :to :demo_receipt,
+  :locator [:run-output :demo :pointer],
+  :rule "present when demo pointer SHA/repo equals grounded commit",
+  :note "Pointer equality, not mere pointer presence."}
+ {:from :implementation_commit,
+  :to :reviewer_note,
+  :locator [:run-output :review :reviewer-note],
+  :rule "present when reviewer note and grounded commit coexist",
+  :note
+  "The record does not prove which commit content the note inspected."}
+ {:from :implementation_commit,
+  :to :terminal_outcome,
+  :locator [:terminal-receipt],
+  :rule
+  "present when terminal receipt contains both commit and outcome",
+  :note "Failure runs may legitimately be n-a."}
+ {:from :reviewer_note,
+  :to :terminal_outcome,
+  :locator :no-record,
+  :rule "not-recorded; co-presence is not influence",
+  :note "Needs terminal-decision input provenance."}
+ {:from :checkbox_state,
+  :to :want_outcome,
+  :locator
+  [:cascade-feedback :mission-state :execution-outcomes :outcomes :*],
+  :rule
+  "present when each row retains before/after observed measurements and classification",
+  :note "Direct classifier inputs and output."}
+ {:from :demo_receipt,
+  :to :want_outcome,
+  :locator :code-only,
+  :rule
+  "n-a; demo-corroboration is a classifier rule, but per-want records do not link the run-output demo to classification",
+  :note
+  "The old established claim was too generous as per-run evidence."}
+ {:from :cascade,
+  :to :pattern_applications,
+  :locator :code-only,
+  :rule
+  "n-a; cascade-feedback computes applications; per-run output records selected/applications but not causal dependence",
+  :note "Output is separately recorded."}
+ {:from :want_outcome,
+  :to :pattern_applications,
+  :locator [:cascade-feedback],
+  :rule
+  "present when verified execution outcomes and pattern applications are both retained",
+  :note "Empty applications are still recorded and informative."}
+ {:from :terminal_outcome,
+  :to :pattern_applications,
+  :locator [:cascade-feedback :mission-state :terminal-outcome],
+  :rule
+  "present when feedback retains terminal outcome and patterns map",
+  :note "Grounded gating remains code-defined."}
+ {:from :d_task_enactment,
+  :to :pattern_applications,
+  :locator [:d-task-enactment],
+  :rule
+  "present when typed enactment status and feedback patterns are both retained",
+  :note
+  "Unavailable/absent is a recorded input value, not missing data."}
+ {:from :pattern_applications,
+  :to :pattern_evidence_prior,
+  :locator [:cascade-feedback :publication],
+  :rule
+  "present when feedback publication receipt identifies the persisted event",
+  :note "The future folded prior is not in the same run record."}
+ {:from :pattern_evidence_prior,
+  :to :next_cascade_choice,
+  :locator [:outer/selection :policy-scoring-inputs],
+  :rule
+  "present when selection records policy scoring inputs/prior material",
+  :note "Shape-sensitive and absent in older/refusal records."}
+ {:from :selection_path,
+  :to :d_task_enactment,
+  :locator [:d-task-enactment :prospective-carry],
+  :rule
+  "present when prospective-carry status/reason explicitly records applicability of the selection path",
+  :note "This is more specific than an empty learning map."}
+ {:from :selection_g,
+  :to :selection_path,
+  :locator [:decision :g-term-decomposition :choice],
+  :rule
+  "present when choice is retained and want-selection record is present",
+  :note
+  "Choice co-presence shows routing, not counterfactual influence."}
+ {:from :cascade, :to :selection_certificate, :locator :no-record,
+  :rule "present when a per-run selection certificate is retained at the cascade-build stage",
+  :note "Producer does not yet retain this at-stage record; E-wm-run-certificates C3."}
+ {:from :selection_g, :to :g_certificate, :locator :no-record,
+  :rule "present when the pinned sparse-G certificate is retained with the selection",
+  :note "Inputs and producer are incomplete; E-wm-run-certificates C1/C3."}
+ {:from :cascade, :to :application_order_certificate, :locator :no-record,
+  :rule "present when application-order validation is retained with the canonical cascade",
+  :note "Producer does not yet retain this at-stage record; E-wm-run-certificates C3."}
+ {:from :selection_g, :to :f_certificate, :locator :no-record,
+  :rule "present when the pinned census yields and retains an F certificate",
+  :note "Pinned census input and producer are incomplete; E-wm-run-certificates C1/C3."}
+ {:from :terminal_outcome, :to :r20_apparatus_certificate,
+  :locator [:apparatus-certificates],
+  :rule "present when the close-time R20 receipt exists; refused when :certified? is false",
+  :note "At-stage close receipt exists, but C4 requires actionable observations."}
+ {:from :implementation_commit, :to :lean_artifact, :locator :no-record,
+  :rule "present when run-specific Lean source path and sha256 are retained after commit",
+  :note "Post-run producer does not yet exist; E-wm-run-certificates C2."}
+ {:from :lean_artifact, :to :lean_check_result, :locator :no-record,
+  :rule "present when the per-run Lean command, declaration and exit result are retained",
+  :note "Post-run checker receipt does not yet exist; E-wm-run-certificates C2/C5."}]
