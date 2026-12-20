@@ -1,6 +1,10 @@
 # Excursion: E-prose-to-hole — from an informal want to a cited open obligation
 
-**Status:** HAZEL SIDE OPEN (Joe, 2026-12-19, to claude-44: "I don't want to wait for codex-23 … let's develop the prose-to-hole facility for the Hazel workflow … and then we could revisit the WM situation once we have the technology working"). The WM side (advanceability gate, shared receipt, the `M-landscape-positioning` regression) stays on hold for Joe and codex-23. No WM click from this excursion. Design for the Hazel side: [below](#hazel-first-design-claude-44-2026-12-19).
+**Status:** WM INTEGRATION ACTIVE — Hazel v2 proposal production is built and the
+WM admission boundary, durable replay, IDENTIFY preparation gate, and sample
+population landed 2026-12-20. Ordinary clicks remain gated on the live
+falsifiers below; the test population is evidence about the mechanism, not a
+live admission. Design for the Hazel side: [below](#hazel-first-design-claude-44-2026-12-19).
 **Scope:** War Machine (WM) admission and the Hazel representation of wants and obligations. This note is shareable as a handoff, not a dispatch.
 
 ## What the spike showed
@@ -308,3 +312,25 @@ samples from the v2 backfill of the 233 v1 records (job invoke-1797726048506-690
 
 All of A–D are implemented on the Hazel side in futon3c 948f1a36f, each with a test that fails
 without its change.
+
+## WM-side implementation checkpoint (codex-23, 2026-12-20)
+
+The hold on WM implementation has re-armed and the first boundary is built:
+
+- futon2 `1a25e4145` adds the independently reviewed, append-only admission
+  ledger and refuses defaulted residual judgments;
+- `d375630d0` keeps an original IDENTIFY mission out of the selectable census
+  while surfacing its preparation task separately;
+- `50d6233f4` replays the ledger into the mission census after JVM restart and
+  refuses damaged or duplicate admission history rather than falling back;
+- `b44243089` adds durable population events. Seven supplied Hazel records
+  produced 34 test admissions across six subjects; replay produced 34
+  `already-recorded` events and no duplicate admission records.
+
+Focused admission plus mission-registry verification is green (34 tests, 132
+assertions). The artifacts under
+`data/wm-prose-hole-admissions/test-population*` are explicitly test-only and
+use test identities. They do not satisfy the arbitration bar's live,
+independently reviewed admission or its `M-landscape-positioning` two-arm
+falsifier. Those are the remaining preconditions for claiming this requirement
+aligned rather than merely implemented and replayable.
