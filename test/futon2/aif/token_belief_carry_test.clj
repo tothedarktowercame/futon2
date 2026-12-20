@@ -6,7 +6,7 @@
             [futon2.aif.cascade-model-manifest :as model]
             [futon2.aif.cascade-selection :as selection]
             [futon2.aif.exact-belief-adapter :as adapter]
-            [futon2.aif.declaration-reads-test :as files]
+            [futon2.aif.runner-record-fixture :as files]
             [futon2.aif.scoring-input-receipts :as receipts]
             [futon2.aif.token-belief-carry :as carry]
             [futon2.aif.trace :as trace]

@@ -2,13 +2,13 @@
   (:require [clojure.java.io :as io]
             [clojure.test :refer [deftest is use-fixtures]]
             [futon2.data-paths :as data-paths]
-            [futon2.aif.declaration-reads-test :as declaration-reads]
             [futon2.aif.full-loop-runner :as runner]
             [futon2.aif.hermetic-repair-fixture :as fixture]
             [futon2.aif.meta-injury-store :as meta-injury-store]
             [futon2.aif.meta-self-heal-production :as meta-self-heal]
             [futon2.aif.outer-learning-manifest :as outer-learning-manifest]
             [futon2.aif.repair-obligation :as repair]
+            [futon2.aif.runner-record-fixture :as runner-record]
             [futon2.aif.tripwire :as tripwire]
             [futon2.aif.previous-run :as previous-run]))
 
@@ -45,7 +45,7 @@
 
 (deftest declaration-run-deposits-only-under-the-hermetic-injury-root
   (let [before (fixture/production-file-set fixture/production-meta-injury-root)
-        _ (declaration-reads/record-run (fn [] nil))]
+        _ (runner-record/record-run (fn [] nil))]
     (is (seq (filter #(.isFile %) (file-seq (io/file meta-injury-store/default-root)))))
     (is (= before (fixture/production-file-set fixture/production-meta-injury-root)))))
 

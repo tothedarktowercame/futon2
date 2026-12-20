@@ -2,10 +2,10 @@
   (:require [clojure.edn :as edn]
             [clojure.test :refer [deftest is testing use-fixtures]]
             [futon2.aif.cascade-habit-store :as habit]
-            [futon2.aif.declaration-reads-test :as runner-fixture]
             [futon2.aif.full-loop-runner :as runner]
             [futon2.aif.hermetic-repair-fixture :as hermetic]
             [futon2.aif.scoring-input-receipts :as receipts]
+            [futon2.aif.runner-record-fixture :as runner-fixture]
             [futon2.report.cascade-decision-test :as fixture]
             [futon2.report.cascade-habit-read-test :as store-fixture]))
 

@@ -2,7 +2,7 @@
   (:require [clojure.edn :as edn]
             [clojure.test :refer [deftest is]]
             [futon2.aif.cascade-habit-store :as habit]
-            [futon2.aif.declaration-reads-test :as files]
+            [futon2.aif.runner-record-fixture :as files]
             [futon2.aif.full-loop-runner :as runner]
             [futon2.aif.scoring-input-receipts :as receipts]
             [futon2.aif.token-belief-carry-test :as fixture]
