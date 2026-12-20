@@ -20,8 +20,8 @@
   (with-ledger
     (fn [root]
       (let [theta (ledger/pattern-theta pattern-id root)]
-        (is (contains? #{:default :no-recorded-trials} (:status theta)))
-        (is (= 1 (:theta theta)))))))
+        (is (= :no-recorded-trials (:status theta)))
+        (is (not (contains? theta :theta)))))))
 
 (deftest recorded-live-success-is-consumed-by-rollout
   (with-ledger
