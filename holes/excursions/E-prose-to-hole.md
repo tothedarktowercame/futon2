@@ -345,3 +345,29 @@ whose subject is `mission:M-landscape-positioning`, and the live admission
 ledger is correctly empty. Therefore another click remains held: the re-arm
 condition is a committed v2 proposal for that mission plus a reviewed WM
 admission, or another reviewed exclusion that prevents selection before G.
+
+**Named falsifier discharged through candidate construction (2026-12-20).**
+Hazel queue item `g915f2fa1` produced proposal receipt
+`84983155a80f9c711aa1f2d2df21edcb3d63d19274aa3665fa0f45d5fbaf1195`
+for source sha256 `0a5bad69856fcb8f95a86f446674738e53179943b17df290c9074bdfe53d605e`.
+Independent rerun recomputed the receipt exactly, resolved the historical blob,
+and passed the v2 gate at gate digest `a7e96d03…8f81` and Hazel checker digest
+`fb1ce825…f7ee4`. WM admission `2bc4bd03…7bbe` admits only residual
+`R-MAP-COUNTERPART` (`1f56d652cfc7b56d`); it does not silently admit the
+other thirteen residuals. The live serving-JVM replay now witnesses:
+
+- without the admission, `M-landscape-positioning` is absent from the open
+  census with reason `identify-preparation-not-admitted`;
+- with it, the emitted candidate carries the same proposal/residual key,
+  operation (“compare every MAP entry … record the closest counterpart or
+  none”), and completion predicate (“every MAP entry has … counterpart or an
+  explicit none finding”).
+
+Futon2 `ddb73f21c` makes the receipt payload part of the candidate and refuses
+multiple admitted residuals until a construction policy chooses among them;
+`2427f7d4a` distinguishes a known proposal with no admission from a subject
+outside this adapter. Focused verification is green (37 tests, 141 assertions).
+This discharges the named pre-selection/candidate-construction falsifier. It
+does not yet claim that a real G run selected this candidate or that execution
+completed its predicate; those are runtime evidence for the next controlled
+click.
