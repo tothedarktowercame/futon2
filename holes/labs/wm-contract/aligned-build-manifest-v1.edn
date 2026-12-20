@@ -125,8 +125,8 @@
    :guard "claim schema compatibility only" :evidence-needed "Agency instantiation and conformance receipts"
    :owner :agency :reopen-when "Agency chooses to instantiate the adapter" :supersedes nil}
   {:residual/id :R-FIRST-04 :obligation/ref :operation/self-heal :class :bounded-extension
-   :not-preserved "A-self-heal after a stop" :runtime-consequence "repair remains external"
-   :guard "no recursive repair task is silently enqueued" :evidence-needed "stable base machine and explicit operator authorisation"
+   :not-preserved "A-self-heal after a stop, including retained-injury authority and click blocking" :runtime-consequence "repair remains external; historical injury rows cannot block, select, dispatch, or enter AIF observations"
+   :guard "resources/wm/retained-injury-disposition.edn retracts retained-injury machinery from the canonical build while preserving its append-only history" :evidence-needed "a new versioned specification, Hazel ruling, Lean contract, positive/falsifier evidence, and explicit operator authorisation"
    :owner :wm-build :reopen-when "Joe reauthorises self-heal" :supersedes nil}
   {:residual/id :R-FIRST-05 :obligation/ref :kinds/further-outcomes :class :bounded-extension
    :not-preserved "outcome kinds beyond the first model" :runtime-consequence "absent kinds cannot enter F, G, precision, or learning"

@@ -98,27 +98,21 @@ the adapter denominator so they cannot become a second decision authority.
 | P07 | Cascade Live holder/version history. | Downstream registry of versioned conformance observations, not a second Hazel or WM authority. |
 | P08 | Autonomous self-heal implementation as a dark feature. | Preserve source, fixtures and tests, but keep it disabled and unreachable from ordinary clicks (`resources/wm/self-heal-runtime.edn` is `:enabled? false`; `full_loop_runtime.clj:2677-2707` bypasses it). A future versioned Lean/WM and Hazel ruling may promote it because repair selection is plausibly another AIF process. Until then, enabling requires that ruling, positive/falsifier evidence and an explicit operator decision—not a local flag edit. |
 
-### Deferred final disposition: retained-injury machinery
+### Final disposition: retained-injury machinery retracted
 
 Joe, 2026-12-20: “the code has been retained and I can accept it as part of
 the ‘built dark’ self-heal routine” but “we may actually want to retract /
 unpick it later” because retained injuries may not be valid in the eventual
 design.
 
-This is a closure obligation, not approval of the mechanism.  The retained-
-injury ledger, standing-authority bundles, correction projection and related
-preflight code may remain only inside P08's disabled, unreachable dark
-feature while the build proceeds.  Before the WM is called specification
-aligned, Lean/WM and Hazel must make one explicit versioned ruling:
-
-1. **Admit:** retained injuries are part of the future self-heal model, with
-   their lifecycle and authority semantics specified and tested; or
-2. **Retract:** remove the machinery from the canonical build and preserve
-   only historical evidence needed to explain earlier runs.
-
-Absence of that ruling is a red Hazel hole.  The successful one-time backlog
-catch-up does not close it and is not evidence that retained injuries belong
-in the final specification.
+The ruling is now **retract**. `resources/wm/retained-injury-disposition.edn`
+removes retained injuries from the canonical build's decision and admission
+surface: they cannot block a click, select work, dispatch repair, or enter an
+AIF observation. Their append-only history and the one-time catch-up remain
+available to explain old runs; no historical ledger bytes are erased. The
+source may remain built dark, but it is unadmitted. Reopening requires a new
+versioned specification, Hazel ruling, Lean contract, positive and falsifier
+evidence, and explicit operator authorisation.
 
 ## Ordered build/retract sequence
 

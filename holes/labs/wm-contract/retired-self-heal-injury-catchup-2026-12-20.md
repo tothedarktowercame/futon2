@@ -30,12 +30,15 @@ they are not active injuries under the current producer and specification.
    fresh context load.
 5. The effective active-injury projection is empty.
 
-## Non-endorsement and deferred closure
+## Non-endorsement and final closure
 
 This transaction clears a historical backlog; it does not admit retained-
 injury machinery to the final WM specification.  Per Joe's 2026-12-20 ruling,
 the code is tolerated only as part of the disabled built-dark self-heal
-routine.  The final Hazel/Lean/WM closure must either specify and admit its
-lifecycle or retract it from the canonical build.  See
-`AUDIT-wm-adapter-add-remove-2026-12-16.md`, “Deferred final disposition:
-retained-injury machinery.”
+routine.  The final ruling is **retract**: the machinery is outside the
+canonical build and cannot block clicks, select work, dispatch repair, or
+enter AIF observations.  Append-only history remains available to explain
+old runs.  The exact disposition and reopening bar are recorded in
+`resources/wm/retained-injury-disposition.edn`; see also
+`AUDIT-wm-adapter-add-remove-2026-12-16.md`, “Final disposition:
+retained-injury machinery retracted.”

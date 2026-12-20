@@ -1,0 +1,17 @@
+{:schema :wm/retained-injury-disposition-v1
+ :status :retracted-from-canonical-build
+ :decided-at "2026-12-20"
+ :authority {:operator "joe"
+             :ruling "fix or wontfix because they are not part of the recent spec"
+             :followup "resolve before the project finishes"}
+ :canonical-runtime {:may-block-click? false
+                     :may-select-work? false
+                     :may-dispatch-repair? false
+                     :may-supply-aif-observation? false}
+ :history {:preserved? true
+           :ledger-rewritten? false
+           :one-time-catchup
+           "holes/labs/wm-contract/retired-self-heal-injury-catchup-2026-12-20.md"}
+ :source-status :built-dark-unadmitted
+ :reopen-requires [:versioned-specification :hazel-ruling :lean-contract
+                   :positive-test :falsifier-test :operator-authorisation]}
