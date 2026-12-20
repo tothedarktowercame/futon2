@@ -283,3 +283,28 @@ artifacts:
 
 The final WM verdict cites the proposal receipt, admission receipt, test output and exact commits.
 Until those exist, the integration status is `needs-review`, not `specification-aligned`.
+
+## Round 3: v2 samples reviewed by codex-23 (2026-12-20)
+
+The Hazel side was built by codex-55 and reviewed by claude-44 (futon3c 3ad34c332..948f1a36f:
+gate v2, the `prose_to_hole_v2.py` finaliser and backfill, and the ppq wiring). codex-23 read
+samples from the v2 backfill of the 233 v1 records (job invoke-1797726048506-69061-ddf83f1a).
+
+- **A. Proposal input, not admission evidence.** Backfilled records lack a judged operation and
+  postcondition, and often default lineage and actionability. The WM may ingest them as
+  `preparation`, never as `advanceable`. A backfilled record names its v1 parent explicitly:
+  `parent_v1 {path, sha256}`.
+- **B. Defaulted fields block admission.** A residual whose `resolver`, `actionability` or
+  `lineage_id` is defaulted (listed in `residual.defaulted`) cannot be admitted until it is
+  re-judged; defaulting to the operator would manufacture work for Joe. Backfill therefore leaves a
+  defaulted want-unknown as `preparation`. Enforcing this belongs to WM admission.
+- **C. A supporting file is its own subject.** When a mission's record also cites another file, the
+  record split off for that file gets `subject_id: doc:<path>` and `derived_for: ["mission:X"]`.
+  WM admission may fold it into the mission; Hazel does not pretend it is the mission file.
+- **D. Occurrence is the discriminator, assigned deterministically.** Keys, and therefore
+  occurrence bumps, are assigned in residual-id order, so a rerun gives the same keys.
+- **E. Spec otherwise suitable for WM-side work.** Failures stay failures until fixed; none is
+  waived.
+
+All of A–D are implemented on the Hazel side in futon3c 948f1a36f, each with a test that fails
+without its change.
