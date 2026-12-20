@@ -569,6 +569,20 @@ class RepairLoopCastTest(unittest.TestCase):
         self.assertEqual("debugger-held-for-operator",
                          record.call_args.args[0]["event"])
 
+    def test_continuation_receipt_recomputes_launcher_liveness(self):
+        loop = load_loop()
+        with tempfile.TemporaryDirectory() as td:
+            receipt = Path(td) / "continuation.json"
+            receipt.write_text(json.dumps({
+                "schema": "wm/held-continuation-v1",
+                "launcher-pid": 321,
+                "launcher-state": "alive-held",
+            }))
+            with mock.patch.object(loop, "process_alive", return_value=False):
+                observed = loop.read_held_continuation_receipt(receipt)
+            self.assertEqual("stale-launcher", observed["launcher-state"])
+            self.assertFalse(observed["resumable?"])
+
     def test_each_click_resets_the_explicit_role_cast(self):
         loop = load_loop()
         args = loop.parse_args([
@@ -933,6 +947,14 @@ class ContinuousModeTest(unittest.TestCase):
         result = self.run_continuous([{"alert": None, "why": why}])
         click = next(row for row in result["rows"] if row["event"] == "click")
         self.assertEqual(why, click["why"])
+
+    def test_trial_stopped_is_terminal_not_a_repeated_wall(self):
+        result = self.run_continuous([
+            {"alert": None, "outcome": "trial-stopped", "carried": False}
+        ])
+        self.assertEqual(0, result["code"])
+        self.assertIn("trial-terminal", result["events"])
+        self.assertNotIn("the wall repeats", result["stop"])
 
     def test_cost_receipt_written_once_at_click_close_with_typed_absence(self):
         loop = load_loop()

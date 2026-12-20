@@ -101,9 +101,11 @@ TERMINAL = {"done", "failed", "error", "cancelled", "timeout", "timed-out"}
 # never sent to repair; a run of them without a tick is the stall stop.
 DECIDED = {"ok", "grounded-change", "grounded-no-change", "artifact-only",
            "guardrail-refusal", "policy-nondiscrimination", "cohort-complete",
-           # R14 piece 5g: click t of a trial chose the empty action; the
-           # trial ends by choice and no run is started.
-           "trial-stopped"}
+           }
+# R14 piece 5g: click t of a trial chose the empty action.  This is a
+# successful terminal observation, not a no-progress wall: it closes the
+# trial by choice and therefore must not increment the repeated-stall count.
+TRIAL_TERMINAL = {"trial-stopped"}
 # A seat or a shared service was unavailable: waiting fixes it, code does not.
 # The loop pauses, and these count toward the stall stop like DECIDED ones.
 WAIT = {"agent-unavailable", "substrate-unavailable",
@@ -1628,6 +1630,31 @@ def held_continuation_receipt(stop: dict, live_page: Path,
             "launcher-pid": launcher_pid})
     return target
 
+
+def process_alive(pid: int | None) -> bool:
+    """True only while PID currently names a live process.
+
+    A continuation receipt is durable but process liveness is not.  Never
+    trust the state written when the receipt was minted after a restart or
+    launcher exit.
+    """
+    if not isinstance(pid, int) or pid <= 0:
+        return False
+    try:
+        os.kill(pid, 0)
+        return True
+    except (ProcessLookupError, PermissionError, OSError):
+        return False
+
+
+def read_held_continuation_receipt(path: Path) -> dict:
+    """Read a durable held receipt and recompute its ephemeral liveness."""
+    receipt = json.loads(path.read_text(encoding="utf-8"))
+    alive = process_alive(receipt.get("launcher-pid"))
+    return {**receipt,
+            "launcher-state": "alive-held" if alive else "stale-launcher",
+            "resumable?": alive}
+
 # The click poll sleeps ten seconds. Thirty consecutive unreadable debugger
 # samples therefore allow about five minutes for a transient Drawbridge or
 # evaluator failure before the child launcher is killed and supervision stops.
@@ -2497,6 +2524,12 @@ def run(args) -> int:
         if c["carried"]:
             quiet = 0
             stopping_digest = None
+            continue
+        if c["outcome"] in TRIAL_TERMINAL:
+            quiet = 0
+            stopping_digest = None
+            record({"event": "trial-terminal", "click-id": c["click-id"],
+                    "outcome": c["outcome"], "run-record": c.get("run-record")})
             continue
         if args.continuous:
             digest = nothing_beats_stopping(c.get("run-record"))
