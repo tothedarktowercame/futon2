@@ -195,4 +195,16 @@ A demonstration click under the gate would not have been.
   to mathlib4 `darktower` (`6ba572884f`). Audit `~/storage/c67/SP-1-lean-spec-hazards.md`:
   29 hazards on darktower. The Hazel crosswalk and manifest cite a different
   line, branch `c15/aif-turn` (187 commits not on darktower), not yet audited.
+- 2026-12-20, removal pass 2 (codex-23 `bbd11c4be`): no production namespace
+  requires the declared-target loader (it lives under test/ only); the
+  caller-supplied `:cascade-sources` override is gone; `live_field_only_test`
+  walks the require closure from the click and preview entry points and plants
+  a prepared target with beta=999, shown red against the old override. Live
+  candidate provenance is `:source-kind :live-field` with typed missing
+  reasons; `:declared-file` / `:hand-admitted` labels gone. 599 / 394
+  unchanged. NOT CLOSED: 27 test namespaces that pinned the canonical files
+  now fail, and the whole-suite run aborts at namespace load
+  (`eig-source-remaining-test`). Also recorded: `full-loop-runner-test` was
+  already 99 failures / 101 errors of 264 tests at the parent `7449e6340`
+  (112 failing test names; 92 at HEAD, a subset). Test migration sent.
 
