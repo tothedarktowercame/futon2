@@ -226,6 +226,7 @@ of the retired declared-target EDN is not a live-shaped fixture.
 | `aif.cascade-sources-spelling-test` | DELETE | Tested spelling in the retired source schema. |
 | `aif.declared-preference-scales-test` | DELETE | Tested scales declared by retired files; live makeup carries the declared constants and residual. |
 | `aif.cascade-sources-test` | DELETE | Unit-tested the retired production loader; archival loader coverage is test-only. |
+| `aif.declaration-reads-test` | DELETE | Tested byte snapshots, collision ordering, and absence states for the retired declaration-file scanner; the live-field path records that scanner as not applicable. |
 | `report.preference-schedule-decision-test` | DELETE | Its subject is the schedule carried by the retired F11 declaration. |
 | `aif.self-documenting-stack-redecision-replay-test` | DELETE | Replays declaration-derived candidates rather than a live mission projection. |
 | `report.cascade-habit-accumulation-test` | REWRITE | Habit accumulation remains live behavior; use a live mission+makeup projection fixture. |
