@@ -36,6 +36,19 @@
     (is (= :wm-planning-trial/task-trial-absent
            (:kind (ex-data failure))))))
 
+(deftest runner-option-carrier-preserves-task-trial
+  ;; The runtime carries the same receipt both inside :outer/selection and at
+  ;; the runner boundary.  Reading projection may replace the former; the
+  ;; latter must remain a valid, non-reconstructed source for planning.
+  (is (= task-trial
+         (runner/task-trial-for-planning
+          {:wm/task-selection-trial task-trial}
+          {:selection {:selected {:target "M-a"}}})))
+  (is (= task-trial
+         (runner/task-trial-for-planning
+          {:wm/task-selection-trial (assoc task-trial :trial-id "older")}
+          {:wm/task-selection-trial task-trial}))))
+
 (deftest selected-entry-must-be-the-trial-winner
   (let [failure (try
                   (runner/produce-want-planning-trial!

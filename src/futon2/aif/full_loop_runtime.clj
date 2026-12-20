@@ -2511,6 +2511,12 @@
                     _ (reset! (:selection-record/decided opts)
                               {:section retained-selection :outcome selection-outcome})
                     live-opts (assoc opts :run-id run-id :task {:id target}
+                                    ;; Preserve the exact finite-layer receipt
+                                    ;; across the runner composition boundary.
+                                    ;; :outer/selection is also carried, but
+                                    ;; selected-target option projection may
+                                    ;; replace that map during a reading pass.
+                                    :wm/task-selection-trial task-selection-trial
                                     :outer/selection retained-selection
                                     :selection-record/retain-fn retain-for-execution!
                                     :reading-reselection/state selection-state)

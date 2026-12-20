@@ -3074,6 +3074,12 @@
                        :entry-selected selected-digest})))
     receipt))
 
+(defn task-trial-for-planning
+  "Read the already-minted task trial across the selection/runner boundary."
+  [opts selection]
+  (or (:wm/task-selection-trial selection)
+      (:wm/task-selection-trial opts)))
+
 (defn validate-want-score!
   [opts entry]
   (let [scored (want-acceptance/score (:action entry) (or (:test-history opts) {}))
@@ -3925,7 +3931,7 @@
           planning-trial
           (produce-want-planning-trial!
            (:run-id opts)
-           (:wm/task-selection-trial selection)
+           (task-trial-for-planning opts selection)
            (:policies f)
            (:planning-entries result)
            precision)
