@@ -1614,8 +1614,8 @@ def held_continuation_receipt(stop: dict, live_page: Path,
         "launcher-pid": launcher_pid,
         "launcher-state": "alive-held" if launcher_pid else "unknown-held",
         "authority": "operator-decision-required",
-        "resume-form": ("(do (require 'futon2.aif.wm.debugger) "
-                        f"(futon2.aif.wm.debugger/continue! \"{safe}\" :continue))"),
+        "retry-form": ("(do (require 'futon2.aif.wm.debugger) "
+                       f"(futon2.aif.wm.debugger/continue! \"{safe}\" :retry))"),
         "abort-form": ("(do (require 'futon2.aif.wm.debugger) "
                        f"(futon2.aif.wm.debugger/continue! \"{safe}\" :abort))"),
     }

@@ -564,7 +564,7 @@ class RepairLoopCastTest(unittest.TestCase):
         self.assertEqual("wm/held-continuation-v1", data["schema"])
         self.assertEqual("operator-decision-required", data["authority"])
         self.assertEqual(321, data["launcher-pid"])
-        self.assertIn("continue!", data["resume-form"])
+        self.assertIn(":retry", data["retry-form"])
         jvm.assert_not_called()
         self.assertEqual("debugger-held-for-operator",
                          record.call_args.args[0]["event"])
