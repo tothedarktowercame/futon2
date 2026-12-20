@@ -100,6 +100,33 @@
   (mapv #(residual-decision proposal %)
         (get-in proposal [:entry :residuals])))
 
+(defn gate-loaded-missions
+  "Apply admitted IDENTIFY decisions to a loaded mission population.
+
+  DECISIONS-BY-SUBJECT is explicit replay input, never a hidden live read.
+  A mission with only held/preparation/refused residuals is marked
+  unselectable and its preparation tasks are returned separately. A mission
+  is left selectable only when at least one residual is :admissible."
+  [loaded decisions-by-subject]
+  (reduce
+   (fn [out mission]
+     (let [subject (str "mission:" (:id mission))
+           decisions (vec (get decisions-by-subject subject))
+           admitted? (some #(= :admissible (:verdict %)) decisions)
+           tasks (keep :task decisions)]
+       (cond-> out
+         (seq decisions)
+         (update :missions conj
+                 (cond-> (assoc mission :prose-hole/decisions decisions)
+                   (not admitted?)
+                   (assoc :mission/unselectable-reason
+                          :identify-preparation-not-admitted)))
+         (empty? decisions) (update :missions conj mission)
+         (seq tasks) (update :preparation-tasks into
+                             (map #(assoc % :subject-id subject) tasks)))))
+   {:missions [] :preparation-tasks []}
+   (:missions loaded)))
+
 (defn admission-record
   "Build an immutable decision record. The reviewer must be independent of the
   proposal author/seat and the admission author."

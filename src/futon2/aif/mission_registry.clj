@@ -22,6 +22,7 @@
             [futon2.aif.forward-model :as fm]
             [futon2.aif.load-identity :as load-identity]
             [futon2.aif.mission-hole-wants :as mission-wants]
+            [futon2.aif.prose-hole-admission :as prose-hole-admission]
             [futon2.aif.substrate :as substrate]
             [futon2.aif.task-requisition :as task-requisition])
   (:import (java.io File)))
@@ -861,25 +862,34 @@
    Both Q1/openTasks and selection consume `open-missions`, which projects
    `:open` from this census. Exclusions remain inspectable instead of silently
    disappearing from the registry."
-  [loaded]
-  (let [missions (:missions loaded)]
-    {:open (vec (filter live-mission? missions))
-     :exclusions
-     (->> missions
-          (filter addressable-live-mission?)
-          (keep (fn [mission]
-                  (when-let [reason (:mission/unselectable-reason mission)]
-                    (cond-> (select-keys mission [:id :path :status-class
-                                                  :mission/work-contract])
-                      true (assoc :reason reason)))))
-          vec)}))
+  ([loaded] (open-mission-census loaded nil))
+  ([loaded decisions-by-subject]
+   (let [gated (if decisions-by-subject
+                 (prose-hole-admission/gate-loaded-missions
+                  loaded decisions-by-subject)
+                 (assoc loaded :preparation-tasks []))
+         missions (:missions gated)]
+     {:open (vec (filter live-mission? missions))
+      :preparation-tasks (:preparation-tasks gated)
+      :exclusions
+      (->> missions
+           (filter addressable-live-mission?)
+           (keep (fn [mission]
+                   (when-let [reason (:mission/unselectable-reason mission)]
+                     (cond-> (select-keys mission [:id :path :status-class
+                                                   :mission/work-contract
+                                                   :prose-hole/decisions])
+                       true (assoc :reason reason)))))
+           vec)})))
 
 (defn open-missions
   "Filter loaded missions to those that are live. Zero-arg variant
    scans the default code root; one-arg variant accepts a pre-loaded doc."
   ([] (open-missions (load-missions)))
   ([loaded]
-   (:open (open-mission-census loaded))))
+   (:open (open-mission-census loaded)))
+  ([loaded decisions-by-subject]
+   (:open (open-mission-census loaded decisions-by-subject))))
 
 (defn mission-target-id
   "Normalize a mission action target to the file-backed registry id when possible.

@@ -1,5 +1,6 @@
 (ns futon2.aif.prose-hole-admission-test
   (:require [clojure.test :refer [deftest is testing]]
+            [futon2.aif.mission-registry :as registry]
             [futon2.aif.prose-hole-admission :as sut]))
 
 (def identify-sample
@@ -54,3 +55,22 @@
                                                                :admission-id "different"))))
     (is (thrown-with-msg? clojure.lang.ExceptionInfo #"independent"
                           (sut/admission-record p r d {:author "same" :reviewer "same"})))))
+
+(deftest identify-gate-removes-original-mission-and-surfaces-preparation
+  (let [mission {:id "M-example" :path "/tmp/M-example.md" :title "Example"
+                 :status-class :identify :source {:sha256 "abc"}}
+        held {:verdict :held :reason :defaulted-judgment
+              :rearm {:condition :fresh-residual-judgment}}
+        prep {:verdict :preparation
+              :task {:kind :identify/clarify-want :question "What is wanted?"}}
+        decisions {"mission:M-example" [held prep]}
+        census (registry/open-mission-census {:missions [mission]} decisions)]
+    (is (empty? (:open census)) "original mission is not selectable")
+    (is (= :identify-preparation-not-admitted
+           (get-in census [:exclusions 0 :reason])))
+    (is (= [{:kind :identify/clarify-want :question "What is wanted?"
+             :subject-id "mission:M-example"}]
+           (:preparation-tasks census)))
+    (is (= [mission]
+           (registry/open-missions {:missions [mission]} {}))
+        "no proposal decision means the existing census is unchanged")))
