@@ -175,4 +175,24 @@ A demonstration click under the gate would not have been.
   recorded as a known gap, with derivation from the live field / learning as
   the follow-up; then remove the files. Joe also asked for a real-time Lean
   tripwire for this rule (E-wm-run-certificates C7).
+- 2026-12-20, removal step (codex-23, `e980d454b`, `76ce14940`, `24e74cadd`,
+  `fee51a4bf`): the five files are deleted; construction in
+  `war_machine.clj` builds its source map from live mission/ticket projections
+  and takes beta, c-schedule, lam, mu and horizon from the makeup record
+  (`:inner-cascade`, residual R-FIRST-13 "declared constant"). Live field
+  599 items / 394 selectable, unchanged. claude-67's review of the diff: NOT
+  yet closed. Remaining: (a) `war_machine.clj:6113` still lets a caller-supplied
+  `:cascade-sources` map replace the live sources; (b) the
+  `futon2.aif.cascade-sources` namespace, `load-declared` and its default
+  directory remain and are required by the runner, enactment authority,
+  candidate derivations and others; `declared_effect_record.clj:97-112` still
+  scans the directory; (c) the standing test only checks one file for one
+  string and that the directory holds no EDN, and was not shown red by
+  construction; (d) of about eighteen tests pinned to the canonical files,
+  three were rewritten; the state of the rest and of the broad runner suite is
+  unknown; (e) candidate provenance labels unchanged. Follow-up sent.
+- 2026-12-20, specification: `LiveField.lean` (`RunsAgainstLiveField`) merged
+  to mathlib4 `darktower` (`6ba572884f`). Audit `~/storage/c67/SP-1-lean-spec-hazards.md`:
+  29 hazards on darktower. The Hazel crosswalk and manifest cite a different
+  line, branch `c15/aif-turn` (187 commits not on darktower), not yet audited.
 
