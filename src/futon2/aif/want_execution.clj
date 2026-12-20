@@ -478,6 +478,24 @@
                (:raw-reply-sha256 judgement)
                (assoc :judgement (:raw-reply-sha256 judgement)))))))
 
+(defn- recruitment-stage-refusal
+  "Keep a failed recruitment stage distinct from a successful empty reading.
+
+  The manifest is durable evidence even when its reader, search, or judgement
+  boundary refused.  Collapsing those cases into an empty :wants vector makes
+  after-selection report :no-want-served, falsely saying the mission had no
+  actionable want when in fact recruitment never produced a reading."
+  [manifest]
+  (let [m (:manifest manifest)]
+    (some (fn [[stage value]]
+            (when (= :absent (:status value))
+              {:kind :want-recruitment-unavailable
+               :stage stage
+               :reason (:reason value)}))
+          [[:statements (:statements m)]
+           [:candidates (:candidates m)]
+           [:judgement (:judgement m)]])))
+
 (defn after-selection
   "Recruit, publish, author, score and bind the selected mission's want policy."
   [opts selection]
@@ -508,6 +526,7 @@
       (let [resolver-inputs [(:library-root opts) (:proposal-dirs opts)]
             resolver (proposed/resolver (first resolver-inputs) (second resolver-inputs))
             manifest (read-recruitment opts selection started)
+            stage-refusal (recruitment-stage-refusal manifest)
             ;; item 15a: the run record leads to the reader exchange; only
             ;; when recruitment itself did not refuse (no manifest then)
             retained (when-not (:refusal manifest) (recruitment-ref manifest))
@@ -515,7 +534,7 @@
                           :selection-record-id (:id selection)
                           :recruitment-started-at (str started))
             ;; a returned recruitment refusal reaches nothing below
-            pre-score (when-not (:refusal manifest)
+            pre-score (when-not (or (:refusal manifest) stage-refusal)
                         (reading-policies/policies
                          {:record record
                           :candidates (get-in manifest [:manifest :candidates])
@@ -523,7 +542,8 @@
             ;; item 18 follow-up: policies is pure and the binding point
             ;; scores the same record, candidates and history, so a tie is
             ;; known here, before publishing and before the author seat works
-            initial-tie (when-not (or (:refusal manifest) (:refusal pre-score))
+            initial-tie (when-not (or (:refusal manifest) stage-refusal
+                                      (:refusal pre-score))
                           (tie-at-minimum (:policies pre-score)))
             cascade-observer
             (or (:cascade-observer opts)
@@ -560,7 +580,8 @@
                             :construction-test-history
                             (:test-history construction))
                      initial-tie))
-            published (when-not (or (:refusal manifest) (:refusal pre-score) tied)
+            published (when-not (or (:refusal manifest) stage-refusal
+                                    (:refusal pre-score) tied)
                         (publish/publish!
                        (:target-reading-root opts)
                        {:record record :mission-text (:mission-text opts)
@@ -570,6 +591,9 @@
          (cond
           (:refusal manifest)
           manifest
+
+          stage-refusal
+          {:refusal stage-refusal}
 
           (= :candidates-keyed-by-line (:refusal pre-score))
           (refuse :candidates-keyed-by-line (select-keys pre-score [:target :lines]))

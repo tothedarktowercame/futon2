@@ -1416,6 +1416,16 @@
     (cond
       (nil? receipt) nil
 
+      ;; Modern outer selection is retained verbatim at :outer/selection.
+      ;; It is not the deleted judge's legacy receipt and must not be copied
+      ;; into that compatibility slot as :receipt-schema-invalid.
+      (and (nil? (:schema receipt))
+           (string? (:id receipt))
+           (map? (:selection receipt))
+           (map? (:enactment receipt))
+           (contains? receipt :chosen-class))
+      nil
+
       (not= :wm/outer-task-selection-v1 (:schema receipt))
       {:schema :wm/outer-task-selection-v1
        :status :absent :reason :receipt-schema-invalid
@@ -1898,6 +1908,11 @@
                                 (some-> (:selection-record/state raw-opts) deref)))
                      (contains? raw-opts :outer/selection)
                      (assoc :outer/selection (:outer/selection (selected-target-reading/current-options raw-opts)))
+                     (:factorized-preference
+                      (selected-target-reading/current-options raw-opts))
+                     (assoc :factorized-preference
+                            (:factorized-preference
+                             (selected-target-reading/current-options raw-opts)))
                      (get-in result [:checkpoints :selection :judgment :open-stop-lines])
                      (assoc :open-stop-lines
                             (get-in result [:checkpoints :selection :judgment :open-stop-lines]))

@@ -229,6 +229,36 @@
   (let [f (fixture) result (run-pipeline f false)]
     (is (= :no-want-served (get-in result [:refusal :kind])))))
 
+(deftest reader-handoff-failure-is-not-an-empty-want-reading
+  (let [f (fixture)
+        failed-reading
+        {:status :ok
+         :path "/probe/recruitment-reader-failed.edn"
+         :sha256 "reader-failed-sha"
+         :manifest
+         {:schema :wm/want-recruitment-manifest-v1
+          :record (assoc (record false) :wants [])
+          :statements {:status :absent
+                       :reason :reader-handoff-refused
+                       :readings [{:job-id "reader-job"
+                                   :status :absent
+                                   :reason :reader-handoff-refused
+                                   :raw-reply-sha256 "reply-sha"}]}
+          :candidates {:status :absent :reason :no-statement}
+          :judgement {:status :absent :reason :no-statement}
+          :reader {:seat "猴-1" :job-ids ["reader-job"]
+                   :prompt-sha256s {:statements "prompt-sha"}}}}
+        result (with-redefs [recruitment/read-recruitment! (constantly failed-reading)]
+                 (sut/after-selection (opts f) selection))]
+    (is (= {:kind :want-recruitment-unavailable
+            :stage :statements
+            :reason :reader-handoff-refused}
+           (:refusal result)))
+    (is (not= :no-want-served (get-in result [:refusal :kind])))
+    (is (= {:path "/probe/recruitment-reader-failed.edn"
+            :sha256 "reader-failed-sha"}
+           (get-in result [:recruitment :manifest])))))
+
 (deftest a-want-without-a-row-id-is-refused-under-its-own-kind
   ;; item 21 slice 6a: want-reading-policies refuses :row-id-absent before
   ;; any cascade; after-selection passes it on under that kind, not folded

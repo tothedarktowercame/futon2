@@ -591,8 +591,16 @@
                    :makeup/sha256 (apply str (repeat 64 "a"))
                    :prediction {:ending-class {:grounded-change 3/4}
                                 :gain {:several 2/3}}}
+        factorized-preference {:schema :wm/factorized-preference-v1
+                               :terminal-distribution
+                               {:completion {:completed 9/10 :stopped 1/10}
+                                :relevance {:related 1/2 :unrelated 1/4
+                                            :focused 1/8 :stop-the-line 1/16
+                                            :not-observed 1/16}}
+                               :authorization {:id "AUTH-test"}}
         base-opts (merge (hermetic/runner-repair-options)
                          {:run-record-dir (.getPath record-dir)
+                          :factorized-preference factorized-preference
                           :serving-envelope-fn (constantly serving-envelope/absent-receipt)
                           :scan-render-fn (fn [& _] nil)
                           :meta-injury-root (.getPath (io/file root "injuries"))
@@ -624,6 +632,7 @@
                                       :click-id "outer-selection-absent"))
             absent-record (edn/read-string (slurp (:run-record without-selection)))]
         (is (= selection (:outer/selection present-record)))
+        (is (= factorized-preference (:factorized-preference present-record)))
         (is (not (contains? present-record :outer-task-selection)))
         (is (not (contains? absent-record :outer-task-selection)))
         (let [project (fn [r] (get-in (run-facts/selection-facts-for-record r "fresh-record" {} {})
@@ -633,6 +642,16 @@
           (is (= (inc (project present-record)) (project with-old-stub))))
         (is (not (contains? absent-record :outer/selection)))
         (is (= 2 (count (record-files record-dir))))))))
+
+(deftest modern-outer-selection-is-not-a-malformed-legacy-receipt
+  (let [modern {:id "outer-selection/abc"
+                :chosen-class :policy-1
+                :selection {:selected {:target "M-modern"}}
+                :enactment {:mode :implementation
+                            :outer-cascade-id :cascade-1
+                            :selection-sha "abc"}}]
+    (is (nil? (runner/outer-task-selection-record
+               modern {:action {:target "M-modern"}})))))
 
 (deftest reading-refusal-forbids-without-changing-the-field
   ;; First two ready rows extracted unchanged from pass
