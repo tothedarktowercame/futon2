@@ -87,6 +87,8 @@
     (is (= {:blocked 0 :progressed 0 :reached 0 :untouched 1}
            (get-in outcome [:selected-want-effects :counts])))
     (is (= 0 (get-in outcome [:collateral-progress :selected-want-effect])))
+    (is (= :grounded-collateral-progress
+           (get-in outcome [:effective-outcome :class])))
     (is (= :shadow-consumed (get-in outcome [:outer-learning :status])))
     (is (re-find #"selected-want-effects" md))
     (is (re-find #"outer-learning" md))))

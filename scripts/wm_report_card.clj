@@ -415,7 +415,12 @@
   (let [falsifier (or (get-in record [:failure :detail :reviewer-falsifier])
                       (get-in record [:terminal :reviewer-falsifier]))
         execution (get-in record [:cascade-feedback :mission-state
-                                  :execution-outcomes])]
+                                  :execution-outcomes])
+        selected-effect-count (when (= :verified (:status execution))
+                                (+ (count (get-in execution [:by-class :reached] []))
+                                   (count (get-in execution [:by-class :progressed] []))))
+        terminal-outcome (or (get-in record [:terminal-receipt :outcome])
+                             (get-in record [:run-output :outcome]))]
     {:commits (let [xs (distinct (keep identity
                             [(:grounded-commit record)
                              (get-in record [:failure :detail :commit])
@@ -430,6 +435,17 @@
                     (get-in record [:failure :detail :artifact-binding])
                     (absent "grounding absent"))
      :run-output (or (:run-output record) (absent "run-output feature card absent"))
+     :effective-outcome
+     (if (and (= :grounded-progress terminal-outcome)
+              (number? selected-effect-count)
+              (zero? selected-effect-count))
+       {:class :grounded-collateral-progress
+        :terminal-outcome terminal-outcome
+        :selected-want-effect selected-effect-count
+        :reason :no-selected-want-reached-or-progressed}
+       {:class terminal-outcome :selected-want-effect
+        (or selected-effect-count
+            (absent "verified selected-want accounting absent"))})
      :selected-want-effects
      (if (= :verified (:status execution))
        {:status :present
@@ -440,15 +456,12 @@
         :source [:cascade-feedback :mission-state :execution-outcomes]}
        (absent "verified selected-want accounting absent"))
      :collateral-progress
-     (let [artifact (get-in record [:cascade-feedback :artifact])
-           outcome (or (get-in record [:terminal-receipt :outcome])
-                       (get-in record [:run-output :outcome]))]
-       (if (and (= :grounded-progress outcome) (true? (:grounded? artifact)))
+     (let [artifact (get-in record [:cascade-feedback :artifact])]
+       (if (and (= :grounded-progress terminal-outcome) (true? (:grounded? artifact)))
          {:status :present :artifact artifact
           :selected-want-effect
-          (if (= :verified (:status execution))
-            (+ (count (get-in execution [:by-class :reached] []))
-               (count (get-in execution [:by-class :progressed] [])))
+          (if (some? selected-effect-count)
+            selected-effect-count
             (absent "verified selected-want accounting absent"))}
          (absent "grounded collateral progress absent")))
      :outer-learning
