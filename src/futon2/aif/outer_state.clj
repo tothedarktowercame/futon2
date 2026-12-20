@@ -591,7 +591,11 @@
        (= makeup (:new-makeup receipt))
        (= (:makeup/sha256 state) (:makeup/sha256 makeup)
           (:new-makeup-sha256 receipt))
-       (= (:new-state-sha256 receipt) (sha256 (state-bytes state)))
+       ;; A durable read pins its exact bytes.  Reprinting a hash-map in a
+       ;; different JVM is not a byte-identity check: hash iteration order may
+       ;; differ even when the value is equal.
+       (= (:new-state-sha256 receipt)
+          (or (::bytes-sha256 (meta state)) (sha256 (state-bytes state))))
        (consistent-receipt? receipt)))
 
 (defn- chain-link
