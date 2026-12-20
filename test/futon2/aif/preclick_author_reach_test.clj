@@ -51,7 +51,8 @@
                (:failure-kind (ex-data failure))))))))
 
 (deftest target-without-acceptance-never-produces-a-ready-preview
-  (with-redefs [cascade-sources/acceptances-of (constantly [])]
+  (with-redefs [cascade-sources/acceptances-of (constantly [])
+                cascade-sources/target-declared? (constantly true)]
     (let [receipt (runtime/author-reach-preview-receipt
                    {:selection selection :retained-selection selection
                     :makeup {} :state {} :observation {} :focus-pin {}
@@ -60,6 +61,18 @@
       (is (= :acceptance-declaration-absent (:boundary receipt)))
       (is (= :target-has-no-mechanical-acceptance-declaration
              (:reason receipt))))))
+
+(deftest live-field-target-outside-cascade-sources-is-record-only
+  (with-redefs [cascade-sources/acceptances-of (constantly [])
+                cascade-sources/target-declared? (constantly false)]
+    (let [receipt (runtime/author-reach-preview-receipt
+                   {:selection selection :retained-selection selection
+                    :makeup {} :state {} :observation {} :focus-pin {}
+                    :decision-as-of (str (Instant/now))})]
+      (is (= :ready (:status receipt)))
+      (is (= :outer-target-selected (:boundary receipt)))
+      (is (= :not-declared-in-cascade-sources
+             (get-in receipt [:target-acceptance-declarations :status]))))))
 
 (deftest missing-production-verifier-is-a-preview-environment-refusal
   (with-redefs [clojure.core/requiring-resolve
@@ -142,7 +155,8 @@
                            :kind :target-has-no-mechanical-acceptance-declaration
                            :source {:path "/tmp/M.md" :sha256 "abc"}}))
         bad (str/replace good ":status :blocked" ":status :reached")]
-    (with-redefs [cascade-sources/acceptances-of (constantly [acceptance])]
+    (with-redefs [cascade-sources/acceptances-of (constantly [acceptance])
+                  cascade-sources/target-declared? (constantly true)]
       (is (empty? (runner/author-want-report-errors action good)))
       (is (some #(= :author-want-uncovered-claimed-reached (:kind %))
                 (runner/author-want-report-errors action bad))))))
@@ -152,7 +166,8 @@
         acceptance {:token :hole/a :locator {:class :C4}
                     :provenance {:source-file "/tmp/M.md"
                                  :source-sha256 "abc"}}]
-    (with-redefs [cascade-sources/acceptances-of (constantly [acceptance])]
+    (with-redefs [cascade-sources/acceptances-of (constantly [acceptance])
+                  cascade-sources/target-declared? (constantly true)]
       (let [prompt (#'runner/author-prompt
                     {:author "a" :reviewer "r" :target-repository "/tmp"
                      :repository-plan {:allowed []}}

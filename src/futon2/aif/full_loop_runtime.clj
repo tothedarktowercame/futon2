@@ -96,20 +96,21 @@
     :else x))
 
 (defn author-reach-preview-receipt
-  "Build the bounded receipt after production outer selection.  A target
-  without its own source-pinned acceptance declaration is known not to reach
-  an implementing author and is therefore refused here."
+  "Build the bounded receipt after production outer selection. Targets with a
+  cascade-source file retain its strict acceptance contract; targets outside
+  that registry record the absence without making it a machine input."
   [{:keys [selection retained-selection makeup state observation focus-pin
            decision-as-of]}]
   (let [target (get-in selection [:selection :selected :target])
         declarations (when target (cascade-sources/acceptances-of target))
-        ready? (and target (seq declarations))]
+        declared? (and target (cascade-sources/target-declared? target))
+        ready? (and target (or (not declared?) (seq declarations)))]
     {:schema :wm/preclick-author-reach-preview-v2
      :status (if ready? :ready :refused)
      :boundary (cond ready? :outer-target-selected
-                     target :acceptance-declaration-absent
+                     (and target declared?) :acceptance-declaration-absent
                      :else :outer-selection-refused)
-     :reason (when (and target (empty? declarations))
+     :reason (when (and target declared? (empty? declarations))
                :target-has-no-mechanical-acceptance-declaration)
      :target target
      :selected-action-digest (outer-select/enactment-selection-sha
@@ -132,7 +133,8 @@
                                :locator (:locator declaration)
                                :source-pin (:provenance declaration)})
                             declarations)}
-       {:status :absent :target target})
+       {:status (if declared? :absent :not-declared-in-cascade-sources)
+        :target target})
      :click-budget-effect :none
      :created-at decision-as-of
      :expires-at (str (.plusSeconds (Instant/parse decision-as-of) 300))}))

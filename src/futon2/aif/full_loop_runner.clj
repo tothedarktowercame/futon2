@@ -5742,7 +5742,9 @@
         expected (mapv #(if (vector? %) % [target %]) (:want selected-action))
         rows (parse-author-want-report author-text)
         acceptances (cascade-sources/acceptances-of target)
-        readiness (mission-contract/acceptance-readiness selected-action acceptances)
+        readiness (mission-contract/acceptance-readiness
+                   selected-action acceptances
+                   (cascade-sources/target-declared? target))
         uncovered (if (seq acceptances)
                     (set (map :want (filter #(= :absent (:status %))
                                             (:by-want readiness))))
@@ -6176,8 +6178,9 @@
                                :exception-class (.getName (class e))})))
         acceptance (cascade-sources/acceptances-of target)
         acceptance-readiness
-        (mission-contract/acceptance-readiness (:selected-action cascade-entry)
-                                               acceptance)
+        (mission-contract/acceptance-readiness
+         (:selected-action cascade-entry) acceptance
+         (cascade-sources/target-declared? target))
         uncovered-rows (filterv #(= :absent (:status %))
                                 (:by-want acceptance-readiness))
         uncovered-source {:path (get-in (first acceptance) [:provenance :source-file])
@@ -6216,9 +6219,11 @@
        "MECHANICAL ACCEPTANCE AUTHORITY: the target/mission owner supplies the "
        "acceptance declaration in the pinned target source. You may satisfy an existing "
        "declaration, but neither author, reviewer, nor runner may invent one during this "
-       "click. If it is absent, report the affected want :blocked with kind "
-       ":target-has-no-mechanical-acceptance-declaration and pin the target source; do "
-       "not claim :reached.\n\n"
+       "click. When absence is your own finding, you may report the affected want "
+       ":blocked with kind :target-has-no-mechanical-acceptance-declaration and pin the "
+       "target source. For targets outside the cascade-source registry, absence is "
+       "record-only and does not itself forbid :reached; the ordinary grounded-checkbox "
+       "and same-commit demo-receipt accounting still decides it.\n\n"
        (when (seq uncovered-rows)
          (str "PRE-TYPED BLOCKED WANTS (emit exactly these statuses; they may not be "
               "claimed :reached):\n"
@@ -11537,7 +11542,8 @@
                 acceptance-readiness
                 (mission-contract/require-acceptance-before-author!
                  (:selected-action construction)
-                 (cascade-sources/acceptances-of target))
+                 (cascade-sources/acceptances-of target)
+                 (cascade-sources/target-declared? target))
                 construction (assoc construction
                                     :preauthor-acceptance-readiness
                                     acceptance-readiness)

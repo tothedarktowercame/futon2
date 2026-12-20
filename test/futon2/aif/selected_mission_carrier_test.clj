@@ -151,3 +151,10 @@
                 nil
                 (catch clojure.lang.ExceptionInfo e
                   (:failure-kind (ex-data e))))))))
+
+(deftest undeclared-live-field-target-passes-preauthor-record-only
+  (let [action {:target "M-live-field" :want [["M-live-field" :done]]}
+        receipt (contract/require-acceptance-before-author! action [] false)]
+    (is (= :not-declared-in-cascade-sources (:status receipt)))
+    (is (= [:not-declared-in-cascade-sources]
+           (mapv :status (:by-want receipt))))))

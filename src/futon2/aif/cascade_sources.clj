@@ -364,6 +364,17 @@
                                     :declaration :cascade-source-want-locator}}))))
           vec))))
 
+(defn target-declared?
+  "True when TARGET has its own cascade-source file, independently of whether
+  that file supplies a located want declaration.  Live-field targets without
+  such a file use record-only acceptance readiness; a present file keeps the
+  stricter cascade-source contract."
+  ([target]
+   (target-declared? target nil))
+  ([target {:keys [dir sources]}]
+   (let [srcs (or sources (load-declared (or dir default-dir)))]
+     (boolean (some #(= target (:target %)) (:files srcs))))))
+
 (defn acceptance-for
   "The declaration for exactly [TARGET TOKEN], or nil."
   ([target token]

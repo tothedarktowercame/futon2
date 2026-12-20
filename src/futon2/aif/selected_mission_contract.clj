@@ -95,7 +95,9 @@
   "Record which selected wants have a source-pinned mechanical acceptance
   declaration. A declaration for one token never licenses a different
   selected want; the selection may proceed when at least one is covered."
-  [action acceptance]
+  ([action acceptance]
+   (acceptance-readiness action acceptance true))
+  ([action acceptance cascade-source-declared?]
   (let [selected-wants (vec (:want action))
         acceptances (cond (map? acceptance) [acceptance]
                           (vector? acceptance) acceptance
@@ -113,19 +115,25 @@
                            declaration (get by-token token)
                            covered? (some? declaration)]
                        {:want want
-                        :status (if covered? :present :absent)
+                        :status (cond covered? :present
+                                      cascade-source-declared? :absent
+                                      :else :not-declared-in-cascade-sources)
                         :acceptance declaration}))
                    selected-wants)]
     {:schema :wm/selected-want-acceptance-readiness-v1
      :target (:target action)
-     :status (if (and (seq selected-wants)
-                      (some #(= :present (:status %)) rows))
-               :ready :refused)
-     :by-want rows}))
+     :status (cond
+               (not cascade-source-declared?) :not-declared-in-cascade-sources
+               (and (seq selected-wants)
+                    (some #(= :present (:status %)) rows)) :ready
+               :else :refused)
+     :by-want rows})))
 
 (defn require-acceptance-before-author!
-  [action acceptance]
-  (let [receipt (acceptance-readiness action acceptance)]
+  ([action acceptance]
+   (require-acceptance-before-author! action acceptance true))
+  ([action acceptance cascade-source-declared?]
+  (let [receipt (acceptance-readiness action acceptance cascade-source-declared?)]
     (when (and (want-contract-target? action)
                (= :refused (:status receipt)))
       (throw (ex-info "Selected wants have no source-pinned mechanical acceptance declaration"
@@ -134,4 +142,4 @@
                        :failure-stage :pre-author
                        :target (:target action)
                        :acceptance-readiness receipt})))
-    receipt))
+    receipt)))
