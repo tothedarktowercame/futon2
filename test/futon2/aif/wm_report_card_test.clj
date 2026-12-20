@@ -110,6 +110,25 @@
     (is (= :shadow-consumed (get-in outcome [:outer-learning :status])))
     (is (= "source-bound" (get-in outcome [:outer-learning :source-digest])))))
 
+(deftest card-recovers-source-bound-action-after-selection-certificate-is-absent
+  (let [action {:target "M-x"
+                :mission-want-source {:repo "futon2" :path "holes/M-x.md"
+                                      :sha256 "exact-source"}
+                :observation-locators
+                {["M-x" :hole/a] {:repo "futon2" :path "holes/M-x.md"}}
+                :precedence {:co-apply {:units [["row-a" :pattern/a]
+                                                ["row-b" :pattern/b]
+                                                ["row-c" :pattern/a]]}}}
+        record (-> full-record
+                   (assoc :decision {:chosen {}})
+                   (assoc-in [:run-ending-classification :close-projection
+                              :occurrence :action/value] action))
+        result (card/build-card record "fixture.edn" snap)
+        cascade (get-in result [:sections 2 :data])]
+    (is (= "M-x" (:chosen-target cascade)))
+    (is (= "futon2/holes/M-x.md" (get-in cascade [:document :reference])))
+    (is (= [:pattern/a :pattern/b] (mapv :pattern (:arrangement cascade))))))
+
 (deftest public-html-removes-host-paths-and-secret-url-components
   (let [r (-> full-record
               (assoc :run/id "public")

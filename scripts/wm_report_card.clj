@@ -222,6 +222,15 @@
       (:precedence c) []))
 (defn- pattern-id [p] (if (map? p) (:id p) p))
 
+(defn- arranged-pattern-ids [candidate]
+  (let [precedence (candidate-patterns candidate)]
+    (if (map? precedence)
+      (->> (get-in precedence [:co-apply :units])
+           (keep second)
+           distinct
+           vec)
+      (mapv pattern-id precedence))))
+
 (defn- find-paths [x pred]
   (letfn [(walk [path v]
             (concat (when (pred path v) [[path v]])
@@ -362,12 +371,20 @@
 
 (defn- cascade-section [record]
   (let [chosen (get-in record [:decision :chosen])
+        retained-action (or (get-in record [:run-ending-classification
+                                            :close-projection :occurrence
+                                            :action/value])
+                            (get-in record [:run-ending-classification
+                                            :close-projection :route-attestation
+                                            :token-outcome-comparison :prediction
+                                            :action]))
         cert (get-in record [:decision :selection-certificate])
         candidates (vec (:candidates cert))
-        target (:target chosen)
+        target (or (:target chosen) (:target retained-action))
         selected (or (first (filter #(and (= target (candidate-target %))
                                           (= (:id chosen) (candidate-id %))) candidates))
-                     (first (filter #(= target (candidate-target %)) candidates)))
+                     (first (filter #(= target (candidate-target %)) candidates))
+                     retained-action)
         scoring (:scoring cert)
         gpolicies (get-in cert [:g-term-decomposition :policies])
         ranked (->> candidates
@@ -376,7 +393,7 @@
                     (sort-by #(candidate-g (:candidate %))) (take 4))
         receipts (or (get-in selected [:f-prefix :policy :interpretation-receipts])
                      (:interpretation-receipts selected))
-        patterns (vec (or (:precedence chosen) (map pattern-id (candidate-patterns selected))))]
+        patterns (vec (or (:precedence chosen) (arranged-pattern-ids selected)))]
     {:chosen-target (or target
                         ;; D25: say why nothing was chosen when the record knows.
                         (when-let [ns (get-in record [:decision :no-selection])]
