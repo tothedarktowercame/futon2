@@ -7,7 +7,8 @@
   JSONL ledger keyed by proposal receipt and residual key."
   (:require [cheshire.core :as json]
             [clojure.java.io :as io]
-            [clojure.string :as str])
+            [clojure.string :as str]
+            [futon2.data-paths :as data-paths])
   (:import [java.nio ByteBuffer]
            [java.nio.channels FileChannel]
            [java.nio.file StandardOpenOption]
@@ -15,6 +16,10 @@
            [java.time Instant]))
 
 (def admission-schema "wm/prose-hole-admission/1")
+
+(def default-ledger-path
+  (or (System/getenv "FUTON_WM_PROSE_HOLE_ADMISSION_LEDGER")
+      (data-paths/path "wm-prose-hole-admissions" "ledger.jsonl")))
 
 (defn- nonblank? [x]
   (and (string? x) (not (str/blank? x))))
@@ -144,6 +149,11 @@
                 :reason (:reason decision)
                 :operation (:operation decision)
                 :completion-predicate (:completion-predicate decision)
+                :task (:task decision)
+                :rearm (:rearm decision)
+                :defaulted (:defaulted decision)
+                :errors (:errors decision)
+                :missing (:missing decision)
                 :proposal-source (:source proposal)
                 :checker-revision checker-revision
                 :author author :reviewer reviewer
@@ -181,3 +191,58 @@
               (.write channel (ByteBuffer/wrap line))
               (.force channel true)
               {:status :appended :record record})))))))
+
+(defn- record->decision [record]
+  (let [task (cond-> (:task record)
+               (get-in record [:task :kind])
+               (update :kind keyword)
+               (get-in record [:task :resolver])
+               (update :resolver keyword))
+        rearm (cond-> (:rearm record)
+                (get-in record [:rearm :condition])
+                (update :condition keyword))]
+    (-> (select-keys record [:reason :operation :completion-predicate
+                             :defaulted :errors :missing])
+        (assoc :task task :rearm rearm
+               :verdict (some-> (:verdict record) keyword)
+               :proposal-key [(:proposal-receipt record) (:residual-key record)]
+               :subject-id (:subject-id record)))))
+
+(defn read-admission-ledger
+  "Replay the immutable admission ledger as selection input. Missing is an
+  empty established ledger. Malformed lines, digest damage, duplicate keys,
+  and conflicting decisions are typed refusals; callers must not fall back to
+  selecting from prose alone."
+  ([] (read-admission-ledger default-ledger-path))
+  ([ledger-path]
+   (let [file (io/file ledger-path)]
+     (if-not (.exists file)
+       {:status :read :path ledger-path :records 0 :decisions-by-subject {}}
+       (try
+         (let [records (->> (str/split-lines (slurp file))
+                            (remove str/blank?)
+                            (mapv #(json/parse-string % true)))
+               keys (mapv (juxt :proposal-receipt :residual-key) records)
+               invalid (some (fn [record]
+                               (let [body (dissoc record :admission-id)]
+                                 (when (or (not= admission-schema (:schema record))
+                                           (not= (:admission-id record)
+                                                 (sha256 (json/generate-string body
+                                                                               {:pretty false}))))
+                                   record)))
+                             records)]
+           (cond
+             invalid {:status :refused :reason :admission-integrity-failed
+                      :path ledger-path :admission-id (:admission-id invalid)}
+             (not= (count keys) (count (set keys)))
+             {:status :refused :reason :duplicate-admission-key :path ledger-path}
+             :else
+             {:status :read :path ledger-path :records (count records)
+              :decisions-by-subject
+              (->> records
+                   (group-by :subject-id)
+                   (reduce-kv (fn [m subject rs]
+                                (assoc m subject (mapv record->decision rs))) {}))}))
+         (catch Throwable t
+           {:status :refused :reason :admission-ledger-unreadable
+            :path ledger-path :message (.getMessage t)}))))))

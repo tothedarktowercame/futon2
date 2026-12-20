@@ -862,7 +862,13 @@
    Both Q1/openTasks and selection consume `open-missions`, which projects
    `:open` from this census. Exclusions remain inspectable instead of silently
    disappearing from the registry."
-  ([loaded] (open-mission-census loaded nil))
+  ([loaded]
+   (let [ledger (prose-hole-admission/read-admission-ledger)]
+     (when-not (= :read (:status ledger))
+       (throw (ex-info "Prose-hole admission ledger refused"
+                       {:kind :prose-hole-admission-ledger-refused
+                        :ledger ledger})))
+     (open-mission-census loaded (:decisions-by-subject ledger))))
   ([loaded decisions-by-subject]
    (let [gated (if decisions-by-subject
                  (prose-hole-admission/gate-loaded-missions

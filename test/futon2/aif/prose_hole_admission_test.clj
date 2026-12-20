@@ -74,3 +74,29 @@
     (is (= [mission]
            (registry/open-missions {:missions [mission]} {}))
         "no proposal decision means the existing census is unchanged")))
+
+(deftest ledger-replay-drives-default-mission-census-and-detects-damage
+  (let [r {:id "W" :residual_key "rk" :lineage_id "line"
+           :question "What is wanted?" :resolver "operator"
+           :actionability "required-operator"}
+        p (proposal r)
+        d (sut/residual-decision p r)
+        record (sut/admission-record p r d {:author "wm-author"
+                                             :reviewer "wm-reviewer"
+                                             :admitted-at "2026-12-20T00:00:00Z"
+                                             :checker-revision "test"})
+        path (.getPath (java.io.File/createTempFile "wm-admissions-replay" ".jsonl"))
+        mission {:id "M-example" :path "/tmp/M-example.md" :status-class :identify
+                 :source {:sha256 "abc"}}]
+    (sut/append-admission! path record)
+    (let [replay (sut/read-admission-ledger path)]
+      (is (= :read (:status replay)))
+      (is (= :preparation
+             (get-in replay [:decisions-by-subject "mission:M-example" 0 :verdict])))
+      (with-redefs [sut/read-admission-ledger (fn [] replay)]
+        (is (empty? (:open (registry/open-mission-census {:missions [mission]}))))
+        (is (= :identify/clarify-want
+               (get-in (registry/open-mission-census {:missions [mission]})
+                       [:preparation-tasks 0 :kind])))))
+    (spit path (str (slurp path) "{}\n"))
+    (is (= :refused (:status (sut/read-admission-ledger path))))))
