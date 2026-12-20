@@ -6,8 +6,27 @@
 
 (def resource "wm/handoff-sites.edn")
 
+(def source-declaration-pattern
+  #"HANDOFF-SITE\s+(:[A-Za-z0-9._/-]+)")
+
 (defn read-index []
   (-> resource io/resource slurp edn/read-string))
+
+(defn source-declared-sites
+  "Discover internal handoffs declared beside their producer.  A declaration
+  is independently readable from source, so deleting its registry row cannot
+  make the handoff disappear from the completeness census."
+  [repo]
+  (let [root (io/file repo "src/futon2/aif")]
+    (->> (file-seq root)
+         (filter #(and (.isFile %) (str/ends-with? (.getName %) ".clj")))
+         (mapcat (fn [file]
+                   (let [relative (str (.relativize (.toPath (io/file repo))
+                                                   (.toPath file)))]
+                     (for [[_ id] (re-seq source-declaration-pattern (slurp file))]
+                       {:id (keyword (subs id 1)) :source relative}))))
+         distinct
+         vec)))
 
 (defn- resolve-site-repo
   "Resolve the checkout root a site row's :source is relative to. A row
@@ -32,12 +51,22 @@
   ([repo repos]
    (let [{:keys [schema sites]} (read-index)
          ids (map :id sites)
+         declared (source-declared-sites repo)
+         declared-ids (set (map :id declared))
+         registered-ids (set ids)
          problems
          (concat
           (when-not (= :wm/handoff-site-index-v1 schema)
             [{:reason :schema-mismatch :actual schema}])
           (when-not (= (count ids) (count (distinct ids)))
             [{:reason :duplicate-site-id}])
+          (for [{:keys [id source]} declared
+                :when (not (contains? registered-ids id))]
+            {:site id :reason :source-declaration-unregistered :source source})
+          (for [{:keys [id source]} sites
+                :when (and (= :typed-carrier (:kind (some #(when (= id (:id %)) %) sites)))
+                           (not (contains? declared-ids id)))]
+            {:site id :reason :registered-carrier-undiscoverable :source source})
           (mapcat
            (fn [{:keys [id source anchor kind contract transport status exception
                         representation decoder retention admission-adapter
@@ -80,4 +109,5 @@
      {:schema :wm/handoff-site-audit-v1
       :status (if (seq problems) :refused :verified)
       :site-count (count sites)
+      :source-declared-count (count declared)
       :problems (vec problems)})))

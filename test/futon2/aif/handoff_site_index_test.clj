@@ -22,12 +22,27 @@
     ;; Restated (red fix 8): 22 -> 20. :selection/strategic-seat and
     ;; :reading/selected-policy left the index; 708a2bbc1 deleted both call
     ;; sites with the judge path and the strategic seat.
-    (is (= 20 (:site-count audit)))
+    (is (= 23 (:site-count audit)))
+    (is (= 1 (:source-declared-count audit)))
     (is (= (count sites) (count (set (map :id sites)))))
     (is (every? #(and (:contract %) (:transport %) (:status %)) sites))
     (is (every? #(or (not= :agent-reply (:kind %))
                      (and (:representation %) (:decoder %)))
                 sites))))
+
+(deftest source-declared-carrier-cannot-disappear-with-its-registry-row
+  (let [index (update (sut/read-index) :sites
+                      (fn [sites]
+                        (filterv #(not= :selection/task-trial-to-runner (:id %))
+                                 sites)))
+        result (with-redefs [sut/read-index (constantly index)]
+                 (sut/audit repo {"futon3c" futon3c-repo}))]
+    (is (= :refused (:status result)))
+    (is (some #(= {:site :selection/task-trial-to-runner
+                   :reason :source-declaration-unregistered
+                   :source "src/futon2/aif/full_loop_runtime.clj"}
+                  %)
+              (:problems result)))))
 
 (deftest proof-carrying-site-binds-adapter-and-lean-contract
   (let [site (some #(when (= :hygiene/test-registry-currency (:id %)) %)
@@ -99,9 +114,14 @@
                            :let [relative (str (.relativize (.toPath (io/file repo))
                                                            (.toPath file)))]
                            :when (and (not= relative "src/futon2/aif/handoff_contract.clj")
+                                      ;; Replays a retained terminal job as a
+                                      ;; predicate; it creates no handoff.
+                                      (not= relative "src/futon2/aif/ordinary_author_refusal.clj")
                                       (str/includes? (slurp file) "handoff/exchange"))]
                        relative))]
-    (is (= #{"src/futon2/aif/full_loop_runner.clj"
+    (is (= #{"src/futon2/aif/operator_focus.clj"
+             "src/futon2/aif/concern_reading.clj"
+             "src/futon2/aif/want_recruitment_reading.clj"
              "src/futon2/aif/occurrence_square_authoring.clj"
              "src/futon2/aif/selected_target_reading.clj"}
            callers))
@@ -137,7 +157,10 @@
                                       (not= relative "src/futon2/aif/ordinary_author_refusal.clj")
                                       (str/includes? (slurp file) "handoff/response-map"))]
                        relative))]
-    (is (= #{"src/futon2/aif/full_loop_runtime.clj"} callers))
+    (is (= #{"src/futon2/aif/full_loop_runtime.clj"
+             "src/futon2/aif/operator_focus.clj"
+             "src/futon2/aif/concern_reading.clj"
+             "src/futon2/aif/want_recruitment_reading.clj"} callers))
     (is (every? indexed callers))))
 
 (deftest click-orchestration-has-no-obsolete-cast-identities

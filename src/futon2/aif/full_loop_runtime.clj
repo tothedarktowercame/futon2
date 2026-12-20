@@ -2246,6 +2246,10 @@
                 retained (assoc retained :run-id run-id)
                 outcome {:status :chosen :trial-id (:trial-id trial) :epoch t :pick u
                          :policy (get-in sel [:trial :policy])}
+                ;; HANDOFF-SITE :selection/task-trial-to-runner
+                ;; The task-layer choice crosses into planning through runner
+                ;; options.  Keep this declaration adjacent to the producer;
+                ;; handoff-site-index reconciles it with the registry.
                 task-selection-trial
                 (wm-layer-trial/retain-task-epoch-selection
                  {:trial-id run-id :trial trial :choice choice})
@@ -2425,6 +2429,7 @@
                                  :outer-score/excluded (:outer-score/excluded data)
                                  :outcome {:status :abstained :case :empty-field}}
                                 (throw e)))))
+              ;; HANDOFF-SITE :selection/task-trial-to-runner
               task-selection-trial
               (when (get-in selection [:selection :selected :target])
                 (produce-task-selection-trial! (:run-id opts)
