@@ -1,0 +1,10 @@
+{:schema :wm/limb-receipt-v1
+ :repair/id "cecaf81e648b906d7efdfa3eefb94f1c99088b3b7f2b0e161e1f6542a060a82f"
+ :limb :stack-stereolithography-cascade-acceptance
+ :command "cd /home/joe/code/futon5a && bb -e '(require (quote [clojure.edn :as edn])) (let [a (edn/read-string (slurp \"data/stack-stereolithography.edn\")) rows (:capability-rows a)] (assert (= 27 (count rows))) (assert (every? #(and (:prototype/maturity-level %) (= :supported (get-in % [:maturity/audit :status])) (seq (:sources %)) (every? :sha256 (:sources %))) rows)) (assert (= #{:exists-already :emerging :declared} (set (map :capability/state rows)))) (println {:checkout \"0159bbf326b7fe0c8f9588f304a85b08750fd518\" :rows (count rows) :states (:status-summary a) :all-source-backed true :all-maturity-audited true}))'"
+ :exit 0
+ :stdout-sha256 "12a80c39db815ba685ac7e54dd05386c5daf31ce69c94528de2c1e167ed0ff85"
+ :stderr-sha256 "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+ :recorded-at "2026-12-20T04:23:18Z"
+ :stdout-file "cascade-acceptance.stdout"
+ :stderr-file "cascade-acceptance.stderr"}
