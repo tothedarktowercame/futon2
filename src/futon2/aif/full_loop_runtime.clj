@@ -32,6 +32,7 @@
             [futon2.aif.outer-observation :as outer-observation]
             [futon2.aif.outer-select :as outer-select]
             [futon2.aif.previous-run :as previous-run]
+            [futon2.aif.preference-registry :as preference-registry]
             [futon2.aif.refusal-legality :as refusal-legality]
             [futon2.aif.replay-progress :as replay-progress]
             [futon2.aif.selection-record :as selection-record]
@@ -1349,7 +1350,9 @@
                meta-observation
                (assoc :meta-field-observation meta-observation
                       :meta-field-source-pin (:source-pin meta-observation)))]
-    {:ticket-readiness-refresh
+    {:factorized-preference (or (:factorized-preference opts)
+                                (preference-registry/load!))
+     :ticket-readiness-refresh
      (or (:ticket-readiness-refresh opts)
          (fn [runner-opts]
            (ticket-readiness-refresh-config (merge opts runner-opts))))

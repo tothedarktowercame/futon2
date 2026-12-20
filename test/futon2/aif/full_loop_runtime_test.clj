@@ -666,6 +666,14 @@
     (is (not (contains? defaults :judge-fn)))
     (is (not (contains? defaults :cascade-revision-proposals-fn)))))
 
+(deftest production-defaults-install-authorized-factorized-preference
+  (let [carrier (:factorized-preference (runtime/production-defaults {}))]
+    (is (= :wm/factorized-preference-v1 (:schema carrier)))
+    (is (map? (:terminal-distribution carrier)))
+    (is (= 1 (reduce + (vals (:terminal-distribution carrier)))))
+    (is (pos-int? (get-in carrier [:certificate :calibration-authorization])))
+    (is (pos-int? (get-in carrier [:certificate :factorization-authorization])))))
+
 (defn- reading-need-judgement
   "A judgement naming a selected target with an unmet reading need, the only
   case in which the production port prepares a reading (b06aa11d5,
