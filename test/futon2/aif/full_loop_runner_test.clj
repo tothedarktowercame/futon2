@@ -8987,12 +8987,10 @@
       (is (= 20 (get-in census [:closed :count])))
       (is (:reconciled? census)))))
 
-(deftest terminal-publication-ingests-into-isolated-stores-only
-  ;; 2026-10-22 contamination repair: prove the real terminal close/ingestion
-  ;; path runs to a durable append, lands ONLY in temporary stores, and leaves
-  ;; the production deposit root, sealed ledger, and transaction file
-  ;; byte-for-byte unchanged. The guard assertions live in the hermetic
-  ;; fixture, but this test pins the sinks' own returned durable paths.
+(deftest terminal-publication-types-retracted-injury-sinks-without-writing
+  ;; 2026-12-20 retraction: terminal publication preserves the old sink names
+  ;; as typed observations, but canonical runs no longer deposit or ingest
+  ;; retained injuries.
   (let [injury-root (.getPath
                      (.toFile
                       (Files/createTempDirectory
@@ -9030,25 +9028,15 @@
                     :run-record-dir record-dir
                     :meta-injury-root injury-root
                     :meta-injury-ledger-path ledger-path}))
-        ingest (:meta-terminal-injury-ingest result)
-        deposit (:meta-injury-deposit result)
-        ledger-value (edn/read-string (slurp ledger-path))]
+        sinks (get-in result [:terminal-publication :receipt :sinks])
+        by-sink (into {} (map (juxt :sink identity)) sinks)]
     (is (= :present (:run-record-status result)))
-    (is (= :appended (:status ingest))
-        "the terminal injury ingest must really transact, not merely be called")
-    (is (= :atomic-locked-one-form (:durability ingest)))
-    (is (= :open (:transition ingest)))
-    (is (= 1 (count (:entries ledger-value)))
-        "the temporary ledger holds exactly the one ingested transition")
-    (is (= :wm/meta-injury-transition-v1
-           (some->> ledger-value :entries first :schema)))
-    (is (= :open (some->> ledger-value :entries first :state)))
-    (is (.exists (io/file ledger-path)))
-    (is (string? (:head-path deposit)))
-    (is (.exists (io/file (:head-path deposit))))
-    (is (.startsWith (.getCanonicalPath (io/file (:head-path deposit)))
-                     (.getCanonicalPath (io/file injury-root)))
-        "the deposit sink wrote only under the temporary injury root")
+    (doseq [sink [:meta-injury-deposit :meta-terminal-injury-ingest]]
+      (is (= :not-attempted (get-in by-sink [sink :status])))
+      (is (= :retained-injury-machinery-retracted
+             (get-in by-sink [sink :reason]))))
+    (is (not (.exists (io/file ledger-path))))
+    (is (empty? (hermetic/production-file-set injury-root)))
     (is (= prod-injuries-before
            (hermetic/production-file-set hermetic/production-meta-injury-root))
         "production deposit root untouched")

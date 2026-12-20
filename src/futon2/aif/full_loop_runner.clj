@@ -12646,35 +12646,9 @@
             (terminal-publication/publish!
              record-path run-id
              [{:sink :meta-injury-deposit
-               :thunk (fn []
-                        (run-phase!
-                         raw-opts context :meta-injury-deposit
-                         (fn []
-                           (meta-injury-store/deposit!
-                            (or (:meta-injury-root raw-opts) meta-injury-store/default-root)
-                            record-path))
-                         (fn [value]
-                           (select-keys value [:schema :status :capability :run-id :head-path]))))}
+               :reason :retained-injury-machinery-retracted}
               {:sink :meta-terminal-injury-ingest
-               :thunk (fn []
-                        (run-phase!
-                         raw-opts context :meta-terminal-injury-ingest
-                         (fn []
-                           (let [ledger-path (or (:meta-injury-ledger-path raw-opts)
-                                                 meta-self-heal/default-ledger-path)]
-                             (if-let [verifier (:meta-medic-authority-verifier raw-opts)]
-                               (meta-injury-store/ingest-record-file!
-                                ledger-path record-path verifier)
-                               (meta-injury-store/ingest-record-file!
-                                ledger-path record-path))))
-                         (fn [value]
-                           ;; L5-5c-1: a publication failure after a durable
-                           ;; append says so; a published ticket is named.
-                           (cond-> (select-keys value [:status :transition :durability :reason
-                                                       :classification :entry :ledger-durable?])
-                             (:injury-ticket value)
-                             (assoc :injury-ticket
-                                    (select-keys (:injury-ticket value) [:status :finding/id]))))))}
+               :reason :retained-injury-machinery-retracted}
               (if-let [manifest-path (:outer-learning-manifest-path raw-opts)]
                 {:sink :outer-learning-publication
                  :thunk (fn []

@@ -180,6 +180,9 @@
     (is (= :guardrail-refusal (get-in click [:result :outcome])))
     (is (= :author-response-unparseable (get-in click [:result :data :failure-kind])))
     (is (empty? @writes))
-    (is (= :non-injury (get-in click [:result :meta-terminal-injury-ingest :classification :classification])))
+    (is (= :retained-injury-machinery-retracted
+           (->> (get-in click [:result :terminal-publication :receipt :sinks])
+                (some #(when (= :meta-terminal-injury-ingest (:sink %)) %))
+                :reason)))
     (prn :format-refusal-replay
          (select-keys (:result click) [:outcome :run-record :meta-terminal-injury-ingest]))))
