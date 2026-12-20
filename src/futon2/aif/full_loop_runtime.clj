@@ -67,6 +67,7 @@
             [futon2.aif.wm-layer-trial :as wm-layer-trial]
             [futon2.report.war-machine :as wm])
   (:import [java.time Instant]
+           [java.nio.file Files StandardCopyOption]
            [java.util UUID]))
 
 (load-identity/register! *ns* *file*)
@@ -1618,25 +1619,39 @@
          (boolean (re-find #"(^|/)holes/missions/" edge-path))
          (not (contains? (:sources manifest) :tickets-index)))))
 
-(defn- verified-giraffe-run? [dir]
+(defn- giraffe-verifier [opts]
+  (try
+    (requiring-resolve 'futon3c.giraffe.run/verify-run)
+    (catch Exception e
+      (if (:preclick/preview? opts)
+        (throw (ex-info "Preview cannot resolve the production Giraffe verifier"
+                        {:kind :preview-environment
+                         :component :futon3c.giraffe.run/verify-run
+                         :exception-class (.getName (class e))}
+                        e))
+        nil))))
+
+(defn- verified-giraffe-run? [opts dir]
   (try
     (let [manifest-file (io/file dir "manifest.edn")
           manifest (when (.isFile manifest-file)
                      (edn/read-string (slurp manifest-file)))
-          verify-run (requiring-resolve 'futon3c.giraffe.run/verify-run)]
-      (and (missions-giraffe-manifest? manifest)
+          verify-run (giraffe-verifier opts)]
+      (and verify-run (missions-giraffe-manifest? manifest)
            (:ok? (verify-run dir))))
+    (catch clojure.lang.ExceptionInfo e
+      (if (= :preview-environment (:kind (ex-data e))) (throw e) false))
     (catch Exception _ false)))
 
 (defn- find-unpinned-giraffe-run [opts]
   (if-let [explicit (:outer/giraffe-run-dir opts)]
-    (when (verified-giraffe-run? (io/file explicit)) (io/file explicit))
+    (when (verified-giraffe-run? opts (io/file explicit)) (io/file explicit))
     (let [root (io/file (or (:outer/giraffe-root opts) default-giraffe-root))]
       (when (.isDirectory root)
         (->> (.listFiles root)
              (filter #(.isDirectory ^java.io.File %))
              (sort-by #(.getName ^java.io.File %) (fn [a b] (compare b a)))
-             (some #(when (verified-giraffe-run? %) %)))))))
+             (some #(when (verified-giraffe-run? opts %) %)))))))
 
 (defn- giraffe-run-pin
   "The Giraffe run a loop run is pinned to, if any.  A loop launch records
@@ -1656,6 +1671,12 @@
 (defn- find-giraffe-run [opts]
   (if-let [pin (giraffe-run-pin opts)]
     (let [found (find-unpinned-giraffe-run opts)]
+      (when-let [state (:preclick/giraffe-pin-state opts)]
+        (reset! state {:pinned-run (:run-id pin)
+                       :newest-verified-run (some-> found .getName)
+                       :status (cond (nil? found) :no-verified-run
+                                     (= (:run-id pin) (some-> found .getName)) :match
+                                     :else :stale)}))
       (cond
         (nil? found) nil
         ;; The pinned run is never silently swapped in for the found one and
@@ -1670,7 +1691,39 @@
                          :found-id (.getName ^java.io.File found)
                          :pinned-only-ids (:only-ids pin)}))
         :else found))
-    (find-unpinned-giraffe-run opts)))
+    (let [found (find-unpinned-giraffe-run opts)]
+      (when-let [state (:preclick/giraffe-pin-state opts)]
+        (reset! state {:pinned-run nil
+                       :newest-verified-run (some-> found .getName)
+                       :status :unpinned}))
+      found)))
+
+(defn refresh-giraffe-pin!
+  "Admission operation: pin the WM client to Giraffe's newest verified
+  missions-field publication. This does not drive Giraffe and is deliberately
+  separate from preview-author-reach, which remains write-free."
+  [opts]
+  (let [found (find-unpinned-giraffe-run (dissoc opts :outer/giraffe-pin))]
+    (when-not found
+      (throw (ex-info "No verified Giraffe publication to pin"
+                      {:kind :no-verified-giraffe-run})))
+    (let [manifest (edn/read-string (slurp (io/file found "manifest.edn")))
+          target (io/file (or (:outer/giraffe-pin-path opts)
+                              (data-paths/path "wm-click-loop" "giraffe-pin.edn")))
+          tmp (io/file (.getParentFile target)
+                       (str "." (.getName target) "." (UUID/randomUUID) ".tmp"))
+          pin {:run-id (.getName ^java.io.File found)
+               :only-ids (vec (or (get-in manifest [:invocation :only-ids]) []))
+               :recorded-at (str (Instant/now))
+               :chosen-by :qualified-click-admission}]
+      (io/make-parents target)
+      (spit tmp (str (pr-str pin) "\n"))
+      (Files/move (.toPath tmp) (.toPath target)
+                  (into-array StandardCopyOption
+                              [StandardCopyOption/ATOMIC_MOVE
+                               StandardCopyOption/REPLACE_EXISTING]))
+      {:schema :wm/giraffe-pin-refresh-v1
+       :status :recorded :pin pin :path (.getCanonicalPath target)})))
 
 (def trial-refusal-outcomes
   "R14 piece 5g: the outer-selection refusals a trial raises. For these the
@@ -2703,26 +2756,31 @@
   "Replay the current production outer selector without contact or writes.
   The honest boundary is before agent-backed recruitment."
   [opts]
-  (let [opts (-> opts selection-context
+  (let [pin-state (atom {:status :not-read})
+        opts (-> opts selection-context
                  (assoc :preclick/preview? true
+                        :preclick/giraffe-pin-state pin-state
                         :selection-record/evidence (atom {})
                         :decision-as-of (or (:decision-as-of opts) (str (Instant/now)))))
         result (run-ordinary-opportunity-impl! opts)]
-    (if (= :wm/preclick-author-reach-preview-v2 (:schema result))
-      result
-      {:schema :wm/preclick-author-reach-preview-v2
-       :status :refused
-       :boundary :preselection
-       :reason (or (:reason result) (:absent result) :preview-refused)
-       :details (:details result)
-       :later-stages {:outer-target-selection :undetermined
-                      :recruitment :undetermined
-                      :selected-want-acceptance :undetermined
-                      :occurrence-decisions :undetermined
-                      :implementing-author :undetermined}
-       :click-budget-effect :none
-       :created-at (:decision-as-of opts)
-       :expires-at (str (.plusSeconds (Instant/parse (:decision-as-of opts)) 300))})))
+    (assoc
+     (if (= :wm/preclick-author-reach-preview-v2 (:schema result))
+       result
+       {:schema :wm/preclick-author-reach-preview-v2
+        :status :refused
+        :boundary (if (= :preview-environment (:reason result))
+                    :preview-environment :preselection)
+        :reason (or (:reason result) (:absent result) :preview-refused)
+        :details (:details result)
+        :later-stages {:outer-target-selection :undetermined
+                       :recruitment :undetermined
+                       :selected-want-acceptance :undetermined
+                       :occurrence-decisions :undetermined
+                       :implementing-author :undetermined}
+        :click-budget-effect :none
+        :created-at (:decision-as-of opts)
+        :expires-at (str (.plusSeconds (Instant/parse (:decision-as-of opts)) 300))})
+     :giraffe-pin-state @pin-state)))
 
 (defn- run-ordinary-opportunity-with-task!
   [opts]

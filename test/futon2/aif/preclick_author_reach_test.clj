@@ -60,6 +60,18 @@
       (is (= :target-has-no-mechanical-acceptance-declaration
              (:reason receipt))))))
 
+(deftest missing-production-verifier-is-a-preview-environment-refusal
+  (with-redefs [clojure.core/requiring-resolve
+                (fn [_] (throw (java.io.FileNotFoundException. "not on classpath")))]
+    (let [failure (try
+                    (#'runtime/verified-giraffe-run?
+                     {:preclick/preview? true} (java.io.File. "/tmp"))
+                    nil
+                    (catch clojure.lang.ExceptionInfo e e))]
+      (is (= :preview-environment (:kind (ex-data failure))))
+      (is (= :futon3c.giraffe.run/verify-run
+             (:component (ex-data failure)))))))
+
 (deftest declarations-are-matched-per-selected-want
   (let [receipt (mission-contract/acceptance-readiness
                  {:target "M" :want [["M" :hole/a] ["M" :hole/b] ["M" :hole/c]]}

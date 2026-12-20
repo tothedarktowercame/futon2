@@ -27,6 +27,25 @@ authority_revision() {
   git -C "$repo" rev-parse HEAD
 }
 
+refresh_giraffe_pin() {
+  curl -fsS -X POST -m 30 \
+    http://127.0.0.1:7070/api/alpha/wm/giraffe-pin/refresh
+}
+
+write_live_preview() {
+  local output="$1"
+  curl -fsS -m 120 \
+    http://127.0.0.1:7070/api/alpha/wm/author-reach-preview > "$output"
+  python3 - "$output" <<'PY'
+import json, sys
+with open(sys.argv[1], encoding="utf-8") as fh:
+    receipt = json.load(fh)
+if receipt.get("status") != "ready":
+    print(json.dumps(receipt, indent=2), file=sys.stderr)
+    raise SystemExit(4)
+PY
+}
+
 case "$MODE" in
   --preflight)
     echo "WM qualified-click preflight (fires nothing)"
@@ -50,8 +69,9 @@ case "$MODE" in
     (cd "$ROOT" && clojure -M -m wm-runtime-preflight)
     echo "PASS live makeup/state agree and self-heal is disabled"
 
+    refresh_giraffe_pin >/dev/null
     preview_file=$(mktemp)
-    if ! (cd "$ROOT" && clojure -M -m wm-author-reach-preview --output "$preview_file"); then
+    if ! write_live_preview "$preview_file"; then
       echo "BLOCKED current production replay does not reach outer-target selection" >&2
       echo "If the receipt says preclick/focus-absent, trigger the canonical Circus/Monkey operator-focus reader, then rerun preflight; the preview itself never acquires focus." >&2
       rm -f "$preview_file"
@@ -90,8 +110,8 @@ case "$MODE" in
     mkdir -p "$WM_EVIDENCE_DIR"
     WM_AUTHOR_REACH_PREVIEW="$WM_EVIDENCE_DIR/author-reach-preview.json"
     export WM_AUTHOR_REACH_PREVIEW
-    (cd "$ROOT" && clojure -M -m wm-author-reach-preview \
-      --output "$WM_AUTHOR_REACH_PREVIEW")
+    refresh_giraffe_pin > "$WM_EVIDENCE_DIR/giraffe-pin-refresh.json"
+    write_live_preview "$WM_AUTHOR_REACH_PREVIEW"
     curl -fsS -m 20 http://127.0.0.1:7070/api/alpha/agents > "$WM_EVIDENCE_DIR/roster.json"
     git -C "$ROOT" rev-parse HEAD > "$WM_EVIDENCE_DIR/source-head.txt"
     set +e
