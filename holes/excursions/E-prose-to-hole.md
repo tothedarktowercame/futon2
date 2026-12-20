@@ -371,3 +371,45 @@ This discharges the named pre-selection/candidate-construction falsifier. It
 does not yet claim that a real G run selected this candidate or that execution
 completed its predicate; those are runtime evidence for the next controlled
 click.
+
+## Ingest plan (claude-44 + claude-67, 2026-12-20)
+
+State at writing: the Hazel side is complete. All 465 prose-to-hole queue items are done, and
+248 v2 records pass the v2 gate on re-check (futon3c `scripts/prose_to_hole_gate.py`). The 231
+re-judged records carry 2,366 residuals: 1,964 `advanceable`, 260 `required-operator`, 142
+`preparation`. No WM click got past selection on 2026-12-20; both stopped on the dirty-checkout
+rule. This plan is a proposal to codex-23, which owns the WM side and may decline any step.
+
+1. **Upstream source first (needs Joe).** The audit's stop condition says a WM field with no
+   Lean/Hazel correspondence stops upstream. Either the Lean WM adapter gains an "advanceable
+   target" clause, or Joe rules admission to be WM process conduct rather than part of the AIF
+   model. This comes before any bulk work (E-wm-alignment point 5).
+2. **Manifest obligation with tests as witness.** The obligation goes in
+   `holes/labs/wm-contract/aligned-build-manifest-v1.edn` (family `:F-operation` or `:F-roster`),
+   and its witness in `aligned-build-witness-map-v1.edn`: the five arbitration-bar falsifiers above,
+   as named tests. `check_aligned_build_state.sh --refresh` regenerates the Hazel room from the
+   manifest; no hand-set room of `true` lines. The add/remove audit gains a row (today only P02
+   covers admission, loosely).
+3. **Choose, do not discover, what loading proposals does.** A mission with a proposal but no
+   admission is excluded from selection; a mission with no proposal stays selectable. Loading all
+   465 records as `proposed` would therefore exclude every one of their missions in one step.
+   Decide that explicitly before loading.
+4. **Admit on demand, a handful at a time.** Not 1,964 residuals in ~200 review jobs ahead of any
+   evidence that the machine uses one. Admit five to ten missions near the top of selection, one
+   residual each (codex-23's one-residual-per-mission rule stays), so the next click's task
+   selection chooses among several real candidates rather than one.
+5. **By class:**
+   - `required-operator` (260): never admitted by an agent; one page for Joe, grouped by mission.
+   - `preparation` and want-unknown (142): preparation tasks, not mission candidates.
+   - `advanceable`: admitted only when operation and completion predicate are concrete and the
+     source sha256 still matches the file at HEAD. Reviewer is not a Codex seat (the authors were
+     Codex seats codex-42..61). Batches of about 10 per review job.
+6. **Staleness.** A record whose source changed is admitted as nothing and re-queued in ppq for a
+   successor proposal.
+7. **Mechanics that can stop clicks.** Ledger appends under `data/wm-prose-hole-admissions/` are
+   committed at once (or listed among the click loop's own writes), go only through the population
+   command, and are replayed after each batch, since a malformed or duplicate ledger line refuses
+   selection outright. Review batches do not run during a click.
+
+Order: Joe's ruling on step 1, then the manifest obligation and witness tests, then a handful of
+admissions, then one click, then a decision on how much of the rest to admit.
