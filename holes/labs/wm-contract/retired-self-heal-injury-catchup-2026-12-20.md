@@ -29,3 +29,13 @@ they are not active injuries under the current producer and specification.
 4. The durable ledger validates under recovered standing authority after a
    fresh context load.
 5. The effective active-injury projection is empty.
+
+## Non-endorsement and deferred closure
+
+This transaction clears a historical backlog; it does not admit retained-
+injury machinery to the final WM specification.  Per Joe's 2026-12-20 ruling,
+the code is tolerated only as part of the disabled built-dark self-heal
+routine.  The final Hazel/Lean/WM closure must either specify and admit its
+lifecycle or retract it from the canonical build.  See
+`AUDIT-wm-adapter-add-remove-2026-12-16.md`, “Deferred final disposition:
+retained-injury machinery.”

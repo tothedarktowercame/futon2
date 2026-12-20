@@ -98,6 +98,28 @@ the adapter denominator so they cannot become a second decision authority.
 | P07 | Cascade Live holder/version history. | Downstream registry of versioned conformance observations, not a second Hazel or WM authority. |
 | P08 | Autonomous self-heal implementation as a dark feature. | Preserve source, fixtures and tests, but keep it disabled and unreachable from ordinary clicks (`resources/wm/self-heal-runtime.edn` is `:enabled? false`; `full_loop_runtime.clj:2677-2707` bypasses it). A future versioned Lean/WM and Hazel ruling may promote it because repair selection is plausibly another AIF process. Until then, enabling requires that ruling, positive/falsifier evidence and an explicit operator decision—not a local flag edit. |
 
+### Deferred final disposition: retained-injury machinery
+
+Joe, 2026-12-20: “the code has been retained and I can accept it as part of
+the ‘built dark’ self-heal routine” but “we may actually want to retract /
+unpick it later” because retained injuries may not be valid in the eventual
+design.
+
+This is a closure obligation, not approval of the mechanism.  The retained-
+injury ledger, standing-authority bundles, correction projection and related
+preflight code may remain only inside P08's disabled, unreachable dark
+feature while the build proceeds.  Before the WM is called specification
+aligned, Lean/WM and Hazel must make one explicit versioned ruling:
+
+1. **Admit:** retained injuries are part of the future self-heal model, with
+   their lifecycle and authority semantics specified and tested; or
+2. **Retract:** remove the machinery from the canonical build and preserve
+   only historical evidence needed to explain earlier runs.
+
+Absence of that ruling is a red Hazel hole.  The successful one-time backlog
+catch-up does not close it and is not evidence that retained injuries belong
+in the final specification.
+
 ## Ordered build/retract sequence
 
 1. **Census first:** A13 and A14; correct the `observe-live` reachability row.
@@ -106,7 +128,8 @@ the adapter denominator so they cannot become a second decision authority.
 4. **Coupling:** A05, while enforcing R01–R04.
 5. **Evidence semantics:** A10–A12 and the transition-learning consumption test.
 6. **Runtime certificate:** A08, then a tampered-record control.
-7. **Closure transaction:** A15 while enforcing R05–R08 and proving P08 remains dark.
+7. **Closure transaction:** A15 while enforcing R05–R08, proving P08 remains
+   dark, and resolving the retained-injury admission-or-retraction hole above.
 8. **Only then:** a qualified live click whose certificate shows the three
    layers and whose surface digest contains no unclassified behavior.
 
