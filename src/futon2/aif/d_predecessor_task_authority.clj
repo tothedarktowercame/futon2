@@ -229,8 +229,16 @@
     (require! (= occurrence (:occurrence expected)) :occurrence-mismatch {})
     (require! (= (:selected-action expected) enacted-action)
               :selected-enacted-action-mismatch {})
-    (require! (= (:carry-occurrence-id expected) (:carry-occurrence-id dispatch)) :carry-occurrence-mismatch {})
-    (require! (= (:universe expected) (:universe dispatch)) :carry-domain-changed {})
+    ;; A judge dispatch carries the prospective token-belief domain and must
+    ;; reproduce it exactly.  A want dispatch has no such carry, but it still
+    ;; has a selected action, an implementation artifact and an independent
+    ;; review.  Absence of the judge-only carrier must not erase that
+    ;; selected/enacted correspondence.
+    (when (= :present (get-in dispatch [:prospective-carry :status]))
+      (require! (= (:carry-occurrence-id expected) (:carry-occurrence-id dispatch))
+                :carry-occurrence-mismatch {})
+      (require! (= (:universe expected) (:universe dispatch))
+                :carry-domain-changed {}))
     (let [action-sha256 (identity/digest enacted-action)]
       (require! (and (= :wm/selected-enacted-action-correspondence-v1
                         (:schema correspondence))
@@ -327,7 +335,9 @@
       ;; observation an execution failure. When no such declaration was
       ;; retained, preserve that independent precision/observation refusal
       ;; without erasing the verified action, artifact and review authority.
-      (when (and (not= :precision-selected-declaration-unestablished
+      (when (and (not= :not-applicable
+                        (get-in dispatch [:prospective-carry :status]))
+                 (not= :precision-selected-declaration-unestablished
                        (:kind precision-verification))
                  (empty? present))
         (refuse! :after-token-evidence-unavailable {}))
@@ -472,12 +482,26 @@
         {:status :unavailable :authority authority :scope scope
          :kind :prospective-carry-unavailable
          :prospective-carry (get-in captured [:dispatch :prospective-carry])}
-        ;; a want dispatch: no measurement runs, as before part 3f, but the
-        ;; kind says the carry does not apply rather than that it was lost
+        ;; A want dispatch has no judge-only prospective carry.  That makes
+        ;; token-carrier measurement inapplicable; it does not make the
+        ;; selected action, fresh artifact and independent review
+        ;; unverifiable.  Produce the ordinary enactment record below.
         :not-applicable
-        {:status :unavailable :authority authority :scope scope
-         :kind :prospective-carry-not-applicable
-         :prospective-carry (get-in captured [:dispatch :prospective-carry])}
+        (let [inputs {:dispatch (:dispatch captured)
+                      :artifact-binding (:artifact-binding data)
+                      :author-job (:author-job data) :review-job (:review-job data)
+                      :files (:files data) :repository (get-in data [:artifact-binding :repo])
+                      :route (cond
+                               (#{:recovery :deferred-completion} (:dispatch-route data)) :deferred-completion
+                               (nil? (:commit data)) :incomplete
+                               (nil? (:artifact-binding data)) :binding-not-retained
+                               (= :fresh-author (:dispatch-route data)) :fresh-author
+                               :else :dispatch-not-retained)}]
+          (try (produce! root inputs expected read-job)
+               (catch Exception e
+                 {:status :refused :authority authority :scope scope
+                  :kind (or (:d-predecessor/refusal (ex-data e))
+                            :task-evidence-unavailable)})))
         (let [inputs {:dispatch (:dispatch captured)
                     :artifact-binding (:artifact-binding data)
                     :author-job (:author-job data) :review-job (:review-job data)

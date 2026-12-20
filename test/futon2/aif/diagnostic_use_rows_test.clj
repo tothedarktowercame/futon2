@@ -1,5 +1,7 @@
 (ns futon2.aif.diagnostic-use-rows-test
-  (:require [clojure.test :refer [deftest is testing]]
+  (:require [clojure.java.shell :as shell]
+            [clojure.string :as str]
+            [clojure.test :refer [deftest is testing]]
             [futon2.aif.cascade-feedback :as feedback]
             [futon2.aif.diagnostic-use-rows :as sut]))
 
@@ -39,6 +41,37 @@
     (is (= :diagnostic (:status receipt)))
     (is (= rows (:rows receipt))
         "parent failure before implementation: expected retained rows, got nil")))
+
+(deftest artifact-claims-are-bound-to-the-grounded-commit
+  (let [dir (.toFile (java.nio.file.Files/createTempDirectory
+                      "diagnostic-use-rows" (make-array java.nio.file.attribute.FileAttribute 0)))
+        repo (.getAbsolutePath dir)
+        artifact (java.io.File. dir "proof.edn")]
+    (shell/sh "git" "-C" repo "init" "-q")
+    (shell/sh "git" "-C" repo "config" "user.email" "test@example.invalid")
+    (shell/sh "git" "-C" repo "config" "user.name" "Test")
+    (spit artifact "{:proof true}\n")
+    (shell/sh "git" "-C" repo "add" "proof.edn")
+    (shell/sh "git" "-C" repo "commit" "-q" "-m" "fixture")
+    (let [commit (str/trim (:out (shell/sh "git" "-C" repo "rev-parse" "HEAD")))
+          rows (mapv #(assoc (row % :applied)
+                             :artifact {:path "proof.edn" :sha256 commit})
+                     occurrences)
+          parsed (sut/receipt occurrences (text rows))]
+      (is (= :verified
+             (get-in (sut/bind-artifacts parsed repo commit)
+                     [:artifact-binding :status])))
+      (is (= :diagnostic-use-artifact-not-grounded
+             (-> (sut/bind-artifacts
+                  (assoc-in parsed [:rows 0 :artifact :path] "missing.edn")
+                  repo commit)
+                 :errors first :kind)))
+      (is (= :diagnostic-use-artifact-not-grounded
+             (-> (sut/bind-artifacts
+                  (assoc-in parsed [:rows 0 :artifact :sha256]
+                            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa")
+                  repo commit)
+                 :errors first :kind))))))
 
 (def base-feedback-input
   {:run-id "run" :target "M" :outcome :grounded-change

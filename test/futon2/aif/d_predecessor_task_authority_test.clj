@@ -290,12 +290,18 @@
 (defn- capture-and-complete [context inputs expected jobs root commit]
   (let [captured (task/capture-result
                   (assoc context :declaration-reads (:declaration-pins expected)
-                         :before (get-in inputs [:dispatch :before])))]
+                         :before (get-in inputs [:dispatch :before])))
+        binding (task/prompt-binding (:dispatch captured))
+        jobs (-> jobs
+                 (assoc-in ["author-job" :events 0 :text] binding)
+                 (assoc-in ["review-job" :events 0 :text]
+                           (str binding "\nReview " commit
+                                "\nRepository: " (:repository inputs))))]
     [captured
      (task/complete! root captured context
                      (assoc inputs :dispatch-route :fresh-author :commit commit) jobs)]))
 
-(deftest a-want-decision-carries-a-not-applicable-carry-and-no-measurement-runs
+(deftest a-want-decision-carries-no-judge-measurement-but-verifies-enactment
   (let [action {:kind :want-cascade :id "M-w/policy-1" :target "M-w"}]
     (with-artifact
      {:target "M-w" :action action}
@@ -304,8 +310,6 @@
                                    (:occurrence expected) (:declaration-pins expected))
              [captured completed]
              (capture-and-complete context inputs expected jobs (str root "/want") commit)]
-         (println "want context ->" (pr-str (dissoc context :occurrence :declaration-pins)))
-         (println "want complete! ->" (pr-str (select-keys completed [:status :kind :prospective-carry])))
          (is (= want-receipt (:prospective-carry context)))
          ;; the want :beta is not a precision family; the judge's key is left out
          (is (not (contains? context :precision-family)))
@@ -318,14 +322,16 @@
          ;; capture admits the receipt, so the author dispatch is not refused
          (is (= :captured (:status captured)))
          (is (= want-receipt (get-in captured [:dispatch :prospective-carry])))
-         (is (= {:status :unavailable :kind :prospective-carry-not-applicable
-                 :prospective-carry want-receipt}
-                (select-keys completed [:status :kind :prospective-carry])))
-         (is (not (contains? completed :verification)))
-         (is (empty? (files-under (str root "/want"))))
-         ;; the two record readers still read it as not enacted
-         (is (false? (#'cascade-feedback/verified-application? completed)))
-         (is (false? (#'pattern-graph-diff/verified-enactment? completed))))))))
+         (is (= :admitted (get-in completed [:verification :status])))
+         (is (= (:occurrence expected)
+                (get-in completed [:verification :occurrence])))
+         (is (= :verified
+                (get-in completed [:verification :candidate-to-minted-join :status])))
+         (is (= 1 (count (files-under (str root "/want")))))
+         ;; Both consumers now see verified selected/enacted identity even
+         ;; though no prospective token carrier exists for this route.
+         (is (true? (#'cascade-feedback/verified-application? completed)))
+         (is (true? (#'pattern-graph-diff/verified-enactment? completed))))))))
 
 (deftest bad-case-a-judge-decision-without-a-carry-is-still-unavailable
   (let [action {:kind :cascade-candidate :id "M-j/policy-1" :target "M-j"}]
@@ -366,8 +372,10 @@
          (is (= :present (get-in judge-context [:prospective-carry :status])))
          (is (= want-receipt (:prospective-carry context)))
          (is (not-any? #(contains? context %) [:carry-occurrence-id :universe :precision-family]))
-         (is (= :prospective-carry-not-applicable (:kind completed)))
-         (is (empty? (files-under (str root "/stray")))))))))
+         (is (= :admitted (get-in completed [:verification :status])))
+         (is (= (:occurrence expected)
+                (get-in completed [:verification :occurrence])))
+         (is (= 1 (count (files-under (str root "/stray"))))))))))
 
 (deftest bad-case-the-algorithm-refusal-holds-for-both-kinds
   (let [action {:kind :algorithm :id "A-self-heal" :target "A-self-heal"}

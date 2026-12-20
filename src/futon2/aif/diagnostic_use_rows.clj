@@ -1,6 +1,7 @@
 (ns futon2.aif.diagnostic-use-rows
   "Diagnostic, non-causal author reports about each selected occurrence."
   (:require [clojure.edn :as edn]
+            [clojure.java.shell :as shell]
             [clojure.string :as str]
             [futon2.aif.load-identity :as load-identity]))
 
@@ -61,3 +62,34 @@
        :rows rows
        :not-read-by [:selection :G :habit-mass :pattern-credit
                      :want-accounting :learning-update]})))
+
+(defn- grounded-artifact?
+  [repo commit {:keys [path sha256]}]
+  (and (string? repo)
+       (string? commit)
+       (= commit sha256)
+       (string? path)
+       (not (str/blank? path))
+       (not (.isAbsolute (java.io.File. path)))
+       (not-any? #{".."} (str/split path #"/"))
+       (zero? (:exit (shell/sh "git" "-C" repo "cat-file" "-e"
+                                (str commit ":" path))))))
+
+(defn bind-artifacts
+  "Verify each claimed artifact against the grounded implementing commit.
+  This adds diagnostic provenance only; it is not a machine input."
+  [use-receipt repo commit]
+  (if (= :refused (:status use-receipt))
+    use-receipt
+    (let [unbound (filterv (fn [{:keys [artifact]}]
+                             (and (not= :none artifact)
+                                  (not (grounded-artifact? repo commit artifact))))
+                           (:rows use-receipt))]
+      (if (seq unbound)
+        {:schema schema
+         :status :refused
+         :errors [{:kind :diagnostic-use-artifact-not-grounded
+                   :rows unbound
+                   :commit commit}]}
+        (assoc use-receipt :artifact-binding
+               {:status :verified :repo repo :commit commit})))))

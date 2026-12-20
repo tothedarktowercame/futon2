@@ -99,6 +99,8 @@
   {:obligation/id :record/legacy-evidence-gaps :family :F-record :state :residual :source ["first-build residual"] :residual/ref :R-FIRST-07}
   {:obligation/id :record/diagnostic-occurrence-use :family :F-record :state :residual
    :source ["Joe 2026-12-20 diagnostic ruling"] :residual/ref :R-FIRST-10}
+  {:obligation/id :record/diagnostic-implementation-input :family :F-record :state :residual
+   :source ["WM causal health review 2026-12-20"] :residual/ref :R-FIRST-11}
 
   ;; F-operation — handoff, durability, inspectability, and guarded use.
   {:obligation/id :operation/atomic-trial-close :family :F-operation :state :discharged :source ["outer_state.clj breadcrumb" "handoff checklist"] :depends [:trial/learn-once-at-close]}
@@ -109,6 +111,9 @@
   {:obligation/id :operation/reference-large-evidence :family :F-operation :state :discharged :source ["logs-without-copies"] :depends [:record/compact-content-pins]}
   {:obligation/id :operation/byte-and-latency-budgets :family :F-operation :state :discharged :source ["decision recommendations"] :depends [:operation/reference-large-evidence]}
   {:obligation/id :operation/inspectable-output :family :F-operation :state :discharged :source ["inspectable-outputs"] :depends [:operation/incident-report]}
+  {:obligation/id :operation/preclick-author-reach :family :F-operation :state :discharged
+   :source ["author_reach_readiness.clj" "wm_author_reach_preflight.clj"]
+   :depends [:roster/selected-enacted-identity :operation/dispatch-pin-validation]}
   {:obligation/id :operation/advisory-campaign :family :F-operation :state :discharged :source ["progressive stage 7"] :depends [:record/positive-and-falsifiers :operation/byte-and-latency-budgets]}
   {:obligation/id :operation/guarded-enactment :family :F-operation :state :discharged :source ["progressive stage 8"] :depends [:operation/advisory-campaign :operation/dispatch-pin-validation]}
   {:obligation/id :operation/agency-adapter :family :F-operation :state :residual :source ["first-build residual"] :residual/ref :R-FIRST-03}
@@ -158,7 +163,13 @@
    :runtime-consequence "rows are retained and readable, but selection, G, habit mass, pattern credit, want accounting, and learning updates do not read them"
    :guard "all-applied and all-obvious rows produce identical machine outputs; only the named diagnostic projection may differ"
    :evidence-needed "operator ruling plus census, join, retention, reviewer, and non-interference tests; no Lean or Hazel obligation while diagnostic-only"
-   :owner :wm-build :reopen-when "Joe authorises the diagnostic to change settings or behaviour" :supersedes nil}]
+   :owner :wm-build :reopen-when "Joe authorises the diagnostic to change settings or behaviour" :supersedes nil}
+  {:residual/id :R-FIRST-11 :obligation/ref :record/diagnostic-implementation-input :class :diagnostic-only
+   :not-preserved "implementation-input lineage as a causal or learning input"
+   :runtime-consequence "the run retains the author request, occurrence decisions, review request, and reviewed commit; machine decisions do not read this envelope"
+   :guard "selection, G, habit mass, pattern credit, want accounting, and learning updates do not read this diagnostic record"
+   :evidence-needed "retention test and a grounded run record carrying the envelope"
+   :owner :wm-build :reopen-when "Joe authorises implementation-input lineage to change machine behaviour" :supersedes nil}]
  :runtime-gates
  [{:gate/id :runtime/self-heal-disabled
    :state :witnessed

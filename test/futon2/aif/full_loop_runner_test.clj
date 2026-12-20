@@ -9103,6 +9103,8 @@
                   {:job-id "job" :state "done" :result-summary "done"} [])]
     (is (str/includes? author "Continue autonomously until each selected want"))
     (is (str/includes? author "FULL_LOOP_WANT:"))
+    (is (str/includes? author "target/mission owner supplies"))
+    (is (str/includes? author ":target-has-no-mechanical-acceptance-declaration"))
     (is (not (str/includes? author "choose a bounded implementation parcel")))
     (is (str/includes? reviewer "SELECTED WANT CENSUS"))
     (is (str/includes? reviewer "complete author response"))))

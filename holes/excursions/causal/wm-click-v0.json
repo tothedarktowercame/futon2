@@ -3,7 +3,8 @@
   "model_id": "wm-click-v0.3",
   "title": "One War Machine click, from selection to want credit: what changes what",
   "status": "v0.1, 2026-12-20, claude-67. Drawn from ONE run (2026-12-20-512e33df, M-descriptive-essay-of-the-stack) plus the classifier and author-request code. 'established' = I read a record or code that shows the arrow in this run; 'derived' = follows from code I read but the run's record of it is missing; 'conjectured' = plausible, no record read. Not read: the Lean profile, the reviewer request, the callers of attach-pattern-evidence, codex-23's b58595f96 (author want rows). v0.1: learning side redrawn after reading cascade_feedback.clj and the run's .learning.edn. v0.2: codex-23's answers recorded (Agency job invoke-1797778851561-71476-7a7f1214): why the enactment record was empty, the invalid outer-selection receipt, what b58595f96 changes, and that the per-occurrence use row fits. v0.3: codex-78's DP-1 survey of 31 terminal runs (arrow-locators.edn, arrow-by-run.tsv, DP-1-notes.md) applied: two arrows lowered from established to derived, durable locators cited in place of Agency job results.",
-  "run": "2026-12-20-512e33df-47d1-45a3-87d5-9a87e555fa7a"
+  "run": "2026-12-20-512e33df-47d1-45a3-87d5-9a87e555fa7a",
+  "version": "0.4"
  },
  "assumptions": [
   "One click is drawn as acyclic. The loop (this click's learning changes the next click's selection) is drawn as an arrow into a separate node next_selection.",
@@ -530,5 +531,57 @@
    "now": "derived",
    "reason": "DP-1: code-only; no per-run record links the two. v0.2 was too generous."
   }
- ]
+ ],
+ "predictions": {
+  "written": "2026-12-20T17:40Z",
+  "by": "claude-67",
+  "for": "the next WM click run with futon2 b58595f96 (want census) and 58b7e7e01/84359c497 (diagnostic use rows) loaded",
+  "basis": "health report ~/storage/c67/health/wm-click-v0.3-2026-12-20.md (futon3c d5bda9ffb) over 31 runs 12-15..12-20",
+  "status": "untested; no run yet carries either change",
+  "items": [
+   {
+    "id": "P1",
+    "arrow": "mission_file->...->implementation_commit",
+    "predict": "about even odds the run reaches an implementing commit (4 of 31 overall; 3 of 6 on 12-20). If it stops before cascade, P2-P7 are not tested and the run adds nothing to this model.",
+    "refuted_if": "n/a (base rate)"
+   },
+   {
+    "id": "P2",
+    "arrow": "implementation_commit->want_outcome",
+    "predict": "every selected want gets one FULL_LOOP_WANT row; no want is classified untouched or checkbox-only; at least one is blocked with a source-pinned reason (512e33df had :target-has-no-mechanical-acceptance-declaration).",
+    "refuted_if": "a run with a reviewed commit records any untouched or checkbox-only want"
+   },
+   {
+    "id": "P3",
+    "arrow": "implementation_commit->demo_receipt",
+    "predict": "a demo receipt exists at the grounded sha for each want reported reached; reached wants >= 1 is NOT predicted (0 of 4 so far).",
+    "refuted_if": "a want is reported reached with no receipt at the grounded sha"
+   },
+   {
+    "id": "P4",
+    "arrow": "implementation_commit->author_use_claim",
+    "predict": "one FULL_LOOP_PATTERN_USE row per cascade occurrence (6 if the cascade has 6); a mix of uses, with at least one obvious or rejected.",
+    "refuted_if": "rows missing for some occurrence, or all rows say applied with no artifact path that exists at the sha"
+   },
+   {
+    "id": "P5",
+    "arrow": "selection_path->d_task_enactment->pattern_applications",
+    "predict": "enactment record stays empty on the want-selection path (:prospective-carry-not-applicable), so :applications is [] and every pattern is selected-only, even if a want is reached.",
+    "refuted_if": "applications non-empty"
+   },
+   {
+    "id": "P6",
+    "arrow": "pattern_applications->pattern_evidence_prior->next_cascade_choice",
+    "predict": "no pattern prior moves; the next cascade choice is not affected by this run.",
+    "refuted_if": "any pattern-evidence-prior differs after the run"
+   },
+   {
+    "id": "P7",
+    "arrow": "author_request/occurrence_decisions/reviewer_patch->implementation_commit",
+    "predict": "still blind: nothing recorded ties the commit to the decisions or the patch. Use rows (P4) are the first per-occurrence record and are diagnostic only.",
+    "refuted_if": "n/a"
+   }
+  ],
+  "reading": "P2 and P4 test today's two changes. P5-P6 say the click cannot change pattern credit whatever the author does; that needs the enactment bridge, which is WM code not yet written."
+ }
 }

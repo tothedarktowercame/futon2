@@ -25,6 +25,7 @@
             [futon2.aif.cascade-structure :as cascade-structure]
             [futon2.aif.cascade-feedback :as cascade-feedback]
             [futon2.aif.diagnostic-use-rows :as diagnostic-use-rows]
+            [futon2.aif.implementation-input :as implementation-input]
             [futon2.aif.cascade-revision :as cascade-revision]
             [futon2.aif.cascade-habit-reinforcement :as habit-reinforcement]
             [futon2.aif.cascade-plan :as cascade-plan]
@@ -6129,6 +6130,12 @@
        ":kind :<typed-kind> :source {:path \"<absolute path>\" :sha256 \"<sha256>\"}}. "
        "A blocked source must exist and match its hash. The runner rejects missing, "
        "duplicate, extra, or untyped rows; the reviewer rejects invented evidence.\n\n"
+       "MECHANICAL ACCEPTANCE AUTHORITY: the target/mission owner supplies the "
+       "acceptance declaration in the pinned target source. You may satisfy an existing "
+       "declaration, but neither author, reviewer, nor runner may invent one during this "
+       "click. If it is absent, report the affected want :blocked with kind "
+       ":target-has-no-mechanical-acceptance-declaration and pin the target source; do "
+       "not claim :reached.\n\n"
        "SELECTED TARGET: " (pr-str target) "\n"
        (selected-cascade-line cascade-entry)
        "TARGET REPOSITORY: " (pr-str target-repository) "\n"
@@ -11854,9 +11861,11 @@
                                    :errors want-report-errors
                                    :author-job author-job})))
                     diagnostic-use-receipt
-                    (diagnostic-use-rows/receipt
-                     (diagnostic-use-rows/occurrence-ids construction)
-                     (job-text author-job))
+                    (diagnostic-use-rows/bind-artifacts
+                     (diagnostic-use-rows/receipt
+                      (diagnostic-use-rows/occurrence-ids construction)
+                      (job-text author-job))
+                     repo commit)
                     _ (when (= :refused (:status diagnostic-use-receipt))
                         (throw
                          (ex-info "Author response does not cover the occurrence-use census"
@@ -12318,6 +12327,16 @@
                                 :author-want-report
                                 (parse-author-want-report (job-text author-job))
                                 :diagnostic/occurrence-use diagnostic-use-receipt
+                                :diagnostic/implementation-input
+                                (implementation-input/receipt
+                                 {:author-job-id (:job-id author-job)
+                                  :author-prompt author-prompt-text
+                                  :construction construction
+                                  :occurrence-ids
+                                  (diagnostic-use-rows/occurrence-ids construction)
+                                  :review-job-id (:job-id review-job)
+                                  :reviewer-prompt reviewer-prompt-text
+                                  :repo repo :commit commit :files files})
                                 :want-blockers (author-want-blockers author-job)
                                 :artifact-binding artifact-binding
                                 :build-retries (vec build-retries)}

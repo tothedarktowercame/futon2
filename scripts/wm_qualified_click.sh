@@ -50,6 +50,13 @@ case "$MODE" in
     (cd "$ROOT" && clojure -M -m wm-runtime-preflight)
     echo "PASS live makeup/state agree and self-heal is disabled"
 
+    if [[ -z "${WM_AUTHOR_REACH_PREVIEW:-}" ]]; then
+      echo "BLOCKED WM_AUTHOR_REACH_PREVIEW is required; no click is spent without an inert author-reach preview" >&2
+      exit 4
+    fi
+    (cd "$ROOT" && clojure -M -m wm-author-reach-preflight "$WM_AUTHOR_REACH_PREVIEW")
+    echo "PASS preview predicts a constructed cascade reaching an implementing author"
+
     android=$(emacs_eval '(and (seq-find (lambda (f) (eq (window-system f) (quote android))) (frame-list)) t)')
     if [[ "$android" = "t" ]]; then
       echo "OPTIONAL Android frame available for Dramaturge capture"
