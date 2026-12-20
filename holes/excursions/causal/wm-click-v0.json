@@ -1,0 +1,512 @@
+{
+ "meta": {
+  "model_id": "wm-click-v0.2",
+  "title": "One War Machine click, from selection to want credit: what changes what",
+  "status": "v0.1, 2026-12-20, claude-67. Drawn from ONE run (2026-12-20-512e33df, M-descriptive-essay-of-the-stack) plus the classifier and author-request code. 'established' = I read a record or code that shows the arrow in this run; 'derived' = follows from code I read but the run's record of it is missing; 'conjectured' = plausible, no record read. Not read: the Lean profile, the reviewer request, the callers of attach-pattern-evidence, codex-23's b58595f96 (author want rows). v0.1: learning side redrawn after reading cascade_feedback.clj and the run's .learning.edn. v0.2: codex-23's answers recorded (Agency job invoke-1797778851561-71476-7a7f1214): why the enactment record was empty, the invalid outer-selection receipt, what b58595f96 changes, and that the per-occurrence use row fits.",
+  "run": "2026-12-20-512e33df-47d1-45a3-87d5-9a87e555fa7a"
+ },
+ "assumptions": [
+  "One click is drawn as acyclic. The loop (this click's learning changes the next click's selection) is drawn as an arrow into a separate node next_selection.",
+  "Nodes are records or texts that exist, or should exist, for a click. A node with no record in the run is still drawn, and the arrows into it are marked derived or conjectured.",
+  "The model is as of the run, before futon2 b58595f96 changed the author request."
+ ],
+ "variables": [
+  {
+   "id": "mission_file",
+   "kind": "context",
+   "label": "mission file\n(acceptance checklist)",
+   "description": "futon7 holes/M-descriptive-essay-of-the-stack.md; its checklist lines are the wants."
+  },
+  {
+   "id": "open_wants",
+   "kind": "state",
+   "label": "open wants\n(census)",
+   "description": "Unticked checklist lines read as C4 locators."
+  },
+  {
+   "id": "pattern_library",
+   "kind": "context",
+   "label": "pattern library",
+   "description": "futon3/library flexiargs."
+  },
+  {
+   "id": "selection_g",
+   "kind": "decision",
+   "label": "selection G\n(want-term, acceptance chance)",
+   "description": "G = -0.29 for candidate c-9b4112fd332e against 0.11 for the other."
+  },
+  {
+   "id": "selected_wants",
+   "kind": "decision",
+   "label": "selected target\nand 3 wants",
+   "description": "hole ids hdda0bab86993, had53dd6e58d9, h6e06f53ee8f4."
+  },
+  {
+   "id": "cascade",
+   "kind": "decision",
+   "label": "cascade\n(6 pattern occurrences)",
+   "description": "Six [hole pattern] occurrences over two holes, in order."
+  },
+  {
+   "id": "occurrence_squares",
+   "kind": "author",
+   "label": "occurrence squares\n(IF/HOWEVER/BECAUSE/THEN)",
+   "description": "Author job 1 reply, schema wm/occurrence-square-maps-v2."
+  },
+  {
+   "id": "occurrence_decisions",
+   "kind": "author",
+   "label": "per-occurrence decisions\n(operation, consumes, produces, check)",
+   "description": "Author job 2 reply: one decision per occurrence with a completion check."
+  },
+  {
+   "id": "reviewer_patch",
+   "kind": "reviewer",
+   "label": "reviewer patch\non the decisions",
+   "description": "Reviewer job 1 reply, same requisition id and cascade digest."
+  },
+  {
+   "id": "author_request",
+   "kind": "design",
+   "label": "author request text\n(bounded parcel)",
+   "description": "full_loop_runner.clj author prompt; not retained in the run record."
+  },
+  {
+   "id": "implementation_commit",
+   "kind": "author",
+   "label": "implementation commit",
+   "description": "futon7 1f53631: claim matrix, alignment script, essay section, one receipt line in the mission file."
+  },
+  {
+   "id": "author_use_claim",
+   "kind": "author",
+   "label": "author's pattern-use sentence",
+   "description": "Job 3 reply: 'Enacts' three patterns, 'partial progress toward' three."
+  },
+  {
+   "id": "reviewer_note",
+   "kind": "reviewer",
+   "label": "reviewer note",
+   "description": "'Substantive bounded progress; target remains still-live.'"
+  },
+  {
+   "id": "checkbox_state",
+   "kind": "measure",
+   "label": "checkbox state\nat the commit",
+   "description": "C4: is the ticked form of each want line present at the grounded sha."
+  },
+  {
+   "id": "demo_receipt",
+   "kind": "measure",
+   "label": "demo receipt\npinned to the commit",
+   "description": "run-output demo pointer sha."
+  },
+  {
+   "id": "want_outcome",
+   "kind": "measure",
+   "label": "want outcome\n(reached/progressed/blocked/untouched)",
+   "description": "selected_want_outcome.clj classification."
+  },
+  {
+   "id": "terminal_outcome",
+   "kind": "measure",
+   "label": "terminal outcome\n(grounded-progress)",
+   "description": "Run terminal receipt."
+  },
+  {
+   "id": "d_task_enactment",
+   "kind": "measure",
+   "label": "enactment record\n(d-task-enactment)",
+   "description": "Typed unavailable in this run: the want-selection path retained :prospective-carry-not-applicable; :enactment-record says :no-d-task-completion (codex-23)."
+  },
+  {
+   "id": "pattern_applications",
+   "kind": "state",
+   "label": "pattern applications\n(credited patterns)",
+   "description": "cascade_feedback: [] in this run; all six patterns 'selected-only', positive-reinforcement []."
+  },
+  {
+   "id": "pattern_evidence_prior",
+   "kind": "state",
+   "label": "pattern evidence prior\n(counts per pattern)",
+   "description": "Successful, supporting and incomplete counts per pattern; 'merely selected patterns have no effect'."
+  },
+  {
+   "id": "next_cascade_choice",
+   "kind": "decision",
+   "label": "next click's cascade choice",
+   "description": "Habit mass of a candidate cascade is multiplied by the prior factor."
+  },
+  {
+   "id": "selection_path",
+   "kind": "design",
+   "label": "selection path\n(want-selection)",
+   "description": "The want-selection path retained :prospective-carry-not-applicable, so no D-task completion was recorded."
+  }
+ ],
+ "arrows": [
+  {
+   "from": "mission_file",
+   "to": "open_wants",
+   "status": "established",
+   "mechanism": "Checklist lines become C4 locators.",
+   "evidence": "futon2/data/wm-runs/tick-run-record-2026-12-20-512e33df-47d1-45a3-87d5-9a87e555fa7a.edn :cascade-feedback :mission-state :execution-outcomes (declared-locator :decl)"
+  },
+  {
+   "from": "open_wants",
+   "to": "selection_g",
+   "status": "established",
+   "mechanism": "G terms count rows and recruits of the candidate want set.",
+   "evidence": "report-card.md terminal receipt :G :terms"
+  },
+  {
+   "from": "selection_g",
+   "to": "selected_wants",
+   "status": "established",
+   "mechanism": "Lowest G is chosen.",
+   "evidence": "report-card.md G comparison, ranks 1 and 2"
+  },
+  {
+   "from": "selected_wants",
+   "to": "cascade",
+   "status": "established",
+   "mechanism": "Occurrences are keyed by the selected mission's hole ids.",
+   "evidence": "report-card.md interpretation receipts list"
+  },
+  {
+   "from": "pattern_library",
+   "to": "cascade",
+   "status": "established",
+   "mechanism": "Occurrences name library patterns.",
+   "evidence": "same"
+  },
+  {
+   "from": "cascade",
+   "to": "occurrence_squares",
+   "status": "established",
+   "mechanism": "The author is asked to map each occurrence.",
+   "evidence": "Agency job invoke-1797744985670-70426-0b8a9c08 result"
+  },
+  {
+   "from": "cascade",
+   "to": "occurrence_decisions",
+   "status": "established",
+   "mechanism": "The reply carries the cascade digest and one decision per occurrence.",
+   "evidence": "Agency job invoke-1797745103926-70430-eeec3cf8 result"
+  },
+  {
+   "from": "occurrence_squares",
+   "to": "occurrence_decisions",
+   "status": "conjectured",
+   "mechanism": "The decisions are presumably written from the squares; the request was not read.",
+   "evidence": "none"
+  },
+  {
+   "from": "occurrence_decisions",
+   "to": "reviewer_patch",
+   "status": "established",
+   "mechanism": "Same requisition id and cascade digest.",
+   "evidence": "Agency job invoke-1797745213804-70431-7f965368 result"
+  },
+  {
+   "from": "cascade",
+   "to": "author_request",
+   "status": "derived",
+   "mechanism": "selected-cascade-line puts the cascade into the author prompt.",
+   "evidence": "full_loop_runner.clj selected-cascade-line; report card: 'author build request not retained'"
+  },
+  {
+   "from": "mission_file",
+   "to": "implementation_commit",
+   "status": "established",
+   "mechanism": "The request says to inspect the mission; the commit edits the mission file.",
+   "evidence": "full_loop_runner.clj requirement 1; git show 1f53631 --stat"
+  },
+  {
+   "from": "author_request",
+   "to": "implementation_commit",
+   "status": "established",
+   "mechanism": "The request asks for one bounded parcel; the reply says 'bounded implementation' and leaves boxes open.",
+   "evidence": "full_loop_runner.clj near 6013-6082; job invoke-1797745277356-70432-fc42e62a result"
+  },
+  {
+   "from": "occurrence_decisions",
+   "to": "implementation_commit",
+   "status": "conjectured",
+   "mechanism": "One decision ('verify-simulation-claims-by-execution') matches what the commit does. No record says, per occurrence, that the operation was carried out or its completion check held.",
+   "evidence": "comparison of job 70430 result with git show 1f53631; six interpretation receipts absent in report card"
+  },
+  {
+   "from": "reviewer_patch",
+   "to": "implementation_commit",
+   "status": "conjectured",
+   "mechanism": "Unknown whether the patched decisions reach the implementing job.",
+   "evidence": "none"
+  },
+  {
+   "from": "implementation_commit",
+   "to": "author_use_claim",
+   "status": "established",
+   "mechanism": "The author describes its own commit.",
+   "evidence": "job 70432 result"
+  },
+  {
+   "from": "implementation_commit",
+   "to": "checkbox_state",
+   "status": "established",
+   "mechanism": "C4 is evaluated at the grounded sha.",
+   "evidence": "futon2/data/wm-runs/tick-run-record-2026-12-20-512e33df-47d1-45a3-87d5-9a87e555fa7a.edn execution-outcomes :after-locator :sha"
+  },
+  {
+   "from": "implementation_commit",
+   "to": "demo_receipt",
+   "status": "established",
+   "mechanism": "The demo pointer is the grounded sha.",
+   "evidence": "report-card.md run-output :demo :pointer"
+  },
+  {
+   "from": "implementation_commit",
+   "to": "reviewer_note",
+   "status": "established",
+   "mechanism": "The reviewer reviews the commit.",
+   "evidence": "report-card.md run-output :review"
+  },
+  {
+   "from": "implementation_commit",
+   "to": "terminal_outcome",
+   "status": "established",
+   "mechanism": "A grounded commit gives grounded-progress.",
+   "evidence": "report-card.md grounding, terminal receipt"
+  },
+  {
+   "from": "reviewer_note",
+   "to": "terminal_outcome",
+   "status": "conjectured",
+   "mechanism": "Review acceptance presumably gates the terminal outcome; not read.",
+   "evidence": "none"
+  },
+  {
+   "from": "checkbox_state",
+   "to": "want_outcome",
+   "status": "established",
+   "mechanism": "observed + corroborated -> reached.",
+   "evidence": "selected_want_outcome.clj classification cond"
+  },
+  {
+   "from": "demo_receipt",
+   "to": "want_outcome",
+   "status": "established",
+   "mechanism": "Second instrument for a checkbox want.",
+   "evidence": "selected_want_outcome.clj demo-corroborates?"
+  },
+  {
+   "from": "cascade",
+   "to": "pattern_applications",
+   "status": "established",
+   "mechanism": "Applications are written for the SELECTED patterns as a set; the enacted step is 'successful', the others 'supporting attestation'.",
+   "evidence": "cascade_feedback.clj lines 55-118"
+  },
+  {
+   "from": "want_outcome",
+   "to": "pattern_applications",
+   "status": "established",
+   "mechanism": "Positive reinforcement needs a reached or progressed want.",
+   "evidence": "cascade_feedback.clj want-effect?, reinforced?"
+  },
+  {
+   "from": "terminal_outcome",
+   "to": "pattern_applications",
+   "status": "established",
+   "mechanism": "Needs grounded-change or grounded-progress.",
+   "evidence": "cascade_feedback.clj grounded?"
+  },
+  {
+   "from": "d_task_enactment",
+   "to": "pattern_applications",
+   "status": "established",
+   "mechanism": "Needs a verified enactment; absent here, so no application of any kind was written.",
+   "evidence": "cascade_feedback.clj enacted?; .learning.edn :d-task-enactment {}"
+  },
+  {
+   "from": "pattern_applications",
+   "to": "pattern_evidence_prior",
+   "status": "derived",
+   "mechanism": "Counts are summed per pattern over receipts.",
+   "evidence": "cascade_feedback.clj lines 289-303 (skimmed)"
+  },
+  {
+   "from": "pattern_evidence_prior",
+   "to": "next_cascade_choice",
+   "status": "derived",
+   "mechanism": "attach-pattern-evidence multiplies the candidate's habit mass; G is untouched.",
+   "evidence": "cascade_feedback.clj pattern-evidence-prior, attach-pattern-evidence docstrings; callers not read"
+  },
+  {
+   "from": "selection_path",
+   "to": "d_task_enactment",
+   "status": "established",
+   "mechanism": "On the want-selection path the enactment record says :no-d-task-completion, so feedback cannot establish that the selected action was the enacted one.",
+   "evidence": "codex-23, job 71476 reply item 3; .learning.edn :d-task-enactment {}"
+  },
+  {
+   "from": "selection_g",
+   "to": "selection_path",
+   "status": "derived",
+   "mechanism": "The choice was a want-selection (terminal receipt :choice :want-selection).",
+   "evidence": "report-card.md terminal receipt :G :choice"
+  }
+ ],
+ "checks": [
+  {
+   "id": "W1",
+   "x": "cascade",
+   "y": "implementation_commit",
+   "given": [],
+   "expected": false,
+   "status": "untested",
+   "claim": "The cascade changes what the author builds. This is the claim that the pattern-cascade method is used.",
+   "evidence": "One matching decision in one run. Would be supported by per-occurrence use records (PURs) keyed to occurrence_decisions."
+  },
+  {
+   "id": "W2",
+   "x": "cascade",
+   "y": "implementation_commit",
+   "given": [
+    "occurrence_decisions",
+    "author_request",
+    "mission_file"
+   ],
+   "expected": true,
+   "status": "untested",
+   "claim": "Once the mission file is held fixed, the cascade reaches the commit only through the per-occurrence decisions and the request text.",
+   "evidence": "Structural in v0. Fails if the author is shown the cascade by another route. First draft omitted mission_file and the engine failed it; see removed_checks."
+  },
+  {
+   "id": "W3",
+   "x": "implementation_commit",
+   "y": "want_outcome",
+   "given": [
+    "checkbox_state",
+    "demo_receipt"
+   ],
+   "expected": true,
+   "status": "supported",
+   "claim": "The commit is credited to a want only through the checkbox and the demo receipt. Work that ticks nothing reads untouched.",
+   "evidence": "selected_want_outcome.clj; run 512e33df: reviewed commit, 3 wants untouched. progress-evidence and want-blockers had no producer."
+  },
+  {
+   "id": "W4",
+   "x": "reviewer_note",
+   "y": "want_outcome",
+   "given": [
+    "implementation_commit"
+   ],
+   "expected": true,
+   "status": "supported",
+   "claim": "The reviewer's judgement does not enter want credit.",
+   "evidence": "selected_want_outcome.clj receipt takes no reviewer input."
+  },
+  {
+   "id": "W5",
+   "x": "author_use_claim",
+   "y": "pattern_applications",
+   "given": [
+    "implementation_commit"
+   ],
+   "expected": true,
+   "status": "supported",
+   "claim": "What the author says about which patterns it used does not reach pattern credit: the sentence has no reader.",
+   "evidence": "cascade_feedback.clj takes selected-action, enactment, outcome and want accounting; no author text. Run: applications []."
+  },
+  {
+   "id": "W6",
+   "x": "cascade",
+   "y": "want_outcome",
+   "given": [],
+   "expected": false,
+   "status": "untested",
+   "claim": "The cascade can change which wants are credited. This is the claim that the method is useful.",
+   "evidence": "No run yet credits a want."
+  },
+  {
+   "id": "W8",
+   "x": "occurrence_decisions",
+   "y": "pattern_applications",
+   "given": [
+    "cascade",
+    "want_outcome",
+    "terminal_outcome",
+    "d_task_enactment"
+   ],
+   "expected": true,
+   "status": "supported",
+   "claim": "Credit goes to the cascade's patterns as a set, by outcome. Which occurrences the author actually worked through makes no difference to which patterns are credited.",
+   "evidence": "cascade_feedback.clj: applications are mapv over 'selected'; only the enacted step is distinguished."
+  },
+  {
+   "id": "W7",
+   "x": "pattern_library",
+   "y": "pattern_applications",
+   "given": [
+    "cascade"
+   ],
+   "expected": true,
+   "status": "control",
+   "claim": "CONTROL: 'given the cascade, the library says nothing about learning' must NOT hold in this graph. The cascade has two parents (library, selected wants), so holding it fixed links the library to the mission-side route. Kept to show the checker is not passing everything.",
+   "evidence": "none"
+  },
+  {
+   "id": "W9",
+   "x": "want_outcome",
+   "y": "pattern_applications",
+   "given": [
+    "d_task_enactment"
+   ],
+   "expected": false,
+   "status": "untested",
+   "claim": "A credited want leads to pattern credit. In 512e33df this route was closed because the enactment record was unavailable; it needs a run where a want is credited AND the selected/enacted link is recorded.",
+   "evidence": "None yet. codex-23: positive pattern credit still requires the separate verified selected/enacted bridge."
+  }
+ ],
+ "open_edges": [
+  {
+   "id": "O1",
+   "edge": "occurrence_decisions -> implementation_commit",
+   "status": "no record; codex-23 says the row fits beside FULL_LOOP_WANT",
+   "prediction": "If the author emits one row per occurrence (applied/adapted/rejected/obvious, completion-check result, artifact path), W1 can be scored per run without an ablation. codex-23: existing pattern-application-v1 has the same four values but is mission-row-level and non-causal; no Lean/Hazel receipt has this shape; the reviewer should check occurrence census, decision join, completion-check result, artifact locator and the 'added beyond mission text' clause. Not built."
+  },
+  {
+   "id": "O2",
+   "edge": "author use rows -> pattern_applications",
+   "status": "absent",
+   "prediction": "If per-occurrence use rows are retained, pattern credit could follow attested use instead of set membership; today W5 and W8 say it cannot."
+  },
+  {
+   "id": "O3",
+   "edge": "pattern_evidence_prior -> next_cascade_choice",
+   "status": "derived from docstrings",
+   "prediction": "Read the callers of attach-pattern-evidence and find one click whose cascade choice moved because of the prior."
+  },
+  {
+   "id": "O4",
+   "edge": "author want rows (futon2 b58595f96) -> want_outcome",
+   "status": "answered",
+   "prediction": "b58595f96 requires one FULL_LOOP_WANT row per selected want and yields verified reached/blocked claims, so a reached want can satisfy the want-effect condition. It does not create enactment or per-pattern use evidence. Draw it in the next version, from a run made after it."
+  },
+  {
+   "id": "O5",
+   "edge": "d_task_enactment in run 512e33df",
+   "status": "explained",
+   "prediction": "Cause: want-selection path, no D-task completion (see selection_path arrow). Not repaired by the author-request change; codex-23 expects the click running on 2026-12-20 afternoon to show whether the live path now records the selected/enacted link. Outer-task-selection: the retained object had no :schema and the reader accepts only :wm/outer-task-selection-v1; it kept the malformed object under :observed-receipt."
+  }
+ ],
+ "removed_arrows": [],
+ "removed_checks": [
+  {
+   "id": "W2-draft",
+   "query": "cascade _||_ implementation_commit | occurrence_decisions, author_request",
+   "removed": "v0 draft",
+   "reason": "The engine failed it: cascade - selected_wants - selection_g - open_wants - mission_file - implementation_commit. The mission file is a common cause of the cascade (through the wants and the selection) and of the commit (the author reads the mission). So agreement between a cascade decision and the commit does not by itself show that the cascade caused the work; the mission text could produce both. A per-occurrence use record has to say what the pattern added beyond the mission text."
+  }
+ ]
+}
