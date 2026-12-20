@@ -339,13 +339,14 @@
 
   {:witness/id :candidate/admitted-prose-hole-targets
    :obligation/refs [:roster/admitted-prose-hole-targets]
-   :phase 3 :standing :candidate
+   :phase 3 :standing :accepted
    :preserves "index- and proposal-pinned reviewed admission of exactly one concrete residual per pilot mission"
    :does-not-preserve "bulk admission, operator-only wants, preparation work, stale proposals, or automatic completion"
    :ports {:producer {:vars [futon2.aif.prose-hole-admission/admission-record
                              futon2.aif.prose-hole-admission/append-admission!]}
            :validator {:test-ns futon2.aif.prose-hole-admission-test}
-           :positive {:receipt "data/wm-prose-hole-admissions/pilot-receipt-2026-12-20.edn"}
+           :positive {:receipt "data/wm-prose-hole-admissions/pilot-receipt-2026-12-20.edn"
+                      :independent-review "data/wm-prose-hole-admissions/pilot-independent-review-receipt.edn"}
            :falsifiers {:test-vars [identify-backfill-is-held-not-selected
                                     identify-preparation-and-advanceability-are-distinct
                                     ledger-is-immutable-idempotent-and-independently-reviewed
