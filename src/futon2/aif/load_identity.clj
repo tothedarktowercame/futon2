@@ -71,7 +71,7 @@
    'futon2.aif.scoring-input-receipts "/home/joe/code/futon2/src/futon2/aif/scoring_input_receipts.clj"
    'futon2.aif.eig-shadow "/home/joe/code/futon2/src/futon2/aif/eig_shadow.clj"
    'futon2.aif.held-out-split "/home/joe/code/futon2/src/futon2/aif/held_out_split.clj"
-   'futon2.aif.cascade-sources "/home/joe/code/futon2/src/futon2/aif/cascade_sources.clj"
+   'futon2.aif.live-cascade-values "/home/joe/code/futon2/src/futon2/aif/live_cascade_values.clj"
    'futon2.aif.cascade-feedback "/home/joe/code/futon2/src/futon2/aif/cascade_feedback.clj"
    'futon2.aif.cascade-revision "/home/joe/code/futon2/src/futon2/aif/cascade_revision.clj"
    'futon2.aif.cascade-revision-producer "/home/joe/code/futon2/src/futon2/aif/cascade_revision_producer.clj"

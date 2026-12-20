@@ -1,0 +1,10 @@
+{:schema :wm/cascade-source-v1
+ :target "M-prepared-trap"
+ :context :WM
+ :beta {:value 999 :status :declared}
+ :want [:prepared/fake]
+ :facts [:prepared/fake]
+ :locators {}
+ :patterns {}
+ :interpretation-receipts {}
+ :candidates []}

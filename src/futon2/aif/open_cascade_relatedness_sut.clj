@@ -5,7 +5,7 @@
             [futon2.aif.action-identity :as identity]
             [futon2.aif.cascade-revision :as revision]
             [futon2.aif.cascade-revision-producer :as producer]
-            [futon2.aif.cascade-sources :as cascade-sources]
+            [futon2.aif.live-cascade-values :as live-values]
             [futon2.aif.interpretation-evidence :as evidence]
             [futon2.aif.open-cascade-pattern-search :as search]
             [futon2.aif.pattern-registry :as registry]))
@@ -20,7 +20,7 @@
     (assoc x :digest (evidence/value-digest x))))
 
 (defn- member [candidate revision]
-  {:id (cascade-sources/canonical-pattern-id (:id candidate)
+  {:id (live-values/canonical-pattern-id (:id candidate)
                                              (:pattern-path candidate) :retrieval-id)
    :source-pin {:path (:pattern-path candidate)
                 :revision revision

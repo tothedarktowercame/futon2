@@ -258,7 +258,7 @@
 
 (def preserved-cascade-component-namespaces
   '#{futon2.aif.cascade-model-manifest futon2.aif.cascade-plan
-     futon2.aif.cascade-sources futon2.aif.cascade-policy
+     futon2.aif.cascade-policy
      futon2.aif.cascade-observation-scoring futon2.aif.cascade-feedback
      futon2.aif.cascade-habit-reinforcement futon2.aif.selection-cascade
      futon2.aif.proposed-pattern-resolver})

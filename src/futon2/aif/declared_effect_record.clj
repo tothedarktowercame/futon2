@@ -64,16 +64,6 @@
 (def valid-declaration-statuses #{:pinned :absent :refused})
 (def valid-horizon-statuses #{:declared :absent})
 
-(def default-declaration-dir
-  "Same resolution rule as cascade-sources/default-dir: classpath first,
-  working directory as fallback. Resolved from a sibling FILE resource, never
-  the directory itself: the Test Registry hashes every resource a run looks
-  up, and a directory lookup refused every warrant of a namespace loading
-  this file with \"(Is a directory)\" (declared-effect-record-test, 2026-11-03)."
-  (or (some-> (io/resource "wm/observation-contract.edn")
-              io/file .getParentFile (io/file "cascade-sources") .getPath)
-      "resources/wm/cascade-sources"))
-
 (defn default-resolve-revision
   "Resolve an immutable full commit id. Symbolic refs and abbreviations are
   refused so later reconstruction cannot move the selection base."
@@ -95,21 +85,11 @@
   (format "%064x" (java.math.BigInteger. 1 (.digest (java.security.MessageDigest/getInstance "SHA-256") bs))))
 
 (defn declaration-file-for
-  "The path of the declared cascade-source whose :target is TARGET, or nil.
-  Reads each *.edn in DIR (default the classpath cascade-sources dir) and
-  matches on the declaration's own :target field."
-  ([target] (declaration-file-for target default-declaration-dir))
-  ([target dir]
-   (when (and (string? target) (not (str/blank? target)))
-     (->> (file-seq (io/file dir))
-          (filter #(.isFile ^java.io.File %))
-          (filter #(str/ends-with? (.getName ^java.io.File %) ".edn"))
-          (sort-by #(.getPath ^java.io.File %))
-          (some (fn [^java.io.File f]
-                  (try
-                    (when (= target (:target (edn/read-string (slurp f))))
-                      (.getPath f))
-                    (catch Throwable _ nil))))))))
+  "No separate declaration file exists on the live-field path. The selected
+  mission source must eventually be supplied by the selected-action carrier;
+  until then this producer reports typed absence."
+  ([_target] nil)
+  ([_target _legacy-dir] nil))
 
 (defn- valid-base-revision? [base-revision]
   (and (map? base-revision)

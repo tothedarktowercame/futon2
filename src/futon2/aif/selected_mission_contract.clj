@@ -118,7 +118,7 @@
                        {:want want
                         :status (cond covered? :present
                                       cascade-source-declared? :absent
-                                      :else :not-declared-in-cascade-sources)
+                                      :else :acceptance-not-carried-by-live-field)
                         :acceptance declaration}))
                    selected-wants)]
     {:schema :wm/selected-want-acceptance-readiness-v1

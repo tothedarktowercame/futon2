@@ -1,7 +1,7 @@
 (ns futon2.aif.cascade-proposals
   "Evidence-only candidate supply. Never infer applicability or token production
    from signature prose. An agent authors a complete cascade-source-v1 declaration
-   through cascade-sources/load-declared; proposals never populate its executable
+   through live-field construction; proposals never populate its executable
    :candidates or :interpretations maps. Retrieval is explicit, outside the tick."
   (:require [futon2.data-paths :as data-paths]
             [clojure.edn :as edn]
@@ -138,7 +138,7 @@
         ;; the withhold protects against the CONSTRUCTOR being unable to
         ;; build a repair proposal while it cannot observe closure. A target
         ;; with an ADMITTED DECLARED cascade source in this assembly — its
-        ;; problem came from cs/load-declared with its own interpretations
+        ;; problem came from the live-field constructor with its interpretations
         ;; and candidates — has that construction supplied by declaration,
         ;; so there is nothing left to protect against: it is NOT withheld,
         ;; and is recorded as supplied-by-declaration with its source path.

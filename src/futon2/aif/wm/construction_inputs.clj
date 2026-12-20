@@ -141,11 +141,11 @@
                :commit "891b4af6"}})
 
 (defn construction-budget
-  "The constructor's search bounds: the sources' declaration, else
+  "The constructor's search bounds: the live makeup value, else
   claude-10's bounds (no ruling found)."
   [sources]
   (if-let [b (:construction-budget sources)]
-    {:value b :authority {:source :cascade-sources}}
+    {:value b :authority {:source :outer-makeup}}
     {:value {:max-moves 4 :max-expansions 20000}
      :authority {:by "claude-10" :date "2026-09-24" :ruling :none-found :commit "891b4af6"}}))
 
@@ -161,7 +161,7 @@
   as unreachable and pre-empted the typed absence."
   [sources targets]
   (if-let [h (:horizon-steps sources)]
-    {:value h :authority {:source :cascade-sources
+    {:value h :authority {:source :outer-makeup
                           :declarations (:horizon-steps-declarations sources)}}
     (let [per-target (into (sorted-map)
                            (for [t targets

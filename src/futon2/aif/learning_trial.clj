@@ -3,7 +3,7 @@
   (:require [clojure.edn :as edn]
             [clojure.java.io :as io]
             [futon2.aif.cascade-model-manifest :as model]
-            [futon2.aif.cascade-sources :as sources]
+            [futon2.aif.live-cascade-values :as live-values]
             [futon2.aif.interpretation-evidence :as evidence]
             [futon2.aif.load-identity :as load-identity]))
 
@@ -120,7 +120,7 @@
                  declarations (filter #(= (first token) (get-in % [:snapshot :target]))
                                       (get-in source-record [:dispatch :declarations]))
                  placement (if (= 1 (count declarations))
-                             (sources/observation-schedule (:snapshot (first declarations)))
+                             (live-values/observation-schedule (:snapshot (first declarations)))
                              {:status :held :reason :observation-placement-not-declared})
                  initial-prob (reduce-kv (fn [p s mass] (+ p (if (contains? s token) mass 0)))
                                         0 (or (:initial-belief prediction) {}))

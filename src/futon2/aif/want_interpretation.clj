@@ -22,7 +22,7 @@
             [clojure.set :as set]
             [clojure.string :as str]
             [futon2.aif.cascade-problems :as cp]
-            [futon2.aif.cascade-sources :as cs]
+            [futon2.aif.live-cascade-values :as live-values]
             [futon2.aif.observation-checks :as checks]
             [futon2.aif.interpretation-evidence :as evidence]
             [futon2.aif.handoff-contract :as handoff]
@@ -292,7 +292,7 @@
             response (if (:conflicts norm-receipt)
                        response
                        (assoc response :receipt norm-receipt))
-            id (try (cs/canonical-pattern-id (:pattern response) :want-response :pattern)
+            id (try (live-values/canonical-pattern-id (:pattern response) :want-response :pattern)
                     (catch clojure.lang.ExceptionInfo _ nil))
             interp (cond-> {:guard {:needs (set (get-in response [:guard :needs]))
                                     :forbids (set (get-in response [:guard :forbids]))}
@@ -358,9 +358,8 @@
 ;; Part 3: publication into the sources the tick reads
 
 (def default-store
-  "Machine-published interpretations, one file per target. Kept apart from
-  resources/wm/cascade-sources (hand-written declarations), which win on any
-  pattern they both name."
+  "Machine-published interpretations, one file per live target. Current
+  retrieval/publication receipts are the only production interpretation path."
   (data-paths/path "wm-interpretations"))
 
 (defn content-id [kind x]

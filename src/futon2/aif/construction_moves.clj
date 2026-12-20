@@ -28,7 +28,7 @@
                                       {:unavailable :reason-keyword}}
     :available-patterns  patterns the sources establish exist for this target
                          (in production: the target's declared cascade source,
-                         futon2.aif.cascade-sources — not read here)
+                         live-field construction inputs — not read here)
     :cost                move cost (default 1)
 
   Proposes the family plus ONE new candidate: the first candidate extended

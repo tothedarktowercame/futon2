@@ -49,7 +49,7 @@
             [futon2.aif.interpretation-construction :as interpretation-construction]
             [futon2.aif.want-interpretation :as want-interpretation]
             [futon2.aif.enactment-fold-source :as enactment-fold-source]
-            [futon2.aif.cascade-sources :as cascade-sources]
+            [futon2.aif.live-cascade-values :as live-cascade-values]
             [futon2.aif.cascade-proposals :as cascade-proposals]
             [futon2.aif.belief :as belief]
             [futon2.aif.calibration-cycle :as calibration-cycle]
@@ -5811,6 +5811,30 @@
 
 
 
+(defn live-cascade-source-map
+  "Construct the inner source map exclusively from live mission/ticket rows
+  and the current outer makeup. There is deliberately no caller-supplied
+  source-map parameter."
+  [makeup missions tickets code-root]
+  (let [inner (:inner-cascade makeup)
+        schedule {:placement {:value (get-in inner [:c-schedule :value :placement])
+                              :status :declared}
+                  :elsewhere {:value (get-in inner [:c-schedule :value :elsewhere])
+                              :status :declared}}
+        scales {:lam (select-keys (:lam inner) [:value :status])
+                :mu (select-keys (:mu inner) [:value :status])}
+        base {:beta-by-context {:WM {:beta (get-in inner [:beta :value]) :status :declared}}
+              :wm/preference-schedule schedule :wm/preference-scales scales
+              :horizon-steps (get-in inner [:horizon :value])
+              :horizon-steps-declarations [{:authority (get-in inner [:horizon :authority])
+                                             :horizon-steps (get-in inner [:horizon :value])}]
+              :makeup-parameters inner :interpretations {} :interpretation-receipts {}
+              :candidates {} :universes {} :wants {} :locators {} :context-by-target {}}]
+    (live-cascade-values/with-context-fn
+     (mission-hole-wants/merge-ticket-sources
+      (mission-hole-wants/merge-into-sources base code-root missions :WM)
+      code-root tickets :WM))))
+
 (defn judge
   "The war machine's inference step.
 
@@ -6085,32 +6109,10 @@
                                       (:nano-time-fn judge-opts)
                                       :declaration-interpretation-loading)
         makeup (outer-state/load-makeup)
-        inner (:inner-cascade makeup)
-        schedule {:placement {:value (get-in inner [:c-schedule :value :placement])
-                              :status :declared}
-                  :elsewhere {:value (get-in inner [:c-schedule :value :elsewhere])
-                              :status :declared}}
-        scales {:lam (select-keys (:lam inner) [:value :status])
-                :mu (select-keys (:mu inner) [:value :status])}
-        live-source-base {:beta-by-context {:WM {:beta (get-in inner [:beta :value])
-                                                 :status :declared}}
-                          :wm/preference-schedule schedule
-                          :wm/preference-scales scales
-                          :horizon-steps (get-in inner [:horizon :value])
-                          :horizon-steps-declarations
-                          [{:authority (get-in inner [:horizon :authority])
-                            :horizon-steps (get-in inner [:horizon :value])}]
-                          :makeup-parameters inner
-                          :interpretations {} :interpretation-receipts {}
-                          :candidates {} :universes {} :wants {} :locators {}
-                          :context-by-target {}}
-        live-sources (cascade-sources/with-context-fn
-                      (mission-hole-wants/merge-ticket-sources
-                       (mission-hole-wants/merge-into-sources
-                        live-source-base mission-registry/default-code-root
-                        (:missions loaded-missions) :WM)
-                       mission-registry/default-code-root (:tickets loaded-tickets) :WM))
-        cascade-source-base (or (:cascade-sources judge-opts) live-sources {})
+        live-sources (live-cascade-source-map
+                      makeup (:missions loaded-missions) (:tickets loaded-tickets)
+                      mission-registry/default-code-root)
+        cascade-source-base live-sources
         ;; Past cascades are not declarations.  Their selected/applied/outcome
         ;; receipts enter the next construction only as target-local metadata;
         ;; current mission bytes and current interpretations still construct
@@ -6436,8 +6438,7 @@
            ;; abstention. No source was invented.
            true
            (assoc :cascade-sources
-                  (cond (:cascade-sources judge-opts) :supplied-by-caller
-                        live-sources {:authority :live-field
+                  (cond live-sources {:authority :live-field
                                       :makeup-parameters (:makeup-parameters live-sources)}
                         :else :none-supplied)))
           active-mission)

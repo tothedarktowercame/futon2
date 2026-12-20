@@ -44,7 +44,7 @@
             [clojure.pprint :as pp]
             [clojure.string :as str]
             [futon2.aif.task-requisition :as task-requisition]
-            [futon2.aif.cascade-sources :as cs]
+            [futon2.aif.live-cascade-values :as live-values]
             [futon2.aif.construction :as construction]
             [futon2.aif.flight :as flight]
             [futon2.aif.flight-runner :as fr]
@@ -478,7 +478,7 @@
         opts {:code-root code-root :store (or store wi/default-store)
               :served-by-cascades served-by-cascades :served-by-quotes served-by-quotes
               ;; Live-field inspection never imports a prepared target list.
-              :sources (or sources (cs/with-context-fn {}))}]
+              :sources (or sources (live-values/with-context-fn {}))}]
     {:field (target-field opts loaded) :opts opts}))
 
 (defn -main

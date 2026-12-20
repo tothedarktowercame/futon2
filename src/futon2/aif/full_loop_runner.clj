@@ -21,7 +21,6 @@
             [clojure.string :as str]
             [futon2.aif.c-vector :as cv]
             [futon2.aif.c2-question :as c2-question]
-            [futon2.aif.cascade-sources :as cascade-sources]
             [futon2.aif.cascade-structure :as cascade-structure]
             [futon2.aif.cascade-feedback :as cascade-feedback]
             [futon2.aif.diagnostic-use-rows :as diagnostic-use-rows]
@@ -1713,8 +1712,10 @@
                  (get-in result [:checkpoints :selection :sorry
                                  :outer-task-selection]))
              (or decision (:decision selection-sorry)))
-            declaration-reads (cascade-sources/provenance
-                               (some-> (:declaration-reads/state raw-opts) deref))
+            declaration-reads {:schema :wm/declaration-reads-v1
+                               :status :not-applicable
+                               :reason :live-field-only
+                               :occurrences [] :target-collisions {}}
             participants-record (participants/record-value raw-opts)
             ;; Requirements Q6: what this run read as its predecessor, and
             ;; its own terminal carrier, which closes it in the run stream
@@ -5576,7 +5577,7 @@
    criterion VERBATIM. For the SELECTED candidate: each declared produced
    token with its locator (kind, exact path; for C4 the exact required
    declaration head and the line-initial rule), and the target's own
-   acceptance locator (cascade-sources/acceptance-of — never restated by
+   acceptance locator carried by the live selected action — never restated by
    hand). A candidate whose locators cannot be rendered still dispatches:
    the block is typed-absent with a reason. Nothing here is a gate."
   [{:keys [action]}]
@@ -12718,8 +12719,7 @@
         (reset! source-check checked-source)
         (reset! publication caught-up)
         (reset! effective-opts initialized-opts)
-        (binding [cascade-sources/*read-occurrences* (:declaration-reads/state initialized-opts)
-                  input-receipts/*habit-reads* (:habit-reads/state initialized-opts)
+        (binding [input-receipts/*habit-reads* (:habit-reads/state initialized-opts)
                   previous-run/*predecessor* q6-predecessor]
           (run-opportunity-core! (assoc initialized-opts :run-id run-id
                                         :loaded-code-identity checked-source))))

@@ -35,7 +35,7 @@
             [clojure.java.io :as io]
             [clojure.pprint :as pp]
             [clojure.string :as str]
-            [futon2.aif.cascade-sources :as cs]
+            [futon2.aif.live-cascade-values :as live-values]
             [futon2.aif.flight :as flight]
             [futon2.aif.flight-runner :as fr]
             [futon2.aif.full-loop-runner :as runner]
@@ -348,7 +348,7 @@
 (defn main*
   "The driver without process exit: returns {:plan … :ran …}. :ran is nil
   unless ARGS carry --run."
-  [args & [{:keys [load-sources] :or {load-sources #(cs/with-context-fn {})}}]]
+  [args & [{:keys [load-sources] :or {load-sources #(live-values/with-context-fn {})}}]]
   (let [opts (parse-args args)
         _ (check-args! opts)
         opts (cond-> opts

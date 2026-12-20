@@ -2,9 +2,8 @@
   "B4 slice 2b: the P₀ carrier. For every candidate the scorer received,
   emit [:decision :selection-certificate :candidate-derivations <id>] with
   the THEOREM-draft P₀ field list, TRUTHFULLY for today's candidates, which
-  include declared files and machine constructions. Keep the payload's
-  construction receipt; when it records none, retain :hand-admitted with
-  the declared-file source. Every field with no truthful value today
+  are constructed for a pinned live target. Keep the payload's interpretation
+  and construction receipts. Every field with no truthful value today
   is a typed absence map, never nil and never a placeholder.
 
   Provenance verdicts come from futon2.aif.cascade-equivalence/admissible-
@@ -12,8 +11,7 @@
   are the Lean-bound manifest/cascade-kernel at s₀. Nothing here reads the
   substrate, fires clicks, or writes data/."
   (:require [futon2.aif.cascade-equivalence :as ce]
-            [futon2.aif.cascade-model-manifest :as m]
-            [futon2.aif.cascade-sources :as cascade-sources]))
+            [futon2.aif.cascade-model-manifest :as m]))
 
 (def p0-fields
   "Every field P₀ requires per candidate entry, checked by the tests."
@@ -35,17 +33,6 @@
                (= 1 (val (first cb))))
       (key (first cb)))))
 
-(defn- declared-source
-  "The declared cascade-source FILE for a target, from load-declared's
-  :files [{:path :sha256 :target}] when the sources map is supplied. The
-  path and sha ARE retained there — but the decision scope does not hold
-  the sources map, so the default here is the typed absence, never an
-  invented sha (B4 finding, 2026-09-24)."
-  [target {:keys [sources]}]
-  (if-let [f (some #(when (= target (:target %)) %) (:files sources))]
-    {:path (:path f) :sha256 (:sha256 f)}
-    {:status :missing :reason :declared-source-sha-not-retained :target target}))
-
 (defn- transition-rows
   "cascadeKernel of the precedence at s₀ (W₀ item 5: the runtime row equals
   the Lean row). Typed absence when s₀ is missing or not a point mass, or
@@ -64,14 +51,15 @@
   [candidate s0 opts]
   (let [id (get-in candidate [:id :id])
         target (get-in candidate [:id :target])
-        dsrc (declared-source target opts)
-        base {:source-kind :declared-file
+        target-source (or (get-in candidate [:id :target-source])
+                          (get-in opts [:target-sources target])
+                          {:status :missing :reason :live-target-source-not-carried})
+        base {:source-kind :live-field
               :source-id id
-              :source-revision {:status :missing
-                                :reason :declared-source-has-no-revision}
-              :source-content-sha256 (if (:sha256 dsrc)
-                                       (:sha256 dsrc)
-                                       dsrc)
+              :source-revision (or (:revision target-source) (:sha target-source)
+                                   {:status :missing :reason :live-target-revision-not-carried})
+              :source-content-sha256 (or (:sha256 target-source)
+                                         {:status :missing :reason :live-target-sha-not-carried})
               :candidate-payload-sha256 (ce/canonical-sha256 (:id candidate))
               ;; CERT-S v1 §3, corrected 2026-09-24: the payload is hashed
               ;; as read, plain canonical EDN — no symbol/string
@@ -82,19 +70,14 @@
                :note "same candidate iff [:id :id] and :candidate-payload-sha256 agree"}
               :discovered-at {:status :missing
                               :reason :discovery-time-not-recorded}
-              :interpretation {:kind :declared}
+              :interpretation (or (get-in candidate [:id :interpretation-receipt])
+                                  {:status :missing :reason :interpretation-receipt-not-carried})
               :construction
-              (merge {:kind :hand-admitted
-                      :source (if (:sha256 dsrc)
-                                (assoc (select-keys dsrc [:path]) :kind :declared-file
-                                       :sha256 (:sha256 dsrc))
-                                {:kind :declared-file :target target})}
-                     ;; today's candidates already self-report their
-                     ;; construction receipt; keep its words and its author
-                     (get-in candidate [:id :construction-receipt]))
+              (or (get-in candidate [:id :construction-receipt])
+                  {:status :missing :reason :construction-receipt-not-carried})
               :review-publication {:status :missing
-                                   :reason :no-review-publication-for-declared-candidates}
-              :admission {:kind :declared-file-load :admitted-by :war-machine-judge}
+                                   :reason :live-candidate-review-not-carried}
+              :admission {:kind :live-field-construction :admitted-by :war-machine-judge}
               :acceptance {:status :missing
                            :reason :cascade-source-not-live-acceptance-authority}
               :locators (or (get-in candidate [:id :observation-locators])
@@ -116,9 +99,9 @@
   "The P₀ carrier map keyed by the exact candidate id used in :candidates.
   CANDIDATES is the list at [:decision :selection-certificate :candidates].
   S0 is the initial token state (a set), typically (s0-of token-belief-stage).
-  OPTS: {:sources <load-declared map>} populates the declared-file sha for
-  :source-content-sha256 and :construction/:source when the caller holds it;
-  {:authored {id fields}} lets the B4 authoring lane (2b+) override fields
+  OPTS: {:target-sources {target {:revision :sha256 :path}}} supplies the
+  pinned live mission head when the candidate did not carry it directly;
+  {:authored {id fields}} lets the B4 authoring lane override fields
   with real chains — the merged entry is still judged by
   admissible-provenance?, never self-declared admitted. {:actions [action…]}
   (the selection's argmax actions) is checked against the candidate ids.

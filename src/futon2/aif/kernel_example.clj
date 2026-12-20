@@ -3,7 +3,7 @@
   (:require [clojure.edn :as edn]
             [clojure.java.io :as io]
             [futon2.aif.action-identity :as identity]
-            [futon2.aif.cascade-sources :as sources]
+            [futon2.aif.live-cascade-values :as live-values]
             [futon2.aif.close-retention :as retention]
             [futon2.aif.d-predecessor-task-authority :as task]
             [futon2.aif.full-loop-cohort :as cohort]
@@ -95,7 +95,7 @@
             (require! (= meaning {:token token :declaration-sha256 sha256
                                  :locator (get-in snapshot [:locators (second token)])}) :observation-meaning-mismatch)
             (require! (digest-matches? meaning-sha256 meaning) :observation-meaning-mismatch)
-            (require! (and (= schedule (sources/observation-schedule snapshot))
+            (require! (and (= schedule (live-values/observation-schedule snapshot))
                            (digest-matches? schedule-sha256 schedule)) :observation-schedule-mismatch)
             (require! (= artifact-sha (:artifact-sha artifact-observation)) :observation-artifact-mismatch)
             (require! (= (:observed artifact-observation)

@@ -13,7 +13,7 @@
             [futon2.aif.choice-facts :as choice-facts]
             [futon2.aif.close-retention :as retention]
             [futon2.aif.action-identity :as identity]
-            [futon2.aif.cascade-sources :as cascade-sources]
+            [futon2.aif.live-cascade-values :as live-values]
             [futon2.aif.policy-precision-carry :as precision-carry]
             [futon2.aif.interpretation-evidence :as evidence]
             [futon2.aif.observation-checks :as observation]
@@ -143,7 +143,7 @@
             :target (:target snapshot)
             :locator locator
             :declaration-sha256 sha256
-            :schedule (cascade-sources/observation-schedule snapshot)}))
+            :schedule (live-values/observation-schedule snapshot)}))
         declared-tokens (set (map :token declared))
         {:keys [target observation-locators selected-action-sha256]}
         (:selected-action-observation-carrier dispatch)
@@ -320,7 +320,7 @@
                 (not= 1 (count declarations))
                 {:status :refused :kind :precision-selected-declaration-ambiguous}
 
-                (not= (cascade-sources/observation-schedule
+                (not= (live-values/observation-schedule
                        (:snapshot (first declarations)))
                       (get-in family [:observation-schedules target]))
                 {:status :refused :kind :precision-observation-schedule-mismatch}
