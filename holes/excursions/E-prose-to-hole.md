@@ -334,3 +334,14 @@ use test identities. They do not satisfy the arbitration bar's live,
 independently reviewed admission or its `M-landscape-positioning` two-arm
 falsifier. Those are the remaining preconditions for claiming this requirement
 aligned rather than merely implemented and replayable.
+
+**Live resumption probe (2026-12-20).** The serving JVM was reloaded with
+`futon2.aif.prose-hole-admission` and `futon2.aif.mission-registry`; the
+qualified-click preflight passed, including compilation history, runtime state,
+Lean build, and 16 operational-certificate tests. A subsequent live census
+probe nevertheless returned `M-landscape-positioning` as open/selectable with
+no typed exclusion (185 open missions total). The v2 queue contains no proposal
+whose subject is `mission:M-landscape-positioning`, and the live admission
+ledger is correctly empty. Therefore another click remains held: the re-arm
+condition is a committed v2 proposal for that mission plus a reviewed WM
+admission, or another reviewed exclusion that prevents selection before G.
