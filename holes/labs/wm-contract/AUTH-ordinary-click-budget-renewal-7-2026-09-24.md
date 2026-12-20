@@ -325,3 +325,11 @@ mechanism, cumulative `allocated` rises from 178 to **228**. At activation,
 ordinary click remains charged under the existing authorization identity and
 issue-time accounting; a self-heal that issues an ordinary click is charged in
 the same way. No click is issued by this administrative activation.
+
+## Joe's grant to codex-23, 2026-12-20 — fifty available clicks
+
+Joe directly instructed codex-23 in the operator buffer: “Click allocation is
+up to me, please add 50 available click credits to the counter now.” The
+durable counter was 391 allocated, 391 consumed, and 0 available. This raises
+cumulative `allocated` to **441**, yielding 50 available credits. Historical
+charges remain unchanged and no click is issued by this administrative grant.
