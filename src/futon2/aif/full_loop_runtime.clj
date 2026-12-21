@@ -123,7 +123,14 @@
 (defn- produce-preselection-carrier!
   [opts observation focus-pin]
   (let [pattern-path (or (:pattern-graph-path opts) default-pattern-graph-path)
-        pattern-sha (action-identity/sha256 (slurp pattern-path))]
+        pattern-corpus (try
+                         (slurp pattern-path)
+                         (catch Exception e
+                           (throw (ex-info "Pattern graph is absent or unreadable"
+                                           {:kind :pattern-graph-absent
+                                            :path pattern-path}
+                                           e))))
+        pattern-sha (action-identity/sha256 pattern-corpus)]
     (aligned-carrier/produce!
      {:run-id (:run-id opts)
       :click-id (or (:click-id opts) (:run-id opts))

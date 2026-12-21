@@ -28,3 +28,19 @@
                              (catch clojure.lang.ExceptionInfo e e))]
             (is (= :wm-aligned-carrier/invalid (:kind (ex-data failure)))))))
       (finally (.delete pattern-file)))))
+
+(deftest missing-pattern-corpus-is-a-typed-refusal
+  (let [missing (java.io.File/createTempFile "wm-missing-pattern-corpus-" ".json")
+        path (.getPath missing)
+        _ (.delete missing)
+        produce (ns-resolve 'futon2.aif.full-loop-runtime
+                            'produce-preselection-carrier!)
+        failure (try
+                  (produce {:run-id "run-missing-pattern-corpus"
+                            :pattern-graph-path path}
+                           {:giraffe/input-sha256 digest-a}
+                           {:sha256 digest-b})
+                  nil
+                  (catch Exception e e))]
+    (is (= {:kind :pattern-graph-absent :path path}
+           (ex-data failure)))))
