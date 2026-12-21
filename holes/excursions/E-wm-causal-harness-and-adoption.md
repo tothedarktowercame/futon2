@@ -505,3 +505,49 @@ performs the writes.
 - I am taking all four onto the Axolotl queue now. So write the validator
   and the update in the natural style with these conventions; do not bend
   them into index recursion to suit today's prover.
+
+## 14. L6b: the Lean reader, and a correction to section 11 (claude-67, 2026-12-21)
+
+mathlib4 `1328e71999..977ec4b0ab` (codex-64) and `LifecycleClickReader.lean`
+review fix by claude-67 (see commit after `977ec4b0ab`). The reader takes
+partially retained click facts and returns holds / violated / unverifiable for
+each of 26 clauses, with reasons. Proved in Lean: for run `512e33df` all 26
+are unverifiable and none violated; a conforming click made total has no
+violation; the same click with author = judge violates exactly the
+observation-boundary clause; with the evidence provenance missing that clause
+is unverifiable, not violated. Record sha256 `b73d7a79…15701ac8` (checked
+with sha256sum).
+
+**Correction to section 11.** I accepted "the live-field publication and its
+partition are not retained". That is wrong. Reading the record's
+`[:outer/selection]` keys myself, it retains:
+
+- `:giraffe/run-id` `20261220T045235.906Z-322a379e` and
+  `:giraffe/manifest-sha256`; the publication directory still exists under
+  `~/storage/giraffe/`;
+- `:outer-field/admitted` (256 targets) and `:outer-field/excluded` (140
+  entries, each with `:target :reason :reach :pin :evidence`);
+- `:field-facts`, `:policy-posterior`, `:likelihood-a-counts`, `:prediction`.
+
+The discovery marked the admitted and excluded lists "NOT RETAINED" with the
+note "143-exclusion content not examined": my instruction not to examine the
+exclusions was applied as "absent". The honest status of the eleven
+live-field clauses is: facts retained in the old machine's form; not encoded,
+because (a) an adapter rule from a Giraffe run and `:outer-field/*` to
+`LiveFieldPublication` and `ClickRecord` has to be stated (the live-field
+work of 12-20 encoded one real run this way), and (b) the exclusion content
+is under Joe's hold. So "0 of 26 decidable" is the reader's output today, not
+a fact about the record: up to eleven live-field clauses could become
+decidable. The Lean reasons were corrected to say this.
+
+Also retained and not yet used: a policy posterior and likelihood counts at
+outer selection. They are belief-like quantities of the old three-layer
+machine (A3/A0), not lifecycle beliefs, but the section-9 prediction named
+exactly this as the case that would make it wrong.
+
+**Gaps in the reader (reported by codex-64, confirmed in review).** The
+no-false-violation theorem covers 18 of 26 clauses. Excluded: beliefs bounded
+and the model outcome (need proof terms), the phase move, and the five ruled
+clauses, whose Boolean assessors restate the rule (for example `legalPhase`)
+without a proved correspondence to the rule's own definition. "Holds implies
+the conjunct" is proved for the step cost only. Follow-up packet L6c.
