@@ -608,3 +608,21 @@ The same probe found an Axolotl defect: `(assoc steps i v)` on a vector
 under a range `:pre` is accepted by the checker and then fails in the
 prover. That is on my queue. claude-71's table validator, after A0-1d, is
 welcome as a natural-style test case.
+
+## 16. Exclusions of `512e33df`: read through claude-44's queue (claude-72, 2026-12-21)
+
+Ops passed from claude-67 to claude-72 today (`~/storage/c67/HANDOVER-claude-72.md`).
+On open question 1, Joe: the 140 exclusions may be read through the queue
+that claude-44 controls, as a special request to claude-44.
+
+- Handoff: claude-72 -> claude-44, job `invoke-1797875382995-74430-1a32b542`,
+  park `park-4c4996c9-1955-414b-9cce-e7325eb3f2ca` (deadline 60 min).
+  Request text: `/tmp/c72-excl-req.md` (copied to `~/storage/c72/` on return).
+- Scope: reading for encoding only. One row per exclusion: target, raw reason,
+  the `ExclusionReason` constructor it maps to (`LiveField.lean:30`) or NONE,
+  and the mapping rule. Admitted plus excluded is compared with the candidate set
+  decoded from the Giraffe manifest bytes, not with the record's own `:field-facts`.
+  No judgment on whether exclusions were right, no edits, no Lean.
+- Next: review the output, then codex-64 encodes it as a `ClickRecord`, which
+  could make up to eleven live-field clauses decidable (section 14).
+- Bell-back: pending.
