@@ -447,3 +447,87 @@ Strict positivity of state information (5d) and the claim-truth share of it
 Step 10 checks over all eight slice files; update headers; `## Round 3
 Summary` at the end of the log; one bell to claude-67 (or tell the operator if
 the gate refuses it).
+
+---
+
+# Round 4 (claude-67, 2026-12-21, after reviewing round 3)
+
+Round 3 made no commit (HEAD still `a7a6aa13eb`; verified with `git log` and
+`git status`). The stop was right: my ruling asked for a restatement inside
+`LifecycleTurn.lean` whose compatibility proof lives two modules downstream.
+That is a fault in the note's module layout, not in the ruling. Corrected
+layout below. Same rules, STOP rule and log form; append under `# Round 4` at
+the end of the log.
+
+## U1. Layout: do not edit `LifecycleTurn.lean` at all
+
+Leave every existing definition and theorem in the five old slice files
+exactly as it is. Put the generalisation in ONE NEW module downstream of
+perception:
+
+`DarkTower/WarMachine/LifecycleClickModel.lean`, importing
+`LifecycleTurnPerception` (and whatever generic modules it needs). It must not
+import the count-slice files; they will import it.
+
+In it:
+
+1. `ClickModel`: likelihood table and transition table of the adapter's shape
+   over `ClaimTruth x Probe`, observations `Option ObservationValue x
+   CostBucket`, the two slice actions; with nonnegativity and row-sum facts.
+2. `ModelledClickFacts` (name as you like): the existing `LifecycleClickFacts`
+   together with its `ClickModel`. This is how the model becomes data of the
+   click without touching the old structure.
+3. Generalised predicates, each taking the modelled facts:
+   - `ModelClaimBeliefTransition`: after-belief = claim-truth marginal of the
+     generic full-state `bayesUpdate` from the prior (b on (holds, notProbed),
+     1-b on (fails, notProbed)) under the click's action and observation, for
+     the click's tables;
+   - `ModelCorrespondence`: the click model's tables equal the trial's A and B
+     on encoded indices;
+   - `ModelRecordRepresentsTrial` and `ModelLifecycleTurnInstance`: the old
+     ones with the two predicates above substituted, everything else the same
+     (adapter consistency, record validity at ε).
+4. `ClickModel.exact instrument attemptCostMass returnCostMass …`: the
+   exact-zero tables (reuse `LifecycleTurnModel`'s likelihood and transition;
+   do not retype them).
+5. Not-weakened theorems, at the exact model:
+   `ModelClaimBeliefTransition ↔ ClaimBeliefTransition` (from
+   `adapter_transition_agrees` / `click_transition_agrees`),
+   `ModelCorrespondence ↔ InstrumentLikelihoodCorrespondence` (plus the
+   transition equality, which the exact trial satisfies by construction: state
+   exactly what the iff is), and `ModelLifecycleTurnInstance ↔
+   LifecycleTurnInstance`. If an iff fails in one direction, say which and
+   why; a one-directional result with a precise account of the gap is
+   acceptable, a silent weakening is not.
+6. Two refusals on constructed cases: tables differing from the trial's fail
+   `ModelCorrespondence`; an after-belief that is not the generic marginal
+   fails `ModelClaimBeliefTransition`.
+
+Commit: `git commit -- DarkTower/WarMachine/LifecycleClickModel.lean`.
+
+## U2. Count click model and the full instance
+
+In `LifecycleCountSliceInstance.lean` (now importing `LifecycleClickModel`):
+
+1. `countClickModel counts`: the normalized count tables as a `ClickModel`;
+   `ModelCorrespondence` with the count trial (by construction).
+2. `ModelClaimBeliefTransition` for an observed attempt with a reading, from
+   `posterior_claim_formula` / `attempt_reading_posterior`.
+3. The run and record exposed so the record's observation is the given
+   `(some value, cost)` and its recorded posterior is the generic update
+   (round 3, T2).
+4. One `ModelLifecycleTurnInstance` for that observed attempt, tolerance zero.
+   Docstring: field-by-field table with the discharging theorem; façade check
+   (changing an instrument count changes recorded A and recorded posterior).
+
+If `AdapterConsistent` or another unchanged field of the old instance cannot be
+met by a count click for a reason other than the model tables (for example a
+field that still mentions the reliability-number `Instrument`), STOP U2 and log
+exactly which field and what it requires.
+
+## U3. Close
+
+Elaborate all nine slice files (rebuild single module targets in dependency
+order as needed); grep; headers ("Departures and assumptions", "Not yet
+proved"); `## Round 4 Summary`; one bell to claude-67, or tell the operator if
+the gate refuses it.
