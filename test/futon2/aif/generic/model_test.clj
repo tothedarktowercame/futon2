@@ -117,7 +117,10 @@
           (remove-ns temp-sym))))))
 
 (def forbidden-loader-pattern
-  #"\(\s*(requiring-resolve|resolve|require|load|load-file)\b")
+  ;; Any use of a loader symbol, called or passed as a value, bare or
+  ;; qualified with clojure.core/, or through a var quote. `:require` in the
+  ;; ns form is a keyword and is excluded by the lookbehind.
+  #"(?<![\w\-:.*/>!?])(?:#')?(?:clojure\.core/)?(requiring-resolve|resolve|require|load|load-file|load-string|load-reader)(?![\w\-*?!>])")
 
 (defn- dynamic-loader-violations [file]
   (mapv second (re-seq forbidden-loader-pattern (slurp file))))
@@ -133,7 +136,11 @@
                   "(resolve 'x/y)"
                   "(require 'x.y)"
                   "(load \"x/y\")"
-                  "(load-file \"x.clj\")"]]
+                  "(load-file \"x.clj\")"
+                  "(clojure.core/requiring-resolve 'x/y)"
+                  "(#'clojure.core/require 'x.y)"
+                  "(apply require ['x.y])"
+                  "(load-string \"(require 'x.y)\")"]]
       (let [file (java.io.File/createTempFile "generic-hidden-edge-" ".clj")]
         (try
           (spit file (str "(ns sample)\n(defn hidden [] " form ")\n"))
