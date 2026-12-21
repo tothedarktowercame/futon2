@@ -288,3 +288,80 @@ stated reliability for each instrument.
   studying the moral rights of agents) depends on that and on the WM working.
   So the IDENTIFY exit judge is a role: the operator today, an algorithm later.
   Nothing in this design may assume it is permanently human.
+
+## 14. Build plan (2026-12-21)
+
+Joe: "the first thing is to build the Lean specification and demonstrate to our
+satisfaction that it is AIF aligned." Stages are in order; each packet is one
+file or one behaviour, authored by a Codex seat and reviewed by claude-67.
+No click until stage 5.
+
+**Stage 0, done.** One Lean line (`darktower` `e7df099203`). This document.
+Three patterns in `futon3/library/war-machine/`. In flight: repinning the Hazel
+crosswalk and manifest (codex-23, RP-1).
+
+**Stage 1, the Lean specification of the adapter.**
+
+- L0 (discovery). What `DarkTower/AIF/Turn.lean`, `RunRecord.lean` and
+  `TaskModelContract.lean` require of anything claiming to be an instance:
+  the carriers, the hypotheses, and the existing statement of how a run is
+  checked against the turn. No new Lean.
+- L1 (statements only, must compile). The adapter's types: mission reading
+  pinned to a source hash; lifecycle state (phase, residuals, each residual's
+  resolver); instrument with a reliability; residual observation; breadcrumb;
+  fuel; the outcomes (residual filled, operator return, fuel exhausted).
+- L2 (the alignment). The lifecycle click as an instance of the generic turn:
+  hidden state = phase and residual fills; observations = instrument outputs;
+  likelihood from instrument reliability; preferences over observations,
+  including cost; policies = phase steps; expected free energy with both its
+  risk and its ambiguity term. Stated with no declared departure, or with each
+  departure named.
+- L3 (properties). Each a theorem, each with a constructed violating case that
+  is refused:
+  1. the author's own observation cannot decide a residual;
+  2. the step loop terminates for any fuel, and running out is a different
+     outcome from filled;
+  3. splitting a residual with no new observation changes no belief about
+     outcomes;
+  4. a stale reading is refused;
+  5. a residual whose resolver is the operator yields only an operator return;
+  6. the live-field clause still holds of every conforming click.
+- L4 (the old adapter as a special case). The checkbox rule is the new adapter
+  with one instrument of reliability one, a two-valued state, no ambiguity term
+  and no posterior. This is the formal content of "strictly better adaptation":
+  the old design embeds as a degenerate case with its departures listed.
+- L5 (retire). `SelectedWantCarrier` and `ExecutionWantModality` stop being
+  normative for the running machine; `Requirements` Q2 and
+  `LiveField.ClickRecord` change as in section 9.
+- L6 (read against a real click). Encode run `512e33df`'s recorded facts and
+  have Lean state what the new specification concludes about it.
+
+**What "AIF aligned to our satisfaction" means.** (a) L2 compiles with its
+departure list empty or explicit; (b) L4 shows the old adapter's departures;
+(c) the hazard classes of the 2026-12-20 specification audit (pins checked only
+as non-zero, fixed rosters, caller-supplied values proved equal to themselves)
+are re-run on the new modules and find none; (d) L6 gives a conclusion about a
+real run that Joe agrees is the right one; (e) Joe reads a plain-language
+rendering of L1 to L4 and recognises the design.
+
+**Stage 2, Hazel.** Breadcrumb judgments for the first slice in the
+right-action shape; the reading store keyed by source hash; the Hazel check
+extended from admission to observation and judgment.
+
+**Stage 3, Clojure, aligned through Hazel.** Mission state store; the close
+evaluates a residual observation judged by `wm-reviewer`; fuel ledger in
+measured tokens with a declared cap; operator-return and fuel-exhausted
+outcomes; run record fields.
+
+**Stage 4, checks that run.** The live-field tripwire and the per-run Lean
+certificate over the new record; health-chart columns for residuals, fuel and
+departures.
+
+**Stage 5, one click on the live field** demonstrating the first slice
+(section 9), with the prediction written before it runs.
+
+**Later.** Phase inference from mission text; the stored, growing cascade;
+re-readings of completed missions as lore; A-identify.
+
+**First slice throughout:** a technological mission at VERIFY, residual type
+"each named claim has a passing executable witness or a recorded mismatch".
