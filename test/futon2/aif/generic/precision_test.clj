@@ -35,7 +35,21 @@
         result (precision/settle-precision 20 base-model fs gs 1)
         at-prior (precision/precision-error 20 base-model 1 fs gs)]
     (is (<= (first (:beta-bracket result)) 1 (second (:beta-bracket result))))
+    ;; error at the upper endpoint (= betaPrior here) is exactly 0: the
+    ;; theorem's <= 0, not a certified sign, so the label says so.
+    (is (= :bracketed-by-lean-upper-bound (:convergence result)))
     (is (<= (:lo at-prior) 0 (:hi at-prior)))))
+
+(deftest lean-bracket-counts-f-ruled-out-policies-in-the-prior-support
+  ;; v_i = weightOf E_i 0 G_i ignores F, so policy 1 (F = top, E = 100) is
+  ;; in the prior support: K = (1+100+1)/1 = 102, lower = 1/(2*103) = 1/206.
+  ;; Counting only F-finite policies would give K = 2, lower = 1/6, which is
+  ;; not the point at which exists_root proves error >= betaPrior/2.
+  ;; Policy 3 has G = top: out of the support, but its g reads as 0 in the
+  ;; upper endpoint, so upper = 1 + (5 - 0) = 6.
+  (let [m (assoc base-model :E {:weights [1 100 1 0]})
+        gs [(exact 2) (exact 5) (exact 3) top-value]]
+    (is (= [1/206 6] (precision/lean-bracket m gs)))))
 
 (deftest signed-product-uses-all-four-corners
   (is (= {:lo -15 :hi 21}

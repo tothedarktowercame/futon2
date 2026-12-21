@@ -4,7 +4,8 @@
 
   The initial endpoints mirror PrecisionExists.exists_root: b=betaPrior+
   (max G-min G), and a=betaPrior/(2(1+K)), where K=sum(v)/v_i0 and i0 is a
-  certified argmin of G on the prior support v_i=E_i (zero when G=top).
+  bound on argmin G over the prior support v_i=E_i (zero when G=top), F
+  ignored (see lean-bracket).
   No uniqueness is claimed. Finite vectors use position i for Fin n policy i;
   exact ratios are Q embedded in R."
   (:require [futon2.aif.generic.posterior :as posterior]
@@ -83,6 +84,38 @@
   {:pre [(map? g)] :post [(map? %)]}
   (if (top? g) {:lo 0 :hi 0} g))
 
+(defn- prior-support [model gs]
+  ;; v_i = weightOf E_i 0 G_i (PrecisionExists.lean:233, exists_settledFrom
+  ;; :345): positive exactly when E_i > 0 and G_i is not top. F plays no part,
+  ;; so policies ruled out by F still count here.
+  {:pre [(map? model) (vector? gs)] :post [(vector? %)]}
+  (let [weights (get-in model [:E :weights])]
+    (reduce (fn [result index]
+              (if (and (pos? (get weights index)) (not (top? (get gs index))))
+                (conj result index) result))
+            [] (vec (range (count gs))))))
+
+(defn ^{:spec/lean "DarkTower.AIF.PrecisionExists.exists_root"} lean-bracket
+  "The two endpoints of exists_root's proof. Upper: betaPrior + (max g - min g)
+  over every policy, g = G.toReal (top read as 0); any larger value keeps
+  error <= 0, so interval G uses max hi and min lo. Lower: betaPrior/(2(1+K)),
+  K = sum(v)/v_i0 over the prior support v (mean_le_small :105); the exact
+  argmin i0 is not certified from interval G, so v_i0 is replaced by the least
+  supported v, which gives K' >= K and a no-larger lower endpoint, where the
+  theorem's error >= betaPrior/2 still holds. Requires a non-empty support."
+  [model gs]
+  {:pre [(map? model) (vector? gs) (pos? (count (prior-support model gs)))]
+   :post [(vector? %) (= 2 (count %)) (< 0 (first %)) (<= (first %) (second %))]}
+  (let [weights (get-in model [:E :weights])
+        support-weights (mapv (fn [index] (get weights index))
+                              (prior-support model gs))
+        k (/ (reduce + 0 support-weights) (reduce min support-weights))
+        beta-prior (:beta-prior model)
+        all-g (mapv g-as-finite gs)
+        max-g (reduce max (mapv (fn [g] (:hi g)) all-g))
+        min-g (reduce min (mapv (fn [g] (:lo g)) all-g))]
+    [(/ beta-prior (* 2 (+ 1 k))) (+ beta-prior (- max-g min-g))]))
+
 (defn- bracket-result [a b error-a error-b steps convergence provenance]
   {:pre [(number? a) (number? b) (<= a b) (map? error-a) (map? error-b)
          (int? steps) (>= steps 0) (keyword? convergence)]
@@ -157,32 +190,25 @@
         (if (empty? support)
           {:status :indeterminate :reason :exists-settled-hypothesis-fails
            :lean "DarkTower.AIF.Trial.exists_settledFrom"}
-          (let [all-g (mapv g-as-finite gs)
-                weights (get-in model [:E :weights])
-                support-weights (mapv (fn [index] (get weights index)) support)
-                sum-v (reduce + 0 support-weights)
-                ;; i0 is the unknown exact argmin of G on this support. Taking
-                ;; the smallest supported v_i gives K>=sum(v)/v_i0, hence a
-                ;; no-larger lower beta and preserves mean_le_small's sign.
-                k (/ sum-v (reduce min support-weights))
-                    lower (/ beta-prior (* 2 (+ 1 k)))
-                    max-g (reduce max (mapv (fn [g] (:hi g)) all-g))
-                    min-g (reduce min (mapv (fn [g] (:lo g)) all-g))
-                    upper (+ beta-prior (- max-g min-g))
-                    error-lower (precision-error fuel model lower fs gs)
-                    error-upper (precision-error fuel model upper fs gs)]
-                (cond
-                  (or (refusal? error-lower) (refusal? error-upper))
-                  (if (refusal? error-lower) error-lower error-upper)
-                  (or (interval-contains-zero? error-lower)
-                      (interval-contains-zero? error-upper))
-                  (bracket-result lower upper error-lower error-upper 0
-                                  :sign-uncertified-at-midpoint provenance)
-                  (not (and (pos? (:lo error-lower)) (neg? (:hi error-upper))))
-                  {:status :indeterminate :reason :endpoint-sign-uncertified
-                   :beta-bracket [lower upper]
-                   :error-at [error-lower error-upper]
-                   :lean "DarkTower.AIF.PrecisionExists.exists_root"}
-                  :else
-                  (bisect fuel model fs gs lower upper error-lower error-upper
-                          0 provenance))))))))
+          (let [[lower upper] (lean-bracket model gs)
+                error-lower (precision-error fuel model lower fs gs)
+                error-upper (precision-error fuel model upper fs gs)]
+            (cond
+              (or (refusal? error-lower) (refusal? error-upper))
+              (if (refusal? error-lower) error-lower error-upper)
+              ;; exists_root proves error <= 0 (not < 0) at the upper
+              ;; endpoint, e.g. exactly 0 when every G is equal. With
+              ;; the lower sign certified, IVT still puts a root in
+              ;; [lower, upper]; the upper sign comes from the theorem.
+              (and (pos? (:lo error-lower))
+                   (interval-contains-zero? error-upper))
+              (bracket-result lower upper error-lower error-upper 0
+                              :bracketed-by-lean-upper-bound provenance)
+              (not (and (pos? (:lo error-lower)) (neg? (:hi error-upper))))
+              {:status :indeterminate :reason :endpoint-sign-uncertified
+               :beta-bracket [lower upper]
+               :error-at [error-lower error-upper]
+               :lean "DarkTower.AIF.PrecisionExists.exists_root"}
+              :else
+              (bisect fuel model fs gs lower upper error-lower error-upper
+                      0 provenance))))))))
