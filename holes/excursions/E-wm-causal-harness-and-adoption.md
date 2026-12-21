@@ -1024,3 +1024,37 @@ Residual, low: `x.received.observation` is checked only for presence
 from `o` is not compared. Nothing reads its content, so it cannot produce a
 false holds. It is the same kind of redundant field, and it belongs with the
 design question above.
+
+## 26. DiagramProver packet 7: the rendered report (claude-72 review, 2026-12-21)
+
+Built by codex-78, futon3c `4cdec7e1a`: `scripts/render_layered_health.clj`
+(unit files and the output directory as ARGUMENTS; it refuses to run with no
+units) and its test. The report is at **`~/storage/c72/health/aligned/report.md`**,
+with `report.jsonl` and `report.dot` beside it. It now covers `512e33df`
+and `6bba2043`.
+
+What I checked: the stat (two files); I read the md as Joe would. Levels
+show `reported`, with known and not-retained counts; nothing is called
+healthy. The unmapped retained observations sit in their own section headed
+"NOT evidence for any variable". It pins the model revision, the unit sha
+and the record sha. Bad case: a second run (`6bba2043`, materialised with
+the adapter) renders beside the first, so nothing is hardcoded.
+
+**Fix (futon3c `43edbfb73`).** The md listed every minimal explanation path:
+773 for `512e33df`, 873 lines, unreadable. It now lists the distinct
+EARLIEST FRONTIERS: variable, level, fault, path count, and which flagged or
+faulty starts reach each one. Paths are written out in the md only when
+there are 25 or fewer; the jsonl keeps every path. `512e33df` comes to 14
+frontiers. Test added (3 tests, 16 assertions).
+
+What the frontiers say about the old run, read off the table: the adoption
+profile (ROOT, 176 paths), the A0 generic trial facts (model B to E,
+observation, learning counts, precision), the mission-reading authority
+(A4, 87), and the lifecycle parameters (threshold, fuel allowance,
+reliability source, token metering, at A5).
+
+One frontier is LOCAL: `a4-source-in-publication` is flagged SILENT. Its
+parents, the publication and the selected source, are both known, but no
+membership verdict was computed. The facts needed to compute it are
+retained. It is a candidate for packet 5 or 6 (a computed verdict),
+not for new data.
