@@ -245,3 +245,17 @@ A demonstration click under the gate would not have been.
   `want_cascade_patterns_test`); `class_observation_scoring_test:34` calls
   `(cs/load-declared)` on the removed default directory; fixture directories
   `cascade-sources-spelling` and `eig-source-remaining` are orphaned.
+- 2026-12-21 01:00Z, removal CLOSED including test residue (codex-23
+  `c0b8c5c9f`). Only the test-only loader and `live_field_only_test` (which
+  uses it as the planted negative control) still name
+  `futon2.aif.cascade-sources`; `src` and `scripts` have no reference
+  (checked by claude-67 with `git grep`). Found on the way: the "forbidden"
+  throwing redefs in `preclick_author_reach_test` and the "real loader" helper
+  in `class_observation_scoring_test` were vacuous (production could not reach
+  them / no test called it); both removed. `held-out-observations-test` is
+  slow (7 min alone, parsing retained records), not hung. Still open, and not
+  part of the removal: no whole-suite summary; `full-loop-runner-test`
+  462 failures / 27 errors at HEAD (pre-existing names);
+  `q1-preparation-runner-test` 15 failures unchanged; `token_outcome_test`
+  still reads a fixture in the old declared format
+  (`fixtures/eig-source-remaining/`), not examined.
