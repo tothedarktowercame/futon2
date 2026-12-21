@@ -109,7 +109,12 @@
    :post [(map? %)]}
   (let [received (get observations t)]
     (cond
-      (= :nothing (:kind received)) (exact-result fuel 0)
+      ;; Lean gives top wherever the belief under the policy is none, so
+      ;; that check precedes the declared nothing-reduction.
+      (= :nothing (:kind received))
+      (if (nil? (belief/belief-under model policy observations t))
+        (top-result fuel)
+        (exact-result fuel 0))
       (= :could-not-say (:kind received))
       {:status :refused :reason :could-not-say-unmodeled
        :piece :received-observation

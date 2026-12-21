@@ -71,3 +71,11 @@
     (let [reference (+ (vfe-double [9/10 1/5] [3/4 1/4] [27/29 2/29])
                        (vfe-double [1/10 4/5] [109/145 36/145] [109/397 288/397]))]
       (is (contains-with-margin? total reference)))))
+
+(deftest declared-reduction-yields-to-top-on-nil-belief
+  ;; Lean's stepFreeEnergy is top wherever beliefUnder is none. With
+  ;; A = [[1 0] [1 0]] the observation 1 is impossible, so the belief is nil
+  ;; from step 0 on, and the later nothing step is top, not exact zero.
+  (let [m (assoc arithmetic-model :A [[1 0] [1 0]])
+        observations [(model/received :said 1) (model/received :nothing)]]
+    (is (= true (:top (free-energy/step-free-energy 20 m [0 0] observations 1))))))
