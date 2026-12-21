@@ -859,3 +859,28 @@ observes nothing leaves phase and residual list as they were [yes]; an attempt
 may not be selected on an operator-reserved residual whatever the outcome
 [yes]; a return costs fuel [not now; record it as open]; how a child's belief
 starts after a split [open].
+
+### 26a. Joe's rulings on the section-26 decisions (2026-12-21)
+
+Joe: "I agree with 1-5; in particular a return is basically a standard UI
+continuation (e.g. the WM gets its own REPL). It might cost *mana* but that's
+different from fuel which governs recursions. As for 6 ... I don't have a view
+on it yet, that will need some theoretical analysis."
+
+Decided:
+1. Residual ids are distinct in a well-formed state.
+2. An exhausted click and an operator return each end the run.
+3. A click that observes nothing leaves the phase and the residual list as
+   they were.
+4. An attempt may not be selected on an operator-reserved residual, whatever
+   the outcome.
+5. A return costs no fuel. Fuel governs recursion (the step loop). A return is
+   a continuation of the conversation with the operator; if it has a cost it is
+   in a different quantity (mana), not modelled yet.
+
+Open: 6, how a child's belief starts after a split. Needs analysis before a
+rule is written; the minimal split of L3 (beliefs untouched) stands meanwhile.
+
+To do (L3c, after L4b): write 1 to 4 into the rule, then prove property 5 as
+originally stated, run length at most fuel + 1, and "a no-observation click
+changes neither phase nor residuals"; the L3 counterexamples become refusals.
