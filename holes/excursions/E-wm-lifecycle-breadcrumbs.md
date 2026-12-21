@@ -270,3 +270,21 @@ carries `:departures [:no-ambiguity-term]` and its decision carries `:posterior
 better adaptation is one whose run records carry fewer such departures: a
 posterior over the mission's state, an epistemic term, and a likelihood with a
 stated reliability for each instrument.
+
+## 13. Decisions and direction (Joe, 2026-12-21, later)
+
+- **Merge the Lean lines first.** Joe does not recognise `c15/aif-turn` as a
+  separate authority. Sent to codex-63 as LM-1: merge it into `darktower` in
+  the primary checkout and build; no declaration retired or reconciled in that
+  packet.
+- **Design patterns for agents.** The active-inference points are also written
+  as patterns in `futon3/library/war-machine/`:
+  `want-is-a-preference-over-observations`, `spend-fuel-you-can-account-for`,
+  `grow-the-cascade-until-it-is-the-solution`. Knowledge is to be pushed into
+  the computations where possible and kept as patterns as well.
+- **IDENTIFY is to be ungated.** Joe's plan is for agents to write their own
+  missions, with IDENTIFY turned into an algorithm (A-identify). His Cambridge
+  proposal on AI ethics (meaningful agent autonomy as a precondition for
+  studying the moral rights of agents) depends on that and on the WM working.
+  So the IDENTIFY exit judge is a role: the operator today, an algorithm later.
+  Nothing in this design may assume it is permanently human.
