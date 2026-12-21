@@ -221,3 +221,61 @@
         bad (assoc-in emitted [:belief 0] [1 0])]
     (is (some #(= :belief_iff (:part %))
               (:errors (rollout/check-belief-valid bad 1))))))
+
+(defn- assembled-first-step []
+  (let [received (model/received :said 0)
+        {:keys [model step]} (first-step arithmetic-model received)]
+    (rollout/assemble-step 8 model step [received] {:n 64 :fuel 8})))
+
+(deftest beta-representative-is-fixed-by-the-stated-grid-rule
+  (is (= {:status :ok :beta 1 :beta-bracket [1 1]
+          :rule :degenerate-bracket}
+         (rollout/beta-representative {:beta-bracket [1 1]})))
+  (let [result (rollout/beta-representative {:beta-bracket [1/3 2/3]})]
+    (is (<= 1/3 (:beta result) 2/3))
+    (is (= :midpoint-floored-dyadic-24 (:rule result)))))
+
+(deftest assembled-step-has-coherent-posterior-and-prior-points
+  (let [emitted (assembled-first-step)
+        binding (first (filterv (fn [part]
+                                  (= (:delta-step emitted)
+                                     (get-in emitted [:delta-parts part])))
+                                [:rollout :belief :gsum :posterior]))]
+    (is (= 1 (reduce + 0 (:posterior emitted))))
+    (is (= 1 (reduce + 0 (:policyPrior emitted))))
+    (is (:posterior-valid? emitted))
+    (is (:step-valid? emitted))
+    (is (false? (:step-below-valid? emitted)))
+    (is (= :rollout binding))
+    (is (not-any? #{:beta :posterior :policyPrior :logE :logPosterior :logPrior}
+                  (:missing-fields emitted)))))
+
+(deftest qposterior-bad-cases-name-their-conjuncts
+  (let [emitted (assembled-first-step)
+        delta (:delta-step emitted)]
+    (testing "precision uses stored points"
+      (let [[a b] (get-in emitted [:precision :beta-bracket])
+            displaced (assoc emitted :beta (+ (:beta emitted) (- b a)))
+            errors (:errors (rollout/check-posterior-valid
+                             displaced (:delta-posterior emitted)))]
+        (is (some #(= :precision (:part %)) errors))))
+    (testing "posterior log belongs to its policy"
+      (let [bad (assoc-in emitted [:logPosterior 0]
+                          (get-in emitted [:logPosterior 2]))]
+        (is (some #(= :posterior_exp (:part %))
+                  (:errors (rollout/check-posterior-valid bad delta))))))
+    (testing "score differences use the stored G"
+      (let [bad (update-in emitted [:G 0] + (* 2 delta (:beta emitted)))]
+        (is (some #(= :posterior_odds (:part %))
+                  (:errors (rollout/check-posterior-valid bad delta))))))
+    (testing "F none entails zero posterior"
+      (let [bad (-> emitted
+                    (assoc-in [:F 0 :value] nil)
+                    (assoc-in [:logPosterior 0] nil))]
+        (is (some #(= :posterior_none (:part %))
+                  (:errors (rollout/check-posterior-valid bad delta))))))
+    (testing "zero habit has no policy logs"
+      (let [bad (assoc-in emitted [:E 0 :value] 0)
+            errors (:errors (rollout/check-posterior-valid bad delta))]
+        (is (some #(= :logPosterior_iff (:part %)) errors))
+        (is (some #(= :logPrior_iff (:part %)) errors))))))

@@ -9,7 +9,8 @@
             [futon2.aif.generic.efe :as efe]
             [futon2.aif.generic.free-energy :as free-energy]
             [futon2.aif.generic.logcert :as logcert]
-            [futon2.aif.generic.model :as model]))
+            [futon2.aif.generic.model :as model]
+            [futon2.aif.generic.posterior :as posterior]))
 
 (defn- exact-rational? [value]
   (or (integer? value) (ratio? value)))
@@ -428,6 +429,317 @@
                :rollout-below-valid? (:valid below-delta)
                :rollout-requirements (:requirements checked)
                :missing-fields missing)))))
+
+(defn- floor-rational [value]
+  (if (integer? value)
+    value
+    (let [n (numerator value)
+          d (denominator value)
+          q (quot n d)
+          r (rem n d)]
+      (if (and (neg? n) (not (zero? r))) (dec q) q))))
+
+(declare attach-step-values check-belief-nothing check-belief-valid check-gsum)
+
+(defn ^{:spec/lean "DarkTower.AIF.Trial.PrecisionSettled"} beta-representative
+  "Choose beta without optimizing the record tolerance: for bracket [a,b],
+  floor its midpoint to the 2^-24 dyadic grid, then use a if that floor fell
+  below a. A degenerate bracket returns its point. Fin-indexed record values
+  remain exact Q values embedded in R. Indeterminate/refused precision passes
+  through unchanged."
+  [precision-result]
+  {:pre [(map? precision-result)] :post [(map? %)]}
+  (cond
+    (or (= :indeterminate (:status precision-result))
+        (= :refused (:status precision-result))) precision-result
+    (not (and (vector? (:beta-bracket precision-result))
+              (= 2 (count (:beta-bracket precision-result)))))
+    {:status :refused :reason :precision-bracket-absent}
+    :else
+    (let [a (first (:beta-bracket precision-result))
+          b (second (:beta-bracket precision-result))]
+      (if (= a b)
+        {:status :ok :beta a :beta-bracket [a b] :rule :degenerate-bracket}
+        (let [grid (/ 1 16777216)
+              midpoint (/ (+ a b) 2)
+              floored (* (floor-rational (/ midpoint grid)) grid)
+              beta (if (< floored a) a floored)]
+          {:status :ok :beta beta :beta-bracket [a b]
+           :rule :midpoint-floored-dyadic-24})))))
+
+(defn- point-from-weight-boxes [weight-result]
+  (if (:all-weights-zero weight-result)
+    {:status :refused :reason :all-policy-weights-zero}
+    (let [weights (mapv midpoint (:weights weight-result))
+          total (reduce + 0 weights)]
+      (if (zero? total)
+        {:status :refused :reason :all-policy-weights-zero}
+        {:status :ok :point (mapv (fn [weight] (/ weight total)) weights)
+         :weight-point weights}))))
+
+(defn- certify-positive [n fuel value]
+  (if (zero? value)
+    nil
+    (let [result (logcert/certify-log value {:n n :fuel fuel :delta-max n})]
+      (if (= :ok (:status result))
+        {:l (get-in result [:certificate :l])
+         :delta (get-in result [:certificate :delta])
+         :value value :certificate result}
+        result))))
+
+(defn- certificate-refusal [certificates]
+  (first (filterv (fn [certificate]
+                    (and (map? certificate) (= :refused (:status certificate))))
+                  certificates)))
+
+(defn- certificate-logs [certificates]
+  (mapv (fn [certificate] (if (nil? certificate) nil (:l certificate)))
+        certificates))
+
+(defn- certificate-delta [certificates]
+  (reduce (fn [largest certificate]
+            (if (nil? certificate) largest (max largest (:delta certificate))))
+          0 certificates))
+
+(defn- qscore [step-input policy-index f]
+  (- (get (:logE step-input) policy-index)
+     f
+     (/ (get (:G step-input) policy-index) (:beta step-input))))
+
+(defn- pairwise-score-residual [step-input logs f-values require-f?]
+  (let [eligible (filterv (fn [policy-index]
+                            (and (some? (get logs policy-index))
+                                 (or (not require-f?)
+                                     (some? (get f-values policy-index)))))
+                          (range (count (:policy step-input))))]
+    (reduce
+     (fn [largest p]
+       (reduce
+        (fn [inner-largest q]
+          (max inner-largest
+               (abs (- (- (get logs p) (get logs q))
+                       (- (qscore step-input p (get f-values p))
+                          (qscore step-input q (get f-values q)))))))
+        largest eligible))
+     0 eligible)))
+
+(defn- precision-residual [step-input]
+  (abs
+   (+ (- (:beta0 step-input) (:beta step-input))
+      (reduce (fn [total policy-index]
+                (+ total
+                   (* (- (get (:posterior step-input) policy-index)
+                         (get (:policyPrior step-input) policy-index))
+                      (get (:G step-input) policy-index))))
+              0 (range (count (:policy step-input)))))))
+
+(defn- distribution-residual [values]
+  (abs (- (reduce + 0 values) 1)))
+
+(defn ^{:spec/lean "DarkTower.AIF.QStepRecord.QPosterior"} check-posterior-valid
+  "Transcribe every QPosterior conjunct at DELTA, including all LogCert,
+  pairwise posterior/prior score, and stored-point precision clauses."
+  [step-input delta]
+  {:pre [(map? step-input) (number? delta) (exact-rational? delta) (>= delta 0)]
+   :post [(map? %) (boolean? (:valid %))]}
+  (let [n (get-in step-input [:rollout :n])
+        policy-count (count (:policy step-input))
+        basic-errors
+        (cond-> []
+          (not (pos? (:beta0 step-input))) (conj {:part :beta0_pos})
+          (not (pos? (:beta step-input))) (conj {:part :beta_pos})
+          (not (every? (fn [recorded] (>= (:value recorded) 0)) (:E step-input)))
+          (conj {:part :habit_nonneg})
+          (or (not (every? (fn [mass] (>= mass 0)) (:posterior step-input)))
+              (> (distribution-residual (:posterior step-input)) delta))
+          (conj {:part :posterior_dist})
+          (or (not (every? (fn [mass] (>= mass 0)) (:policyPrior step-input)))
+              (> (distribution-residual (:policyPrior step-input)) delta))
+          (conj {:part :prior_dist})
+          (> (precision-residual step-input) delta)
+          (conj {:part :precision :residual (precision-residual step-input)}))
+        policy-errors
+        (mapcat
+         (fn [policy-index]
+           (let [e (get-in step-input [:E policy-index :value])
+                 f (get-in step-input [:F policy-index :value])
+                 live (and (some? f) (pos? e))
+                 lp (get (:logPosterior step-input) policy-index)
+                 l0 (get (:logPrior step-input) policy-index)
+                 p (get (:posterior step-input) policy-index)
+                 p0 (get (:policyPrior step-input) policy-index)]
+             (cond-> []
+               (and (pos? e)
+                    (not (:valid (logcert/log-cert? n delta
+                                                    (get (:logE step-input) policy-index) e))))
+               (conj {:part :logE :policy policy-index})
+               (not= (some? lp) live)
+               (conj {:part :logPosterior_iff :policy policy-index})
+               (not= (some? l0) live)
+               (conj {:part :logPrior_iff :policy policy-index})
+               (and (nil? lp) (not= p 0))
+               (conj {:part :posterior_none :policy policy-index})
+               (and (nil? l0) (not= p0 0))
+               (conj {:part :prior_none :policy policy-index})
+               (and (some? lp)
+                    (not (:valid (logcert/log-cert? n delta lp p))))
+               (conj {:part :posterior_exp :policy policy-index})
+               (and (some? l0)
+                    (not (:valid (logcert/log-cert? n delta l0 p0))))
+               (conj {:part :prior_exp :policy policy-index}))))
+         (range policy-count))
+        live-f (mapv (fn [recorded]
+                       (if (some? (:value recorded)) (:value recorded) 0))
+                     (:F step-input))
+        posterior-odds (pairwise-score-residual step-input
+                                                (:logPosterior step-input) live-f true)
+        prior-odds (pairwise-score-residual step-input
+                                            (:logPrior step-input)
+                                            (vec (repeat policy-count 0)) false)
+        odds-errors (cond-> []
+                      (> posterior-odds delta)
+                      (conj {:part :posterior_odds :residual posterior-odds})
+                      (> prior-odds delta)
+                      (conj {:part :prior_odds :residual prior-odds}))
+        errors (vec (concat basic-errors policy-errors odds-errors))]
+    {:valid (empty? errors) :errors errors}))
+
+(defn ^{:spec/lean "DarkTower.AIF.QStepRecord.QPosterior"} posterior-least-delta
+  "Derive the maximum exact residual among QPosterior's certificates,
+  pairwise scores, distribution sums, and precision equation."
+  [step-input]
+  {:pre [(map? step-input)] :post [(map? %)]}
+  (let [certificate-deltas
+        [(certificate-delta (:logECertificates step-input))
+         (certificate-delta (:logPosteriorCertificates step-input))
+         (certificate-delta (:logPriorCertificates step-input))]
+        f-values (mapv (fn [recorded]
+                         (if (some? (:value recorded)) (:value recorded) 0))
+                       (:F step-input))
+        posterior-odds (pairwise-score-residual step-input
+                                                (:logPosterior step-input) f-values true)
+        prior-odds (pairwise-score-residual
+                    step-input (:logPrior step-input)
+                    (vec (repeat (count (:policy step-input)) 0)) false)
+        requirements {:certificates (reduce max 0 certificate-deltas)
+                      :posterior-dist (distribution-residual (:posterior step-input))
+                      :prior-dist (distribution-residual (:policyPrior step-input))
+                      :posterior-odds posterior-odds
+                      :prior-odds prior-odds
+                      :precision (precision-residual step-input)}]
+    {:status :ok :delta (reduce max 0 (vals requirements))
+     :requirements requirements}))
+
+(defn- attach-posterior [fuel model step-input fs gs]
+  (let [beta (:beta step-input)
+        post-box (posterior/policy-posterior fuel model beta fs gs)
+        prior-box (posterior/policy-prior fuel model beta gs)
+        post-point (point-from-weight-boxes post-box)
+        prior-point (point-from-weight-boxes prior-box)]
+    (cond
+      (= :refused (:status post-point)) post-point
+      (= :refused (:status prior-point)) prior-point
+      :else
+      (let [posterior-point (:point post-point)
+            prior-point-values (:point prior-point)
+            n (get-in step-input [:rollout :n])
+            e-values (mapv :value (:E step-input))
+            e-certificates (mapv (fn [value] (certify-positive n fuel value)) e-values)
+            posterior-certificates
+            (mapv (fn [policy-index]
+                    (if (and (some? (get-in step-input [:F policy-index :value]))
+                             (pos? (get e-values policy-index)))
+                      (certify-positive n fuel (get posterior-point policy-index))
+                      nil))
+                  (range (count e-values)))
+            prior-certificates
+            (mapv (fn [policy-index]
+                    (if (and (some? (get-in step-input [:F policy-index :value]))
+                             (pos? (get e-values policy-index)))
+                      (certify-positive n fuel (get prior-point-values policy-index))
+                      nil))
+                  (range (count e-values)))
+            refusal (certificate-refusal
+                     (vec (concat e-certificates posterior-certificates
+                                  prior-certificates)))]
+        (if (some? refusal)
+          refusal
+          (assoc step-input
+                 :posterior posterior-point
+                 :policyPrior prior-point-values
+                 :logE (mapv (fn [certificate]
+                               (if (nil? certificate) 0 (:l certificate)))
+                             e-certificates)
+                 :logPosterior (certificate-logs posterior-certificates)
+                 :logPrior (certificate-logs prior-certificates)
+                 :logECertificates e-certificates
+                 :logPosteriorCertificates posterior-certificates
+                 :logPriorCertificates prior-certificates))))))
+
+(defn ^{:spec/lean "DarkTower.AIF.QStepRecord.QPosterior"} assemble-step
+  "Assemble one rational step at a beta fixed solely by beta-representative's
+  midpoint-floor rule. OPTIONS supplies stated :n (default 256); no beta,
+  delta, or n is searched to improve acceptance."
+  [fuel model step-input observations options]
+  {:pre [(int? fuel) (>= fuel 0) (map? model) (map? step-input)
+         (vector? observations) (map? options)]
+   :post [(map? %)]}
+  (let [beta-choice (beta-representative (:precision step-input))]
+    (if (not= :ok (:status beta-choice))
+      beta-choice
+      (let [beta (:beta beta-choice)
+            t (:step step-input)
+            fs (mapv (fn [policy]
+                       (free-energy/free-energy fuel model policy observations t))
+                     (:policy step-input))
+            gs (mapv (fn [policy]
+                       (efe/expected-free-energy fuel model policy observations t))
+                     (:policy step-input))
+            rollout-step (attach-rollout fuel model step-input beta options)]
+        (if (= :refused (:status rollout-step))
+          rollout-step
+          (let [value-step (attach-step-values fuel model rollout-step observations beta)]
+            (if (= :refused (:status value-step))
+              value-step
+              (let [base (assoc value-step :beta beta :beta0 (:beta-prior model)
+                                :beta-rule (:rule beta-choice))
+                    posterior-step (attach-posterior fuel model base fs gs)]
+                (if (= :refused (:status posterior-step))
+                  posterior-step
+                  (let [posterior-budget (posterior-least-delta posterior-step)
+                    parts (assoc (:delta-parts posterior-step)
+                                 :posterior (:delta posterior-budget))
+                    delta-step (reduce max 0 (vals parts))
+                    posterior-check (check-posterior-valid posterior-step delta-step)
+                    below (* delta-step 999/1000)
+                    rollout-check (check-rollout-valid model posterior-step beta delta-step)
+                    belief-check (if (= :nothing (:received-kind posterior-step))
+                                   (check-belief-nothing posterior-step delta-step)
+                                   (check-belief-valid posterior-step delta-step))
+                    gsum-check (check-gsum posterior-step beta delta-step)
+                    posterior-below (check-posterior-valid posterior-step below)
+                    rollout-below (check-rollout-valid model posterior-step beta below)
+                    belief-below (if (= :nothing (:received-kind posterior-step))
+                                   (check-belief-nothing posterior-step below)
+                                   (check-belief-valid posterior-step below))
+                    gsum-below (check-gsum posterior-step beta below)
+                    missing (filterv (fn [field]
+                                       (not (or (= field :beta) (= field :posterior)
+                                                (= field :policyPrior) (= field :logE)
+                                                (= field :logPosterior)
+                                                (= field :logPrior))))
+                                     (:missing-fields posterior-step))]
+                (assoc posterior-step
+                       :delta-posterior (:delta posterior-budget)
+                       :posterior-requirements (:requirements posterior-budget)
+                       :delta-parts parts :delta-step delta-step
+                       :posterior-valid? (:valid posterior-check)
+                       :posterior-errors (:errors posterior-check)
+                       :step-valid? (and (:valid rollout-check) (:valid belief-check)
+                                         (:valid gsum-check) (:valid posterior-check))
+                       :step-below-valid? (and (:valid rollout-below) (:valid belief-below)
+                                               (:valid gsum-below) (:valid posterior-below))
+                       :missing-fields missing)))))))))))
 
 (defn- qev [step-input policy-index]
   (let [prior (get (:priorUnder step-input) policy-index)]

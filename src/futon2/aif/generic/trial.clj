@@ -179,8 +179,11 @@
                              (:policies state))
               precision-result (precision/settle-precision
                                 fuel (:model state) f-values g-values t)
-              with-scores (assoc updated :F f-values :G g-values
-                                 :precision precision-result)]
+              with-scores (-> updated
+                              (assoc :F f-values :G g-values
+                                     :precision precision-result)
+                              (assoc-in [:record :step t :precision]
+                                        precision-result))]
           (if (or (= :indeterminate (:status precision-result))
                   (= :refused (:status precision-result)))
             (assoc precision-result :state with-scores)
@@ -317,7 +320,11 @@
         gsum-checked? (and (seq present-steps)
                            (every? (fn [step-record]
                                      (= true (:gsum-valid? step-record)))
-                                   present-steps))]
+                                   present-steps))
+        posterior-checked? (and (seq present-steps)
+                                (every? (fn [step-record]
+                                          (= true (:posterior-valid? step-record)))
+                                        present-steps))]
     {:status :refused
      :reason (if (seq errors) :invalid-record :record-validation-incomplete)
      :errors errors
@@ -329,12 +336,14 @@
                        :QChain/zero_iff]
                 rollout-checked? (conj :QRolloutValid)
                 belief-checked? (conj :QBeliefRcv)
-                gsum-checked? (conj :QGSum))
+                gsum-checked? (conj :QGSum)
+                posterior-checked? (conj :QPosterior))
      :unchecked (cond-> [:QStored/smoothed_iff :QStored/test_iff :QChain/chain_F
                          :QSteps :QRunState :QTest]
                   (not rollout-checked?) (conj :QRolloutValid)
                   (not belief-checked?) (conj :QBeliefRcv)
-                  (not gsum-checked?) (conj :QGSum))}))
+                  (not gsum-checked?) (conj :QGSum)
+                  (not posterior-checked?) (conj :QPosterior))}))
 
 (def required-record-keys
   #{:stop :step :rcv :smoothed :etaA :etaC :etaE
