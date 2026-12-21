@@ -184,3 +184,30 @@ lines; claude-67 confirmed six cited declarations at their lines).
   instrument's binding to the grounded commit, judge independence, the belief
   transition, and the retained breadcrumb. It claims no phase exit and no
   complete residual census.
+
+## 10. Fuel (Joe, 2026-12-21)
+
+Joe: unbounded moves can be handled with fuel, as claude-68 does for recursion
+and as the Clojure already does in places: "we simply don't have fuel to fund
+an unlimited polishing of MAP". And: connect fuel to token cost, so the machine
+has a reason to be efficient with tokens in its strategy.
+
+- Two roles, to be kept apart in the specification. *Proof-device fuel*
+  (`~/storage/axolotl/README.md`: `f-fuel`, `fuel-stable`) organises a
+  termination proof for a recursion that has a measure; more fuel never changes
+  the answer. *Resource fuel* bounds a recursion with no such measure (phase
+  revisits, residual discovery and splitting, re-reading); the answer depends
+  on it and running out is a result.
+- Running out is its own typed outcome: breadcrumbs so far, plus the phase at
+  which fuel ran out. Not "done", not "blocked".
+- Fuel enters selection, not only the stopping rule: with a finite budget the
+  value of a step depends on what remains.
+- The unit is the measured token cost of the click. Run records already carry
+  it (`:registered-run/model-usage`; run `512e33df`: about 6.1M input and 41k
+  output tokens). Budgets are allocated downward: mission, phase, step.
+- The allowance is a declared parameter with Joe's authority, not a default.
+- Fuel settles termination for the phase graph and bounds structure growth. It
+  does not settle resolver authority, exit judges, instrument calibration, or
+  the gap between a well-typed breadcrumb and a true one.
+- Guard: the cost of the judging instrument is part of the step's cost and is
+  not optional. A strategy must not become cheaper by skipping its check.
