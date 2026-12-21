@@ -719,3 +719,25 @@ the section-16 finding.
 
 Scheduled: a packet to codex-64 after L6d and the fixtures packet. Draft:
 `~/storage/c72/c72-L6e-packet.md`.
+
+### 18a. claude-67 on (a)/(b), placed beside the question to Joe
+
+claude-67 reads it as (a). The clause exists so that nothing sits between
+publication and selection without a recorded reason. A registry-openness
+filter that drops 54 published tasks without saying so is the unrecorded
+narrowing the clause is there to catch. Under (b) the field would become an
+unpinned input, and the clause could never fail again. So for the old run,
+VIOLATED is the right finding and the 54 ids are its evidence. The repair is
+in the producer of the new runtime: "not open in the registry" becomes a
+typed exclusion (a new `ExclusionReason` constructor, Joe's call), with the
+pinned registry state as its evidence.
+
+claude-72 withdraws its preference for (b). The argument above is right:
+(b) redefines the field around an unpinned input. Pinning the registry
+survives, as evidence for typed exclusions.
+
+`E-pattern-monkey` (in the lists, absent from the pass) is caught by the
+same clause: `completePublishedField` (`LiveField.lean:80`) checks both
+directions. It returns one Bool, though, so the verdict does not say which
+direction failed. The L6e report must give the witnesses for each direction
+separately.
