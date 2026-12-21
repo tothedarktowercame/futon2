@@ -13,6 +13,7 @@
   the Lean ℝ."
   (:require [futon2.aif.generic.belief :as belief]
             [futon2.aif.generic.efe :as efe]
+            [futon2.aif.generic.free-energy :as free-energy]
             [futon2.aif.generic.model :as model]))
 
 (def missing-pieces
@@ -83,9 +84,9 @@
   (and (map? value) (= :refused (:status value))))
 
 (defn ^{:spec/lean "DarkTower.AIF.Trial.beliefUnder"} step
-  "Run generic perception and certified G for one turn, then return the typed
-  policy-posterior refusal with the updated state. `Received.nothing` adds no
-  observation count; its belief is the unconditioned B prediction
+  "Run generic perception and certified F and G for one turn, then return the
+  typed policy-posterior refusal with the updated state. `Received.nothing`
+  adds no observation count; its belief is the unconditioned B prediction
   (Received.lean:40-50)."
   [fuel state received]
   {:pre [(int? fuel) (>= fuel 0) (map? state) (map? received)]
@@ -125,9 +126,13 @@
                                (efe/expected-free-energy fuel (:model state)
                                                          policy history t))
                              (:policies state))
-              with-g (assoc updated :G g-values)]
+              f-values (mapv (fn [policy]
+                               (free-energy/free-energy fuel (:model state)
+                                                        policy history t))
+                             (:policies state))
+              with-scores (assoc updated :F f-values :G g-values)]
           (refusal :generic-kernel-unavailable :policy-posterior
-                   {:state with-g :received received}))))))
+                   {:state with-scores :received received}))))))
 
 (def required-record-keys
   #{:stop :step :rcv :smoothed :etaA :etaC :etaE

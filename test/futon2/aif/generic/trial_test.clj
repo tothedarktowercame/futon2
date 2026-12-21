@@ -36,9 +36,10 @@
         (is (= :generic-kernel-unavailable (:reason result)))
         (is (= :policy-posterior (:piece result)))
         (is (= 1 (get-in result [:state :t])))
+        (is (= 4 (count (get-in result [:state :F]))))
         (is (= 4 (count (get-in result [:state :G]))))
         (is (= (model/received :nothing) (get-in result [:state :record :rcv 0])))))
-    (testing "said updates perception before the G refusal"
+    (testing "said updates perception and scores before the posterior refusal"
       (let [result (trial/step 20 state (model/received :said 0))]
         (is (= :generic-kernel-unavailable (:reason result)))
         (is (= :policy-posterior (:piece result)))
@@ -168,5 +169,5 @@
   (let [direct (map ns-name (vals (ns-aliases 'futon2.aif.generic.trial)))]
     (is (not-any? forbidden-dependency? direct))
     (is (= #{'futon2.aif.generic.model 'futon2.aif.generic.belief
-             'futon2.aif.generic.efe}
+             'futon2.aif.generic.efe 'futon2.aif.generic.free-energy}
            (set direct)))))
