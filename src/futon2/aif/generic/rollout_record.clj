@@ -7,6 +7,7 @@
   outcomes, novelty and all checker residuals remain exact rationals."
   (:require [futon2.aif.generic.belief :as belief]
             [futon2.aif.generic.efe :as efe]
+            [futon2.aif.generic.free-energy :as free-energy]
             [futon2.aif.generic.logcert :as logcert]
             [futon2.aif.generic.model :as model]))
 
@@ -280,7 +281,11 @@
                 :engine-interval risk-interval}
          :ambiguity {:value (midpoint ambiguity-interval) :status :computed
                      :engine-interval ambiguity-interval}
-         :novelty {:value novelty-value :status :computed
+         :novelty {:value novelty-value
+                   :status (if (every? (fn [row] (every? zero? row)) (:novelty model))
+                             {:kind :reducedIdenticallyZero
+                              :reduction "novelty matrix is zero"}
+                             :computed)
                    :engine-interval {:lo novelty-value :hi novelty-value}}}))))
 
 (defn- policy-required-deltas [step-input logs terms beta policy-index]
@@ -422,4 +427,329 @@
                :rollout-errors (:errors at-delta)
                :rollout-below-valid? (:valid below-delta)
                :rollout-requirements (:requirements checked)
+               :missing-fields missing)))))
+
+(defn- qev [step-input policy-index]
+  (let [prior (get (:priorUnder step-input) policy-index)]
+    (if (nil? prior)
+      0
+      (reduce (fn [total state]
+                (+ total (* (get-in step-input [:A state (:obs step-input)])
+                            (get prior state))))
+              0 (range (count prior))))))
+
+(defn- distribution-errors [part policy-index distribution delta]
+  (if (nil? distribution)
+    []
+    (cond-> []
+      (not (every? (fn [value] (>= value 0)) distribution))
+      (conj {:part part :policy policy-index :reason :negative-entry})
+      (> (abs (- (reduce + 0 distribution) 1)) delta)
+      (conj {:part part :policy policy-index :reason :sum
+             :residual (abs (- (reduce + 0 distribution) 1))}))))
+
+(defn- first-step-errors [step-input]
+  (if (not= 0 (:step step-input))
+    []
+    (vec
+     (mapcat (fn [policy-index]
+               (cond-> []
+                 (not= (:D step-input) (get (:priorUnder step-input) policy-index))
+                 (conj {:part :first :policy policy-index :field :priorUnder})
+                 (not= 0 (get (:FBefore step-input) policy-index))
+                 (conj {:part :first :policy policy-index :field :FBefore})))
+             (range (count (:policy step-input)))))))
+
+(defn ^{:spec/lean "DarkTower.AIF.QStepRecord.QBelief"} check-belief-valid
+  "Transcribe every QBelief conjunct at DELTA. Fin indices are vector
+  positions and all probabilities are exact Q values embedded in R."
+  [step-input delta]
+  {:pre [(map? step-input) (number? delta) (exact-rational? delta) (>= delta 0)]
+   :post [(map? %) (boolean? (:valid %))]}
+  (let [n-policies (count (:policy step-input))
+        errors
+        (vec
+         (concat
+          (first-step-errors step-input)
+          (mapcat
+           (fn [policy-index]
+             (let [prior (get (:priorUnder step-input) policy-index)
+                   belief-value (get (:belief step-input) policy-index)
+                   f-before (get (:FBefore step-input) policy-index)
+                   f-value (get-in step-input [:F policy-index :value])
+                   log-evidence (get (:logEvidence step-input) policy-index)
+                   evidence (qev step-input policy-index)
+                   expected-belief? (and (some? prior) (pos? evidence))]
+               (concat
+                (cond-> []
+                  (not= (some? prior) (some? f-before))
+                  (conj {:part :prior_iff :policy policy-index})
+                  (not= (some? belief-value) expected-belief?)
+                  (conj {:part :belief_iff :policy policy-index})
+                  (not= (some? f-value) (some? belief-value))
+                  (conj {:part :F_iff :policy policy-index})
+                  (not= (some? log-evidence) (some? belief-value))
+                  (conj {:part :logEvidence_iff :policy policy-index}))
+                (distribution-errors :prior_dist policy-index prior delta)
+                (distribution-errors :belief_dist policy-index belief-value delta)
+                (if (and (some? prior) (some? belief-value) (pos? evidence))
+                  (mapcat
+                   (fn [state]
+                     (let [joint (* (get-in step-input [:A state (:obs step-input)])
+                                    (get prior state))
+                           expected (/ joint evidence)
+                           actual (get belief-value state)]
+                       (cond-> []
+                         (> (abs (- actual expected)) delta)
+                         (conj {:part :bayes :policy policy-index :state state
+                                :residual (abs (- actual expected))})
+                         (not= (= actual 0) (= joint 0))
+                         (conj {:part :zero_iff :policy policy-index :state state}))))
+                   (range (count prior)))
+                  [])
+                (if (and (some? prior) (some? log-evidence))
+                  (let [check (logcert/log-cert? (get-in step-input [:rollout :n])
+                                                 delta log-evidence evidence)]
+                    (if (:valid check)
+                      []
+                      [{:part :logEvidence_eq :policy policy-index
+                        :conjuncts (:conjuncts check)}]))
+                  [])
+                (if (and (some? f-value) (some? f-before) (some? log-evidence)
+                         (> (abs (- f-value (- f-before log-evidence))) delta))
+                  [{:part :F_eq :policy policy-index
+                    :residual (abs (- f-value (- f-before log-evidence)))}]
+                  []))))
+           (range n-policies))))]
+    {:valid (empty? errors) :errors errors}))
+
+(defn ^{:spec/lean "DarkTower.AIF.QStepRecord.QBeliefNothing"} check-belief-nothing
+  "Transcribe QBeliefNothing: exact belief=prior, absent logEvidence, and
+  cumulative F unchanged from FBefore."
+  [step-input delta]
+  {:pre [(map? step-input) (number? delta) (exact-rational? delta) (>= delta 0)]
+   :post [(map? %) (boolean? (:valid %))]}
+  (let [errors
+        (vec
+         (concat
+          (first-step-errors step-input)
+          (mapcat
+           (fn [policy-index]
+             (let [prior (get (:priorUnder step-input) policy-index)
+                   f-before (get (:FBefore step-input) policy-index)
+                   belief-value (get (:belief step-input) policy-index)
+                   log-evidence (get (:logEvidence step-input) policy-index)
+                   f-value (get-in step-input [:F policy-index :value])]
+               (concat
+                (cond-> []
+                  (not= (some? prior) (some? f-before))
+                  (conj {:part :prior_iff :policy policy-index})
+                  (not= belief-value prior)
+                  (conj {:part :belief_eq :policy policy-index})
+                  (some? log-evidence)
+                  (conj {:part :logEvidence_none :policy policy-index})
+                  (not= f-value f-before)
+                  (conj {:part :F_eq :policy policy-index}))
+                (distribution-errors :prior_dist policy-index prior delta))))
+           (range (count (:policy step-input))))))]
+    {:valid (empty? errors) :errors errors}))
+
+(defn- reduced-zero? [recorded]
+  (= :reducedIdenticallyZero (get-in recorded [:status :kind])))
+
+(defn ^{:spec/lean "DarkTower.AIF.QStepRecord.QGSum"} check-gsum
+  "Check G against independently recorded risk+ambiguity-novelty at DELTA*BETA,
+  plus both reduced-identically-zero consequences."
+  [step-input beta delta]
+  {:pre [(map? step-input) (number? beta) (exact-rational? beta) (pos? beta)
+         (number? delta) (exact-rational? delta) (>= delta 0)]
+   :post [(map? %) (boolean? (:valid %))]}
+  (let [errors
+        (vec
+         (mapcat
+          (fn [policy-index]
+            (let [risk (get (:risk step-input) policy-index)
+                  ambiguity (get (:ambiguity step-input) policy-index)
+                  novelty (get (:novelty step-input) policy-index)
+                  g (get (:G step-input) policy-index)]
+              (cond-> []
+                (and (some? (get (:belief step-input) policy-index))
+                     (> (abs (- g (+ (:value risk) (:value ambiguity)
+                                     (- (:value novelty)))))
+                        (* delta beta)))
+                (conj {:part :sum_eq :policy policy-index})
+                (and (reduced-zero? novelty) (not= 0 (:value novelty)))
+                (conj {:part :novelty_zero :policy policy-index})
+                (and (reduced-zero? ambiguity) (not= 0 (:value ambiguity)))
+                (conj {:part :ambiguity_zero :policy policy-index}))))
+          (range (count (:policy step-input)))))]
+    {:valid (empty? errors) :errors errors}))
+
+(defn ^{:spec/lean "DarkTower.AIF.QStepRecord.QBelief"} belief-least-delta
+  "Derive the least numeric delta required by QBelief or QBeliefNothing.
+  Exact support/Option clauses are verified separately and cannot be bought
+  by increasing delta."
+  [step-input received-kind]
+  {:pre [(map? step-input) (keyword? received-kind)]
+   :post [(map? %)]}
+  (if (= :nothing received-kind)
+    {:status :ok :delta 0}
+    (let [requirements
+          (mapv
+           (fn [policy-index]
+             (let [prior (get (:priorUnder step-input) policy-index)
+                   belief-value (get (:belief step-input) policy-index)
+                   f-before (get (:FBefore step-input) policy-index)
+                   f-value (get-in step-input [:F policy-index :value])
+                   log-evidence (get (:logEvidence step-input) policy-index)
+                   evidence (qev step-input policy-index)
+                   log-delta (get-in step-input [:logEvidenceCertificates policy-index :delta] 0)
+                   bayes-delta
+                   (if (and (some? prior) (some? belief-value) (pos? evidence))
+                     (reduce (fn [largest state]
+                               (max largest
+                                    (abs (- (get belief-value state)
+                                            (/ (* (get-in step-input
+                                                          [:A state (:obs step-input)])
+                                                  (get prior state))
+                                               evidence)))))
+                             0 (range (count prior)))
+                     0)
+                   f-delta (if (and (some? f-value) (some? f-before)
+                                    (some? log-evidence))
+                             (abs (- f-value (- f-before log-evidence)))
+                             0)]
+               (max log-delta bayes-delta f-delta
+                    (if (some? prior) (abs (- (reduce + 0 prior) 1)) 0)
+                    (if (some? belief-value)
+                      (abs (- (reduce + 0 belief-value) 1)) 0))))
+           (range (count (:policy step-input))))]
+      {:status :ok :delta (reduce max 0 requirements) :requirements requirements})))
+
+(defn ^{:spec/lean "DarkTower.AIF.QStepRecord.QGSum"} gsum-least-delta
+  "Derive max_p |G-(risk+ambiguity-novelty)|/beta exactly over Fin-indexed
+  policies; exact ratios are Q embedded in R."
+  [step-input beta]
+  {:pre [(map? step-input) (number? beta) (exact-rational? beta) (pos? beta)]
+   :post [(map? %)]}
+  (let [requirements
+        (mapv (fn [policy-index]
+                (if (nil? (get (:belief step-input) policy-index))
+                  0
+                  (/ (abs (- (get (:G step-input) policy-index)
+                             (+ (get-in step-input [:risk policy-index :value])
+                                (get-in step-input [:ambiguity policy-index :value])
+                                (- (get-in step-input [:novelty policy-index :value])))))
+                     beta)))
+              (range (count (:policy step-input))))]
+    {:status :ok :delta (reduce max 0 requirements) :requirements requirements}))
+
+(defn- recorded-f [result]
+  (if (:top result)
+    {:value nil :status :computed :engine-interval result}
+    (let [value (midpoint result)]
+      {:value value
+       :status (if (and (= :declared-reduction (:provenance result)) (= value 0))
+                 {:kind :reducedIdenticallyZero :reduction "Received.nothing"}
+                 :computed)
+       :engine-interval result})))
+
+(defn- evidence-certificate [step-input policy-index fuel]
+  (let [evidence (qev step-input policy-index)]
+    (if (zero? evidence)
+      nil
+      (let [result (logcert/certify-log evidence
+                                        {:n (get-in step-input [:rollout :n])
+                                         :fuel fuel
+                                         :delta-max (get-in step-input [:rollout :n])})]
+        (if (= :ok (:status result))
+          {:l (get-in result [:certificate :l])
+           :delta (get-in result [:certificate :delta])
+           :value evidence :certificate result}
+          result)))))
+
+(defn ^{:spec/lean "DarkTower.AIF.QStepRecord.QBelief"} attach-step-values
+  "Attach cumulative F, evidence logs, generic G, and the least belief/G-sum
+  deltas to an already rollout-attached step. OBSERVATIONS is the real run
+  prefix through this step; BETA remains explicit until precision chooses a
+  StepRecord representative."
+  [fuel model step-input observations beta]
+  {:pre [(int? fuel) (>= fuel 0) (map? model) (map? step-input)
+         (vector? observations) (number? beta) (exact-rational? beta) (pos? beta)]
+   :post [(map? %)]}
+  (let [t (:step step-input)
+        received-kind (:kind (get observations t))
+        policies (:policy step-input)
+        f-before-results (mapv (fn [policy]
+                                 (if (= t 0)
+                                   {:top false :lo 0 :hi 0}
+                                   (free-energy/free-energy fuel model policy observations (dec t))))
+                               policies)
+        f-results (mapv (fn [policy]
+                          (free-energy/free-energy fuel model policy observations t))
+                        policies)
+        g-results (mapv (fn [policy]
+                          (efe/expected-free-energy fuel model policy observations t))
+                        policies)
+        certificates (if (= :nothing received-kind)
+                       (vec (repeat (count policies) nil))
+                       (mapv (fn [policy-index]
+                               (evidence-certificate step-input policy-index fuel))
+                             (range (count policies))))
+        refusal (first (filterv (fn [certificate]
+                                  (and (map? certificate)
+                                       (= :refused (:status certificate))))
+                                certificates))]
+    (if (some? refusal)
+      refusal
+      (let [with-values
+            (assoc step-input
+                   :received-kind received-kind
+                   :FBefore (mapv (fn [result]
+                                    (if (:top result) nil (midpoint result)))
+                                  f-before-results)
+                   :logEvidence (mapv (fn [certificate]
+                                        (if (nil? certificate) nil (:l certificate)))
+                                      certificates)
+                   :logEvidenceCertificates certificates
+                   :F (mapv recorded-f f-results)
+                   :G (mapv (fn [result]
+                              (if (:top result) 0 (midpoint result)))
+                            g-results))
+            belief-budget (belief-least-delta with-values received-kind)
+            gsum-budget (gsum-least-delta with-values beta)
+            parts {:rollout (:delta-rollout with-values)
+                   :belief (:delta belief-budget)
+                   :gsum (:delta gsum-budget)}
+            delta-step (reduce max 0 (vals parts))
+            belief-check (if (= :nothing received-kind)
+                           (check-belief-nothing with-values delta-step)
+                           (check-belief-valid with-values delta-step))
+            gsum-check (check-gsum with-values beta delta-step)
+            rollout-check (check-rollout-valid model with-values beta delta-step)
+            below (* delta-step 999/1000)
+            belief-below (if (= :nothing received-kind)
+                           (check-belief-nothing with-values below)
+                           (check-belief-valid with-values below))
+            gsum-below (check-gsum with-values beta below)
+            rollout-below (check-rollout-valid model with-values beta below)
+            missing (filterv (fn [field]
+                               (not (or (= field :FBefore) (= field :logEvidence)
+                                        (= field :F) (= field :G))))
+                             (:missing-fields with-values))]
+        (assoc with-values
+               :delta-belief (:delta belief-budget)
+               :belief-requirements (:requirements belief-budget)
+               :delta-gsum (:delta gsum-budget)
+               :gsum-requirements (:requirements gsum-budget)
+               :delta-step delta-step
+               :delta-parts parts
+               :belief-valid? (:valid belief-check)
+               :belief-errors (:errors belief-check)
+               :gsum-valid? (:valid gsum-check)
+               :gsum-errors (:errors gsum-check)
+               :step-valid? (and (:valid rollout-check) (:valid belief-check)
+                                 (:valid gsum-check))
+               :step-below-valid? (and (:valid rollout-below) (:valid belief-below)
+                                       (:valid gsum-below))
                :missing-fields missing)))))

@@ -27,6 +27,12 @@
   (let [state (:state (trial/step 8 (trial/begin input) received))]
     {:model (:model state) :step (get-in state [:record :step 0])}))
 
+(defn- attach-complete [fuel model step observations beta]
+  (rollout/attach-step-values
+   fuel model
+   (rollout/attach-rollout fuel model step beta {:n 64 :fuel fuel})
+   observations beta))
+
 (deftest arithmetic-rollout-derives-least-delta
   (let [{:keys [model step]} (first-step arithmetic-model (model/received :said 0))
         emitted (rollout/attach-rollout 8 model step 1 {:n 64 :fuel 8})
@@ -80,6 +86,95 @@
         result (rollout/check-rollout-valid model (assoc emitted :W transposed)
                                             1 (:delta-rollout emitted))]
     (is (some #(= :qnovelty/W-index-order (:part %)) (:errors result)))))
+
+(deftest belief-and-gsum-complete-the-step-budget
+  (let [received (model/received :said 0)
+        {:keys [model step]} (first-step arithmetic-model received)
+        emitted (attach-complete 8 model step [received] 1)
+        parts (:delta-parts emitted)
+        binding (first (filterv (fn [part]
+                                  (= (:delta-step emitted) (get parts part)))
+                                [:rollout :belief :gsum]))]
+    (is (:step-valid? emitted))
+    (is (false? (:step-below-valid? emitted)))
+    (is (= :rollout binding))
+    (is (= 0 (:delta-gsum emitted)))
+    (is (every? #(= :reducedIdenticallyZero (get-in % [:status :kind]))
+                (:novelty emitted)))
+    (is (every? #(zero? (:value %)) (:novelty emitted)))
+    (is (every? #(= 0 %) (:FBefore emitted)))
+    (is (not-any? #{:FBefore :logEvidence :F :G} (:missing-fields emitted)))))
+
+(deftest nothing-keeps-cumulative-f-and-no-log-evidence
+  (let [said (model/received :said 0)
+        nothing (model/received :nothing)
+        begun (trial/begin arithmetic-model)
+        after-first (:state (trial/step 8 begun said))
+        after-second (:state (trial/step 8 after-first nothing))
+        model (:model after-second)
+        step (get-in after-second [:record :step 1])
+        emitted (attach-complete 8 model step [said nothing] 1)]
+    (is (:belief-valid? emitted))
+    (is (= (:FBefore emitted) (mapv :value (:F emitted))))
+    (is (every? nil? (:logEvidence emitted)))
+    (let [bad (update-in emitted [:F 0 :value] + 1)
+          checked (rollout/check-belief-nothing bad (:delta-step emitted))]
+      (is (some #(= :F_eq (:part %)) (:errors checked))))))
+
+(deftest belief-and-gsum-bad-cases-name-conjuncts
+  (let [received (model/received :said 0)
+        {:keys [model step]} (first-step arithmetic-model received)
+        emitted (attach-complete 8 model step [received] 1)
+        delta (:delta-step emitted)]
+    (testing "F residual"
+      (let [bad (update-in emitted [:F 0 :value] + (* 2 delta))]
+        (is (some #(= :F_eq (:part %))
+                  (:errors (rollout/check-belief-valid bad delta))))))
+    (testing "G residual"
+      (let [bad (update-in emitted [:G 0] + (* 2 delta))]
+        (is (some #(= :sum_eq (:part %))
+                  (:errors (rollout/check-gsum bad 1 delta))))))
+    (testing "reduced-zero status entails zero"
+      (let [bad (assoc-in emitted [:novelty 0 :value] 1)]
+        (is (some #(= :novelty_zero (:part %))
+                  (:errors (rollout/check-gsum bad 1 delta))))))
+    (testing "step zero FBefore"
+      (let [bad (assoc-in emitted [:FBefore 0] 1)]
+        (is (some #(and (= :first (:part %)) (= :FBefore (:field %)))
+                  (:errors (rollout/check-belief-valid bad delta)))))))
+  (testing "exact zero pattern"
+    (let [zero-model (assoc arithmetic-model
+                            :A [[1 0] [0 1]] :D [1/2 1/2])
+          received (model/received :said 0)
+          {:keys [model step]} (first-step zero-model received)
+          emitted (attach-complete 8 model step [received] 1)
+          bad (assoc-in emitted [:belief 0] [99/100 1/100])]
+      (is (some #(= :zero_iff (:part %))
+                (:errors (rollout/check-belief-valid bad 1))))))
+  (testing "logEvidence belongs to its own prior"
+    (let [first-received (model/received :said 0)
+          second-received (model/received :said 1)
+          begun (trial/begin arithmetic-model)
+          after-first (:state (trial/step 8 begun first-received))
+          after-second (:state (trial/step 8 after-first second-received))
+          model (:model after-second)
+          step (get-in after-second [:record :step 1])
+          emitted (attach-complete 8 model step [first-received second-received] 1)
+          bad (assoc-in emitted [:logEvidence 0] (get-in emitted [:logEvidence 2]))]
+      (is (not= (get-in emitted [:logEvidence 0])
+                (get-in emitted [:logEvidence 2])))
+      (is (some #(= :logEvidence_eq (:part %))
+                (:errors (rollout/check-belief-valid bad (:delta-step emitted))))))))
+
+(deftest zero-evidence-emits-three-lean-nones
+  (let [zero-model (assoc arithmetic-model :A [[1 0] [0 1]] :D [1 0])
+        received (model/received :said 1)
+        {:keys [model step]} (first-step zero-model received)
+        emitted (attach-complete 8 model step [received] 1)]
+    (is (every? nil? (:belief emitted)))
+    (is (every? nil? (mapv :value (:F emitted))))
+    (is (every? nil? (:logEvidence emitted)))
+    (is (:belief-valid? emitted))))
 
 (deftest square-w-transpose-and-shifted-logpred-are-caught-by-value
   ;; A square W passes the shape check, so a transpose must be caught by the

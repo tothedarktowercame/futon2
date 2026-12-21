@@ -309,7 +309,15 @@
         rollout-checked? (and (seq present-steps)
                               (every? (fn [step-record]
                                         (= true (:rollout-valid? step-record)))
-                                      present-steps))]
+                                      present-steps))
+        belief-checked? (and (seq present-steps)
+                             (every? (fn [step-record]
+                                       (= true (:belief-valid? step-record)))
+                                     present-steps))
+        gsum-checked? (and (seq present-steps)
+                           (every? (fn [step-record]
+                                     (= true (:gsum-valid? step-record)))
+                                   present-steps))]
     {:status :refused
      :reason (if (seq errors) :invalid-record :record-validation-incomplete)
      :errors errors
@@ -319,10 +327,14 @@
      :checked (cond-> [:QStored/step_iff :QStored/rcv_iff :QStored/index
                        :QSame :QChain/chain_none :QChain/chain_some
                        :QChain/zero_iff]
-                rollout-checked? (conj :QRolloutValid))
+                rollout-checked? (conj :QRolloutValid)
+                belief-checked? (conj :QBeliefRcv)
+                gsum-checked? (conj :QGSum))
      :unchecked (cond-> [:QStored/smoothed_iff :QStored/test_iff :QChain/chain_F
                          :QSteps :QRunState :QTest]
-                  (not rollout-checked?) (conj :QRolloutValid))}))
+                  (not rollout-checked?) (conj :QRolloutValid)
+                  (not belief-checked?) (conj :QBeliefRcv)
+                  (not gsum-checked?) (conj :QGSum))}))
 
 (def required-record-keys
   #{:stop :step :rcv :smoothed :etaA :etaC :etaE
