@@ -7,15 +7,15 @@
   {:states [:cold :warm]
    :observations [:dark :light]
    :actions [:wait :switch]
-   :A [[0.8 0.2] [0.1 0.9]]
-   :B [[[0.9 0.1] [0.2 0.8]]
-       [[0.1 0.9] [0.8 0.2]]]
-   :D [0.5 0.5]
-   :C [[0.5 0.5] [0.4 0.6] [0.2 0.8]]
+   :A [[4/5 1/5] [1/10 9/10]]
+   :B [[[9/10 1/10] [1/5 4/5]]
+       [[1/10 9/10] [4/5 1/5]]]
+   :D [1/2 1/2]
+   :C [[1/2 1/2] [2/5 3/5] [1/5 4/5]]
    :preference-extension :repeat-last
    :E {:policies [[0 0] [0 1] [1 0] [1 1]]
-       :weights [1.0 1.0 1.0 1.0]}
-   :beta-prior 1.0
+       :weights [1 1 1 1]}
+   :beta-prior 1
    :horizon 2})
 
 (deftest make-model-validates-the-generic-value
@@ -23,13 +23,20 @@
     (is (= :ok (:status result)))
     (is (= {:states 2 :observations 2 :actions 2 :policies 4}
            (:sizes result)))
-    (is (= [[0.0 0.0] [0.0 0.0]] (:novelty result)))))
+    (is (= [[0 0] [0 0]] (:novelty result)))))
+
+(deftest double-entry-is-refused
+  (let [result (model/make-model (assoc-in valid-model [:A 0 0] 0.8))]
+    (is (= :refused (:status result)))
+    (is (= :inexact-number (:reason result)))
+    (is (= :A (get-in result [:detail :field])))
+    (is (= [0 0] (get-in result [:detail :index])))))
 
 (deftest preference-extension-is-total-and-explicit
   (let [admitted (model/make-model valid-model)]
-    (is (= [0.5 0.5] (model/preference-at admitted 0)))
-    (is (= [0.2 0.8] (model/preference-at admitted 2)))
-    (is (= [0.2 0.8] (model/preference-at admitted 200))))
+    (is (= [1/2 1/2] (model/preference-at admitted 0)))
+    (is (= [1/5 4/5] (model/preference-at admitted 2)))
+    (is (= [1/5 4/5] (model/preference-at admitted 200))))
   (is (= :invalid-c
          (:reason (model/make-model (dissoc valid-model :preference-extension)))))
   (is (= :invalid-c
@@ -46,26 +53,24 @@
                    (assoc-in valid-model [:E :policies]
                              [[0 0] [0 0] [1 0] [1 1]]))))))
 
-(deftest admitted-distributions-are-normalised-once
-  (let [near (assoc-in valid-model [:A 0] [0.5000000002 0.5000000002])
-        admitted (model/make-model near)
-        normalised (model/normalised-model near)]
-    (is (= :ok (:status admitted)))
-    (is (= 1.0 (double (reduce + (get-in normalised [:A 0])))))
-    (is (= normalised (model/normalised-model normalised)))))
+(deftest almost-one-is-not-one
+  (let [short-by-one-trillionth (- 1 1/1000000000000)
+        result (model/make-model
+                (assoc-in valid-model [:A 0] [1/2 (- short-by-one-trillionth 1/2)]))]
+    (is (= :invalid-a (:reason result)))))
 
 (deftest make-model-refuses-each-invalid-part
   (doseq [[label input reason]
           [[:support (assoc valid-model :states []) :invalid-support]
-           [:a (assoc valid-model :A [[0.7 0.2] [0.1 0.9]]) :invalid-a]
-           [:b (assoc-in valid-model [:B 0 0] [0.7 0.1]) :invalid-b]
-           [:d (assoc valid-model :D [0.5 -0.5]) :invalid-d]
-           [:c (assoc-in valid-model [:C 1] [0.2 0.2]) :invalid-c]
-           [:e-negative (assoc-in valid-model [:E :weights] [1.0 -1.0 1.0 1.0]) :invalid-e]
-           [:e-zero (assoc-in valid-model [:E :weights] [0.0 0.0 0.0 0.0]) :invalid-e]
+           [:a (assoc valid-model :A [[7/10 1/5] [1/10 9/10]]) :invalid-a]
+           [:b (assoc-in valid-model [:B 0 0] [7/10 1/10]) :invalid-b]
+           [:d (assoc valid-model :D [1/2 -1/2]) :invalid-d]
+           [:c (assoc-in valid-model [:C 1] [1/5 1/5]) :invalid-c]
+           [:e-negative (assoc-in valid-model [:E :weights] [1 -1 1 1]) :invalid-e]
+           [:e-zero (assoc-in valid-model [:E :weights] [0 0 0 0]) :invalid-e]
            [:horizon (assoc valid-model :horizon 0) :invalid-horizon]
            [:beta (assoc valid-model :beta-prior 0) :invalid-beta-prior]
-           [:novelty (assoc valid-model :novelty [[0.0 -0.1] [0.0 0.0]])
+           [:novelty (assoc valid-model :novelty [[0 -1/10] [0 0]])
             :invalid-novelty]
            [:not-a-map [] :invalid-model]]]
     (testing (name label)
@@ -147,3 +152,21 @@
           (is (seq (dynamic-loader-violations file)) form)
           (finally
             (.delete file)))))))
+
+(def inexact-core-pattern
+  #"\bdouble\b|Math/|\brationalize\b|(?<![A-Za-z0-9_])\d+\.\d+")
+
+(defn- inexact-core-forms [file]
+  (re-seq inexact-core-pattern (slurp file)))
+
+(deftest generic-core-has-no-floating-point-escape
+  (let [source-root (io/file "src/futon2/aif/generic")
+        sources (filter #(and (.isFile %) (.endsWith (.getName %) ".clj"))
+                        (file-seq source-root))]
+    (is (empty? (mapcat inexact-core-forms sources))))
+  (doseq [form ["(double 1)" "Math/log" "(rationalize x)" "0.25"]]
+    (let [file (java.io.File/createTempFile "generic-inexact-" ".clj")]
+      (try
+        (spit file form)
+        (is (seq (inexact-core-forms file)) form)
+        (finally (.delete file))))))

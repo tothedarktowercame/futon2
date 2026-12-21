@@ -14,50 +14,67 @@
   to them. C uses the explicit reduction `:preference-extension :repeat-last`:
   rows 0..T are supplied and every later natural-numbered row is row T.
   E carries `{:policies canonical-index-policies :weights habit-weights}`;
-  canonical policies are lexicographic action-index sequences of length T."
+  canonical policies are lexicographic action-index sequences of length T.
+  Every numeric vector entry is an integer or ratio representing ℚ, embedded
+  into the Lean ℝ; position i corresponds to Fin n value i."
   )
 
-(def numeric-tolerance
-  "Runtime admission tolerance for distribution sums. This is weaker than
-  Lean's exact equality and does not by itself prove Preference.IsCanonical.
-  Entries themselves must be finite and nonnegative."
-  1.0e-9)
-
-(defn enumerate-policies
+(defn ^{:spec/lean "DarkTower.AIF.Policy"} enumerate-policies
   "Return every length-HORIZON sequence of action indices in lexicographic
-  order (last position varies fastest), i.e. the finite Policy U T order."
+  order (last position varies fastest). Vector positions map to Fin T and
+  entries are natural-number representatives of Fin |U|."
   [actions horizon]
-  (when (and (vector? actions) (seq actions) (integer? horizon) (not (neg? horizon)))
-    (let [indices (vec (range (count actions)))]
-      (letfn [(enumerate [n]
-                (if (zero? n)
-                  [[]]
-                  (for [prefix (enumerate (dec n))
-                        index indices]
-                    (conj (vec prefix) index))))]
-        (vec (enumerate horizon))))))
+  {:pre [(vector? actions) (seq actions) (int? horizon) (>= horizon 0)]
+   :post [(vector? %) (every? vector? %)
+          (every? (fn [policy] (= horizon (count policy))) %)]
+   :decreases horizon}
+  (if (zero? horizon)
+    [[]]
+    (let [prefixes (enumerate-policies actions (dec horizon))
+          indices (vec (range (count actions)))]
+      (reduce (fn [result prefix]
+                (reduce (fn [rows index] (conj rows (conj prefix index))) result indices))
+              [] prefixes))))
 
-(defn preference-at
+(defn ^{:spec/lean "DarkTower.AIF.Preference"} preference-at
   "Return C at natural step TAU under the declared :repeat-last reduction."
   [model tau]
+  {:pre [(map? model) (int? tau) (>= tau 0)]
+   :post [(or (nil? %) (vector? %))]}
   (when (and (= :repeat-last (:preference-extension model))
              (integer? tau) (not (neg? tau)) (seq (:C model)))
     (get (:C model) (min tau (dec (count (:C model)))))))
 
-(defn- finite-number? [x]
-  (and (number? x)
-       (let [d (double x)]
-         (and (not (Double/isNaN d))
-              (not (Double/isInfinite d))))))
+(defn- exact-number? [x]
+  (and (number? x) (rational? x)))
 
 (defn- nonnegative-number? [x]
-  (and (finite-number? x) (not (neg? x))))
+  (and (exact-number? x) (not (neg? x))))
 
 (defn- distribution? [xs n]
   (and (vector? xs)
        (= n (count xs))
        (every? nonnegative-number? xs)
-       (<= (Math/abs (- (double (reduce + 0 xs)) 1.0)) numeric-tolerance)))
+       (= 1 (reduce + 0 xs))))
+
+(defn- first-inexact-vector [field value path]
+  (when (vector? value)
+    (reduce-kv (fn [found index item]
+                 (if found
+                   found
+                   (if (vector? item)
+                     (first-inexact-vector field item (conj path index))
+                     (when-not (exact-number? item)
+                       {:field field :index (conj path index) :value item}))))
+               nil value)))
+
+(defn- first-inexact [{:keys [A B D C E beta-prior novelty]}]
+  (or (first-inexact-vector :A A []) (first-inexact-vector :B B [])
+      (first-inexact-vector :D D []) (first-inexact-vector :C C [])
+      (first-inexact-vector :E (:weights E) [])
+      (when-not (exact-number? beta-prior)
+        {:field :beta-prior :index [] :value beta-prior})
+      (when (some? novelty) (first-inexact-vector :novelty novelty []))))
 
 (defn- matrix? [rows row-count col-count]
   (and (vector? rows)
@@ -85,7 +102,7 @@
         policy-order (enumerate-policies actions horizon)
         novelty (or novelty
                     (vec (repeat n-observations
-                                 (vec (repeat n-states 0.0)))))]
+                                 (vec (repeat n-states 0)))))]
     (cond
       (not (and (vector? states) (seq states)
                 (vector? observations) (seq observations)
@@ -131,7 +148,7 @@
       (refuse :invalid-e {:expected-policies policy-order
                           :value E})
 
-      (not (and (finite-number? beta-prior) (pos? beta-prior)))
+      (not (and (exact-number? beta-prior) (pos? beta-prior)))
       (refuse :invalid-beta-prior {:value beta-prior})
 
       (not (novelty? novelty n-observations n-states))
@@ -148,66 +165,41 @@
                      :actions n-actions
                      :policies (count policy-order)}))))
 
-(defn- normalise-row [row]
-  (let [total (reduce + 0 row)]
-    (mapv #(/ % total) row)))
-
-(declare make-model)
-
-(defn normalised-model
-  "Return an admitted model with A, B, D and every supplied C row divided by
-  its sum exactly once. Returns the model's typed refusal when it is not
-  admitted. Later Clojure/Lean correspondence must use this value or refuse;
-  admission tolerance alone is not an exact-equality proof."
-  [input]
-  (let [admitted (if (= :ok (:status input)) input (make-model input))]
-    (cond
-      (= :refused (:status admitted))
-      admitted
-
-      (:normalised? admitted)
-      admitted
-
-      :else
-      (-> admitted
-          (update :A #(mapv normalise-row %))
-          (update :B #(mapv (fn [action] (mapv normalise-row action)) %))
-          (update :D normalise-row)
-          (update :C #(mapv normalise-row %))
-          (assoc :normalised? true)))))
-
-(defn make-model
+(defn ^{:spec/lean "DarkTower.AIF.GenerativeModel"} make-model
   "Validate and return MODEL, or a typed refusal. Bad input never throws and
   is never repaired. A, B and novelty use index order from the support vectors;
-  E is indexed by the adapter's finite policy vector."
+  E is indexed by the adapter's finite policy vector. Nested vector positions
+  correspond to Fin indices; integers and ratios represent ℚ embedded in ℝ."
   [model]
-  (try
-    (if (map? model)
-      (validate-model model)
-      (refuse :invalid-model {:value model}))
-    (catch Throwable t
-      (refuse :invalid-model
-              {:class (.getName (class t)) :message (.getMessage t)}))))
+  {:pre [(or (map? model) (vector? model))]
+   :post [(map? %) (keyword? (:status %))]}
+  (if (map? model)
+    (if-let [detail (first-inexact model)]
+      (refuse :inexact-number detail)
+      (validate-model model))
+    (refuse :invalid-model {:value model})))
 
-(defn received
+(defn ^{:spec/lean "DarkTower.AIF.Received"} received
   "Construct a Received value. KIND is :said, :could-not-say, or :nothing.
   :said requires a supplied observation VALUE."
-  ([kind] (received kind nil))
+  ([kind] {:pre [(keyword? kind)] :post [(map? %)]} (received kind nil))
   ([kind value]
-   (case kind
-     :said (if (some? value)
-             {:kind :said :value value}
-             (refuse :invalid-received {:kind kind :value value}))
-     :could-not-say {:kind :could-not-say}
-     :nothing {:kind :nothing}
-     (refuse :invalid-received {:kind kind :value value}))))
+   {:pre [(keyword? kind)] :post [(map? %)]}
+   (cond
+     (= kind :said) (if (some? value)
+                      {:kind :said :value value}
+                      (refuse :invalid-received {:kind kind :value value}))
+     (= kind :could-not-say) {:kind :could-not-say}
+     (= kind :nothing) {:kind :nothing}
+     :else (refuse :invalid-received {:kind kind :value value}))))
 
-(defn received?
+(defn ^{:spec/lean "DarkTower.AIF.Received"} received?
   "True exactly for the three plain-data Received representations."
   [x]
+  {:pre [(some? x)] :post [(or (= true %) (= false %))]}
   (and (map? x)
-       (case (:kind x)
-         :said (and (= #{:kind :value} (set (keys x))) (some? (:value x)))
-         :could-not-say (= #{:kind} (set (keys x)))
-         :nothing (= #{:kind} (set (keys x)))
-         false)))
+       (cond
+         (= (:kind x) :said) (and (= #{:kind :value} (set (keys x))) (some? (:value x)))
+         (= (:kind x) :could-not-say) (= #{:kind} (set (keys x)))
+         (= (:kind x) :nothing) (= #{:kind} (set (keys x)))
+         :else false)))

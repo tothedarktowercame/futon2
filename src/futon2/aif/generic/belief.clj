@@ -12,18 +12,33 @@
   The latter definitions are generic arithmetic despite their source path;
   this namespace gives them no domain-specific meaning.")
 
-(defn predicted-state [B-u p]
+(defn ^{:spec/lean "DarkTower.WarMachine.ExactBeliefTrajectory.predictedState"} predicted-state
+  "Push a Fin n-indexed rational belief through a Fin n by Fin n transition;
+  ratios represent ℚ embedded in the Lean ℝ."
+  [B-u p]
+  {:pre [(vector? B-u) (vector? p) (every? number? p)]
+   :post [(vector? %) (= (count p) (count %)) (= 1 (reduce + 0 %))]}
   (mapv (fn [s-prime]
           (reduce + 0 (map-indexed (fn [s mass] (* mass (get-in B-u [s s-prime]))) p)))
         (range (count p))))
 
-(defn observation-probability [A B-u o p]
+(defn ^{:spec/lean "DarkTower.WarMachine.ExactBeliefTrajectory.observationProbability"}
+  observation-probability
+  "Return the exact rational mass of Fin |O| index O after one B push."
+  [A B-u o p]
+  {:pre [(vector? A) (vector? B-u) (int? o) (>= o 0)
+         (vector? p) (every? number? p)]
+   :post [(number? %) (<= 0 %) (<= % 1)]}
   (let [predicted (predicted-state B-u p)]
     (reduce + 0 (map-indexed (fn [s mass] (* (get-in A [s o]) mass)) predicted))))
 
-(defn exact-belief-update
+(defn ^{:spec/lean "DarkTower.AIF.exactBeliefUpdate"} exact-belief-update
   "Return nil exactly when the observation probability is zero."
   [A B-u o p]
+  {:pre [(vector? A) (vector? B-u) (int? o) (>= o 0)
+         (vector? p) (every? number? p)]
+   :post [(or (nil? %) (and (vector? %) (= (count p) (count %))
+                            (= 1 (reduce + 0 %))))]}
   (let [predicted (predicted-state B-u p)
         evidence (reduce + 0 (map-indexed (fn [s mass] (* (get-in A [s o]) mass)) predicted))]
     (when-not (zero? evidence)
@@ -33,14 +48,30 @@
 (defn- policy-action [policy n]
   (get policy (min n (dec (count policy)))))
 
-(defn rollout-state [model policy n]
-  (loop [step 0 p (:D model)]
-    (if (= step n)
-      p
-      (recur (inc step)
-             (predicted-state (get (:B model) (policy-action policy step)) p)))))
+(defn- rollout-with-fuel
+  [fuel model policy step p]
+  {:pre [(int? fuel) (>= fuel 0) (map? model) (vector? policy)
+         (int? step) (>= step 0) (vector? p) (every? number? p)]
+   :decreases fuel}
+  (if (zero? fuel)
+    p
+    (rollout-with-fuel (dec fuel) model policy (inc step)
+                       (predicted-state (get (:B model) (policy-action policy step)) p))))
 
-(defn predicted-outcome [model policy n o]
+(defn ^{:spec/lean "DarkTower.WarMachine.PolicyRollout.rolloutState"} rollout-state
+  "Roll a Fin T-indexed policy over exact rational B rows; positions map to
+  Fin indices and ratios represent ℚ embedded in ℝ."
+  [model policy n]
+  {:pre [(map? model) (vector? policy) (int? n) (>= n 0)]
+   :post [(vector? %) (= 1 (reduce + 0 %))]}
+  (rollout-with-fuel n model policy 0 (:D model)))
+
+(defn ^{:spec/lean "DarkTower.WarMachine.PolicyRollout.predictedOutcome"} predicted-outcome
+  "Project an exact Fin |S| rollout through A onto Fin |O| index O."
+  [model policy n o]
+  {:pre [(map? model) (vector? policy) (int? n) (>= n 0)
+         (int? o) (>= o 0)]
+   :post [(number? %) (<= 0 %) (<= % 1)]}
   (reduce + 0 (map-indexed (fn [s mass] (* (get-in model [:A s o]) mass))
                            (rollout-state model policy n))))
 
@@ -51,30 +82,46 @@
   (let [value (:value received)]
     (if (and (integer? value) (<= 0 value) (< value (count (:observations model))))
       value
-      (let [i (.indexOf ^java.util.List (:observations model) value)]
-        (when-not (neg? i) i)))))
+      (reduce-kv (fn [found index label]
+                   (if (some? found) found (when (= label value) index)))
+                 nil (:observations model)))))
 
-(defn belief-under
+(defn- belief-with-fuel
+  [fuel model policy observations step p]
+  {:pre [(int? fuel) (>= fuel 0) (map? model) (vector? policy)
+         (vector? observations) (int? step) (>= step 0)
+         (or (nil? p) (vector? p))]
+   :decreases fuel}
+  (cond
+    (zero? fuel) p
+    (nil? p) nil
+    :else
+    (let [received (get observations step)
+          predicted (if (zero? step)
+                      p
+                      (predicted-state (get (:B model) (policy-action policy (dec step))) p))]
+      (cond
+        (= :nothing (:kind received))
+        (belief-with-fuel (dec fuel) model policy observations (inc step) predicted)
+
+        (= :said (:kind received))
+        (if-let [o (observation-index model received)]
+          (belief-with-fuel
+           (dec fuel) model policy observations (inc step)
+           (exact-belief-update (:A model) (identity-transition (count predicted)) o predicted))
+          {:status :refused :reason :unknown-observation :value (:value received)})
+
+        (= :could-not-say (:kind received))
+        {:status :refused :reason :could-not-say-unmodeled
+         :lean "DarkTower.AIF.Received.softLikelihood_couldNotSay"}
+
+        :else {:status :refused :reason :invalid-received :detail received}))))
+
+(defn ^{:spec/lean "DarkTower.AIF.Trial.beliefUnder"} belief-under
   "Belief after observations 0..t. :nothing retains the prediction; impossible
   evidence returns nil and remains nil later, matching Option.bind."
   [model policy observations t]
-  (loop [step 0 p (:D model)]
-    (if (> step t)
-      p
-      (if (nil? p)
-        nil
-        (let [received (get observations step)
-              predicted (if (zero? step)
-                          p
-                          (predicted-state (get (:B model) (policy-action policy (dec step))) p))]
-          (case (:kind received)
-            :nothing (recur (inc step) predicted)
-            :said (if-let [o (observation-index model received)]
-                    (recur (inc step)
-                           (exact-belief-update (:A model)
-                                                (identity-transition (count predicted))
-                                                o predicted))
-                    {:status :refused :reason :unknown-observation :value (:value received)})
-            :could-not-say {:status :refused :reason :could-not-say-unmodeled
-                            :lean "DarkTower.AIF.Received.softLikelihood_couldNotSay"}
-            {:status :refused :reason :invalid-received :detail received}))))))
+  {:pre [(map? model) (vector? policy) (vector? observations)
+         (int? t) (>= t 0)]
+   :post [(or (nil? %) (map? %) (and (vector? %) (= 1 (reduce + 0 %))))]}
+  (belief-with-fuel (inc t) model policy observations 0 (:D model)))

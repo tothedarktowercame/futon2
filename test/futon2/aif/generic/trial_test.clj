@@ -8,15 +8,15 @@
   {:states [:s0 :s1]
    :observations [:o0 :o1]
    :actions [:u0 :u1]
-   :A [[0.8 0.2] [0.1 0.9]]
-   :B [[[0.9 0.1] [0.2 0.8]]
-       [[0.1 0.9] [0.8 0.2]]]
-   :D [0.6 0.4]
-   :C [[0.5 0.5] [0.4 0.6] [0.2 0.8]]
+   :A [[4/5 1/5] [1/10 9/10]]
+   :B [[[9/10 1/10] [1/5 4/5]]
+       [[1/10 9/10] [4/5 1/5]]]
+   :D [3/5 2/5]
+   :C [[1/2 1/2] [2/5 3/5] [1/5 4/5]]
    :preference-extension :repeat-last
    :E {:policies [[0 0] [0 1] [1 0] [1 1]]
-       :weights [1.0 1.0 1.0 1.0]}
-   :beta-prior 1.0
+       :weights [1 1 1 1]}
+   :beta-prior 1
    :horizon 2})
 
 (deftest begin-constructs-finite-trial-and-record
@@ -25,7 +25,7 @@
     (is (= 4 (count (:policies state))))
     (is (= (model/enumerate-policies (:actions small-model) (:horizon small-model))
            (:policies state)))
-    (is (every? #(= [0.6 0.4] %) (:beliefs state)))
+    (is (every? #(= [3/5 2/5] %) (:beliefs state)))
     (is (= trial/required-record-keys (set (keys (:record state)))))
     (is (= 3 (count (get-in state [:record :step]))))))
 
@@ -76,8 +76,8 @@
                    (assoc :stop 0)
                    (assoc-in [:step 0] {:step 0})
                    (assoc-in [:rcv 0] {:kind :nothing})
-                   (assoc-in [:smoothed 0] [0.6 0.4])
-                   (assoc-in [:testValue 0] 1.0))
+                   (assoc-in [:smoothed 0] [3/5 2/5])
+                   (assoc-in [:testValue 0] 1))
         checked (trial/check-record record)]
     (is (= :record-validation-incomplete (:reason checked)))
     (is (= :record-validity (:piece checked)))
@@ -86,8 +86,8 @@
                 (assoc :stop 0)
                 (assoc-in [:step 0] {:step 0})
                 (assoc-in [:rcv 0] {:kind :nothing})
-                (assoc-in [:smoothed 0] [0.6 0.4])
-                (assoc-in [:testValue 0] 1.0)
+                (assoc-in [:smoothed 0] [3/5 2/5])
+                (assoc-in [:testValue 0] 1)
                 (update :testValue pop))
         checked (trial/check-record bad)]
     (is (= :invalid-record (:reason checked)))
@@ -118,8 +118,8 @@
                    (assoc :stop 0)
                    (assoc-in [:step 0] {:step 0})
                    (assoc-in [:rcv 0] {:kind :nothing})
-                   (assoc-in [:smoothed 0] [0.6 0.4])
-                   (assoc-in [:testValue 0] 1.0))
+                   (assoc-in [:smoothed 0] [3/5 2/5])
+                   (assoc-in [:testValue 0] 1))
         result (trial/check-record record)]
     (testing "every clause of the shipped inventory is reported checked or unchecked"
       (is (= trial/lean-valid-clauses
@@ -138,8 +138,8 @@
                  (assoc :stop 0)
                  (assoc-in [:step 0] {:step 0})
                  (assoc-in [:rcv 0] {:kind :nothing})
-                 (assoc-in [:smoothed 0] [0.6 0.4])
-                 (assoc-in [:testValue 0] 1.0))
+                 (assoc-in [:smoothed 0] [3/5 2/5])
+                 (assoc-in [:testValue 0] 1))
         clause? (fn [record clause]
                   (some #(= clause (:clause %)) (:errors (trial/check-record record))))]
     (is (clause? (assoc base :stop nil) :stop))

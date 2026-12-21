@@ -8,7 +8,9 @@
   (DarkTower/AIF/RunRecord.lean:386 and :426).
 
   This namespace deliberately depends only on the generic tree. Missing
-  arithmetic is returned as typed refusals with its Lean obligation."
+  arithmetic is returned as typed refusals with its Lean obligation. Numeric
+  vectors use position i for Fin n value i and exact ratios for ℚ embedded in
+  the Lean ℝ."
   (:require [futon2.aif.generic.belief :as belief]
             [futon2.aif.generic.model :as model]))
 
@@ -31,7 +33,7 @@
     :lean "DarkTower.AIF.TrialRecord.Valid"
     :detail "The numerical step, rollout, posterior, learning and carry clauses cannot yet be certified."}])
 
-(defn- refusal [reason piece & [extra]]
+(defn- refusal [reason piece extra]
   (merge {:status :refused
           :reason reason
           :piece piece
@@ -41,6 +43,7 @@
 (defn missing-piece-refusal
   "Return the canonical typed refusal for PIECE, or an unknown-piece refusal."
   [piece]
+  {:pre [(keyword? piece)] :post [(map? %)]}
   (if-let [entry (first (filter #(= piece (:piece %)) missing-pieces))]
     {:status :refused
      :reason :generic-kernel-unavailable
@@ -63,9 +66,10 @@
    :eBefore (:weights E) :eAfter nil
    :dHanded nil})
 
-(defn begin
+(defn ^{:spec/lean "DarkTower.AIF.Trial"} begin
   "Create a generic trial state. MODEL may be raw input or make-model output."
   [input]
+  {:pre [(map? input)] :post [(map? %)]}
   (let [validated (if (= :ok (:status input)) input (model/make-model input))]
     (if (= :refused (:status validated))
       validated
@@ -79,12 +83,13 @@
          :observations []
          :record (empty-record validated)}))))
 
-(defn step
+(defn ^{:spec/lean "DarkTower.AIF.Trial.beliefUnder"} step
   "Attempt one generic turn. Until the missing generic kernels are supplied,
   returns a typed refusal and leaves STATE unchanged. `Received.nothing` is
   recognized as requiring no A/C observation, but action selection still
   requires the missing A/B rollout and G (Received.lean:40-50)."
   [state received]
+  {:pre [(map? state) (map? received)] :post [(map? %)]}
   (cond
     (not (= :active (:phase state)))
     {:status :refused :reason :trial-not-active :state state}
@@ -177,28 +182,33 @@
       (and (seq present) (every? #(contains? % :step) present))
       (conj :index))))
 
-(defn check-record
+(defn- remove-checked-clause [clauses clause]
+  (disj clauses clause))
+
+(defn ^{:spec/lean "DarkTower.AIF.TrialRecord.Valid"} check-record
   "Check the structural TrialRecord clauses presently available. Returns
   :invalid-record for a failed structural clause, and otherwise refuses
   :record-validation-incomplete with the unproved TrialRecord.Valid clauses.
   It never silently treats unchecked clauses as true."
   [record]
+  {:pre [(or (map? record) (vector? record))] :post [(map? %)]}
   (let [errors (if (map? record)
                  (structural-record-errors record)
                  [{:clause :record-fields :value record}])
         checked (if (map? record) (checked-lean-clauses record) #{})]
     (if (seq errors)
       {:status :refused :reason :invalid-record :errors (vec errors)
-       :checked checked :unchecked (apply disj lean-valid-clauses checked)}
+       :checked checked :unchecked (reduce remove-checked-clause lean-valid-clauses checked)}
       (refusal :record-validation-incomplete :record-validity
                {:shape-checked [:stop :record-fields]
                 :checked checked
-                :unchecked (apply disj lean-valid-clauses checked)}))))
+                :unchecked (reduce remove-checked-clause lean-valid-clauses checked)}))))
 
-(defn finish
+(defn ^{:spec/lean "DarkTower.AIF.TrialRecord"} finish
   "Stop a trial and return its current record. Learning is required by the
   generic contract but unavailable, so the record accompanies a typed refusal."
   [state]
+  {:pre [(map? state)] :post [(map? %)]}
   (if-not (= :active (:phase state))
     {:status :refused :reason :trial-not-active :state state}
     (let [record (assoc (:record state) :stop (:t state))]
