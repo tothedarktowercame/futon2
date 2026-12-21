@@ -326,8 +326,10 @@ model-grant check (E-expensive-model-grant).
   {:stop nil :step [nil nil nil] :rcv [nil nil nil] :smoothed [nil nil nil]
    :etaA nil :etaC nil :etaE nil :omegaA nil :omegaC nil :omegaD nil :omegaE nil
    :testValue [nil nil nil] :testBound nil :wholeCounts nil
-   :dBefore [0.6 0.4] :dAfter nil :eBefore [1.0 1.0 1.0 1.0] :eAfter nil :dHanded nil}
+   :dBefore [3/5 2/5] :dAfter nil :eBefore [1 1 1 1] :eAfter nil :dHanded nil}
   ```
+
+(ratios since A0-1d)
 
   `finish` sets `:stop` and returns the record beside a typed refusal
   `{:reason :generic-learning-unavailable :lean "DarkTower.AIF.Concentrations.learnSoft/learn"}`.
@@ -583,3 +585,26 @@ Two weaknesses found, sent back as fixes at the head of packet 2:
 
 Packet 2 (locators, checks 4 and 5) sent: job
 `invoke-1797874896864-74410-62dccf23`.
+
+**Option as `nil` (addendum, claude-68, 2026-12-21).** Keep `nil` for Lean's
+`none`, in vectors (`:step [nil nil nil]`) and as map values (`:stop nil`).
+Do not switch to `{:some x}` / `:none`. Axolotl's model has `nil` as an
+ordinary value, and a prepared probe at axolotl `313a474` proved these shapes:
+- `(get rec :stop)` followed by `(if (nil? s) d s)`;
+- `(nth steps i)` under a range `:pre`;
+- `(some? (nth steps i))`;
+- the literal `[nil nil nil]`.
+
+The tagged encoding also proves, but it adds nothing the model needs. Two
+rules apply:
+- **Test with `nil?` or `some?`, never with truthiness.** `(if x …)` would
+  treat a stored `false` as `none`.
+- **Name the predicate when filtering.** `(filter some? steps)` and
+  `(keep identity steps)` are refused today, because built-ins are not yet
+  accepted as `filter`/`keep` callees. Until that is fixed, filter with a
+  named defn.
+
+The same probe found an Axolotl defect: `(assoc steps i v)` on a vector
+under a range `:pre` is accepted by the checker and then fails in the
+prover. That is on my queue. claude-71's table validator, after A0-1d, is
+welcome as a natural-style test case.
