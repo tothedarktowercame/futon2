@@ -80,11 +80,8 @@
 
 (defn- observation-index [model received]
   (let [value (:value received)]
-    (if (and (integer? value) (<= 0 value) (< value (count (:observations model))))
-      value
-      (reduce-kv (fn [found index label]
-                   (if (some? found) found (when (= label value) index)))
-                 nil (:observations model)))))
+    (when (and (int? value) (>= value 0) (< value (count (:observations model))))
+      value)))
 
 (defn- belief-with-fuel
   [fuel model policy observations step p]

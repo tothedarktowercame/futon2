@@ -33,7 +33,7 @@
 
 (deftest zero-probability-becomes-and-stays-nil
   (let [m (assoc arithmetic-model :A [[1 0] [1 0]])
-        observations [(model/received :said :o1) (model/received :nothing)]]
+        observations [(model/received :said 1) (model/received :nothing)]]
     (is (nil? (belief/exact-belief-update (:A m) (get (:B m) 0) 1 (:D m))))
     (is (nil? (belief/belief-under m [0 1] observations 0)))
     (is (nil? (belief/belief-under m [0 1] observations 1)))))
@@ -41,9 +41,17 @@
 (deftest nothing-keeps-prediction-and-policies-diverge-through-b
   (let [m (assoc arithmetic-model :D [1 0])
         nothing [(model/received :nothing) (model/received :nothing)]
-        said [(model/received :nothing) (model/received :said :o0)]]
+        said [(model/received :nothing) (model/received :said 0)]]
     (is (= [4/5 1/5] (belief/belief-under m [0 0] nothing 1)))
     (is (not= (belief/belief-under m [0 0] nothing 1)
               (belief/belief-under m [0 0] said 1)))
     (is (not= (belief/belief-under m [0 0] nothing 1)
               (belief/belief-under m [1 0] nothing 1)))))
+
+(deftest received-said-is-an-index-never-a-label
+  (let [m (assoc arithmetic-model :observations [1 0])]
+    ;; 0 means Fin nO index 0, whose display label happens to be 1.
+    (is (= (belief/belief-under arithmetic-model [0 0] [(model/received :said 0)] 0)
+           (belief/belief-under m [0 0] [(model/received :said 0)] 0)))
+    (is (= :unknown-observation
+           (:reason (belief/belief-under m [0 0] [(model/received :said 2)] 0))))))

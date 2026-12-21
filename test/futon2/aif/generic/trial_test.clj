@@ -38,7 +38,7 @@
         (is (= 1 (get-in result [:state :t])))
         (is (= (model/received :nothing) (get-in result [:state :record :rcv 0])))))
     (testing "said updates perception before the G refusal"
-      (let [result (trial/step state (model/received :said :o0))]
+      (let [result (trial/step state (model/received :said 0))]
         (is (= :generic-kernel-unavailable (:reason result)))
         (is (= :expected-free-energy (:piece result)))
         (is (not= (:beliefs state) (get-in result [:state :beliefs])))))
@@ -70,6 +70,17 @@
     (let [checked (trial/check-record (:record result))]
       (is (= :invalid-record (:reason checked)))
       (is (some #(= :step_iff (:clause %)) (:errors checked))))))
+
+(deftest finish-converts-step-count-to-last-index
+  (let [begun (trial/begin small-model)
+        stepped (:state (trial/step begun (model/received :nothing)))
+        result (trial/finish stepped)
+        checked (trial/check-record (:record result))
+        clauses (set (map :clause (:errors checked)))]
+    (is (= 1 (:t stepped)))
+    (is (= 0 (get-in result [:record :stop])))
+    (is (not (contains? clauses :stop)))
+    (is (= #{:step_iff :smoothed_iff :test_iff} clauses))))
 
 (deftest check-record-separates-malformed-from-unproved
   (let [record (-> (:record (trial/begin small-model))

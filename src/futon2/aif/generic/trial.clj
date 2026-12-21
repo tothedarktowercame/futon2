@@ -211,7 +211,9 @@
   {:pre [(map? state)] :post [(map? %)]}
   (if-not (= :active (:phase state))
     {:status :refused :reason :trial-not-active :state state}
-    (let [record (assoc (:record state) :stop (:t state))]
+    (let [t (:t state)
+          stop (if (pos? t) (dec t) 0)
+          record (assoc (:record state) :stop stop)]
       (refusal :generic-learning-unavailable :learning
                {:record record
                 :state (assoc state :phase :stopped :record record)}))))
