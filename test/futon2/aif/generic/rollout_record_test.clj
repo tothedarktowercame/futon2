@@ -80,3 +80,25 @@
         result (rollout/check-rollout-valid model (assoc emitted :W transposed)
                                             1 (:delta-rollout emitted))]
     (is (some #(= :qnovelty/W-index-order (:part %)) (:errors result)))))
+
+(deftest square-w-transpose-and-shifted-logpred-are-caught-by-value
+  ;; A square W passes the shape check, so a transpose must be caught by the
+  ;; qnovelty residual; logPred stored one time index late must fail LogCert.
+  (let [w-model (assoc arithmetic-model :novelty [[1 0] [2 3]])
+        {:keys [model step]} (first-step w-model (model/received :said 0))
+        emitted (rollout/attach-rollout 8 model step 1 {:n 64 :fuel 8})
+        delta (:delta-rollout emitted)]
+    (is (:rollout-valid? emitted))
+    (is (= [[1 0] [2 3]] (:W emitted)))
+    (let [result (rollout/check-rollout-valid
+                  model (assoc emitted :W [[1 2] [0 3]]) 1 delta)]
+      (is (some #(= :novelty (:part %)) (:errors result))))
+    (let [shifted (update-in emitted [:rollout :logPred]
+                             (fn [by-policy]
+                               (mapv (fn [rows] (assoc rows 2 (get rows 1)))
+                                     by-policy)))
+          result (rollout/check-rollout-valid model shifted 1 delta)]
+      (is (some #(and (= :LogCert (:part %))
+                      (= :logPred (first (:path %)))
+                      (= 2 (nth (:path %) 2)))
+                (:errors result))))))
