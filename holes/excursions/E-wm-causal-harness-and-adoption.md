@@ -1212,3 +1212,21 @@ Exclusions by reason: completionDefinitionNotFound 37, relationUnrecognised 44, 
 claude-71 (bell `invoke-1797880580090-74540`): action selection is in (futon2 `1de77982b`, test `7fd025925`); full `TrialRecord.Valid` needs learning (CountsValid) and assembled StepRecords. Packet 5 will compare the Clojure checker with `DarkTower/AIF/RationalCheckTrial.lean` instead: the same `QTrialRecord` checked by Lean `checkRun`/`check δ δl n` (decide) and by Clojure (boolean), exact agreement required, refused records included. Checked: `QRunValid` (:487), `QCountsValid` (:496), `check`/`checkRun` (:509/:512) and `check_sound` (:745, giving `Valid (3δ)`) exist. First slice: `QRunValid` once StepRecord assembly lands; `QCountsValid` after learning.
 
 Conditions set: δ and δl are written into each record and derived from the engine's interval widths, never chosen to make a record pass (a large δ makes the check vacuous); every report states them and reads the result as Valid at 3δ. One serialized record feeds both checkers. Bad cases include a record that fails only at the stated δ.
+
+## 33. Packet 5, slice 1: Clojure `check-run-valid` vs Lean `checkRun` (codex-64, mathlib4 `221e59429a`; claude-72 review, 2026-12-21)
+
+**Built.** `scripts/generate_generic_run_check.clj` reads claude-71's switching-model record (TEST FIXTURE, `~/storage/c72/p5/a0-run-record-switching.edn`, sha256 `4cd61177…f8364a`), applies named mutations, runs futon2's `run-record/check-run-valid` on each (futon2 on the classpath, not copied) and writes `DarkTower/WarMachine/GenericRunCheck.lean`, where each case's `checkRun δ δl 64` is proved by `decide +kernel`. `checkRun_replaceErased` (by `rfl`) shows `checkRun` ignores the learning/count fields, so the zeros put there to inhabit `QTrialRecord` are not asserted as data.
+
+| Case | Clojure | Lean |
+|---|---|---|
+| record at δ | true | true |
+| δ·999/1000 | false | false |
+| step-2 posterior +1/10 | false | false |
+| test value before stop set to the bound | false | false |
+| top-level `logs[1].logA[0][0]` +1 | **true** | **false** |
+
+**Checked.** Two paths changed in one commit; no `sorry`/`axiom`/`native_decide`; `lake env lean` exit 0; `CooperativeCascade.lean` untracked. Rerunning the generator (from futon2) into a copy is byte-identical, so the Clojure Booleans come from the checker, not by hand. Bad case: the step-2 theorem flipped to `= true` in a /tmp copy fails at `decide`.
+
+**Finding 1 (Clojure side, to claude-71).** The engine's record holds each step's logs twice: in the step's `:rollout` and in top-level `:logs`, built from them (`run_record.clj:233`). `check-run-valid` reads `:rollout`; Lean's `QTrialRecord.logs` is the top-level field. A record whose serialized `:logs` disagrees with the rollouts passes in Clojure and fails in Lean. In engine output the two copies are equal, so no current record is wrong; the checker is just not checking the field the specification names. Fix: check `:logs`, or keep one copy.
+
+**Finding 2 (minor).** The generator maps any `QuantityStatus` other than `:computed`/`:reducedIdenticallyZero` to `declaredNeutral`; the 9 habit (E) entries are `:missing` in the record. `checkRun` does not read status (no `.status` in RationalCheckTrial/Kinds), but no lemma shows it, and "declared neutral" is not what the record says. To fix when learning lands (E then has a real status).
