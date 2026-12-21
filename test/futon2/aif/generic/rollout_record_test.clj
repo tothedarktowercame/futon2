@@ -415,3 +415,24 @@
           bad (assoc emitted :handedFirst [1 0])]
       (is (some #(= :handed_first_iff (:part %))
                 (:errors (rollout/check-handed-valid bad (:delta-step emitted))))))))
+
+(deftest handoff-reads-the-stored-point-not-the-enclosure
+  ;; The action part of delta is 0, so check handoff at delta 0: a handoff
+  ;; built from posterior-enclosure midpoints (not the emitted point) must fail.
+  (let [observations [(model/received :said 0) (model/received :said 1)]
+        first-state (:state (trial/step 8 (trial/begin switching-model)
+                                        (get observations 0)))
+        state (:state (trial/step 8 first-state (get observations 1)))
+        emitted (rollout/assemble-step 8 (:model state) (get-in state [:record :step 1])
+                                       observations {:n 64 :fuel 8})
+        midpoints (mapv (fn [box] (/ (+ (:lo box) (:hi box)) 2))
+                        (get-in state [:posterior-enclosure :posterior]))
+        from-enclosure (assoc emitted :posterior midpoints)
+        handed (#'rollout/handed-from-state
+                from-enclosure (#'rollout/qpredicted-next from-enclosure))
+        bad (assoc emitted :handedDown handed)]
+    (is (= 0 (get-in emitted [:delta-parts :action])))
+    (is (:valid (rollout/check-handed-valid emitted 0)))
+    (is (not= (:posterior emitted) midpoints))
+    (is (some #(= :handed_down (:part %))
+              (:errors (rollout/check-handed-valid bad 0))))))
