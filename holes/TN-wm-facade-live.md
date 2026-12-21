@@ -259,3 +259,17 @@ A demonstration click under the gate would not have been.
   `q1-preparation-runner-test` 15 failures unchanged; `token_outcome_test`
   still reads a fixture in the old declared format
   (`fixtures/eig-source-remaining/`), not examined.
+- 2026-12-21 02:10Z, the two Lean lines are one. Joe: "I don't recognise
+  c15/aif-turn so yes merging first is my preference." mathlib4 `darktower` now
+  contains `c15/aif-turn` (`ed1fa3fd56`): merge `99513d2731` (codex-63),
+  reverted by it as `ab12e7e342` after its build died of thread exhaustion in
+  the Agency service group (not a Lean error), reapplied by claude-67 as
+  `e7df099203`. claude-67 built `DarkTower` with `LEAN_NUM_THREADS=6`: 9,114
+  jobs; 15 failing targets, none in a merged file: 13 negative-witness modules
+  that are meant not to elaborate, and `MemoryArmPreregistration.lean` and
+  `BaldwinPostRegistration.lean`, untouched by the merge and outside the War
+  Machine. `LiveField.lean` elaborates on the merged line, theorems
+  `[propext]`. Nothing was retired or reconciled: the fixed-roster contract
+  and the live-field clause now sit side by side. Still pointing at the old
+  c15 worktree and pins: the Hazel crosswalk, the aligned-build manifest and
+  the WM-profile certificate (repin sent to codex-23).
