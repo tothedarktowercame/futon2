@@ -953,3 +953,29 @@ learns. Two consequences to test: (i) the joint over children is then not a
 free choice of rule but should be read off the cascade (children that rest on
 the same patterns are correlated); (ii) fuel, which Joe says governs
 recursion, is the depth and breadth budget of this tree.
+
+## 28. L3c: Joe's rulings written into the rule (2026-12-21)
+
+mathlib4 `ca4e4786dd..c6e150e7a6` (codex-64; rule diff and the refusal and
+termination proofs read by claude-67; all eleven lifecycle files check).
+
+`RuledClauses` is one further conjunct of `ModelAdapterConsistent`
+(`LifecycleClickModel.lean`): distinct residual ids before and after; a click
+that receives nothing keeps phase and residual list; no attempt selected on an
+operator-reserved residual; an exhausted outcome requires a selected attempt;
+a selected return ends as an operator return. The last two are claude-67's
+derivation from ruling 5 (a return costs no fuel) and are marked so in the file.
+
+Now proved: property 5 as first stated, both clauses, no extra hypothesis
+(`modelStep_operatorResidualOnlyReturns`); no observation of an
+operator-reserved residual, without the uniqueness hypothesis; a
+no-observation click preserves phase and residuals. The three L3
+counterexample clicks are refused, each by the clause it violates.
+
+Ruling 2 is in the definition of a run, not in the single-click rule:
+`RespectsTerminalOutcome` (every click but the last observes). For such a run,
+length <= fuel + 1 (`terminalRun_length_le_fuel_add_one`); two returns in a row
+are refused. Without that condition runs are still unbounded (a conforming
+return repeated), proved as `arbitrarily_long_clickRuns_without_terminal_rule`.
+So the runtime must enforce the terminal condition on runs; the per-click
+certificate cannot.
