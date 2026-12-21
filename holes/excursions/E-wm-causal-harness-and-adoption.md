@@ -915,3 +915,45 @@ itself is self-judged, so `JudgeIndependent o` is false. `boundary_holds_sound`
 does not catch it, because `.total` derives those fields from `o`. A real
 record whose retained fields disagree with its observation would read
 holds. Sent back as L6d' (below).
+
+## 24. Joe: Giraffe holds nothing; DONE is definitive (2026-12-21)
+
+Joe: "I don't remember greenlighting holds or backlogs for Giraffe. It is
+meant to be live in the same sense of substrate-2 and it has no business ...
+'holding' anything. It is meant to maintain an always up to date global
+priority list that is available to myself, to agents, and to the WM. If it
+lacks the information or inputs or programmed capability to do that, then
+this is something to address. But hold-lists and backlogs are in this context
+symptomatic not 'permitted' ... The only considerable blocker ... is that we
+need to know which missions (and other META items) are DONE and that needs to
+be definitive and not guessed. ... DONE should refer to metadata in
+substrate-2 and it should be reflected in the files but not guessed at. If
+something needs a ruling 'is this done or not' that should come to me. But
+that is not a Giraffe hold list, that is *my* hold list."
+
+What this changes in section 21:
+- Proposal (1), giving the 52 holds typed exclusion constructors, is
+  WITHDRAWN. The holds are symptoms to remove, not reasons to record. The
+  field is every task Giraffe knows that is not DONE. An item whose DONE
+  status is undecided goes on Joe's list for a ruling, not into a hold.
+- The 12 unread-new items, `E-pattern-monkey` among them, are a symptom
+  too: Giraffe is not reading new items as they appear.
+
+Where the holds come from (first look, claude-72):
+- Giraffe copies them from the futon2 registry.
+  `futon3c/src/futon3c/giraffe/missions.clj:87` `hold` takes
+  `:mission/unselectable-reason`, then close-condition-unstated, then
+  `:status-class`, for any open row with `registry/live-mission?` false
+  (`futon2 mission_registry.clj:850`, which excludes
+  `:complete :inactive :draft :operator-gated`).
+- DONE is guessed today. A regex over the status line,
+  `mission_registry.clj:112` (`complete|completed|closed|done|discharged`),
+  and status-line prefixes (`:1006`), decide `:complete`. No substrate-2
+  metadata is consulted.
+- `:ticket-operator-gated` cites an earlier ruling, "Joe 2026-11-06, items
+  gated on the operator are their own class and not for automated work"
+  (`mission_registry.clj:1054`). To ask Joe: is operator-gated "his hold
+  list" in today's sense, or is it superseded too?
+
+Discovery dispatched: codex-23 (owner of futon2 src), read-only. Packet:
+`~/storage/c72/c72-GH1-packet.md`.
