@@ -211,3 +211,43 @@ has a reason to be efficient with tokens in its strategy.
   the gap between a well-typed breadcrumb and a true one.
 - Guard: the cost of the judging instrument is part of the step's cost and is
   not optional. A strategy must not become cheaper by skipping its check.
+
+## 11. The cascade as the growing solution, and how the machine learns (Joe, 2026-12-21)
+
+**Choice is forward, not credited back.** A step is chosen for what the model
+expects to follow from it. MAP looks for earlier episodes that tackled similar
+gaps; that assembles the prior for how this one will go. (claude-67 had listed
+"credit from late results back to early steps" as unsolved; Joe corrected
+this.)
+
+**The cascade grows until it describes the solution.** Joe: "rather than
+building up a big cascade that we then refer to as a Guide to Oneshotting the
+Solution, we keep building the cascade up until it actually describes the
+solution, and then we know we're done." IDENTIFY states the gap; MAP gathers
+what is available; DERIVE and ARGUE grow the cascade, each pattern application
+filling a hole or exposing smaller ones; VERIFY checks no holes remain and the
+account answers the gap; INSTANTIATE carries it out. A cascade with no holes
+is the VERIFY exit, not yet a built thing. The stored cascade is pinned to the
+mission text and the library and re-checked when either changes; its growth
+spends fuel.
+
+**Learning, in the model's own terms.**
+
+| What changes | Timescale | From what evidence | Where it lives |
+|---|---|---|---|
+| Belief about this mission's state | within a click | the judged observation of a residual | breadcrumbs |
+| Expectation "this kind of step, in this kind of state, gives this observation at this cost" | across clicks | each step's own observation and measured token cost | the machine's data (counts) |
+| What MAP looks for and retrieves first | across missions | finished cascades: which early finding the solution depends on | priors over retrieval; lore from re-read missions |
+| What kinds of step, residual and module exist | rarely | a diagnosed gap that the above cannot express | the codebase, changed by a mission |
+
+**Credit by causal analysis.** Joe: "Remember that idea that we came across in
+MAP and found interesting? Yeah, it turned out to be the clue to the whole
+thing. How can we find more things like that in future missions." A finished
+cascade is a structure whose dependencies are explicit, so which MAP finding
+the solution rests on can be read from it. This shows what was used, not what
+was necessary. DiagramProver is the diagnostic that scaffolds this analysis;
+the machine is the developing entity. Consistent with the 2026-12-20 ruling
+that diagnostics are not machine inputs, a diagnostic finding reaches the
+machine as a change to its code or data, made by a mission in the live field.
+That is why façades are anathema here: the machine develops through its
+codebase and data, so anything prepared or pretended corrupts what it becomes.
