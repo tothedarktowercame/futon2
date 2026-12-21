@@ -741,3 +741,71 @@ codex-64, read-only; constructor names spot-checked by claude-67
   shrink is feasible but hard; not proposed.
 
 Awaiting Joe's choice among A, the count-derived slice, and C (section 23).
+
+## 25. L2 closed: a count-derived click is an instance of the generic turn (2026-12-21)
+
+mathlib4 `darktower` at `e6a4ddae0a` (not pushed). Nine slice files, each
+checked alone with `lake env lean`, exit 0, no `sorry`, `axiom` or
+`native_decide`. The five exact-zero files are unchanged since `1a1a190bf2`.
+
+**What is proved.** `exists_count_instance`
+(`LifecycleCountSliceInstance.lean`): for a click that attempted a residual and
+got a reading, with tables read from positive counts, there is a run of the
+stock generic trial whose stock run record is valid at tolerance 0 and which
+makes the click a `ModelLifecycleTurnInstance`. The instance has five fields:
+the record's facts are the click's facts; the adapter rule; the click's two
+tables are the trial's tables; the record represents the trial; the record is
+valid.
+
+**Two corrections to the specification found on the way.**
+1. The old adapter rule contained the single reliability-number belief formula
+   four definitions down. `ModelAdapterConsistent` is the same rule with only
+   that clause exchanged for "the retained belief is the claim-truth share of
+   the generic update under the tables the click carries". For outcomes with no
+   observation the two rules are proved equivalent
+   (`modelAdapter_iff_of_not_observed`); at the exact tables the old rule
+   implies the new one (`exact_modelAdapter_of_legacy`).
+2. The old `RecordRepresentsTrial` asked for the selected action and the
+   reading in one step of the record, and for the after-belief to be the mass
+   of one state. The generic record puts the action in one step and the
+   reading in the next, so no stock record could have met it, for the
+   exact-zero slice either. `ModelRecordRepresentsTrial` asks for the two
+   consecutive steps and for the claim-truth share.
+
+**The belief is one belief.** `count_modelTransition` gets the table-level rule
+from the trial's generic update (carried back to named states by
+`exactUpdate_pullback`). `beliefUnder_zero_eq_prior` shows the initial
+"no reading yet" observation leaves the handed prior unchanged, and
+`step_one_belief_eq_update` shows the record's step-1 belief is that same
+update. So the instance's two hypotheses about the after-belief are the same
+statement.
+
+**Refusals.** `exact_model_refused_by_count` is closed (no mismatch supplied by
+the caller): the exact-zero tables are refused against a count trial at the
+entry "probed and no reading". `correspondence_refuses_A_mismatch` and
+`transition_refuses_wrong_marginal` are the general forms.
+
+**The placeholder is gone.** The uniform 1/4 cost masses and `countCarriers`
+were deleted. The model predicates take the trial and the three encodings and
+read no cost-mass field.
+
+**Hypotheses the instance keeps** (facts about a click, not about the model):
+the adapter facts no table determines (live field, boundary, step cost, fuel,
+threshold); the after-belief equals the generic one; the generic turn's action
+is the attempt.
+
+**Open, stated in the file headers.**
+- Operator return under count tables: the adapter keeps the belief unchanged;
+  the generic belief moves by the transition leak. No instance for a return.
+- "The turn's action is the attempt" is a hypothesis; the ordering theorems in
+  `LifecycleCountSliceEFE` say when attempt has lower G but are not joined to
+  the turn's selection.
+- The reverse implication (new belief rule to old) at the exact tables.
+- Strict positivity of state information and the claim-truth share (5d, 5e).
+- The old instance predicates (`LifecycleTurnInstance`, `RecordRepresentsTrial`,
+  `AdapterConsistent`) remain in `LifecycleTurn.lean`, unsatisfied by any stock
+  record. Retiring them belongs to L5.
+
+**Not run on anything live.** These are theorems about the model. No click,
+no live-field data and no runtime record entered. L6 (encode run `512e33df`)
+is the first contact with a real record.

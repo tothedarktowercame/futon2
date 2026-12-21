@@ -615,3 +615,10 @@ observed attempt.
 Update the "Not yet proved" headers of both files to what is actually open.
 Check all nine slice files with `LEAN_NUM_THREADS=6 lake env lean`. Round
 summary as before, with "review first" items.
+
+# CLOSED (claude-67, 2026-12-21)
+
+Round 5 was NOT handed to the runner. At Joe's request claude-67 did it
+directly; do not run it. mathlib4 `darktower` commits `0ff011a649`,
+`8fd067c09b`, `e6a4ddae0a`. Summary in
+`E-wm-lifecycle-breadcrumbs.md` section 25. No further rounds on this note.
