@@ -11,17 +11,16 @@
   arithmetic is returned as typed refusals with its Lean obligation. Numeric
   vectors use position i for Fin n value i and exact ratios for ℚ embedded in
   the Lean ℝ."
-  (:require [futon2.aif.generic.belief :as belief]
+  (:require [futon2.aif.generic.action :as action]
+            [futon2.aif.generic.belief :as belief]
             [futon2.aif.generic.efe :as efe]
             [futon2.aif.generic.free-energy :as free-energy]
             [futon2.aif.generic.model :as model]
+            [futon2.aif.generic.posterior :as posterior]
             [futon2.aif.generic.precision :as precision]))
 
 (def missing-pieces
-  [{:piece :action-selection
-    :lean "DarkTower.AIF.Trial.actionMass/Selects"
-    :detail "Certified posterior action aggregation and overlap handling are not implemented."}
-   {:piece :learning
+  [{:piece :learning
     :lean "DarkTower.AIF.Concentrations.learnSoft/learn"
     :detail "Generic A/B/C/D/E count learning is not implemented."}
    {:piece :record-validity
@@ -82,8 +81,8 @@
   (and (map? value) (= :refused (:status value))))
 
 (defn ^{:spec/lean "DarkTower.AIF.Trial.beliefUnder"} step
-  "Run generic perception, F, G and precision for one turn, then return the
-  typed action-selection refusal with the updated state. `Received.nothing`
+  "Run generic perception, F, G, precision and action selection for one turn,
+  then return the typed learning refusal with the updated state. `Received.nothing`
   adds no observation count; its belief is the unconditioned B prediction
   (Received.lean:40-50)."
   [fuel state received]
@@ -132,8 +131,30 @@
                                 fuel (:model state) f-values g-values t)
               with-scores (assoc updated :F f-values :G g-values
                                  :precision precision-result)]
-          (refusal :generic-kernel-unavailable :action-selection
-                   {:state with-scores :received received}))))))
+          (if (or (= :indeterminate (:status precision-result))
+                  (= :refused (:status precision-result)))
+            (assoc precision-result :state with-scores)
+            (let [bracket (:beta-bracket precision-result)
+                  posterior-result
+                  (if (= (first bracket) (second bracket))
+                    (posterior/policy-posterior fuel (:model state)
+                                                (first bracket) f-values g-values)
+                    (posterior/policy-posterior-over-bracket
+                     fuel (:model state) bracket f-values g-values))
+                  action-result
+                  (if (>= t (get-in state [:model :horizon]))
+                    {:status :none :reason :last-step}
+                    (let [masses (action/action-mass
+                                  posterior-result (:policies state) t
+                                  (count (get-in state [:model :actions])))]
+                      (if (map? masses)
+                        masses
+                        (assoc (action/select-action masses) :masses masses))))
+                  with-action (assoc with-scores
+                                     :posterior-enclosure posterior-result
+                                     :action action-result)]
+              (refusal :generic-kernel-unavailable :learning
+                       {:state with-action :received received}))))))))
 
 (def required-record-keys
   #{:stop :step :rcv :smoothed :etaA :etaC :etaE

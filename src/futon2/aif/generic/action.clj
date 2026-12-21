@@ -1,0 +1,143 @@
+(ns futon2.aif.generic.action
+  "Certified action masses and selection over generic finite policy vectors.
+
+  Mirrors DarkTower.AIF.Trial.actionMass and Selects (Turn.lean:478-485).
+  Vector position i represents Fin n value i and exact ratios are Q embedded
+  in R. No midpoint ordering is used."
+  )
+
+(defn- exact-rational? [value]
+  (or (integer? value) (ratio? value)))
+
+(defn- refusal? [value]
+  {:pre [(map? value)] :post [(boolean? %)]}
+  (= :refused (:status value)))
+
+(defn- sum-endpoint [posterior policies t action endpoint]
+  {:pre [(vector? posterior) (vector? policies) (= (count posterior) (count policies))
+         (int? t) (>= t 0) (int? action) (>= action 0) (keyword? endpoint)]
+   :post [(number? %) (exact-rational? %)]}
+  (reduce (fn [total index]
+            (if (= action (get (get policies index) t))
+              (+ total (get (get posterior index) endpoint))
+              total))
+          0 (vec (range (count policies)))))
+
+(defn- interval-metadata [posterior-result]
+  {:pre [(map? posterior-result)] :post [(map? %)]}
+  (cond-> {}
+    (= :declared-reduction (:provenance posterior-result))
+    (assoc :provenance :declared-reduction :lean-correspondence :none)
+    (= true (:all-weights-zero posterior-result))
+    (assoc :all-weights-zero true)))
+
+(defn ^{:spec/lean "DarkTower.AIF.Trial.actionMass"} action-mass
+  "Sum posterior boxes for policies whose Fin T action at step t is u.
+  When real posterior mass sums to one, complement bounds are also sound:
+  mass(u)=1-sum_{u'!=u}mass(u'), so max(sum lo,1-sum other hi) is a lower
+  bound and min(sum hi,1-sum other lo) is an upper bound. The complement is
+  not used for ENNReal's all-zero posterior."
+  [posterior-result policies t n-actions]
+  {:pre [(map? posterior-result) (vector? policies) (int? t) (>= t 0)
+         (int? n-actions) (pos? n-actions)
+         (or (refusal? posterior-result)
+             (and (vector? (:posterior posterior-result))
+                  (= (count (:posterior posterior-result)) (count policies))))
+         (every? (fn [policy]
+                   (and (vector? policy) (< t (count policy))
+                        (int? (get policy t)) (<= 0 (get policy t))
+                        (< (get policy t) n-actions)))
+                 policies)]
+   :post [(or (map? %) (and (vector? %) (= n-actions (count %))))]}
+  (if (refusal? posterior-result)
+    posterior-result
+    (let [posterior (:posterior posterior-result)
+          actions (vec (range n-actions))
+          raw (mapv (fn [action]
+                      {:lo (sum-endpoint posterior policies t action :lo)
+                       :hi (sum-endpoint posterior policies t action :hi)})
+                    actions)
+          all-zero (= true (:all-weights-zero posterior-result))
+          metadata (interval-metadata posterior-result)]
+      (mapv
+       (fn [action]
+         (let [interval (get raw action)]
+           (merge
+            (if all-zero
+              {:lo 0 :hi 0}
+              (let [other-actions (reduce (fn [result candidate]
+                                            (if (= action candidate)
+                                              result (conj result candidate)))
+                                          [] actions)
+                    other-lo (reduce (fn [total candidate]
+                                       (+ total (:lo (get raw candidate))))
+                                     0 other-actions)
+                    other-hi (reduce (fn [total candidate]
+                                       (+ total (:hi (get raw candidate))))
+                                     0 other-actions)]
+                {:lo (max (:lo interval) (- 1 other-hi))
+                 :hi (min (:hi interval) (- 1 other-lo))}))
+            metadata)))
+       actions))))
+
+(defn- dominates-all? [masses action]
+  {:pre [(vector? masses) (int? action) (>= action 0) (< action (count masses))]
+   :post [(boolean? %)]}
+  (reduce (fn [dominates candidate]
+            (and dominates
+                 (or (= action candidate)
+                     (>= (:lo (get masses action)) (:hi (get masses candidate))))))
+          true (vec (range (count masses)))))
+
+(defn- dominated? [masses action]
+  {:pre [(vector? masses) (int? action) (>= action 0) (< action (count masses))]
+   :post [(boolean? %)]}
+  (reduce (fn [dominated candidate]
+            (or dominated
+                (and (not (= action candidate))
+                     (> (:lo (get masses candidate)) (:hi (get masses action))))))
+          false (vec (range (count masses)))))
+
+(defn- degenerate-equal? [masses actions]
+  {:pre [(vector? masses) (vector? actions)] :post [(boolean? %)]}
+  (if (empty? actions)
+    false
+    (let [first-mass (get masses (first actions))]
+      (and (= (:lo first-mass) (:hi first-mass))
+           (every? (fn [action]
+                     (= [(:lo first-mass) (:hi first-mass)]
+                        [(:lo (get masses action)) (:hi (get masses action))]))
+                   actions)))))
+
+(defn ^{:spec/lean "DarkTower.AIF.Trial.Selects"} select-action
+  "Certify Selects by interval dominance, or return every action not strictly
+  dominated. Exact equal degenerate leaders each satisfy Selects."
+  [masses]
+  {:pre [(vector? masses) (seq masses) (every? map? masses)
+         (every? (fn [mass]
+                   (and (exact-rational? (:lo mass)) (exact-rational? (:hi mass))
+                        (<= (:lo mass) (:hi mass))))
+                 masses)]
+   :post [(map? %) (keyword? (:status %))]}
+  (let [actions (vec (range (count masses)))
+        all-zero (every? (fn [mass] (= true (:all-weights-zero mass))) masses)
+        dominators (reduce (fn [result action]
+                             (if (dominates-all? masses action)
+                               (conj result action) result))
+                           [] actions)]
+    (cond
+      all-zero
+      {:status :selected-tied :actions actions :all-weights-zero true
+       :certificate :ennreal-zero-div}
+      (= 1 (count dominators))
+      {:status :selected :action (first dominators)
+       :certificate :interval-dominance}
+      (and (> (count dominators) 1) (degenerate-equal? masses dominators))
+      {:status :selected-tied :actions dominators
+       :certificate :exact-equal-masses}
+      :else
+      {:status :indeterminate :reason :action-masses-overlap
+       :candidates (reduce (fn [result action]
+                             (if (dominated? masses action)
+                               result (conj result action)))
+                           [] actions)})))
