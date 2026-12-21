@@ -70,6 +70,40 @@
                                        received stop t) state))))
                     0 (range (count policies)))) [0 1])))
 
+(defn- independent-after-counts [record mdl received]
+  (let [whole (:wholeCounts record)
+        stop (:stop record)
+        smoothed (mapv (fn [t] (brute-smoothed record mdl received t))
+                       (range (inc stop)))
+        qvecs (mapv (fn [rcv]
+                      (if (= :said (:kind rcv))
+                        (mapv (fn [o] (if (= o (:value rcv)) 1 0)) [0 1])
+                        [0 0])) received)
+        a-after
+        (mapv (fn [s]
+                (mapv (fn [o]
+                        (+ (* (:omegaA record) (get-in whole [:aBefore s o]))
+                           (* (:etaA record)
+                              (reduce (fn [total t]
+                                        (+ total (* (get-in qvecs [t o])
+                                                    (get-in smoothed [t s]))))
+                                      0 (range (inc stop)))))) [0 1])) [0 1])
+        c-after
+        (mapv (fn [o]
+                (+ (* (:omegaC record) (get-in whole [:cBefore o]))
+                   (* (:etaC record)
+                      (reduce (fn [total t] (+ total (get-in qvecs [t o])))
+                              0 (range (inc stop)))))) [0 1])
+        d-after (mapv (fn [s]
+                        (+ (* (:omegaD record) (get-in record [:dBefore s]))
+                           (get-in smoothed [0 s]))) [0 1])
+        stop-posterior (get-in record [:step stop :posterior])
+        e-after (mapv (fn [p]
+                        (+ (* (:omegaE record) (get-in record [:eBefore p]))
+                           (* (:etaE record) (get stop-posterior p))))
+                      (range 4))]
+    {:aAfter a-after :cAfter c-after :dAfter d-after :eAfter e-after}))
+
 (deftest full-run-passes-at-derived-delta-only
   (let [result (finished fixture/switching-model observations)
         record (:record result)
@@ -185,6 +219,87 @@
            {:eta-a (:etaA record) :eta-c (:etaC record) :eta-e (:etaE record)
             :omega-a (:omegaA record) :omega-c (:omegaC record)
             :omega-d (:omegaD record) :omega-e (:omegaE record)}))))
+
+(deftest qlearn-after-counts-match-independent-smoothing
+  (let [result @counts-finished
+        record (:record result)
+        direct-model (:model (trial/begin (assoc fixture/switching-model :D [1/2 1/2])))
+        expected (independent-after-counts record direct-model observations)
+        checked (run-record/check-learn record)
+        counts-valid (run-record/check-counts-valid record)]
+    (is (= (:aAfter expected) (get-in record [:wholeCounts :aAfter])))
+    (is (= (:cAfter expected) (get-in record [:wholeCounts :cAfter])))
+    (is (= (:dAfter expected) (:dAfter record)))
+    (is (= (:eAfter expected) (:eAfter record)))
+    (is (= :valid (:QLearn checked)))
+    (is (= {:a_after 0 :c_after 0 :d_after 0 :e_after 0}
+           (:residuals checked)))
+    (is (= :valid (:QCountsValid counts-valid)))
+    (is (= "TrialRecord.Valid at 3δ" (get-in result [:verdict :reads-as])))
+    (is (= "DarkTower.AIF.QTrialRecord.check_sound"
+           (get-in result [:verdict :soundness])))))
+
+(deftest nothing-and-early-stop-use-lean-zero-convention
+  (testing "nothing contributes zero to A and C learning"
+    (let [received [(model/received :said 0) (model/received :said 1)
+                    (model/received :nothing)]
+          record (:record (finished counts-switching-model received))]
+      (is (= [(+ (* 4/5 3) 1/3) (+ (* 4/5 1) 1/3)]
+             (get-in record [:wholeCounts :cAfter])))
+      (is (= :valid (:QLearn (run-record/check-learn record))))))
+  (testing "a stop at zero learns only t=0 and D uses smoothed zero"
+    (let [mdl (assoc counts-switching-model
+                     :stop-test {:statistic :estimate-uncertainty :bound 1/10})
+          state (:state (trial/step 8 (trial/begin mdl) (model/received :said 0)))
+          record (:record (trial/finish state))]
+      (is (= 0 (:stop record)))
+      (is (= [true false false] (mapv some? (:step record))))
+      (is (= (mapv (fn [before smooth] (+ (* 3/4 before) smooth))
+                   [1 1] (get-in record [:smoothed 0]))
+             (:dAfter record)))
+      (is (= :valid (:QLearn (run-record/check-learn record)))))))
+
+(deftest qlearn-bad-records-name-their-part
+  (let [record (:record @counts-finished)
+        delta (:delta record)]
+    (is (= :valid (:QLearn (run-record/check-learn (assoc record :delta 0)))))
+    (testing "swapping eta A and C breaks their updates"
+      (let [bad (assoc record :etaA (:etaC record) :etaC (:etaA record))
+            parts (set (map :part (:errors
+                                   (run-record/check-learn (assoc bad :delta 0)))))]
+        (is (contains? parts :a_after))
+        (is (contains? parts :c_after))))
+    (testing "D must not acquire an eta factor"
+      (let [bad (assoc record :dAfter
+                       (mapv (fn [before smooth]
+                               (+ (* (:omegaD record) before)
+                                  (* (:etaA record) smooth)))
+                             (:dBefore record) (first (:smoothed record))))]
+        (is (some #(= :d_after (:part %))
+                  (:errors (run-record/check-learn (assoc bad :delta 0)))))))
+    (testing "E reads the posterior at the stop"
+      (let [step-zero (get-in record [:step 0 :posterior])
+            bad (assoc record :eAfter
+                       (mapv (fn [before mass]
+                               (+ (* (:omegaE record) before) (* (:etaE record) mass)))
+                             (:eBefore record) step-zero))]
+        (is (some #(= :e_after (:part %))
+                  (:errors (run-record/check-learn (assoc bad :delta 0)))))))
+    (testing "A reads the last stored step"
+      (let [bad (update-in record [:wholeCounts :aAfter]
+                           (fn [rows]
+                             (mapv (fn [s]
+                                     (update (get rows s) 0 -
+                                             (* (:etaA record)
+                                                (get-in record [:smoothed 2 s]))))
+                                   [0 1])))]
+        (is (some #(= :a_after (:part %))
+                  (:errors (run-record/check-learn (assoc bad :delta 0)))))))
+    (testing "negative eta fails its named range conjunct"
+      (let [bad (assoc record :etaA -1)]
+        (is (some #(= :eta_nonneg (:part %))
+                  (:errors (run-record/check-learn bad))))))
+    (is (pos? delta))))
 
 (deftest counts-admission-refuses-each-invalid-input
   (is (= :QCounts/a_pos

@@ -469,13 +469,19 @@
   {:pre [(or (map? record) (vector? record))] :post [(map? %)]}
   (if (and (map? record) (contains? record :delta) (contains? record :delta-l))
     (let [run-verdict (run-record/check-run-valid record)
-          counts-verdict (run-record/check-counts record)]
-      (assoc run-verdict :counts
-             (if (= :refused (:status counts-verdict))
-               counts-verdict
-               {:QCounts (:QCounts counts-verdict)
-                :errors (:errors counts-verdict)
-                :QLearn :unchecked})))
+          counts-verdict (run-record/check-counts-valid record)
+          verdict (assoc run-verdict :counts
+                         (if (= :refused (:status counts-verdict))
+                           counts-verdict
+                           {:QCounts (:QCounts counts-verdict)
+                            :QLearn (:QLearn counts-verdict)
+                            :QCountsValid (:QCountsValid counts-verdict)
+                            :errors (:errors counts-verdict)}))]
+      (if (and (= :valid (:run verdict))
+               (= :valid (get-in verdict [:counts :QCountsValid])))
+        (assoc verdict :reads-as "TrialRecord.Valid at 3δ"
+               :soundness "DarkTower.AIF.QTrialRecord.check_sound")
+        verdict))
     (let [errors (if (map? record)
                  (structural-record-errors record)
                  [{:clause :record-fields :value record}])
@@ -489,9 +495,9 @@
                   :unchecked (reduce remove-checked-clause lean-valid-clauses checked)})))))
 
 (defn ^{:spec/lean "DarkTower.AIF.TrialRecord"} finish
-  "Stop a trial and assemble its exact rational QRunValid record. Learning
-  fields remain typed :learning-not-implemented; they are not zero-filled and
-  the record is eligible for Lean checkRun, not the full learning check."
+  "Stop a trial and assemble its exact rational record. Count-sourced trials
+  carry QLearn after-counts and are eligible for the full QValid check; direct
+  models remain explicitly :model-not-from-counts."
   [state]
   {:pre [(map? state)] :post [(map? %)]}
   (if-not (or (= :active (:phase state))

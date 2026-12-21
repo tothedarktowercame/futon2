@@ -6,7 +6,11 @@
   finite Lean indices and exact Clojure ratios embed Q into R. The stopping
   statistic is deliberately adapter-selected: :estimate-uncertainty is
   1-max_s stateEstimate(s), analogous to the task adapter's 1-P(completed).
-  Learning/count fields are marked missing, never filled with zero."
+  Count-sourced trials also compute QLearn's exact after-counts from the
+  stored received values, smoothed estimates, and stop posterior. Smoothing
+  before the stop is Lean's declared trust boundary (RunRecord.lean:150-160):
+  its correctness rests on the engine's forward-backward calculation, while
+  QLearn checks that the stored values are used exactly."
   (:require [futon2.aif.generic.belief :as belief]
             [futon2.aif.generic.logcert :as logcert]
             [futon2.aif.generic.rollout-record :as rollout]))
@@ -116,6 +120,70 @@
 (defn- model-counts-missing []
   {:status :missing :reason :model-not-from-counts})
 
+(defn- zero-vector [size]
+  (mapv (fn [_] 0) (range size)))
+
+(defn- qvec-at [record t observation-count]
+  (let [received (get-in record [:rcv t])]
+    (cond
+      (nil? received) (zero-vector observation-count)
+      (= :nothing (:kind received)) (zero-vector observation-count)
+      (= :said (:kind received))
+      (mapv (fn [observation]
+              (if (= observation (:value received)) 1 0))
+            (range observation-count))
+      :else (zero-vector observation-count))))
+
+(defn- qsmoothed-at [record t state-count]
+  (let [smoothed (get-in record [:smoothed t])]
+    (if (nil? smoothed) (zero-vector state-count) smoothed)))
+
+(defn- learned-counts [record]
+  (let [whole (:wholeCounts record)
+        a-before (:aBefore whole)
+        c-before (:cBefore whole)
+        d-before (:dBefore record)
+        e-before (:eBefore record)
+        horizon (dec (count (:rcv record)))
+        state-count (count d-before)
+        observation-count (count c-before)
+        policy-count (count e-before)
+        qvecs (mapv (fn [t] (qvec-at record t observation-count))
+                    (range (inc horizon)))
+        qsmoothed (mapv (fn [t] (qsmoothed-at record t state-count))
+                        (range (inc horizon)))
+        stop-posterior (get-in record [:step (:stop record) :posterior])
+        a-after
+        (mapv (fn [state]
+                (mapv (fn [observation]
+                        (+ (* (:omegaA record) (get-in a-before [state observation]))
+                           (* (:etaA record)
+                              (reduce (fn [total t]
+                                        (+ total (* (get-in qvecs [t observation])
+                                                    (get-in qsmoothed [t state]))))
+                                      0 (range (inc horizon))))))
+                      (range observation-count)))
+              (range state-count))
+        c-after
+        (mapv (fn [observation]
+                (+ (* (:omegaC record) (get c-before observation))
+                   (* (:etaC record)
+                      (reduce (fn [total t]
+                                (+ total (get-in qvecs [t observation])))
+                              0 (range (inc horizon))))))
+              (range observation-count))
+        d-after
+        (mapv (fn [state]
+                (+ (* (:omegaD record) (get d-before state))
+                   (get-in qsmoothed [0 state])))
+              (range state-count))
+        e-after
+        (mapv (fn [policy]
+                (+ (* (:omegaE record) (get e-before policy))
+                   (* (:etaE record) (get stop-posterior policy))))
+              (range policy-count))]
+    {:aAfter a-after :cAfter c-after :dAfter d-after :eAfter e-after}))
+
 (defn- tighten-delta [fuel n l value lower upper]
   {:pre [(int? fuel) (>= fuel 0) (int? n) (pos? n)
          (number? l) (number? value) (number? lower) (number? upper)]
@@ -171,11 +239,11 @@
 
 (defn ^{:spec/lean "DarkTower.AIF.QTrialRecord.QRunValid"} assemble-run
   "Assemble QTrialRecord's run fields from real engine steps. N is stated,
-  delta-l and delta are derived. Count/learning fields remain typed missing so
-  a serializer may run checkRun but must refuse the full learning check. With
-  no stop test, testBound is -1: estimate uncertainty is nonnegative, so this
-  fixed disabled bound truthfully claims no early crossing and is not fitted
-  to the observed run."
+  delta-l and delta are derived. For a count-sourced model, after-counts are
+  the exact QLearn formulas over every index 0..H; absent stored values and a
+  Received.nothing both supply the zero outcome vector. With no stop test,
+  testBound is -1: estimate uncertainty is nonnegative, so this fixed disabled
+  bound truthfully claims no early crossing and is not fitted to the run."
   [state]
   {:pre [(map? state)] :post [(map? %)]}
   (let [model (:model state)
@@ -227,7 +295,7 @@
                                {:aBefore (:a counts) :cBefore (:c counts)
                                 :aAfter missing :cAfter missing}
                                absent)
-                record {:stop stop
+                base-record {:stop stop
                         :step (truncate steps stop horizon)
                         :rcv (truncate observations stop horizon)
                         :logs (truncate (mapv :rollout steps) stop horizon)
@@ -248,7 +316,13 @@
                         :dAfter (if (some? counts) missing absent)
                         :eBefore (if (some? counts) (:e counts) absent)
                         :eAfter (if (some? counts) missing absent)}]
-            record))))))
+            (if (nil? counts)
+              base-record
+              (let [after (learned-counts base-record)]
+                (-> base-record
+                    (assoc-in [:wholeCounts :aAfter] (:aAfter after))
+                    (assoc-in [:wholeCounts :cAfter] (:cAfter after))
+                    (assoc :dAfter (:dAfter after) :eAfter (:eAfter after)))))))))))
 
 (defn- max-row-residual [actual expected]
   (reduce (fn [largest row-index]
@@ -321,6 +395,64 @@
                                         (mapcat (fn [step]
                                                   (mapv (fn [x y] (abs (- x y)))
                                                         (:D step) d-model)) steps)) 0)}}))))
+
+(defn- vector-residual [actual expected]
+  (reduce max 0 (mapv (fn [left right] (abs (- left right))) actual expected)))
+
+(defn ^{:spec/lean "DarkTower.AIF.QTrialRecord.QLearn"} check-learn
+  "Transcribe every QLearn conjunct at the record delta. qvecAt and
+  qsmoothedAt are evaluated at every Fin (H+1) index and are zero when the
+  corresponding stored option is nil; Received.nothing also has the zero
+  outcome vector."
+  [record]
+  {:pre [(map? record)] :post [(map? %)]}
+  (let [whole (:wholeCounts record)]
+    (cond
+      (= :model-not-from-counts (:reason whole))
+      {:status :refused :reason :model-not-from-counts}
+      (not (map? whole))
+      {:status :ok :QLearn :invalid :errors [{:part :whole_present}]
+       :delta (:delta record)}
+      :else
+      (let [expected (learned-counts record)
+            delta (:delta record)
+            residuals
+            {:a_after (max-row-residual (:aAfter whole) (:aAfter expected))
+             :c_after (vector-residual (:cAfter whole) (:cAfter expected))
+             :d_after (vector-residual (:dAfter record) (:dAfter expected))
+             :e_after (vector-residual (:eAfter record) (:eAfter expected))}
+            eta-values [(:etaA record) (:etaC record) (:etaE record)]
+            omega-values [(:omegaA record) (:omegaC record)
+                          (:omegaD record) (:omegaE record)]
+            errors (cond-> []
+                     (not (every? (fn [value] (>= value 0)) eta-values))
+                     (conj {:part :eta_nonneg})
+                     (not (every? (fn [value] (and (pos? value) (<= value 1)))
+                                  omega-values))
+                     (conj {:part :omega_rate})
+                     (> (:a_after residuals) delta) (conj {:part :a_after})
+                     (> (:c_after residuals) delta) (conj {:part :c_after})
+                     (> (:d_after residuals) delta) (conj {:part :d_after})
+                     (> (:e_after residuals) delta) (conj {:part :e_after}))]
+        {:status :ok :QLearn (if (empty? errors) :valid :invalid)
+         :errors errors :delta delta :residuals residuals}))))
+
+(defn ^{:spec/lean "DarkTower.AIF.QTrialRecord.QCountsValid"} check-counts-valid
+  "Check 0<=delta, QCounts, and QLearn, exactly as QCountsValid."
+  [record]
+  {:pre [(map? record)] :post [(map? %)]}
+  (let [counts (check-counts record)]
+    (if (= :refused (:status counts))
+      counts
+      (let [learn (check-learn record)
+            errors (vec (concat
+                         (if (>= (:delta record) 0) [] [{:part :delta_nonneg}])
+                         (:errors counts) (:errors learn)))]
+        {:status :ok
+         :QCountsValid (if (empty? errors) :valid :invalid)
+         :QCounts (:QCounts counts) :QLearn (:QLearn learn)
+         :errors errors :delta (:delta record)
+         :residuals {:QCounts (:residuals counts) :QLearn (:residuals learn)}}))))
 
 (defn- distribution-valid? [xs delta]
   (and (every? (fn [x] (>= x 0)) xs)
