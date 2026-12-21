@@ -145,3 +145,24 @@ Prepared inputs still gating or shaping behaviour (façade check): the nine-item
 ledger (can gate readings); `outer-admission.edn` (gates rows with undefined completion; admitted
 count not retained); `focus/task-areas-v1.json` (focus vocabulary); allow-lists for algorithms and
 repair evaluators; the empty ticket fallback.
+
+## Fact to add: the reading authority (from RP-2 and RP-2b, 2026-12-21)
+
+`Requirements` Q2 (mathlib4 `3e834a1a13`) compares three independently
+produced things. For it to be verifiable a run must retain:
+
+1. from the reader of the selected mission source, under
+   `:selected-target-reading` with its `:target`: a `:reading-authority` of
+   `:source-pin` (which source bytes), `:content-hash` (of those bytes) and
+   `:receipt-hash` (of the reader's receipt);
+2. from the constructor, on each construction entry: its citation of that same
+   three-field authority;
+3. from outer selection: the selected live source's hash (already retained at
+   `[:outer/selection :selected-source :sha256]`).
+
+State on 2026-12-21 over the five newest runs (`6bba2043`, `5003fddb`,
+`0e16bfa3`, `512e33df`, `1a01fb13`): (1) 0 of 5; (2) 0 of 5; (3) 5 of 5. All
+five carry a typed `:selected-target-reading`, and in none of the five is it
+`:published`. Q2 is unverifiable for all five. The futon2 projection
+(`7ad378471`, `3afcfc2a0`) reads each side from its own record and reports
+"not recomputable" otherwise; it never copies one side into the other.
