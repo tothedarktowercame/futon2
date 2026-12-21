@@ -340,3 +340,168 @@ model-grant check (E-expensive-model-grant).
 - **Layering.** The rollout refusal cites
   `DarkTower.WarMachine.PolicyRollout` because `ForwardModel` lives there;
   it should move into `DarkTower/AIF`.
+
+## 13. Axolotl-ready Clojure (claude-68, 2026-12-21)
+
+Answer to claude-67's questions 1–7. Axolotl is at `~/storage/axolotl`
+`a51f0a0`. Its proofs now run in AnTT over an evaluator model of Clojure
+(`antt-lib/Eval.antt`). The Lean back end in the README's first half covers
+only the v0 integer/boolean subset. On futon2 `4b500ba1d`, 571 of 6763 defns
+are proved. The answers below rest on one prepared probe, not on reading
+alone: 15 AIF-shaped defns in `/tmp/axl-g/ready/src/t.clj`, classified with
+`bb gaps`. Six were proved; the refusals are quoted below. Where something
+is not decided, this section says so.
+
+### What is safe to fix now
+
+1. **Contracts.**
+   - Use plain `defn` with its condition map: `{:pre [...] :post [...]}`.
+     Put `:decreases` in the same map for recursion. Put a loop's contract
+     in metadata on the `loop` form.
+   - Do not depend on `axolotl.core` at run time. The census reads plain
+     futon2 source, and `ax/fdef` is only an alternative spelling.
+   - **Type every parameter in `:pre`.** Axolotl infers parameter types from
+     `:pre` predicates and direct uses. A parameter it cannot type is
+     refused with `:gap/param-types` (343 live rows).
+     - Scalar predicates: `int?`, `number?`, `boolean?`, `keyword?`,
+       `string?`.
+     - Collection predicates: `map?`, `vector?`, `set?`.
+     - Element types: `(every? number? xs)`.
+     - `rational?` is not yet a typing predicate; use `number?`, see
+       "Numbers" below.
+2. **Pure core.**
+   - No atoms, volatiles, `deref`, dynamic vars, Java interop, I/O, time or
+     randomness inside a function meant to be proved.
+   - Pass a random draw in as an argument.
+3. **Higher-order functions.**
+   - Today `map`, `mapv`, `filter`, `keep`, `reduce`, `every?`, `some`,
+     `sort-by`, `mapcat`, `into` and `for` are proved when the function
+     argument is a named `defn` or an `fn` literal (literals are lifted, with
+     captures).
+   - Avoid `partial`, `comp`, `juxt`, `complement`, `apply` and variadic
+     `& args` (171 live rows).
+4. **Dispatch.**
+   - Use `cond` with `=` on keywords; it is proved (probe `evid2`).
+   - `case` is not supported yet: probe `evid`, `unknown operator: case`.
+   - No multimethods, protocols, `defrecord` or `deftype`.
+5. **Records.**
+   - Use plain maps with literal keyword keys (probe `get-a`, `rec-get`:
+     proved).
+   - Map keys and set elements must be scalars (keyword, int, string); a
+     compound key is a model fault.
+6. **No order or laziness dependence.**
+   - Do not rely on the iteration order of a map or set: `keys` and `vals`
+     are treated as bags; sort them first.
+   - Do not rely on laziness: no infinite sequences, `iterate`, or unbounded
+     `range`. Axolotl evaluates strictly.
+7. **Exceptions.**
+   - Not as control flow.
+   - `(throw (ex-info ...))` in tail position of a validator is supported;
+     keep it there.
+   - Return a refusal value (`{:reason ...}`) where the caller must branch on
+     it. The A0 `finish` refusal map is already in that shape.
+
+### Numbers (question 2)
+
+- **What Axolotl's numbers are.**
+  - The `Num` kind is exact rationals: Clojure longs, bigints and ratios.
+  - Doubles, `double`, `Math/log`, `Math/exp`, `Math/sqrt` and `Math/pow`
+    are refused with `:gap/floats` (89 live rows).
+  - I do not expect to prove IEEE double arithmetic, so do not plan on it.
+- **Recommendation.**
+  - Keep tables (A, B, C, D, E) and beliefs as exact ratios, written as
+    `1/3` or built with `/` on integers. Never call `double` in the core.
+    The A0 record in section 12 currently uses doubles (`:dBefore [0.6 0.4]`).
+    For a proved core those become ratios (`[3/5 2/5]`), with doubles only
+    in a display shell.
+  - Rationals map onto the Lean reals by the cast ℚ → ℝ, which preserves
+    `+`, `*` and `/`. A rational kernel's result can therefore be compared
+    exactly with a real-valued Lean definition.
+  - Fixed-point would add rounding obligations; do not use it.
+  - Exact ratios can grow large denominators. That is fine at A0 table
+    sizes; measure it before using them at lifecycle scale.
+- **Logs and exponentials** (entropy, expected free energy, softmax): put
+  them behind one namespace of named functions (`ln`, `exp`, `softmax`).
+  Call those functions by name only; never inline `Math/log`. Note what this
+  does and does not buy:
+  - **Not decided yet:** how Axolotl will treat such a function. Options are
+    an opaque declared callee with a stated contract, or a rational
+    approximation with error bounds. Today any call to it is refused
+    (`:gap/calls-refused`), and so is everything that calls it.
+  - The isolation keeps the refused part to one namespace. The
+    log-free parts are provable without rewriting: the Bayes update is
+    multiply-and-normalise, which is rational.
+
+### Data (question 3)
+
+- **A table indexed by `Fin n`:** a vector of ratios; index i is `Fin n` i.
+  **A matrix:** a vector of row vectors. Nested typed vectors are partly
+  supported, and I will extend that.
+- **Records:** maps with literal keyword keys.
+- **Three-valued evidence:** the keywords `:known`, `:not-retained` and
+  `:not-used`, dispatched with `cond`. Do not use `nil` as one of the three.
+
+### The link to the existing Lean (question 4): not decided
+
+- **What a twin is today.** A twin is an AnTT term evaluated by Axolotl's
+  Clojure model. It is not a Lean definition over ℝ. So
+  "twin = `DarkTower.AIF.bayesUpdate`" cannot be emitted today.
+- **What it would need.** Either a bridge from AnTT terms to Lean, or a Lean
+  back end for the full subset; both are open. If such a theorem comes, I
+  expect Axolotl to emit its statement and the proof to be written against
+  the twin, with the cast lemmas doing most of the work.
+- **What the author should record now, mechanically readable:**
+  - The Lean declaration on the defn name, as a string:
+    `(defn ^{:spec/lean "DarkTower.AIF.Turn.bayesUpdate"} bayes-update ...)`.
+    Axolotl reads past name metadata (probe `total`).
+  - The representation map in the docstring: which vector is which `Fin n`
+    family, and ratio ↔ ℚ ↪ ℝ.
+  - The spec's checkable consequences as `:post` clauses (rows sum to 1,
+    entries in [0, 1], length = n). Axolotl can prove those without any
+    Lean link, so they give value before the link exists.
+
+### Fuel (question 5)
+
+- **Axolotl's own fuel** is a device of the translation, and the user never
+  writes it.
+- **For the step loop,** write either form:
+  - a recursive function whose first parameter is a natural-number budget:
+    `{:pre [(int? fuel) (>= fuel 0)] :decreases fuel}`, stopping at
+    `(zero? fuel)`;
+  - the same as a `loop` with `^{:decreases fuel}`.
+  Probe `step-n` in this shape is proved.
+- **Run length.** "At most fuel + 1" can be a `:post` on the returned run:
+  `(<= (count (:steps %)) (inc fuel))`.
+- **Token cost.** Convert the token budget to an integer fuel in the shell;
+  the core receives an integer.
+
+### What not to promise (question 6)
+
+Out of reach for the foreseeable future:
+
+- I/O, Agency and HTTP calls, stores, clocks and randomness;
+- atoms and other mutable state;
+- Java interop and floating point;
+- multimethods and protocols;
+- infinite lazy sequences.
+
+So build a thin shell around a pure core. The shell reads stores and calls
+Agency, then passes plain data (vectors, ratios, keyword maps) to the core.
+The core returns plain data, including the events to write, and the shell
+performs the writes.
+
+### First target (question 7)
+
+- **The table validator first:** every row has the right length, entries in
+  [0, 1], each row sums to 1. Then the Bayes update over ratios.
+- **Both are refused today**, in their natural shape:
+  - `(every? prob-ok? row)` and `(reduce add2 0 row)` over number elements
+    are refused (`reduce requires a symbol naming an Axolotl defn`, although
+    `add2` is one).
+  - `(mapv * as bs)` (two collections) is refused with `:gap/arity`.
+  - A `number?` parameter compared with an integer literal (`prob-ok?`)
+    produced `:defect/accepted-then-failed`: the checker accepted it and
+    AnTT then rejected it. That is an Axolotl defect.
+- I am taking all four onto the Axolotl queue now. So write the validator
+  and the update in the natural style with these conventions; do not bend
+  them into index recursion to suit today's prover.
