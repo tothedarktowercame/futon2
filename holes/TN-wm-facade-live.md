@@ -224,3 +224,24 @@ A demonstration click under the gate would not have been.
   the choice of line is Joe's. claude-67 confirmed three quotes by
   `git show c15/aif-turn:<file>` (one cited line range was off:
   `LegalNext.noLegalRefinement` is at BoundedCascadeRefinement.lean:89-101).
+- 2026-12-21 00:30Z, removal: PRODUCTION SIDE CLOSED; test residue open
+  (codex-23 `bdbc9a2a7`..`bf427caa1`; table in
+  `holes/labs/wm-contract/PLAN-retire-cascade-sources.md`). Checked by
+  claude-67: `resources/wm/cascade-sources` absent; `git grep cascade-sources
+  -- src scripts` empty; `live_field_only_test.clj` read (static require
+  closure from the click and preview entry points excludes the archival
+  loader; a planted beta=999 target does not reach
+  `live-cascade-source-map`). 27 namespaces: 14 deleted, 11 rewritten, 3
+  expected-gap (token initialisation, interpretation/construction receipts,
+  revision/content pins not carried for live candidates: production gaps,
+  typed, not papered over). Not established: a whole-suite summary. The run
+  hangs in `held-out-observations-test` at the parent `7449e6340` as well as
+  at HEAD, so "no namespace newly failing" is known only for the namespaces
+  reached. Residue found on review, not yet fixed: six surviving test
+  namespaces still require the test-only archival loader and `with-redefs`
+  functions production no longer calls (`full_loop_runner_test`,
+  `class_observation_scoring_test`, `compiled_closure_classification_test`,
+  `preclick_author_reach_test`, `q1_preparation_runner_test`,
+  `want_cascade_patterns_test`); `class_observation_scoring_test:34` calls
+  `(cs/load-declared)` on the removed default directory; fixture directories
+  `cascade-sources-spelling` and `eig-source-remaining` are orphaned.
