@@ -14,12 +14,13 @@
   (:require [futon2.aif.generic.belief :as belief]
             [futon2.aif.generic.efe :as efe]
             [futon2.aif.generic.free-energy :as free-energy]
-            [futon2.aif.generic.model :as model]))
+            [futon2.aif.generic.model :as model]
+            [futon2.aif.generic.precision :as precision]))
 
 (def missing-pieces
-  [{:piece :policy-precision
-    :lean "DarkTower.AIF.Trial.precisionError/PrecisionSettled"
-    :detail "The matching arithmetic is outside the generic tree."}
+  [{:piece :action-selection
+    :lean "DarkTower.AIF.Trial.actionMass/Selects"
+    :detail "Certified posterior action aggregation and overlap handling are not implemented."}
    {:piece :learning
     :lean "DarkTower.AIF.Concentrations.learnSoft/learn"
     :detail "Generic A/B/C/D/E count learning is not implemented."}
@@ -81,8 +82,8 @@
   (and (map? value) (= :refused (:status value))))
 
 (defn ^{:spec/lean "DarkTower.AIF.Trial.beliefUnder"} step
-  "Run generic perception and certified F and G for one turn, then return the
-  typed policy-precision refusal with the updated state. `Received.nothing`
+  "Run generic perception, F, G and precision for one turn, then return the
+  typed action-selection refusal with the updated state. `Received.nothing`
   adds no observation count; its belief is the unconditioned B prediction
   (Received.lean:40-50)."
   [fuel state received]
@@ -127,8 +128,11 @@
                                (free-energy/free-energy fuel (:model state)
                                                         policy history t))
                              (:policies state))
-              with-scores (assoc updated :F f-values :G g-values)]
-          (refusal :generic-kernel-unavailable :policy-precision
+              precision-result (precision/settle-precision
+                                fuel (:model state) f-values g-values t)
+              with-scores (assoc updated :F f-values :G g-values
+                                 :precision precision-result)]
+          (refusal :generic-kernel-unavailable :action-selection
                    {:state with-scores :received received}))))))
 
 (def required-record-keys

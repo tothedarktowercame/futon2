@@ -34,22 +34,23 @@
     (testing "nothing does not invent an observation or action"
       (let [result (trial/step 20 state (model/received :nothing))]
         (is (= :generic-kernel-unavailable (:reason result)))
-        (is (= :policy-precision (:piece result)))
+        (is (= :action-selection (:piece result)))
         (is (= 1 (get-in result [:state :t])))
         (is (= 4 (count (get-in result [:state :F]))))
         (is (= 4 (count (get-in result [:state :G]))))
+        (is (map? (get-in result [:state :precision])))
         (is (= (model/received :nothing) (get-in result [:state :record :rcv 0])))))
     (testing "said updates perception and scores before the posterior refusal"
       (let [result (trial/step 20 state (model/received :said 0))]
         (is (= :generic-kernel-unavailable (:reason result)))
-        (is (= :policy-precision (:piece result)))
+        (is (= :action-selection (:piece result)))
         (is (not= (:beliefs state) (get-in result [:state :beliefs])))))
     (testing "could-not-say needs its explicit likelihood row"
       (is (= :could-not-say-unmodeled
              (:reason (trial/step 20 state (model/received :could-not-say))))))))
 
 (deftest every-missing-piece-is-typed-and-cited
-  (is (= #{:policy-precision :learning :record-validity}
+  (is (= #{:action-selection :learning :record-validity}
          (set (map :piece trial/missing-pieces))))
   (is (every? #(and (keyword? (:piece %)) (string? (:lean %)))
               trial/missing-pieces))
@@ -169,5 +170,6 @@
   (let [direct (map ns-name (vals (ns-aliases 'futon2.aif.generic.trial)))]
     (is (not-any? forbidden-dependency? direct))
     (is (= #{'futon2.aif.generic.model 'futon2.aif.generic.belief
-             'futon2.aif.generic.efe 'futon2.aif.generic.free-energy}
+             'futon2.aif.generic.efe 'futon2.aif.generic.free-energy
+             'futon2.aif.generic.precision}
            (set direct)))))
