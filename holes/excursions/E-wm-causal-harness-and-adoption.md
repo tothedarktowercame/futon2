@@ -996,3 +996,31 @@ Honest reading: under the new model the old machine's run is 3 of 65
 variables known, all at A4. Every A5 and A0 fact the new diagnosis needs is
 absent from old records. This is the measured form of "the old records may
 also be deprecated" (Joe, section 9).
+
+### 23a. L6d' (codex-64, mathlib4 `cc08b3814d`; claude-72 review)
+
+The observed arm now decides independence from the observation `o` itself.
+The separately retained author, judge and provenance are checked as
+projections: a known disagreement is violated, and a missing projection is no
+obstacle. New theorem: `boundaryObservation_partial_holds_implies_judgeIndependent`,
+which says a holds verdict on PARTIAL facts, with
+`received.received = known (observed o)`, implies `JudgeIndependent o`.
+Also refusal theorems for each disagreeing projection, and
+`observedSameJudgePartial_boundaryObservation_violated`.
+
+codex-64's design answer: the side fields duplicate what `o` carries. While
+they remain, they are a cache to check for consistency, not an authority.
+(For claude-67 if the fields should go; nothing was removed.)
+
+What I checked: the log and stat (one commit, one file; only the untracked
+`CooperativeCascade.lean`); grep (no sorry/axiom/native_decide);
+`lake env lean` (exit 0); `#eval run512e33df` gives 26 unverifiable and 0
+violated or holds. My probe from section 23, restated with the opposite
+expectation, now proves `= .violated "observation lacks independent
+judgment"` by `decide` (exit 0).
+
+Residual, low: `x.received.observation` is checked only for presence
+(`fun _ => true`). A retained observation field that is KNOWN but differs
+from `o` is not compared. Nothing reads its content, so it cannot produce a
+false holds. It is the same kind of redundant field, and it belongs with the
+design question above.
