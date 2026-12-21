@@ -4,6 +4,7 @@
             [futon2.aif.generic.free-energy :as free-energy]
             [futon2.aif.generic.model :as model]
             [futon2.aif.generic.posterior :as posterior]
+            [futon2.aif.generic.precision :as precision]
             [futon2.aif.generic.transcendental :as transcendental]))
 
 (defn- exact [value]
@@ -92,7 +93,7 @@
    :A [[9/10 1/10] [1/5 4/5]]
    :B [[[4/5 1/5] [1/10 9/10]] [[1/5 4/5] [9/10 1/10]]]
    :D [3/4 1/4] :C [[9/10 1/10] [9/10 1/10] [9/10 1/10]]
-   :E {:weights [1 1 1 1]} :novelty [[0 0] [0 0]]
+   :E {:weights [1 1 1 1]} :beta-prior 1 :novelty [[0 0] [0 0]]
    :horizon 2 :preference-extension :repeat-last})
 
 (defn- scores [m observations]
@@ -140,3 +141,49 @@
                 20 (bare-model [1 1]) 1 [tagged (exact 0)] [(exact 0) (exact 0)])]
     (is (= :declared-reduction (:provenance result)))
     (is (= :none (:lean-correspondence result)))))
+
+(deftest degenerate-beta-bracket-equals-point-posterior
+  (let [m (bare-model [1 3])
+        fs [(exact 1/3) (exact 2/5)]
+        gs [(exact -1/4) (exact 3/7)]
+        point (posterior/policy-posterior 20 m 2/3 fs gs)
+        bracket (posterior/policy-posterior-over-bracket 20 m [2/3 2/3] fs gs)]
+    (is (= (:posterior point) (:posterior bracket)))))
+
+(deftest signed-gamma-g-product-uses-four-corners
+  (let [result (posterior/policy-posterior-over-bracket
+                20 (bare-model [1]) [1/2 2] [(exact 0)]
+                [{:top false :lo -1 :hi 2}])]
+    ;; gamma=[1/2,2], gamma*G=[-2,4], hence -(gamma*G)=[-4,2].
+    (is (= {:lo -4 :hi 2} (select-keys (first (:exponents result)) [:lo :hi])))))
+
+(defn- interval-contained? [outer inner]
+  (and (<= (:lo outer) (:lo inner)) (>= (:hi outer) (:hi inner))))
+
+(defn- interval-width [interval]
+  (- (:hi interval) (:lo interval)))
+
+(deftest beta-bracket-posterior-contains-every-sampled-point
+  (let [observations [(model/received :said 0) (model/received :said 1)]
+        {:keys [fs gs]} (scores arithmetic-model observations)
+        coarse-precision (precision/settle-precision 8 arithmetic-model fs gs 1)
+        fine-precision (precision/settle-precision 20 arithmetic-model fs gs 1)
+        coarse-bracket (:beta-bracket coarse-precision)
+        fine-bracket (:beta-bracket fine-precision)
+        a (first fine-bracket)
+        b (second fine-bracket)
+        betas [a (/ (+ (* 3 a) b) 4) (/ (+ a b) 2)
+               (/ (+ a (* 3 b)) 4) b]
+        enclosure (posterior/policy-posterior-over-bracket
+                   20 arithmetic-model fine-bracket fs gs)
+        coarse-enclosure (posterior/policy-posterior-over-bracket
+                          20 arithmetic-model coarse-bracket fs gs)
+        midpoint (posterior/policy-posterior 20 arithmetic-model (/ (+ a b) 2) fs gs)]
+    (doseq [beta betas]
+      (let [point (posterior/policy-posterior 20 arithmetic-model beta fs gs)]
+        (doseq [[outer inner] (map vector (:posterior enclosure) (:posterior point))]
+          (is (interval-contained? outer inner)))))
+    (doseq [[outer point] (map vector (:posterior enclosure) (:posterior midpoint))]
+      (is (>= (interval-width outer) (interval-width point))))
+    (is (< (reduce + 0 (map interval-width (:posterior enclosure)))
+           (reduce + 0 (map interval-width (:posterior coarse-enclosure)))))))

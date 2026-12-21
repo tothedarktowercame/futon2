@@ -129,6 +129,34 @@
                   nil))))
           nil (vec (range (count exponents)))))
 
+(defn- posterior-from-exponents [fuel model fs exponents metadata]
+  {:pre [(int? fuel) (>= fuel 0) (map? model) (vector? fs)
+         (vector? exponents) (= (count fs) (count exponents)) (map? metadata)]
+   :post [(map? %)]}
+  (let [e-weights (get-in model [:E :weights])
+        shift-option (first-finite-shift e-weights exponents)
+        shift (if (some? shift-option) shift-option 0)
+        weights (mapv (fn [e exponent]
+                        (weight-from-exponent fuel e exponent shift))
+                      e-weights exponents)
+        weight-refusal (first-refusal weights)]
+    (if (some? weight-refusal)
+      weight-refusal
+      (let [all-zero (every? (fn [weight] (zero? (:hi weight))) weights)
+            posterior (if all-zero
+                        (mapv (fn [_] (exact-interval 0)) weights)
+                        (mapv (fn [index] (normalize-one weights index))
+                              (vec (range (count weights)))))
+            result (merge {:posterior posterior :weights weights :exponents exponents
+                           :method :certified-box-normalization
+                           :fuel fuel :common-log-shift shift
+                           :all-weights-zero all-zero}
+                          metadata)]
+        (if (declared-reduction-present? fs)
+          (assoc result :provenance :declared-reduction
+                 :lean-correspondence :none)
+          result)))))
+
 (defn ^{:spec/lean "DarkTower.AIF.extendedPolicyPosterior"} policy-posterior
   "Enclose the posterior in canonical model E order without ordering or
   selecting policies. Vector position i represents policy Fin n value i."
@@ -142,32 +170,46 @@
   (let [refusal (first-refusal (into fs gs))]
     (if (some? refusal)
       refusal
-      (let [e-weights (get-in model [:E :weights])
-            exponents (mapv (fn [f g] (policy-exponent beta f g)) fs gs)
-            shift-option (first-finite-shift e-weights exponents)
-            shift (if (some? shift-option) shift-option 0)
-            ;; Multiplying every true weight by exp(-shift) leaves each
-            ;; quotient unchanged. Computing the shifted exponent first also
-            ;; cancels common exact rational terms before Taylor expansion.
-            weights (mapv (fn [e exponent]
-                            (weight-from-exponent fuel e exponent shift))
-                          e-weights exponents)
-            weight-refusal (first-refusal weights)]
-        (if (some? weight-refusal)
-          weight-refusal
-          (let [all-zero (every? (fn [weight] (zero? (:hi weight))) weights)
-                posterior (if all-zero
-                            (mapv (fn [_] (exact-interval 0)) weights)
-                            (mapv (fn [index] (normalize-one weights index))
-                                  (vec (range (count weights)))))
-                result {:posterior posterior :weights weights
-                        :method :certified-box-normalization
-                        :fuel fuel :beta beta :common-log-shift shift
-                        :all-weights-zero all-zero}]
-            (if (declared-reduction-present? fs)
-              (assoc result :provenance :declared-reduction
-                     :lean-correspondence :none)
-              result)))))))
+      (posterior-from-exponents
+       fuel model fs (mapv (fn [f g] (policy-exponent beta f g)) fs gs)
+       {:beta beta}))))
+
+(defn- bracket-policy-exponent [gamma f g]
+  {:pre [(map? gamma) (map? f) (map? g)] :post [(map? %)]}
+  (cond
+    (refusal? f) f
+    (refusal? g) g
+    (or (= true (:top f)) (= true (:top g))) {:top true}
+    :else
+    (transcendental/negate-interval
+     (transcendental/add-interval
+      (transcendental/signed-product gamma g) f))))
+
+(defn ^{:spec/lean "DarkTower.AIF.Trial.policyPosterior"}
+  policy-posterior-over-bracket
+  "Enclose policyPosterior for every beta in [a,b]. Policy precision gamma
+  ranges over [1/b,1/a]; four-corner multiplication encloses gamma*G even
+  when G crosses zero. Each resulting weight box therefore contains every
+  beta-specific weight, and monotone box normalization encloses every
+  posterior point. Vector positions represent Fin n policies; ratios are Q
+  embedded in R."
+  [fuel model bracket fs gs]
+  {:pre [(int? fuel) (>= fuel 0) (map? model) (vector? bracket)
+         (= 2 (count bracket)) (every? exact-rational? bracket)
+         (pos? (first bracket)) (<= (first bracket) (second bracket))
+         (vector? fs) (vector? gs) (= (count fs) (count gs))
+         (= (count fs) (count (get-in model [:E :weights])))
+         (every? map? fs) (every? map? gs)]
+   :post [(map? %)]}
+  (let [refusal (first-refusal (into fs gs))]
+    (if (some? refusal)
+      refusal
+      (let [a (first bracket)
+            b (second bracket)
+            gamma {:lo (/ 1 b) :hi (/ 1 a)}
+            exponents (mapv (fn [f g] (bracket-policy-exponent gamma f g)) fs gs)]
+        (posterior-from-exponents fuel model fs exponents
+                                  {:beta-bracket bracket})))))
 
 (defn ^{:spec/lean "DarkTower.AIF.Trial.policyPrior"} policy-prior
   "Enclose pi_0 by calling policyPosterior with exact zero F for every Fin n

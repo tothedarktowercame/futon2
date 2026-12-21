@@ -223,6 +223,17 @@
    :post [(map? %) (<= (:lo %) (:hi %))]}
   {:lo (+ (:lo a) (:lo b)) :hi (+ (:hi a) (:hi b))})
 
+(defn signed-product
+  "Enclose the product of two signed rational intervals by all four corners."
+  [left right]
+  {:pre [(map? left) (map? right)
+         (every? exact-rational? [(:lo left) (:hi left) (:lo right) (:hi right)])
+         (<= (:lo left) (:hi left)) (<= (:lo right) (:hi right))]
+   :post [(map? %) (<= (:lo %) (:hi %))]}
+  (let [products [(* (:lo left) (:lo right)) (* (:lo left) (:hi right))
+                  (* (:hi left) (:lo right)) (* (:hi left) (:hi right))]]
+    {:lo (reduce min products) :hi (reduce max products)}))
+
 (defn- exp-reduction
   "Return [k y] with x=2^k*y and |y|<=1/2, choosing the least k, or nil
   when the structurally supplied reduction fuel is exhausted."

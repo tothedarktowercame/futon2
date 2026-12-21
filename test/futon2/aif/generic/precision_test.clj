@@ -3,7 +3,8 @@
             [futon2.aif.generic.efe :as efe]
             [futon2.aif.generic.free-energy :as free-energy]
             [futon2.aif.generic.model :as model]
-            [futon2.aif.generic.precision :as precision]))
+            [futon2.aif.generic.precision :as precision]
+            [futon2.aif.generic.transcendental :as transcendental]))
 
 (defn- exact [value]
   {:top false :lo value :hi value :error-bound 0 :convergence :exact})
@@ -53,7 +54,7 @@
 
 (deftest signed-product-uses-all-four-corners
   (is (= {:lo -15 :hi 21}
-         (precision/signed-product {:lo -2 :hi 3} {:lo -5 :hi 7}))))
+         (transcendental/signed-product {:lo -2 :hi 3} {:lo -5 :hi 7}))))
 
 (def arithmetic-model
   {:states [:s0 :s1] :observations [:o0 :o1] :actions [:u0 :u1]

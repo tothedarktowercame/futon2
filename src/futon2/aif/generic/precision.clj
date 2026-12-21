@@ -14,17 +14,6 @@
 (defn- exact-rational? [value]
   (or (integer? value) (ratio? value)))
 
-(defn signed-product
-  "Enclose products of two signed rational intervals by all four corners."
-  [left right]
-  {:pre [(map? left) (map? right)
-         (every? exact-rational? [(:lo left) (:hi left) (:lo right) (:hi right)])
-         (<= (:lo left) (:hi left)) (<= (:lo right) (:hi right))]
-   :post [(map? %) (<= (:lo %) (:hi %))]}
-  (let [products [(* (:lo left) (:lo right)) (* (:lo left) (:hi right))
-                  (* (:hi left) (:lo right)) (* (:hi left) (:hi right))]]
-    {:lo (reduce min products) :hi (reduce max products)}))
-
 (defn- add-intervals [left right]
   {:pre [(map? left) (map? right)] :post [(map? %)]}
   {:lo (+ (:lo left) (:lo right)) :hi (+ (:hi left) (:hi right))})
@@ -63,7 +52,7 @@
                          p0 (get (:posterior prior) index)
                          difference {:lo (- (:lo p) (:hi p0))
                                      :hi (- (:hi p) (:lo p0))}]
-                     (add-intervals total (signed-product difference g))))))
+                     (add-intervals total (transcendental/signed-product difference g))))))
              {:lo base :hi base} indices)]
         (merge result {:beta beta :posterior post :prior prior
                        :error-bound (/ (- (:hi result) (:lo result)) 2)})))))
