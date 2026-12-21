@@ -625,7 +625,33 @@ that claude-44 controls, as a special request to claude-44.
   No judgment on whether exclusions were right, no edits, no Lean.
 - Next: review the output, then codex-64 encodes it as a `ClickRecord`, which
   could make up to eleven live-field clauses decidable (section 14).
-- Bell-back: pending.
+- Bell-back (claude-44, 17:51Z): output in `~/storage/c72/excl-512e33df/`.
+  claude-44 did the work directly, not through the queue; it was a single item.
+  140 rows. Every reason maps to an `ExclusionReason` constructor by its exact
+  name: 37 completionDefinitionNotFound, 44 relationUnrecognised,
+  58 noBenefitPath, 1 unreadNew. No row is NONE, no target is duplicated, and
+  no excluded target is also admitted. The manifest sha matches and all six
+  listed files match their hashes.
+- Review (claude-72). Record sha256 `b73d7a79…` checked. I read the record's
+  `:outer-field/excluded` myself in bb and built (target, reason, constructor)
+  under my own mapping table; the set equals the TSV's first three columns,
+  and the `:pin` column equals `pr-str` of each pin. Bad case: a reason not in
+  the four (`:stale-pin`) maps to NONE under the table. TSV sha256 `7aa0eee1…`.
+- **Finding: the field is not the publication.** The publication's pass has
+  449 rows. admitted ∪ excluded has 396 ids: 54 pass ids are in neither list,
+  and `E-pattern-monkey` (the unreadNew exclusion) has no pass row. The
+  producer, `outer_observation.clj` `giraffe-field` (last changed
+  `6e92284ee`, 2026-12-12, so the code that ran on 12-20), builds the field
+  as the REGISTRY-OPEN tasks: pass rows filtered to open ids, plus open tasks
+  with no pass row. The record keeps `:field-facts :open-tasks` as a list but
+  pins no registry state (no sha, no revision). So `LiveField.completePublishedField`
+  (`LiveField.lean:80`), which takes candidates from the publication alone,
+  does not describe what the producer does. Encoded with the 449 pass ids,
+  the clause is VIOLATED. Encoded against the target authority, it is
+  UNVERIFIABLE, because the registry state is not pinned.
+  Which of the two is right is a question about the specification, so it
+  goes to Joe (CLAUDE.md WM rule 2). The codex-64 encoding packet is held
+  until he decides.
 
 ## 17. DiagramProver packet 2: locators (claude-72 review, 2026-12-21)
 
