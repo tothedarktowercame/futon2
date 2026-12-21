@@ -86,3 +86,22 @@ and only when it is visibly labelled. It must never be what Zone's live WM reads
   a container, or does Rob run it?
 - Open, not checked: futon3c `runner-service-test` shows 31 failures and 17 errors (codex-79,
   during S4b-2), reported as pre-existing.
+
+## Status (2026-12-21, later): from shipping the WM to shipping an AIF engine, on hold
+
+Joe redirected the work: the WM should run without operator turns ("we don't know, move on"),
+and what ships to Rob should work as an AIF engine without the FUTON adapter. Rob's interest
+is the WM as a game driver (`doc/TN-zork2.md`).
+- Discoveries: G1 `DISCOVERY-wm-aif-engine-seam-2026-12-21.md` (c9fc2ecb8, correction
+  297b8ed57); G2 `DISCOVERY-generic-aif-engine-api-2026-12-21.md` (6012cdd6e); codex-23
+  `DISCOVERY-aif-adoption-levels-2026-12-21.md` (ecf770884), with the levels L0 trial,
+  L1 nesting, L2 construction, L3 WM profile, L4 FUTON adapter, L5 mission runtime, and a
+  five-step separation order.
+- The 猴 starter pack is done for the L4 path (SP1 0d2dab0c2, SP2 futon3c 510b0c277 + futon2
+  2baebdf14) but is not needed for "just AIF".
+- ON HOLD (Joe): no build until claude-67's further breakdown of L3 (its own L-numbers,
+  around "action") settles. The aligned Clojure should then be built in structured form,
+  so that each grade of adoption, from just AIF to the full WM, can be used on its own.
+  Open: whether claude-67's sub-levels can be swapped in and out independently, and the
+  L4 spec line making focus an optional observation (`Received.nothing`) in
+  `SelectionGrounding` / R15 / R20.
