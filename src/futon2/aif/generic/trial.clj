@@ -203,9 +203,11 @@
                       (if (map? masses)
                         masses
                         (assoc (action/select-action masses) :masses masses))))
-                  with-action (assoc with-scores
-                                     :posterior-enclosure posterior-result
-                                     :action action-result)]
+                  with-action (-> with-scores
+                                  (assoc :posterior-enclosure posterior-result
+                                         :action action-result)
+                                  (assoc-in [:record :step t :engine-action]
+                                            action-result))]
               (refusal :generic-kernel-unavailable :learning
                        {:state with-action :received received}))))))))
 
@@ -324,7 +326,12 @@
         posterior-checked? (and (seq present-steps)
                                 (every? (fn [step-record]
                                           (= true (:posterior-valid? step-record)))
-                                        present-steps))]
+                                        present-steps))
+        action-checked? (and (seq present-steps)
+                             (every? (fn [step-record]
+                                       (and (= true (:action-valid? step-record))
+                                            (= true (:handed-valid? step-record))))
+                                     present-steps))]
     {:status :refused
      :reason (if (seq errors) :invalid-record :record-validation-incomplete)
      :errors errors
@@ -337,13 +344,15 @@
                 rollout-checked? (conj :QRolloutValid)
                 belief-checked? (conj :QBeliefRcv)
                 gsum-checked? (conj :QGSum)
-                posterior-checked? (conj :QPosterior))
+                posterior-checked? (conj :QPosterior)
+                action-checked? (conj :QAction :QHanded))
      :unchecked (cond-> [:QStored/smoothed_iff :QStored/test_iff :QChain/chain_F
                          :QSteps :QRunState :QTest]
                   (not rollout-checked?) (conj :QRolloutValid)
                   (not belief-checked?) (conj :QBeliefRcv)
                   (not gsum-checked?) (conj :QGSum)
-                  (not posterior-checked?) (conj :QPosterior))}))
+                  (not posterior-checked?) (conj :QPosterior)
+                  (not action-checked?) (conj :QAction :QHanded))}))
 
 (def required-record-keys
   #{:stop :step :rcv :smoothed :etaA :etaC :etaE

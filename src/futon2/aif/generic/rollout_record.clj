@@ -5,7 +5,8 @@
   Vector position i represents Fin i and integers/ratios represent Q embedded
   in R. Logarithms alone are approximate, through LogCert; rollout states,
   outcomes, novelty and all checker residuals remain exact rationals."
-  (:require [futon2.aif.generic.belief :as belief]
+  (:require [futon2.aif.generic.action :as action]
+            [futon2.aif.generic.belief :as belief]
             [futon2.aif.generic.efe :as efe]
             [futon2.aif.generic.free-energy :as free-energy]
             [futon2.aif.generic.logcert :as logcert]
@@ -676,7 +677,186 @@
                  :logPosteriorCertificates posterior-certificates
                  :logPriorCertificates prior-certificates))))))
 
-(defn ^{:spec/lean "DarkTower.AIF.QStepRecord.QPosterior"} assemble-step
+(defn- qbelief-mass [step-input policy-index state-index]
+  (let [belief-value (get (:belief step-input) policy-index)]
+    (if (nil? belief-value) 0 (get belief-value state-index))))
+
+(defn- point-action-masses [step-input]
+  (let [t (:step step-input)
+        n-actions (count (:B step-input))]
+    (mapv
+     (fn [action-index]
+       (reduce (fn [total policy-index]
+                 (if (= action-index (get-in step-input [:policy policy-index t]))
+                   (+ total (get (:posterior step-input) policy-index))
+                   total))
+               0 (range (count (:policy step-input)))))
+     (range n-actions))))
+
+(defn- point-state-estimate [step-input]
+  (mapv
+   (fn [state-index]
+     (reduce (fn [total policy-index]
+               (+ total (* (get (:posterior step-input) policy-index)
+                           (qbelief-mass step-input policy-index state-index))))
+             0 (range (count (:policy step-input)))))
+   (range (count (:D step-input)))))
+
+(defn- qpredicted-next [step-input]
+  (let [t (:step step-input)]
+    (mapv
+     (fn [next-state]
+       (reduce
+        (fn [total policy-index]
+          (let [action-index (get-in step-input [:policy policy-index t])]
+            (+ total
+               (* (get (:posterior step-input) policy-index)
+                  (reduce (fn [inner state-index]
+                            (+ inner
+                               (* (get-in step-input [:B action-index state-index next-state])
+                                  (qbelief-mass step-input policy-index state-index))))
+                          0 (range (count (:D step-input))))))))
+        0 (range (count (:policy step-input)))))
+     (range (count (:D step-input))))))
+
+(defn- handed-from-state [step-input state-mass]
+  (mapv
+   (fn [outcome-index]
+     (reduce (fn [total state-index]
+               (+ total (* (get-in step-input [:A state-index outcome-index])
+                           (get state-mass state-index))))
+             0 (range (count (:D step-input)))))
+   (range (count (first (:A step-input))))))
+
+(defn- selected-index [engine-action]
+  (cond
+    (= :selected (:status engine-action)) (:action engine-action)
+    (= :selected-tied (:status engine-action)) (first (:actions engine-action))
+    (= :none (:status engine-action)) nil
+    :else nil))
+
+(defn- attach-action-values [step-input]
+  (let [t (:step step-input)
+        horizon (count (first (:policy step-input)))
+        engine-action (:engine-action step-input)]
+    (if (= :indeterminate (:status engine-action))
+      engine-action
+      (let [active? (< t horizon)
+            predicted (if active? (qpredicted-next step-input) nil)
+            masses (if active? (point-action-masses step-input) nil)
+            point-selection
+            (if active?
+              (action/select-action
+               (mapv (fn [mass] {:lo mass :hi mass}) masses))
+              {:status :none :reason :last-step})
+            chosen (selected-index engine-action)
+            point-leaders (cond
+                            (= :selected (:status point-selection))
+                            [(:action point-selection)]
+                            (= :selected-tied (:status point-selection))
+                            (:actions point-selection)
+                            :else [])]
+        (if (and active? (not (some (fn [leader] (= leader chosen)) point-leaders)))
+          {:status :refused :reason :engine-action-point-mismatch
+           :engine-action engine-action :point-action point-selection}
+          (assoc step-input
+                 :action chosen
+                 :stateEstimate (point-state-estimate step-input)
+                 :handedDown (if active? (handed-from-state step-input predicted) nil)
+                 :handedFirst (if (= t 0)
+                                (handed-from-state step-input (:D step-input)) nil)
+                 :point-action-masses masses
+                 :point-action-selection point-selection
+                 :predictedNext predicted))))))
+
+(defn- vector-max-residual [left right]
+  (reduce (fn [largest index]
+            (max largest (abs (- (get left index) (get right index)))))
+          0 (range (count left))))
+
+(defn ^{:spec/lean "DarkTower.AIF.QStepRecord.QAction"} check-action-valid
+  "Transcribe QAction at DELTA. Fin-indexed states, actions, and policies are
+  vector positions; exact Q values embed into R without conversion."
+  [step-input delta]
+  {:pre [(map? step-input) (number? delta) (exact-rational? delta) (>= delta 0)]
+   :post [(map? %) (boolean? (:valid %))]}
+  (let [t (:step step-input)
+        horizon (count (first (:policy step-input)))
+        active? (< t horizon)
+        expected-estimate (point-state-estimate step-input)
+        action-index (:action step-input)
+        masses (if active? (point-action-masses step-input) nil)
+        errors (cond-> []
+                 (> (vector-max-residual (:stateEstimate step-input)
+                                         expected-estimate) delta)
+                 (conj {:part :estimate})
+                 (not= (some? action-index) active?)
+                 (conj {:part :action_iff})
+                 (and active? (some? action-index)
+                      (some (fn [mass] (> mass (+ (get masses action-index) delta)))
+                            masses))
+                 (conj {:part :most}))]
+    {:valid (empty? errors) :errors errors}))
+
+(defn ^{:spec/lean "DarkTower.AIF.QStepRecord.QHanded"} check-handed-valid
+  "Transcribe QHanded at DELTA using the stored posterior point and beliefs.
+  All vectors implement their corresponding finite Lean index types."
+  [step-input delta]
+  {:pre [(map? step-input) (number? delta) (exact-rational? delta) (>= delta 0)]
+   :post [(map? %) (boolean? (:valid %))]}
+  (let [t (:step step-input)
+        horizon (count (first (:policy step-input)))
+        active? (< t horizon)
+        expected-down (if active?
+                        (handed-from-state step-input (qpredicted-next step-input)) nil)
+        expected-first (if (= t 0) (handed-from-state step-input (:D step-input)) nil)
+        errors (cond-> []
+                 (not= (some? (:handedDown step-input)) active?)
+                 (conj {:part :handed_down_iff})
+                 (and active?
+                      (> (vector-max-residual (:handedDown step-input)
+                                              expected-down) delta))
+                 (conj {:part :handed_down})
+                 (not= (some? (:handedFirst step-input)) (= t 0))
+                 (conj {:part :handed_first_iff})
+                 (and (= t 0)
+                      (> (vector-max-residual (:handedFirst step-input)
+                                              expected-first) delta))
+                 (conj {:part :handed_first}))]
+    {:valid (empty? errors) :errors errors}))
+
+(defn ^{:spec/lean "DarkTower.AIF.QStepRecord.QAction"} action-least-delta
+  "Derive the least absolute delta required by QAction and QHanded at the
+  stored posterior point. Exact engine-derived fields normally make every
+  residual zero; no delta is chosen to force an action."
+  [step-input]
+  {:pre [(map? step-input)] :post [(map? %)]}
+  (let [t (:step step-input)
+        horizon (count (first (:policy step-input)))
+        active? (< t horizon)
+        estimate (vector-max-residual (:stateEstimate step-input)
+                                      (point-state-estimate step-input))
+        masses (if active? (point-action-masses step-input) nil)
+        chosen (:action step-input)
+        most (if (and active? (some? chosen))
+               (reduce (fn [largest mass]
+                         (max largest 0 (- mass (get masses chosen))))
+                       0 masses)
+               0)
+        handed-down (if active?
+                      (vector-max-residual
+                       (:handedDown step-input)
+                       (handed-from-state step-input (qpredicted-next step-input))) 0)
+        handed-first (if (= t 0)
+                       (vector-max-residual
+                        (:handedFirst step-input)
+                        (handed-from-state step-input (:D step-input))) 0)
+        requirements {:estimate estimate :most most
+                      :handed-down handed-down :handed-first handed-first}]
+    {:status :ok :delta (reduce max 0 (vals requirements))
+     :requirements requirements}))
+
+(defn ^{:spec/lean "DarkTower.AIF.QStepRecord.QRunValid"} assemble-step
   "Assemble one rational step at a beta fixed solely by beta-representative's
   midpoint-floor rule. OPTIONS supplies stated :n (default 256); no beta,
   delta, or n is searched to improve acceptance."
@@ -706,40 +886,67 @@
                     posterior-step (attach-posterior fuel model base fs gs)]
                 (if (= :refused (:status posterior-step))
                   posterior-step
-                  (let [posterior-budget (posterior-least-delta posterior-step)
-                    parts (assoc (:delta-parts posterior-step)
-                                 :posterior (:delta posterior-budget))
-                    delta-step (reduce max 0 (vals parts))
-                    posterior-check (check-posterior-valid posterior-step delta-step)
-                    below (* delta-step 999/1000)
-                    rollout-check (check-rollout-valid model posterior-step beta delta-step)
-                    belief-check (if (= :nothing (:received-kind posterior-step))
-                                   (check-belief-nothing posterior-step delta-step)
-                                   (check-belief-valid posterior-step delta-step))
-                    gsum-check (check-gsum posterior-step beta delta-step)
-                    posterior-below (check-posterior-valid posterior-step below)
-                    rollout-below (check-rollout-valid model posterior-step beta below)
-                    belief-below (if (= :nothing (:received-kind posterior-step))
-                                   (check-belief-nothing posterior-step below)
-                                   (check-belief-valid posterior-step below))
-                    gsum-below (check-gsum posterior-step beta below)
-                    missing (filterv (fn [field]
+                  (let [action-step (attach-action-values posterior-step)]
+                    (if (or (= :refused (:status action-step))
+                            (= :indeterminate (:status action-step)))
+                      action-step
+                      (let [posterior-budget (posterior-least-delta action-step)
+                            action-budget (action-least-delta action-step)
+                            parts (assoc (:delta-parts action-step)
+                                         :posterior (:delta posterior-budget)
+                                         :action (:delta action-budget))
+                            delta-step (reduce max 0 (vals parts))
+                            posterior-check (check-posterior-valid action-step delta-step)
+                            action-check (check-action-valid action-step delta-step)
+                            handed-check (check-handed-valid action-step delta-step)
+                            below (* delta-step 999/1000)
+                            rollout-check (check-rollout-valid model action-step beta delta-step)
+                            belief-check (if (= :nothing (:received-kind action-step))
+                                           (check-belief-nothing action-step delta-step)
+                                           (check-belief-valid action-step delta-step))
+                            gsum-check (check-gsum action-step beta delta-step)
+                            posterior-below (check-posterior-valid action-step below)
+                            action-below (check-action-valid action-step below)
+                            handed-below (check-handed-valid action-step below)
+                            rollout-below (check-rollout-valid model action-step beta below)
+                            belief-below (if (= :nothing (:received-kind action-step))
+                                           (check-belief-nothing action-step below)
+                                           (check-belief-valid action-step below))
+                            gsum-below (check-gsum action-step beta below)
+                            missing (filterv
+                                     (fn [field]
                                        (not (or (= field :beta) (= field :posterior)
                                                 (= field :policyPrior) (= field :logE)
-                                                (= field :logPosterior)
-                                                (= field :logPrior))))
-                                     (:missing-fields posterior-step))]
-                (assoc posterior-step
-                       :delta-posterior (:delta posterior-budget)
-                       :posterior-requirements (:requirements posterior-budget)
-                       :delta-parts parts :delta-step delta-step
-                       :posterior-valid? (:valid posterior-check)
-                       :posterior-errors (:errors posterior-check)
-                       :step-valid? (and (:valid rollout-check) (:valid belief-check)
-                                         (:valid gsum-check) (:valid posterior-check))
-                       :step-below-valid? (and (:valid rollout-below) (:valid belief-below)
-                                               (:valid gsum-below) (:valid posterior-below))
-                       :missing-fields missing)))))))))))
+                                                (= field :logPosterior) (= field :logPrior)
+                                                (= field :action) (= field :stateEstimate)
+                                                (= field :handedDown)
+                                                (= field :handedFirst))))
+                                     (:missing-fields action-step))]
+                        (assoc action-step
+                               :delta-posterior (:delta posterior-budget)
+                               :posterior-requirements (:requirements posterior-budget)
+                               :delta-action (:delta action-budget)
+                               :action-requirements (:requirements action-budget)
+                               :delta-parts parts :delta-step delta-step
+                               :posterior-valid? (:valid posterior-check)
+                               :posterior-errors (:errors posterior-check)
+                               :action-valid? (:valid action-check)
+                               :action-errors (:errors action-check)
+                               :handed-valid? (:valid handed-check)
+                               :handed-errors (:errors handed-check)
+                               :step-valid? (and (:valid rollout-check)
+                                                 (:valid belief-check)
+                                                 (:valid gsum-check)
+                                                 (:valid posterior-check)
+                                                 (:valid action-check)
+                                                 (:valid handed-check))
+                               :step-below-valid? (and (:valid rollout-below)
+                                                       (:valid belief-below)
+                                                       (:valid gsum-below)
+                                                       (:valid posterior-below)
+                                                       (:valid action-below)
+                                                       (:valid handed-below))
+                               :missing-fields missing)))))))))))))
 
 (defn- qev [step-input policy-index]
   (let [prior (get (:priorUnder step-input) policy-index)]

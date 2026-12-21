@@ -315,3 +315,103 @@
     (is (= [false false true true] (mapv (comp nil? :value) (:F emitted))))
     (is (= [0 0] (subvec (:policyPrior emitted) 2)))
     (is (= [0 0] (subvec (:posterior emitted) 2)))))
+
+(def symmetric-action-model
+  {:states [0 1] :observations [0 1] :actions [0 1]
+   :A [[1 0] [0 1]]
+   :B [[[1 0] [0 1]] [[1 0] [0 1]]]
+   :D [1/2 1/2] :C [[1/2 1/2] [1/2 1/2] [1/2 1/2]]
+   :E {:policies [[0 0] [0 1] [1 0] [1 1]] :weights [1 1 1 1]}
+   :beta-prior 1 :novelty [[0 0] [0 0]] :horizon 2
+   :preference-extension :repeat-last})
+
+(defn- wrong-next-action-handoff [step]
+  (let [t (:step step)
+        next-t (inc t)
+        predicted
+        (mapv
+         (fn [next-state]
+           (reduce
+            (fn [total policy-index]
+              (let [action-index (get-in step [:policy policy-index next-t])
+                    belief-value (get (:belief step) policy-index)]
+                (+ total
+                   (* (get (:posterior step) policy-index)
+                      (reduce (fn [inner state-index]
+                                (+ inner
+                                   (* (get-in step [:B action-index state-index next-state])
+                                      (if (nil? belief-value)
+                                        0 (get belief-value state-index)))))
+                              0 (range (count (:D step))))))))
+            0 (range (count (:policy step)))))
+         (range (count (:D step))))]
+    (mapv (fn [outcome-index]
+            (reduce (fn [total state-index]
+                      (+ total (* (get-in step [:A state-index outcome-index])
+                                  (get predicted state-index))))
+                    0 (range (count (:D step)))))
+          (range (count (first (:A step)))))))
+
+(deftest action-state-estimate-and-handoff-complete-the-step
+  (doseq [[mdl observations t]
+          [[arithmetic-model [(model/received :said 0)] 0]
+           [switching-model [(model/received :said 0)] 0]
+           [switching-model [(model/received :said 0)
+                             (model/received :said 1)] 1]]]
+    (let [emitted (assembled-at mdl observations t)
+          engine (:engine-action emitted)]
+      (is (:step-valid? emitted))
+      (is (:action-valid? emitted))
+      (is (:handed-valid? emitted))
+      (is (= 0 (get-in emitted [:delta-parts :action])))
+      (is (= (:action engine) (:action emitted)))
+      (is (= (:action emitted)
+             (get-in emitted [:point-action-selection :action]))))))
+
+(deftest indeterminate-engine-action-emits-no-record
+  (let [received (model/received :said 0)
+        before (trial/begin symmetric-action-model)
+        state (:state (trial/step 8 before received))
+        engine (:action state)
+        result (rollout/assemble-step 8 (:model state)
+                                      (get-in state [:record :step 0])
+                                      [received] {:n 64 :fuel 8})]
+    (is (= :indeterminate (:status engine)))
+    (is (= :action-masses-overlap (:reason engine)))
+    (is (= engine result))
+    (is (not (contains? result :delta-step)))))
+
+(deftest final-step-has-no-action-or-handed-down
+  (let [observations [(model/received :said 0)
+                      (model/received :said 1)
+                      (model/received :said 0)]
+        emitted (assembled-at arithmetic-model observations 2)]
+    (is (:step-valid? emitted))
+    (is (nil? (:action emitted)))
+    (is (nil? (:handedDown emitted)))
+    (is (some #(= :action_iff (:part %))
+              (:errors (rollout/check-action-valid
+                        (assoc emitted :action 0) (:delta-step emitted)))))))
+
+(deftest action-and-handoff-bad-cases-name-their-conjuncts
+  (let [emitted (assembled-at switching-model [(model/received :said 0)] 0)
+        delta (:delta-step emitted)]
+    (testing "strictly worse action"
+      (let [bad (assoc emitted :action 1)]
+        (is (some #(= :most (:part %))
+                  (:errors (rollout/check-action-valid bad 0))))))
+    (testing "state estimate"
+      (let [bad (update-in emitted [:stateEstimate 0] + (* 2 delta))]
+        (is (some #(= :estimate (:part %))
+                  (:errors (rollout/check-action-valid bad delta))))))
+    (testing "handoff uses this step's policy action"
+      (let [bad (assoc emitted :handedDown (wrong-next-action-handoff emitted))]
+        (is (some #(= :handed_down (:part %))
+                  (:errors (rollout/check-handed-valid bad 0)))))))
+  (testing "handedFirst only exists at step zero"
+    (let [emitted (assembled-at switching-model
+                                [(model/received :said 0)
+                                 (model/received :said 1)] 1)
+          bad (assoc emitted :handedFirst [1 0])]
+      (is (some #(= :handed_first_iff (:part %))
+                (:errors (rollout/check-handed-valid bad (:delta-step emitted))))))))
