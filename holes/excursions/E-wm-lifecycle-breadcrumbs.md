@@ -667,3 +667,52 @@ Review findings left open, to be closed with L2d:
 - the reasons are free text; the adapter checks they are present, not that
   they are true. That is the same standing as an author's statement anywhere
   else in the design: the reviewer judges it.
+
+## 23. L2d: the slice trial has no valid generic run record (2026-12-21)
+
+mathlib4 `b13ebf5199` (span and hash refusals), `1a1a190bf2` (return ground
+tied to generic G). Report: `~/storage/c67/L2d-record-obstruction.md`
+(codex-64; preference claim checked by claude-67 against
+`DarkTower/AIF/RunRecord.lean:139-143`).
+
+Done:
+- A cited span must have start before end; a wrong reading hash and a malformed
+  span are refused in constructed cases. `MissionReading` has no length, so
+  spans are not bounded above.
+- `LifecycleTurnReturnGround.lean`: for a return grounded on "the attempt is
+  insufficient", the stated obligation with the built trial's generic G values
+  holds exactly when G(return) <= G(attempt); it follows when the attempt's
+  information is less than its extra pragmatic cost; and it is refused when the
+  attempt's information exceeds that cost. So that ground is now a statement
+  the model can contradict.
+
+Blocked: one full `LifecycleTurnInstance`. The generic run record
+(`TrialRecord.Valid`) reads the likelihood and the preference from positive
+count tables and requires strictly positive preference at every outcome. The
+slice has
+- zero preference for a declared-never outcome (how fuel was represented);
+- likelihood zeros that are part of its structure: a probed state cannot
+  observe "nothing run", and a not-probed state cannot observe an instrument
+  value; also zeros at reliability 1 or a zero cost mass.
+Transition zeros are accepted by the record; the prior over the not-yet-probed
+states can be handed down.
+
+Ruled out: recasting a return as a step that "receives nothing". In the generic
+layer that is a fact about a past recorded step, not an outcome planning can
+predict; and without the probe factor the two actions have the same generic G.
+
+Open choice (to Joe):
+- A. Keep the slice, restrict to positive preferences and reliability below 1,
+  and approximate the structural zeros within the record tolerance. Small, but
+  the record would then state a small positive number where the model states
+  zero.
+- A2. Build the slice trial itself from count tables: instrument reliability,
+  cost masses and preferences read from counts with positive pseudo-counts
+  everywhere. The record is then exact, the likelihood can be learned from past
+  witnesses (departure 1 goes away), and "never" becomes "very unlikely" in the
+  model with the hard fuel cap enforced by the adapter's fuel rule. Cost: the
+  L2a to L2c theorems are stated for the exact-zero likelihood and must be
+  restated for a general full-support one; the closed forms change.
+- C. Change the generic record to admit zeros. Exact, but a large change
+  across the generic layer and its checkers.
+claude-67's recommendation: A2, pending a size estimate.
