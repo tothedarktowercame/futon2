@@ -130,7 +130,7 @@ Totals: N 12, R 30, P 17, U 7, ? 6. claude-67 re-grepped the U rows: see notes b
 
 Notes from review (claude-67):
 - U rows `cascade-order-ambiguity-sample-v1.edn` and `cascade-three-relations-sample-v1.edn`: no reader in src, scripts or test by my grep.
-- U rows `retained-injury-disposition.edn`, `admission-ledgers`, `injuries`, `peripheral-recognition-sensitivity-sample-v1.edn`: see the grep counts recorded in the commit message of this section; any with a test or src hit is NOT cleared for removal until that hit is read.
+- U rows `retained-injury-disposition.edn`, `admission-ledgers`, `injuries`, `peripheral-recognition-sensitivity-sample-v1.edn`: also no hit in src, scripts or test by my grep on the name (2026-12-21). A name grep does not see a path built at run time; the removal packet re-checks.
 - `ticket-queue.edn` is marked U but has two production readers (an empty fallback that admits 0). It is a fallback to remove after migration, not an unread file.
 - The removed standing-authority blob `2a2a1488…fb73d8cf` is still on this machine (gitignored), so nothing fails here; `policy.edn:1964,2037` still cites it, so a fresh clone refuses with `:evidence/missing` at `standing_authority.clj`. Standing authority as a whole is `?`: a live reader the specification does not name.
 
