@@ -34,19 +34,21 @@
     (testing "nothing does not invent an observation or action"
       (let [result (trial/step state (model/received :nothing))]
         (is (= :generic-kernel-unavailable (:reason result)))
-        (is (= :policy-rollout (:piece result)))
-        (is (= state (:state result)))))
-    (testing "said needs the generic conditioning extraction"
+        (is (= :expected-free-energy (:piece result)))
+        (is (= 1 (get-in result [:state :t])))
+        (is (= (model/received :nothing) (get-in result [:state :record :rcv 0])))))
+    (testing "said updates perception before the G refusal"
       (let [result (trial/step state (model/received :said :o0))]
         (is (= :generic-kernel-unavailable (:reason result)))
-        (is (= :belief-conditioning (:piece result)))))
+        (is (= :expected-free-energy (:piece result)))
+        (is (not= (:beliefs state) (get-in result [:state :beliefs])))))
     (testing "could-not-say needs its explicit likelihood row"
       (is (= :could-not-say-unmodeled
              (:reason (trial/step state (model/received :could-not-say))))))))
 
 (deftest every-missing-piece-is-typed-and-cited
-  (is (= #{:belief-conditioning :policy-rollout :expected-free-energy
-           :policy-precision :policy-posterior :learning :record-validity}
+  (is (= #{:expected-free-energy :policy-precision :policy-posterior
+           :learning :record-validity}
          (set (map :piece trial/missing-pieces))))
   (is (every? #(and (keyword? (:piece %)) (string? (:lean %)))
               trial/missing-pieces))
@@ -154,4 +156,4 @@
 (deftest trial-requires-only-the-generic-tree
   (let [direct (map ns-name (vals (ns-aliases 'futon2.aif.generic.trial)))]
     (is (not-any? forbidden-dependency? direct))
-    (is (= #{'futon2.aif.generic.model} (set direct)))))
+    (is (= #{'futon2.aif.generic.model 'futon2.aif.generic.belief} (set direct)))))

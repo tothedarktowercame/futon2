@@ -9,17 +9,11 @@
 
   This namespace deliberately depends only on the generic tree. Missing
   arithmetic is returned as typed refusals with its Lean obligation."
-  (:require [futon2.aif.generic.model :as model]))
+  (:require [futon2.aif.generic.belief :as belief]
+            [futon2.aif.generic.model :as model]))
 
 (def missing-pieces
-  [{:piece :belief-conditioning
-    :lean "DarkTower.AIF.Turn.bayesUpdate"
-    :extraction-candidate "futon2.aif.exact-belief-core/condition-predicted"
-    :detail "The existing function conditions an already B-pushed belief, but is outside the generic tree."}
-   {:piece :policy-rollout
-    :lean "DarkTower.WarMachine.PolicyRollout.rolloutState/predictedOutcome"
-    :detail "Generic B push and multi-step A/B rollout are not implemented in the generic tree."}
-   {:piece :expected-free-energy
+  [{:piece :expected-free-energy
     :lean "DarkTower.AIF.Trial.expectedFreeEnergy"
     :detail "Generic categorical risk + ambiguity - novelty is not implemented."}
    {:piece :policy-precision
@@ -82,6 +76,7 @@
          :model validated
          :policies ps
          :beliefs (vec (repeat (count ps) (:D validated)))
+         :observations []
          :record (empty-record validated)}))))
 
 (defn step
@@ -97,22 +92,31 @@
     (not (model/received? received))
     {:status :refused :reason :invalid-received :detail received :state state}
 
-    (= :said (:kind received))
-    (refusal :generic-kernel-unavailable :belief-conditioning
-             {:state state :received received})
-
     (= :could-not-say (:kind received))
     {:status :refused
      :reason :could-not-say-unmodeled
-     :piece :belief-conditioning
+     :piece :received-observation
      :lean "DarkTower.AIF.Received.couldNotSay/softLikelihood_couldNotSay"
      :detail "The model must expose the explicit Option-O likelihood row; none is invented."
      :state state}
 
+    (> (:t state) (get-in state [:model :horizon]))
+    {:status :refused :reason :trial-complete :state state}
+
     :else
-    (refusal :generic-kernel-unavailable :policy-rollout
-             {:state state :received received
-              :detail "Nothing adds no A/C count, but an action still requires rollout and G."})))
+    (let [t (:t state)
+          history (conj (:observations state) received)
+          beliefs (mapv #(belief/belief-under (:model state) % history t)
+                        (:policies state))
+          failed (first (filter #(and (map? %) (= :refused (:status %))) beliefs))]
+      (if failed
+        (assoc failed :state state)
+        (let [updated (-> state
+                          (assoc :beliefs beliefs :observations history)
+                          (update :t inc)
+                          (assoc-in [:record :rcv t] received))]
+          (refusal :generic-kernel-unavailable :expected-free-energy
+                   {:state updated :received received}))))))
 
 (def required-record-keys
   #{:stop :step :rcv :smoothed :etaA :etaC :etaE

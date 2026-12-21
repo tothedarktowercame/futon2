@@ -1,0 +1,49 @@
+(ns futon2.aif.generic.belief-test
+  (:require [clojure.test :refer [deftest is]]
+            [futon2.aif.generic.belief :as belief]
+            [futon2.aif.generic.model :as model]))
+
+(def arithmetic-model
+  {:states [:s0 :s1] :observations [:o0 :o1] :actions [:u0 :u1]
+   :A [[9/10 1/10] [1/5 4/5]]
+   :B [[[4/5 1/5] [1/10 9/10]]
+       [[1/5 4/5] [9/10 1/10]]]
+   :D [3/4 1/4]
+   :C [[1/2 1/2] [1/2 1/2] [1/2 1/2]]
+   :preference-extension :repeat-last
+   :E {:policies [[0 0] [0 1] [1 0] [1 1]] :weights [1 1 1 1]}
+   :beta-prior 1 :horizon 2})
+
+(deftest predicted-state-multiplies-by-transition
+  ;; [3/4 1/4] pushed through [[4/5 1/5] [1/10 9/10]] = [5/8 3/8].
+  (is (= [5/8 3/8]
+         (belief/predicted-state [[4/5 1/5] [1/10 9/10]] [3/4 1/4]))))
+
+(deftest observation-and-exact-update-are-hand-computed
+  ;; P(o0)=9/10*5/8 + 1/5*3/8 = 51/80; posterior=[45/51 6/51].
+  (is (= 51/80 (belief/observation-probability
+                (:A arithmetic-model) (get (:B arithmetic-model) 0) 0 (:D arithmetic-model))))
+  (is (= [15/17 2/17] (belief/exact-belief-update
+                        (:A arithmetic-model) (get (:B arithmetic-model) 0)
+                        0 (:D arithmetic-model)))))
+
+(deftest rollout-and-outcome-follow-policy-actions
+  (is (= [5/8 3/8] (belief/rollout-state arithmetic-model [0 1] 1)))
+  (is (= 51/80 (belief/predicted-outcome arithmetic-model [0 1] 1 0))))
+
+(deftest zero-probability-becomes-and-stays-nil
+  (let [m (assoc arithmetic-model :A [[1 0] [1 0]])
+        observations [(model/received :said :o1) (model/received :nothing)]]
+    (is (nil? (belief/exact-belief-update (:A m) (get (:B m) 0) 1 (:D m))))
+    (is (nil? (belief/belief-under m [0 1] observations 0)))
+    (is (nil? (belief/belief-under m [0 1] observations 1)))))
+
+(deftest nothing-keeps-prediction-and-policies-diverge-through-b
+  (let [m (assoc arithmetic-model :D [1 0])
+        nothing [(model/received :nothing) (model/received :nothing)]
+        said [(model/received :nothing) (model/received :said :o0)]]
+    (is (= [4/5 1/5] (belief/belief-under m [0 0] nothing 1)))
+    (is (not= (belief/belief-under m [0 0] nothing 1)
+              (belief/belief-under m [0 0] said 1)))
+    (is (not= (belief/belief-under m [0 0] nothing 1)
+              (belief/belief-under m [1 0] nothing 1)))))
