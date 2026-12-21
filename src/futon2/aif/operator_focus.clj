@@ -210,6 +210,16 @@
           (do (sleep-fn advice) (recur (inc attempt) (+ waited advice)))
           {:response resp :attempts attempt})))))
 
+(defn configured-operator-author
+  "Resolve the evidence author from explicit options, then ENV, then the Zone
+   compatible default. An `:env` map is accepted in OPTS for deterministic
+   callers and tests; otherwise the process environment is read."
+  [{:keys [operator-author] :as opts}]
+  (let [env (if (contains? opts :env) (:env opts) (System/getenv))]
+    (or (not-empty (some-> operator-author str str/trim))
+        (not-empty (some-> (get env "FUTON_WM_OPERATOR_AUTHOR") str str/trim))
+        "joe")))
+
 (defn read-turns
   "Bounded authoritative read: at most three pages of 100. The first keyset
    cursor applies event-time as-of without XTDB's slower system-as-of path.
@@ -217,6 +227,7 @@
   [{:keys [base-url timeout-ms as-of] :as opts :or {base-url (substrate/configured-url) timeout-ms 10000}}]
   (try
     (let [as-of-instant (instant as-of)
+          operator-author (configured-operator-author opts)
           initial-cursor {:at (str as-of-instant) :id as-of-cursor-id}
           finish (fn [rows pages page-attempts]
                    {:status :ok
@@ -231,7 +242,8 @@
       (loop [page 0 cursor initial-cursor rows [] page-attempts []]
         (if (= page 3)
           (finish rows page page-attempts)
-          (let [url (str base-url "/api/alpha/evidence?author=joe&tags=turn&limit=100"
+          (let [url (str base-url "/api/alpha/evidence?author=" (enc operator-author)
+                         "&tags=turn&limit=100"
                          "&cursor-at=" (enc (:at cursor))
                          "&cursor-id=" (enc (:id cursor)))
                 {:keys [response attempts]} (get-page-with-retry url (assoc opts :timeout-ms timeout-ms))

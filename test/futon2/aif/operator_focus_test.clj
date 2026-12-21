@@ -69,6 +69,9 @@
     (let [v (focus/focus-vote [(turn "old" "a" "2026-10-26T00:00:00Z" "hello")]
                               areas {:as-of as-of})]
       (is (= :no-recent-operator-turns (get-in v [:result :reason])))))
+  (testing "an empty operator evidence read stays a typed absence"
+    (is (= {:status :absent :reason :no-recent-operator-turns}
+           (:result (focus/focus-vote [] areas {:as-of as-of})))))
   (testing "a recent clock and contrary text each cast half"
     (let [v (focus/focus-vote
              [(assoc (turn "x" "a" "2026-11-03T12:00:00Z" "please work on M-giraffe")
@@ -147,6 +150,38 @@
     (is (re-find #"cursor-id=" @seen-url))
     (is (not (re-find #"system-as-of" @seen-url)))
     (is (= :event-time-cursor (:as-of-mode r)))))
+
+(deftest evidence-read-uses-configured-operator-author
+  (let [seen-url (atom nil)
+        get' (fn [url _]
+               (reset! seen-url url)
+               {:status 200 :body "{:entries []}"})]
+    (focus/read-turns {:as-of as-of
+                       :operator-author "outside operator"
+                       :http-get get'})
+    (is (re-find #"author=outside\+operator" @seen-url))))
+
+(deftest operator-author-precedence
+  (is (= "explicit" (focus/configured-operator-author
+                     {:operator-author "explicit"
+                      :env {"FUTON_WM_OPERATOR_AUTHOR" "environment"}})))
+  (is (= "environment" (focus/configured-operator-author
+                        {:env {"FUTON_WM_OPERATOR_AUTHOR" "environment"}})))
+  (is (= "joe" (focus/configured-operator-author {:env {}})))
+  (is (= "joe" (focus/configured-operator-author
+                {:env {"FUTON_WM_OPERATOR_AUTHOR" " "}}))))
+
+(deftest default-operator-author-keeps-zone-query
+  (let [seen-url (atom nil)]
+    (focus/read-turns {:as-of as-of
+                       :env {}
+                       :http-get (fn [url _]
+                                   (reset! seen-url url)
+                                   {:status 200 :body "{:entries []}"})})
+    (is (= (str "http://127.0.0.1:7073/api/alpha/evidence?author=joe"
+                "&tags=turn&limit=100&cursor-at=2026-11-04T00%3A00%3A00Z"
+                "&cursor-id=%EF%BF%BF")
+           @seen-url))))
 
 (deftest evidence-read-post-filters-rows-after-as-of
   (let [row (fn [id at turn-id]
