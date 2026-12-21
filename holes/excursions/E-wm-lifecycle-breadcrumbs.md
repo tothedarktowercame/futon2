@@ -942,3 +942,14 @@ because every one of these would have to be invented.
 recorded mismatch makes "not completed" a refutation (belief 0). The old rule
 meant "not yet". A closer reading is an instrument that can only say pass or
 say nothing; that is not in the file and may be worth one theorem later.
+
+Joe, later the same day: the workup "also reminds me of a game tree. So whereas
+the cascade is like a developing world model, the splits are more of an
+inferential artefact." Reading (claude-67, to be checked): a split is a node of
+a search tree over one mission (all children needed = an AND node; alternative
+ways to fill one residual = an OR node), built during planning and discarded
+with the mission. The cascade is the generative model that persists and
+learns. Two consequences to test: (i) the joint over children is then not a
+free choice of rule but should be read off the cascade (children that rest on
+the same patterns are correlated); (ii) fuel, which Joe says governs
+recursion, is the depth and breadth budget of this tree.
