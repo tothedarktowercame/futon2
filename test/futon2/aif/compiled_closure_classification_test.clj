@@ -12,14 +12,13 @@
   positive path runs the real C4 declaration-head checks (real git, real
   observation-checks code) against a throwaway fixture repository whose
   declaration is absent at the before-sha and present at the after-sha;
-  observation-checks/repo-root and cascade-sources/load-declared are
-  rebound only to point the real code at that fixture.  No live state is
-  written."
+  observation-checks/repo-root is rebound to that fixture and each action
+  carries the observation locators supplied by live construction. No live
+  state is written."
   (:require [clojure.java.io :as io]
             [clojure.java.shell :as shell]
             [clojure.string :as str]
             [clojure.test :refer [deftest is testing]]
-            [futon2.aif.cascade-sources :as cascade-sources]
             [futon2.aif.full-loop-runner :as runner]
             [futon2.aif.meta-outcome-dataset :as dataset]
             [futon2.aif.observation-checks :as observation]))
@@ -72,18 +71,14 @@
       (finally
         (doseq [file (reverse (file-seq dir))] (.delete file))))))
 
-(defn- fixture-sources
-  "A sources map in the real load-declared shape, pointing the target's
-  want token and acceptance at C4 locators in the fixture repo at SHA."
+(defn- fixture-locators
+  "Live action locators pointing at the fixture repository revision."
   [{:keys [repo-name sha path decl]}]
-  ;; the real load-declared shape: :wants (via which acceptance-of picks
-  ;; the acceptance token), :locators per [target token], :files provenance
   (let [loc (fn [] {:class :C4 :repo repo-name :sha sha :path path :decl decl})]
-    {:wants {"T-fixture-closure" [:fixture-done]}
-     :locators {"T-fixture-closure" {:fixture-done (loc)
-                                     :fixture-done-2 (loc)}}
-     :files [{:path "fixture/T-fixture-closure.edn"
-              :target "T-fixture-closure"}]}))
+    {["T-fixture-closure" :fixture-done] (loc)
+     ["T-fixture-closure" :fixture-done-2] (loc)}))
+
+(def ^:dynamic *live-observation-locators* {})
 
 (defn- fresh-binding [commit head]
   {:repo "repo" :commit commit :pre-dispatch-head head
@@ -95,6 +90,11 @@
   given product tokens: units is a sequence of [id tokens]."
   [target units]
   {:kind :cascade-candidate :target target
+   :observation-locators *live-observation-locators*
+   :accepted-increment
+   {:acceptance {:token :fixture-done
+                 :locator (get *live-observation-locators*
+                               [target :fixture-done])}}
    :precedence {:co-apply
                 {:units (mapv first units)
                  :descent []
@@ -119,41 +119,40 @@
 (deftest co-apply-positive-runs-real-locator-checks
   (with-fixture-repo
     (fn [fx]
-      (with-redefs [observation/repo-root (:root fx)
-                    cascade-sources/load-declared (fn [& _] (fixture-sources fx))]
+      (with-redefs [observation/repo-root (:root fx)]
         (testing "decl absent at the before-sha: honest progress, not closure"
-          (let [sources-before (fixture-sources (assoc fx :sha (:before-sha fx)))]
-            (with-redefs [cascade-sources/load-declared (fn [& _] sources-before)]
-              (let [actual (runner/classify-grounded-outcome
-                            :grounded-change
-                            (co-apply-action "T-fixture-closure" [[:p [:fixture-done]]])
-                            {:artifact-binding (fresh-binding (:after-sha fx)
-                                                              (:before-sha fx))
-                             :commit (:after-sha fx)})]
-                (is (= :grounded-progress actual))
-                (is (= :grounded-progress (dataset/outcome-class actual)))))))
+          (binding [*live-observation-locators*
+                    (fixture-locators (assoc fx :sha (:before-sha fx)))]
+            (let [actual (runner/classify-grounded-outcome
+                          :grounded-change
+                          (co-apply-action "T-fixture-closure" [[:p [:fixture-done]]])
+                          {:artifact-binding (fresh-binding (:after-sha fx)
+                                                            (:before-sha fx))
+                           :commit (:after-sha fx)})]
+              (is (= :grounded-progress actual))
+              (is (= :grounded-progress (dataset/outcome-class actual))))))
         (testing "decl present at the after-sha with a fresh binding: closure"
-          (with-redefs [cascade-sources/load-declared
-                        (fn [& _] (fixture-sources (assoc fx :sha (:after-sha fx))))]
-          (let [actual (runner/classify-grounded-outcome
-                        :grounded-change
-                        (co-apply-action "T-fixture-closure" [[:p [:fixture-done]]])
-                        {:artifact-binding (fresh-binding (:after-sha fx)
-                                                          (:before-sha fx))
-                         :commit (:after-sha fx)})]
-            (is (= :grounded-change actual))
-            (is (= :closure (dataset/outcome-class actual))))))
+          (binding [*live-observation-locators*
+                    (fixture-locators (assoc fx :sha (:after-sha fx)))]
+            (let [actual (runner/classify-grounded-outcome
+                          :grounded-change
+                          (co-apply-action "T-fixture-closure" [[:p [:fixture-done]]])
+                          {:artifact-binding (fresh-binding (:after-sha fx)
+                                                            (:before-sha fx))
+                           :commit (:after-sha fx)})]
+              (is (= :grounded-change actual))
+              (is (= :closure (dataset/outcome-class actual))))))
         (testing "a status-only binding (no corroboration) is not accepted"
-          (with-redefs [cascade-sources/load-declared
-                        (fn [& _] (fixture-sources (assoc fx :sha (:after-sha fx))))]
-          (let [actual (runner/classify-grounded-outcome
-                        :grounded-change
-                        (co-apply-action "T-fixture-closure" [[:p [:fixture-done]]])
-                        {:artifact-binding (assoc (fresh-binding (:after-sha fx)
-                                                                 (:before-sha fx))
-                                                  :corroborates? false)
-                         :commit (:after-sha fx)})]
-            (is (= :grounded-progress actual)))))))))
+          (binding [*live-observation-locators*
+                    (fixture-locators (assoc fx :sha (:after-sha fx)))]
+            (let [actual (runner/classify-grounded-outcome
+                          :grounded-change
+                          (co-apply-action "T-fixture-closure" [[:p [:fixture-done]]])
+                          {:artifact-binding (assoc (fresh-binding (:after-sha fx)
+                                                                   (:before-sha fx))
+                                                    :corroborates? false)
+                           :commit (:after-sha fx)})]
+              (is (= :grounded-progress actual)))))))))
 
 (deftest vector-and-non-grounded-behavior-is-preserved
   (testing "non-grounded requested outcomes pass through untouched"
@@ -233,9 +232,9 @@
 (deftest legitimate-multi-unit-positive-closes-and-partial-fails
   (with-fixture-repo
     (fn [fx]
-      (with-redefs [observation/repo-root (:root fx)
-                    cascade-sources/load-declared
-                    (fn [& _] (fixture-sources (assoc fx :sha (:after-sha fx))))]
+      (binding [*live-observation-locators*
+                (fixture-locators (assoc fx :sha (:after-sha fx)))]
+        (with-redefs [observation/repo-root (:root fx)]
         (testing "two units, both products observed true at the after-sha: closure"
           (let [actual (runner/classify-grounded-outcome
                         :grounded-change
@@ -258,14 +257,14 @@
                         {:artifact-binding (fresh-binding (:after-sha fx)
                                                           (:before-sha fx))
                          :commit (:after-sha fx)})]
-            (is (= :grounded-progress actual))))))))
+            (is (= :grounded-progress actual)))))))))
 
 (deftest forged-binding-with-true-locators-is-not-accepted
   (with-fixture-repo
     (fn [fx]
-      (with-redefs [observation/repo-root (:root fx)
-                    cascade-sources/load-declared
-                    (fn [& _] (fixture-sources (assoc fx :sha (:after-sha fx))))]
+      (binding [*live-observation-locators*
+                (fixture-locators (assoc fx :sha (:after-sha fx)))]
+        (with-redefs [observation/repo-root (:root fx)]
         ;; A forged binding claims every freshness flag but cannot supply
         ;; a pre-dispatch head: the accepted-increment (a) conjunct fails
         ;; honestly (:binding-not-fresh) even with every locator true.
@@ -277,14 +276,14 @@
                       {:artifact-binding forged
                        :commit (:before-sha fx)})]
           (is (= :grounded-progress actual))
-          (is (= :grounded-progress (dataset/outcome-class actual))))))))
+          (is (= :grounded-progress (dataset/outcome-class actual)))))))))
 
 (deftest foreign-qualified-product-cannot-use-local-locator
   (with-fixture-repo
     (fn [fx]
-      (with-redefs [observation/repo-root (:root fx)
-                    cascade-sources/load-declared
-                    (fn [& _] (fixture-sources (assoc fx :sha (:after-sha fx))))]
+      (binding [*live-observation-locators*
+                (fixture-locators (assoc fx :sha (:after-sha fx)))]
+        (with-redefs [observation/repo-root (:root fx)]
         (let [compiled (co-apply-action "T-fixture-closure" [[:p [:fixture-done]]])
               data {:artifact-binding (fresh-binding (:after-sha fx) (:before-sha fx))
                     :commit (:after-sha fx)}]
@@ -292,6 +291,12 @@
                                (assoc-in compiled [:precedence :co-apply :patterns :p :produces] #{product}))
                              (fn [product]
                                {:target "T-fixture-closure"
+                                :observation-locators *live-observation-locators*
+                                :accepted-increment
+                                {:acceptance
+                                 {:token :fixture-done
+                                  :locator (get *live-observation-locators*
+                                                ["T-fixture-closure" :fixture-done])}}
                                 :precedence [{:id :p :produces #{product}}]})]]
             (doseq [product [:fixture-done ["T-fixture-closure" :fixture-done]]]
               (is (= :grounded-change
@@ -299,4 +304,4 @@
             (doseq [product [["foreign-target" :fixture-done]
                              ["T-fixture-closure" :fixture-done :extra]]]
               (is (= :grounded-progress
-                     (runner/classify-grounded-outcome :grounded-change (action-for product) data))))))))))
+                     (runner/classify-grounded-outcome :grounded-change (action-for product) data)))))))))))

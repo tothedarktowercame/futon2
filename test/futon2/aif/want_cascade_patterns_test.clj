@@ -13,7 +13,6 @@
             [futon2.aif.full-loop-runner :as runner]
             [futon2.aif.learning-trial :as learning-trial]
             [futon2.aif.learning-trial-ledger]
-            [futon2.aif.cascade-sources]
             [futon2.aif.run-narrative]
             [futon2.aif.surprise :as surprise]
             [futon2.aif.want-execution-test :as wet])
@@ -154,18 +153,9 @@
               :no-renderable-criteria"
       (is (= {:status :absent :reason :want-cascade-asks-every-compiled-step}
              (block {:action want}))))
-    (testing "an acceptance declared: the block says no produced tokens were
-              read, and why, rather than rendering an empty step"
-      (with-redefs [futon2.aif.cascade-sources/acceptance-of
-                    (fn [_] {:token :hole/h1
-                             :locator {:class :C4 :path "holes/missions/M-test.md"
-                                       :decl "- [x] h1"}})]
-        (let [text (block {:action want})]
-          (is (string? text))
-          (is (re-find #"Criterion step: \{:status :absent, :source :want-cascade" text))
-          (is (re-find #"Declared produced tokens: none read" text))
-          (is (not (re-find #"declared produced tokens, measured" text)))
-          (is (re-find #"The target's own acceptance declaration" text)))))))
+    (testing "historical acceptance is not an input to a live want cascade"
+      (is (= {:status :absent :reason :want-cascade-asks-every-compiled-step}
+             (block {:action want}))))))
 
 (deftest producer-of-reads-the-want-cascades-units
   (let [{:keys [want legacy bad]} (shapes)

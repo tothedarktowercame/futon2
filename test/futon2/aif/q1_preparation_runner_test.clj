@@ -36,8 +36,7 @@
             [futon2.aif.wm.cascade-decision :as wm-cascade-decision]
             [futon2.test-support.runner-fixture :as runner-fixture]
             [futon2.aif.load-identity :as identity]
-            [futon2.aif.observation-checks :as checks]
-            [futon2.aif.cascade-sources :as cascade-sources])
+            [futon2.aif.observation-checks :as checks])
   (:import [java.nio.file Files]
            [java.nio.file.attribute FileAttribute]
            [java.time Instant]))
@@ -368,17 +367,14 @@
                   (fn [entry _opts]
                     {:status :cascade-ready
                      :cascade-digest (get-in entry [:canonical-cascade :digest])})]
-      (let [result (binding [cascade-sources/*code-roots*
-                             ["test/fixtures/library-pins/r7fc6a050"
-                              "test/fixtures/library-pins/current"]]
-                     (with-source-identity
-                       #(try (runner/run-opportunity!
+      (let [result (with-source-identity
+                     #(try (runner/run-opportunity!
                             (dissoc opts-built :phases :dispatches))
-                             (catch clojure.lang.ExceptionInfo e
-                               {:thrown (ex-data e)})
-                             (catch Throwable t
-                               (.printStackTrace t)
-                               {:thrown {:message (.getMessage t)}}))))]
+                           (catch clojure.lang.ExceptionInfo e
+                             {:thrown (ex-data e)})
+                           (catch Throwable t
+                             (.printStackTrace t)
+                             {:thrown {:message (.getMessage t)}})))]
         {:result result
          :phases @phases :dispatches @dispatches
          :contract-commit @contract-commit

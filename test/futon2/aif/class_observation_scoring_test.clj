@@ -6,15 +6,11 @@
   (:require [clojure.java.io :as io]
             [clojure.java.shell :as shell]
             [clojure.string :as str]
-            [clojure.set :as set]
             [clojure.test :refer [deftest is testing]]
             [futon2.aif.cascade-observation-scoring :as cos]
             [futon2.aif.cascade-policy :as cpol]
-            [futon2.aif.cascade-problems :as cp]
-            [futon2.aif.cascade-sources :as cs]
             [futon2.aif.observation-model :as om]
             [futon2.aif.outcome-modalities :as fom]
-            [futon2.aif.scoring-input-receipts :as ir]
             [futon2.aif.trace :as trace]
             [futon2.aif.focus-receipt :as focus]
             [futon2.aif.preference-audit :as preference-audit]))
@@ -29,42 +25,6 @@
   Each ending's product is joe-c's mass halved, so a point-mass G is
   -ln joe-c(o) + ln 2."
   (fom/modality-entry joe-c))
-
-(defn- reference-family []
-  (let [sources (cs/with-context-fn (cs/load-declared))
-        assembled (cp/assemble {:targets [t] :sources (assoc sources :horizon-steps 4)})
-        problems (:problems assembled)
-        qualification (fn [target token] [target token])
-        joint-candidates
-        (vec (mapcat (fn [problem]
-                       (let [t2 (:target problem)
-                             cp2 (:cascade-problem problem)
-                             qual (partial qualification t2)
-                             patterns (into {}
-                                            (map (fn [[id {:keys [guard produces]}]]
-                                                   [id (-> (cpol/token-interpretation
-                                                            id {:guard {:needs (set (map qual (:needs guard)))
-                                                                        :forbids (set (map qual (:forbids guard)))}
-                                                                :produces (set (map qual produces))})
-                                                           (assoc :target t2))]))
-                                            (:interpretations cp2))]
-                         (mapv (fn [{:keys [candidate-id precedence]}]
-                                 {:kind :cascade-candidate :id candidate-id :target t2
-                                  :precedence (mapv patterns precedence)})
-                               (:constructed-candidates problem))))
-                     problems))
-        q0 (:value (ir/initial-belief problems))
-        universe (reduce (fn [acc c]
-                           (reduce (fn [a pattern]
-                                     (reduce conj a (concat (:produces pattern)
-                                                            (mapcat #(concat (:present %) (:absent %))
-                                                                    (get-in pattern [:guard :clauses])))))
-                                   acc (:precedence c)))
-                         (reduce set/union
-                                 (set (for [[f _v] (get-in (first problems) [:cascade-problem :facts])] [t f]))
-                                 (keys q0))
-                         joint-candidates)]
-    {:problems problems :candidates joint-candidates :q0 q0 :universe universe}))
 
 (defn- class-model [{:keys [universe acceptance horizon target-class]}]
   (let [not-yet :ending/not-yet-evaluated]

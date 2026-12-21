@@ -3,7 +3,6 @@
             [clojure.string :as str]
             [futon2.aif.full-loop-runner :as runner]
             [futon2.aif.full-loop-runtime :as runtime]
-            [futon2.aif.cascade-sources :as cascade-sources]
             [futon2.aif.area-focus :as area-focus]
             [futon2.aif.c1-exclusion :as c1-exclusion]
             [futon2.aif.effective-run-history :as effective-run-history]
@@ -51,26 +50,22 @@
                (:failure-kind (ex-data failure))))))))
 
 (deftest preview-does-not-read-prepared-acceptance
-  (with-redefs [cascade-sources/acceptances-of (fn [& _] (throw (ex-info "forbidden" {})))
-                cascade-sources/target-declared? (fn [& _] (throw (ex-info "forbidden" {})))]
-    (let [receipt (runtime/author-reach-preview-receipt
-                   {:selection selection :retained-selection selection
-                    :makeup {} :state {} :observation {} :focus-pin {}
-                    :decision-as-of (str (Instant/now))})]
-      (is (= :ready (:status receipt)))
-      (is (= :outer-target-selected (:boundary receipt)))
-      (is (not (contains? receipt :target-acceptance-declarations))))))
+  (let [receipt (runtime/author-reach-preview-receipt
+                 {:selection selection :retained-selection selection
+                  :makeup {} :state {} :observation {} :focus-pin {}
+                  :decision-as-of (str (Instant/now))})]
+    (is (= :ready (:status receipt)))
+    (is (= :outer-target-selected (:boundary receipt)))
+    (is (not (contains? receipt :target-acceptance-declarations)))))
 
-(deftest live-field-target-outside-cascade-sources-is-record-only
-  (with-redefs [cascade-sources/acceptances-of (constantly [])
-                cascade-sources/target-declared? (constantly false)]
-    (let [receipt (runtime/author-reach-preview-receipt
-                   {:selection selection :retained-selection selection
-                    :makeup {} :state {} :observation {} :focus-pin {}
-                    :decision-as-of (str (Instant/now))})]
-      (is (= :ready (:status receipt)))
-      (is (= :outer-target-selected (:boundary receipt)))
-      (is (not (contains? receipt :target-acceptance-declarations))))))
+(deftest live-field-target-needs-no-prepared-acceptance
+  (let [receipt (runtime/author-reach-preview-receipt
+                 {:selection selection :retained-selection selection
+                  :makeup {} :state {} :observation {} :focus-pin {}
+                  :decision-as-of (str (Instant/now))})]
+    (is (= :ready (:status receipt)))
+    (is (= :outer-target-selected (:boundary receipt)))
+    (is (not (contains? receipt :target-acceptance-declarations)))))
 
 (deftest missing-production-verifier-is-a-preview-environment-refusal
   (with-redefs [clojure.core/requiring-resolve
@@ -109,14 +104,11 @@
                  (take 2 (:by-want receipt)))))))
 
 (deftest preview-ignores-declared-want-tokens
-  (let [declarations [{:token :hole/a :locator {:line 1} :provenance {:sha "a"}}
-                      {:token :hole/b :locator {:line 2} :provenance {:sha "b"}}]]
-    (with-redefs [cascade-sources/acceptances-of (constantly declarations)]
-      (let [receipt (runtime/author-reach-preview-receipt
-                     {:selection selection :retained-selection selection
-                      :makeup {} :state {} :observation {} :focus-pin {}
-                      :decision-as-of (str (Instant/now))})]
-        (is (not (contains? receipt :target-acceptance-declarations)))))))
+  (let [receipt (runtime/author-reach-preview-receipt
+                 {:selection selection :retained-selection selection
+                  :makeup {} :state {} :observation {} :focus-pin {}
+                  :decision-as-of (str (Instant/now))})]
+    (is (not (contains? receipt :target-acceptance-declarations)))))
 
 (deftest want-census-is-retained-at-the-selection-stage
   (let [selected {:id "outer/1"}
@@ -137,9 +129,6 @@
 
 (deftest historical-acceptance-does-not-control-author-want-report
   (let [action {:target "M" :want [["M" :hole/a] ["M" :hole/b]]}
-        acceptance {:token :hole/a :locator {:class :C4}
-                    :provenance {:source-file "/tmp/M.md"
-                                 :source-sha256 "abc"}}
         good (str "FULL_LOOP_WANT: "
                   (pr-str {:want ["M" :hole/a] :status :reached :demo {}}) "\n"
                   "FULL_LOOP_WANT: "
@@ -147,24 +136,17 @@
                            :kind :target-has-no-mechanical-acceptance-declaration
                            :source {:path "/tmp/M.md" :sha256 "abc"}}))
         bad (str/replace good ":status :blocked" ":status :reached")]
-    (with-redefs [cascade-sources/acceptances-of (constantly [acceptance])
-                  cascade-sources/target-declared? (constantly true)]
-      (is (empty? (runner/author-want-report-errors action good)))
-      (is (empty? (runner/author-want-report-errors action bad))))))
+    (is (empty? (runner/author-want-report-errors action good)))
+    (is (empty? (runner/author-want-report-errors action bad)))))
 
 (deftest author-prompt-does-not-pretype-from-historical-acceptance
-  (let [action {:target "M" :want [["M" :hole/a] ["M" :hole/b]]}
-        acceptance {:token :hole/a :locator {:class :C4}
-                    :provenance {:source-file "/tmp/M.md"
-                                 :source-sha256 "abc"}}]
-    (with-redefs [cascade-sources/acceptances-of (constantly [acceptance])
-                  cascade-sources/target-declared? (constantly true)]
-      (let [prompt (#'runner/author-prompt
-                    {:author "a" :reviewer "r" :target-repository "/tmp"
-                     :repository-plan {:allowed []}}
-                    "M" {:id "M"} {:selected-action action} [])]
-        (is (not (str/includes? prompt "PRE-TYPED BLOCKED WANTS")))
-        (is (str/includes? prompt "diagnostics only"))))))
+  (let [action {:target "M" :want [["M" :hole/a] ["M" :hole/b]]}]
+    (let [prompt (#'runner/author-prompt
+                  {:author "a" :reviewer "r" :target-repository "/tmp"
+                   :repository-plan {:allowed []}}
+                  "M" {:id "M"} {:selected-action action} [])]
+      (is (not (str/includes? prompt "PRE-TYPED BLOCKED WANTS")))
+      (is (str/includes? prompt "diagnostics only")))))
 
 (deftest no-actionable-want-replacement-is-an-explicit-allowed-transition
   (let [replacement (assoc-in selection [:selection :selected :target]
@@ -208,9 +190,7 @@
        #'runtime/open-incomplete-trial (constantly nil)
        #'runtime/select-outer-action
        (fn [_ _ _] (swap! calls inc) selection)
-       #'cascade-sources/acceptances-of
-       (constantly [{:token :hole/x :locator {:class :C4}
-                     :provenance {:source-file "m" :source-sha256 "s"}}])}
+       }
       #(let [receipt (runtime/preview-author-reach
                       {:selection-record/census (delay {})
                        :operator-focus/manifest-dir "/tmp"})]

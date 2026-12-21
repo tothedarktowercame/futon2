@@ -28,7 +28,6 @@
             [futon2.aif.wm.run-output :as run-output]
             [futon2.aif.observation-checks :as observation-checks]
             [futon2.aif.full-loop-cohort :as cohort]
-            [futon2.aif.cascade-sources :as cascade-sources]
             [futon2.aif.accepted-increment :as accepted-increment]
             [futon2.aif.hermetic-repair-fixture :as hermetic]
             [futon2.aif.full-loop-runner :as runner]
@@ -91,16 +90,11 @@
 (deftest grounded-change-requires-the-enacted-closure-claim-test
   (let [action {:target "M-example"
                 :precedence [{:id :p :produces #{["M-example" :hole/x]}}]}
-        data {:commit "abcdef0" :artifact-binding {:commit "abcdef0"}}
-        sources {:locators {"M-example" {:hole/x {:class :C4}}}}]
-    (with-redefs [cascade-sources/load-declared (constantly sources)
-                  cascade-sources/acceptance-of (fn [_] {:token :hole/x :locator {:class :C4}})
-                  accepted-increment/accepted-increment (constantly {:accepted? false :failed :b})]
+        data {:commit "abcdef0" :artifact-binding {:commit "abcdef0"}}]
+    (with-redefs [accepted-increment/accepted-increment (constantly {:accepted? false :failed :b})]
       (is (= :grounded-progress
              (runner/classify-grounded-outcome :grounded-change action data))))
-    (with-redefs [cascade-sources/load-declared (constantly sources)
-                  cascade-sources/acceptance-of (fn [_] {:token :hole/x :locator {:class :C4}})
-                  accepted-increment/accepted-increment (constantly {:accepted? true})]
+    (with-redefs [accepted-increment/accepted-increment (constantly {:accepted? true})]
       (is (= :grounded-change
              (runner/classify-grounded-outcome :grounded-change action data))))))
 
@@ -1085,9 +1079,7 @@
            _ (spit record
                    (pr-str {:after-token-evidence
                             (token-fixture/measurements sha)}))]
-       (binding [cascade-sources/*code-roots*
-                 ["test/fixtures/library-pins/r7fc6a050"
-                  "test/fixtures/library-pins/current"]]
+       (do
          (with-redefs [d-task/complete!
                        (fn [root captured expected data _read-job]
                          (if occurrence-bound-task?
@@ -3099,9 +3091,7 @@
           production-complete d-task/complete!
           observed-heads (atom [pre-author-sha initial-sha])
           {:keys [result phases dispatches deliveries grounded cohort]}
-          (binding [cascade-sources/*code-roots*
-                    ["test/fixtures/library-pins/r7fc6a050"
-                     "test/fixtures/library-pins/current"]]
+          (do
             (with-redefs [d-task/complete!
                           (fn [root captured expected data _read-job]
                             (runner-fixture/complete-occurrence-bound-task!
@@ -3226,9 +3216,7 @@
                    :failed-checks [:selected-want-accounting]
                    :receipt {:receipt/id "falsifier-first"}}
           {:keys [result dispatches grounded]}
-          (binding [cascade-sources/*code-roots*
-                    ["test/fixtures/library-pins/r7fc6a050"
-                     "test/fixtures/library-pins/current"]]
+          (do
             (with-redefs [d-task/complete!
                           (fn [root captured expected data _read-job]
                             (runner-fixture/complete-occurrence-bound-task!
@@ -3330,9 +3318,7 @@
            production-complete d-task/complete!
            observed-heads (atom [pre-author-sha initial-sha])
            {:keys [result deliveries dispatches cohort]}
-           (binding [cascade-sources/*code-roots*
-                     ["test/fixtures/library-pins/r7fc6a050"
-                      "test/fixtures/library-pins/current"]]
+           (do
              (with-redefs
                [d-task/complete!
                 (fn [root captured expected data _read-job]
@@ -3483,9 +3469,7 @@
            _ (.mkdirs evidence-root)
            production-complete d-task/complete!
            {:keys [result phases dispatches cohort]}
-           (binding [cascade-sources/*code-roots*
-                     ["test/fixtures/library-pins/r7fc6a050"
-                      "test/fixtures/library-pins/current"]]
+           (do
              (with-redefs [d-task/complete!
                            (fn [root captured expected data _read-job]
                              (runner-fixture/complete-occurrence-bound-task!
@@ -3599,9 +3583,7 @@
            production-run-output run-output/receipt
            accounting-calls (atom [])
            run-output-calls (atom [])
-           run (binding [cascade-sources/*code-roots*
-                         ["test/fixtures/library-pins/r7fc6a050"
-                          "test/fixtures/library-pins/current"]]
+           run (do
                  (with-redefs [d-task/complete!
                                (fn [root captured expected data _read-job]
                                  (runner-fixture/complete-occurrence-bound-task!
@@ -8312,7 +8294,7 @@
   ;; A stale pin is left out and recorded under :refused-sources (Joe,
   ;; 2026-12-04; cascade_sources_test); on the want path a pattern whose
   ;; bytes change during a click is refused (want_execution_test).
-  (binding [cascade-sources/*code-roots* ["test/fixtures/library-pins/r7fc6a050" "test/fixtures/library-pins/current"]]
+  (do
     (let [{:keys [root] :as c} (retention-cohort "runner-token-outcome")
           decision (token-loop-exercised-decision)
           {:keys [result]} (run-token-feature-card-attempt c decision)
@@ -8424,8 +8406,7 @@
   ;; two-tick initialization route was retired in acb73f61bc. Its replacement
   ;; checks that the current admitted selection evidence survives close,
   ;; alongside the same persisted kernel-example and disposition assertions.
-  (binding [cascade-sources/*code-roots*
-            ["test/fixtures/library-pins/r7fc6a050" "test/fixtures/library-pins/current"]]
+  (do
     (let [c (retention-cohort "runner-current-selection-retention")
           decision (token-loop-exercised-decision)
           attempt (try
