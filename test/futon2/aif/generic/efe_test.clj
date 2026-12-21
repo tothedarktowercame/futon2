@@ -90,3 +90,11 @@
   (let [short (efe/step-ambiguity 20 arithmetic-model [0 1] 3)
         explicit (efe/step-ambiguity 20 arithmetic-model [0 1 1] 3)]
     (is (= short explicit))))
+
+(deftest novelty-reads-w-as-outcome-then-state
+  ;; Lean Trial.noveltyStep: Σ_s Q(s_n) Σ_o A(o|s) W(o,s), W indexed [o][s].
+  ;; Only W(o0,s1) = 1. Step 1 under action 0 from D=[3/4 1/4]: Q = [5/8 3/8],
+  ;; so novelty = Q(s1) A(o0|s1) = 3/8 * 1/5 = 3/40. Reading W as [s][o]
+  ;; would give Q(s0) A(o1|s0) = 5/8 * 1/10 = 1/16 instead.
+  (let [m (assoc arithmetic-model :novelty [[0 1] [0 0]])]
+    (is (= 3/40 (:lo (efe/novelty-step m [0 0] 1))))))
