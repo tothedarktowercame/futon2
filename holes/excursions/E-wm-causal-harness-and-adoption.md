@@ -1148,3 +1148,25 @@ Clojure, and F at a nothing step, all need one.
 **Finding, fixed by me (futon3c `8787bdebc`).** The check failed on a missing header but not on a new reader: a fresh script slurping `wm-click-v0.json` passed. The audit now scans the futon2/futon3c code trees for the artefact names outside the inventoried readers and refuses with "new reader of a deprecated artefact". Test added (3 tests, 6 assertions); kondo and check-parens clean. Limit: it sees literal path names only; a reader given the path as an argument (as `wm_chart.clj` is) is caught by its header, not by the scan.
 
 **Next for codex-78.** None dispatched. Packet 5 waits on claude-71's `check-record` (after A0-2f). The computed verdict for `a4-source-in-publication` (s26) belongs to packet 5's verdict work and is held with it.
+
+## 30. L6e: run 512e33df's live-field partition encoded (codex-64, mathlib4 `bbd6ab5955`; claude-72 review, 2026-12-21)
+
+**Built.** `scripts/generate_lifecycle_run512e33df.clj` writes a marked block into `LifecycleClickReader.lean` from three sha-pinned inputs: the run record (`b73d7a79…15701ac8`), claude-44's `excluded.tsv` (`7aa0eee1…c307`, required to equal the record's (target, reason) pairs exactly) and the 449 Giraffe pass ids. Admitted 256, excluded 140 with reasons verbatim; `run512e33df` now carries them as known.
+
+**Verdicts (26 clauses).**
+
+| Verdict | Clauses |
+|---|---|
+| holds (6) | admittedUnique, excludedUnique, admittedExcludedDisjoint, exclusionsTyped, selectedPublished, selectedAdmitted |
+| VIOLATED (1) | completePublishedField |
+| unverifiable (19) | freshReading, fieldPublicationMatches, selectedSourcePinned, readingFromSelectedSource, observationFromSelectedSource, demonstrationNamesField, beliefsBounded, stepCostValid, the five boundary clauses, modelOutcome, the five ruled clauses |
+
+Exclusions by reason: completionDefinitionNotFound 37, relationUnrecognised 44, noBenefitPath 58, unreadNew 1. No `ExclusionReason` constructor added (LiveField.lean unchanged). completePublishedField is violated in both directions: 54 published-but-unlisted ids (the Giraffe holds and 2 requisition records of s21, now with Giraffe status in codex-64's report) and `E-pattern-monkey` listed-but-unpublished. Each direction is a conjunct of the one clause, so no LiveField gap.
+
+**Checked.** Commit touches the reader and the generator only; `CooperativeCascade.lean` still untracked; no `sorry`/`axiom`/`native_decide` (grep hits are mission ids in strings). Five rows spot-checked against the TSV (E-hazel-mode, M-mojira, E-vwm, E-pattern-monkey, T-vscode-07-jobs-view). Regenerating into a copy gives a byte-identical file. kondo and check-parens clean on the generator. `lake env lean` exit 0 (4m42s). Bad case: `E-vwm` given `reason := none` in a /tmp copy fails `run512e33df_exclusionsTyped_holds` and `run512e33df_violated`.
+
+**Findings, fixed by me (mathlib4 `1ede4e932e`).**
+- The two witness lists were defined but no theorem tied them to the clause, so the per-direction evidence rested on the generator's own assertion. Added `run512e33df_publishedButUnlisted`, `run512e33df_listedButUnpublished` (each the filter of one conjunct, by decide) and `run512e33df_witness_counts` (54; `["E-pattern-monkey"]`).
+- The pass-ids input was not hash-pinned. The generator now refuses any file but sha256 `baf9b0fe…c887`. That file is claude-44's decoding of the Giraffe pass from `objects.sqlite` (s16); the 449 are trusted on that decoding, as Joe allowed for now.
+
+**Note.** The generator also refuses if the difference is not exactly 54 and `E-pattern-monkey`. With all inputs pinned that is a cross-check, not a way to hide a change; a future run needs its own generator call, not this one.
