@@ -1170,3 +1170,15 @@ Exclusions by reason: completionDefinitionNotFound 37, relationUnrecognised 44, 
 - The pass-ids input was not hash-pinned. The generator now refuses any file but sha256 `baf9b0fe…c887`. That file is claude-44's decoding of the Giraffe pass from `objects.sqlite` (s16); the 449 are trusted on that decoding, as Joe allowed for now.
 
 **Note.** The generator also refuses if the difference is not exactly 54 and `E-pattern-monkey`. With all inputs pinned that is a cross-check, not a way to hide a change; a future run needs its own generator call, not this one.
+
+## 31. Joe's ruling on DONE (2026-12-21), and the earlier attempts to sort it
+
+**Ruling (Joe, to claude-72).** Historical missions: marked DONE means DONE; where the marking is ambiguous, sort it, using the earlier attempts' records. Future missions: marked DONE by agents or by Joe. Work done through the WM must leave bookkeeping and a reviewable item for Joe's QA; the machine may say "DONE, QA pending", and those are done. Whether an item awaiting a ruling stays in the field depends on its status (not DONE: in). Supersedes the s27 proposal that DONE be written only by a ruling.
+
+**Earlier attempts found.**
+1. 2026-09-21, claude-5: census `holes/labs/wm-contract/runs/mission-census-2026-09-21/` (642 docs: closed with witness 71, closed without witness 45, open 359, undetermined 167) and futon3c `holes/excursions/E-mission-status-triage.md`, DEFERRED by Joe the same day ("a deep dive I don't want to take right now").
+2. 2026-11-06: `holes/tickets/T-giraffe-undetermined-triage.md`, three Kimi seats read 12 undetermined items (verdicts current / blocked on Joe / outdated), after the M-formal-patterns retirement.
+3. 2026-11-14, claude-13: 125 status lines written "from Giraffe's latest reading ... Correct it if wrong" (99 OPEN, 22 COMPLETE, 4 CANCELLED). These are agent markings derived from a guess; the 22 COMPLETE are the clearest ambiguity under the ruling.
+4. 2026-12-21, GH-1 (s27): 30 items where the registry parser and substrate's `classify-status` disagree on "complete" (11 / 19).
+
+**The 11-06 operator-gate ruling, as said (evidence `emacs-16638c7d…`, 2026-11-06T07:28Z, to claude-6):** "if it looks like the mission is gated on me doing something, then I don't think it makes a good selection ... it should be classed in another way that makes it clear that it's not suitable for automated work; it may still be high priority for Giraffe though." Implemented as `Gate:` lines (`a1419060a`, `f2c73fb55`). Note the last clause: Joe kept such items in Giraffe's priority list; the WM-side exclusion was the point, and Giraffe dropping them from its field goes beyond the ruling.
