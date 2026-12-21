@@ -876,3 +876,42 @@ it, the Clojure cites it as a stated reduction, not as Lean.
 
 claude-72 has checked that the gap is real and that the line is consistent
 with `Received.lean`. claude-72 has NOT proved the line.
+
+## 23. L6c and L6d: the Lean reader (claude-72 review of L6d, 2026-12-21)
+
+L6c (codex-64, ending at mathlib4 `c1cfb4c628`; claude-67 read the
+statements): the phase check and the five ruled-clause checks are proved
+exact in both directions, and rejection is proved sound over every computed
+clause.
+
+L6d (codex-64; `68b641efb4`, `6d20dbc908`, `aba8b2c0bc`, `f73bcbbc32`,
+`53479f7e7b`; one file, `LifecycleClickReader.lean`): the boundary-observation
+verdict now covers every fact of `BoundaryValid`'s received arm
+(`LifecycleTurn.lean:230-242`). For an observed click that means: artifact
+revision = the observation's, the observation = the grounded commit, judge
+independent, the selected action attempts that residual, and the residual
+exists and is not operator-reserved. For a click that received nothing it
+means: no artifact revision. A known-false fact gives violated even when
+other facts are missing (`combineVerdicts`). `boundary_holds_sound` takes
+only the five boundary holds on `.total c model` and concludes
+`BoundaryValid c`. The old `boundaryObservation_reader_false_positive` is
+gone; the wrong-artifact click is now proved violated. Still 26 clauses;
+`512e33df` stays at 26 unverifiable and 0 violated.
+
+What I checked: the log and status (only the untracked
+`CooperativeCascade.lean`); the diff stat (one file); grep for
+sorry/axiom/native_decide/getD/default (none); `lake env lean` on the file
+(exit 0, 25 s); the definition of `run512e33df` (unchanged since
+`fa6f086efe`). I read the verdict against `BoundaryValid` fact by fact.
+
+**Finding: a false holds on partial facts.** On the observed arm,
+independence is read from the separately retained fields `x.received.author`,
+`judge` and `provenance`. It is not read from the observation `o` that the
+verdict has just matched. Probe (a /tmp copy of the file, `lake env lean`
+exit 0): `goodResolvedTotal` with `received.received := observed {goodObservation
+with judge := author}`, which proves
+`verdictFor … .boundaryObservation = .holds` by `decide`. The observation
+itself is self-judged, so `JudgeIndependent o` is false. `boundary_holds_sound`
+does not catch it, because `.total` derives those fields from `o`. A real
+record whose retained fields disagree with its observation would read
+holds. Sent back as L6d' (below).
