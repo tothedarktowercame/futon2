@@ -1236,3 +1236,23 @@ Conditions set: δ and δl are written into each record and derived from the eng
 **Step 1 (mathlib4 `dfc79250e9`).** After claude-71's fix (futon2 `c3b09d2b6`: one copy of the logs, the checker reads top-level `:logs`), all five slice-1 cases agree (true, false, false, false, false). The hand-set `:lean-expected` override is gone, and each theorem now states `checkRun … = <case>_clojure`, the def the generator writes from the Clojure result. Checked: regenerating into a copy is byte-identical; `lake env lean` exit 0; no `sorry`/`axiom`/`native_decide`; bad case: flipping `log_step1_changed_agrees_clojure` to true fails at `decide`.
 
 **Step 2 (the full check on the counts record, `~/storage/c72/p5b/`, sha `ceb2005e…8842`) stopped, as instructed.** Every step's E is `{:status :missing :reason :quantity-status-unavailable}`, and Lean's `QuantityStatus` has no such constructor; the packet forbade mapping it to `declaredNeutral`. My reading, sent to claude-71: E's honest status is `.computed`, because `RunRecord.lean:475` (`model_E`) defines a step's E as `R.eBefore p`, so writing E from `eBefore` is the defining computation. Waiting on claude-71 to emit it and regenerate the record; then step 2 is re-sent to codex-64 with the new sha.
+
+## 35. Packet 5, slice 2: the full check on a count-derived record (codex-64, mathlib4 `fb8c56abb3`; claude-72 review, 2026-12-21)
+
+**Built.** The generator also reads claude-71's count-derived record (TEST FIXTURE, `~/storage/c72/p5b/a0-full-record-counts-v2.edn`, sha256 `e0f256fd…3f5b`, futon2 `b7a29f4a7` + `18cd53d7a`), with every learning and count field real (no `replaceErased`, no placeholders). E is emitted from the record as `.computed` (192 `.computed`, 48 `.reducedIdenticallyZero`, all read from the record).
+
+| Case | checkRun (record δ) | QCountsValid | Clojure = Lean |
+|---|---|---|---|
+| record | true | true at record δ; full `check` true | yes |
+| record (control, added by me) | true | true at δ 0 | yes |
+| η_A and η_C swapped | true | false at δ 0 | yes |
+| `cAfter[0]` +1 | true | false at δ 0 | yes |
+| counts learned from the filtered belief (trust boundary) | true | true at δ 0 | yes, documented as acceptance at Lean's declared boundary, not as correct smoothing |
+
+So on this fixture the Clojure checkers agree with Lean's `checkRun` and `QCountsValid` on every case, and `check` (hence `TrialRecord.Valid` at 3δ by `check_sound`) holds for the record.
+
+**Checked.** Two paths; no `sorry`/`axiom`/`native_decide`; `lake env lean` exit 0 (26 s); both record shas pinned; regenerating into a copy is byte-identical (the Booleans come from the checkers); bad case: `changed_c_after_counts_clojure` flipped to true fails at `decide`.
+
+**Finding, fixed by me (mathlib4 `b4c8c0e286`).** The δ-0 refusals were not shown to come from the mutations: nothing in Lean said the unmutated record passes at δ 0. Added the control case `full_record_counts_at_zero` (Clojure true, Lean true).
+
+**Not covered.** A fixture is not a live run; this shows the two checkers agree, not that any WM run is valid. The checkers' agreement on a run produced by the new runtime is for when one exists.
