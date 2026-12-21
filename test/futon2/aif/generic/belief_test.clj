@@ -16,11 +16,13 @@
 
 (deftest predicted-state-multiplies-by-transition
   ;; [3/4 1/4] pushed through [[4/5 1/5] [1/10 9/10]] = [5/8 3/8].
+  ;; Lean: row1_predictedState, mathlib4 DarkTower/WarMachine/GenericFixtures.lean (darktower 776272e79e).
   (is (= [5/8 3/8]
          (belief/predicted-state [[4/5 1/5] [1/10 9/10]] [3/4 1/4]))))
 
 (deftest observation-and-exact-update-are-hand-computed
   ;; P(o0)=9/10*5/8 + 1/5*3/8 = 51/80; posterior=[45/51 6/51].
+  ;; Lean: row2_evidence, row2_bayesUpdate, mathlib4 DarkTower/WarMachine/GenericFixtures.lean (darktower 776272e79e).
   (is (= 51/80 (belief/observation-probability
                 (:A arithmetic-model) (get (:B arithmetic-model) 0) 0 (:D arithmetic-model))))
   (is (= [15/17 2/17] (belief/exact-belief-update
@@ -32,6 +34,9 @@
   (is (= 51/80 (belief/predicted-outcome arithmetic-model [0 1] 1 0))))
 
 (deftest zero-probability-becomes-and-stays-nil
+  ;; Lean: the single update is row3_zero_evidence / row3_bayesUpdate_none,
+  ;; mathlib4 DarkTower/WarMachine/GenericFixtures.lean (darktower 776272e79e). The two beliefUnder lines over [said 1, nothing] have NO Lean
+  ;; statement: Trial.beliefUnder takes o : N -> O, not Received (s28).
   (let [m (assoc arithmetic-model :A [[1 0] [1 0]])
         observations [(model/received :said 1) (model/received :nothing)]]
     (is (nil? (belief/exact-belief-update (:A m) (get (:B m) 0) 1 (:D m))))
@@ -39,6 +44,9 @@
     (is (nil? (belief/belief-under m [0 1] observations 1)))))
 
 (deftest nothing-keeps-prediction-and-policies-diverge-through-b
+  ;; Lean, single steps only: row4_single_prediction ([1 0] through B[0] is
+  ;; [4/5 1/5]) and row4_single_nothing_update (softUpdate_nothing keeps it),
+  ;; mathlib4 DarkTower/WarMachine/GenericFixtures.lean (darktower 776272e79e). No whole-row Lean statement exists: no Received-aware rollout (s28).
   (let [m (assoc arithmetic-model :D [1 0])
         nothing [(model/received :nothing) (model/received :nothing)]
         said [(model/received :nothing) (model/received :said 0)]]
