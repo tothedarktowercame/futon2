@@ -187,3 +187,24 @@
       (is (>= (interval-width outer) (interval-width point))))
     (is (< (reduce + 0 (map interval-width (:posterior enclosure)))
            (reduce + 0 (map interval-width (:posterior coarse-enclosure)))))))
+
+(deftest bracket-with-negative-g-overlaps-every-point-and-excludes-outside-beta
+  ;; Reviewer case (claude-71): G<0 for policy 0 and straddling 0 for
+  ;; policy 1, over a wide bracket. Point and bracket enclosures round
+  ;; differently, so the sound check is that they intersect (both contain
+  ;; the true value; at beta=1/4 the point box sits ~4e-30 above the
+  ;; bracket's hi while the 80-digit true value is inside both). A beta
+  ;; outside the bracket must fall outside it for policy 0, so the
+  ;; enclosure is not vacuous.
+  (let [m (bare-model [1 2 3])
+        fs [(exact 1/10) (exact 0) (exact 3/5)]
+        gs [(exact -3) (exact 0) (exact 9/4)]
+        enclosure (posterior/policy-posterior-over-bracket 20 m [1/4 4] fs gs)
+        overlaps? (fn [x y] (and (<= (:lo x) (:hi y)) (<= (:lo y) (:hi x))))]
+    (doseq [beta [1/4 1/3 1/2 1 3/2 2 3 4]]
+      (let [point (posterior/policy-posterior 20 m beta fs gs)]
+        (doseq [[outer inner] (map vector (:posterior enclosure) (:posterior point))]
+          (is (overlaps? outer inner) (str "beta " beta)))))
+    (let [outside (posterior/policy-posterior 20 m 1/10 fs gs)]
+      (is (> (:lo (first (:posterior outside)))
+             (:hi (first (:posterior enclosure))))))))
