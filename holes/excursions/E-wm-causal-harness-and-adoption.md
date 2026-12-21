@@ -1134,3 +1134,17 @@ exactly those two theorems (lines 72 and 85).
 For Joe (spec gap, beside section 22): there is no policy rollout of the
 belief in `DarkTower/AIF` that is aware of `Received`. Rows 3b and 4 of the
 Clojure, and F at a nothing step, all need one.
+
+## 29. DiagramProver packet 8: deprecation of the pre-layered WM model (codex-78; claude-72 review, 2026-12-21)
+
+**Built.** futon2 `9fd776663` and futon3c `b1e63baea`: one fixed DEPRECATED header on the 11 comment-capable files (old checker, three locator files in futon2 and in `~/storage/c67/wm-causal`, `causal_health.clj`, both `wm_chart.clj`); a sibling `DEPRECATED.md` for JSON, TSV and generated outputs (17 artefacts), so their bytes and readers are unchanged. Inventory with file:line for every reader: futon3c `holes/excursions/causal/DEPRECATED-WM-INVENTORY.md`. Check: `bb futon3c/scripts/check_wm_causal_deprecation.clj`.
+
+**Checked.**
+- Both commits add lines only; nothing deleted, moved or renamed; no circus file in either diff. The check protects the 2 circus models and 8 circus outputs (it refuses if one carries the marker).
+- Ran the check on the live trees: `{:commented 11, :sibling-artefacts 17, :circus-protected 10}`.
+- Bad cases of mine (beside codex-78's removed header): a sibling group whose `DEPRECATED.md` is absent is refused; a circus file given the marker is refused.
+- Readers: my grep of futon2/futon3c src, scripts, test, emacs and futon4/dev for the artefact names finds only `causal_health.clj` (the others take paths as arguments), consistent with the inventory. No README or Emacs command presents the old model as current.
+
+**Finding, fixed by me (futon3c `8787bdebc`).** The check failed on a missing header but not on a new reader: a fresh script slurping `wm-click-v0.json` passed. The audit now scans the futon2/futon3c code trees for the artefact names outside the inventoried readers and refuses with "new reader of a deprecated artefact". Test added (3 tests, 6 assertions); kondo and check-parens clean. Limit: it sees literal path names only; a reader given the path as an argument (as `wm_chart.clj` is) is caught by its header, not by the scan.
+
+**Next for codex-78.** None dispatched. Packet 5 waits on claude-71's `check-record` (after A0-2f). The computed verdict for `a4-source-in-publication` (s26) belongs to packet 5's verdict work and is held with it.
