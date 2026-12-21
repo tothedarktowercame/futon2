@@ -365,3 +365,80 @@ re-readings of completed missions as lore; A-identify.
 
 **First slice throughout:** a technological mission at VERIFY, residual type
 "each named claim has a passing executable witness or a recorded mismatch".
+
+## 15. L1 in plain language (mathlib4 `DarkTower/WarMachine/LifecycleTurn.lean`)
+
+Statements only, after three review rounds (codex-63 authored; claude-67
+reviewed and made the last small fixes). It elaborates in about nine seconds.
+Nothing here is proved about any real click.
+
+**What the machine is uncertain about.** For the first slice: whether one named
+claim holds or fails. The machine's record keeps a probability that it holds.
+The record is the machine's belief; it is not the hidden state.
+
+**A reading.** The mission source, the hash of the bytes read, and a receipt.
+It is fresh when its hash equals the hash of the live source the click selected.
+
+**A residual.** An id, a kind ("this claim has a passing executable witness or
+a recorded mismatch"), and who resolves it: the operator, or a named agent.
+
+**Phases.** The seven lifecycle phases, with an explicit list of legal moves
+that includes going back (verify to derive, argue to map, document to map).
+The record holds the current phase, not a belief over phases.
+
+**An instrument.** What kind of check, at which revision and code hash, and a
+reliability strictly above one half and at most one. From the reliability
+comes the likelihood: if the claim holds, a passing witness is seen with that
+probability and a mismatch with the rest; mirrored if it fails.
+
+**An observation.** Which residual, which instrument, passing witness or
+recorded mismatch, a cost bucket, the revision it was run against, who wrote
+the work, who judged, and where the deciding evidence came from: an
+independent replay, an external judgment, or the author's assertion.
+
+**What a click may end as.** Four outcomes:
+- *resolved*: something was observed, the belief moved by Bayes' rule, and it
+  is now past the threshold either way (the claim is settled, true or false);
+- *observed*: the same, but the belief is not yet past the threshold;
+- *operator return*: nothing was observed, beliefs and fuel unchanged, and the
+  action was to return a question to the operator;
+- *fuel exhausted*: nothing was observed, beliefs and fuel unchanged, and the
+  step's declared cost was more than the fuel left.
+
+**The threshold** has an owner and a value strictly between one half and one.
+
+**What every conforming click must satisfy.** The reading is fresh and is the
+one the state started from; the click runs against the live field; beliefs are
+probabilities; the token cost is the sum of author, judge and instrument costs;
+the phase move is legal; what was selected is what was enacted, and the
+enactment evidence names the same commit; an observation is of the residual the
+click set out to fill, that residual is not reserved to the operator, the
+artifact observed is the grounded commit, and the judge is not the author and
+the deciding evidence is not the author's assertion; an observing click costs
+at least one token, no more than the fuel left, and fuel goes down by exactly
+that.
+
+**What makes it an instance of the generic turn.** In addition: the generic
+model's likelihood, at the claim's two truth values and the possible
+observations, equals the instrument's likelihood times a declared distribution
+over cost; the generic run record is a record of that model, that observation
+(or of nothing received), that action, and beliefs before and after equal to
+the machine's; and the generic record is valid in the generic theory's sense.
+
+**Checked in Lean now.** Four concrete records, one per outcome, satisfy the
+outcome obligations (for example: prior one half, reliability nine tenths, a
+passing witness, posterior nine tenths, threshold four fifths: resolved; the
+same with reliability three fifths: observed, not resolved). Four more, each
+breaking one obligation, are refused.
+
+**Stated for later proof.** The author's observation cannot decide; fuel bounds
+the number of observing clicks in a run and exhaustion leaves beliefs alone;
+splitting without observation changes no belief; a stale reading is refused; an
+operator-reserved residual is never attempted and its return is an operator
+return; a conforming click runs against the live field.
+
+**Assumptions made explicit.** Cost is treated as independent of whether the
+claim holds and of what the instrument says (codex-63 flagged this; it stays
+an assumption until run data supports it). The cost bucket in the observation
+is not yet tied to the token count. Phase inference and the growth of the
+residual set are not specified.
