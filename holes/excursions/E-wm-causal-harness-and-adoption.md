@@ -626,3 +626,44 @@ that claude-44 controls, as a special request to claude-44.
 - Next: review the output, then codex-64 encodes it as a `ClickRecord`, which
   could make up to eleven live-field clauses decidable (section 14).
 - Bell-back: pending.
+
+## 17. DiagramProver packet 2: locators (claude-72 review, 2026-12-21)
+
+Built by codex-78, futon3c `3cebcc4b4` (fixes to packet 1) and `9aada74f5`
+(locators). Files only under `holes/excursions/causal/aligned/` and the test
+namespace `aligned_check_test.clj`.
+
+- 62 of 66 variables have locators. The 4 without them are the A1 upper
+  trial, lower trial and link witness, and `a5-breadcrumb`. The stated reasons
+  are that DR-1 names no source for nesting records (true: DR-1 does not
+  mention nesting) and that DR-1 item 8 leaves the Hazel breadcrumb store
+  unsettled. Both reasons are correct.
+- 5 locators are marked `:retained-today` and 57 `:new-runtime`. The old
+  role `:job-token-metering-old-record` is used by no locator. No locator
+  reads `:outer/*`, `tick-run-record` or `data/wm-runs` paths.
+
+What I checked: the stat of both commits; the checker's output matches the
+receipt (66/108/34/20, 77 references at mathlib4 `c1cfb4c628`). On /tmp
+copies I tried five bad cases and the checker refused each one, naming the
+offender:
+(1) `:default` on `a0-model-b`;
+(2) ruled clause (c) altered to `r.resolver = .operator`;
+(3) `TrialRecord.Valid` moved to a namespace that does not exist;
+(4) a run roster `:runs ["512e33df"]` added to a locator;
+(5) `Valid` placed in `KindTables`, a real namespace without a `Valid`.
+F1 holds: the `Valid` entry is resolved inside the `TrialRecord` block, so
+the four `Valid` declarations elsewhere no longer satisfy it. I did not rerun
+the author's 8 tests.
+
+Findings (none blocks packet 3):
+- `:retained-today` means that the source STORE exists today. It does not
+  mean that a record carries the locator's path. For example,
+  `~/storage/wm-target-readings` exists and is content-addressed, but no
+  record today has `[:reading :receipt-hash]`. The evaluator must not read
+  `:source-availability` as evidence of a known value.
+- `namespace-block` takes the first `namespace X ... end X` match.
+  `RunRecord.lean` opens `TrialRecord` twice (lines 418-630 and 892-941), so
+  a declaration in the second block would be refused wrongly. This errs
+  toward refusing, so it is not urgent.
+- The fragment check is a substring search over the declaration's block.
+  A fragment kept only in a comment would still pass.
