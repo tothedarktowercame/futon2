@@ -1,3 +1,4 @@
+;; DEPRECATED 2026-12-21: reference reader for pre-layered War Machine records. It does not implement adoption A0–A5, lifecycle action semantics, or aligned verdict provenance. Do not extend it or treat its health states as evidence about the new machine. Nothing here is deleted.
 ;; Check a causal model's declared (in)dependence claims with the DiagramProver
 ;; causal engine in futon3c (dag/load-spec, dsep/d-separated?, surgery/do-intervention).
 ;;   bb -cp ~/code/futon3c/src causal/check.clj causal/r20-blend-v0.json
