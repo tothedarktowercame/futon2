@@ -165,3 +165,136 @@ through his adapter. Today he can reuse individual kernels or a test harness,
 but claiming a standalone general engine would overstate the Clojure seam.
 The clean adoption claim is therefore capability-based: which generic record
 and checker a run produces, not which WM namespace happened to be loaded.
+
+## 6. The base level's dependencies (extension, 2026-12-21)
+
+This extension is read-only discovery against mathlib4 darktower
+`c47e63d61031` (later than the requested `3e834a1a13`).  A mechanical walk of
+Lean `import` lines from `Terms`, `TermsRemaining`, `Turn`, `RunRecord`,
+`TurnRecord`, `TrialLearning`, `Received`, `Selection`, `ScaledLikelihood` and
+`SoftPerception` reaches 124 DarkTower modules, **99 under WarMachine**.  That
+is not a clean A0 boundary.
+
+### Closure and what A0 actually reads
+
+The direct seams explain most of the useful part.  `Terms.lean:1-3` imports
+`PolicyHorizon`, `OutcomeRiskKL`, and `PolicyVariationalFreeEnergy` and uses
+`ForwardModel`, `stepRisk`, `stepAmbiguity`, `horizonEFE`, `policyPosterior`
+and `variationalFreeEnergy` (`Terms.lean:104-221`).  `Selection.lean:2,39-71`
+uses `PolicySelection`/`PolicyPrecision`.  `TermsRemaining.lean:2-5,73-122`
+uses `R1ThreeAxes.Belief`, `SensoryPredictionError`, and also introduces
+cascade/pattern aliases from `CascadeEFE`, `CascadeSpec`, and `Holes` that the
+generic `GenerativeModel` does not need.  `Learning.lean:2,102ff` uses
+`DirichletLearning`.  `Turn.lean:2,326` imports all of `TermsIdentified` for
+the generic theorem `exactBeliefUpdate_def`; that single edge pulls in the
+Proof2 mission/cascade branch.  `TurnRecord -> Modalities` pulls in
+`RiskRelations` and `AmbiguityRelations`; those contain generic formulae but
+also import cascade comparison modules (`Modalities.lean:1-3,340-507`).
+
+Key declarations currently filed under WarMachine are genuinely generic:
+`PolicyRollout.ForwardModel` (`PolicyRollout.lean:23`),
+`PolicyHorizon.stepRisk/stepAmbiguity/horizonEFE` (`:50/:38/:61`),
+`OutcomeRiskKL.policyPosterior` (`:416`),
+`PolicyVariationalFreeEnergy.variationalFreeEnergy` (`:43`),
+`PolicyPrecision.PolicyTemperature` (`:20`),
+`PolicySelection.selectionPosterior` (`:29`),
+`R1ThreeAxes.Belief` (`:41`), `SensoryPredictionError.sensoryPredictionError`
+(`:27`), `DirichletLearning.accumulate` (`:60`), and
+`ExactBeliefTrajectory.exactUpdate` (`:56`).  A0 uses no mission, want, focus,
+R-number, or operator declaration deliberately; it reaches them through
+mixed files and audit bridges.
+
+Every WarMachine module in the closure is classified below.  `G` means its
+carrier/formula is generic AIF but misfiled; `M` mixes generic material with a
+WM carrier/example; `W` is application material.  Grouping is exhaustive
+over the mechanically obtained 99-module set.
+
+| Class | Modules in the A0 transitive closure | A0 use / WM vocabulary evidence |
+|---|---|---|
+| G | `ActionMarginal`, `BeliefTrajectory`, `CommitmentTemperature`, `DirichletLearning`, `ExactBeliefTrajectory`, `GNonPointMassDecomposition`, `GTotalMarginalInvariance`, `MixtureJointSeparationWitness`, `ObservationProcess`, `OutcomeModalities`, `OutcomeRiskKL`, `PolicyExpectedFreeEnergy`, `PolicyFreeEnergy`, `PolicyHorizon`, `PolicyPosterior`, `PolicyPrecision`, `PolicyRollout`, `PolicySelection`, `PolicyVariationalFreeEnergy`, `PrecisionFiniteMenu`, `PrecisionFromObservation`, `PreferenceRiskSeparation`, `PreferenceSurprise`, `PreferenceSurpriseUncertain`, `SensoryPredictionError`, `StatePredictionError` | A0 directly uses the declarations named above; the remainder arrive through their proof/import closure. Their statements quantify over arbitrary finite states/outcomes/actions or finite menus; filenames/namespaces are the WM residue. |
+| M | `CascadeEFE`, `EvidenceFromTheProcess`, `Holes`, `MachinePrecision`, `MachinePredictionError`, `MachineTemperature`, `R1ThreeAxes` | `CascadeEFE` contains generic risk/entropy arithmetic on a cascade carrier; `Holes` contains generic `Pattern`/precision types alongside hole machinery; the Machine* files wrap generic precision/error in machine records; `R1ThreeAxes` supplies the generic `Belief` type beside availability/reach/habit axes. A0 needs only the generic pieces. |
+| W | `BenefitBelief`, `BenefitFactoredG`, `CTauClassPreference`, `CascadeCoApplyG`, `CascadeCoApplyGBridge`, `CascadeCoApplyGNovelty`, `CascadeCoScoringExamples`, `CascadeEFEPolicies`, `CascadeOrder`, `CascadeScoringExamples`, `CascadeSpec`, `CascadeTransition`, `CoherentThetaCandidate`, `GOverCascades`, `MixedTokenObservation`, `PatternTheta`, `PatternThetaNovelty`, `PreferenceLadderDraft`, `Proof2.ActionAtMachine`, `Proof2.AdjudicationCounts`, `Proof2.BeliefAtMachine`, `Proof2.BeliefStepAtMachine`, `Proof2.CascadePolicySet`, `Proof2.ClosedLoopAtMachine`, `Proof2.CoApplicationAtMachine`, `Proof2.CoApplicationKernel`, `Proof2.ContainmentOrder`, `Proof2.ContainmentOrderAtMachine`, `Proof2.CostAtMission`, `Proof2.EnactmentHabit`, `Proof2.KernelAtCounts`, `Proof2.MachineModelAtCandidate`, `Proof2.MissionPreference`, `Proof2.ObservationAtMachine`, `Proof2.ObservedInterpretation`, `Proof2.OutcomeRiskAtMachine`, `Proof2.PolicyPosteriorAtMachine`, `Proof2.PrefixFreeEnergyAtMachine`, `Proof2.PrefixFreeEnergyPosterior`, `Proof2.RolloutAtMachine`, `Proof2.StatePredictionErrorAtCandidate`, `Proof2.StatePredictionErrorAtMachine`, `Proof2.TargetGrainG`, `Proof2.TargetUniverse`, `Proof2.TokenLikelihoodRestrict`, `Proof2.TransitionAtCandidate`, `R10ScheduledEntrypoint`, `R11JointAction`, `R15FocusDistance`, `R15HabitPrior`, `R15InjuryTier`, `R15StrategicTarget`, `R15TemporalHierarchy`, `R1DeepTemporal`, `R20Certificate`, `R20FocusedSelection`, `R20Graph`, `R20Interoception`, `R20Run`, `R20Step`, `SelectionGOverCascades`, `SelectionGainModality`, `ThetaPredictionConsumer`, `TokenObservation`, `TokenState`, `WantFreeEnergy` | These name cascades, patterns, mission costs/targets, wants, tokens, focus, injuries, scheduled operation, or R/Proof2 machine witnesses. A0 does not use a W declaration. They arrive through `Turn -> TermsIdentified` and `TermsCascade`, or through the mixed comparison/import branches. |
+
+Thus all W dependencies are filing/import-closure defects, not semantic A0
+requirements.  The especially costly edge is `Turn.lean:2`; the only symbol
+from `TermsIdentified` used by `Turn` is the generic
+`exactBeliefUpdate_def` at `Turn.lean:326`.
+
+### The 31 AIF files with direct WarMachine imports
+
+Eight are in the current A0 closure: `Terms`, `TermsRemaining`, `Selection`,
+`Learning`, `TermsIdentified`, `TermsCascade`, `RiskRelations`, and
+`AmbiguityRelations`.  The first four contain A0 definitions; the latter four
+are mixed/bridge files that should not be imported wholesale by A0.
+
+The bridge/audit group is: `BeliefRelations` (A3/A4),
+`BeliefUpdateRelations` (A3), `CandidatePolicyRelations` (A3),
+`ClickForwardModel` (A4/A5), `DirichletRelations` (A3/A4),
+`ExpectedFreeEnergyRelations` (A3/A4), `HabitRelations` (A4),
+`HierarchyRelations` (A3/A4), `HolesModelRelations` (A3),
+`ModelReductionRelations` (A3/A4), `ModelRelations` (A3),
+`NoveltyRelations` (A3/A4), `PolicyRelations` (A3),
+`PrecisionCensus` and `PrecisionRelations` (A4),
+`PredictedOutcomeRelations` (A3), `PredictionErrorRatesRelations` (A3/A4),
+`PreferenceRelations` (A3/A4), and `SoftmaxRelations` (A3).  Their
+`*Relations` names describe correspondences; directory placement does not
+make them A0.
+
+The remaining direct importers are `Construction` and `CascadeOfSquares`
+(A2), `ProductFactorization` (generic modality work contaminated by
+`TokenObservation`, so split), and `TermsMachine` (A3/A4 census).  This
+accounts for all 31.
+
+### Minimal clean-base moves
+
+| Move (proposal only) | Current direct importers changed | Pins/consumers to update |
+|---|---:|---|
+| Move/split `PolicyRollout`, `PolicyHorizon`, `OutcomeRiskKL`, `PolicyVariationalFreeEnergy`, `PolicyPosterior`, `PolicyPrecision`, `PolicySelection` into AIF base modules. | respectively 11, 9, 5, 6, 6, 2, 5 Lean files | futon2 generators explicitly import `OutcomeRiskKL` and `PolicyVariationalFreeEnergy` (`construction_receipt_lean_adapter.clj:697-698`); Clojure doc/receipt strings name all seven; the HTML supplement names `PolicyRollout`, `PolicyHorizon`, `OutcomeRiskKL`; update crosswalk/manifest rows if their declaration locators move. |
+| Extract generic `Belief` from `R1ThreeAxes`, generic sensory error from `SensoryPredictionError`, and generic count update from `DirichletLearning`. | 3, 3, 5 | supplement pins R1 and sensory declarations; futon2 `r1_three_axes`, `task_learning`, alignment scripts and many receipt strings name them. |
+| Split `TermsRemaining`: A0 gets `Belief`, `Policy`, `GenerativeModel`; cascade/pattern aliases move to an A2/A3 terms file. | its AIF importers; no caller should lose the generic names | crosswalk/supplement declaration locators, not runtime data. |
+| Move `exactBeliefUpdate_def` beside the generic update and remove `Turn -> TermsIdentified`; keep `TermsIdentified`, `TermsCascade`, and Proof2 as adapter audits. | one decisive import plus their downstream users | supplement and `cascade_model_manifest`/alignment scripts name `ExactBeliefTrajectory`; preserve an alias during migration if required. |
+| Split generic risk/ambiguity facts from the cascade equivalence theorems, so `Modalities` imports only generic halves. | `Modalities` plus relation importers | relation theorem locators in the supplement/crosswalk; no Clojure runtime import. |
+
+Import counts are source counts, not estimates.  External-name impact is
+material: repository searches find many historical docs, but the live code
+pins of concern are the Lean-generating adapter, Hazel crosswalk/aligned-build
+locators, receipt strings, and the supplement.  Moves should therefore carry
+compatibility aliases and a locator migration, not a bulk textual rename.
+
+### A1 and A2
+
+A1 (`SelectThenAct -> DeepLink -> DeepTrial -> Levels`) introduces no new
+direct W declaration; it inherits the dirty A0 closure.  A2 does have real W
+content: `Construction.lean:2` imports `FittedSquarePattern`, and
+`CascadeOfSquares.lean:2` imports `ThreeHalvesBlend`.  Those are square/pattern
+adapter declarations, not necessities of generic construction.  Split a
+carrier-neutral `Construction.IsEnactmentOf`/build relation from the WM square
+instances before claiming adapter-independent A2.  `CascadeBuild` inherits
+that dependency through `CascadeOfSquaresFollow`.
+
+### Clojure value-correspondence baseline
+
+| Namespace | Claimed Lean declaration | Value correspondence today |
+|---|---|---|
+| `exact-belief-core` | `ExactBeliefTrajectory.exactUpdate` / generic exact Bayes update | No direct unit test of this namespace and no same-input Lean/Clojure value check. `cascade_model_manifest` names the relation, but that is a WM manifest/receipt, not an A0 correspondence test. **Unchecked.** |
+| `policy-free-energy` | Gaussian observed-data horizon-one F; only loosely adjacent to `PolicyVariationalFreeEnergy.variationalFreeEnergy` | Clojure unit tests exercise its own formula and WM zero-variance policy. No Lean theorem computes this Gaussian carrier on the same inputs. **Unchecked and not extensionally the generic Lean VFE.** |
+| `policy-precision` | `PolicyPrecision.policyPrecision` plus the iterative/fixed-point update used by `Turn` | Extensive Clojure unit tests and runtime receipts, but no test runs Lean and compares the same beta/gamma/posterior values. **Unchecked correspondence.** |
+| `task-posterior` | `PolicyPrecision.precisionWeightedPosterior`, `PolicyPosterior.softmaxWithFPi`, and machine action marginal | Unit tests check Clojure posterior/action behaviour; the docstring records a deliberate tie-rule difference. No same-value Lean check or receipt proves equivalence. **Unchecked; known non-identity on ties.** |
+
+The new `generic.model` validator is therefore a shape/admission boundary, not
+evidence that the older arithmetic implements A0 Lean.  The A0 packets need
+same-input correspondence fixtures (including refused cases), and must name
+deliberate reductions rather than inheriting WM receipts as proof.
+
+### Hazards
+
+No universal A0 theorem found here is proved only by a WM fixture: the Bool
+examples near the end of `Turn.lean` are examples after the generic
+definitions.  The hazard is structural instead: generic hypotheses are
+packaged by WM types (`Belief`, `ForwardModel`, `PolicyTemperature`) and one
+generic rewrite theorem is obtained through `TermsIdentified`.  This makes a
+future WM-specialised change capable of altering the apparent base without a
+generic boundary failing.  `TermsRemaining` also exports WM cascade aliases
+beside `GenerativeModel`, making accidental use easy.  Cleaning the imports
+and adding value-level correspondence tests are prerequisites for treating
+the Clojure base as aligned rather than merely runnable.
