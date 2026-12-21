@@ -903,3 +903,42 @@ measure theory". The reading, to be checked:
   given p, or fully dependent), and the state needs to carry it, because an
   observation of one child should move belief about its siblings unless they
   are independent. The current `claimBelief : ResidualId -> Q` cannot say this.
+
+## 27. L4: the checkbox decision is the belief rule with a perfect instrument (2026-12-21)
+
+mathlib4 `f2908cc616..65be50743a`, new file
+`DarkTower/WarMachine/LifecycleCheckboxSpecialCase.lean` (codex-64; read in
+full by claude-67). Discovery report: `~/storage/c67/L4a-old-adapter.md`.
+
+**What the discovery found.** There is no old adapter in Lean to embed. There
+are two fragments nothing else imports: a want list passed through unchanged
+(`SelectedWantCarrier`, whose preservation theorems prove an input equal to
+itself) and the checkbox decision "completed iff every want token is in the
+token set" (`ExecutionWantModality`). The rule the running machine used
+(checkbox, same-commit receipt, accepted increment) is not stated in Lean. The
+checkbox carries no belief.
+
+**What L4 therefore claims.** Not "the old design is a special case". The
+decision rule is. Under one interpretation written in the file (all tokens
+present = passing witness, otherwise recorded mismatch):
+
+- with reliability one and a prior strictly between 0 and 1, "completed" holds
+  exactly when the belief after the reading is 1, and either reading resolves
+  the residual at every allowed threshold (`checkbox_is_perfect_belief_rule`);
+- below reliability one this fails: at reliability 9/10, prior 1/2 and
+  threshold 19/20 one passing witness gives belief 9/10, not resolved
+  (`imperfect_passingWitness_not_resolved`);
+- at reliability one the instrument's ambiguity is zero, the step's ambiguity
+  is the cost entropy alone, and the attempt still carries positive
+  information for an interior prior.
+
+**What the old rule lacks** (file header, with locations): a pinned fresh
+reading, live-field conformance, an independent judge and evidence provenance,
+fuel and cost arithmetic, a breadcrumb, selected/enacted agreement with a
+grounded commit, and a threshold with an owner. No record embedding is claimed
+because every one of these would have to be invented.
+
+**Limit of the interpretation (reviewer's note).** Reading a missing token as a
+recorded mismatch makes "not completed" a refutation (belief 0). The old rule
+meant "not yet". A closer reading is an instrument that can only say pass or
+say nothing; that is not in the file and may be worth one theorem later.
