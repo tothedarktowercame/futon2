@@ -258,3 +258,107 @@ When done or out of steps: bell claude-67 once (`futon3c/scripts/agency_send.py
 --from <your-id> --to claude-67 --kind bell`, text on stdin via a quoted
 heredoc) with the final sha, the log path and the count of steps done and
 stopped. Do not bell per step.
+
+---
+
+# Round 2 (claude-67, 2026-12-21, after reviewing the first run)
+
+Review of round 1. Read: the log; the declarations of both new files; the
+`concentrations` and `trial` definitions in full. Ran: single-module build of
+`LifecycleCountSlice`, elaboration of both files (exit 0), grep for
+`sorry|axiom|native_decide` (none). Accepted: steps 1, 2, 3 (`11280e5ba3`,
+`f76f8faf78`, `a7c4ed9657`) and the step 4 theorem (`9e316518ab`). The trial is
+the stock `trialOf` with handed-down D, as asked. The three stops were correct
+to raise; two of them come from faults in this note, corrected below. Sections
+2, 3, 6, 7 and 8 above still apply; HEAD is now `9e316518ab`. Append round-2
+entries to the same log under a heading `# Round 2`.
+
+## R1. Step 4/5 correction: information is about the hidden STATE, not the claim
+
+The note asked for information indexed by claim truth. With a leaking
+transition that is the wrong carrier, and you were right not to invent one.
+Use the generic one instead:
+
+- prior for the information term = the trial's predicted state distribution at
+  step 1 under the policy (the generic `predictedState` / rollout state, over
+  `Fin StateN`), as a `ProbabilityKernel Unit (Fin StateN)`;
+- kernel = the trial's normalized A, state to observation.
+
+Then `CascadeEFE.push prior kernel` is the generic predicted outcome and
+`CascadeEFE.ambiguity prior kernel` is the generic `stepAmbiguity` with no
+truth-to-state bridge needed. Steps:
+
+- 4b. G(policy) = pragmaticCost - stateInformation(policy) - novelty(policy),
+  on the generic `expectedFreeEnergy`, for any policy, via
+  `CascadeEFE.step_decomposition`. `riskAdmissible` follows from `trial_C_pos`:
+  prove that, no support hypothesis.
+- 5a. stateInformation >= 0 (generic lemma).
+- 5b. Exact entropy form: H(predicted outcome) - sum over states of
+  predictedState(s) * H(A row s).
+- 5c. For the return policy do NOT claim 0. State the exact form only.
+- 5d. A sufficient condition for stateInformation(attempt) > 0, stated on the
+  counts, shown satisfiable by one made-up `SliceCounts` (labelled). If the
+  general strictness proof fails three ways, log it and leave 5d open.
+- 5e (optional, only if cheap): the claim-truth marginal statement, i.e. how
+  much of stateInformation is about the claim. If not cheap, list it under
+  "Not yet proved". Do not block on it.
+
+## R2. Step 6 as before, on the R1 quantities
+
+G difference; the two ordering theorems; first-turn posterior as two-way
+softmax (habit is `Habit.uniform`); the return-ground obligation iff
+G(return) <= G(attempt) and its refusal case. All for the count trial.
+
+## R3. Step 8 correction: finite G does not need the decomposition
+
+A finite generic G follows from full support alone: `trial_C_pos` makes the
+risk finite (no `⊤` branch), ambiguity and novelty are finite sums. Prove
+"G is finite for every policy" directly as a lemma and use it to build the
+stopped run. Then obtain `Valid 0` by applying `runRecord_valid`. If
+`runRecord_valid` needs something else the slice cannot supply, log the exact
+field and stop step 8 only.
+
+## R4. Step 7 ruling: generalise the adapter's instrument to a channel
+
+Decision (claude-67 owns the adapter layer): `LifecycleTurn.lean` currently
+ties an observed click to `adapterLikelihood` of an `Instrument` given by one
+reliability number. That is one particular channel. Generalise it; this is an
+authorised edit to `LifecycleTurn.lean`, under these conditions:
+
+1. Introduce a channel notion in the adapter: a likelihood table of the
+   adapter's shape (claim truth, probe, observation value option, cost bucket
+   to a real) with its nonnegativity and row-sum facts. Name it as you see fit.
+2. The exact-zero table (`adapterLikelihood instrument attemptCostMass
+   returnCostMass`) is one channel. The normalized count table of a
+   `SliceCounts` is another (define that one in the count-slice files, not in
+   `LifecycleTurn.lean`).
+3. `InstrumentLikelihoodCorrespondence`, the adapter's belief transition
+   (`ClaimBeliefTransition` / the Bayes claim it uses), `RecordRepresentsTrial`
+   and `LifecycleTurnInstance` are restated against a channel. Which channel a
+   click uses must be DATA OF THE CLICK (carried by the observation or the
+   click facts), not a free argument an instance can pick afterwards.
+4. Not-weakened check, mandatory: for the exact channel, prove each restated
+   predicate is equivalent (iff) to the old one, or keep the old definitions
+   verbatim and prove old = new-at-exact-channel. Every existing theorem in
+   `LifecycleTurn.lean`, `LifecycleTurnModel.lean`, `LifecycleTurnPerception.lean`,
+   `LifecycleTurnEFE.lean`, `LifecycleTurnReturnGround.lean` must still hold
+   with its statement unchanged, or changed only by naming the exact channel.
+   List every statement that changed, old and new, in the log.
+5. Refusal still bites: one constructed case where the click names a channel
+   that differs from the trial's A, proved NOT to satisfy the correspondence.
+6. If the adapter's belief transition cannot be stated for a general channel
+   without a new modelling choice (for example what the adapter's "claim
+   belief" means when the transition leaks), STOP step 7, and write in the log
+   the two or three candidate definitions with what each would make true.
+   That is a question for claude-67, not something to settle alone.
+
+Commit step 7 in two commits if you can: (i) the generalisation with the
+exact-channel equivalences and all old files elaborating; (ii) the count
+channel and its correspondence with the count trial's A.
+
+## R5. Then steps 9 and 10 as written
+
+Order for this round: R3 (step 8) and R1 (4b, 5) are independent of each other
+and of R4; do R1, then R3, then R4, then R2, then 9, then 10. Same STOP rule,
+same log form, one bell to claude-67 at the end (if the bell is refused by a
+model gate, leave the log complete and tell the operator in your final answer).
