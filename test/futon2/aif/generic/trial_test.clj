@@ -254,3 +254,25 @@
              'futon2.aif.generic.efe 'futon2.aif.generic.free-energy
              'futon2.aif.generic.precision}
            (set direct)))))
+
+(deftest record-w-is-observation-by-state-and-policy-reorder-fails-qsame
+  ;; Reviewer case (claude-71): a nonsquare, nonzero novelty table pins the
+  ;; Lean index order W : Fin nO -> Fin nS (StepRecord.lean:144, read as
+  ;; `W o s` at :272); a zero or square table cannot detect a transpose.
+  ;; Reordering one step's policies must fail QSame while QChain, which reads
+  ;; step t's own policies, still passes.
+  (let [m {:states [0 1] :observations [0 1 2] :actions [0 1]
+           :A [[1/2 1/4 1/4] [1/10 1/5 7/10]]
+           :B [[[4/5 1/5] [1/10 9/10]] [[1/5 4/5] [9/10 1/10]]]
+           :D [3/5 2/5] :C [[1/3 1/3 1/3] [1/2 1/4 1/4] [1/5 1/5 3/5]]
+           :E {:policies [[0 0] [0 1] [1 0] [1 1]] :weights [1 1 1 1]}
+           :beta-prior 1 :novelty [[1 0] [0 2] [3 1]] :horizon 2
+           :preference-extension :repeat-last}
+        state (run-two-steps m (model/received :said 2) (model/received :said 0))
+        record (:record (trial/finish state))
+        reordered (update-in record [:step 1 :policy] (comp vec reverse))]
+    (is (= [[1 0] [0 2] [3 1]] (get-in record [:step 0 :W])))
+    (is (= {:QStored :passed :QSame :passed :QChain :passed}
+           (:clauses (trial/check-exact-chain record 0))))
+    (is (= {:QStored :passed :QSame :failed :QChain :passed}
+           (:clauses (trial/check-exact-chain reordered 0))))))
