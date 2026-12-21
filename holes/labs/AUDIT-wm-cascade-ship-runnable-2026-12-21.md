@@ -71,3 +71,18 @@ and only when it is visibly labelled. It must never be what Zone's live WM reads
    missions, run one missions-field Giraffe pass, then click. Prove it in a clean
    HOME (a container or a fresh user), not on Zone's live stores.
 5. The façade check above.
+
+## Status (2026-12-21, end of first pass, claude-71 reviewing codex-79)
+
+- S1 done: futon3c dc0c29053 + 4ba74ff4a (cascade-live root, store URL, typed missing seed).
+- S2 done: futon2 62ee09499 (typed `:pattern-graph-absent`).
+- S3 done: futon3c b4880891e + 4a6443119 (demo bundle; ids aligned for store mode).
+- S4a done: futon2 f9806a331 (`DISCOVERY-wm-fresh-machine-bringup-2026-12-21.md`).
+- S4b-1 done: futon3c 3e0e8092b (one substrate URL resolver for inventory, :7094 service, store_links).
+- S4b-2 done: futon3c fb2ec709a; futon2 d080b7da4 (no `/home/joe` fallbacks on the bring-up path).
+- S4b-3 done: futon2 e24d6e2dd (INSTALL fresh-machine section).
+- S4b-4 (bootstrap script) and S5 (façade check): waiting on Joe. (a) Where does an off-Zone click
+  get its focus (`猴-1` or a demo manifest) and its Lean/Hazel pins? (b) Is the bring-up proved in
+  a container, or does Rob run it?
+- Open, not checked: futon3c `runner-service-test` shows 31 failures and 17 errors (codex-79,
+  during S4b-2), reported as pre-existing.
