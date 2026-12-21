@@ -957,3 +957,42 @@ Where the holds come from (first look, claude-72):
 
 Discovery dispatched: codex-23 (owner of futon2 src), read-only. Packet:
 `~/storage/c72/c72-GH1-packet.md`.
+
+## 25. DiagramProver packet 6: the old-run adapter for `512e33df` (claude-72 review, 2026-12-21)
+
+Built by codex-78, futon3c `63ef7288f`: `scripts/wm_layered_old_run_adapter.clj`
+(it takes the record path and expected sha as ARGUMENTS) and its test.
+Golden output: `~/storage/c72/dps6/run-512e33df-{unit,health}.edn`.
+
+Result for `512e33df` under the new model, known / not-retained per level:
+ROOT 0/1, A0 0/21, A1 0/3, A2 0/4, A3 0/5, **A4 3/5**, A5 0/24. The three
+known cells: `a4-publication-named` (Giraffe run id and manifest sha),
+`a4-selected-source` (path and sha), and `a4-live-content-hash`. Kept
+visibly as unmapped retained observations, with no verdict: the partition
+counts (256/140, copied and counted), the grounded commit, the author and
+reviewer identities, the old action and outcome (no lifecycle constructor),
+the outer policy posterior and likelihood counts (old three-layer machine,
+no A0 mapping), and the tokens per role.
+
+What I checked: the stat (two files); I read the script. No default values
+(`at` returns a sentinel and tests it with `identical?`). Every
+variable is dispatched by name, and an unknown variable FAILS. The old
+constructors are not mapped. The token sums per role equal section 11
+(4,881,161 / 1,086,349 / 223,446). Bad cases I built:
+(1) `:selected-source` deleted in a /tmp copy, with a new sha: both source
+cells become not-retained, and the publication stays known;
+(2) wrong sha: refused;
+(3) a second real record (`6bba2043`): it **crashed** (NPE).
+
+**Defect, fixed (futon3c, see log after `63ef7288f`).** `role-token-summary`
+summed `:total-tokens` over jobs that have none: run `6bba2043`'s two
+`猴-1` jobs carry no count. A role with any job lacking a count now reports
+`:tokens-status :not-retained` with those jobs, never a sum that treats
+them as 0. Test added. Adapter tests: 5 tests, 20 assertions. The
+`512e33df` output equals the golden file. `6bba2043` now reads as 3 known
+and 62 not-retained.
+
+Honest reading: under the new model the old machine's run is 3 of 65
+variables known, all at A4. Every A5 and A0 fact the new diagnosis needs is
+absent from old records. This is the measured form of "the old records may
+also be deprecated" (Joe, section 9).
