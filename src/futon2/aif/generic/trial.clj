@@ -119,18 +119,59 @@
     :omegaA :omegaC :omegaD :omegaE :testValue :testBound :wholeCounts
     :dBefore :dAfter :eBefore :eAfter :dHanded})
 
+(def lean-valid-clauses
+  "The union of RunValid and Valid fields at the inspected Lean revision. The
+  test independently parses RunRecord.lean and requires this inventory to
+  remain complete."
+  #{:step_iff :rcv_iff :smoothed_iff :index :same :before :atStop
+    :chain_none :chain_some :chain_F :handed_D :smoothed_dist :smoothed_stop
+    :test_iff :test_met :test_not_before :whole_present :counts_pos
+    :model_A :model_C :model_D :model_E :eta_nonneg :omega_rate
+    :learn_a :learn_c :learn_d :learn_e})
+
+(defn- iff-errors [record field clause stop horizon]
+  (let [entries (get record field)]
+    (if-not (and (vector? entries) (= (inc horizon) (count entries)))
+      [{:clause clause :detail :finite-index-shape
+        :expected (inc horizon) :actual (when (vector? entries) (count entries))}]
+      (keep-indexed (fn [t entry]
+                      (when (not= (some? entry) (<= t stop))
+                        {:clause clause :t t :stop stop :present? (some? entry)}))
+                    entries))))
+
 (defn- structural-record-errors [record]
   (let [missing (remove #(contains? record %) required-record-keys)
-        lengths (keep #(when (vector? (get record %)) (count (get record %)))
-                      [:step :rcv :smoothed :testValue])]
-    (cond-> []
-      (seq missing) (conj {:clause :fields :missing (vec missing)})
-      (and (seq lengths) (not (apply = lengths)))
-      (conj {:clause :finite-index-shape :lengths (vec lengths)})
-      (not (vector? (:dBefore record)))
-      (conj {:clause :d-before :value (:dBefore record)})
-      (not (vector? (:eBefore record)))
-      (conj {:clause :e-before :value (:eBefore record)}))))
+        steps (:step record)
+        horizon (when (vector? steps) (dec (count steps)))
+        stop (:stop record)
+        stop-valid? (and (integer? stop) (integer? horizon)
+                         (<= 0 stop horizon))]
+    (cond-> (if (seq missing)
+              [{:clause :record-fields :missing (vec missing)}]
+              [])
+      (not stop-valid?)
+      (conj {:clause :stop :value stop :horizon horizon})
+
+      stop-valid?
+      (into (mapcat (fn [[field clause]]
+                      (iff-errors record field clause stop horizon))
+                    [[:step :step_iff] [:rcv :rcv_iff]
+                     [:smoothed :smoothed_iff] [:testValue :test_iff]]))
+
+      (and stop-valid? (vector? steps))
+      (into (keep-indexed (fn [t step-record]
+                            (when (and (some? step-record)
+                                       (contains? step-record :step)
+                                       (not= t (:step step-record)))
+                              {:clause :index :t t :recorded (:step step-record)}))
+                          steps)))))
+
+(defn- checked-lean-clauses [record]
+  (let [steps (:step record)
+        present (when (vector? steps) (filterv some? steps))]
+    (cond-> #{:step_iff :rcv_iff :smoothed_iff :test_iff}
+      (and (seq present) (every? #(contains? % :step) present))
+      (conj :index))))
 
 (defn check-record
   "Check the structural TrialRecord clauses presently available. Returns
@@ -140,14 +181,15 @@
   [record]
   (let [errors (if (map? record)
                  (structural-record-errors record)
-                 [{:clause :record-map :value record}])]
+                 [{:clause :record-fields :value record}])
+        checked (if (map? record) (checked-lean-clauses record) #{})]
     (if (seq errors)
-      {:status :refused :reason :invalid-record :errors errors}
+      {:status :refused :reason :invalid-record :errors (vec errors)
+       :checked checked :unchecked (apply disj lean-valid-clauses checked)}
       (refusal :record-validation-incomplete :record-validity
-               {:checked [:fields :finite-index-shape :d-before :e-before]
-                :unchecked [:step-valid :received-chain :smoothed-beliefs
-                            :free-energy :expected-free-energy :posterior
-                            :precision :selected-action :learning :carry]}))))
+               {:shape-checked [:stop :record-fields]
+                :checked checked
+                :unchecked (apply disj lean-valid-clauses checked)}))))
 
 (defn finish
   "Stop a trial and return its current record. Learning is required by the

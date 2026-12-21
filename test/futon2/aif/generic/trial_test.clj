@@ -1,5 +1,6 @@
 (ns futon2.aif.generic.trial-test
-  (:require [clojure.test :refer [deftest is testing]]
+  (:require [clojure.string :as str]
+            [clojure.test :refer [deftest is testing]]
             [futon2.aif.generic.model :as model]
             [futon2.aif.generic.trial :as trial]))
 
@@ -63,18 +64,74 @@
     (is (= :generic-learning-unavailable (:reason result)))
     (is (= :learning (:piece result)))
     (is (= 0 (get-in result [:record :stop])))
-    (is (= :stopped (get-in result [:state :phase])))))
+    (is (= :stopped (get-in result [:state :phase])))
+    (let [checked (trial/check-record (:record result))]
+      (is (= :invalid-record (:reason checked)))
+      (is (some #(= :step_iff (:clause %)) (:errors checked))))))
 
 (deftest check-record-separates-malformed-from-unproved
-  (let [record (:record (trial/begin small-model))
+  (let [record (-> (:record (trial/begin small-model))
+                   (assoc :stop 0)
+                   (assoc-in [:step 0] {:step 0})
+                   (assoc-in [:rcv 0] {:kind :nothing})
+                   (assoc-in [:smoothed 0] [0.6 0.4])
+                   (assoc-in [:testValue 0] 1.0))
         checked (trial/check-record record)]
     (is (= :record-validation-incomplete (:reason checked)))
     (is (= :record-validity (:piece checked)))
     (is (seq (:unchecked checked))))
-  (let [bad (update (:record (trial/begin small-model)) :rcv pop)
+  (let [bad (-> (:record (trial/begin small-model))
+                (assoc :stop 0)
+                (assoc-in [:step 0] {:step 0})
+                (assoc-in [:rcv 0] {:kind :nothing})
+                (assoc-in [:smoothed 0] [0.6 0.4])
+                (assoc-in [:testValue 0] 1.0)
+                (update :testValue pop))
         checked (trial/check-record bad)]
     (is (= :invalid-record (:reason checked)))
-    (is (= :finite-index-shape (-> checked :errors first :clause)))))
+    (is (some #(= :test_iff (:clause %)) (:errors checked)))))
+
+(defn- lean-structure-fields [source structure-name]
+  (let [start (str "\nstructure " structure-name " (ε : ℝ)")
+        start-at (str/index-of source start)
+        body (subs source start-at)
+        end-token (if (= structure-name "RunValid")
+                    "\nstructure CountsValid"
+                    "\ndef Valid.runValid")
+        body (subs body 0 (str/index-of body end-token))]
+    (set (map (comp keyword second)
+              (re-seq #"(?m)^  ([A-Za-z][A-Za-z0-9_]*)\s*:" body)))))
+
+(deftest checker-inventory-matches-lean-structures
+  (let [path (str (System/getProperty "user.home")
+                  "/code/mathlib4/DarkTower/AIF/RunRecord.lean")
+        source (slurp path)
+        lean-fields (into (lean-structure-fields source "RunValid")
+                          (lean-structure-fields source "Valid"))
+        record (-> (:record (trial/begin small-model))
+                   (assoc :stop 0)
+                   (assoc-in [:step 0] {:step 0})
+                   (assoc-in [:rcv 0] {:kind :nothing})
+                   (assoc-in [:smoothed 0] [0.6 0.4])
+                   (assoc-in [:testValue 0] 1.0))
+        result (trial/check-record record)]
+    (is (= lean-fields (into (:checked result) (:unchecked result))))
+    (is (= lean-fields trial/lean-valid-clauses))))
+
+(deftest record-time-domain-bad-cases-name-lean-clauses
+  (let [base (-> (:record (trial/begin small-model))
+                 (assoc :stop 0)
+                 (assoc-in [:step 0] {:step 0})
+                 (assoc-in [:rcv 0] {:kind :nothing})
+                 (assoc-in [:smoothed 0] [0.6 0.4])
+                 (assoc-in [:testValue 0] 1.0))
+        clause? (fn [record clause]
+                  (some #(= clause (:clause %)) (:errors (trial/check-record record))))]
+    (is (clause? (assoc base :stop nil) :stop))
+    (is (clause? (assoc base :stop 3) :stop))
+    (is (clause? (assoc-in base [:step 2] {:step 2}) :step_iff))
+    (is (clause? (assoc-in base [:rcv 0] nil) :rcv_iff))
+    (is (clause? (update base :testValue pop) :test_iff))))
 
 (defn- forbidden-dependency? [sym]
   (let [s (str sym)]
