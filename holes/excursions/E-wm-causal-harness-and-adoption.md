@@ -551,3 +551,35 @@ and the model outcome (need proof terms), the phase move, and the five ruled
 clauses, whose Boolean assessors restate the rule (for example `legalPhase`)
 without a proved correspondence to the rule's own definition. "Holds implies
 the conjunct" is proved for the step cost only. Follow-up packet L6c.
+
+## 15. DiagramProver packet 1: schema checker and manifests (claude-67 review, 2026-12-21)
+
+Built by codex-78, futon3c `4667a2817`, new files only under
+`holes/excursions/causal/aligned/` plus one test namespace.
+
+- Model `wm-layered-v1`: 66 variables, 108 arrows. The 61 of the design note
+  plus adoption profile, threshold, fuel allowance, reliability source and
+  token metering. `a0-policy-precision` stands for the Lean policy temperature
+  and is marked parameter-backed.
+- `lean-cover.edn`: 34 clauses (7 conjuncts of `ModelAdapterConsistent`,
+  ruled clauses a to e, the 12 live-field conjuncts, P1 to P6,
+  `RespectsTerminalOutcome`, Q2, `TrialRecord.Valid`,
+  `ModelRecordRepresentsTrial`). Pinned to mathlib4 `1abee640e8`.
+- Adoption profiles: full War Machine A0..A5, lifecycle-on-A0 = A0+A4+A5,
+  generic-only = A0.
+
+What I checked: ran the checker (passes, counts as in the receipt); removed
+ruled clause (c) from a /tmp copy of the cover and the checker refused, naming
+the clause. Not rerun: the author's five tests.
+
+Two weaknesses found, sent back as fixes at the head of packet 2:
+
+1. The entry for `TrialRecord.Valid` names the bare declaration `Valid`, and
+   `RunRecord.lean` declares four things of that name, so the existence check
+   would pass if any one survived.
+2. Ruled clauses a to e all cite the one declaration `RuledClauses`. The
+   checker can tell that the cover lists five ids; it cannot tell whether a
+   conjunct was dropped from the Lean.
+
+Packet 2 (locators, checks 4 and 5) sent: job
+`invoke-1797874896864-74410-62dccf23`.
