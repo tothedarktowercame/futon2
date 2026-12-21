@@ -741,3 +741,34 @@ same clause: `completePublishedField` (`LiveField.lean:80`) checks both
 directions. It returns one Bool, though, so the verdict does not say which
 direction failed. The L6e report must give the witnesses for each direction
 separately.
+
+## 19. DiagramProver packet 3: the pure evaluator (claude-72 review, 2026-12-21)
+
+Built by codex-78, futon3c `f1a6e12de`: `futon3c.diagramprover.causal.layered-health`
+and its test, two new files only. It does no I/O. Three statuses, validated.
+Thresholds live in one map (`thresholds`), and they match DPS-1 section 4:
+1/5 SILENT minima, DROPPED at 20 units, 0.10 margin, 3 trailing buckets.
+`:source-availability` is never read. A level whose variables are all
+not-used reports `:bypassed`.
+
+What I checked: the stat; I read the evaluator and its tests against DPS-1
+sections 4 and 8; clj-kondo (0/0). Bad cases I built: (1) a unit with an
+absent profile and `parent` known; (2) an A2 level that is all not-used;
+(3) a DIVERGED pair where one side says `:pass` and the other `true`.
+
+Findings:
+- **Defect, fixed (futon3c `47b191232`).** With the profile absent, every
+  cell was overwritten to `not-retained(:adoption-profile-absent)`, including
+  facts the source had proved (bad case 1: `parent` known became
+  not-retained, and A0 known went to 0). DPS-1 section 8 says known facts
+  are still reported. Now only not-used cells become not-retained, and given
+  values and reasons are kept. The test asserted the wrong behaviour and was
+  rewritten. 8 tests, 27 assertions, all green; kondo and check-parens OK.
+  This matters for 512e33df, which has no profile: without the fix, every
+  retained fact would have read not-retained.
+- Bad case 2 is correct: A2 reads `:bypassed`.
+- Bad case 3: `:pass` against `true` fires DIVERGED, because pairs compare raw
+  values. This errs loudly, not silently. It is left for packet 5 (verdict
+  adapters), which should normalise receipts before they are compared.
+- SILENT: codex-78 reads "parents known" as every immediate required parent
+  known in every eligible unit, and does not fire on roots. Accepted.
