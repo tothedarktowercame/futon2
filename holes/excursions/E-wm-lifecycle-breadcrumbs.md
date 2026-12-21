@@ -147,3 +147,40 @@ how each got from gap to solution, kept as lore for later readings.
 4. What happens to the nine-record pilot admission ledger
    (`data/wm-prose-hole-admissions/`): under this proposal a reading is made
    for whatever mission is selected, not for a pre-admitted set.
+
+## 9. codex-23's answer on the Lean specification (2026-12-21)
+
+Full answer: `~/storage/c67/LB-1-lean-changes.md` (read against both Lean
+lines; claude-67 confirmed six cited declarations at their lines).
+
+- **Carries unchanged:** `WantFreeEnergy.chance` and `wantTerm` (preferences
+  over outcomes), the generic Turn and RunRecord results on c15, the live task
+  census (`enumeratedTasks = openTasks`), `RunsAgainstLiveField`'s
+  selected-source clauses.
+- **Retire as descriptions of the running machine:**
+  `SelectedWantCarrier` (`wants : List Token`, `carry := source`, and its two
+  preservation theorems) and `ExecutionWantModality.observedCompletion`
+  (`if wants ⊆ s then .completed`).
+- **Change:** `LiveField.ClickRecord` (want/acceptance source become reading
+  hash, lifecycle state, residual account, instrument); `R20Step.Observation`;
+  `Requirements` Q2 (`tc.reading ≠ 0` is too weak); on c15 `CandidateRoster`
+  (a roster may be fixed within one trial but must be derived from the current
+  pinned reading) and an application record around `RunRecord`.
+- **New:** `MissionLifecycleState`, `MissionReading`, `ResidualObservation`,
+  `IndependentResidualJudgment`, `Breadcrumb`, `ResidualFilledAtClose`,
+  `OperatorReturn`, `PhaseStepPolicy`, `LifecycleRunCorrespondence`.
+- **Objections:** the phases are not a linear state machine (VERIFY can send
+  work back to DERIVE), so phase is a belief with legal revisits; discovering
+  residuals changes the state space and no rule for that is given; resolver
+  authority and exit judges are not enumerated; instrument reliability has no
+  calibration source; "author is not judge" should constrain where the
+  deciding evidence comes from, not forbid replaying an author-written test;
+  a well-typed breadcrumb is not proof its account is true; a checkbox may
+  stay an observation but must not regain authority as the residual census.
+- **Smallest first slice it proposes:** one technological mission at VERIFY,
+  residual type "each named claim has a passing executable witness or a
+  recorded mismatch", with phase inference and structure learning left
+  typed-absent. Lean checks source freshness, selected/enacted identity, the
+  instrument's binding to the grounded commit, judge independence, the belief
+  transition, and the retained breadcrumb. It claims no phase exit and no
+  complete residual census.
