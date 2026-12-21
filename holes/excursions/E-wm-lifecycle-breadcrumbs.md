@@ -1039,3 +1039,36 @@ Not done, waiting for Joe: renaming the two source fields of
 digest non-zero" to equality with a structured reading authority read
 independently at run time (25 + 3 Lean tests restated; futon2 run-facts
 projection and one test changed by codex-23).
+
+## 30. L5c: click record source roles and Requirements Q2 (2026-12-21)
+
+mathlib4 `38d81d229e`, `bdb493235f`, `6667e05313` (codex-64) and `3e834a1a13`
+(claude-67, review fix). Joe approved both changes. Report:
+`~/storage/c67/L5c-clickrecord-q2.md`.
+
+- `LiveField.ClickRecord`: `wantSource` is now `readingSource`,
+  `acceptanceSource` is `observationSource`. The twelve conjuncts of
+  `RunsAgainstLiveField` are unchanged in meaning (diff read: names only). A
+  record that differs from the conforming one only in a foreign reading source,
+  or only in a foreign observation source, is refused.
+- The record's `acceptance` payload has no reader (two constructor
+  assignments only). Not removed yet.
+- `Requirements` Q2: a construction's reading is a `ReadingAuthority` (source
+  pin, content hash, receipt hash). It must equal the run's retained authority
+  and its content hash must equal the selected live source's hash; the two
+  sides are separate fields of the run facts with separate producers. Four
+  one-field refusals, including the case the old rule accepted (a non-zero
+  digest that is not the live source's hash).
+- Review finding, fixed: the new rule had dropped the non-absence test, so a
+  run with every reading field 0 agreed with itself and passed (confirmed
+  against the previous build). Three non-absence clauses restored, with
+  `absent_reading_everywhere_not_Q2`.
+
+Outside Lean, pending (codex-23): futon2's run-facts generator and one test
+emit the old shape and will not elaborate against the new `Requirements`. Where
+the run record does not retain a reading receipt or the live source's hash,
+the projection must emit "not retained" for Q2 (unverifiable), not a filled
+value.
+
+L3, L4 and L5 are closed on the Lean side. L6 is next and is to be specified
+with Joe (real run, "all of the above", DiagramProver harness).
