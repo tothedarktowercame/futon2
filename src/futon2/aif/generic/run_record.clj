@@ -1,0 +1,375 @@
+(ns futon2.aif.generic.run-record
+  "Assembly and rational checking of the run portion of QTrialRecord.
+
+  Mirrors DarkTower.AIF.QTrialRecord.QRunValid in RationalCheckTrial.lean:
+  QStored, QSame, QSteps, QChain, QRunState, and QTest. Vector positions are
+  finite Lean indices and exact Clojure ratios embed Q into R. The stopping
+  statistic is deliberately adapter-selected: :estimate-uncertainty is
+  1-max_s stateEstimate(s), analogous to the task adapter's 1-P(completed).
+  Learning/count fields are marked missing, never filled with zero."
+  (:require [futon2.aif.generic.belief :as belief]
+            [futon2.aif.generic.logcert :as logcert]
+            [futon2.aif.generic.rollout-record :as rollout]))
+
+(defn- exact-rational? [value]
+  (or (integer? value) (ratio? value)))
+
+(defn ^{:spec/lean "DarkTower.AIF.QStepRecord.QModel"} check-model
+  "Check QModel and QPreference exactly; validated rational rows have zero
+  distribution residual, while preference entries must also be positive."
+  [step]
+  {:pre [(map? step)] :post [(map? %) (boolean? (:valid %))]}
+  (let [rows (concat (:A step) (mapcat (fn [action] action) (:B step)) [(:D step)])
+        model-errors (cond-> []
+                       (not (every? (fn [row]
+                                      (and (= 1 (reduce + 0 row))
+                                           (every? (fn [x] (>= x 0)) row))) rows))
+                       (conj {:part :QModel/dist})
+                       (not (every? (fn [row] (every? (fn [x] (>= x 0)) row))
+                                    (:W step)))
+                       (conj {:part :QModel/W}))
+        preference-errors (cond-> []
+                            (not (every? (fn [row]
+                                           (and (= 1 (reduce + 0 row))
+                                                (every? pos? row))) (:C step)))
+                            (conj {:part :QPreference}))
+        errors (vec (concat model-errors preference-errors))]
+    {:valid (empty? errors) :errors errors :delta 0}))
+
+(defn ^{:spec/lean "DarkTower.AIF.QTrialRecord.QTest"} stopping-statistic
+  "Return the caller-selected exact stopping statistic. The generic engine
+  supplies :estimate-uncertainty = 1-max stateEstimate; adapters choose its
+  meaning and bound rather than the AIF kernel inventing a task statistic."
+  [statistic step]
+  {:pre [(keyword? statistic) (map? step)] :post [(or (map? %) (exact-rational? %))]}
+  (if (= :estimate-uncertainty statistic)
+    (- 1 (reduce max (:stateEstimate step)))
+    {:status :refused :reason :unknown-stop-statistic :statistic statistic}))
+
+(defn- backward-one [model policy filtered next-prior next-smoothed t]
+  (let [action-index (get policy t)
+        unnormalised
+        (mapv (fn [state]
+                (* (get filtered state)
+                   (reduce (fn [total next-state]
+                             (let [prior-mass (get next-prior next-state)]
+                               (if (zero? prior-mass)
+                                 total
+                                 (+ total
+                                    (* (get-in model [:B action-index state next-state])
+                                       (/ (get next-smoothed next-state) prior-mass))))))
+                           0 (range (count filtered)))))
+              (range (count filtered)))
+        total (reduce + 0 unnormalised)]
+    (if (zero? total) nil (mapv (fn [mass] (/ mass total)) unnormalised))))
+
+(defn- smooth-backward [fuel model policy steps policy-index result]
+  {:pre [(int? fuel) (>= fuel 0) (map? model) (vector? policy)
+         (vector? steps) (int? policy-index) (>= policy-index 0)
+         (vector? result)]
+   :decreases fuel
+   :post [(vector? %)]}
+  (if (= fuel 0)
+    result
+    (let [t (dec fuel)
+          filtered (get-in steps [t :belief policy-index])
+          next-prior (get-in steps [(inc t) :priorUnder policy-index])
+          next-smoothed (get result (inc t))
+          current (if (or (nil? filtered) (nil? next-prior) (nil? next-smoothed))
+                    nil
+                    (backward-one model policy filtered next-prior next-smoothed t))]
+      (smooth-backward (dec fuel) model policy steps policy-index
+                       (assoc result t current)))))
+
+(defn- policy-smoothed [model policy steps stop policy-index]
+  (let [at-stop (get-in steps [stop :belief policy-index])]
+    (if (nil? at-stop)
+      nil
+      (smooth-backward stop model policy steps policy-index
+                       (assoc (vec (repeat (inc stop) nil)) stop at-stop)))))
+
+(defn- smoothed-run [model steps stop]
+  (let [policies (:policy (get steps stop))
+        posterior (:posterior (get steps stop))
+        by-policy (mapv (fn [policy-index]
+                          (policy-smoothed model (get policies policy-index)
+                                           steps stop policy-index))
+                        (range (count policies)))]
+    (mapv
+     (fn [t]
+       (if (= t stop)
+         (:stateEstimate (get steps stop))
+         (mapv
+          (fn [state]
+            (reduce (fn [mass policy-index]
+                      (let [smoothed (get by-policy policy-index)]
+                        (if (nil? smoothed) mass
+                            (+ mass (* (get posterior policy-index)
+                                       (get-in smoothed [t state]))))))
+                    0 (range (count policies))))
+          (range (count (:states model))))))
+     (range (inc stop)))))
+
+(defn- learning-missing []
+  {:status :missing :reason :learning-not-implemented})
+
+(defn- tighten-delta [fuel n l value lower upper]
+  {:pre [(int? fuel) (>= fuel 0) (int? n) (pos? n)
+         (number? l) (number? value) (number? lower) (number? upper)]
+   :decreases fuel
+   :post [(number? %) (exact-rational? %)]}
+  (if (= fuel 0)
+    upper
+    (let [midpoint (/ (+ lower upper) 2)]
+      (if (:valid (logcert/log-cert? n midpoint l value))
+        (tighten-delta (dec fuel) n l value lower midpoint)
+        (tighten-delta (dec fuel) n l value midpoint upper)))))
+
+(defn- tighten-certificate [n certificate]
+  (if (nil? certificate)
+    nil
+    (assoc certificate :delta
+           (tighten-delta 20 n (:l certificate) (:value certificate)
+                          0 (:delta certificate)))))
+
+(defn- tighten-step-certificates [step]
+  (let [n (get-in step [:rollout :n])
+        tighten-many (fn [certificates]
+                       (mapv (fn [certificate]
+                               (tighten-certificate n certificate)) certificates))]
+    (-> step
+        (update-in [:rollout :certificates] tighten-many)
+        (update :logECertificates tighten-many)
+        (update :logPosteriorCertificates tighten-many)
+        (update :logPriorCertificates tighten-many)
+        (update :logEvidenceCertificates tighten-many))))
+
+(defn- shared-rollout [model step delta-l]
+  (let [logs (assoc (:rollout step) :delta-l delta-l)
+        terms (mapv (fn [index]
+                      {:risk (get (:risk step) index)
+                       :ambiguity (get (:ambiguity step) index)
+                       :novelty (get (:novelty step) index)})
+                    (range (count (:policy step))))
+        budget (rollout/rollout-least-delta model step logs terms (:beta step))]
+    (assoc step :rollout logs :delta-rollout (:delta budget)
+           :rollout-valid? (:valid budget))))
+
+(defn- recompute-parts [step]
+  (let [posterior (:delta (rollout/posterior-least-delta step))
+        belief (:delta (rollout/belief-least-delta step (:received-kind step)))
+        gsum (:delta (rollout/gsum-least-delta step (:beta step)))
+        action (:delta (rollout/action-least-delta step))]
+    (assoc step :delta-parts {:rollout (:delta-rollout step) :belief belief
+                              :gsum gsum :posterior posterior :action action})))
+
+(defn- truncate [values stop horizon]
+  (mapv (fn [t] (if (<= t stop) (get values t) nil)) (range (inc horizon))))
+
+(defn ^{:spec/lean "DarkTower.AIF.QTrialRecord.QRunValid"} assemble-run
+  "Assemble QTrialRecord's run fields from real engine steps. N is stated,
+  delta-l and delta are derived. Count/learning fields remain typed missing so
+  a serializer may run checkRun but must refuse the full learning check. With
+  no stop test, testBound is -1: estimate uncertainty is nonnegative, so this
+  fixed disabled bound truthfully claims no early crossing and is not fitted
+  to the observed run."
+  [state]
+  {:pre [(map? state)] :post [(map? %)]}
+  (let [model (:model state)
+        horizon (:horizon model)
+        observations (:observations state)
+        raw-steps (get-in state [:record :step])
+        options (merge {:n 256 :fuel 8} (:record-options state))
+        assembled (mapv (fn [t]
+                          (rollout/assemble-step (:fuel options) model (get raw-steps t)
+                                                 (subvec observations 0 (inc t)) options))
+                        (range (min (inc horizon) (count observations))))
+        refusal (first (filterv (fn [value]
+                                  (or (= :refused (:status value))
+                                      (= :indeterminate (:status value)))) assembled))]
+    (if (some? refusal)
+      refusal
+      (let [stop (if (some? (:stop state))
+                   (:stop state)
+                   (if (> (count observations) horizon) horizon nil))]
+        (if (nil? stop)
+          {:status :refused :reason :run-incomplete :required-through horizon}
+          (let [tightened (mapv tighten-step-certificates
+                                (subvec assembled 0 (inc stop)))
+                delta-l (reduce max 0
+                                (mapcat (fn [step]
+                                          (mapv :delta
+                                                (get-in step [:rollout :certificates])))
+                                        tightened))
+                shared (mapv (fn [step]
+                               (recompute-parts
+                                (shared-rollout model step delta-l))) tightened)
+                stopped (assoc (get shared stop) :action nil :handedDown nil)
+                steps (assoc shared stop stopped)
+                statistic (if (nil? (:stop-test state)) :estimate-uncertainty
+                              (get-in state [:stop-test :statistic]))
+                bound (if (nil? (:stop-test state)) -1 (get-in state [:stop-test :bound]))
+                values (mapv (fn [step] (stopping-statistic statistic step)) steps)
+                smoothed (smoothed-run model steps stop)
+                parts-by-step (mapv (fn [step]
+                                      (assoc (:delta-parts step) :rollout (:delta-rollout step)))
+                                    steps)
+                delta (reduce (fn [largest parts] (reduce max largest (vals parts)))
+                              0 parts-by-step)
+                missing (learning-missing)
+                record {:stop stop
+                        :step (truncate steps stop horizon)
+                        :rcv (truncate observations stop horizon)
+                        :logs (truncate (mapv :rollout steps) stop horizon)
+                        :smoothed (truncate smoothed stop horizon)
+                        :testValue (truncate values stop horizon)
+                        :testBound bound :testStatistic statistic :dHanded nil
+                        :delta delta :delta-l delta-l :n (:n options)
+                        :delta-parts-by-step parts-by-step
+                        :etaA missing :etaC missing :etaE missing
+                        :omegaA missing :omegaC missing :omegaD missing :omegaE missing
+                        :wholeCounts missing :dBefore missing :dAfter missing
+                        :eBefore missing :eAfter missing}]
+            record))))))
+
+(defn- distribution-valid? [xs delta]
+  (and (every? (fn [x] (>= x 0)) xs)
+       (<= (abs (- (reduce + 0 xs) 1)) delta)))
+
+(defn- same-model? [left right]
+  (and (= (:A left) (:A right)) (= (:B left) (:B right))
+       (= (:D left) (:D right)) (= (:W left) (:W right))
+       (= (:C left) (:C right)) (= (mapv :value (:E left)) (mapv :value (:E right)))
+       (= (:beta0 left) (:beta0 right)) (= (:policy left) (:policy right))))
+
+(defn- chain-step-errors [left right delta t]
+  (reduce
+   (fn [result p]
+     (let [b (get (:belief left) p)
+           prior (get (:priorUnder right) p)
+           f-errors (if (= (get-in right [:FBefore p]) (get-in left [:F p :value]))
+                      [] [{:part :chain_F :t t :policy p}])]
+       (cond
+         (nil? b)
+         (into result (concat f-errors
+                              (if (nil? prior) [] [{:part :chain_none :t t :policy p}])))
+         (nil? prior)
+         (into result (concat f-errors [{:part :chain_some :t t :policy p}]))
+         :else
+         (let [action-index (get-in left [:policy p t])
+               pushed (belief/predicted-state (get-in left [:B action-index]) b)
+               state-errors
+               (reduce (fn [errors state]
+                         (cond-> errors
+                           (> (abs (- (get prior state) (get pushed state))) delta)
+                           (conj {:part :chain_some :t t :policy p :state state})
+                           (not= (= 0 (get prior state)) (= 0 (get pushed state)))
+                           (conj {:part :chain_zero_iff :t t :policy p :state state})))
+                       [] (range (count pushed)))]
+           (into result (concat f-errors state-errors))))))
+   [] (range (count (:policy left)))))
+
+(defn- step-errors [record]
+  (let [delta (:delta record)
+        stop (:stop record)]
+    (vec
+     (mapcat
+      (fn [t]
+        (let [step (get-in record [:step t])
+              model-check (check-model step)
+              common (concat (:errors model-check)
+                             (:errors (rollout/check-rollout-valid
+                                       {:states (vec (range (count (:D step))))
+                                        :observations (vec (range (count (first (:A step)))))
+                                        :actions (vec (range (count (:B step))))
+                                        :A (:A step) :B (:B step) :C (:C step)
+                                        :D (:D step)
+                                        :horizon (count (first (:policy step)))
+                                        :novelty (:W step)}
+                                       step (:beta step) delta))
+                             (:errors (rollout/check-posterior-valid step delta))
+                             (:errors (if (= :nothing (:received-kind step))
+                                        (rollout/check-belief-nothing step delta)
+                                        (rollout/check-belief-valid step delta)))
+                             (:errors (rollout/check-gsum step (:beta step) delta)))]
+          (if (= t stop)
+            (concat common
+                    (when (some? (:action step)) [{:part :atStop/action}])
+                    (when (some? (:handedDown step)) [{:part :atStop/handedDown}]))
+            (concat common
+                    (:errors (rollout/check-action-valid step delta))
+                    (:errors (rollout/check-handed-valid step delta))))))
+      (range (inc stop))))))
+
+(defn ^{:spec/lean "DarkTower.AIF.QTrialRecord.QRunValid"} check-run-valid
+  "Check QStored, QSame, QSteps, QChain, QRunState, and QTest by their Lean
+  clause names. A passing result reads as RunValid at 3*delta by checkRun_sound."
+  [record]
+  {:pre [(map? record)] :post [(map? %)]}
+  (let [stop (:stop record)
+        delta (:delta record)
+        horizon (dec (count (:step record)))
+        storage-errors
+        (reduce (fn [result t]
+                  (let [expected (<= t stop)]
+                    (cond-> result
+                      (not= expected (some? (get-in record [:step t])))
+                      (conj {:part :step_iff :t t})
+                      (not= expected (some? (get-in record [:rcv t])))
+                      (conj {:part :rcv_iff :t t})
+                      (not= expected (some? (get-in record [:smoothed t])))
+                      (conj {:part :smoothed_iff :t t})
+                      (not= expected (some? (get-in record [:testValue t])))
+                      (conj {:part :test_iff :t t}))))
+                [] (range (inc horizon)))
+        present-steps (subvec (:step record) 0 (inc stop))
+        same-errors (if (every? (fn [step] (same-model? (first present-steps) step))
+                                present-steps)
+                      [] [{:part :same}])
+        index-errors (reduce (fn [result t]
+                               (if (= t (get-in record [:step t :step])) result
+                                   (conj result {:part :index :t t})))
+                             [] (range (inc stop)))
+        chain-errors (reduce (fn [result t]
+                               (into result
+                                     (chain-step-errors (get present-steps t)
+                                                        (get present-steps (inc t))
+                                                        delta t)))
+                             [] (range stop))
+        smoothed-errors
+        (reduce (fn [result t]
+                  (let [smooth (get-in record [:smoothed t])
+                        estimate (get-in record [:step t :stateEstimate])
+                        stop-residual (if (= t stop)
+                                        (reduce max 0 (mapv (fn [x y] (abs (- x y)))
+                                                            smooth estimate)) 0)]
+                    (cond-> result
+                      (not (distribution-valid? smooth delta))
+                      (conj {:part :smoothed_dist :t t})
+                      (> stop-residual delta)
+                      (conj {:part :smoothed_stop :t t}))))
+                [] (range (inc stop)))
+        earlier-met? (some (fn [t]
+                             (<= (get-in record [:testValue t]) (:testBound record)))
+                           (range stop))
+        statistic-errors
+        (reduce (fn [result t]
+                  (let [expected (stopping-statistic
+                                  (:testStatistic record) (get-in record [:step t]))]
+                    (if (= expected (get-in record [:testValue t])) result
+                        (conj result {:part :test_value :t t}))))
+                [] (range (inc stop)))
+        test-errors (cond-> []
+                      (and (< stop horizon)
+                           (> (get-in record [:testValue stop]) (:testBound record)))
+                      (conj {:part :test_met})
+                      earlier-met? (conj {:part :test_not_before}))
+        errors (vec (concat storage-errors index-errors same-errors
+                            (step-errors record) chain-errors
+                            smoothed-errors statistic-errors test-errors))]
+    (if (empty? errors)
+      {:run :valid :delta delta :delta-l (:delta-l record) :n (:n record)
+       :reads-as "TrialRecord.RunValid at 3δ (checkRun_sound)"
+       :counts :unchecked}
+      {:run :invalid :errors errors :delta delta :delta-l (:delta-l record)
+       :n (:n record)})))

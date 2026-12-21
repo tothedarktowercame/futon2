@@ -60,7 +60,7 @@
   (let [state (run-two-steps small-model
                              (model/received :said 0)
                              (model/received :said 1))
-        record (:record (trial/finish state))
+        record (assoc (:record state) :stop 1)
         checked (trial/check-exact-chain record 0)
         step0 (get-in record [:step 0])
         step1 (get-in record [:step 1])]
@@ -89,7 +89,7 @@
           state (run-two-steps zero-evidence
                                (model/received :said 1)
                                (model/received :nothing))
-          record (:record (trial/finish state))]
+          record (assoc (:record state) :stop 1)]
       (is (every? nil? (get-in record [:step 0 :belief])))
       (is (every? nil? (get-in record [:step 1 :priorUnder])))
       (is (= :passed (get-in (trial/check-exact-chain record 0)
@@ -105,7 +105,7 @@
   (let [state (run-two-steps small-model
                              (model/received :said 0)
                              (model/received :said 1))
-        record (:record (trial/finish state))
+        record (assoc (:record state) :stop 1)
         has-error? (fn [candidate clause part]
                      (some (fn [error]
                              (and (= clause (:clause error))
@@ -143,26 +143,18 @@
   (is (= :unknown-missing-piece
          (:reason (trial/missing-piece-refusal :not-declared)))))
 
-(deftest finish-emits-record-with-learning-refusal
+(deftest finish-refuses-an-incomplete-run
   (let [result (trial/finish (trial/begin small-model))]
-    (is (= :generic-learning-unavailable (:reason result)))
-    (is (= :learning (:piece result)))
-    (is (= 0 (get-in result [:record :stop])))
-    (is (= :stopped (get-in result [:state :phase])))
-    (let [checked (trial/check-record (:record result))]
-      (is (= :invalid-record (:reason checked)))
-      (is (some #(= :step_iff (:clause %)) (:errors checked))))))
+    (is (= :run-incomplete (:reason result)))
+    (is (= 2 (:required-through result)))))
 
-(deftest finish-converts-step-count-to-last-index
+(deftest finish-does-not-invent-unrun-steps
   (let [begun (trial/begin small-model)
         stepped (:state (trial/step 20 begun (model/received :nothing)))
         result (trial/finish stepped)
-        checked (trial/check-record (:record result))
-        clauses (set (map :clause (:errors checked)))]
+        reason (:reason result)]
     (is (= 1 (:t stepped)))
-    (is (= 0 (get-in result [:record :stop])))
-    (is (not (contains? clauses :stop)))
-    (is (= #{:smoothed_iff :test_iff} clauses))))
+    (is (= :run-incomplete reason))))
 
 (deftest check-record-separates-malformed-from-unproved
   (let [record (-> (:record (trial/begin small-model))
@@ -252,7 +244,8 @@
     (is (= #{'futon2.aif.generic.model 'futon2.aif.generic.action
              'futon2.aif.generic.belief 'futon2.aif.generic.posterior
              'futon2.aif.generic.efe 'futon2.aif.generic.free-energy
-             'futon2.aif.generic.precision}
+             'futon2.aif.generic.precision 'futon2.aif.generic.rollout-record
+             'futon2.aif.generic.run-record}
            (set direct)))))
 
 (deftest record-w-is-observation-by-state-and-policy-reorder-fails-qsame
@@ -269,7 +262,7 @@
            :beta-prior 1 :novelty [[1 0] [0 2] [3 1]] :horizon 2
            :preference-extension :repeat-last}
         state (run-two-steps m (model/received :said 2) (model/received :said 0))
-        record (:record (trial/finish state))
+        record (assoc (:record state) :stop 1)
         reordered (update-in record [:step 1 :policy] (comp vec reverse))]
     (is (= [[1 0] [0 2] [3 1]] (get-in record [:step 0 :W])))
     (is (= {:QStored :passed :QSame :passed :QChain :passed}

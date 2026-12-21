@@ -17,7 +17,9 @@
             [futon2.aif.generic.free-energy :as free-energy]
             [futon2.aif.generic.model :as model]
             [futon2.aif.generic.posterior :as posterior]
-            [futon2.aif.generic.precision :as precision]))
+            [futon2.aif.generic.precision :as precision]
+            [futon2.aif.generic.rollout-record :as rollout-record]
+            [futon2.aif.generic.run-record :as run-record]))
 
 (def missing-pieces
   [{:piece :learning
@@ -111,7 +113,9 @@
   "Create a generic trial state. MODEL may be raw input or make-model output."
   [input]
   {:pre [(map? input)] :post [(map? %)]}
-  (let [validated (if (= :ok (:status input)) input (model/make-model input))]
+  (let [stop-test (:stop-test input)
+        record-options (:record-options input)
+        validated (if (= :ok (:status input)) input (model/make-model input))]
     (if (= :refused (:status validated))
       validated
       (let [ps (:policy-order validated)]
@@ -122,6 +126,8 @@
          :policies ps
          :beliefs (vec (repeat (count ps) (:D validated)))
          :observations []
+         :stop-test stop-test
+         :record-options record-options
          :record (empty-record validated)}))))
 
 (defn- refusal-value? [value]
@@ -136,6 +142,9 @@
   {:pre [(int? fuel) (>= fuel 0) (map? state) (map? received)]
    :post [(map? %)]}
   (cond
+    (or (= :stopped-by-test (:phase state)) (= :stopped-at-horizon (:phase state)))
+    {:status :refused :reason :trial-stopped :stop (:stop state) :state state}
+
     (not (= :active (:phase state)))
     {:status :refused :reason :trial-not-active :state state}
 
@@ -207,9 +216,34 @@
                                   (assoc :posterior-enclosure posterior-result
                                          :action action-result)
                                   (assoc-in [:record :step t :engine-action]
-                                            action-result))]
+                                            action-result))
+                  stop-test (:stop-test state)
+                  options (merge {:n 256 :fuel fuel} (:record-options state))
+                  assembled (if (some? stop-test)
+                              (rollout-record/assemble-step
+                               fuel (:model state)
+                               (get-in with-action [:record :step t]) history options)
+                              nil)
+                  statistic (if (some? stop-test)
+                              (run-record/stopping-statistic
+                               (:statistic stop-test) assembled)
+                              nil)
+                  met? (and (some? stop-test) (number? statistic)
+                            (<= statistic (:bound stop-test)))
+                  at-horizon? (>= t (get-in state [:model :horizon]))
+                  final-state (cond
+                                met? (assoc with-action :phase :stopped-by-test
+                                            :stop t :test-values
+                                            (assoc (vec (repeat (inc t) nil)) t statistic))
+                                at-horizon? (assoc with-action :phase :stopped-at-horizon
+                                                   :stop t)
+                                :else with-action)]
+              (if (and (some? assembled)
+                       (or (= :refused (:status assembled))
+                           (= :indeterminate (:status assembled))))
+                (assoc assembled :state with-action)
               (refusal :generic-kernel-unavailable :learning
-                       {:state with-action :received received}))))))))
+                       {:state final-state :received received})))))))))
 
 (defn- same-step-model? [left right]
   (and (= (:A left) (:A right))
@@ -426,28 +460,33 @@
   It never silently treats unchecked clauses as true."
   [record]
   {:pre [(or (map? record) (vector? record))] :post [(map? %)]}
-  (let [errors (if (map? record)
+  (if (and (map? record) (contains? record :delta) (contains? record :delta-l))
+    (run-record/check-run-valid record)
+    (let [errors (if (map? record)
                  (structural-record-errors record)
                  [{:clause :record-fields :value record}])
-        checked (if (map? record) (checked-lean-clauses record) #{})]
-    (if (seq errors)
-      {:status :refused :reason :invalid-record :errors (vec errors)
-       :checked checked :unchecked (reduce remove-checked-clause lean-valid-clauses checked)}
-      (refusal :record-validation-incomplete :record-validity
-               {:shape-checked [:stop :record-fields]
-                :checked checked
-                :unchecked (reduce remove-checked-clause lean-valid-clauses checked)}))))
+          checked (if (map? record) (checked-lean-clauses record) #{})]
+      (if (seq errors)
+        {:status :refused :reason :invalid-record :errors (vec errors)
+         :checked checked :unchecked (reduce remove-checked-clause lean-valid-clauses checked)}
+        (refusal :record-validation-incomplete :record-validity
+                 {:shape-checked [:stop :record-fields]
+                  :checked checked
+                  :unchecked (reduce remove-checked-clause lean-valid-clauses checked)})))))
 
 (defn ^{:spec/lean "DarkTower.AIF.TrialRecord"} finish
-  "Stop a trial and return its current record. Learning is required by the
-  generic contract but unavailable, so the record accompanies a typed refusal."
+  "Stop a trial and assemble its exact rational QRunValid record. Learning
+  fields remain typed :learning-not-implemented; they are not zero-filled and
+  the record is eligible for Lean checkRun, not the full learning check."
   [state]
   {:pre [(map? state)] :post [(map? %)]}
-  (if-not (= :active (:phase state))
+  (if-not (or (= :active (:phase state))
+              (= :stopped-by-test (:phase state))
+              (= :stopped-at-horizon (:phase state)))
     {:status :refused :reason :trial-not-active :state state}
-    (let [t (:t state)
-          stop (if (pos? t) (dec t) 0)
-          record (assoc (:record state) :stop stop)]
-      (refusal :generic-learning-unavailable :learning
-               {:record record
-                :state (assoc state :phase :stopped :record record)}))))
+    (let [record (run-record/assemble-run state)]
+      (if (or (= :refused (:status record)) (= :indeterminate (:status record)))
+        record
+        (let [verdict (run-record/check-run-valid record)]
+          {:record record :verdict verdict
+           :state (assoc state :phase :stopped :record record)})))))
