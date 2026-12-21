@@ -266,3 +266,40 @@ c. The adoption profile is a fact the new run record must retain. Added to the
 Dependencies: packets 1 to 4 need nothing new. Packet 5 needs claude-71's
 Clojure checker. Packet 6 needs the retained-facts table for `512e33df` (L6a).
 Packet 9 needs the new runtime.
+
+## 11. L6a: what run `512e33df` retains (2026-12-21)
+
+Report and table: `~/storage/c67/L6a-run-512e33df-facts.md`, `.tsv` (codex-64,
+read-only). Record: `futon2/data/wm-runs/tick-run-record-2026-12-20-512e33df-…edn`.
+claude-67 read five retained rows back from the record itself (target,
+selected source and hash, grounded commit, author and reviewer, old action and
+outcome): all match.
+
+Result: every clause of `ModelAdapterConsistent` (26 listed, including the
+twelve live-field conjuncts and the five ruled clauses) is UNVERIFIABLE from
+retained facts. None is shown violated.
+
+Prediction (section 9) against result:
+
+- Right: nothing refuted; publication, Q2 authority, instrument, reliability,
+  beliefs, fuel and generic record not retained; selected source and hash,
+  grounded commit, author and reviewer retained.
+- Wrong or too generous: (i) "judge independent: yes". The identities differ
+  (`wm-author`, `wm-reviewer`), but the rule also needs the evidence
+  provenance, which is absent, so independence is unverifiable. (ii) "measured
+  tokens retained" as an A5 fact: what is retained is model usage per job, not
+  the four lifecycle costs.
+- Review correction to the report: it says none of the four costs is retained.
+  The record keeps tokens per job with the agent's role (7 jobs: `wm-author`
+  3 jobs 4,881,161; `wm-reviewer` 2 jobs 1,086,349; `猴-1` 2 jobs 223,446;
+  total 6,190,956). So author and judge token costs are DERIVABLE by summing
+  per role, under a rule the specification would have to state; the
+  instrument's cost and the step's cost as defined are not.
+- Also found: the old action and outcome are `:want-cascade` and
+  `:grounded-progress`, which are not lifecycle constructors; mapping them
+  would be an invention. The selected-target reading is `:not-applicable`
+  for this run, and the enactment record is absent (`:no-d-task-completion`).
+
+So the baseline row for the old machine under the new rule is: 0 of 26
+clauses decidable. This is what "the old records may also be deprecated"
+means concretely.
