@@ -248,3 +248,17 @@
         (is (= :valid (:run (run-record/check-run-valid bad))))
         (is (not= (brute-smoothed bad fixture/switching-model observations 1)
                   (get-in bad [:smoothed 1])))))))
+
+(deftest qcounts-reads-every-preference-row-and-refuses-empty-habit
+  (let [record (:record @counts-finished)
+        delta (:delta record)
+        shift (fn [row] (-> row (update 0 + (* 2 delta)) (update 1 - (* 2 delta))))]
+    (testing "C edited at tau 2 of step 0 only: rows 0 and 1 and step 1 untouched"
+      (let [bad (update-in record [:step 0 :C 2] shift)
+            errors (:errors (run-record/check-counts bad))]
+        (is (= [{:part :model_C :step 0}]
+               (filterv #(= :model_C (:part %)) errors)))))
+    (testing "an all-zero e gives no policy any habit mass: refused at begin"
+      (is (= :QCounts/e_nonneg
+             (:reason (trial/begin (assoc-in counts-switching-model
+                                             [:counts :e] [0 0 0 0]))))))))
