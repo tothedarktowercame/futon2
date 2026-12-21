@@ -503,3 +503,37 @@ operator, but it does not model asking in order to learn. The natural
 extension: the operator is an instrument too (very reliable, expensive in
 attention), and asking is an attempt with that instrument whose answer arrives
 as a later observation. Not in the first slice.
+
+## 19. A residual is a hole to build around, not a stop sign (Joe, 2026-12-21)
+
+Joe: "the existence of a residual doesn't necessarily mean that no work can be
+done on the mission, it's not like 'Oh I found one ambiguity better stop and ask
+Joe'. Rather, asking me is just one part of the progressive creation of a
+well-typed solution given that it can't be achieved in some other way."
+
+Consequences for the design:
+
+- **An operator-reserved residual blocks only what depends on it.** Other
+  residuals of the same mission can be worked. This is the ordinary situation
+  with typed holes: a term with a hole in it is still well formed, and the
+  rest can be built around the hole.
+- **Asking is one step among others, and need not end the work.** A question
+  can be put to the operator while independent residuals are attempted. The
+  answer, when it comes, is an observation like any other (section 18: the
+  operator as an instrument).
+- **Asking is the step of last resort for that residual**: taken when the
+  residual cannot be settled another way, with the specific request and the
+  evidence of section 17.
+- **What the specification lacks for this:** a dependency relation among
+  residuals (which ones need which); an "asked, awaiting answer" state for a
+  residual, distinct from open and from resolved; and operator return as a
+  non-terminal step. In `LifecycleTurn.lean` today, operator return is a
+  terminal outcome of the click, and residuals have no dependencies. The
+  property already there is the narrow one: an operator-reserved residual is
+  never itself attempted. Nothing there stops work on the others.
+- **Correction to section 1's reading of run `512e33df`** (claude-67 wrote
+  that a phase-aware machine "would have stopped at IDENTIFY and come back").
+  That was too strong. Three of the mission's eight residuals were the
+  operator's; the alignment residual the author worked on does not obviously
+  depend on any of them. The work was legitimate. What was wrong was the
+  accounting, and that the three questions were never put to Joe.
