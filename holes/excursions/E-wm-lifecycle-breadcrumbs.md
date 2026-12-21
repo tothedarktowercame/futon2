@@ -537,3 +537,32 @@ Consequences for the design:
   operator's; the alignment residual the author worked on does not obviously
   depend on any of them. The work was legitimate. What was wrong was the
   accounting, and that the three questions were never put to Joe.
+
+## 20. L2b: the adapter's belief change is generic perception (mathlib4 `d05566d44b`)
+
+`DarkTower/WarMachine/LifecycleTurnPerception.lean`, 286 lines, no sorry or
+axiom; elaborated by claude-67. The theorems are about the generic theory's own
+update (`bayesUpdate`, `AIF/Turn.lean:299`, as used by `Trial.beliefUnder`)
+applied to the model of section 18:
+
+- after an attempt and a reading, the generic posterior probability that the
+  claim holds equals the adapter's Bayes update (`attempt_posterior_claim`);
+- the cost bucket cancels from that posterior
+  (`attempt_posterior_cost_independent`);
+- after a return to the operator the probability is unchanged
+  (`return_posterior_claim`);
+- "no reading" after an attempt, and a reading after a return, have zero
+  evidence and the generic update returns no belief;
+- a click whose belief transition satisfies the adapter's obligation has, as
+  its posterior, the generic posterior (`click_transition_agrees`);
+- numeric check: prior one half, reliability nine tenths, passing witness,
+  generic posterior nine tenths.
+
+The generic theory predicts through the action first and then conditions on
+the observation, as assumed. No generic lemma was missing.
+
+Remaining in stage 1: L2c (expected free energy with risk and ambiguity for
+this model, and the departure list); L2d (one full instance including the
+generic run record); then L3 to L6. Queued changes to the adapter from sections
+17 and 19: operator-return fields; residual dependencies and an
+asked-awaiting-answer state.
