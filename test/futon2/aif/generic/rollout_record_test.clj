@@ -197,3 +197,27 @@
                       (= :logPred (first (:path %)))
                       (= 2 (nth (:path %) 2)))
                 (:errors result))))))
+
+(deftest sum-preserving-belief-shift-and-unearned-belief-are-caught
+  ;; QDist alone cannot see a mass-preserving shift; the Bayes residual must.
+  ;; A belief for a policy whose evidence is zero breaks belief_iff.
+  (let [received (model/received :said 0)
+        {:keys [model step]} (first-step arithmetic-model received)
+        emitted (attach-complete 8 model step [received] 1)
+        delta (:delta-belief emitted)
+        shift (* 2 delta)
+        bad (update-in emitted [:belief 0]
+                       (fn [[b0 b1]] [(+ b0 shift) (- b1 shift)]))
+        errors (:errors (rollout/check-belief-valid bad delta))]
+    (is (pos? delta))
+    (is (:valid (rollout/check-belief-valid emitted delta)))
+    (is (= 1 (reduce + (get-in bad [:belief 0]))))
+    (is (some #(= :bayes (:part %)) errors))
+    (is (not-any? #(= :belief_dist (:part %)) errors)))
+  (let [zero-model (assoc arithmetic-model :A [[1 0] [0 1]] :D [1 0])
+        received (model/received :said 1)
+        {:keys [model step]} (first-step zero-model received)
+        emitted (attach-complete 8 model step [received] 1)
+        bad (assoc-in emitted [:belief 0] [1 0])]
+    (is (some #(= :belief_iff (:part %))
+              (:errors (rollout/check-belief-valid bad 1))))))
