@@ -6,6 +6,54 @@ Treat this as the orientation any downstream user (or any operator running a cle
 
 ---
 
+## Running a War Machine selection on a fresh machine
+
+Use one directory as the code root and clone `futon3c` with all of the sibling
+repositories required by its base classpath and `:dev-serve` alias. All of
+these repositories are public on GitHub (visibility checked with
+`gh repo view`):
+
+| Repository | Needed by | Origin |
+|---|---|---|
+| `futon3c` | serving application | `git@github.com:tothedarktowercame/futon3c.git` |
+| `futon0` | base classpath | `git@github.com:tothedarktowercame/futon0.git` |
+| `futon1b` | base classpath and substrate | `git@github.com:tothedarktowercame/futon1b.git` |
+| `futon2` | base classpath and War Machine | `git@github.com:tothedarktowercame/futon2.git` |
+| `futon3` | base classpath (`inbox-zero-lib`) | `git@github.com:tothedarktowercame/futon3.git` |
+| `futon3a` | base classpath | `git@github.com:tothedarktowercame/futon3a.git` |
+| `futon3b` | base classpath | `git@github.com:tothedarktowercame/futon3b.git` |
+| `futon4` | `:dev-serve` (`dev/web/webarxana`) | `git@github.com:tothedarktowercame/futon4.git` |
+| `futon5` | `:dev-serve` | `git@github.com:tothedarktowercame/futon5.git` |
+
+Set the installation and mutable-state authorities explicitly:
+
+```sh
+export FUTON_CODE_ROOT=/path/to/code
+export FUTON_WM_CODE_ROOT=/path/to/code
+export FUTON2_DATA_ROOT=/path/to/state/futon2
+export FUTON_STORAGE_ROOT=/path/to/state/storage
+export FUTON_WM_GIRAFFE_ROOT="$FUTON_STORAGE_ROOT/giraffe"
+export FUTON_CASCADE_LIVE_ROOT="$FUTON_CODE_ROOT/futon3c/resources/cascade-demo"
+export FUTON1B_URL=http://127.0.0.1:7073
+export FUTON_SUBSTRATE_URL="$FUTON1B_URL"
+export FUTON3C_EVIDENCE_BACKEND=futon1b
+```
+
+The ordered store, mission-ingest, Giraffe, pattern-graph, cascade-load, and
+selection steps are in
+[`holes/labs/DISCOVERY-wm-fresh-machine-bringup-2026-12-21.md`](holes/labs/DISCOVERY-wm-fresh-machine-bringup-2026-12-21.md).
+
+A complete HTTP click is **not yet runnable off Zone from these clones alone**.
+There is no shipped launcher for the required focus seat `猴-1`; the author and
+reviewer seats selected by `FUTON_WM_AUTHOR_AGENT`, `FUTON_WM_REVIEWER_AGENT`,
+and `FUTON_WM_REPAIR_REVIEWER_AGENT` must also be connected. The request must
+carry verified Lean and Hazel authority revisions, but no fresh-machine
+producer for those pins is shipped. Do not substitute invented identities or
+revision strings. See step 8 of the discovery for the exact refusal boundaries
+and the narrower seatless walkthrough.
+
+---
+
 ## TL;DR — what you need to bring up the Web War Machine
 
 1. **futon3c must be present + serving on `:7070`** (the One JVM). It owns most of the `/api/alpha/*` endpoints the SPA depends on.
