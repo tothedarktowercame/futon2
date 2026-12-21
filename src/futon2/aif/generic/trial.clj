@@ -67,11 +67,19 @@
    :logPosterior :posterior :logPrior :policyPrior :beta :stateEstimate
    :action :handedDown :handedFirst])
 
-(defn- recorded-habits [weights]
+(defn- recorded-habits
+  "Step E values. RunRecord.lean model_E defines each step's E as
+  R.eBefore p, so when the model was derived from counts, writing E from
+  eBefore executes the defining computation: QuantityStatus.computed.
+  A directly supplied model has no eBefore counts behind E, and no Lean
+  QuantityStatus names a caller-supplied value, so it stays :missing."
+  [weights from-counts?]
   (mapv (fn [weight]
           {:value weight
-           :status {:status :missing
-                    :reason :quantity-status-unavailable}})
+           :status (if from-counts?
+                     :computed
+                     {:status :missing
+                      :reason :quantity-status-unavailable})})
         weights))
 
 (defn- preference-table [validated]
@@ -98,7 +106,8 @@
      :D (:D validated)
      :W (:novelty validated)
      :C (preference-table validated)
-     :E (recorded-habits (get-in validated [:E :weights]))
+     :E (recorded-habits (get-in validated [:E :weights])
+                       (contains? validated :counts-source))
      :beta0 (:beta-prior validated)
      :policy (:policies state)
      ;; QBeliefNothing never reads obs. Fin nO is inhabited because model

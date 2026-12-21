@@ -404,3 +404,24 @@
     (testing "the independent brute-force learning rejects those counts"
       (is (not= (:aAfter (independent-after-counts bad direct-model observations))
                 (get-in bad [:wholeCounts :aAfter]))))))
+
+(deftest habit-status-follows-model-E-definition
+  (testing "counts-built record: model_E defines E as eBefore, so E is computed"
+    (let [record (:record @counts-finished)]
+      (is (seq (remove nil? (:step record))))
+      (doseq [step (remove nil? (:step record))
+              habit (:E step)]
+        (is (= :computed (:status habit))))
+      (is (= (mapv :value (:E (first (:step record)))) (:eBefore record)))))
+  (testing "direct model: no counts behind E, status stays missing"
+    (let [record (:record (finished (dissoc counts-switching-model :counts :rates)
+                                    observations))]
+      (doseq [step (remove nil? (:step record))
+              habit (:E step)]
+        (is (= {:status :missing :reason :quantity-status-unavailable}
+               (:status habit)))))))
+
+(deftest counts-valid-holds-at-delta-zero
+  (testing "QCountsValid at delta 0 (claude-72 packet 5b): every residual is exact"
+    (let [record (assoc (:record @counts-finished) :delta 0)]
+      (is (= :valid (:QCountsValid (run-record/check-counts-valid record)))))))
