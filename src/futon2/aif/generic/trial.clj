@@ -60,6 +60,53 @@
    :eBefore (:weights E) :eAfter nil
    :dHanded nil})
 
+(def partial-step-missing-fields
+  [:FBefore :logEvidence :F :risk :ambiguity :novelty :G :logE
+   :logPosterior :posterior :logPrior :policyPrior :beta :stateEstimate
+   :action :handedDown :handedFirst])
+
+(defn- recorded-habits [weights]
+  (mapv (fn [weight]
+          {:value weight
+           :status {:status :missing
+                    :reason :quantity-status-unavailable}})
+        weights))
+
+(defn- preference-table [validated]
+  (mapv (fn [t] (model/preference-at validated t))
+        (range (inc (:horizon validated)))))
+
+(defn- prior-under [state t]
+  (if (= t 0)
+    (vec (repeat (count (:policies state)) (get-in state [:model :D])))
+    (mapv (fn [policy previous-belief]
+            (if (nil? previous-belief)
+              nil
+              (belief/predicted-state
+               (get-in state [:model :B (get policy (dec t))])
+               previous-belief)))
+          (:policies state)
+          (:beliefs state))))
+
+(defn- partial-step-record [state received t priors beliefs]
+  (let [validated (:model state)]
+    {:step t
+     :A (:A validated)
+     :B (:B validated)
+     :D (:D validated)
+     :W (:novelty validated)
+     :C (preference-table validated)
+     :E (recorded-habits (get-in validated [:E :weights]))
+     :beta0 (:beta-prior validated)
+     :policy (:policies state)
+     ;; QBeliefNothing never reads obs. Fin nO is inhabited because model
+     ;; validation requires a nonempty observation support, so index 0 is the
+     ;; explicit unused sentinel for Received.nothing.
+     :obs (if (= :said (:kind received)) (:value received) 0)
+     :priorUnder priors
+     :belief beliefs
+     :missing-fields partial-step-missing-fields}))
+
 (defn ^{:spec/lean "DarkTower.AIF.Trial"} begin
   "Create a generic trial state. MODEL may be raw input or make-model output."
   [input]
@@ -109,6 +156,7 @@
     :else
     (let [t (:t state)
           history (conj (:observations state) received)
+          priors (prior-under state t)
           beliefs (mapv #(belief/belief-under (:model state) % history t)
                         (:policies state))
           failed-values (filter refusal-value? beliefs)
@@ -118,7 +166,9 @@
         (let [updated (-> state
                           (assoc :beliefs beliefs :observations history)
                           (update :t inc)
-                          (assoc-in [:record :rcv t] received))
+                          (assoc-in [:record :rcv t] received)
+                          (assoc-in [:record :step t]
+                                    (partial-step-record state received t priors beliefs)))
               g-values (mapv (fn [policy]
                                (efe/expected-free-energy fuel (:model state)
                                                          policy history t))
@@ -155,6 +205,117 @@
                                      :action action-result)]
               (refusal :generic-kernel-unavailable :learning
                        {:state with-action :received received}))))))))
+
+(defn- same-step-model? [left right]
+  (and (= (:A left) (:A right))
+       (= (:B left) (:B right))
+       (= (:D left) (:D right))
+       (= (:W left) (:W right))
+       (= (:C left) (:C right))
+       (= (mapv :value (:E left)) (mapv :value (:E right)))
+       (= (:beta0 left) (:beta0 right))
+       (= (:policy left) (:policy right))))
+
+(defn- exact-rational? [value]
+  (or (integer? value) (ratio? value)))
+
+(defn- stored-errors [record]
+  (let [stop (:stop record)]
+    (if (not (integer? stop))
+      [{:clause :QStored :part :stop :value stop}]
+      (vec
+       (mapcat
+        (fn [t]
+          (let [expected (<= t stop)
+                step-record (get-in record [:step t])
+                received (get-in record [:rcv t])]
+            (cond-> []
+              (not= expected (some? step-record))
+              (conj {:clause :QStored :part :step_iff :t t})
+              (not= expected (some? received))
+              (conj {:clause :QStored :part :rcv_iff :t t})
+              (and (some? step-record) (not= t (:step step-record)))
+              (conj {:clause :QStored :part :index :t t
+                     :recorded (:step step-record)}))))
+        (range (count (:step record))))))))
+
+(defn- same-errors [record]
+  (let [steps (filterv some? (:step record))
+        first-step (first steps)]
+    (vec
+     (keep-indexed (fn [index step-record]
+                     (when (not (same-step-model? first-step step-record))
+                       {:clause :QSame :step index}))
+                   steps))))
+
+(defn- chain-errors-for-policy [delta current next-record policy-index]
+  (let [belief-vector (get (:belief current) policy-index)
+        next-prior (get (:priorUnder next-record) policy-index)]
+    (cond
+      (nil? belief-vector)
+      (if (nil? next-prior)
+        []
+        [{:clause :QChain :part :chain_none :policy policy-index}])
+
+      (nil? next-prior)
+      [{:clause :QChain :part :chain_some :policy policy-index}]
+
+      :else
+      (let [t (:step current)
+            action-index (get-in current [:policy policy-index t])
+            pushed (belief/predicted-state (get-in current [:B action-index]) belief-vector)]
+        (vec
+         (mapcat (fn [state-index]
+                   (let [stored (get next-prior state-index)
+                         exact (get pushed state-index)]
+                     (cond-> []
+                       (> (abs (- stored exact)) delta)
+                       (conj {:clause :QChain :part :chain_some
+                              :policy policy-index :state state-index})
+                       (not= (= stored 0) (= exact 0))
+                       (conj {:clause :QChain :part :zero_iff
+                              :policy policy-index :state state-index}))))
+                 (range (count pushed))))))))
+
+(defn- chain-errors [record delta]
+  (let [stop (:stop record)]
+    (if (not (integer? stop))
+      [{:clause :QChain :part :stop :value stop}]
+      (vec
+       (mapcat (fn [t]
+                 (let [current (get-in record [:step t])
+                       next-record (get-in record [:step (inc t)])]
+                   (if (and (some? current) (some? next-record))
+                     (mapcat (fn [policy-index]
+                               (chain-errors-for-policy delta current next-record policy-index))
+                             (range (count (:policy current))))
+                     [])))
+               (range stop))))))
+
+(defn ^{:spec/lean "DarkTower.AIF.QTrialRecord.QRunValid"} check-exact-chain
+  "Check exactly the currently emitted QStored, QSame, and belief portion of
+  QChain (RationalCheckTrial.lean:399-436). Vector position i represents Fin i;
+  exact ratios represent Q embedded in R. The result remains incomplete:
+  smoothed/testValue storage, QChain.chain_F, and all other QRunValid clauses
+  are named in :unchecked rather than accepted vacuously."
+  [record delta]
+  {:pre [(map? record) (number? delta) (exact-rational? delta) (not (neg? delta))]
+   :post [(map? %)]}
+  (let [stored (stored-errors record)
+        same (same-errors record)
+        chain (chain-errors record delta)
+        errors (vec (concat stored same chain))]
+    {:status :refused
+     :reason (if (seq errors) :invalid-record :record-validation-incomplete)
+     :errors errors
+     :clauses {:QStored (if (seq stored) :failed :passed)
+               :QSame (if (seq same) :failed :passed)
+               :QChain (if (seq chain) :failed :passed)}
+     :checked [:QStored/step_iff :QStored/rcv_iff :QStored/index
+               :QSame :QChain/chain_none :QChain/chain_some
+               :QChain/zero_iff]
+     :unchecked [:QStored/smoothed_iff :QStored/test_iff :QChain/chain_F
+                 :QSteps :QRunState :QTest]}))
 
 (def required-record-keys
   #{:stop :step :rcv :smoothed :etaA :etaC :etaE

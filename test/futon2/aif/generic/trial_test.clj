@@ -1,6 +1,7 @@
 (ns futon2.aif.generic.trial-test
   (:require [clojure.string :as str]
             [clojure.test :refer [deftest is testing]]
+            [futon2.aif.generic.belief :as belief]
             [futon2.aif.generic.model :as model]
             [futon2.aif.generic.trial :as trial]))
 
@@ -50,6 +51,84 @@
       (is (= :could-not-say-unmodeled
              (:reason (trial/step 20 state (model/received :could-not-say))))))))
 
+(defn- run-two-steps [input first-received second-received]
+  (let [begun (trial/begin input)
+        after-first (:state (trial/step 20 begun first-received))]
+    (:state (trial/step 20 after-first second-received))))
+
+(deftest step-emits-exact-partial-qsteprecord-and-chain
+  (let [state (run-two-steps small-model
+                             (model/received :said 0)
+                             (model/received :said 1))
+        record (:record (trial/finish state))
+        checked (trial/check-exact-chain record 0)
+        step0 (get-in record [:step 0])
+        step1 (get-in record [:step 1])]
+    (is (= :record-validation-incomplete (:reason checked)))
+    (is (= {:QStored :passed :QSame :passed :QChain :passed}
+           (:clauses checked)))
+    (is (= [0 1] (mapv :step [step0 step1])))
+    (is (= (:A small-model) (:A step0)))
+    (is (= (:B small-model) (:B step0)))
+    (is (= (:D small-model) (:D step0)))
+    (is (= (vec (repeat 2 [0 0])) (:W step0)))
+    (is (= (:C small-model) (:C step0)))
+    (is (= (:policies state) (:policy step0)))
+    (is (= [3/5 2/5] (first (:priorUnder step0))))
+    (is (every? #(= {:status :missing
+                     :reason :quantity-status-unavailable}
+                    (:status %))
+                (:E step0)))
+    (doseq [field trial/partial-step-missing-fields]
+      (is (not (contains? step0 field)))
+      (is (some #(= field %) (:missing-fields step0))))))
+
+(deftest exact-chain-preserves-none-and-nothing
+  (testing "a ruled-out policy keeps no next prior"
+    (let [zero-evidence (assoc small-model :A [[1 0] [1 0]])
+          state (run-two-steps zero-evidence
+                               (model/received :said 1)
+                               (model/received :nothing))
+          record (:record (trial/finish state))]
+      (is (every? nil? (get-in record [:step 0 :belief])))
+      (is (every? nil? (get-in record [:step 1 :priorUnder])))
+      (is (= :passed (get-in (trial/check-exact-chain record 0)
+                             [:clauses :QChain])))))
+  (testing "nothing stores the explicit unused obs index and belief equals prior"
+    (let [state (:state (trial/step 20 (trial/begin small-model)
+                                    (model/received :nothing)))
+          step0 (get-in state [:record :step 0])]
+      (is (= 0 (:obs step0)))
+      (is (= (:priorUnder step0) (:belief step0))))))
+
+(deftest exact-chain-bad-cases-name-the-lean-clause
+  (let [state (run-two-steps small-model
+                             (model/received :said 0)
+                             (model/received :said 1))
+        record (:record (trial/finish state))
+        has-error? (fn [candidate clause part]
+                     (some (fn [error]
+                             (and (= clause (:clause error))
+                                  (= part (:part error))))
+                           (:errors (trial/check-exact-chain candidate 0))))]
+    (is (has-error? (assoc-in record [:step 0 :step] 1) :QStored :index))
+    (is (some #(= :QSame (:clause %))
+              (:errors (trial/check-exact-chain
+                        (assoc-in record [:step 1 :D] [1 0]) 0))))
+    (let [policy-index 1
+          belief0 (get-in record [:step 0 :belief policy-index])
+          wrong-action (get-in record [:step 0 :policy policy-index 1])
+          wrong-prior (belief/predicted-state
+                       (get-in record [:step 0 :B wrong-action]) belief0)]
+      (is (has-error? (assoc-in record [:step 1 :priorUnder policy-index] wrong-prior)
+                      :QChain :chain_some)))
+    (let [deterministic [[[1 0] [1 0]] [[1 0] [1 0]]]
+          candidate (-> record
+                        (assoc-in [:step 0 :B] deterministic)
+                        (assoc-in [:step 1 :B] deterministic)
+                        (assoc-in [:step 1 :priorUnder 0] [1 1/100]))]
+      (is (has-error? candidate :QChain :zero_iff)))))
+
 (deftest every-missing-piece-is-typed-and-cited
   (is (= #{:learning :record-validity}
          (set (map :piece trial/missing-pieces))))
@@ -83,7 +162,7 @@
     (is (= 1 (:t stepped)))
     (is (= 0 (get-in result [:record :stop])))
     (is (not (contains? clauses :stop)))
-    (is (= #{:step_iff :smoothed_iff :test_iff} clauses))))
+    (is (= #{:smoothed_iff :test_iff} clauses))))
 
 (deftest check-record-separates-malformed-from-unproved
   (let [record (-> (:record (trial/begin small-model))
