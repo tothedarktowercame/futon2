@@ -2,7 +2,7 @@
  :manifest/kind :specification-fixture
  :claim "The certificate rules are satisfiable and their falsifiers are caught; this is not an implementation certificate."
  :authorities
- {:lean {:repo :mathlib4 :commit "491b50e352"}
+ {:lean {:repo :mathlib4 :commit "e7df099203"}
   :defproject {:repo :futon2 :commit "88c92d2ba"
                :path "holes/labs/wm-contract/wm-defproject.clj"}
   :design {:path "/home/joe/storage/c15/dispatch-2026-12-14/aligned-clojure-build-codex23.md"}}

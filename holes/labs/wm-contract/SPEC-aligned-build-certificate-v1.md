@@ -10,7 +10,7 @@ Machine has been implemented.
 
 The fixed comparison boundary is:
 
-- Lean AIF contracts at mathlib4 `491b50e352`;
+- Lean AIF contracts at merged mathlib4 darktower `e7df099203`;
 - `wm-defproject.clj` at futon2 `88c92d2ba`; and
 - `aligned-clojure-build-codex23.md`, including its explicit residual.
 

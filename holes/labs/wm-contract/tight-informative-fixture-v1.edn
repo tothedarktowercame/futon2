@@ -1,6 +1,6 @@
 {:schema/id :wm/lean-tight-informative-v1
  :authority {:repo :mathlib4
-             :commit "491b50e352"
+             :commit "e7df099203"
              :module "DarkTower.AIF.RationalCheckKindsExample"
              :namespace "TightInformative"
              :theorem "check_record"}

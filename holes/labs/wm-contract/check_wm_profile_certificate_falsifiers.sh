@@ -2,7 +2,7 @@
 set -euo pipefail
 
 repo_root=$(cd "$(dirname "$0")/../../.." && pwd)
-lean_root=${WM_LEAN_ROOT:-/home/joe/worktrees/mathlib4-c15-turn}
+lean_root=${WM_LEAN_ROOT:-/home/joe/code/mathlib4}
 scratch=$(mktemp -d /tmp/wm-profile-certificate.XXXXXX)
 trap 'rm -rf "$scratch"' EXIT
 

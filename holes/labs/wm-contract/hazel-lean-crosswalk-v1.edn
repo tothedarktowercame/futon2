@@ -1,9 +1,9 @@
 {:schema/id :wm/hazel-lean-crosswalk-v1
- :snapshot/id "2026-12-17-8fdd5b88d6-a96c2ce4be"
- :lean {:repo "/home/joe/worktrees/mathlib4-c15-turn"
-        :revision "8fdd5b88d667c0d3cd76d56cfc8bc4cc233eb024"}
+ :snapshot/id "2026-12-21-e7df099203-d2edaae759"
+ :lean {:repo "/home/joe/code/mathlib4"
+        :revision "e7df09920350242f65bc720aa7b252073f4264ce"}
  :hazel {:repo "/home/joe/hazel"
-         :revision "a96c2ce4be26fa502f29d8d6e1cb80fdb1a31590"}
+         :revision "d2edaae75921564f431e7b10c5ec276ade380d9f"}
  :entries
  [{:id :carrier
    :hazel {:path "demo/wm-first-model-carrier-v1.hz"
@@ -65,13 +65,17 @@
                 "zero accepted witnesses means no implementation greenlight"]}
   {:id :bounded-cascade-refinement
    :hazel {:path "demo/wm-bounded-cascade-refinement-v1.hz"
-           :sha256 "86b3c606e5df751b18f433b9e56bdf6e9700bd36becfc23bdd7b3c4241f5c002"}
+           :sha256 "38d5bd7da62f5480f378e45ba62dae5e7ac6972c655f04b632169f9b7ffb62c4"}
    :lean [{:path "DarkTower/WarMachine/BoundedCascadeRefinement.lean"
-           :declarations ["RefinementKind" "State" "Next" "LegalNext"
+           :declarations ["RefinementKind" "StructuralGround" "Grounds"
+                          "RefinementReceipt" "ObservationReceipt"
+                          "State" "Next" "LegalNext"
                           "tie_with_budget_not_exhausted"
-                          "tie_with_budget_refines" "consume"
+                          "tie_with_budget_refines_when_grounded"
+                          "reconnect_without_shared_structure_is_not_grounded"
+                          "tie_with_observation_budget_observes" "consume"
                           "consume_decreases"]}]
-   :preserves "a tie with remaining construction budget requests a structural refinement, each accepted refinement changes the family and consumes budget, and exhaustion is distinct from no legal refinement"
+   :preserves "a tie with remaining construction budget requests a structurally grounded refinement or a separately budgeted observation; blind reconnect is rejected, refinement consumes only construction budget, and exhaustion is distinct from no legal refinement"
    :reductions ["this is a War Machine adapter contract, not a new AIF policy posterior"
-                "the Hazel room exercises one extend operation and falsifiers; it does not search pattern space"
+                "the Hazel room exercises the retained tie's rejected blind reconnect and one observation replay; it does not search pattern space"
                 "the refinement heuristic and evidence provenance remain runtime obligations"]}]}

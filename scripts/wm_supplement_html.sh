@@ -5,7 +5,7 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 SRC="$ROOT/holes/labs/wm-contract/SUPPLEMENT-wm.md"
 OUT="${1:-/var/www/zone.hyperreal.enterprises/wip/wm-lean-supplement.html}"
-LEAN_REPO="${WM_LEAN_REPO:-/home/joe/worktrees/mathlib4-c15-turn}"
+LEAN_REPO="${WM_LEAN_REPO:-/home/joe/code/mathlib4}"
 LEAN_SHA="$(git -C "$LEAN_REPO" rev-parse HEAD)"
 SNAPSHOT_DATE="${WM_SUPPLEMENT_DATE:-$(date -u +%F)}"
 SNAPSHOT="${OUT%.html}-v${SNAPSHOT_DATE}-${LEAN_SHA:0:10}.html"

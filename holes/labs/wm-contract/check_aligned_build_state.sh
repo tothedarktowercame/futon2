@@ -8,7 +8,7 @@ set -uo pipefail
 contract_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 futon2_root="$(cd "$contract_dir/../../.." && pwd)"
 hazel_root="${WM_HAZEL_ROOT:-/home/joe/hazel}"
-lean_root="${WM_LEAN_ROOT:-/home/joe/worktrees/mathlib4-c15-turn}"
+lean_root="${WM_LEAN_ROOT:-/home/joe/code/mathlib4}"
 manifest="$contract_dir/aligned-build-manifest-v1.edn"
 witnesses="$contract_dir/aligned-build-witness-map-v1.edn"
 crosswalk="$contract_dir/hazel-lean-crosswalk-v1.edn"

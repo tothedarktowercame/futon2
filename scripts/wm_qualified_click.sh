@@ -6,7 +6,7 @@
 set -euo pipefail
 
 ROOT="${F2:-/home/joe/code/futon2}"
-LEAN_ROOT="${WM_LEAN_ROOT:-/home/joe/worktrees/mathlib4-c15-turn}"
+LEAN_ROOT="${WM_LEAN_ROOT:-/home/joe/code/mathlib4}"
 HAZEL_ROOT="${WM_HAZEL_ROOT:-/home/joe/hazel}"
 EVIDENCE_LEDGER="${WM_EVIDENCE_LEDGER:-/home/joe/storage/wm-evidence-ledger}"
 MODE="${1:---preflight}"

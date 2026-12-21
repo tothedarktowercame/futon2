@@ -25,7 +25,7 @@
   :not-preserved "a static implementation receipt is not evidence that a live click supplied action scores, selected a unit, enacted it, and re-observed"
   :agreement-when "the live action decision pins this denominator, its DiagramProver receipt, action-model inputs, and exact selected/enacted members"}
  :authorities
- {:lean {:repo :mathlib4 :commit "491b50e352"}
+ {:lean {:repo :mathlib4 :commit "e7df099203"}
   :defproject {:repo :futon2 :commit "88c92d2ba" :path "holes/labs/wm-contract/wm-defproject.clj"}
   :design {:path "/home/joe/storage/c15/dispatch-2026-12-14/aligned-clojure-build-codex23.md"}}
  :families [:F-model :F-kinds :F-trial :F-stack :F-roster :F-record :F-operation]
