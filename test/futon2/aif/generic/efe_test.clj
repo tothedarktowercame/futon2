@@ -1,0 +1,92 @@
+(ns futon2.aif.generic.efe-test
+  (:require [clojure.test :refer [deftest is]]
+            [futon2.aif.generic.belief :as belief]
+            [futon2.aif.generic.efe :as efe]
+            [futon2.aif.generic.model :as model]
+            [futon2.aif.generic.transcendental :as transcendental]))
+
+(def identity-model
+  {:states [:s0 :s1] :observations [:o0 :o1] :actions [:u0]
+   :A [[1 0] [0 1]] :B [[[1 0] [0 1]]] :D [1/2 1/2]
+   :C [[1/2 1/2] [1/2 1/2]] :novelty [[0 0] [0 0]]
+   :horizon 1 :preference-extension :repeat-last})
+
+(def arithmetic-model
+  {:states [:s0 :s1] :observations [:o0 :o1] :actions [:u0 :u1]
+   :A [[9/10 1/10] [1/5 4/5]]
+   :B [[[4/5 1/5] [1/10 9/10]]
+       [[1/5 4/5] [9/10 1/10]]]
+   :D [3/4 1/4]
+   :C [[9/10 1/10] [9/10 1/10] [9/10 1/10]]
+   :novelty [[0 0] [0 0]] :horizon 2 :preference-extension :repeat-last})
+
+(deftest identity-likelihood-has-zero-ambiguity
+  (let [model identity-model]
+    (is (= [0 0]
+           ((juxt :lo :hi) (efe/step-ambiguity 20 model [0] 1))))))
+
+(deftest equal-prediction-and-preference-has-zero-risk
+  (let [result (efe/step-risk 20 identity-model [0] 1 [1/2 1/2])]
+    (is (<= (:lo result) 0 (:hi result)))
+    (is (< (double (- (:hi result) (:lo result))) 1.0e-9))))
+
+(deftest top-absorbs-novelty
+  (let [m (assoc identity-model :C [[1 0] [1 0]]
+                                :novelty [[1 1] [1 1]])
+        result (efe/expected-free-energy 20 m [0] [(model/received :nothing)] 0)]
+    (is (= true (:top result)))))
+
+(deftest final-step-is-zero-and-nil-belief-is-top
+  (let [observations [(model/received :nothing) (model/received :nothing)]]
+    (is (= [0 0] ((juxt :lo :hi)
+                  (efe/expected-free-energy 20 identity-model [0] observations 1)))))
+  (let [m (assoc identity-model :A [[1 0] [1 0]])
+        result (efe/expected-free-energy 20 m [0] [(model/received :said 1)] 0)]
+    (is (= true (:top result)))))
+
+(defn- row-entropy-double [row]
+  (- (reduce + 0.0 (map (fn [p] (if (zero? p) 0.0 (* (double p) (Math/log (double p))))) row))))
+
+(defn- policy-g-double [m policy]
+  (reduce
+   + 0.0
+   (map (fn [n]
+          (let [qs (belief/rollout-state m policy n)
+                qo (mapv (fn [o] (double (belief/predicted-outcome m policy n o))) [0 1])
+                c (model/preference-at m n)
+                risk (reduce + 0.0 (map (fn [q preferred]
+                                         (if (zero? q) 0.0
+                                             (* q (Math/log (/ q (double preferred))))))
+                                       qo c))
+                ambiguity (reduce + 0.0 (map (fn [mass row]
+                                               (* (double mass) (row-entropy-double row)))
+                                             qs (:A m)))]
+            (+ risk ambiguity)))
+        [1 2])))
+
+(deftest rival-policies-have-disjoint-certified-g
+  (let [observations [(model/received :nothing)]
+        p0 [0 0]
+        p1 [1 1]
+        g0 (efe/expected-free-energy 20 arithmetic-model p0 observations 0)
+        g1 (efe/expected-free-energy 20 arithmetic-model p1 observations 0)]
+    (is (not= :overlap (transcendental/interval-compare g0 g1)))
+    (doseq [[g reference] [[g0 (policy-g-double arithmetic-model p0)]
+                           [g1 (policy-g-double arithmetic-model p1)]]]
+      (let [margin (* 4.0 (Math/ulp reference))]
+        (is (<= (double (:lo g)) (+ reference margin)))
+        (is (>= (double (:hi g)) (- reference margin)))))))
+
+(deftest novelty-subtracts-an-exact-rational
+  (let [observations [(model/received :nothing)]
+        baseline (efe/expected-free-energy 20 arithmetic-model [0 0] observations 0)
+        novel-model (assoc arithmetic-model :novelty [[1 1] [1 1]])
+        novel (efe/expected-free-energy 20 novel-model [0 0] observations 0)]
+    ;; Two remaining steps, each with expected novelty exactly one.
+    (is (= 2 (- (:lo baseline) (:lo novel))))
+    (is (= 2 (- (:hi baseline) (:hi novel))))))
+
+(deftest rollout-clamps-to-last-policy-action
+  (let [short (efe/step-ambiguity 20 arithmetic-model [0 1] 3)
+        explicit (efe/step-ambiguity 20 arithmetic-model [0 1 1] 3)]
+    (is (= short explicit))))

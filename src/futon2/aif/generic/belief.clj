@@ -102,11 +102,12 @@
         (belief-with-fuel (dec fuel) model policy observations (inc step) predicted)
 
         (= :said (:kind received))
-        (if-let [o (observation-index model received)]
-          (belief-with-fuel
-           (dec fuel) model policy observations (inc step)
-           (exact-belief-update (:A model) (identity-transition (count predicted)) o predicted))
-          {:status :refused :reason :unknown-observation :value (:value received)})
+        (let [o (observation-index model received)]
+          (if (some? o)
+            (belief-with-fuel
+             (dec fuel) model policy observations (inc step)
+             (exact-belief-update (:A model) (identity-transition (count predicted)) o predicted))
+            {:status :refused :reason :unknown-observation :value (:value received)}))
 
         (= :could-not-say (:kind received))
         {:status :refused :reason :could-not-say-unmodeled

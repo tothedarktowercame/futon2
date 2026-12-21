@@ -32,23 +32,23 @@
 (deftest step-refuses-missing-generic-pieces
   (let [state (trial/begin small-model)]
     (testing "nothing does not invent an observation or action"
-      (let [result (trial/step state (model/received :nothing))]
+      (let [result (trial/step 20 state (model/received :nothing))]
         (is (= :generic-kernel-unavailable (:reason result)))
-        (is (= :expected-free-energy (:piece result)))
+        (is (= :policy-posterior (:piece result)))
         (is (= 1 (get-in result [:state :t])))
+        (is (= 4 (count (get-in result [:state :G]))))
         (is (= (model/received :nothing) (get-in result [:state :record :rcv 0])))))
     (testing "said updates perception before the G refusal"
-      (let [result (trial/step state (model/received :said 0))]
+      (let [result (trial/step 20 state (model/received :said 0))]
         (is (= :generic-kernel-unavailable (:reason result)))
-        (is (= :expected-free-energy (:piece result)))
+        (is (= :policy-posterior (:piece result)))
         (is (not= (:beliefs state) (get-in result [:state :beliefs])))))
     (testing "could-not-say needs its explicit likelihood row"
       (is (= :could-not-say-unmodeled
-             (:reason (trial/step state (model/received :could-not-say))))))))
+             (:reason (trial/step 20 state (model/received :could-not-say))))))))
 
 (deftest every-missing-piece-is-typed-and-cited
-  (is (= #{:expected-free-energy :policy-precision :policy-posterior
-           :learning :record-validity}
+  (is (= #{:policy-precision :policy-posterior :learning :record-validity}
          (set (map :piece trial/missing-pieces))))
   (is (every? #(and (keyword? (:piece %)) (string? (:lean %)))
               trial/missing-pieces))
@@ -73,7 +73,7 @@
 
 (deftest finish-converts-step-count-to-last-index
   (let [begun (trial/begin small-model)
-        stepped (:state (trial/step begun (model/received :nothing)))
+        stepped (:state (trial/step 20 begun (model/received :nothing)))
         result (trial/finish stepped)
         checked (trial/check-record (:record result))
         clauses (set (map :clause (:errors checked)))]
@@ -167,4 +167,6 @@
 (deftest trial-requires-only-the-generic-tree
   (let [direct (map ns-name (vals (ns-aliases 'futon2.aif.generic.trial)))]
     (is (not-any? forbidden-dependency? direct))
-    (is (= #{'futon2.aif.generic.model 'futon2.aif.generic.belief} (set direct)))))
+    (is (= #{'futon2.aif.generic.model 'futon2.aif.generic.belief
+             'futon2.aif.generic.efe}
+           (set direct)))))

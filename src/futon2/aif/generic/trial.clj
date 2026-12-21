@@ -12,13 +12,11 @@
   vectors use position i for Fin n value i and exact ratios for ℚ embedded in
   the Lean ℝ."
   (:require [futon2.aif.generic.belief :as belief]
+            [futon2.aif.generic.efe :as efe]
             [futon2.aif.generic.model :as model]))
 
 (def missing-pieces
-  [{:piece :expected-free-energy
-    :lean "DarkTower.AIF.Trial.expectedFreeEnergy"
-    :detail "Generic categorical risk + ambiguity - novelty is not implemented."}
-   {:piece :policy-precision
+  [{:piece :policy-precision
     :lean "DarkTower.AIF.Trial.precisionError/PrecisionSettled"
     :detail "The matching arithmetic is outside the generic tree."}
    {:piece :policy-posterior
@@ -81,13 +79,17 @@
          :observations []
          :record (empty-record validated)}))))
 
+(defn- refusal-value? [value]
+  (and (map? value) (= :refused (:status value))))
+
 (defn ^{:spec/lean "DarkTower.AIF.Trial.beliefUnder"} step
-  "Attempt one generic turn. Until the missing generic kernels are supplied,
-  returns a typed refusal and leaves STATE unchanged. `Received.nothing` is
-  recognized as requiring no A/C observation, but action selection still
-  requires the missing A/B rollout and G (Received.lean:40-50)."
-  [state received]
-  {:pre [(map? state) (map? received)] :post [(map? %)]}
+  "Run generic perception and certified G for one turn, then return the typed
+  policy-posterior refusal with the updated state. `Received.nothing` adds no
+  observation count; its belief is the unconditioned B prediction
+  (Received.lean:40-50)."
+  [fuel state received]
+  {:pre [(int? fuel) (>= fuel 0) (map? state) (map? received)]
+   :post [(map? %)]}
   (cond
     (not (= :active (:phase state)))
     {:status :refused :reason :trial-not-active :state state}
@@ -111,15 +113,21 @@
           history (conj (:observations state) received)
           beliefs (mapv #(belief/belief-under (:model state) % history t)
                         (:policies state))
-          failed (first (filter #(and (map? %) (= :refused (:status %))) beliefs))]
-      (if failed
+          failed-values (filter refusal-value? beliefs)
+          failed (first failed-values)]
+      (if (some? failed)
         (assoc failed :state state)
         (let [updated (-> state
                           (assoc :beliefs beliefs :observations history)
                           (update :t inc)
-                          (assoc-in [:record :rcv t] received))]
-          (refusal :generic-kernel-unavailable :expected-free-energy
-                   {:state updated :received received}))))))
+                          (assoc-in [:record :rcv t] received))
+              g-values (mapv (fn [policy]
+                               (efe/expected-free-energy fuel (:model state)
+                                                         policy history t))
+                             (:policies state))
+              with-g (assoc updated :G g-values)]
+          (refusal :generic-kernel-unavailable :policy-posterior
+                   {:state with-g :received received}))))))
 
 (def required-record-keys
   #{:stop :step :rcv :smoothed :etaA :etaC :etaE
@@ -173,9 +181,12 @@
                               {:clause :index :t t :recorded (:step step-record)}))
                           steps)))))
 
+(defn- present-option? [value]
+  (some? value))
+
 (defn- checked-lean-clauses [record]
   (let [steps (:step record)
-        present (when (vector? steps) (filterv some? steps))]
+        present (when (vector? steps) (filterv present-option? steps))]
     (cond-> #{:step_iff :rcv_iff :smoothed_iff :test_iff}
       (and (seq present) (every? #(contains? % :step) present))
       (conj :index))))
