@@ -20,9 +20,6 @@
   [{:piece :policy-precision
     :lean "DarkTower.AIF.Trial.precisionError/PrecisionSettled"
     :detail "The matching arithmetic is outside the generic tree."}
-   {:piece :policy-posterior
-    :lean "DarkTower.AIF.Trial.policyPosterior/policyPrior"
-    :detail "The existing row schema is domain-specific and is not imported."}
    {:piece :learning
     :lean "DarkTower.AIF.Concentrations.learnSoft/learn"
     :detail "Generic A/B/C/D/E count learning is not implemented."}
@@ -85,7 +82,7 @@
 
 (defn ^{:spec/lean "DarkTower.AIF.Trial.beliefUnder"} step
   "Run generic perception and certified F and G for one turn, then return the
-  typed policy-posterior refusal with the updated state. `Received.nothing`
+  typed policy-precision refusal with the updated state. `Received.nothing`
   adds no observation count; its belief is the unconditioned B prediction
   (Received.lean:40-50)."
   [fuel state received]
@@ -131,7 +128,7 @@
                                                         policy history t))
                              (:policies state))
               with-scores (assoc updated :F f-values :G g-values)]
-          (refusal :generic-kernel-unavailable :policy-posterior
+          (refusal :generic-kernel-unavailable :policy-precision
                    {:state with-scores :received received}))))))
 
 (def required-record-keys

@@ -34,7 +34,7 @@
     (testing "nothing does not invent an observation or action"
       (let [result (trial/step 20 state (model/received :nothing))]
         (is (= :generic-kernel-unavailable (:reason result)))
-        (is (= :policy-posterior (:piece result)))
+        (is (= :policy-precision (:piece result)))
         (is (= 1 (get-in result [:state :t])))
         (is (= 4 (count (get-in result [:state :F]))))
         (is (= 4 (count (get-in result [:state :G]))))
@@ -42,14 +42,14 @@
     (testing "said updates perception and scores before the posterior refusal"
       (let [result (trial/step 20 state (model/received :said 0))]
         (is (= :generic-kernel-unavailable (:reason result)))
-        (is (= :policy-posterior (:piece result)))
+        (is (= :policy-precision (:piece result)))
         (is (not= (:beliefs state) (get-in result [:state :beliefs])))))
     (testing "could-not-say needs its explicit likelihood row"
       (is (= :could-not-say-unmodeled
              (:reason (trial/step 20 state (model/received :could-not-say))))))))
 
 (deftest every-missing-piece-is-typed-and-cited
-  (is (= #{:policy-precision :policy-posterior :learning :record-validity}
+  (is (= #{:policy-precision :learning :record-validity}
          (set (map :piece trial/missing-pieces))))
   (is (every? #(and (keyword? (:piece %)) (string? (:lean %)))
               trial/missing-pieces))

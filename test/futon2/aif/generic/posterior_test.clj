@@ -1,0 +1,129 @@
+(ns futon2.aif.generic.posterior-test
+  (:require [clojure.test :refer [deftest is testing]]
+            [futon2.aif.generic.efe :as efe]
+            [futon2.aif.generic.free-energy :as free-energy]
+            [futon2.aif.generic.model :as model]
+            [futon2.aif.generic.posterior :as posterior]
+            [futon2.aif.generic.transcendental :as transcendental]))
+
+(defn- exact [value]
+  {:top false :lo value :hi value :error-bound 0 :convergence :exact})
+
+(def top-value {:top true})
+
+(defn- bare-model [weights]
+  {:E {:weights weights}})
+
+(deftest exact-habit-posterior
+  (let [result (posterior/policy-posterior
+                20 (bare-model [1 3]) 1 [(exact 0) (exact 0)] [(exact 0) (exact 0)])]
+    (is (= [[1/4 1/4] [3/4 3/4]]
+           (mapv (fn [interval] [(:lo interval) (:hi interval)])
+                 (:posterior result))))))
+
+(deftest top-values-rule-out-a-policy
+  (doseq [[fs gs] [[[top-value (exact 0)] [(exact 0) (exact 0)]]
+                   [[(exact 0) (exact 0)] [top-value (exact 0)]]]]
+    (let [result (posterior/policy-posterior 20 (bare-model [1 3]) 1 fs gs)]
+      (is (= [0 0] ((juxt :lo :hi) (first (:posterior result)))))
+      (is (= [1 1] ((juxt :lo :hi) (second (:posterior result))))))))
+
+(deftest all-top-weights-follow-ennreal-zero-div-zero
+  (let [result (posterior/policy-posterior
+                20 (bare-model [1 3]) 1 [top-value top-value]
+                [(exact 0) (exact 0)])]
+    (is (= true (:all-weights-zero result)))
+    (is (every? (fn [interval] (= [0 0] ((juxt :lo :hi) interval)))
+                (:posterior result)))))
+
+(defn- contains-reference? [interval reference]
+  (let [margin (* 4.0 (Math/ulp reference))]
+    (<= (- (double (:lo interval)) margin)
+        reference
+        (+ (double (:hi interval)) margin))))
+
+(defn- softmax-double [weights beta fs gs]
+  (let [raw (mapv (fn [e f g]
+                    (* (double e) (Math/exp (- (+ (double f) (/ (double g) (double beta)))))))
+                  weights fs gs)
+        total (reduce + 0.0 raw)]
+    (mapv (fn [weight] (/ weight total)) raw)))
+
+(deftest finite-posterior-box-contains-softmax-oracle
+  (let [weights [1 2 3]
+        beta 2/3
+        f-values [1/3 1/2 4/5]
+        g-values [2/5 3/4 1/7]
+        fs (mapv exact f-values)
+        gs (mapv exact g-values)
+        wide (posterior/policy-posterior 8 (bare-model weights) beta fs gs)
+        narrow (posterior/policy-posterior 20 (bare-model weights) beta fs gs)
+        oracle (softmax-double weights beta f-values g-values)]
+    (doseq [[interval reference] (map vector (:posterior narrow) oracle)]
+      (is (contains-reference? interval reference))
+      (is (< (- (:hi interval) (:lo interval)) 1/1000000000)))
+    (doseq [[wide-interval narrow-interval]
+            (map vector (:posterior wide) (:posterior narrow))]
+      (is (< (- (:hi narrow-interval) (:lo narrow-interval))
+             (- (:hi wide-interval) (:lo wide-interval)))))
+    (is (<= (reduce + 0 (map :lo (:posterior narrow))) 1
+            (reduce + 0 (map :hi (:posterior narrow)))))))
+
+(deftest common-free-energy-cancels
+  (let [m (bare-model [1 3])
+        gs [(exact 1/3) (exact 2/3)]
+        zero (posterior/policy-posterior 20 m 1 [(exact 0) (exact 0)] gs)
+        common (posterior/policy-posterior 20 m 1 [(exact 2) (exact 2)] gs)]
+    (doseq [[reference shifted] (map vector (:posterior zero) (:posterior common))]
+      (is (<= (:lo shifted) (:lo reference) (:hi shifted)))
+      (is (<= (:lo shifted) (:hi reference) (:hi shifted))))))
+
+(deftest prior-does-not-use-free-energy
+  (let [m (bare-model [1 3])
+        gs [(exact 1/3) (exact 2/3)]
+        posterior-with-top (posterior/policy-posterior
+                            20 m 1 [top-value (exact 0)] gs)
+        prior (posterior/policy-prior 20 m 1 gs)]
+    (is (= [0 0] ((juxt :lo :hi) (first (:posterior posterior-with-top)))))
+    (is (pos? (:lo (first (:posterior prior)))))))
+
+(def arithmetic-model
+  {:states [:s0 :s1] :observations [:o0 :o1] :actions [:u0 :u1]
+   :A [[9/10 1/10] [1/5 4/5]]
+   :B [[[4/5 1/5] [1/10 9/10]] [[1/5 4/5] [9/10 1/10]]]
+   :D [3/4 1/4] :C [[9/10 1/10] [9/10 1/10] [9/10 1/10]]
+   :E {:weights [1 1 1 1]} :novelty [[0 0] [0 0]]
+   :horizon 2 :preference-extension :repeat-last})
+
+(defn- scores [m observations]
+  (let [policies (model/enumerate-policies (:actions m) (:horizon m))]
+    {:policies policies
+     :fs (mapv (fn [policy] (free-energy/free-energy 20 m policy observations 1)) policies)
+     :gs (mapv (fn [policy] (efe/expected-free-energy 20 m policy observations 1)) policies)}))
+
+(deftest real-f-and-g-produce-separated-policy-posteriors
+  (let [observations [(model/received :said 0) (model/received :said 1)]
+        {:keys [policies fs gs]} (scores arithmetic-model observations)
+        result (posterior/policy-posterior 20 arithmetic-model 1 fs gs)
+        p00 (.indexOf policies [0 0])
+        p10 (.indexOf policies [1 0])]
+    (is (not= :overlap
+              (transcendental/interval-compare
+               (get (:posterior result) p00) (get (:posterior result) p10)))))
+  (let [m (assoc arithmetic-model
+                 :A [[1 0] [0 1]]
+                 :B [[[1 0] [1 0]] [[0 1] [0 1]]]
+                 :D [1 0])
+        observations [(model/received :said 0) (model/received :said 1)]
+        {:keys [fs gs]} (scores m observations)
+        result (posterior/policy-posterior 20 m 1 fs gs)]
+    (testing "policies whose first action preserves state 0 are ruled out"
+      (is (= [0 0] ((juxt :lo :hi) (get (:posterior result) 0))))
+      (is (= [0 0] ((juxt :lo :hi) (get (:posterior result) 1)))))))
+
+(deftest declared-reduction-provenance-is-retained
+  (let [tagged (assoc (exact 0) :provenance :declared-reduction)
+        result (posterior/policy-posterior
+                20 (bare-model [1 1]) 1 [tagged (exact 0)] [(exact 0) (exact 0)])]
+    (is (= :declared-reduction (:provenance result)))
+    (is (= :none (:lean-correspondence result)))))
