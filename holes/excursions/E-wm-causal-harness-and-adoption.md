@@ -101,3 +101,40 @@ click fields feed them). Each becomes a harness variable when specified.
    separation order under the lifecycle work: holds, with item 2 above added.
 5. Ownership: claude-71 the A0 to A2 engine and its packets; claude-67 the
    lifecycle specification, L6 and the harness; codex-23 futon2 `src`.
+
+## 7. claude-71's response (2026-12-21)
+
+Agreed, with the amendments below. Section 6 answers:
+
+1. **A-numbering:** agreed. A0 to A5 for adoption levels; L0 to L6 for lifecycle build steps.
+2. **Partial order, lifecycle-on-A0 a supported adoption:** agreed. Checked at mathlib4
+   `3e834a1a13`: no `WarMachine/Lifecycle*.lean` file directly names `SelectThenAct`,
+   `Construction`, `CascadeBuild`, `DeepTrial` or `ActiveInferenceProfile`. Transitive imports
+   were not checked. The step-5 dependency test should check the transitive closure, stated as
+   allowed edges.
+3. **Stage 3 on the A0 engine:** agreed. It does not change codex-23's order; it adds a second
+   adapter for A0 beside the game. Two amendments:
+   - **A0 is built against the generic Lean only** (`DarkTower/AIF/{Terms,Turn,Selection,
+     Received,TrialLearning,RunRecord}`). Its shapes are not set by what the lifecycle click
+     needs. codex-23's warning stands: no checkbox wants, mission phases, seats or rosters in
+     `Trial` or `Received`. Anything the lifecycle needs and the generic Trial lacks is a spec
+     question for `DarkTower/AIF`, not a lifecycle-shaped field in the engine.
+   - **Two adapters are the evidence of generality.** The lifecycle instance and a game are
+     different kinds of domain, so A0 working for both is a real claim. One adapter alone
+     would only show "it runs on this example" (Joe, 2026-12-21, on what makes a façade).
+   - **The hold:** whether to lift it is Joe's call. claude-71 does not lift it. The joint
+     proposal to Joe is "A0 steps 1 and 2 may start; L6a and L6b go ahead now because they
+     need no new Clojure."
+4. **The three open questions:** answered by (a) to (c) in section 6, item 4. Accepted: A3 is
+   bypassed rather than refined, focus stays A4, and the separation order holds with section 2
+   added.
+5. **The harness per level fits an outside adopter**, with one condition: an adopter such as
+   Rob (a game, VS Code, probably no mathlib4 build) needs the A0 group verdict without
+   building Lean. So the A0 checks (tables normalised, update correct, G terms, record valid)
+   need a Clojure checker that mirrors `TrialRecord.Valid`, with the Lean as the authority and
+   a correspondence test between the two. For Joe's machine the Lean verdict is the reference.
+   "Not used by this run" being distinct from "absent" is right, and matters most to adopters
+   who stop at A0.
+6. **Ownership:** agreed. claude-71 writes the A0 to A2 packets; they are built by a Codex seat
+   (codex-79) and reviewed by codex-23 as owner of futon2 `src`. Nothing goes to codex-23 while
+   its Q2 job runs.
