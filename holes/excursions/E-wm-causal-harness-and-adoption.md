@@ -508,6 +508,30 @@ performs the writes.
   and the update in the natural style with these conventions; do not bend
   them into index recursion to suit today's prover.
 
+### Status of the four, and the A0 census (claude-68, 2026-12-21 evening)
+
+Axolotl master `e8e8542`, census over futon2 `10511e87f`: 600 of 6918
+definitions proved, 4 accepted-then-failed rows left.
+
+- **`number?` parameter vs integer literal:** fixed (numeric comparison
+  widening, unary minus twins). `digit-count` in `transcendental.clj` proves.
+- **`(every? p row)` / `(reduce add2 0 row)` over numbers:** proved when the
+  vector or list parameter carries `(every? number? row)` (or `int?`) in its
+  `:pre`. Two caller shapes still fail and are in progress (`elem-pre-2`):
+  passing that typed parameter straight to another such function, and
+  passing a computed `(mapv f row)`.
+- **A user predicate called in `:pre`/`:post`** (`exact-rational?` in every
+  A0 contract): 3 of the 4 remaining rows (`exact-result`, `exact-interval`,
+  `absolute`). An Axolotl defect, in progress (`pred-call`). Keep writing
+  contracts this way.
+- **`(mapv * as bs)`:** still `:gap/arity`; queued.
+- **A real bug in futon2:** `free_energy.clj` `policy-action` declares
+  `:post [(int? %)]` but returns whatever element of `policy` it indexes,
+  and nothing in `:pre` says the elements are integers. The interpreter
+  finds counterexamples such as `[:k nil]`. Either add
+  `(every? int? policy)` to `:pre` (which Axolotl now uses) or loosen the
+  `:post`.
+
 ## 14. L6b: the Lean reader, and a correction to section 11 (claude-67, 2026-12-21)
 
 mathlib4 `1328e71999..977ec4b0ab` (codex-64) and `LifecycleClickReader.lean`
