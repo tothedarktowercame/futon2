@@ -1,8 +1,11 @@
 (ns wm-check-run-facts-test
   (:require [cheshire.core :as json]
+            [clojure.java.io :as io]
             [clojure.string :as str]
             [clojure.test :refer [deftest is testing]]
-            [wm-check-run-facts :as sut]))
+            [wm-check-run-facts :as sut])
+  (:import [java.nio.file Files]
+           [java.nio.file.attribute FileAttribute]))
 
 (def reader-path "/home/joe/code/mathlib4/DarkTower/WarMachine/RequirementsReader.lean")
 
@@ -17,7 +20,12 @@
   {"kind" "selection"
    "enumeratedTasks" ["t1" "t2"]
    "currentChoice" {"target" "t1" "cascade" "c1"}
-   "targetConstruction" [{"targets" ["t1" "t2"] "action" "a" "reading" "r" "library" "l"
+   "currentReadingAuthority" {"sourcePin" "source-pin" "contentHash" "content"
+                              "receiptHash" "receipt"}
+   "selectedLiveSourceHash" "content"
+   "targetConstruction" [{"targets" ["t1" "t2"] "action" "a"
+                          "reading" {"sourcePin" "source-pin" "contentHash" "content"
+                                     "receiptHash" "receipt"} "library" "l"
                           "graph" "g" "kernel" "k" "slice" ["p1"] "pool" ["p1"]
                           "sliceFromWholeLibrary" true "policyCount" 2
                           "policies" ["c1" "c2"]}]
@@ -38,6 +46,48 @@
                     "consumedRuns" [["run0" {"observed" "h2"}]]
                     "learningApplied" true}})
 
+(defn- run-q2-lean [cases]
+  (let [dir (.toFile (Files/createTempDirectory "q2-projection" (make-array FileAttribute 0)))
+        file (io/file dir "Q2Projection.lean")
+        source (str (slurp reader-path) "\n"
+                    "open DarkTower.WarMachine\n"
+                    "open DarkTower.WarMachine.Requirements\n"
+                    "open DarkTower.WarMachine.RequirementsReader\n"
+                    (apply str
+                           (map-indexed
+                            (fn [i facts]
+                              (str "def q2Case" i " : Evidence RunFacts := "
+                                   (sut/evidence facts :q2) "\n"
+                                   "#eval assessQ2 q2Case" i "\n"))
+                            cases)))]
+    (spit file source)
+    (let [pb (doto (ProcessBuilder. ["lake" "env" "lean" (.getPath file)])
+               (.directory (io/file "/home/joe/code/mathlib4"))
+               (.redirectErrorStream true))
+          _ (.put (.environment pb) "LEAN_NUM_THREADS" "6")
+          p (.start pb)
+          out (slurp (.getInputStream p))]
+      {:exit (.waitFor p) :out out :source source :path (.getPath file)})))
+
+(deftest q2-reading-authority-is-independent-of-live-source
+  (let [mismatch (assoc selection-facts "selectedLiveSourceHash" "different-content")
+        absent (-> selection-facts
+                   (assoc "currentReadingAuthority"
+                          {"not-recomputable" "reading receipt absent"})
+                   (assoc-in ["targetConstruction" 0 "reading"]
+                             {"not-recomputable" "reading receipt absent"}))
+        result (run-q2-lean [selection-facts mismatch absent])]
+    (is (= 0 (:exit result)) (str (:out result) "\n" (:source result)))
+    (is (str/includes? (:out result) "holds"))
+    (is (str/includes? (:out result)
+                       "violated \"reading content hash != selected live source hash\""))
+    (is (str/includes? (:out result) "unverifiable"))
+    (is (= #{"selectedLiveSourceHash"}
+           (set (for [k (keys selection-facts)
+                      :when (not= (selection-facts k) (mismatch k))]
+                  k)))
+        "the negative changes the independently projected live hash only")))
+
 (deftest partial-run-facts-fields-come-from-lean
   (testing "obsolete generator fields are absent when Lean removes them"
     (let [reader "structure PartialRunFacts where\n  q1 : Evidence RunFacts\n  q3 : Evidence RunFacts\n\ndef assess := true\n"]
@@ -45,7 +95,7 @@
       (is (not-any? #{:q2 :q8 :q10}
                     (sut/partial-run-fact-fields reader)))))
   (testing "the current reader has a field per requirement"
-    (is (= [:q1 :q2 :q3 :q4 :q5 :q6 :q7 :q9 :q11]
+    (is (= [:q1 :q2 :q3 :q4 :q5 :q6 :q7 :q9 :q11 :q12]
            (sut/partial-run-fact-fields (slurp reader-path))))))
 
 (deftest unknown-lean-field-fails-before-generation
@@ -53,7 +103,7 @@
     (is (thrown-with-msg?
          clojure.lang.ExceptionInfo
          #"no generator clause"
-         (sut/lean-source {"facts" {}} "exported" [:q12]))))
+         (sut/lean-source {"facts" {}} "exported" [:q13]))))
   (testing "it does not fire against the current reader"
     (is (string? (sut/lean-source live-export "exported"
                                   (sut/partial-run-fact-fields (slurp reader-path)))))))
@@ -63,9 +113,10 @@
                                 (sut/partial-run-fact-fields (slurp reader-path)))]
     (is (str/includes? source "#eval outcomes exported"))
     (is (not (str/includes? source "#eval alert")))
-    (testing "the construction is projected, so Q2 is evaluated"
-      (is (str/includes? source "q2 := .known"))
-      (is (str/includes? source "action := 0,")))
+    (testing "the historical construction lacks the new authority receipt"
+      (is (str/includes? source
+                         "q2 := .nr \"not recomputable: currentReadingAuthority,selectedLiveSourceHash\""))
+      (is (not (str/includes? source "action := 0,"))))
     (testing "no stopped-kernel G exists on the inner path, so Q11 is not"
       (is (re-find #"q11 := \.nr \"not recomputable: [^\"]*abstentionG" source)))
     (testing "a work run's Q7 needs no selection path"

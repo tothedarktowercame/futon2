@@ -46,17 +46,27 @@
     "none"
     (str "some " (decision x))))
 (defn target-construction
-  "An absent pin or digest renders 0 (id of the empty string), which Q2
-  refuses."
-  [xs]
+  "Reading authority is a three-part retained receipt.  Absence is handled by
+  evidence before rendering; it is never mapped to zero."
+  ([xs] (target-construction xs nil))
+  ([xs missing-reading-term]
   (str "[" (str/join ", "
                      (for [x xs]
-                       (format "{ targets := %s, action := %d, reading := %d, library := %d, graph := %d, kernel := %d, slice := %s, pool := %s, sliceFromWholeLibrary := %s, policyCount := %d, policies := %s }"
-                               (fs (x "targets")) (digest-term (x "action")) (id (x "reading"))
+                       (let [reading (x "reading")
+                             reading-term (if (and (map? reading)
+                                                   (not (contains? reading "not-recomputable")))
+                                            (format "{ sourcePin := %d, contentHash := %d, receiptHash := %d }"
+                                                    (id (reading "sourcePin"))
+                                                    (id (reading "contentHash"))
+                                                    (id (reading "receiptHash")))
+                                            missing-reading-term)]
+                       (format "{ targets := %s, action := %d, reading := %s, library := %d, graph := %d, kernel := %d, slice := %s, pool := %s, sliceFromWholeLibrary := %s, policyCount := %d, policies := %s }"
+                               (fs (x "targets")) (digest-term (x "action"))
+                               reading-term
                                (id (x "library")) (id (x "graph")) (id (x "kernel"))
                                (fs (x "slice")) (fs (x "pool"))
                                (bool-lit (x "sliceFromWholeLibrary")) (x "policyCount")
-                               (fs (x "policies"))))) "]"))
+                               (fs (x "policies")))))) "]")))
 (defn outer-actions [xs]
   (str "[" (str/join ", " (for [x xs] (format "⟨%d, %d⟩" (id (x "task")) (id (x "action"))))) "]"))
 (def semantics {"terminal-only" "terminalOnly" "constant" "constant"
@@ -219,7 +229,8 @@
 
 (def deps
   {:q1 ["openMissions" "openExcursions" "openTickets" "enumeratedTasks"]
-   :q2 ["kind" "targetConstruction" "libraryPatternCount" "constructorPatternCount"
+   :q2 ["kind" "currentReadingAuthority" "selectedLiveSourceHash"
+        "targetConstruction" "libraryPatternCount" "constructorPatternCount"
         "comparedPolicies" "constructedCascades" "enumeratedTasks" "currentChoice"]
    :q3 ["cascadesWithoutG"]
    :q4 ["policyPreferences" "gTerms"
@@ -290,7 +301,10 @@
                                       (get-in facts ["interpretationOrder" "not-recomputable"])))
       (str ".nr " (pr-str "no interpretation in this run"))
       (not (known? facts ks)) (ev-nr facts ks)
-      (and (#{:q2 :q11} q) (nested-nr? (facts "targetConstruction")))
+      (and (= :q2 q) (nested-nr? (facts "targetConstruction")))
+      ".nr \"not recomputable: targetConstruction carries a not-recomputable value\""
+      (and (= :q11 q)
+           (nested-nr? (mapv #(dissoc % "reading") (facts "targetConstruction"))))
       ".nr \"not recomputable: targetConstruction carries a not-recomputable value\""
       (and (= :q11 q) (not (exact-g? facts)))
       ".nr \"G not projected at a declared scale\""
@@ -304,12 +318,16 @@
         :q1 (ev-known (format "openMissions := %s, openExcursions := %s, openTickets := %s, enumeratedTasks := %s"
                               (fs (facts "openMissions")) (fs (facts "openExcursions"))
                               (fs (facts "openTickets")) (fs (facts "enumeratedTasks"))))
-        :q2 (ev-known (format "kind := %s, enumeratedTasks := %s, currentDecision := %s, targetConstruction := %s, libraryPatternCount := %s, constructorPatternCount := %s, comparedPolicies := %s, constructedCascades := %s"
+        :q2 (let [reading (facts "currentReadingAuthority")]
+              (ev-known (format "kind := %s, enumeratedTasks := %s, currentDecision := %s, currentReadingAuthority := { sourcePin := %d, contentHash := %d, receiptHash := %d }, selectedLiveSourceHash := %d, targetConstruction := %s, libraryPatternCount := %s, constructorPatternCount := %s, comparedPolicies := %s, constructedCascades := %s"
                               (kind-term (facts "kind")) (fs (facts "enumeratedTasks"))
                               (decision (facts "currentChoice"))
+                              (id (reading "sourcePin")) (id (reading "contentHash"))
+                              (id (reading "receiptHash"))
+                              (id (facts "selectedLiveSourceHash"))
                               (target-construction (facts "targetConstruction"))
                               (facts "libraryPatternCount") (facts "constructorPatternCount")
-                              (fs (facts "comparedPolicies")) (fs (facts "constructedCascades"))))
+                              (fs (facts "comparedPolicies")) (fs (facts "constructedCascades")))))
         :q3 (ev-known (str "cascadesWithoutG := " (fs (facts "cascadesWithoutG"))))
         :q12 (if (= "work" (facts "kind"))
                (ev-known (format "kind := %s" (kind-term (facts "kind"))))
@@ -342,7 +360,8 @@
         :q11 (ev-known (str (format "kind := %s, enumeratedTasks := %s, currentDecision := %s, targetConstruction := %s, comparedPolicies := %s, constructedCascades := %s, policyG := %s, abstentionG := %s, policyPrediction := %s, policyParameters := %s, abstentionPrediction := %s, previousDecision := %s, previousOutcome := %s, previousInputDigest := %d, currentInputDigest := %d, refusalHistory := %s"
                                (kind-term (facts "kind")) (fs (facts "enumeratedTasks"))
                                (decision (facts "currentChoice"))
-                               (target-construction (facts "targetConstruction"))
+                               (target-construction (facts "targetConstruction")
+                                                    "Requirements.click20.currentReadingAuthority")
                                (fs (facts "comparedPolicies")) (fs (facts "constructedCascades"))
                                (policy-g (facts "policyG")) (rational-term (facts "abstentionG"))
                                (policy-prediction (facts "policyPrediction"))

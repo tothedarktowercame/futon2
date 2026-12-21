@@ -26,6 +26,7 @@
 (def run-fact-fields
   ["kind" "openMissions" "openExcursions" "openTickets" "enumeratedTasks"
    "targetsReachingScoring" "targetsWithG" "libraryPatternCount"
+   "currentReadingAuthority" "selectedLiveSourceHash"
    "targetConstruction" "constructorPatternCount" "constructedCascades"
    "comparedPolicies" "cascadesWithoutG" "policyPreferences"
    "policyG" "policyGScale" "abstentionG" "policyPrediction" "abstentionPrediction"
@@ -430,14 +431,33 @@
   [policy-key]
   (map second (:nodes (nth policy-key 3))))
 
+(defn- reading-authority-facts
+  "Project a complete retained reading authority, or an explicit NR carrier.
+  Incomplete maps must not reach the Lean renderer, where nil would otherwise
+  become the forbidden zero Id."
+  [authority absent-path]
+  (let [pin (:source-pin authority)
+        source-pin (if (map? pin) (action-identity/digest pin) pin)
+        content-hash (:content-hash authority)
+        receipt-hash (:receipt-hash authority)]
+    (if (and (map? authority)
+             (every? #(and (string? %) (seq %))
+                     [source-pin content-hash receipt-hash]))
+      {"sourcePin" source-pin
+       "contentHash" content-hash
+       "receiptHash" receipt-hash}
+      (not-recomputable absent-path))))
+
 (defn- census-construction
   "One `TargetConstruction` from a Q2 construction census entry.  `action` has no
   source and no Q reads it, so it is the recorded absence."
-  [{:keys [library graph]} {:keys [task reading kernel slice policies]}]
+  [{:keys [library graph]} {:keys [task reading-authority kernel slice policies]}]
   (let [patterns (:patterns library)]
     {"targets" [(str task)]
      "action" 0
-     "reading" (action-identity/digest reading)
+     "reading" (reading-authority-facts
+                reading-authority
+                "[:decision :selection-certificate :q2-construction :entries :reading-authority] absent or incomplete")
      "library" (:sha256 library)
      "graph" (get-in graph [:pin :sha256])
      "kernel" (action-identity/digest kernel)
@@ -460,6 +480,33 @@
              "sliceFromWholeLibrary" (boolean slice-from-whole-library)
              "policyCount" policy-count})
           (:target-construction certificate)))))
+
+(defn- current-reading-authority
+  "The run-wide reading authority, from the construction receipt only.  The
+  selected live-source hash is deliberately projected elsewhere."
+  [construction]
+  (let [rows (when (vector? construction) (map #(get % "reading") construction))]
+    (cond
+      (not (seq rows))
+      (not-recomputable "construction reading authority absent")
+
+      (not (every? map? rows))
+      (not-recomputable "construction reading authority incomplete")
+
+      (not (apply = rows))
+      (not-recomputable "construction reading authorities disagree")
+
+      :else (first rows))))
+
+(defn- selected-live-source-hash
+  "The selected source's content hash, independently retained by outer
+  selection.  It is never copied from the reading receipt."
+  [record]
+  (let [sha (get-in record [:outer/selection :selected-source :sha256])]
+    (if (and (string? sha) (seq sha))
+      sha
+      (not-recomputable
+       "[:outer/selection :selected-source :sha256] absent"))))
 
 (defn- construction-absent
   "Which path has no construction."
@@ -667,6 +714,7 @@
         policy-ids (when (map? posterior)
                      (set (map (comp action-identity/digest key) posterior)))
         construction (target-construction-facts cert)
+        reading-authority (current-reading-authority construction)
         constructor-pool (when construction
                            (set (mapcat #(get % "pool") construction)))
         constructed-policies (seq (mapcat #(get % "policies") construction))
@@ -762,6 +810,8 @@
                                   (nr "selection certificate candidates absent"))
                "libraryPatternCount" (or (get-in cert [:q2-construction :library :count])
                                          (nr "[:decision :selection-certificate :q2-construction :library :count] absent"))
+               "currentReadingAuthority" reading-authority
+               "selectedLiveSourceHash" (selected-live-source-hash record)
                "targetConstruction" (or construction (construction-absent cert))
                "constructorPatternCount" (if (some? constructor-pool)
                                              (count constructor-pool)
@@ -1405,7 +1455,10 @@
                                    (vec (sort-by #(get % "policy") rows))
                                    (not-recomputable why)))]
     {"targetConstruction" [{"targets" enumerated "action" 0
-                            "reading" (pin (:reading c)) "library" (pin (:sha256 library))
+                            "reading" (reading-authority-facts
+                                       (:reading-authority c)
+                                       "[:outer/selection :construction :reading-authority] absent or incomplete")
+                            "library" (pin (:sha256 library))
                             "graph" (pin (:graph c)) "kernel" (pin (:kernel c))
                             "slice" (sorted-ids (:slice c)) "pool" (sorted-ids (:pool c))
                             "sliceFromWholeLibrary" (boolean slice?)
@@ -1751,6 +1804,14 @@
                            (when (:choice-input-digest selection) (selection-history-facts selection)))
                     :else (menu-facts selection makeup))
                   {"enumeratedTasks" (sorted-ids (distinct (concat admitted excluded)))
+                   "currentReadingAuthority"
+                   (current-reading-authority
+                    (get (if (:construction selection)
+                           (constructed-menu-facts selection
+                                                   (sorted-ids (distinct (concat admitted excluded))))
+                           {})
+                         "targetConstruction"))
+                   "selectedLiveSourceHash" (selected-live-source-hash record)
                    "currentChoice" (selection-decision selection (:selection-outcome source))
                    "pathAbsenceCount" (count (selection-absence-paths record))
                    "selectionPath" (selection-path selection makeup)}
