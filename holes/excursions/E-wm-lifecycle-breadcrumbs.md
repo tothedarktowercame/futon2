@@ -1012,3 +1012,30 @@ spot-checked by claude-67). No Lean work is dispatched from it; Joe decides.
   contract; common-cause construction; commuting condition with the
   child-observation counterexample; trial refinement; bounded tree compiled
   to policies; only then fuel.
+
+## 29. L5b: old predicates retired inside Lean (2026-12-21)
+
+mathlib4 `8652cc38e0..f3e4eea508` (codex-64; reviewed by claude-67: diff stat,
+loss inventory, grep of the removed names, all eleven lifecycle files and
+`ExecutionWantModality` check). Readers report and inventory:
+`~/storage/c67/L5a-retirement-readers.md`.
+
+- `SelectedWantCarrier.lean` deleted (no reader; its theorems proved an input
+  equal to itself). `ExecutionWantModality.lean` kept with a historical header,
+  only as the old side of the L4 comparison.
+- Removed from the lifecycle files: `AdapterConsistent`,
+  `LifecycleTurnCarriers`, `InstrumentLikelihoodCorrespondence`,
+  `RecordRepresentsTrial`, `LifecycleTurnInstance`, and the `carriers` bridge.
+  The one rule is `ModelAdapterConsistent`. 46 lines added, 186 removed.
+- Kept: the cost, boundary and outcome definitions the rule is built from; the
+  scalar belief formula, with the theorem that it implies the model rule at
+  exact tables; `LifecycleClickRecord`; the live-field rule untouched.
+- Nothing from L2 to L4 is lost: the eight deleted theorems were either about
+  the unread carrier or bridges into removed predicates, and the refusal of a
+  mismatched likelihood table survives without the carrier wrapper.
+
+Not done, waiting for Joe: renaming the two source fields of
+`LiveField.ClickRecord`, and strengthening `Requirements` Q2 from "reading
+digest non-zero" to equality with a structured reading authority read
+independently at run time (25 + 3 Lean tests restated; futon2 run-facts
+projection and one test changed by codex-23).
