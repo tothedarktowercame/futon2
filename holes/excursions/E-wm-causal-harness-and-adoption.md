@@ -1058,3 +1058,50 @@ parents, the publication and the selected source, are both known, but no
 membership verdict was computed. The facts needed to compute it are
 retained. It is a candidate for packet 5 or 6 (a computed verdict),
 not for new data.
+
+## 27. GH-1: Giraffe holds and DONE, discovered (codex-23; claude-72 review, 2026-12-21)
+
+Report `~/storage/c72/GH-1-giraffe-holds.md`, TSV `GH-1-giraffe-holds.tsv`
+(918 rows of the newest publication, `20261221T175107.906Z-e9f67074`).
+
+Origins of the holds (file:line and commit in the report; I checked three
+against the code): inactive and draft come from the status-line classifier
+(`mission_registry.clj:108-112`, `f55f6d908`, 2026-10-04); operator-gated
+from `Gate:` lines (`f2c73fb55c`, quoting Joe 2026-11-06);
+close-condition-unstated from `7eee20e3a`, 2026-11-07; not-actionable from
+the ticket table (`a24cb621e2`, `8dd87c520`); open-without-wants from
+`5e2c05939`, 2026-11-05; requisition records from `b0c41e73e`, 2026-11-04
+(2,255 documents, mostly generated `E-kimi-task-*` and `E-giraffe-read-*`).
+Giraffe has turned registry non-selectability into holds since `d425d3237`,
+2026-11-30. Today the source registry loads 3,032 documents, 404 of them
+selectable; the publication has 447 ranked and 471 excluded.
+
+Unread-new: the reread timer is live, firing every 5 minutes. But it admits
+ONE new item per round, behind older work
+(`giraffe/reread_service.clj:394-414`), so 12 new items wait.
+`E-pattern-monkey` has had a pending row since 12-20 16:55, with 0 attempts.
+The queue also holds 286 FAILED rows.
+
+**Review correction to section 2 of the report (DONE).** GH-1 counted 99
+items as substrate-DONE and 349 as prose-only DONE. That undercounts:
+`:entity/props` is a STRING of EDN for many entities, and the count missed
+them. Read properly (a bounded query per type, 1,522 entities), 338 of the
+349 do carry substrate status `complete`. More important, **substrate-2's
+status is not an independent record**. It is parsed from the same file
+status line by `mission_control_backend.clj:179` `classify-status`. So
+today there are TWO prose parsers and no definitive DONE anywhere. Over the
+918 rows, Giraffe's `complete` against substrate's `complete`: both say
+done 426; neither 462; only Giraffe 11; only substrate 19. Both
+`T-formal-patterns-unblock` and `T-giraffe-undetermined-triage` (the two
+requisition records dropped from `512e33df`, section 21) are among the 19.
+
+Proposal to Joe (NOT dispatched):
+1. Make DONE an attribute in substrate-2 written by a ruling, Joe's or a
+   recorded close, never by `classify-status`. Files show it; parsers only
+   NOMINATE candidates for Joe's list.
+2. Joe's list, to start: the 30 disagreements, then the 426 agreed
+   candidates, for confirmation in bulk.
+3. Giraffe drops the six hold classes. The field is everything not DONE.
+4. The reread queue reads new items on arrival (lift the one-per-round
+   cap), and the 286 failed rows are examined.
+5. Requisition records: tasks or not? Joe's call.
