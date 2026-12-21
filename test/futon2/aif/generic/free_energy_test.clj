@@ -57,7 +57,17 @@
                 20 arithmetic-model [0 0] [(model/received :nothing)] 0)]
     (is (= false (:top result)))
     (is (= [0 0] ((juxt :lo :hi) result)))
-    (is (= :exact (:convergence result)))))
+    (is (= :exact (:convergence result)))
+    (is (= :declared-reduction (:provenance result)))
+    (is (= :none (:lean-correspondence result)))))
+
+(deftest declared-reduction-provenance-survives-summation
+  (let [certified [(model/received :said 0) (model/received :said 1)]
+        mixed [(model/received :said 0) (model/received :nothing)]]
+    (is (nil? (:provenance (free-energy/free-energy 20 arithmetic-model [0 0] certified 1))))
+    (is (nil? (:provenance (free-energy/step-free-energy 20 arithmetic-model [0 0] mixed 0))))
+    (is (= :declared-reduction
+           (:provenance (free-energy/free-energy 20 arithmetic-model [0 0] mixed 1))))))
 
 (deftest free-energy-is-endpoint-wise-step-sum
   (let [observations [(model/received :said 0) (model/received :said 1)]

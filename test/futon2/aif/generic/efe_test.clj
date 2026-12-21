@@ -1,5 +1,5 @@
 (ns futon2.aif.generic.efe-test
-  (:require [clojure.test :refer [deftest is]]
+  (:require [clojure.test :refer [deftest is testing]]
             [futon2.aif.generic.belief :as belief]
             [futon2.aif.generic.efe :as efe]
             [futon2.aif.generic.model :as model]
@@ -98,3 +98,42 @@
   ;; would give Q(s0) A(o1|s0) = 5/8 * 1/10 = 1/16 instead.
   (let [m (assoc arithmetic-model :novelty [[0 1] [0 0]])]
     (is (= 3/40 (:lo (efe/novelty-step m [0 0] 1))))))
+
+(def shifted-c-model
+  ;; Nonconstant C: a missing C.shift t would read row n instead of row t+n.
+  (assoc arithmetic-model :C [[1/2 1/2] [9/10 1/10] [1/10 9/10]]
+                          :novelty [[1 0] [0 1]]))
+
+(defn- one-step-planning-model [m policy observations t]
+  ;; Trial.expectedFreeEnergy at t: planningModel with q0 = beliefUnder t,
+  ;; C.shift t, over restOfPolicy, written out as an explicit t=0 model.
+  (assoc m :D (belief/belief-under m policy observations t)
+           :C (subvec (:C m) t)
+           :horizon (- (:horizon m) t)))
+
+(deftest g-at-t-reads-shifted-c-and-remaining-policy
+  (let [observations [(model/received :said 0) (model/received :said 1)]]
+    (doseq [policy [[0 1] [1 1] [0 0]]]
+      (let [g (efe/expected-free-energy 20 shifted-c-model policy observations 1)
+            reduced (efe/expected-free-energy
+                     20 (one-step-planning-model shifted-c-model policy observations 1)
+                     (subvec policy 1) [(model/received :nothing)] 0)]
+        (is (= ((juxt :lo :hi) reduced) ((juxt :lo :hi) g)) (str policy))))
+    (testing "the shift is visible: reading C row n instead of t+n changes G"
+      (let [policy [0 1]
+            g (efe/expected-free-energy 20 shifted-c-model policy observations 1)
+            planning (one-step-planning-model shifted-c-model policy observations 1)
+            unshifted (efe/expected-free-energy
+                       20 (assoc planning :C (subvec (:C shifted-c-model) 0 2))
+                       [1] [(model/received :nothing)] 0)]
+        (is (not= :overlap (transcendental/interval-compare g unshifted)))))))
+
+(deftest actions-before-t-reach-g-only-through-the-current-belief
+  ;; B1 fixes D = [3/4 1/4], as B0 (identity) does, so prefixes [0 _] and
+  ;; [1 _] give the same belief at t=1. G must then agree exactly.
+  (let [m (assoc shifted-c-model :B [[[1 0] [0 1]] [[2/3 1/3] [1 0]]])
+        observations [(model/received :nothing) (model/received :nothing)]]
+    (is (= (belief/belief-under m [0 1] observations 1)
+           (belief/belief-under m [1 1] observations 1)))
+    (is (= ((juxt :lo :hi) (efe/expected-free-energy 20 m [0 1] observations 1))
+           ((juxt :lo :hi) (efe/expected-free-energy 20 m [1 1] observations 1))))))

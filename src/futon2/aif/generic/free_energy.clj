@@ -6,7 +6,10 @@
   PolicyVariationalFreeEnergy.variationalFreeEnergy and Trial.stepFreeEnergy /
   freeEnergy. The Received.nothing branch is a declared reduction pending a
   Lean spec line: likelihood is identically one and posterior equals prior,
-  hence that step contributes exactly zero."
+  hence that step contributes exactly zero. That result, and any sum that
+  includes it, carries :provenance :declared-reduction and
+  :lean-correspondence :none, so it cannot be read as a certified
+  Trial.stepFreeEnergy value until the Lean line exists."
   (:require [futon2.aif.generic.belief :as belief]
             [futon2.aif.generic.transcendental :as transcendental]))
 
@@ -32,6 +35,29 @@
    :post [(map? %)]}
   {:top true :method :atanh-series-range-reduced :fuel fuel})
 
+(defn- declared-reduction-result [fuel]
+  {:pre [(int? fuel) (>= fuel 0)]
+   :post [(map? %)]}
+  (assoc (exact-result fuel 0)
+         :provenance :declared-reduction
+         :reduction :received-nothing-likelihood-one
+         :lean-correspondence :none))
+
+(defn- declared-reduction? [result]
+  {:pre [(map? result)] :post [(boolean? %)]}
+  (= :declared-reduction (:provenance result)))
+
+(defn- carry-provenance [left right result]
+  {:pre [(map? left) (map? right) (map? result)]
+   :post [(map? %)]}
+  (cond
+    (= true (:top result)) result
+    (declared-reduction? left)
+    (merge result (select-keys left [:provenance :reduction :lean-correspondence]))
+    (declared-reduction? right)
+    (merge result (select-keys right [:provenance :reduction :lean-correspondence]))
+    :else result))
+
 (defn- add-results [fuel left right]
   {:pre [(int? fuel) (>= fuel 0) (map? left) (map? right)]
    :post [(map? %)]}
@@ -39,7 +65,9 @@
     (= :refused (:status left)) left
     (= :refused (:status right)) right
     (or (= true (:top left)) (= true (:top right))) (top-result fuel)
-    :else (bounded-result fuel (transcendental/add-interval left right))))
+    :else (carry-provenance
+           left right
+           (bounded-result fuel (transcendental/add-interval left right)))))
 
 (defn- zero-joint-on-support? [lik prior q]
   {:pre [(vector? lik) (vector? prior) (vector? q)
@@ -102,7 +130,8 @@
 (defn ^{:spec/lean "DarkTower.AIF.Trial.stepFreeEnergy"} step-free-energy
   "Compute one F summand at Fin-indexed step t. For Received.nothing this
   applies the declared reduction documented in the namespace: lik=1 and
-  q=prior, so the exact result is zero."
+  q=prior, so the exact result is zero, tagged :provenance
+  :declared-reduction."
   [fuel model policy observations t]
   {:pre [(int? fuel) (>= fuel 0) (map? model) (vector? policy)
          (vector? observations) (int? t) (>= t 0) (< t (count observations))]
@@ -114,7 +143,7 @@
       (= :nothing (:kind received))
       (if (nil? (belief/belief-under model policy observations t))
         (top-result fuel)
-        (exact-result fuel 0))
+        (declared-reduction-result fuel))
       (= :could-not-say (:kind received))
       {:status :refused :reason :could-not-say-unmodeled
        :piece :received-observation
