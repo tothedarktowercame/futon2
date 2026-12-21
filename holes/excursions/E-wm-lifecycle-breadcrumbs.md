@@ -481,3 +481,25 @@ and found insufficient). In the model's terms the second ground is a statement
 about expected free energy: returning scores better than every local attempt.
 A return without either ground is refused, as an attempt on an
 operator-reserved residual already is.
+
+## 18. L2a state (mathlib4 `91389bbcde`), and a limit codex-63 pointed out
+
+The first slice's generic model is built in
+`DarkTower/WarMachine/LifecycleTurnModel.lean`. Hidden state: whether the claim
+holds, and whether the instrument was run. Attempting moves to "run"; returning
+to the operator moves to "not run". A run instrument gives its reading with the
+likelihood its reliability induces; a not-run one gives "no reading" with
+certainty. Each action has its own declared cost distribution, so cost depends
+on what was done and not on whether the claim holds. Horizon one: act at step
+0, observe the consequence at step 1, which is what expected free energy at
+step 0 scores (`AIF/Turn.lean:161-166`, `437-444`). Proved: the model is valid;
+its likelihood is the instrument's by definition; the two actions predict
+different observations; below perfect reliability both readings stay possible.
+
+**Limit.** Returning to the operator predicts "no reading" and so can never, in
+this model, reduce uncertainty about the claim. It can beat attempting only
+through cost and preference. That is right for a residual reserved to the
+operator, but it does not model asking in order to learn. The natural
+extension: the operator is an instrument too (very reliable, expensive in
+attention), and asking is an attempt with that instrument whose answer arrives
+as a later observation. Not in the first slice.
