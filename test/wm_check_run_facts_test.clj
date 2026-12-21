@@ -71,16 +71,22 @@
 
 (deftest q2-reading-authority-is-independent-of-live-source
   (let [mismatch (assoc selection-facts "selectedLiveSourceHash" "different-content")
+        reading-mismatch (assoc selection-facts "currentReadingAuthority"
+                                {"sourcePin" "different-source-pin"
+                                 "contentHash" "content"
+                                 "receiptHash" "receipt"})
         absent (-> selection-facts
                    (assoc "currentReadingAuthority"
                           {"not-recomputable" "reading receipt absent"})
                    (assoc-in ["targetConstruction" 0 "reading"]
                              {"not-recomputable" "reading receipt absent"}))
-        result (run-q2-lean [selection-facts mismatch absent])]
+        result (run-q2-lean [selection-facts mismatch reading-mismatch absent])]
     (is (= 0 (:exit result)) (str (:out result) "\n" (:source result)))
     (is (str/includes? (:out result) "holds"))
     (is (str/includes? (:out result)
                        "violated \"reading content hash != selected live source hash\""))
+    (is (str/includes? (:out result)
+                       "violated \"target construction reading != run reading authority\""))
     (is (str/includes? (:out result) "unverifiable"))
     (is (= #{"selectedLiveSourceHash"}
            (set (for [k (keys selection-facts)

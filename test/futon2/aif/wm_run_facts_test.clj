@@ -124,6 +124,34 @@
 
 (defn- reason [x] (get x "not-recomputable"))
 
+(deftest q2-run-authority-comes-from-reader-not-constructor
+  (let [construction-authority {:source-pin "construction-source"
+                                :content-hash "construction-content"
+                                :receipt-hash "construction-receipt"}
+        reader-authority {:source-pin "reader-source"
+                          :content-hash "reader-content"
+                          :receipt-hash "reader-receipt"}
+        planted (-> live-record
+                    (assoc-in [:decision :selection-certificate :q2-construction
+                               :entries 0 :reading-authority]
+                              construction-authority)
+                    (assoc-in [:selected-target-reading :reading-authority]
+                              reader-authority)
+                    (assoc-in [:selected-target-reading :status] :published)
+                    (assoc-in [:selected-target-reading :target]
+                              "E-comprehension-foundation"))
+        exported (:facts (facts/facts-for-record planted "r" snap))]
+    (is (= {"sourcePin" "reader-source"
+            "contentHash" "reader-content"
+            "receiptHash" "reader-receipt"}
+           (exported "currentReadingAuthority")))
+    (is (= {"sourcePin" "construction-source"
+            "contentHash" "construction-content"
+            "receiptHash" "construction-receipt"}
+           (get-in exported ["targetConstruction" 0 "reading"])))
+    (is (not= (exported "currentReadingAuthority")
+              (get-in exported ["targetConstruction" 0 "reading"])))))
+
 (deftest production-preference-registry-shape-reaches-the-projector
   (let [carrier (preference-registry/load!)
         planted (assoc-in record

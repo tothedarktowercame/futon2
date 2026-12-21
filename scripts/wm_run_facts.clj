@@ -482,21 +482,22 @@
           (:target-construction certificate)))))
 
 (defn- current-reading-authority
-  "The run-wide reading authority, from the construction receipt only.  The
-  selected live-source hash is deliberately projected elsewhere."
-  [construction]
-  (let [rows (when (vector? construction) (map #(get % "reading") construction))]
-    (cond
-      (not (seq rows))
-      (not-recomputable "construction reading authority absent")
-
-      (not (every? map? rows))
-      (not-recomputable "construction reading authority incomplete")
-
-      (not (apply = rows))
-      (not-recomputable "construction reading authorities disagree")
-
-      :else (first rows))))
+  "The run-wide authority retained by the selected-target reader.  This must
+  never fall back to a constructor citation: Q2 compares those two producers."
+  [record]
+  (let [selected-target (or (get-in record [:outer/selection :selection :selected :target])
+                            (get-in record [:decision :chosen :target]))
+        receipt (:selected-target-reading record)
+        receipt-target (:target receipt)
+        authority (:reading-authority receipt)]
+    (if (and (map? receipt)
+             (= selected-target receipt-target)
+             (map? authority))
+      (reading-authority-facts
+       authority
+       "no retained reading receipt independent of the construction")
+      (not-recomputable
+       "no retained reading receipt independent of the construction"))))
 
 (defn- selected-live-source-hash
   "The selected source's content hash, independently retained by outer
@@ -714,7 +715,7 @@
         policy-ids (when (map? posterior)
                      (set (map (comp action-identity/digest key) posterior)))
         construction (target-construction-facts cert)
-        reading-authority (current-reading-authority construction)
+        reading-authority (current-reading-authority record)
         constructor-pool (when construction
                            (set (mapcat #(get % "pool") construction)))
         constructed-policies (seq (mapcat #(get % "policies") construction))
@@ -1805,12 +1806,7 @@
                     :else (menu-facts selection makeup))
                   {"enumeratedTasks" (sorted-ids (distinct (concat admitted excluded)))
                    "currentReadingAuthority"
-                   (current-reading-authority
-                    (get (if (:construction selection)
-                           (constructed-menu-facts selection
-                                                   (sorted-ids (distinct (concat admitted excluded))))
-                           {})
-                         "targetConstruction"))
+                   (current-reading-authority record)
                    "selectedLiveSourceHash" (selected-live-source-hash record)
                    "currentChoice" (selection-decision selection (:selection-outcome source))
                    "pathAbsenceCount" (count (selection-absence-paths record))
