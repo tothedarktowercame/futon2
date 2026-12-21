@@ -634,3 +634,36 @@ work moved to a fresh seat, codex-64, which finished it in four packets.
 
 Remaining in stage 1: L1d operator-return fields; L2d (one full instance with a
 generic run record); L3 to L6.
+
+## 22. L1d: what an operator return carries (mathlib4 `dcf6a6c6e8`)
+
+Authored by codex-64, read and elaborated by claude-67 (all four adapter files
+exit 0; no `sorry`, `axiom`, `native_decide`, no Boolean attestation field).
+Implements section 17.
+
+An operator return now carries: a question; the hash of the reading it rests
+on; cited byte spans of that reading; and a ground, which is either
+"operator-reserved" or "local steps insufficient" with the list of local
+actions considered and the reason each falls short.
+
+Checked by the adapter (`OperatorReturnValid`): question non-empty; hash equal
+to the reading's hash; at least one cited span; for the first ground, the
+residual's resolver really is the operator; for the second, a non-empty list
+whose entries name this residual, an action and a reason. An operator outcome
+in a click must now satisfy this. Refusals are theorems on constructed cases
+(empty question; no spans; operator-reserved claimed on an agent's residual;
+empty considered list), and one valid return of each ground is constructed.
+
+Stated, not yet attached to anything (`LocalReturnEFEObligation`): the return's
+expected free energy is no greater than that of each considered attempt. It
+takes the numbers as arguments, so by itself it constrains nothing. L2d must
+supply them from the built trial's generic expected free energy.
+
+Review findings left open, to be closed with L2d:
+- a cited span is not required to be well formed (start before end) or to lie
+  within the reading;
+- there is no constructed refusal for a wrong reading hash (the predicate does
+  refuse it);
+- the reasons are free text; the adapter checks they are present, not that
+  they are true. That is the same standing as an author's statement anywhere
+  else in the design: the reviewer judges it.
