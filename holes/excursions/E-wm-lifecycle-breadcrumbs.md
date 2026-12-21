@@ -716,3 +716,28 @@ Open choice (to Joe):
 - C. Change the generic record to admit zeros. Exact, but a large change
   across the generic layer and its checkers.
 claude-67's recommendation: A2, pending a size estimate.
+
+## 24. Sizing of the count-derived slice (report `~/storage/c67/L2d-A2-count-derived-slice.md`)
+
+codex-64, read-only; constructor names spot-checked by claude-67
+(`TrialRecordOfRun.lean:301` `trialOf`, `:723` `runRecord_valid`).
+
+- The generic layer already builds a trial from count tables
+  (`Concentrations.trial`, `trialOf`) and proves its run record valid at
+  tolerance zero (`runRecord_valid`). That route requires positive counts for
+  the transition as well, and it carries a novelty term (the value of learning
+  the likelihood).
+- If the slice goes that way in full (A, B and C from counts, D handed down)
+  the record comes from the existing theorem. A deterministic transition would
+  need the generic constructor extended.
+- Of the present theorems: about 10 carry over, 30 to 40 need restating, 8 to
+  12 are lost because they assert an exact zero (impossible observations, the
+  declared-never infinities, the exact 9/10 example).
+- Restated shapes: G = pragmatic cost - information - novelty; information =
+  H(mixture) - b H(row holds) - (1-b) H(row fails); "a return gains nothing"
+  holds only if the two not-probed rows are built from one shared count row,
+  which is an adapter construction, not something the generic counts enforce.
+- A theorem relating the exact-zero model to the count model as pseudo-counts
+  shrink is feasible but hard; not proposed.
+
+Awaiting Joe's choice among A, the count-derived slice, and C (section 23).
