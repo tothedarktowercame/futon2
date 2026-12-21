@@ -772,3 +772,33 @@ Findings:
   adapters), which should normalise receipts before they are compared.
 - SILENT: codex-78 reads "parents known" as every immediate required parent
   known in every eligible unit, and does not fire on roots. Accepted.
+
+## 20. DiagramProver packet 4: explanation paths (claude-72 review, 2026-12-21)
+
+Built by codex-78, futon3c `496d30f23`: `assert-acyclic!`,
+`explanation-paths` and `explanations-for-unit`, in the same namespace,
+with 5 new tests. "Earliest" is read as the farthest-back faulty ancestor
+along a continuous chain of faulty required nodes. That matches DPS-1 s4
+("stops at the earliest such frontier"), and I accept it.
+
+What I checked: the stat (two files); I read the code and the 5 tests; kondo
+and check-parens. Bad cases I built:
+(1) A diamond A0 -> {b, c} -> d with an A2 branch into d that is not-used.
+It gives two paths, d-b-a0 and d-c-a0, and the A2 branch appears in neither.
+(2) The same diamond with A0 unadopted: the paths stop at b and c, and the
+unused A0 does not appear.
+(3) DPS-1's own example, an A5 belief missing because the A0 table is
+missing, with no flag set. This failed: see the defect below.
+
+**Defect, fixed (futon3c `b4719114f`).** Diagnosis started only at
+flagged variables. A variable that is not retained, with parents also not
+retained, raises no flag, because SILENT needs known parents. So the
+section-4 example produced no explanation, and a run like `512e33df`, which
+is almost entirely not retained, would explain nothing. All five tests
+started from a variable made BLIND by removing its locator while its value
+was known, so none of them covered this case. The fix: each faulty required
+variable that has no flag and no faulty required child also starts a
+diagnosis (`:start :unflagged-fault`). A start that has faults of its own and
+no faulty parent reports those faults, not `:locator-or-implementation`.
+Two tests were added. The first fails on `496d30f23`; I checked that against
+the old file. 15 tests, 46 assertions, all green; kondo and check-parens OK.
