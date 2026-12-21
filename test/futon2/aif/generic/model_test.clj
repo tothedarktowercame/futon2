@@ -32,6 +32,13 @@
     (is (= :A (get-in result [:detail :field])))
     (is (= [0 0] (get-in result [:detail :index])))))
 
+(deftest bigdecimal-entries-are-refused
+  ;; rational? is true of BigDecimal; the core admits integers and ratios only.
+  (let [row (model/make-model (assoc valid-model :D [0.75M 0.25M]))
+        beta (model/make-model (assoc valid-model :beta-prior 1.5M))]
+    (is (= [:inexact-number :D] [(:reason row) (get-in row [:detail :field])]))
+    (is (= :inexact-number (:reason beta)))))
+
 (deftest preference-extension-is-total-and-explicit
   (let [admitted (model/make-model valid-model)]
     (is (= [1/2 1/2] (model/preference-at admitted 0)))
@@ -84,6 +91,7 @@
              (model/received :nothing)]]
     (is (model/received? x)))
   (is (= :invalid-received (:reason (model/received :said))))
+  (is (= :invalid-received (:reason (model/received :said :label))))
   (is (not (model/received? {:kind :nothing :value :invented}))))
 
 (defn- namespace-dependencies [sym]
@@ -154,7 +162,7 @@
             (.delete file)))))))
 
 (def inexact-core-pattern
-  #"\bdouble\b|Math/|\brationalize\b|(?<![A-Za-z0-9_])\d+\.\d+")
+  #"\bdouble\b|\bfloat\b|\bbigdec\b|BigDecimal|Double/|Float/|Math/|\brationalize\b|(?<![A-Za-z0-9_])\d+\.\d+|(?<![A-Za-z0-9_])\d+[eE][-+]?\d+|(?<![A-Za-z0-9_/])\d+M\b")
 
 (defn- inexact-core-forms [file]
   (re-seq inexact-core-pattern (slurp file)))
@@ -164,7 +172,8 @@
         sources (filter #(and (.isFile %) (.endsWith (.getName %) ".clj"))
                         (file-seq source-root))]
     (is (empty? (mapcat inexact-core-forms sources))))
-  (doseq [form ["(double 1)" "Math/log" "(rationalize x)" "0.25"]]
+  (doseq [form ["(double 1)" "Math/log" "(rationalize x)" "0.25"
+                "(float 1)" "(bigdec 1)" "Double/MAX_VALUE" "1e-9" "3M"]]
     (let [file (java.io.File/createTempFile "generic-inexact-" ".clj")]
       (try
         (spit file form)

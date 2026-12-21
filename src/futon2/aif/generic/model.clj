@@ -46,7 +46,9 @@
     (get (:C model) (min tau (dec (count (:C model)))))))
 
 (defn- exact-number? [x]
-  (and (number? x) (rational? x)))
+  ;; Integers and ratios only. clojure.core/rational? also admits decimals (M),
+  ;; which has no place in the exact core: decimals enter via the shell.
+  (or (integer? x) (ratio? x)))
 
 (defn- nonnegative-number? [x]
   (and (exact-number? x) (not (neg? x))))
@@ -186,7 +188,7 @@
   ([kind value]
    {:pre [(keyword? kind)] :post [(map? %)]}
    (cond
-     (= kind :said) (if (some? value)
+     (= kind :said) (if (and (int? value) (>= value 0))
                       {:kind :said :value value}
                       (refuse :invalid-received {:kind kind :value value}))
      (= kind :could-not-say) {:kind :could-not-say}
@@ -199,7 +201,8 @@
   {:pre [(some? x)] :post [(or (= true %) (= false %))]}
   (and (map? x)
        (cond
-         (= (:kind x) :said) (and (= #{:kind :value} (set (keys x))) (some? (:value x)))
+         (= (:kind x) :said) (and (= #{:kind :value} (set (keys x)))
+                                  (int? (:value x)) (>= (:value x) 0))
          (= (:kind x) :could-not-say) (= #{:kind} (set (keys x)))
          (= (:kind x) :nothing) (= #{:kind} (set (keys x)))
          :else false)))
