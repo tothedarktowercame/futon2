@@ -1,0 +1,54 @@
+(ns futon2.aif.generic.logcert-test
+  (:require [clojure.test :refer [deftest is testing]]
+            [futon2.aif.generic.logcert :as logcert]))
+
+(defn- inside-double-bracket? [n x]
+  (let [oracle (Math/exp (double x))]
+    (and (<= (double (logcert/exp-lo n x)) oracle)
+         (<= oracle (double (logcert/exp-hi n x))))))
+
+(deftest rational-exponential-bounds-bracket-exp
+  (doseq [[n x] [[10 0] [10 1/3] [100 -2] [100 7/3]]]
+    (is (<= (logcert/exp-lo n x) (logcert/exp-hi n x)))
+    (is (inside-double-bracket? n x))))
+
+(deftest certificates-pass-and-search-is-tight
+  (doseq [v [1/2 1/10 9/10 1/1000 3/7]
+          n [10 100]]
+    (let [result (logcert/certify-log v {:n n :delta-max 10 :fuel 20})
+          {:keys [delta l]} (:certificate result)]
+      (is (= :ok (:status result)) [v n result])
+      (is (:valid (logcert/log-cert? n delta l v)))
+      (is (not (:valid (logcert/log-cert? n (* 9/10 delta) l v)))
+          [v n delta]))))
+
+(deftest named-log-cert-conjuncts-fail
+  (testing "n positive"
+    (let [result (logcert/log-cert? 0 1 0 1)]
+      (is (false? (get-in result [:conjuncts :n-positive])))))
+  (testing "upper range"
+    (let [result (logcert/log-cert? 10 0 10 1)]
+      (is (false? (get-in result [:conjuncts :upper-range])))))
+  (testing "a displaced log fails an exponential bound"
+    (let [result (logcert/log-cert? 100 1/100 1 1)]
+      (is (or (false? (get-in result [:conjuncts :exp-hi-lower]))
+              (false? (get-in result [:conjuncts :exp-lo-upper])))))))
+
+(deftest zero-and-budget-refusals-are-typed
+  (is (= {:status :zero}
+         (logcert/certify-log 0 {:n 100 :delta-max 1 :fuel 20})))
+  (let [result (logcert/certify-log 1/10 {:n 10 :delta-max 1/1000000 :fuel 20})]
+    (is (= :delta-exceeds-max (:reason result)))
+    (is (pos? (:least-delta result)))
+    (is (> (:least-delta result) (:delta-max result)))))
+
+(deftest exact-unit-log-needs-zero-delta
+  (let [result (logcert/certify-log 1 {:n 10 :delta-max 0 :fuel 20})]
+    (is (= :ok (:status result)))
+    (is (= 0 (get-in result [:certificate :l])))
+    (is (= 0 (get-in result [:certificate :delta])))))
+
+(deftest same-input-lean-soft-example
+  ;; RationalCheckTrial.lean:849,853 certifies log(1/2) with these values.
+  (is (:valid (logcert/log-cert? 256 (/ (/ 1 10) 12)
+                                      -6931/10000 1/2))))
