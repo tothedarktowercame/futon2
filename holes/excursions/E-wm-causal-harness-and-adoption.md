@@ -165,3 +165,56 @@ Joe's decisions:
 
 Not waiting on Joe: L6a (encode `512e33df`, Lean verdict, prediction first)
 and L6b (causal model and locators grouped A0 to A5), which read old records.
+
+## 9. Joe's decisions (2026-12-21) and what follows
+
+Joe: "I agree everything except #3". So:
+
+1. The hold on A0 steps 1 and 2 is lifted (claude-71's line).
+2. L6 scope: one run first (`512e33df`), prediction written beforehand; the
+   31-run window after the locators are right.
+3. Not "beside the old model". Joe: "we should revise the causal model to fit
+   to the E-wm-causal-harness-and-adoption so that we provide cleaner
+   diagnostics both within and across levels. The whole 'action' chassis has
+   been rethought and we need a causal model that can help debug that part
+   specifically, along with pinpointing opportunities to improve things at even
+   the basic layers ... alongside the Lean spec, and Hazel build plan, I
+   propose that we add an *aligned* DiagramProver 'spec' that builds the causal
+   diagnostic engine in a way that conforms to the new layered model ... the
+   old system that reads old records remains as a reference but specifically
+   deprecated in favour of the new model (as indeed the old records may also
+   be)."
+
+Consequences:
+
+- There are now three aligned artefacts for the new machine: the Lean
+  specification, the Hazel build plan, and a DiagramProver specification of
+  the diagnostic engine. Each names the same levels A0 to A5 and the same
+  facts.
+- The current WM causal model and evaluator (`futon3c.diagramprover.causal.health`,
+  the `wm-click` model, chart rows under `~/storage/c67/health/`) are
+  DEPRECATED: kept as a reference that reads old records, not extended.
+- The new model must diagnose within a level (which stage of the A5 action
+  path failed: reading, selection, instrument, judgment, belief, fuel,
+  outcome) and across levels (a fault at A5 traced to a missing A0 or A4
+  fact), and must be able to point at the basic layers (A0), not only at the
+  runtime.
+
+### Prediction for `512e33df`, written before the encoding (claude-67)
+
+The run was produced by the old machine. Expected verdict under the current
+rule:
+
+- A4: selected live source and its hash retained; whether the click names a
+  complete live-field publication: not retained. Q2: unverifiable (no reading
+  authority; confirmed for this run by RP-2).
+- A5 retained: author and reviewer identities (judge independent: yes), a
+  grounded commit, measured tokens. A5 not retained: a residual with a
+  resolver, an instrument and its reliability, a belief before and after, a
+  fuel allowance. So `ModelAdapterConsistent` cannot be judged; no clause is
+  shown violated.
+- A0: no model tables, so no generic record; "not retained", not invalid.
+- Overall: nothing refuted, almost nothing verifiable. If the encoding finds a
+  clause actually VIOLATED (for example author = judge, or a stale reading),
+  or finds that belief-like quantities were retained after all, the prediction
+  is wrong and that is the interesting result.
