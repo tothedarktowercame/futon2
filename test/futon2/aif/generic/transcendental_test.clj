@@ -68,3 +68,12 @@
   (is (= :lt (t/interval-compare {:lo 0 :hi 1} {:lo 2 :hi 3})))
   (is (= :gt (t/interval-compare {:lo 3 :hi 4} {:lo 1 :hi 2})))
   (is (= :overlap (t/interval-compare {:lo 0 :hi 2} {:lo 1 :hi 3}))))
+
+(deftest exponential-clamp-keeps-low-fuel-enclosures-positive
+  ;; At fuel 0 the Taylor sum is 0 with radius 2, and at fuel 1 with
+  ;; y = -1/2 it is 1 with radius 1: both lower ends are <= 0 before the
+  ;; exp(-1/2) > 1/2 clamp, and squaring a non-positive interval is wrong.
+  (doseq [fuel [0 1 2] x [-1 -50 1]]
+    (let [interval (t/exp-interval fuel x)]
+      (is (pos? (:lo interval)) (str fuel " " x))
+      (is (contains-reference? interval (Math/exp (double x))) (str fuel " " x)))))

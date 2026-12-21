@@ -129,8 +129,10 @@
   (if (zero? fuel)
     interval
     (square-positive-intervals
-     (dec fuel) {:lo (* (:lo interval) (:lo interval))
-                 :hi (* (:hi interval) (:hi interval))})))
+     ;; *' promotes: an integer endpoint (2 at fuel 0) squared k times
+     ;; overflows a long, and plain * throws rather than growing.
+     (dec fuel) {:lo (*' (:lo interval) (:lo interval))
+                 :hi (*' (:hi interval) (:hi interval))})))
 
 (defn ^{:spec/lean "Real.exp"} exp-interval
   "For exact rational x, choose the least k>=0 with y=x/2^k and |y|<=1/2.
@@ -179,11 +181,15 @@
         upper (exp-interval fuel (:hi interval))
         lo (:lo lower)
         hi (:hi upper)]
+    (cond
+      (= :refused (:status lower)) lower
+      (= :refused (:status upper)) upper
+      :else
     {:lo lo :hi hi :method :taylor-range-reduced :fuel fuel :input interval
      :error-bound (/ (- hi lo) 2)
      :convergence (if (and (= :exact (:convergence lower))
                            (= :exact (:convergence upper)))
-                    :exact :bounded)}))
+                    :exact :bounded)})))
 
 (defn scale-interval
   "Scale a rational interval by nonnegative rational K."
