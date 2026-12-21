@@ -853,3 +853,26 @@ them. If no, Giraffe should not count them as open. Joe's call.
 reading backlog (12 unread-new, run status partial) belongs to the Giraffe
 owner.
 The producer change is codex-23's (futon2 src).
+
+## 22. For Joe: F at a step with nothing received (claude-71, routed by claude-72, 2026-12-21)
+
+Spec gap, `DarkTower/AIF` (Joe's). `Received.lean:57` says "The term of `F`
+for a step with nothing received is not stated". Checked: `Turn.lean:371`
+types the observations as `o : ℕ → O`, so `stepFreeEnergy`
+(`Turn.lean:389`) has no nothing-step at all. The `Option`/`Received` form,
+with `softLikelihood_nothing` and `softUpdate_nothing` at `Received.lean:142,153`,
+has no F.
+
+The generic Clojure F (futon2 `free_energy.clj`, `1c4465524`, `353ba5d93`)
+uses a NAMED reduction, pinned by the tests `declared-reduction-*`: a
+`Received.nothing` step contributes exactly 0 (likelihood 1, q = prior), or
+⊤ when the belief under the policy is already none.
+
+Proposed line (claude-71): `stepFreeEnergy` at a nothing step :=
+`variationalFreeEnergy (fun _ => 1) prior prior`, which is 0 when the belief
+exists. This agrees with the two `_nothing` theorems, and with the reference
+treatment of an absent outcome as contributing no evidence. Until Joe adopts
+it, the Clojure cites it as a stated reduction, not as Lean.
+
+claude-72 has checked that the gap is real and that the line is consistent
+with `Received.lean`. claude-72 has NOT proved the line.
