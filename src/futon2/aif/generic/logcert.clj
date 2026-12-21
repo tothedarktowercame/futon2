@@ -59,6 +59,13 @@
     {:valid (every? true? (vals conjuncts))
      :conjuncts conjuncts}))
 
+(defn- floor-rational [x]
+  {:pre [(exact-rational? x)] :post [(integer? %)]}
+  (if (integer? x)
+    x
+    (let [n (numerator x) d (denominator x) q (quot n d) r (rem n d)]
+      (if (and (neg? n) (not (zero? r))) (dec q) q))))
+
 (defn- expand-upper [fuel n l v candidate]
   {:pre [(int? fuel) (>= fuel 0) (int? n) (pos? n)
          (exact-rational? l) (exact-rational? v) (pos? v)
@@ -88,7 +95,8 @@
         (bisect-delta (dec fuel) n l v midpoint upper)))))
 
 (defn ^{:spec/lean "DarkTower.AIF.LogCert"} certify-log
-  "For positive exact v, choose l from the certified ln interval and find a
+  "For positive exact v, choose l from the certified ln interval, floored to
+  the grid 2^-l-bits (option :l-bits, default 24), and find a
   dyadic bracket for the least delta making LogCert true at caller-supplied n.
   The search returns its failing lower endpoint as tightness evidence. For
   v=0 return :zero because Lean guards zero arguments outside LogCert."
@@ -97,18 +105,24 @@
    :post [(map? %)]}
   (let [n (:n options)
         delta-max (:delta-max options)
-        fuel (:fuel options)]
+        fuel (:fuel options)
+        l-bits (get options :l-bits 24)]
     (cond
       (= v 0) {:status :zero}
       (not (and (int? n) (pos? n) (number? delta-max)
                 (exact-rational? delta-max) (>= delta-max 0)
-                (int? fuel) (>= fuel 0)))
+                (int? fuel) (>= fuel 0) (int? l-bits) (pos? l-bits)))
       {:status :refused :reason :invalid-certificate-options :options options}
       :else
       (let [interval (transcendental/ln-interval fuel v)
-            l (/ (+ (:lo interval) (:hi interval)) 2)
-            initial (/ (- (:hi interval) (:lo interval)) 2)
-            start (if (pos? initial) initial (/ 1 (exact-power (inc fuel) 2 fuel)))
+            ;; l is floored to the grid 2^-l-bits so the numerals Lean's
+            ;; decide must expand in expLo/expHi stay short. Any rational l
+            ;; is honest: delta is searched for this l afterwards.
+            grid (/ 1 (exact-power (inc l-bits) 2 l-bits))
+            l (* (floor-rational (/ (/ (+ (:lo interval) (:hi interval)) 2) grid))
+                 grid)
+            initial grid
+            start grid
             zero-check (log-cert? n 0 l v)
             expanded (if (:valid zero-check)
                        {:status :ok :upper 0 :check zero-check}

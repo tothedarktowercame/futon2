@@ -52,3 +52,15 @@
   ;; RationalCheckTrial.lean:849,853 certifies log(1/2) with these values.
   (is (:valid (logcert/log-cert? 256 (/ (/ 1 10) 12)
                                       -6931/10000 1/2))))
+
+(deftest certificate-numerals-stay-short
+  ;; l and delta lie on a dyadic grid, so Lean's expLo/expHi expand small
+  ;; numerals; the least delta is still tight for that l.
+  (doseq [v [1/2 1/3 1/1000 7/2]]
+    (let [result (logcert/certify-log v {:n 256 :delta-max 10 :fuel 20})
+          {:keys [delta l]} (:certificate result)]
+      (is (= :ok (:status result)))
+      (is (<= (count (str (denominator l))) 8) [v l])
+      (is (<= (count (str (denominator delta))) 14) [v delta])
+      (is (:valid (logcert/log-cert? 256 delta l v)))
+      (is (not (:valid (logcert/log-cert? 256 (* 9/10 delta) l v)))))))
