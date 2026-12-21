@@ -251,3 +251,22 @@ that diagnostics are not machine inputs, a diagnostic finding reaches the
 machine as a change to its code or data, made by a mission in the live field.
 That is why façades are anathema here: the machine develops through its
 codebase and data, so anything prepared or pretended corrupts what it becomes.
+
+## 12. Joe's positions so far (2026-12-21)
+
+- **Lean.** Whatever is retired or kept is in the AIF-to-WM adapter layer, and
+  Joe does not mind what is kept from that layer. The aim is to show that the
+  new design is a strictly better adaptation of AIF than the present one.
+- **Phase exits.** `wm-author` and `wm-reviewer` work as a pair; the reviewer
+  judges phase exits.
+- **Fuel.** The amount is unknown. Agents polishing small local solutions and
+  taking depth-first dives into large spaces show the bound is needed. The hope
+  is that AIF itself indicates how to set it.
+
+A way to make "better adaptation" checkable (claude-67): the present adapter
+records its own departures from the generic turn. Run `512e33df`'s score law
+carries `:departures [:no-ambiguity-term]` and its decision carries `:posterior
+{:status :not-applicable, :reason :want-selection-computes-no-posterior}`. A
+better adaptation is one whose run records carry fewer such departures: a
+posterior over the mission's state, an epistemic term, and a likelihood with a
+stated reliability for each instrument.
