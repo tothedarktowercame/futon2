@@ -377,3 +377,30 @@
       (is (= :QCounts/e_nonneg
              (:reason (trial/begin (assoc-in counts-switching-model
                                              [:counts :e] [0 0 0 0]))))))))
+
+(deftest run-check-reads-the-top-level-logs-field
+  (let [record (:record (finished fixture/switching-model observations))
+        bad (update-in record [:logs 1 :logA 0 0] + 1)]
+    (testing "steps carry no second copy of the logs"
+      (is (every? (fn [step] (not (contains? step :rollout)))
+                  (filterv some? (:step record)))))
+    (testing "claude-72's packet-5 mutation: Lean's checkRun rejects it, so must we"
+      (is (= :valid (:run (run-record/check-run-valid record))))
+      (is (= :invalid (:run (run-record/check-run-valid bad)))))))
+
+(deftest learning-inherits-the-smoothing-trust-boundary
+  (let [record (:record @counts-finished)
+        filtered (get-in record [:step 1 :stateEstimate])
+        swapped (assoc-in record [:smoothed 1] filtered)
+        learned (#'run-record/learned-counts swapped)
+        bad (-> swapped
+                (assoc-in [:wholeCounts :aAfter] (:aAfter learned))
+                (assoc :dAfter (:dAfter learned) :delta 0))
+        direct-model (:model (trial/begin (assoc fixture/switching-model :D [1/2 1/2])))]
+    (is (not= filtered (get-in record [:smoothed 1])))
+    (testing "a filtered belief stored as smoothed, with counts learned from it,
+              passes QLearn even at delta 0 (Lean reads the record's own smoothed)"
+      (is (= :valid (:QLearn (run-record/check-learn bad)))))
+    (testing "the independent brute-force learning rejects those counts"
+      (is (not= (:aAfter (independent-after-counts bad direct-model observations))
+                (get-in bad [:wholeCounts :aAfter]))))))

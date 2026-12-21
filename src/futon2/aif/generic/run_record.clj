@@ -296,7 +296,10 @@
                                 :aAfter missing :cAfter missing}
                                absent)
                 base-record {:stop stop
-                        :step (truncate steps stop horizon)
+                        ;; One copy of each step's logs: QTrialRecord.logs is the
+                        ;; top-level field, so steps do not also carry :rollout.
+                        :step (truncate (mapv (fn [step] (dissoc step :rollout)) steps)
+                                        stop horizon)
                         :rcv (truncate observations stop horizon)
                         :logs (truncate (mapv :rollout steps) stop horizon)
                         :smoothed (truncate smoothed stop horizon)
@@ -497,7 +500,7 @@
     (vec
      (mapcat
       (fn [t]
-        (let [step (get-in record [:step t])
+        (let [step (assoc (get-in record [:step t]) :rollout (get-in record [:logs t]))
               model-check (check-model step)
               common (concat (:errors model-check)
                              (:errors (rollout/check-rollout-valid
