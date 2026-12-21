@@ -979,3 +979,36 @@ are refused. Without that condition runs are still unbounded (a conforming
 return repeated), proved as `arbitrarily_long_clickRuns_without_terminal_rule`.
 So the runtime must enforce the terminal condition on runs; the per-click
 certificate cannot.
+
+### 26c. What DarkTower's theory says about splits (codex-80 discovery, 2026-12-21)
+
+Report: `~/storage/c67/SP-6-split-joint-tree.md` (read-only; three citations
+spot-checked by claude-67). No Lean work is dispatched from it; Joe decides.
+
+- **Joint over children, fixed:** already an instance. The generic model has
+  one finite state type, and a product of child truths is one finite type.
+- **Splitting during work:** not in the theory. Model and state space are
+  fixed within a trial and across carried trial records; there is no map
+  between generative models. The fitting object is a new trial per split plus
+  a stated relation to the old one (coarse map, pushforward of the belief).
+  A named departure: "model refinement at a trial boundary".
+- **The parent's belief is not a sound running summary.** Updating then
+  summarising equals summarising then updating only if the observation cannot
+  tell apart fine states the coarse map identifies. Observing one child does
+  tell them apart (among "parent fails": which child failed). So after a
+  split, belief must be kept over the children jointly; the parent's number
+  is derived, never updated directly.
+- **Joint from the cascade:** possible but not with what the cascade carries
+  now. A pattern's posterior mean is not a distribution over joint pattern
+  success, and there is no model from pattern success to a child's truth.
+  Smallest model: one shared success variable Z, two child truths independent
+  given Z. The conditional independence is itself an assumption.
+- **Fuel as tree budget:** outside the theory as stated. Policies are flat
+  sequences over a fixed horizon; there is no tree search or depth bound. A
+  fixed bounded AND/OR tree can be compiled to flat policies; a tree that
+  grows, with a recursion budget, needs a new object and a theorem relating it
+  to fixed policies.
+- Proposed order if built: two-child AND joint and the no-observation split
+  contract; common-cause construction; commuting condition with the
+  child-observation counterexample; trial refinement; bounded tree compiled
+  to policies; only then fuel.
