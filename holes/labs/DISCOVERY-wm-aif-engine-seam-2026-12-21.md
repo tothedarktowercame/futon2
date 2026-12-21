@@ -143,6 +143,13 @@ but `selection-canonical-g` is not a substitute: encoding only hand-selected
 game situations as cascades would be a façade, not evidence that the game
 runner drives the general engine.
 
+> **Correction (Joe, 2026-12-21).** The warning above is too strong. Making
+> `selection-canonical-g` reusable, so that an adopter's adapter can supply its
+> own situations, is not a façade: which situations are supplied is the
+> adapter's business. What would be a façade is a *claim*: presenting one
+> hand-chosen example as evidence of general application. Reuse of
+> `selection-canonical-g` stays on the table alongside a new categorical G.
+
 ## 6. Work in progress and conclusions at risk
 
 Recent `outer_select.clj` commits (seven days) are:
