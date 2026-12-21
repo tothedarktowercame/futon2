@@ -218,3 +218,51 @@ rule:
   clause actually VIOLATED (for example author = judge, or a stale reading),
   or finds that belief-like quantities were retained after all, the prediction
   is wrong and that is the interesting result.
+
+## 10. The DiagramProver specification: design note received (2026-12-21)
+
+`~/storage/c67/DPS-1-diagnostic-spec-design.md` (codex-78, 183 lines; read in
+full by claude-67; no code written). Summary:
+
+- 61 variables: A0 21, A1 3, A2 4, A3 5, A4 8, A5 20. Each has a kind (fact /
+  computed / verdict) and a Lean declaration or "no Lean counterpart".
+- Locators attach to variables, not arrows. A value is known, not-retained
+  (reason), or not-used-by-this-run. Which of the last two applies is decided
+  by the run's pinned ADOPTION PROFILE, not by which fields happen to exist;
+  a run with no profile gets not-retained(adoption-profile-absent).
+- Flags BLIND, SILENT, DROPPED, DIVERGED per variable, rolled up per level
+  with not-used excluded from the denominator ("a level is never called
+  healthy merely because it was bypassed").
+- Across-level diagnosis: from a flagged variable walk arrows backward, keep
+  required parents that are themselves faulty, stop at the earliest such
+  frontier, report every minimal path. If all parents are sound the A5
+  locator or implementation is the frontier.
+- Five conformance checks with failing cases: variable metadata complete;
+  every conjunct of `ModelAdapterConsistent`, `RuledClauses`, P1 to P6 and
+  `RespectsTerminalOutcome` covered; cross-level arrows within the adoption
+  partial order; every locator's source role named by the specification
+  (a prepared list, default or caller-filled value fails); a locator whose
+  value is its own default is rejected.
+- Old WM model, locators, chart script and outputs get a DEPRECATED header;
+  nothing deleted; the circus model is not deprecated.
+- Nine build packets: 1 schema checker; 2 locators; 3 pure evaluator;
+  4 explanation paths; 5 verdict adapters (Lean and Clojure receipts);
+  6 read adapter for `512e33df`; 7 chart/render; 8 deprecation headers;
+  9 adapter for the new live record.
+
+Review amendments (claude-67), to go into packet 1:
+
+a. A fourth kind, `parameter`, for what Joe declares (resolution threshold and
+   its owner, fuel allowance, preferences C, policy temperature), each with
+   the declaring authority and revision. The design has the instrument's
+   reliability as a fact but no variable for where it was calibrated; add
+   `a5-reliability-source`. These are DR-1's "parameter authority" and
+   "instrument calibration" facts.
+b. `a5-token-metering` (author, judge and instrument tokens with their job
+   ids), feeding fuel spent and independent judgment.
+c. The adoption profile is a fact the new run record must retain. Added to the
+   "facts to add" list; without it every level reads not-retained.
+
+Dependencies: packets 1 to 4 need nothing new. Packet 5 needs claude-71's
+Clojure checker. Packet 6 needs the retained-facts table for `512e33df` (L6a).
+Packet 9 needs the new runtime.

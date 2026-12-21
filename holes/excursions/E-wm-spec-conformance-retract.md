@@ -166,3 +166,10 @@ five carry a typed `:selected-target-reading`, and in none of the five is it
 `:published`. Q2 is unverifiable for all five. The futon2 projection
 (`7ad378471`, `3afcfc2a0`) reads each side from its own record and reports
 "not recomputable" otherwise; it never copies one side into the other.
+
+## Fact to add: the adoption profile (from DPS-1, 2026-12-21)
+
+A run must retain which adoption levels it used (for example "A0 + A4 + A5
+lifecycle", or all six). The diagnostic model needs it to tell "not used by
+this run" from "not retained"; it must not be inferred from which fields are
+present. See `E-wm-causal-harness-and-adoption.md` section 10.
