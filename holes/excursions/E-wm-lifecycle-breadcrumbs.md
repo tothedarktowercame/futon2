@@ -1,0 +1,149 @@
+# E-wm-lifecycle-breadcrumbs — design proposal: the click works a mission through its lifecycle
+
+**Status:** DESIGN PROPOSAL for discussion (Joe and claude-67, 2026-12-21). Nothing
+here is built or ruled. Joe: "This is an idea to discuss not a requirement", and
+later: "I would much rather implement this correctly than keep running a machine
+whose heuristic workings likely put it into a very damaged corner-case of AIF."
+
+**Asked of codex-23:** what changes to the Lean specification this would require.
+No implementation.
+
+## 1. The example that prompted it
+
+Run `2026-12-20-512e33df`, target `M-descriptive-essay-of-the-stack` (futon7),
+outcome `:grounded-progress`.
+
+- Entry. The three open rows of the mission's "Acceptance checklist" (lines 220,
+  222, 223) became the three wants. Nothing else in the mission was read as a want.
+- Work. The author committed `1f536319` in futon7: a claims file with four
+  claims, a script that executes them, an evidence file, an essay section, and a
+  receipt sub-bullet under row 223. No box was ticked. Reviewer: "Substantive
+  bounded progress; target remains still-live."
+- Close. For each want the machine asked whether its row reads `- [x]` at the
+  commit. All three: no. All three classified `:untouched`; reached and
+  progressed empty; pattern-graph update `:uses 0`, `"enactment-not-verified"`.
+- `:grounded-progress` (`full_loop_runner.clj`, `classify-grounded-outcome`)
+  means a reviewed commit exists and nothing mechanically verified its effect.
+
+Meanwhile the prose-to-hole reading of the same mission at the same content
+hash (`~/storage/ppq-queues/prose-to-hole/items/g1bb585df/record.v2.json`,
+Hazel check verdict `proposal-valid`) found eight residuals, each citing a line
+and byte span: the three checklist rows, a close checkpoint, a dependency on
+`M-interim-director`, and three that only Joe can resolve (whether to split the
+mission into four, which handoff route, and his verbatim answers for the
+scaffold's bracketed slots: the mission says nothing in it binds until those
+are replaced). One residual, `EC3-ALIGN`, was admitted to the machine at 05:27Z
+with the completion predicate "Every simulation claim and reported output has a
+passing executable witness or is explicitly identified as a mismatch requiring
+correction." The click started at 05:33Z, the author built what that operation
+describes, and the close did not evaluate the predicate.
+
+So: the checklist decided what to work on, the work was real, and the record
+says nothing happened. A click almost never carries a tick, because the unit of
+work is one bounded commit and the unit of measurement is a whole row.
+
+## 2. The proposal in one paragraph
+
+The mission text is the authority, read at the time of work. The machine's
+object is to move a mission through `futon4/holes/mission-lifecycle.md`
+(IDENTIFY, MAP, DERIVE, ARGUE, VERIFY, INSTANTIATE, DOCUMENT). Each phase has a
+product; that product is a typed breadcrumb, stored in Hazel in the
+right-action judgment shape (`Γ ; question ⊢ subject ⇒ account ▹ residuals`).
+A click selects a mission, selects the step that most reduces what blocks the
+mission's current phase exit, enacts it, and a seat other than the author
+judges whether the residual was filled. When what blocks the exit is something
+only the operator can supply, the click's result is a typed return to the
+operator ("Sorry Dave"), not work.
+
+## 3. What changes
+
+| Today | Proposed |
+|---|---|
+| Wants = the open checkbox rows, taken as the whole statement of what the mission wants | Wants = the mission's identified gap and, once VERIFY has run, its bill of materials. Checkbox rows are one observation among others |
+| A reading of the mission is not kept; each click starts from the same rows | A reading pinned to the mission's content hash yields residuals; fills persist as breadcrumbs; a changed mission file makes the reading stale |
+| Close asks: is the row ticked? | Close asks: which residual did this evidence fill, judged by whom, with what instrument |
+| Outcome labels (`:grounded-progress`, `:untouched`) | Belief about the mission's state before, the observation, belief after |
+| Any selected mission gets INSTANTIATE-style work | The step is chosen for the mission's current phase; most clicks are not INSTANTIATE |
+| Operator-gated items are invisible to selection | Residuals carry `resolver: operator`; these produce a return to the operator |
+
+Kept as they are: the live field as the only source (`TN-wm-facade-live.md`),
+Giraffe's publication of it, patterns and cascades as the means of choosing
+how to act, the enactment bridge, per-occurrence use rows, run certificates.
+
+## 4. Why this is the active-inference reading (claude-67's derivation; to be checked)
+
+- A want is a prior preference over **observations**. The preference and the
+  instrument that observes it are separate. Each instrument has a reliability
+  (likelihood precision): a box ticked by the work's author is low; a script
+  run at a pinned commit is high. Independent judgment is then a property of
+  the instrument.
+- The mission file is an observation. Reading it is perception. An inherited
+  checklist is an old posterior used as if it were a fresh observation.
+  Breadcrumbs are the posterior carried forward as the next prior, revised on
+  re-reading. So wants are few and are preferences; residuals are many and are
+  beliefs about state.
+- There is no primitive called progress. There is belief about the mission's
+  state before and after an observation; movement of expected outcomes toward
+  preferred ones is graded without an arbitrary bar. It needs a state space
+  for the mission: lifecycle phase, and the residual set.
+- Unknown intent is uncertainty; the epistemic part of expected free energy
+  then favours asking over working. Modelling choice, unsettled: treat "what
+  the operator intends" as a hidden state observed through the operator's
+  statements.
+- Task selection, action selection and enactment are levels with different
+  timescales; staying with a mission is the default and switching is earned.
+- Learning is counts on "in this state, this policy led to this observation".
+  A click that closes nothing still yields an update if its observation is
+  graded and reliable.
+- Splitting a residual with no new evidence changes no belief about outcomes
+  and so registers as nothing; a filled leaf does.
+
+Least sure: growing the state space as residuals are discovered (structure
+learning, outside the basic formulation); uncertain preferences.
+
+## 5. Breadcrumb types by phase
+
+| Phase | Product | Exit judged by |
+|---|---|---|
+| IDENTIFY | gap, scope, completion criteria | a human agrees the gap is real |
+| MAP | facts; ready-versus-missing table | every survey question answered |
+| DERIVE | entities, relations, invariants, data flow | design complete |
+| ARGUE | patterns applied; why the design is right | argument written |
+| VERIFY | specification bill of materials, one row per aspect with its check | rows pass or cycle back to DERIVE |
+| INSTANTIATE | code; round-trip tests | tests pass against the bill of materials |
+| DOCUMENT | navigable entries | entries exist |
+
+The definition of done is implicit at IDENTIFY and becomes explicit at VERIFY.
+Mission kinds come from the right-action modules (a technological mission is
+mostly recursive composition; a policy mission draws on the governance
+modules); adding a module extends the residual types without changing the
+judgment shape. Tasks and excursions are short cases of the same thing.
+
+## 6. Missions that improve this
+
+Joe: the machine can run missions that improve it, in code or in a knowledge
+base: detailed re-readings of completed missions, producing typed accounts of
+how each got from gap to solution, kept as lore for later readings.
+
+## 7. Constraints
+
+- Live field only. No prepared list of missions, wants or breadcrumbs.
+- A breadcrumb written by the author of the work does not decide whether a
+  residual is filled.
+- The implemented base is thin: the right-action crosswalk says most modules
+  are design vocabulary; what runs is the prose-to-hole reading and the Hazel
+  check on admission and discharge. Joe prefers building this correctly to
+  running the present heuristics.
+- Two Lean lines exist (`darktower` and `c15/aif-turn`); which is the
+  specification is Joe's undecided call (`TN-wm-facade-live.md`, SP-1b).
+
+## 8. Open questions
+
+1. Where the mission's phase is recorded, and whether the machine infers it
+   from the text on each read.
+2. Who may judge each phase's exit, and which exits always need the operator.
+3. What the checkbox rows become: an observation the machine reads, a
+   projection it writes, or both.
+4. What happens to the nine-record pilot admission ledger
+   (`data/wm-prose-hole-admissions/`): under this proposal a reading is made
+   for whatever mission is selected, not for a pre-admitted set.
