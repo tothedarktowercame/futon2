@@ -442,3 +442,18 @@ claim holds and of what the instrument says (codex-63 flagged this; it stays
 an assumption until run data supports it). The cost bucket in the observation
 is not yet tied to the token count. Phase inference and the growth of the
 residual set are not specified.
+
+## 16. Decisions taken for L2, revisitable (Joe, 2026-12-21)
+
+1. **Preferences are not handed down between levels.** Each level keeps its own
+   pinned preferences; the generic theory's interface (only the starting belief
+   goes down) is unchanged. Revisit once a run exists.
+2. **Fuel stays in the War Machine adapter**: a preference over the cost
+   observation plus the declared hard cap. A generic form is proposed only if
+   the adapter version cannot express how fuel changes selection.
+
+L2 therefore proceeds without editing any generic `DarkTower/AIF` module. It is
+split: L2a builds the first slice's generic model from an instrument and proves
+its likelihood is the instrument's; L2b proves the generic belief update on
+that model is the adapter's Bayes update; L2c states expected free energy for
+it with risk and ambiguity and lists departures; L2d exhibits a full instance.
