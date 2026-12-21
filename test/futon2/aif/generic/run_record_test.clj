@@ -8,10 +8,24 @@
 (def observations
   [(model/received :said 0) (model/received :said 1) (model/received :said 0)])
 
+(def counts-rates
+  {:eta-a 1/2 :eta-c 1/3 :eta-e 1/4
+   :omega-a 9/10 :omega-c 4/5 :omega-d 3/4 :omega-e 2/3})
+
+(def counts-switching-model
+  (assoc fixture/switching-model
+         :D [1/2 1/2]
+         :counts {:a [[9 1] [1 9]] :c [3 1] :d [1 1] :e [1 1 1 1]}
+         :rates counts-rates
+         :record-options {:n 64 :fuel 8}))
+
 (defn- run-state [mdl received]
   (reduce (fn [state observation]
             (:state (trial/step 8 state observation)))
           (trial/begin (assoc mdl :record-options {:n 64 :fuel 8})) received))
+
+(def counts-finished
+  (delay (trial/finish (run-state counts-switching-model observations))))
 
 (defn- finished [mdl received]
   (trial/finish (run-state mdl received)))
@@ -69,8 +83,9 @@
                   (let [checked (run-record/check-model step)]
                     (and (:valid checked) (= 0 (:delta checked)))))
                 (filterv some? (:step record))))
-    (is (= {:status :missing :reason :learning-not-implemented} (:etaA record)))
-    (is (= :unchecked (get-in result [:verdict :counts])))))
+    (is (= {:status :missing :reason :model-not-from-counts} (:etaA record)))
+    (is (= :model-not-from-counts
+           (get-in result [:verdict :counts :reason])))))
 
 (deftest engine-stops-at-first-crossing
   (testing "certain initial state stops at step zero"
@@ -144,6 +159,73 @@
       (let [bad (assoc-in record [:testValue 0] -2)]
         (is (some #(= :test_not_before (:part %))
                   (:errors (run-record/check-run-valid bad))))))))
+
+(deftest counts-build-the-same-model-and-pass-qcounts
+  (let [direct-input (assoc fixture/switching-model :D [1/2 1/2]
+                            :record-options {:n 64 :fuel 8})
+        counts-state (trial/begin counts-switching-model)
+        direct-state (trial/begin direct-input)
+        counts-model (:model counts-state)
+        direct-model (:model direct-state)
+        result @counts-finished
+        record (:record result)
+        checked (run-record/check-counts record)]
+    (is (= (:A direct-model) (:A counts-model)))
+    (is (= (:C direct-model) (:C counts-model)))
+    (is (= (:D direct-model) (:D counts-model)))
+    (is (= (:E direct-model) (:E counts-model)))
+    (is (= :valid (get-in result [:verdict :run])))
+    (is (= :valid (:QCounts checked)))
+    (is (= {:model_A 0 :model_C 0 :model_D 0} (:residuals checked)))
+    (is (= [[9 1] [1 9]] (get-in record [:wholeCounts :aBefore])))
+    (is (= [3 1] (get-in record [:wholeCounts :cBefore])))
+    (is (= [1 1] (:dBefore record)))
+    (is (= [1 1 1 1] (:eBefore record)))
+    (is (= counts-rates
+           {:eta-a (:etaA record) :eta-c (:etaC record) :eta-e (:etaE record)
+            :omega-a (:omegaA record) :omega-c (:omegaC record)
+            :omega-d (:omegaD record) :omega-e (:omegaE record)}))))
+
+(deftest counts-admission-refuses-each-invalid-input
+  (is (= :QCounts/a_pos
+         (:reason (trial/begin (assoc-in counts-switching-model [:counts :a 0 1] 0)))))
+  (is (= :QLearn/rates-required
+         (:reason (trial/begin (update counts-switching-model :rates dissoc :eta-a)))))
+  (is (= :QLearn/omega_rate
+         (:reason (trial/begin (assoc-in counts-switching-model [:rates :omega-a] 0)))))
+  (is (= :QLearn/omega_rate
+         (:reason (trial/begin (assoc-in counts-switching-model [:rates :omega-a] 3/2))))))
+
+(deftest qcounts-bad-records-name-their-part
+  (let [record (:record @counts-finished)
+        delta (:delta record)]
+    (testing "every stored A is read"
+      (let [bad (update-in record [:step 1 :A 0 0] + (* 2 delta))]
+        (is (some #(= :model_A (:part %))
+                  (:errors (run-record/check-counts bad))))))
+    (testing "habit equality is exact"
+      (let [bad (update-in record [:step 0 :E 0 :value]
+                           + 1/1000000000000000000000000000000)]
+        (is (some #(= :model_E (:part %))
+                  (:errors (run-record/check-counts bad))))))
+    (testing "dHanded disables only model_D"
+      (let [bad (assoc-in record [:step 1 :D] [3/4 1/4])]
+        (is (some #(= :model_D (:part %))
+                  (:errors (run-record/check-counts bad))))
+        (is (= :valid (:QCounts
+                       (run-record/check-counts (assoc bad :dHanded [1/2 1/2])))))))))
+
+(deftest direct-model-record-does-not-invent-counts
+  (let [result (finished (assoc fixture/switching-model :D [1/2 1/2]) observations)
+        record (:record result)
+        fields [:wholeCounts :dBefore :dAfter :eBefore :eAfter
+                :etaA :etaC :etaE :omegaA :omegaC :omegaD :omegaE]]
+    (is (every? (fn [field]
+                  (= {:status :missing :reason :model-not-from-counts}
+                     (get record field))) fields))
+    (is (= {:status :refused :reason :model-not-from-counts}
+           (run-record/check-counts record)))
+    (is (= :valid (:run (run-record/check-run-valid record))))))
 
 (deftest stop-estimate-and-trust-boundary-smoothing
   (let [record (:record (finished fixture/switching-model observations))

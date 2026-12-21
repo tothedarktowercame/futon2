@@ -95,6 +95,75 @@
 (defn- refuse [reason detail]
   {:status :refused :reason reason :detail detail})
 
+(defn- positive-exact? [x]
+  (and (exact-number? x) (pos? x)))
+
+(defn- normalise [xs]
+  (let [total (reduce + 0 xs)]
+    (mapv (fn [x] (/ x total)) xs)))
+
+(def required-rate-keys
+  [:eta-a :eta-c :eta-e :omega-a :omega-c :omega-d :omega-e])
+
+(declare make-model)
+
+(defn ^{:spec/lean "DarkTower.AIF.QTrialRecord.QCounts"} model-from-counts
+  "Derive A, constant C, D, and E exactly from QWholeCounts before-values.
+  C is the same normalized c row at every tau=0..H; a caller-supplied
+  preference extension may therefore only be :repeat-last. Rates are required
+  Makeup fields: eta is nonnegative and omega lies in (0,1]."
+  [input]
+  {:pre [(map? input)] :post [(map? %) (keyword? (:status %))]}
+  (let [counts (:counts input)
+        rates (:rates input)
+        a (:a counts) c (:c counts) d (:d counts) e (:e counts)
+        missing-rate (first (filterv (fn [key] (not (contains? rates key)))
+                                     required-rate-keys))
+        bad-eta (first (filterv (fn [key]
+                                  (let [value (get rates key)]
+                                    (not (and (exact-number? value) (>= value 0)))))
+                                [:eta-a :eta-c :eta-e]))
+        bad-omega (first (filterv (fn [key]
+                                    (let [value (get rates key)]
+                                      (not (and (exact-number? value)
+                                                (pos? value) (<= value 1)))))
+                                  [:omega-a :omega-c :omega-d :omega-e]))]
+    (cond
+      (or (not (vector? a)) (not (every? vector? a))
+          (not (every? (fn [row] (every? positive-exact? row)) a)))
+      (refuse :QCounts/a_pos {:value a})
+      (or (not (vector? c)) (not (every? positive-exact? c)))
+      (refuse :QCounts/c_pos {:value c})
+      (or (not (vector? d)) (not (every? positive-exact? d)))
+      (refuse :QCounts/d_pos {:value d})
+      (or (not (vector? e)) (not (every? nonnegative-number? e))
+          (not (some pos? e)))
+      (refuse :QCounts/e_nonneg {:value e})
+      (some? missing-rate)
+      (refuse :QLearn/rates-required {:missing missing-rate})
+      (some? bad-eta)
+      (refuse :QLearn/eta_nonneg {:rate bad-eta :value (get rates bad-eta)})
+      (some? bad-omega)
+      (refuse :QLearn/omega_rate {:rate bad-omega :value (get rates bad-omega)})
+      (not (or (nil? (:preference-extension input))
+               (= :repeat-last (:preference-extension input))))
+      (refuse :QCounts/constant-preference-required
+              {:preference-extension (:preference-extension input)})
+      :else
+      (let [horizon (:horizon input)
+            policies (enumerate-policies (:actions input) horizon)
+            c-row (normalise c)
+            derived (assoc input
+                           :A (mapv normalise a)
+                           :C (vec (repeat (inc horizon) c-row))
+                           :D (normalise d)
+                           :E {:policies policies :weights e}
+                           :preference-extension :repeat-last)
+            validated (make-model (dissoc derived :counts :rates))]
+        (if (= :refused (:status validated))
+          validated
+          (assoc validated :counts-source counts :rates-source rates))))))
+
 (defn- validate-model
   [{:keys [states observations actions A B D C E beta-prior horizon novelty
            preference-extension] :as model}]

@@ -110,12 +110,17 @@
      :missing-fields partial-step-missing-fields}))
 
 (defn ^{:spec/lean "DarkTower.AIF.Trial"} begin
-  "Create a generic trial state. MODEL may be raw input or make-model output."
+  "Create a generic trial state from a direct model or exact QCounts before
+  values. Counts-derived models retain their counts and required Makeup rates;
+  direct models are never reverse-engineered into counts."
   [input]
   {:pre [(map? input)] :post [(map? %)]}
   (let [stop-test (:stop-test input)
         record-options (:record-options input)
-        validated (if (= :ok (:status input)) input (model/make-model input))]
+        validated (cond
+                    (contains? input :counts) (model/model-from-counts input)
+                    (= :ok (:status input)) input
+                    :else (model/make-model input))]
     (if (= :refused (:status validated))
       validated
       (let [ps (:policy-order validated)]
@@ -128,6 +133,8 @@
          :observations []
          :stop-test stop-test
          :record-options record-options
+         :counts-source (:counts-source validated)
+         :rates-source (:rates-source validated)
          :record (empty-record validated)}))))
 
 (defn- refusal-value? [value]
@@ -461,7 +468,14 @@
   [record]
   {:pre [(or (map? record) (vector? record))] :post [(map? %)]}
   (if (and (map? record) (contains? record :delta) (contains? record :delta-l))
-    (run-record/check-run-valid record)
+    (let [run-verdict (run-record/check-run-valid record)
+          counts-verdict (run-record/check-counts record)]
+      (assoc run-verdict :counts
+             (if (= :refused (:status counts-verdict))
+               counts-verdict
+               {:QCounts (:QCounts counts-verdict)
+                :errors (:errors counts-verdict)
+                :QLearn :unchecked})))
     (let [errors (if (map? record)
                  (structural-record-errors record)
                  [{:clause :record-fields :value record}])
@@ -487,6 +501,6 @@
     (let [record (run-record/assemble-run state)]
       (if (or (= :refused (:status record)) (= :indeterminate (:status record)))
         record
-        (let [verdict (run-record/check-run-valid record)]
+        (let [verdict (check-record record)]
           {:record record :verdict verdict
            :state (assoc state :phase :stopped :record record)})))))

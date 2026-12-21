@@ -113,6 +113,9 @@
 (defn- learning-missing []
   {:status :missing :reason :learning-not-implemented})
 
+(defn- model-counts-missing []
+  {:status :missing :reason :model-not-from-counts})
+
 (defn- tighten-delta [fuel n l value lower upper]
   {:pre [(int? fuel) (>= fuel 0) (int? n) (pos? n)
          (number? l) (number? value) (number? lower) (number? upper)]
@@ -217,6 +220,13 @@
                 delta (reduce (fn [largest parts] (reduce max largest (vals parts)))
                               0 parts-by-step)
                 missing (learning-missing)
+                counts (:counts-source state)
+                rates (:rates-source state)
+                absent (model-counts-missing)
+                whole-counts (if (some? counts)
+                               {:aBefore (:a counts) :cBefore (:c counts)
+                                :aAfter missing :cAfter missing}
+                               absent)
                 record {:stop stop
                         :step (truncate steps stop horizon)
                         :rcv (truncate observations stop horizon)
@@ -226,11 +236,91 @@
                         :testBound bound :testStatistic statistic :dHanded nil
                         :delta delta :delta-l delta-l :n (:n options)
                         :delta-parts-by-step parts-by-step
-                        :etaA missing :etaC missing :etaE missing
-                        :omegaA missing :omegaC missing :omegaD missing :omegaE missing
-                        :wholeCounts missing :dBefore missing :dAfter missing
-                        :eBefore missing :eAfter missing}]
+                        :etaA (if (some? rates) (:eta-a rates) absent)
+                        :etaC (if (some? rates) (:eta-c rates) absent)
+                        :etaE (if (some? rates) (:eta-e rates) absent)
+                        :omegaA (if (some? rates) (:omega-a rates) absent)
+                        :omegaC (if (some? rates) (:omega-c rates) absent)
+                        :omegaD (if (some? rates) (:omega-d rates) absent)
+                        :omegaE (if (some? rates) (:omega-e rates) absent)
+                        :wholeCounts whole-counts
+                        :dBefore (if (some? counts) (:d counts) absent)
+                        :dAfter (if (some? counts) missing absent)
+                        :eBefore (if (some? counts) (:e counts) absent)
+                        :eAfter (if (some? counts) missing absent)}]
             record))))))
+
+(defn- max-row-residual [actual expected]
+  (reduce (fn [largest row-index]
+            (reduce (fn [inner col-index]
+                      (max inner (abs (- (get-in actual [row-index col-index])
+                                         (get-in expected [row-index col-index])))))
+                    largest (range (count (get expected row-index)))))
+          0 (range (count expected))))
+
+(defn ^{:spec/lean "DarkTower.AIF.QTrialRecord.QCounts"} check-counts
+  "Transcribe QCounts at the record delta. Every stored step is checked;
+  model E is exact, while A/C/D use delta. D is skipped exactly when dHanded
+  is present, matching Lean. Direct-model records refuse rather than inventing
+  concentration counts."
+  [record]
+  {:pre [(map? record)] :post [(map? %)]}
+  (let [whole (:wholeCounts record)]
+    (cond
+      (= :model-not-from-counts (:reason whole))
+      {:status :refused :reason :model-not-from-counts}
+      (not (map? whole))
+      {:status :ok :QCounts :invalid :errors [{:part :whole_present}]
+       :delta (:delta record)}
+      :else
+      (let [delta (:delta record)
+            a (:aBefore whole) c (:cBefore whole)
+            d (:dBefore record) e (:eBefore record)
+            a-model (mapv (fn [row]
+                            (let [total (reduce + 0 row)]
+                              (mapv (fn [x] (/ x total)) row))) a)
+            c-total (reduce + 0 c)
+            c-model (mapv (fn [x] (/ x c-total)) c)
+            d-total (reduce + 0 d)
+            d-model (mapv (fn [x] (/ x d-total)) d)
+            steps (filterv some? (:step record))
+            errors
+            (vec
+             (concat
+              (if (every? (fn [row] (every? pos? row)) a) [] [{:part :a_pos}])
+              (if (every? pos? c) [] [{:part :c_pos}])
+              (if (every? pos? d) [] [{:part :d_pos}])
+              (if (every? (fn [x] (>= x 0)) e) [] [{:part :e_nonneg}])
+              (mapcat
+               (fn [step]
+                 (cond-> []
+                   (> (max-row-residual (:A step) a-model) delta)
+                   (conj {:part :model_A :step (:step step)})
+                   (some (fn [row] (> (max-row-residual [row] [c-model]) delta))
+                         (:C step))
+                   (conj {:part :model_C :step (:step step)})
+                   (and (nil? (:dHanded record))
+                        (> (reduce max 0 (mapv (fn [x y] (abs (- x y)))
+                                              (:D step) d-model)) delta))
+                   (conj {:part :model_D :step (:step step)})
+                   (not= (mapv :value (:E step)) e)
+                   (conj {:part :model_E :step (:step step)})))
+               steps)))]
+        {:status :ok :QCounts (if (empty? errors) :valid :invalid)
+         :errors errors :delta delta
+         :residuals {:model_A (reduce max 0
+                                      (mapv (fn [step]
+                                              (max-row-residual (:A step) a-model)) steps))
+                     :model_C (reduce max 0
+                                      (mapcat (fn [step]
+                                                (mapv (fn [row]
+                                                        (max-row-residual [row] [c-model]))
+                                                      (:C step))) steps))
+                     :model_D (if (nil? (:dHanded record))
+                                (reduce max 0
+                                        (mapcat (fn [step]
+                                                  (mapv (fn [x y] (abs (- x y)))
+                                                        (:D step) d-model)) steps)) 0)}}))))
 
 (defn- distribution-valid? [xs delta]
   (and (every? (fn [x] (>= x 0)) xs)
