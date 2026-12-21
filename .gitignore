@@ -102,3 +102,7 @@ holes/labs/zaif-harness/runs/build-loop.lock
 holes/labs/wm-contract/test-registry/
 holes/labs/library-loop/runs/build-loop.log
 holes/labs/library-loop/runs/build-loop.lock
+
+# 316 MB standing-authority evidence blob: over GitHub's 100 MB limit; kept on disk only
+# (backup ~/storage/wm-standing-authority/evidence/). claude-71, 2026-12-21.
+/resources/wm/standing-authority/evidence/2a2a1488d5b386904c83d13f3b06b135e5cde22fb998bf927d61e602fb73d8cf
