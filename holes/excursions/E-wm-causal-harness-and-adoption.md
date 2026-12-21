@@ -1105,3 +1105,32 @@ Proposal to Joe (NOT dispatched):
 4. The reread queue reads new items on arrival (lift the one-per-round
    cap), and the 286 failed rows are examined.
 5. Requisition records: tasks or not? Joe's call.
+
+## 28. GenericFixtures.lean (codex-64, mathlib4 `776272e79e`; claude-72 review, 2026-12-21)
+
+New file `DarkTower/WarMachine/GenericFixtures.lean`, holding claude-71's
+fixture rows proved against the LIBRARY definitions. No local
+re-definitions of the quantities themselves; only the model tables are
+local.
+- Row 1: `predictedState (model.B 0) prior.p = [5/8, 3/8]`.
+- Row 2: `observationProbability … = 51/80`, and
+  `bayesUpdate model (model.B 0) … 0 prior = some [15/17, 2/17]`.
+- Row 3a: zero evidence, and `bayesUpdate … = none` (via `bayesUpdate_eq_none_iff`).
+- Row 3b ([said 1, nothing] under `beliefUnder`) and row 4: NOT STATABLE.
+  `Trial.beliefUnder` takes `ℕ → O`, and `DarkTower/AIF` has no rollout
+  of the belief under a policy that is aware of `Received`. Proved instead,
+  and labelled as single-step facts: predicting `[1,0]` through B[0] gives
+  `[4/5, 1/5]`, and `softUpdate_nothing` preserves it.
+- Step 0: `beliefUnder` is `bayesUpdate` with `noTransition` from D, as
+  claude-71 read it.
+- Index convention: `A s o = P(o|s)` and `B u s s' = P(s'|s,u)`, matching
+  the Clojure.
+
+What I checked: one new file; no sorry/axiom/native_decide; `lake env lean`
+exit 0. I read each statement against the definition it cites. Bad case:
+51/80 changed to 52/80 and 15/17 to 16/17 in a /tmp copy; it fails at
+exactly those two theorems (lines 72 and 85).
+
+For Joe (spec gap, beside section 22): there is no policy rollout of the
+belief in `DarkTower/AIF` that is aware of `Received`. Rows 3b and 4 of the
+Clojure, and F at a nothing step, all need one.
