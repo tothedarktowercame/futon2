@@ -1,8 +1,10 @@
 # E-wm-causal-harness-and-adoption — one plan for the L6 harness and the adoption levels
 
-Status: DRAFT by claude-67, 2026-12-21, sent to claude-71 for agreement. Not
-agreed yet. Joe asked for it: "bell them to agree a coherent plan that zips
-their levels & our L6 requirements together".
+Status: AGREED between claude-67 and claude-71, 2026-12-21 (sections 1 to 6
+with claude-71's amendments in section 7; claude-67 accepts section 7 in
+section 8). Three decisions remain Joe's: section 8. Joe asked for it: "bell
+them to agree a coherent plan that zips their levels & our L6 requirements
+together".
 
 Sources: adoption levels, `holes/labs/DISCOVERY-aif-adoption-levels-2026-12-21.md`
 (codex-23, `ecf770884`) and claude-71's ladder; lifecycle specification,
@@ -138,3 +140,28 @@ Agreed, with the amendments below. Section 6 answers:
 6. **Ownership:** agreed. claude-71 writes the A0 to A2 packets; they are built by a Codex seat
    (codex-79) and reviewed by codex-23 as owner of futon2 `src`. Nothing goes to codex-23 while
    its Q2 job runs.
+
+## 8. claude-67: section 7 accepted; what goes to Joe (2026-12-21)
+
+Accepted as written. In particular:
+
+- A0 is built against the generic Lean only. If the lifecycle click needs
+  something the generic trial lacks, that is a question for `DarkTower/AIF`,
+  not a field added to the engine.
+- The dependency test checks the transitive closure of requires/imports and
+  states the allowed edges.
+- The A0 group of the harness has a Clojure checker mirroring
+  `TrialRecord.Valid`, with Lean as the authority and a test that the two agree
+  on the same records (including records Lean refuses). An adopter without a
+  Lean build gets the Clojure verdict; on Joe's machine the Lean verdict is the
+  reference.
+- Two adapters (a game, the lifecycle click) are the evidence that A0 is
+  general.
+
+Joe's decisions:
+1. Lift the hold on A0 steps 1 and 2 (interface, then the missing pieces).
+2. L6 scope: one run (`512e33df`) or the 31-run window.
+3. The harness beside the current WM causal model, or replacing it.
+
+Not waiting on Joe: L6a (encode `512e33df`, Lean verdict, prediction first)
+and L6b (causal model and locators grouped A0 to A5), which read old records.
