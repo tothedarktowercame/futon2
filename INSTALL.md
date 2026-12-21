@@ -43,9 +43,30 @@ The ordered store, mission-ingest, Giraffe, pattern-graph, cascade-load, and
 selection steps are in
 [`holes/labs/DISCOVERY-wm-fresh-machine-bringup-2026-12-21.md`](holes/labs/DISCOVERY-wm-fresh-machine-bringup-2026-12-21.md).
 
+### 猴 focus seat
+
+Log the Codex CLI into your own ChatGPT/Codex subscription, then register the
+operator-focus reader against your local Agency:
+
+```sh
+codex login
+cd "$FUTON_CODE_ROOT/futon3c"
+scripts/monkey-seat --tier terra --apply
+```
+
+This creates the exact `猴-1` identity as a local Codex CLI seat using
+`gpt-6.1-terra` in a read-only sandbox. If its focus classifications are poor,
+replace it with the larger Sol tier using
+`scripts/monkey-seat --tier sol --apply --replace`. The script is a dry run
+unless `--apply` is present.
+
+The seat reads real operator turns from futon1b; it does not manufacture a
+starting focus. With no operator turns, focus correctly refuses with
+`:no-recent-operator-turns`, and selection subsequently refuses with
+`:outer-score/no-admitted-tasks`.
+
 A complete HTTP click is **not yet runnable off Zone from these clones alone**.
-There is no shipped launcher for the required focus seat `猴-1`; the author and
-reviewer seats selected by `FUTON_WM_AUTHOR_AGENT`, `FUTON_WM_REVIEWER_AGENT`,
+The author and reviewer seats selected by `FUTON_WM_AUTHOR_AGENT`, `FUTON_WM_REVIEWER_AGENT`,
 and `FUTON_WM_REPAIR_REVIEWER_AGENT` must also be connected. The request must
 carry verified Lean and Hazel authority revisions, but no fresh-machine
 producer for those pins is shipped. Do not substitute invented identities or
