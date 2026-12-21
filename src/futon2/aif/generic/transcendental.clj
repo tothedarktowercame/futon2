@@ -92,6 +92,99 @@
    :post [(map? %) (<= (:lo %) (:hi %))]}
   {:lo (+ (:lo a) (:lo b)) :hi (+ (:hi a) (:hi b))})
 
+(defn- absolute [x]
+  {:pre [(exact-rational? x)]
+   :post [(exact-rational? %) (>= % 0)]}
+  (if (neg? x) (- x) x))
+
+(defn- exp-reduction
+  "Return [k y] with x=2^k*y and |y|<=1/2, choosing the least k, or nil
+  when the structurally supplied reduction fuel is exhausted."
+  [fuel x k]
+  {:pre [(int? fuel) (>= fuel 0) (exact-rational? x) (int? k) (>= k 0)]
+   :decreases fuel}
+  (cond
+    (<= (absolute x) 1/2) [k x]
+    (zero? fuel) nil
+    :else (exp-reduction (dec fuel) (/ x 2) (inc k))))
+
+(defn- exp-taylor-data
+  "Return the first FUEL Taylor terms and the next term y^FUEL/FUEL!."
+  [fuel y term total j]
+  {:pre [(int? fuel) (>= fuel 0) (exact-rational? y)
+         (exact-rational? term) (exact-rational? total)
+         (int? j) (>= j 0)]
+   :decreases fuel}
+  (if (zero? fuel)
+    {:sum total :next term}
+    (exp-taylor-data (dec fuel) y (/ (* term y) (inc j))
+                     (+ total term) (inc j))))
+
+(defn- square-positive-intervals [fuel interval]
+  {:pre [(int? fuel) (>= fuel 0) (map? interval)
+         (exact-rational? (:lo interval)) (exact-rational? (:hi interval))
+         (pos? (:lo interval)) (<= (:lo interval) (:hi interval))]
+   :post [(map? %) (pos? (:lo %)) (<= (:lo %) (:hi %))]
+   :decreases fuel}
+  (if (zero? fuel)
+    interval
+    (square-positive-intervals
+     (dec fuel) {:lo (* (:lo interval) (:lo interval))
+                 :hi (* (:hi interval) (:hi interval))})))
+
+(defn ^{:spec/lean "Real.exp"} exp-interval
+  "For exact rational x, choose the least k>=0 with y=x/2^k and |y|<=1/2.
+  With n=FUEL, S_n=sum_{j<n} y^j/j! and Taylor's remainder obeys
+  |R_n| <= |y|^n/n! * exp(|y|) < 2|y|^n/n!, since exp(1/2)<2.
+  Thus exp(y) lies in [S_n-r,S_n+r]. Its lower bound is clamped to 1/2:
+  exp(y)>=exp(-1/2)>1/2, the latter following by inversion from
+  exp(1/2)<2. Squaring this positive interval k times is monotone and
+  encloses exp(x). Vector-free rational endpoints are Q embedded in R."
+  [fuel x]
+  {:pre [(int? fuel) (>= fuel 0) (number? x) (exact-rational? x)]
+   :post [(map? %)]}
+  (if (zero? x)
+    {:lo 1 :hi 1 :method :taylor-range-reduced :fuel fuel :input x
+     :error-bound 0 :convergence :exact}
+    (let [range-fuel (* 4 (if (ratio? x)
+                            (+ (digit-count (numerator x))
+                               (digit-count (denominator x)))
+                            (digit-count x)))
+          reduced (exp-reduction range-fuel x 0)]
+      (if (nil? reduced)
+        {:status :refused :reason :range-reduction-exhausted
+         :input x :fuel fuel}
+        (let [k (first reduced)
+              y (second reduced)
+              data (exp-taylor-data fuel y 1 0 0)
+              radius (* 2 (absolute (:next data)))
+              reduced-interval {:lo (max 1/2 (- (:sum data) radius))
+                                :hi (+ (:sum data) radius)}
+              result (square-positive-intervals k reduced-interval)
+              error-bound (/ (- (:hi result) (:lo result)) 2)]
+          {:lo (:lo result) :hi (:hi result)
+           :method :taylor-range-reduced :fuel fuel :input x
+           :error-bound error-bound :convergence :bounded})))))
+
+(defn ^{:spec/lean "Real.exp"} exp-of-interval
+  "Use monotonicity of Real.exp to enclose exp([lo,hi]) by the lower endpoint
+  of exp(lo) and upper endpoint of exp(hi); exact ratios are Q embedded in R."
+  [fuel interval]
+  {:pre [(int? fuel) (>= fuel 0) (map? interval)
+         (number? (:lo interval)) (number? (:hi interval))
+         (exact-rational? (:lo interval)) (exact-rational? (:hi interval))
+         (<= (:lo interval) (:hi interval))]
+   :post [(map? %)]}
+  (let [lower (exp-interval fuel (:lo interval))
+        upper (exp-interval fuel (:hi interval))
+        lo (:lo lower)
+        hi (:hi upper)]
+    {:lo lo :hi hi :method :taylor-range-reduced :fuel fuel :input interval
+     :error-bound (/ (- hi lo) 2)
+     :convergence (if (and (= :exact (:convergence lower))
+                           (= :exact (:convergence upper)))
+                    :exact :bounded)}))
+
 (defn scale-interval
   "Scale a rational interval by nonnegative rational K."
   [k interval]

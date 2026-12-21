@@ -32,6 +32,28 @@
   (is (= [0 0] ((juxt :lo :hi) (t/ln-interval 0 1))))
   (is (= :log-domain (:reason (t/ln-interval 5 0)))))
 
+(deftest exponential-intervals-contain-oracle
+  (doseq [x [0 1/3 -1/3 1 -5 10 -20 7/2]]
+    (let [interval (t/exp-interval 20 x)]
+      (is (contains-reference? interval (Math/exp (double x))) (str x))
+      (is (< (- (:hi interval) (:lo interval)) 1/1000000000) (str x)))))
+
+(deftest exponential-width-shrinks-with-fuel
+  (doseq [x [1/3 -1/3 1 -5 10 -20 7/2]]
+    (let [wide (t/exp-interval 8 x)
+          narrow (t/exp-interval 20 x)]
+      (is (< (- (:hi narrow) (:lo narrow))
+             (- (:hi wide) (:lo wide))) (str x)))))
+
+(deftest exponential-lower-bound-is-positive-at-low-fuel
+  (is (pos? (:lo (t/exp-interval 2 -50)))))
+
+(deftest exponential-logarithm-round-trip
+  (doseq [x [1/1000 3/2 100]]
+    (let [logged (t/ln-interval 20 x)
+          result (t/exp-of-interval 20 logged)]
+      (is (<= (:lo result) x (:hi result)) (str x)))))
+
 (deftest entropy-and-kl-bound-the-lean-terms
   (testing "point entropy is exact"
     (is (= [0 0] ((juxt :lo :hi) (t/entropy 10 [1 0])))))
