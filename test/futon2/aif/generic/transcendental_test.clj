@@ -3,7 +3,10 @@
             [futon2.aif.generic.transcendental :as t]))
 
 (defn- contains-reference? [interval reference]
-  (<= (double (:lo interval)) reference (double (:hi interval))))
+  ;; The double oracle is itself only good to an ulp, and certified intervals
+  ;; can be narrower than double spacing, so allow 4 ulps either side.
+  (let [margin (* 4 (Math/ulp (double reference)))]
+    (<= (- (double (:lo interval)) margin) reference (+ (double (:hi interval)) margin))))
 
 (deftest logarithm-intervals-contain-oracle
   (doseq [x [2 1/3 10]]
@@ -16,6 +19,14 @@
           narrow (t/ln-interval 20 x)]
       (is (< (- (:hi narrow) (:lo narrow))
              (- (:hi wide) (:lo wide))) (str x)))))
+
+(deftest logarithm-is-tight-for-small-and-large-arguments
+  ;; Before range reduction, 20 terms gave ln(1/1000) in [-16.1, 6.4].
+  (doseq [x [1/1000 1/1000000 1000000 7/3]]
+    (let [interval (t/ln-interval 20 x)]
+      (is (contains-reference? interval (Math/log (double x))) (str x))
+      (is (< (- (:hi interval) (:lo interval)) 1/1000000000) (str x))
+      (is (neg? (:hi (t/ln-interval 20 1/1000)))))))
 
 (deftest logarithm-domain-and-one
   (is (= [0 0] ((juxt :lo :hi) (t/ln-interval 0 1))))
