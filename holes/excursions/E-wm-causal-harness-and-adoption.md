@@ -693,3 +693,29 @@ Findings (none blocks packet 3):
   toward refusing, so it is not urgent.
 - The fragment check is a substring search over the declaration's block.
   A fragment kept only in a comment would still pass.
+
+## 18. Joe's ruling on the exclusions of `512e33df` (via claude-67, 2026-12-21)
+
+Joe approves copying the exclusions, WITH their reasons, into the Lean
+encoding of the run: "it sort of makes sense ... those reasons can be reviewed
+(by me or by some agent) and the bans may be lifted later. So, I like it."
+"Reading" in the old sense, a per-item mission reading or wants, is not wanted
+for excluded items, and nothing should produce one. The word meant only "open
+the list and copy it".
+
+This permits: encoding `:outer-field/admitted` (256) and `:outer-field/excluded`
+(140) into `run512e33df` in mathlib4 `LifecycleClickReader.lean`, so that the
+partition clauses get a verdict. It does not permit changing, lifting or
+re-typing any exclusion. Lifting bans is for Joe's later review.
+
+How this fits with section 16: claude-44's TSV is the review copy. The Lean is
+generated mechanically from the record itself, and the TSV is used only as a
+cross-check, so the list is copied once into Lean and checked once. The
+choice between (a) and (b) in section 16 affects only `completePublishedField`.
+The packet encodes the publication as the clause is written now (the 449 pass
+ids) and reports whatever verdict results, without adjusting it. Until Joe
+decides between (a) and (b), a VIOLATED verdict on that clause stays tied to
+the section-16 finding.
+
+Scheduled: a packet to codex-64 after L6d and the fixtures packet. Draft:
+`~/storage/c72/c72-L6e-packet.md`.
