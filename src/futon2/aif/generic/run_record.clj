@@ -294,6 +294,12 @@
                              (:errors (rollout/check-gsum step (:beta step) delta)))]
           (if (= t stop)
             (concat common
+                    ;; QAtStop's estimate conjunct (RationalCheckTrial.lean:232);
+                    ;; QAction is not required at the stop, so only its :estimate
+                    ;; part is taken.
+                    (mapv (fn [_] {:part :atStop/estimate})
+                          (filterv (fn [e] (= :estimate (:part e)))
+                                   (:errors (rollout/check-action-valid step delta))))
                     (when (some? (:action step)) [{:part :atStop/action}])
                     (when (some? (:handedDown step)) [{:part :atStop/handedDown}]))
             (concat common

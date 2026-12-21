@@ -144,3 +144,25 @@
       (let [bad (assoc-in record [:testValue 0] -2)]
         (is (some #(= :test_not_before (:part %))
                   (:errors (run-record/check-run-valid bad))))))))
+
+(deftest stop-estimate-and-trust-boundary-smoothing
+  (let [record (:record (finished fixture/switching-model observations))
+        delta (:delta record)]
+    (testing "QAtStop estimate conjunct: estimate moved off the posterior mixture
+              (smoothed moved with it, so smoothed_stop alone cannot catch it)"
+      (let [shift (fn [v] (-> v (update 0 + (* 2 delta)) (update 1 - (* 2 delta))))
+            bad (-> record
+                    (update-in [:step 2 :stateEstimate] shift)
+                    (update-in [:smoothed 2] shift))
+            parts (set (map :part (:errors (run-record/check-run-valid bad))))]
+        (is (contains? parts :atStop/estimate))
+        (is (not (contains? parts :smoothed_stop)))))
+    (testing "filtered belief stored as an earlier smoothed value: inside Lean's
+              declared trust boundary (RunRecord.lean:150-160), so the run check
+              accepts it, but it is not the smoothed value and brute force says so"
+      (let [filtered (get-in record [:step 1 :stateEstimate])
+            bad (assoc-in record [:smoothed 1] filtered)]
+        (is (not= filtered (get-in record [:smoothed 1])))
+        (is (= :valid (:run (run-record/check-run-valid bad))))
+        (is (not= (brute-smoothed bad fixture/switching-model observations 1)
+                  (get-in bad [:smoothed 1])))))))
