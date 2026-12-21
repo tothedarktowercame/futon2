@@ -809,3 +809,53 @@ is the attempt.
 **Not run on anything live.** These are theorems about the model. No click,
 no live-field data and no runtime record entered. L6 (encode run `512e33df`)
 is the first contact with a real record.
+
+## 26. L3: the six properties against the current rule (2026-12-21)
+
+mathlib4 `721a7633b6..58016e19d9`, new file
+`DarkTower/WarMachine/LifecycleProperties.lean` (codex-64; reviewed by
+claude-67 by reading the file in full). Report:
+`~/storage/c67/L3-properties.md`. Theorems about the rule only; nothing live.
+
+The conformance predicate is `ModelConforms c := ∃ model,
+ModelAdapterConsistent ⟨c, model⟩`.
+
+**Proved as stated.** (6) a conforming click runs against the live field;
+(1) its observation has a judge different from its author and is not an author
+assertion; (4) its reading matches the selected live source's hash, and it has
+a selected source; (2) the number of observing clicks in a run is at most the
+starting fuel, fuel never increases, each observing click spends at least one
+token, and an exhausted click has no observation and leaves beliefs alone.
+
+**Found false or unbounded, each with a proved counterexample.**
+
+- Fuel does not bound the run. For every n there is a conforming run of n
+  clicks from one state: the same exhausted click repeated. Returns and
+  exhausted clicks cost nothing and nothing makes them final.
+- (5) is false in both clauses. A click may select an attempt on a residual
+  reserved to the operator and end exhausted; a click may select a return and
+  end exhausted instead of as an operator return. What is true: no observation
+  is made of an operator-reserved residual, and that needs residual ids to be
+  distinct, which the state does not require.
+- (3) The minimal split (children take the parent's resolver, beliefs and fuel
+  untouched) preserves beliefs. But an exhausted click may change the residual
+  list, so "only a split changes the residuals" is false.
+
+All four come from one place: the rule says little about clicks that observe
+nothing.
+
+**Review finding (test adequacy).** The file exhibits no conforming click that
+observes anything. Its violating cases are variants of `resolvedClick`, which
+itself does not conform (its reading does not match the example live pin), so
+each differs from a conforming click in more than the named field. The
+refusals are proved through the named clause and are correct, but until a
+conforming observed click is exhibited, properties 1, 2 and 4 could hold of
+observed clicks only because there are none. L3b supplies the witness.
+
+**Decisions for Joe** (claude-67's recommendation in brackets): residual ids
+distinct in a well-formed state [yes]; an exhausted click and an operator
+return end the run [yes; then run length is at most fuel + 1]; a click that
+observes nothing leaves phase and residual list as they were [yes]; an attempt
+may not be selected on an operator-reserved residual whatever the outcome
+[yes]; a return costs fuel [not now; record it as open]; how a child's belief
+starts after a split [open].
