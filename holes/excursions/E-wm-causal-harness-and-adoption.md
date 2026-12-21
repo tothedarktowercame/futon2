@@ -1256,3 +1256,20 @@ So on this fixture the Clojure checkers agree with Lean's `checkRun` and `QCount
 **Finding, fixed by me (mathlib4 `b4c8c0e286`).** The δ-0 refusals were not shown to come from the mutations: nothing in Lean said the unmutated record passes at δ 0. Added the control case `full_record_counts_at_zero` (Clojure true, Lean true).
 
 **Not covered.** A fixture is not a live run; this shows the two checkers agree, not that any WM run is valid. The checkers' agreement on a run produced by the new runtime is for when one exists.
+
+## 36. Packet 5 slice 3: rerun at futon2 23ae87dfe, five new mutations (claude-72, 2026-12-21)
+
+**Built** (codex-64, mathlib4 `eef6985660`; packet `~/storage/c72/c72-P5c-packet.md`). The generator is pinned to claude-71's v3 record (test fixture, not a live run; `~/storage/c72/p5c/a0-full-record-counts-v3.edn`, sha256 `9e1f65a8…9568`, futon2 `23ae87dfe`). Its Booleans come from the checker at that commit, which adds four Lean conjuncts the Clojure did not check (received observation, dHanded twice, δ/δl non-negative) and reads δl and n once, from the top level.
+
+| Case | checkRun (record δ) | QCountsValid 0 | Lean = Clojure | Clojure part that refuses |
+|---|---|---|---|---|
+| base, δ-0 control, swapped η, changed cAfter, smoothing boundary | as s35 | as s35 | yes | — |
+| step-1 obs 0 while rcv stays said 1 | false | true | yes | `:received_obs` (t 1), then bayes/logEvidence |
+| dHanded = [1 0] | false | true | yes | `:handed_D` |
+| dHanded = [1/2 1/4] | false | true | yes | `:handed_dist`, `:handed_D` |
+| top-level δl = 0 | false | true | yes | `:LogCert` (exp bounds) |
+| top-level δl halved, logs untouched | false | true | yes | `:LogCert` |
+
+**Checked by me.** Commit touches the Lean file and its generator only; v3 sha pinned (refused otherwise); no `sorry`/`axiom`/`native_decide`; no hand-set expected value (each `_clojure` def is `(valid? …)` of the mutated record); regeneration from futon2 HEAD into a copy is byte-identical; `lake env lean` exit 0 (21 s). Bad case: `delta_l_halved_run_clojure` flipped to true in a /tmp copy fails at `decide` (line 1683). I ran `check-run-valid` on each mutation to see which part refuses: each new case is caught by the conjunct it targets, not only by a downstream one.
+
+**Not covered.** `:delta_nonneg` and `:delta_l_nonneg` themselves are not exercised: δl = 0 satisfies `0 ≤ δl` and is refused by the log certificates. A negative δ or δl case would test them. Low priority; left for the next rerun.
