@@ -425,3 +425,30 @@
   (testing "QCountsValid at delta 0 (claude-72 packet 5b): every residual is exact"
     (let [record (assoc (:record @counts-finished) :delta 0)]
       (is (= :valid (:QCountsValid (run-record/check-counts-valid record)))))))
+
+(defn- run-parts [record]
+  (set (map :part (:errors (run-record/check-run-valid record)))))
+
+(deftest run-check-conjuncts-from-codex-23-r2
+  (let [record (:record @counts-finished)]
+    (is (= :valid (:run (run-record/check-run-valid record))))
+    (testing "QBeliefRcv .said o requires r.obs = o (RationalCheckTrial.lean:189)"
+      (is (= :said (get-in record [:rcv 1 :kind])))
+      (is (= 1 (get-in record [:rcv 1 :value])))
+      (is (contains? (run-parts (assoc-in record [:step 1 :obs] 0)) :received_obs)))
+    (testing "the belief branch is taken from rcv; an unsupported kind is refused"
+      (is (contains? (run-parts (assoc-in record [:rcv 1 :kind] :soft))
+                     :received_unsupported)))
+    (testing "QRunState dHanded: a distribution equal to every step's D"
+      (is (= :valid (:run (run-record/check-run-valid
+                           (assoc record :dHanded (get-in record [:step 0 :D]))))))
+      (is (= #{:handed_D} (run-parts (assoc record :dHanded [1 0]))))
+      ;; QDist is within delta (~0.17) of summing to 1; a sum of 3/4 is not.
+      (is (= #{:handed_dist :handed_D} (run-parts (assoc record :dHanded [1/2 1/4])))))
+    (testing "QRunValid 0 <= delta and QRolloutValid 0 <= delta-l are typed"
+      (is (= #{:delta_nonneg} (run-parts (assoc record :delta -1))))
+      (is (= #{:delta_l_nonneg} (run-parts (assoc record :delta-l -1)))))
+    (testing "delta-l and n are held once, at the top level, and the checker reads them"
+      (is (every? (fn [logs] (not (or (contains? logs :delta-l) (contains? logs :n))))
+                  (remove nil? (:logs record))))
+      (is (= :invalid (:run (run-record/check-run-valid (assoc record :delta-l 0))))))))

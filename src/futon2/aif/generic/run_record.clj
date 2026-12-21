@@ -298,10 +298,14 @@
                 base-record {:stop stop
                         ;; One copy of each step's logs: QTrialRecord.logs is the
                         ;; top-level field, so steps do not also carry :rollout.
+                        ;; delta-l and n are checkRun arguments, held once at the
+                        ;; top level; the logs do not repeat them.
                         :step (truncate (mapv (fn [step] (dissoc step :rollout)) steps)
                                         stop horizon)
                         :rcv (truncate observations stop horizon)
-                        :logs (truncate (mapv :rollout steps) stop horizon)
+                        :logs (truncate (mapv (fn [step] (dissoc (:rollout step) :n :delta-l))
+                                                    steps)
+                                              stop horizon)
                         :smoothed (truncate smoothed stop horizon)
                         :testValue (truncate values stop horizon)
                         :testBound bound :testStatistic statistic :dHanded nil
@@ -500,7 +504,10 @@
     (vec
      (mapcat
       (fn [t]
-        (let [step (assoc (get-in record [:step t]) :rollout (get-in record [:logs t]))
+        (let [step (assoc (get-in record [:step t]) :rollout
+                          (assoc (get-in record [:logs t])
+                                 :delta-l (:delta-l record) :n (:n record)))
+              received (get-in record [:rcv t])
               model-check (check-model step)
               common (concat (:errors model-check)
                              (:errors (rollout/check-rollout-valid
@@ -513,9 +520,19 @@
                                         :novelty (:W step)}
                                        step (:beta step) delta))
                              (:errors (rollout/check-posterior-valid step delta))
-                             (:errors (if (= :nothing (:received-kind step))
-                                        (rollout/check-belief-nothing step delta)
-                                        (rollout/check-belief-valid step delta)))
+                             ;; QBeliefRcv (RationalCheckTrial.lean:186-190): the
+                             ;; branch comes from the retained rcv, and .said o
+                             ;; also requires r.obs = o.
+                             (case (:kind received)
+                               :said (concat
+                                      (when (not= (:obs step) (:value received))
+                                        [{:part :received_obs :t t}])
+                                      (:errors (rollout/check-belief-valid step delta)))
+                               :nothing (:errors (rollout/check-belief-nothing step delta))
+                               ;; a missing rcv is reported by :rcv_iff
+                               nil []
+                               [{:part :received_unsupported :t t
+                                 :kind (:kind received)}])
                              (:errors (rollout/check-gsum step (:beta step) delta)))]
           (if (= t stop)
             (concat common
@@ -532,11 +549,8 @@
                     (:errors (rollout/check-handed-valid step delta))))))
       (range (inc stop))))))
 
-(defn ^{:spec/lean "DarkTower.AIF.QTrialRecord.QRunValid"} check-run-valid
-  "Check QStored, QSame, QSteps, QChain, QRunState, and QTest by their Lean
-  clause names. A passing result reads as RunValid at 3*delta by checkRun_sound."
+(defn- check-run-clauses
   [record]
-  {:pre [(map? record)] :post [(map? %)]}
   (let [stop (:stop record)
         delta (:delta record)
         horizon (dec (count (:step record)))
@@ -590,6 +604,14 @@
                     (if (= expected (get-in record [:testValue t])) result
                         (conj result {:part :test_value :t t}))))
                 [] (range (inc stop)))
+        handed (:dHanded record)
+        ;; QRunState's dHanded conjunct (RationalCheckTrial.lean:470-471).
+        handed-errors (cond-> []
+                        (and (some? handed) (not (distribution-valid? handed delta)))
+                        (conj {:part :handed_dist})
+                        (and (some? handed)
+                             (not-every? (fn [step] (= handed (:D step))) present-steps))
+                        (conj {:part :handed_D}))
         test-errors (cond-> []
                       (and (< stop horizon)
                            (> (get-in record [:testValue stop]) (:testBound record)))
@@ -597,10 +619,27 @@
                       earlier-met? (conj {:part :test_not_before}))
         errors (vec (concat storage-errors index-errors same-errors
                             (step-errors record) chain-errors
-                            smoothed-errors statistic-errors test-errors))]
+                            smoothed-errors handed-errors statistic-errors
+                            test-errors))]
     (if (empty? errors)
       {:run :valid :delta delta :delta-l (:delta-l record) :n (:n record)
        :reads-as "TrialRecord.RunValid at 3δ (checkRun_sound)"
        :counts :unchecked}
       {:run :invalid :errors errors :delta delta :delta-l (:delta-l record)
        :n (:n record)})))
+
+(defn ^{:spec/lean "DarkTower.AIF.QTrialRecord.QRunValid"} check-run-valid
+  "Check QStored, QSame, QSteps, QChain, QRunState, and QTest by their Lean
+  clause names. A passing result reads as RunValid at 3*delta by checkRun_sound."
+  [record]
+  {:pre [(map? record)] :post [(map? %)]}
+  ;; QRunValid's 0 <= delta (RationalCheckTrial.lean:488) and QRolloutValid's
+  ;; 0 <= delta-l (RationalCheckRollout.lean:232). Either failing makes the
+  ;; conjunction false, so the other clauses are not evaluated.
+  (let [sign-errors (cond-> []
+                      (neg? (:delta record)) (conj {:part :delta_nonneg})
+                      (neg? (:delta-l record)) (conj {:part :delta_l_nonneg}))]
+    (if (seq sign-errors)
+      {:run :invalid :errors sign-errors :delta (:delta record)
+       :delta-l (:delta-l record) :n (:n record)}
+      (check-run-clauses record))))
