@@ -1,5 +1,6 @@
 (ns futon2.aif.generic.model-test
   (:require [clojure.java.io :as io]
+            [clojure.string :as str]
             [clojure.test :refer [deftest is testing]]
             [futon2.aif.generic.model :as model]))
 
@@ -167,9 +168,15 @@
 (defn- inexact-core-forms [file]
   (re-seq inexact-core-pattern (slurp file)))
 
+(defn- shell-source? [file]
+  (str/includes? (.getPath file) (str java.io.File/separator "generic"
+                                       java.io.File/separator "shell"
+                                       java.io.File/separator)))
+
 (deftest generic-core-has-no-floating-point-escape
   (let [source-root (io/file "src/futon2/aif/generic")
-        sources (filter #(and (.isFile %) (.endsWith (.getName %) ".clj"))
+        sources (filter #(and (.isFile %) (.endsWith (.getName %) ".clj")
+                              (not (shell-source? %)))
                         (file-seq source-root))]
     (is (empty? (mapcat inexact-core-forms sources))))
   (doseq [form ["(double 1)" "Math/log" "(rationalize x)" "0.25"
@@ -179,3 +186,20 @@
         (spit file form)
         (is (seq (inexact-core-forms file)) form)
         (finally (.delete file))))))
+
+(def shell-require-pattern #"futon2\.aif\.generic\.shell\.")
+
+(defn- shell-require-violations [file]
+  (re-seq shell-require-pattern (slurp file)))
+
+(deftest core-must-not-require-shell
+  (let [source-root (io/file "src/futon2/aif/generic")
+        core-sources (filter #(and (.isFile %) (.endsWith (.getName %) ".clj")
+                                   (not (shell-source? %)))
+                             (file-seq source-root))]
+    (is (empty? (mapcat shell-require-violations core-sources))))
+  (let [file (java.io.File/createTempFile "generic-core-shell-edge-" ".clj")]
+    (try
+      (spit file "(ns planted (:require [futon2.aif.generic.shell.convert]))")
+      (is (seq (shell-require-violations file)))
+      (finally (.delete file)))))

@@ -20,11 +20,9 @@
     :detail "Generic categorical risk + ambiguity - novelty is not implemented."}
    {:piece :policy-precision
     :lean "DarkTower.AIF.Trial.precisionError/PrecisionSettled"
-    :extraction-candidate "futon2.aif.policy-precision/converge-beta"
     :detail "The matching arithmetic is outside the generic tree."}
    {:piece :policy-posterior
     :lean "DarkTower.AIF.Trial.policyPosterior/policyPrior"
-    :extraction-candidate "futon2.aif.task-posterior/posterior"
     :detail "The existing row schema is domain-specific and is not imported."}
    {:piece :learning
     :lean "DarkTower.AIF.Concentrations.learnSoft/learn"
