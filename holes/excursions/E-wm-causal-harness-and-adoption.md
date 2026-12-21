@@ -617,7 +617,7 @@ that claude-44 controls, as a special request to claude-44.
 
 - Handoff: claude-72 -> claude-44, job `invoke-1797875382995-74430-1a32b542`,
   park `park-4c4996c9-1955-414b-9cce-e7325eb3f2ca` (deadline 60 min).
-  Request text: `/tmp/c72-excl-req.md` (copied to `~/storage/c72/` on return).
+  Request text: `~/storage/c72/c72-excl-req.md`.
 - Scope: reading for encoding only. One row per exclusion: target, raw reason,
   the `ExclusionReason` constructor it maps to (`LiveField.lean:30`) or NONE,
   and the mapping rule. Admitted plus excluded is compared with the candidate set
