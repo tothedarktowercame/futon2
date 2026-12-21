@@ -279,3 +279,39 @@
             errors (:errors (rollout/check-posterior-valid bad delta))]
         (is (some #(= :logPosterior_iff (:part %)) errors))
         (is (some #(= :logPrior_iff (:part %)) errors))))))
+
+(def switching-model
+  {:states [0 1] :observations [0 1] :actions [0 1]
+   :A [[9/10 1/10] [1/10 9/10]]
+   :B [[[1 0] [0 1]] [[0 1] [1 0]]]
+   :D [1 0] :C [[3/4 1/4] [3/4 1/4] [3/4 1/4]]
+   :E {:policies [[0 0] [0 1] [1 0] [1 1]] :weights [1 1 1 1]}
+   :beta-prior 1 :novelty [[0 0] [0 0]] :horizon 2
+   :preference-extension :repeat-last})
+
+(defn- assembled-at [mdl observations t]
+  (let [before (reduce (fn [state received] (:state (trial/step 8 state received)))
+                       (trial/begin mdl) (subvec observations 0 t))
+        state (:state (trial/step 8 before (get observations t)))]
+    (rollout/assemble-step 8 (:model state) (get-in state [:record :step t])
+                           (subvec observations 0 (inc t)) {:n 64 :fuel 8})))
+
+(deftest posterior-and-prior-differ-and-ruled-out-policies-carry-zero-prior
+  ;; At step 0 every policy has the same F, so posterior = prior and a swap
+  ;; is invisible; at step 1 F differs and swapping them must fail.
+  (let [emitted (assembled-at switching-model
+                              [(model/received :said 0) (model/received :said 1)] 1)
+        swapped (assoc emitted :posterior (:policyPrior emitted)
+                       :policyPrior (:posterior emitted))]
+    (is (:step-valid? emitted))
+    (is (not= (:posterior emitted) (:policyPrior emitted)))
+    (is (some #(= :posterior_exp (:part %))
+              (:errors (rollout/check-posterior-valid swapped (:delta-step emitted))))))
+  ;; Policies whose evidence hit zero (F none) must carry zero prior as well as
+  ;; zero posterior (logPrior iff F some).
+  (let [hard (assoc switching-model :A [[1 0] [0 1]])
+        emitted (assembled-at hard [(model/received :said 0) (model/received :said 0)] 1)]
+    (is (:step-valid? emitted))
+    (is (= [false false true true] (mapv (comp nil? :value) (:F emitted))))
+    (is (= [0 0] (subvec (:policyPrior emitted) 2)))
+    (is (= [0 0] (subvec (:posterior emitted) 2)))))
