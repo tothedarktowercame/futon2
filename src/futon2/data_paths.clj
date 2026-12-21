@@ -12,10 +12,12 @@
   "Select the mutable futon2 authority for one composed serving process.
    An explicit FUTON2_DATA_ROOT wins; otherwise an isolated WM code root owns
    its sibling futon2/data. With neither, preserve the canonical authority."
-  [data-root code-root]
-  (or (some-> data-root str not-empty)
-      (some-> code-root str not-empty (io/file "futon2" "data") str)
-      "/home/joe/code/futon2/data"))
+  ([data-root code-root]
+   (configured-data-root data-root code-root (System/getProperty "user.home")))
+  ([data-root code-root home]
+   (or (some-> data-root str not-empty)
+       (some-> code-root str not-empty (io/file "futon2" "data") str)
+       (str (io/file home "code" "futon2" "data")))))
 
 (def production-data-root
   (configured-data-root (System/getenv "FUTON2_DATA_ROOT")
