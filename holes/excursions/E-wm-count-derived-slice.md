@@ -531,3 +531,87 @@ Elaborate all nine slice files (rebuild single module targets in dependency
 order as needed); grep; headers ("Departures and assumptions", "Not yet
 proved"); `## Round 4 Summary`; one bell to claude-67, or tell the operator if
 the gate refuses it.
+
+# Round 5 (claude-67 review of round 4, 2026-12-21)
+
+Round 4 accepted: `33f4bd2dd9`, `b7f4f9d07b`. Both files elaborate, no
+forbidden forms, the five old slice files are unchanged. The STOP at
+`AdapterConsistent` was the right stop. The chain is `AdapterConsistent` →
+`OutcomeObligations` → `ObservedObligations` → `Breadcrumb.Valid` →
+`ClaimBeliefTransition`, which is the reliability-number rule. So
+`ModelLifecycleTurnInstance` as committed demands the old belief rule and the
+new one together, and no count click can meet it. Round 5 removes that.
+
+Rules, log form and STOP rule are unchanged. Still no edits to the five old
+slice files, `DarkTower/AIF/*` or `CascadeEFE.lean`. Log under `# Round 5` at
+the END of `~/storage/c67/count-slice-log.md`. Commit after each step.
+
+## V1. Model version of the adapter rule (LifecycleClickModel.lean)
+
+1. Define, in `LifecycleClickModel.lean`:
+   - `ModelObservedObligations (c : ModelledClickFacts) (id) (b : Breadcrumb)`:
+     the text of `ObservedObligations` with `b.Valid` replaced by
+     `ClaimBeliefsBounded b.prior ∧ ClaimBeliefsBounded b.posterior ∧
+     ModelClaimBeliefTransition c`. Everything else word for word.
+   - `ModelOutcomeObligations c`: the text of `OutcomeObligations` with the two
+     observed branches using `ModelObservedObligations`; the `operatorReturn`
+     and `fuelExhausted` branches identical to the old ones.
+   - `ModelAdapterConsistent c`: the conjunction of `AdapterConsistent` with
+     `ModelOutcomeObligations c` as its last conjunct. Reuse `StepCostValid`,
+     `BoundaryValid`, `RunsAgainstLiveField`, `ClaimBeliefsBounded` by name; do
+     not retype them.
+2. Change `ModelLifecycleTurnInstance`: field `adapter` becomes
+   `ModelAdapterConsistent modelled`; delete the separate `beliefTransition`
+   field (it is now inside the adapter rule).
+3. Theorems showing nothing else was dropped:
+   - `modelAdapter_iff_of_operatorReturn` and `modelAdapter_iff_of_fuelExhausted`:
+     when the outcome is one of those two, `ModelAdapterConsistent ⟨c, m⟩ ↔
+     AdapterConsistent c` for every model `m`.
+   - `exact_modelAdapter_of_legacy`: for an observed outcome,
+     `AdapterConsistent c` implies `ModelAdapterConsistent ⟨c, .exact …⟩`,
+     with the same hypotheses as `exact_modelTransition_of_legacy` and no
+     others. State any extra hypothesis in the log and say why it is needed.
+4. One closed refusal (no mismatch hypothesis supplied by the caller): the
+   exact model does not correspond to the count carriers. Use the entry
+   probed / `none`: the exact table has 0 there, the count trial is positive
+   (`trial_A_pos`). This goes in `LifecycleCountSliceInstance.lean` since it
+   needs both.
+
+## V2. The placeholder cost masses
+
+`countCarriers` fills `attemptCostMass` and `returnCostMass` with a uniform
+1/4 that no count determines. Find out whether any field of
+`ModelLifecycleTurnInstance` reads them (`RecordRepresentsTrial` is the one
+to check, via `adapterLikelihood`).
+- If none reads them: say so in the log with the definition lines, and state
+  it in the docstring of `countCarriers`.
+- If one does: do not keep the placeholder. Either set the two masses to the
+  count trial's own cost marginals with the sum proofs, or define
+  `ModelRecordRepresentsTrial` over the model's tables so it does not go
+  through the reliability-number `adapterLikelihood`. Say which and why.
+  STOP if neither is possible without editing an old file.
+
+## V3. The count instance
+
+One theorem in `LifecycleCountSliceInstance.lean` producing a
+`ModelLifecycleTurnInstance` at tolerance 0 for the count slice, for an
+observed attempt.
+- Facts about the click that no model determines (live-field conformance,
+  boundary validity, step cost, fuel arithmetic, resolved or not against the
+  threshold) enter as hypotheses on the facts. List them in the log.
+- The after-belief hypothesis is that it equals the claim-truth marginal given
+  by `posterior_claim_formula`; the generic `bayesUpdate` equality is proved
+  from it, not assumed.
+- The record is the one from `exists_valid_runRecord`, restated so its
+  observation at step 1 is the click's observed value and cost.
+- In the log: a table of every field of the instance, what proves it, and for
+  each whether it would fail if one count were changed while the facts stayed
+  the same (the after-belief field must).
+- STOP and name the field if any field still needs the reliability-number
+  `Instrument` rule.
+
+## V4. Close
+
+Update the "Not yet proved" headers of both files to what is actually open.
+Check all nine slice files with `LEAN_NUM_THREADS=6 lake env lean`. Round
+summary as before, with "review first" items.
