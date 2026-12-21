@@ -104,7 +104,7 @@
           (recur middle high (dec steps))
           (recur low middle (dec steps)))))))
 
-(deftest real-model-has-certified-shrinking-bracket
+(deftest real-model-has-sound-shrinking-bracket
   (let [{:keys [fs gs]} (real-scores)
         coarse (precision/settle-precision 8 arithmetic-model fs gs 1)
         fine (precision/settle-precision 20 arithmetic-model fs gs 1)
@@ -123,3 +123,14 @@
     (is (<= (double a) reference (double b)))
     (is (pos? (:lo lower-error)))
     (is (<= (:hi upper-error) 0))))
+
+(deftest bisection-uses-the-exact-midpoint
+  ;; codex-23 re-review R1 item 2: each bisection step halves the Lean
+  ;; bracket exactly, so the final width times 2^steps is the initial width.
+  (let [{:keys [fs gs]} (real-scores)
+        [lower upper] (#'precision/lean-bracket arithmetic-model gs)
+        result (precision/settle-precision 20 arithmetic-model fs gs 1)
+        [a b] (:beta-bracket result)
+        steps (:steps result)]
+    (is (pos? steps))
+    (is (= (- upper lower) (* (- b a) (reduce * 1 (repeat steps 2)))))))

@@ -1,5 +1,5 @@
 (ns futon2.aif.generic.transcendental
-  "Certified rational intervals for the transcendental terms of generic AIF.
+  "Sound rational interval enclosures of the transcendental terms of generic AIF.
 
   Vector position i represents Fin n value i. Inputs and interval endpoints
   are integers or ratios (ℚ), interpreted as embedded in Lean's ℝ. No
@@ -118,7 +118,7 @@
   "Use max(8,4*FUEL) significant bits. Eight bits preserves useful directed
   bounds at fuel 0..1. At ordinary fuel, 2^(-4F) is below the atanh tail's
   approximate 3^(-2F) scale and the Taylor truncation scale, so rounding does
-  not dominate the certified series enclosure."
+  not dominate the series enclosure."
   [fuel]
   {:pre [(int? fuel) (>= fuel 0)] :post [(int? %) (>= % 8)]}
   (max 8 (* 4 fuel)))
@@ -410,7 +410,7 @@
                            :convergence (if (zero? error) :exact :bounded)})))))
 
 (defn interval-compare
-  "Compare certified intervals without choosing a midpoint."
+  "Compare interval enclosures without choosing a midpoint."
   [a b]
   {:pre [(map? a) (map? b) (exact-rational? (:lo a)) (exact-rational? (:hi a))
          (exact-rational? (:lo b)) (exact-rational? (:hi b))]

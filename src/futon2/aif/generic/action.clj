@@ -1,5 +1,5 @@
 (ns futon2.aif.generic.action
-  "Certified action masses and selection over generic finite policy vectors.
+  "Sound interval enclosures of action masses, and selection over generic finite policy vectors.
 
   Mirrors DarkTower.AIF.Trial.actionMass and Selects (Turn.lean:478-485).
   Vector position i represents Fin n value i and exact ratios are Q embedded
@@ -128,13 +128,13 @@
     (cond
       all-zero
       {:status :selected-tied :actions actions :all-weights-zero true
-       :certificate :ennreal-zero-div}
+       :witness :ennreal-zero-div}
       (= 1 (count dominators))
       {:status :selected :action (first dominators)
-       :certificate :interval-dominance}
+       :witness :interval-dominance}
       (and (> (count dominators) 1) (degenerate-equal? masses dominators))
       {:status :selected-tied :actions dominators
-       :certificate :exact-equal-masses}
+       :witness :exact-equal-masses}
       :else
       {:status :indeterminate :reason :action-masses-overlap
        :candidates (reduce (fn [result action]

@@ -1,5 +1,5 @@
 (ns futon2.aif.generic.posterior
-  "Certified policy-weight and posterior boxes over Fin-indexed policy vectors.
+  "Sound interval boxes for policy weights and posteriors over Fin-indexed policy vectors.
 
   Mirrors DarkTower.AIF.extendedPolicyWeight / extendedPolicyPosterior and
   Trial.policyPosterior / policyPrior (Turn.lean:189-194,451-459). For beta>0,
@@ -148,7 +148,7 @@
                         (mapv (fn [index] (normalize-one weights index))
                               (vec (range (count weights)))))
             result (merge {:posterior posterior :weights weights :exponents exponents
-                           :method :certified-box-normalization
+                           :method :sound-box-normalization
                            :fuel fuel :common-log-shift shift
                            :all-weights-zero all-zero}
                           metadata)]

@@ -21,7 +21,7 @@
            (mapv (fn [mass] [(:lo mass) (:hi mass)]) at-zero)))
     (is (= [[5/8 5/8] [3/8 3/8]]
            (mapv (fn [mass] [(:lo mass) (:hi mass)]) at-one)))
-    (is (= {:status :selected :action 0 :certificate :interval-dominance}
+    (is (= {:status :selected :action 0 :witness :interval-dominance}
            (action/select-action at-zero)))
     (is (= 0 (:action (action/select-action at-one))))))
 
@@ -39,7 +39,7 @@
 
 (deftest degenerate-equal-leaders-are-all-selected
   (is (= {:status :selected-tied :actions [0 1]
-          :certificate :exact-equal-masses}
+          :witness :exact-equal-masses}
          (action/select-action [{:lo 1/2 :hi 1/2} {:lo 1/2 :hi 1/2}]))))
 
 (deftest all-zero-posterior-selects-every-action
@@ -49,7 +49,7 @@
     (is (= [[0 0] [0 0]]
            (mapv (fn [mass] [(:lo mass) (:hi mass)]) masses)))
     (is (= {:status :selected-tied :actions [0 1] :all-weights-zero true
-            :certificate :ennreal-zero-div}
+            :witness :ennreal-zero-div}
            (action/select-action masses)))))
 
 (def arithmetic-model

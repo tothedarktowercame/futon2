@@ -208,3 +208,15 @@
     (let [outside (posterior/policy-posterior 20 m 1/10 fs gs)]
       (is (> (:lo (first (:posterior outside)))
              (:hi (first (:posterior enclosure))))))))
+
+(deftest normalization-pairs-own-endpoint-with-opposite-rival-endpoints
+  ;; codex-23 re-review R1 item 1: lo_i = w_i.lo/(w_i.lo + sum_j hi_j),
+  ;; hi_i = w_i.hi/(w_i.hi + sum_j lo_j). Asymmetric boxes make every
+  ;; endpoint swap visible: swapping the rivals' endpoints would give
+  ;; [1/4 2/9] for policy 0.
+  (let [weights [{:lo 1 :hi 2} {:lo 3 :hi 7}]
+        normalize #'posterior/normalize-one
+        zero (normalize weights 0)
+        one (normalize weights 1)]
+    (is (= [1/8 2/5] [(:lo zero) (:hi zero)]))
+    (is (= [3/5 7/8] [(:lo one) (:hi one)]))))

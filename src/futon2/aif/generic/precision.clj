@@ -1,5 +1,5 @@
 (ns futon2.aif.generic.precision
-  "Certified temperature brackets for DarkTower.AIF.Trial.precisionError and
+  "Sound interval brackets of the temperature for DarkTower.AIF.Trial.precisionError and
   PrecisionSettled (Turn.lean:465-472).
 
   The initial endpoints mirror PrecisionExists.exists_root: b=betaPrior+
@@ -125,16 +125,14 @@
             (or found (= :declared-reduction (:provenance f))))
           false fs))
 
-(defn- rounded-midpoint [fuel a b]
-  {:pre [(int? fuel) (>= fuel 0) (number? a) (number? b) (< a b)]
+(defn- exact-midpoint
+  "Exact rational bisection midpoint. Outward rounding is confined to
+  transcendental outputs and exponential inputs; an exact midpoint is
+  neither, so it is not rounded (codex-23 re-review R1 item 2)."
+  [a b]
+  {:pre [(number? a) (number? b) (< a b)]
    :post [(number? %) (< a % b)]}
-  (let [middle (/ (+ a b) 2)
-        rounded (transcendental/round-outward (max 8 (* 4 fuel))
-                                               {:lo middle :hi middle})]
-    (cond
-      (< a (:lo rounded) b) (:lo rounded)
-      (< a (:hi rounded) b) (:hi rounded)
-      :else middle)))
+  (/ (+ a b) 2))
 
 (defn- bisect [fuel model fs gs a b error-a error-b steps provenance]
   {:pre [(int? fuel) (>= fuel 0) (map? model) (vector? fs) (vector? gs)
@@ -143,7 +141,7 @@
    :decreases fuel}
   (if (zero? fuel)
     (bracket-result a b error-a error-b steps :bracketed provenance)
-    (let [middle (rounded-midpoint fuel a b)
+    (let [middle (exact-midpoint a b)
           error-middle (precision-error fuel model middle fs gs)]
       (cond
         (refusal? error-middle) error-middle
@@ -161,7 +159,7 @@
                         :sign-uncertified-at-midpoint provenance)))))
 
 (defn ^{:spec/lean "DarkTower.AIF.Trial.PrecisionSettled"} settle-precision
-  "Return a certified beta bracket from PrecisionExists.exists_root. At t>=T,
+  "Return a sound beta bracket from PrecisionExists.exists_root. At t>=T,
   precisionSettled_final (Turn.lean:638) gives beta=betaPrior exactly."
   [fuel model fs gs t]
   {:pre [(int? fuel) (>= fuel 0) (map? model) (vector? fs) (vector? gs)
@@ -187,7 +185,7 @@
               (if (refusal? error-lower) error-lower error-upper)
               ;; exists_root proves error <= 0 (not < 0) at the upper
               ;; endpoint, e.g. exactly 0 when every G is equal. With
-              ;; the lower sign certified, IVT still puts a root in
+              ;; the lower sign established, IVT still puts a root in
               ;; [lower, upper]; the upper sign comes from the theorem.
               (and (pos? (:lo error-lower))
                    (interval-contains-zero? error-upper))
