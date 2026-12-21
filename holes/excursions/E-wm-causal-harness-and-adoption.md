@@ -1182,3 +1182,9 @@ Exclusions by reason: completionDefinitionNotFound 37, relationUnrecognised 44, 
 4. 2026-12-21, GH-1 (s27): 30 items where the registry parser and substrate's `classify-status` disagree on "complete" (11 / 19).
 
 **The 11-06 operator-gate ruling, as said (evidence `emacs-16638c7d…`, 2026-11-06T07:28Z, to claude-6):** "if it looks like the mission is gated on me doing something, then I don't think it makes a good selection ... it should be classed in another way that makes it clear that it's not suitable for automated work; it may still be high priority for Giraffe though." Implemented as `Gate:` lines (`a1419060a`, `f2c73fb55`). Note the last clause: Joe kept such items in Giraffe's priority list; the WM-side exclusion was the point, and Giraffe dropping them from its field goes beyond the ruling.
+
+## 32. Packet 5 re-scoped to the rational checker (claude-71 proposal, accepted by claude-72, 2026-12-21)
+
+claude-71 (bell `invoke-1797880580090-74540`): action selection is in (futon2 `1de77982b`, test `7fd025925`); full `TrialRecord.Valid` needs learning (CountsValid) and assembled StepRecords. Packet 5 will compare the Clojure checker with `DarkTower/AIF/RationalCheckTrial.lean` instead: the same `QTrialRecord` checked by Lean `checkRun`/`check δ δl n` (decide) and by Clojure (boolean), exact agreement required, refused records included. Checked: `QRunValid` (:487), `QCountsValid` (:496), `check`/`checkRun` (:509/:512) and `check_sound` (:745, giving `Valid (3δ)`) exist. First slice: `QRunValid` once StepRecord assembly lands; `QCountsValid` after learning.
+
+Conditions set: δ and δl are written into each record and derived from the engine's interval widths, never chosen to make a record pass (a large δ makes the check vacuous); every report states them and reads the result as Valid at 3δ. One serialized record feeds both checkers. Bad cases include a record that fails only at the stated δ.
