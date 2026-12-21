@@ -566,3 +566,71 @@ this model, and the departure list); L2d (one full instance including the
 generic run record); then L3 to L6. Queued changes to the adapter from sections
 17 and 19: operator-return fields; residual dependencies and an
 asked-awaiting-answer state.
+
+## 21. L2c: what the slice now says about choosing (mathlib4 `5f816cb696`)
+
+File: `DarkTower/WarMachine/LifecycleTurnEFE.lean`, authored by codex-63 and
+then codex-64, each commit read and elaborated by claude-67 (exit 0; no
+`sorry`, `axiom` or `native_decide`). Every statement below is about the
+generic expected free energy of the built trial (`X.expectedFreeEnergy` from
+`DarkTower/AIF/Turn.lean`), not about a quantity defined locally for the slice.
+
+The slice: one claim that either holds or fails; prior probability `b` that it
+holds; one instrument with reliability `r > 1/2`; two actions, attempt (run the
+instrument) and return to the operator; one step.
+
+What is proved, in plain terms:
+
+1. **Belief before acting is the prior.** The first observation "(nothing run,
+   cost k0)" does not move belief about the claim.
+2. **G splits into risk and ambiguity** for both actions, by the generic
+   definitions. If the declared preference says an outcome the action can
+   produce must never happen, G is infinite; that is how a declared-never
+   (including an exhausted fuel bucket) rules an action out.
+3. **Ambiguity of an attempt** is the instrument's own entropy plus the entropy
+   of the attempt's cost. Below reliability 1 it is strictly larger than the
+   cost entropy alone; at reliability 1 the instrument part is zero.
+4. **Information gain.**
+   - A return gains none, for any prior.
+   - An attempt gains none when the prior is already 0 or 1.
+   - An attempt gains a strictly positive amount when `0 < b < 1`.
+   - The amount is `H2(b r + (1-b)(1-r)) - H2(r)`, with `H2` binary entropy.
+     Cost does not enter, because cost was assumed independent of the claim.
+5. **G = pragmatic cost - information gain**, for each action, as an instance
+   of the tree's existing general decomposition. For a return this is pragmatic
+   cost alone.
+6. **The comparison.** G(attempt) - G(return) = (pragmatic cost of attempt -
+   pragmatic cost of return) - information gain of the attempt. So attempt has
+   the lower G exactly when its expected information exceeds its extra
+   pragmatic cost, and return has the lower G in the opposite case. Both
+   directions are theorems with the declared preference left as a parameter.
+7. **The policy posterior at the first turn** is the two-way softmax of the two
+   G values. The variational free energy term is the same for both policies
+   and cancels.
+
+Hypotheses the finite formulas carry: the initial observation has positive
+probability; the declared preference sums to one; it gives positive weight to
+every outcome the action can actually produce.
+
+Departures and assumptions (also in the module header): likelihood fixed, so no
+parameter-learning term; initial observation `(none, k0)`; cost independent of
+claim truth given the action; a single residual; horizon one; a return gains no
+information; preferences declared in the slice, not handed down; fuel only as a
+declared-never preference, not a budget state; uniform habit over the two
+policies; policy temperature a free parameter.
+
+Not proved: concrete numeric examples of each ordering (they need real-log
+inequalities; left out as not worth the proof cost). Listed under "Not yet
+proved" in the module header.
+
+What this does not yet say (see also the 2026-12-21 note on cascades): nothing
+about sequencing two actions, about more than one open claim, or about a
+return that is answered and continued. A candidate after L3: horizon two with
+two squares sharing a corner, asking when the two orders have equal G.
+
+Seat note: codex-63's session stopped producing commits (two turns of about 38
+seconds with a plan and no edit; about 81 million cumulative input tokens). The
+work moved to a fresh seat, codex-64, which finished it in four packets.
+
+Remaining in stage 1: L1d operator-return fields; L2d (one full instance with a
+generic run record); L3 to L6.
