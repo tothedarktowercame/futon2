@@ -55,13 +55,6 @@
      :detail (:detail entry)}
     {:status :refused :reason :unknown-missing-piece :piece piece}))
 
-(defn- policies [actions horizon]
-  (if (zero? horizon)
-    [[]]
-    (for [prefix (policies actions (dec horizon))
-          action actions]
-      (conj (vec prefix) action))))
-
 (defn- empty-record [{:keys [D E horizon]}]
   {:stop nil
    :step (vec (repeat (inc horizon) nil))
@@ -73,7 +66,7 @@
    :testBound nil
    :wholeCounts nil
    :dBefore D :dAfter nil
-   :eBefore E :eAfter nil
+   :eBefore (:weights E) :eAfter nil
    :dHanded nil})
 
 (defn begin
@@ -82,7 +75,7 @@
   (let [validated (if (= :ok (:status input)) input (model/make-model input))]
     (if (= :refused (:status validated))
       validated
-      (let [ps (vec (policies (:actions validated) (:horizon validated)))]
+      (let [ps (:policy-order validated)]
         {:status :ok
          :phase :active
          :t 0

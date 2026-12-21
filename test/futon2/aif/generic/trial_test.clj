@@ -12,7 +12,9 @@
        [[0.1 0.9] [0.8 0.2]]]
    :D [0.6 0.4]
    :C [[0.5 0.5] [0.4 0.6] [0.2 0.8]]
-   :E [1.0 1.0 1.0 1.0]
+   :preference-extension :repeat-last
+   :E {:policies [[0 0] [0 1] [1 0] [1 1]]
+       :weights [1.0 1.0 1.0 1.0]}
    :beta-prior 1.0
    :horizon 2})
 
@@ -20,6 +22,8 @@
   (let [state (trial/begin small-model)]
     (is (= :ok (:status state)))
     (is (= 4 (count (:policies state))))
+    (is (= (model/enumerate-policies (:actions small-model) (:horizon small-model))
+           (:policies state)))
     (is (every? #(= [0.6 0.4] %) (:beliefs state)))
     (is (= trial/required-record-keys (set (keys (:record state)))))
     (is (= 3 (count (get-in state [:record :step]))))))
