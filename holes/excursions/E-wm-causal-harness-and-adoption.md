@@ -802,3 +802,54 @@ diagnosis (`:start :unflagged-fault`). A start that has faults of its own and
 no faulty parent reports those faults, not `:locator-or-implementation`.
 Two tests were added. The first fails on `496d30f23`; I checked that against
 the old file. 15 tests, 46 assertions, all green; kondo and check-parens OK.
+
+## 21. The 449/396 discrepancy, traced (claude-72, 2026-12-21)
+
+Joe's rule (2026-12-21): the completeness clause covers the tasks known to
+Giraffe (449 for this run), minus those explicitly excluded per the ban list,
+each with a reason. "Live means live." He does not recognise the registry's
+396, because 449 - 140 is 309, not 396.
+
+Traced read-only, from the publication (`objects.sqlite`) and the serving
+JVM's registry:
+
+- **52 of the 54 are Giraffe's own HELD rows, and the publication types
+  them.** Pass rows with `:status :held` (all 52 of them; no held row was
+  admitted) carry `:reason`: `:hold/inactive` 20, `:hold/operator-gated` 17,
+  `:hold/ticket-close-condition-unstated` 6, `:hold/not-actionable` 4,
+  `:hold/draft` 3, `:hold/open-mission-without-wants` 2. The WM producer
+  (`outer_observation.clj` `giraffe-field`) keeps only registry-live tasks
+  (`mission_registry.clj:853` `live-mission?` and its siblings) and drops the
+  rest. It never carries the holds into `:outer-field/excluded`, although
+  their reasons are already in the publication.
+- **2 of the 54 are dropped as requisition records**
+  (`task-requisition/requisition-record?`, `outer_observation.clj:114,165`):
+  `T-formal-patterns-unblock` (Giraffe: ready) and
+  `T-giraffe-undetermined-triage` (Giraffe: undetermined). Both answer true
+  today; neither file has changed since 2026-11-14. The producer's docstring
+  says requisition records "are not exclusions", so nothing records them.
+- **`E-pattern-monkey` is known to Giraffe.** Its manifest has it under
+  `:drift :unread-new` ("Open, not read: 1"). Giraffe holds no reading for
+  it, so it has no pass row. The WM's exclusion `:unread-new` is Giraffe's
+  own reason, passed through. It is still unread in the latest Giraffe run
+  (`20261221T175107.906Z-e9f67074`, `:status :partial`). That run lists 12
+  unread-new items, among them five WM excursions opened this week. The
+  file was added on 2026-12-16 (futon3c `563119645`).
+
+Reconciliation: 139 of the 140 exclusions are in the pass (all but
+`E-pattern-monkey`). 449 - 139 = 310, and 310 - 54 unrecorded = 256
+admitted. In total, 256 + 140 + 52 + 2 = 450 = Giraffe's 449 read plus 1
+unread. Nothing is unaccounted for. Today the field is narrowed in 54 places
+without a reason the run carries.
+
+Under Joe's rule:
+(1) The producer carries each held row as an exclusion with Giraffe's hold
+reason. This needs `ExclusionReason` constructors for the six hold reasons,
+or one `held` constructor that carries the reason (a specification change:
+Joe, with claude-67 on the Lean).
+(2) The two requisition records: are they tasks? If yes, admit them or type
+them. If no, Giraffe should not count them as open. Joe's call.
+(3) `E-pattern-monkey` becomes available once Giraffe reads it. The
+reading backlog (12 unread-new, run status partial) belongs to the Giraffe
+owner.
+The producer change is codex-23's (futon2 src).
