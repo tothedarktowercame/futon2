@@ -102,21 +102,34 @@
     (set (map (comp keyword second)
               (re-seq #"(?m)^  ([A-Za-z][A-Za-z0-9_]*)\s*:" body)))))
 
+(defn- run-record-lean-file
+  "RunRecord.lean under FUTON_MATHLIB4_ROOT, else ~/code/mathlib4; nil when
+  absent (an adopter without a mathlib4 checkout)."
+  []
+  (let [root (or (not-empty (System/getenv "FUTON_MATHLIB4_ROOT"))
+                 (str (System/getProperty "user.home") "/code/mathlib4"))
+        f (java.io.File. (str root "/DarkTower/AIF/RunRecord.lean"))]
+    (when (.isFile f) f)))
+
 (deftest checker-inventory-matches-lean-structures
-  (let [path (str (System/getProperty "user.home")
-                  "/code/mathlib4/DarkTower/AIF/RunRecord.lean")
-        source (slurp path)
-        lean-fields (into (lean-structure-fields source "RunValid")
-                          (lean-structure-fields source "Valid"))
-        record (-> (:record (trial/begin small-model))
+  (let [record (-> (:record (trial/begin small-model))
                    (assoc :stop 0)
                    (assoc-in [:step 0] {:step 0})
                    (assoc-in [:rcv 0] {:kind :nothing})
                    (assoc-in [:smoothed 0] [0.6 0.4])
                    (assoc-in [:testValue 0] 1.0))
         result (trial/check-record record)]
-    (is (= lean-fields (into (:checked result) (:unchecked result))))
-    (is (= lean-fields trial/lean-valid-clauses))))
+    (testing "every clause of the shipped inventory is reported checked or unchecked"
+      (is (= trial/lean-valid-clauses
+             (into (:checked result) (:unchecked result)))))
+    (if-let [f (run-record-lean-file)]
+      (let [source (slurp f)
+            lean-fields (into (lean-structure-fields source "RunValid")
+                              (lean-structure-fields source "Valid"))]
+        (testing "the shipped inventory equals RunValid + Valid in the Lean source"
+          (is (= lean-fields trial/lean-valid-clauses))))
+      (println "NOTE: RunRecord.lean not found (set FUTON_MATHLIB4_ROOT);"
+               "inventory not compared with Lean in this run."))))
 
 (deftest record-time-domain-bad-cases-name-lean-clauses
   (let [base (-> (:record (trial/begin small-model))
