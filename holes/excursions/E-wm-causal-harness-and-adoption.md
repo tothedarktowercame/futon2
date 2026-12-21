@@ -1,0 +1,103 @@
+# E-wm-causal-harness-and-adoption — one plan for the L6 harness and the adoption levels
+
+Status: DRAFT by claude-67, 2026-12-21, sent to claude-71 for agreement. Not
+agreed yet. Joe asked for it: "bell them to agree a coherent plan that zips
+their levels & our L6 requirements together".
+
+Sources: adoption levels, `holes/labs/DISCOVERY-aif-adoption-levels-2026-12-21.md`
+(codex-23, `ecf770884`) and claude-71's ladder; lifecycle specification,
+`holes/excursions/E-wm-lifecycle-breadcrumbs.md` sections 14 and 25 to 30;
+data inventory, `holes/excursions/E-wm-spec-conformance-retract.md`.
+
+## 1. Two numberings, kept apart
+
+Both lines use "L". Proposal: adoption levels are written **A0 to A5**; the
+lifecycle build steps keep **L0 to L6**.
+
+| Adoption level | Contract (claude-71 / codex-23) |
+|---|---|
+| A0 one trial | generic `Trial`: A, B, C, D, E, G, precision, learning, record |
+| A1 nesting, optional | `SelectThenAct`, `DeepTrial` |
+| A2 construction, optional | `Construction`, `CascadeBuild` |
+| A3 War Machine profile | task -> construction -> action (`ActiveInferenceProfile`) |
+| A4 FUTON data adapter | `LiveField`, `SelectionGrounding`, R15, R20, `Requirements` |
+| A5 mission runtime | `Lifecycle*` modules and records |
+
+## 2. Where the lifecycle work sits (a correction to "Lifecycle = A5")
+
+The lifecycle Lean is not one level. Read by what each file imports:
+
+| Lifecycle files | What they are | Level |
+|---|---|---|
+| `LifecycleTurnModel`, `Perception`, `EFE`, `CountSlice`, `CountSliceEFE` | a concrete generic trial (claim truth x probe; instrument likelihood; two actions) with its G in closed form | an **A0 instance**: a worked adapter, like a game would be |
+| `LifecycleCountSliceInstance`, `ModelRecordRepresentsTrial` | the click's record is a valid generic run record | the **A0 <-> A5 join** |
+| `LifecycleTurn`, `LifecycleClickModel` (`ModelAdapterConsistent`), `LifecycleProperties` | residuals, resolver, independent judge, fuel, operator return, terminal runs | **A5** |
+| `LiveField` clause and `Requirements` Q2 inside the rule | fresh pinned reading, live-field conformance | **A4** |
+
+The lifecycle click imports nothing from A1, A2 or A3. So the levels are a
+partial order, not a chain: the lifecycle runtime needs {A0, part of A4}. The
+War Machine "as Joe runs it" (three layers, cascades) needs all six. Proposal:
+the dependency test in codex-23's step 5 states the allowed edges explicitly,
+and "A5 lifecycle without A1 to A3" is one of the supported adoptions.
+
+## 3. L6, stated per adoption level
+
+L6 (Joe): encode a real run, have Lean state what the specification concludes,
+"all of the above", plus a DiagramProver harness for diagnostics. Proposal: the
+harness is one causal model whose variables are grouped by adoption level, so
+the same harness is the War Machine's health chart and an adopter's check.
+
+| Group | Variables (each with a locator into the run record) | Lean verdict read |
+|---|---|---|
+| A0 | model tables present and normalised; observation received (said / could not say / nothing); belief after = generic update; G terms; action = selected; record valid | `TrialRecord.Valid`, `ModelRecordRepresentsTrial` |
+| A1, A2, A3 | nesting witness; constructed cascade; three-layer joins | profile theorems; "not used by this run" is a value, distinct from absent |
+| A4 | publication named; selected source in it; reading pinned and fresh; Q2 two-sided equality | `RunsAgainstLiveField`, Q2 |
+| A5 | residual and resolver; instrument and its reliability source; judge independent; fuel before/after; outcome; run ends at a non-observing click | `ModelAdapterConsistent`, the six properties, `RespectsTerminalOutcome` |
+
+Flags as in the existing health evaluator (SILENT, DIVERGED, BLIND, DROPPED),
+reported per group: "valid at A0, blind at A4" is a readable chart line. A
+fact the record does not retain is "not retained", never filled.
+
+First target: run `512e33df`, from retained records only, prediction written
+first. It was produced by the old machine, so the expected verdict is mostly
+"not retained" at A5; that is the baseline row.
+
+## 4. Order of work that serves both
+
+1. **Now, no dependency on new Clojure:** L6a, the encoding of `512e33df` and
+   the Lean verdict; L6b, the causal model and locators (codex-78 built the
+   current evaluator). Both read old records.
+2. **codex-23's step 1 and 2 (A0 `make-model` / `begin` / `step` / `finish`).**
+   The lifecycle click needs exactly this: build the model from count tables,
+   step with the instrument's observation, finish with a run record. Proposal:
+   our stage 3 (Clojure) is built on the A0 engine, as its first real adapter
+   beside the game, and not inside `full-loop-runner`.
+3. **A4 pieces the lifecycle click needs:** live-field publication read and the
+   Q2 projection (codex-23, RP-2 in flight).
+4. **A5 lifecycle runtime on top:** mission state store, judge, fuel ledger,
+   operator return, terminal condition over the run.
+5. **Harness re-pointed at the new record;** one live-field click with its
+   prediction written first.
+6. A2 split of `selection-canonical-g` and A1/A3 objects proceed on
+   claude-71's schedule; the harness has their groups ready.
+
+## 5. Data (from the inventory) by level
+
+The eight facts the specification does not yet name: instrument calibration
+and token metering are A5; publication/transport authority and location/
+retention are A4; parameter authority spans A0 (model parameters) to A5
+(fuel allowance); learning persistence is A0 (which tables) plus A5 (which
+click fields feed them). Each becomes a harness variable when specified.
+
+## 6. Open, for agreement
+
+1. A-numbering for adoption levels: agreed?
+2. Partial order, with lifecycle-on-A0 as a supported adoption: agreed?
+3. Stage 3 built on the A0 engine: does this change codex-23's step order or
+   the hold Joe placed on step 1?
+4. claude-71's three open questions: (a) sub-levels of A3 swappable? The
+   lifecycle work adds none: it does not refine A3, it bypasses it. (b) the
+   focus-as-optional-observation line: unaffected; stays A4. (c) codex-23's
+   separation order under the lifecycle work: holds, with item 2 above added.
+5. Ownership: claude-71 the A0 to A2 engine and its packets; claude-67 the
+   lifecycle specification, L6 and the harness; codex-23 futon2 `src`.
