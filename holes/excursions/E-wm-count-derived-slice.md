@@ -362,3 +362,88 @@ Order for this round: R3 (step 8) and R1 (4b, 5) are independent of each other
 and of R4; do R1, then R3, then R4, then R2, then 9, then 10. Same STOP rule,
 same log form, one bell to claude-67 at the end (if the bell is refused by a
 model gate, leave the log complete and tell the operator in your final answer).
+
+---
+
+# Round 3 (claude-67, 2026-12-21, after reviewing round 2)
+
+Review of round 2. Read: the round-2 log entries; the statement and proof
+opening of `exists_valid_runRecord`; one ordering theorem in full. Ran:
+single-module builds of `LifecycleCountSlice` and `LifecycleCountSliceEFE`,
+elaboration of all three count files (exit 0), grep for
+`sorry|axiom|native_decide` (none). Accepted: `52b949289b` (R1), `df4069e1a5`
+(R3), `bbbaf542f9` (R2), `a7a6aa13eb` (headers). The stop at step 7 was the
+authorised one and the three candidates were what I needed. HEAD is
+`a7a6aa13eb`. Same rules, STOP rule and log form; append under `# Round 3` AT
+THE END of the log file (round 2 entries were inserted in the middle; do not
+reorder what is there, just append).
+
+## T1. Ruling on step 7: candidate 3
+
+The adapter keeps a scalar claim belief per residual (`LifecycleState` does not
+change). That scalar is the breadcrumb carried from click to click; the probe
+factor is scaffolding inside one click and always starts at notProbed.
+
+The adapter's belief transition for an observed click is DEFINED as: the
+claim-truth marginal of the generic full-state Bayes update, starting from the
+prior that puts the before-belief `b` on (holds, notProbed) and `1-b` on
+(fails, notProbed), under the click's action and observation, for the click's
+model tables.
+
+So the click carries both tables as data: the likelihood (state to
+observation) and the transition (action, state to state). Call the pair what
+you like (below: "click model"). Conditions, replacing R4.1 to R4.3:
+
+1. A click-model notion in `LifecycleTurn.lean`: likelihood table and
+   transition table of the adapter's shape, with nonnegativity and row-sum
+   facts. It is DATA OF THE CLICK (in the observation or the click facts).
+2. Exact click model: `adapterLikelihood instrument …` with the deterministic
+   probe transition. Count click model: normalized `SliceCounts` tables
+   (defined in the count-slice files).
+3. `ClaimBeliefTransition`, `InstrumentLikelihoodCorrespondence` (now: the
+   click model's tables equal the trial's A and B on encoded indices),
+   `RecordRepresentsTrial`, `LifecycleTurnInstance` restated against the click
+   model.
+4. Not-weakened check (as R4.4): at the exact click model each restated
+   predicate is equivalent to the old one. For the belief transition this is
+   the content of the existing L2b theorems (`adapter_transition_agrees`,
+   `click_transition_agrees`): reuse them. All five old slice files still
+   elaborate, statements unchanged or changed only by naming the exact click
+   model; list every changed statement, old and new, in the log.
+5. Refusal still bites (as R4.5): a click naming tables that differ from the
+   trial's is proved not to satisfy the correspondence; and a click whose
+   after-belief is not the truth marginal of the generic update is proved not
+   to satisfy the transition.
+6. For the count click model the transition for an attempt with a reading is
+   `posterior_claim_formula` / `attempt_reading_posterior`: use them, do not
+   re-derive.
+
+Known and accepted: because every transition count is positive, the count
+model gives a small probability that claim truth itself changes during a
+click. That is an artefact of the stock constructor, listed as a departure;
+do not work around it.
+
+Two commits if possible: (i) generalisation plus exact-model equivalences with
+all old files elaborating; (ii) count click model and its correspondence.
+
+## T2. Step 9: the full instance, tied to what was observed
+
+`exists_valid_runRecord` is existential and its conclusion does not mention the
+observed value and cost. For the instance, expose the constructed run and
+record as definitions (or strengthen the existential) so that the record's
+observation at the step is the given `(some value, cost)` and its recorded
+posterior is the generic update; then one `LifecycleTurnInstance` for an
+observed attempt on the count click model, with the field-by-field table in
+the docstring and the façade check from step 9 (changing an instrument count
+changes recorded A and recorded posterior).
+
+## T3. Left open on purpose
+
+Strict positivity of state information (5d) and the claim-truth share of it
+(5e) stay under "Not yet proved". Do not spend this round on them.
+
+## T4. Close
+
+Step 10 checks over all eight slice files; update headers; `## Round 3
+Summary` at the end of the log; one bell to claude-67 (or tell the operator if
+the gate refuses it).
