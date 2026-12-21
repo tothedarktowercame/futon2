@@ -884,3 +884,22 @@ rule is written; the minimal split of L3 (beliefs untouched) stands meanwhile.
 To do (L3c, after L4b): write 1 to 4 into the rule, then prove property 5 as
 originally stated, run length at most fuel + 1, and "a no-observation click
 changes neither phase nor residuals"; the L3 counterexamples become refusals.
+
+### 26b. Decision 6 as a measure question (Joe and claude-67, 2026-12-21; analysis not done)
+
+Joe: the parent's belief constraining the children jointly "reads as intro to
+measure theory". The reading, to be checked:
+
+- A split refines the partition of claim-truth: the parent's two cells
+  (holds, fails) become the 2^n truth assignments of n children, with "parent
+  holds" the single cell "every child holds".
+- Property 3 (a split with no observation changes no belief about outcomes)
+  is then: the new measure on the fine partition, restricted to the coarse
+  one, is the old measure. Mass of "every child holds" = the parent's belief.
+- The per-residual beliefs the state stores are only the marginals. They do
+  not determine the joint. For parent belief p and child marginals b_i the
+  constraint is max(0, sum b_i - (n-1)) <= p <= min b_i, and many joints fit.
+- So the rule needs a choice of joint (independent children, maximum entropy
+  given p, or fully dependent), and the state needs to carry it, because an
+  observation of one child should move belief about its siblings unless they
+  are independent. The current `claimBelief : ResidualId -> Q` cannot say this.
