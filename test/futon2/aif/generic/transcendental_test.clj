@@ -8,6 +8,28 @@
   (let [margin (* 4 (Math/ulp (double reference)))]
     (<= (- (double (:lo interval)) margin) reference (+ (double (:hi interval)) margin))))
 
+(defn- integer-power [base exponent]
+  (reduce *' 1 (vec (repeat exponent base))))
+
+(deftest relative-outward-rounding-preserves-containment-and-sign
+  (doseq [value [1/3 -1/3 -22/7 (/ (integer-power 10 40) 7)]]
+    (let [rounded (t/round-outward 20 {:lo value :hi value})]
+      (is (<= (:lo rounded) value (:hi rounded)))
+      (is (< (:lo rounded) value))
+      (is (> (:hi rounded) value))
+      (is (<= (- (:hi rounded) (:lo rounded))
+              (* (if (neg? value) (- value) value) (/ 2 (integer-power 2 20)))))
+      (is (= (pos? value) (pos? (:lo rounded))))
+      (is (= (neg? value) (neg? (:hi rounded))))))
+  (let [rounded (t/round-outward 20 {:lo -1/3 :hi 1/3})]
+    (is (<= (:lo rounded) -1/3))
+    (is (>= (:hi rounded) 1/3)))
+  (let [tiny (/ 1 (* 3 (integer-power 2 200)))
+        rounded (t/round-outward 8 {:lo tiny :hi tiny})]
+    (is (pos? (:lo rounded))))
+  (is (= {:lo 3/8 :hi 3/8}
+         (t/round-outward 8 {:lo 3/8 :hi 3/8}))))
+
 (deftest logarithm-intervals-contain-oracle
   (doseq [x [2 1/3 10]]
     (let [interval (t/ln-interval 20 x)]

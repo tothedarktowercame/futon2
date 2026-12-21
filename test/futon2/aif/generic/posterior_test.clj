@@ -101,6 +101,15 @@
      :fs (mapv (fn [policy] (free-energy/free-energy 20 m policy observations 1)) policies)
      :gs (mapv (fn [policy] (efe/expected-free-energy 20 m policy observations 1)) policies)}))
 
+(defn- denominator-digits [value]
+  (count (str (if (ratio? value) (denominator value) 1))))
+
+(defn- endpoints-within-digit-cap? [cap intervals]
+  (every? (fn [interval]
+            (and (<= (denominator-digits (:lo interval)) cap)
+                 (<= (denominator-digits (:hi interval)) cap)))
+          intervals))
+
 (deftest real-f-and-g-produce-separated-policy-posteriors
   (let [observations [(model/received :said 0) (model/received :said 1)]
         {:keys [policies fs gs]} (scores arithmetic-model observations)
@@ -109,7 +118,11 @@
         p10 (.indexOf policies [1 0])]
     (is (not= :overlap
               (transcendental/interval-compare
-               (get (:posterior result) p00) (get (:posterior result) p10)))))
+               (get (:posterior result) p00) (get (:posterior result) p10))))
+    ;; 80 significant bits need at most 25 decimal denominator digits. Model
+    ;; factors (tenths, sevenths, and four-policy sums) add under seven more.
+    (doseq [intervals [fs gs (:weights result) (:posterior result)]]
+      (is (endpoints-within-digit-cap? 32 intervals))))
   (let [m (assoc arithmetic-model
                  :A [[1 0] [0 1]]
                  :B [[[1 0] [1 0]] [[0 1] [0 1]]]
