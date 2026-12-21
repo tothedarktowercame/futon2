@@ -457,3 +457,27 @@ split: L2a builds the first slice's generic model from an instrument and proves
 its likelihood is the instrument's; L2b proves the generic belief update on
 that model is the adapter's Bayes update; L2c states expected free energy for
 it with risk and ambiguity and lists departures; L2d exhibits a full instance.
+
+## 17. What an operator return must carry (Joe, 2026-12-21)
+
+Joe: "returning to the operator with a specific request and evidence that it
+can't be resolved from local info is indeed totally fine."
+
+So an operator return is a legitimate result, on two conditions that the
+specification should state:
+
+- **A specific request.** One question about one residual, answerable by the
+  operator, not "this mission needs attention".
+- **Evidence that local information does not resolve it.** What was read (the
+  pinned reading, the cited spans), and why that leaves the residual open:
+  either the residual's resolver is the operator, or the available local steps
+  were considered and none is expected to settle it.
+
+In `LifecycleTurn.lean` at `9acb61e3f0` an operator return carries only a
+residual id and a question string. To add (after codex-63's L2a2, which is
+editing that file): the reading hash and cited spans the request rests on, and
+the ground for returning (operator-reserved residual, or local steps compared
+and found insufficient). In the model's terms the second ground is a statement
+about expected free energy: returning scores better than every local attempt.
+A return without either ground is refused, as an attempt on an
+operator-reserved residual already is.
