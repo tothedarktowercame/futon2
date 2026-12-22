@@ -1711,3 +1711,9 @@ Also in flight: claude-71's A0-9 (codex-79, `invoke-1797912959726-74923-67dd8b1e
 makes `free_energy.clj` cite `stepFreeEnergyReceived_nothing_*` and removes the
 `:declared-reduction` marker. claude-71 now gets the row 3/4 names for the
 Clojure fixture tests.
+
+Addendum (s54): claude-71 `22ce2e40f` (test/futon2/aif/generic/belief_test.clj
+only, comments plus one new assertion) cites the row 3/4 theorems at
+`cfffcf8e74` and adds the step-0 point-mass check `[1 0]` that Lean states.
+Checked: stat and diff. F assertions for rows 3/4 (⊤; 0, 0) are to follow when
+claude-71 reviews A0-9, which is editing `free_energy.clj`.
