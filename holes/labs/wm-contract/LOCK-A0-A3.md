@@ -148,4 +148,11 @@ top-level + 3 nested names; Learning and DirichletRelations import-repointed, on
 no term respellings; 89 gates; 26 signatures identical modulo namespace; Turn 17/0, roots 64/4 → 64/3).; `8381a9c5d4` (C6:
 `WarMachine/FiniteListGraphClosure` moved whole to `AIF/Cascade/`, only namespace/end changed (two
 existing `native_decide` proofs moved verbatim); alias exports 26 top-level + 4 nested names; no client
-edits; 23 gates; 30 signatures identical modulo namespace; Turn 17/0, roots 64/3 → 65/3).)
+edits; 23 gates; 30 signatures identical modulo namespace; Turn 17/0, roots 64/3 → 65/3).; `73393d2e2e` (C7:
+`WarMachine/ThreeHalvesBlend` split: everything except `clickPolicy` and `clickPolicy_is_bag` moved verbatim
+to `AIF/Cascade/ThreeHalvesBlend`, importing `AIF.Cascade.FiniteListGraphClosure`; the one other edit is
+removing `private` from `placeholderSquare` (ruling 5, C7 only), which the kept `clickPolicy` uses; the old
+file exports 377 names and keeps the two click declarations; CascadeOfSquares and five downstream AIF files
+change open/import lines only; 22 gates; 379 signatures identical modulo namespace; native_decide 46 → 45 +
+1, none added; Turn 17/0, **roots 65/3 → 64/1**, the one WarMachine module being the locked root
+`WarMachine.ActiveInferenceProfile` itself).)
