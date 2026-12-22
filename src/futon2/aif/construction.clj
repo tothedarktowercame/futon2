@@ -142,7 +142,7 @@
                                           ; :units-not-mapped-to-precedence
                                           ; when duplicates make it ambiguous)
 
-  Meets follow DarkTower.WarMachine.CascadeOrder: Below is reflexive
+  Meets follow DarkTower.AIF.Cascade.CascadeOrder: Below is reflexive
   (a = b ∨ Reach r a b), and the semilattice condition is restricted to
   pairs having a common origin: IsMeet requires Below r m a and Below r m b.
   The recorded meet is the unique closest common origin (the common ancestor

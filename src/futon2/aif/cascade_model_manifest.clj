@@ -344,7 +344,7 @@ f. Negation words are never dropped in any of this. Declare both marker lists in
 
 (defn- above-fn
   "unit -> the units strictly above it under DESCENT [[above below] …]
-  (Lean CascadeOrder.Reach, transitive), each unit visited once."
+  (Lean DarkTower.AIF.Cascade.CascadeOrder.Reach, transitive), each unit visited once."
   [descent]
   (let [parents (reduce (fn [m [a b]] (update m b (fnil conj #{}) a)) {} descent)]
     (fn [u]

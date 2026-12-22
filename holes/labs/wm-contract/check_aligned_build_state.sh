@@ -11,7 +11,7 @@ hazel_root="${WM_HAZEL_ROOT:-/home/joe/hazel}"
 lean_root="${WM_LEAN_ROOT:-/home/joe/code/mathlib4}"
 manifest="$contract_dir/aligned-build-manifest-v1.edn"
 witnesses="$contract_dir/aligned-build-witness-map-v1.edn"
-crosswalk="$contract_dir/hazel-lean-crosswalk-v1.edn"
+crosswalk="$contract_dir/hazel-lean-crosswalk-v2.edn"
 rooms_dir="$futon2_root/holes/types/wm"
 manifest_snapshot="$rooms_dir/wm-aligned-build-current-v1.hz"
 witness_snapshot="$rooms_dir/wm-aligned-build-witnesses-v1.hz"
@@ -67,6 +67,23 @@ three_layer_denominator_present() {
   rg -q ':model/concrete-three-layer-profile' "$manifest"
 }
 
+read_crosswalk_pin() {
+  bb -e '(require (quote [clojure.edn :as edn]))
+         (let [[path authority] *command-line-args*
+               crosswalk (edn/read-string (slurp path))
+               revision (get-in crosswalk [(keyword authority) :revision])]
+           (when-not (and (= :wm/hazel-lean-crosswalk-v2 (:schema/id crosswalk))
+                          (string? revision) (re-matches #"[0-9a-f]{40}" revision))
+             (throw (ex-info "Missing or malformed crosswalk v2 pin" {:authority authority})))
+           (println revision))' "$crosswalk" "$1"
+}
+
+hazel_engine_at_pin() {
+  printf 'Hazel engine pin: %s; observed HEAD: %s\n' \
+    "${hazel_revision:-missing}" "${hazel_observed_head:-unavailable}"
+  [[ -n "$hazel_revision" && "$hazel_revision" == "$hazel_observed_head" ]]
+}
+
 cd "$futon2_root"
 record_check aligned-manifest bb "$contract_dir/check_aligned_build_manifest.clj" \
   "$manifest" "$expected_manifest"
@@ -88,6 +105,9 @@ for room in "$manifest_snapshot" "$witness_snapshot" "$wiring_snapshot"; do
   fi
 done
 
+hazel_revision="$(read_crosswalk_pin hazel-engine)" || hazel_revision=""
+hazel_observed_head="$(git -C "$hazel_root" rev-parse HEAD)" || hazel_observed_head=""
+record_check hazel-engine-at-pin hazel_engine_at_pin
 record_check aligned-snapshots-fresh snapshots_fresh
 record_check hazel-manifest-analyze "$hazel_root/hazel" --built analyze "$manifest_snapshot"
 record_check hazel-manifest-run "$hazel_root/hazel" --built run "$manifest_snapshot"
@@ -112,8 +132,9 @@ successor_node="${WM_HOLDER_SUCCESSOR_NODE:-room/wm-hazel-realignment}"
 stamp="$(printf '%s' "$observed_at" | tr -d ':-' | sed 's/T/-/; s/Z$//')"
 receipt="${WM_HOLDER_RECEIPT_PATH:-$receipts_dir/wm-hazel-holder-observation-$stamp.edn}"
 receipt_tmp="$receipt.tmp.$$"
-lean_revision="$(git -C "$lean_root" rev-parse HEAD)" || exit 1
-hazel_revision="$(git -C "$hazel_root" rev-parse HEAD)" || exit 1
+lean_revision="$(read_crosswalk_pin lean)" || exit 1
+lean_observed_head="$(git -C "$lean_root" rev-parse HEAD)" || exit 1
+profile_sha256="$(git -C "$lean_root" show "$lean_revision:DarkTower/WarMachine/ActiveInferenceProfile.lean" | sha256sum | cut -d' ' -f1)" || exit 1
 mkdir -p "$receipts_dir" || exit 1
 
 {
@@ -126,9 +147,10 @@ mkdir -p "$receipts_dir" || exit 1
   printf ' :observed-at "%s"\n' "$observed_at"
   printf ' :standing :%s\n' "$standing"
   printf ' :claim/scope "Directional Hazel-to-Lean alignment and aligned-build accounting for the pinned War Machine sources; not semantic equivalence, runtime reachability closure, or live-run certification."\n'
-  printf ' :authorities {:lean {:revision "%s" :profile-sha256 "%s"}\n' \
-    "$lean_revision" "$(sha256_file "$lean_root/DarkTower/WarMachine/ActiveInferenceProfile.lean")"
-  printf '               :hazel {:revision "%s"}\n' "$hazel_revision"
+  printf ' :authorities {:lean {:revision "%s" :observed-head "%s" :profile-sha256 "%s"}\n' \
+    "$lean_revision" "$lean_observed_head" "$profile_sha256"
+  printf '               :hazel {:revision "%s" :observed-head "%s"}\n' \
+    "$hazel_revision" "$hazel_observed_head"
   printf '               :hazel-rooms {:revision "%s" :wiring-room-sha256 "%s"}\n' \
     "$futon2_revision" "$(sha256_file "$wiring_snapshot")"
   printf '               :futon2 {:revision "%s"}}\n' "$futon2_revision"
