@@ -141,4 +141,8 @@ fixture namespaces; Construction repointed (two imports, twelve qualifier respel
 signatures identical modulo namespace; Turn 17/0, roots 67/10 → 68/9).; `0cd7c2fa34` (C4:
 `WarMachine/FittedSquarePattern` moved whole to `AIF/Cascade/`, only import/open/namespace lines changed;
 alias at the old path; Construction repointed (import, two opens, seven qualifier respellings); 17 gates;
-20 signatures identical modulo namespace; Turn 17/0, roots 68/9 → 64/4).)
+20 signatures identical modulo namespace; Turn 17/0, roots 68/9 → 64/4).; `b7157851d5` (C5:
+`WarMachine/DirichletLearning` moved whole to `AIF/`, only namespace/end changed; alias exports 23
+top-level + 3 nested names; Learning and DirichletRelations import-repointed, one open repointed, and 30
+`open DarkTower.WarMachine` lines removed from AIF files whose closures no longer contain that namespace;
+no term respellings; 89 gates; 26 signatures identical modulo namespace; Turn 17/0, roots 64/4 → 64/3).)
