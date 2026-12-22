@@ -22,10 +22,7 @@
             [futon2.aif.generic.run-record :as run-record]))
 
 (def missing-pieces
-  [{:piece :learning
-    :lean "DarkTower.AIF.Concentrations.learnSoft/learn"
-    :detail "Generic A/B/C/D/E count learning is not implemented."}
-   {:piece :record-validity
+  [{:piece :record-validity
     :lean "DarkTower.AIF.TrialRecord.Valid"
     :detail "The numerical step, rollout, posterior, learning and carry clauses cannot yet be certified."}])
 

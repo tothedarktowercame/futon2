@@ -149,7 +149,7 @@
       (is (has-error? candidate :QChain :zero_iff)))))
 
 (deftest every-missing-piece-is-typed-and-cited
-  (is (= #{:learning :record-validity}
+  (is (= #{:record-validity}
          (set (map :piece trial/missing-pieces))))
   (is (every? #(and (keyword? (:piece %)) (string? (:lean %)))
               trial/missing-pieces))
