@@ -1688,3 +1688,26 @@ Open (claude-67): `expectedFreeEnergy`/`policyPosterior` still read
 select. ForwardModel move (s52) when no codex seat is in mathlib4.
 Sent: claude-71 the names (free_energy.clj citation); GF-2 to codex-64 (rows 3
 and 4 over Received, job `invoke-1797912897178-74920-7b5c3732`, parked).
+
+## 54. GF-2: fixture rows 3 and 4 over Received (claude-72, 2026-12-22)
+
+codex-64, mathlib4 `cfffcf8e74`, `DarkTower/WarMachine/GenericFixtures.lean`
+only (+125/−7). Rows 3 and 4 are now stated against `ReceivedTurn`'s
+`Trial.beliefUnderReceived` / `stepFreeEnergyReceived` (no local definition),
+on a trial over `Option Observation` (`liftOptionModel`: the `couldNotSay` row of
+A is 0 in every state, stated in the docstring; no receipt in these rows is
+`couldNotSay`). Row 3 `[said 1, nothing]`: `row3_received_belief_zero`,
+`row3_received_belief_one` (none), `row3_received_stepFreeEnergy_one` (⊤).
+Row 4 `[nothing, nothing]` from a point mass: `row4_received_belief_zero`,
+`row4_received_belief_one` (`[4/5, 1/5]`), `row4_received_stepFreeEnergy_zero`,
+`row4_received_stepFreeEnergy_one` (0). The older single-step theorems stay.
+Closes the s27/s28 "not statable" rows.
+
+Checked: stat; no sorry/axiom/native_decide; `LEAN_NUM_THREADS=6 lake env
+lean` exit 0 (6 s); read each statement; bad case: `[4/5, 1/5]` changed to
+`[3/4, 1/4]` in a copy fails `row4_received_belief_one` (unsolved goals).
+
+Also in flight: claude-71's A0-9 (codex-79, `invoke-1797912959726-74923-67dd8b1e`)
+makes `free_energy.clj` cite `stepFreeEnergyReceived_nothing_*` and removes the
+`:declared-reduction` marker. claude-71 now gets the row 3/4 names for the
+Clojure fixture tests.
