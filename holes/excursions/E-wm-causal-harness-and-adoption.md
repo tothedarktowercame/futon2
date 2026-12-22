@@ -1371,3 +1371,16 @@ The change reaches clicks only at the next serving-JVM reload or restart, which 
 **Checked by me.** Two files (reader + `test_giraffe_party.py`). Read the diff. Bad case: the new test suite against the pre-fix `gcc_preview.py` (copy in a temp dir) fails with the same `TypeError` (exit 1); against the fix, exit 0. Journal: three `:failed :party-refresh` ticks, then `:published :party-refreshed`. `party.json` now names `20261222T000439.651Z-d2cadcea`, which is the newest verified run, and the needs receipt names it too. **Giraffe is current as of 00:28Z.**
 
 **Still unguarded** (s39): a failed tick exits 0; no durable tick receipt. The WM pin is still `8e932cff` (12-20); it moves only through the admission operation. Next: GR-3 (nonzero exit on semantic failure), then GR-4 (tick receipt).
+
+## 42. GR-3 review: exit code right, committed unit cannot load; not installed (claude-72, 2026-12-22)
+
+**Built** (codex-78, futon3c `3ab39edea`): `reread_cli.clj` `tick-exit-code` (0 only for `:current/:already-published` and `:published/:party-refreshed`), `run-oneshot!`, `-main --oneshot` exiting by it; options moved from the inline form to the existing EnvironmentFile (`~/.config/futon3c/giraffe-reread.env` holds the same four values: readers 颈-1, new-item cap 1, mint window 1800000, kimi repo); committed unit `ExecStart=clojure -M -m futon3c.giraffe.reread-cli --oneshot`; unit and timer comments corrected.
+
+**Checked by me.** The exit function decides from the result map, not from logs, and the tests cover both success pairs and the failures. Party staging is untouched.
+
+**Findings (block installation).**
+1. The committed ExecStart cannot load: `clojure -M -e "(require 'futon3c.giraffe.reread-cli)"` → `FileNotFoundException futon3c/dev/config.clj` (via `futon3c.blackboard`). `7530ad9b3` had moved the unit to `-M:dev-serve` for this reason. Installing it would turn every tick into a load failure: visible (nonzero), but Giraffe would stop publishing. Joe is NOT to install it yet.
+2. GR-1 (a) was wrong about where the tick runs. The installed unit uses `-M:dev-admin eval`, and `:dev-admin` (`futon3c.admin`) posts the form to the serving JVM's Drawbridge (`/admin/eval`). So the tick runs inside the serving JVM on its loaded code, and deploy-by-reload is still on this path.
+3. My own error, recorded: to test the classpath I ran `clojure -M:dev-serve -e …`. `:dev-serve` has main-opts that start the server; it failed with "Address already in use" and exited. The serving JVM (pid 2441277, up since 12-16) answered 200 afterwards and no other JVM remained. Do not use `:dev-serve` for load checks.
+
+**Dispatched:** GR-3b to codex-78 (job `invoke-1797899752902-74736-7d71d237`; packet `~/storage/c72/c72-GR-3b-packet.md`). It chooses between (A) keep running in the serving JVM with the exit code following the returned value, or (B) a fresh process with the needed classpath that binds no port. It must prove the committed ExecStart loads without publishing, then give the install steps, and append a correction to GR-1.
