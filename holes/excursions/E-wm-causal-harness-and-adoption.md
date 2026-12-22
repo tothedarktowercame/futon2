@@ -2446,3 +2446,5 @@ SEP3f-3 landed as mathlib4 `f10991111a` (PolicySelection split). Review: 2 files
 
 SEP3b is split in two (small packets): SEP3b-1 extracts R1ThreeAxes' generic slow update (lines 36–115: `Belief`, `lik`, `evid`, `post`, `update` and lemmas; uses only `ProbabilityKernel`) to `AIF/SlowUpdate`; SEP3b-2, the TermsRemaining split, follows after a short discovery of which TermsRemaining names the A0–A3 roots use.
 
+SEP3b-1 landed as mathlib4 `c64aed0c95`. Review: 2 files; base R1ThreeAxes lines 36–115 and the body of `AIF/SlowUpdate` are identical (the new file adds imports, docstring, namespace, `open Carriers`, section end); the `BenefitState` half of R1ThreeAxes is unchanged; the old file adds one import and exports the 14 names; no sorry, axiom or native_decide; `lake env lean` exits 0 on SlowUpdate, R1ThreeAxes, SelectionR1, R1ThreeAxesWitness, AIF/TermsRemaining and Turn. openai-26 also checked that structure literals, anonymous constructors and dot notation at the old name still elaborate. No closure shrank; Turn 38 → 39, eight roots 83 → 84 (34 WM).
+

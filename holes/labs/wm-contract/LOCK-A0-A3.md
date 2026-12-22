@@ -90,4 +90,7 @@ old `PolicyPosterior` path and the new module and exports the 17 names); `f10991
 selection law, six declarations, moves verbatim to `AIF/PolicySelection`, importing
 `AIF.PolicyPrecision` and Mathlib `ERealExp`; `selectionPosterior_eq_zero_of_risk_top`, indexed by
 `Holes.Vertex` and using `OutcomeRiskKL`, stays at the old path, which keeps its imports and exports
-the six names).
+the six names); `c64aed0c95` (R1's generic slow update, `Belief` with its constructor and
+fields, `lik`, `evid`, `post`, `update` and their lemmas, moves verbatim from `WarMachine/R1ThreeAxes`
+to `AIF/SlowUpdate`, which imports `Carriers` and Mathlib only; the `BenefitState` half stays and the
+old file exports the 14 names).
