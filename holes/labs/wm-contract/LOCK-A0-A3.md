@@ -93,4 +93,9 @@ selection law, six declarations, moves verbatim to `AIF/PolicySelection`, import
 the six names); `c64aed0c95` (R1's generic slow update, `Belief` with its constructor and
 fields, `lik`, `evid`, `post`, `update` and their lemmas, moves verbatim from `WarMachine/R1ThreeAxes`
 to `AIF/SlowUpdate`, which imports `Carriers` and Mathlib only; the `BenefitState` half stays and the
-old file exports the 14 names).
+old file exports the 14 names); `dfe2ad0d38` (six machine entries of `AIF/TermsRemaining` — `sensoryPredictionError`,
+`_def`, `ChannelPrecision`, `CascadePolicy`, `Pattern`, `Cascade` — move verbatim to
+`AIF/TermsRemainingMachine`, same namespace; `TermsRemaining` now imports only `Terms` and
+`SlowUpdate`, one respelling `R1ThreeAxes.Belief` → `SlowUpdate.Belief`; four AIF Relations files and
+`WarMachine/LifecycleTurnEFE` gain import lines only. Turn's closure 39/27 → 27/15, eight roots
+84/34 → 72/22 (total/WarMachine).)
