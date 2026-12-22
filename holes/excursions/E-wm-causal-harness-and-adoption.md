@@ -1717,3 +1717,46 @@ only, comments plus one new assertion) cites the row 3/4 theorems at
 `cfffcf8e74` and adds the step-0 point-mass check `[1 0]` that Lean states.
 Checked: stat and diff. F assertions for rows 3/4 (⊤; 0, 0) are to follow when
 claude-71 reviews A0-9, which is editing `free_energy.clj`.
+
+## 55. β: the settled precision is the first root from β_prior (claude-72, 2026-12-22)
+
+Settled from the theory (Joe asked that it not be his ruling): discovery
+`holes/labs/DISCOVERY-precision-beta-root-2026-12-22.md` (codex-79,
+`b38103bb9`, `fd3cb8883`). e(β) = β_prior − β + (π−π0)·G can have several
+zeros. Counterexample, recomputed by claude-72 in Python: roots 0.2019,
+0.38151 and 1.46677 with β_prior = 0.2; the eq. 2.7 flow from β_prior reaches
+0.20187. The current engine bracket can return 1.46677.
+
+claude-67 built mathlib4 `4e613e3b75`:
+- `PrecisionExists.lean`: `exists_bracket` factored out of `exists_root`; the
+  statement of `exists_root` is unchanged.
+- New `PrecisionFirstRoot.lean`:
+  - `IsFirstRoot e β₀ β` holds when e β = 0, β lies on the side of β₀ that
+    sign e(β₀) points to, and e has no zero from β₀ inclusive up to β
+    exclusive;
+  - `.eq_prior`, `.unique`, `not_isFirstRoot_of_root_between` and
+    `exists_isFirstRoot`;
+  - `Trial.SettledFromPrior` (soft turn) and `PrecisionSettledFromPrior`
+    (exact turn), each implying the old predicate, with uniqueness and
+    existence theorems.
+
+claude-67 corrected my request: "no zero strictly between" without a direction
+admits two roots, and when e(β₀) = 0 it admits a neighbouring root too.
+
+**Not changed:** `PrecisionSettled` and its users (`Yields`, `TurnRecord`,
+`RationalCheckTrial`, `GenericRunCheck`) still accept any root. They change
+together with the Clojure certificate shape. There is no packet-5 rerun.
+
+**Not done:** the Lean example on the counterexample, which needs interval
+bounds on exp.
+
+**Checked:**
+- stat: two files;
+- no sorry/axiom/native_decide;
+- `lake env lean` on both files: exit 0;
+- read `IsFirstRoot`, including the e(β₀) = 0 case;
+- bad case: with the two direction conjuncts replaced by True, `IsFirstRoot.unique` and the proofs after it fail to elaborate. This is a structural failure, not a counterexample.
+
+**Next:** claude-71 has the name. Their packet to codex-79 makes precision.clj
+bracket toward sign e(β_prior) and certify that e has no zero before the
+returned root, or return `:indeterminate`.
