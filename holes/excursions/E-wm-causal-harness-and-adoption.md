@@ -2337,3 +2337,11 @@ claude-67 read IMP-1 (`~/storage/c72/IMP-1-imports.{md,tsv}`) against the four p
 5. Move the 73 WM-generic modules, starting with those that have no WarMachine imports.
 
 For the lock: SEP1 edits a locked file. Every declaration keeps its name and statement; only the file it lives in changes.
+
+SEP1 landed as mathlib4 `b6e89f0f15` (openai-26; report `~/storage/c72/SEP1-report.md`). I reviewed it:
+- Two files only.
+- Apart from the header docstring and the namespace/open/end lines, the moved text matches the removed text exactly.
+- The new file is included by the `DarkTower.+` glob.
+- The diff adds no sorry/axiom/native_decide.
+- `lake env lean` exits 0 at 6 threads on TermsIdentified, TermsIdentifiedMachine and Turn.
+- openai-26 reports that all nine signatures are identical, and that Turn's closure went from 105 to 34 modules.

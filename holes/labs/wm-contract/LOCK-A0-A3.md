@@ -69,4 +69,6 @@ rules, plan section 74):
 
 The check for each move: every old name still resolves to the same statement, and the diff
 outside the moved file touches only `import`/`open` lines. Moves so far: `48cb83b87e`
-(PolicyRollout).
+(PolicyRollout); `b6e89f0f15` (split of `AIF/TermsIdentified`: the six machine census entries
+move, text unchanged, to `AIF/TermsIdentifiedMachine`; Turn's closure loses the Proof2 chain and
+TermsCascade, 105 → 34 DarkTower modules).
