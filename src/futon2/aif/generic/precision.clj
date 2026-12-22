@@ -411,6 +411,12 @@
   ;; StepRecord.Live is E_i>0 with a finite stored F (StepRecord.lean:295).
   ;; StepRecord.precisionErrorAt and priorAt sum both posterior copies over
   ;; that same Live support (StepRecordPrecision.lean).
+  ;; Turn's policyPrior support lies within Live: F=top gives G=top and prior
+  ;; mass 0 (mathlib4 99cd7152ed TurnSupport.lean,
+  ;; Trial.expectedFreeEnergy_eq_top_of_freeEnergy_eq_top and
+  ;; Trial.policyPrior_eq_zero_of_freeEnergy_eq_top). The converse
+  ;; (G=top -> F=top under C>0) is NOT proved; the two supports coincide on
+  ;; records because zero C entries are refused (rollout_record.clj:82).
   {:pre [(map? model) (vector? fs)] :post [(vector? %)]}
   (let [weights (get-in model [:E :weights])]
     (reduce (fn [result index]
