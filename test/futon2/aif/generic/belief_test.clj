@@ -34,9 +34,11 @@
   (is (= 51/80 (belief/predicted-outcome arithmetic-model [0 1] 1 0))))
 
 (deftest zero-probability-becomes-and-stays-nil
-  ;; Lean: the single update is row3_zero_evidence / row3_bayesUpdate_none,
-  ;; mathlib4 DarkTower/WarMachine/GenericFixtures.lean (darktower 776272e79e). The two beliefUnder lines over [said 1, nothing] have NO Lean
-  ;; statement: Trial.beliefUnder takes o : N -> O, not Received (s28).
+  ;; Lean: the single update is row3_zero_evidence / row3_bayesUpdate_none
+  ;; (darktower 776272e79e). The two beliefUnder lines over [said 1, nothing] are
+  ;; row3_received_belief_zero / row3_received_belief_one (beliefUnderReceived = none),
+  ;; mathlib4 DarkTower/WarMachine/GenericFixtures.lean (darktower cfffcf8e74).
+  ;; Lean also states row3_received_stepFreeEnergy_one (step F at 1 = top).
   (let [m (assoc arithmetic-model :A [[1 0] [1 0]])
         observations [(model/received :said 1) (model/received :nothing)]]
     (is (nil? (belief/exact-belief-update (:A m) (get (:B m) 0) 1 (:D m))))
@@ -44,12 +46,14 @@
     (is (nil? (belief/belief-under m [0 1] observations 1)))))
 
 (deftest nothing-keeps-prediction-and-policies-diverge-through-b
-  ;; Lean, single steps only: row4_single_prediction ([1 0] through B[0] is
-  ;; [4/5 1/5]) and row4_single_nothing_update (softUpdate_nothing keeps it),
-  ;; mathlib4 DarkTower/WarMachine/GenericFixtures.lean (darktower 776272e79e). No whole-row Lean statement exists: no Received-aware rollout (s28).
+  ;; Lean, whole row over [nothing, nothing], policy [0 0]: row4_received_belief_zero
+  ;; (point mass [1 0]) and row4_received_belief_one ([4/5 1/5]),
+  ;; mathlib4 DarkTower/WarMachine/GenericFixtures.lean (darktower cfffcf8e74).
+  ;; Lean also states row4_received_stepFreeEnergy_zero / _one (step F = 0).
   (let [m (assoc arithmetic-model :D [1 0])
         nothing [(model/received :nothing) (model/received :nothing)]
         said [(model/received :nothing) (model/received :said 0)]]
+    (is (= [1 0] (belief/belief-under m [0 0] nothing 0)))
     (is (= [4/5 1/5] (belief/belief-under m [0 0] nothing 1)))
     (is (not= (belief/belief-under m [0 0] nothing 1)
               (belief/belief-under m [0 0] said 1)))
