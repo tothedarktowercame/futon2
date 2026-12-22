@@ -2,7 +2,7 @@
   "Finite generic active-inference model values.
 
   Mirrors GenerativeModel (DarkTower/AIF/TermsRemaining.lean:120),
-  ForwardModel (DarkTower/WarMachine/PolicyRollout.lean:23), likelihood,
+  ForwardModel (DarkTower/AIF/PolicyRollout.lean:23), likelihood,
   transition and initialBelief (DarkTower/AIF/Terms.lean:112-130), Preference
   and Preference.IsCanonical (Terms.lean:157-165), Habit (Terms.lean:183),
   Trial (DarkTower/AIF/Turn.lean:350), Received

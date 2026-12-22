@@ -7,7 +7,7 @@
   DarkTower/AIF/Turn.lean:300-327), beliefUnder's first observation and
   policy-specific B steps (Turn.lean:275-289,379-384), and
   rolloutState/predictedOutcome
-  (DarkTower/WarMachine/PolicyRollout.lean:38-46,114-116).
+  (DarkTower/AIF/PolicyRollout.lean:38-46,114-116).
 
   The latter definitions are generic arithmetic despite their source path;
   this namespace gives them no domain-specific meaning.")
@@ -58,7 +58,7 @@
     (rollout-with-fuel (dec fuel) model policy (inc step)
                        (predicted-state (get (:B model) (policy-action policy step)) p))))
 
-(defn ^{:spec/lean "DarkTower.WarMachine.PolicyRollout.rolloutState"} rollout-state
+(defn ^{:spec/lean "DarkTower.AIF.PolicyRollout.rolloutState"} rollout-state
   "Roll a Fin T-indexed policy over exact rational B rows; positions map to
   Fin indices and ratios represent ℚ embedded in ℝ."
   [model policy n]
@@ -66,7 +66,7 @@
    :post [(vector? %) (= 1 (reduce + 0 %))]}
   (rollout-with-fuel n model policy 0 (:D model)))
 
-(defn ^{:spec/lean "DarkTower.WarMachine.PolicyRollout.predictedOutcome"} predicted-outcome
+(defn ^{:spec/lean "DarkTower.AIF.PolicyRollout.predictedOutcome"} predicted-outcome
   "Project an exact Fin |S| rollout through A onto Fin |O| index O."
   [model policy n o]
   {:pre [(map? model) (vector? policy) (int? n) (>= n 0)

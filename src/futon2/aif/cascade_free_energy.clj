@@ -7,8 +7,8 @@
   p(o_τ | π) = Σ_s Q_τ(s|π) · A(o_τ | s):
 
   - Q_τ is `futon2.aif.cascade-model-manifest/rollout` from q0 over the
-    candidate's precedence at τ (Lean DarkTower.WarMachine.PolicyRollout
-    .rolloutState, the aligned Clojure implementation);
+    candidate's precedence at τ (Lean
+    DarkTower.AIF.PolicyRollout.rolloutState, the aligned Clojure implementation);
   - A is `futon2.aif.cascade-model-manifest/token-likelihood` over the given
     adjudication rates (Lean TokenObservation.tokenLikelihood);
   - the observation o_τ is the observed token set restricted to the rate
