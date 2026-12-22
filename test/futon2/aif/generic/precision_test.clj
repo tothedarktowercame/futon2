@@ -18,14 +18,14 @@
 (deftest final-step-settles-exactly-at-prior
   (let [result (precision/settle-precision
                 20 base-model (vec (repeat 4 (exact 0)))
-                (vec (repeat 4 (exact 0))) 2)]
+                (vec (repeat 4 (exact 0))) 2 {})]
     (is (= [1 1] (:beta-bracket result)))
     (is (= [{:lo 0 :hi 0} {:lo 0 :hi 0}] (:error-at result)))))
 
 (deftest all-policies-ruled-out-is-indeterminate
   (let [result (precision/settle-precision
                 20 base-model (vec (repeat 4 top-value))
-                (vec (repeat 4 (exact 0))) 1)]
+                (vec (repeat 4 (exact 0))) 1 {})]
     (is (= :indeterminate (:status result)))
     (is (= :exists-settled-hypothesis-fails (:reason result)))
     (is (nil? (:beta-bracket result)))))
@@ -33,12 +33,10 @@
 (deftest equal-g-settles-at-beta-prior
   (let [fs (vec (repeat 4 (exact 0)))
         gs (vec (repeat 4 (exact 2)))
-        result (precision/settle-precision 20 base-model fs gs 1)
+        result (precision/settle-precision 20 base-model fs gs 1 {})
         at-prior (precision/precision-error 20 base-model 1 fs gs)]
     (is (<= (first (:beta-bracket result)) 1 (second (:beta-bracket result))))
-    ;; error at the upper endpoint (= betaPrior here) is exactly 0: the
-    ;; theorem's <= 0, not a certified sign, so the label says so.
-    (is (= :bracketed-by-lean-upper-bound (:convergence result)))
+    (is (= :equal-prior (:convergence result)))
     (is (<= (:lo at-prior) 0 (:hi at-prior)))))
 
 (deftest lean-bracket-counts-f-ruled-out-policies-in-the-prior-support
@@ -75,6 +73,88 @@
                  (efe/expected-free-energy 20 arithmetic-model policy observations 1))
                policies)}))
 
+(deftest step-zero-proves-equal-free-energy-from-exact-beliefs
+  (let [observations [(model/received :said 0)]
+        policies (model/enumerate-policies (:actions arithmetic-model)
+                                           (:horizon arithmetic-model))
+        fs (mapv (fn [policy]
+                   (free-energy/free-energy 8 arithmetic-model policy observations 0))
+                 policies)
+        gs (mapv (fn [policy]
+                   (efe/expected-free-energy 8 arithmetic-model policy observations 0))
+                 policies)
+        without-evidence (precision/settle-precision
+                          8 arithmetic-model fs gs 0 {})
+        result (precision/settle-precision
+                8 arithmetic-model fs gs 0
+                {:policies policies :observations observations})]
+    (is (= :prior-sign-uncertified (:reason without-evidence)))
+    (is (= [1 1] (:beta-bracket result)))
+    (is (= :free-energy-independent-of-expected-free-energy
+           (:zero-reason result)))
+    (is (= [0] (:equal-free-energy-steps result)))))
+
+(def switching-model
+  {:states [0 1] :observations [0 1] :actions [0 1]
+   :A [[9/10 1/10] [1/10 9/10]]
+   :B [[[1 0] [0 1]] [[0 1] [1 0]]]
+   :D [1 0] :C [[3/4 1/4] [3/4 1/4] [3/4 1/4]]
+   :E {:policies [[0 0] [0 1] [1 0] [1 1]] :weights [1 1 1 1]}
+   :beta-prior 1 :novelty [[0 0] [0 0]] :horizon 2
+   :preference-extension :repeat-last})
+
+(defn- scores-at [mdl observations t]
+  (let [policies (model/enumerate-policies (:actions mdl) (:horizon mdl))]
+    {:policies policies
+     :fs (mapv (fn [policy]
+                 (free-energy/free-energy 8 mdl policy observations t)) policies)
+     :gs (mapv (fn [policy]
+                 (efe/expected-free-energy 8 mdl policy observations t)) policies)}))
+
+(deftest switching-step-one-has-rank-one-f-by-g-habit-matrix
+  (let [observations [(model/received :said 0) (model/received :said 1)]
+        {:keys [policies fs gs]} (scores-at switching-model observations 1)
+        result (precision/settle-precision
+                8 switching-model fs gs 1
+                {:policies policies :observations observations})]
+    (is (= [1 1] (:beta-bracket result)))
+    (is (= :free-energy-independent-of-expected-free-energy
+           (:zero-reason result)))
+    (is (= [[0 1] [2 3]] (:f-classes result)))
+    (is (= [[0 3] [1 2]] (:g-classes result)))
+    (is (= [[1 1] [1 1]] (:habit-matrix result)))))
+
+(deftest rank-two-habit-matrix-stays-on-interval-path
+  (let [observations [(model/received :said 0) (model/received :said 1)]
+        mdl (assoc switching-model :E {:policies [[0 0] [0 1] [1 0] [1 1]]
+                                       :weights [2 1 1 1]})
+        {:keys [policies fs gs]} (scores-at mdl observations 1)
+        result (precision/settle-precision
+                8 mdl fs gs 1 {:policies policies :observations observations})]
+    (is (nil? (:zero-reason result)))
+    (is (= :first-root-bracket (:convergence result)))))
+
+(deftest distinct-f-with-shared-g-inputs-does-not-bypass-rank-test
+  (let [observations [(model/received :said 0) (model/received :said 1)]
+        mdl (assoc switching-model :E {:policies [[0 0] [0 1] [1 0] [1 1]]
+                                       :weights [1 2 3 4]})
+        {:keys [policies fs gs]} (scores-at mdl observations 1)
+        result (precision/settle-precision
+                8 mdl fs gs 1 {:policies policies :observations observations})]
+    (is (nil? (:zero-reason result)))
+    (is (not= [1 1] (:beta-bracket result)))))
+
+(deftest differing-exact-beliefs-do-not-take-equal-free-energy-branch
+  (let [observations [(model/received :said 0) (model/received :said 1)]
+        policies (model/enumerate-policies (:actions arithmetic-model)
+                                           (:horizon arithmetic-model))
+        {:keys [fs gs]} (real-scores)
+        result (precision/settle-precision
+                20 arithmetic-model fs gs 1
+                {:policies policies :observations observations})]
+    (is (nil? (:zero-reason result)))
+    (is (= :first-root-bracket (:convergence result)))))
+
 (defn- midpoint-double [interval]
   (/ (+ (double (:lo interval)) (double (:hi interval))) 2.0))
 
@@ -106,8 +186,8 @@
 
 (deftest real-model-has-sound-shrinking-bracket
   (let [{:keys [fs gs]} (real-scores)
-        coarse (precision/settle-precision 8 arithmetic-model fs gs 1)
-        fine (precision/settle-precision 20 arithmetic-model fs gs 1)
+        coarse (precision/settle-precision 8 arithmetic-model fs gs 1 {})
+        fine (precision/settle-precision 20 arithmetic-model fs gs 1 {})
         [a b] (:beta-bracket fine)
         [error-a error-b] (:error-at fine)
         reference (reference-root fs gs)
@@ -124,13 +204,72 @@
     (is (pos? (:lo lower-error)))
     (is (<= (:hi upper-error) 0))))
 
-(deftest bisection-uses-the-exact-midpoint
-  ;; codex-23 re-review R1 item 2: each bisection step halves the Lean
-  ;; bracket exactly, so the final width times 2^steps is the initial width.
+(deftest first-root-walk-retains-zero-excluded-cells
   (let [{:keys [fs gs]} (real-scores)
-        [lower upper] (#'precision/lean-bracket arithmetic-model gs)
-        result (precision/settle-precision 20 arithmetic-model fs gs 1)
-        [a b] (:beta-bracket result)
-        steps (:steps result)]
-    (is (pos? steps))
-    (is (= (- upper lower) (* (- b a) (reduce * 1 (repeat steps 2)))))))
+        result (precision/settle-precision 20 arithmetic-model fs gs 1 {})
+        cells (:zero-excluded-cells result)]
+    (is (= :first-root-bracket (:convergence result)))
+    (is (seq cells))
+    (is (every? (fn [entry]
+                  (let [enclosure (:enclosure entry)]
+                    (or (pos? (:lo enclosure)) (neg? (:hi enclosure)))))
+                cells))))
+
+(def first-root-counterexample
+  {:actions [:u0 :u1] :horizon 2 :beta-prior 1/5
+   :E {:weights [1 1]}})
+
+(deftest settle-precision-selects-first-of-three-roots
+  (let [fs [(exact 3) (exact 0)]
+        gs [(exact 0) (exact 2)]
+        result (precision/settle-precision 20 first-root-counterexample fs gs 1 {})
+        [a b] (:beta-bracket result)]
+    (is (<= (double a) 0.20190 (double b)))
+    (is (not (<= (double a) 0.38151 (double b))))
+    (is (not (<= (double a) 1.46677 (double b))))
+    (is (= :first-root-bracket (:convergence result)))))
+
+(defn- square-enclosure [cell]
+  (let [a (first cell)
+        b (second cell)
+        left (* (- a 1) (- a 1))
+        right (* (- b 1) (- b 1))]
+    {:lo (if (<= a 1 b) 0 (min left right))
+     :hi (max left right)}))
+
+(defn- square-point [beta]
+  (let [value (* (- beta 1) (- beta 1))]
+    {:lo value :hi value}))
+
+(deftest touching-zero-is-not-skipped-by-endpoint-signs
+  (let [result (precision/first-root-bracket
+                20 1/2 :up 3/2 square-enclosure square-point)]
+    (is (= :indeterminate (:status result)))
+    (is (= :first-root-zero-not-excluded (:reason result)))
+    (is (<= (first (:cell result)) 1 (second (:cell result))))))
+
+(defn- downward-enclosure [cell]
+  {:lo (- 1 (second cell)) :hi (- 1 (first cell))})
+
+(defn- downward-point [beta]
+  (let [value (- 1 beta)] {:lo value :hi value}))
+
+(deftest first-root-helper-searches-downward
+  (let [result (precision/first-root-bracket
+                16 3/2 :down 1/2 downward-enclosure downward-point)
+        [a b] (:beta-bracket result)]
+    (is (< b 3/2))
+    (is (<= a 1 b))))
+
+(deftest endpoint-sign-only-plant-would-skip-a-touching-root
+  (let [bad-endpoint-helper
+        (fn [prior bound point]
+          (if (and (pos? (:lo (point prior)))
+                   (pos? (:lo (point bound))))
+            {:beta-bracket [prior bound]}
+            {:status :indeterminate}))
+        planted (bad-endpoint-helper 1/2 3/2 square-point)
+        actual (precision/first-root-bracket
+                20 1/2 :up 3/2 square-enclosure square-point)]
+    (is (= [1/2 3/2] (:beta-bracket planted)))
+    (is (= :first-root-zero-not-excluded (:reason actual)))))

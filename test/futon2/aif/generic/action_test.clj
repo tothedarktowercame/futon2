@@ -71,7 +71,7 @@
 
 (defn- real-masses [fuel]
   (let [{:keys [policies fs gs]} (real-inputs)
-        settled (precision/settle-precision fuel arithmetic-model fs gs 1)
+        settled (precision/settle-precision fuel arithmetic-model fs gs 1 {})
         enclosure (posterior/policy-posterior-over-bracket
                    fuel arithmetic-model (:beta-bracket settled) fs gs)]
     (action/action-mass enclosure policies 1 2)))
@@ -93,7 +93,7 @@
 
 (deftest bracket-action-masses-overlap-sampled-point-masses
   (let [{:keys [policies fs gs]} (real-inputs)
-        settled (precision/settle-precision 20 arithmetic-model fs gs 1)
+        settled (precision/settle-precision 20 arithmetic-model fs gs 1 {})
         bracket (:beta-bracket settled)
         a (first bracket)
         b (second bracket)

@@ -254,8 +254,9 @@
   (let [emitted (assembled-first-step)
         delta (:delta-step emitted)]
     (testing "precision uses stored points"
-      (let [[a b] (get-in emitted [:precision :beta-bracket])
-            displaced (assoc emitted :beta (+ (:beta emitted) (- b a)))
+      ;; A fixed displacement: at t=0 the first-root bracket is the exact
+      ;; point [1 1] (equal F across policies), so its width is 0.
+      (let [displaced (assoc emitted :beta (+ (:beta emitted) 1/2))
             errors (:errors (rollout/check-posterior-valid
                              displaced (:delta-posterior emitted)))]
         (is (some #(= :precision (:part %)) errors))))

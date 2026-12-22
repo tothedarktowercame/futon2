@@ -203,7 +203,9 @@
                                                         policy history t))
                              (:policies state))
               precision-result (precision/settle-precision
-                                fuel (:model state) f-values g-values t)
+                                fuel (:model state) f-values g-values t
+                                {:policies (:policies state)
+                                 :observations history})
               with-scores (-> updated
                               (assoc :F f-values :G g-values
                                      :precision precision-result)

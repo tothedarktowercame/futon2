@@ -135,7 +135,7 @@
       (is (= [true false false] (mapv some? (get-in result [:record :step]))))
       (is (= :valid (get-in result [:verdict :run])))))
   (testing "noisy stay action crosses at step one"
-    (let [chi 1981791701/111444901202 ; value_1 at exact-midpoint beta (R1 fix)
+    (let [chi 520219853779/29254261056678 ; value_1 at the first-root beta (A0-10)
           mdl (assoc fixture/switching-model
                      :D [1/2 1/2]
                      :B [[[1 0] [0 1]] [[9/10 1/10] [1/10 9/10]]]
