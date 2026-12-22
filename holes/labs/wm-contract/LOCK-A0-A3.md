@@ -117,4 +117,6 @@ Turn 24/12 → 21/9, roots 69/19 → 67/17).; `4886f000bc` (X2: `WarMachine/Poli
 whole to `AIF/`, only the namespace line changed; the old path exports all 31 public names; five AIF
 files repoint import/open lines and `Terms` respells one qualifier; 31 signatures identical; Turn
 21/9 → 22/9 and roots 67/17 → 68/17, one AIF module added, since `ExactBeliefTrajectory` still imports
-the alias).)
+the alias).; `b90f96b4d2` (X3: `StatePredictionError` and `BeliefTrajectory` moved whole to `AIF/`,
+namespace/end lines and one import changed; the old paths export all 38 names; `BeliefUpdateRelations`
+repoints its import; 38 signatures identical; Turn 22/9 → 23/8, roots 68/17 → 69/16).)
