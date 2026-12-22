@@ -2235,7 +2235,7 @@ names, and 50 AIF files changed only their `open` line. What I checked:
 The run-check generator splices into an existing file, so it must be run on a
 copy of the committed file: on a stale copy it keeps the stale header, which
 looked like a difference until I traced it. Crosswalk v1 still checks.
-futon2 citations of the old path: packet FM-CITE to openai-26
+futon2 citations of the old path: packet FM-CITE to openai-26, landed `ae6d3c69a`
 (`invoke-1797957780581-75333-96e1d4c6`).
 
 **Lean lock disposition** (`~/storage/c72/c72-lock-disposition.md`). The 5
