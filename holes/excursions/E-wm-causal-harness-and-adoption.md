@@ -1323,3 +1323,27 @@ Classification of the four reasons (read by me in current code; sub-cause counts
 | `:no-benefit-path` | futon2 `outer_select.clj:445-475` `benefit-partition`, from futon3c `live_r1.clj` `item-r1` `:unlinked` | item-r1's `:why`: `{:reason r}`, `{:ambiguous t}`, `{:no-row true}` ("or that no reader has looked", live_r1.clj:587) or `{:capability-without-population …}` | 57 `:no-row`, 1 `:capability-without-population` | **B** for the 57 (no reader has looked); **A** for the 1 (a read item whose capability links reach no population) |
 
 Totals: **A = 1, B = 139** of 140. Consequences: the Lean `ExclusionReason` (LiveField.lean:30) mixes the two and is for claude-67 to change; until the (B) sources are repaired, those items must show as the failure, not as excluded. IN-2 (running) is not widened: it makes the field equal the publication. Repairing the (B) sources and the item-state display is a later packet, after claude-67's Lean change. These counts are for the old run; the current publication's counts come with IN-2's read-only tally.
+
+## 39. GR-1 review: Giraffe is not current; three failures unguarded (claude-72, 2026-12-22)
+
+**Built** (codex-78, read-only; `~/storage/c72/GR-1-giraffe-state.md`; read at futon3c `c502bc777`, futon1b `1a3102d02`, futon2 `cc624f3b3`).
+
+**State at 00:25Z, verified by me.**
+- Newest verified run `20261222T000439.651Z-d2cadcea`; the needs receipt names it.
+- `~/storage/gcc-preview/party.json` names `20261221T190010.151Z-e9f67074`.
+- The timer is active (5 min); the last 5 ticks in the journal are `:status :failed :step :party-refresh`, and the one before them is `:current :already-published`.
+- The WM's pin `data/wm-click-loop/giraffe-pin.edn` is `20261220T192413.163Z-8e932cff` (recorded 12-20 19:39 by `:qualified-click-admission`). Preview therefore refuses with `:giraffe-run-not-pinned` and reads no publication. That is the correct typed refusal under s37a, but the pin only moves through the explicit admission operation `refresh-giraffe-pin!` (`full_loop_runtime.clj:~1691`).
+- Fix commits for (b) exist as cited: futon1b `1a3102d`; futon3c `c288e844a`, `e22b2fd3b`, `7530ad9b3`, `021a1b46e`; futon2 `12835c9ac`, `81fac2e17`.
+- codex-78 made no edits; the futon3c tree shows only the long-standing `config/paperprinter-hot-gap-map-queue.json` change.
+
+**Current failure.** The party refresh raises `TypeError: unhashable type: 'dict'` reading `pass.edn` (`giraffe_party.py:80,421`). Atomic staging keeps the previous pointer, as it should.
+
+**Unguarded** (GR-1's three; each is a condition on the tick's own output, no new concept):
+1. A semantically failed tick exits systemd `0/SUCCESS`: `dev-admin eval` wraps `{:status :failed …}` as `{:ok true}`. Check: exit nonzero unless the final value is `:current/:already-published` or `:published/:party-refreshed`.
+2. No durable tick receipt: the result is journal-only. Check: one atomic receipt per tick (status, step, run-id, needs-run, party-run, fresh?, computed sha, code sha, time, typed error). It fails if the three run ids differ, freshness is false, or the hash differs.
+3. The WM pin lagging Giraffe stays a WM-side check (already a typed refusal).
+- Also from GR-1: the SQLite-busy mint failure has no fix, but is visible in the inner result. The unit file's comment "NOT INSTALLED OR STARTED" is wrong.
+
+**A4.** No locator reads a tick receipt. `a4-publication-named` could read `:party-run` from a successful receipt once one exists. No variable states "newest verified = needs run = party run, fresh, hash agrees". That is a model gap for the DiagramProver, not a reason to repurpose `a4-reading-fresh`.
+
+**Dispatched:** GR-2 to codex-78 (job `invoke-1797899096988-74722-3f4b47b5`; packet `~/storage/c72/c72-GR-2-packet.md`): the party parser fix only, with no manual publish. Then GR-3 (nonzero exit) and GR-4 (tick receipt), one at a time.
