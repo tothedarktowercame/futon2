@@ -98,4 +98,7 @@ old file exports the 14 names); `dfe2ad0d38` (six machine entries of `AIF/TermsR
 `AIF/TermsRemainingMachine`, same namespace; `TermsRemaining` now imports only `Terms` and
 `SlowUpdate`, one respelling `R1ThreeAxes.Belief` → `SlowUpdate.Belief`; four AIF Relations files and
 `WarMachine/LifecycleTurnEFE` gain import lines only. Turn's closure 39/27 → 27/15, eight roots
-84/34 → 72/22 (total/WarMachine).)
+84/34 → 72/22 (total/WarMachine).; `9947d75d5e` (`CascadeEFE.kernel_sum` moves to `AIF/FiniteKernel`;
+`WantEffect`, `chance`, `wantTerm` and four lemmas move verbatim from `WarMachine/WantFreeEnergy` to
+`AIF/WantTerm`, which imports `FiniteKernel` and Mathlib only; both old files import the new ones and
+export the moved names, `WantEffect.mk`/fields included; locked closures unchanged).)
