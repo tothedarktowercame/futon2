@@ -17,7 +17,9 @@
    "futon3c" "/home/joe/code/futon3c"
    "mathlib4" "/home/joe/code/mathlib4"
    "p4ng" "/home/joe/code/p4ng"
-   "hazel" "/home/joe/hazel/demo"})
+   ;; The WM's Hazel rooms live in futon2 (Joe, 2026-12-22); ~/hazel is the
+   ;; engine only. The ledger's :hazel pointers name rooms relative to here.
+   "hazel" "/home/joe/code/futon2/holes/types/wm"})
 
 (defn resolve-pointer
   "Resolve one pointer of `end`. The result always has :status; :ok is the

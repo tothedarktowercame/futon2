@@ -112,7 +112,7 @@ def main() -> None:
     ap.add_argument("--expect-sha", default=None,
                     help="pin: refuse to yield a preference on mismatch")
     ap.add_argument("--state-dir",
-                    default=os.path.join(here, "r19-preference-state"))
+                    default=os.path.join("/home/joe/storage/hazel-rooms/futon2-wm", "r19-preference-state"))  # run output lives in ~/storage, not beside the pinned room
     args = ap.parse_args()
 
     run_at = dt.datetime.now(dt.timezone.utc).isoformat()

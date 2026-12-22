@@ -1,0 +1,3 @@
+# Run output (observer state) lives in ~/storage/hazel-rooms/, never beside a pinned room:
+# a changed file here would dirty the WM rooms pin (:hazel-rooms-revision) and block clicks.
+*-state/

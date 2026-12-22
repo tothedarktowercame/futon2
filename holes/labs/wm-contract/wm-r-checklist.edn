@@ -1635,7 +1635,7 @@
    [{:room "wm-r5-checklist-room",
      :adapter "wm_r5_checklist_observe.clj",
      :unit-sha256
-     "cad33cb8a5240117e88aead9e0776ae7c70f401a9f9dfbdeeecdc41d01cad6d8"}],
+     "e92aed729e4b8270df242adb4a3610d4b437e2ccaed49812ff8ea4b566e47c30"}],
    :arxana
    [{:edge "hx:arxana/alignment:canonical-g:75f7e7a005c5ec5d12b4",
      :recorded-state :stale,

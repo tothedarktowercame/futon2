@@ -192,7 +192,7 @@ def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--run-dir", default=None)
     ap.add_argument("--state-dir",
-                    default=os.path.join(here, "r8-mismatch-state"))
+                    default=os.path.join("/home/joe/storage/hazel-rooms/futon2-wm", "r8-mismatch-state"))  # run output lives in ~/storage, not beside the pinned room
     args = ap.parse_args()
     run_dir = args.run_dir or newest_run()
 

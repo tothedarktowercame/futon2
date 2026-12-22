@@ -55,7 +55,7 @@
                              (some-> result :pointer ((juxt :ns :var)) str)
                              (get-in result [:pointer :room]) (:edge result))
           :status (:status result) :unit-sha256 (:unit-sha256 result)})))
-(def state-dir (doto (io/file "/home/joe/hazel/demo/wm-r5-checklist-state") .mkdirs))
+(def state-dir (doto (io/file "/home/joe/storage/hazel-rooms/futon2-wm/wm-r5-checklist-state") .mkdirs))
 (spit (io/file state-dir "observations.edn") (pr-str {:row :wm-r/R5 :observations observations :failed (:failed real)}))
 
 (binding [*out* *err*]

@@ -14,7 +14,8 @@ import sys
 
 
 DEFAULT_JSON = Path.home() / "storage/cascade-live/wm-r-checklist.json"
-DEFAULT_OUTPUT = Path("/home/joe/hazel/demo")
+# The WM rooms live in futon2 (Joe, 2026-12-22); ~/hazel is the engine only.
+DEFAULT_OUTPUT = Path("/home/joe/code/futon2/holes/types/wm")
 SCRIPT_RE = re.compile(r"wm_alignment_[A-Za-z0-9_-]+\.clj")
 AGREE_RE = re.compile(r":agree\?\s+(true|false)\b")
 

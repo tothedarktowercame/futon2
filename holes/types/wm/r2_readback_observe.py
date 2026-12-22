@@ -84,7 +84,7 @@ def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--newest", type=int, default=NEWEST_N_DEFAULT)
     ap.add_argument("--state-dir",
-                    default=os.path.join(here, "r2-readback-state"))
+                    default=os.path.join("/home/joe/storage/hazel-rooms/futon2-wm", "r2-readback-state"))  # run output lives in ~/storage, not beside the pinned room
     args = ap.parse_args()
 
     all_acts = acts()
