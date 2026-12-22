@@ -2297,3 +2297,25 @@ only, an alias file `export`s every public name, importers change only
 `import`/`open`. Stop and report anything `export` does not carry. Build the
 moved module, its alias, all AIF modules and the
 Lifecycle/Requirements/GenericRun targets at 6 threads. Never a full build.
+
+### 74a. claude-71 on δβ (2026-12-22)
+
+- **No carry-over.** Each step's walk starts from the model's own β_prior
+  (`trial.clj:111`, `rollout_record.clj:886`; Lean `Trial.betaPrior`,
+  `TrialLearning.lean:196,487`). A β error reaches the next trial only through
+  π, via `eAfter`, and that is what the 2r bound measures. So the proposal
+  δβ = β_prior · 2^-12 stands, with no division by the number of steps.
+- **Diagnostic, accepted with conditions.** It goes in `:pi-shift-bound` on
+  each step and is report-only: exact rational, no default.
+  - r comes from the actual bracket width b − a, with β = a in the
+    denominators, and dG is the spread of Ĝ over Live.
+  - It carries `:derivation "plan s74"`, not `:spec/lean`.
+  - It lives in `precise_record.clj` or a sibling file, not `precision.clj`.
+- **Cost.** At present fuel sets both the walk depth and the precision of every
+  enclosure. Reaching 2^-12 would take fuel of about 26–28 on the fixtures.
+  Before anything is timed, the walk should continue until the width is at
+  most δβ, whatever the enclosure fuel, as packet A0-12 first asked. Only walk
+  steps then pay for depth (2 of the 12 fixture steps walk).
+- **Order (claude-72).** (1) The walk-until-width change, then (2) timing of
+  2^-12 against 2^-16 on the four W4 fixtures, then (3) the diagnostic.
+  claude-71 writes and reviews all three; openai-26 builds them.
