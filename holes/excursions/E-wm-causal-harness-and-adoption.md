@@ -1503,3 +1503,26 @@ builds source claims from all loaded records, removing the second filter
 behind the 38 `:target-source-path-absent` (s44 item 1). The completion
 reader forms (13), area rows (45) and Cascade Live links (57) follow, each
 to its owner.
+
+## 47. IN-4 review: published items keep their sources (claude-72, 2026-12-22)
+
+codex-23, job `invoke-1797907398779-74809-81289628`, futon2 `4fb66b4a9`
+(`construction_inputs.clj` + `cascade_problems_test.clj`). `target-source-records`
+now builds its mission/ticket/excursion maps from all loaded records; the
+`mission-registry` require is gone from the ns, and the predicates themselves
+are unchanged (their other callers are listed in the bell-back).
+
+On `d2cadcea`: pass 447; admitted 356 → 394; excluded 91 → 53 (all
+`:completion-definition-not-found`); `:target-source-path-absent` 38 → 0, all
+38 now admitted; admitted ∪ excluded = pass still true.
+
+Checked: stat (two files); read the diff; kondo 0/0; the new test
+`published-target-sources-do-not-repeat-registry-admission` asserts that each
+old predicate drops its inactive fixture AND that the function still returns
+its path, so it fails on the old code by construction (codex-23 also reports
+the old-code failure). Two pre-existing `cascade-problems` failures are the same
+at parent and HEAD, per codex-23. Not live until a serving-JVM reload; no click.
+
+Remaining B on today's publication: 53 completion (13 unrecognised forms, 40
+unstated), plus downstream relation and benefit counts to be recomputed over
+the 394.
