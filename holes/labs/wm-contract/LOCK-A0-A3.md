@@ -86,4 +86,8 @@ names are `export` aliases, checked by byte-identical `pp.fullNames` signatures;
 alias file that imports `Holes` and the new module and exports the eight names, so its importers are
 unchanged); `28b8026561` (`WarMachine/PolicyPrecision` moves whole to `AIF/PolicyPrecision`,
 importing only `AIF.PolicyPosterior`, one qualifier respelled as above; the old path imports the
-old `PolicyPosterior` path and the new module and exports the 17 names).
+old `PolicyPosterior` path and the new module and exports the 17 names); `f10991111a` (`WarMachine/PolicySelection` is split: the generic
+selection law, six declarations, moves verbatim to `AIF/PolicySelection`, importing
+`AIF.PolicyPrecision` and Mathlib `ERealExp`; `selectionPosterior_eq_zero_of_risk_top`, indexed by
+`Holes.Vertex` and using `OutcomeRiskKL`, stays at the old path, which keeps its imports and exports
+the six names).
