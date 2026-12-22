@@ -101,4 +101,6 @@ old file exports the 14 names); `dfe2ad0d38` (six machine entries of `AIF/TermsR
 84/34 → 72/22 (total/WarMachine).; `9947d75d5e` (`CascadeEFE.kernel_sum` moves to `AIF/FiniteKernel`;
 `WantEffect`, `chance`, `wantTerm` and four lemmas move verbatim from `WarMachine/WantFreeEnergy` to
 `AIF/WantTerm`, which imports `FiniteKernel` and Mathlib only; both old files import the new ones and
-export the moved names, `WantEffect.mk`/fields included; locked closures unchanged).)
+export the moved names, `WantEffect.mk`/fields included; locked closures unchanged).; `10940b5f5c` (`novelty`, `expectedInfoGain` and six lemmas move
+verbatim from `WarMachine/PatternThetaNovelty` to `AIF/BetaNovelty`, Mathlib imports only; the old
+file exports the eight names; locked closures unchanged).)

@@ -2457,6 +2457,8 @@ SEP3d discovery (openai-26, read-only at `dfe2ad0d38`; ~/storage/c72/SEP3d-disco
 
 SEP3d-1 landed as mathlib4 `9947d75d5e`: 4 files; moved text identical apart from imports, namespace, opens and a `variable` line; exports cover the moved names and `WantEffect`'s constructor and fields; no sorry, axiom or native_decide; 36 gates pass, signatures byte-identical, legacy anonymous constructor still elaborates; claude-72 ran `lake env lean` on WantTerm, WantFreeEnergy, TermsCascade and Turn (exit 0). Closures: Turn 27/15 and roots 72/22 unchanged; TermsCascade 60/53 → 62/53 until SEP3d-3 repoints it. SEP3d-2 (BetaNovelty) dispatched.
 
+SEP3d-2 landed as mathlib4 `10940b5f5c`: 2 files; moved text identical apart from imports, namespace, `open scoped ENNReal` and section lines; BetaNovelty imports five Mathlib modules and nothing from DarkTower; the old file exports the eight names; no sorry, axiom or native_decide; 15 gates pass, no mixed-name `simp` goal; claude-72 ran `lake env lean` on BetaNovelty, PatternThetaNovelty, NoveltyRelations and Turn (exit 0). Locked closures unchanged. SEP3d-3 (repoint TermsCascade) dispatched.
+
 ### 77. One Hazel engine; the fork stays general-purpose (Joe, 2026-12-22)
 
 Local `~/hazel` `dev` (with the unpushed `1b9491d550`) carried an older copy of the headless CLI (`9dafba81ce`, `5625545918`; earlier versions of PR #3325's `450b9f0412`, `7beb7d4c12`), the WM room history, and the room runner `demo/hazel_room.py`. haz.el builds `fork/headless-session-holes` (PR #3325 + hole listing and `fill_hole`). One WM room (`r2-closure-room.hz` + look) gave the same statuses, revisions, programs and values on both builds; the newer one adds a `holes` field, orders `open` differently and keeps parser telemetry off stdout.
