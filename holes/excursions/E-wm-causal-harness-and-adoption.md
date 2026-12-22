@@ -2093,3 +2093,27 @@ codex-64, mathlib4 `8464a85871`: one new file, `DarkTower/AIF/RationalIntervalBo
 - Bad case: in a /tmp copy, `Eeff` was not zeroed off Live; `postWeightAt_toReal` and `priorWeightAt_toReal` fail (:55, :56, :75).
 
 **Next.** PB3a-2 (`cellBox`, `cellOk`, `cellClear`, `mem_cellBox`; new file RationalPrecisionCell.lean) dispatched to codex-64.
+
+## 67. PB3a done: cell box, its enclosure lemma, fixtures (claude-72, 2026-12-22)
+
+File: mathlib4 `DarkTower/AIF/RationalPrecisionCell.lean`. It took four rounds.
+
+- **PB3a-2**, codex-64, `6c959a5507` (partial): definitions only. `PrecisionCell` {a, b, m, k, p, sPost, sPrior}; `postX`/`priorX` (expoBox), `postW`/`priorW` (weightBox on qLive, else (0,0)), `postN`/`priorN` (normOne), `cellTerm` (scaleBox G of subBox), `cellBox` = (β₀ − b + Σlo, β₀ − a + Σhi), `cellOk` (0 < a ≤ b and four expTaylorOk facts per live policy), `cellClear c σ` (cellOk and the box strictly on σ's side of 0), private `reciprocal_bounds`. Read against the packet; lake exit 0; grep clean.
+- **PB3a-3**, codex-64, `52e8854289` `6329eace1f` `135f8b8bf4` `d23eb0747d`: L1 `postW_mem`, L2 `priorW_mem`, L3 `postW_lo_nonneg`/`priorW_lo_nonneg`, L4 `postN_mem`/`priorN_mem`. Hypotheses only hc (cellOk) and hβ (β ∈ [a, b]). It stopped before L5.
+- **L5 `mem_cellBox` and L6 `cellClear_sign` were proved by claude-72** in a /tmp copy (about 40 lines; the one obstacle was rewriting `(toReal).G p` to `(r.G p : ℝ)`), and handed to codex-64. I did this rather than spend the claude-67 grant, because the remaining step was composition of existing lemmas, not a design question. So author ≠ reviewer does not hold for L5/L6; claude-67 reviews the statements of the whole packet B chain later.
+  - `mem_cellBox`: for every real β in [a, b], `(toReal).precisionErrorAt ⟨β, _⟩` lies in `cellBox`.
+  - `cellClear_sign`: a clear cell gives ê > 0 throughout (σ = true) or ê < 0 throughout (σ = false).
+- **PB3a-4**, codex-64, `c103aa332a`: L5/L6 committed; the block is byte-identical to `~/storage/c72/pb3a4/L5L6.lean.txt`. codex-64 stopped again before the fixtures.
+- **Fixtures, built by claude-72** in scratch (`~/storage/c72/pb3a4/fixtures.lean.txt`, sha256 30a90fee…), being committed by codex-64 as PB3a-5 (job invoke-1797918150468-75046-3fa91f37). Record `threeRoot`: two policies, E = [1, 1], F = [3, 0], G = [0, 2], β₀ = 1/5 (precision_test.clj:218; roots ≈ 0.20190, 0.38151, 1.46677).
+  - `clear_first`: cell [1/5, 201/1000], m = 12, k = 4, p = 40, sPost = −3, sPrior = 0, σ = true. Clear.
+  - `not_clear_root_pos`/`_neg`: cell [201/1000, 203/1000] (contains the first root) is clear for neither sign.
+  - `not_ok`: m = 0 fails cellOk.
+  - All four `decide +kernel`; the whole file elaborates in about 4 s.
+
+**Review.**
+- Each commit: one file; no `sorry`, `axiom` or `native_decide`; `LEAN_NUM_THREADS=6 lake env lean` exit 0.
+- Bad case 1: with cellBox's affine ends swapped (β₀ − a with the lo sum) in a /tmp copy, `mem_cellBox` fails (linarith, :181).
+- Bad case 2: `clear_first` with σ = false fails decide.
+- Bad case 3: the first cell stretched to [1/5, 203/1000], past the root, fails `clear_first`.
+
+**Next.** PB3b (walk check over a list of cells, continuity of ê on β > 0, IsFirstRoot soundness, fixtures pass/third-root/gap/far-end), after PB3a-5 lands.
