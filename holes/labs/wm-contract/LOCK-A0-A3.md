@@ -130,4 +130,8 @@ PolicyRollout import; client files repoint import/open lines; 30 signatures iden
 `acyclicDescent`, `Below`, `IsMeet`, `hasMeets` and two rank lemmas moved verbatim from
 `WarMachine/CascadeOrder` to `AIF/Cascade/CascadeOrder`, names unchanged; the old file imports it and
 keeps the recorded-attempt families; 11 signatures byte-identical; Turn 17/0 with no `AIF.Cascade`
-module, roots 65/10 → 66/10).)
+module, roots 65/10 → 66/10).; `2787ed7343` (C2: the interpreted-pattern kernel core of
+`WarMachine/CascadeTransition` — `InterpretedPattern`, `guard`, `patternKernel`, `firstEnabled`,
+`cascadeKernel` and their lemmas — moved verbatim to `AIF/Cascade/CascadeTransition` (Mathlib-only); the old
+file imports it and exports 22 names incl. the structure's `mk` and fields; no client edits; 143 gates;
+signatures identical modulo namespace; Turn 17/0 with no `AIF.Cascade` module, roots 66/10 → 67/10).)
