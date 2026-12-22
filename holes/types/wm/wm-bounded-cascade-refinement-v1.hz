@@ -1,0 +1,41 @@
+let tied_minimum = true in
+let observed_tie_g = 0.4044927470625663 in
+let initial_budget = 4 in
+let first_family_digest = "family-0" in
+let refinement_operation = "reconnect" in
+let topology_witness_present = false in
+let reconnect_improves_g = true in
+let reconnect_legal = reconnect_improves_g && topology_witness_present in
+let discriminating_probe_present = true in
+let probe_pattern = "usage/capture-one-full-reset-window" in
+let probe_worst_case_eliminated = 1 in
+let observation_recorded = false in
+let observation_outcome = "stood" in
+let observation_receipt_present = false in
+let predecessor_retained = true in
+let g_decomposition_retained = true in
+let must_refine = tied_minimum && initial_budget > 0 in
+let blind_reconnect_rejected =
+  must_refine &&
+  observed_tie_g == 0.4044927470625663 &&
+  refinement_operation == "reconnect" &&
+  reconnect_improves_g && !reconnect_legal
+in
+let observation_required =
+  blind_reconnect_rejected && discriminating_probe_present &&
+  probe_pattern == "usage/capture-one-full-reset-window" &&
+  probe_worst_case_eliminated > 0 &&
+  predecessor_retained && g_decomposition_retained
+in
+let remaining_budget = initial_budget in
+let selected_before_observation = observation_required && observation_recorded in
+let replayed_observation_recorded = true in
+let replayed_observation_receipt_present = true in
+let strict_winner_after_observation =
+  observation_required && replayed_observation_recorded &&
+  replayed_observation_receipt_present && observation_outcome == "stood"
+in
+let stopping_on_first_tie_is_legal = tied_minimum && initial_budget == 0 in
+(must_refine, blind_reconnect_rejected, observation_required, remaining_budget,
+ selected_before_observation, strict_winner_after_observation,
+ stopping_on_first_tie_is_legal, observation_receipt_present)

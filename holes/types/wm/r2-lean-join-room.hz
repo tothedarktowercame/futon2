@@ -1,0 +1,9 @@
+let r2_lean_a_bound = ¿ in
+let r2_lean_certificate = ¿ in
+let r2_lean_b_ruling = ¿ in
+let r2_lean_state = fun a_bound -> fun b_ruling ->
+  if a_bound && b_ruling then "closed-in-lean"
+  else if a_bound && not b_ruling then "a-bound-b-open-blocked-on-operator-ruling"
+  else "open" in
+let checker_rule = "an import without a declaration reference is not consumption" in
+(r2_lean_state(r2_lean_a_bound)(r2_lean_b_ruling), r2_lean_certificate, checker_rule)

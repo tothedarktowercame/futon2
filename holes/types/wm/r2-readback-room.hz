@@ -1,0 +1,10 @@
+let acts_total = 316 in
+let acts_read_back = 25 in
+let acts_unread = 291 in
+let acts_read_plus_unread = 316 in
+let readback_requires_observation = fun observation_names_act -> if observation_names_act then true else false in
+let partition_holds = acts_read_plus_unread == acts_total in
+let negative_control_unobserved_act = readback_requires_observation(false) in
+let synthetic_act_unread = readback_requires_observation(true) in
+let room_state = "fixture values from 2026-11-30 run: regenerate with r2_readback_observe.py" in
+(partition_holds, negative_control_unobserved_act, synthetic_act_unread, acts_unread, room_state)

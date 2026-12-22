@@ -1,0 +1,9 @@
+let items_scanned = 576 in
+let stale_count = 7 in
+let mutation_records = 175 in
+let f_pi_declaration_present = true in
+let f_pi_join_present = false in
+let stale_requires_mismatch_evidence = fun mismatch_evidence_present -> if mismatch_evidence_present then true else false in
+let fresh_item_negative_control = stale_requires_mismatch_evidence(false) in
+let room_state = "fixture values from the 2026-11-30 run: regenerate with r8_mismatch_observe.py" in
+(stale_count, mutation_records, f_pi_declaration_present, f_pi_join_present, fresh_item_negative_control, room_state)

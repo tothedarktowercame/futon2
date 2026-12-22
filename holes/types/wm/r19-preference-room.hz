@@ -1,0 +1,10 @@
+let input_recorded_now = true in
+let text_identity_recorded = true in
+let c_terms = 3 in
+let u_t_terms = 24 in
+let declaration_consumes_terms = false in
+let preference_requires_matching_text = fun text_present_and_hash_matches -> if text_present_and_hash_matches then true else false in
+let negative_control_absent_target = preference_requires_matching_text(false) in
+let negative_control_hash_mismatch = preference_requires_matching_text(false) in
+let join_state = "fixture values from the 2026-11-30 run: regenerate with r19_preference_observe.py" in
+(input_recorded_now, text_identity_recorded, c_terms, u_t_terms, declaration_consumes_terms, negative_control_absent_target, negative_control_hash_mismatch, join_state)

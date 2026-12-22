@@ -1,0 +1,13 @@
+let catalogue_ok = true in
+let lean_ok = true in
+let clojure_ok = true in
+let hazel_ok = true in
+let arxana_ok = false in
+let changed_refused = true in
+let missing_refused = true in
+let absent_refused = true in
+let stale_refused = true in
+let positive_certificate = true in
+let controls_hold = changed_refused && missing_refused && absent_refused && stale_refused && positive_certificate in
+let certificate = catalogue_ok && lean_ok && clojure_ok && hazel_ok && arxana_ok && controls_hold in
+(catalogue_ok, lean_ok, clojure_ok, hazel_ok, arxana_ok, controls_hold, certificate)

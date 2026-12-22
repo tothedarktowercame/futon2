@@ -1,0 +1,6 @@
+let r2_readback_certificate = ¿ in
+let r2_checker_passed = ¿ in
+let r2_state = fun checker_passed -> if checker_passed then "closed-by-checker" else "open" in
+let unobserved_act_not_counted = fun observation_names_act -> if observation_names_act then true else false in
+let negative_control = unobserved_act_not_counted(false) in
+(r2_state(r2_checker_passed), r2_readback_certificate, negative_control)

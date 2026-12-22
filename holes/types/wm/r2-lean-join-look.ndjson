@@ -1,0 +1,5 @@
+{"op":"look"}
+{"op":"step","expected_revision":0,"tool":"update_definition","args":{"path":"r2_lean_a_bound","code":"true"}}
+{"op":"step","expected_revision":1,"tool":"update_definition","args":{"path":"r2_lean_certificate","code":"\"r2-lean-join-cert-717ba319e7c8a4a2\""}}
+{"op":"look"}
+{"op":"snapshot"}

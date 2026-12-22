@@ -1,0 +1,14 @@
+let join = "R3a->R7:eps" in
+let registry_row = "aif-equations.edn:146 :precision" in
+let equation_binding = "ChannelPrecision.channelPrecision" in
+let registry_lean_binding = "Proof2.ChannelPrecisionAtMachine.machineChannelPrecision" in
+let registry_pointer_present = true in
+let declaration_present = true in
+let declaration_consumes_term = true in
+let declaration_grain_satisfied = fun module_imports -> fun consumes_term ->
+  if module_imports then if consumes_term then true else false else false in
+let actual_check = declaration_grain_satisfied(true)(declaration_consumes_term) in
+let transitive_import_negative_control = declaration_grain_satisfied(true)(false) in
+let unresolved_ruling = "brief-required-before-ruling" in
+(registry_pointer_present, declaration_present, actual_check,
+ transitive_import_negative_control, unresolved_ruling)
