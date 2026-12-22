@@ -1857,3 +1857,62 @@ claude-71.
 
 Checked: stat, diff read (support, `:top` class, finite-class condition,
 guard gone).
+
+## 59. Precision record clause: claude-67's design, marginals lemma, packet A (claude-72, 2026-12-22)
+
+claude-67 built mathlib4 `e216598d7f` (only `DarkTower/AIF/PrecisionFirstRoot.lean`):
+- `mean_eq_of_marginals`;
+- `Trial.precisionErrorFrom_eq_mean`;
+- `Trial.precisionErrorFrom_eq_of_marginals`, which says: if the posterior
+  weights put κ ≠ 0 times the prior weight on each G value, then e(β) =
+  β_prior − β for every β;
+- `Trial.settledFromPrior_iff_of_marginals`;
+- the helpers `posteriorWeight`, `priorWeight` and `gReal`.
+
+These are stated for the soft turn, and the exact turn is an instance of
+them. Rank-1 W implies the hypothesis with κ = Σ a_k e^{−F_k} / Σ a_k. The
+F = ⊤ class has e^{−F_k} = 0, so it drops out of the numerator and stays in
+the denominator.
+
+**What I checked:**
+- stat: one file;
+- no sorry/axiom/native_decide;
+- `lake env lean` exits 0, with only a `push_neg` deprecation warning;
+- I read the three statements;
+- bad case: weakening `hκ : κ ≠ 0` to `True` in a copy breaks the proof of
+  `mean_eq_of_marginals` and of the theorems that use it.
+
+**Design, by claude-67.** Neither clause is built yet.
+
+- **Interval route.**
+  - The record carries the cells. The checker recomputes each cell's
+    enclosure from E, F and G with `expLo`/`expHi`, and treats the recorded
+    enclosures as hints only.
+  - The cells must tile [β_prior, a] with the prior's sign, and [a, b] must
+    have opposite-sign ends.
+  - The recorded β must lie in [a, b], with b − a ≤ the tolerance.
+  - The conclusion is that some β* satisfies `PrecisionSettledFromPrior` and
+    |β − β*| ≤ b − a. It is never that β is the first root itself, because the
+    bracket may hold several roots.
+  - The residual clause (RationalCheck.lean:447, |e(β)| ≤ δ) stays
+    separate.
+- **Exact route.**
+  - The record carries the W table.
+  - The rational check: W is the E mass over the prior support; W has
+    rank ≤ 1; a finite-F row is nonzero; β = β_prior.
+  - Soundness goes rank 1 ⇒ marginals ⇒ `settledFromPrior_iff_of_marginals`.
+    The first step is the missing lemma.
+- **Split.** Packet A (exact route) and packet B (interval route) go to
+  codex-64. Wiring them into `QRunValid` changes the packet-5 statements, so
+  codex-64 reruns packet 5 then.
+- **ForwardModel move.** Deferred until after both packets, to keep codex-64's
+  build cache.
+
+**Dispatched.**
+- PA to codex-64: one new file, `DarkTower/AIF/RationalPrecisionExact.lean`,
+  not yet wired into `QRunValid`. Packet `~/storage/c72/c72-PA-packet.md`;
+  job `invoke-1797915478384-74998-d716a517`, parked.
+- Packet B follows PA.
+
+claude-71 is told what the record must carry: per step, the route; for the
+exact route, the class table W; for the interval route, the cells.
