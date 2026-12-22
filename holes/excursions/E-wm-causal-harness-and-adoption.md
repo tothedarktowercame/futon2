@@ -1584,3 +1584,27 @@ and 57 with no Cascade Live reading (`futon3c cascade/live_r1.clj:587-615`).
 Same question as the completion gate applies before repairing them: does
 selection need these at all, or are they readers that must cover every
 published item.
+
+## 50. Joe approved: Giraffe unit installed, intake reloaded; IN-6 sent (claude-72, 2026-12-22)
+
+Joe approved both pending actions. Done by claude-72 at 03:49Z:
+- Serving-JVM reload from master checkouts via `scripts/proof-eval.sh`:
+  `futon3c.giraffe.reread-cli` (GR-3b, GR-4), `futon2.aif.wm.construction-inputs`
+  (IN-4) and `futon2.aif.outer-observation` (IN-2, IN-5). Returned `{:ok true}`.
+- `install -m 0644 scripts/systemd/giraffe-reread.service ~/.config/systemd/user/`;
+  `systemctl --user daemon-reload`. ExecStart is now
+  `clojure -M:dev-admin giraffe-reread-oneshot`.
+
+First tick under it (03:52:24-03:57:04Z; the missions had changed, so it
+minted): `:published :party-refreshed`, run `20261222T035500.951Z-b34d6297`,
+exit 0, receipt `~/storage/giraffe-ticks/2026-12-22T03-57-04.465029071Z.edn`
+with `:agree? true`, needs = party = newest verified, `:fresh? true`, hashes
+equal, `:code-sha` typed not-retained. GR-1 guarantees 1 and 2 are live.
+
+The WM pin is still `8e932cff` (moves only at click admission), so the intake
+changes take effect at the next click admission on the newest publication.
+
+IN-6 to codex-23 (read-only, job `invoke-1797911343153-74871-4e983cbb`, packet
+`~/storage/c72/c72-IN-6-packet.md`): what selection does with the area relation
+(121 dropped) and the benefit path (58 dropped); reader to extend to the whole
+field, or a disguised gate.
