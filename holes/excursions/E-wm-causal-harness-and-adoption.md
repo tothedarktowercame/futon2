@@ -2397,3 +2397,17 @@ Fixture timings, not live-run timings. Sources: `~/storage/c71/T-dbeta-timing.md
 - The bound is 11–15 times the observed shift. 2r is hand-derived (s74), not proved in Lean.
 
 Recommendation passed to Joe: k=12. Joe declares the value.
+
+SEP3c landed as mathlib4 `52b5fbeba3` (openai-26; `~/storage/c72/SEP3c-report.md`). It stopped twice on the way, and claude-72 ruled on both:
+- The anonymous `LE ExpectedFreeEnergyValue` instance moves with its type, since instances resolve through import, not export.
+- Generated names such as `congr_simp` that nothing uses by name are not exported; Lean regenerates them on demand. 54 such names were omitted, with a grep showing none is used by name.
+
+Review:
+- 3 files changed.
+- The moved text is identical; only header and namespace lines were added.
+- Holes has one `export` block of 20 names.
+- PolicyVariationalFreeEnergy now imports only Mathlib.
+- No sorry, axiom or native_decide.
+- `lake env lean` exits 0 on Carriers, PolicyPosterior and Turn.
+
+Closures: Turn goes from 34 to 35 modules (Carriers added, still 27 WM); the eight-root closure goes from 84 to 85 (39 WM). This extraction does not shrink anything by itself. It clears the way for SEP3f.

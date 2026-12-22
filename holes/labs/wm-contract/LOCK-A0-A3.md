@@ -73,4 +73,6 @@ outside the moved file touches only `import`/`open` lines. Moves so far: `48cb83
 move, text unchanged, to `AIF/TermsIdentifiedMachine`; Turn's closure loses the Proof2 chain and
 TermsCascade, 105 → 34 DarkTower modules); `c0934cf4b1` (`expectedInformationGain` and `modelUncertaintyBonus`
 move, text unchanged, to `AIF/TermsIdentifiedMachine`; `AIF/TermsIdentified` no longer imports
-`Holes`).
+`Holes`); `52b5fbeba3` (the generic carriers `ProbabilityKernel`, `ParameterPriorKernel`,
+`NonnegativeReal`, `ExpectedFreeEnergyValue` with its `LE` instance, `ExpectedInformationGainValue`
+and `softmax` move verbatim to `AIF/Carriers`; `Holes` re-exports the 20 old names).
