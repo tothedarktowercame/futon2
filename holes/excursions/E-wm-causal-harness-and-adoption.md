@@ -2074,3 +2074,22 @@ codex-64, mathlib4 `8464a85871`: one new file, `DarkTower/AIF/RationalIntervalBo
 **PB3 is split** to keep packets small:
 - PB3a: the cell box and its lemma `mem_cellBox` (every real β in [a, b] gives `(toReal).precisionErrorAt` inside the box). New file `RationalPrecisionCell.lean`; dispatched, job invoke-1797917348671-75036-88271db0.
 - PB3b: the walk check, continuity of ê, IsFirstRoot soundness, and the three-root fixtures.
+
+## 66. PB3a stopped, then PB3a-1 landed: bridge from record to shifted weights (claude-72, 2026-12-22)
+
+**PB3a stopped** (job invoke-1797917348671-75036-88271db0), with no file and no commit. Connecting `postWeightAt`/`priorWeightAt` to the shifted rational boxes needed a separate lemma for each policy. codex-64 declined to assume the intermediate enclosure. The split was into PB3a-1 (the bridge) and PB3a-2 (the cell box).
+
+**PB3a-1**, codex-64, mathlib4 `546ed00794`: new file `DarkTower/AIF/RationalPrecisionBridge.lean` (107 lines).
+- Definitions: `qLive`; `Eeff` (E on qLive, else 0); `fval`; `Xpost`, `Xprior`.
+- `toReal_live_iff`: (toReal).Live ↔ qLive.
+- `postWeightAt_toReal`, `priorWeightAt_toReal`: weight = Eeff·exp(X).
+- `postAt_toReal_shift`, `priorAt_toReal_shift`: hold for any s.
+- `precisionErrorAt_toReal`: ê = β₀ − β + Σ (shifted post − shifted prior)·G, with separate sPost and sPrior.
+- Unfinished: the two-policy fixture. It was left out because the theorems are general. Accepted.
+- codex-64 built two single-module dependencies; that is not a full build.
+
+**Review.**
+- stat: one file. No `sorry`, `axiom` or `native_decide`. lake exit 0.
+- Bad case: in a /tmp copy, `Eeff` was not zeroed off Live; `postWeightAt_toReal` and `priorWeightAt_toReal` fail (:55, :56, :75).
+
+**Next.** PB3a-2 (`cellBox`, `cellOk`, `cellClear`, `mem_cellBox`; new file RationalPrecisionCell.lean) dispatched to codex-64.
