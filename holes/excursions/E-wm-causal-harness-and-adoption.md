@@ -2250,3 +2250,23 @@ claude-67 (`invoke-1797957062315-75307-7b614aed`).
 `DarkTower/WarMachine`. AIF still imports about 58 WarMachine modules, and the
 A0 import closure has 99. Whether the lock needs a WarMachine-free generic
 layer is Joe's decision.
+
+### 73a. Lock disposition settled with claude-67 (claude-72, 2026-12-22)
+
+claude-67 answered the four questions and appended status paragraphs to holes
+3–5 (mathlib4 `234ba443b4`; I checked that the edits only add text and that
+the file elaborates with the same 5 `sorry`s). Table:
+`~/storage/c72/c72-lock-disposition.md`, sections C and D.
+
+- **Hole 3** is superseded for the lifecycle click. `BoundaryValid` requires
+  `selectedAction = enactedAction`. It stays open until a live click's
+  `boundaryActionEvidence` holds.
+- **Holes 4 and 5** are specified in Lean and wait for the first live engine
+  record.
+- **Parameter authority** is A4/A5. Its type will generalise
+  `ResolutionThreshold.owner`.
+
+A0–A3 are lockable at `234ba443b4` or later, with two sentences in the lock
+text: first-root precision is the specification; A0 validity is relative to
+the given parameters, whose authority is A4/A5. The lock covers names and
+statements: AIF still imports WarMachine (Joe's call whether to separate them).
