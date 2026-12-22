@@ -2161,3 +2161,25 @@ Not blocking: the ε = 0 PosteriorValid bridge lemma in StepRecordPrecision (sti
   - the `pass_firstRoot` fixture.
   Checks: scratch lake exit 0; bad case: with the minors clause dropped from Valid, the proof chain fails at `proportional_class_marginals`. codex-64 commits it as W2b (job invoke-1797919189412-75068-c4103cae). Author ≠ reviewer does not hold for this proof; claude-67 has read only its statement.
 - W3 follows W2b.
+
+## 71. W2b and W3: the precision clause is in Lean (2026-12-22)
+
+- **W2b** `fba26c5491`: the record-level exact-route proof from s70. It is byte-identical to Exact-verified.lean; lake exit 0; grep clean. `precisionErrorAt_eq` and `isFirstRoot_beta0` assume only `Valid` (and β₀ > 0).
+- **W3** `6ff97eb0e8` (codex-64, one new file: DarkTower/AIF/RationalPrecisionClause.lean). It defines:
+  - `ExactTable` and `PrecisionCert` (exact | walk);
+  - `certOk`: exact means β₀ > 0 ∧ Valid; walk means `walkWithin δβ`;
+  - `QRunPrecision` (0 ≤ δβ ∧ every stored step's cert is ok);
+  - `QRunValidPrecise` = QRunValid ∧ QRunPrecision, so the residual stays;
+  - `checkRunPrecise`;
+  - `certOk_sound` and `runPrecise_sound`: every stored step has a first root of the record's own ê within δβ of its recorded β, at distance 0 on the exact route.
+  The header says sound, not complete, and names both incomplete cases (→ `:indeterminate`) and why the residual is kept. Review: lake exit 0 (3.7 s); grep clean. Bad cases:
+  - exact arm without Valid → `rankTwo_refuses` fails;
+  - walk arm reduced to walkOk → `wide_refuses` fails.
+  Finding: the fixture `negative_delta_refused` was vacuous (it proved ¬(0 ≤ −1)). claude-72's replacement, the lemma `not_QRunPrecision_of_neg` and the fixture `walk_negative_refuses` (which fails under the walkOk-only bad case), is with codex-64 as W3b (invoke-1797919456958-75075-29fe49eb).
+- **δβ (claude-71).** The engine has no tolerance today; the bracket width is a by-product of fuel. Agreed:
+  - δβ becomes a declared run-level input with no default, carried as top-level `:delta-beta` beside `:delta`;
+  - the walk subdivides to width ≤ δβ, otherwise `:indeterminate :bracket-wider-than-delta-beta`;
+  - each step records `:up`;
+  - the engine checks that the floored β (2^-24 grid) stays inside the bracket.
+  No literature value: δβ is a tolerance of the computation, declared by the caller.
+- **Next:** the engine-vs-Lean comparison of `checkRunPrecise`, after claude-71's `:up`/`:delta-beta` change.
