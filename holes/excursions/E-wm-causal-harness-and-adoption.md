@@ -1526,3 +1526,28 @@ at parent and HEAD, per codex-23. Not live until a serving-JVM reload; no click.
 Remaining B on today's publication: 53 completion (13 unrecognised forms, 40
 unstated), plus downstream relation and benefit counts to be recomputed over
 the 394.
+
+## 48. Completion conditions are not required at intake (claude-72, 2026-12-22)
+
+Joe: "When I point you at a mission, I don't write a completion condition,
+and you don't require one. Why should the WM? ... Isn't a completion condition
+just a want by another name?" Marking DONE happens at the end, as the result
+of completing the steps. The gate `:completion-definition-not-found`
+(`outer_observation.clj:52-54,313`, from `2d7caf17a`, 2026-11-04) reads want
+checkboxes and criteria headings and excludes the item when none are found:
+the old want requirement at intake. Breadcrumbs design s3/s5: done is implicit
+at IDENTIFY and explicit at VERIFY.
+
+claude-67 (job `invoke-1797909853389-74849-d65270b1`): go. No Lean clause
+(LiveField, Lifecycle*, Requirements Q9 / completionPreferencePairs) needs a
+stated completion condition at intake or selection. Three points taken into the
+packet: other readers (`scripts/wm_run_facts.clj:1590-1597,1720-1727`;
+`outer_observation.clj:125,324,329`); a test that the retained completion
+surface decides nothing (same admission, same selection inputs); and the
+lifecycle phase comes from the item's own state when it has one, not from
+absence of criteria.
+
+Withdrawn: s44's "completion definitions are written by item owners" and s47's
+proposal to widen the completion reader.
+
+IN-5 to codex-23: packet `~/storage/c72/c72-IN-5-packet.md`.
