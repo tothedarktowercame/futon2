@@ -506,6 +506,7 @@
                       (model/received :said 0)]
         emitted (assembled-at arithmetic-model observations 2)]
     (is (:step-valid? emitted))
+    (is (:valid (record-values/check-exact-table emitted (:exact-table emitted))))
     (is (nil? (:action emitted)))
     (is (nil? (:handedDown emitted)))
     (is (some #(= :action_iff (:part %))

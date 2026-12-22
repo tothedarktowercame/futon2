@@ -891,8 +891,9 @@
                            (contains? precision-result :up)
                            (assoc :up (:up precision-result))
 
-                           (= :free-energy-independent-of-expected-free-energy
-                              (:zero-reason precision-result))
+                           (or (= :free-energy-independent-of-expected-free-energy
+                                  (:zero-reason precision-result))
+                               (= :final-step (:convergence precision-result)))
                            (assoc :exact-table
                                   (record-values/exact-table
                                    (assoc value-step :beta beta

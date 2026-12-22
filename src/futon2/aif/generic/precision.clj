@@ -686,15 +686,31 @@
                   (let [far (if (= direction :up)
                               (second (:beta-bracket result))
                               (first (:beta-bracket result)))
+                        head-witness (if (empty? (:zero-excluded-cells result))
+                                       (point-witness record-data beta-prior direction)
+                                       nil)
                         far-witness (point-witness record-data far
                                                    (if (= direction :up) :down :up))]
-                    (if (= :indeterminate (:status far-witness))
+                    (cond
+                      (and (some? head-witness)
+                           (= :indeterminate (:status head-witness)))
+                      {:status :indeterminate :reason :point-witness-not-certified
+                       :at :beta-prior :witness head-witness
+                       :beta-bracket (:beta-bracket result)}
+
+                      (= :indeterminate (:status far-witness))
                       {:status :indeterminate :reason :point-witness-not-certified
                        :far far-witness
                        :beta-bracket (:beta-bracket result)}
-                      (let [[a b] (:beta-bracket result)
+
+                      :else
+                      (let [result-with-head
+                            (if (some? head-witness)
+                              (assoc result :zero-excluded-cells [head-witness])
+                              result)
+                            [a b] (:beta-bracket result-with-head)
                             width (- b a)
-                            decorated (assoc result :far-witness far-witness
+                            decorated (assoc result-with-head :far-witness far-witness
                                             :up (= direction :up)
                                             :delta-beta delta-beta)]
                         (if (<= width delta-beta)

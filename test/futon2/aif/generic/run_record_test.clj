@@ -54,7 +54,7 @@
     (is (every? (fn [step]
                   (:valid (record-values/check-exact-table step (:exact-table step))))
                 exact))
-    (is (= [5 3] [(count exact) (count interval-accepted)]))))
+    (is (= [8 0] [(count exact) (count interval-accepted)]))))
 
 (defn- support-indices [weights values]
   (reduce (fn [indices index]
