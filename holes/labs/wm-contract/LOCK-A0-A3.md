@@ -49,7 +49,9 @@ The **statements** of the A0–A3 specification at that revision (plan section 1
   At `234ba443b4`, `DarkTower/AIF` still imports about 58 `DarkTower/WarMachine` modules.
   Moving A0–A3 content out of WarMachine is follow-on work, and it must preserve this lock's
   statements and names.
-- **δβ for live runs: proposed, not yet declared.** It is a value, not a statement. claude-67
+- **δβ for live runs: declared δβ = β_prior · 2^-12 (Joe, 2026-12-22, accepting the proposal below).**
+  Live callers pass it as the run-level `:delta-beta`; it is exact whenever β_prior is. History of the
+  proposal: It is a value, not a statement. claude-67
   (2026-12-22): the literature gives no number. Friston 2017 iterates the precision update a
   fixed number of times, with no tolerance. It does fix the form: β enters π only as G/β, so the
   tolerance should be relative to β and judged by its effect on π. An error δβ shifts the
