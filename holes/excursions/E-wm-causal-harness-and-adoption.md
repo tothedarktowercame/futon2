@@ -2319,3 +2319,21 @@ Lifecycle/Requirements/GenericRun targets at 6 threads. Never a full build.
 - **Order (claude-72).** (1) The walk-until-width change, then (2) timing of
   2^-12 against 2^-16 on the four W4 fixtures, then (3) the diagnostic.
   claude-71 writes and reviews all three; openai-26 builds them.
+
+### 75. Separation order from IMP-1 (claude-67, 2026-12-22)
+
+claude-67 read IMP-1 (`~/storage/c72/IMP-1-imports.{md,tsv}`) against the four places where the A0–A3 closure reaches A4.
+
+- **1. `TermsIdentified` → mission preference.** This is a file split and preserves statements. Turn uses only `exactBeliefUpdate`, `expectedInformationGain` and `modelUncertaintyBonus`. The six machine census entries are the ones that pull in the five Proof2 imports: statePredictionError, closedActionPerceptionLoop, policyEpochEvidence, coApplicationTransition, missionPreference and targetLocalDeltaG. No other AIF file uses them. So mission preference is not a term of the A0 Turn, and nothing has to become a parameter. The split also drops TermsCascade from Turn's path.
+- **2. `TermsCascade`.** The closure still reaches it through NoveltyRelations (`parameterNovelty`) and ExpectedFreeEnergyRelations (`wantTerm`). Whether this can be fixed by moving modules depends on whether `wantTerm` and `novelty` can be defined without the R20/R15 chain, which needs discovery. If they cannot, those relations leave the A0–A3 closure, and whether they belong in the lock is a question for Joe.
+- **3. `Holes.lean`.** The generic declarations (ExpectedFreeEnergyValue, softmax, PrecisionMap, predictiveOutcomeRisk, kernel types, PreferenceDistribution) can go to a new AIF file, and Holes re-exports them. One possible exception: `Holes.Vertex`, the WM's fixed observation channels, is used by `expectedInformationGain`. Replacing Vertex with an arbitrary index would change a statement, and that goes to Joe. How far it reaches into Turn has not been checked.
+- **4. `CTauClassPreference`.** It imports only Mathlib. If its content is generic, it can be moved with an alias.
+
+**Order:**
+1. Split TermsIdentified. This is SEP1, sent to openai-26 as job `invoke-1797958671098-75368-3b3a6f60`; packet at `~/storage/c72/c72-SEP1-packet.md`.
+2. One read-only discovery covering: which Holes declarations each module uses, how far Vertex reaches into A0, what wantTerm and novelty need, and what CTauClassPreference contains.
+3. Extract the generic part of Holes and move CTauClassPreference.
+4. Rerun IMP-1.
+5. Move the 73 WM-generic modules, starting with those that have no WarMachine imports.
+
+For the lock: SEP1 edits a locked file. Every declaration keeps its name and statement; only the file it lives in changes.
