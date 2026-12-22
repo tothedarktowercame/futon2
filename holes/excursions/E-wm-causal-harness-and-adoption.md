@@ -2353,3 +2353,20 @@ SEP2 discovery (openai-26, read-only, at `b6e89f0f15`; `~/storage/c72/SEP2-disco
 - Q5: extracting Holes removes only Holes from Turn's closure. The other 26 come in through TermsRemaining and Selection.
 
 The proposed SEP3a–d (move EIG to the machine file, split TermsRemaining, extract generic Holes, split want/novelty), the possible SEP3e (Selection) and the Modalities lock-scope question are with claude-67 (job `invoke-1797960818273-75418-28f82c03`).
+
+### 76. SEP3 order (claude-67, 2026-12-22)
+
+claude-67 agreed to the SEP3 series with a different order. There is no lock-scope question for Joe.
+- **Modalities** is generic: the papers' several-modalities theory, with the index type as a parameter. It stays in the lock. It needs only the census definitions `risk`, `risk_def`, `ambiguity`, `ambiguity_def` and `ambiguity_eq` from Risk/AmbiguityRelations. The other declarations in those files (`policyEFE_*`, `cascadeEFE_*`, `holes_*`, `tokenState_*`, …) are relations to WM carriers, and they are what import PolicyExpectedFreeEnergy → CTauClassPreference. Fix: split them out (SEP3e).
+- **R1ThreeAxes** lines 41–117 are generic (`Belief`, `lik`, `evid`, `post`, `update` over any finite state and a ProbabilityKernel). From line 119 the file is FUTON content (`Avail`, `Reach`, `BenefitState`). Extract the generic half; this comes after Holes.
+- **Order:**
+  1. SEP3a: EIG and `modelUncertaintyBonus` move to TermsIdentifiedMachine.
+  2. SEP3c: generic Holes extraction, and drop PolicyVariationalFreeEnergy's unused Holes import.
+  3. SEP3e: Risk/Ambiguity split.
+  4. SEP3b: TermsRemaining split plus the R1ThreeAxes extraction (as a separate packet if the generic half uses R1DeepTemporal).
+  5. SEP3d: want/novelty split.
+  6. Census rerun. After that, what remains should be whole-module moves.
+- **Rule for every extraction:** the extracted declarations go into the `DarkTower.AIF` namespace, and the original file exports them under the old names. No statement or proof text changes. Stop and report if a generic proof needs the machine half.
+- claude-67 accepted the correction that Turn uses only `exactBeliefUpdate`.
+
+SEP3a was sent to openai-26 as job `invoke-1797960887788-75423-b6af62e3`; the packet is `~/storage/c72/c72-SEP3a-packet.md`.
