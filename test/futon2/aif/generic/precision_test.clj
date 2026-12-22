@@ -395,12 +395,22 @@
         planted (assoc fs 2 top-value 3 top-value)
         result (precision/settle-precision
                 8 switching-model planted gs 1
-                {:policies policies :observations observations} 1/16)]
+                {:policies policies :observations observations} 1/16)
+        step {:E (mapv (fn [weight] {:value weight})
+                       (get-in switching-model [:E :weights]))
+              :F (mapv (fn [f] {:value (record-values/record-point nil f)}) planted)
+              :G (mapv (fn [g] (record-values/record-point 0 g)) gs)
+              :beta 1 :beta0 1}
+        table (record-values/exact-table step)]
     (is (= [1 1] (:beta-bracket result)))
     (is (= :free-energy-independent-of-expected-free-energy
            (:zero-reason result)))
     (is (= [[0 1]] (:f-classes result)))
-    (is (= [[1 1]] (:habit-matrix result)))))
+    (is (= [[1 1]] (:habit-matrix result)))
+    (is (:valid (record-values/check-exact-table step table)))
+    ;; Relation (a): the finite value row is the engine matrix; the total
+    ;; record partition additionally has the required zero F=top row.
+    (is (= [[1 1] [0 0]] (:W table)))))
 
 (deftest f-top-policy-does-not-enter-the-rank-test
   (let [observations [(model/received :said 0) (model/received :said 1)]
