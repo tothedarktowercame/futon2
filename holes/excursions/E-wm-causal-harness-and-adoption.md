@@ -1829,3 +1829,31 @@ design now that `:zero-excluded-cells` exists.
 **Checked.** I read the stat (7 files), `rank-at-most-one?` (all 2×2 minors,
 exact), `search-cell`, `settle-precision` and the F/G handling. I did not rerun the suite; the
 generic suite is 147 tests and 811 assertions, by claude-71.
+
+## 58. Exact route: one support set instead of a guard (claude-72, 2026-12-22)
+
+Joe asked that the s57 finding be fixed by stopping the bad input from arising, not by
+guarding against it. A guard only turns a wrong answer into a stop.
+
+The cause was two support sets. π0 sums over `prior-support`, while the rank test
+ran over `eligible-indices`.
+
+claude-71's `8277c1896` (precision.clj and its test) builds W over
+`prior-support`. Policies with F = ⊤ get signature `:top`, which makes them one more F class. Such a
+class drops out of π (e^{−∞} = 0) and stays in π0, so rank ≤ 1 still gives
+e(β) = β_prior − β, provided some F class is finite.
+
+The guard briefly landed in `fdbf52a38` and is now removed. No new refusal was
+added.
+
+Tests:
+- Fails on `382192f1c`: an F = ⊤ policy with a different finite G. The old code
+  took the exact route; the new code takes the interval path.
+- Passes on both: a proportional ⊤ row, where the exact route is right.
+- A rank-2 case.
+
+No existing value moved. The suite now has 150 tests and 821 assertions, by
+claude-71.
+
+Checked: stat, diff read (support, `:top` class, finite-class condition,
+guard gone).
