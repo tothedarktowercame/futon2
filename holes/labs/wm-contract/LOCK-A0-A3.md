@@ -105,4 +105,8 @@ export the moved names, `WantEffect.mk`/fields included; locked closures unchang
 verbatim from `WarMachine/PatternThetaNovelty` to `AIF/BetaNovelty`, Mathlib imports only; the old
 file exports the eight names; locked closures unchanged).; `af39187f0d` (`AIF/TermsCascade` imports `BetaNovelty` and `WantTerm`
 in place of the two WarMachine files and respells four qualifiers to the same constants; its closure
-63/53 → 18/10; locked closures unchanged).)
+63/53 → 18/10; locked closures unchanged).; `cf690736c8` (R1: 25 opens in 22 AIF files and
+`WarMachine/ActiveInferenceProfile:61`, plus `Selection`/`StepRecordPrecision` imports, repointed from the
+WarMachine alias namespaces `PolicyPrecision`/`PolicySelection`/`PolicyPosterior` to the canonical AIF
+ones; seven `ReindexObservations` qualifiers respelled to the same constant; 32 signatures byte-identical;
+Turn 27/15 → 24/12, roots 72/22 → 69/19).)
