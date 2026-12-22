@@ -2183,3 +2183,22 @@ Not blocking: the ε = 0 PosteriorValid bridge lemma in StepRecordPrecision (sti
   - the engine checks that the floored β (2^-24 grid) stays inside the bracket.
   No literature value: δβ is a tolerance of the computation, declared by the caller.
 - **Next:** the engine-vs-Lean comparison of `checkRunPrecise`, after claude-71's `:up`/`:delta-beta` change.
+
+## 72. W4: engine records agree with Lean checkRunPrecise (2026-12-22)
+
+- Engine side, from claude-71:
+  - A0-12 `4db6c86ff`: a declared `:delta-beta`, per-step `:up`, and `:indeterminate :bracket-wider-than-delta-beta`.
+  - A0-13 `b04e5db9e` + `18a87177f` + `cc56e28e0`: `:exact-table` and `check-exact-table`.
+  - `b7f69dac9`: a degenerate head cell when the root lies in the first cell, and an exact table on final steps.
+  - A0-14 `ea2330439`: `precise-record/check-run-precise`.
+  The β representative is clamped into its bracket (rollout_record.clj:463-470; read).
+- W4a `34fbbbe505` (codex-64): the record emitter is factored into scripts/generic_record_emit.clj, which has no side effects and takes explicit dimensions. claude-72 reran the generator into a copy: GenericRunCheck.lean is byte-identical.
+- W4 `9a5e781924` (codex-64): scripts/generate_generic_run_precise.clj and DarkTower/WarMachine/GenericRunPrecise.lean.
+  - The generator pins the four records in ~/storage/c71/w4-records/ (switching, counts-switching, arithmetic, switching-nothing). It reads δ, δl, n and δβ from each record, and reads `:beta-bracket` only in the M9 mutation.
+  - Results: U1–U4 true; M1 (up flipped), M2 (δβ 1/1000), M3 (head off β₀), M4 (far witness with the same sign), M5 (β = 2), M6 (W cell), M7 (g-value) and M8 (δβ −1) false; M9 (bracket only) true. All 13 agree.
+  - Review: grep clean. In a scratch copy with U3 and M6 flipped, exactly those two theorems fail and the other 11 elaborate (28.8 s).
+- Limits:
+  - Each mutation's false is a whole-clause Boolean, not the conjunct the mutation targets. M5 also breaks the QRunValid residual.
+  - There is no engine record with a multi-cell up walk; the up walk has only its degenerate head cell.
+  - The zero top-F row with finite G is never produced by the engine (F = ⊤ only comes with G = ⊤) and is covered only by the Lean fixtures.
+  - Fixture δβ values (1/8, 1/16) are fixture choices, not a precision to cite. The live caller's δβ goes to Joe when the adapter exists.
