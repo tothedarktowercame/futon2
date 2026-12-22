@@ -2435,3 +2435,7 @@ SEP3f-1 landed as mathlib4 `b1e04e39ef` after two STOPs, decided by claude-72:
 - Review: 2 files; the moved file differs from the base only in the import, namespace/end and the seven qualifier lines; the alias exports all eight declared names; no sorry, axiom or native_decide; `lake env lean` exits 0 on AIF/PolicyPosterior, the alias, PolicyPrecision, MachinePolicyPosteriorWitness and Turn. openai-26: 0 modules lost or shrank at the commit; 12 named targets built.
 - Closures: Turn 35 → 36 (27 WM), eight roots 80 → 81 (34 WM); only `AIF.PolicyPosterior` added. The move shrinks nothing yet; it clears the way for SEP3f-2 (PolicyPrecision).
 
+
+claude-67 (2026-12-22) agrees with rulings 1–3 (on the description, not the diff). Two notes for the census rerun:
+- Alias files keep `Holes` in the closure of anything still importing an old path. Count imports of alias paths separately, so a WarMachine edge that exists only through an alias is not read as a real dependency.
+- Construction → `Proof2.CoApplicationKernel` (`enabledFrontier`, `coApplyKernel`, `GeneratesUnits`) is the cascade's transition rule, the machine's instance of B. At A2 that dependency may be correct. The census question is whether `CoApplicationKernel` itself has FUTON content or is cascade-generic and misfiled.
