@@ -38,7 +38,7 @@ def write_census(directory, rows, *, label="wm-kinds", revision=REVISION):
 
 
 @pytest.fixture
-def census(tmp_path, monkeypatch):
+def census(tmp_path, monkeypatch, mini_repo):
     monkeypatch.setattr(spec, "CENSUS", tmp_path)
     monkeypatch.setattr(spec, "_integration_head", lambda directory: "32b8f16" + "0" * 33)
     return tmp_path
@@ -225,6 +225,76 @@ def mini_repo(tmp_path, monkeypatch):
     git(repo, "branch", "sa-merge", base)
     monkeypatch.setattr(spec, "AXOLOTL", repo)
     return repo, base
+
+
+@pytest.fixture
+def integration_census(census, mini_repo):
+    repo, master = mini_repo
+    write_census(census, [row("a", ":gap/maps")])
+    git(repo, "switch", "-c", "seat")
+    (repo / "README").write_text("accepted seat change\n")
+    fix = commit(repo, "fix", "README")
+    receipt = dict(id="accepted", form="fix maps", gap_kind="step2", state="done", outcome="fix",
+                   commit_sha=fix)
+    return repo, master, receipt
+
+
+def _integrates(items):
+    return [item for item in seed(items) if item["gap_kind"] == "integrate"]
+
+
+def test_seed_integration_for_unmerged_accepted_fix(integration_census):
+    _, master, receipt = integration_census
+    ignored = [dict(receipt, id="running", state="running"),
+               dict(receipt, id="not-a-fix", outcome="false-positive"),
+               dict(receipt, id="not-step2", gap_kind="step1"),
+               dict(receipt, id="merged", commit_sha=master)]
+    item, = _integrates([*ignored, receipt])
+    assert item["rank"] == 0 and item["form"] == "integrate sa-merge into master"
+    assert item["selector"] == (f"master {master}; sa-merge {master}; "
+                                f"accepted fixes waiting to merge: accepted {receipt['commit_sha'][:12]}")
+
+
+def test_seed_does_not_duplicate_live_integration(integration_census):
+    _, _, receipt = integration_census
+    item, = _integrates([receipt])
+    for state in ("ready", "running", "held"):
+        assert _integrates([receipt, dict(item, state=state)]) == []
+
+
+def test_seed_no_integration_when_all_fixes_merged_and_tips_equal(integration_census):
+    repo, _, receipt = integration_census
+    git(repo, "branch", "-f", "master", receipt["commit_sha"])
+    git(repo, "branch", "-f", "sa-merge", receipt["commit_sha"])
+    assert _integrates([receipt]) == []
+
+
+def test_seed_next_integration_generation_after_done(integration_census):
+    repo, master, new = integration_census
+    old = dict(new, id="previous-fix", commit_sha=master)
+    completed = dict(form="integrate sa-merge into master", gap_kind="integrate", state="done")
+    assert _integrates([old, completed]) == []
+    item, = _integrates([old, completed, new])
+    assert item["form"] == completed["form"]
+    assert f"accepted {new['commit_sha'][:12]}" in item["selector"]
+    assert "previous-fix" not in item["selector"]
+    assert git(repo, "rev-parse", "master", "sa-merge").splitlines() == [master, master]
+
+
+def test_seed_first_integration_for_strictly_ahead_sa_merge_without_receipts(integration_census):
+    repo, master, receipt = integration_census
+    ahead = receipt["commit_sha"]
+    git(repo, "branch", "-f", "sa-merge", ahead)
+    item, = _integrates([])
+    assert item["selector"].startswith(f"Item 0: master catch-up; also merge pending fixes if present. "
+                                       f"master {master}; sa-merge {ahead}; ")
+    assert item["selector"].endswith("accepted fixes waiting to merge: (none)")
+    assert _integrates([dict(item, state="running")]) == []
+    # If master advances independently, neither equal nor divergent tips qualify.
+    git(repo, "switch", "master")
+    (repo / "README").write_text("independent master change\n")
+    commit(repo, "diverge", "README")
+    assert _integrates([]) == []
 
 
 def _gate_workdir(tmp_path):

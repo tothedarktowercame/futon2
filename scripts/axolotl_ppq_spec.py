@@ -18,6 +18,7 @@ WM_PREFIX = "wm-kinds-"
 CALLS_REFUSED = ":gap/calls-refused"
 MAX_CALLEE_HOPS = 10
 CLOSED_STATES = {"done", "cancelled"}
+INTEGRATE_FORM = "integrate sa-merge into master"
 COLUMNS = {"file", "line", "ns", "name", "status", "gap", "gaps", "detail", "stage"}
 
 
@@ -79,9 +80,40 @@ def _callee_gap(row, refused_by_name):
     return fallback, chain, f"depth: stopped after {MAX_CALLEE_HOPS} hops"
 
 
+def _is_ancestor(commit, tip):
+    proc = _git(AXOLOTL, "merge-base", "--is-ancestor", commit, tip)
+    if proc.returncode not in (0, 1):
+        raise ValueError(_failure("integration seed ancestry", proc.args, proc.stdout))
+    return proc.returncode == 0
+
+
+def _integration_selector(items):
+    tips = _git(AXOLOTL, "rev-parse", "--verify", "refs/heads/master^{commit}")
+    merge = _git(AXOLOTL, "rev-parse", "--verify", "refs/heads/sa-merge^{commit}")
+    for proc in (tips, merge):
+        if proc.returncode or not SHA.fullmatch(proc.stdout.strip()):
+            raise ValueError(_failure("integration seed tip", proc.args, proc.stdout))
+    master, sa_merge = tips.stdout.strip(), merge.stdout.strip()
+    ahead = master != sa_merge and _is_ancestor(master, sa_merge)
+    pending = []
+    for item in items:
+        if (item["gap_kind"], item["state"], item.get("outcome")) != ("step2", "done", "fix"):
+            continue
+        commit = item.get("commit_sha")
+        if not isinstance(commit, str) or not SHA.fullmatch(commit):
+            raise ValueError(f"accepted step2 {item['id']} has invalid commit_sha: {commit!r}")
+        if not _is_ancestor(commit, master):
+            pending.append(f"{item['id']} {commit[:12]}")
+    if ahead or pending:
+        purpose = ""
+        if ahead and not any(item["gap_kind"] == "integrate" and item["state"] == "done" for item in items):
+            purpose = "Item 0: master catch-up; also merge pending fixes if present. "
+        return (f"{purpose}master {master}; sa-merge {sa_merge}; "
+                f"accepted fixes waiting to merge: {', '.join(sorted(pending)) or '(none)'}")
+    return None
+
+
 def seed(add, items):
-    wm_path = _latest_census(CENSUS)
-    rows = list(_rows(wm_path))
     unfinished = [item for item in items if item["state"] not in CLOSED_STATES]
     open_parents = {item["parent"] for item in unfinished if item.get("parent") is not None}
     open_items = [item for item in unfinished
@@ -101,6 +133,13 @@ def seed(add, items):
             step1_open = True
         return item_id is not None
 
+    if INTEGRATE_FORM not in open_forms:
+        selector = _integration_selector(items)
+        if selector is not None:
+            add_once(INTEGRATE_FORM, "integrate", 0, selector)
+
+    wm_path = _latest_census(CENSUS)
+    rows = list(_rows(wm_path))
     refused_by_name = {}
     if any(row["status"] == "refused" and row["gap"] == CALLS_REFUSED for row in rows):
         all_path = wm_path.with_name("futon2-all-" + wm_path.name.removeprefix(WM_PREFIX))
