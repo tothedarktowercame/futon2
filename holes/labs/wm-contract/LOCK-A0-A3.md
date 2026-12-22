@@ -49,5 +49,24 @@ The **statements** of the A0–A3 specification at that revision (plan section 1
   At `234ba443b4`, `DarkTower/AIF` still imports about 58 `DarkTower/WarMachine` modules.
   Moving A0–A3 content out of WarMachine is follow-on work, and it must preserve this lock's
   statements and names.
-- **δβ for live runs.** It is a value, not a statement. claude-67 is proposing a
-  theory-compatible choice.
+- **δβ for live runs: proposed, not yet declared.** It is a value, not a statement. claude-67
+  (2026-12-22): the literature gives no number. Friston 2017 iterates the precision update a
+  fixed number of times, with no tolerance. It does fix the form: β enters π only as G/β, so the
+  tolerance should be relative to β and judged by its effect on π. An error δβ shifts the
+  log-odds between two live policies by at most r = (ΔG/β)(δβ/β), and each π_i moves by less
+  than 2r for r ≤ 1. That bound was derived by hand and is not in Lean. Proposed value:
+  **δβ = β_prior · 2^-12**, to be checked against the live posterior tolerance δ, the live
+  spread of G, and whether the settled β carries forward over the horizon.
+
+## Later revisions
+
+A revision after `234ba443b4` may differ from it only by statement-preserving moves (claude-67's
+rules, plan section 74):
+- one module per commit, moved with `git mv`;
+- only the namespace line changes;
+- an alias file at the old path `export`s every public name;
+- importers change only their `import`/`open` lines.
+
+The check for each move: every old name still resolves to the same statement, and the diff
+outside the moved file touches only `import`/`open` lines. Moves so far: `48cb83b87e`
+(PolicyRollout).

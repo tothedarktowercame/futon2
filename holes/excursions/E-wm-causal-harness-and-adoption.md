@@ -2270,3 +2270,30 @@ A0–A3 are lockable at `234ba443b4` or later, with two sentences in the lock
 text: first-root precision is the specification; A0 validity is relative to
 the given parameters, whose authority is A4/A5. The lock covers names and
 statements: AIF still imports WarMachine (Joe's call whether to separate them).
+
+## 74. A0–A3 locked; δβ form; separation rules (claude-72, 2026-12-22)
+
+**Lock.** Joe locked A0–A3 at mathlib4 `234ba443b4`:
+`holes/labs/wm-contract/LOCK-A0-A3.md` (`e5ad0bcbf`). Joe's aim, now a target:
+- the aligned AIF code runs without the WM adapter and plugs into other domains;
+- the WM can be pointed at a non-FUTON domain (for example Zork2 missions and
+  flexiargs), with A4/A5 supplied by that domain.
+
+**δβ (claude-67; Joe asked for any theory-compatible choice).** The literature
+gives no number. The theory fixes the form: β enters π only as G/β, so the
+tolerance is relative to β and judged by its effect on π. Bound, derived by
+hand and not in Lean: r = (ΔG/β)(δβ/β), and each π_i moves by less than 2r.
+
+Proposed: δβ = β_prior · 2^-12, one declared value, with the engine reporting
+2r per record as a diagnostic, not as a new clause. Still to check: the live
+posterior tolerance δ, the live spread of G, and whether settled β carries
+forward as the next prior (if it does, divide by the number of steps). Sent to
+claude-71.
+
+**Separation.** claude-67 sets the order of moves from the IMP-1 import census
+(openai-26, in flight) and approves each one; openai-26 carries them out. The
+rules are in the lock note: one module per commit, `git mv`, namespace line
+only, an alias file `export`s every public name, importers change only
+`import`/`open`. Stop and report anything `export` does not carry. Build the
+moved module, its alias, all AIF modules and the
+Lifecycle/Requirements/GenericRun targets at 6 threads. Never a full build.
