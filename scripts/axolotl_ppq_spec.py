@@ -53,37 +53,46 @@ def _callee_gap(row, refused_by_name):
     """Count one WM row at the end of its first-callee chain, or report why not."""
     chain = [_symbol(row)]
     visited = set(chain)
+    fallback = f"gap {CALLS_REFUSED}"
     prefix = "calls refused:"
     for _ in range(MAX_CALLEE_HOPS):
         detail = row["detail"]
         callee = detail[len(prefix):].split(",", 1)[0].strip() if detail.startswith(prefix) else ""
         if not callee:
-            return CALLS_REFUSED, chain, "missing: no callee named"
+            return fallback, chain, "missing: no callee named"
         chain.append(callee)
-        if callee in visited:
-            return CALLS_REFUSED, chain, "cycle"
-        visited.add(callee)
         row = refused_by_name.get(callee)
         if row is None or not row["gap"]:
-            return CALLS_REFUSED, chain, "missing: no refused first gap in same-revision futon2-all"
+            return fallback, chain, "missing: no refused first gap in same-revision futon2-all"
+        if callee in visited:
+            return f"fn {callee}", chain, None
+        visited.add(callee)
         if row["gap"] != CALLS_REFUSED:
-            return row["gap"], chain, None
-    return CALLS_REFUSED, chain, f"depth: stopped after {MAX_CALLEE_HOPS} hops"
+            return f"gap {row['gap']}", chain, None
+    return fallback, chain, f"depth: stopped after {MAX_CALLEE_HOPS} hops"
 
 
 def seed(add, items):
     wm_path = _latest_census(CENSUS)
     rows = list(_rows(wm_path))
-    open_items = [item for item in items if item["state"] not in CLOSED_STATES]
+    unfinished = [item for item in items if item["state"] not in CLOSED_STATES]
+    open_parents = {item["parent"] for item in unfinished if item.get("parent") is not None}
+    open_items = [item for item in unfinished
+                  if item["state"] != "split" or item["id"] in open_parents]
     open_forms = {item["form"] for item in open_items}
     step1_open = any(item["gap_kind"] == "step1" for item in open_items)
 
     def add_once(form, kind, rank, selector):
+        nonlocal step1_open
         if form in open_forms:
             return False
-        add(form, kind, rank, selector)
+        item_id = add(form, kind, rank, selector)
         open_forms.add(form)
-        return True
+        if item_id is None and kind == "step1":
+            # ppq declined because the form has a live generation. Do not
+            # count it as added or fall through to the core track.
+            step1_open = True
+        return item_id is not None
 
     refused_by_name = {}
     if any(row["status"] == "refused" and row["gap"] == CALLS_REFUSED for row in rows):
@@ -101,24 +110,30 @@ def seed(add, items):
         elif row["status"] == "refused":
             if not gap:
                 raise ValueError(f"{wm_path}: refused row {_symbol(row)} has no first gap")
+            form = f"gap {gap}"
             example = f"{_location(row)} {_symbol(row)}"
             if gap == CALLS_REFUSED:
-                gap, chain, failure = _callee_gap(row, refused_by_name)
-                example = f"{_location(row)} {' -> '.join(chain)} ({gap}"
+                form, chain, failure = _callee_gap(row, refused_by_name)
+                endpoint = "cycle" if form.startswith("fn ") else form.removeprefix("gap ")
+                example = f"{_location(row)} {' -> '.join(chain)} ({endpoint}"
                 if failure is not None:
                     unresolved[failure.split(":", 1)[0]] += 1
                     example += f"; {failure}"
                 example += ")"
-            groups[gap].append(example)
+            groups[form].append(example)
 
     step1_added = False
-    for rank, (gap, members) in enumerate(sorted(groups.items(), key=lambda pair: (-len(pair[1]), pair[0])), 1):
+    for rank, (form, members) in enumerate(sorted(groups.items(), key=lambda pair: (-len(pair[1]), pair[0])), 1):
         count = len(members)
-        selector = f"{count} {'row' if count == 1 else 'rows'}; examples: " + "; ".join(members[:3])
-        if gap == CALLS_REFUSED and unresolved:
+        selector = f"{count} {'row' if count == 1 else 'rows'}"
+        if form.startswith("fn "):
+            cycle_node = refused_by_name[form.removeprefix("fn ")]
+            selector += f"; gaps: {cycle_node['gaps']}"
+        selector += "; examples: " + "; ".join(members[:3])
+        if form == f"gap {CALLS_REFUSED}" and unresolved:
             selector += "; unresolved chains: " + ", ".join(
                 f"{reason}={count}" for reason, count in sorted(unresolved.items()))
-        if add_once(f"gap {gap}", "step1", rank, selector):
+        if add_once(form, "step1", rank, selector):
             step1_added = True
     if not step1_added and not step1_open:
         add_once("core next", "core", 1, "notes/core-survey.md order")

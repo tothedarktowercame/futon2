@@ -103,14 +103,32 @@ def test_calls_refused_does_not_borrow_callees_from_another_revision(census):
     assert "missing: no refused first gap in same-revision futon2-all" in unresolved["selector"]
 
 
-def test_calls_refused_falls_back_on_cycle(census):
+def test_calls_refused_groups_self_cycle_by_function_and_ranks_it_with_gaps(census):
+    write_census(census, [row("caller1", spec.CALLS_REFUSED, detail="calls refused: fixture.dep/a"),
+                          row("caller2", spec.CALLS_REFUSED, detail="calls refused: fixture.dep/a"),
+                          row("unrelated", ":gap/arity")])
+    gaps = "#{:gap/calls-refused :gap/closures :gap/vectors}"
+    write_census(census, [row("a", spec.CALLS_REFUSED, ns="fixture.dep", gaps=gaps,
+                              detail="calls refused: fixture.dep/a")], label="futon2-all")
+    cycle, other = seed()
+    assert (cycle["form"], cycle["gap_kind"], cycle["rank"]) == ("fn fixture.dep/a", "step1", 1)
+    assert cycle["selector"].startswith(f"2 rows; gaps: {gaps}; examples: ")
+    assert "fixture.wm/caller1 -> fixture.dep/a -> fixture.dep/a (cycle)" in cycle["selector"]
+    assert (other["form"], other["rank"]) == ("gap :gap/arity", 2)
+    assert seed([cycle, other]) == []
+
+
+def test_calls_refused_groups_two_node_cycle_at_the_repeated_function(census):
     a = row("a", spec.CALLS_REFUSED, detail="calls refused: fixture.dep/b")
     write_census(census, [a])
-    write_census(census, [a, row("b", spec.CALLS_REFUSED, ns="fixture.dep",
-                                 detail="calls refused: fixture.wm/a")], label="futon2-all")
-    unresolved, = seed()
-    assert unresolved["form"] == "gap :gap/calls-refused"
-    assert "fixture.wm/a -> fixture.dep/b -> fixture.wm/a (:gap/calls-refused; cycle)" in unresolved["selector"]
+    all_a = row("a", spec.CALLS_REFUSED, detail="calls refused: fixture.dep/b",
+                gaps="#{:gap/calls-refused :gap/seqs}")
+    write_census(census, [all_a, row("b", spec.CALLS_REFUSED, ns="fixture.dep",
+                                     detail="calls refused: fixture.wm/a")], label="futon2-all")
+    cycle, = seed()
+    assert cycle["form"] == "fn fixture.wm/a"
+    assert cycle["selector"].startswith("1 row; gaps: #{:gap/calls-refused :gap/seqs}; examples: ")
+    assert "fixture.wm/a -> fixture.dep/b -> fixture.wm/a (cycle)" in cycle["selector"]
 
 
 def test_calls_refused_checks_tenth_hop_but_not_eleventh(census):
@@ -140,6 +158,29 @@ def test_core_only_when_step1_is_neither_added_nor_open(census):
     assert (core["form"], core["gap_kind"], core["selector"]) == (
         "core next", "core", "notes/core-survey.md order")
     assert seed([core]) == []
+
+
+def test_split_form_is_reseeded_only_after_its_own_children_close(census):
+    write_census(census, [row("a", ":gap/maps")])
+    expected, = seed()
+    parent = dict(expected, id="parent-id", state="split", parent=None)
+    child = dict(id="child-id", parent=parent["id"], form="fix maps", gap_kind="step2", state="done")
+    assert seed([parent, child]) == [expected]
+    assert seed([parent, dict(child, state="cancelled")]) == [expected]
+    assert seed([parent, child, dict(child, id="sibling-id", state="held")]) == []
+    assert seed([parent, dict(child, parent="some-other-parent", state="ready")]) == [expected]
+
+
+def test_ppq_declines_add_when_form_is_already_live(census):
+    write_census(census, [row("a", ":gap/maps")])
+    requests = []
+
+    def decline(form, kind, rank, selector):
+        requests.append((form, kind))
+        return None
+
+    spec.seed(decline, [])
+    assert requests == [("gap :gap/maps", "step1")]
 
 
 def test_census_prefers_integration_head_and_falls_back_to_mtime(census, monkeypatch):
