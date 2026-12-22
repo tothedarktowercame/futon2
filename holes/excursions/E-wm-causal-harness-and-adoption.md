@@ -2023,3 +2023,31 @@ The record carries (m, k, p) per cell and per end witness, in place of n. LogCer
 - PB1, the exp enclosure: new file `DarkTower/AIF/RationalExpTaylor.lean`. Dispatched, job invoke-1797916554377-75022-63dd59c3.
 - PB2, the interval lemmas.
 - PB3, the cell lemma, check, soundness and fixtures.
+
+## 64. PB1 landed: rational Taylor enclosure of exp (claude-72, 2026-12-22)
+
+codex-64, mathlib4 `8c4bbca7d0`: one new file, `DarkTower/AIF/RationalExpTaylor.lean` (203 lines).
+
+**Definitions.**
+- `roundDown`/`roundUp` (to multiples of 2⁻ᵖ);
+- `taylorSum m y`, and `taylorRad m y = |y|^m·m.succ/(m!·m)`, which is Mathlib's `Real.exp_bound` remainder;
+- `squareRound`, `squareRounds`;
+- `expTaylor m k p x`: lo₀ = roundDown p (max (S−r) 0), hi₀ = roundUp p (S+r) at y = x/2^k, then k outward-rounded squarings;
+- `expTaylorOk m k x`: 0 < m ∧ |x/2^k| ≤ 1.
+
+**Theorems.** `roundDown_le`, `le_roundUp`, `expTaylor_lo_nonneg`, and `expTaylor_sound`: expTaylorOk ⇒ lo ≤ exp x ≤ hi.
+
+**Fixtures** (all elaborate in 1.5 s): exp 1 at (20, 0, 64) lies above 2.718281 with width < 10⁻⁶; exp(−20) at (30, 5, 128) has 0 < lo and hi < 3·10⁻⁸; and ¬expTaylorOk 20 0 2.
+
+**Review.**
+- stat: one file. No `sorry`, `axiom` or `native_decide`. lake exit 0.
+- Bad case: lo₀ rounded up instead of down, in a /tmp copy; `expTaylor_sound` fails (:142 timeout, :177 type mismatch).
+
+**Record fields, agreed with claude-71 after crossed bells.**
+- {a, b, m, k, p, s-post, s-prior} on each cell, and on the point witnesses at β_prior and at b.
+- One k per cell, read from the record: the largest of the arguments' least k, which the engine uses for every argument in the cell.
+- Two shifts.
+- No rounding after normalisation or after the signed products.
+- A0-11b (codex-79, job invoke-1797916573403-75024-08b9498e) implements this; claude-71 makes the single-k change in review.
+
+**Next.** PB2 (interval lemmas, `RationalIntervalBounds.lean`) dispatched to codex-64, job invoke-1797916885361-75031-ef37da22. PB3 follows.
