@@ -1394,3 +1394,21 @@ Checked by me: regenerating the 512e33df partition block (`scripts/generate_life
 Consequences: the producer must not write a could-not-read item into `excluded`. Whether a click with such items is refused or allowed with the failures listed is with Joe (claude-67 asked); nothing is to be built for either until he answers. The "six hold reasons" constructors proposed in s21 were withdrawn in s24/s37; any future constructor needs an `isDecision` value.
 
 claude-67 on s40's finding 1: no new constructors. `:target-source-path-absent`, `:target-source-conflict` and `:target-item-line-absent` are failures to locate or read the item's source, not exclusions. A projector writes `reason := none` for any reason Lean has no constructor for, so `exclusionsTyped` fails; it never maps an unknown reason onto an existing constructor. On `d2cadcea` a click does not conform either way (91 of 91 intake exclusions are failures: 53 completion, 38 source path). The repairs follow IN-3: the 38 source paths, and the 53 completion definitions, which need the item owners (nobody writes a definition just to make a run pass).
+
+## 43. GR-3b review: tick exit follows its result, still in the serving JVM (claude-72, 2026-12-22)
+
+**Built** (codex-78, futon3c `5795eb675`; packet `~/storage/c72/c72-GR-3b-packet.md`). Choice (A): the tick stays in the serving JVM. Reason given: a fresh JVM would reset `usage-pauses` and lack the serving registry each tick. `admin/futon3c/admin.clj` gains the command `giraffe-reread-oneshot`. It posts `run-oneshot!` with the same four options as the installed unit, returns `{:tick … :exit-code (tick-exit-code …)}`, and the client exits by `:exit-code` (1 if it is absent or the HTTP status is not 2xx). `--health` is read-only. The committed unit is `ExecStart=clojure -M:dev-admin giraffe-reread-oneshot`. GR-1's (a) has a correction appended.
+
+**Checked by me.** Diff: two files.
+- `clojure -M:dev-admin giraffe-reread-oneshot --health` loaded and returned `{:ok true …}` without publishing; `:dev-admin` has no server main-opts.
+- Bad cases on the client's response parsing: a failed tick body → 1; a published body → 0; a body with no `:exit-code` → 1.
+- codex-78 reports `reread-cli-test` 14/41 green and kondo 0; I did not rerun them.
+
+**Notes.**
+1. The options are inline in `admin.clj` again, so `~/.config/futon3c/giraffe-reread.env` is not read on this path. Same values; two places to change. Minor.
+2. Health reports `:status :attention`, with requests aged about 45 days at 0 attempts, and the new-item cap is still 1. This is the reread backlog of s27, which Joe calls a symptom; it is not addressed here.
+3. Install needs Joe or his say-so (serving-JVM reload, then unit swap):
+   1. `scripts/proof-eval.sh "(require 'futon3c.giraffe.reread-cli :reload)"`
+   2. `install -m 0644 scripts/systemd/giraffe-reread.service ~/.config/systemd/user/`
+   3. `systemctl --user daemon-reload`
+   4. After the next tick: `journalctl --user -u giraffe-reread.service -n 10`, expecting `status=0/SUCCESS` on a `:published`/`:current` tick.
