@@ -1,11 +1,17 @@
 """Axolotl's ppq rules. Seed from the current integrated census, not a work list."""
 
 import csv
+import json
+import os
+import re
+import shlex
+import tempfile
 from collections import Counter, defaultdict
 from pathlib import Path
 import subprocess
 
 
+AXOLOTL = Path.home() / "storage" / "axolotl"
 CENSUS = Path.home() / "worktrees" / "axolotl" / "master-ro" / "census"
 WM_PREFIX = "wm-kinds-"
 CALLS_REFUSED = ":gap/calls-refused"
@@ -141,3 +147,311 @@ def seed(add, items):
 
 def prompt(item, attempt, cores, last_error, workdir):
     raise NotImplementedError("prompt: packet 3")
+
+
+STEP1_KINDS = {"step1", "defect", "core"}
+SHA = re.compile(r"(?:[0-9a-f]{40}|[0-9a-f]{64})\Z")
+EXAMPLE_REPORT = re.compile(
+    r"(?m)^\d+ obligations: (\d+) proved, (\d+) open, (\d+) failed, (\d+) unchecked, (\d+) extra-axioms$")
+LITERAL = re.compile(
+    r';[^\n]*|"((?:[^"\\]|\\.)*)"|[\'`]([^\s()\[\]{}",;]+)|'
+    r'\(quote\s+([^\s()\[\]{}",;]+)\s*\)')
+
+
+def dispatchable(ready, running):
+    """An integration takes priority and cannot overlap a step2."""
+    active = {item["gap_kind"] for item in running}
+    waiting = next((item for item in ready if item["gap_kind"] == "integrate"), None)
+    if "integrate" in active:
+        return [item for item in ready if item["gap_kind"] not in {"integrate", "step2"}]
+    if waiting is not None:
+        other = [item for item in ready if item["gap_kind"] not in {"integrate", "step2"}]
+        return other if "step2" in active else [waiting, *other]
+    return list(ready)
+
+
+def _nonblank(value):
+    return isinstance(value, str) and bool(value.strip())
+
+
+def _run(argv, cwd):
+    """Use a detached checkout's evaluator, not a caller's library override."""
+    env = {k: v for k, v in os.environ.items() if not k.startswith("AXOLOTL_")}
+    try:
+        return subprocess.run(argv, cwd=cwd, env=env, stdout=subprocess.PIPE,
+                              stderr=subprocess.STDOUT, text=True, errors="replace", timeout=920)
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        return subprocess.CompletedProcess(argv, 1, str(exc))
+
+
+def _failure(gate, argv, details):
+    return f"{gate}: {shlex.join(map(str, argv))}\n" + "\n".join(details.splitlines()[-20:])
+
+
+def _git(cwd, *args):
+    return _run(["git", *args], cwd)
+
+
+def _bb(cwd, *args):
+    # Axolotl's checker invokes AnTT with -j 2 itself. The system timeout
+    # also reaches the checker subprocesses when a gate runs out of time.
+    return _run(["nice", "-n", "19", "timeout", "--kill-after=10", "900", "bb", *args], cwd)
+
+
+def _recorded_base(item, workdir):
+    """Packet 3 appends id, 1-based attempt, base and UTC (tab-separated)."""
+    attempt = str(item["attempts"] + 1)
+    ledger = workdir.parent.parent / "bases.tsv"
+    if not ledger.is_file():
+        return None
+    matched = None
+    for line in ledger.read_text(encoding="utf-8").splitlines():
+        parts = line.split("\t")
+        if parts[:2] == [item["id"], attempt]:
+            if len(parts) != 4 or not SHA.fullmatch(parts[2]) or not parts[3].strip():
+                raise ValueError(f"invalid bases.tsv row for {item['id']} attempt {attempt}")
+            matched = parts[2]
+    return matched
+
+
+def _provenance(item, result, workdir):
+    gate = "gate a (dispatch base and commit)"
+    commit, base, branch = (result.get(key) for key in ("commit", "base", "branch"))
+    ledger = workdir.parent.parent / "bases.tsv"
+    if not all(isinstance(sha, str) and SHA.fullmatch(sha) for sha in (commit, base)) or not _nonblank(branch):
+        return _failure(gate, ["read", ledger], "fix must report branch and full commit and base SHAs")
+    try:
+        recorded = _recorded_base(item, workdir)
+    except (OSError, KeyError, TypeError, ValueError) as exc:
+        return _failure(gate, ["read", ledger], str(exc))
+    if recorded != base:
+        return _failure(gate, ["read", ledger], f"reported base {base}; recorded base {recorded or 'missing'}")
+    checks = [
+        (("rev-parse", "--verify", "--end-of-options", f"refs/heads/{branch}^{{commit}}"), commit),
+        (("merge-base", "--is-ancestor", base, "refs/heads/sa-merge"), None),
+        (("merge-base", base, commit), base),
+    ]
+    for args, expected in checks:
+        proc = _git(AXOLOTL, *args)
+        if proc.returncode or (expected is not None and proc.stdout.strip() != expected):
+            detail = proc.stdout if proc.returncode else f"expected {expected}; got {proc.stdout.strip()}"
+            return _failure(gate, proc.args, detail or f"exit {proc.returncode}")
+    return None
+
+
+def _check_examples(worktree, paths):
+    if not paths:
+        return None
+    proc = _bb(worktree, "check", "--antt", *paths)
+    reports = EXAMPLE_REPORT.findall(proc.stdout)
+    if (proc.returncode or len(reports) != len(paths)
+            or any(int(proved) == 0 or any(map(int, other)) for proved, *other in reports)
+            or re.search(r"(?m)^\s*(?:DEF ERROR\b|\S+\s+refused\s+:gap/)", proc.stdout)):
+        return _failure("gate 1 (example proofs)", proc.args,
+                        proc.stdout or "missing clean proved-example summary")
+    return None
+
+
+def _name_literals(diff, names):
+    path = "src/"
+    line_no = None
+    for line in diff.splitlines():
+        if line.startswith("diff --git "):
+            line_no = None
+        elif line_no is None and line.startswith("+++ "):
+            path = line[4:].removeprefix("b/")
+        elif match := re.match(r"@@ .* \+(\d+)(?:,\d+)? @@", line):
+            line_no = int(match[1]) - 1
+        elif line_no is not None and line.startswith(("+", " ")):
+            line_no += 1
+            if not line.startswith("+"):
+                continue
+            for match in LITERAL.finditer(line[1:]):
+                if match[1] is not None:
+                    try:
+                        literal = json.loads(match[0])
+                    except ValueError:
+                        literal = match[1]
+                else:
+                    literal = match[2] or match[3]
+                if literal in names:
+                    yield f"{path}:{line_no} {match[0]}"
+
+
+def _check_names(worktree, base, commit):
+    args = ("diff", "--no-ext-diff", "--unified=0", base, commit, "--", "src/")
+    proc = _git(worktree, *args)
+    gate = "gate 5 (futon2 name literals)"
+    if proc.returncode:
+        return _failure(gate, proc.args, proc.stdout)
+    old_hunks = re.search(r"(?m)^@@", proc.stdout)
+    if not old_hunks:
+        return None
+    try:
+        wm = _latest_census(CENSUS)
+        path = wm.with_name("futon2-all-" + wm.name.removeprefix(WM_PREFIX))
+        names = {name for row in _rows(path) for name in (_symbol(row), row["name"]) if name}
+        if not names:
+            raise ValueError(f"empty names census {path}")
+    except (OSError, ValueError, subprocess.CalledProcessError) as exc:
+        return _failure(gate, proc.args, f"cannot read live futon2 names: {exc}")
+    hits = list(_name_literals(proc.stdout, names))
+    if hits:
+        # Retain every hit in the gate's bounded number of output lines.
+        width = (len(hits) + 19) // 20
+        return _failure(gate, proc.args, "\n".join(
+            "; ".join(hits[i:i + width]) for i in range(0, len(hits), width)))
+    return None
+
+
+def _check_expected(worktree, base, commit):
+    proc = _bb(worktree, "examples")
+    path = "examples/EXPECTED.tsv"
+    old, new = (_git(worktree, "show", f"{sha}:{path}") for sha in (base, commit))
+    if old.returncode or new.returncode:
+        failed = old if old.returncode else new
+        return _failure("gate 6 (EXPECTED additions only)", failed.args, failed.stdout)
+    removed = sorted(set(old.stdout.splitlines()) - set(new.stdout.splitlines()))
+    if proc.returncode or removed or not re.search(r"(?m)^\d+ files, \d+ rows, 0 differences$", proc.stdout):
+        detail = proc.stdout if not removed else "\n".join([proc.stdout.rstrip(), *[f"removed EXPECTED: {row}" for row in removed]])
+        return _failure("gate 6 (examples and EXPECTED additions only)", proc.args, detail)
+    return None
+
+
+def _check_lint_and_diff(worktree, base, commit):
+    lint = _bb(worktree, "lint")
+    diff = _git(worktree, "diff", "--check", f"{base}..{commit}")
+    failures = []
+    if lint.returncode or not re.search(r"(?m)^linting took .*errors: 0, warnings: 0\s*$", lint.stdout):
+        failures.append(f"{shlex.join(lint.args)}\n" + "\n".join(lint.stdout.splitlines()[-8:]))
+    if diff.returncode or diff.stdout.strip():
+        failures.append(f"{shlex.join(diff.args)}\n" + "\n".join(diff.stdout.splitlines()[-8:]))
+    return "gate 8 (lint and diff --check):\n" + "\n".join(failures) if failures else None
+
+
+def _check_test_diff(worktree, base, commit):
+    proc = _git(worktree, "diff", "--no-renames", "--name-only", "--diff-filter=AM", base, commit, "--", "test/")
+    if proc.returncode or not proc.stdout.strip():
+        return _failure("gate f (test change)", proc.args, proc.stdout or "no added or modified test file")
+    return None
+
+
+def _check_evidence(workdir):
+    path = workdir / "gates.md"
+    text = path.read_text(encoding="utf-8") if path.is_file() else ""
+    # Packet 3 asks for a cmp command line and three distinct `probe ...
+    # FILE.clj:LINE` rows. We check presence here, not the probe's truth.
+    probe_rows = set(re.findall(r"(?im)^.*\bprobe\b[^\n]*?([^\s`|]+\.clj[cs]?:\d+)\b", text))
+    if not re.search(r"(?m)^.*\bcmp\s+\S+\s+\S+", text) or len(probe_rows) < 3:
+        return _failure("gate g (reported plant and probes)", ["read", path],
+                        f"need plant cmp command and three distinct probe file:line rows; found {len(probe_rows)} probes")
+    return None
+
+
+def _check_step2(item, result, workdir):
+    if error := _provenance(item, result, workdir):
+        return [error]
+    base, commit = result["base"], result["commit"]
+    errors = []
+    with tempfile.TemporaryDirectory(prefix="axolotl-gates-") as root:
+        tree = Path(root) / "check"
+        added = _git(AXOLOTL, "worktree", "add", "--detach", str(tree), commit)
+        if added.returncode:
+            return [_failure("gate a (detached worktree)", added.args, added.stdout)]
+        try:
+            paths = _git(tree, "diff", "--no-renames", "--name-only", "-z", "--diff-filter=AM",
+                         base, commit, "--", "examples/*.axl")
+            errors = [error for error in (
+                _failure("gate 1 (changed examples)", paths.args, paths.stdout) if paths.returncode
+                else _check_examples(tree, [p for p in paths.stdout.split("\0") if p]),
+                _check_names(tree, base, commit),
+                _check_expected(tree, base, commit),
+                _check_lint_and_diff(tree, base, commit),
+                _check_test_diff(tree, base, commit),
+                _check_evidence(workdir),
+            ) if error]
+        finally:
+            removed = _git(AXOLOTL, "worktree", "remove", "--force", str(tree))
+            if removed.returncode:
+                errors.append(_failure("gate a (remove detached worktree)", removed.args, removed.stdout))
+    return errors
+
+
+def _census_history(commit, label):
+    proc = _git(AXOLOTL, "log", "--first-parent", "--diff-filter=A", "--format=", "--name-only",
+                commit, "--", f"census/{label}-*.tsv")
+    paths = list(dict.fromkeys(filter(None, proc.stdout.splitlines())))
+    if proc.returncode or len(paths) < 2:
+        raise ValueError(_failure("integration census history", proc.args,
+                                  proc.stdout or f"need current and previous {label} census"))
+    return paths[:2]
+
+
+def _committed_census(commit, path):
+    proc = _git(AXOLOTL, "show", f"{commit}:{path}")
+    if proc.returncode:
+        raise ValueError(_failure("integration census", proc.args, proc.stdout))
+    reader = csv.DictReader(proc.stdout.splitlines(keepends=True), delimiter="\t")
+    if not COLUMNS.issubset(reader.fieldnames or ()):
+        raise ValueError(f"integration census: git show {commit}:{path}: invalid TSV header")
+    rows = list(reader)
+    if not rows:
+        raise ValueError(f"integration census: git show {commit}:{path}: empty census")
+    return rows
+
+
+def _check_integration(result):
+    tip = _git(AXOLOTL, "rev-parse", "--verify", "refs/heads/master^{commit}")
+    commit = result.get("commit")
+    if tip.returncode or tip.stdout.strip() != commit:
+        return [_failure("integration master tip", tip.args,
+                         f"reported {commit!r}; master: {tip.stdout.strip()}")]
+    try:
+        latest_wm, previous_wm = _census_history(commit, "wm-kinds")
+        latest_all, previous_all = _census_history(commit, "futon2-all")
+        for wm, all_path in ((latest_wm, latest_all), (previous_wm, previous_all)):
+            if wm.removeprefix("census/wm-kinds-") != all_path.removeprefix("census/futon2-all-"):
+                return [f"integration census: revisions do not pair: {wm} and {all_path}"]
+        errors = []
+        for latest, previous in ((latest_wm, previous_wm), (latest_all, previous_all)):
+            old, new = (_committed_census(commit, path) for path in (previous, latest))
+            checked = {_symbol(row) for row in old if row["status"] == "checked"}
+            defects = {(_symbol(row), row["gap"]) for row in old if row["gap"].startswith(":defect")}
+            regressions = []
+            for row in new:
+                name, gap = _symbol(row), row["gap"]
+                if row["status"] == "refused" and name in checked:
+                    regressions.append(f"checked -> refused: {name} {gap} ({_location(row)})")
+                if gap.startswith(":defect") and (name, gap) not in defects:
+                    regressions.append(f"new defect: {name} {gap} ({_location(row)})")
+            if regressions:
+                errors.append(_failure("integration census regressions",
+                                       ["git", "show", f"{commit}:{latest}", f"{commit}:{previous}"],
+                                       "\n".join(regressions)))
+        return errors
+    except (OSError, ValueError) as exc:
+        return [str(exc)]
+
+
+def accept(item, result, workdir):
+    kind, outcome = item["gap_kind"], result.get("outcome")
+    workdir = Path(workdir)
+    if outcome in ("held", "false-positive"):
+        return [] if _nonblank(result.get("evidence")) else [f"{outcome} requires non-empty evidence"]
+    if kind in STEP1_KINDS and outcome == "split":
+        children = result.get("children")
+        if (not isinstance(children, list) or len(children) != 1 or not isinstance(children[0], dict)
+                or children[0].get("kind") != "step2" or not _nonblank(children[0].get("form"))):
+            return ["split requires exactly one step2 child with a non-empty form"]
+        path = workdir / "step2.md"
+        selector = children[0].get("selector")
+        if not isinstance(selector, str) or Path(selector) != path or path.is_symlink():
+            return [f"step2 selector must name {path}"]
+        if not path.is_file() or not path.read_text(encoding="utf-8").strip():
+            return [f"step2 selector must name an existing non-empty file: {path}"]
+        return []
+    if kind == "step2" and outcome == "fix":
+        return _check_step2(item, result, workdir)
+    if kind == "integrate" and outcome == "fix":
+        return _check_integration(result)
+    return [f"unexpected outcome {outcome} for kind {kind}"]

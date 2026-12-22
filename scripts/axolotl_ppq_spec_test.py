@@ -1,7 +1,15 @@
-"""Tests for the Axolotl queue's census-to-item seeder; no queue database."""
+"""Axolotl ppq spec tests; no queue database.
+
+The real-checkout tests are marked skipif and opt in with
+AXOLOTL_REAL_GATES=1 python3 -m pytest -s -q scripts/axolotl_ppq_spec_test.py -k real_axolotl
+because the full examples gate takes minutes. They own their test worktree.
+"""
 
 import csv
 import os
+from pathlib import Path
+import subprocess
+import time
 
 import pytest
 
@@ -192,3 +200,269 @@ def test_census_prefers_integration_head_and_falls_back_to_mtime(census, monkeyp
     assert seed()[0]["form"] == "gap :gap/at-head"
     monkeypatch.setattr(spec, "_integration_head", lambda directory: "0123456" + "0" * 33)
     assert seed()[0]["form"] == "gap :gap/recent"
+
+def git(repo, *args):
+    return subprocess.check_output(["git", "-C", str(repo), *args], text=True).strip()
+
+
+def commit(repo, message, *paths):
+    git(repo, "add", "--", *paths)
+    git(repo, "-c", "user.name=Axolotl fixture", "-c", "user.email=fixture@example.invalid",
+        "commit", "-m", message, "--", *paths)
+    return git(repo, "rev-parse", "HEAD")
+
+
+@pytest.fixture
+def mini_repo(tmp_path, monkeypatch):
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    git(repo, "init", "-b", "master")
+    (repo / "README").write_text("fixture\n")
+    base = commit(repo, "base", "README")
+    git(repo, "branch", "sa-merge", base)
+    monkeypatch.setattr(spec, "AXOLOTL", repo)
+    return repo, base
+
+
+def _gate_workdir(tmp_path):
+    workdir = tmp_path / "q" / "items" / "item"
+    workdir.mkdir(parents=True)
+    (workdir / "gates.md").write_text(
+        "cmp /tmp/before /tmp/restored\nprobe 1 src/a.clj:31\n"
+        "probe 2 src/b.clj:32\nprobe 3 src/c.cljc:33\n")
+    return workdir
+
+
+def test_accept_shapes(tmp_path):
+    item = {"gap_kind": "step1"}
+    for outcome in ("held", "false-positive"):
+        assert spec.accept(item, {"outcome": outcome}, tmp_path)
+        assert not spec.accept(item, {"outcome": outcome, "evidence": "reason"}, tmp_path)
+    assert spec.accept(item, {"outcome": "fix"}, tmp_path) == ["unexpected outcome fix for kind step1"]
+    child = {"form": "fix gap", "kind": "step2", "selector": str(tmp_path / "step2.md")}
+    for children in ([], [child, child], [dict(child, kind="step1")], [dict(child, selector="elsewhere")]):
+        assert spec.accept(item, {"outcome": "split", "children": children}, tmp_path)
+    split = {"outcome": "split", "children": [child]}
+    assert spec.accept(item, split, tmp_path)
+    (tmp_path / "step2.md").write_text(" \n")
+    assert spec.accept(item, split, tmp_path)
+    (tmp_path / "step2.md").write_text("Plan\n")
+    for kind in ("step1", "defect", "core"):
+        assert not spec.accept({"gap_kind": kind}, split, tmp_path)
+
+
+def test_dispatch_reserves_integration_without_blocking_discovery():
+    a, b = ({"id": f"integrate-{i}", "gap_kind": "integrate"} for i in (1, 2))
+    step1, step2, core = ({"gap_kind": k} for k in ("step1", "step2", "core"))
+    assert spec.dispatchable([step2, core, step1], []) == [step2, core, step1]
+    assert spec.dispatchable([step2, core, a, step1, b], []) == [a, core, step1]
+    assert spec.dispatchable([step2, core, a, step1, b], [step2]) == [core, step1]
+    assert spec.dispatchable([step2, core, a, step1, b], [a]) == [core, step1]
+
+
+def test_gate_a_checks_independent_attempt_base_and_divergence(mini_repo, tmp_path):
+    repo, base = mini_repo
+    workdir = _gate_workdir(tmp_path)
+    git(repo, "switch", "-c", "seat")
+    (repo / "README").write_text("seat\n")
+    seat = commit(repo, "seat", "README")
+    item = {"id": "item", "attempts": 1, "gap_kind": "step2"}
+    result = dict(outcome="fix", branch="seat", commit=seat, base=base)
+    assert "recorded base missing" in spec.accept(item, result, workdir)[0]
+    ledger = workdir.parent.parent / "bases.tsv"
+    ledger.write_text(f"item\t2\t{seat}\tutc\nitem\t1\t{base}\tutc\n")
+    assert f"recorded base {seat}" in spec.accept(item, result, workdir)[0]
+    with ledger.open("a") as f:
+        f.write(f"item\t2\t{base}\tutc\n")
+    assert spec._provenance(item, result, workdir) is None
+    git(repo, "switch", "sa-merge")
+    (repo / "README").write_text("integration\n")
+    newer = commit(repo, "new integration tip", "README")
+    assert spec._provenance(item, result, workdir) is None
+    with ledger.open("a") as f:
+        f.write(f"item\t2\t{newer}\tutc\n")
+    reason, = spec.accept(item, dict(result, base=newer), workdir)
+    assert "git merge-base" in reason and "--is-ancestor" not in reason
+    assert f"expected {newer}; got {base}" in reason
+    print(reason)
+
+
+def test_gate_5_refuses_added_literals_from_the_census(mini_repo, census):
+    repo, _ = mini_repo
+    write_census(census, [row("known?", ":gap/seqs", ns="fixture.futon")])
+    write_census(census, [row("known?", ":gap/seqs", ns="fixture.futon")], label="futon2-all")
+    (repo / "src").mkdir()
+    path = "src/rule.clj"
+    (repo / path).write_text("(def existing 'known?)\n")
+    base = commit(repo, "pre-existing literal", path)
+    (repo / path).write_text("(def existing 'known?)\n(def rule (fixture.futon/known? x))\n")
+    good = commit(repo, "call, not literal", path)
+    assert spec._check_names(repo, base, good) is None
+    with (repo / path).open("a") as f:
+        f.write(';; "known?" is mentioned in a comment\n(def bad #{"fixture.futon/known?" \'known? (quote known?)})\n')
+    bad = commit(repo, "plant literals", path)
+    reason = spec._check_names(repo, base, bad)
+    assert reason.count("src/rule.clj:4") == 3 and "src/rule.clj:1" not in reason
+    print(reason)
+
+
+def test_gate_f_requires_added_or_modified_test(mini_repo):
+    repo, base = mini_repo
+    (repo / "README").write_text("no test\n")
+    bad = commit(repo, "no tests", "README")
+    reason = spec._check_test_diff(repo, base, bad)
+    assert "no added or modified test file" in reason
+    print(reason)
+    (repo / "test").mkdir()
+    (repo / "test/unit.clj").write_text("fixture")
+    good = commit(repo, "test", "test/unit.clj")
+    assert spec._check_test_diff(repo, base, good) is None
+
+
+def test_gate_g_requires_plant_and_distinct_probe_rows(tmp_path):
+    workdir = _gate_workdir(tmp_path)
+    assert spec._check_evidence(workdir) is None
+    (workdir / "gates.md").write_text("cmp a b\nprobe src/a.clj:1\n" * 3)
+    reason = spec._check_evidence(workdir)
+    assert "found 1 probes" in reason
+    print(reason)
+
+
+def test_integration_checks_current_master_and_both_censuses(mini_repo):
+    repo, base = mini_repo
+    census = repo / "census"
+    census.mkdir()
+    previous = [row("kept", "", status="checked"), row("otherwise", ":gap/maps")]
+    old = [write_census(census, previous, label=label) for label in ("wm-kinds", "futon2-all")]
+    commit(repo, "first census", *(str(p.relative_to(repo)) for p in old))
+    revision = "a21d229bc-fac3427"
+    new = [write_census(census, previous, label=label, revision=revision)
+           for label in ("wm-kinds", "futon2-all")]
+    head = commit(repo, "latest census", *(str(p.relative_to(repo)) for p in new))
+    item = {"gap_kind": "integrate"}
+    assert spec.accept(item, {"outcome": "fix", "commit": base}, repo)
+    assert not spec.accept(item, {"outcome": "fix", "commit": head}, repo)
+    write_census(census, [row("kept", ":gap/maps")], revision=revision)
+    write_census(census, [row("otherwise", ":defect/jvm")], label="futon2-all", revision=revision)
+    bad = commit(repo, "plant census regressions", *(str(p.relative_to(repo)) for p in new))
+    errors = spec.accept(item, {"outcome": "fix", "commit": bad}, repo)
+    assert len(errors) == 2 and "checked -> refused" in errors[0] and "new defect" in errors[1]
+
+
+REAL_AXOLOTL = pytest.mark.skipif(
+    os.environ.get("AXOLOTL_REAL_GATES") != "1" or not spec.AXOLOTL.is_dir(),
+    reason="opt in with AXOLOTL_REAL_GATES=1 and a real Axolotl checkout",
+)
+
+
+def _require_load_headroom():
+    if os.getloadavg()[0] > 26:
+        pytest.skip("load above 26; wait before running real Axolotl gates")
+
+
+@pytest.fixture(scope="module")
+def real_fixture(tmp_path_factory):
+    _require_load_headroom()
+    from uuid import uuid4
+
+    root = tmp_path_factory.mktemp("o24-axolotl-real")
+    tree = root / "seat"
+    prefix = f"o24-gate-{uuid4().hex[:8]}"
+    base = git(spec.AXOLOTL, "rev-parse", "refs/heads/sa-merge")
+    names = []
+    git(spec.AXOLOTL, "worktree", "add", "--detach", str(tree), base)
+    try:
+        def branch(suffix, start):
+            name = f"{prefix}-{suffix}"
+            git(tree, "switch", "-c", name, start)
+            names.append(name)
+            return name
+
+        good_branch = branch("good", base)
+        example = "examples/o24-gate-example.axl"
+        (tree / example).write_bytes((tree / "examples/distinct.axl").read_bytes())
+        expected = tree / "examples/EXPECTED.tsv"
+        with expected.open("a", encoding="utf-8") as f:
+            rows = expected.read_text(encoding="utf-8").splitlines()
+            f.writelines("o24-gate-example\t" + row.split("\t", 1)[1] + "\n"
+                         for row in rows if row.startswith("distinct\t"))
+        test = "test/axolotl/o24_gate_fixture_test.clj"
+        (tree / test).write_text("(ns axolotl.o24-gate-fixture-test\n"
+                                 "  (:require [clojure.test :refer [deftest is]]))\n"
+                                 "(deftest copied-example-distinct\n"
+                                 "  (is (= [1 2 3] (distinct [1 2 1 3 2]))))\n")
+        good = commit(tree, "copy a passing example and its expected rows", example,
+                      "examples/EXPECTED.tsv", test)
+
+        branch("open", good)
+        proofs = "examples/o24-gate-example.antt-proofs.edn"
+        with (tree / example).open("a") as f:
+            f.write("\n(defn o24-open [x] {:pre [(int? x)] :post [(= % x)]} x)\n")
+        (tree / proofs).write_text('{"o24-open.post.1" :hole}\n')
+        opened = commit(tree, "plant an open example obligation", example, proofs)
+
+        branch("removed", good)
+        # Removing the example and its expectations together fools `bb examples`,
+        # so the base-set comparison is the only part of gate 6 that catches it.
+        (tree / "examples/distinct.axl").unlink()
+        expected.write_text("".join(row for row in expected.read_text().splitlines(keepends=True)
+                                    if not row.startswith("distinct\t")))
+        removed = commit(tree, "plant lost baseline EXPECTED rows", "examples/distinct.axl",
+                         "examples/EXPECTED.tsv")
+
+        branch("whitespace", good)
+        with (tree / test).open("a") as f:
+            f.write(";; planted trailing space \n")
+        whitespace = commit(tree, "plant whitespace", test)
+        yield dict(tree=tree, example=example, base=base, good=good, good_branch=good_branch,
+                   opened=opened, removed=removed, whitespace=whitespace)
+    finally:
+        git(spec.AXOLOTL, "worktree", "remove", "--force", str(tree))
+        for branch_name in names:
+            git(spec.AXOLOTL, "branch", "-D", branch_name)
+
+
+@REAL_AXOLOTL
+def test_real_axolotl_good_step2_accepts(real_fixture, tmp_path):
+    _require_load_headroom()
+    workdir = _gate_workdir(tmp_path)
+    item = {"id": "item", "attempts": 0, "gap_kind": "step2"}
+    base = real_fixture["base"]
+    (workdir.parent.parent / "bases.tsv").write_text(f"item\t1\t{base}\tutc\n")
+    start = time.monotonic()
+    errors = spec.accept(item, dict(outcome="fix", base=base, commit=real_fixture["good"],
+                                   branch=real_fixture["good_branch"]), workdir)
+    print(f"good step2 accept wall: {time.monotonic() - start:.2f}s")
+    assert errors == []
+
+
+@REAL_AXOLOTL
+def test_real_axolotl_gate_1_detects_open_obligation(real_fixture):
+    _require_load_headroom()
+    tree = real_fixture["tree"]
+    git(tree, "switch", "--detach", real_fixture["opened"])
+    reason = spec._check_examples(tree, [real_fixture["example"]])
+    assert reason and "o24-open.post.1" in reason
+    assert any(int(report[1]) > 0 for report in spec.EXAMPLE_REPORT.findall(reason))
+    print(reason)
+
+
+@REAL_AXOLOTL
+def test_real_axolotl_gate_6_detects_lost_rows_even_when_examples_pass(real_fixture):
+    _require_load_headroom()
+    tree = real_fixture["tree"]
+    git(tree, "switch", "--detach", real_fixture["removed"])
+    reason = spec._check_expected(tree, real_fixture["base"], real_fixture["removed"])
+    assert reason and "0 differences" in reason and "removed EXPECTED: distinct\t" in reason
+    print(reason)
+
+
+@REAL_AXOLOTL
+def test_real_axolotl_gate_8_detects_whitespace(real_fixture):
+    _require_load_headroom()
+    tree = real_fixture["tree"]
+    git(tree, "switch", "--detach", real_fixture["whitespace"])
+    reason = spec._check_lint_and_diff(tree, real_fixture["base"], real_fixture["whitespace"])
+    assert reason and "trailing whitespace" in reason
+    assert "bb lint" not in reason  # lint alone admits the fixture
+    print(reason)
