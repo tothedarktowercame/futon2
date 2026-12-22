@@ -79,4 +79,9 @@ and `softmax` move verbatim to `AIF/Carriers`; `Holes` re-exports the 20 old nam
 `_def`/`_eq` move verbatim to `AIF/Risk` and `AIF/Ambiguity`; `Modalities` imports those instead of
 the Relations files); `9550ab1265` (restores `Construction`'s import of
 `WarMachine.Proof2.CoApplicationKernel`, which it had reached only transitively until `b6e89f0f15`
-cut that path; all 85 modules whose import closure shrank since the lock elaborate).
+cut that path; all 85 modules whose import closure shrank since the lock elaborate); `b1e04e39ef` (`WarMachine/PolicyPosterior` moves whole to `AIF/PolicyPosterior`,
+importing only `Carriers` and Mathlib `Log.Basic`; its fully qualified `Holes.ExpectedFreeEnergyValue`
+and `Holes.softmax` are respelled `AIF.Carriers.…`, which name the same constants because the Holes
+names are `export` aliases, checked by byte-identical `pp.fullNames` signatures; the old path is an
+alias file that imports `Holes` and the new module and exports the eight names, so its importers are
+unchanged).

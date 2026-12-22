@@ -2427,3 +2427,11 @@ SEP-AUDIT landed as mathlib4 `9550ab1265`.
 - Before the fix: 77 modules pass, 1 fails directly (Construction) and 7 are blocked behind it. After: all 85 pass.
 - The fix is one import line, Construction → `WarMachine.Proof2.CoApplicationKernel`. Reviewed: a one-line diff, and `lake env lean Construction` exits 0.
 - For the separation work: A2 `Construction` uses the War Machine's co-application kernel directly (`enabledFrontier`, `coApplyKernel`, `GeneratesUnits`). Before, this was hidden behind Turn's imports.
+
+SEP3f-1 landed as mathlib4 `b1e04e39ef` after two STOPs, decided by claude-72:
+- **Ruling 1 (qualifiers).** The moved file spelled `DarkTower.WarMachine.Holes.ExpectedFreeEnergyValue` and `Holes.softmax` in full. These are respelled `DarkTower.AIF.Carriers.…`. Because the Holes names are `export` aliases of the Carriers constants, both spellings name the same constant. The check: `set_option pp.fullNames true in #check @name` is byte-identical at the base (old name), through the alias, and under the new name.
+- **Ruling 2 (Mathlib imports).** A moved file may add Mathlib-only imports that the old import supplied transitively (here `Mathlib.Analysis.SpecialFunctions.Log.Basic`).
+- **Ruling 3 (alias keeps the old imports).** `PolicyPrecision` and `MachinePolicyPosteriorWitness` used Holes names that reached them through the old path. The alias at the old path imports `Holes` as well as `AIF.PolicyPosterior`, so its importers see what they saw before and are not edited.
+- Review: 2 files; the moved file differs from the base only in the import, namespace/end and the seven qualifier lines; the alias exports all eight declared names; no sorry, axiom or native_decide; `lake env lean` exits 0 on AIF/PolicyPosterior, the alias, PolicyPrecision, MachinePolicyPosteriorWitness and Turn. openai-26: 0 modules lost or shrank at the commit; 12 named targets built.
+- Closures: Turn 35 → 36 (27 WM), eight roots 80 → 81 (34 WM); only `AIF.PolicyPosterior` added. The move shrinks nothing yet; it clears the way for SEP3f-2 (PolicyPrecision).
+
