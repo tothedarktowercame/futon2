@@ -123,4 +123,7 @@ repoints its import; 38 signatures identical; Turn 22/9 → 23/8, roots 68/17 �
 and fixture, 15 declarations, extracted verbatim from `WarMachine/ExactBeliefTrajectory` to
 `AIF/ExactBeliefTrajectory`; the old file exports them and keeps the `TokenCarriers` section unchanged;
 20 client files repoint open/import lines; 18 signatures identical; Turn 23/8 → 18/2 with no cascade
-module, roots 69/16 → 65/11).)
+module, roots 69/16 → 65/11).; `c28255da25` (X5: `WarMachine/PolicyHorizon` moved whole to `AIF/`, its import
+and one open repointed to `AIF.PolicyRollout`; the old path exports all 17 public names and keeps its
+PolicyRollout import; client files repoint import/open lines; 30 signatures identical; **Turn 18/2 →
+17/0**, roots 65/11 → 65/10).)
