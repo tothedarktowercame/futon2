@@ -1,6 +1,6 @@
 # Discovery: is the precision-temperature root unique?
 
-Date: 2026-12-22  
+Date: 2026-12-22
 Scope: read-only comparison of the generic AIF precision contract with the
 literature, plus a finite-policy counterexample.
 
@@ -307,4 +307,3 @@ then the generic contract needs the dynamics and initialization, and the
 implementation should reproduce their selected iterate/attractor. If the
 intended authority is only `PrecisionSettled`, multiple results are valid and
 no theory-backed rule currently privileges the Clojure bracket midpoint.
-
