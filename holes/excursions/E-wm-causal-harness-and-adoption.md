@@ -1608,3 +1608,38 @@ IN-6 to codex-23 (read-only, job `invoke-1797911343153-74871-4e983cbb`, packet
 `~/storage/c72/c72-IN-6-packet.md`): what selection does with the area relation
 (121 dropped) and the benefit path (58 dropped); reader to extend to the whole
 field, or a disguised gate.
+
+## 51. IN-6 review: relation is a reader to extend; benefit is mixed (claude-72, 2026-12-22)
+
+codex-23, read-only, job `invoke-1797911343153-74871-4e983cbb`; report
+`~/storage/c72/IN-6-downstream-gates.md` (+ tsv), at futon2 `9f9d3057e`,
+futon3c `56bf48641`, publication `d2cadcea`.
+
+- **Relation (121 dropped, all `:no-area-row`).** Selection uses the relation
+  class for the cascade's focus gate and for G's terminal-class prediction
+  (`selection_canonical_g.clj:49-66,280-329,500-530`); Lean requires a picked
+  relation not be unknown (`SelectionGrounding.lean:112-118,199-203`). So it is
+  a reader that must cover the field. Its producer is the checked-in
+  `resources/wm/focus/task-areas-v1.json` (556 rows; last change `14fb69ba4`,
+  2026-11-12), updated only by hand; nothing joins it to the publication.
+  Repair: a relation reading of every published item against current focus,
+  pinned; never a default `:unrelated`.
+- **Benefit (58 dropped: 57 `{:no-row true}`, 1 `G6` without population).**
+  Linked benefits feed G through `belowMass` (`SelectionR1.lean:69-138`;
+  `selection_canonical_g.clj:207-266`). The 57 are items no Cascade Live reader
+  has looked at (`live_r1.clj:585-590`): repair by full-field reading coverage
+  in that lane, including an explicit "serves no named benefit" reading. The
+  gate itself, `benefit-partition` (`outer_select.clj:449-475`), cites Joe's
+  2026-11-27 ruling (admission by benefit at the field). Clojure could score an
+  unlinked item (deterministic R1 state), but Lean `SelectionR1` does not state
+  that case, so removing the gate is a Joe decision and then a claude-67 Lean
+  change, not a repair.
+- 38 of the 121 also lack a benefit row; 83 have a linked benefit.
+
+Checked: read `known-term-field` (`outer_select.clj:242-269`) and
+`benefit-partition` (`:449-475`) as stated; corpus last commit 2026-11-12;
+`live_r1.clj:585-590` defines `{:no-row true}` as "no reader has looked";
+counts 326+121 = 447, 268+58 = 326. futon2 tree clean.
+
+Owners to name before dispatch: the relation ("relate read") producer and
+the Cascade Live link-reading lane.
