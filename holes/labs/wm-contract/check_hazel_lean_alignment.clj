@@ -30,12 +30,18 @@
                                  :out-enc :bytes)]
     (when (zero? (:exit r)) (:out r))))
 
-(defn revision-available? [repo revision]
+(defn revision-available?
+  "Pins are historical and the checker reads their bytes by revision. The commit
+  must be kept reachable by a local or remote-tracking branch, but it need not
+  be an ancestor of the working checkout's HEAD."
+  [repo revision]
   (let [exists (clojure.java.shell/sh "git" "-C" repo "cat-file" "-e"
-                                      (str revision "^{commit}"))
-        ancestor (clojure.java.shell/sh "git" "-C" repo "merge-base"
-                                        "--is-ancestor" revision "HEAD")]
-    (and (zero? (:exit exists)) (zero? (:exit ancestor)))))
+                                      (str revision "^{commit}"))]
+    (and (zero? (:exit exists))
+         (let [{:keys [exit out]} (clojure.java.shell/sh
+                                  "git" "-C" repo "for-each-ref"
+                                  "--contains" revision "refs/heads" "refs/remotes")]
+           (and (zero? exit) (not (str/blank? out)))))))
 
 (defn declaration-present? [text declaration]
   (boolean
@@ -126,4 +132,5 @@
     (prn report)
     (when-not (:valid? report) (System/exit 1))))
 
-(apply -main *command-line-args*)
+(when (= *file* (System/getProperty "babashka.file"))
+  (apply -main *command-line-args*))
