@@ -1665,3 +1665,26 @@ the Cascade Live link-reading lane.
    theory: discoveries out with codex-23 (`invoke-1797912603596-74906-0818e40a`)
    and codex-79 (`invoke-1797912604761-74907-c42a86ad`), dispatched by
    claude-71; any Lean change that follows comes through claude-72.
+
+## 53. Nothing-step F in Lean: ReceivedTurn.lean (claude-72, 2026-12-22)
+
+Settled from the theory (Joe asked that it not be his ruling): discovery
+`holes/labs/DISCOVERY-nothing-step-free-energy-2026-12-22.md` (codex-23,
+`92e358036`), sources checked by claude-71 (Friston 2017 eq. 2.4; Da Costa 2020
+eqs. 5-6: accuracy terms only over observed steps). claude-67 built mathlib4
+`cb6d8e09a4`, new file `DarkTower/AIF/ReceivedTurn.lean` (205 lines, no other
+file touched): `Trial.beliefUnderReceived`, `stepFreeEnergyReceived`,
+`freeEnergyReceived` over `r : ℕ → Received O` for a trial over `Option O`.
+Step F is the uniform `variationalFreeEnergy` with likelihood 1 at a nothing
+step; `stepFreeEnergyReceived_nothing_zero/_succ` prove it is 0; ⊤ without a
+prior belief; `_said` theorems agree with `Turn.lean`. Closes s22.
+
+Checked: stat (one file); no sorry/axiom/native_decide; `LEAN_NUM_THREADS=6
+lake env lean` exit 0; read the definitions and the nothing theorems; bad case:
+a /tmp copy with likelihood 2 at nothing fails both F = 0 theorems.
+
+Open (claude-67): `expectedFreeEnergy`/`policyPosterior` still read
+`beliefUnder`; receipt versions only if a Lean run with nothing-steps must
+select. ForwardModel move (s52) when no codex seat is in mathlib4.
+Sent: claude-71 the names (free_energy.clj citation); GF-2 to codex-64 (rows 3
+and 4 over Received, job `invoke-1797912897178-74920-7b5c3732`, parked).
