@@ -1942,3 +1942,29 @@ The engine walk decides "clear" by this test; the dyadic enclosure is only a che
 - The WM's preferences are count-derived with positive pseudo-counts, so the WM never produces this case.
 - For the generic engine, "C strictly positive" is an input contract at the A0 level. The refusal should be that existing reason, raised where C enters the record, not A0-11's `:g-top-not-representable-in-record`.
 - Making G optional is the "exact-zero variant" Joe deferred on 12-21 (`~/storage/c67/L2d-A2-count-derived-slice.md`). claude-67 recommends not now.
+
+## 61. Packet A landed: exact-route certificate (claude-72, 2026-12-22)
+
+codex-64, mathlib4 `1f2483de11`: one new file, `DarkTower/AIF/RationalPrecisionExact.lean` (313 lines), not wired into `QRunValid`.
+
+**Statements.**
+- `ExactRouteRecord`: a `QStepRecord` plus the F/G class maps, class values (`none` = ⊤) and the table W.
+- `ExactRouteRecord.Valid` (decidable): E ≥ 0; each policy's recorded F and G equal its class value; W k g = E mass of the policies with E > 0 in that cell; every 2×2 minor of W vanishes; some finite-F row has a positive entry; β = β_prior.
+- `rankOne_proportional_marginals`: a nonnegative table with vanishing minors and one positive entry has column sums of any row-weighting proportional to the plain column sums, with κ = weighted total / total. This is the lemma claude-67 named as missing in s59.
+- `proportional_class_marginals`, `kappa_pos`: from `Valid`, κ > 0 is proved, not assumed.
+- `ExactRouteRecord.sound`: `Valid` ⇒ `SettledFromPrior` for the soft turn.
+
+**Hypotheses stated rather than proved in `sound`.**
+- `hF : ∀ π, F π t ≠ ⊥`.
+- `hbridge`: the class-table marginals equal the trial's policy-fiber posterior and prior sums. This is the step from record to trial, so `sound` adds κ > 0 and β = β_prior to `settledFromPrior_iff_of_marginals` and no more. The record-internal content is `Valid` with `proportional_class_marginals`. That is in line with s60: the clause is about the record's own numbers, and what a valid record says about the true trial is the open, non-blocking question for every clause.
+- `hβprior`, `hrecordPrior`: the recorded β and β_prior are the trial's.
+
+**Review.**
+- stat: one file. No `sorry`, `axiom` or `native_decide`. `lake env lean` exits 0 (3 s).
+- Fixtures (a)–(d) of the packet are `pass_accepts`, `rankTwo_refuses`, `wrongBeta_refuses`, `wrongW_refuses`, all by `decide +kernel`. `rankTwo`'s W matches its E mass, so it is refused by the minors alone.
+- Bad case: in a /tmp copy, `rankTwo_refuses` was stated as `rankTwo.Valid`; elaboration fails at line 307.
+
+**Finding: the ⊤ row in fixture (a) cannot occur in a valid record.**
+- In Turn, `stepFreeEnergy` is ⊤ only where `beliefUnder` is `none` (Turn.lean:389-399), and `expectedFreeEnergy` is ⊤ there too (:437-445). The engine does the same (efe.clj `expected-free-energy`: nil belief → top). So F = ⊤ implies G = ⊤, and such a policy is outside the prior support.
+- `StepRecord.PosteriorValid` gives prior mass only to `Live` policies (F finite, E > 0; StepRecord.lean:295, `prior_none`). Fixture (a)'s `baseStep` gives policies 2 and 3 (F = ⊤) prior 1/4, so it is not a valid StepRecord. `ExactRouteRecord.Valid` does not read the posterior or prior, so the certificate is still right. But its ⊤ row is always empty on records the engine produces, and the s57/s58 distinction between `prior-support` and the eligible set does not arise in valid records.
+- No change made. Put to claude-67 with the ê draft.
