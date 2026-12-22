@@ -1,9 +1,10 @@
 # M-axolotl: verify the War Machine's Clojure, then clojure.core, in Axolotl
 
 Owner: Joe. Written by claude-68 on 2026-12-22 so that Kimi seats can run the
-queue without a Claude reviewer. Requisition line for every packet:
+queue without a Claude reviewer; dispatch moved to ppq the same day (claude-44,
+"The queue runs in ppq"). Requisition line for every item:
 
-    Requisition: M-axolotl — <one-line purpose of the item>
+    Requisition: M-axolotl — <item id>: <one-line purpose of the item>
 
 ## What Axolotl is
 
@@ -63,44 +64,65 @@ reviewer checked until now. Each is made a gate below; none may be skipped.
 6. **Downgrades hidden by `--update`.** `bb examples --update` rewrites
    `examples/EXPECTED.tsv`; compare it as a set against the base.
 
-## The queue
+## The queue runs in ppq (claude-44, 2026-12-22, at Joe's request)
 
-Items are generated from live data, not from a prepared list.
+Dispatch, retries, seats and the record of every run go through ppq, the
+work queue that runs the PaperPrinter repairs (`~/code/futon3c/scripts/ppq.py`).
+Nobody bells a seat by hand. Each item is one bell to a fresh Kimi session
+whose prompt starts with its requisition line:
 
-**Item 0 (once, first): integrate sa-merge into master.** In master-ro at
-`sa-merge`: run the gates of "Integration" below. If they pass and master is
-an ancestor of sa-merge, fast-forward master (`git -C ~/storage/axolotl merge
+    Requisition: M-axolotl — <item id>: <one-line purpose of the item>
+
+**The queue.** `ppq.py --queue axolotl …`; state in
+`~/storage/ppq-queues/axolotl/queue.sqlite`, item work directories in
+`~/storage/ppq-queues/axolotl/items/<id>/`. Config: `kind axolotl`,
+`cores_per_item 2` (AnTT runs `-j 2`), `target_cores` = 2 × the number of Kimi
+seats wanted, `mint kimi` when short of seats. ppq's load gate (`max_load`,
+26 on Zone) holds dispatch while the box is full. A usage-limit failure marks
+Kimi exhausted for an hour and puts the item back without counting an attempt;
+two real failures hold the item for a person. The ppq timer ticks every queue
+once a minute (`ppq-tick.service`, one `ExecStart` line per queue).
+
+**Item kinds** (the item's `gap_kind`). One aspect per item, as in the
+packet rules; discovery and implementation are never one item.
+
+| Kind | What the seat does | It returns (`PPQ_RESULT:`) |
+|---|---|---|
+| `integrate` | the Integration procedure below, once per batch | `fix` (master sha) or `held` |
+| `step1` | discovery for one gap: cause with file:line in `src/axolotl/`, rows sharing it, JVM table if semantics are involved; writes `step2.md` in its item directory | `split` with one child, the `step2` item whose selector is `step2.md`; or `false-positive` / `held` |
+| `step2` | implements its parent's `step2.md` on its own branch, clears the item gates | `fix` (branch, sha) |
+| `defect` | an accepted-then-failed census row: Step 1 reproduces it as a single-file fixture; its `step2` child fixes it by rule or exact refusal | as `step1` |
+| `core` | the next item in `notes/core-survey.md` order | as `step1` |
+
+**Seeding from live data.** Items are generated from the latest census, not
+from a prepared list. After each integration, the seeder reads the new
+wm-kinds census in `master-ro/census/`:
+1. every new `:defect` row becomes a `defect` item, ranked first;
+2. each first gap, ranked by refused rows, becomes one `step1` item unless an
+   open item already covers it; for `:gap/calls-refused`, the item is the
+   callee's own first gap;
+3. when no WM gap moves a wm-kinds row: `core` items in survey order, then
+   the status note's Backlog.
+An `integrate` item is added when three `step2` fixes are done, or when none
+is ready and at least one is done. Only one `integrate` item runs at a time,
+and no `step2` item starts while it runs.
+
+**Item 0 (once, first): integrate sa-merge into master.** It is the
+first `integrate` item. In master-ro at `sa-merge`: run the gates of
+"Integration" below. If they pass and master is an ancestor of sa-merge,
+fast-forward master (`git -C ~/storage/axolotl merge
 --ff-only sa-merge` only if `git -C ~/storage/axolotl status --short` is empty;
 otherwise report and stop). Also fix the four stale assertions in
 `axolotl.core-test/gaps-census-classifies-definitions` (status note): for
 each, confirm the new value is right by reading the row's detail, then update
 the expectation.
 
-**Picking the next item (WM track).**
-1. Run the wm-kinds census from master-ro at the current `sa-merge`
-   (command under Integration).
-2. Take the first gap with the most refused rows. Among its rows, pick three
-   definitions; read them in futon2 source.
-3. Write a Step-1 packet (discovery only): the cause with file:line in
-   `src/axolotl/`, how many wm-kinds and futon2 rows share it, and a JVM table
-   if semantics are involved. Then a Step-2 packet (implementation). Never
-   both in one packet.
-4. If the leading gap is `:gap/calls-refused`, follow the callee: the item is
-   the callee's own first gap.
-
-**Core track.** After core-2 reports (openai-25), continue in
-`notes/core-survey.md` order: checked core definitions, then the equation
-"core's definition = built-in" for each, smallest primitive set first.
-
-**Backlog** (status note, "Backlog"): take items from there when the WM track
-has none that move a wm-kinds row.
-
 ## One item, from start to finish
 
 - One seat, one item, one branch: `git -C ~/storage/axolotl worktree add -b
   <item> ~/worktrees/axolotl/<item> sa-merge`. Never work in
   `~/storage/axolotl` or in another seat's worktree.
-- Packet text: `notes/fixtures-2026-12-22/rules-v2.md` applies in full
+- The prompt includes `notes/fixtures-2026-12-22/rules-v2.md` in full
   (targeted tests only, stop rule, no `git stash` / `add -A` / `commit -a` /
   `checkout --`, do not kill processes you did not start).
 - **Item gates (all, before commit):**
@@ -123,10 +145,24 @@ has none that move a wm-kinds row.
      may become `:defect`.
   8. `bb lint` 0/0; `emacs --batch -l ~/code/futon4/dev/check-parens.el <changed .clj>`;
      `git diff --check`.
-- Commit explicit paths only. Report: commit shas, each gate's command and its
-  last two lines, the live rows that changed.
+- Commit explicit paths only. Write `gates.md` in the item directory: commit
+  shas, each gate's command and its last two lines, the live rows that
+  changed, and the plant's `cmp` line.
 
-## Integration (one seat at a time; per batch of items)
+**What ppq checks itself before it accepts a `fix`.** A seat's report is not
+the acceptance. ppq reruns the mechanical gates on the branch: gate 1
+(`bb check --antt` on the item's examples: 0 open, 0 failed, 0
+extra-axioms), gate 5 (no futon2 names as literals in added rule lines),
+gate 6 (EXPECTED set comparison: additions only), gate 8 (`bb lint` 0/0,
+`git diff --check`), and that the diff adds at least one test. A failure
+returns the item with the gate's output as the next attempt's error. Gates 2,
+3 and 7 (exact tests, plant, probes) need judgement; ppq requires their
+evidence in `gates.md`, and every fifth `fix` (ppq's `REVIEW_EVERY`) gets a
+review item for a different Kimi seat: is the plant the bug the rule is for,
+do the tests pin the refusal message exactly, do the probes cite live futon2
+definitions. A refused review sends the fix back as a new attempt.
+
+## Integration (the `integrate` item; one at a time)
 
 In `~/worktrees/axolotl/master-ro` on `sa-merge`:
 
@@ -145,10 +181,15 @@ In `~/worktrees/axolotl/master-ro` on `sa-merge`:
      single-file fixture; Step 2: fix by rule or exact refusal).
 4. Commit the two census TSVs with the counts in the message, then update
    master as in Item 0.
-5. Append to `notes/status-2026-12-22.md` (or a new dated status note): counts,
+5. The seeder runs on the new census (above).
+6. Append to `notes/status-2026-12-22.md` (or a new dated status note): counts,
    items merged, defects open.
 
 ## Stop and escalate
+
+A seat that stops returns `held` with the exact error as its evidence; ppq
+holds the item and does not retry it. Held items are for Joe (or a seat he
+names) to read.
 
 - Same error after two different fixes: stop, report the exact error.
 - A rule that only works with a name list, a prepared input, or by refusing
@@ -158,8 +199,26 @@ In `~/worktrees/axolotl/master-ro` on `sa-merge`:
 - Machine: never more than `-j 2` per seat; if `uptime` load exceeds the core
   count, wait.
 
+## What ppq needs before the queue can run (not built yet)
+
+ppq has the queue machinery (seats, minting, load gate, usage-limit backoff,
+two-attempt hold, run records) and per-kind prompts for PaperPrinter,
+prose-to-hole and admission-review. For Axolotl it still needs, in futon3c:
+1. `kind axolotl` in `ppq.py`: the prompt for each item kind above, built
+   from this mission's sections and `rules-v2.md`, with the requisition line
+   first; the `step1` → `step2` child from `step2.md`; no automatic merge
+   (`integration_worktree` stays unset; integration is its own item).
+2. `axolotl_item_gate.py`: the mechanical gates above, run by ppq on a
+   returned `fix` before it is accepted, with a planted bad case for each
+   gate (a branch that fails it).
+3. `ppq_axolotl_seed.py`: census → items, as in "Seeding from live data".
+4. One `ExecStart` line for the axolotl queue in `ppq-tick.service`.
+Until these exist, items are not dispatched.
+
 ## History
 
 - 2026-12-19 project started (Joe); 2026-12-20 dispatch to Codex seats with
   Claude review; 2026-12-22 paused for budget (status note), core track
   started with openai-25, this mission written for Kimi seats.
+- 2026-12-22 (later): dispatch moved to ppq, one Kimi requisition per item
+  (Joe to claude-44); the ppq side is listed under "What ppq needs".
