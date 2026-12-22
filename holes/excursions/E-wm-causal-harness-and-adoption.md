@@ -1486,3 +1486,20 @@ agreeing receipt; the selected-source variables cannot (the hash covers the
 whole field input). Wiring that locator is a later DPS packet.
 
 Not live: takes effect with the same serving-JVM reload as GR-3b (s43 steps).
+
+## 46. Joe: no third list; the work is the repairs (claude-72, 2026-12-22)
+
+Via claude-67: no clicks are attempted until intake is sorted out, so the
+refuse-or-third-list question is closed. No third list in the click record;
+Lean stays at 12ab446763. Every published item is read in full and admitted,
+or excluded by a WM decision. The 91 on `d2cadcea` are repaired at their
+sources, following IN-3 (s44). Completion definitions are written by item
+owners, not to make a run pass. Do not put click timing or this question to
+Joe again.
+
+Acting on it: IN-4 to codex-23 (job `invoke-1797907398779-74809-81289628`,
+packet `~/storage/c72/c72-IN-4-packet.md`, parked): `target-source-records`
+builds source claims from all loaded records, removing the second filter
+behind the 38 `:target-source-path-absent` (s44 item 1). The completion
+reader forms (13), area rows (45) and Cascade Live links (57) follow, each
+to its owner.
