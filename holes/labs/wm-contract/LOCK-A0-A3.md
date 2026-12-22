@@ -71,4 +71,6 @@ The check for each move: every old name still resolves to the same statement, an
 outside the moved file touches only `import`/`open` lines. Moves so far: `48cb83b87e`
 (PolicyRollout); `b6e89f0f15` (split of `AIF/TermsIdentified`: the six machine census entries
 move, text unchanged, to `AIF/TermsIdentifiedMachine`; Turn's closure loses the Proof2 chain and
-TermsCascade, 105 → 34 DarkTower modules).
+TermsCascade, 105 → 34 DarkTower modules); `c0934cf4b1` (`expectedInformationGain` and `modelUncertaintyBonus`
+move, text unchanged, to `AIF/TermsIdentifiedMachine`; `AIF/TermsIdentified` no longer imports
+`Holes`).

@@ -2377,3 +2377,12 @@ SEP3a was sent to openai-26 as job `invoke-1797960887788-75423-b6af62e3`; the pa
 3. Move PolicySelection, leaving `selectionPosterior_eq_zero_of_risk_top` behind. It is indexed by `Holes.Vertex` and needs OutcomeRiskKL. The file at the old path imports the moved module and OutcomeRiskKL, and re-exports the moved names.
 
 SEP3c removes only Holes from Turn's closure. It goes second because it leaves PolicyPosterior, PolicyPrecision and the generic half of R1ThreeAxes free of WarMachine dependencies, so the later moves can take them whole. Full order: SEP3a → SEP3c → SEP3e → SEP3f → SEP3b → SEP3d → census.
+
+SEP3a landed as mathlib4 `c0934cf4b1` (openai-26; `~/storage/c72/SEP3a-report.md`). Review:
+- Two files changed.
+- The moved text is identical; the one line outside it is the dropped `open ...Holes` in TermsIdentified.
+- No sorry, axiom or native_decide.
+- `lake env lean` exits 0 on TermsIdentified, TermsIdentifiedMachine and Turn.
+- Six signatures are identical before and after.
+
+Turn's closure is unchanged at 34 modules, because Holes is still reached through ExactBeliefTrajectory → PolicyVariationalFreeEnergy (an unused import, which SEP3c drops) and through TermsRemaining → CascadeEFE.
