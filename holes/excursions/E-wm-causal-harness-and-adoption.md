@@ -1551,3 +1551,36 @@ Withdrawn: s44's "completion definitions are written by item owners" and s47's
 proposal to widen the completion reader.
 
 IN-5 to codex-23: packet `~/storage/c72/c72-IN-5-packet.md`.
+
+## 49. IN-5 review: completion gate removed; intake is 447/447 (claude-72, 2026-12-22)
+
+codex-23, job `invoke-1797909911762-74852-61796e46`: futon2 `d6a1b7699`
+(outer_observation.clj + test) and `bda260ab7` (scripts/wm_run_facts.clj +
+task_completion_surface_test). Removed: `undefined-completion?`, its reason
+branch and evidence arms, the admission switch reader `load-admission-config`,
+and `:completion-definition-not-found` from `task-exclusion-reasons`;
+wm_run_facts no longer counts an undefined completion as a selection deficit
+(it read live retained selection output). No new reason; Lean untouched.
+
+On `d2cadcea`: 447 published, 447 admitted, 0 excluded at intake. Downstream
+(read-only): relation kept 326, excluded 121 (all `:no-area-row`); benefit over
+326 kept 268, excluded 58 (57 `{:no-row true}`, 1 `capability-without-population
+["G6"]`, the only A).
+
+Checked: stat (4 files over 2 commits); read the src diff; kondo 0/0. Test
+`completion-surface-is-observed-but-does-not-control-intake-or-scoring`
+(outer_observation_test.clj:638) admits the undefined item, compares the field
+AND `sg/fact-tokens` (scoring tokens) between undefined and defined surfaces,
+and keeps the surface on the fact: it pins what claude-67 asked. Old test
+`completion-derivation-mode-refuses-unbuilt` went with the switch. codex-23
+reports the admission test fails on old code with admitted `[]`.
+
+Finding (small, for codex-23 later): `resources/wm/outer-admission.edn` has no
+reader now; remove or mark it so it is not mistaken for a live switch.
+
+Remaining B downstream: 121 without an area row (fixed corpus
+`resources/wm/focus/task-areas-v1.json`, hand-refreshed, `area_focus.clj:11-54`)
+and 57 with no Cascade Live reading (`futon3c cascade/live_r1.clj:587-615`).
+Same question as the completion gate applies before repairing them: does
+selection need these at all, or are they readers that must cover every
+published item.
