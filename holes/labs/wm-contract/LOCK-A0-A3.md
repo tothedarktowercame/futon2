@@ -145,4 +145,7 @@ alias at the old path; Construction repointed (import, two opens, seven qualifie
 `WarMachine/DirichletLearning` moved whole to `AIF/`, only namespace/end changed; alias exports 23
 top-level + 3 nested names; Learning and DirichletRelations import-repointed, one open repointed, and 30
 `open DarkTower.WarMachine` lines removed from AIF files whose closures no longer contain that namespace;
-no term respellings; 89 gates; 26 signatures identical modulo namespace; Turn 17/0, roots 64/4 → 64/3).)
+no term respellings; 89 gates; 26 signatures identical modulo namespace; Turn 17/0, roots 64/4 → 64/3).; `8381a9c5d4` (C6:
+`WarMachine/FiniteListGraphClosure` moved whole to `AIF/Cascade/`, only namespace/end changed (two
+existing `native_decide` proofs moved verbatim); alias exports 26 top-level + 4 nested names; no client
+edits; 23 gates; 30 signatures identical modulo namespace; Turn 17/0, roots 64/3 → 65/3).)
