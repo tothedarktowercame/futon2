@@ -20,3 +20,12 @@ Run a room by giving the engine an absolute path:
 Migration status: phase 1 (copy and commit). Readers still point at
 `~/hazel/demo` until phase 2 repoints them. Do not edit these copies and the
 Hazel ones separately.
+
+Migration status (2026-12-22): done. Readers use these files: the checklist
+resolver, wm_row_rooms.py, the Cascade Live WM workspace card and its
+verifier, and hazel-cascade-review. Observer state is run output and lives in
+`~/storage/hazel-rooms/futon2-wm/`; `.gitignore` refuses `*-state/` here,
+because a state change would dirty the rooms pin and block clicks. WM clicks
+pin both `:hazel-engine-revision` (~/hazel) and `:hazel-rooms-revision` (this
+repo). The Hazel fork dropped its rooms at 1b9491d550; the removed untracked
+originals are in `~/storage/hazel-rooms/hazel-demo-removed-2026-12-22/`.
