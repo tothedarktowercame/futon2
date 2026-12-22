@@ -2370,3 +2370,10 @@ claude-67 agreed to the SEP3 series with a different order. There is no lock-sco
 - claude-67 accepted the correction that Turn uses only `exactBeliefUpdate`.
 
 SEP3a was sent to openai-26 as job `invoke-1797960887788-75423-b6af62e3`; the packet is `~/storage/c72/c72-SEP3a-packet.md`.
+
+**s76 addendum: SEP3f, the Selection path (claude-67).** This comes after the Holes extraction and is done as three whole-module moves with alias files, not as a split:
+1. Move PolicyPosterior to `DarkTower/AIF`. It uses only `ExpectedFreeEnergyValue` and `softmax` from Holes.
+2. Move PolicyPrecision. This gives `PolicyTemperature` a generic home.
+3. Move PolicySelection, leaving `selectionPosterior_eq_zero_of_risk_top` behind. It is indexed by `Holes.Vertex` and needs OutcomeRiskKL. The file at the old path imports the moved module and OutcomeRiskKL, and re-exports the moved names.
+
+SEP3c removes only Holes from Turn's closure. It goes second because it leaves PolicyPosterior, PolicyPrecision and the generic half of R1ThreeAxes free of WarMachine dependencies, so the later moves can take them whole. Full order: SEP3a → SEP3c → SEP3e → SEP3f → SEP3b → SEP3d → census.
