@@ -109,4 +109,8 @@ in place of the two WarMachine files and respells four qualifiers to the same co
 `WarMachine/ActiveInferenceProfile:61`, plus `Selection`/`StepRecordPrecision` imports, repointed from the
 WarMachine alias namespaces `PolicyPrecision`/`PolicySelection`/`PolicyPosterior` to the canonical AIF
 ones; seven `ReindexObservations` qualifiers respelled to the same constant; 32 signatures byte-identical;
-Turn 27/15 → 24/12, roots 72/22 → 69/19).)
+Turn 27/15 → 24/12, roots 72/22 → 69/19).; `63335dc1b3` (X1: `policyWeight`, `policyPosterior` and three
+lemmas move verbatim from `WarMachine/OutcomeRiskKL` to `AIF/BasePolicyWeight`, one Mathlib import;
+the old file exports the five; `Terms` imports the AIF home; three qualifiers in `Terms`/`Selection`
+respelled to the same constants; `Ambiguity`/`Risk` drop an unused `open Holes`; 7 signatures identical;
+Turn 24/12 → 21/9, roots 69/19 → 67/17).)
