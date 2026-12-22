@@ -274,9 +274,12 @@
     (is (= [1/2 3/2] (:beta-bracket planted)))
     (is (= :first-root-zero-not-excluded (:reason actual)))))
 
-(deftest exact-route-refuses-when-f-top-policy-has-finite-g
-  ;; claude-72 s57: the prior pi0 counts F=top policies with finite G, the
-  ;; rank-1 test does not. Plant one; the exact route must not return betaPrior.
+(deftest f-top-policy-with-finite-g-breaks-rank-one-over-prior-support
+  ;; claude-72 s57: pi0 counts F=top policies with finite G; the rank test
+  ;; must range over the same set, with F=top as its own F class. Here all
+  ;; finite F are equal at t=0, and policy 3 (F=top, finite G) adds a row
+  ;; that breaks rank one; 382192f1c took the exact route and returned
+  ;; betaPrior.
   (let [observations [(model/received :said 0)]
         policies (model/enumerate-policies (:actions arithmetic-model)
                                            (:horizon arithmetic-model))
@@ -292,5 +295,35 @@
                 {:policies policies :observations observations})]
     (is (not (:top (get gs 3))))
     (is (not= (:lo (get gs 0)) (:lo (get gs 3))))
+    (is (nil? (:zero-reason result)))
+    (is (not= [1 1] (:beta-bracket result)))))
+
+(deftest f-top-class-with-proportional-g-row-keeps-exact-route
+  ;; Switching t=1: F classes {0,1},{2,3}; G classes {0,3},{1,2}. Setting F of
+  ;; 2 and 3 to top makes {2,3} the top class with row [1 1], proportional to
+  ;; the finite row, so W over the prior support is still rank one and
+  ;; e(betaPrior)=0: pi over {0,1} and pi0 over all four both put equal
+  ;; weight on the two G classes.
+  (let [observations [(model/received :said 0) (model/received :said 1)]
+        {:keys [policies fs gs]} (scores-at switching-model observations 1)
+        planted (assoc fs 2 top-value 3 top-value)
+        result (precision/settle-precision
+                8 switching-model planted gs 1
+                {:policies policies :observations observations})]
+    (is (= [1 1] (:beta-bracket result)))
+    (is (= :free-energy-independent-of-expected-free-energy
+           (:zero-reason result)))
+    (is (= [[0 1] [2 3]] (:f-classes result)))
+    (is (= [[1 1] [1 1]] (:habit-matrix result)))))
+
+(deftest f-top-class-with-non-proportional-g-row-leaves-exact-route
+  ;; Switching t=1 with only policy 3 at F=top: F classes {0,1},{2},{3};
+  ;; G classes {0,3},{1,2}; W rows [1 1],[0 1],[1 0] have rank two.
+  (let [observations [(model/received :said 0) (model/received :said 1)]
+        {:keys [policies fs gs]} (scores-at switching-model observations 1)
+        planted (assoc fs 3 top-value)
+        result (precision/settle-precision
+                8 switching-model planted gs 1
+                {:policies policies :observations observations})]
     (is (nil? (:zero-reason result)))
     (is (not= [1 1] (:beta-bracket result)))))

@@ -234,20 +234,39 @@
         rows))
      rows)))
 
+(defn- prior-support [model gs]
+  ;; v_i = weightOf E_i 0 G_i (PrecisionExists.lean:233, exists_settledFrom
+  ;; :345): positive exactly when E_i > 0 and G_i is not top. F plays no part,
+  ;; so policies ruled out by F still count here.
+  {:pre [(map? model) (vector? gs)] :post [(vector? %)]}
+  (let [weights (get-in model [:E :weights])]
+    (reduce (fn [result index]
+              (if (and (pos? (get weights index)) (not (top? (get gs index))))
+                (conj result index) result))
+            [] (vec (range (count gs))))))
+
 (defn- independent-f-g-evidence [model fs gs t context]
   {:pre [(map? model) (vector? fs) (vector? gs) (int? t) (>= t 0)
          (map? context)]
    :post [(or (nil? %) (map? %))]}
   (let [policies (:policies context)
         observations (:observations context)
-        support (eligible-indices model fs gs)]
+        ;; W ranges over the set pi0 sums over (prior-support), so the rank
+        ;; test and pi0 read one set. F=top policies form their own F class:
+        ;; exp(-F_k)=0 removes that row from pi but not from pi0, and with
+        ;; W[k][g]=a_k*b_g both pi.G and pi0.G reduce to nu.G, nu_g ~
+        ;; b_g*exp(-G_g/beta), provided some F class is finite (claude-72 s57).
+        support (prior-support model gs)]
     (when (and (vector? policies) (vector? observations)
                (= (count policies) (count fs)) (< t (count observations))
-               (seq support))
+               (seq support)
+               (some (fn [index] (not (top? (get fs index)))) support))
       (let [f-classes (partition-indices
                        support
                        (fn [index]
-                         (f-signature model (get policies index) observations t)))
+                         (if (top? (get fs index))
+                           :top
+                           (f-signature model (get policies index) observations t))))
             g-classes (partition-indices
                        support
                        (fn [index]
@@ -262,17 +281,6 @@
 (defn- g-as-finite [g]
   {:pre [(map? g)] :post [(map? %)]}
   (if (top? g) {:lo 0 :hi 0} g))
-
-(defn- prior-support [model gs]
-  ;; v_i = weightOf E_i 0 G_i (PrecisionExists.lean:233, exists_settledFrom
-  ;; :345): positive exactly when E_i > 0 and G_i is not top. F plays no part,
-  ;; so policies ruled out by F still count here.
-  {:pre [(map? model) (vector? gs)] :post [(vector? %)]}
-  (let [weights (get-in model [:E :weights])]
-    (reduce (fn [result index]
-              (if (and (pos? (get weights index)) (not (top? (get gs index))))
-                (conj result index) result))
-            [] (vec (range (count gs))))))
 
 (defn ^{:spec/lean "DarkTower.AIF.PrecisionExists.exists_root"} lean-bracket
   "The two endpoints of exists_root's proof. Upper: betaPrior + (max g - min g)
@@ -419,11 +427,14 @@
   PrecisionFirstRoot.lean:170-171. IsFirstRoot.eq_prior (:61-67) selects the
   prior when its error is exactly zero. Exact F classes use identical rational
   priors and beliefs; exact G classes use identical future rollout states,
-  outcomes, preferences, and novelty inputs. If their habit matrix W has rank
-  at most one, pi_i is proportional to E_i*exp(-F_k-G_g/beta), every F class
-  has the same normalized G distribution, and both pi.G and pi0.G equal its
-  mean. Thus e(beta)=betaPrior-beta exactly. Otherwise whole-cell enclosures
-  exclude intervening zeros. At t>=T, precisionSettled_final (Turn.lean:638)
+  outcomes, preferences, and novelty inputs; W ranges over the prior support
+  (E>0, G finite), with F=top policies as one further F class. If W has rank
+  at most one, W[k][g]=a_k*b_g and pi_i is proportional to
+  E_i*exp(-F_k-G_g/beta); an F=top class has exp(-F_k)=0 and drops out of pi
+  while staying in pi0, and since some F class is finite both pi.G and pi0.G
+  equal nu.G with nu_g proportional to b_g*exp(-G_g/beta). Thus
+  e(beta)=betaPrior-beta exactly. Otherwise whole-cell enclosures exclude
+  intervening zeros. At t>=T, precisionSettled_final (Turn.lean:638)
   still gives beta=betaPrior exactly."
   [fuel model fs gs t context]
   {:pre [(int? fuel) (>= fuel 0) (map? model) (vector? fs) (vector? gs)
@@ -444,12 +455,7 @@
                 error-prior (precision-error fuel model beta-prior fs gs)]
             (cond
               (refusal? error-prior) error-prior
-              ;; The rank-1 argument covers pi; pi0 is over prior-support,
-              ;; which also counts F=top policies with finite G. Take the
-              ;; exact route only when the two supports coincide; otherwise
-              ;; the interval path below decides (claude-72, plan s57).
-              (and (some? independence)
-                   (= (prior-support model gs) (:support independence)))
+              (some? independence)
               (assoc (bracket-result beta-prior beta-prior
                                      {:lo 0 :hi 0} {:lo 0 :hi 0}
                                      0 :equal-prior [])
