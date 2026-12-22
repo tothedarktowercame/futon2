@@ -635,23 +635,26 @@
     (binding [observation/*resolve-var* actual-var]
       (observation/giraffe-field (:dir result) makeup authority))))
 
-(deftest undefined-completion-v2-is-excluded-before-selection
+(deftest completion-surface-is-observed-but-does-not-control-intake-or-scoring
   (let [undefined {:schema :wm/completion-surface-v2
                    :completion-class :completion-definition-not-found}
         defined {:schema :wm/completion-surface-v2 :completion-class :criteria-locators}
-        result (completion-fixture-field [undefined defined])
-        exclusion (first (:outer-field/excluded result))]
-    (is (= ["M-completion-1"] (mapv :target (:field result))))
-    (is (= 1 (count (:outer-field/excluded result))))
-    (is (= "M-completion-0" (:target exclusion)))
-    (is (= :completion-definition-not-found (:reason exclusion)))
-    (is (= {:completion undefined :switch-mode :exclude
-            :switch-sha256 (identity/sha256 (slurp (io/resource "wm/outer-admission.edn")))}
-           (:evidence exclusion)))
-    (is (= exclusion (observation/validate-exclusion! exclusion)))
-    (is (observation/validate-field! (:enumerated-open-tasks result)
-                                    (mapv :target (:field result))
-                                    (:outer-field/excluded result)))))
+        undefined-result (completion-fixture-field [undefined])
+        defined-result (completion-fixture-field [defined])
+        target "M-completion-0"
+        undefined-fact (get-in undefined-result [:facts target])
+        defined-fact (get-in defined-result [:facts target])]
+    (is (= [target] (mapv :target (:field undefined-result)))
+        "a published item without a stated completion condition is admitted")
+    (is (empty? (:outer-field/excluded undefined-result)))
+    (is (= (:field undefined-result) (:field defined-result))
+        "completion surfaces do not alter intake candidates")
+    (is (= (sg/fact-tokens target undefined-fact)
+           (sg/fact-tokens target defined-fact))
+        "completion surfaces do not alter downstream scoring tokens")
+    (is (= undefined (:completion undefined-fact))
+        "the completion surface remains retained as an observation")
+    (is (= defined (:completion defined-fact)))))
 
 (deftest acceptance-evidence-completion-is-not-excluded-as-undefined
   (let [text "# Apparatus failures
@@ -677,15 +680,6 @@
         (is (= ["M-completion-0"] (mapv :target (:field result))))
         (is (empty? (:outer-field/excluded result))))
       (finally (io/delete-file file)))))
-
-(deftest completion-derivation-mode-refuses-unbuilt
-  (let [config (io/file (temp-dir) "outer-admission.edn")]
-    (spit config (pr-str {:completion-undefined {:mode :admit-with-derivation}}))
-    (binding [observation/*admission-config-path* config]
-      (is (= :completion-derivation-not-built
-             (try (completion-fixture-field [nil])
-                  :unexpected-admission
-                  (catch clojure.lang.ExceptionInfo e (:kind (ex-data e)))))))))
 
 (deftest missing-completion-remains-admitted
   (let [result (completion-fixture-field [nil])]

@@ -19,7 +19,6 @@
            [java.security MessageDigest]))
 
 (def ^:dynamic *resolve-var* requiring-resolve)
-(def ^:dynamic *admission-config-path* nil)
 
 (defn- refuse! [kind data]
   (throw (ex-info "Outer observation refused" (assoc data :kind kind))))
@@ -28,30 +27,6 @@
   (let [digest (.digest (doto (MessageDigest/getInstance "SHA-256")
                           (.update bytes)))]
     (apply str (map #(format "%02x" (bit-and 255 %)) digest))))
-
-(defn load-admission-config
-  "Read the admission switch and pin the exact bytes used for this field."
-  []
-  (let [path (or *admission-config-path* (io/resource "wm/outer-admission.edn"))
-        bytes (try
-                (with-open [stream (io/input-stream path)] (.readAllBytes stream))
-                (catch Exception e
-                  (refuse! :outer-admission-unreadable
-                           {:path (str path) :message (.getMessage e)})))
-        config (try (edn/read-string (String. ^bytes bytes "UTF-8"))
-                    (catch Exception e
-                      (refuse! :outer-admission-malformed {:message (.getMessage e)})))
-        mode (get-in config [:completion-undefined :mode])]
-    (case mode
-      :exclude {:mode mode :sha256 (sha256 bytes)}
-      :admit-with-derivation
-      (refuse! :completion-derivation-not-built
-               {:mode mode :message "Completion derivation is not built yet"})
-      (refuse! :outer-admission-invalid-mode {:mode mode}))))
-
-(defn- undefined-completion? [row]
-  (and (= :wm/completion-surface-v2 (get-in row [:completion :schema]))
-       (= :completion-definition-not-found (get-in row [:completion :completion-class]))))
 
 (defn- read-edn-file [file kind]
   (try
@@ -122,8 +97,7 @@
   Registry statuses, requisition records, and inner-policy satisfaction are
   not exclusions."
   #{:target-source-path-absent :target-source-conflict :target-item-line-absent
-    :unread-new :reading-source-changed :completion-definition-not-found
-    :target-under-edit})
+    :unread-new :reading-source-changed :target-under-edit})
 
 (defn validate-exclusion! [{:keys [target reason pin] :as row}]
   (when-not (and (string? target) (task-exclusion-reasons reason)
@@ -284,8 +258,7 @@
      (let [manifest-file (io/file dir "manifest.edn") pass-file (io/file dir "pass.edn")]
        (when-not (and (.isFile manifest-file) (.isFile pass-file))
          (refuse! :giraffe-run-incomplete {:run-dir (.getPath dir)}))
-       (let [admission (load-admission-config)
-             manifest (read-edn-file manifest-file :giraffe-manifest-malformed)
+       (let [manifest (read-edn-file manifest-file :giraffe-manifest-malformed)
              pass (read-run-file dir "pass.edn" :giraffe-pass-malformed)
              manifest-sha (sha256 (Files/readAllBytes (.toPath manifest-file)))
              pass-sha (sha256 (Files/readAllBytes (.toPath pass-file)))
@@ -310,7 +283,6 @@
                      (let [row (get by-id target)
                            registry-entry (get registry target)
                            reason (cond (contains? changed target) :reading-source-changed
-                                        (undefined-completion? row) :completion-definition-not-found
                                         (contains? under-edit target) :target-under-edit
                                         :else (:source-absent declaration))
                            pin (get-in row [:dependency-reading :record-pin :sha256])]
@@ -321,15 +293,10 @@
                                                {:status :absent :reason :pass-row-unavailable})
                                       :pin (case reason
                                              :reading-source-changed manifest-sha
-                                             :completion-definition-not-found pass-sha
                                              :target-under-edit (or (get-in registry-entry [:source :sha256])
                                                                    (data-pin registry-entry))
                                              (data-pin registry-entry))
                                       :evidence (cond
-                                                  (= reason :completion-definition-not-found)
-                                                  {:completion (:completion row)
-                                                   :switch-mode (:mode admission)
-                                                   :switch-sha256 (:sha256 admission)}
                                                   (= :reading-source-changed reason)
                                                   {:pass-sha256 pass-sha :manifest-sha256 manifest-sha
                                                    :registry-entry registry-entry}
