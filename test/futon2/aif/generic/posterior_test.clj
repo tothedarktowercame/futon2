@@ -159,8 +159,9 @@
 (deftest beta-bracket-posterior-contains-every-sampled-point
   (let [observations [(model/received :said 0) (model/received :said 1)]
         {:keys [fs gs]} (scores arithmetic-model observations)
-        coarse-precision (precision/settle-precision 8 arithmetic-model fs gs 1 {} 1/16)
-        fine-precision (precision/settle-precision 20 arithmetic-model fs gs 1 {} 1/16)
+        ;; Vary the requested width, not the enclosure precision.
+        coarse-precision (precision/settle-precision 20 arithmetic-model fs gs 1 {} 1/16)
+        fine-precision (precision/settle-precision 20 arithmetic-model fs gs 1 {} 1/1000)
         coarse-bracket (:beta-bracket coarse-precision)
         fine-bracket (:beta-bracket fine-precision)
         a (first fine-bracket)

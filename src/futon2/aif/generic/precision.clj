@@ -515,14 +515,33 @@
     (= direction :down) (pos? (:lo point-error))
     :else false))
 
-(defn- search-cell [fuel direction near far enc point-error clear-cells steps]
-  {:pre [(int? fuel) (>= fuel 0) (keyword? direction)
+(defn- bounded-bracket
+  [delta-beta direction near far point-error certify-far cells steps]
+  (let [lower (min near far)
+        upper (max near far)]
+    (when (<= (- upper lower) delta-beta)
+      (let [far-error (point-error far)]
+        (when (and (not (refusal? far-error))
+                   (opposite-point-sign? direction far-error))
+          (let [witness (certify-far far)]
+            (when (not= :indeterminate (:status witness))
+              (let [near-error (point-error near)]
+                (assoc (bracket-result lower upper
+                                       (if (< near far) near-error far-error)
+                                       (if (< near far) far-error near-error)
+                                       steps :first-root-bracket cells)
+                       :far-witness witness)))))))))
+
+(defn- search-cell
+  [halvings delta-beta direction near far enc point-error certify-far clear-cells steps]
+  {:pre [(int? halvings) (>= halvings 0) (pos? delta-beta) (keyword? direction)
          (number? near) (number? far) (not= near far)
-         (ifn? enc) (ifn? point-error) (vector? clear-cells)
+         (ifn? enc) (ifn? point-error) (ifn? certify-far) (vector? clear-cells)
          (int? steps) (>= steps 0)]
-   :decreases fuel}
+   :decreases halvings}
   (let [cell (if (< near far) [near far] [far near])
-        enclosure (enc cell)]
+        enclosure (enc cell)
+        steps (inc steps)]
     (cond
       (refusal? enclosure) enclosure
       (and (initial-sign-excluded? direction enclosure)
@@ -532,70 +551,54 @@
                                    (if (map? (:record-clear enclosure))
                                      (:record-clear enclosure)
                                      {:cell cell :enclosure enclosure}))
-       :steps (inc steps)}
-      (zero? fuel)
-      (let [far-error (point-error far)]
-        (if (opposite-point-sign? direction far-error)
-          (let [near-error (point-error near)]
-            (bracket-result (first cell) (second cell)
-                            (if (< near far) near-error far-error)
-                            (if (< near far) far-error near-error)
-                            (inc steps) :first-root-bracket clear-cells))
-          {:search :uncertain :start near :cell cell :enclosure enclosure
-           :zero-excluded-cells clear-cells :steps (inc steps)}))
+       :steps steps}
       :else
-      (let [middle (exact-midpoint (first cell) (second cell))
-            near-result (search-cell (dec fuel) direction near middle enc point-error
-                                     clear-cells (inc steps))]
-        (cond
-          (= :clear (:search near-result))
-          (let [far-result (search-cell (dec fuel) direction middle far enc point-error
-                                        (:cells near-result) (:steps near-result))]
-            (if (= :uncertain (:search far-result))
-              (let [far-error (point-error far)]
-                (if (opposite-point-sign? direction far-error)
-                  (let [root-cell (if (< (:start far-result) far)
-                                    [(:start far-result) far] [far (:start far-result)])
-                        start-error (point-error (:start far-result))]
-                    (bracket-result (first root-cell) (second root-cell)
-                                    (if (< (:start far-result) far) start-error far-error)
-                                    (if (< (:start far-result) far) far-error start-error)
-                                    (:steps far-result) :first-root-bracket
-                                    (:zero-excluded-cells far-result)))
-                  far-result))
-              far-result))
-          (= :uncertain (:search near-result))
-          (let [far-error (point-error far)]
-            (if (opposite-point-sign? direction far-error)
-              (let [root-cell (if (< (:start near-result) far)
-                                [(:start near-result) far] [far (:start near-result)])
-                    start-error (point-error (:start near-result))]
-                (bracket-result (first root-cell) (second root-cell)
-                                (if (< (:start near-result) far) start-error far-error)
-                                (if (< (:start near-result) far) far-error start-error)
-                                (:steps near-result) :first-root-bracket
-                                (:zero-excluded-cells near-result)))
-              near-result))
-          :else near-result)))))
+      (or (bounded-bracket delta-beta direction near far point-error certify-far clear-cells steps)
+          (if (zero? halvings)
+            {:search :uncertain :start near :cell cell :enclosure enclosure
+             :zero-excluded-cells clear-cells :steps steps}
+            (let [middle (exact-midpoint (first cell) (second cell))
+                  near-result (search-cell (dec halvings) delta-beta direction near middle
+                                           enc point-error certify-far clear-cells steps)
+                  result (if (= :clear (:search near-result))
+                           (search-cell (dec halvings) delta-beta direction middle far
+                                        enc point-error certify-far (:cells near-result)
+                                        (:steps near-result))
+                           near-result)]
+              (if (= :uncertain (:search result))
+                ;; A clear prefix may have moved walkEnd close enough to an
+                ;; ancestor's far endpoint. Never skip the uncertain cell.
+                (or (when (not= near (:start result))
+                      (bounded-bracket delta-beta direction (:start result) far
+                                       point-error certify-far (:zero-excluded-cells result)
+                                       (:steps result)))
+                    result)
+                result)))))))
 
 (defn ^{:spec/lean "DarkTower.AIF.PrecisionExists.IsFirstRoot"} first-root-bracket
-  "Walk from beta-prior toward bound. A cell is passed only when enc excludes
-  zero over the whole cell with the initial sign. Cells containing zero are
-  split near-first. At exhausted fuel, an opposite far-end sign brackets the
-  first crossing; otherwise the result is indeterminate, which prevents a
-  tangential zero from being skipped by endpoint sampling. Each subdivision
-  spends two fuel units: one for its whole-cell enclosure and one reserved for
-  the endpoint enclosure, so the recursive depth is floor(fuel/2)."
-  [fuel beta-prior direction bound enc point-error]
-  {:pre [(int? fuel) (>= fuel 0) (number? beta-prior)
-         (exact-rational? beta-prior) (pos? beta-prior)
-         (keyword? direction) (number? bound) (exact-rational? bound)
-         (pos? bound) (ifn? enc) (ifn? point-error)
+  "Walk from beta-prior toward bound, passing only cells certified to have
+  the initial sign. Stop with a bracket when an opposite-sign far witness is
+  within delta-beta of walkEnd. Otherwise subdivide uncleared cells near-first,
+  even below delta-beta, down to the resolution floor beta-lo * 2^-bits,
+  with bits from the enclosure rounding precision. At most max(0,
+  ceil(log2(|bound - beta-prior| / floor))) halvings are needed on a path:
+  after k halvings its width is |bound - beta-prior| / 2^k. If no bracket
+  is certified, the first uncleared cell at or below the floor is indeterminate."
+  [fuel delta-beta beta-lo beta-prior direction bound enc point-error certify-far]
+  {:pre [(int? fuel) (>= fuel 0) (exact-rational? delta-beta) (pos? delta-beta)
+         (exact-rational? beta-lo) (pos? beta-lo)
+         (exact-rational? beta-prior) (exact-rational? bound)
+         (<= beta-lo (min beta-prior bound)) (ifn? enc) (ifn? point-error)
+         (ifn? certify-far)
          (or (and (= direction :up) (< beta-prior bound))
              (and (= direction :down) (< bound beta-prior)))]
    :post [(map? %)]}
-  (let [result (search-cell (quot fuel 2) direction beta-prior bound
-                            enc point-error [] 0)]
+  (let [width (- (max beta-prior bound) (min beta-prior bound))
+        floor (* beta-lo (transcendental/rounding-unit fuel))
+        halvings (loop [width width n 0]
+                   (if (<= width floor) n (recur (/ width 2) (inc n))))
+        result (search-cell halvings delta-beta direction beta-prior bound
+                            enc point-error certify-far [] 0)]
     (if (= :uncertain (:search result))
       {:status :indeterminate :reason :first-root-zero-not-excluded
        :cell (:cell result) :enclosure (:enclosure result)
@@ -652,6 +655,8 @@
               (assoc (bracket-result beta-prior beta-prior error-prior error-prior
                                      0 :equal-prior [])
                      :delta-beta delta-beta)
+              (zero? delta-beta)
+              {:status :indeterminate :reason :delta-beta-zero-on-interval-route}
               (interval-contains-zero? error-prior)
               {:status :indeterminate :reason :prior-sign-uncertified
                :beta beta-prior :enclosure error-prior
@@ -680,27 +685,20 @@
                               (assoc cheap :record-clear false))))
                     point-error (fn [beta]
                                   (precision-error fuel model beta fs gs))
-                    result (first-root-bracket fuel beta-prior direction bound
-                                               enc point-error)]
+                    certify-far (fn [beta]
+                                  (point-witness record-data beta
+                                                 (if (= direction :up) :down :up)))
+                    result (first-root-bracket fuel delta-beta lower beta-prior direction
+                                               bound enc point-error certify-far)]
                 (if (contains? result :beta-bracket)
-                  (let [far (if (= direction :up)
-                              (second (:beta-bracket result))
-                              (first (:beta-bracket result)))
-                        head-witness (if (empty? (:zero-excluded-cells result))
+                  (let [head-witness (if (empty? (:zero-excluded-cells result))
                                        (point-witness record-data beta-prior direction)
-                                       nil)
-                        far-witness (point-witness record-data far
-                                                   (if (= direction :up) :down :up))]
+                                       nil)]
                     (cond
                       (and (some? head-witness)
                            (= :indeterminate (:status head-witness)))
                       {:status :indeterminate :reason :point-witness-not-certified
                        :at :beta-prior :witness head-witness
-                       :beta-bracket (:beta-bracket result)}
-
-                      (= :indeterminate (:status far-witness))
-                      {:status :indeterminate :reason :point-witness-not-certified
-                       :far far-witness
                        :beta-bracket (:beta-bracket result)}
 
                       :else
@@ -710,8 +708,7 @@
                               result)
                             [a b] (:beta-bracket result-with-head)
                             width (- b a)
-                            decorated (assoc result-with-head :far-witness far-witness
-                                            :up (= direction :up)
+                            decorated (assoc result-with-head :up (= direction :up)
                                             :delta-beta delta-beta)]
                         (if (<= width delta-beta)
                           decorated

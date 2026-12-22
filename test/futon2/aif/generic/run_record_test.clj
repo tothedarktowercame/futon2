@@ -191,7 +191,8 @@
       (is (= [true false false] (mapv some? (get-in result [:record :step]))))
       (is (= :valid (get-in result [:verdict :run])))))
   (testing "noisy stay action crosses at step one"
-    (let [chi 520219853779/29254261056678 ; value_1 at the first-root beta (A0-10)
+    (let [chi 520219853779/29254261056678 ; original declared crossing bound
+          value-1 1039678527583/58467009420246 ; statistic at the width-driven beta
           mdl (assoc fixture/switching-model
                      :D [1/2 1/2]
                      :B [[[1 0] [0 1]] [[9/10 1/10] [1/10 9/10]]]
@@ -201,14 +202,14 @@
           second-state (:state (trial/step 8 first-state (first observations)))
           result (trial/finish second-state)]
       (is (= 1/10 (first (get-in result [:record :testValue]))))
-      (is (= chi (second (get-in result [:record :testValue]))))
+      (is (= value-1 (second (get-in result [:record :testValue]))))
       (is (= 1 (:stop second-state)))
       (is (= :stopped-by-test (:phase second-state)))
       (is (= [true true false] (mapv some? (get-in result [:record :step]))))
       (is (nil? (get-in result [:record :step 1 :action])))
       (is (= :trial-stopped (:reason (trial/step 8 second-state (first observations)))))
       (is (= :valid (get-in result [:verdict :run])))
-      (let [lower (assoc-in mdl [:stop-test :bound] (- chi 1/1000000000000000000000000000000))
+      (let [lower (assoc-in mdl [:stop-test :bound] (- value-1 1/1000000000000000000000000000000))
             after-two (run-state lower [(first observations) (first observations)])]
         (is (= :active (:phase after-two)))))))
 

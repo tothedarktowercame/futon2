@@ -72,6 +72,21 @@
               @fixture-records)]
     (is (= 4 (count summaries)))))
 
+(def ^:private tight-arithmetic-record
+  (delay (finish (assoc model-fixture/arithmetic-model
+                        :delta-beta 1/1000 :record-options {:n 64 :fuel 20})
+                 standard-observations 20)))
+
+(deftest tight-arithmetic-walk-brackets-at-unchanged-enclosure-precision
+  (let [record @tight-arithmetic-record
+        step (get-in record [:step 1])
+        [a b] (get-in step [:precision :beta-bracket])]
+    (is (some? record) "fuel 20 must produce a record at delta-beta 1/1000")
+    (is (and a b (<= (- b a) 1/1000)))
+    (when record
+      (let [checked (precise-check record)]
+        (is (:valid checked) (pr-str (:errors checked)))))))
+
 (deftest empty-walk-has-a-certified-degenerate-head-with-the-same-bracket
   (let [record (:record @fixture/counts-finished)
         step (get-in record [:step 1])
@@ -136,17 +151,17 @@
         (is (error-part? (precise-check bad) :precision_cert_present))))))
 
 (deftest precise-clause-catches-chain-gap-on-a-multi-cell-walk
-  (let [arithmetic (:record (first (filterv (fn [item]
-                                              (= :arithmetic (:name item)))
-                                            @fixture-records)))
+  (let [arithmetic @tight-arithmetic-record
         walk-index (first (keep-indexed (fn [index step]
                                          (if (> (count (:zero-excluded-cells step)) 1)
                                            index nil))
                                        (:step arithmetic)))
-        bad (update-in arithmetic [:step walk-index :zero-excluded-cells 1 :cell 0]
-                       + 1/1000000)]
+        bad (when walk-index
+              (update-in arithmetic [:step walk-index :zero-excluded-cells 1 :cell 0]
+                         + 1/1000000))]
     (is (int? walk-index))
-    (is (error-part? (precise-check bad) :chain))))
+    (when bad
+      (is (error-part? (precise-check bad) :chain)))))
 
 (deftest precise-clause-catches-exact-table-mutations
   (let [record (:record @fixture/counts-finished)

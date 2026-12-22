@@ -20,7 +20,7 @@
 (deftest final-step-settles-exactly-at-prior
   (let [result (precision/settle-precision
                 20 base-model (vec (repeat 4 (exact 0)))
-                (vec (repeat 4 (exact 0))) 2 {} 1/16)]
+                (vec (repeat 4 (exact 0))) 2 {} 0)]
     (is (= [1 1] (:beta-bracket result)))
     (is (= [{:lo 0 :hi 0} {:lo 0 :hi 0}] (:error-at result)))))
 
@@ -35,7 +35,7 @@
 (deftest equal-g-settles-at-beta-prior
   (let [fs (vec (repeat 4 (exact 0)))
         gs (vec (repeat 4 (exact 2)))
-        result (precision/settle-precision 20 base-model fs gs 1 {} 1/16)
+        result (precision/settle-precision 20 base-model fs gs 1 {} 0)
         at-prior (precision/precision-error 20 base-model 1 fs gs)]
     (is (<= (first (:beta-bracket result)) 1 (second (:beta-bracket result))))
     (is (= :equal-prior (:convergence result)))
@@ -183,7 +183,7 @@
           (recur middle high (dec steps))
           (recur low middle (dec steps)))))))
 
-(deftest real-model-has-sound-shrinking-bracket
+(deftest real-model-has-sound-bounded-bracket
   (let [{:keys [fs gs]} (real-scores)
         coarse (precision/settle-precision 8 arithmetic-model fs gs 1 {} 1/16)
         fine (precision/settle-precision 20 arithmetic-model fs gs 1 {} 1/16)
@@ -197,8 +197,10 @@
         upper-error (precision/precision-error 20 arithmetic-model upper fs gs)]
     (is (pos? (:lo error-a)))
     (is (neg? (:hi error-b)))
-    (is (< (- b a) (- (second (:beta-bracket coarse))
-                       (first (:beta-bracket coarse)))))
+    (is (<= (- b a) 1/16))
+    (let [[lo hi] (:beta-bracket coarse)]
+      (is (<= (- hi lo) 1/16))
+      (is (<= (double lo) reference (double hi))))
     (is (<= (double a) reference (double b)))
     (is (pos? (:lo lower-error)))
     (is (<= (:hi upper-error) 0))))
@@ -214,20 +216,10 @@
                     (or (pos? (:lo enclosure)) (neg? (:hi enclosure)))))
                 cells))))
 
-(deftest declared-delta-beta-bounds-or-refuses-the-bracket
-  (let [{:keys [fs gs]} (real-scores)
-        accepted (precision/settle-precision
-                  20 arithmetic-model fs gs 1 {} 1/16)
-        too-narrow (precision/settle-precision
-                    20 arithmetic-model fs gs 1 {} 1/1000)
-        [a b] (:beta-bracket accepted)]
-    (is (= 27/10240 (- b a)))
-    (is (<= (- b a) (:delta-beta accepted)))
-    (is (false? (:up accepted)))
-    (is (= :indeterminate (:status too-narrow)))
-    (is (= :bracket-wider-than-delta-beta (:reason too-narrow)))
-    (is (= 27/10240 (:width too-narrow)))
-    (is (= 1/1000 (:delta-beta too-narrow)))))
+(deftest zero-delta-beta-refuses-interval-route
+  (let [{:keys [fs gs]} (real-scores)]
+    (is (= {:status :indeterminate :reason :delta-beta-zero-on-interval-route}
+           (precision/settle-precision 20 arithmetic-model fs gs 1 {} 0)))))
 
 (deftest exp-taylor-is-an-outward-enclosure
   (doseq [x [0 1/2 -1 3 -20 10]]
@@ -330,10 +322,12 @@
 
 (deftest touching-zero-is-not-skipped-by-endpoint-signs
   (let [result (precision/first-root-bracket
-                20 1/2 :up 3/2 square-enclosure square-point)]
+                20 1/16 1/2 1/2 :up 3/2 square-enclosure square-point (constantly {}))]
     (is (= :indeterminate (:status result)))
     (is (= :first-root-zero-not-excluded (:reason result)))
-    (is (<= (first (:cell result)) 1 (second (:cell result))))))
+    (is (<= (first (:cell result)) 1 (second (:cell result))))
+    (is (<= (apply - (reverse (:cell result)))
+            (* 1/2 (transcendental/rounding-unit 20))))))
 
 (defn- downward-enclosure [cell]
   {:lo (- 1 (second cell)) :hi (- 1 (first cell))})
@@ -343,7 +337,7 @@
 
 (deftest first-root-helper-searches-downward
   (let [result (precision/first-root-bracket
-                16 3/2 :down 1/2 downward-enclosure downward-point)
+                16 3/4 1/2 3/2 :down 1/2 downward-enclosure downward-point (constantly {}))
         [a b] (:beta-bracket result)]
     (is (< b 3/2))
     (is (<= a 1 b))))
@@ -357,7 +351,7 @@
             {:status :indeterminate}))
         planted (bad-endpoint-helper 1/2 3/2 square-point)
         actual (precision/first-root-bracket
-                20 1/2 :up 3/2 square-enclosure square-point)]
+                20 1/16 1/2 1/2 :up 3/2 square-enclosure square-point (constantly {}))]
     (is (= [1/2 3/2] (:beta-bracket planted)))
     (is (= :first-root-zero-not-excluded (:reason actual)))))
 

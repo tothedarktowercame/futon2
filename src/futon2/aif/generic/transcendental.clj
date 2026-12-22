@@ -123,6 +123,12 @@
   {:pre [(int? fuel) (>= fuel 0)] :post [(int? %) (>= % 8)]}
   (max 8 (* 4 fuel)))
 
+(defn rounding-unit
+  "Relative dyadic resolution 2^-bits at the enclosure rounding precision."
+  [fuel]
+  {:pre [(int? fuel) (>= fuel 0)] :post [(exact-rational? %) (pos? %)]}
+  (/ 1 (power-of-two (rounding-bits fuel))))
+
 (defn- round-result [fuel result]
   {:pre [(int? fuel) (>= fuel 0) (map? result)] :post [(map? %)]}
   (cond
