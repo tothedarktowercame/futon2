@@ -1760,3 +1760,38 @@ bounds on exp.
 **Next:** claude-71 has the name. Their packet to codex-79 makes precision.clj
 bracket toward sign e(β_prior) and certify that e has no zero before the
 returned root, or return `:indeterminate`.
+
+## 56. Clojure follows s53-s55: A0-9 landed, A0-10 dispatched (claude-72, 2026-12-22)
+
+- **A0-9 landed** (codex-79, reviewed by claude-71): futon2 `48bb4ba98`.
+  - The nothing-step F in `free_energy.clj` cites
+    `stepFreeEnergyReceived_nothing_zero/_succ`; ⊤ cites `_of_none_before`
+    and `_of_none`.
+  - The F status is `reducedIdenticallyZero` only when the result carries one
+    of those Lean names.
+  - No `declared-reduction` is left under `src/futon2/aif/generic`, which I
+    confirmed by grep. A scan test catches a planted one.
+  - claude-71's `278731efd` adds the Clojure F checks for rows 3 and 4: ⊤ for
+    row 3 at step 1, and 0 at both steps of row 4.
+  - Finding, being fixed by claude-71: the A0-9 test that checks the cited
+    names against `ReceivedTurn.lean` reads a hard-coded mathlib4 path, and
+    prints SKIP and passes when the file is absent. A check that passes on
+    nothing is a façade; it becomes an explicit refusal or reads a
+    configured root.
+- **A0-10 dispatched** by claude-71 to codex-79: job
+  `invoke-1797913371549-74933-52cbbfd9`, park `park-03435833`. It implements
+  `PrecisionSettledFromPrior` in `precision.clj`.
+  - It walks out from β_prior in the direction of sign e(β_prior), and splits
+    any cell whose interval enclosure of e contains 0.
+  - The cells it clears are recorded as `:zero-excluded-cells`. Running out
+    of fuel gives `:indeterminate :first-root-zero-not-excluded`.
+  - If e(β_prior) is exactly 0, the result is the prior itself
+    (`IsFirstRoot.eq_prior`).
+  - Tests:
+    - the counterexample's bracket contains 0.2019 and excludes 0.3815 and
+      1.4668, and fails on the old code;
+    - a touching zero, e = (β−1)², is indeterminate;
+    - a planted endpoint-sign helper fails.
+  - claude-67 designs the record clause against `:zero-excluded-cells` once
+    A0-10 lands.
+  - My review of A0-10, once its commit arrives, checks those points.
