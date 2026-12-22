@@ -3,6 +3,7 @@
             [clojure.test :refer [deftest is testing]]
             [futon2.aif.generic.belief :as belief]
             [futon2.aif.generic.model :as model]
+            [futon2.aif.generic.run-record-test :as run-fixture]
             [futon2.aif.generic.trial :as trial]))
 
 (def small-model
@@ -40,6 +41,57 @@
       (is (= :refused (:status result)))
       (is (= reason (:reason result)))
       (is (= :delta-beta (:field result))))))
+
+(deftest handed-d-is-used-by-direct-trials
+  (let [handed [3/4 1/4]
+        started (trial/begin (assoc small-model :handed-D handed))
+        stepped (:state (trial/step 8 started (model/received :nothing)))
+        finished (trial/finish
+                  (reduce (fn [state received] (:state (trial/step 8 state received)))
+                          started run-fixture/observations))]
+    (is (= handed (get-in started [:record :dHanded])))
+    (is (= handed (get-in stepped [:record :step 0 :D])))
+    (is (= (vec (repeat 4 handed)) (get-in stepped [:record :step 0 :priorUnder])))
+    (is (= handed (get-in finished [:record :dHanded])))
+    (is (= (vec (repeat 3 handed)) (mapv :D (get-in finished [:record :step]))))))
+
+(deftest invalid-handed-d-is-refused-at-begin
+  (doseq [input [small-model (model/make-model small-model) run-fixture/counts-switching-model]
+          handed [[1/2 49/100] [-1/4 5/4] [1] [0.75 0.25] nil]]
+    (let [result (trial/begin (assoc input :handed-D handed))]
+      (is (= {:status :refused :reason :invalid-handed-d
+              :detail {:field :handed-D :expected 2 :value handed}}
+             result)))))
+
+(deftest handed-d-preserves-counts-and-learns-from-its-own-smoothed-estimate
+  (let [input run-fixture/counts-switching-model
+        handed [3/4 1/4]
+        started (trial/begin (assoc input :handed-D handed))
+        plain (:record @run-fixture/counts-finished)
+        record (:record (trial/finish
+                         (reduce (fn [state received] (:state (trial/step 8 state received)))
+                                 started run-fixture/observations)))]
+    (is (= (vec (repeat 3 [1/2 1/2])) (mapv :D (:step plain))))
+    (is (= (vec (repeat 3 handed)) (mapv :D (:step record))))
+    (is (nil? (:dHanded plain)))
+    (is (= handed (:dHanded record)))
+    (is (= (get-in input [:counts :d]) (get-in started [:record :dBefore])
+           (:dBefore plain) (:dBefore record)))
+    (doseq [r [plain record]]
+      (let [checked (trial/check-record r)]
+        (is (= :valid (:run checked)))
+        (is (= :valid (get-in checked [:counts :QCountsValid])))
+        (is (= (mapv (fn [before smooth] (+ (* (:omegaD r) before) smooth))
+                     (:dBefore r) (first (:smoothed r)))
+               (:dAfter r)))))
+    (is (not= (:dAfter plain) (:dAfter record)))
+    (let [planted (trial/check-record (assoc-in record [:step 1 :D] [1/2 1/2]))]
+      (is (= :invalid (:run planted)))
+      (is (some #(= :handed_D (:part %)) (:errors planted))))
+    (is (= :QCounts/d_pos
+           (:reason (trial/begin (-> input
+                                     (assoc :handed-D handed)
+                                     (assoc-in [:counts :d] [0 1]))))))))
 
 (deftest generic-source-has-no-delta-beta-default
   (let [source-files (filterv (fn [file] (.endsWith (.getName file) ".clj"))

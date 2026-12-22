@@ -108,8 +108,9 @@
 (declare make-model)
 
 (defn ^{:spec/lean "DarkTower.AIF.QTrialRecord.QCounts"} model-from-counts
-  "Derive A, constant C, D, and E exactly from QWholeCounts before-values.
-  C is the same normalized c row at every tau=0..H; a caller-supplied
+  "Derive A, constant C, default D, and E from QWholeCounts before-values.
+  A handed D overrides the default prior, not the positive d counts retained
+  for QLearn. C is the same normalized c row at every tau=0..H; a caller-supplied
   preference extension may therefore only be :repeat-last. Rates are required
   Makeup fields: eta is nonnegative and omega lies in (0,1]."
   [input]
@@ -164,9 +165,9 @@
           validated
           (assoc validated :counts-source counts :rates-source rates))))))
 
-(defn- validate-model
+(defn- ^{:spec/lean "DarkTower.AIF.QTrialRecord.dHanded"} validate-model
   [{:keys [states observations actions A B D C E beta-prior horizon novelty
-           preference-extension] :as model}]
+           preference-extension handed-D] :as model}]
   (let [n-states (count states)
         n-observations (count observations)
         n-actions (count actions)
@@ -188,6 +189,9 @@
                 (= n-actions (count B))
                 (every? #(matrix? % n-states n-states) B)))
       (refuse :invalid-b {:expected [n-actions n-states n-states] :value B})
+
+      (and (contains? model :handed-D) (not (distribution? handed-D n-states)))
+      (refuse :invalid-handed-d {:field :handed-D :expected n-states :value handed-D})
 
       (not (distribution? D n-states))
       (refuse :invalid-d {:expected n-states :value D})
@@ -227,7 +231,7 @@
                                 :value novelty})
 
       :else
-      (assoc model
+      (assoc (cond-> model (contains? model :handed-D) (assoc :D handed-D))
              :status :ok
              :novelty novelty
              :policy-order policy-order

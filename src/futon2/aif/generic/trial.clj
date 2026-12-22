@@ -45,7 +45,8 @@
      :detail (:detail entry)}
     {:status :refused :reason :unknown-missing-piece :piece piece}))
 
-(defn- empty-record [{:keys [D E horizon]}]
+(defn- ^{:spec/lean "DarkTower.AIF.QTrialRecord.dHanded"} empty-record
+  [{:keys [D E horizon handed-D counts-source]}]
   {:stop nil
    :step (vec (repeat (inc horizon) nil))
    :rcv (vec (repeat (inc horizon) nil))
@@ -55,9 +56,10 @@
    :testValue (vec (repeat (inc horizon) nil))
    :testBound nil
    :wholeCounts nil
-   :dBefore D :dAfter nil
+   :dBefore (if (and (some? handed-D) (some? counts-source)) (:d counts-source) D)
+   :dAfter nil
    :eBefore (:weights E) :eAfter nil
-   :dHanded nil})
+   :dHanded handed-D})
 
 (def partial-step-missing-fields
   [:FBefore :logEvidence :F :risk :ambiguity :novelty :G :logE
@@ -118,7 +120,8 @@
 (defn ^{:spec/lean "DarkTower.AIF.Trial"} begin
   "Create a generic trial state from a direct model or exact QCounts before
   values. Counts-derived models retain their counts and required Makeup rates;
-  direct models are never reverse-engineered into counts."
+  direct models are never reverse-engineered into counts. Optional :handed-D
+  is the exact first-state prior (QTrialRecord.dHanded, RationalCheckTrial.lean)."
   [input]
   {:pre [(map? input)] :post [(map? %)]}
   (let [delta-beta (:delta-beta input)
@@ -134,7 +137,7 @@
                     {:status :refused :reason :invalid-required-input
                      :field :delta-beta :value delta-beta}
                     (contains? input :counts) (model/model-from-counts input)
-                    (= :ok (:status input)) input
+                    (and (= :ok (:status input)) (not (contains? input :handed-D))) input
                     :else (model/make-model input))]
     (if (= :refused (:status validated))
       validated
@@ -515,7 +518,8 @@
 (defn ^{:spec/lean "DarkTower.AIF.TrialRecord"} finish
   "Stop a trial and assemble its exact rational record. Count-sourced trials
   carry QLearn after-counts and are eligible for the full QValid check; direct
-  models remain explicitly :model-not-from-counts."
+  models remain explicitly :model-not-from-counts. Preserve the first-state
+  prior in QTrialRecord.dHanded (RationalCheckTrial.lean:331–332)."
   [state]
   {:pre [(map? state)] :post [(map? %)]}
   (if-not (or (= :active (:phase state))
@@ -525,6 +529,7 @@
     (let [record (run-record/assemble-run state)]
       (if (or (= :refused (:status record)) (= :indeterminate (:status record)))
         record
-        (let [verdict (check-record record)]
+        (let [record (assoc record :dHanded (get-in state [:record :dHanded]))
+              verdict (check-record record)]
           {:record record :verdict verdict
            :state (assoc state :phase :stopped :record record)})))))
