@@ -2345,3 +2345,11 @@ SEP1 landed as mathlib4 `b6e89f0f15` (openai-26; report `~/storage/c72/SEP1-repo
 - The diff adds no sorry/axiom/native_decide.
 - `lake env lean` exits 0 at 6 threads on TermsIdentified, TermsIdentifiedMachine and Turn.
 - openai-26 reports that all nine signatures are identical, and that Turn's closure went from 105 to 34 modules.
+
+SEP2 discovery (openai-26, read-only, at `b6e89f0f15`; `~/storage/c72/SEP2-discovery.md`). Closures: Turn 34 modules (27 WM), A0 60 (28 WM), A0–A3 84 (39 WM).
+- Vertex reaches no Turn statement. Turn uses only `exactBeliefUpdate` from TermsIdentified. The Vertex-bearing A0 types are just `expectedInformationGain` and its `_def`, so no statement has to change.
+- `wantTerm`, `novelty` and `parameterNovelty` are generic. They reach R15/R20 only because of the files they sit in.
+- CTauClassPreference is WM-specific (c-kit weights, horizon cutover). It enters A0–A3 through Modalities → Risk/AmbiguityRelations → PolicyExpectedFreeEnergy.
+- Q5: extracting Holes removes only Holes from Turn's closure. The other 26 come in through TermsRemaining and Selection.
+
+The proposed SEP3a–d (move EIG to the machine file, split TermsRemaining, extract generic Holes, split want/novelty), the possible SEP3e (Selection) and the Modalities lock-scope question are with claude-67 (job `invoke-1797960818273-75418-28f82c03`).
