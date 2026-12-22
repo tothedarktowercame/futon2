@@ -2448,3 +2448,13 @@ SEP3b is split in two (small packets): SEP3b-1 extracts R1ThreeAxes' generic slo
 
 SEP3b-1 landed as mathlib4 `c64aed0c95`. Review: 2 files; base R1ThreeAxes lines 36–115 and the body of `AIF/SlowUpdate` are identical (the new file adds imports, docstring, namespace, `open Carriers`, section end); the `BenefitState` half of R1ThreeAxes is unchanged; the old file adds one import and exports the 14 names; no sorry, axiom or native_decide; `lake env lean` exits 0 on SlowUpdate, R1ThreeAxes, SelectionR1, R1ThreeAxesWitness, AIF/TermsRemaining and Turn. openai-26 also checked that structure literals, anonymous constructors and dot notation at the old name still elaborate. No closure shrank; Turn 38 → 39, eight roots 83 → 84 (34 WM).
 
+
+### 77. One Hazel engine; the fork stays general-purpose (Joe, 2026-12-22)
+
+Local `~/hazel` `dev` (with the unpushed `1b9491d550`) carried an older copy of the headless CLI (`9dafba81ce`, `5625545918`; earlier versions of PR #3325's `450b9f0412`, `7beb7d4c12`), the WM room history, and the room runner `demo/hazel_room.py`. haz.el builds `fork/headless-session-holes` (PR #3325 + hole listing and `fill_hole`). One WM room (`r2-closure-room.hz` + look) gave the same statuses, revisions, programs and values on both builds; the newer one adds a `holes` field, orders `open` differently and keeps parser telemetry off stdout.
+
+Joe agreed (asking "why can't we have the futon stuff stay in futon repos and have our Hazel fork remain general purpose?"):
+1. The engine is `fork/headless-session-holes`, already public; the fork gets no futon commits. Move to upstream when the maintainers merge.
+2. The room runner is futon tooling and moves to futon3c (HZ-1, openai-26, job `invoke-1797965490282-75550-ee6ec7e0`); its readers (`prose_to_hole_gate.py`, `futon-account/check.py`) load it from futon3c and use `~/hazel` only for the engine launcher.
+3. `~/hazel` switches to `headless-session-holes`, rebuilt under `hazel-5.4`, after HZ-2 shows the 39 futon2 WM rooms replay the same (apart from `holes`) and no reader depends on `open` order or non-JSON stdout lines.
+4. `1b9491d550` stays unpushed as local history. The rooms are in futon2 (`f328531e4`); crosswalk v1 stays at `d2edaae759` (`fork/wm-crosswalk-d2edaae7`).
