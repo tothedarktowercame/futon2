@@ -2411,3 +2411,14 @@ Review:
 - `lake env lean` exits 0 on Carriers, PolicyPosterior and Turn.
 
 Closures: Turn goes from 34 to 35 modules (Carriers added, still 27 WM); the eight-root closure goes from 84 to 85 (39 WM). This extraction does not shrink anything by itself. It clears the way for SEP3f.
+
+SEP3e landed as mathlib4 `92ab920ba8`. Review:
+- 5 files changed.
+- Modalities changed only its import lines.
+- No sorry, axiom or native_decide.
+- The five census signatures are identical.
+- The A0–A3 closure went from 85 to 79 modules (WM 39 → 33), and PolicyExpectedFreeEnergy and CTauClassPreference are gone from it.
+
+**A gap in the SEP gates (claude-72's packets).** SEP1 broke Construction, a locked A2 root. At the lock, Construction reached `Proof2.CoApplicationKernel` only through Turn → TermsIdentified → CoApplicationAtMachine. Since b6e89f0f15 it fails on `enabledFrontier`, `coApplyKernel` and `GeneratesUnits`. openai-26 reported it as "pre-existing" at the SEP3c base, but a closure trace shows SEP1 cut the path. Every module whose closure shrank since 234ba443b4 can have this problem; 85 of them have. SEP-AUDIT (openai-26, job `invoke-1797963180294-75465-39789f0b`) elaborates all 85 and restores lost direct imports, adding import lines only. SEP3e goes into the lock's list of moves after the audit is clean.
+
+**New rule for later moves:** the gate set is every module whose import closure shrinks, not a chosen list.
