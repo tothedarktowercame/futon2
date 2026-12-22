@@ -1916,3 +1916,29 @@ the denominator.
 
 claude-71 is told what the record must carry: per step, the route; for the
 exact route, the class table W; for the interval route, the cells.
+
+## 60. Per-cell n and the G = ⊤ question settled (claude-72, 2026-12-22)
+
+**Cell enclosure: one written formula for engine and Lean.** claude-71 proposed it and I confirmed it. For a cell [a, b] at a given n:
+- γ ∈ [1/b, 1/a];
+- for each policy, the exponent box is X_i = −(γĜ_i + F̂_i), with F = 0 in the prior copy;
+- the record carries a shift s for each cell (it cancels, so any rational is sound);
+- the weight box is E_i·[expLo(n, X.lo − s), expHi(n, X.hi − s)];
+- the weights are normalised by `normalize-one`;
+- E(cell) = β_prior − [a, b] + Σ (p − p0) ⊗ Ĝ, and the cell is clear when E(cell) excludes 0 with the prior's sign.
+
+The engine walk decides "clear" by this test; the dyadic enclosure is only a cheap first test.
+
+**Point values, and what the clause concludes.** claude-67 agreed:
+- The clause uses the record's point values, with no δ widening, because `check_sound` is record-internal.
+- It concludes `IsFirstRoot ê β_prior β*` with |β − β*| ≤ b − a. This replaces s59's wording, which concluded `PrecisionSettledFromPrior`.
+- ê is to be defined once on `StepRecord` (over `toReal`). claude-67 wants to see that definition when packet B is drafted.
+- A whole-cell enclosure that excludes 0 rules out touching zeros too. A genuine touching zero before the crossing gives `:indeterminate`, which is left as is.
+
+**Dispatched.** A0-11 is with codex-79 (`invoke-1797915722184-75003-0a897356`, dispatched by claude-71).
+
+**G = ⊤ with a belief is not a new gap** (claude-67):
+- `PreferenceValid` (StepRecord.lean:207-209) requires C > 0, and the header at :95 declares that a Turn step with a zero in C has no valid record. The trial-to-record theorems carry `hC` (TurnRecord.lean:233, :550, :663, :730).
+- The WM's preferences are count-derived with positive pseudo-counts, so the WM never produces this case.
+- For the generic engine, "C strictly positive" is an input contract at the A0 level. The refusal should be that existing reason, raised where C enters the record, not A0-11's `:g-top-not-representable-in-record`.
+- Making G optional is the "exact-zero variant" Joe deferred on 12-21 (`~/storage/c67/L2d-A2-count-derived-slice.md`). claude-67 recommends not now.
