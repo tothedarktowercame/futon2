@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # One gate for the aligned-build ledger, Hazel snapshots, and Hazel/Lean
-# crosswalk. Every invocation emits a canonical holder observation after all
-# checks have run, including failed checks. Cascade Live consumes the receipt;
-# this script does not write its registry.
+# crosswalk. Once its room inputs are pinned, it emits a canonical holder
+# observation after all checks, including failed checks. Cascade Live consumes
+# the receipt; this script does not write its registry.
 set -uo pipefail
 
 contract_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -12,13 +12,11 @@ lean_root="${WM_LEAN_ROOT:-/home/joe/code/mathlib4}"
 manifest="$contract_dir/aligned-build-manifest-v1.edn"
 witnesses="$contract_dir/aligned-build-witness-map-v1.edn"
 crosswalk="$contract_dir/hazel-lean-crosswalk-v1.edn"
-manifest_snapshot="$hazel_root/demo/wm-aligned-build-current-v1.hz"
-witness_snapshot="$hazel_root/demo/wm-aligned-build-witnesses-v1.hz"
+rooms_dir="$futon2_root/holes/types/wm"
+manifest_snapshot="$rooms_dir/wm-aligned-build-current-v1.hz"
+witness_snapshot="$rooms_dir/wm-aligned-build-witnesses-v1.hz"
+wiring_snapshot="$rooms_dir/wm-aif-wiring-preservation-v1.hz"
 receipts_dir="$contract_dir/receipts"
-work_dir="$(mktemp -d)"
-expected_manifest="$work_dir/expected-manifest.hz"
-expected_witness="$work_dir/expected-witness.hz"
-results_file="$work_dir/results.edn"
 refresh="false"
 
 if [[ "${1:-}" == "--refresh" ]]; then
@@ -28,8 +26,18 @@ elif [[ -n "${1:-}" ]]; then
   exit 64
 fi
 
-mkdir -p "$receipts_dir"
+for room in "$manifest_snapshot" "$witness_snapshot" "$wiring_snapshot"; do
+  if [[ ! -f "$room" || ! -r "$room" ]]; then
+    printf 'Missing or unreadable WM room: %s\n' "$room" >&2
+    exit 1
+  fi
+done
+
+work_dir="$(mktemp -d)" || exit 1
 trap 'rm -rf "$work_dir"' EXIT
+expected_manifest="$work_dir/expected-manifest.hz"
+expected_witness="$work_dir/expected-witness.hz"
+results_file="$work_dir/results.edn"
 : > "$results_file"
 
 sha256_file() {
@@ -66,9 +74,19 @@ record_check aligned-witnesses bb "$contract_dir/check_aligned_build_witnesses.c
   "$manifest" "$witnesses" "$expected_witness"
 
 if [[ "$refresh" == "true" && -s "$expected_manifest" && -s "$expected_witness" ]]; then
-  install -m 0664 "$expected_manifest" "$manifest_snapshot"
-  install -m 0664 "$expected_witness" "$witness_snapshot"
+  install -m 0664 "$expected_manifest" "$manifest_snapshot" || exit 1
+  install -m 0664 "$expected_witness" "$witness_snapshot" || exit 1
 fi
+
+# Never pair a room hash with a revision that does not contain those bytes.
+futon2_revision="$(git -C "$futon2_root" rev-parse HEAD)" || exit 1
+for room in "$manifest_snapshot" "$witness_snapshot" "$wiring_snapshot"; do
+  if ! git -C "$futon2_root" show "$futon2_revision:${room#"$futon2_root/"}" | cmp -s - "$room"; then
+    printf 'WM room is not pinned at futon2 %s: %s; commit refreshed rooms before issuing a receipt\n' \
+      "$futon2_revision" "$room" >&2
+    exit 1
+  fi
+done
 
 record_check aligned-snapshots-fresh snapshots_fresh
 record_check hazel-manifest-analyze "$hazel_root/hazel" --built analyze "$manifest_snapshot"
@@ -94,9 +112,9 @@ successor_node="${WM_HOLDER_SUCCESSOR_NODE:-room/wm-hazel-realignment}"
 stamp="$(printf '%s' "$observed_at" | tr -d ':-' | sed 's/T/-/; s/Z$//')"
 receipt="${WM_HOLDER_RECEIPT_PATH:-$receipts_dir/wm-hazel-holder-observation-$stamp.edn}"
 receipt_tmp="$receipt.tmp.$$"
-lean_revision="$(git -C "$lean_root" rev-parse HEAD)"
-hazel_revision="$(git -C "$hazel_root" rev-parse HEAD)"
-futon2_revision="$(git -C "$futon2_root" rev-parse HEAD)"
+lean_revision="$(git -C "$lean_root" rev-parse HEAD)" || exit 1
+hazel_revision="$(git -C "$hazel_root" rev-parse HEAD)" || exit 1
+mkdir -p "$receipts_dir" || exit 1
 
 {
   printf '{:schema/id :wm/hazel-holder-observation-v1\n'
@@ -110,8 +128,9 @@ futon2_revision="$(git -C "$futon2_root" rev-parse HEAD)"
   printf ' :claim/scope "Directional Hazel-to-Lean alignment and aligned-build accounting for the pinned War Machine sources; not semantic equivalence, runtime reachability closure, or live-run certification."\n'
   printf ' :authorities {:lean {:revision "%s" :profile-sha256 "%s"}\n' \
     "$lean_revision" "$(sha256_file "$lean_root/DarkTower/WarMachine/ActiveInferenceProfile.lean")"
-  printf '               :hazel {:revision "%s" :wiring-room-sha256 "%s"}\n' \
-    "$hazel_revision" "$(sha256_file "$hazel_root/demo/wm-aif-wiring-preservation-v1.hz")"
+  printf '               :hazel {:revision "%s"}\n' "$hazel_revision"
+  printf '               :hazel-rooms {:revision "%s" :wiring-room-sha256 "%s"}\n' \
+    "$futon2_revision" "$(sha256_file "$wiring_snapshot")"
   printf '               :futon2 {:revision "%s"}}\n' "$futon2_revision"
   printf ' :inputs {:manifest {:path "%s" :sha256 "%s"}\n' "$manifest" "$(sha256_file "$manifest")"
   printf '          :witness-map {:path "%s" :sha256 "%s"}\n' "$witnesses" "$(sha256_file "$witnesses")"
