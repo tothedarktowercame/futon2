@@ -103,4 +103,6 @@ old file exports the 14 names); `dfe2ad0d38` (six machine entries of `AIF/TermsR
 `AIF/WantTerm`, which imports `FiniteKernel` and Mathlib only; both old files import the new ones and
 export the moved names, `WantEffect.mk`/fields included; locked closures unchanged).; `10940b5f5c` (`novelty`, `expectedInfoGain` and six lemmas move
 verbatim from `WarMachine/PatternThetaNovelty` to `AIF/BetaNovelty`, Mathlib imports only; the old
-file exports the eight names; locked closures unchanged).)
+file exports the eight names; locked closures unchanged).; `af39187f0d` (`AIF/TermsCascade` imports `BetaNovelty` and `WantTerm`
+in place of the two WarMachine files and respells four qualifiers to the same constants; its closure
+63/53 → 18/10; locked closures unchanged).)
