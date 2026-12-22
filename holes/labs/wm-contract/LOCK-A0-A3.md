@@ -138,4 +138,7 @@ signatures identical modulo namespace; Turn 17/0 with no `AIF.Cascade` module, r
 `WarMachine/Proof2/CoApplicationKernel` and `Proof2/ContainmentOrder` moved whole to `AIF/Cascade/`, only
 import/open/namespace lines changed; alias files at the old paths export all public names incl. the
 fixture namespaces; Construction repointed (two imports, twelve qualifier respellings); 97 gates; 77
-signatures identical modulo namespace; Turn 17/0, roots 67/10 → 68/9).)
+signatures identical modulo namespace; Turn 17/0, roots 67/10 → 68/9).; `0cd7c2fa34` (C4:
+`WarMachine/FittedSquarePattern` moved whole to `AIF/Cascade/`, only import/open/namespace lines changed;
+alias at the old path; Construction repointed (import, two opens, seven qualifier respellings); 17 gates;
+20 signatures identical modulo namespace; Turn 17/0, roots 68/9 → 64/4).)
