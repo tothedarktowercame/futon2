@@ -1363,3 +1363,11 @@ Totals: **A = 1, B = 139** of 140. Consequences: the Lean `ExclusionReason` (Liv
 4. The `publication-roster` groups ids by prefix `M-`/`E-`/`T-`; an id with another prefix would be missing from the roster (not from the field). All of the 12-20 pass ids carry one of the three prefixes. Minor; noted for codex-23.
 
 The change reaches clicks only at the next serving-JVM reload or restart, which is Joe's call.
+
+## 41. GR-2 review: Giraffe's party step fixed; Giraffe current (claude-72, 2026-12-22)
+
+**Built** (codex-78, futon3c `a1908ed41`; packet `~/storage/c72/c72-GR-2-packet.md`). Cause: `pass.edn` carries compact namespaced maps `#:giraffe{:object-ref "…"}` (object refs since `04cbcfa7b`); the minimal EDN reader in `scripts/gcc_preview.py` read `#:giraffe` as an atom, so the following map landed in key position (`TypeError: unhashable type: 'dict'`). Fix: expand `#:ns{…}` to `:ns/key` keys; anything other than a map after `#:ns` is an error, not a default.
+
+**Checked by me.** Two files (reader + `test_giraffe_party.py`). Read the diff. Bad case: the new test suite against the pre-fix `gcc_preview.py` (copy in a temp dir) fails with the same `TypeError` (exit 1); against the fix, exit 0. Journal: three `:failed :party-refresh` ticks, then `:published :party-refreshed`. `party.json` now names `20261222T000439.651Z-d2cadcea`, which is the newest verified run, and the needs receipt names it too. **Giraffe is current as of 00:28Z.**
+
+**Still unguarded** (s39): a failed tick exits 0; no durable tick receipt. The WM pin is still `8e932cff` (12-20); it moves only through the admission operation. Next: GR-3 (nonzero exit on semantic failure), then GR-4 (tick receipt).
