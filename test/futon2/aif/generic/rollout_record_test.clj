@@ -2,6 +2,7 @@
   (:require [clojure.test :refer [deftest is testing]]
             [futon2.aif.generic.logcert :as logcert]
             [futon2.aif.generic.model :as model]
+            [futon2.aif.generic.record-values :as record-values]
             [futon2.aif.generic.rollout-record :as rollout]
             [futon2.aif.generic.trial :as trial]))
 
@@ -324,6 +325,48 @@
     (is (= [false false true true] (mapv (comp nil? :value) (:F emitted))))
     (is (= [0 0] (subvec (:policyPrior emitted) 2)))
     (is (= [0 0] (subvec (:posterior emitted) 2)))))
+
+(defn- classes-from-partition [partition n]
+  (reduce (fn [classes class-index]
+            (reduce (fn [result policy] (assoc result policy class-index))
+                    classes (get partition class-index)))
+          (vec (repeat n nil)) (vec (range (count partition)))))
+
+(deftest exact-route-emits-a-valid-lean-table
+  (let [received [(model/received :said 0) (model/received :said 1)]
+        emitted (assembled-at switching-model received 1)
+        table (:exact-table emitted)
+        precision (:precision emitted)]
+    (is (map? table))
+    (is (:valid (record-values/check-exact-table emitted table)))
+    ;; On this fixture the engine signature partitions and record-value
+    ;; partitions coincide (relation (b)); no summing is needed.
+    (is (= (:f-class table)
+           (classes-from-partition (:f-classes precision) 4)))
+    (is (= (:g-class table)
+           (classes-from-partition (:g-classes precision) 4)))
+    (is (= (:W table) (:habit-matrix precision)))))
+
+(deftest exact-table-bad-cases-name-the-lean-conjunct
+  (let [received [(model/received :said 0) (model/received :said 1)]
+        step (assembled-at switching-model received 1)
+        table (:exact-table step)
+        parts (fn [candidate]
+                (set (mapv :part
+                           (:errors (record-values/check-exact-table step candidate)))))]
+    (is (contains? (parts (update-in table [:W 0 0] inc)) :W_cellMass))
+    (is (contains? (parts (update-in table [:g-value 0] inc)) :G_class))
+    (let [top-step (assoc-in step [:F 0 :value] nil)
+          wrong (assoc-in (record-values/exact-table top-step)
+                          [:f-value 0] 0)]
+      (is (contains? (set (mapv :part
+                                (:errors (record-values/check-exact-table
+                                          top-step wrong)))) :F_class)))
+    (is (contains? (set (mapv :part
+                              (:errors (record-values/check-exact-table
+                                        (assoc step :beta (inc (:beta step))) table))))
+                   :beta_eq))
+    (is (contains? (parts (assoc table :W [[1 1] [1 2]])) :minors))))
 
 (def symmetric-action-model
   {:states [0 1] :observations [0 1] :actions [0 1]

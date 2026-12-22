@@ -889,7 +889,14 @@
                                         (:zero-excluded-cells precision-result)
                                         :far-witness (:far-witness precision-result))
                            (contains? precision-result :up)
-                           (assoc :up (:up precision-result)))
+                           (assoc :up (:up precision-result))
+
+                           (= :free-energy-independent-of-expected-free-energy
+                              (:zero-reason precision-result))
+                           (assoc :exact-table
+                                  (record-values/exact-table
+                                   (assoc value-step :beta beta
+                                          :beta0 (:beta-prior model)))))
                     posterior-step (attach-posterior fuel model base fs gs)]
                 (if (= :refused (:status posterior-step))
                   posterior-step

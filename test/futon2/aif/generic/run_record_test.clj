@@ -1,6 +1,7 @@
 (ns futon2.aif.generic.run-record-test
   (:require [clojure.test :refer [deftest is testing]]
             [futon2.aif.generic.model :as model]
+            [futon2.aif.generic.record-values :as record-values]
             [futon2.aif.generic.run-record :as run-record]
             [futon2.aif.generic.rollout-record-test :as fixture]
             [futon2.aif.generic.trial :as trial]))
@@ -27,6 +28,8 @@
 (def counts-finished
   (delay (trial/finish (run-state counts-switching-model observations))))
 
+(declare finished)
+
 (deftest run-record-retains-the-declared-delta-beta
   (let [record (:record @counts-finished)]
     (is (= 1/8 (:delta-beta record)))
@@ -34,6 +37,24 @@
                   (let [[a b] (get-in step [:precision :beta-bracket])]
                     (<= (- b a) (:delta-beta record))))
                 (remove nil? (:step record))))))
+
+(deftest existing-run-fixtures-have-valid-exact-tables
+  (let [nothing-run [(model/received :said 0) (model/received :said 1)
+                     (model/received :nothing)]
+        records [(:record @counts-finished)
+                 (:record (finished fixture/switching-model observations))
+                 (:record (finished fixture/switching-model nothing-run))]
+        steps (vec (mapcat (fn [record] (remove nil? (:step record))) records))
+        exact (filterv (fn [step] (contains? step :exact-table)) steps)
+        interval (filterv (fn [step] (not (contains? step :exact-table))) steps)
+        interval-accepted
+        (filterv (fn [step]
+                   (:valid (record-values/check-exact-table
+                            step (record-values/exact-table step)))) interval)]
+    (is (every? (fn [step]
+                  (:valid (record-values/check-exact-table step (:exact-table step))))
+                exact))
+    (is (= [5 3] [(count exact) (count interval-accepted)]))))
 
 (defn- support-indices [weights values]
   (reduce (fn [indices index]
