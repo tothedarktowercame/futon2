@@ -75,4 +75,8 @@ TermsCascade, 105 → 34 DarkTower modules); `c0934cf4b1` (`expectedInformationG
 move, text unchanged, to `AIF/TermsIdentifiedMachine`; `AIF/TermsIdentified` no longer imports
 `Holes`); `52b5fbeba3` (the generic carriers `ProbabilityKernel`, `ParameterPriorKernel`,
 `NonnegativeReal`, `ExpectedFreeEnergyValue` with its `LE` instance, `ExpectedInformationGainValue`
-and `softmax` move verbatim to `AIF/Carriers`; `Holes` re-exports the 20 old names).
+and `softmax` move verbatim to `AIF/Carriers`; `Holes` re-exports the 20 old names); `92ab920ba8` (the census entries `risk`, `ambiguity` and their
+`_def`/`_eq` move verbatim to `AIF/Risk` and `AIF/Ambiguity`; `Modalities` imports those instead of
+the Relations files); `9550ab1265` (restores `Construction`'s import of
+`WarMachine.Proof2.CoApplicationKernel`, which it had reached only transitively until `b6e89f0f15`
+cut that path; all 85 modules whose import closure shrank since the lock elaborate).

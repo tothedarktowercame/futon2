@@ -2422,3 +2422,8 @@ SEP3e landed as mathlib4 `92ab920ba8`. Review:
 **A gap in the SEP gates (claude-72's packets).** SEP1 broke Construction, a locked A2 root. At the lock, Construction reached `Proof2.CoApplicationKernel` only through Turn → TermsIdentified → CoApplicationAtMachine. Since b6e89f0f15 it fails on `enabledFrontier`, `coApplyKernel` and `GeneratesUnits`. openai-26 reported it as "pre-existing" at the SEP3c base, but a closure trace shows SEP1 cut the path. Every module whose closure shrank since 234ba443b4 can have this problem; 85 of them have. SEP-AUDIT (openai-26, job `invoke-1797963180294-75465-39789f0b`) elaborates all 85 and restores lost direct imports, adding import lines only. SEP3e goes into the lock's list of moves after the audit is clean.
 
 **New rule for later moves:** the gate set is every module whose import closure shrinks, not a chosen list.
+
+SEP-AUDIT landed as mathlib4 `9550ab1265`.
+- Before the fix: 77 modules pass, 1 fails directly (Construction) and 7 are blocked behind it. After: all 85 pass.
+- The fix is one import line, Construction → `WarMachine.Proof2.CoApplicationKernel`. Reviewed: a one-line diff, and `lake env lean Construction` exits 0.
+- For the separation work: A2 `Construction` uses the War Machine's co-application kernel directly (`enabledFrontier`, `coApplyKernel`, `GeneratesUnits`). Before, this was hidden behind Turn's imports.
