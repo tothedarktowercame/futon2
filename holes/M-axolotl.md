@@ -73,7 +73,8 @@ whose prompt starts with its requisition line:
 
     Requisition: M-axolotl — <item id>: <one-line purpose of the item>
 
-**The queue.** `ppq.py --queue axolotl …`; state in
+**The queue.** `ppq.py --queue axolotl …` with `kind spec`: the prompts and
+gates are in futon2 (see "The queue's spec lives here"); ppq keeps the state in
 `~/storage/ppq-queues/axolotl/queue.sqlite`, item work directories in
 `~/storage/ppq-queues/axolotl/items/<id>/`. Config: `kind axolotl`,
 `cores_per_item 2` (AnTT runs `-j 2`), `target_cores` = 2 × the number of Kimi
@@ -199,21 +200,29 @@ names) to read.
 - Machine: never more than `-j 2` per seat; if `uptime` load exceeds the core
   count, wait.
 
-## What ppq needs before the queue can run (not built yet)
+## The queue's spec lives here, in futon2 (not built yet)
 
-ppq has the queue machinery (seats, minting, load gate, usage-limit backoff,
-two-attempt hold, run records) and per-kind prompts for PaperPrinter,
-prose-to-hole and admission-review. For Axolotl it still needs, in futon3c:
-1. `kind axolotl` in `ppq.py`: the prompt for each item kind above, built
-   from this mission's sections and `rules-v2.md`, with the requisition line
-   first; the `step1` → `step2` child from `step2.md`; no automatic merge
-   (`integration_worktree` stays unset; integration is its own item).
-2. `axolotl_item_gate.py`: the mechanical gates above, run by ppq on a
-   returned `fix` before it is accepted, with a planted bad case for each
-   gate (a branch that fails it).
-3. `ppq_axolotl_seed.py`: census → items, as in "Seeding from live data".
-4. One `ExecStart` line for the axolotl queue in `ppq-tick.service`.
-Until these exist, items are not dispatched.
+ppq runs the queue machinery (seats, minting, load gate, usage-limit backoff,
+two-attempt hold, run records). Since futon3c `9d07e6418` it also runs
+queues whose rules live in the repository that owns the work (`kind spec`):
+it reads one Python file, afresh on every tick. For Axolotl that file is
+`futon2/scripts/axolotl_ppq_spec.py` (to be written). It provides:
+1. `prompt(item, attempt, cores, last_error, workdir)`: the bell for each
+   item kind above, built from this mission's sections and `rules-v2.md`,
+   with the requisition line first. A `step1` returns `split` with one child
+   `{"form": …, "kind": "step2", "selector": "<workdir>/step2.md"}`.
+2. `accept(item, result, workdir)`: the mechanical gates of "What ppq checks
+   itself", run on the returned branch; each with a planted bad case (a
+   branch that fails it) in its test.
+3. `dispatchable(ready, running)`: one `integrate` at a time, and no `step2`
+   while it runs.
+4. `seed(add, items)`: census → items, as in "Seeding from live data";
+   `ppq.py --queue axolotl spec-seed` calls it.
+Then: `ppq.py --queue axolotl config kind spec`, `config spec
+/home/joe/code/futon2/scripts/axolotl_ppq_spec.py`, `seat add` the Kimi seats
+(or `target … --mint kimi`), and one `ExecStart` line in `ppq-tick.service`.
+Until the spec exists, items are not dispatched. `integration_worktree` stays
+unset: integration is its own item, never an automatic merge.
 
 ## History
 
@@ -221,4 +230,5 @@ Until these exist, items are not dispatched.
   Claude review; 2026-12-22 paused for budget (status note), core track
   started with openai-25, this mission written for Kimi seats.
 - 2026-12-22 (later): dispatch moved to ppq, one Kimi requisition per item
-  (Joe to claude-44); the ppq side is listed under "What ppq needs".
+  (Joe to claude-44); ppq reads the queue's spec from futon2 ("The queue's spec
+  lives here").
