@@ -1168,8 +1168,12 @@
     {:value nil :status :computed :engine-interval result}
     (let [value (midpoint result)]
       {:value value
-       :status (if (and (= :declared-reduction (:provenance result)) (= value 0))
-                 {:kind :reducedIdenticallyZero :reduction "Received.nothing"}
+       :status (if (and (= value 0)
+                        (contains?
+                         #{"DarkTower.AIF.Trial.stepFreeEnergyReceived_nothing_zero"
+                           "DarkTower.AIF.Trial.freeEnergyReceived_nothing_succ"}
+                         (:lean result)))
+                 {:kind :reducedIdenticallyZero :reduction (:lean result)}
                  :computed)
        :engine-interval result})))
 

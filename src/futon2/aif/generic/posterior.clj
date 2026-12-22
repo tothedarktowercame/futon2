@@ -109,12 +109,6 @@
             hi (/ (:hi weight) hi-denominator)]
         (interval-result lo hi)))))
 
-(defn- declared-reduction-present? [fs]
-  {:pre [(vector? fs) (every? map? fs)] :post [(boolean? %)]}
-  (reduce (fn [found f]
-            (or found (= :declared-reduction (:provenance f))))
-          false fs))
-
 (defn- first-finite-shift [e-weights exponents]
   {:pre [(vector? e-weights) (vector? exponents)
          (= (count e-weights) (count exponents))]
@@ -152,10 +146,7 @@
                            :fuel fuel :common-log-shift shift
                            :all-weights-zero all-zero}
                           metadata)]
-        (if (declared-reduction-present? fs)
-          (assoc result :provenance :declared-reduction
-                 :lean-correspondence :none)
-          result)))))
+        result))))
 
 (defn ^{:spec/lean "DarkTower.AIF.extendedPolicyPosterior"} policy-posterior
   "Enclose the posterior in canonical model E order without ordering or

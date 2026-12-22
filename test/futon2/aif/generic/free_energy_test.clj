@@ -1,5 +1,6 @@
 (ns futon2.aif.generic.free-energy-test
-  (:require [clojure.test :refer [deftest is testing]]
+  (:require [clojure.java.io :as io]
+            [clojure.test :refer [deftest is testing]]
             [futon2.aif.generic.free-energy :as free-energy]
             [futon2.aif.generic.model :as model]
             [futon2.aif.generic.transcendental :as transcendental]))
@@ -52,22 +53,28 @@
     (is (not= :overlap (transcendental/interval-compare left right)))
     (is (= :gt (transcendental/interval-compare left right)))))
 
-(deftest declared-reduction-nothing-has-exact-zero-free-energy
+(deftest received-nothing-has-lean-backed-exact-zero-free-energy
   (let [result (free-energy/step-free-energy
                 20 arithmetic-model [0 0] [(model/received :nothing)] 0)]
     (is (= false (:top result)))
     (is (= [0 0] ((juxt :lo :hi) result)))
     (is (= :exact (:convergence result)))
-    (is (= :declared-reduction (:provenance result)))
-    (is (= :none (:lean-correspondence result)))))
+    (is (= "DarkTower.AIF.Trial.stepFreeEnergyReceived_nothing_zero"
+           (:lean result)))))
 
-(deftest declared-reduction-provenance-survives-summation
-  (let [certified [(model/received :said 0) (model/received :said 1)]
-        mixed [(model/received :said 0) (model/received :nothing)]]
-    (is (nil? (:provenance (free-energy/free-energy 20 arithmetic-model [0 0] certified 1))))
-    (is (nil? (:provenance (free-energy/step-free-energy 20 arithmetic-model [0 0] mixed 0))))
-    (is (= :declared-reduction
-           (:provenance (free-energy/free-energy 20 arithmetic-model [0 0] mixed 1))))))
+(deftest received-nothing-contributes-exactly-zero-to-a-sum
+  (let [observations [(model/received :said 0)
+                      (model/received :nothing)
+                      (model/received :said 1)]
+        step0 (free-energy/step-free-energy 20 arithmetic-model [0 0] observations 0)
+        step1 (free-energy/step-free-energy 20 arithmetic-model [0 0] observations 1)
+        step2 (free-energy/step-free-energy 20 arithmetic-model [0 0] observations 2)
+        total (free-energy/free-energy 20 arithmetic-model [0 0] observations 2)]
+    (is (= [0 0] ((juxt :lo :hi) step1)))
+    (is (= "DarkTower.AIF.Trial.stepFreeEnergyReceived_nothing_succ"
+           (:lean step1)))
+    (is (= (+ (:lo step0) (:lo step2)) (:lo total)))
+    (is (= (+ (:hi step0) (:hi step2)) (:hi total)))))
 
 (deftest free-energy-is-endpoint-wise-step-sum
   (let [observations [(model/received :said 0) (model/received :said 1)]
@@ -82,10 +89,35 @@
                        (vfe-double [1/10 4/5] [109/145 36/145] [109/397 288/397]))]
       (is (contains-with-margin? total reference)))))
 
-(deftest declared-reduction-yields-to-top-on-nil-belief
+(deftest received-nothing-after-nil-belief-is-top
   ;; Lean's stepFreeEnergy is top wherever beliefUnder is none. With
   ;; A = [[1 0] [1 0]] the observation 1 is impossible, so the belief is nil
   ;; from step 0 on, and the later nothing step is top, not exact zero.
   (let [m (assoc arithmetic-model :A [[1 0] [1 0]])
-        observations [(model/received :said 1) (model/received :nothing)]]
-    (is (= true (:top (free-energy/step-free-energy 20 m [0 0] observations 1))))))
+        observations [(model/received :said 1) (model/received :nothing)]
+        result (free-energy/step-free-energy 20 m [0 0] observations 1)]
+    (is (= true (:top result)))
+    (is (= "DarkTower.AIF.Trial.stepFreeEnergyReceived_of_none_before"
+           (:lean result)))))
+
+(def received-turn-citation-pattern
+  #"DarkTower\.AIF\.Trial\.([A-Za-z0-9_]*Received[A-Za-z0-9_]*)")
+
+(deftest received-turn-lean-citations-name-declared-definitions
+  (let [lean-file (io/file "/home/joe/code/mathlib4/DarkTower/AIF/ReceivedTurn.lean")]
+    (if-not (.isFile lean-file)
+      (println "SKIP: ReceivedTurn.lean is absent; citation agreement not checked")
+      (let [lean-source (slurp lean-file)
+            declarations (set (map second
+                                   (re-seq #"(?m)^\s*(?:theorem|def|noncomputable\s+def)\s+([A-Za-z0-9_]+)"
+                                           lean-source)))
+            generic-sources (filter #(and (.isFile %) (.endsWith (.getName %) ".clj"))
+                                    (file-seq (io/file "src/futon2/aif/generic")))
+            cited (set (mapcat (fn [file]
+                                 (map second (re-seq received-turn-citation-pattern
+                                                     (slurp file))))
+                               generic-sources))]
+        (is (seq cited))
+        (is (empty? (remove declarations cited))
+            (str "undeclared ReceivedTurn citations: "
+                 (vec (remove declarations cited))))))))

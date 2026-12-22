@@ -3,13 +3,11 @@
 
   Vector position i represents Fin n value i; integers and ratios represent
   Q embedded in Lean's R. This mirrors
-  PolicyVariationalFreeEnergy.variationalFreeEnergy and Trial.stepFreeEnergy /
-  freeEnergy. The Received.nothing branch is a declared reduction pending a
-  Lean spec line: likelihood is identically one and posterior equals prior,
-  hence that step contributes exactly zero. That result, and any sum that
-  includes it, carries :provenance :declared-reduction and
-  :lean-correspondence :none, so it cannot be read as a certified
-  Trial.stepFreeEnergy value until the Lean line exists."
+  PolicyVariationalFreeEnergy.variationalFreeEnergy and the Received-aware
+  Trial.stepFreeEnergyReceived / freeEnergyReceived definitions in
+  ReceivedTurn.lean:103,116. Received.nothing has likelihood one; the exact
+  zero shortcut is justified by stepFreeEnergyReceived_nothing_zero and
+  stepFreeEnergyReceived_nothing_succ (ReceivedTurn.lean:134,142)."
   (:require [futon2.aif.generic.belief :as belief]
             [futon2.aif.generic.transcendental :as transcendental]))
 
@@ -35,28 +33,10 @@
    :post [(map? %)]}
   {:top true :method :atanh-series-range-reduced :fuel fuel})
 
-(defn- declared-reduction-result [fuel]
-  {:pre [(int? fuel) (>= fuel 0)]
+(defn- nothing-zero-result [fuel lean]
+  {:pre [(int? fuel) (>= fuel 0) (string? lean)]
    :post [(map? %)]}
-  (assoc (exact-result fuel 0)
-         :provenance :declared-reduction
-         :reduction :received-nothing-likelihood-one
-         :lean-correspondence :none))
-
-(defn- declared-reduction? [result]
-  {:pre [(map? result)] :post [(boolean? %)]}
-  (= :declared-reduction (:provenance result)))
-
-(defn- carry-provenance [left right result]
-  {:pre [(map? left) (map? right) (map? result)]
-   :post [(map? %)]}
-  (cond
-    (= true (:top result)) result
-    (declared-reduction? left)
-    (merge result (select-keys left [:provenance :reduction :lean-correspondence]))
-    (declared-reduction? right)
-    (merge result (select-keys right [:provenance :reduction :lean-correspondence]))
-    :else result))
+  (assoc (exact-result fuel 0) :lean lean))
 
 (defn- add-results [fuel left right]
   {:pre [(int? fuel) (>= fuel 0) (map? left) (map? right)]
@@ -65,9 +45,7 @@
     (= :refused (:status left)) left
     (= :refused (:status right)) right
     (or (= true (:top left)) (= true (:top right))) (top-result fuel)
-    :else (carry-provenance
-           left right
-           (bounded-result fuel (transcendental/add-interval left right)))))
+    :else (bounded-result fuel (transcendental/add-interval left right))))
 
 (defn- zero-joint-on-support? [lik prior q]
   {:pre [(vector? lik) (vector? prior) (vector? q)
@@ -127,23 +105,32 @@
    :post [(int? %)]}
   (get policy (min t (dec (count policy)))))
 
-(defn ^{:spec/lean "DarkTower.AIF.Trial.stepFreeEnergy"} step-free-energy
-  "Compute one F summand at Fin-indexed step t. For Received.nothing this
-  applies the declared reduction documented in the namespace: lik=1 and
-  q=prior, so the exact result is zero, tagged :provenance
-  :declared-reduction."
+(defn ^{:spec/lean "DarkTower.AIF.Trial.stepFreeEnergyReceived"} step-free-energy
+  "Compute one Received-aware F summand at Fin-indexed step t. For
+  Received.nothing, likelihood is one and q=prior, so the cited Lean theorem
+  gives exact zero. Vector indices represent Fin values and ratios represent
+  Q embedded in R."
   [fuel model policy observations t]
   {:pre [(int? fuel) (>= fuel 0) (map? model) (vector? policy)
          (vector? observations) (int? t) (>= t 0) (< t (count observations))]
    :post [(map? %)]}
   (let [received (get observations t)]
     (cond
-      ;; Lean gives top wherever the belief under the policy is none, so
-      ;; that check precedes the declared nothing-reduction.
       (= :nothing (:kind received))
-      (if (nil? (belief/belief-under model policy observations t))
-        (top-result fuel)
-        (declared-reduction-result fuel))
+      (cond
+        (and (pos? t)
+             (nil? (belief/belief-under model policy observations (dec t))))
+        (assoc (top-result fuel)
+               :lean "DarkTower.AIF.Trial.stepFreeEnergyReceived_of_none_before")
+        (nil? (belief/belief-under model policy observations t))
+        (assoc (top-result fuel)
+               :lean "DarkTower.AIF.Trial.stepFreeEnergyReceived_of_none")
+        (zero? t)
+        (nothing-zero-result
+         fuel "DarkTower.AIF.Trial.stepFreeEnergyReceived_nothing_zero")
+        :else
+        (nothing-zero-result
+         fuel "DarkTower.AIF.Trial.stepFreeEnergyReceived_nothing_succ"))
       (= :could-not-say (:kind received))
       {:status :refused :reason :could-not-say-unmodeled
        :piece :received-observation
@@ -151,7 +138,9 @@
       :else
       (let [current (belief/belief-under model policy observations t)]
         (cond
-          (nil? current) (top-result fuel)
+          (nil? current)
+          (assoc (top-result fuel)
+                 :lean "DarkTower.AIF.Trial.stepFreeEnergyReceived_of_none")
           (map? current) current
           (zero? t)
           (variational-free-energy fuel
@@ -160,7 +149,9 @@
           :else
           (let [previous (belief/belief-under model policy observations (dec t))]
             (cond
-              (nil? previous) (top-result fuel)
+              (nil? previous)
+              (assoc (top-result fuel)
+                     :lean "DarkTower.AIF.Trial.stepFreeEnergyReceived_of_none_before")
               (map? previous) previous
               :else
               (variational-free-energy
@@ -169,14 +160,24 @@
                 (get (:B model) (policy-action policy (dec t))) previous)
                current))))))))
 
-(defn ^{:spec/lean "DarkTower.AIF.Trial.freeEnergy"} free-energy
-  "Sum stepFreeEnergy over Fin-indexed observations 0..t; EReal top absorbs."
+(defn ^{:spec/lean "DarkTower.AIF.Trial.freeEnergyReceived"} free-energy
+  "Sum stepFreeEnergyReceived over Fin-indexed observations 0..t; EReal top
+  absorbs. A cumulative exact zero ending in nothing cites the corresponding
+  freeEnergyReceived theorem."
   [fuel model policy observations t]
   {:pre [(int? fuel) (>= fuel 0) (map? model) (vector? policy)
          (vector? observations) (int? t) (>= t 0) (< t (count observations))]
    :post [(map? %)]}
-  (let [steps (vec (range (inc t)))]
-    (reduce (fn [total step]
-              (add-results fuel total
-                           (step-free-energy fuel model policy observations step)))
-            (exact-result fuel 0) steps)))
+  (let [steps (vec (range (inc t)))
+        result (reduce (fn [total step]
+                         (add-results fuel total
+                                      (step-free-energy fuel model policy observations step)))
+                       (exact-result fuel 0) steps)
+        last-received (get observations t)]
+    (if (and (= :nothing (:kind last-received))
+             (= false (:top result)) (= 0 (:lo result)) (= 0 (:hi result)))
+      (assoc result :lean
+             (if (zero? t)
+               "DarkTower.AIF.Trial.stepFreeEnergyReceived_nothing_zero"
+               "DarkTower.AIF.Trial.freeEnergyReceived_nothing_succ"))
+      result)))

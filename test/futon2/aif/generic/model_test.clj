@@ -203,3 +203,20 @@
       (spit file "(ns planted (:require [futon2.aif.generic.shell.convert]))")
       (is (seq (shell-require-violations file)))
       (finally (.delete file)))))
+
+(def forbidden-obsolete-provenance "declared-reduction")
+
+(defn- obsolete-provenance-violations [file]
+  (when (str/includes? (slurp file) forbidden-obsolete-provenance)
+    [(.getPath file)]))
+
+(deftest generic-source-has-no-obsolete-declared-reduction-provenance
+  (let [source-root (io/file "src/futon2/aif/generic")
+        sources (filter #(and (.isFile %) (.endsWith (.getName %) ".clj"))
+                        (file-seq source-root))]
+    (is (empty? (mapcat obsolete-provenance-violations sources))))
+  (let [file (java.io.File/createTempFile "generic-obsolete-provenance-" ".clj")]
+    (try
+      (spit file forbidden-obsolete-provenance)
+      (is (= [(.getPath file)] (obsolete-provenance-violations file)))
+      (finally (.delete file)))))

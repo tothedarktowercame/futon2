@@ -135,13 +135,6 @@
       (is (= [0 0] ((juxt :lo :hi) (get (:posterior result) 0))))
       (is (= [0 0] ((juxt :lo :hi) (get (:posterior result) 1)))))))
 
-(deftest declared-reduction-provenance-is-retained
-  (let [tagged (assoc (exact 0) :provenance :declared-reduction)
-        result (posterior/policy-posterior
-                20 (bare-model [1 1]) 1 [tagged (exact 0)] [(exact 0) (exact 0)])]
-    (is (= :declared-reduction (:provenance result)))
-    (is (= :none (:lean-correspondence result)))))
-
 (deftest degenerate-beta-bracket-equals-point-posterior
   (let [m (bare-model [1 3])
         fs [(exact 1/3) (exact 2/5)]

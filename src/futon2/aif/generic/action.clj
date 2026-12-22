@@ -26,8 +26,6 @@
 (defn- interval-metadata [posterior-result]
   {:pre [(map? posterior-result)] :post [(map? %)]}
   (cond-> {}
-    (= :declared-reduction (:provenance posterior-result))
-    (assoc :provenance :declared-reduction :lean-correspondence :none)
     (= true (:all-weights-zero posterior-result))
     (assoc :all-weights-zero true)))
 

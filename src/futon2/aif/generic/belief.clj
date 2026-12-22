@@ -115,7 +115,7 @@
 
         :else {:status :refused :reason :invalid-received :detail received}))))
 
-(defn ^{:spec/lean "DarkTower.AIF.Trial.beliefUnder"} belief-under
+(defn ^{:spec/lean "DarkTower.AIF.Trial.beliefUnderReceived"} belief-under
   "Belief after observations 0..t. :nothing retains the prediction; impossible
   evidence returns nil and remains nil later, matching Option.bind."
   [model policy observations t]

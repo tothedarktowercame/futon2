@@ -105,25 +105,17 @@
         min-g (reduce min (mapv (fn [g] (:lo g)) all-g))]
     [(/ beta-prior (* 2 (+ 1 k))) (+ beta-prior (- max-g min-g))]))
 
-(defn- bracket-result [a b error-a error-b steps convergence provenance]
+(defn- bracket-result [a b error-a error-b steps convergence]
   {:pre [(number? a) (number? b) (<= a b) (map? error-a) (map? error-b)
          (int? steps) (>= steps 0) (keyword? convergence)]
    :post [(map? %)]}
-  (cond-> {:beta-bracket [a b] :error-at [error-a error-b] :steps steps
-           :convergence convergence :root-uniqueness :not-claimed
-           :lean "DarkTower.AIF.PrecisionExists.exists_root"}
-    (= :declared-reduction provenance)
-    (assoc :provenance :declared-reduction :lean-correspondence :none)))
+  {:beta-bracket [a b] :error-at [error-a error-b] :steps steps
+   :convergence convergence :root-uniqueness :not-claimed
+   :lean "DarkTower.AIF.PrecisionExists.exists_root"})
 
 (defn- interval-contains-zero? [interval]
   {:pre [(map? interval)] :post [(boolean? %)]}
   (<= (:lo interval) 0 (:hi interval)))
-
-(defn- declared-reduction-present? [fs]
-  {:pre [(vector? fs) (every? map? fs)] :post [(boolean? %)]}
-  (reduce (fn [found f]
-            (or found (= :declared-reduction (:provenance f))))
-          false fs))
 
 (defn- exact-midpoint
   "Exact rational bisection midpoint. Outward rounding is confined to
@@ -134,29 +126,29 @@
    :post [(number? %) (< a % b)]}
   (/ (+ a b) 2))
 
-(defn- bisect [fuel model fs gs a b error-a error-b steps provenance]
+(defn- bisect [fuel model fs gs a b error-a error-b steps]
   {:pre [(int? fuel) (>= fuel 0) (map? model) (vector? fs) (vector? gs)
          (number? a) (number? b) (< a b) (map? error-a) (map? error-b)
          (int? steps) (>= steps 0)]
    :decreases fuel}
   (if (zero? fuel)
-    (bracket-result a b error-a error-b steps :bracketed provenance)
+    (bracket-result a b error-a error-b steps :bracketed)
     (let [middle (exact-midpoint a b)
           error-middle (precision-error fuel model middle fs gs)]
       (cond
         (refusal? error-middle) error-middle
         (interval-contains-zero? error-middle)
         (bracket-result a b error-a error-b steps
-                        :sign-uncertified-at-midpoint provenance)
+                        :sign-uncertified-at-midpoint)
         (pos? (:lo error-middle))
         (bisect (dec fuel) model fs gs middle b error-middle error-b
-                (inc steps) provenance)
+                (inc steps))
         (neg? (:hi error-middle))
         (bisect (dec fuel) model fs gs a middle error-a error-middle
-                (inc steps) provenance)
+                (inc steps))
         :else
         (bracket-result a b error-a error-b steps
-                        :sign-uncertified-at-midpoint provenance)))))
+                        :sign-uncertified-at-midpoint)))))
 
 (defn ^{:spec/lean "DarkTower.AIF.Trial.PrecisionSettled"} settle-precision
   "Return a sound beta bracket from PrecisionExists.exists_root. At t>=T,
@@ -165,13 +157,11 @@
   {:pre [(int? fuel) (>= fuel 0) (map? model) (vector? fs) (vector? gs)
          (= (count fs) (count gs)) (int? t) (>= t 0)]
    :post [(map? %)]}
-  (let [beta-prior (:beta-prior model)
-        provenance (if (declared-reduction-present? fs)
-                     :declared-reduction nil)]
+  (let [beta-prior (:beta-prior model)]
     (cond
       (>= t (:horizon model))
       (bracket-result beta-prior beta-prior {:lo 0 :hi 0} {:lo 0 :hi 0}
-                      0 :bracketed provenance)
+                      0 :bracketed)
       :else
       (let [support (eligible-indices model fs gs)]
         (if (empty? support)
@@ -190,7 +180,7 @@
               (and (pos? (:lo error-lower))
                    (interval-contains-zero? error-upper))
               (bracket-result lower upper error-lower error-upper 0
-                              :bracketed-by-lean-upper-bound provenance)
+                              :bracketed-by-lean-upper-bound)
               (not (and (pos? (:lo error-lower)) (neg? (:hi error-upper))))
               {:status :indeterminate :reason :endpoint-sign-uncertified
                :beta-bracket [lower upper]
@@ -198,4 +188,4 @@
                :lean "DarkTower.AIF.PrecisionExists.exists_root"}
               :else
               (bisect fuel model fs gs lower upper error-lower error-upper
-                      0 provenance))))))))
+                      0))))))))
