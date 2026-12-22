@@ -119,4 +119,8 @@ files repoint import/open lines and `Terms` respells one qualifier; 31 signature
 21/9 → 22/9 and roots 67/17 → 68/17, one AIF module added, since `ExactBeliefTrajectory` still imports
 the alias).; `b90f96b4d2` (X3: `StatePredictionError` and `BeliefTrajectory` moved whole to `AIF/`,
 namespace/end lines and one import changed; the old paths export all 38 names; `BeliefUpdateRelations`
-repoints its import; 38 signatures identical; Turn 22/9 → 23/8, roots 68/17 → 69/16).)
+repoints its import; 38 signatures identical; Turn 22/9 → 23/8, roots 68/17 → 69/16).; `b5c9fff39f` (X4: the exact belief update, stored trajectory
+and fixture, 15 declarations, extracted verbatim from `WarMachine/ExactBeliefTrajectory` to
+`AIF/ExactBeliefTrajectory`; the old file exports them and keeps the `TokenCarriers` section unchanged;
+20 client files repoint open/import lines; 18 signatures identical; Turn 23/8 → 18/2 with no cascade
+module, roots 69/16 → 65/11).)
