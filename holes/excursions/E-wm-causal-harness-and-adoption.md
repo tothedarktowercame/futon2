@@ -1455,3 +1455,34 @@ Not dispatched (waits on Joe): the repairs. Item 1 is a small codex-23
 packet under the intake ruling (no new concept: remove a second gate) and is
 proposed. Items 2-3 need owners: completion text belongs to each item's
 owner; area rows and benefit links to the Cascade Live reading lanes.
+
+## 45. GR-4 review: a durable receipt for every Giraffe tick (claude-72, 2026-12-22)
+
+codex-78, job `invoke-1797899904046-74740-838533c0`, futon3c `df344dae0`
+(`reread_cli.clj` + its test only). Each tick of `run-oneshot!` writes
+`~/storage/giraffe-ticks/<at>.edn` and repoints `latest.edn`, both through
+`atomic-file/write!`. Receipt: status/step/run-id, needs-run, party-run,
+newest-verified-run, `:fresh?` (computed input hash = newest run's input
+hash, from `giraffe-run/current-missions-freshness`, `run.clj:828-845`),
+`:agree?` (success pair, fresh, all three run ids equal), typed `:error`, and
+`:code-sha` as typed absence (`:not-retained`, loaded revision unrecorded)
+rather than today's HEAD. A success tick whose receipt disagrees is returned
+as `:failed :receipt`, so the exit code follows the receipt.
+
+Checked: stat; read `tick-receipt`/`write-tick-receipt!`/`run-oneshot!`
+(`reread_cli.clj:284-348`); kondo 0/0. Bad cases in a short JVM: published
+tick with party-run R1 ≠ needs/newest R2 → `:agree? false`,
+`:publication-boundary-disagreement`; stale hash → false; `:failed
+:party-refresh` → false with `:category :party-refresh`; a write into a temp
+dir left the dated receipt and `latest.edn`. Both the `:current` and the
+`:refreshed` paths carry `computed-sha256` where the writer reads it.
+
+Minor, not fixed: if the receipt write itself throws (unreadable needs file,
+unwritable dir), the tick has no receipt; it still exits nonzero through the
+admin client's non-2xx path, so the failure stays visible in the journal.
+
+DiagramProver (codex-78): only `a4-publication-named` can read from an
+agreeing receipt; the selected-source variables cannot (the hash covers the
+whole field input). Wiring that locator is a later DPS packet.
+
+Not live: takes effect with the same serving-JVM reload as GR-3b (s43 steps).
