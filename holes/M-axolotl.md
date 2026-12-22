@@ -34,8 +34,11 @@ also sampled against the real Clojure function on the JVM.
    `:pre`/`:post` contracts, not only twin agreement.
 2. **clojure.core relative to the JVM.** Prove core.clj's definitions equal to
    Axolotl's built-ins over a small list of Java primitives; test those
-   primitives against `Eval.antt` on the JVM. Track: `notes/core-survey.md`;
-   openai-25 holds `core-2` in worktree `~/worktrees/axolotl/core-1`.
+   primitives against `Eval.antt` on the JVM. Track: `notes/core-survey.md`.
+   core-survey..core-6 (openai-25, worktree `~/worktrees/axolotl/core-1`) are
+   merged in sa-merge at `a8b5427`: 16/550 core rows checked, 0 defects, 24
+   equations admitted; `instance?` is a 13-class TypeTag table gated by a
+   338-cell JVM differential test. The core track is paused at core-7 (below).
 
 ## What AnTT checks, and what it does not
 
@@ -113,10 +116,30 @@ first `integrate` item. In master-ro at `sa-merge`: run the gates of
 "Integration" below. If they pass and master is an ancestor of sa-merge,
 fast-forward master (`git -C ~/storage/axolotl merge
 --ff-only sa-merge` only if `git -C ~/storage/axolotl status --short` is empty;
-otherwise report and stop). Also fix the four stale assertions in
-`axolotl.core-test/gaps-census-classifies-definitions` (status note): for
-each, confirm the new value is right by reading the row's detail, then update
-the expectation.
+otherwise report and stop). Also fix the stale expectations listed in the status note: four
+assertions in `gaps-census-classifies-definitions`, and the tests
+`census-requires-antt-admission` (`require!` is now checked),
+`type-tests-unfold-only-what-they-use` (4 vs 6 obligations) and
+`structural-and-type-refusals-name-their-gap` (3 of 4 fail at `cff73d7`).
+For each, confirm the new value is right by reading the row's detail or the
+emitted output, then update the expectation.
+
+**First `core` item: core-7 (step1, discovery only).** Since core-6 every
+refused core root shows its real gap; most stop at a JVM `.` call (`RT.seq`,
+`RT.first`, `RT.next`, `RT.nth`) or at a call chain into one (`second`,
+`every?`). Survey the JVM side of `seq`/`first`/`next`/`rest` for the values
+`Eval.antt` represents: for each core definition, its exact host call
+(owner, member, overload) with core.clj line; a JVM table of results on one
+sample of every value kind (nil, vector, list, set, map, string, lazy seq if
+represented); and, for each, whether an existing `Eval.antt` operation
+(`eseq`, `efirst`, `enext`, `erest`) agrees on every sample. Write it as a
+new section in `notes/core-survey.md` and a `step2.md` proposing ONE rule:
+lower a host call to an evaluator operation only with a table entry carrying
+its JVM evidence and a differential test (the core-4 `instance?` pattern).
+Count, from the core census, which rows the rule would reach. Follow-ups
+recorded in the status note, not part of core-7: `resolve-fn-self` in
+lang.clj is a second walk over binding forms; JVM overflow for `inc`/`dec`;
+`let`/`fn` as syntax.
 
 ## One item, from start to finish
 
