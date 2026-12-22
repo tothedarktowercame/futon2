@@ -1,7 +1,6 @@
 (ns futon2.aif.wm.construction-inputs
   "Construction inputs shared by the report and flight assembly."
   (:require [futon2.aif.cascade-problems :as cascade-problems]
-            [futon2.aif.mission-registry :as mission-registry]
             [futon2.aif.want-interpretation :as want-interpretation]))
 
 (defn flight-assembly-input
@@ -59,19 +58,18 @@
 
 (defn target-source-records
   "Describe the already-enumerated TARGETS from the records which enumerated
-  them. Sources are copied from records already read by the report; no path or
-  item line is guessed from a target id. Conflicting byte authorities produce
-  one typed conflict row retaining every claim."
+  them. All loaded mission, ticket, and excursion records remain available:
+  this descriptor must not repeat the registry's selection predicates after
+  publication. Sources are copied from records already read by the report; no
+  path or item line is guessed from a target id. Conflicting byte authorities
+  produce one typed conflict row retaining every claim."
   [targets {:keys [loaded-missions loaded-tickets loaded-excursions
                    live-source-files proposals live-source-targets proposal-targets
                    ticket-targets excursion-targets]}]
-  (let [missions (into {} (map (juxt :id identity)
-                               (mission-registry/open-missions loaded-missions)))
-        tickets-by-id (group-by :id (filter mission-registry/live-ticket?
-                                            (:tickets loaded-tickets)))
+  (let [missions (into {} (map (juxt :id identity) (:missions loaded-missions)))
+        tickets-by-id (group-by :id (:tickets loaded-tickets))
         excursions-by-id (into {} (map (juxt :id identity)
-                                       (filter mission-registry/live-excursion?
-                                               (:excursions loaded-excursions))))
+                                       (:excursions loaded-excursions)))
         live-source-by-id (group-by :target live-source-files)
         proposals-by-id (group-by :target proposals)
         live-source-ids (set live-source-targets)

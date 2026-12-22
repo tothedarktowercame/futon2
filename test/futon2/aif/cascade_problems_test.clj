@@ -10,6 +10,7 @@
   (:require [clojure.test :refer [deftest is]]
             [futon2.aif.cascade-problems :as cp]
             [futon2.aif.locator-fixtures :as locfix]
+            [futon2.aif.mission-registry :as mission-registry]
             [futon2.aif.wm.construction-inputs :as construction-inputs]
             [futon2.aif.wm.cascade-decision :as wm-cd]))
 
@@ -114,6 +115,37 @@
            :source-absent :target-source-path-absent}]
          (construction-inputs/target-source-declarations
           ["M-no-path"] {:loaded-missions {:missions [{:id "M-no-path"}]}}))))
+
+(deftest published-target-sources-do-not-repeat-registry-admission
+  (let [mission {:id "M-inactive" :path "/repo/M-inactive.md"
+                 :status-class :inactive
+                 :source {:sha256 "mission-bytes"}}
+        ticket {:id "T-inactive" :path "/repo/T-inactive.md"
+                :status-class :inactive}
+        excursion {:id "E-inactive" :path "/repo/E-inactive.md"
+                   :status-class :inactive
+                   :source {:sha256 "excursion-bytes"}}
+        targets (mapv :id [mission ticket excursion])
+        rows (construction-inputs/target-source-records
+              targets
+              {:loaded-missions {:missions [mission]}
+               :loaded-tickets {:tickets [ticket]}
+               :loaded-excursions {:excursions [excursion]}
+               :ticket-targets [(:id ticket)]
+               :excursion-targets [(:id excursion)]})]
+    (is (empty? (mission-registry/open-missions {:missions [mission]} {}))
+        "the old mission admission predicate drops this published target")
+    (is (false? (mission-registry/live-ticket? ticket))
+        "the old ticket admission predicate drops this published target")
+    (is (false? (mission-registry/live-excursion? excursion))
+        "the old excursion admission predicate drops this published target")
+    (is (= [{:source-kind :head :source-path "/repo/M-inactive.md"
+             :target-id "M-inactive" :source-absent nil}
+            {:source-kind :head :source-path "/repo/T-inactive.md"
+             :target-id "T-inactive" :source-absent nil}
+            {:source-kind :head :source-path "/repo/E-inactive.md"
+             :target-id "E-inactive" :source-absent nil}]
+           rows))))
 
 (deftest non-mission-sources-retain-the-records-already-read
   (let [ticket "T-ticket"
