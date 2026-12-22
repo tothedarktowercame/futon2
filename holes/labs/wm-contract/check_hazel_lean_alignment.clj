@@ -50,21 +50,89 @@
                   (java.util.regex.Pattern/quote declaration) "(?:\\s|\\{|\\()"))
             text)))
 
-(defn validate-entry [lean-root lean-revision hazel-root hazel-revision e]
-  (let [hb (bytes-at hazel-root hazel-revision (get-in e [:hazel :path]))
-        hazel-ok? (boolean (and hb (= (get-in e [:hazel :sha256]) (sha256-bytes hb))))
-        declarations
+(defn- entry-report [e hazel-ok? read-lean diagnostics?]
+  (let [declarations
         (vec
          (for [{:keys [path declarations]} (:lean e)
                declaration declarations
-               :let [b (bytes-at lean-root lean-revision path)
-                     text (when b (String. ^bytes b "UTF-8"))]]
-           {:path path :declaration declaration
-            :passes? (boolean (and text (declaration-present? text declaration)))}))
+               :let [b (read-lean path)
+                     text (when b (String. ^bytes b "UTF-8"))
+                     passes? (boolean (and text (declaration-present? text declaration)))]]
+           (cond-> {:path path :declaration declaration :passes? passes?}
+             (and diagnostics? (not passes?))
+             (assoc :error (if text :declaration-not-found :lean-source-unavailable)))))
         reductions-ok? (and (vector? (:reductions e)) (every? not-empty (:reductions e)))]
     {:id (:id e) :hazel-pin? hazel-ok?
      :declarations declarations :reductions-declared? reductions-ok?
      :passes? (and hazel-ok? reductions-ok? (every? :passes? declarations))}))
+
+(defn validate-entry [lean-root lean-revision hazel-root hazel-revision e]
+  (let [hb (bytes-at hazel-root hazel-revision (get-in e [:hazel :path]))
+        hazel-ok? (boolean (and hb (= (get-in e [:hazel :sha256]) (sha256-bytes hb))))]
+    (entry-report e hazel-ok? #(bytes-at lean-root lean-revision %) false)))
+
+(defn- validate-v1 [x]
+  (let [lean-root (get-in x [:lean :repo]) hazel-root (get-in x [:hazel :repo])
+        entries (mapv #(validate-entry lean-root (get-in x [:lean :revision])
+                                       hazel-root (get-in x [:hazel :revision]) %)
+                      (:entries x))
+        revision-ok? (and (revision-available? lean-root (get-in x [:lean :revision]))
+                          (revision-available? hazel-root (get-in x [:hazel :revision])))]
+    {:valid? (and revision-ok? (every? :passes? entries))
+     :revision-pins? revision-ok? :entries entries}))
+
+(defn- full-revision? [revision]
+  (and (string? revision) (re-matches #"[0-9a-fA-F]{40}" revision)))
+
+(defn- relative-git-path? [path]
+  (and (string? path) (not (str/blank? path))
+       (not-any? #(str/includes? path %) [":" "\\" "\u0000"])
+       (not-any? #{"" "." ".."} (str/split path #"/" -1))))
+
+(defn- pin-error [kind pin]
+  (let [{:keys [repo revision root]} pin]
+    (cond
+      (nil? pin) :missing-pin
+      (not (map? pin)) :malformed-pin
+      (nil? repo) :missing-repo
+      (or (not (string? repo)) (str/blank? repo) (str/includes? repo "\u0000")) :malformed-repo
+      (nil? revision) :missing-revision
+      (not (full-revision? revision)) :malformed-revision
+      (and (= :hazel-rooms kind) (nil? root)) :missing-root
+      (and (= :hazel-rooms kind) (not (relative-git-path? root))) :malformed-root
+      (not (revision-available? repo revision)) :unreachable-revision)))
+
+(defn- validate-v2-entry [rooms rooms-ok? read-lean e]
+  (let [{:keys [path sha256]} (:hazel e)
+        error (cond
+                (not (relative-git-path? path)) :invalid-room-path
+                (not rooms-ok?) :rooms-pin-invalid
+                :else (let [hb (bytes-at (:repo rooms) (:revision rooms)
+                                         (str (:root rooms) "/" path))]
+                        (cond
+                          (nil? hb) :room-not-found
+                          (not= sha256 (sha256-bytes hb)) :room-sha256-mismatch)))
+        report (entry-report e (nil? error) read-lean true)]
+    (cond-> report error (assoc :hazel-error error :hazel-path path))))
+
+(defn- validate-v2 [x]
+  (let [kinds [:lean :hazel-engine :hazel-rooms]
+        errors (into {} (keep (fn [kind]
+                               (when-let [error (pin-error kind (get x kind))]
+                                 [kind error]))) kinds)
+        pins (into {} (map (fn [kind] [kind (not (contains? errors kind))])) kinds)
+        lean (:lean x)
+        read-lean (if (:lean pins) #(bytes-at (:repo lean) (:revision lean) %) (constantly nil))
+        entries-declared? (and (vector? (:entries x)) (not-empty (:entries x)))
+        entries (if entries-declared?
+                  (mapv #(validate-v2-entry (:hazel-rooms x) (:hazel-rooms pins) read-lean %)
+                        (:entries x)) [])]
+    (cond-> {:valid? (boolean (and (empty? errors) entries-declared? (every? :passes? entries)))
+             :revision-pins? (empty? errors) :revision-pins pins :pin-errors errors :entries entries}
+      (not entries-declared?) (assoc :entries-error :missing-or-empty-entries))))
+
+(defn- v2? [x]
+  (= :wm/hazel-lean-crosswalk-v2 (:schema/id x)))
 
 (defn esc [x]
   (-> (str x) (str/replace "&" "&amp;") (str/replace "<" "&lt;")
@@ -80,9 +148,12 @@
        ".ok{background:#dff0d8}.warn{background:#fcf3cf}code{font-size:.9em}</style></head><body>"
        "<h1>War Machine Hazel supplement</h1>"
        "<p><strong>Snapshot:</strong> <code>" (esc (:snapshot/id x)) "</code>. "
-       "Lean <code>" (esc (get-in x [:lean :revision])) "</code>; Hazel <code>"
-       (esc (get-in x [:hazel :revision])) "</code>. <a href=\"" (esc lean-link)
-       "\">Versioned Lean supplement</a>.</p>"
+       "Lean <code>" (esc (get-in x [:lean :revision])) "</code>; "
+       (if (v2? x)
+         (str "Hazel engine <code>" (esc (get-in x [:hazel-engine :revision]))
+              "</code>; Hazel rooms <code>" (esc (get-in x [:hazel-rooms :revision])) "</code>.")
+         (str "Hazel <code>" (esc (get-in x [:hazel :revision])) "</code>."))
+       " <a href=\"" (esc lean-link) "\">Versioned Lean supplement</a>.</p>"
        "<p>This page checks a directional correspondence, not equivalence: each Hazel room is byte-pinned, "
        "each claimed Lean authority exists at the pinned revision, and every reduction is printed. "
        "The Clojure implementation still needs its own accepted witness.</p>"
@@ -115,20 +186,25 @@
        "let reductions_declared = " (every? :reductions-declared? (:entries report)) " in\n"
        "(snapshot_valid, entry_count, hazel_pins_valid, lean_declarations_present, reductions_declared)\n"))
 
+(defn- hazel-revisions [x]
+  (when (v2? x)
+    (apply str
+           (for [[kind binding] [[:lean "lean_revision"]
+                                 [:hazel-engine "hazel_engine_revision"]
+                                 [:hazel-rooms "hazel_rooms_revision"]]
+                 :let [revision (get-in x [kind :revision])]]
+             (str "let " binding " = " (pr-str (if (full-revision? revision) revision "invalid")) " in\n")))))
+
 (defn -main [& [crosswalk-path html-path hazel-path lean-link]]
   (when-not crosswalk-path
     (throw (ex-info "usage: bb check_hazel_lean_alignment.clj CROSSWALK [HTML-OUT] [HAZEL-OUT] [LEAN-LINK]" {})))
   (let [x (edn/read-string (slurp crosswalk-path))
-        lean-root (get-in x [:lean :repo]) hazel-root (get-in x [:hazel :repo])
-        entries (mapv #(validate-entry lean-root (get-in x [:lean :revision])
-                                       hazel-root (get-in x [:hazel :revision]) %)
-                      (:entries x))
-        revision-ok? (and (revision-available? lean-root (get-in x [:lean :revision]))
-                          (revision-available? hazel-root (get-in x [:hazel :revision])))
-        report {:valid? (and revision-ok? (every? :passes? entries))
-                :revision-pins? revision-ok? :entries entries}]
+        report (case (:schema/id x)
+                 :wm/hazel-lean-crosswalk-v1 (validate-v1 x)
+                 :wm/hazel-lean-crosswalk-v2 (validate-v2 x)
+                 {:valid? false :schema-error :unsupported-crosswalk-schema :schema/id (:schema/id x)})]
     (when html-path (spit html-path (html-page x report (or lean-link "wm-lean-supplement.html"))))
-    (when hazel-path (spit hazel-path (hazel-room report)))
+    (when hazel-path (spit hazel-path (str (hazel-revisions x) (hazel-room report))))
     (prn report)
     (when-not (:valid? report) (System/exit 1))))
 

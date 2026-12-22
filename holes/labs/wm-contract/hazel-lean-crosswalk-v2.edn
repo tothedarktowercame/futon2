@@ -1,0 +1,84 @@
+{:schema/id :wm/hazel-lean-crosswalk-v2
+ :snapshot/id "2026-12-22-ac259b864e-cb12644c38-836e243aaf"
+ :lean {:repo "/home/joe/code/mathlib4"
+        :revision "ac259b864e5f8e473bd2ee04fcf15a4a1263ce63"}
+ :hazel-engine {:repo "/home/joe/hazel"
+                :revision "cb12644c389fce22569473e1c34a1191f58febe2"}
+ :hazel-rooms {:repo "/home/joe/code/futon2"
+               :revision "836e243aafcc8600e3b47486b9648fcc2b73e9e6"
+               :root "holes/types/wm"}
+ :entries
+ [{:id :carrier
+   :hazel {:path "wm-first-model-carrier-v1.hz"
+           :sha256 "fb71fe91d428e8311ee4098416c86467e76b98da7bbe4cbc930afc9ef9536cca"}
+   :lean [{:path "DarkTower/AIF/TaskModelContract.lean"
+           :declarations ["TaskStation" "TaskCompletion" "TaskRelevance"
+                          "ReadyGain" "CompletionStation" "TaskOutcome.Valid"]}
+          {:path "DarkTower/AIF/KindsSoftRun.lean"
+           :declarations ["MaskedVectors"]}]
+   :preserves "finite task outcomes, their joint completion/station rule, masks, and nonnegative vectors"
+   :reductions ["the Hazel fixture carries rational finite data and does not prove a live producer"]}
+  {:id :stage-projection
+   :hazel {:path "wm-stage-projection-v1.hz"
+           :sha256 "baa275ce15f1e166bb963ff2d61060822247b7d9b23f8d7ada3c6ab91b6323b2"}
+   :lean [{:path "DarkTower/AIF/TaskModelContract.lean"
+           :declarations ["TaskStation" "TaskOutcome.Valid"]}]
+   :preserves "the finite station codomain and stopped versus completed validity rule"
+   :reductions ["the 29 historical Clojure stages are an adapter vocabulary outside Lean"]}
+  {:id :run-to-carrier
+   :hazel {:path "wm-run-to-carrier-adapter-v1.hz"
+           :sha256 "49dfe473affb0ced4ddcb071e411a079e09b09256ae3c602b67ebdaeead4496e"}
+   :lean [{:path "DarkTower/AIF/TaskModelContract.lean"
+           :declarations ["TaskOutcome.Valid"]}
+          {:path "DarkTower/AIF/RunRecord.lean"
+           :declarations ["TrialKinds" "TrialRecord.KindsValid"]}]
+   :preserves "a verified run's task outcome and ordered kinds input"
+   :reductions ["ending verification is supplied by the existing Clojure receipt"
+                "the lower vector and readable incident report are specification fixtures"]}
+  {:id :runtime-boundaries
+   :hazel {:path "wm-runtime-boundaries-v1.hz"
+           :sha256 "9f29f47ca3840513934dcfd3f9c26592fe914cc5c823d24cd1810c0fad369f02"}
+   :lean [{:path "DarkTower/AIF/KindsLevelRecordOfRun.lean"
+           :declarations ["KindsStackInput"]}
+          {:path "DarkTower/AIF/TaskModelContract.lean"
+           :declarations ["TrialRecord.RecomputedSmoothing"]}]
+   :preserves "linked lower evidence and the explicit recomputation trust boundary"
+   :reductions ["incident readability and runtime installation are operational contracts not propositions in Lean"
+                "the lower checker receipt is opaque to this Hazel room"]}
+  {:id :aif-wiring-preservation
+   :hazel {:path "wm-aif-wiring-preservation-v1.hz"
+           :sha256 "15cc71d45ffcc4716b877e548a0f7d4952dfdb5ab5624b0427e2db2f8b3e9c7a"}
+   :lean [{:path "DarkTower/WarMachine/ActiveInferenceProfile.lean"
+           :declarations ["AIFLayer" "LayerTrace.Conforming"
+                          "ActiveInferenceProfile" "PreservesAIFWiring"
+                          "preserves_aif_wiring"]}]
+   :preserves "the exact three-layer inventory, both joins' counts, temperature and witness, the selected action process, cascade coupling, full-support task and planning likelihoods, and refusal of a declared zero"
+   :reductions ["this is a War Machine application profile, not a restriction on generic AIF nesting"
+                "the room proves wiring preservation over a finite fixture, not logical equivalence with Lean"
+                "oracle provenance is unobserved and remains an open runtime-certificate residual"]}
+  {:id :build-witnesses
+   :hazel {:path "wm-aligned-build-witnesses-v1.hz"
+           :sha256 "a2b797a72cc42ae97246739c5c50512de41b9d63332733ca638e34b753eef24b"}
+   :lean [{:path "DarkTower/AIF/TaskModelContract.lean"
+           :declarations ["CandidateRoster" "LearnedTransitions.Valid"]}
+          {:path "DarkTower/AIF/RunRecord.lean"
+           :declarations ["TrialRecord.KindsValid"]}]
+   :preserves "the authority pins and explicit distinction among breadcrumb, candidate, and accepted evidence"
+   :reductions ["manifest coverage is a project accounting theorem, not an AIF theorem"
+                "zero accepted witnesses means no implementation greenlight"]}
+  {:id :bounded-cascade-refinement
+   :hazel {:path "wm-bounded-cascade-refinement-v1.hz"
+           :sha256 "38d5bd7da62f5480f378e45ba62dae5e7ac6972c655f04b632169f9b7ffb62c4"}
+   :lean [{:path "DarkTower/WarMachine/BoundedCascadeRefinement.lean"
+           :declarations ["RefinementKind" "StructuralGround" "Grounds"
+                          "RefinementReceipt" "ObservationReceipt"
+                          "State" "Next" "LegalNext"
+                          "tie_with_budget_not_exhausted"
+                          "tie_with_budget_refines_when_grounded"
+                          "reconnect_without_shared_structure_is_not_grounded"
+                          "tie_with_observation_budget_observes" "consume"
+                          "consume_decreases"]}]
+   :preserves "a tie with remaining construction budget requests a structurally grounded refinement or a separately budgeted observation; blind reconnect is rejected, refinement consumes only construction budget, and exhaustion is distinct from no legal refinement"
+   :reductions ["this is a War Machine adapter contract, not a new AIF policy posterior"
+                "the Hazel room exercises the retained tie's rejected blind reconnect and one observation replay; it does not search pattern space"
+                "the refinement heuristic and evidence provenance remain runtime obligations"]}]}
