@@ -7,7 +7,7 @@
 (def carrier-base
   {:schema :wm/aligned-preselection-carrier-v1
    :run-id "run-1" :click-id "click-1"
-   :authority {:lean-revision "lean-sha" :hazel-revision "hazel-sha"}
+   :authority {:lean-revision "lean-sha" :hazel-engine-revision "hazel-sha" :hazel-rooms-revision "hazel-sha-rooms"}
    :layer-types [:task-selection :cascade-construction :action-selection]
    :sources {:meta-field (str "sha256:" (apply str (repeat 64 "a")))
              :pattern-corpus (str "sha256:" (apply str (repeat 64 "b")))

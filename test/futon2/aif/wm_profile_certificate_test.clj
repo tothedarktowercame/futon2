@@ -14,7 +14,7 @@
    :action {:task "T-1" :cascade "cascade-1" :selected-policy "square-a"
             :generated-policies #{"square-a" "square-b"}
             :process-pin "action-process"}
-   :authority {:lean-revision "lean-sha" :hazel-revision "hazel-sha"}
+   :authority {:lean-revision "lean-sha" :hazel-engine-revision "hazel-sha" :hazel-rooms-revision "hazel-sha-rooms"}
    :provenance {:task "task-pin" :planning "planning-pin" :action "action-pin"}})
 
 (deftest generated-source-pins-scope-and-four-kernel-theorems

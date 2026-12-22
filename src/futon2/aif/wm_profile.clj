@@ -22,7 +22,7 @@
   {:task-trial [:selected :counts-pin :temperature-pin :witness-pin]
    :planning-trial [:task :selected-cascade :counts-pin :temperature-pin :witness-pin]
    :action-trial [:task :cascade :selected-policy :generated-policies :process-pin]
-   :authority [:lean-revision :hazel-revision]})
+   :authority [:lean-revision :hazel-engine-revision :hazel-rooms-revision]})
 
 (defn receipt-gaps
   "Name every absent field that prevents assembly of the complete profile.
@@ -133,7 +133,8 @@
                                              (:selected-policy action))
          :aif-projections-pinned (every? pin? projection-pins)
          :authority-pinned (and (pin? (get-in p [:authority :lean-revision]))
-                                (pin? (get-in p [:authority :hazel-revision])))
+                                (pin? (get-in p [:authority :hazel-engine-revision]))
+                                (pin? (get-in p [:authority :hazel-rooms-revision])))
          :provenance-pinned (boolean
                              (and (map? (:provenance p))
                                   (seq (:provenance p))

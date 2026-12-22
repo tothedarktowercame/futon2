@@ -31,7 +31,10 @@
          :click-id-pinned (pin? (:click-id carrier))
          :exact-layer-types (= profile/layers (:layer-types carrier))
          :lean-authority-pinned (pin? (:lean-revision authority))
-         :hazel-authority-pinned (pin? (:hazel-revision authority))
+         ;; Hazel is pinned twice (Joe, 2026-12-22): the engine checkout and
+         ;; the futon2 revision holding the WM rooms (holes/types/wm).
+         :hazel-authority-pinned (and (pin? (:hazel-engine-revision authority))
+                                      (pin? (:hazel-rooms-revision authority)))
          :exact-source-inventory (and (map? sources)
                                       (= required-source-ids (set (keys sources))))
          :source-inventory-pinned

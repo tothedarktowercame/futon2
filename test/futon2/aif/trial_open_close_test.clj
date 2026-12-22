@@ -69,7 +69,7 @@
      (fn [opts _ _]
        (aligned-carrier/produce!
         {:run-id (:run-id opts) :click-id (or (:click-id opts) (:run-id opts))
-         :authority {:lean-revision "fixture-lean" :hazel-revision "fixture-hazel"}
+         :authority {:lean-revision "fixture-lean" :hazel-engine-revision "fixture-hazel" :hazel-rooms-revision "fixture-hazel-rooms"}
          :layer-types [:task-selection :cascade-construction :action-selection]
          :sources {:meta-field (str "sha256:" (apply str (repeat 64 "a")))
                    :pattern-corpus (str "sha256:" (apply str (repeat 64 "b")))

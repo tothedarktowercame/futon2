@@ -620,11 +620,11 @@ while [ -z "$clickid" ]; do
   # endpoint refuses as :wm-click-run-id-malformed.
   RUNID="$(date -u +%Y-%m-%d)-$(cat /proc/sys/kernel/random/uuid)"
   echo; echo "firing click, run-id $RUNID"
-  if [ -z "${WM_ALIGNED_LEAN_REVISION:-}" ] || [ -z "${WM_ALIGNED_HAZEL_REVISION:-}" ]; then
-    cannot "aligned authority" "exact Lean and Hazel revisions are mandatory"
+  if [ -z "${WM_ALIGNED_LEAN_REVISION:-}" ] || [ -z "${WM_ALIGNED_HAZEL_ENGINE_REVISION:-}" ] || [ -z "${WM_ALIGNED_HAZEL_ROOMS_REVISION:-}" ]; then
+    cannot "aligned authority" "exact Lean, Hazel engine and Hazel rooms revisions are mandatory"
     exit 3
   fi
-  payload=$(python3 - "$RUNID" "$AUTHOR" "$REVIEWER" "$REPAIR" "$ISSUING_CALLER" "$G_LAW" "$ASK_SEATS" "$TASK" "${WM_ALIGNED_LEAN_REVISION:-}" "${WM_ALIGNED_HAZEL_REVISION:-}" <<'PYJSON'
+  payload=$(python3 - "$RUNID" "$AUTHOR" "$REVIEWER" "$REPAIR" "$ISSUING_CALLER" "$G_LAW" "$ASK_SEATS" "$TASK" "${WM_ALIGNED_LEAN_REVISION:-}" "${WM_ALIGNED_HAZEL_ENGINE_REVISION:-}" "${WM_ALIGNED_HAZEL_ROOMS_REVISION:-}" <<'PYJSON'
 import json, os, sys
 payload = dict(zip(
     ["run-id", "author", "reviewer", "repair-reviewer", "issuing-caller"],
@@ -633,9 +633,10 @@ if sys.argv[6]:
     payload["g-law"] = sys.argv[6]
 if sys.argv[7].strip(): payload["interpretation-seats"] = sys.argv[7].split(",")
 if sys.argv[8].strip(): payload["task"] = sys.argv[8]
-if sys.argv[9] and sys.argv[10]:
+if sys.argv[9] and sys.argv[10] and sys.argv[11]:
     payload["aligned-authority"] = {
-        "lean-revision": sys.argv[9], "hazel-revision": sys.argv[10]}
+        "lean-revision": sys.argv[9], "hazel-engine-revision": sys.argv[10],
+        "hazel-rooms-revision": sys.argv[11]}
 preview_path = os.environ.get("WM_AUTHOR_REACH_PREVIEW")
 if preview_path:
     with open(preview_path, encoding="utf-8") as fh:

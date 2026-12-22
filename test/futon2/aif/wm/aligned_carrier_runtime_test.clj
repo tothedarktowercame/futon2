@@ -13,7 +13,7 @@
       (let [opts {:run-id "run-1" :click-id "click-1"
                   :pattern-graph-path (.getPath pattern-file)
                   :wm/aligned-authority
-                  {:lean-revision "lean:abc" :hazel-revision "hazel:def"}}
+                  {:lean-revision "lean:abc" :hazel-engine-revision "hazel:def" :hazel-rooms-revision "hazel:def-rooms"}}
             produce (ns-resolve 'futon2.aif.full-loop-runtime
                                 'produce-preselection-carrier!)
             result (produce opts {:giraffe/input-sha256 digest-a}

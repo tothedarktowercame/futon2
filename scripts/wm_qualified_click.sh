@@ -8,6 +8,8 @@ set -euo pipefail
 ROOT="${F2:-/home/joe/code/futon2}"
 LEAN_ROOT="${WM_LEAN_ROOT:-/home/joe/code/mathlib4}"
 HAZEL_ROOT="${WM_HAZEL_ROOT:-/home/joe/hazel}"
+# The WM's Hazel rooms live in futon2 (Joe, 2026-12-22); the Hazel checkout is the engine only.
+HAZEL_ROOMS_DIR="holes/types/wm"
 EVIDENCE_LEDGER="${WM_EVIDENCE_LEDGER:-/home/joe/storage/wm-evidence-ledger}"
 MODE="${1:---preflight}"
 shift || true
@@ -25,6 +27,19 @@ authority_revision() {
     return 4
   fi
   git -C "$repo" rev-parse HEAD
+}
+
+# The rooms are pinned by the futon2 revision that holds them; only their own
+# directory must be clean (other futon2 lanes may be mid-edit elsewhere).
+rooms_revision() {
+  local dirty
+  test -d "$ROOT/$HAZEL_ROOMS_DIR"
+  dirty=$(git -C "$ROOT" status --porcelain --untracked-files=all -- "$HAZEL_ROOMS_DIR")
+  if [[ -n "$dirty" ]]; then
+    echo "BLOCKED Hazel rooms ($HAZEL_ROOMS_DIR) have changes not covered by HEAD" >&2
+    return 4
+  fi
+  git -C "$ROOT" rev-parse HEAD
 }
 
 refresh_giraffe_pin() {
@@ -56,7 +71,8 @@ case "$MODE" in
     git -C "$EVIDENCE_LEDGER" rev-parse --git-dir >/dev/null
     test -w "$EVIDENCE_LEDGER"
     authority_revision "Lean" "$LEAN_ROOT" >/dev/null
-    authority_revision "Hazel" "$HAZEL_ROOT" >/dev/null
+    authority_revision "Hazel engine" "$HAZEL_ROOT" >/dev/null
+    rooms_revision >/dev/null
     echo "PASS canonical launcher, finalizer, and evidence ledger present"
 
     history=$(emacs_eval '(and (bound-and-true-p compilation-history-mode) compilation-history-db-file (file-writable-p compilation-history-db-file))')
@@ -104,8 +120,9 @@ case "$MODE" in
     : "${WM_AUTHORIZATION_REF:?WM_AUTHORIZATION_REF is required; use M-x wm-qualified-click}"
     : "${WM_ISSUING_CALLER:?WM_ISSUING_CALLER is required; authority identity has no default}"
     WM_ALIGNED_LEAN_REVISION=$(authority_revision "Lean" "$LEAN_ROOT")
-    WM_ALIGNED_HAZEL_REVISION=$(authority_revision "Hazel" "$HAZEL_ROOT")
-    export WM_ALIGNED_LEAN_REVISION WM_ALIGNED_HAZEL_REVISION
+    WM_ALIGNED_HAZEL_ENGINE_REVISION=$(authority_revision "Hazel engine" "$HAZEL_ROOT")
+    WM_ALIGNED_HAZEL_ROOMS_REVISION=$(rooms_revision)
+    export WM_ALIGNED_LEAN_REVISION WM_ALIGNED_HAZEL_ENGINE_REVISION WM_ALIGNED_HAZEL_ROOMS_REVISION
     (cd "$ROOT" && clojure -M -m wm-runtime-preflight)
     mkdir -p "$WM_EVIDENCE_DIR"
     WM_AUTHOR_REACH_PREVIEW="$WM_EVIDENCE_DIR/author-reach-preview.json"

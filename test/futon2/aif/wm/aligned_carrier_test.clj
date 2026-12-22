@@ -6,7 +6,7 @@
 (def input
   {:run-id "run-1"
    :click-id "click-1"
-   :authority {:lean-revision "lean:abc" :hazel-revision "hazel:def"}
+   :authority {:lean-revision "lean:abc" :hazel-engine-revision "hazel:def" :hazel-rooms-revision "hazel:def-rooms"}
    :layer-types profile/layers
    :sources {:meta-field (str "sha256:" (apply str (repeat 64 "a")))
              :pattern-corpus (str "sha256:" (apply str (repeat 64 "b")))
@@ -26,7 +26,14 @@
            [:click (dissoc input :click-id) :click-id-pinned]
            [:lean (assoc-in input [:authority :lean-revision] "")
             :lean-authority-pinned]
-           [:hazel (update input :authority dissoc :hazel-revision)
+           [:hazel-engine (update input :authority dissoc :hazel-engine-revision)
+            :hazel-authority-pinned]
+           [:hazel-rooms (update input :authority dissoc :hazel-rooms-revision)
+            :hazel-authority-pinned]
+           [:hazel-legacy-single-pin
+            (update input :authority
+                    #(-> % (dissoc :hazel-engine-revision :hazel-rooms-revision)
+                         (assoc :hazel-revision "hazel:def")))
             :hazel-authority-pinned]
            [:two-layers (assoc input :layer-types
                                [:task-selection :action-selection])
