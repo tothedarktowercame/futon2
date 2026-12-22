@@ -1587,15 +1587,6 @@
                       (not-recomputable "discharged :outer/learning without its run id")))
       (not-recomputable "no :outer/learning status on the selection"))))
 
-(defn- undefined-completion-discovery?
-  "V2 explicitly declares discovery, not a work-phase baseline. A missing
-   completion definition is still a selection deficit. V1 keeps its recorded
-   absence semantics; no historical record is recertified."
-  [x]
-  (and (map? x)
-       (= :wm/completion-surface-v2 (:schema x))
-       (= :completion-definition-not-found (:completion-class x))))
-
 (defn- previous-path-facts
   "The predecessor contributes only the three facts Q6 reads.  Its retained
    selection outcome may contain the predecessor's complete refusal evidence;
@@ -1717,13 +1708,9 @@
      (mapcat
       (fn [[root x]]
         (when (some? x)
-          (for [[p value] (paths-with x
-                          #(and (map? %)
-                                (let [m (into {} %)]
-                                  (or (undefined-completion-discovery? m)
-                                      (typed-absence-envelope? m)))))]
-            (cond-> (vec (concat root p))
-              (undefined-completion-discovery? value) (conj :completion-class)))))
+          (for [[p _] (paths-with x #(and (map? %)
+                                          (typed-absence-envelope? (into {} %))))]
+            (vec (concat root p)))))
       roots)))))
 
 (defn selection-facts-for-record

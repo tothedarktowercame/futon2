@@ -49,14 +49,13 @@
     (is (= :selected-task-revision-baseline (:baseline-producer c)))
     (is (= [] (facts/selection-absence-paths (selection-record c))))))
 
-(deftest undefined-completion-is-still-a-selection-deficit
+(deftest undefined-completion-is-an-observation-not-a-selection-deficit
   (let [c (describe-text "# Excursion
 
 Just an idea.
 ")]
     (is (= :completion-definition-not-found (:completion-class c)))
-    (is (= [[:outer/selection :pick-fact :completion :completion-class]]
-           (facts/selection-absence-paths (selection-record c))))))
+    (is (= [] (facts/selection-absence-paths (selection-record c))))))
 
 (deftest acceptance-evidence-bullets-are-an-unlocated-completion-definition
   (let [c (describe-text "# Do not fold apparatus failures
