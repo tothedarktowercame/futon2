@@ -1384,3 +1384,11 @@ The change reaches clicks only at the next serving-JVM reload or restart, which 
 3. My own error, recorded: to test the classpath I ran `clojure -M:dev-serve -e …`. `:dev-serve` has main-opts that start the server; it failed with "Address already in use" and exited. The serving JVM (pid 2441277, up since 12-16) answered 200 afterwards and no other JVM remained. Do not use `:dev-serve` for load checks.
 
 **Dispatched:** GR-3b to codex-78 (job `invoke-1797899752902-74736-7d71d237`; packet `~/storage/c72/c72-GR-3b-packet.md`). It chooses between (A) keep running in the serving JVM with the exit code following the returned value, or (B) a fresh process with the needed classpath that binds no port. It must prove the committed ExecStart loads without publishing, then give the install steps, and append a correction to GR-1.
+
+### 42a. Lean: exclusions must be decisions (claude-67, mathlib4 `12ab446763`, 2026-12-22)
+
+`ExclusionReason` gains `capabilityWithoutPopulation` and `isDecision` (true only for it; the four old reasons stay so that old records can be written down, all false). `exclusionsTyped` now requires every excluded row to carry a decision reason. Run 512e33df: `exclusionsTyped` is now VIOLATED (139 failures recorded as exclusions), with `completePublishedField` (s30) also violated. claude-67 built the two modules.
+
+Checked by me: regenerating the 512e33df partition block (`scripts/generate_lifecycle_run512e33df.clj`) into a copy gives the committed file byte for byte. The renamed theorems (`run512e33df_exclusionsTyped_violated`, `run512e33df_violated`) sit outside the generated block (block lines 28-953), so the generator does not bring back the old `_holds` name. Only LifecycleClickReader.lean names the module in DarkTower.
+
+Consequences: the producer must not write a could-not-read item into `excluded`. Whether a click with such items is refused or allowed with the failures listed is with Joe (claude-67 asked); nothing is to be built for either until he answers. The "six hold reasons" constructors proposed in s21 were withdrawn in s24/s37; any future constructor needs an `isDecision` value.
