@@ -289,20 +289,28 @@ def test_gate_a_checks_independent_attempt_base_and_divergence(mini_repo, tmp_pa
 
 def test_gate_5_refuses_added_literals_from_the_census(mini_repo, census):
     repo, _ = mini_repo
-    write_census(census, [row("known?", ":gap/seqs", ns="fixture.futon")])
-    write_census(census, [row("known?", ":gap/seqs", ns="fixture.futon")], label="futon2-all")
+    ns = "futon2.aif.action-identity"
+    rows = [row("canonical", ":gap/seqs", ns=ns), row("result", ":gap/maps")]
+    write_census(census, rows)
+    write_census(census, rows, label="futon2-all")
     (repo / "src").mkdir()
+    vocab = "src/vocab.clj"
+    (repo / vocab).write_text(f'(def words ["result" \'{ns}/canonical])\n;; not a literal: \'canonical\n')
+    base = commit(repo, "pre-existing vocabulary", vocab)
     path = "src/rule.clj"
-    (repo / path).write_text("(def existing 'known?)\n")
-    base = commit(repo, "pre-existing literal", path)
-    (repo / path).write_text("(def existing 'known?)\n(def rule (fixture.futon/known? x))\n")
-    good = commit(repo, "call, not literal", path)
+    (repo / path).write_text(f'(def rule ({ns}/canonical "result"))\n')
+    good = commit(repo, "call and reuse existing bare word", path)
     assert spec._check_names(repo, base, good) is None
     with (repo / path).open("a") as f:
-        f.write(';; "known?" is mentioned in a comment\n(def bad #{"fixture.futon/known?" \'known? (quote known?)})\n')
+        f.write(f";; \"canonical\" is mentioned in a comment\n(def bad {ns}/canonical)\n"
+                f"(def planted ['{ns}/canonical 'canonical (quote canonical)])\n")
     bad = commit(repo, "plant literals", path)
+    # The worktree already has the new bare literal; only the base can exempt it.
     reason = spec._check_names(repo, base, bad)
-    assert reason.count("src/rule.clj:4") == 3 and "src/rule.clj:1" not in reason
+    assert reason.count("src/rule.clj:4") == 3 and "src/rule.clj:3" not in reason
+    for literal in (f"'{ns}/canonical", "'canonical", "(quote canonical)"):
+        assert f"src/rule.clj:4 {literal}" in reason
+    assert '"result"' not in reason
     print(reason)
 
 

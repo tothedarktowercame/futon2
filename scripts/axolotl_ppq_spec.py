@@ -252,6 +252,19 @@ def _check_examples(worktree, paths):
     return None
 
 
+def _literals(line):
+    for match in LITERAL.finditer(line):
+        if match[1] is not None:
+            try:
+                literal = json.loads(match[0])
+            except ValueError:
+                literal = match[1]
+        else:
+            literal = match[2] or match[3]
+        if literal is not None:
+            yield literal, match[0]
+
+
 def _name_literals(diff, names):
     path = "src/"
     line_no = None
@@ -266,16 +279,18 @@ def _name_literals(diff, names):
             line_no += 1
             if not line.startswith("+"):
                 continue
-            for match in LITERAL.finditer(line[1:]):
-                if match[1] is not None:
-                    try:
-                        literal = json.loads(match[0])
-                    except ValueError:
-                        literal = match[1]
-                else:
-                    literal = match[2] or match[3]
+            for literal, spelling in _literals(line[1:]):
                 if literal in names:
-                    yield f"{path}:{line_no} {match[0]}"
+                    yield f"{path}:{line_no} {spelling}"
+
+
+def _new_name_literals(worktree, base, diff, qualified, bare):
+    # Read the committed base tree, never the seat's mutable checkout.
+    src = _git(worktree, "grep", "--no-color", "-h", "-I", "-e", ".", base, "--", "src/")
+    if src.returncode != 0 and (src.returncode != 1 or src.stdout):
+        raise ValueError(_failure("read dispatch-base src", src.args, src.stdout))
+    vocabulary = {literal for line in src.stdout.splitlines() for literal, _ in _literals(line)}
+    return list(_name_literals(diff, qualified | (bare - vocabulary)))
 
 
 def _check_names(worktree, base, commit):
@@ -290,12 +305,14 @@ def _check_names(worktree, base, commit):
     try:
         wm = _latest_census(CENSUS)
         path = wm.with_name("futon2-all-" + wm.name.removeprefix(WM_PREFIX))
-        names = {name for row in _rows(path) for name in (_symbol(row), row["name"]) if name}
-        if not names:
+        rows = list(_rows(path))
+        if not rows:
             raise ValueError(f"empty names census {path}")
+        hits = _new_name_literals(worktree, base, proc.stdout,
+                                  {_symbol(row) for row in rows},
+                                  {row["name"] for row in rows if row["name"]})
     except (OSError, ValueError, subprocess.CalledProcessError) as exc:
-        return _failure(gate, proc.args, f"cannot read live futon2 names: {exc}")
-    hits = list(_name_literals(proc.stdout, names))
+        return _failure(gate, proc.args, f"cannot check live futon2 names: {exc}")
     if hits:
         # Retain every hit in the gate's bounded number of output lines.
         width = (len(hits) + 19) // 20
