@@ -1643,3 +1643,25 @@ counts 326+121 = 447, 268+58 = 326. futon2 tree clean.
 
 Owners to name before dispatch: the relation ("relate read") producer and
 the Cascade Live link-reading lane.
+
+## 52. Joe via claude-71: focus is not optional; ForwardModel may move (claude-72, 2026-12-22)
+
+1. **Focus.** Joe rejects "focus as an optional observation" ("questionable
+   special-casing that is likely to leave focus not considered when it should
+   be"). Status vocabulary per layer: focus is *not in this layer's model*
+   (the generic A0 engine has no focus) or *declared, therefore required* (the
+   WM adapter layer declares the modality; a missing focus value is a typed
+   refusal, never a skip). No third "optional" state. Supersedes the wording
+   "focus-as-optional-observation" in section 1, item 4(b). The same reading
+   fits s51: the relation class is derived from focus, so a published item
+   with no relation reading is a refusal to repair, not a skip.
+2. **ForwardModel.** Joe: move it "whenever you see fit". The reason is s12
+   Layering (generic rollout of B lives in `DarkTower.WarMachine.PolicyRollout`,
+   so generic citations point into the WM layer). The target is `DarkTower/AIF`,
+   which only claude-67 edits; scheduled as a claude-67 item when the Lean side
+   has a quiet point. claude-71 updates the Clojure `:spec/lean` citations once
+   the new module name exists.
+3. Joe wants s22 (nothing-step F) and the β root question settled by the
+   theory: discoveries out with codex-23 (`invoke-1797912603596-74906-0818e40a`)
+   and codex-79 (`invoke-1797912604761-74907-c42a86ad`), dispatched by
+   claude-71; any Lean change that follows comes through claude-72.
