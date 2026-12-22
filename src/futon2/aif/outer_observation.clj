@@ -14,7 +14,6 @@
             [futon2.aif.mission-registry :as mission-registry]
             [futon2.aif.outer-state :as outer-state]
             [futon2.aif.selection-cascade :as selection-cascade]
-            [futon2.aif.task-requisition :as task-requisition]
             [futon2.aif.wm.construction-inputs :as construction-inputs])
   (:import [java.nio.file Files]
            [java.security MessageDigest]))
@@ -114,10 +113,9 @@
 (defn- registry-entries [{:keys [loaded-missions loaded-tickets loaded-excursions]}]
   (into {}
         (map (juxt :id identity))
-        (remove task-requisition/requisition-record?
-                (concat (:missions loaded-missions)
-                        (:tickets loaded-tickets)
-                        (:excursions loaded-excursions)))))
+        (concat (:missions loaded-missions)
+                (:tickets loaded-tickets)
+                (:excursions loaded-excursions))))
 
 (def task-exclusion-reasons
   "Typed task-admission exclusions. Evidence gaps have no in-flight producer.
@@ -162,12 +160,6 @@
       {:status :absent :reason (if value :row-pin-unavailable :status-unavailable)
        :inputs inputs})))
 
-(defn- open-entries [authority]
-  (remove task-requisition/requisition-record?
-          (concat (filter mission-registry/live-mission? (get-in authority [:loaded-missions :missions]))
-                  (filter mission-registry/live-excursion? (get-in authority [:loaded-excursions :excursions]))
-                  (filter mission-registry/live-ticket? (get-in authority [:loaded-tickets :tickets])))))
-
 (defn- data-pin [x] (sha256 (.getBytes (pr-str x) "UTF-8")))
 
 (defn- git-root
@@ -202,7 +194,8 @@
 (defn- targets-under-edit
   "Snapshot tracked modifications once per repository and return target ids.
   Source paths are the registry pins used to join Giraffe members to targets;
-  untracked files are deliberately omitted so :unread-new keeps its seam."
+  untracked files are deliberately omitted because only tracked edits are an
+  exclusion authority."
   [registry]
   (let [located (keep (fn [[target entry]]
                         (let [path (get-in entry [:source :path])]
@@ -226,15 +219,12 @@
                      rows)))
           (group-by :root located)))))
 
-(defn- open-roster [authority entries]
-  (let [ids (set (map :id entries))
-        groups (mapv (fn [[loaded kind]]
-                       (vec (sort (filter ids (map :id (get-in authority [loaded kind]))))))
-                     [[:loaded-missions :missions] [:loaded-excursions :excursions]
-                      [:loaded-tickets :tickets]])]
+(defn- publication-roster [ids]
+  (let [groups (mapv (fn [prefix]
+                       (vec (sort (filter #(str/starts-with? % prefix) ids))))
+                     ["M-" "E-" "T-"])]
     (assoc (zipmap [:missions :excursions :tickets] groups)
-           ;; Explicit authorities may come from tooling; do not invent provenance.
-           :source (or (:registry-source authority) :unspecified)
+           :source :giraffe-publication
            :registry-pin (data-pin groups))))
 
 (defn named-later-item-evidence
@@ -310,15 +300,8 @@
                  (refuse! :giraffe-pass-invalid {:run-dir (.getPath dir)}))
              by-id (into {} (map (juxt (comp name :id) identity)) rows)
              registry (registry-entries authority)
-             open (vec (open-entries authority))
-             roster (open-roster authority open)
-             open-ids (mapv :id open)
-             _ (when-not (= (count open-ids) (count (set open-ids)))
-                 (refuse! :registry-duplicate-open-task {}))
-             ;; Preserve the pass's order (including stable-sort ties), then
-             ;; append newly open tasks that have no pass row.
-             enumerated (into (filterv (set open-ids) (mapv (comp name :id) rows))
-                              (remove #(contains? by-id %) open-ids))
+             enumerated (mapv (comp name :id) rows)
+             roster (publication-roster enumerated)
              declarations (construction-inputs/target-source-declarations enumerated authority)
              changed (set (map name (get-in manifest [:reading-drift :drift :reading-source-changed])))
              under-edit (targets-under-edit registry)
@@ -328,7 +311,6 @@
                            registry-entry (get registry target)
                            reason (cond (contains? changed target) :reading-source-changed
                                         (undefined-completion? row) :completion-definition-not-found
-                                        (nil? row) :unread-new
                                         (contains? under-edit target) :target-under-edit
                                         :else (:source-absent declaration))
                            pin (get-in row [:dependency-reading :record-pin :sha256])]
@@ -339,7 +321,6 @@
                                                {:status :absent :reason :pass-row-unavailable})
                                       :pin (case reason
                                              :reading-source-changed manifest-sha
-                                             :unread-new pass-sha
                                              :completion-definition-not-found pass-sha
                                              :target-under-edit (or (get-in registry-entry [:source :sha256])
                                                                    (data-pin registry-entry))
@@ -349,7 +330,7 @@
                                                   {:completion (:completion row)
                                                    :switch-mode (:mode admission)
                                                    :switch-sha256 (:sha256 admission)}
-                                                  (contains? #{:unread-new :reading-source-changed} reason)
+                                                  (= :reading-source-changed reason)
                                                   {:pass-sha256 pass-sha :manifest-sha256 manifest-sha
                                                    :registry-entry registry-entry}
                                                   (= reason :target-under-edit)
@@ -392,9 +373,6 @@
           :field-facts {:open-tasks roster :enumerated enumerated :admitted facts :excluded excluded
                         :giraffe/pass-sha256 pass-sha}
           :outer-field/excluded excluded
-          :registry/non-open (mapv #(select-keys % [:id :status-class
-                                                    :mission/unselectable-reason])
-                                  (remove #(contains? (set enumerated) (:id %)) (vals registry)))
           :default-reach-ignored (contains? makeup :default-reach)
           :giraffe/run-id (:run-id manifest)
           :giraffe/pass-sha256 pass-sha

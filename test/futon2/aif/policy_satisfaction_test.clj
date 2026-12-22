@@ -124,8 +124,8 @@
 ;;   and giraffe-field reads that run through futon3c's verifier and reader,
 ;;   as outer-observation-test's fixture-run! does.
 ;; - fixture-authority (constructed): the registry holds the two targets open,
-;;   plus M-fixture-unread-new, open with no pass row, so the field has one
-;;   typed task exclusion (:unread-new) for the exclusion-reason check to read.
+;;   plus M-fixture-unread-new, open with no pass row, which must not widen the
+;;   publication-defined field.
 ;;   Source paths point at no checkout, so no live edit can change the field.
 ;; - the two rows' mission headers: 30-line snapshots (fixture-run! below).
 ;; - placements: the typed absence (no pinned source), as the runtime retains
@@ -222,9 +222,8 @@
             "the producer still reports the qualified close")
         (is (nil? exclusion) "satisfaction is not an outer exclusion (1cbe9f55b)")
         (is (= #{mission "E-memory-whitepaper-v2-programme"} (set (map :target (:field outer)))))
-        (is (= [{:target unread-new :reason :unread-new}]
-               (mapv #(select-keys % [:target :reason]) (:outer-field/excluded outer)))
-            "the field's only exclusion is the fixture's task-level evidence gap")
+        (is (empty? (:outer-field/excluded outer))
+            "an unpublished registry item is neither admitted nor excluded")
         (is (every? outer-observation/task-exclusion-reasons
                     (map :reason (:outer-field/excluded outer))))
         (testing "the satisfied mission stays selectable"

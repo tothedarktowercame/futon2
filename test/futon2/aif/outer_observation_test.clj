@@ -1,6 +1,7 @@
 (ns futon2.aif.outer-observation-test
   (:require [futon2.aif.outer-menu-fixture :as menu-fixture]
             [clojure.edn :as edn]
+            [clojure.set :as set]
             [futon2.aif.policy-satisfaction :as satisfaction]
             [clojure.java.io :as io]
             [clojure.java.shell :as shell]
@@ -100,7 +101,29 @@
              :source {:path (.getCanonicalPath source) :sha256 "fixture-sha"}
              :status-class :open :status-line "OPEN"}))
 
-(declare fixture-run!)
+(declare fixture-run! actual-var)
+
+(deftest giraffe-publication-is-the-complete-intake-field
+  (let [published (-> fixture-authority
+                      (assoc-in [:loaded-missions :missions 0 :status-class] :inactive)
+                      (update-in [:loaded-missions :missions]
+                                 conj {:id "M-open-but-unpublished"
+                                       :path "/fixture/M-open-but-unpublished.md"
+                                       :source {:path "/fixture/M-open-but-unpublished.md"
+                                                :sha256 "fixture-sha"}
+                                       :status-class :open :status-line "OPEN"}))
+        result (binding [observation/*resolve-var* actual-var]
+                 (observation/giraffe-field (fixture-run!) makeup published))
+        admitted (set (map :target (:field result)))
+        excluded (set (map :target (:outer-field/excluded result)))
+        pass-ids #{"M-ready" "M-cycle" "M-waiting"}]
+    (is (= pass-ids (into admitted excluded))
+        "every published item is admitted or overtly excluded")
+    (is (empty? (set/intersection admitted excluded)))
+    (is (contains? (into admitted excluded) "M-ready")
+        "registry-inactive does not silently remove a published item")
+    (is (not (contains? (into admitted excluded) "M-open-but-unpublished"))
+        "registry-open does not append an unpublished item")))
 
 (deftest target-source-under-edit-is-a-typed-field-exclusion
   (let [{:keys [source]} (temp-git-source!)
@@ -125,7 +148,7 @@
                 (filter #(= "M-ready" (:target %))) first :reason))
         "a staged edit is excluded too")))
 
-(deftest untracked-new-source-keeps-the-unread-new-exclusion
+(deftest registry-source-absent-from-publication-is-not-appended
   (let [{:keys [root]} (temp-git-source!)
         source (io/file root "M-new.md")
         _ (spit source "# M-new\n")
@@ -135,9 +158,9 @@
                                             :sha256 "new-fixture-sha"}
                                    :status-class :open :status-line "OPEN"})
         field (observation/giraffe-field (fixture-run!) makeup authority)
-        matches (filter #(= "M-new" (:target %)) (:outer-field/excluded field))]
-    (is (= 1 (count matches)) "one target gets one exclusion")
-    (is (= :unread-new (:reason (first matches))))))
+        population (set (concat (map :target (:field field))
+                                (map :target (:outer-field/excluded field))))]
+    (is (not (contains? population "M-new")))))
 
 (defonce ^:private giraffe-loader
   (doto (clojure.lang.DynamicClassLoader.
@@ -221,7 +244,7 @@
                             :pass-output {:as-of "2026-11-04" :order rows}})]
     (io/file (:dir result))))
 
-(deftest requisition-records-leave-the-outer-population-before-scoring
+(deftest published-requisition-records-remain-in-the-outer-population
   (let [entry (fn [id path requisition]
                 {:id id :path path :source {:path path :sha256 "fixture-sha"}
                  :status-class :open :requisition requisition})
@@ -245,10 +268,12 @@
                  (observation/giraffe-field
                   (requisition-fixture-run!) makeup authority))
         visible (concat (:field result) (:outer-field/excluded result))]
-    (is (= ["E-ordinary" "T-parent-only"] (mapv :target (:field result))))
+    (is (= ["E-requisition-in-progress" "E-requisition-completed"
+            "E-requisition-other" "E-ordinary" "T-parent-only"]
+           (mapv :target (:field result))))
     (is (empty? (:outer-field/excluded result)))
-    (is (not-any? #(re-find #"requisition" (:target %)) visible))
-    (is (= #{"E-ordinary" "T-parent-only"} (set (keys (:facts result)))))))
+    (is (= 3 (count (filter #(re-find #"requisition" (:target %)) visible))))
+    (is (= (set (map :target visible)) (set (keys (:facts result)))))))
 
 (deftest verified-field-carries-open-facts
   (testing "closed items are excluded and Giraffe statuses remain distinct"
@@ -292,9 +317,8 @@
                  {:id "T-minted-after-run" :path "/fixture/T-minted-after-run.md"
                   :status-class :live :status-line "OPEN" :item-line nil}])))
 
-(deftest registry-open-ticket-absent-from-field-is-typed-excluded
-  (testing "a live ticket the verified field never saw is excluded with a typed
-            reason, not silently dropped; no facts are invented for it"
+(deftest registry-open-ticket-absent-from-publication-is-not-appended
+  (testing "a live ticket absent from the verified publication is not a field item"
     (let [pass {:as-of "2026-10-28"
                 :counts {:open 4 :ready 1 :ready-ignoring-externals 1}
                 :order [{:id :M-ready :status :ready :reason :order/ready-by-unblocks
@@ -325,9 +349,8 @@
       ;; The enumerated ticket behaves as before: in the field, admitted.
       (is (contains? (set (map :target (:field result))) "T-in-field"))
       (is (nil? (get excluded "T-in-field")))
-      ;; The unseen open ticket: a typed exclusion, never in the field/facts.
-      (is (= :unread-new (:reason (get excluded "T-minted-after-run"))))
-      (is (string? (:pin (get excluded "T-minted-after-run"))))
+      ;; The unseen open ticket is neither admitted nor excluded.
+      (is (nil? (get excluded "T-minted-after-run")))
       (is (not (contains? (set (map :target (:field result)))
                           "T-minted-after-run")))
       (is (nil? (get-in result [:facts "T-minted-after-run"]))))))
@@ -470,11 +493,11 @@
         a (build 0) b (build 999)
         field (:field-facts a) admitted (:admitted field) excluded (:excluded field)]
     (is (= a b) "makeup default reach is not read")
-    (is (= 626 (count (:enumerated field))))
+    (is (= 609 (count (:enumerated field))))
     (is (= 609 (count admitted)))
-    (is (= 17 (count excluded)))
-    (is (= (set ids) (set (concat (keys admitted) (map :target excluded)))))
-    (is (= #{:unread-new} (set (map :reason excluded))))
+    (is (zero? (count excluded)))
+    (is (= (set (:enumerated field))
+           (set (concat (keys admitted) (map :target excluded)))))
     (is (every? #(observation/task-exclusion-reasons (:reason %)) excluded))
     (is (every? (comp seq :pin) excluded))
     (is (contains? admitted "M-futonzero-prelim-practice")
@@ -551,13 +574,12 @@
         result (binding [observation/*resolve-var* actual-var]
                  (observation/giraffe-field (fixture-run!) makeup authority))
         exclusion (first (:outer-field/excluded result))]
-    (is (= ["M-cycle"] (:enumerated-open-tasks result)))
-    (is (= ["M-cycle"] (mapv :target (:field result))))
-    (is (nil? exclusion))
-    (is (= [{:id "M-ready" :status-class :active
-             :mission/unselectable-reason :pathless-foreign-entity}
-            {:id "M-waiting" :status-class :inactive}]
-           (:registry/non-open result)))))
+    (is (= ["M-ready" "M-cycle" "M-waiting"] (:enumerated-open-tasks result)))
+    (is (= #{"M-ready" "M-cycle" "M-waiting"}
+           (set (concat (map :target (:field result))
+                        (map :target (:outer-field/excluded result))))))
+    (is (= "M-ready" (:target exclusion)))
+    (is (= :target-source-path-absent (:reason exclusion)))))
 
 
 (deftest retained-selector-roster-is-provenance-not-an-independent-census
@@ -575,7 +597,7 @@
         old (run-facts/selection-facts-for-record
              (update-in record [:outer/selection :field-facts] dissoc :open-tasks)
              "pinned-record" snap {})]
-    (is (= :substrate (:source roster)))
+    (is (= :giraffe-publication (:source roster)))
     (is (= (identity/sha256 (pr-str groups)) (:registry-pin roster)))
     (is (= (set (:enumerated-open-tasks field)) (set (mapcat identity groups))))
     (is (every? #(= % (vec (sort %))) groups))
