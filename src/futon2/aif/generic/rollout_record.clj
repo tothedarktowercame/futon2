@@ -10,6 +10,7 @@
             [futon2.aif.generic.efe :as efe]
             [futon2.aif.generic.free-energy :as free-energy]
             [futon2.aif.generic.logcert :as logcert]
+            [futon2.aif.generic.record-values :as record-values]
             [futon2.aif.generic.model :as model]
             [futon2.aif.generic.posterior :as posterior]))
 
@@ -1166,7 +1167,7 @@
 (defn- recorded-f [result]
   (if (:top result)
     {:value nil :status :computed :engine-interval result}
-    (let [value (midpoint result)]
+    (let [value (record-values/record-point nil result)]
       {:value value
        :status (if (and (= value 0)
                         (contains?
@@ -1229,7 +1230,7 @@
             (assoc step-input
                    :received-kind received-kind
                    :FBefore (mapv (fn [result]
-                                    (if (:top result) nil (midpoint result)))
+                                    (record-values/record-point nil result))
                                   f-before-results)
                    :logEvidence (mapv (fn [certificate]
                                         (if (nil? certificate) nil (:l certificate)))
@@ -1237,7 +1238,7 @@
                    :logEvidenceCertificates certificates
                    :F (mapv recorded-f f-results)
                    :G (mapv (fn [result]
-                              (if (:top result) 0 (midpoint result)))
+                              (record-values/record-point 0 result))
                             g-results))
             belief-budget (belief-least-delta with-values received-kind)
             gsum-budget (gsum-least-delta with-values beta)

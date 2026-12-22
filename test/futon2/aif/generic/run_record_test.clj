@@ -27,6 +27,33 @@
 (def counts-finished
   (delay (trial/finish (run-state counts-switching-model observations))))
 
+(defn- support-indices [weights values]
+  (reduce (fn [indices index]
+            (if (and (pos? (get weights index))
+                     (not= true (:top (get values index))))
+              (conj indices index) indices))
+          [] (vec (range (count values)))))
+
+(deftest reachable-record-fixtures-have-the-same-old-and-live-support
+  (let [nothing-run [(model/received :said 0) (model/received :nothing nil)
+                     (model/received :said 0)]
+        fixtures [[fixture/arithmetic-model (subvec observations 0 2)]
+                  [fixture/switching-model observations]
+                  [counts-switching-model observations]
+                  [fixture/switching-model nothing-run]]
+        checked (reduce
+                 (fn [count [mdl received]]
+                   (loop [state (trial/begin mdl) rows received seen count]
+                     (if (empty? rows)
+                       seen
+                       (let [next-state (:state (trial/step 8 state (first rows)))
+                             weights (get-in next-state [:model :E :weights])]
+                         (is (= (support-indices weights (:G next-state))
+                                (support-indices weights (:F next-state))))
+                         (recur next-state (subvec rows 1) (inc seen))))))
+                 0 fixtures)]
+    (is (= 11 checked))))
+
 (defn- finished [mdl received]
   (trial/finish (run-state mdl received)))
 

@@ -2,8 +2,10 @@
   (:require [clojure.test :refer [deftest is]]
             [futon2.aif.generic.efe :as efe]
             [futon2.aif.generic.free-energy :as free-energy]
+            [futon2.aif.generic.logcert :as logcert]
             [futon2.aif.generic.model :as model]
             [futon2.aif.generic.precision :as precision]
+            [futon2.aif.generic.record-values :as record-values]
             [futon2.aif.generic.transcendental :as transcendental]))
 
 (defn- exact [value]
@@ -39,16 +41,13 @@
     (is (= :equal-prior (:convergence result)))
     (is (<= (:lo at-prior) 0 (:hi at-prior)))))
 
-(deftest lean-bracket-counts-f-ruled-out-policies-in-the-prior-support
-  ;; v_i = weightOf E_i 0 G_i ignores F, so policy 1 (F = top, E = 100) is
-  ;; in the prior support: K = (1+100+1)/1 = 102, lower = 1/(2*103) = 1/206.
-  ;; Counting only F-finite policies would give K = 2, lower = 1/6, which is
-  ;; not the point at which exists_root proves error >= betaPrior/2.
-  ;; Policy 3 has G = top: out of the support, but its g reads as 0 in the
-  ;; upper endpoint, so upper = 1 + (5 - 0) = 6.
+(deftest lean-bracket-uses-step-record-live-support
+  ;; Live is E>0 and F finite, so policies 0 and 2 give K=2, lower=1/6,
+  ;; and upper=1+(3-2)=2. F-top policy 1 and zero-habit policy 3 are absent.
   (let [m (assoc base-model :E {:weights [1 100 1 0]})
+        fs [(exact 0) top-value (exact 0) (exact 0)]
         gs [(exact 2) (exact 5) (exact 3) top-value]]
-    (is (= [1/206 6] (precision/lean-bracket m gs)))))
+    (is (= [1/6 2] (precision/lean-bracket m fs gs)))))
 
 (deftest signed-product-uses-all-four-corners
   (is (= {:lo -15 :hi 21}
@@ -215,6 +214,79 @@
                     (or (pos? (:lo enclosure)) (neg? (:hi enclosure)))))
                 cells))))
 
+(deftest exp-taylor-is-an-outward-enclosure
+  (doseq [x [0 1/2 -1 3 -20 10]]
+    (let [k (loop [candidate 0 divisor 1]
+              (if (<= (/ (abs x) divisor) 1)
+                candidate (recur (inc candidate) (* 2 divisor))))
+          interval (logcert/exp-taylor 16 k 64 x)
+          oracle (Math/exp (double x))
+          margin (* 4 (Math/ulp oracle))]
+      (is (<= (- (double (:lo interval)) margin)
+              oracle
+              (+ (double (:hi interval)) margin)))))
+  (is (= :exp-taylor-range
+         (:reason (logcert/exp-taylor 8 0 32 3))))
+  ;; With r=0, m=2 at x=1 would return S=2, which excludes exp(1).
+  (is (not (<= 2 (Math/exp 1.0) 2))))
+
+(deftest rational-precision-cell-agrees-with-lean-fixture
+  (let [values {:E [1 1] :F [3 0] :G [0 2] :beta-prior 1/5}
+        params {:m 12 :k 4 :p 40 :s-post -3 :s-prior 0}
+        clear (precision/record-precision-cell values 1/5 201/1000 params :up)
+        overlap (precision/record-precision-cell values 201/1000 203/1000 params :up)]
+    (is (:clear clear))
+    (is (not (:clear (precision/record-precision-cell
+                      values 1/5 201/1000 params :down))))
+    (is (not (:clear overlap)))
+    (is (not (:clear (precision/record-precision-cell
+                      values 201/1000 203/1000 params :down))))))
+
+(deftest recorded-cells-and-far-witness-recompute-from-record-values
+  (let [{:keys [fs gs]} (real-scores)
+        result (precision/settle-precision 20 arithmetic-model fs gs 1 {})
+        values {:E (get-in arithmetic-model [:E :weights])
+                :F (mapv (fn [f] (record-values/record-point nil f)) fs)
+                :G (mapv (fn [g] (record-values/record-point 0 g)) gs)
+                :beta-prior 1}
+        cells (:zero-excluded-cells result)
+        entries (conj cells (:far-witness result))]
+    (is (= 1 (second (:cell (first cells)))))
+    (is (every? true?
+                (mapv (fn [left right]
+                        (= (first (:cell left)) (second (:cell right))))
+                      cells (subvec cells 1))))
+    (doseq [entry entries]
+      (let [[a b] (:cell entry)
+            direction (if (neg? (get-in entry [:enclosure :hi])) :down :up)
+            recomputed (precision/record-precision-cell
+                        values a b (select-keys entry [:m :k :p :s-post :s-prior])
+                        direction)]
+        (is (:clear recomputed))
+        (is (= (select-keys (:enclosure entry) [:lo :hi])
+               (select-keys recomputed [:lo :hi])))))
+    (let [entry (first cells)
+          [a b] (:cell entry)
+          smaller (precision/record-precision-cell
+                   values a b (assoc (select-keys entry [:m :k :p :s-post :s-prior])
+                                     :p (quot (:p entry) 2)) :down)]
+      (is (not= (select-keys (:enclosure entry) [:lo :hi])
+                (select-keys smaller [:lo :hi]))))))
+
+(deftest engine-produced-f-top-also-has-g-top
+  (let [m {:states [:s0 :s1] :observations [:o0 :o1] :actions [:stay :flip]
+           :A [[1 0] [0 1]]
+           :B [[[1 0] [0 1]] [[0 1] [1 0]]]
+           :D [1 0] :C [[1/2 1/2] [1/2 1/2] [1/2 1/2]]
+           :E {:weights [1 1 1 1]} :beta-prior 1 :novelty [[0 0] [0 0]]
+           :horizon 2 :preference-extension :repeat-last}
+        observations [(model/received :said 0) (model/received :said 0)]
+        policy [1 0]
+        f (free-energy/free-energy 8 m policy observations 1)
+        g (efe/expected-free-energy 8 m policy observations 1)]
+    (is (:top f))
+    (is (:top g))))
+
 (def first-root-counterexample
   {:actions [:u0 :u1] :horizon 2 :beta-prior 1/5
    :E {:weights [1 1]}})
@@ -274,12 +346,7 @@
     (is (= [1/2 3/2] (:beta-bracket planted)))
     (is (= :first-root-zero-not-excluded (:reason actual)))))
 
-(deftest f-top-policy-with-finite-g-breaks-rank-one-over-prior-support
-  ;; claude-72 s57: pi0 counts F=top policies with finite G; the rank test
-  ;; must range over the same set, with F=top as its own F class. Here all
-  ;; finite F are equal at t=0, and policy 3 (F=top, finite G) adds a row
-  ;; that breaks rank one; 382192f1c took the exact route and returned
-  ;; betaPrior.
+(deftest f-top-policy-is-absent-from-both-posterior-copies
   (let [observations [(model/received :said 0)]
         policies (model/enumerate-policies (:actions arithmetic-model)
                                            (:horizon arithmetic-model))
@@ -292,18 +359,22 @@
         planted (assoc fs 3 top-value)
         result (precision/settle-precision
                 8 arithmetic-model planted gs 0
-                {:policies policies :observations observations})]
+                {:policies policies :observations observations})
+        zero-model (assoc-in arithmetic-model [:E :weights 3] 0)
+        without (precision/settle-precision
+                 8 zero-model planted gs 0
+                 {:policies policies :observations observations})
+        error (precision/precision-error 8 arithmetic-model 1 planted gs)]
     (is (not (:top (get gs 3))))
-    (is (not= (:lo (get gs 0)) (:lo (get gs 3))))
-    (is (nil? (:zero-reason result)))
-    (is (not= [1 1] (:beta-bracket result)))))
+    (is (= {:lo 0 :hi 0}
+           (select-keys (get-in error [:posterior :posterior 3]) [:lo :hi])))
+    (is (= {:lo 0 :hi 0}
+           (select-keys (get-in error [:prior :posterior 3]) [:lo :hi])))
+    (is (= (:beta-bracket without) (:beta-bracket result)))))
 
 (deftest f-top-class-with-proportional-g-row-keeps-exact-route
-  ;; Switching t=1: F classes {0,1},{2,3}; G classes {0,3},{1,2}. Setting F of
-  ;; 2 and 3 to top makes {2,3} the top class with row [1 1], proportional to
-  ;; the finite row, so W over the prior support is still rank one and
-  ;; e(betaPrior)=0: pi over {0,1} and pi0 over all four both put equal
-  ;; weight on the two G classes.
+  ;; F-top policies 2 and 3 are outside Live; the remaining single F class
+  ;; has one policy in each G class, so its one-row W has rank one.
   (let [observations [(model/received :said 0) (model/received :said 1)]
         {:keys [policies fs gs]} (scores-at switching-model observations 1)
         planted (assoc fs 2 top-value 3 top-value)
@@ -313,17 +384,23 @@
     (is (= [1 1] (:beta-bracket result)))
     (is (= :free-energy-independent-of-expected-free-energy
            (:zero-reason result)))
-    (is (= [[0 1] [2 3]] (:f-classes result)))
-    (is (= [[1 1] [1 1]] (:habit-matrix result)))))
+    (is (= [[0 1]] (:f-classes result)))
+    (is (= [[1 1]] (:habit-matrix result)))))
 
-(deftest f-top-class-with-non-proportional-g-row-leaves-exact-route
-  ;; Switching t=1 with only policy 3 at F=top: F classes {0,1},{2},{3};
-  ;; G classes {0,3},{1,2}; W rows [1 1],[0 1],[1 0] have rank two.
+(deftest f-top-policy-does-not-enter-the-rank-test
   (let [observations [(model/received :said 0) (model/received :said 1)]
         {:keys [policies fs gs]} (scores-at switching-model observations 1)
         planted (assoc fs 3 top-value)
         result (precision/settle-precision
                 8 switching-model planted gs 1
-                {:policies policies :observations observations})]
-    (is (nil? (:zero-reason result)))
-    (is (not= [1 1] (:beta-bracket result)))))
+                {:policies policies :observations observations})
+        zero-model (assoc-in switching-model [:E :weights 3] 0)
+        without (precision/settle-precision
+                 8 zero-model planted gs 1
+                 {:policies policies :observations observations})
+        error (precision/precision-error 8 switching-model 1 planted gs)]
+    (is (= {:lo 0 :hi 0}
+           (select-keys (get-in error [:posterior :posterior 3]) [:lo :hi])))
+    (is (= {:lo 0 :hi 0}
+           (select-keys (get-in error [:prior :posterior 3]) [:lo :hi])))
+    (is (= (:beta-bracket without) (:beta-bracket result)))))

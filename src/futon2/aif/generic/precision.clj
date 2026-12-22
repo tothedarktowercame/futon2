@@ -13,7 +13,9 @@
   selecting an arbitrary zero from the existence bracket. Finite vectors use
   position i for Fin n policy i; exact ratios are Q embedded in R."
   (:require [futon2.aif.generic.belief :as belief]
+            [futon2.aif.generic.logcert :as logcert]
             [futon2.aif.generic.posterior :as posterior]
+            [futon2.aif.generic.record-values :as record-values]
             [futon2.aif.generic.transcendental :as transcendental]))
 
 (defn- exact-rational? [value]
@@ -31,6 +33,13 @@
   {:pre [(map? value)] :post [(boolean? %)]}
   (= :refused (:status value)))
 
+(defn- live-model [model fs]
+  {:pre [(map? model) (vector? fs)] :post [(map? %)]}
+  (assoc-in model [:E :weights]
+            (mapv (fn [weight f]
+                    (if (and (pos? weight) (not (top? f))) weight 0))
+                  (get-in model [:E :weights]) fs)))
+
 (defn ^{:spec/lean "DarkTower.AIF.Trial.precisionError"} precision-error
   "Enclose betaPrior-beta+sum_i (pi_i-pi0_i)*G_i. EReal top G contributes
   exact zero, matching EReal.toReal top."
@@ -40,7 +49,7 @@
          (= (count fs) (count gs)) (every? map? fs) (every? map? gs)]
    :post [(map? %)]}
   (let [post (posterior/policy-posterior fuel model beta fs gs)
-        prior (posterior/policy-prior fuel model beta gs)]
+        prior (posterior/policy-prior fuel (live-model model fs) beta gs)]
     (cond
       (refusal? post) post
       (refusal? prior) prior
@@ -80,7 +89,8 @@
    :post [(map? %)]}
   (let [post (posterior/policy-posterior-over-bracket fuel model bracket fs gs)
         zero-fs (mapv (fn [_] {:top false :lo 0 :hi 0}) fs)
-        prior (posterior/policy-posterior-over-bracket fuel model bracket zero-fs gs)]
+        prior (posterior/policy-posterior-over-bracket
+               fuel (live-model model fs) bracket zero-fs gs)]
     (cond
       (refusal? post) post
       (refusal? prior) prior
@@ -103,6 +113,169 @@
              base indices)]
         (merge result {:beta-bracket bracket :posterior post :prior prior
                        :error-bound (/ (- (:hi result) (:lo result)) 2)})))))
+
+(defn- record-exponent-box [a b f g]
+  {:pre [(number? a) (number? b) (pos? a) (<= a b)
+         (or (nil? f) (number? f)) (number? g)]
+   :post [(or (nil? %) (map? %))]}
+  (when (some? f)
+    (let [scaled (transcendental/signed-product {:lo (/ 1 b) :hi (/ 1 a)}
+                                                {:lo g :hi g})]
+      {:lo (- (+ (:hi scaled) f)) :hi (- (+ (:lo scaled) f))})))
+
+(declare initial-sign-excluded?)
+
+(defn- first-finite-lower [boxes]
+  {:pre [(vector? boxes)] :post [(number? %)]}
+  (reduce (fn [found box]
+            (if (some? found) found (if (some? box) (:lo box) nil)))
+          nil boxes))
+
+(defn- least-k [x]
+  {:pre [(number? x)] :post [(int? %) (>= % 0)]}
+  (loop [k 0 divisor 1]
+    (if (<= (/ (abs x) divisor) 1) k (recur (inc k) (* 2 divisor)))))
+
+(defn- record-weights [m p k shift weights boxes]
+  {:pre [(int? m) (pos? m) (int? p) (pos? p) (int? k) (>= k 0) (number? shift)
+         (vector? weights) (vector? boxes) (= (count weights) (count boxes))]
+   :post [(map? %)]}
+  (let [indices (vec (range (count weights)))]
+    (reduce
+     (fn [result index]
+       (if (= :refused (:status result))
+         result
+         (let [e (get weights index)
+               box (get boxes index)]
+           (if (or (zero? e) (nil? box))
+             (update result :weights conj {:lo 0 :hi 0})
+             (let [lo (logcert/exp-taylor m k p (- (:lo box) shift))
+                   hi (logcert/exp-taylor m k p (- (:hi box) shift))]
+               (if (or (= :refused (:status lo)) (= :refused (:status hi)))
+                 {:status :refused :reason :exp-taylor-range :policy index}
+                 (update result :weights conj
+                         {:lo (* e (:lo lo)) :hi (* e (:hi hi))})))))))
+     {:weights []} indices)))
+
+(defn- exponent-arguments [shift boxes]
+  {:pre [(number? shift) (vector? boxes)] :post [(vector? %)]}
+  (reduce (fn [arguments box]
+            (if (nil? box)
+              arguments
+              (conj arguments (- (:lo box) shift) (- (:hi box) shift))))
+          [] boxes))
+
+(defn- cell-k
+  "One k for the whole cell, as PB3 reads it: the largest least k over every
+  exponent argument of both copies, so expTaylorOk holds for each argument."
+  [post-shift post-boxes prior-shift prior-boxes]
+  (let [args (into (exponent-arguments post-shift post-boxes)
+                   (exponent-arguments prior-shift prior-boxes))]
+    (reduce (fn [largest argument] (max largest (least-k argument))) 0 args)))
+
+(defn- sum-other [weights index endpoint]
+  (reduce (fn [total j]
+            (if (= index j) total (+ total (get-in weights [j endpoint]))))
+          0 (vec (range (count weights)))))
+
+(defn- normalize-record-weights [weights]
+  (mapv
+   (fn [index]
+     (let [w (get weights index)]
+       (if (zero? (:hi w))
+         {:lo 0 :hi 0}
+         {:lo (/ (:lo w) (+ (:lo w) (sum-other weights index :hi)))
+          :hi (/ (:hi w) (+ (:hi w) (sum-other weights index :lo)))})))
+   (vec (range (count weights)))))
+
+(defn ^{:spec/lean "DarkTower.AIF.StepRecord.precisionErrorAt"} record-precision-cell
+  "Compute the record-number precision-error enclosure on [a,b]. Steps:
+  gamma is [1/b,1/a]; exact F-hat/G-hat form exponent boxes; distinct
+  posterior/prior shifts are subtracted; expTaylor bounds Live weights;
+  monotone box normalization bounds p and p0; signed products with G-hat are
+  added to betaPrior-[a,b]. No dyadic rounding occurs."
+  [record-values a b params direction]
+  {:pre [(map? record-values) (number? a) (number? b) (pos? a) (<= a b)
+         (map? params) (int? (:m params)) (pos? (:m params))
+         (int? (:p params)) (pos? (:p params)) (keyword? direction)]
+   :post [(map? %)]}
+  (let [weights (:E record-values)
+        fs (:F record-values)
+        gs (:G record-values)
+        live (mapv (fn [e f] (and (pos? e) (some? f))) weights fs)
+        live-weights (mapv (fn [e is-live] (if is-live e 0)) weights live)
+        post-boxes (mapv (fn [f g is-live]
+                           (if is-live (record-exponent-box a b f g) nil)) fs gs live)
+        prior-boxes (mapv (fn [_ g is-live]
+                            (if is-live (record-exponent-box a b 0 g) nil)) fs gs live)
+        k (if (int? (:k params))
+            (:k params)
+            (cell-k (:s-post params) post-boxes (:s-prior params) prior-boxes))
+        post (record-weights (:m params) (:p params) k (:s-post params)
+                             live-weights post-boxes)
+        prior (record-weights (:m params) (:p params) k (:s-prior params)
+                              live-weights prior-boxes)]
+        (if (or (= :refused (:status post)) (= :refused (:status prior)))
+          (if (= :refused (:status post)) post prior)
+          (let [ps (normalize-record-weights (:weights post))
+                p0s (normalize-record-weights (:weights prior))
+                result (reduce
+                        (fn [total index]
+                          (add-intervals
+                           total
+                           (transcendental/signed-product
+                            {:lo (- (get-in ps [index :lo]) (get-in p0s [index :hi]))
+                             :hi (- (get-in ps [index :hi]) (get-in p0s [index :lo]))}
+                            {:lo (get gs index) :hi (get gs index)})))
+                        {:lo (- (:beta-prior record-values) b)
+                         :hi (- (:beta-prior record-values) a)}
+                        (vec (range (count gs))))]
+            (assoc result :clear (initial-sign-excluded? direction result)
+                   :k k)))))
+
+(defn- record-shifts [record-values a b]
+  (let [post-boxes (mapv (fn [e f g]
+                           (if (and (pos? e) (some? f))
+                             (record-exponent-box a b f g) nil))
+                         (:E record-values) (:F record-values) (:G record-values))
+        prior-boxes (mapv (fn [e f g]
+                            (if (and (pos? e) (some? f))
+                              (record-exponent-box a b 0 g) nil))
+                          (:E record-values) (:F record-values) (:G record-values))]
+    {:s-post (first-finite-lower post-boxes)
+     :s-prior (first-finite-lower prior-boxes)}))
+
+(defn- least-record-parameters [record-values cell direction]
+  (let [a (first cell) b (second cell) shifts (record-shifts record-values a b)]
+    (loop [j 1]
+      (if (> j 16)
+        {:status :not-clear}
+        (let [params (merge shifts {:m (* 8 j) :p (* 32 j)})
+              result (record-precision-cell record-values a b params direction)]
+          (if (:clear result)
+            {:status :clear :params (assoc params :k (:k result)) :enclosure result}
+            (recur (inc j))))))))
+
+(defn- record-clear-entry [cell result]
+  {:pre [(vector? cell) (map? result) (= :clear (:status result))]
+   :post [(map? %)]}
+  {:cell cell
+   :m (get-in result [:params :m])
+   :p (get-in result [:params :p])
+   :k (get-in result [:params :k])
+   :s-post (get-in result [:params :s-post])
+   :s-prior (get-in result [:params :s-prior])
+   :enclosure (:enclosure result)})
+
+(defn- point-witness [record-values beta direction]
+  {:pre [(map? record-values) (number? beta) (pos? beta) (keyword? direction)]
+   :post [(map? %)]}
+  (let [cell [beta beta]
+        result (least-record-parameters record-values cell direction)]
+    (if (= :clear (:status result))
+      (record-clear-entry cell result)
+      {:status :indeterminate :reason :point-witness-not-certified
+       :cell cell :direction direction})))
 
 (defn- finite-policy? [e f g]
   {:pre [(number? e) (map? f) (map? g)] :post [(boolean? %)]}
@@ -234,16 +407,16 @@
         rows))
      rows)))
 
-(defn- prior-support [model gs]
-  ;; v_i = weightOf E_i 0 G_i (PrecisionExists.lean:233, exists_settledFrom
-  ;; :345): positive exactly when E_i > 0 and G_i is not top. F plays no part,
-  ;; so policies ruled out by F still count here.
-  {:pre [(map? model) (vector? gs)] :post [(vector? %)]}
+(defn- prior-support [model fs]
+  ;; StepRecord.Live is E_i>0 with a finite stored F (StepRecord.lean:295).
+  ;; StepRecord.precisionErrorAt and priorAt sum both posterior copies over
+  ;; that same Live support (StepRecordPrecision.lean).
+  {:pre [(map? model) (vector? fs)] :post [(vector? %)]}
   (let [weights (get-in model [:E :weights])]
     (reduce (fn [result index]
-              (if (and (pos? (get weights index)) (not (top? (get gs index))))
+              (if (and (pos? (get weights index)) (not (top? (get fs index))))
                 (conj result index) result))
-            [] (vec (range (count gs))))))
+            [] (vec (range (count fs))))))
 
 (defn- independent-f-g-evidence [model fs gs t context]
   {:pre [(map? model) (vector? fs) (vector? gs) (int? t) (>= t 0)
@@ -251,22 +424,17 @@
    :post [(or (nil? %) (map? %))]}
   (let [policies (:policies context)
         observations (:observations context)
-        ;; W ranges over the set pi0 sums over (prior-support), so the rank
-        ;; test and pi0 read one set. F=top policies form their own F class:
-        ;; exp(-F_k)=0 removes that row from pi but not from pi0, and with
-        ;; W[k][g]=a_k*b_g both pi.G and pi0.G reduce to nu.G, nu_g ~
-        ;; b_g*exp(-G_g/beta), provided some F class is finite (claude-72 s57).
-        support (prior-support model gs)]
+        ;; Both copies sum over StepRecord.Live, so F=top policies are absent
+        ;; from W, pi, and pi0.
+        support (prior-support model fs)]
     (when (and (vector? policies) (vector? observations)
                (= (count policies) (count fs)) (< t (count observations))
                (seq support)
-               (some (fn [index] (not (top? (get fs index)))) support))
+               (seq support))
       (let [f-classes (partition-indices
                        support
                        (fn [index]
-                         (if (top? (get fs index))
-                           :top
-                           (f-signature model (get policies index) observations t))))
+                         (f-signature model (get policies index) observations t)))
             g-classes (partition-indices
                        support
                        (fn [index]
@@ -290,15 +458,17 @@
   argmin i0 is not certified from interval G, so v_i0 is replaced by the least
   supported v, which gives K' >= K and a no-larger lower endpoint, where the
   theorem's error >= betaPrior/2 still holds. Requires a non-empty support."
-  [model gs]
-  {:pre [(map? model) (vector? gs) (pos? (count (prior-support model gs)))]
+  [model fs gs]
+  {:pre [(map? model) (vector? fs) (vector? gs)
+         (pos? (count (prior-support model fs)))]
    :post [(vector? %) (= 2 (count %)) (< 0 (first %)) (<= (first %) (second %))]}
   (let [weights (get-in model [:E :weights])
         support-weights (mapv (fn [index] (get weights index))
-                              (prior-support model gs))
+                              (prior-support model fs))
         k (/ (reduce + 0 support-weights) (reduce min support-weights))
         beta-prior (:beta-prior model)
-        all-g (mapv g-as-finite gs)
+        all-g (mapv (fn [index] (g-as-finite (get gs index)))
+                    (prior-support model fs))
         max-g (reduce max (mapv (fn [g] (:hi g)) all-g))
         min-g (reduce min (mapv (fn [g] (:lo g)) all-g))]
     [(/ beta-prior (* 2 (+ 1 k))) (+ beta-prior (- max-g min-g))]))
@@ -349,9 +519,13 @@
         enclosure (enc cell)]
     (cond
       (refusal? enclosure) enclosure
-      (initial-sign-excluded? direction enclosure)
+      (and (initial-sign-excluded? direction enclosure)
+           (or (not (contains? enclosure :record-clear))
+               (map? (:record-clear enclosure))))
       {:search :clear :cells (conj clear-cells
-                                   {:cell cell :enclosure enclosure})
+                                   (if (map? (:record-clear enclosure))
+                                     (:record-clear enclosure)
+                                     {:cell cell :enclosure enclosure}))
        :steps (inc steps)}
       (zero? fuel)
       (let [far-error (point-error far)]
@@ -425,14 +599,13 @@
 (defn ^{:spec/lean "DarkTower.AIF.Trial.PrecisionSettledFromPrior"} settle-precision
   "Return the first-root cell reached from betaPrior, as specified by
   PrecisionFirstRoot.lean:170-171. IsFirstRoot.eq_prior (:61-67) selects the
-  prior when its error is exactly zero. Exact F classes use identical rational
+  prior when its error is exactly zero. Both policy copies use StepRecord.Live
+  (E>0 and F finite), matching StepRecord.precisionErrorAt. Exact F classes use identical rational
   priors and beliefs; exact G classes use identical future rollout states,
-  outcomes, preferences, and novelty inputs; W ranges over the prior support
-  (E>0, G finite), with F=top policies as one further F class. If W has rank
+  outcomes, preferences, and novelty inputs; W ranges over Live. If W has rank
   at most one, W[k][g]=a_k*b_g and pi_i is proportional to
-  E_i*exp(-F_k-G_g/beta); an F=top class has exp(-F_k)=0 and drops out of pi
-  while staying in pi0, and since some F class is finite both pi.G and pi0.G
-  equal nu.G with nu_g proportional to b_g*exp(-G_g/beta). Thus
+  E_i*exp(-F_k-G_g/beta). Both pi.G and pi0.G equal nu.G with nu_g
+  proportional to b_g*exp(-G_g/beta). Thus
   e(beta)=betaPrior-beta exactly. Otherwise whole-cell enclosures exclude
   intervening zeros. At t>=T, precisionSettled_final (Turn.lean:638)
   still gives beta=betaPrior exactly."
@@ -450,7 +623,7 @@
         (if (empty? support)
           {:status :indeterminate :reason :exists-settled-hypothesis-fails
            :lean "DarkTower.AIF.Trial.exists_settledFrom"}
-          (let [[lower upper] (lean-bracket model gs)
+          (let [[lower upper] (lean-bracket model fs gs)
                 independence (independent-f-g-evidence model fs gs t context)
                 error-prior (precision-error fuel model beta-prior fs gs)]
             (cond
@@ -476,8 +649,38 @@
               :else
               (let [direction (if (pos? (:lo error-prior)) :up :down)
                     bound (if (= direction :up) upper lower)
+                    record-data {:E (get-in model [:E :weights])
+                                 :F (mapv (fn [value]
+                                            (record-values/record-point nil value)) fs)
+                                 :G (mapv (fn [value]
+                                            (record-values/record-point 0 value)) gs)
+                                 :beta-prior beta-prior}
                     enc (fn [cell]
-                          (precision-error-over-bracket fuel model cell fs gs))
+                          (let [cheap (precision-error-over-bracket
+                                       fuel model cell fs gs)]
+                            (if (initial-sign-excluded? direction cheap)
+                              (let [record-clear (least-record-parameters
+                                                  record-data cell direction)]
+                                (if (= :refused (:status record-clear))
+                                  record-clear
+                                  (let [entry (if (= :clear (:status record-clear))
+                                                (record-clear-entry cell record-clear)
+                                                false)]
+                                    (assoc cheap :record-clear entry))))
+                              (assoc cheap :record-clear false))))
                     point-error (fn [beta]
-                                  (precision-error fuel model beta fs gs))]
-                (first-root-bracket fuel beta-prior direction bound enc point-error)))))))))
+                                  (precision-error fuel model beta fs gs))
+                    result (first-root-bracket fuel beta-prior direction bound
+                                               enc point-error)]
+                (if (contains? result :beta-bracket)
+                  (let [far (if (= direction :up)
+                              (second (:beta-bracket result))
+                              (first (:beta-bracket result)))
+                        far-witness (point-witness record-data far
+                                                   (if (= direction :up) :down :up))]
+                    (if (= :indeterminate (:status far-witness))
+                      {:status :indeterminate :reason :point-witness-not-certified
+                       :far far-witness
+                       :beta-bracket (:beta-bracket result)}
+                      (assoc result :far-witness far-witness)))
+                  result)))))))))

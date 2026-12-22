@@ -38,6 +38,79 @@
    :post [(number? %) (exact-rational? %)]}
   (/ 1 (exact-power (inc n) (- 1 (/ x n)) n)))
 
+(defn- floor-grid-rational [value]
+  {:pre [(number? value) (exact-rational? value)] :post [(integer? %)]}
+  (if (integer? value)
+    value
+    (let [n (numerator value) d (denominator value)
+          q (quot n d) r (rem n d)]
+      (if (and (neg? n) (not (zero? r))) (dec q) q))))
+
+(defn- ceil-rational [value]
+  {:pre [(number? value) (exact-rational? value)] :post [(integer? %)]}
+  (- (floor-grid-rational (- value))))
+
+(defn- pow-rational [fuel base exponent]
+  {:pre [(int? fuel) (>= fuel 0) (number? base) (exact-rational? base)
+         (int? exponent) (>= exponent 0)]
+   :decreases fuel}
+  (cond
+    (zero? exponent) 1
+    (zero? fuel) 1
+    :else (* base (pow-rational (dec fuel) base (dec exponent)))))
+
+(defn- factorial [fuel n]
+  {:pre [(int? fuel) (>= fuel 0) (int? n) (>= n 0)] :decreases fuel}
+  (if (or (zero? n) (zero? fuel))
+    1
+    (*' n (factorial (dec fuel) (dec n)))))
+
+(defn- two-power [fuel exponent]
+  {:pre [(int? fuel) (>= fuel 0) (int? exponent) (>= exponent 0)]
+   :decreases fuel}
+  (if (or (zero? exponent) (zero? fuel))
+    1
+    (*' 2 (two-power (dec fuel) (dec exponent)))))
+
+(defn- round-down-grid [p value]
+  (let [scale (two-power (inc p) p)]
+    (/ (floor-grid-rational (* value scale)) scale)))
+
+(defn- round-up-grid [p value]
+  (let [scale (two-power (inc p) p)] (/ (ceil-rational (* value scale)) scale)))
+
+(defn ^{:spec/lean "DarkTower.AIF.expTaylor"} exp-taylor
+  "Exact seven-step expTaylor enclosure. Set y=x/2^k and refuse when
+  |y|>1; sum m Taylor terms; use Real.exp_bound's remainder
+  |y|^m(m+1)/(m!*m) (Exponential.lean:513); clamp the lower endpoint at zero;
+  round outward to 2^-p; then square and outward-round k times. This is the
+  executable bound proved by DarkTower.AIF.expTaylorOk in
+  RationalExpTaylor.lean."
+  [m k p x]
+  {:pre [(int? m) (pos? m) (int? k) (>= k 0) (int? p) (pos? p)
+         (number? x) (exact-rational? x)]
+   :post [(map? %)]}
+  (let [two-k (two-power (inc k) k)
+        y (/ x two-k)]
+    (if (> (abs y) 1)
+      {:status :refused :reason :exp-taylor-range :x x :k k}
+      (let [indices (vec (range m))
+            sum (reduce (fn [total j]
+                          (+ total (/ (pow-rational (inc j) y j)
+                                      (factorial (inc j) j))))
+                        0 indices)
+            remainder (/ (* (pow-rational (inc m) (abs y) m) (inc m))
+                         (* (factorial (inc m) m) m))
+            lo0 (max (- sum remainder) 0)
+            hi0 (+ sum remainder)
+            initial {:lo (round-down-grid p lo0) :hi (round-up-grid p hi0)}]
+        (loop [left k interval initial]
+          (if (zero? left)
+            (assoc interval :m m :k k :p p :input x)
+            (recur (dec left)
+                   {:lo (round-down-grid p (* (:lo interval) (:lo interval)))
+                    :hi (round-up-grid p (* (:hi interval) (:hi interval)))})))))))
+
 (defn ^{:spec/lean "DarkTower.AIF.LogCert"} log-cert?
   "Transcribe all five LogCert conjuncts (RationalCheck.lean:114-120).
   Results name each conjunct; :valid is their conjunction."
