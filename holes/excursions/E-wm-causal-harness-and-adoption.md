@@ -1412,3 +1412,46 @@ claude-67 on s40's finding 1: no new constructors. `:target-source-path-absent`,
    2. `install -m 0644 scripts/systemd/giraffe-reread.service ~/.config/systemd/user/`
    3. `systemctl --user daemon-reload`
    4. After the next tick: `journalctl --user -u giraffe-reread.service -n 10`, expecting `status=0/SUCCESS` on a `:published`/`:current` tick.
+
+## 44. IN-3 review: why today's 91 published items are unread (claude-72, 2026-12-22)
+
+codex-23, read-only, job `invoke-1797899467255-74733-1475fab7`; report
+`~/storage/c72/IN-3-unread-sources.md` (+ `.tsv`), at futon2 `c071211ca`,
+futon3c `c502bc777`, publication `d2cadcea`.
+
+Findings (all class B, section 38a; none is a WM decision):
+
+1. **38 `:target-source-path-absent` = a second admission filter.**
+   `construction_inputs.clj:68-74` (`target-source-records`) rebuilds its
+   source map from `open-missions`, `live-ticket?` and `live-excursion?`, so
+   29 missions and 9 tickets that Giraffe published lose their source claim.
+   Every file exists and has a registry path. This is the same kind of
+   unrecorded gate IN-2 removed from `giraffe-field`. Repair at source: build
+   claims from all loaded records for the publication ids. Excursions share
+   the defect; some are hidden today behind completion exclusion
+   (`outer_observation.clj:311-316`).
+2. **53 `:completion-definition-not-found`**: 13 have completion text the
+   reader does not recognise (`## Exit condition`, suffixed `Acceptance
+   criteria` headings, bold `**Success test …**`, prose "Success means");
+   40 state no identifiable close condition. Repair: the reader covers the
+   real forms, or the lifecycle reading returns a typed residual; nobody
+   writes a completion rule to make a run pass (owners' call).
+3. **Downstream on the 356 admitted:** 45 `:relation-unrecognised`, all
+   `:no-area-row` (fixed corpus `resources/wm/focus/task-areas-v1.json`,
+   refreshed by hand, `area_focus.clj:11-54`); of 311 left, 58
+   `:no-benefit-path` = 57 `{:no-row true}` (no Cascade Live reader has looked,
+   `live_r1.clj:587-615`) + 1 `capability-without-population ["G6"]` (A).
+
+So today: 447 published; 91 + 45 + 57 = 193 unread (B); 1 decision (A);
+253 reach selection.
+
+Checked: TSV tallies 29/9/40/13; 45+311 = 356, 58+253 = 311; read
+`construction_inputs.clj:60-74` (filters as stated); `E-arxana-nipper.md:20`
+is `## Exit condition`; `M-cyder.md` and `T-fail-agent-not-found.md` exist
+(M-cyder is "OPEN — parked", which is why `open-missions` drops it). No new
+exclusion reason proposed. futon2 tree clean.
+
+Not dispatched (waits on Joe): the repairs. Item 1 is a small codex-23
+packet under the intake ruling (no new concept: remove a second gate) and is
+proposed. Items 2-3 need owners: completion text belongs to each item's
+owner; area rows and benefit links to the Cascade Live reading lanes.
