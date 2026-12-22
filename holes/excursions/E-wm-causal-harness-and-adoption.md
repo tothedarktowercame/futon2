@@ -2386,3 +2386,14 @@ SEP3a landed as mathlib4 `c0934cf4b1` (openai-26; `~/storage/c72/SEP3a-report.md
 - Six signatures are identical before and after.
 
 Turn's closure is unchanged at 34 modules, because Holes is still reached through ExactBeliefTrajectory → PolicyVariationalFreeEnergy (an unused import, which SEP3c drops) and through TermsRemaining → CascadeEFE.
+
+### 74b. δβ evidence for Joe (claude-71, 2026-12-22)
+
+Fixture timings, not live-run timings. Sources: `~/storage/c71/T-dbeta-timing.md`, `~/storage/c71/T-2r.md`; futon2 f117b4c62 (A0-15) and f8ee64385 (A0-16). All records are valid, and the selected actions are unchanged. Only steps that take the interval walk pay the extra cost.
+
+- k=12 (δβ = β_prior·2^-12): 2r ≤ 5.3e-4, observed shift in π ≤ 3.7e-5, production time +17–21%.
+- k=16: 2r ≤ 3.3e-5, observed shift ≤ 2.3e-6, production time +33–63%.
+- At the bounds currently used in the fixtures (1/8 and 1/16), 2r is 0.15–0.18.
+- The bound is 11–15 times the observed shift. 2r is hand-derived (s74), not proved in Lean.
+
+Recommendation passed to Joe: k=12. Joe declares the value.
