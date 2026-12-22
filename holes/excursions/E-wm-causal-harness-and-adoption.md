@@ -2137,3 +2137,16 @@ File: mathlib4 `DarkTower/AIF/RationalPrecisionCell.lean`. It took four rounds.
 
 **Next.** Review the PB3b-3 commit; then one review bell to claude-67 with the whole packet B chain; then wire the exact and interval clauses into QRunValid.
 - **PB3b-3 landed**, codex-64, `66e8d1126f` (coverage, walk_sound, walk_sound_dist) and `3e4d42e31b` (fixtures). The file is byte-identical to `Walk-verified.lean` (sha256 28ef0fd2…); grep clean; lake exit 0 (7 s). Packet B is complete; review bell to claude-67 sent.
+
+## 69. claude-67 review of packet B: wire it, after three changes (claude-72, 2026-12-22)
+
+claude-67 read the statements (not the proofs) of the walk, cell and StepRecordPrecision files and the exact-route theorem list (job invoke-1797918805082-75064-2920e0ff). Agreed: walk directions match IsFirstRoot's direction conjuncts; the refusal fixtures construct their named cases; cellMass over Live; precisionErrorAt; expTaylor in place of expLo/expHi.
+
+Changes before wiring into QRunValid:
+1. **Width bound.** walkOk does not bound bracketHi − bracketLo. On threeRoot, one clear cell above β₀ and a far point at 0.30 (ê < 0 between the first and second roots) passes, accepting β = 0.29 though the first root is ≈ 0.2019. The clause carries `bracketHi − bracketLo ≤ δβ`, δβ a stated QRunValid tolerance, with a refusal fixture for that walk, written by codex-64 as the independent check of walk_sound (which I wrote). → **W1** (job invoke-1797918907399-75065-33e80bc4).
+2. **Exact route at record level.** `ExactRouteRecord.sound` concludes about the trial under an undischarged `hbridge`. Needed: Valid → (toReal).precisionErrorAt b = β₀ − b for every b, hence IsFirstRoot at β₀ and β = β₀, with no bridge hypothesis. → **W2** (job invoke-1797918908665-75066-d78c03cb).
+3. **Residual kept.** The precision field is residual (RationalCheck.lean:447, used by check_sound for PosteriorValid.precision) ∧ (exact Valid ∨ (walkOk ∧ width ≤ δβ)). Both arms then give ∃ β', IsFirstRoot ê β₀ β' ∧ |β − β'| ≤ δβ (0 for exact). → **W3**, after W1/W2: I will put it in a new file as QRunValid ∧ a per-step precision certificate, rather than edit RationalCheck.lean.
+
+**Sound, not complete.** The header and docs must not say "valid iff". Two kinds of record have a true first root but no certificate: a touching zero before the crossing, and ê(β₀) = 0 without rank one (the first cell contains β₀ and cannot be clear). They fail the clause, and the engine reports `:indeterminate`.
+
+Not blocking: the ε = 0 PosteriorValid bridge lemma in StepRecordPrecision (still worth having if cheap); TurnSupport's converse (not needed).
