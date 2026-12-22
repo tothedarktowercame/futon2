@@ -529,7 +529,6 @@
     (let [record (run-record/assemble-run state)]
       (if (or (= :refused (:status record)) (= :indeterminate (:status record)))
         record
-        (let [record (assoc record :dHanded (get-in state [:record :dHanded]))
-              verdict (check-record record)]
+        (let [verdict (check-record record)]
           {:record record :verdict verdict
            :state (assoc state :phase :stopped :record record)})))))

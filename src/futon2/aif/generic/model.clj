@@ -165,7 +165,7 @@
           validated
           (assoc validated :counts-source counts :rates-source rates))))))
 
-(defn- ^{:spec/lean "DarkTower.AIF.QTrialRecord.dHanded"} validate-model
+(defn- validate-model
   [{:keys [states observations actions A B D C E beta-prior horizon novelty
            preference-extension handed-D] :as model}]
   (let [n-states (count states)

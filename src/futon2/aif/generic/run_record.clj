@@ -308,7 +308,9 @@
                                               stop horizon)
                         :smoothed (truncate smoothed stop horizon)
                         :testValue (truncate values stop horizon)
-                        :testBound bound :testStatistic statistic :dHanded nil
+                        :testBound bound :testStatistic statistic
+                        ;; QTrialRecord.dHanded: the first-state prior begin was handed.
+                        :dHanded (get-in state [:record :dHanded])
                         :delta delta :delta-beta (:delta-beta state)
                         :delta-l delta-l :n (:n options)
                         :delta-parts-by-step parts-by-step
