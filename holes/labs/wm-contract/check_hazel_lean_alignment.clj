@@ -15,6 +15,21 @@
             (when (pos? n) (.update digest buf 0 n) (recur))))))
     (format "%064x" (BigInteger. 1 (.digest digest)))))
 
+(defn sha256-bytes [^bytes b]
+  (let [digest (MessageDigest/getInstance "SHA-256")]
+    (.update digest b)
+    (format "%064x" (BigInteger. 1 (.digest digest)))))
+
+(defn bytes-at
+  "The bytes of `path` at the pinned `revision` of `repo`, or nil. The
+  crosswalk pins revisions, so it is checked at those revisions, never
+  against whatever the working tree holds now (fixed 2026-12-22: the check
+  read working trees and only confirmed the pinned revisions existed)."
+  [repo revision path]
+  (let [r (clojure.java.shell/sh "git" "-C" repo "show" (str revision ":" path)
+                                 :out-enc :bytes)]
+    (when (zero? (:exit r)) (:out r))))
+
 (defn revision-available? [repo revision]
   (let [exists (clojure.java.shell/sh "git" "-C" repo "cat-file" "-e"
                                       (str revision "^{commit}"))
@@ -29,17 +44,17 @@
                   (java.util.regex.Pattern/quote declaration) "(?:\\s|\\{|\\()"))
             text)))
 
-(defn validate-entry [lean-root hazel-root e]
-  (let [hf (io/file hazel-root (get-in e [:hazel :path]))
-        hazel-ok? (and (.isFile hf) (= (get-in e [:hazel :sha256]) (sha256-file hf)))
+(defn validate-entry [lean-root lean-revision hazel-root hazel-revision e]
+  (let [hb (bytes-at hazel-root hazel-revision (get-in e [:hazel :path]))
+        hazel-ok? (boolean (and hb (= (get-in e [:hazel :sha256]) (sha256-bytes hb))))
         declarations
         (vec
          (for [{:keys [path declarations]} (:lean e)
                declaration declarations
-               :let [f (io/file lean-root path)
-                     text (when (.isFile f) (slurp f))]]
+               :let [b (bytes-at lean-root lean-revision path)
+                     text (when b (String. ^bytes b "UTF-8"))]]
            {:path path :declaration declaration
-            :passes? (and text (declaration-present? text declaration))}))
+            :passes? (boolean (and text (declaration-present? text declaration)))}))
         reductions-ok? (and (vector? (:reductions e)) (every? not-empty (:reductions e)))]
     {:id (:id e) :hazel-pin? hazel-ok?
      :declarations declarations :reductions-declared? reductions-ok?
@@ -99,7 +114,9 @@
     (throw (ex-info "usage: bb check_hazel_lean_alignment.clj CROSSWALK [HTML-OUT] [HAZEL-OUT] [LEAN-LINK]" {})))
   (let [x (edn/read-string (slurp crosswalk-path))
         lean-root (get-in x [:lean :repo]) hazel-root (get-in x [:hazel :repo])
-        entries (mapv #(validate-entry lean-root hazel-root %) (:entries x))
+        entries (mapv #(validate-entry lean-root (get-in x [:lean :revision])
+                                       hazel-root (get-in x [:hazel :revision]) %)
+                      (:entries x))
         revision-ok? (and (revision-available? lean-root (get-in x [:lean :revision]))
                           (revision-available? hazel-root (get-in x [:hazel :revision])))
         report {:valid? (and revision-ok? (every? :passes? entries))
