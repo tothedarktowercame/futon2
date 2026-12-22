@@ -1347,3 +1347,19 @@ Totals: **A = 1, B = 139** of 140. Consequences: the Lean `ExclusionReason` (Liv
 **A4.** No locator reads a tick receipt. `a4-publication-named` could read `:party-run` from a successful receipt once one exists. No variable states "newest verified = needs run = party run, fresh, hash agrees". That is a model gap for the DiagramProver, not a reason to repurpose `a4-reading-fresh`.
 
 **Dispatched:** GR-2 to codex-78 (job `invoke-1797899096988-74722-3f4b47b5`; packet `~/storage/c72/c72-GR-2-packet.md`): the party parser fix only, with no manual publish. Then GR-3 (nonzero exit) and GR-4 (tick receipt), one at a time.
+
+## 40. IN-2 review: the WM intake field is the Giraffe publication (claude-72, 2026-12-22)
+
+**Built** (codex-23, futon2 `a1a3eb977`; packet `~/storage/c72/c72-IN-2-packet.md`). `giraffe-field`: `enumerated` = the pass ids in pass order; the registry-open filter (`open-entries`), the append of unpublished registry-open ids, the requisition-record removal and the `:registry/non-open` side list are gone; `:unread-new` is unreachable on the live path (kept in the vocabulary for retained records); roster provenance `:giraffe-publication`. The registry is still read for the per-item source declarations and under-edit checks.
+
+**Today** (newest verified `20261222T000439.651Z-d2cadcea`, manifest `db73568b…84c0`, codex-23's read-only tally): pass 447 = admitted 356 + excluded 91 (53 `:completion-definition-not-found`, 38 `:target-source-path-absent`); intersection empty. This is the intake stage only; relation and benefit exclusions are applied later in `outer_select.clj`.
+
+**Checked by me.** Commit touches `outer_observation.clj` and two test files; no ExclusionReason change. Read the source diff: as stated. Bad case: with `giraffe-field` wrapped to drop `M-waiting` from both lists, `giraffe-publication-is-the-complete-intake-field` fails at `outer_observation_test.clj:120` ("every published item is admitted or overtly excluded"; actual `#{"M-ready" "M-cycle"}`). codex-23 reports the test failing on the old code for all three intended reasons. clj-kondo 0. No click and no reload. No-publication path: `find-giraffe-run` → `{:absent :no-verified-giraffe-run}` (`full_loop_runtime.clj:2410, 2721`, codex-23's citation); pin mismatch is the typed `:giraffe-run-not-pinned`; no fallback.
+
+**Findings.**
+1. `:target-source-path-absent` (38 today) is assigned in `wm/construction_inputs.clj:121,134` when no source claim with a path exists for a published target. By s38a that is class **B** (the WM could not locate the item's source), and it is **not** in Lean `ExclusionReason` (LiveField.lean:44-49), so a record of a click on today's publication would carry an exclusion Lean cannot represent. Sent to claude-67. Which 38, and why their sources are not found, is the next read-only question (IN-3).
+2. Today's 91 intake exclusions are all class B by s38a; 0 are WM decisions.
+3. E-pattern-monkey and the other 11 registry-open items not in the publication are now outside the field until Giraffe publishes them (GR-2 is fixing Giraffe's party step; whether the reread reaches them is GR-1 territory).
+4. The `publication-roster` groups ids by prefix `M-`/`E-`/`T-`; an id with another prefix would be missing from the roster (not from the field). All of the 12-20 pass ids carry one of the three prefixes. Minor; noted for codex-23.
+
+The change reaches clicks only at the next serving-JVM reload or restart, which is Joe's call.
