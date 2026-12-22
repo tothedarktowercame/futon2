@@ -7,6 +7,7 @@ import re
 import shlex
 import tempfile
 from collections import Counter, defaultdict
+from datetime import datetime, timezone
 from pathlib import Path
 import subprocess
 
@@ -145,8 +146,106 @@ def seed(add, items):
         add_once("core next", "core", 1, "notes/core-survey.md order")
 
 
+RULES_PATH = "notes/fixtures-2026-12-22/rules-v2.md"
+MISSION_PATH = Path(__file__).resolve().parents[1] / "holes" / "M-axolotl.md"
+HELD = 'PPQ_RESULT: {"outcome":"held","evidence":"<exact error and evidence>"}'
+
+
+def _discovery_prompt(kind, form, workdir):
+    task = {
+        "step1": "Trace this first gap through the live census and checker. Find the common cause and count the live rows that share it.",
+        "defect": "Reproduce this accepted-then-failed census row as a single-file fixture. Record the exact failing checker/AnTT/JVM result and where it arises.",
+        "core": "Read notes/core-survey.md and the status note; take the next unfinished item in survey order, then the status backlog. Verify it against the live clojure.core source and JVM; do not repeat work already merged.",
+    }[kind]
+    split = json.dumps({"outcome": "split", "children": [
+        {"form": f"implement {form}", "kind": "step2", "selector": str(workdir / "step2.md")}
+    ]}, ensure_ascii=False)
+    return f"""Step 1 only; do not implement the fix. {task}
+Trace the cause to file:line in src/axolotl/ and cite the affected definitions and futon2 revision. If semantics are involved, measure a JVM table (nil, empty, negative, overflow, mixed numeric types, non-BMP strings as applicable). Use single-file probes where needed; never run the whole census.
+Write a non-empty {workdir / 'step2.md'} with the cause, reproducer, live rows, JVM table where relevant, exact tests, and acceptance criteria for one change. Then return exactly one child:
+PPQ_RESULT: {split}
+If the finding is a false positive, return:
+PPQ_RESULT: {{"outcome":"false-positive","evidence":"<why, with live evidence>"}}"""
+
+
+def _implementation_prompt(selector, branch, base, workdir):
+    fix = json.dumps({"outcome": "fix", "branch": branch, "commit": "<full fix SHA>", "base": base})
+    return f"""Step 2 only: read the parent plan at {selector} before implementing it. If absent or invalid, hold with evidence. Implement only the plan's one aspect; key rules on type, operator, encoding or shape, not function names. Never turn an admitted row into a refusal to get a green result. An intentional refusal must match the exact shape, with an exact message test and the number of live rows it refuses.
+
+Run the item gates before committing (AnTT -j 2, nice -n 19; time-box heavy gates at 900 seconds):
+1. `nice -n 19 timeout 900 bb check --antt examples/<item>.axl` on each added/changed example: proofs and twin agreement, 0 open/failed/unchecked/extra-axioms. Copy at least one live futon2 definition verbatim where available; cite its revision and file:line.
+2. Add or modify a file under test/. Run only targeted `clojure -M:test` selectors. Pin each new rule and exact refusal message.
+3. Plant the bug in your own temporary copy, demonstrate the new test fails, restore and `cmp` the restored file with the saved original.
+4. If antt-lib/ changed: `nice -n 19 timeout 900 ~/storage/rattle/rattle/build/cargo/release/antt check -j 2 antt-lib` with 0 rejected; add a JVM differential test per evaluator case. No `grind` on eval2, axioms or holes.
+5. Inspect added src/ lines in `git diff {base} -- src/`. No qualified futon2 census names as literals; no bare census names unless already literals in src/ at that base. The latter exception is for existing vocabulary, not permission for name-based rules.
+6. `nice -n 19 timeout 900 bb examples`: 0 differences. Compare `examples/EXPECTED.tsv` as sets with `git show {base}:examples/EXPECTED.tsv` (`comm -23` after `sort -u`, same locale): no removals or changes.
+7. Probe three distinct live futon2 definitions (before/after gap sets, no new :defect), with `nice -n 19 timeout 900 bb gaps --label probe FILE`; delete only the probe TSV you generated.
+8. `bb lint` 0/0; run `emacs -Q --batch -l ~/code/futon4/dev/check-parens.el --eval '(arxana-check-parens-cli)' -- --strategy check-parens FILE...` on the changed Clojure files; run `git diff --check {base}`. Commit explicit paths only; verify `git diff --check {base}..HEAD` after commit.
+
+Write {workdir / 'gates.md'} with base and commit, each gate's command and last two lines, and the live rows that changed. Include the actual `cmp SAVED RESTORED` command and three separate `probe … FILE.clj:LINE` rows (distinct file:line, with before/after gaps).
+Return the full SHA of the fix on your branch, with the pinned base unchanged:
+PPQ_RESULT: {fix}"""
+
+
+def _integration_prompt(base, workdir):
+    integration = CENSUS.parent
+    repo = shlex.quote(str(AXOLOTL))
+    return f"""Integration only. Use {integration} on sa-merge, not a new worktree. Confirm it is on sa-merge at the dispatch tip {base} before starting. Do not overwrite another seat's work or remove their untracked artifacts.
+- For Item 0 (the one-time master catch-up named in the requisition/selector), confirm and correct the four stale assertions in axolotl.core-test/gaps-census-classifies-definitions: uses-map, many, map-keyword, returns-vector. Read each row's detail before changing its expectation; run that targeted test and the lint/parens/diff gates. Do not address unrelated failures.
+- For a batch, read accepted receipts from {workdir.parent.parent / 'queue.sqlite'} in SQLite read-only mode (`mode=ro`). Select id, branch, commit_sha from items where gap_kind='step2' AND state='done' AND outcome='fix'. Skip commits already reachable from the dispatch tip. Verify each branch still resolves to its recorded commit, then merge it with `git merge --no-edit <branch>`. On src/axolotl/antt/* conflicts keep both rules and rerun the affected examples and targeted tests. Never take a seat's latest branch tip in place of its accepted commit.
+- In the integration worktree, run `nice -n 19 timeout 900 bb examples` (0 differences); compare EXPECTED.tsv as sets against {base} (additions only).
+- As the integration reviewer (the exception to the worker census rule below), run both live censuses against the same futon2 revision:
+  `nice -n 19 timeout 590 bb gaps --label futon2-all /home/joe/code/futon2/src`
+  `nice -n 19 timeout 590 bb gaps --label wm-kinds /home/joe/code/futon2/src/futon2/aif/kinds`
+  Compare the matching pair to the previous committed census pair: no checked → refused rows and no new :defect rows in either file. If a defect or regression appears, stop before moving master and report exact rows (file:line, gap, detail) for the next discovery item. Do not overwrite an artifact that you did not produce.
+- Commit the paired census TSVs with counts, and update notes/status-2026-12-22.md (or a new dated status note) with merged items, counts and open defects. Commit explicit paths only. Check that the shared checkout is on master, `git -C {repo} status --short` is empty, and master is an ancestor of sa-merge. Only then run `git -C {repo} merge --ff-only sa-merge`. If any precondition fails, hold; never reset, stash, or force.
+- Report the new master SHA with the gate commands, counts, and latest paired census filenames as evidence for re-seeding. Do not enqueue items or modify the queue database yourself.
+PPQ_RESULT: {{"outcome":"fix","commit":"<full new master SHA>","evidence":"<integration gates and census counts>"}}"""
+
+
 def prompt(item, attempt, cores, last_error, workdir):
-    raise NotImplementedError("prompt: packet 3")
+    kind, item_id, form = (item[key] for key in ("gap_kind", "id", "form"))
+    if kind not in STEP1_KINDS | {"step2", "integrate"}:
+        raise ValueError(f"unknown Axolotl item kind: {kind}")
+    if not re.fullmatch(r"[A-Za-z0-9_-]+", item_id) or attempt < 1:
+        raise ValueError(f"invalid Axolotl item id or attempt: {item_id!r}, {attempt}")
+    workdir = Path(workdir)
+    proc = _git(AXOLOTL, "rev-parse", "--verify", "refs/heads/sa-merge^{commit}")
+    base = proc.stdout.strip()
+    if proc.returncode or not SHA.fullmatch(base):
+        raise ValueError(_failure("pin dispatch base", proc.args, proc.stdout))
+    rules = _git(AXOLOTL, "show", f"{base}:{RULES_PATH}")
+    if rules.returncode or not rules.stdout.strip():
+        raise ValueError(_failure("read packet rules", rules.args, rules.stdout))
+
+    purpose = " ".join(form.splitlines()).strip()
+    selector = item.get("selector") or "(none)"
+    sections = [f"Requisition: M-axolotl — {item_id}: {purpose}",
+                f"Kind: {kind}; attempt: {attempt}; allocated cores: {cores}; dispatch base: {base}\n"
+                f"Item directory: {workdir}\nSelector: {selector}\n"
+                f"Read {MISSION_PATH} and notes/status-2026-12-22.md. Use the live census in {CENSUS}; cite its revision.\n"
+                "Run AnTT with -j 2 under nice -n 19. If the 1-minute load exceeds 26, wait."]
+    if last_error:
+        sections.append(f"Previous gate refusal; address it before returning a result:\n{last_error}")
+    if kind == "integrate":
+        sections.append(_integration_prompt(base, workdir))
+    else:
+        branch = f"ppq-axolotl-{item_id}-a{attempt}-{base[:12]}"
+        tree = CENSUS.parent.parent / branch
+        start = shlex.join(["git", "-C", str(AXOLOTL), "worktree", "add", "-b", branch, str(tree), base])
+        sections.append(f"Start your own worktree at the pinned base:\n{start}\n"
+                        "Never work in the shared checkout or another seat's worktree. If resuming this same attempt, verify the existing worktree and branch are yours and based on the pinned SHA; do not reset them.")
+        sections.append(_implementation_prompt(selector, branch, base, workdir) if kind == "step2"
+                        else _discovery_prompt(kind, purpose, workdir))
+    sections.extend(["If you must stop, give exact evidence. End with one unindented PPQ_RESULT line (valid JSON, no code fence).\n" + HELD,
+                     f"Full packet rules ({RULES_PATH} at {base}):\n{rules.stdout}"])
+    text = "\n\n".join(sections)
+    ledger = workdir.parent.parent / "bases.tsv"
+    # ppq calls prompt only on real dispatch, before it creates the item dir.
+    # Multiple dispatches of an unspent attempt append; acceptance takes the last.
+    with ledger.open("a", encoding="utf-8") as log:
+        log.write(f"{item_id}\t{attempt}\t{base}\t{datetime.now(timezone.utc).isoformat()}\n")
+    return text
 
 
 STEP1_KINDS = {"step1", "defect", "core"}

@@ -6,7 +6,10 @@ because the full examples gate takes minutes. They own their test worktree.
 """
 
 import csv
+from datetime import datetime, timedelta
+import json
 import os
+import shlex
 from pathlib import Path
 import subprocess
 import time
@@ -231,6 +234,104 @@ def _gate_workdir(tmp_path):
         "cmp /tmp/before /tmp/restored\nprobe 1 src/a.clj:31\n"
         "probe 2 src/b.clj:32\nprobe 3 src/c.cljc:33\n")
     return workdir
+
+
+@pytest.fixture
+def prompt_repo(mini_repo, tmp_path, monkeypatch):
+    repo, _ = mini_repo
+    git(repo, "switch", "sa-merge")
+    rules = "Fixture rules start\n\nEvery line must survive.\nFinal line.\n"
+    path = repo / spec.RULES_PATH
+    path.parent.mkdir(parents=True)
+    path.write_text(rules)
+    base = commit(repo, "rules at dispatch", spec.RULES_PATH)
+    git(repo, "switch", "master")
+    monkeypatch.setattr(spec, "CENSUS", tmp_path / "master-ro" / "census")
+    queue = tmp_path / "queue with spaces"
+    queue.mkdir()  # ppq has set up the queue, but has not created the item dir
+    return repo, base, rules, queue / "items" / "item"
+
+
+def _prompt_results(text):
+    return [json.loads(line.removeprefix("PPQ_RESULT: ")) for line in text.splitlines()
+            if line.startswith("PPQ_RESULT: ")]
+
+
+@pytest.mark.parametrize("kind,task", [
+    ("step1", "common cause"), ("defect", "single-file fixture"), ("core", "notes/core-survey.md"),
+])
+def test_discovery_prompt_returns_exact_child_for_all_discovery_kinds(prompt_repo, kind, task):
+    _, _, rules, workdir = prompt_repo
+    item = dict(id="item", form="gap :gap/maps", gap_kind=kind, selector="3 live rows")
+    text = spec.prompt(item, 1, 2, None, workdir)
+    assert text.splitlines()[0] == "Requisition: M-axolotl — item: gap :gap/maps"
+    assert task in text and "3 live rows" in text and text.endswith(rules)
+    assert {result["outcome"] for result in _prompt_results(text)} == {"split", "false-positive", "held"}
+    split = next(result for result in _prompt_results(text) if result["outcome"] == "split")
+    assert split["children"] == [dict(form="implement gap :gap/maps", kind="step2",
+                                      selector=str(workdir / "step2.md"))]
+    workdir.mkdir(parents=True)
+    (workdir / "step2.md").write_text("Live rows and plan\n")
+    assert spec.accept(item, split, workdir) == []
+
+
+def test_step2_prompt_pins_base_for_worktree_result_and_latest_attempt_row(prompt_repo):
+    repo, base, rules, workdir = prompt_repo
+    item = dict(id="item", form="fix maps", gap_kind="step2", attempts=1,
+                selector=str(workdir.parent / "parent" / "step2.md"))
+    other_before = "other\t2\t" + base + "\t2000-01-01T00:00:00+00:00\n"
+    ledger = workdir.parent.parent / "bases.tsv"
+    ledger.write_text(other_before)
+    text = spec.prompt(item, 2, 2, "gate 5:\nfile.clj:42", workdir)
+    assert text.splitlines()[0] == "Requisition: M-axolotl — item: fix maps"
+    assert item["selector"] in text and "gate 5:\nfile.clj:42" in text and text.endswith(rules)
+    assert str(workdir / "gates.md") in text and "cmp SAVED RESTORED" in text
+    assert "three separate `probe … FILE.clj:LINE` rows" in text
+    assert not workdir.exists()
+    assert spec._recorded_base(item, workdir) == base
+
+    git(repo, "switch", "sa-merge")
+    (repo / "README").write_text("advanced sa-merge\n")
+    newer = commit(repo, "advance sa-merge", "README")
+    git(repo, "switch", "master")
+    retry = spec.prompt(item, 2, 2, None, workdir)
+    start = next(line for line in retry.splitlines() if line.startswith("git -C "))
+    args = shlex.split(start)
+    fix = next(result for result in _prompt_results(retry) if result["outcome"] == "fix")
+    assert args == ["git", "-C", str(repo), "worktree", "add", "-b", fix["branch"],
+                    str(spec.CENSUS.parent.parent / fix["branch"]), newer]
+    assert fix == {"outcome": "fix", "branch": f"ppq-axolotl-item-a2-{newer[:12]}",
+                   "commit": "<full fix SHA>", "base": newer}
+    assert spec._recorded_base(item, workdir) == newer
+    old, first, second = ledger.read_text().splitlines()
+    assert old + "\n" == other_before
+    for line, expected in ((first, base), (second, newer)):
+        item_id, attempt, sha, utc = line.split("\t")
+        assert (item_id, attempt, sha) == ("item", "2", expected)
+        assert datetime.fromisoformat(utc).utcoffset() == timedelta(0)
+
+
+def test_integration_prompt_names_live_batch_source_and_baseline_gates(prompt_repo):
+    _, base, rules, workdir = prompt_repo
+    item = dict(id="item", form="Item 0: integrate sa-merge into master", gap_kind="integrate")
+    text = spec.prompt(item, 1, 2, None, workdir)
+    assert text.splitlines()[0] == f"Requisition: M-axolotl — item: {item['form']}"
+    assert str(spec.CENSUS.parent) in text and base in text and text.endswith(rules)
+    assert "worktree add" not in text
+    assert "gaps-census-classifies-definitions" in text and "--ff-only sa-merge" in text
+    assert str(workdir.parent.parent / "queue.sqlite") in text and "mode=ro" in text
+    assert "bb gaps --label futon2-all" in text and "bb gaps --label wm-kinds" in text
+    assert "checked → refused" in text and "no new :defect" in text
+    fix = next(result for result in _prompt_results(text) if result["outcome"] == "fix")
+    assert fix["commit"] == "<full new master SHA>" and "branch" not in fix
+    assert spec._recorded_base(dict(item, attempts=0), workdir) == base
+
+
+def test_prompt_cannot_record_dispatch_without_rules_at_pinned_base(mini_repo, tmp_path):
+    workdir = tmp_path / "items" / "item"
+    with pytest.raises(ValueError, match="read packet rules"):
+        spec.prompt(dict(id="item", form="core next", gap_kind="core"), 1, 2, None, workdir)
+    assert not (tmp_path / "bases.tsv").exists()
 
 
 def test_accept_shapes(tmp_path):
