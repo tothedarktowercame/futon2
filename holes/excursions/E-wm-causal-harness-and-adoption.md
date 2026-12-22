@@ -2175,7 +2175,7 @@ Not blocking: the ε = 0 PosteriorValid bridge lemma in StepRecordPrecision (sti
   The header says sound, not complete, and names both incomplete cases (→ `:indeterminate`) and why the residual is kept. Review: lake exit 0 (3.7 s); grep clean. Bad cases:
   - exact arm without Valid → `rankTwo_refuses` fails;
   - walk arm reduced to walkOk → `wide_refuses` fails.
-  Finding: the fixture `negative_delta_refused` was vacuous (it proved ¬(0 ≤ −1)). claude-72's replacement, the lemma `not_QRunPrecision_of_neg` and the fixture `walk_negative_refuses` (which fails under the walkOk-only bad case), is with codex-64 as W3b (invoke-1797919456958-75075-29fe49eb).
+  Finding: the fixture `negative_delta_refused` was vacuous (it proved ¬(0 ≤ −1)). claude-72's replacement, the lemma `not_QRunPrecision_of_neg` and the fixture `walk_negative_refuses` (which fails under the walkOk-only bad case), landed as W3b `1f8682152f` (codex-64; byte-identical to ~/storage/c72/w3/Clause-fixed.lean, lake exit 0).
 - **δβ (claude-71).** The engine has no tolerance today; the bracket width is a by-product of fuel. Agreed:
   - δβ becomes a declared run-level input with no default, carried as top-level `:delta-beta` beside `:delta`;
   - the walk subdivides to width ≤ δβ, otherwise `:indeterminate :bracket-wider-than-delta-beta`;
