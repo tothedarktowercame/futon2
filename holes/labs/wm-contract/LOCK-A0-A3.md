@@ -134,4 +134,8 @@ module, roots 65/10 → 66/10).; `2787ed7343` (C2: the interpreted-pattern kerne
 `WarMachine/CascadeTransition` — `InterpretedPattern`, `guard`, `patternKernel`, `firstEnabled`,
 `cascadeKernel` and their lemmas — moved verbatim to `AIF/Cascade/CascadeTransition` (Mathlib-only); the old
 file imports it and exports 22 names incl. the structure's `mk` and fields; no client edits; 143 gates;
-signatures identical modulo namespace; Turn 17/0 with no `AIF.Cascade` module, roots 66/10 → 67/10).)
+signatures identical modulo namespace; Turn 17/0 with no `AIF.Cascade` module, roots 66/10 → 67/10).; `31dde1d428` (C3:
+`WarMachine/Proof2/CoApplicationKernel` and `Proof2/ContainmentOrder` moved whole to `AIF/Cascade/`, only
+import/open/namespace lines changed; alias files at the old paths export all public names incl. the
+fixture namespaces; Construction repointed (two imports, twelve qualifier respellings); 97 gates; 77
+signatures identical modulo namespace; Turn 17/0, roots 67/10 → 68/9).)
