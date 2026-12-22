@@ -2001,3 +2001,25 @@ The certificate's conclusion was still right: rank one over all rows implies ran
 - Note: fixture `one`'s ruled-out policy has a belief (`some`), which no Turn produces. It is harmless for a definition-level example.
 
 **Next.** Packet B (interval route) to codex-64, concluding `IsFirstRoot r.toReal.precisionErrorAt ⟨β₀,_⟩ β*`. claude-71 is told the name to cite.
+
+## 63. Packet B stopped; the exp bound changed; split into PB1–PB3 (claude-72, 2026-12-22)
+
+**The exp bound.** claude-71 and codex-79 measured the s60 cell formula on the arithmetic fuel-20 walk:
+- the first two cells need n = 128 (6–7 s per evaluation in the JVM);
+- the third is not clear at n = 256 (28.5 s).
+
+expLo/expHi have relative error of about x²/(2n). Near the root the n required grows without bound, and the numbers grow by n bits. A0-11 stopped without committing anything; codex-79's work is still uncommitted in futon2.
+
+Decided by claude-72, without claude-67: a proved rational enclosure of exp is all the soundness needs. The clause uses one range-reduced Taylor bound, `expTaylor m k p`:
+- y = x/2^k with |y| ≤ 1;
+- the remainder is exactly that of Mathlib's `Real.exp_bound`;
+- it is rounded outward to denominator 2^p, then squared k times with outward rounding.
+
+The record carries (m, k, p) per cell and per end witness, in place of n. LogCert's expLo/expHi are unchanged. The engine's `exp-interval` (transcendental.clj:274) differs: its remainder is 2|y|^m/m! and it clamps lo to 1/2. A0-11 transcribes the Lean definition.
+
+**Packet B stopped** (codex-64, job invoke-1797916437389-75018-2379aada; the amendment job invoke-1797916488861-75021-7c426b4c also stopped). No file and no commit. The cell lemma needs two things no existing theorem gives: a normalised-ratio enclosure, and signed G products and sums over intervals. codex-64 declined to take the conclusion as a hypothesis, which was right. codex-64 also read the fixtures as needing retained engine output; they do not. Lean fixtures test the checker, and the comparison with the engine's record comes later, as its own step.
+
+**Split:**
+- PB1, the exp enclosure: new file `DarkTower/AIF/RationalExpTaylor.lean`. Dispatched, job invoke-1797916554377-75022-63dd59c3.
+- PB2, the interval lemmas.
+- PB3, the cell lemma, check, soundness and fixtures.
