@@ -18,6 +18,7 @@
    :E {:policies [[0 0] [0 1] [1 0] [1 1]]
        :weights [1 1 1 1]}
    :beta-prior 1
+   :delta-beta 1/16
    :horizon 2})
 
 (deftest begin-constructs-finite-trial-and-record
@@ -29,6 +30,23 @@
     (is (every? #(= [3/5 2/5] %) (:beliefs state)))
     (is (= trial/required-record-keys (set (keys (:record state)))))
     (is (= 3 (count (get-in state [:record :step]))))))
+
+(deftest begin-requires-an-exact-nonnegative-delta-beta
+  (doseq [[input reason]
+          [[(dissoc small-model :delta-beta) :missing-required-input]
+           [(assoc small-model :delta-beta -1) :invalid-required-input]
+           [(assoc small-model :delta-beta 0.125) :invalid-required-input]]]
+    (let [result (trial/begin input)]
+      (is (= :refused (:status result)))
+      (is (= reason (:reason result)))
+      (is (= :delta-beta (:field result))))))
+
+(deftest generic-source-has-no-delta-beta-default
+  (let [source-files (filterv (fn [file] (.endsWith (.getName file) ".clj"))
+                              (file-seq (java.io.File. "src/futon2/aif/generic")))
+        default-pattern #":delta-beta\s+[-0-9]+(?:/[0-9]+)?"]
+    (is (not-any? (fn [file] (some? (re-find default-pattern (slurp file))))
+                  source-files))))
 
 (deftest step-refuses-missing-generic-pieces
   (let [state (trial/begin small-model)]
@@ -259,7 +277,8 @@
            :B [[[4/5 1/5] [1/10 9/10]] [[1/5 4/5] [9/10 1/10]]]
            :D [3/5 2/5] :C [[1/3 1/3 1/3] [1/2 1/4 1/4] [1/5 1/5 3/5]]
            :E {:policies [[0 0] [0 1] [1 0] [1 1]] :weights [1 1 1 1]}
-           :beta-prior 1 :novelty [[1 0] [0 2] [3 1]] :horizon 2
+           :beta-prior 1 :delta-beta 1/8
+           :novelty [[1 0] [0 2] [3 1]] :horizon 2
            :preference-extension :repeat-last}
         state (run-two-steps m (model/received :said 2) (model/received :said 0))
         record (assoc (:record state) :stop 1)

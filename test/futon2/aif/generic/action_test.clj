@@ -57,7 +57,8 @@
    :A [[9/10 1/10] [1/5 4/5]]
    :B [[[4/5 1/5] [1/10 9/10]] [[1/5 4/5] [9/10 1/10]]]
    :D [3/4 1/4] :C [[9/10 1/10] [9/10 1/10] [9/10 1/10]]
-   :E {:weights [1 1 1 1]} :beta-prior 1 :novelty [[0 0] [0 0]]
+   :E {:weights [1 1 1 1]} :beta-prior 1 :delta-beta 1/16
+   :novelty [[0 0] [0 0]]
    :horizon 2 :preference-extension :repeat-last})
 
 (defn- real-inputs []
@@ -71,7 +72,7 @@
 
 (defn- real-masses [fuel]
   (let [{:keys [policies fs gs]} (real-inputs)
-        settled (precision/settle-precision fuel arithmetic-model fs gs 1 {})
+        settled (precision/settle-precision fuel arithmetic-model fs gs 1 {} 1/16)
         enclosure (posterior/policy-posterior-over-bracket
                    fuel arithmetic-model (:beta-bracket settled) fs gs)]
     (action/action-mass enclosure policies 1 2)))
@@ -93,7 +94,7 @@
 
 (deftest bracket-action-masses-overlap-sampled-point-masses
   (let [{:keys [policies fs gs]} (real-inputs)
-        settled (precision/settle-precision 20 arithmetic-model fs gs 1 {})
+        settled (precision/settle-precision 20 arithmetic-model fs gs 1 {} 1/16)
         bracket (:beta-bracket settled)
         a (first bracket)
         b (second bracket)

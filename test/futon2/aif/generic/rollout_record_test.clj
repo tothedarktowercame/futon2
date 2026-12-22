@@ -11,7 +11,7 @@
    :B [[[4/5 1/5] [1/10 9/10]] [[1/5 4/5] [9/10 1/10]]]
    :D [3/4 1/4] :C [[9/10 1/10] [9/10 1/10] [9/10 1/10]]
    :E {:policies [[0 0] [0 1] [1 0] [1 1]] :weights [1 1 1 1]}
-   :beta-prior 1 :novelty [[0 0] [0 0]]
+   :beta-prior 1 :delta-beta 1/8 :novelty [[0 0] [0 0]]
    :horizon 2 :preference-extension :repeat-last})
 
 (def nonsquare-model
@@ -20,7 +20,7 @@
    :B [[[4/5 1/5] [1/10 9/10]] [[1/5 4/5] [9/10 1/10]]]
    :D [3/5 2/5] :C [[1/3 1/3 1/3] [1/2 1/4 1/4] [1/5 1/5 3/5]]
    :E {:policies [[0 0] [0 1] [1 0] [1 1]] :weights [1 1 1 1]}
-   :beta-prior 1 :novelty [[1 0] [0 2] [3 1]] :horizon 2
+   :beta-prior 1 :delta-beta 1/8 :novelty [[1 0] [0 2] [3 1]] :horizon 2
    :preference-extension :repeat-last})
 
 (defn- first-step [input received]
@@ -32,6 +32,14 @@
    fuel model
    (rollout/attach-rollout fuel model step beta {:n 64 :fuel fuel})
    observations beta))
+
+(deftest beta-representative-stays-inside-a-sub-grid-bracket
+  (let [a (+ 1 (/ 1 1073741824))
+        b (+ a (/ 1 1073741824))
+        result (rollout/beta-representative {:beta-bracket [a b]})]
+    (is (= :ok (:status result)))
+    (is (<= a (:beta result) b))
+    (is (<= (- b a) (/ 1 536870912)))))
 
 (deftest arithmetic-rollout-derives-least-delta
   (let [{:keys [model step]} (first-step arithmetic-model (model/received :said 0))
@@ -287,7 +295,7 @@
    :B [[[1 0] [0 1]] [[0 1] [1 0]]]
    :D [1 0] :C [[3/4 1/4] [3/4 1/4] [3/4 1/4]]
    :E {:policies [[0 0] [0 1] [1 0] [1 1]] :weights [1 1 1 1]}
-   :beta-prior 1 :novelty [[0 0] [0 0]] :horizon 2
+   :beta-prior 1 :delta-beta 1/8 :novelty [[0 0] [0 0]] :horizon 2
    :preference-extension :repeat-last})
 
 (defn- assembled-at [mdl observations t]
@@ -323,7 +331,7 @@
    :B [[[1 0] [0 1]] [[1 0] [0 1]]]
    :D [1/2 1/2] :C [[1/2 1/2] [1/2 1/2] [1/2 1/2]]
    :E {:policies [[0 0] [0 1] [1 0] [1 1]] :weights [1 1 1 1]}
-   :beta-prior 1 :novelty [[0 0] [0 0]] :horizon 2
+   :beta-prior 1 :delta-beta 1/8 :novelty [[0 0] [0 0]] :horizon 2
    :preference-extension :repeat-last})
 
 (defn- wrong-next-action-handoff [step]

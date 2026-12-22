@@ -615,15 +615,17 @@
   e(beta)=betaPrior-beta exactly. Otherwise whole-cell enclosures exclude
   intervening zeros. At t>=T, precisionSettled_final (Turn.lean:638)
   still gives beta=betaPrior exactly."
-  [fuel model fs gs t context]
+  [fuel model fs gs t context delta-beta]
   {:pre [(int? fuel) (>= fuel 0) (map? model) (vector? fs) (vector? gs)
-         (= (count fs) (count gs)) (int? t) (>= t 0) (map? context)]
+         (= (count fs) (count gs)) (int? t) (>= t 0) (map? context)
+         (number? delta-beta) (exact-rational? delta-beta) (>= delta-beta 0)]
    :post [(map? %)]}
   (let [beta-prior (:beta-prior model)]
     (cond
       (>= t (:horizon model))
-      (bracket-result beta-prior beta-prior {:lo 0 :hi 0} {:lo 0 :hi 0}
-                      0 :final-step [])
+      (assoc (bracket-result beta-prior beta-prior {:lo 0 :hi 0} {:lo 0 :hi 0}
+                             0 :final-step [])
+             :delta-beta delta-beta)
       :else
       (let [support (eligible-indices model fs gs)]
         (if (empty? support)
@@ -644,10 +646,12 @@
                      :f-classes (:f-classes independence)
                      :g-classes (:g-classes independence)
                      :habit-matrix (:habit-matrix independence)
+                     :delta-beta delta-beta
                      :lean "DarkTower.AIF.PrecisionExists.IsFirstRoot.eq_prior")
               (and (= 0 (:lo error-prior)) (= 0 (:hi error-prior)))
-              (bracket-result beta-prior beta-prior error-prior error-prior
-                              0 :equal-prior [])
+              (assoc (bracket-result beta-prior beta-prior error-prior error-prior
+                                     0 :equal-prior [])
+                     :delta-beta delta-beta)
               (interval-contains-zero? error-prior)
               {:status :indeterminate :reason :prior-sign-uncertified
                :beta beta-prior :enclosure error-prior
@@ -688,5 +692,15 @@
                       {:status :indeterminate :reason :point-witness-not-certified
                        :far far-witness
                        :beta-bracket (:beta-bracket result)}
-                      (assoc result :far-witness far-witness)))
+                      (let [[a b] (:beta-bracket result)
+                            width (- b a)
+                            decorated (assoc result :far-witness far-witness
+                                            :up (= direction :up)
+                                            :delta-beta delta-beta)]
+                        (if (<= width delta-beta)
+                          decorated
+                          {:status :indeterminate
+                           :reason :bracket-wider-than-delta-beta
+                           :beta-bracket [a b] :width width
+                           :delta-beta delta-beta :state-of-walk decorated}))))
                   result)))))))))

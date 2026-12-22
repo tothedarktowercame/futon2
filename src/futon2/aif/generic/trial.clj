@@ -124,9 +124,18 @@
   direct models are never reverse-engineered into counts."
   [input]
   {:pre [(map? input)] :post [(map? %)]}
-  (let [stop-test (:stop-test input)
+  (let [delta-beta (:delta-beta input)
+        stop-test (:stop-test input)
         record-options (:record-options input)
         validated (cond
+                    (not (contains? input :delta-beta))
+                    {:status :refused :reason :missing-required-input
+                     :field :delta-beta}
+                    (not (and (number? delta-beta)
+                              (or (integer? delta-beta) (ratio? delta-beta))
+                              (>= delta-beta 0)))
+                    {:status :refused :reason :invalid-required-input
+                     :field :delta-beta :value delta-beta}
                     (contains? input :counts) (model/model-from-counts input)
                     (= :ok (:status input)) input
                     :else (model/make-model input))]
@@ -140,6 +149,7 @@
          :policies ps
          :beliefs (vec (repeat (count ps) (:D validated)))
          :observations []
+         :delta-beta delta-beta
          :stop-test stop-test
          :record-options record-options
          :counts-source (:counts-source validated)
@@ -205,7 +215,8 @@
               precision-result (precision/settle-precision
                                 fuel (:model state) f-values g-values t
                                 {:policies (:policies state)
-                                 :observations history})
+                                 :observations history}
+                                (:delta-beta state))
               with-scores (-> updated
                               (assoc :F f-values :G g-values
                                      :precision precision-result)

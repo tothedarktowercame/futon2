@@ -27,6 +27,14 @@
 (def counts-finished
   (delay (trial/finish (run-state counts-switching-model observations))))
 
+(deftest run-record-retains-the-declared-delta-beta
+  (let [record (:record @counts-finished)]
+    (is (= 1/8 (:delta-beta record)))
+    (is (every? (fn [step]
+                  (let [[a b] (get-in step [:precision :beta-bracket])]
+                    (<= (- b a) (:delta-beta record))))
+                (remove nil? (:step record))))))
+
 (defn- support-indices [weights values]
   (reduce (fn [indices index]
             (if (and (pos? (get weights index))

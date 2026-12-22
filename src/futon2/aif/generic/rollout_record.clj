@@ -882,8 +882,14 @@
           (let [value-step (attach-step-values fuel model rollout-step observations beta)]
             (if (= :refused (:status value-step))
               value-step
-              (let [base (assoc value-step :beta beta :beta0 (:beta-prior model)
-                                :beta-rule (:rule beta-choice))
+              (let [precision-result (:precision step-input)
+                    base (cond-> (assoc value-step :beta beta :beta0 (:beta-prior model)
+                                        :beta-rule (:rule beta-choice)
+                                        :zero-excluded-cells
+                                        (:zero-excluded-cells precision-result)
+                                        :far-witness (:far-witness precision-result))
+                           (contains? precision-result :up)
+                           (assoc :up (:up precision-result)))
                     posterior-step (attach-posterior fuel model base fs gs)]
                 (if (= :refused (:status posterior-step))
                   posterior-step

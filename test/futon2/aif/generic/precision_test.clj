@@ -20,14 +20,14 @@
 (deftest final-step-settles-exactly-at-prior
   (let [result (precision/settle-precision
                 20 base-model (vec (repeat 4 (exact 0)))
-                (vec (repeat 4 (exact 0))) 2 {})]
+                (vec (repeat 4 (exact 0))) 2 {} 1/16)]
     (is (= [1 1] (:beta-bracket result)))
     (is (= [{:lo 0 :hi 0} {:lo 0 :hi 0}] (:error-at result)))))
 
 (deftest all-policies-ruled-out-is-indeterminate
   (let [result (precision/settle-precision
                 20 base-model (vec (repeat 4 top-value))
-                (vec (repeat 4 (exact 0))) 1 {})]
+                (vec (repeat 4 (exact 0))) 1 {} 1/16)]
     (is (= :indeterminate (:status result)))
     (is (= :exists-settled-hypothesis-fails (:reason result)))
     (is (nil? (:beta-bracket result)))))
@@ -35,7 +35,7 @@
 (deftest equal-g-settles-at-beta-prior
   (let [fs (vec (repeat 4 (exact 0)))
         gs (vec (repeat 4 (exact 2)))
-        result (precision/settle-precision 20 base-model fs gs 1 {})
+        result (precision/settle-precision 20 base-model fs gs 1 {} 1/16)
         at-prior (precision/precision-error 20 base-model 1 fs gs)]
     (is (<= (first (:beta-bracket result)) 1 (second (:beta-bracket result))))
     (is (= :equal-prior (:convergence result)))
@@ -83,10 +83,10 @@
                    (efe/expected-free-energy 8 arithmetic-model policy observations 0))
                  policies)
         without-evidence (precision/settle-precision
-                          8 arithmetic-model fs gs 0 {})
+                          8 arithmetic-model fs gs 0 {} 1/16)
         result (precision/settle-precision
                 8 arithmetic-model fs gs 0
-                {:policies policies :observations observations})]
+                {:policies policies :observations observations} 1/16)]
     (is (= :prior-sign-uncertified (:reason without-evidence)))
     (is (= [1 1] (:beta-bracket result)))
     (is (= :free-energy-independent-of-expected-free-energy
@@ -115,7 +115,7 @@
         {:keys [policies fs gs]} (scores-at switching-model observations 1)
         result (precision/settle-precision
                 8 switching-model fs gs 1
-                {:policies policies :observations observations})]
+                {:policies policies :observations observations} 1/16)]
     (is (= [1 1] (:beta-bracket result)))
     (is (= :free-energy-independent-of-expected-free-energy
            (:zero-reason result)))
@@ -129,7 +129,7 @@
                                        :weights [2 1 1 1]})
         {:keys [policies fs gs]} (scores-at mdl observations 1)
         result (precision/settle-precision
-                8 mdl fs gs 1 {:policies policies :observations observations})]
+                8 mdl fs gs 1 {:policies policies :observations observations} 1/16)]
     (is (nil? (:zero-reason result)))
     (is (= :first-root-bracket (:convergence result)))))
 
@@ -139,7 +139,7 @@
                                        :weights [1 2 3 4]})
         {:keys [policies fs gs]} (scores-at mdl observations 1)
         result (precision/settle-precision
-                8 mdl fs gs 1 {:policies policies :observations observations})]
+                8 mdl fs gs 1 {:policies policies :observations observations} 1/16)]
     (is (nil? (:zero-reason result)))
     (is (not= [1 1] (:beta-bracket result)))))
 
@@ -150,7 +150,7 @@
         {:keys [fs gs]} (real-scores)
         result (precision/settle-precision
                 20 arithmetic-model fs gs 1
-                {:policies policies :observations observations})]
+                {:policies policies :observations observations} 1/16)]
     (is (nil? (:zero-reason result)))
     (is (= :first-root-bracket (:convergence result)))))
 
@@ -185,8 +185,8 @@
 
 (deftest real-model-has-sound-shrinking-bracket
   (let [{:keys [fs gs]} (real-scores)
-        coarse (precision/settle-precision 8 arithmetic-model fs gs 1 {})
-        fine (precision/settle-precision 20 arithmetic-model fs gs 1 {})
+        coarse (precision/settle-precision 8 arithmetic-model fs gs 1 {} 1/16)
+        fine (precision/settle-precision 20 arithmetic-model fs gs 1 {} 1/16)
         [a b] (:beta-bracket fine)
         [error-a error-b] (:error-at fine)
         reference (reference-root fs gs)
@@ -205,7 +205,7 @@
 
 (deftest first-root-walk-retains-zero-excluded-cells
   (let [{:keys [fs gs]} (real-scores)
-        result (precision/settle-precision 20 arithmetic-model fs gs 1 {})
+        result (precision/settle-precision 20 arithmetic-model fs gs 1 {} 1/16)
         cells (:zero-excluded-cells result)]
     (is (= :first-root-bracket (:convergence result)))
     (is (seq cells))
@@ -213,6 +213,21 @@
                   (let [enclosure (:enclosure entry)]
                     (or (pos? (:lo enclosure)) (neg? (:hi enclosure)))))
                 cells))))
+
+(deftest declared-delta-beta-bounds-or-refuses-the-bracket
+  (let [{:keys [fs gs]} (real-scores)
+        accepted (precision/settle-precision
+                  20 arithmetic-model fs gs 1 {} 1/16)
+        too-narrow (precision/settle-precision
+                    20 arithmetic-model fs gs 1 {} 1/1000)
+        [a b] (:beta-bracket accepted)]
+    (is (= 27/10240 (- b a)))
+    (is (<= (- b a) (:delta-beta accepted)))
+    (is (false? (:up accepted)))
+    (is (= :indeterminate (:status too-narrow)))
+    (is (= :bracket-wider-than-delta-beta (:reason too-narrow)))
+    (is (= 27/10240 (:width too-narrow)))
+    (is (= 1/1000 (:delta-beta too-narrow)))))
 
 (deftest exp-taylor-is-an-outward-enclosure
   (doseq [x [0 1/2 -1 3 -20 10]]
@@ -244,7 +259,7 @@
 
 (deftest recorded-cells-and-far-witness-recompute-from-record-values
   (let [{:keys [fs gs]} (real-scores)
-        result (precision/settle-precision 20 arithmetic-model fs gs 1 {})
+        result (precision/settle-precision 20 arithmetic-model fs gs 1 {} 1/16)
         values {:E (get-in arithmetic-model [:E :weights])
                 :F (mapv (fn [f] (record-values/record-point nil f)) fs)
                 :G (mapv (fn [g] (record-values/record-point 0 g)) gs)
@@ -294,7 +309,7 @@
 (deftest settle-precision-selects-first-of-three-roots
   (let [fs [(exact 3) (exact 0)]
         gs [(exact 0) (exact 2)]
-        result (precision/settle-precision 20 first-root-counterexample fs gs 1 {})
+        result (precision/settle-precision 20 first-root-counterexample fs gs 1 {} 1/16)
         [a b] (:beta-bracket result)]
     (is (<= (double a) 0.20190 (double b)))
     (is (not (<= (double a) 0.38151 (double b))))
@@ -359,11 +374,11 @@
         planted (assoc fs 3 top-value)
         result (precision/settle-precision
                 8 arithmetic-model planted gs 0
-                {:policies policies :observations observations})
+                {:policies policies :observations observations} 1/16)
         zero-model (assoc-in arithmetic-model [:E :weights 3] 0)
         without (precision/settle-precision
                  8 zero-model planted gs 0
-                 {:policies policies :observations observations})
+                 {:policies policies :observations observations} 1/16)
         error (precision/precision-error 8 arithmetic-model 1 planted gs)]
     (is (not (:top (get gs 3))))
     (is (= {:lo 0 :hi 0}
@@ -380,7 +395,7 @@
         planted (assoc fs 2 top-value 3 top-value)
         result (precision/settle-precision
                 8 switching-model planted gs 1
-                {:policies policies :observations observations})]
+                {:policies policies :observations observations} 1/16)]
     (is (= [1 1] (:beta-bracket result)))
     (is (= :free-energy-independent-of-expected-free-energy
            (:zero-reason result)))
@@ -393,11 +408,11 @@
         planted (assoc fs 3 top-value)
         result (precision/settle-precision
                 8 switching-model planted gs 1
-                {:policies policies :observations observations})
+                {:policies policies :observations observations} 1/16)
         zero-model (assoc-in switching-model [:E :weights 3] 0)
         without (precision/settle-precision
                  8 zero-model planted gs 1
-                 {:policies policies :observations observations})
+                 {:policies policies :observations observations} 1/16)
         error (precision/precision-error 8 switching-model 1 planted gs)]
     (is (= {:lo 0 :hi 0}
            (select-keys (get-in error [:posterior :posterior 3]) [:lo :hi])))

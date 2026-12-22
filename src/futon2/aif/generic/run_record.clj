@@ -309,7 +309,8 @@
                         :smoothed (truncate smoothed stop horizon)
                         :testValue (truncate values stop horizon)
                         :testBound bound :testStatistic statistic :dHanded nil
-                        :delta delta :delta-l delta-l :n (:n options)
+                        :delta delta :delta-beta (:delta-beta state)
+                        :delta-l delta-l :n (:n options)
                         :delta-parts-by-step parts-by-step
                         :etaA (if (some? rates) (:eta-a rates) absent)
                         :etaC (if (some? rates) (:eta-c rates) absent)
