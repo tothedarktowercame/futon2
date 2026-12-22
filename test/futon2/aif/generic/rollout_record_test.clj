@@ -368,6 +368,73 @@
                    :beta_eq))
     (is (contains? (parts (assoc table :W [[1 1] [1 2]])) :minors))))
 
+(defn- relabel-f-classes
+  "Reverse the F-class labels of TABLE. With W-ROWS :keep, W stays as it was
+  (so W no longer equals cellMass under the table's own classes); with
+  :reverse, W's rows are reversed to follow the new labels."
+  [table w-rows]
+  (let [n (count (:f-value table))
+        flip (fn [k] (- (dec n) k))]
+    (cond-> (assoc table
+                   :f-class (mapv flip (:f-class table))
+                   :f-value (vec (rseq (:f-value table))))
+      (= w-rows :reverse) (assoc :W (vec (rseq (:W table)))))))
+
+(def ^:private two-row-step
+  ;; Rank-one W [[1 1] [2 2]] with unequal rows, built from record-shaped
+  ;; values (the checker reads only E, F, G, beta, beta0).
+  {:E (mapv (fn [w] {:value w}) [1 1 2 2])
+   :F (mapv (fn [f] {:value f}) [3 3 5 5])
+   :G [0 1 0 1]
+   :beta 1 :beta0 1})
+
+(deftest exact-table-checks-w-against-the-tables-own-classes
+  ;; Lean's cellMass reads r.fClass/r.gClass, so a consistent relabelling is
+  ;; valid and a relabelling that leaves W behind is not.
+  (let [table (record-values/exact-table two-row-step)
+        errors (fn [candidate]
+                 (set (mapv :part (:errors (record-values/check-exact-table
+                                            two-row-step candidate)))))]
+    (is (= [[1 1] [2 2]] (:W table)))
+    (is (= #{} (errors table)))
+    (is (= #{} (errors (relabel-f-classes table :reverse))))
+    (is (contains? (errors (relabel-f-classes table :keep)) :W_cellMass))))
+
+(def ^:private top-f-step
+  ;; Policy 0 has F = top (own class, fValue nil); W [[0] [1] [4]].
+  {:E (mapv (fn [w] {:value w}) [1 1 2 2])
+   :F (mapv (fn [f] {:value f}) [nil 3 5 5])
+   :G [7 7 7 7]
+   :beta 1 :beta0 1})
+
+(deftest exact-table-class-indices-must-be-in-range
+  ;; Lean's fClass : Fin nP -> Fin nF; an index outside the table cannot be
+  ;; stated there. Planted on the F = top policy, where F_class alone would
+  ;; read nil = nil and pass.
+  (let [table (record-values/exact-table top-f-step)
+        errors (fn [candidate]
+                 (set (mapv :part (:errors (record-values/check-exact-table
+                                            top-f-step candidate)))))]
+    (is (= #{} (errors table)))
+    (is (= #{:fin_typing} (errors (assoc-in table [:f-class 0] 99))))
+    (is (contains? (errors (assoc table :W (pop (:W table)))) :fin_typing))
+    (is (contains? (errors (assoc-in table [:W 0] [])) :fin_typing))
+    (is (contains? (errors (update table :g-class pop)) :fin_typing))))
+
+(deftest exact-table-remaining-conjuncts-catch-their-bad-cases
+  (let [received [(model/received :said 0) (model/received :said 1)]
+        step (assembled-at switching-model received 1)
+        table (:exact-table step)
+        zero-w (assoc table :W (mapv (fn [row] (mapv (constantly 0) row))
+                                     (:W table)))]
+    (is (contains? (set (mapv :part (:errors (record-values/check-exact-table
+                                              (assoc-in step [:E 0 :value] -1)
+                                              table))))
+                   :E_nonneg))
+    (is (contains? (set (mapv :part (:errors (record-values/check-exact-table
+                                              step zero-w))))
+                   :finite_row))))
+
 (def symmetric-action-model
   {:states [0 1] :observations [0 1] :actions [0 1]
    :A [[1 0] [0 1]]
