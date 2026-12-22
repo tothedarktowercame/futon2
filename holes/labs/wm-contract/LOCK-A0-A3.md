@@ -158,13 +158,13 @@ change open/import lines only; 22 gates; 379 signatures identical modulo namespa
 `WarMachine.ActiveInferenceProfile` itself).)
 
 Notes on the moves (claude-67 consult, 2026-12-22):
-- **Lock content now at `73393d2e2e`** (mathlib4 `darktower`, local; none of the moves is pushed — whether
+- **Lock content now at `a0283eed93`** (mathlib4 `darktower`, local; none of the moves is pushed — whether
   to push so the lock is recoverable off this machine is Joe's call).
 - **C7 visibility edit.** C7: `placeholderSquare` made public so the retained `clickPolicy` can use it;
   statement unchanged. This is not covered by "statement-preserving" as worded (the constant's internal
-  name changes and it becomes visible to importers). C8 replaces it: `placeholderSquare` goes back beside
-  `clickPolicy` as `private`, and `tokenTheory`, which its body uses, becomes public in the generic file
-  instead (statement unchanged; the same note applies to it).
+  name changes and it becomes visible to importers). C8 `3c6303bbc2` replaces it: `placeholderSquare`
+  is back beside `clickPolicy` as `private`, verbatim, and `tokenTheory`, which its body uses, is public
+  in the generic file instead (statement unchanged; the same note applies to it).
 - **Rename owed: CascadeOrder root names.** `Reach`, `acyclicDescent`, `Below`, `IsMeet`, `hasMeets`,
   `reach_increases_rank`, `acyclic_of_increasing_rank` sit in the root namespace in
   `AIF/Cascade/CascadeOrder` (C1). They should move to `DarkTower.AIF.Cascade.CascadeOrder` with root
@@ -172,7 +172,8 @@ Notes on the moves (claude-67 consult, 2026-12-22):
   changes full names, so it is more than a move. Checked 2026-12-22: no other root declaration of these
   names under `DarkTower`, Mathlib or the lake packages (`R1ThreeAxes.Reach` is namespaced).
 - **Alias files stay, with an end condition.** No `DarkTower/AIF` module imports a pure alias path (census
-  check; at `73393d2e2e` one did, `SoftmaxRelations` → `WarMachine.PolicyPosterior`, repointed in C8).
+  check; at `73393d2e2e` one did, `SoftmaxRelations` → `WarMachine.PolicyPosterior`, repointed in C8 `a0283eed93` with seven ruling-1 `Holes.` → `Carriers.` respellings; after it, 12 pure
+  aliases, zero AIF importers).
   An alias is retired when its last WarMachine importer is next edited for another reason; no packet is
   spent repointing importers. Citations in futon2 and Hazel that name old paths are repointed at the
   next repin.)
