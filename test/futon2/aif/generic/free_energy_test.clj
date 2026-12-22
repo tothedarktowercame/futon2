@@ -104,9 +104,12 @@
   #"DarkTower\.AIF\.Trial\.([A-Za-z0-9_]*Received[A-Za-z0-9_]*)")
 
 (deftest received-turn-lean-citations-name-declared-definitions
-  (let [lean-file (io/file "/home/joe/code/mathlib4/DarkTower/AIF/ReceivedTurn.lean")]
+  ;; mathlib4 checkout: FUTON_MATHLIB4_ROOT, else the sibling of this repo.
+  (let [mathlib-root (or (System/getenv "FUTON_MATHLIB4_ROOT") "../mathlib4")
+        lean-file (io/file mathlib-root "DarkTower/AIF/ReceivedTurn.lean")]
     (if-not (.isFile lean-file)
-      (println "SKIP: ReceivedTurn.lean is absent; citation agreement not checked")
+      (println "SKIP: ReceivedTurn.lean is absent at" (.getPath lean-file)
+               "- citation agreement NOT checked; set FUTON_MATHLIB4_ROOT")
       (let [lean-source (slurp lean-file)
             declarations (set (map second
                                    (re-seq #"(?m)^\s*(?:theorem|def|noncomputable\s+def)\s+([A-Za-z0-9_]+)"
