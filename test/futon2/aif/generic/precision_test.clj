@@ -273,3 +273,24 @@
                 20 1/2 :up 3/2 square-enclosure square-point)]
     (is (= [1/2 3/2] (:beta-bracket planted)))
     (is (= :first-root-zero-not-excluded (:reason actual)))))
+
+(deftest exact-route-refuses-when-f-top-policy-has-finite-g
+  ;; claude-72 s57: the prior pi0 counts F=top policies with finite G, the
+  ;; rank-1 test does not. Plant one; the exact route must not return betaPrior.
+  (let [observations [(model/received :said 0)]
+        policies (model/enumerate-policies (:actions arithmetic-model)
+                                           (:horizon arithmetic-model))
+        fs (mapv (fn [policy]
+                   (free-energy/free-energy 8 arithmetic-model policy observations 0))
+                 policies)
+        gs (mapv (fn [policy]
+                   (efe/expected-free-energy 8 arithmetic-model policy observations 0))
+                 policies)
+        planted (assoc fs 3 top-value)
+        result (precision/settle-precision
+                8 arithmetic-model planted gs 0
+                {:policies policies :observations observations})]
+    (is (not (:top (get gs 3))))
+    (is (not= (:lo (get gs 0)) (:lo (get gs 3))))
+    (is (nil? (:zero-reason result)))
+    (is (not= [1 1] (:beta-bracket result)))))

@@ -444,7 +444,12 @@
                 error-prior (precision-error fuel model beta-prior fs gs)]
             (cond
               (refusal? error-prior) error-prior
-              (some? independence)
+              ;; The rank-1 argument covers pi; pi0 is over prior-support,
+              ;; which also counts F=top policies with finite G. Take the
+              ;; exact route only when the two supports coincide; otherwise
+              ;; the interval path below decides (claude-72, plan s57).
+              (and (some? independence)
+                   (= (prior-support model gs) (:support independence)))
               (assoc (bracket-result beta-prior beta-prior
                                      {:lo 0 :hi 0} {:lo 0 :hi 0}
                                      0 :equal-prior [])
