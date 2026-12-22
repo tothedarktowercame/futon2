@@ -126,4 +126,8 @@ and fixture, 15 declarations, extracted verbatim from `WarMachine/ExactBeliefTra
 module, roots 69/16 → 65/11).; `c28255da25` (X5: `WarMachine/PolicyHorizon` moved whole to `AIF/`, its import
 and one open repointed to `AIF.PolicyRollout`; the old path exports all 17 public names and keeps its
 PolicyRollout import; client files repoint import/open lines; 30 signatures identical; **Turn 18/2 →
-17/0**, roots 65/11 → 65/10).)
+17/0**, roots 65/11 → 65/10).; `a37ca590b2` (C1: the root-namespace descent-order core `Reach`,
+`acyclicDescent`, `Below`, `IsMeet`, `hasMeets` and two rank lemmas moved verbatim from
+`WarMachine/CascadeOrder` to `AIF/Cascade/CascadeOrder`, names unchanged; the old file imports it and
+keeps the recorded-attempt families; 11 signatures byte-identical; Turn 17/0 with no `AIF.Cascade`
+module, roots 65/10 → 66/10).)
