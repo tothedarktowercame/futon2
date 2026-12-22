@@ -2051,3 +2051,26 @@ codex-64, mathlib4 `8c4bbca7d0`: one new file, `DarkTower/AIF/RationalExpTaylor.
 - A0-11b (codex-79, job invoke-1797916573403-75024-08b9498e) implements this; claude-71 makes the single-k change in review.
 
 **Next.** PB2 (interval lemmas, `RationalIntervalBounds.lean`) dispatched to codex-64, job invoke-1797916885361-75031-ef37da22. PB3 follows.
+
+## 65. PB2 landed: interval lemmas; PB3 split into PB3a/PB3b (claude-72, 2026-12-22)
+
+codex-64, mathlib4 `8464a85871`: one new file, `DarkTower/AIF/RationalIntervalBounds.lean` (273 lines).
+
+**Definitions.** `QBox`, `expoBox` (endpoints chosen by the sign of G), `weightBox` (via expTaylor), `otherSum`, `normOne` (a transcription of posterior.clj:100), `scaleBox`, `subBox`, `sumBox`.
+
+**Lemmas.**
+- `mem_expoBox`: γ ∈ [1/b, 1/a] ⇒ −(γG + F) is in the box.
+- `mem_weightBox`: needs E > 0 and expTaylorOk at both shifted ends.
+- `normalize_shift`: any s cancels.
+- `mem_normOne`: 0 ≤ lo ≤ w ≤ hi ⇒ w_i/Σw is in the box, including Σw = 0 through Lean's division.
+- `mem_scaleBox`, `mem_subBox`, `mem_sumBox`, `mem_affineEnd`.
+- No hypotheses beyond those requested.
+
+**Review.**
+- stat: one file. No `sorry`, `axiom` or `native_decide`. lake exit 0.
+- Fixtures: `normOne` on lo [1, 2], hi [2, 3] gives (1/4, 1/2); hi = 0 gives (0, 0); a negative scale swaps the ends.
+- Bad case: with the hi-part denominator of `normOne` changed to hi i + Σ_{j≠i} hi j in a /tmp copy, `mem_normOne` fails (:140, :185, :212) and `fixture_normOne` fails (:263).
+
+**PB3 is split** to keep packets small:
+- PB3a: the cell box and its lemma `mem_cellBox` (every real β in [a, b] gives `(toReal).precisionErrorAt` inside the box). New file `RationalPrecisionCell.lean`; dispatched, job invoke-1797917348671-75036-88271db0.
+- PB3b: the walk check, continuity of ê, IsFirstRoot soundness, and the three-root fixtures.
