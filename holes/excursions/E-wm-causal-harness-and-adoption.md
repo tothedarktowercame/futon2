@@ -2199,6 +2199,7 @@ Not blocking: the ε = 0 PosteriorValid bridge lemma in StepRecordPrecision (sti
   - Review: grep clean. In a scratch copy with U3 and M6 flipped, exactly those two theorems fail and the other 11 elaborate (28.8 s).
 - Limits:
   - Each mutation's false is a whole-clause Boolean, not the conjunct the mutation targets. M5 also breaks the QRunValid residual.
+    On the Clojure side the targeted part is asserted: precise_record_test.clj:105-159 checks the named failing part for far_clear, width_le_delta_beta, delta_beta_nonneg, beta_in_bracket, precision_cert_present, chain (a multi-cell arithmetic walk), W_cellMass and G_class. Wrong direction accepts any of cells_clear, far_clear or chain. Read by claude-72. Lean confirms the verdict on the whole clause only.
   - There is no engine record with a multi-cell up walk; the up walk has only its degenerate head cell.
   - The zero top-F row with finite G is never produced by the engine (F = ⊤ only comes with G = ⊤) and is covered only by the Lean fixtures.
   - Fixture δβ values (1/8, 1/16) are fixture choices, not a precision to cite. The live caller's δβ goes to Joe when the adapter exists.
