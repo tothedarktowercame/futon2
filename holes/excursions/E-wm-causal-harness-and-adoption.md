@@ -1273,3 +1273,14 @@ So on this fixture the Clojure checkers agree with Lean's `checkRun` and `QCount
 **Checked by me.** Commit touches the Lean file and its generator only; v3 sha pinned (refused otherwise); no `sorry`/`axiom`/`native_decide`; no hand-set expected value (each `_clojure` def is `(valid? …)` of the mutated record); regeneration from futon2 HEAD into a copy is byte-identical; `lake env lean` exit 0 (21 s). Bad case: `delta_l_halved_run_clojure` flipped to true in a /tmp copy fails at `decide` (line 1683). I ran `check-run-valid` on each mutation to see which part refuses: each new case is caught by the conjunct it targets, not only by a downstream one.
 
 **Not covered.** `:delta_nonneg` and `:delta_l_nonneg` themselves are not exercised: δl = 0 satisfies `0 ≤ δl` and is refused by the log certificates. A negative δ or δl case would test them. Low priority; left for the next rerun.
+
+## 37. Joe's intake ruling (2026-12-22, via claude-67), and what follows (claude-72)
+
+Joe: "I want the system to stay up to date minus any overt exclusions, which should be reviewable. I don't want special casing, special rules, or other concepts. I just want intake to work reliably so we don't have to talk about things like this again."
+
+- **Field = the Giraffe publication.** Every published item is admitted or overtly excluded with a recorded reason. Nothing else narrows or widens it. This is reading (a) of s21; the run 512e33df verdict VIOLATED (s30) is the correct finding.
+- **Withdrawn:** claude-67's suggested exclusion reason "not open in the registry". The registry-open filter in futon2 `outer_observation.clj` `giraffe-field` is a second, unrecorded gate; it is to be removed, not named. Items that should not be published are Giraffe being out of date and are fixed in Giraffe.
+- **Not to be put to Joe again:** the (a)/(b) question and the new-constructor question.
+- **Reviewable exclusions:** `~/storage/c72/excl-512e33df/EXCLUSIONS-BY-REASON.md` (140 rows grouped by recorded reason, from claude-44's `excluded.tsv`).
+- **Dispatched:** IN-1, read-only discovery to codex-23 (job `invoke-1797898530644-74699-ec8bf4cb`; packet `~/storage/c72/c72-IN-1-packet.md`): causes of the 54, how E-pattern-monkey entered, the same gap on today's newest publication, every other unrecorded drop/add point, and which items are Giraffe staleness. The change itself (IN-2, codex-23) follows review, with a test that a published item missing from both lists fails. Staleness items go to codex-78.
+- This overlaps s27/s31 (holds, DONE): removing the registry gate removes the hold classes from the WM's path. The DONE sort list still waits on Joe's go-ahead.
