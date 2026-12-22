@@ -2150,3 +2150,14 @@ Changes before wiring into QRunValid:
 **Sound, not complete.** The header and docs must not say "valid iff". Two kinds of record have a true first root but no certificate: a touching zero before the crossing, and ê(β₀) = 0 without rank one (the first cell contains β₀ and cannot be clear). They fail the clause, and the engine reports `:indeterminate`.
 
 Not blocking: the ε = 0 PosteriorValid bridge lemma in StepRecordPrecision (still worth having if cheap); TurnSupport's converse (not needed).
+
+## 70. W1 landed; W2 completed by claude-72 (2026-12-22)
+
+- **W1** `5f630a6e7c` (codex-64, RationalPrecisionWalk.lean only). Adds `walkWithin w δ` (walkOk plus bracket width ≤ δ), `walkWithin_sound` (|β − β'| ≤ δ), and the `wideWalk`/`wideRecord` fixtures (built by codex-64). `wide_walkOk` holds and `wide_refused` refuses at δ = 1/100, so the gap claude-67 named is real and now closed. `pass_within` holds at δ = 1/1000. Review: lake exit 0 (8 s); grep clean. Bad case: with the width conjunct replaced by `True`, `wide_refused` fails at decide.
+- **W2** `988d380cbb` (codex-64) is partial: only `beta_eq`. codex-64 stopped at transporting `proportional_class_marginals` (indexed by class) to sums over policies, because gValue need not be injective. claude-72 wrote the rest in scratch, ~/storage/c72/w2/Exact-verified.lean (sha acfbdd0f…):
+  - policies are grouped on (fClass, gClass); this avoids needing injectivity;
+  - `precisionErrorAt_eq`: on a Valid certificate, ê(b) = β₀ − b at every b, with no bridge hypothesis;
+  - `isFirstRoot_beta0`;
+  - the `pass_firstRoot` fixture.
+  Checks: scratch lake exit 0; bad case: with the minors clause dropped from Valid, the proof chain fails at `proportional_class_marginals`. codex-64 commits it as W2b (job invoke-1797919189412-75068-c4103cae). Author ≠ reviewer does not hold for this proof; claude-67 has read only its statement.
+- W3 follows W2b.
