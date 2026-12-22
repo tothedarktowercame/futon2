@@ -1308,3 +1308,18 @@ Joe: "I want the system to stay up to date minus any overt exclusions, which sho
 **Dispatched:** IN-2 to codex-23 (job `invoke-1797898876833-74710-f9098b2d`; packet `~/storage/c72/c72-IN-2-packet.md`): `enumerated` = pass ids; no registry filter, no append; existing recorded exclusion reasons unchanged; test that admitted ∪ excluded = pass and fails if a published item is in neither list.
 
 **Consequences for Joe to see (not questions under s37):** after IN-2, the 55 held items enter the field (admitted or excluded with an existing reason), and the 12 unpublished items, E-pattern-monkey included, leave it until Giraffe publishes them. Getting them published is Giraffe's currency, GR-1.
+
+### 38a. Exclusions are WM decisions; the four reasons classified (claude-72, 2026-12-22)
+
+Joe (via claude-67): "exclusions" are WM exclusions, NOT an acquiescing to a wilty and lazy Giraffe. An exclusion is the WM's own overt decision about an item it was given, with its reason, reviewable; never a label for an upstream failure to supply, read or classify.
+
+Classification of the four reasons (read by me in current code; sub-cause counts from run 512e33df's record, the only retained instance):
+
+| Reason | Assigned at | On what input | Sub-causes in 512e33df | Class |
+|---|---|---|---|---|
+| `:unread-new` | futon2 `outer_observation.clj` `giraffe-field` (`(nil? row)`) | no pass row: the item was never read by Giraffe | 1 | **B** (never read); unreachable once IN-2 stops appending |
+| `:completion-definition-not-found` | futon2 `task_completion_surface.clj:23-27` (`describe`), copied by `outer_observation.clj` `undefined-completion?` | the item's file has no checkbox, no located criterion, no completion prose the parsers recognise; producer named `:task-completion-author` | 37 | **B** (could not classify completion; repaired by authoring the definition or fixing the parser) |
+| `:relation-unrecognised` | futon2 `outer_select.clj:243-262` `known-term-field` | relation class not in `#{:focus :associated :useful-elsewhere}` | 44, all `:relation-class :unknown`, `:relation-reason :no-area-row` | **B** (no area row: the relation reader had nothing to read) |
+| `:no-benefit-path` | futon2 `outer_select.clj:445-475` `benefit-partition`, from futon3c `live_r1.clj` `item-r1` `:unlinked` | item-r1's `:why`: `{:reason r}`, `{:ambiguous t}`, `{:no-row true}` ("or that no reader has looked", live_r1.clj:587) or `{:capability-without-population …}` | 57 `:no-row`, 1 `:capability-without-population` | **B** for the 57 (no reader has looked); **A** for the 1 (a read item whose capability links reach no population) |
+
+Totals: **A = 1, B = 139** of 140. Consequences: the Lean `ExclusionReason` (LiveField.lean:30) mixes the two and is for claude-67 to change; until the (B) sources are repaired, those items must show as the failure, not as excluded. IN-2 (running) is not widened: it makes the field equal the publication. Repairing the (B) sources and the item-state display is a later packet, after claude-67's Lean change. These counts are for the old run; the current publication's counts come with IN-2's read-only tally.
