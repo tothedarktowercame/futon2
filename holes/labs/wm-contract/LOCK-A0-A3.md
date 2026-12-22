@@ -113,4 +113,8 @@ Turn 27/15 → 24/12, roots 72/22 → 69/19).; `63335dc1b3` (X1: `policyWeight`,
 lemmas move verbatim from `WarMachine/OutcomeRiskKL` to `AIF/BasePolicyWeight`, one Mathlib import;
 the old file exports the five; `Terms` imports the AIF home; three qualifiers in `Terms`/`Selection`
 respelled to the same constants; `Ambiguity`/`Risk` drop an unused `open Holes`; 7 signatures identical;
-Turn 24/12 → 21/9, roots 69/19 → 67/17).)
+Turn 24/12 → 21/9, roots 69/19 → 67/17).; `4886f000bc` (X2: `WarMachine/PolicyVariationalFreeEnergy` moved
+whole to `AIF/`, only the namespace line changed; the old path exports all 31 public names; five AIF
+files repoint import/open lines and `Terms` respells one qualifier; 31 signatures identical; Turn
+21/9 → 22/9 and roots 67/17 → 68/17, one AIF module added, since `ExactBeliefTrajectory` still imports
+the alias).)
