@@ -19,6 +19,21 @@ CALLS_REFUSED = ":gap/calls-refused"
 MAX_CALLEE_HOPS = 10
 CLOSED_STATES = {"done", "cancelled"}
 INTEGRATE_FORM = "integrate sa-merge into master"
+REVIEW_OUTCOMES = {"approved", "refused"}
+REVIEW_RETRY = "Refused review "
+PLAN_LABEL = "\n\nParent plan: "
+INTEGRATION_RECEIPTS_SQL = """SELECT fix.id, fix.branch, fix.commit_sha
+FROM items AS fix
+WHERE fix.gap_kind = 'step2' AND fix.state = 'done' AND fix.outcome = 'fix'
+  AND NOT EXISTS (
+    SELECT 1 FROM items AS r WHERE r.parent = fix.id AND r.gap_kind = 'review'
+      AND r.state = 'done' AND r.outcome = 'refused'
+  )
+  AND (COALESCE(fix.review, 0) != 1 OR EXISTS (
+    SELECT 1 FROM items AS r WHERE r.parent = fix.id AND r.gap_kind = 'review'
+      AND r.state = 'done' AND r.outcome = 'approved'
+  ))
+ORDER BY fix.id;"""
 COLUMNS = {"file", "line", "ns", "name", "status", "gap", "gaps", "detail", "stage"}
 
 
@@ -87,6 +102,72 @@ def _is_ancestor(commit, tip):
     return proc.returncode == 0
 
 
+def _accepted_fixes(items):
+    return [item for item in items if (item["gap_kind"], item["state"], item.get("outcome"))
+            == ("step2", "done", "fix")]
+
+
+def _review_children(items):
+    children = defaultdict(list)
+    for item in items:
+        if item["gap_kind"] == "review":
+            children[item.get("parent")].append(item)
+    return children
+
+
+def _review_decision(children):
+    outcomes = {item.get("outcome") for item in children if item["state"] == "done"}
+    if "refused" in outcomes:
+        return "refused"
+    return "approved" if "approved" in outcomes else None
+
+
+def _retry_selector_parts(selector):
+    if selector and selector.startswith(REVIEW_RETRY):
+        header, _, text = selector.partition("\n")
+        findings, label, plan = text.rpartition(PLAN_LABEL)
+        if label:
+            return header.removeprefix(REVIEW_RETRY), findings, plan
+    return None, None, selector
+
+
+def _seed_reviews(add, items, work_root):
+    children = _review_children(items)
+    retried = {_retry_selector_parts(item.get("selector"))[0]
+               for item in items if item["gap_kind"] == "step2"}
+    reopening = set()
+    for fix in _accepted_fixes(items):
+        if fix.get("review") != 1:
+            continue
+        fix_id = fix["id"]
+        reviews = children[fix_id]
+        if _review_decision(reviews) is None:
+            reopening.add(fix.get("parent"))
+        if not reviews:
+            if work_root is None:
+                raise ValueError("sampled-review seeding requires the ppq item directory root")
+            workdir = Path(work_root) / fix_id
+            # ppq has incremented attempts on acceptance; this is the accepted run's row.
+            base = _recorded_base(dict(fix, attempts=fix["attempts"] - 1), workdir)
+            if base is None:
+                raise ValueError(f"missing accepted dispatch base for sampled fix {fix_id}")
+            selector = json.dumps({"branch": fix["branch"], "commit": fix["commit_sha"],
+                                   "base": base, "gates": str(workdir / "gates.md")})
+            # ppq cannot yet require a reviewer seat different from the author's.
+            add(f"review {fix_id}", "review", 0, selector, parent=fix_id)
+        for review in reviews:
+            if (review["state"], review.get("outcome")) != ("done", "refused") or review["id"] in retried:
+                continue
+            _, _, plan = _retry_selector_parts(fix.get("selector"))
+            if not _nonblank(plan) or not _nonblank(review.get("evidence")):
+                raise ValueError(f"refused review {review['id']} needs findings and an original step2 plan")
+            selector = f"{REVIEW_RETRY}{review['id']}\n{review['evidence']}{PLAN_LABEL}{plan}"
+            add(fix["form"], "step2", fix["rank"], selector, parent=fix.get("parent"))
+            retried.add(review["id"])
+            reopening.add(fix.get("parent"))
+    return reopening
+
+
 def _integration_selector(items):
     tips = _git(AXOLOTL, "rev-parse", "--verify", "refs/heads/master^{commit}")
     merge = _git(AXOLOTL, "rev-parse", "--verify", "refs/heads/sa-merge^{commit}")
@@ -96,8 +177,10 @@ def _integration_selector(items):
     master, sa_merge = tips.stdout.strip(), merge.stdout.strip()
     ahead = master != sa_merge and _is_ancestor(master, sa_merge)
     pending = []
-    for item in items:
-        if (item["gap_kind"], item["state"], item.get("outcome")) != ("step2", "done", "fix"):
+    children = _review_children(items)
+    for item in _accepted_fixes(items):
+        decision = _review_decision(children[item["id"]])
+        if decision == "refused" or (item.get("review") == 1 and decision != "approved"):
             continue
         commit = item.get("commit_sha")
         if not isinstance(commit, str) or not SHA.fullmatch(commit):
@@ -113,9 +196,12 @@ def _integration_selector(items):
     return None
 
 
-def seed(add, items):
+def seed(add, items, *, work_root=None):
+    # A sampled fix is not settled until reviewed; keep its discovery chain open
+    # while the review or a newly seeded replacement is still outstanding.
+    open_parents = _seed_reviews(add, items, work_root)
     unfinished = [item for item in items if item["state"] not in CLOSED_STATES]
-    open_parents = {item["parent"] for item in unfinished if item.get("parent") is not None}
+    open_parents.update(item["parent"] for item in unfinished if item.get("parent") is not None)
     open_items = [item for item in unfinished
                   if item["state"] != "split" or item["id"] in open_parents]
     open_forms = {item["form"] for item in open_items}
@@ -209,7 +295,10 @@ PPQ_RESULT: {{"outcome":"false-positive","evidence":"<why, with live evidence>"}
 
 def _implementation_prompt(selector, branch, base, workdir):
     fix = json.dumps({"outcome": "fix", "branch": branch, "commit": "<full fix SHA>", "base": base})
-    return f"""Step 2 only: read the parent plan at {selector} before implementing it. If absent or invalid, hold with evidence. Implement only the plan's one aspect; key rules on type, operator, encoding or shape, not function names. Never turn an admitted row into a refusal to get a green result. An intentional refusal must match the exact shape, with an exact message test and the number of live rows it refuses.
+    review_id, findings, plan = _retry_selector_parts(selector)
+    retry = f"\nAddress refused review {review_id} before returning a new fix:\n{findings}\n" if review_id else ""
+    return f"""Step 2 only: read the parent plan at {plan} before implementing it. If absent or invalid, hold with evidence. Implement only the plan's one aspect; key rules on type, operator, encoding or shape, not function names. Never turn an admitted row into a refusal to get a green result. An intentional refusal must match the exact shape, with an exact message test and the number of live rows it refuses.
+{retry}
 
 Run the item gates before committing (AnTT -j 2, nice -n 19; time-box heavy gates at 900 seconds):
 1. `nice -n 19 timeout 900 bb check --antt examples/<item>.axl` on each added/changed example: proofs and twin agreement, 0 open/failed/unchecked/extra-axioms. Copy at least one live futon2 definition verbatim where available; cite its revision and file:line.
@@ -226,12 +315,30 @@ Return the full SHA of the fix on your branch, with the pinned base unchanged:
 PPQ_RESULT: {fix}"""
 
 
+def _review_prompt(selector):
+    receipt = json.loads(selector)
+    branch, commit, base, gates = (receipt[key] for key in ("branch", "commit", "base", "gates"))
+    repo = shlex.quote(str(AXOLOTL))
+    return f"""Sampled judgement review only. Read {gates} and inspect the accepted fix on branch {branch}, commit {commit}, against its recorded dispatch base {base}. Inspect `git -C {repo} diff {base} {commit}`. If running targeted tests, create your own temporary detached worktree at {commit}, not the mutable branch tip or your dispatch tip. Remove only your temporary worktree afterwards. Commit nothing; do not edit the author's worktree or change the queue.
+
+Judge these three points, with exact file:line evidence:
+1. Does the plant actually break the rule this fix implements, and does the targeted new test detect that bug? Inspect the plant and replay only the targeted test if needed.
+2. Do tests pin the exact refusal message for every new refusal (or does the diff introduce none)? A generic assertion that some refusal occurs is not enough.
+3. Are all three probes real futon2 definitions at the cited revision and file:line? Inspect those definitions at that revision, and check that the reported before/after gaps concern the fix.
+
+Do not rerun the mechanical acceptance gates: examples/AnTT checks, forbidden-literal scan, EXPECTED comparison, lint/diff checks and test/evidence presence were already judged. The packet rules below are context; use only the targeted judgement checks above. Return one of these, with concrete findings for all three points when approving, or the exact failed point(s) when refusing:
+PPQ_RESULT: {{"outcome":"approved","evidence":"<findings on plant, exact tests and live probes>"}}
+PPQ_RESULT: {{"outcome":"refused","evidence":"<exact objection and evidence for the replacement fix>"}}"""
+
+
 def _integration_prompt(base, workdir):
     integration = CENSUS.parent
     repo = shlex.quote(str(AXOLOTL))
     return f"""Integration only. Use {integration} on sa-merge, not a new worktree. Confirm it is on sa-merge at the dispatch tip {base} before starting. Do not overwrite another seat's work or remove their untracked artifacts.
 - For Item 0 (the one-time master catch-up named in the requisition/selector), confirm and correct the four stale assertions in axolotl.core-test/gaps-census-classifies-definitions: uses-map, many, map-keyword, returns-vector. Read each row's detail before changing its expectation; run that targeted test and the lint/parens/diff gates. Do not address unrelated failures.
-- For a batch, read accepted receipts from {workdir.parent.parent / 'queue.sqlite'} in SQLite read-only mode (`mode=ro`). Select id, branch, commit_sha from items where gap_kind='step2' AND state='done' AND outcome='fix'. Skip commits already reachable from the dispatch tip. Verify each branch still resolves to its recorded commit, then merge it with `git merge --no-edit <branch>`. On src/axolotl/antt/* conflicts keep both rules and rerun the affected examples and targeted tests. Never take a seat's latest branch tip in place of its accepted commit.
+- For a batch, read accepted receipts from {workdir.parent.parent / 'queue.sqlite'} in SQLite read-only mode (`mode=ro`). Use this query; a sampled fix is ineligible until approved, and a refused fix is never eligible:
+{INTEGRATION_RECEIPTS_SQL}
+  Skip commits already reachable from the dispatch tip. Verify each branch still resolves to its recorded commit, then merge with `git merge --no-edit <commit_sha>`. On src/axolotl/antt/* conflicts keep both rules and rerun the affected examples and targeted tests. Never take a seat's latest branch tip in place of its accepted commit.
 - In the integration worktree, run `nice -n 19 timeout 900 bb examples` (0 differences); compare EXPECTED.tsv as sets against {base} (additions only).
 - As the integration reviewer (the exception to the worker census rule below), run both live censuses against the same futon2 revision:
   `nice -n 19 timeout 590 bb gaps --label futon2-all /home/joe/code/futon2/src`
@@ -244,7 +351,7 @@ PPQ_RESULT: {{"outcome":"fix","commit":"<full new master SHA>","evidence":"<inte
 
 def prompt(item, attempt, cores, last_error, workdir):
     kind, item_id, form = (item[key] for key in ("gap_kind", "id", "form"))
-    if kind not in STEP1_KINDS | {"step2", "integrate"}:
+    if kind not in STEP1_KINDS | {"step2", "integrate", "review"}:
         raise ValueError(f"unknown Axolotl item kind: {kind}")
     if not re.fullmatch(r"[A-Za-z0-9_-]+", item_id) or attempt < 1:
         raise ValueError(f"invalid Axolotl item id or attempt: {item_id!r}, {attempt}")
@@ -268,6 +375,8 @@ def prompt(item, attempt, cores, last_error, workdir):
         sections.append(f"Previous gate refusal; address it before returning a result:\n{last_error}")
     if kind == "integrate":
         sections.append(_integration_prompt(base, workdir))
+    elif kind == "review":
+        sections.append(_review_prompt(selector))
     else:
         branch = f"ppq-axolotl-{item_id}-a{attempt}-{base[:12]}"
         tree = CENSUS.parent.parent / branch
@@ -276,8 +385,10 @@ def prompt(item, attempt, cores, last_error, workdir):
                         "Never work in the shared checkout or another seat's worktree. If resuming this same attempt, verify the existing worktree and branch are yours and based on the pinned SHA; do not reset them.")
         sections.append(_implementation_prompt(selector, branch, base, workdir) if kind == "step2"
                         else _discovery_prompt(kind, purpose, workdir))
-    sections.extend(["If you must stop, give exact evidence. End with one unindented PPQ_RESULT line (valid JSON, no code fence).\n" + HELD,
-                     f"Full packet rules ({RULES_PATH} at {base}):\n{rules.stdout}"])
+    result_rule = "End with one unindented PPQ_RESULT line (valid JSON, no code fence)."
+    if kind != "review":
+        result_rule += " If you must stop, give exact evidence:\n" + HELD
+    sections.extend([result_rule, f"Full packet rules ({RULES_PATH} at {base}):\n{rules.stdout}"])
     text = "\n\n".join(sections)
     ledger = workdir.parent.parent / "bases.tsv"
     # ppq calls prompt only on real dispatch, before it creates the item dir.
@@ -591,6 +702,10 @@ def _check_integration(result):
 def accept(item, result, workdir):
     kind, outcome = item["gap_kind"], result.get("outcome")
     workdir = Path(workdir)
+    if kind == "review":
+        if outcome not in REVIEW_OUTCOMES:
+            return [f"unexpected outcome {outcome} for kind review"]
+        return [] if _nonblank(result.get("evidence")) else [f"{outcome} requires non-empty evidence"]
     if outcome in ("held", "false-positive"):
         return [] if _nonblank(result.get("evidence")) else [f"{outcome} requires non-empty evidence"]
     if kind in STEP1_KINDS and outcome == "split":

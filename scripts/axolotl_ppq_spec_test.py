@@ -10,6 +10,7 @@ from datetime import datetime, timedelta
 import json
 import os
 import shlex
+import sqlite3
 from pathlib import Path
 import subprocess
 import time
@@ -44,14 +45,17 @@ def census(tmp_path, monkeypatch, mini_repo):
     return tmp_path
 
 
-def seed(items=()):
+def seed(items=(), *, work_root=None):
     added = []
 
-    def add(form, kind, rank, selector):
-        added.append(dict(form=form, gap_kind=kind, rank=rank, selector=selector, state="ready"))
+    def add(form, kind, rank, selector, parent=None):
+        item = dict(form=form, gap_kind=kind, rank=rank, selector=selector, state="ready")
+        if parent is not None:
+            item["parent"] = parent
+        added.append(item)
         return len(added)
 
-    spec.seed(add, items)
+    spec.seed(add, items, work_root=work_root)
     return added
 
 
@@ -297,6 +301,78 @@ def test_seed_first_integration_for_strictly_ahead_sa_merge_without_receipts(int
     assert _integrates([]) == []
 
 
+@pytest.fixture
+def sampled_fix(integration_census, tmp_path):
+    _, base, receipt = integration_census
+    root = tmp_path / "non-default-queue" / "items"
+    root.mkdir(parents=True)
+    fix = dict(receipt, review=1, attempts=2, branch="seat", rank=3, parent="discovery",
+               selector=str(root / "discovery" / "step2.md"))
+    sha = fix["commit_sha"]
+    (root.parent / "bases.tsv").write_text(
+        f"accepted\t1\t{sha}\tutc\naccepted\t2\t{sha}\tutc\n"
+        f"accepted\t2\t{base}\tutc\naccepted\t3\t{sha}\tutc\n")
+    return root, base, fix
+
+
+def test_sample_flag_seeds_one_review_using_accepted_attempt(sampled_fix):
+    root, base, fix = sampled_fix
+    added = seed([fix], work_root=root)
+    review, = [item for item in added if item["gap_kind"] == "review"]
+    assert review["parent"] == fix["id"] and review["form"] == "review accepted" and review["rank"] == 0
+    assert json.loads(review["selector"]) == dict(branch="seat", commit=fix["commit_sha"], base=base,
+                                                 gates=str(root / "accepted" / "gates.md"))
+    assert not any(item["gap_kind"] == "integrate" for item in added)
+    assert not any(item["gap_kind"] == "review" for item in seed([dict(fix, review=0)], work_root=root))
+
+
+def test_existing_review_is_not_reseeded(sampled_fix):
+    root, _, fix = sampled_fix
+    review = dict(id="review-id", gap_kind="review", form="review accepted", parent=fix["id"], state="ready")
+    for state in ("ready", "running", "held", "done", "cancelled"):
+        assert not any(item["gap_kind"] == "review"
+                       for item in seed([fix, dict(review, state=state)], work_root=root))
+
+
+def test_refused_review_seeds_one_new_generation_with_findings(sampled_fix):
+    root, _, fix = sampled_fix
+    findings = "Test never sees the refusal message.\nPin the full message."
+    review = dict(id="review-id", gap_kind="review", form="review accepted", parent=fix["id"],
+                  state="done", outcome="refused", evidence=findings)
+    discovery = dict(id="discovery", form="gap :gap/maps", gap_kind="step1", state="split")
+    items = [fix, review, discovery]
+    replacement_items = seed(items, work_root=root)
+    assert not any(item["form"] == discovery["form"] for item in replacement_items)
+    retry, = (item for item in replacement_items if item["gap_kind"] == "step2")
+    assert retry["form"] == fix["form"] and retry["parent"] == fix["parent"] and retry["rank"] == fix["rank"]
+    assert spec._retry_selector_parts(retry["selector"]) == (review["id"], findings, fix["selector"])
+    step2_prompt = spec._implementation_prompt(retry["selector"], "seat2", fix["commit_sha"], root / "retry")
+    assert findings in step2_prompt and f"read the parent plan at {fix['selector']}" in step2_prompt
+    for state in ("ready", "done"):
+        assert not any(item["gap_kind"] == "step2" for item in
+                       seed([*items, dict(retry, id="replacement", state=state)], work_root=root))
+
+
+@pytest.mark.parametrize("verdict,eligible", [(None, False), ("refused", False), ("approved", True)])
+def test_integration_seed_and_prompt_query_agree_on_review_verdict(sampled_fix, verdict, eligible):
+    root, _, fix = sampled_fix
+    review = dict(id="review-id", gap_kind="review", form="review accepted", parent=fix["id"],
+                  state="done" if verdict else "running", outcome=verdict, evidence="findings")
+    items = [fix, review]
+    integrations = [item for item in seed(items, work_root=root) if item["gap_kind"] == "integrate"]
+    assert len(integrations) == int(eligible)
+    if eligible:
+        assert f"accepted {fix['commit_sha'][:12]}" in integrations[0]["selector"]
+    prompt = spec._integration_prompt(fix["commit_sha"], root / "integration")
+    sql = prompt.split("SELECT fix.id", 1)[1].split(";", 1)[0]
+    fields = "id branch commit_sha gap_kind state outcome review parent".split()
+    with sqlite3.connect(":memory:") as db:
+        db.execute("CREATE TABLE items (id, branch, commit_sha, gap_kind, state, outcome, review, parent)")
+        db.executemany("INSERT INTO items VALUES (?,?,?,?,?,?,?,?)", [[item.get(k) for k in fields] for item in items])
+        expected = [(fix["id"], fix["branch"], fix["commit_sha"])] if eligible else []
+        assert db.execute("SELECT fix.id" + sql).fetchall() == expected
+
+
 def _gate_workdir(tmp_path):
     workdir = tmp_path / "q" / "items" / "item"
     workdir.mkdir(parents=True)
@@ -395,6 +471,26 @@ def test_integration_prompt_names_live_batch_source_and_baseline_gates(prompt_re
     fix = next(result for result in _prompt_results(text) if result["outcome"] == "fix")
     assert fix["commit"] == "<full new master SHA>" and "branch" not in fix
     assert spec._recorded_base(dict(item, attempts=0), workdir) == base
+
+
+def test_review_prompt_checks_judgement_only_and_verdict_requires_evidence(prompt_repo):
+    _, base, rules, workdir = prompt_repo
+    accepted = {"branch": "seat", "commit": "a" * 40, "base": base,
+                "gates": str(workdir.parent / "fix" / "gates.md")}
+    item = dict(id="item", form="review fix", gap_kind="review", selector=json.dumps(accepted))
+    text = spec.prompt(item, 1, 2, None, workdir)
+    assert text.splitlines()[0] == "Requisition: M-axolotl — item: review fix"
+    assert text.endswith(rules) and all(value in text for value in accepted.values())
+    assert "plant actually break" in text and "exact refusal message" in text and "at the cited revision" in text
+    assert "Do not rerun the mechanical acceptance gates" in text and "Commit nothing" in text
+    results = _prompt_results(text)
+    assert {result["outcome"] for result in results} == {"approved", "refused"}
+    for result in results:
+        assert spec.accept(item, result, workdir) == []
+        for evidence in (None, "   ", 1):
+            assert spec.accept(item, dict(result, evidence=evidence), workdir)
+    for outcome in ("fix", "held", "false-positive", "reviewed"):
+        assert spec.accept(item, {"outcome": outcome, "evidence": "text"}, workdir)
 
 
 def test_prompt_cannot_record_dispatch_without_rules_at_pinned_base(mini_repo, tmp_path):
