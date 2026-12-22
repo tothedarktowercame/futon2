@@ -271,8 +271,7 @@
                        (or (= :refused (:status assembled))
                            (= :indeterminate (:status assembled))))
                 (assoc assembled :state with-action)
-              (refusal :generic-kernel-unavailable :learning
-                       {:state final-state :received received})))))))))
+                {:status :ok :state final-state :received received}))))))))
 
 (defn- same-step-model? [left right]
   (and (= (:A left) (:A right))

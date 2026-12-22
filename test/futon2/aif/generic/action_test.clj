@@ -114,6 +114,7 @@
         begun (trial/begin raw)
         first-step (trial/step 20 begun (model/received :said 0))
         second-step (trial/step 20 (:state first-step) (model/received :said 1))]
-    (is (= :learning (:piece second-step)))
+    (is (= :ok (:status second-step)))
+    (is (nil? (:reason second-step)))
     (is (map? (get-in second-step [:state :action])))
     (is (map? (get-in second-step [:state :posterior-enclosure])))))

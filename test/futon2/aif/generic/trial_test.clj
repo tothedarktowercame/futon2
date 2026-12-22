@@ -48,22 +48,23 @@
     (is (not-any? (fn [file] (some? (re-find default-pattern (slurp file))))
                   source-files))))
 
-(deftest step-refuses-missing-generic-pieces
+(deftest step-advances-on-supported-observations
   (let [state (trial/begin small-model)]
     (testing "nothing does not invent an observation or action"
       (let [result (trial/step 20 state (model/received :nothing))]
-        (is (= :generic-kernel-unavailable (:reason result)))
-        (is (= :learning (:piece result)))
+        (is (= :ok (:status result)))
+        (is (nil? (:reason result)))
         (is (= 1 (get-in result [:state :t])))
         (is (= 4 (count (get-in result [:state :F]))))
         (is (= 4 (count (get-in result [:state :G]))))
         (is (map? (get-in result [:state :precision])))
         (is (map? (get-in result [:state :action])))
         (is (= (model/received :nothing) (get-in result [:state :record :rcv 0])))))
-    (testing "said updates perception and scores before the posterior refusal"
+    (testing "said updates perception and advances the trial"
       (let [result (trial/step 20 state (model/received :said 0))]
-        (is (= :generic-kernel-unavailable (:reason result)))
-        (is (= :learning (:piece result)))
+        (is (= :ok (:status result)))
+        (is (nil? (:reason result)))
+        (is (= 1 (get-in result [:state :t])))
         (is (not= (:beliefs state) (get-in result [:state :beliefs])))))
     (testing "could-not-say needs its explicit likelihood row"
       (is (= :could-not-say-unmodeled
