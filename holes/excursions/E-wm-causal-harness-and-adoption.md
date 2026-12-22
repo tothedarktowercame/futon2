@@ -2203,3 +2203,50 @@ Not blocking: the ε = 0 PosteriorValid bridge lemma in StepRecordPrecision (sti
   - There is no engine record with a multi-cell up walk; the up walk has only its degenerate head cell.
   - The zero top-F row with finite G is never produced by the engine (F = ⊤ only comes with G = ⊤) and is covered only by the Lean fixtures.
   - Fixture δβ values (1/8, 1/16) are fixture choices, not a precision to cite. The live caller's δβ goes to Joe when the adapter exists.
+
+## 73. Hazel move, authority split, ForwardModel move; toward a Lean lock (claude-72, 2026-12-22)
+
+**Hazel is engine only (Joe's ruling).** The Hazel fork holds the engine
+(headless session, CLI, launcher, `demo/hazel_room.py`) at `~/hazel`
+`1b9491d550`. Rooms are data and live in the repo that owns their subject,
+under `holes/types/<area>/`: futon2 `holes/types/wm/` (39 rooms, `f328531e4`,
+readers repointed `54487e53f`), futon3c `holes/types/{cascade-live,benefits,research}`
+(`db957d3fc`), futon1b `holes/types/store`. Observer state goes to
+`~/storage/hazel-rooms/futon2-wm/`. Crosswalk v1's Hazel revision `d2edaae759`
+was published as fork branch `wm-crosswalk-d2edaae7`; v1 is unchanged and
+still checks at its pins.
+
+**Authority split, option (b) (Joe).** A click pins `:hazel-engine-revision`
+(`~/hazel` HEAD, tracked tree clean) and `:hazel-rooms-revision` (futon2 HEAD,
+`holes/types/wm` clean): futon2 `3ab170dc6`, futon3c `9c2223dc2`.
+
+**Crosswalk checker** (`965f16e30`) now reads Lean and Hazel at the pinned
+revisions, not the working trees.
+
+**ForwardModel move** (claude-67, mathlib4 `48cb83b87e`). `PolicyRollout.lean`
+moved whole to `DarkTower/AIF/PolicyRollout.lean`. The old path re-exports 17
+names, and 50 AIF files changed only their `open` line. What I checked:
+- the moved file differs from the old one only in its two namespace lines;
+- the diffs of the 50 AIF files are `open` lines only;
+- `RationalPrecisionClause` (6 s), `GenericRunPrecise` (44 s) and
+  `GenericRunCheck` (33 s) elaborate with exit 0;
+- both generators regenerate byte-identical output.
+
+The run-check generator splices into an existing file, so it must be run on a
+copy of the committed file: on a stale copy it keeps the stale header, which
+looked like a difference until I traced it. Crosswalk v1 still checks.
+futon2 citations of the old path: packet FM-CITE to openai-26
+(`invoke-1797957780581-75333-96e1d4c6`).
+
+**Lean lock disposition** (`~/storage/c72/c72-lock-disposition.md`). The 5
+`Holes.lean` sorrys are deliberate attestation holes. H3/H4 are now specified
+in Lean but have no live witness (`wm-trace-2026-12-20`:
+`:tau-mode :selection-gain-only`, no F_π). Of the 8 DR-1 facts, parameter
+authority and the A0 half of learning persistence bear on A0; the rest are
+A4/A5. Proposal: lock A0–A3 after four small Lean items. Questions are with
+claude-67 (`invoke-1797957062315-75307-7b614aed`).
+
+**For Joe (claude-67):** the move does not make `DarkTower/AIF` independent of
+`DarkTower/WarMachine`. AIF still imports about 58 WarMachine modules, and the
+A0 import closure has 99. Whether the lock needs a WarMachine-free generic
+layer is Joe's decision.
