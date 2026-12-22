@@ -84,4 +84,6 @@ importing only `Carriers` and Mathlib `Log.Basic`; its fully qualified `Holes.Ex
 and `Holes.softmax` are respelled `AIF.Carriers.…`, which name the same constants because the Holes
 names are `export` aliases, checked by byte-identical `pp.fullNames` signatures; the old path is an
 alias file that imports `Holes` and the new module and exports the eight names, so its importers are
-unchanged).
+unchanged); `28b8026561` (`WarMachine/PolicyPrecision` moves whole to `AIF/PolicyPrecision`,
+importing only `AIF.PolicyPosterior`, one qualifier respelled as above; the old path imports the
+old `PolicyPosterior` path and the new module and exports the 17 names).
