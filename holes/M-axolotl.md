@@ -76,7 +76,7 @@ whose prompt starts with its requisition line:
 **The queue.** `ppq.py --queue axolotl …` with `kind spec`: the prompts and
 gates are in futon2 (see "The queue's spec lives here"); ppq keeps the state in
 `~/storage/ppq-queues/axolotl/queue.sqlite`, item work directories in
-`~/storage/ppq-queues/axolotl/items/<id>/`. Config: `kind axolotl`,
+`~/storage/ppq-queues/axolotl/items/<id>/`. Config: `kind spec`,
 `cores_per_item 2` (AnTT runs `-j 2`), `target_cores` = 2 × the number of Kimi
 seats wanted, `mint kimi` when short of seats. ppq's load gate (`max_load`,
 26 on Zone) holds dispatch while the box is full. A usage-limit failure marks
