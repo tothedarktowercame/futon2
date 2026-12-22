@@ -1,6 +1,7 @@
 (ns futon2.aif.generic.belief-test
   (:require [clojure.test :refer [deftest is]]
             [futon2.aif.generic.belief :as belief]
+            [futon2.aif.generic.free-energy :as free-energy]
             [futon2.aif.generic.model :as model]))
 
 (def arithmetic-model
@@ -43,7 +44,9 @@
         observations [(model/received :said 1) (model/received :nothing)]]
     (is (nil? (belief/exact-belief-update (:A m) (get (:B m) 0) 1 (:D m))))
     (is (nil? (belief/belief-under m [0 1] observations 0)))
-    (is (nil? (belief/belief-under m [0 1] observations 1)))))
+    (is (nil? (belief/belief-under m [0 1] observations 1)))
+    ;; row3_received_stepFreeEnergy_one: no belief before the nothing step, so F is top.
+    (is (= true (:top (free-energy/step-free-energy 8 m [0 1] observations 1))))))
 
 (deftest nothing-keeps-prediction-and-policies-diverge-through-b
   ;; Lean, whole row over [nothing, nothing], policy [0 0]: row4_received_belief_zero
@@ -55,6 +58,10 @@
         said [(model/received :nothing) (model/received :said 0)]]
     (is (= [1 0] (belief/belief-under m [0 0] nothing 0)))
     (is (= [4/5 1/5] (belief/belief-under m [0 0] nothing 1)))
+    ;; row4_received_stepFreeEnergy_zero / _one: F is exactly 0 at both steps.
+    (doseq [t [0 1]]
+      (let [f (free-energy/step-free-energy 8 m [0 0] nothing t)]
+        (is (= [false 0 0] [(:top f) (:lo f) (:hi f)]))))
     (is (not= (belief/belief-under m [0 0] nothing 1)
               (belief/belief-under m [0 0] said 1)))
     (is (not= (belief/belief-under m [0 0] nothing 1)
