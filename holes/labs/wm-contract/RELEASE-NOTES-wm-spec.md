@@ -178,7 +178,19 @@ changed; whether the old form is recovered as a case of the new one.
   (`valid_iff_validWithin_zero` and its stack counterpart).
 - **Build finding:** the engine's fixtures currently carry a tolerance near
   0.17 (seat run at futon2 `e75046749`, not verified by me), far above the cap.
-  Tightening it is engine work before any click.
+  Tightening it is engine work before any click. The seat's breakdown
+  (`~/storage/c72/Dbd-report.md`, not verified by me): most of the 0.17 is a
+  loose stated bound on logarithms (actual log errors near 3e-8), but with the
+  actual log errors substituted only 4 of 13 fixture records fit the cap; the
+  other nine fail on a real error in the stored precision equation, up to
+  about 0.035.
+- **Earlier agreement claims, restated:** the Lean/Clojure agreement results
+  on prepared records (A0-6a to A0-16, packet 5 slices 1-3, W4/W4b,
+  `run_record_test`) were made at tolerance 3 x 0.17, about 0.5. They show
+  that the two checkers agree on those prepared records at that tolerance.
+  They do not show agreement at the cap, closeness to the ideal run, or
+  acceptance of any live record. The exact count checks at tolerance 0 and the
+  action certificates were not made at that tolerance and stand as they were.
 
 ## On proving each version adapts the last
 
