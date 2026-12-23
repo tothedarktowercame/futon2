@@ -216,11 +216,17 @@
                                  {:index 1 :lo 1/4 :hi 1/4}]))))))
 
 (deftest duplicate-box-index-test
-  (testing "a duplicated box index with otherwise complete boxes is detached"
+  (testing "a duplicated box index with a missing index is detached"
     (is (= {:status :refused :reason :detached-boxes}
            (admit (assoc (lower-row)
                          :boxes [(box 0 3/4 d21)
-                                 (box 0 1/4 d21)]))))))
+                                 (box 0 1/4 d21)])))))
+  (testing "full coverage plus an identical repeated index is detached (count check, not coverage)"
+    (is (= {:status :refused :reason :detached-boxes}
+           (admit (assoc (lower-row)
+                         :boxes [(box 0 3/4 d21)
+                                 (box 1 1/4 d21)
+                                 (box 0 3/4 d21)]))))))
 
 (deftest reversed-order-point-tie-test
   (testing "point tie with boxes serialized in reverse order certifies the lowest action index"
