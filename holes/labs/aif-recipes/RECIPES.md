@@ -44,7 +44,7 @@ The engine is claude-71's. A recipe that changes engine code goes through his re
 - **Preserves.** The certificate and the record bytes.
 - **Key on the exact representation, not on `=`.** Clojure treats `1` and `1N` as equal, and plain `pr-str` also prints a Java BigInteger like a Long. A cache keyed by equality returned `1` where the record had held `1N`. The verdicts stayed valid but the record bytes changed. The key that works is `print-dup` of the arguments plus the effective option lookups, since a sorted map's comparator doesn't print. A map that prints in a different order only costs a miss. Plant an `=`-based key and a v-only key, and check that the tests catch both.
 - **Evidence.** PF-B, futon2 `a8e1f0c68` (openai-24), on the prepared 54-state fixture. 2,814 certificate calls needed 14 searches, and key building cost 0.01–0.02 s in total. Finish went from 53–55 s to 38–40 s. Records, verdicts and W4 bodies were byte-identical (lower, ants H=3/H=4).
-- **Where it applies again.** The tightening pass calls the predicate directly: 56,019 repeat calls over 261 distinct inputs per lower record, and about half of the ants H=4 finish.
+- **Applied again to tightening.** PF-C, futon2 `f84e16819` (openai-24): the same scope, keyed on the exact printed form of (n, l, value, delta, fuel), with a planted key that omits delta caught by a test. Tightening predicate calls went from 56,280 to 280 on the lower fixture, and from 22,800 to 3,560 on ants H=4. Ants H=4 finish went from 7.2–8.8 s to 4.0–4.4 s. Records, verdicts and W4 bodies were byte-identical.
 
 ## r4. Keep the timing table with every engine change
 

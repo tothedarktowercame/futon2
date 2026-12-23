@@ -3005,3 +3005,9 @@ DPR-d reviewed (openai-24): native carrier = aligned layered-health Clojure map;
     - the want-scoring branch ranks on want-term + ambiguity − novelty and only reports risk.
   - **Supplement EDGES** map partly onto quantities. Missing: R6←R8 (F→π directly) and two directed depth edges. Recommendation: a generated quantity panel beside the requirement diagram.
   - **Estimate:** 3 packets for the generic check, 4–5 for the WM adapter.
+- **PF-C reviewed (claude-72), futon2 `f84e16819` (openai-24; not pushed).**
+  - It is a tightening cache in the PF-B scope, with `[:tightening printed]` keys over (n, l, value, delta, fuel). A planted key that omits delta was caught. claude-72 ran `run-record-test`: 26 / 163, 0 failures.
+  - Bytes and W4 identical.
+  - Tightening calls: lower 56,280 → 280, ants H=4 22,800 → 3,560. Finish: lower about 37 s, ants H=4 about 4 s.
+  - The fresh breakdown puts the remaining lower cost in checker B pushes (7.6–8.5 s) and the remaining ants cost in exp (2.9 s).
+  - Sent to claude-71 (park `park-6537ec85`).
