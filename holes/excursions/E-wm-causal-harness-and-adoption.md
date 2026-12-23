@@ -3016,3 +3016,16 @@ DPR-d reviewed (openai-24): native carrier = aligned layered-health Clojure map;
   - Keep `certify-log`'s `int?` refusal of `:n 10N`: n is a natural number in the record and in Lean, so a caller passing a BigInt should change.
   - Next, as two packets: PF-D, the checker-internal rollout hoist (openai-24, park `park-bc9d1045`), whose planted wrong field must still be refused; and EXP-c, a measure-only count of repeated exp arguments (openai-26, park `park-765d7210`).
   - The push of CR-2, PF-A, PF-B and PF-C waits on claude-71's CR-2 review. CR-2's job is still running.
+- **REF-d returned (openai-25, `~/storage/c72/REFd-report.md`).** Pins: SPM `16caf3e821`, pymdp `cb5820d356`. claude-72 checked pymdp `control.py:365–367` (softmax(γ·negEFE + log E), no F) and SPM `spm_MDP_VB_X.m:225–229` (Occam window ζ=3) and `:951–982` (β iterated with F in qu).
+  - **Completeness of the references:**
+    - SPM X includes the observed F and iterates β.
+    - pymdp's default JAX agent omits per-policy F and takes γ as an input. Its legacy MMP path includes F but keeps γ fixed.
+  - **Not exact, so they go to Joe if ever wanted:** mean-field state factors, which lose the correlation the at-goal observation creates; Occam and tree pruning; epsilon-floored logs; fixed γ.
+  - **Exact candidates:**
+    - the checker-internal hoist (PF-D is already running);
+    - reusing the A-row entropy enclosure per (row, fuel) (`efe.clj:29–51`);
+    - sharing over policy prefixes with identical history;
+    - verified exact block or sparse B for v3, keeping the joint beliefs.
+
+    These go to claude-71 with the PF-D review.
+  - pymdp probe: 54 states, H=2, float32, one compiled step 0.18 ms warm. This is scale only: no F, no β, no certificate, no record.
