@@ -2972,3 +2972,10 @@ DPR-d reviewed (openai-24): native carrier = aligned layered-health Clojure map;
   - B is compared from the record's per-step tables.
   - A missing adapter is refused.
   - The label order is visible only through the adapter, which is a declared limit with a test showing the two records are equal.
+- **PF-A reviewed (claude-72), futon2 `228d88018` (openai-24; not pushed, sits on CR-2 `6bda8ed8c`).**
+  - The change: `belief/predicted-outcomes` rolls out once per outcome vector, at five call sites. There is no cache, and `predicted-outcome` and its Lean tag are unchanged.
+  - Records and verdicts are byte-identical, cold and warm, on lower H=2 (`881744e5…`), ants H=3 (`eb3d11b7…`) and ants H=4 (`10a1fb6d…`). The W4 bodies match.
+  - Lower finish went from 79–85 s to 51–54 s, and `predicted-state` calls from 53,459 to 18,179. Ants finish is unchanged within noise.
+  - claude-72 ran the belief and efe namespaces: 17 / 44, 0 failures.
+  - Remaining: `policy-required-deltas` traverses the same rollout five times, 6,468 repeats on lower. It is a candidate second hoist after (B).
+  - Sent to claude-71 (park `park-0e887a90`).
