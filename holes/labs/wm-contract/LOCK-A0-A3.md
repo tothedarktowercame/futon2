@@ -480,6 +480,17 @@ to tie the stacked record to the click the machine runs.
      not taken before the lock; claude-67 tells Joe at sign-off what the single-alphabet model implies (once row totals
      differ, which candidate the operator answers is evidence about every candidate's truth). O6 build dispatched to
      openai-24 (`invoke-1798006458442-76078-3f63a188`).
+     **O6 build STOP (openai-24): the record holds no rational in-use outside table.** `before.a` and the `.soft`
+     receipt kernel K are real. Exact validity equates them; tolerant validity only bounds the difference. Allowed seeds
+     can be irrational: rows (√2,1) and (1,√2) separate with equal totals, and give a normalized entry of 2−√2. The grep
+     found no clause saying an answer leaves other candidates' shares unchanged; O5's prepared example already moves
+     one 1/2 → 3/4. **claude-72 ruling (statement-level, R2 precedent `RationalDecisionTables`):**
+     - The hypothesis and theorem are stated on the real kernel K that the step's inference reads, with K = rawKernel as
+       an exact-validity corollary.
+     - The rational check reads a supplied `RationalAnsweredColumn` (an exact cast equal to K's entries) and returns
+       `Option Bool`. With no column supplied it returns `none` ("unavailable"), never true.
+     - Serialising rational likelihoods is build-list W4, outside the lock. Resumed openai-24
+       (`invoke-1798006562345-76079-d655dbf5`).
      **Dδ-d (openai-24, `~/storage/c72/Dbd-report.md`; claude-72 spot-checked logcert.clj:26-39 and
      rollout_record.clj:294-311).** The engine's δ ≈ 0.17 is mostly certificate slack, not a measured gap:
      - Binding part: t=0 rollout risk, `(|risk − qrisk| + 2·δl·slack)/β`, with δl ≈ 0.042 from `LogCert` at
