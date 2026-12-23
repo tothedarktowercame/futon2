@@ -469,6 +469,17 @@ to tie the stacked record to the click the machine runs.
      Belled claude-67 (`invoke-1798006395665-76077-5e2a0ab8`) with the proposed resolution: restate O6 on the in-use
      normalized table (min over holds-states of L ≥ max over fails-states), add the declared-seed corollary, and declare
      a limit for learned tables.
+     **claude-67 ruling (2026-12-23): accepted.** He checked the witness, the Bayes identity and the equal-row-total
+     corollary by hand. Conditions: (1) only the O6 bullet's comment may be reworded; (2) the hypothesis is stated on
+     the record's rational in-use table, decidable per answered step (per-step reporting is diagnostic build work,
+     outside the lock); (3) check whether an answer about c moves holdsShare j for j ≠ c; if it does, add it to the
+     declared limit with a plant, and any clause claiming otherwise goes back to him; (4) a report-only probe of how many
+     adverse credits reverse 9/1/1/9 and whether seed-consistent credits can. Declared-limit wording: O6 is claimed where
+     the in-use table separates in the min/max sense; this holds at the declared seed before learning; learning can
+     remove it; the witness is kept as a plant; the count from (4) is included if finite. Per-candidate normalization is
+     not taken before the lock; claude-67 tells Joe at sign-off what the single-alphabet model implies (once row totals
+     differ, which candidate the operator answers is evidence about every candidate's truth). O6 build dispatched to
+     openai-24 (`invoke-1798006458442-76078-3f63a188`).
      **Dδ-d (openai-24, `~/storage/c72/Dbd-report.md`; claude-72 spot-checked logcert.clj:26-39 and
      rollout_record.clj:294-311).** The engine's δ ≈ 0.17 is mostly certificate slack, not a measured gap:
      - Binding part: t=0 rollout risk, `(|risk − qrisk| + 2·δl·slack)/β`, with δl ≈ 0.042 from `LogCert` at
