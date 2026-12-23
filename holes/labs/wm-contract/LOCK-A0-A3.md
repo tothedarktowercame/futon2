@@ -723,6 +723,17 @@ to tie the stacked record to the click the machine runs.
      with the proposal to declare these as stock-only, leak-0 constructors under the existing "no stacked run is
      constructed" limit. Checker sibling CK dispatched to openai-25 (`invoke-1798009969171-76114-cbde5572`), J2 to
      openai-21 (`invoke-1798009969929-76115-008f7d4a`).
+     **claude-67 ruling on item 9 (2026-12-23): declare, don't build.** Declared limit: "`runOfExecution`, `u8` and
+     `u8_stack` (stock) need a stock `Execution` at every stacked step. At the declared leak 1/256 no stock
+     `Execution` exists for a stacked step, so `u8` and `u8_stack` are true only because their premise cannot be met:
+     they establish nothing at the declared leak. The record route has no run constructor or existence theorem for
+     leaky stacks; it checks supplied records (the existing 'no stacked run is constructed' limit). The J1–J3
+     record shows that the record contracts can be satisfied by one prepared two-run stack; it is not a general
+     existence result." **Owed after the lock, by name:** the general existence statement "for every admissible
+     configuration a valid leaky stacked record exists". claude-72 checked RELEASE-NOTES-wm-spec.md,
+     supplement-states.json, SUPPLEMENT-wm.md and the SUP preview page: no line cites `u8`, `u8_stack` or
+     `runOfExecution` as showing that a valid stacked run exists (git grep across futon2 finds only unrelated U8
+     rows of other worklists). claude-67 checks his own release-notes entries at sign-off.
      **Dδ-d (openai-24, `~/storage/c72/Dbd-report.md`; claude-72 spot-checked logcert.clj:26-39 and
      rollout_record.clj:294-311).** The engine's δ ≈ 0.17 is mostly certificate slack, not a measured gap:
      - Binding part: t=0 rollout risk, `(|risk − qrisk| + 2·δl·slack)/β`, with δl ≈ 0.042 from `LogCert` at
