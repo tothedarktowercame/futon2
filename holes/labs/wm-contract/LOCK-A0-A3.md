@@ -400,6 +400,13 @@ to tie the stacked record to the click the machine runs.
        model; (W2) the stored-β/representative-point precision residual; (W3, optional) an exact-tie witness
        if the adapter is to accept proved ties; (W4) the rational-likelihood serialisation above. Live:
        0/1 pinned, 0/6 recent raw tick files carry A0 records.
+     - **claude-71 ack (no disagreement), 2026-12-23:** W2 is not closed by a smaller δβ (residual ≈ |e′(β)|·|β−root|
+       ≈ 10⁻⁴ at the locked δβ, ~100× over 2⁻²⁰); engine plan: walk stops at δβ as now, then a residual-driven
+       refinement inside the final bracket picks the stored β, else a typed refusal (cost untested). W3: keep
+       `:indeterminate` on proved exact ties (a tie means the model lacks discriminating evidence; any tie-break
+       would be a declared rule outside the model); not blocking, Joe's call. Ownership: W1 Lean soundness to
+       claude-67/codex-64, engine transcription claude-71 after (option: certify residual expressions directly
+       rather than tighten LogCert); W2 and W4 claude-71 writes/reviews, openai-26 builds; nothing before the lock.
      **O2 record contract (fixed in advance, claude-67):** validity of the fixed-upper record
      learns A and C only, per kind, each with its own forgetting rate (linked kind ω_A = 9/10,
      ω_C = 1; outside kind rate 1 for both); B learned at the declared rate with credit to the enacted action, by the BL-2E statistic and sidecar (Joe's B-learning and (E) rulings below); D and E are given and the
