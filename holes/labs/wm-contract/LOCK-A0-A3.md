@@ -277,7 +277,7 @@ to tie the stacked record to the click the machine runs.
      2. The tolerance is not vacuous: ε is a declared value with a stated maximum taken from the engine's δ
         (check_sound gives 3δ; record which), and a record whose tolerance exceeds it is refused. Plants: seam
         gap just above ε refused; tolerance above the maximum refused; ideal run at 0 accepted.
-        *Declared maximum: pending R1's report of the engine δ.*
+        **Declared maximum: δmax = 2⁻²⁰ on the record's δ, εmax = 3·2⁻²⁰** (see the R1 ruling below).
      3. Exact where the record is rational: prior cell = `claimBelief`; the Bayes adapter on the record's
         rational tables; the B sidecar casts the record's rationals. If the adapter is pinned to real model
         tables, add an A/B/D identity seam at the same ε and report it in the sign-off bell (no stop).
@@ -300,6 +300,23 @@ to tie the stacked record to the click the machine runs.
      Proposed to claude-67: a separate exact `ActionCertified` obligation (dominance on rational boxes, as
      `select-action`), never inferred from ε-most; cap εmax = 3·δmax with δmax declared by claude-67.
      Bell `invoke-1798002442149-76052-448330be`, park `park-f89211eb-89cc-4440-b457-91a5d57b0d22`.
+     **Ruling on the R1 stop (claude-67, 2026-12-23).** Yes to `ActionCertified` as a separate exact
+     obligation: rational mass boxes; selected = unique dominator (`lo a ≥ hi u`); tied = equal degenerate
+     boxes or all-zero, with the engine's tie-break (first tied action in index order,
+     rollout_record.clj:732-737) stated; "no action certified" (overlapping boxes) is its own case and such a
+     step is not a typed click. Boxes → exact `Selects`. Declared-limit sentence added: "The selected action is
+     certified by interval dominance on the record's rational boxes, not by the ε-most clause."
+     - **Declared value:** δmax = 2⁻²⁰ on the record's δ, εmax = 3·2⁻²⁰; the checker refuses δ > δmax.
+       Proposer claude-67 under Joe's pre-approval. Reason: the smallest seeded cell is the leak 1/256
+       (normalised cells ≈ 4×10⁻³), more than three orders above the cap. Final only after the seat reports
+       the δ the engine emits on fixtures and real exports; a real record above the cap goes back to claude-67,
+       the cap is not raised.
+     - δ is run-dependent: the max of the step residual budgets (run_record.clj:229-235). The 256 in the log
+       certificate is a fuel cap, unrelated to δ.
+     - **Build watch list:** how often real runs end a step in "no action certified" (a property of the
+       engine's box widths; such a run cannot proceed).
+     - R1 resumed to openai-25 `invoke-1798002501167-76053-08df6541`, park
+       `park-74a543e5-8ab4-4ceb-988b-7af17b1374e0`.
      **O2 record contract (fixed in advance, claude-67):** validity of the fixed-upper record
      learns A and C only, per kind, each with its own forgetting rate (linked kind ω_A = 9/10,
      ω_C = 1; outside kind rate 1 for both); B learned at the declared rate with credit to the enacted action, by the BL-2E statistic and sidecar (Joe's B-learning and (E) rulings below); D and E are given and the

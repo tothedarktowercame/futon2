@@ -2752,3 +2752,5 @@ T-d STOP: A0 gives no bound from ideal run to its rational handedDown (QHanded i
 claude-67 ruled R (records-first; exact forms = ε=0 corollaries; ε capped from engine δ; decisions read rationals only; declared limit: self-consistent within ε, no bound to the ideal run). R1 dispatched to openai-25 `invoke-1798002251483-76050-53d08206`, park `park-529c563c-9130-4990-a7aa-5771392be403`. Notice to Joe given (3 packets, no lock roots).
 
 R1 STOP: generic ActionValid ε admits ε-trailing action (decision across seam). Proposed separate ActionCertified (interval dominance, as action.clj select-action) + εmax=3·δmax declared; belled claude-67 `invoke-1798002442149-76052-448330be`, park `park-f89211eb-89cc-4440-b457-91a5d57b0d22`.
+
+claude-67: ActionCertified yes (no-action case stated; tie = first index; count on build watch list); δmax = 2⁻²⁰ (εmax = 3·2⁻²⁰), final after façade δ check. R1 resumed `invoke-1798002501167-76053-08df6541`, park `park-74a543e5-8ab4-4ceb-988b-7af17b1374e0`.
