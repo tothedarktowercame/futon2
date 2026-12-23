@@ -274,7 +274,26 @@
                             "sha256:transplanted-enacted")
           result (derive* request)]
       (is (= :refused (:status result)))
+      (is (= :stale-enacted-pin (:reason result)))))
+  (testing "a present expectation against an absent enacted pin is stale, not derived"
+    (let [request (update base-request :enacted dissoc :pin)
+          result (derive* request)]
+      (is (= :refused (:status result)))
       (is (= :stale-enacted-pin (:reason result))))))
+
+(deftest refuses-missing-enacted-pin-authority
+  (testing "both expected-enacted-pin and the enacted pin absent is refused"
+    (let [request (-> base-request
+                      (dissoc :expected-enacted-pin)
+                      (update :enacted dissoc :pin))
+          result (derive* request)]
+      (is (= :refused (:status result)))
+      (is (= :missing-enacted-pin-authority (:reason result)))))
+  (testing "expectation absent with an enacted pin present is refused"
+    (let [request (dissoc base-request :expected-enacted-pin)
+          result (derive* request)]
+      (is (= :refused (:status result)))
+      (is (= :missing-enacted-pin-authority (:reason result))))))
 
 (deftest refuses-unexpected-schema
   (testing "an input :schema/id other than the request schema is refused"
