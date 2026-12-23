@@ -111,6 +111,17 @@ to tie the stacked record to the click the machine runs.
      before/after from the run, raw B and action, fixed D/E, smoothed/passed/outside/handed at each
      active step). Lower slots are placeholders for O2-4. Plants: an absent outside keeps the
      linked A term, adds no outside A/C count; a changed D-after is refused. Live: 0.
+     **O2-4 landed; O2 done** (mathlib4 `7bcdaa64bd`, same module, openai-23, reviewed by
+     claude-72): `assemble` fills the lower slots with the record of each actual active lower run
+     (step 1 at positive stop is `stepOneRecord` verbatim; none past the stop). `producer`: under
+     `HasHabit`, `SuppliedNormalizes` and `ActiveLowerOk` (the recording interface's `Ok` on the
+     actual active lower runs), ∃ rec, `rec.Valid ∧ rec.Records R`. `assemble_carries` /
+     `assemble_validStack`: records of consecutive runs, the second starting at the first's
+     `Level.next`, satisfy `Carries` and form a `ValidStack` (raw B via `next_raw_carry`, lower seam
+     via `carried`). `assemble_b_stop_zero`: no action and B forgetting only at stop 0. Plants
+     refused: post-stop lower record, a lower record of a different run, broken adjacent carry, an
+     alternate step-1 record; stop-0 and stop-1 cases valid. O3 must discharge the three premises
+     for the click level. Live: 0.
      **O2 record contract (fixed in advance, claude-67):** validity of the fixed-upper record
      learns A and C only, per kind, each with its own forgetting rate (linked kind ω_A = 9/10,
      ω_C = 1; outside kind rate 1 for both); B learned at the declared rate with credit to the enacted action, by the BL-2E statistic and sidecar (Joe's B-learning and (E) rulings below); D and E are given and the
