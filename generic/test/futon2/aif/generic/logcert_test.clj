@@ -6,6 +6,59 @@
             [futon2.aif.generic.transcendental :as transcendental]
             [futon2.aif.generic.trial :as trial]))
 
+;; The pre-PF-I definitions are the oracle; keep their recursion and operators.
+(defn- exact-rational? [value]
+  (or (integer? value) (ratio? value)))
+
+(defn- pow-rational [fuel base exponent]
+  {:pre [(int? fuel) (>= fuel 0) (number? base) (exact-rational? base)
+         (int? exponent) (>= exponent 0)]
+   :decreases fuel}
+  (cond
+    (zero? exponent) 1
+    (zero? fuel) 1
+    :else (* base (pow-rational (dec fuel) base (dec exponent)))))
+
+(defn- two-power [fuel exponent]
+  {:pre [(int? fuel) (>= fuel 0) (int? exponent) (>= exponent 0)]
+   :decreases fuel}
+  (if (or (zero? exponent) (zero? fuel))
+    1
+    (*' 2 (two-power (dec fuel) (dec exponent)))))
+
+(defn- printed [x]
+  (binding [*print-dup* true] (pr-str x)))
+
+(defn- checked-power [f fuel base exponent]
+  (try
+    [:value (f fuel base exponent)]
+    (catch ArithmeticException e
+      [:arithmetic-exception (.getMessage e)])))
+
+(deftest closed-form-rational-power-matches-recursion
+  (doseq [base [0 1 1N (biginteger 1) (int 2) (short -2) (byte 2)
+                -1 -2 -2N Long/MIN_VALUE Long/MAX_VALUE
+                1/2 -2/3 3/2 -7/3
+                (clojure.lang.Ratio. (biginteger 4) (biginteger 2))
+                (clojure.lang.Ratio. (biginteger 3) (biginteger -6))
+                (clojure.lang.Ratio. (biginteger 3) (biginteger 0))]
+          exponent [0 1 2 5 62 63 64 71]
+          fuel (distinct [0 1 (max 0 (dec exponent)) exponent (+ exponent 3)])]
+    (let [expected (checked-power pow-rational fuel base exponent)
+          actual (checked-power #'logcert/pow-rational fuel base exponent)
+          label (pr-str {:fuel fuel :base (printed base) :exponent exponent})]
+      (is (= expected actual) label)
+      (is (= (printed expected) (printed actual)) label))))
+
+(deftest closed-form-two-power-matches-recursion
+  (doseq [exponent [0 1 2 31 62 63 64 200 213]
+          fuel (distinct [0 1 (max 0 (dec exponent)) exponent (+ exponent 3)])]
+    (let [expected (two-power fuel exponent)
+          actual (#'logcert/two-power fuel exponent)
+          label (pr-str {:fuel fuel :exponent exponent})]
+      (is (= expected actual) label)
+      (is (= (printed expected) (printed actual)) label))))
+
 (defn- inside-double-bracket? [n x]
   (let [oracle (Math/exp (double x))]
     (and (<= (double (logcert/exp-lo n x)) oracle)

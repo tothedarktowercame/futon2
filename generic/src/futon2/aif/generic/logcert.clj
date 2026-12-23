@@ -50,14 +50,25 @@
   {:pre [(number? value) (exact-rational? value)] :post [(integer? %)]}
   (- (floor-grid-rational (- value))))
 
-(defn- pow-rational [fuel base exponent]
+(defn- pow-rational
+  "The recurrence starts at literal 1 and consumes one fuel and one exponent
+  per multiplication, so its closed form equals the Lean rational power at
+  min(fuel, exponent) (used in DarkTower.AIF.taylorSum and taylorRad).
+  Evaluate by binary powers with the original checked *, not promoting *'."
+  [fuel base exponent]
   {:pre [(int? fuel) (>= fuel 0) (number? base) (exact-rational? base)
-         (int? exponent) (>= exponent 0)]
-   :decreases fuel}
-  (cond
-    (zero? exponent) 1
-    (zero? fuel) 1
-    :else (* base (pow-rational (dec fuel) base (dec exponent)))))
+         (int? exponent) (>= exponent 0)]}
+  (let [k (long (min fuel exponent))]
+    (if (zero? k)
+      1
+      ;; The first multiply normalizes the representation (including raw
+      ;; Ratios). Square only when that power is needed by the exponent.
+      (loop [k k, power (* base 1), acc 1]
+        (if (= k 1)
+          (* power acc)
+          (recur (unsigned-bit-shift-right k 1)
+                 (* power power)
+                 (if (odd? k) (* power acc) acc)))))))
 
 (defn- factorial [fuel n]
   {:pre [(int? fuel) (>= fuel 0) (int? n) (>= n 0)] :decreases fuel}
@@ -65,12 +76,17 @@
     1
     (*' n (factorial (dec fuel) (dec n)))))
 
-(defn- two-power [fuel exponent]
-  {:pre [(int? fuel) (>= fuel 0) (int? exponent) (>= exponent 0)]
-   :decreases fuel}
-  (if (or (zero? exponent) (zero? fuel))
-    1
-    (*' 2 (two-power (dec fuel) (dec exponent)))))
+(defn- two-power
+  "The recurrence starts at literal 1 and consumes one fuel and one exponent
+  per doubling, so its closed form equals the Lean power 2^min(fuel, exponent)
+  (used in DarkTower.AIF.roundDown, roundUp and expTaylor). As with *', 2^62
+  is still a Long but 2^63 and larger are BigInt."
+  [fuel exponent]
+  {:pre [(int? fuel) (>= fuel 0) (int? exponent) (>= exponent 0)]}
+  (let [k (long (min fuel exponent))]
+    (if (< k 63)
+      (bit-shift-left 1 k)
+      (bigint (.shiftLeft BigInteger/ONE (int k))))))
 
 (defn- round-down-grid [p value]
   (let [scale (two-power (inc p) p)]
