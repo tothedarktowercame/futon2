@@ -388,7 +388,9 @@
                          (assoc :rates {:eta-a 1/2 :eta-c 1/2 :eta-e 0
                                         :omega-a 1/2 :omega-c 1/2 :omega-d 1/2 :omega-e 1/2})))
         after (:record predecessor)
-        successor (run-chain-fixture (rounded-input predecessor p))
+        successor-input (rounded-input predecessor p)
+        input-counts (mapv (:counts successor-input) [:a :c :d :e])
+        successor (run-chain-fixture successor-input)
         before (:record successor)
         entries (mapv carry/chain-entry [predecessor successor])
         after-counts [(get-in after [:wholeCounts :aAfter]) (get-in after [:wholeCounts :cAfter])
@@ -398,7 +400,8 @@
     ;; A and D include noninteger dyadics; this is not just an integer passthrough.
     (is (= [[[15/8 1/2] [5/8 3/2]] [2 1/2] [5/4 3/4] [0 1 1/2 1/2]] after-counts))
     (is (every? #(integer? (* (bit-shift-left 1 p) %)) (flatten after-counts)))
-    (is (= after-counts before-counts))
+    (is (= after-counts input-counts before-counts))
+    (is (= (print-dup-form after-counts) (print-dup-form input-counts) (print-dup-form before-counts)))
     (is (= [0 0] [(first (:eAfter after)) (first (:eBefore before))]))
     (is (= {:status :ok :seams 1} (carry/check-chain-rounded p entries)))
     (is (= {:status :ok :seams 1} (carry/check-chain entries)))))
