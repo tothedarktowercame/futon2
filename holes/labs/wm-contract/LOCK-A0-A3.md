@@ -18,9 +18,16 @@ to tie the stacked record to the click the machine runs.
   plus two added during the work: step 0 of a click receives nothing (bullet "A click starts with
   nothing received"); and the stacked record is proved for a supplied run, existence of a run is
   not proved, as in the generic theory (U8 bullet).
-- **Assumed "accept", pending Joe:** the operator's answer as the instrument of a return (LR-c);
-  the upper preference as a yes/no on "mission delivered"; work changes claim truth only at the
-  upper level.
+- **Joe's answers on the three assumed choices (2026-12-23):**
+  1. Operator's answer as the instrument of a return (LR-c): **rejected.** Joe: "my judgement
+     shouldn't be blocking, the machine should be able to continue onto something else". The
+     answer becomes its own observation channel (a kind) that can arrive at any step, including
+     a later click. This changes frozen Lean (return rule and return instances); Joe's ruling
+     authorises that change. Packets to follow.
+  2. Upper preference as a yes/no on "mission delivered": **accepted for now**; refinements
+     (benefit weighting, rung ladder) at a later date.
+  3. Work changes claim truth only at the upper level: Joe, "each layer to do its scoring
+     independently, in the first instance"; reading being confirmed with Joe.
 - **Live data:** no live record carries the inputs of the L7 checker today (0); the producer
   export is the build step that changes this.
 
