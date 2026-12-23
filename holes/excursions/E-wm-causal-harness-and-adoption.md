@@ -2736,3 +2736,5 @@ O4 stopped at discovery (openai-25, `~/storage/c72/O4-report.md`): `outstanding`
 O4-1 accepted: mathlib4 `912027c6fa` (LifecycleAnswerRule.lean; typed clicks every active step, request ledger with cross-run carry, plants). claude-72 lake env lean exit 0, grep clean. O4-2 dispatched to openai-25 `invoke-1798000590421-76039-fa3939de`, park `park-b20655fe-ac34-4e19-840e-745c803775c0`.
 
 O4-2 stopped: no concrete two-run O3 lifecycle fixture exists for a full positive. claude-72: under the existing declared limit 'no stacked run is constructed'; scope = rule + producers + provenance theorem + labelled projection tests. Resumed on openai-25 `invoke-1798000720860-76040-dd6625c2`, park `park-059c7545-7ce7-4979-96fb-481d6045d4b4`.
+
+O4-2 accepted, O4 complete: mathlib4 `bb92061638` (AnswerRuleOk, producers, provenance theorem, projection tests). claude-72 lake env lean exit 0, grep clean, no importers. O5-d (AgreesWithLifecycle after an answer; U5 currently required nowhere) dispatched to openai-25 `invoke-1798001014801-76042-7f94bc72`, park `park-3ed8a8b4-3935-4a79-af48-8e6c3bb7a818`.

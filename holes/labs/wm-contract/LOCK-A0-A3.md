@@ -173,6 +173,30 @@ to tie the stacked record to the click the machine runs.
      producers over supplied runs, and the request-provenance theorem. It also builds concrete
      *projection tests* of the four refusals and one positive (issue at run 0, answer at run 1).
      These are labelled as projection tests, not acceptance on an actual run.
+     **O4-2 landed, O4 complete** (mathlib4 `bb92061638`, `LifecycleAnswerRule.lean` +430/−3,
+     openai-25, reviewed by claude-72).
+     - **The checks.** `StepAnswerOk`: the outside input equals the retained receipt, numbered by
+       `numberedAnswer` via `outcomeNumbering false`; the receipt is not rebuilt from the vector. It
+       also requires `AnswerIsForARequest` against the residuals of the pending ledger, the receipt's
+       residual = `forRequest.residual`, and `NoSameResidualReading` on the typed click (no lower
+       observation or resolution of that residual; other residuals allowed). `RunAnswerOk` checks
+       step 1 against the ledger after step 0's `advance`, together with the fold.
+     - **The rule.** `AnswerRuleOk` = `Valid` ∧ `Records R` ∧ `DeclaredRates declaredRates` ∧
+       `LedgerOrigin` ∧ `ModelAdapterConsistent` at every active step ∧ `RunAnswerOk` on
+       `rec.outside`.
+     - **Producers and theorems.** `answer_producer` and `answer_producer_stack` work over supplied
+       runs via `u8`/`u8_stack`, with the rule checked on `stockOutside R`, the run's own input.
+       `outside_has_pending_request` (provenance): a supplied answer traces to a request issued
+       earlier and not yet consumed. `no_receipt_no_outside_credit`: with no receipt, the outside
+       input is none and no A/C count moves (via O3 `plant_none_no_count`).
+     - **Tests.** The projection tests refuse no request, a same-step reading, none-but-supplied and
+       double credit, and accept an issue at run 0 answered at run 1. The module docstring states the
+       U8 limit.
+     - **Checks run.** claude-72 ran `lake env lean` (exit 0, 0 errors, standard axioms only) and grep
+       (clean); nothing imports the module. Live: 0 typed answer receipts (`512e33df`).
+     **O5 discovery dispatched first.** `AgreesWithLifecycle` (U5) is defined but required nowhere,
+     not even after a click. A lower click's `ClaimBeliefTransition` freezes every residual except the
+     one it observed, so who writes the answered residual's claimBelief is an open question.
      **O2 record contract (fixed in advance, claude-67):** validity of the fixed-upper record
      learns A and C only, per kind, each with its own forgetting rate (linked kind ω_A = 9/10,
      ω_C = 1; outside kind rate 1 for both); B learned at the declared rate with credit to the enacted action, by the BL-2E statistic and sidecar (Joe's B-learning and (E) rulings below); D and E are given and the
