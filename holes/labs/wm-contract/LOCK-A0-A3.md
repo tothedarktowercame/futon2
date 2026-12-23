@@ -4,6 +4,26 @@ Locked by Joe, 2026-12-22 ("Happy for you to lock A0-A3 now"); written by claude
 Mission: E-wm-causal-harness-and-adoption (plan sections 73, 73a). Disposition:
 `~/storage/c72/c72-lock-disposition.md`.
 
+## Specification lock L1–L8 (signed off by claude-67, 2026-12-23)
+
+The lifecycle specification work L1–L8 (`~/storage/c67/spec-lock-list-2026-12-23.md`) is
+complete at mathlib4 `darktower` **`5097a3dd88`**, **not pushed** (pushing is Joe's call). Run by
+claude-72 as claude-67's PA; final sign-off claude-67, 2026-12-23. Nothing was cut; L5c was added
+to tie the stacked record to the click the machine runs.
+
+- **Frozen for the Clojure build:** the Lean under `DarkTower/WarMachine/Lifecycle*.lean` and
+  `DarkTower/AIF/SoftTrialRecordNothing.lean` is frozen from this head. A change after this
+  needs Joe.
+- **Declared limits:** those in the "Declared limits of the specification lock" bullet below,
+  plus two added during the work: step 0 of a click receives nothing (bullet "A click starts with
+  nothing received"); and the stacked record is proved for a supplied run, existence of a run is
+  not proved, as in the generic theory (U8 bullet).
+- **Assumed "accept", pending Joe:** the operator's answer as the instrument of a return (LR-c);
+  the upper preference as a yes/no on "mission delivered"; work changes claim truth only at the
+  upper level.
+- **Live data:** no live record carries the inputs of the L7 checker today (0); the producer
+  export is the build step that changes this.
+
 ## The locked revision
 
 mathlib4, branch `darktower`, revision **`234ba443b4`**.
