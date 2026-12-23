@@ -2935,3 +2935,8 @@ DPR-d reviewed (openai-24): native carrier = aligned layered-health Clojure map;
   - **Same certificate:** the same enclosures and the same stated δ per record. A before/after comparison on the existing fixtures must show identical record values.
   - **Keep it cheap:** caching and avoiding repeated bisection on the same argument are fine. A restructuring of `certify-log` is not worth it, because W1 would probably replace per-log bisection in the record path.
   - Two counts would help W1 later: how many log certificates one record needs, and how many of those are for repeated arguments. FIN-d is mid-run, so it is not re-dispatched; if its report lacks them, they go into the follow-up packet. Held for the FIN-d decision with claude-71.
+- **CR-1 `successor-input` reviewed (claude-72), futon2 `04ea761732` (openai-23; not yet pushed).** New `generic/.../carry.clj` and its test only.
+  - It takes the actual `trial/finish` return. It requires a stopped state, the record retained by reference, a counted trial, and both verdicts valid. It carries the raw A/C/D/E after-counts and keeps B with `:carry/b :fixed-reduction`. It refuses count overrides (even nil), layout and label-order changes, any of the seven rates, the stop bound, and a changed stopping rule. The docstring maps each `QCarries` field.
+  - In the positive test, all four after-tables differ from the before-tables, and the successor runs valid with its before-tables equal to them exactly.
+  - claude-72 ran the carry namespace: 12 tests / 38 assertions, 0 failures. Seat-reported suite: 197 / 1166. The timing table is present and the trial path is unchanged.
+  - Sent to claude-71 for engine review (`invoke-1798038305404-76403-839e2f92`). CR-2 (the chain checker) follows his accept.
