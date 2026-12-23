@@ -14,7 +14,8 @@ passage was superseded the later passage says so, and this summary follows the l
   (B) ruling and are all new modules or post-lock R/O modules, except the comment-only edits recorded below.
   The eight lock-root closures and `RunRecord.lean` are unchanged throughout.
 - **Elaboration (closing pass (b)):** every `DarkTower/WarMachine/Lifecycle*.lean` (35 files) checked at
-  `934c682279` with `lake env lean`, results in `/tmp/c72-closeB-summary.txt` (entry below when complete); the
+  `934c682279` with `lake env lean`: **35/35 exit 0, no errors, standard axioms only**
+  (`~/storage/c72/closeB2-summary.txt`); the
   AIF modules (`OutsideKind*`, `SoftTrialRecordNothing`) are unchanged since the first sweep at `5414fb9ad4`,
   which passed 36/36.
 - **Independent read (closing pass (c)):** openai-22 found 4 contradictions (C1–C4) and 3 unsatisfiable
