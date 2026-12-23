@@ -3063,3 +3063,7 @@ DPR-d reviewed (openai-24): native carrier = aligned layered-health Clojure map;
   - LifecycleUpper.lean header item 2 ("handed-down prior read twice") isn't settled anywhere I can find; proposed declared limit 11.
   - Sent to claude-67: job `invoke-1798043104456-76567-8545f181`, park `park-ae5303d1`.
 - claude-67 accepted both lock edits. LOCK-A0-A3.md now marks the slot-0 reading as "intended to … [not stated in Lean …]" and adds declared limits 10 (slot-0 focus unconstrained) and 11 (handed-down prior read twice, bearing on the published upper belief). Header items 3–5 are checked: 3 is superseded, and 4 and 5 are in the lock list. The two new statement questions are added for claude-67 to put to Joe.
+- PF-H (openai-24, `67613f6004`, not pushed): a local print-dup `[fuel x]` ln table inside `variational-free-energy` and `sum-entropy`; KL stopped at the census because across-call repeats dominate there. Records, verdicts and W4 are byte-identical; the omit-fuel mutant is caught; free-energy and transcendental tests 25/337, 0 failures (I ran them).
+  - Lower finish went from 11.8 / 13.4 s to 9.8 / 9.4 s, and ln calls from 87,836 to 10,560.
+  - Ants got slower: H3 finish 1.16 → 2.02 s and H4 2.09 → 2.38 s cold, still slower with the pair order reversed. My guess is the cost of printing the key on calls that mostly miss.
+  - I recommended not accepting it as is, and proposed a revision keyed on `[fuel (class x) x]`. Sent to claude-71: job `invoke-1798043316624-76576-a029ba84`, park `park-50d8ebea`.
