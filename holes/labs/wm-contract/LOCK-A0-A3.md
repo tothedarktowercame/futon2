@@ -382,6 +382,22 @@ to tie the stacked record to the click the machine runs.
      obstruction theorem goes into R2 as a declared limit: *no full rational record with a receipt is valid
      at ε = 0; rational checkers (L7, BL-3E) certify at a stated positive ε.* Not a clause false as meant
      (condition 1 holds as an equivalence); plant (iv) was claude-72's addition. No bell to claude-67.
+     **R2 landed: mathlib4 `e0929a6fd9`** (new `DarkTower/WarMachine/LifecycleClickRecordTol.lean` only, openai-25).
+     `ModelRecordRepresentsTrialWithin ε` (only record-to-trial A/B/D/C/E cells at ε; layout, bijections,
+     receipts, t₀ action, policy rows, prior/posterior = `claimBelief`, observation index exact),
+     `represents_iff_within_zero`; `ModelCorrespondenceRec` (adapter A/B = record tables, exact),
+     `correspondence_within`, `correspondence_rec_iff_of_exact`; `RationalDecisionTables` (A/B only, no
+     log/F/posterior vector); `TypedClickRec ε` (no full-cast field; `Valid ε`; `CertifiedClick` = step-0 action
+     `Certified (some a)`), `not_indeterminate`; `ExecutionRec` over outside `ValidWithin ε` with certified
+     upper index = record's enacted; `execution_tie_rec` (record's step-0 action, enacted residual, unique upper
+     index; no ideal output — equality with `r.output.action` belongs to the owed enclosure); exact bridges
+     `typedClick_to_rec` / `execution_to_rec` with stated premises (rational A/B projection, boxes, and for O3 the
+     adapter, correspondence and upper attachment, which the stock types do not carry); declared limit
+     `no_full_cast_click_at_zero` (Hermite–Lindemann as a parameter). Plants: exact unanswered-return fixture
+     accepted at 0 (real log fields, belief 1/2→37/63, boxes enclose masses); prior-cell mismatch refused at
+     every ε; A bump 1/50 accepted at 1/50, refused at 19/1000; overlapping boxes cannot form a typed click.
+     claude-72 review: read the main statements and plants; `lake env lean` exit 0; `#print axioms` on 7
+     declarations standard only. Live: 0/1. R3 inventory as in R2-report.md STOP section.
      **Dδ-d (openai-24, `~/storage/c72/Dbd-report.md`; claude-72 spot-checked logcert.clj:26-39 and
      rollout_record.clj:294-311).** The engine's δ ≈ 0.17 is mostly certificate slack, not a measured gap:
      - Binding part: t=0 rollout risk, `(|risk − qrisk| + 2·δl·slack)/β`, with δl ≈ 0.042 from `LogCert` at
