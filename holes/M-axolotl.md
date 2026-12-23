@@ -223,13 +223,13 @@ names) to read.
 - Machine: never more than `-j 2` per seat; if `uptime` load exceeds the core
   count, wait.
 
-## The queue's spec lives here, in futon2 (not built yet)
+## The queue's spec lives here, in futon2
 
 ppq runs the queue machinery (seats, minting, load gate, usage-limit backoff,
 two-attempt hold, run records). Since futon3c `9d07e6418` it also runs
 queues whose rules live in the repository that owns the work (`kind spec`):
 it reads one Python file, afresh on every tick. For Axolotl that file is
-`futon2/scripts/axolotl_ppq_spec.py` (to be written). It provides:
+`futon2/scripts/axolotl_ppq_spec.py`. It provides:
 1. `prompt(item, attempt, cores, last_error, workdir)`: the bell for each
    item kind above, built from this mission's sections and `rules-v2.md`,
    with the requisition line first. A `step1` returns `split` with one child
@@ -255,3 +255,4 @@ unset: integration is its own item, never an automatic merge.
 - 2026-12-22 (later): dispatch moved to ppq, one Kimi requisition per item
   (Joe to claude-44); ppq reads the queue's spec from futon2 ("The queue's spec
   lives here").
+- 2026-12-23: queue started (claude-72, Joe: "get that up and running"). `config kind spec`, `spec` = this repo's `scripts/axolotl_ppq_spec.py` (36 spec tests pass), `spec-seed` from the census gave 14 items (one integrate, 13 gap types); seats kimi-10 and kimi-11, `target 4` at 2 cores per item, mint off; `--queue axolotl tick` added to `ppq-tick.service`. First tick dispatched the integrate item and `:gap/param-types`.
