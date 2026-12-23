@@ -2898,3 +2898,12 @@ DPR-d reviewed (openai-24): native carrier = aligned layered-health Clojure map;
 - **Next on cost:**
   1. In finish (about 8.6 s at H=4), count how many `log-cert?` bisection calls a closed-form least δl could replace.
   2. Only then, and only if the numbers still call for it, add the per-trial exp cache.
+- **aif-ants-v3 greenlit (Joe, 2026-12-23): a key-and-door text adventure on two levels (A1).**
+  - Design: futon2a `holes/labs/aif-ants-v3/DESIGN.md` (`b855460`, pushed). Its acceptance criteria were fixed before any evidence existed.
+  - World: 3×3 rooms, a key, a locked door in front of the food, text replies.
+  - Reader: declared and versioned; anything outside its table is refused as `:unread`, never read silently as *nothing*.
+  - Lower level: 54 states, 7 actions, H=2, B learned from enacted actions.
+  - Upper level: 5 situations and 5 subgoals; it prefers *delivered* only and must learn the key dependency.
+  - Acceptance: at least 50 seeds with every failure reported, and a random-subgoal baseline.
+- **V3-W (world and reader, no engine) dispatched to openai-25:** `invoke-1798037561443-76387-d42f2c33`.
+- **CR-d (count carry between trials and `DeepRun` pieces, read-only) dispatched to openai-23:** `invoke-1798037562222-76388-e8ed6edb`. Its Q5 times the 54-state lower trial. claude-71 rules on the findings.
