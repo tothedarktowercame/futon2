@@ -568,6 +568,15 @@ to tie the stacked record to the click the machine runs.
      - Open from claude-67's conditions: the lower positive (`exact_fixture` at ε = 0) passes; no upper
        `CertifiedEnactment` positive yet and no census at the cap. F1b to openai-24
        (`invoke-1798007923194-76089-ddeaa576`). U1, then F2/F3, follow serially (same files).
+     **F1b census (openai-24, audit at `e9e079888c`, no commit; `~/storage/c72/F1-report.md` §F1b).** Concrete
+     positives in the Lean tree, all within the cap: `TypedClickRec` 1 (`exact_fixture`, ε = 0, unstacked;
+     five sites), `CertifiedClick` 1 (same fixture). **Zero** for `CertifiedEnactment`, `ExecutionRec`,
+     `TypedStepsRec`, `AnswerRuleOkRec`, `PublishedOkRec`: no concrete `LifecycleRecord` exists anywhere (one
+     candidate needs 2 upper states, 4 linked and 2 outside outcomes; the O2/BL-2E fixtures are generic records
+     of other shapes). So the upper capped contracts have no Lean inhabitant yet. Scoped by UP-d (read-only,
+     openai-21, `invoke-1798008170832-76091-e867e555`); goes to claude-67 with the estimate. U1 build dispatched to
+     openai-25 (`invoke-1798008170003-76090-cd63de33`), which also reports whether a `TypedStepsRec` positive
+     becomes constructible.
      **Dδ-d (openai-24, `~/storage/c72/Dbd-report.md`; claude-72 spot-checked logcert.clj:26-39 and
      rollout_record.clj:294-311).** The engine's δ ≈ 0.17 is mostly certificate slack, not a measured gap:
      - Binding part: t=0 rollout risk, `(|risk − qrisk| + 2·δl·slack)/β`, with δl ≈ 0.042 from `LogCert` at
