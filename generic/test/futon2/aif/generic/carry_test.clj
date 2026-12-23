@@ -375,3 +375,30 @@
     (when successor
       (is (= {:status :ok :seams 1}
              (check-rounded 0 (mapv carry/chain-entry [first-trial (run-chain-fixture successor)])))))))
+
+(deftest rounded-seam-is-exact-when-all-after-counts-are-on-grid
+  ;; `QTrialRecord.roundUp_of_grid` and `QCarriesRounded.e_zero`,
+  ;; DarkTower/AIF/RationalCarryRounded.lean, mathlib4 darktower b4d475130f.
+  (let [p 3
+        predecessor (run-chain-fixture
+                     (-> input
+                         (assoc-in [:stop-test :bound] 1)
+                         (assoc-in [:counts :a] [[3 1] [1 3]])
+                         (assoc-in [:counts :e] [0 2 1 1])
+                         (assoc :rates {:eta-a 1/2 :eta-c 1/2 :eta-e 0
+                                        :omega-a 1/2 :omega-c 1/2 :omega-d 1/2 :omega-e 1/2})))
+        after (:record predecessor)
+        successor (run-chain-fixture (rounded-input predecessor p))
+        before (:record successor)
+        entries (mapv carry/chain-entry [predecessor successor])
+        after-counts [(get-in after [:wholeCounts :aAfter]) (get-in after [:wholeCounts :cAfter])
+                      (:dAfter after) (:eAfter after)]
+        before-counts [(get-in before [:wholeCounts :aBefore]) (get-in before [:wholeCounts :cBefore])
+                       (:dBefore before) (:eBefore before)]]
+    ;; A and D include noninteger dyadics; this is not just an integer passthrough.
+    (is (= [[[15/8 1/2] [5/8 3/2]] [2 1/2] [5/4 3/4] [0 1 1/2 1/2]] after-counts))
+    (is (every? #(integer? (* (bit-shift-left 1 p) %)) (flatten after-counts)))
+    (is (= after-counts before-counts))
+    (is (= [0 0] [(first (:eAfter after)) (first (:eBefore before))]))
+    (is (= {:status :ok :seams 1} (carry/check-chain-rounded p entries)))
+    (is (= {:status :ok :seams 1} (carry/check-chain entries)))))
