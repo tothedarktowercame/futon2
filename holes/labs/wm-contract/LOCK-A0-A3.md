@@ -124,8 +124,15 @@ The **statements** of the A0–A3 specification at that revision (plan section 1
   from the trial), `tables_modelTransition_iff` (adapter belief rule = Bayes at the received payload
   from the handed D), and attempt, answered-return and unanswered-return instances. Worked example
   on an off-seed table: an unanswered low-cost return moves the claim belief from 1/2 to 37/63, an
-  answer to 25/51; the seed adapter does not describe learned tables. Pending: retiring the
-  dummy-stream declarations and restating G1 on the start stream (3c).
+  answer to 25/51; the seed adapter does not describe learned tables. L3b-3c (`89f8dbdbfc`):
+  the step-0 pseudo-observation is removed from the count slice. `initialObservations`,
+  `observations` and the 27 other hard-stream declarations are deleted with no aliases; the only
+  hard comparator left is private to the regression theorem `dummy_changes_prior`. G1 is restated
+  as `LifecycleCountSliceClick.GeneralStartInstance` (any positive tables, temperature, handed b,
+  forget rates, and the actual step-1 cell: a start turn with a `Valid 0` receipt-aware record),
+  replacing `GeneralInstance`, which picked a placeholder observation stream. The seed adapter
+  (`countClickModel` and three facts) is kept, labelled seed tables only. The exact-zero names in
+  `LifecycleTurnEFE` are separate and unchanged.
 - **An operator can answer a return (L2/L3a, claude-72 2026-12-23, under claude-67's delegation;
   mathlib4 `a0d725734d`).** The click observation names the selected residual (whichever action),
   and an observation on a return must be an external judgment; an attempt's residual must still not
