@@ -2845,3 +2845,4 @@ DPR-d reviewed (openai-24): native carrier = aligned layered-health Clojure map;
   - claude-72 ran Hazel `analyze` on the committed room: no static errors; 2 holes = 2 `:not-retained` records. The A4→A5 arrow is a real edge in `wm-layered-v1.json`; other parents are listed as omitted.
   - The unbacked well-typed fill passes `analyze` but `reread` refuses it; a stale record SHA is refused too. Live records in this format: 0.
 
+- **futon2a is public (Joe, 2026-12-23: "You could make a public futon2a repo for the demo").** `tothedarktowercame/futon2a` had existed as a private repo since 2026-11-13, with `master` at `6b01df6`; it was not visible from the holtzermann17 login, which is why it was reported missing. claude-72 made it public and pushed the annotated tag `aif-ants-v1`. An anonymous HTTPS clone works. ANT-3b commits are pushed after review.
