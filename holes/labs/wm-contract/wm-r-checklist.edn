@@ -51,7 +51,7 @@
    :date "2026-12-22",
    :decided-by "Joe",
    :title "Declare live δβ = β_prior · 2^-12",
-   :decision "The waiting for Joe items don't look contentious, I greenlight your defaults here.",
+   :decision "The waiting for Joe items d'not look contentious, I greenlight your defaults here.",
    :trace ["holes/excursions/E-wm-causal-harness-and-adoption.md:2522–2526 (s78, Joe greenlights the defaults)"
            "holes/labs/wm-contract/LOCK-A0-A3.md:166–175 (δβ for live runs)"]}
   {:id :MD-LIFECYCLE-DECLARED-CLICK-VALUES,
