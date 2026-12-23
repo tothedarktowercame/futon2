@@ -137,3 +137,39 @@
            (belief/belief-under m [1 1] observations 1)))
     (is (= ((juxt :lo :hi) (efe/expected-free-energy 20 m [0 1] observations 1))
            ((juxt :lo :hi) (efe/expected-free-energy 20 m [1 1] observations 1))))))
+
+(defn- old-step-ambiguity [fuel model policy n]
+  (let [q-state (belief/rollout-state model policy n)
+        {:keys [lo hi]}
+        (reduce (fn [total state]
+                  (transcendental/add-interval
+                   total
+                   (transcendental/scale-interval
+                    (get q-state state)
+                    (transcendental/entropy fuel (get (:A model) state)))))
+                {:lo 0 :hi 0} (range (count q-state)))
+        error (/ (- hi lo) 2)]
+    {:top false :lo lo :hi hi :error-bound error
+     :method :atanh-series-range-reduced :fuel fuel
+     :convergence (if (zero? error) :exact :bounded)}))
+
+(deftest step-ambiguity-preserves-old-state-order-and-intervals
+  (doseq [fuel [0 8 20]
+          policy [[0 1] [1 0]]
+          n [1 2]]
+    (is (= (pr-str (old-step-ambiguity fuel arithmetic-model policy n))
+           (pr-str (efe/step-ambiguity fuel arithmetic-model policy n))))))
+
+(deftest batched-efe-reuses-the-same-rows-without-changing-any-policy
+  (let [policies [[0 1] [1 0] [1 1]]
+        observations (mapv #(model/received :said %) [0 1 0])
+        row-entropy efe/row-entropy]
+    (doseq [t [0 1 2]]
+      (let [expected (mapv #(efe/expected-free-energy 8 shifted-c-model % observations t) policies)
+            rows (volatile! [])]
+        (with-redefs [efe/row-entropy (fn [fuel model state]
+                                        (vswap! rows conj state)
+                                        (row-entropy fuel model state))]
+          (is (= (pr-str expected)
+                 (pr-str (efe/expected-free-energies 8 shifted-c-model policies observations t)))))
+        (is (= (if (= t 2) [] [0 1]) @rows))))))

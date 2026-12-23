@@ -204,10 +204,8 @@
                           (assoc-in [:record :rcv t] received)
                           (assoc-in [:record :step t]
                                     (partial-step-record state received t priors beliefs)))
-              g-values (mapv (fn [policy]
-                               (efe/expected-free-energy fuel (:model state)
-                                                         policy history t))
-                             (:policies state))
+              g-values (efe/expected-free-energies fuel (:model state)
+                                                    (:policies state) history t)
               f-values (mapv (fn [policy]
                                (free-energy/free-energy fuel (:model state)
                                                         policy history t))

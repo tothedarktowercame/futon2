@@ -177,22 +177,29 @@
   {:pre [(map? model) (map? step-input) (int? policy-index) (>= policy-index 0)]}
   (novelty-from-rollouts model step-input (policy-rollouts model step-input policy-index)))
 
-(defn- ambiguity-from-rollouts [model logs state-rollouts]
+(defn- ambiguity-row-values [model logs]
+  ;; These are the record's stored logs, not the producer's entropy intervals.
+  (mapv (fn [state]
+          (- (reduce (fn [total outcome]
+                       (+ total (* (get-in model [:A state outcome])
+                                   (get-in logs [:logA state outcome]))))
+                     0 (range (count (:observations model))))))
+        (range (count (:states model)))))
+
+(defn- ambiguity-slack-rows [model]
+  (mapv (fn [state]
+          (reduce (fn [total outcome]
+                    (+ total (abs (get-in model [:A state outcome]))))
+                  0 (range (count (:observations model)))))
+        (range (count (:states model)))))
+
+(defn- ambiguity-from-rollouts [row-values state-rollouts]
   {:post [(number? %) (exact-rational? %)]}
-  (reduce
-   (fn [total state-mass]
-     (+ total
-        (reduce
-         (fn [state-total state]
-           (+ state-total
-              (* (get state-mass state)
-                 (- (reduce (fn [outcome-total outcome]
-                              (+ outcome-total
-                                 (* (get-in model [:A state outcome])
-                                    (get-in logs [:logA state outcome]))))
-                            0 (range (count (:observations model))))))))
-         0 (range (count (:states model))))))
-   0 state-rollouts))
+  (reduce (fn [total state-mass]
+            (+ total (reduce (fn [state-total state]
+                               (+ state-total (* (get state-mass state) (get row-values state))))
+                             0 (range (count row-values)))))
+          0 state-rollouts))
 
 (defn ^{:spec/lean "DarkTower.AIF.QStepRecord.qambiguity"} qambiguity
   "Compute stored-log ambiguity exactly; vector indices are Fin indices and
@@ -200,27 +207,23 @@
   [model step-input logs policy-index]
   {:pre [(map? model) (map? step-input) (map? logs)
          (int? policy-index) (>= policy-index 0)]}
-  (ambiguity-from-rollouts model logs (policy-rollouts model step-input policy-index)))
+  (let [rollouts (policy-rollouts model step-input policy-index)]
+    (ambiguity-from-rollouts (when (seq rollouts) (ambiguity-row-values model logs)) rollouts)))
 
-(defn- ambiguity-slack-from-rollouts [model state-rollouts]
+(defn- ambiguity-slack-from-rollouts [row-values state-rollouts]
   {:post [(number? %) (exact-rational? %) (>= % 0)]}
-  (reduce
-   (fn [total state-mass]
-     (+ total
-        (reduce (fn [state-total state]
-                  (+ state-total
-                     (* (abs (get state-mass state))
-                        (reduce (fn [row-total outcome]
-                                  (+ row-total (abs (get-in model [:A state outcome]))))
-                                0 (range (count (:observations model)))))))
-                0 (range (count (:states model))))))
-   0 state-rollouts))
+  (reduce (fn [total state-mass]
+            (+ total (reduce (fn [state-total state]
+                               (+ state-total (* (abs (get state-mass state)) (get row-values state))))
+                             0 (range (count row-values)))))
+          0 state-rollouts))
 
 (defn ^{:spec/lean "DarkTower.AIF.QStepRecord.qambiguitySlack"} qambiguity-slack
   "Compute the exact nonnegative coefficient of delta-l in ambiguity."
   [model step-input policy-index]
   {:pre [(map? model) (map? step-input) (int? policy-index) (>= policy-index 0)]}
-  (ambiguity-slack-from-rollouts model (policy-rollouts model step-input policy-index)))
+  (let [rollouts (policy-rollouts model step-input policy-index)]
+    (ambiguity-slack-from-rollouts (when (seq rollouts) (ambiguity-slack-rows model)) rollouts)))
 
 (defn- risk-from-outcomes [t logs policy-index outcome-rollouts]
   {:post [(number? %) (exact-rational? %)]}
@@ -258,7 +261,7 @@
   (risk-slack-from-outcomes
    (policy-outcomes model (policy-rollouts model step-input policy-index))))
 
-(defn- engine-terms [fuel model step-input policy-index]
+(defn- engine-terms [fuel model step-input policy-index ambiguity-interval]
   (let [t (:step step-input)
         current-belief (get (:belief step-input) policy-index)]
     (if (nil? current-belief)
@@ -275,12 +278,6 @@
                                       {:lo (+ (:lo total) (:lo part))
                                        :hi (+ (:hi total) (:hi part))}))
                                   {:lo 0 :hi 0} steps)
-            ambiguity-interval (reduce (fn [total k]
-                                         (let [part (efe/step-ambiguity
-                                                     fuel planning-model rest-policy k)]
-                                           {:lo (+ (:lo total) (:lo part))
-                                            :hi (+ (:hi total) (:hi part))}))
-                                       {:lo 0 :hi 0} steps)
             novelty-value (:lo (efe/novelty-from model
                                                   (get (:policy step-input) policy-index)
                                                   current-belief t))]
@@ -295,7 +292,7 @@
                              :computed)
                    :engine-interval {:lo novelty-value :hi novelty-value}}}))))
 
-(defn- policy-required-deltas [step-input logs terms beta policy-index]
+(defn- policy-required-deltas [step-input logs terms beta policy-index ambiguity-rows slack-rows]
   (if (nil? (get (:belief step-input) policy-index))
     {:risk 0 :ambiguity 0 :novelty 0}
     (do
@@ -309,15 +306,24 @@
             ambiguity-record (get-in terms [policy-index :ambiguity :value])
             novelty-record (get-in terms [policy-index :novelty :value])
             risk-computed (risk-from-outcomes (:step step-input) logs policy-index outcome-rollouts)
-            ambiguity-computed (ambiguity-from-rollouts model logs state-rollouts)
+            ambiguity-computed (ambiguity-from-rollouts ambiguity-rows state-rollouts)
             novelty-computed (novelty-from-rollouts model step-input state-rollouts)]
         {:risk (/ (+ (abs (- risk-record risk-computed))
                      (* 2 delta-l (risk-slack-from-outcomes outcome-rollouts)))
                   beta)
          :ambiguity (/ (+ (abs (- ambiguity-record ambiguity-computed))
-                          (* delta-l (ambiguity-slack-from-rollouts model state-rollouts)))
+                          (* delta-l (ambiguity-slack-from-rollouts slack-rows state-rollouts)))
                        beta)
          :novelty (/ (abs (- novelty-record novelty-computed)) beta)}))))
+
+(defn- policy-requirements [model step-input logs terms beta]
+  (let [input (assoc step-input :model model)
+        indices (range (count (:policy step-input)))
+        needs-rows? (and (some #(some? (get (:belief step-input) %)) indices)
+                         (< (:step step-input) (:horizon model)))
+        ambiguity-rows (when (and needs-rows? (map? logs)) (ambiguity-row-values model logs))
+        slack-rows (when needs-rows? (ambiguity-slack-rows model))]
+    (mapv #(policy-required-deltas input logs terms beta % ambiguity-rows slack-rows) indices)))
 
 (defn- stored-log [logs path]
   (get-in logs path))
@@ -358,10 +364,7 @@
                        :ambiguity (get (:ambiguity step-input) policy-index)
                        :novelty (get (:novelty step-input) policy-index)})
                     (range (count (:policy step-input))))
-        input (assoc step-input :model model)
-        requirements (mapv (fn [policy-index]
-                             (policy-required-deltas input logs terms beta policy-index))
-                           (range (count (:policy step-input))))
+        requirements (policy-requirements model step-input logs terms beta)
         log-failures (log-errors logs)
         term-failures
         (vec
@@ -384,10 +387,7 @@
   {:pre [(map? model) (map? step-input) (map? logs) (vector? terms)
          (number? beta) (exact-rational? beta) (pos? beta)]
    :post [(map? %)]}
-  (let [input (assoc step-input :model model)
-        requirements (mapv (fn [policy-index]
-                             (policy-required-deltas input logs terms beta policy-index))
-                           (range (count (:policy step-input))))
+  (let [requirements (policy-requirements model step-input logs terms beta)
         delta (reduce (fn [largest requirement]
                         (max largest (:risk requirement)
                              (:ambiguity requirement) (:novelty requirement)))
@@ -414,9 +414,11 @@
   (let [logs (rollout-logs model step-input options)]
     (if (= :refused (:status logs))
       logs
-      (let [terms (mapv (fn [policy-index]
-                          (engine-terms fuel model step-input policy-index))
-                        (range (count (:policy step-input))))
+      (let [intervals (efe/horizon-ambiguities fuel model (:policy step-input)
+                                               (:belief step-input) (:step step-input))
+            terms (mapv (fn [policy-index interval]
+                          (engine-terms fuel model step-input policy-index interval))
+                        (range (count (:policy step-input))) intervals)
             checked (rollout-least-delta model step-input logs terms beta)
             provisional (assoc step-input
                                :rollout logs
@@ -882,9 +884,7 @@
             fs (mapv (fn [policy]
                        (free-energy/free-energy fuel model policy observations t))
                      (:policy step-input))
-            gs (mapv (fn [policy]
-                       (efe/expected-free-energy fuel model policy observations t))
-                     (:policy step-input))
+            gs (efe/expected-free-energies fuel model (:policy step-input) observations t)
             rollout-step (attach-rollout fuel model step-input beta options)]
         (if (= :refused (:status rollout-step))
           rollout-step
@@ -1235,9 +1235,7 @@
         f-results (mapv (fn [policy]
                           (free-energy/free-energy fuel model policy observations t))
                         policies)
-        g-results (mapv (fn [policy]
-                          (efe/expected-free-energy fuel model policy observations t))
-                        policies)
+        g-results (efe/expected-free-energies fuel model policies observations t)
         certificates (if (= :nothing received-kind)
                        (vec (repeat (count policies) nil))
                        (mapv (fn [policy-index]

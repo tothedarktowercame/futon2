@@ -593,3 +593,35 @@
                  (:errors bad)))
           (is (> (get-in bad [:requirements 0 :risk]) delta))
           (is (= expected @calls) "A second check independently recomputes from the model"))))))
+
+(deftest completed-record-check-rejects-planted-log-a-in-ambiguity
+  (let [observations (mapv #(model/received :said %) [0 1 0])
+        state (reduce (fn [s observed] (:state (trial/step 8 s observed)))
+                      (trial/begin (assoc arithmetic-model :record-options {:n 64 :fuel 8}))
+                      observations)
+        {:keys [record verdict]} (trial/finish state)
+        mdl (:model state)
+        step (assoc (get-in record [:step 0]) :rollout
+                    (assoc (get-in record [:logs 0]) :n (:n record) :delta-l (:delta-l record)))
+        beta (:beta step)
+        delta (:delta record)
+        first-policy (get-in step [:policy 0])
+        planning-model (assoc mdl :D (get-in step [:belief 0]))
+        ;; The exact multiplier of logA[0,0] for policy 0, before dividing by β.
+        mass (reduce + (map #(first (belief/rollout-state planning-model first-policy %)) [1 2]))
+        coefficient (* (get-in mdl [:A 0 0]) mass)
+        shift (/ (+ 1 (* 2 beta delta)) coefficient)
+        path [:logA 0 0]
+        plant (update-in step (into [:rollout] path) + shift)
+        clean (rollout/check-rollout-valid mdl step beta delta)
+        bad (rollout/check-rollout-valid mdl plant beta delta)]
+    (is (= :valid (:run verdict)))
+    (is (pos? coefficient))
+    (is (:valid clean))
+    (is (false? (:valid bad)))
+    ;; The broken individual LogCert isn't enough: the same stored log must
+    ;; also enter the independent rollout ambiguity residual.
+    (is (some #(and (= :LogCert (:part %)) (= path (:path %))) (:errors bad)))
+    (is (some #(and (= :ambiguity (:part %)) (= 0 (:policy %)) (> (:required %) delta))
+              (:errors bad)))
+    (is (every? #{:LogCert :ambiguity} (map :part (:errors bad))))))
