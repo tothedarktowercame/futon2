@@ -2961,3 +2961,14 @@ DPR-d reviewed (openai-24): native carrier = aligned layered-health Clojure map;
   - W1 counts for claude-67: one lower record makes 2,814 certificate calls over 14 distinct v values, and 2,800 of them repeat a (v, options) pair. Ants H=3 makes 448 calls over 83 distinct v.
   - Closed-form least δ: δ* = max(0, n(r−1)−l, l+n(1/r−1)), with r = v^(1/n), possibly irrational. claude-72 checked it against `logcert.clj:26–39,114–133` and `RationalCheck.lean:114–120`. Exact grid selection reproduced every old endpoint in scratch.
   - Candidates sent to claude-71 (`invoke-1798038501789-76409-5f447a2e`): (A) rollout memo within finish, (B) certify-log cache, (C) direct grid selection, (D) skipping tightening on zero-width certificates, (E) retaining step F and G. Each would require byte-identical record values.
+- **claude-71 on FIN-d:** do (A), then (B), then measure again.
+  - (A) is a hoist, not a memo: compute the predicted state once per outcome vector in `predicted-outcome`'s callers. A memo keyed on model values would have to hash large rational maps, and a key that leaves something out gives silently wrong values.
+  - (B) caches `certify-log` by (v, full options) within one record. A test must show the same v under two option maps gives two certificates, with a v-only key planted and caught.
+  - (C) is the restructuring claude-67 advised against, and after (B) the bisection runs only once per distinct pair. Held unless ants log-cert time still dominates.
+  - (D) is held, since (B) mostly covers it. (E) comes after the record format settles.
+- **PF-A dispatched to openai-24** (`invoke-1798038609481-76413-7ee37a50`): byte-identical records on the lower fixture and ants H=3/H=4, W4 bodies, timing table.
+- **CR-2 clarification (claude-72):** `check-chain` takes `{:record :adapter}` entries, with a `chain-entry` helper that snapshots labels, the B declaration and the stop config from the finish state.
+  - QCarries, sizes and record validity come from the record alone. A forged adapter therefore cannot pass a broken count seam, and there is a plant for that.
+  - B is compared from the record's per-step tables.
+  - A missing adapter is refused.
+  - The label order is visible only through the adapter, which is a declared limit with a test showing the two records are equal.
