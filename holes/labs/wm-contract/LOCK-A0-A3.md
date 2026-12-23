@@ -113,8 +113,14 @@ The **statements** of the A0–A3 specification at that revision (plan section 1
   unanswered return stays the real cell `(none, cost)`. The aligned Clojure engine already does
   this (`Received.nothing`, `generic/trial.clj`). Lean route: L3b, three packets, no statement change
   inside A0–A3. L3b-1 (mathlib4 `5ca8748618`): the generic one-kind record with literal `.nothing`
-  at step 0, `Valid 0` with no at-least-one-kind premise. L3b-2 (slice start) and L3b-3 (click
-  record requires the step-0 receipt) pending.
+  at step 0, `Valid 0` with no at-least-one-kind premise. L3b-2 (`da3b1b5ab0`): the slice's step-0
+  belief, F, G, score orders, posterior and step-1 update restated on that start for any positive
+  tables. L3b-3a (`c847d90c6b`): `ModelRecordRepresentsTrial` now also requires
+  `c.trialRecord.rcv t₀ = some .nothing` (one added conjunct); the hard-stream count instance
+  (`exists_count_instance`, `countClickRecord`, `exists_valid_runRecord`) is replaced by
+  `LifecycleCountSliceClick` (`startClickRecord_represents`, `exists_start_attempt_instance`).
+  Pending: instances over learned tables for attempts and both returns (3b), retiring the
+  dummy-stream declarations (3c).
 - **An operator can answer a return (L2/L3a, claude-72 2026-12-23, under claude-67's delegation;
   mathlib4 `a0d725734d`).** The click observation names the selected residual (whichever action),
   and an observation on a return must be an external judgment; an attempt's residual must still not
