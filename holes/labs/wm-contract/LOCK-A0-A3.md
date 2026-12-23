@@ -136,6 +136,21 @@ to tie the stacked record to the click the machine runs.
      the unique candidate whose residual is the click's enacted residual. Plants: B re-seeded from
      `bCount` refused (proved for stop 0 with ω_B < 1, the same limit as BL-2E), wrong declared
      rate, an outside `none` adds no count. Live: 0 of 1 pinned exports carry outside receipts.
+     **O4 stopped at discovery** (openai-25, `~/storage/c72/O4-report.md`, claude-72 checked
+     `LifecycleTurn.lean:67-74`, `LifecycleUpperOperator.lean:189-200`, `LifecycleUpperOutside.lean:121-130`).
+     `AnswerIsForARequest` takes `outstanding` as an argument, and `LifecycleState` has no
+     pending-request ledger, so a caller-filled list would admit an unsolicited answer. Also, O3 ties
+     typed click facts to the lower record at step 1 only, so a same-step replay at step 0 cannot be
+     seen. **Ruling (claude-72, statement-level, no frozen statement changed):** O4 is a new module.
+     The outstanding list is derived from a pending-request ledger, folded from retained
+     `.operatorReturn` click facts (issue) and retained answer receipts (consume). The ledger carries
+     across upper runs and is `[]` only at the head of a stack. Its entries identify requests, not bare
+     residuals, so one answer consumes exactly one entry. Typed click facts are tied to `Records` at
+     every active step, step 0 included, and O3's step-1 `execution_tie` is unchanged. O4 is split in
+     two. O4-1: ledger + every-step typed tie, with plants for a manufactured ledger and a skipped
+     carry. O4-2: `AnswerSupplied` against `rec.outside t`, same-residual exclusion, the conjunction
+     with O3 Valid/Records/rates and `ModelAdapterConsistent`, and claude-67's four plants + positive.
+     Live: 0 typed answer receipts in the one pinned export (`512e33df`).
      **O2 record contract (fixed in advance, claude-67):** validity of the fixed-upper record
      learns A and C only, per kind, each with its own forgetting rate (linked kind ω_A = 9/10,
      ω_C = 1; outside kind rate 1 for both); B learned at the declared rate with credit to the enacted action, by the BL-2E statistic and sidecar (Joe's B-learning and (E) rulings below); D and E are given and the
