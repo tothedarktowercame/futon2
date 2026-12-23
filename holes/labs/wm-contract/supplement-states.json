@@ -156,39 +156,39 @@
     {
       "id": "OI-lower-B-freeze",
       "title": "Keep (default) or later freeze the click's learned B",
-      "state": "with Joe",
+      "state": "settled",
       "lean": [],
-      "source": "LOCK B-learning bullet"
+      "source": "Joe 2026-12-23 (\"agree on all\"): keep learning lower B with enacted-action credit; not frozen"
     },
     {
       "id": "OI-W3-tie",
       "title": "Exact top-action ties: keep \"no action certified\" or add a tie witness",
-      "state": "with Joe",
+      "state": "settled",
       "lean": [],
-      "source": "LOCK declared limit (Dδ-d): a click whose top actions tie exactly with non-degenerate boxes certifies no action; build item W3; goes to Joe if live records show such ties"
+      "source": "Joe 2026-12-23 (\"agree on all\"): keep \"no action certified\" for exact ties with non-degenerate boxes; reopen if live records show ties"
     },
     {
       "id": "OI-v2-holder-receipt",
       "title": "The v2 holder receipt",
-      "state": "with Joe",
+      "state": "settled",
       "lean": [],
-      "source": "LOCK status at the operator-(B) sign-off, \"With Joe\""
+      "source": "Joe 2026-12-23 (\"agree on all\"): fresh crosswalk-v2 holder receipt committed under receipts/ (10/10 pass, conformant; Lean authority manifest pin ac259b864e, observed head 934c682279)"
     },
     {
       "id": "OI-mathlib4-push",
       "title": "Push mathlib4 darktower (head 934c682279)",
-      "state": "with Joe",
+      "state": "settled",
       "lean": [],
-      "source": "LOCK status at the operator-(B) sign-off; pushing is Joe's call"
+      "source": "Already pushed: origin/darktower at 934c682279 (futon-clean-worker pushes after each commit); recorded 2026-12-23"
     },
     {
       "id": "OI-per-candidate-normalization",
       "title": "Queue per-candidate normalization as a post-lock change",
-      "state": "with Joe",
+      "state": "settled",
       "lean": [
         "DarkTower/WarMachine/LifecycleUpperAnswerMonotone.lean"
       ],
-      "source": "claude-67 O6 ruling: Joe decides whether to queue per-candidate normalization after the lock"
+      "source": "Joe 2026-12-23 (\"agree on all\"): deferred until live records carry answers (none today)"
     }
   ]
 }

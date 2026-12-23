@@ -9,7 +9,7 @@ Mission: E-wm-causal-harness-and-adoption (plan sections 73, 73a). Disposition:
 This section is the summary. The sections below are the chronological record; where an earlier
 passage was superseded the later passage says so, and this summary follows the later one.
 
-- **Head:** mathlib4 `darktower` **`934c682279`**, not pushed (Joe's call). Frozen lifecycle Lean from
+- **Head:** mathlib4 `darktower` **`934c682279`**, pushed to `origin/darktower` (see ruling 4 below). Frozen lifecycle Lean from
   `5097a3dd88`; the additions since (O1–O6, R1–R3, O5 Part B, BL-E, F1–F3, U1, CK, J1–J3) are under Joe's
   (B) ruling and are all new modules or post-lock R/O modules, except the comment-only edits recorded below.
   The eight lock-root closures and `RunRecord.lean` are unchanged throughout.
@@ -47,13 +47,22 @@ passage was superseded the later passage says so, and this summary follows the l
 - **Post-lock statement to retire or restate** (claude-67 at sign-off): frozen U5 `AgreesWithLifecycle`
   (`LifecycleUpper.lean:293`, no callers) equates the upper share with the lower scalar, which the leak makes false
   away from b = 1/2. Untouched; to be retired or restated when Joe next opens the frozen files.
-- **With Joe:** lower-B keep/freeze (default keep); the W3 tie; the v2 holder receipt; the mathlib4 push;
-  per-candidate normalization.
+- **Joe's rulings on the five open items (2026-12-23, "agree on all"):**
+  1. Lower B: **keep** learning (enacted-action credit), not frozen.
+  2. W3 exact ties: **keep "no action certified"** (the click stops); reopen if live records show ties.
+  3. v2 holder receipt: **commit** a fresh receipt from `check_aligned_build_state.sh` (crosswalk v2) under
+     `receipts/` (Joe's OK). Its Lean authority is the manifest pin `ac259b864e`; the lock head `934c682279` is
+     recorded only as the observed HEAD. Repinning the manifest to the lock head is separate work.
+  4. mathlib4 push: **already done.** `origin/darktower` is at `934c682279`; the remote-tracking reflog shows a push
+     after each commit (396 since 2026-09), consistent with the `futon-clean-worker` service started by the mathlib4
+     post-commit hook. The earlier "not pushed; pushing is Joe's call" lines in this note were wrong.
+  5. Per-candidate normalization: **deferred** until live records carry answers (none today; the O6 reversal needs
+     80n + 1 correct credits to another candidate).
 
 ## Specification lock L1–L8 (signed off by claude-67, 2026-12-23)
 
 The lifecycle specification work L1–L8 (`~/storage/c67/spec-lock-list-2026-12-23.md`) is
-complete at mathlib4 `darktower` **`5097a3dd88`**, **not pushed** (pushing is Joe's call). Run by
+complete at mathlib4 `darktower` **`5097a3dd88`** ("not pushed" was wrong; see the push ruling in the status section). Run by
 claude-72 as claude-67's PA; final sign-off claude-67, 2026-12-23. Nothing was cut; L5c was added
 to tie the stacked record to the click the machine runs.
 
