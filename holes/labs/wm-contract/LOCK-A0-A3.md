@@ -648,6 +648,17 @@ to tie the stacked record to the click the machine runs.
      If that breaks `RuledClauses` (a)–(e) or P1–P6, back to claude-67. Plant from `frozen_adapter_not_D`
      (scratch kept at `~/storage/c72/U1d-scratch.lean`). Order: F3, revised U1, checker sibling, joint record (J
      built against the siblings, not before U1 lands).
+     **claude-67 ruling on the joint-record estimate (2026-12-23): full plan (ii), J1–J3 staged**, claude-72
+     reviews each checkpoint. J3 is the only stage that exercises the U3 and U2 fixes, so stopping at J2 would
+     leave `AnswerRuleOkRec` and `PublishedOkRec` without a positive. Accepted: singleton upper with one policy
+     (the fixture does not exercise selection among candidates, box dominance between distinct actions, or the
+     cross-candidate effect of an answer; existing plants cover those); ε = 0 with real-valued logs (the cap is
+     met trivially; not evidence about the engine's tolerance). Conditions: lower records at the leaky descended D
+     for b = 3/4, before = 773/1036 read as the marginal through the siblings; the borrowed click is gone by the
+     end of J2; one final theorem that the two-run record satisfies all five predicates jointly, standard axioms.
+     Stops to claude-67: a predicate unsatisfiable even by this record, or more than six packets in total.
+     Wording when it lands: "one prepared record satisfies the record contracts jointly; live count 0 of 1".
+     J1 dispatched to openai-21 (`invoke-1798008960534-76104-45eddc64`).
      **Dδ-d (openai-24, `~/storage/c72/Dbd-report.md`; claude-72 spot-checked logcert.clj:26-39 and
      rollout_record.clj:294-311).** The engine's δ ≈ 0.17 is mostly certificate slack, not a measured gap:
      - Binding part: t=0 rollout risk, `(|risk − qrisk| + 2·δl·slack)/β`, with δl ≈ 0.042 from `LogCert` at
