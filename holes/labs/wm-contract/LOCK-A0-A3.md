@@ -344,6 +344,25 @@ to tie the stacked record to the click the machine runs.
        a notice. Live: 0 exports carry these records.
      - R1 resumed (2) to openai-25 `invoke-1798002808552-76055-64d943b5`, park
        `park-fce1a194-c6fc-45ab-849d-1b8f73f7f2af`.
+     **R1 landed: mathlib4 `eb66a17fee`** (`DarkTower/AIF/OutsideKindRecordTol.lean`, new file only; claude-72
+     read the structures and ran `lake env lean` on it, exit 0, 0 errors; axioms on the main theorems standard
+     only; no sorry/axiom/native_decide; nothing imports it, so lock closures are unchanged).
+     - `ValidWithin ε` / `ValidStackWithin ε`; `valid_iff_validWithin_zero` and the stack analogue proved (exact
+       form recovered). `ValidWithin.mono` takes the lower-monotone premise.
+     - ε forms follow RunRecord precedents: run validity, model A/C/D residuals (RunRecord.lean:469-475),
+       receipt kernel/vector, A/C learning residuals (:479-482), descent. Exact: B identity with bBefore.norm,
+       support zeros, B update/rates, ascend, adjacent, terminal, fixed D/E.
+     - B pair (`PairInputs.Checks`): exact equality to the smoothing of the record's own step D, B and recorded
+       likelihoods when they have a rational representation; the authorized fallback (within ε on the enacted
+       row) applies only when they have none. Note: the recorded likelihood is real-typed, so whether the
+       exact branch is the one used in practice depends on the producer serialising rationals.
+     - `ActionBoxes.Certified`: selected / tied (first index, stated) / all-zero / indeterminate (`none`, no
+       index); `certified_max`, `certified_selects` (exact maximiser for every enclosed vector);
+       `Record.ActionCertified` is a separate sidecar, not part of `ValidWithin`; R2 must require it of typed clicks.
+     - `deltaMax = 2⁻²⁰`, `epsilonMax = 3·deltaMax`, `ValidCapped`, `over_cap_refused`.
+     - Plants: exact good at 0; seam gap accepted at the gap, refused just below; over-cap refused; 49/51
+       ε-most passes and is not certified; overlap indeterminate; tie first; bad B pair refused at every ε.
+     - Header carries the three declared-limit sentences verbatim. Live: 0/1.
      **O2 record contract (fixed in advance, claude-67):** validity of the fixed-upper record
      learns A and C only, per kind, each with its own forgetting rate (linked kind ω_A = 9/10,
      ω_C = 1; outside kind rate 1 for both); B learned at the declared rate with credit to the enacted action, by the BL-2E statistic and sidecar (Joe's B-learning and (E) rulings below); D and E are given and the
