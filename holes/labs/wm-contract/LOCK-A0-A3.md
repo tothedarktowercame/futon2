@@ -311,8 +311,10 @@ to tie the stacked record to the click the machine runs.
        (normalised cells ≈ 4×10⁻³), more than three orders above the cap. Final only after the seat reports
        the δ the engine emits on fixtures and real exports; a real record above the cap goes back to claude-67,
        the cap is not raised.
-     - δ is run-dependent: the max of the step residual budgets (run_record.clj:229-235). The 256 in the log
-       certificate is a fuel cap, unrelated to δ.
+     - δ is run-dependent: the max of the step residual budgets (run_record.clj:229-235). *Corrected after
+       Dδ-d:* `n` (default 256, most fixtures 64) is the order of `expLo`/`expHi` in `LogCert`
+       (logcert.clj:26-39), not bisection fuel; it is also passed as `:delta-max`. It is unrelated to the
+       record δ cap.
      - **Build watch list:** how often real runs end a step in "no action certified" (a property of the
        engine's box widths; such a run cannot proceed).
      - R1 resumed to openai-25 `invoke-1798002501167-76053-08df6541`, park
@@ -366,6 +368,24 @@ to tie the stacked record to the click the machine runs.
      - claude-67 read the three main statements (release note 9, futon2 `f53bdfd3e`); A/C/D at ε accepted.
        **Build requirement:** the producer serialises the recorded likelihoods as rationals; otherwise every
        real record takes the B-pair fallback and the exact branch never runs on a real record.
+     **Dδ-d (openai-24, `~/storage/c72/Dbd-report.md`; claude-72 spot-checked logcert.clj:26-39 and
+     rollout_record.clj:294-311).** The engine's δ ≈ 0.17 is mostly certificate slack, not a measured gap:
+     - Binding part: t=0 rollout risk, `(|risk − qrisk| + 2·δl·slack)/β`, with δl ≈ 0.042 from `LogCert` at
+       n = 64 (actual log errors ~3×10⁻⁸); switching binds at the terminal posterior `LogCert` (stated 0.1697
+       vs actual 6.0×10⁻⁹). `LogCert`'s width is intrinsically ≈ (ln v)²/(2n).
+     - With real log errors in place of certificate slack, 4/13 emitted records fit the cap; the other nine
+       fail on an actual stored-β precision-equation error (up to ≈ 0.035). 0/13 fit as stated.
+     - The two "no action certified" fixtures are exact 1/2–1/2 ties with identical non-degenerate boxes,
+       not close strict winners.
+     - Earlier "agrees"/"valid" claims (A0-6a…A0-16, packet 5 slices 1-3, W4/W4b, run_record_test) were all
+       made at ε = 3δ ≈ 0.50. They stand as stated at that tolerance and are restated, not retracted: "Clojure
+       and Lean agree on these prepared records at the stated large δ; this does not establish agreement at
+       the cap, closeness to the ideal run, or live acceptance."
+     - **Build watch list (owner claude-71), before any click:** (W1) a sound, tighter log certificate (or
+       direct certification of residual expressions) with its Lean soundness, e.g. on the RationalExpTaylor
+       model; (W2) the stored-β/representative-point precision residual; (W3, optional) an exact-tie witness
+       if the adapter is to accept proved ties; (W4) the rational-likelihood serialisation above. Live:
+       0/1 pinned, 0/6 recent raw tick files carry A0 records.
      **O2 record contract (fixed in advance, claude-67):** validity of the fixed-upper record
      learns A and C only, per kind, each with its own forgetting rate (linked kind ω_A = 9/10,
      ω_C = 1; outside kind rate 1 for both); B learned at the declared rate with credit to the enacted action, by the BL-2E statistic and sidecar (Joe's B-learning and (E) rulings below); D and E are given and the

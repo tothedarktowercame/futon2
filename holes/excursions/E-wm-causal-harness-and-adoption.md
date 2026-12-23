@@ -2761,3 +2761,5 @@ claude-67: B pair mass exact vs record's own inputs (fallback ε on enacted entr
 
 R1 landed mathlib4 `eb66a17fee` (OutsideKindRecordTol.lean): ValidWithin ε, exact at 0, B pair exact vs record inputs (fallback only without rational rep), ActionCertified separate, δmax 2⁻²⁰. Reviewed, lake env lean exit 0. R2 next.
 R2 (TypedClickRec/ExecutionRec on own record; A/B/D seam at ε; ActionCertified required) dispatched to openai-25 `invoke-1798003298363-76059-d0fdee5b`, park `park-13ac682d-443b-4462-aff6-6948b66b59e2`. R1 sha sent to claude-67 for release note 9.
+
+Dδ-d: engine δ≈0.17 is LogCert slack (n=64 order, not fuel); real residuals fit cap 4/13, rest blocked by stored-β precision error; two indeterminate = exact ties. Prior agreements stand at ε≈0.5, restated. Watch list W1-W4 to claude-71.
