@@ -630,6 +630,24 @@ to tie the stacked record to the click the machine runs.
      copy of the old two-constructor predicate still refuses run 2. claude-72 elaborated the two changed files and
      their four importers (incl. `LifecycleUpperPublished`): exit 0, 116 axiom reports all standard. Eight
      closures unchanged. Live: 0 of 1. F3 (U2) dispatched to openai-25 (`invoke-1798008754339-76103-e08c8f9e`).
+     **claude-67 ruling on the U1-d census (2026-12-23):** (1) P1–P6 and reader soundness are stated for
+     `ModelConformsD` as corollaries in the revised U1 module. (2) The checkbox special case and the count-slice
+     instance are bridge-only. (3) The R route moves to the two siblings. (4) A rational-checker sibling
+     (marginal reading + soundness) is one packet after U1; its positive is b = 3/4, before = 773/1036, and the old
+     checker's refusal of that record is kept as a plant. (5) The stock non-Rec carriers (stock `TypedClick`, both
+     stock `Execution`s) are not migrated, and are **not** called bridge-only: an upper `Execution` is always
+     stacked, and the bridge premise D = `prior b` fails at any positive leak, so these forms are satisfiable only
+     at leak 0. Before this is written as final, every lock-note theorem stated over a stock carrier gets a
+     record-route counterpart over the siblings (any without one goes to claude-67), and the R3 exact-case bridges
+     are listed as surviving (with premise) or dropped; both are U1 report items 9–10. (6) **C1 declared limit:**
+     the frozen adapter is not claimed for stacked clicks; the D-aware sibling is. The frozen adapter agrees with it
+     only when D = `prior b` and B resets the probe coordinate. Condition: because lower B is learned by default,
+     the D-aware sibling takes its forward model from the record's own in-use B (`r.B`, and the lower sidecar's
+     `bBefore.norm`), not the lifecycle's fixed reset B; claude-72 checked the frozen adapter reads the click's
+     carried `model.B` (LifecycleClickModel.lean:69-78), and the revised packet pins the sibling's B to the record.
+     If that breaks `RuledClauses` (a)–(e) or P1–P6, back to claude-67. Plant from `frozen_adapter_not_D`
+     (scratch kept at `~/storage/c72/U1d-scratch.lean`). Order: F3, revised U1, checker sibling, joint record (J
+     built against the siblings, not before U1 lands).
      **Dδ-d (openai-24, `~/storage/c72/Dbd-report.md`; claude-72 spot-checked logcert.clj:26-39 and
      rollout_record.clj:294-311).** The engine's δ ≈ 0.17 is mostly certificate slack, not a measured gap:
      - Binding part: t=0 rollout risk, `(|risk − qrisk| + 2·δl·slack)/β`, with δl ≈ 0.042 from `LogCert` at
