@@ -187,3 +187,12 @@ same diagnostic is not raised again without new evidence.
 - Review fix: a record with a retained observation and an available prediction can no longer be classed `:missing-evidence` with the comparison left out.
 - Tests: 4 tests / 84 assertions (rerun by claude-72). Baseline: run `512e33df` A4/A5 as missing-evidence records. **Real records in this format: 0.**
 - Packet (3) dispatched to openai-24 on this schema.
+
+## Packet (3) landed (2026-12-23)
+- futon3c `9ac39ad589` (openai-24): `futon3c.diagramprover.diagnostic-room`. `(project records model)` validates each record with DP-2 and emits a Hazel room plus an index keyed by DP id (not ordinal), carrying each record's EDN SHA-256 and included/omitted parents. `(reread records model artefact)` regenerates from the source records and refuses any room or index that differs.
+- futon2 `5f531743c`: `holes/types/wm/diagnostics/512e33df.{hz,records.edn,index.edn}`, the historical baseline. Marked not a readiness gate and not a reason to change Lean.
+- Reasons are sibling fields beside each hole. Arrows come from the actual `wm-layered-v1.json` model (`a4-source-in-publication → a5-click-conforms` is in its `arrows`); model parents with no record are listed as omitted, not invented.
+- claude-72 ran `analyze` on the committed room with pinned `~/hazel`: no static errors, 2 holes, matching the 2 `:not-retained` records.
+- The known Hazel limit is handled outside Hazel: `analyze` accepts a well-typed fill with no evidence behind it, and `reread` refuses that room (`:room-not-backed-by-source-records`). Evidence comes from the source records, never from the room.
+- Tests (seat-reported): 3 tests / 20 assertions; with real Hazel, 1 test / 12 assertions. **Real records in this format: 0.** Packet (4), wiring into served clicks, waits for the new-series WM.
+

@@ -2841,3 +2841,7 @@ DPR-d reviewed (openai-24): native carrier = aligned layered-health Clojure map;
   - an EDN CLI with `"p/q"` strings through `shell.convert`;
   - an uberjar;
   - a Python `Fraction` smoke test, a clean-clone run and timing per H.
+- **DP-3 accepted (claude-72).** futon3c `9ac39ad589`, futon2 `5f531743c` (baseline room for run `512e33df`).
+  - claude-72 ran Hazel `analyze` on the committed room: no static errors; 2 holes = 2 `:not-retained` records. The A4→A5 arrow is a real edge in `wm-layered-v1.json`; other parents are listed as omitted.
+  - The unbacked well-typed fill passes `analyze` but `reread` refuses it; a stale record SHA is refused too. Live records in this format: 0.
+
