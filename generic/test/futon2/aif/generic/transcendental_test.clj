@@ -123,17 +123,6 @@
     (is (= (pr-str coarse) (pr-str coarse-again)))
     (is (= 2 (count final-logs)))))
 
-(deftest exact-log-table-bypasses-other-classes
-  ;; Integer is accepted by ln-interval but is not one of the cached x classes.
-  (let [x (int 1)
-        [cached logs] (t/ln-interval-once {} 8 1)
-        [direct same-logs] (t/ln-interval-once logs 8 x)]
-    (is (identical? logs same-logs))
-    (is (= (pr-str (t/ln-interval 8 x)) (pr-str direct)))
-    (is (= Integer (class (:input direct))))
-    (is (= Long (class (:input cached))))
-    (is (thrown? AssertionError (t/ln-interval-once logs 8 1M)))))
-
 (deftest entropy-and-kl-bound-the-lean-terms
   (testing "point entropy is exact"
     (is (= [0 0] ((juxt :lo :hi) (t/entropy 10 [1 0])))))

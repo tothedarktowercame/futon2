@@ -359,17 +359,13 @@
 (defn ^:no-doc ln-interval-once
   "Return [interval logs], threading an exact-input table owned by one sum."
   [logs fuel x]
-  (let [x-class (class x)]
-    (if (or (identical? x-class Long)
-            (identical? x-class clojure.lang.BigInt)
-            (identical? x-class java.math.BigInteger)
-            (identical? x-class clojure.lang.Ratio))
-      (let [key [(class fuel) fuel x-class x]]
-        (if-some [interval (get logs key)]
-          [interval logs]
-          (let [interval (ln-interval fuel x)]
-            [interval (assoc logs key interval)])))
-      [(ln-interval fuel x) logs])))
+  (let [key (binding [*print-dup* true *print-readably* true
+                      *print-level* nil *print-length* nil]
+              (pr-str [fuel x]))]
+    (if-some [interval (get logs key)]
+      [interval logs]
+      (let [interval (ln-interval fuel x)]
+        [interval (assoc logs key interval)]))))
 
 (defn- neg-mul-log-term [logs fuel p]
   {:pre [(int? fuel) (>= fuel 0) (exact-rational? p) (>= p 0) (<= p 1)]}
