@@ -34,6 +34,15 @@
   (is (= [5/8 3/8] (belief/rollout-state arithmetic-model [0 1] 1)))
   (is (= 51/80 (belief/predicted-outcome arithmetic-model [0 1] 1 0))))
 
+(deftest predicted-outcomes-agree-with-single-outcome-projection
+  (let [policy [0 1]
+        outcomes (range (count (:observations arithmetic-model)))]
+    (doseq [n [0 1 2]]
+      (let [expected (mapv #(belief/predicted-outcome arithmetic-model policy n %) outcomes)]
+        (is (= expected (belief/predicted-outcomes arithmetic-model policy n)))
+        (is (= expected (belief/predicted-outcomes
+                         arithmetic-model (belief/rollout-state arithmetic-model policy n))))))))
+
 (deftest zero-probability-becomes-and-stays-nil
   ;; Lean: the single update is row3_zero_evidence / row3_bayesUpdate_none
   ;; (darktower 776272e79e). The two beliefUnder lines over [said 1, nothing] are

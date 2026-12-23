@@ -39,12 +39,12 @@
 (defn- shared-cert-valid? [n delta request]
   (:valid (logcert/log-cert? n delta (:l request) (:value request))))
 
-(defn- future-outcome [model step-input policy-index absolute-step outcome]
+(defn- future-outcomes [model step-input policy-index absolute-step]
   (let [t (:step step-input)
         current-belief (get (:belief step-input) policy-index)
         rest-policy (subvec (get (:policy step-input) policy-index) t)
         planning-model (assoc model :D current-belief)]
-    (belief/predicted-outcome planning-model rest-policy (- absolute-step t) outcome)))
+    (belief/predicted-outcomes planning-model rest-policy (- absolute-step t))))
 
 (defn- log-requests [model step-input]
   (let [n-states (count (:states model))
@@ -73,9 +73,9 @@
         (vec (for [policy-index (range n-policies)
                    :when (some? (get (:belief step-input) policy-index))
                    absolute-step (range (inc t) (inc horizon))
+                   :let [outcomes (future-outcomes model step-input policy-index absolute-step)]
                    outcome (range n-outcomes)
-                   :let [value (future-outcome model step-input policy-index
-                                               absolute-step outcome)]
+                   :let [value (get outcomes outcome)]
                    :when (not (zero? value))]
                {:path [:logPred policy-index absolute-step outcome]
                 :value value}))]
@@ -224,10 +224,7 @@
     (reduce
      (fn [total k]
        (let [absolute-step (+ t k 1)
-             outcomes (mapv (fn [outcome]
-                              (future-outcome model step-input policy-index
-                                              absolute-step outcome))
-                            (range (count (:observations model))))]
+             outcomes (future-outcomes model step-input policy-index absolute-step)]
          (+ total
             (reduce (fn [outcome-total outcome]
                       (+ outcome-total
@@ -247,11 +244,8 @@
     (reduce
      (fn [total k]
        (+ total
-          (reduce (fn [outcome-total outcome]
-                    (+ outcome-total
-                       (abs (future-outcome model step-input policy-index
-                                            (+ t k 1) outcome))))
-                  0 (range (count (:observations model))))))
+          (reduce (fn [outcome-total mass] (+ outcome-total (abs mass)))
+                  0 (future-outcomes model step-input policy-index (+ t k 1)))))
      0 (range remaining))))
 
 (defn- engine-terms [fuel model step-input policy-index]

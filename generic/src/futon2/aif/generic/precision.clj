@@ -316,13 +316,6 @@
            :belief (belief/belief-under model policy observations step)})
         (vec (range (inc t)))))
 
-(defn- predicted-outcomes [model policy n]
-  {:pre [(map? model) (vector? policy) (int? n) (>= n 0)]
-   :post [(vector? %)]}
-  (mapv (fn [outcome]
-          (belief/predicted-outcome model policy n outcome))
-        (vec (range (count (:observations model))))))
-
 (defn- novelty-input-value [model state]
   {:pre [(map? model) (vector? state)] :post [(number? %)]}
   (reduce
@@ -353,7 +346,7 @@
          (fn [n]
            (let [state (belief/rollout-state planning-model rest-policy n)]
              {:state state
-              :outcome (predicted-outcomes planning-model rest-policy n)
+              :outcome (belief/predicted-outcomes planning-model state)
               :preference (get (:C model) (min (+ t n) (:horizon model)))
               :novelty (novelty-input-value model state)}))
          steps)))))

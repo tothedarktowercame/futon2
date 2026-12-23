@@ -75,6 +75,18 @@
   (reduce + 0 (map-indexed (fn [s mass] (* (get-in model [:A s o]) mass))
                            (rollout-state model policy n))))
 
+(defn predicted-outcomes
+  "Return mapv of DarkTower.AIF.PolicyRollout.predictedOutcome over all outcomes.
+  Roll out the policy once, or project an already rolled-out state through A."
+  ([model policy n]
+   (predicted-outcomes model (rollout-state model policy n)))
+  ([model state-mass]
+   {:post [(every? (fn [mass] (and (number? mass) (<= 0 mass 1))) %)]}
+   (mapv (fn [o]
+           (reduce + 0 (map-indexed (fn [s mass] (* (get-in model [:A s o]) mass))
+                                    state-mass)))
+         (range (count (:observations model))))))
+
 (defn- identity-transition [n]
   (mapv (fn [i] (mapv (fn [j] (if (= i j) 1 0)) (range n))) (range n)))
 

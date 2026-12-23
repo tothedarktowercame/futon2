@@ -50,17 +50,13 @@
                   {:lo 0 :hi 0} indices)]
     (bounded-result fuel interval)))
 
-(defn- predicted-outcomes [model policy n]
-  (mapv (fn [o] (belief/predicted-outcome model policy n o))
-        (vec (range (count (:observations model))))))
-
 (defn ^{:spec/lean "DarkTower.WarMachine.PolicyHorizon.stepRisk"} step-risk
   "Bound KL(Q(o_n|policy)||C); positive Q against zero C returns EReal top."
   [fuel model policy n preference]
   {:pre [(int? fuel) (>= fuel 0) (map? model) (vector? policy)
          (int? n) (>= n 0) (vector? preference)]
    :post [(map? %)]}
-  (let [result (transcendental/kl fuel (predicted-outcomes model policy n) preference)]
+  (let [result (transcendental/kl fuel (belief/predicted-outcomes model policy n) preference)]
     (if (:top result) (top-result fuel) (bounded-result fuel result))))
 
 (defn ^{:spec/lean "DarkTower.WarMachine.PolicyHorizon.stepTerm"} step-term
