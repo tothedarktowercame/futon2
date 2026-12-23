@@ -287,6 +287,59 @@
   ;; With r=0, m=2 at x=1 would return S=2, which excludes exp(1).
   (is (not (<= 2 (Math/exp 1.0) 2))))
 
+(deftest scoped-taylor-distinguishes-k-and-numeric-representation
+  (let [inputs [[8 0 32 1/3] [8 1 32 1/3] [8 1 32 1] [8 1 32 1N]]
+        run #(mapv (fn [args] (typed-print (apply logcert/exp-taylor args))) inputs)
+        uncached @#'logcert/exp-taylor-uncached
+        misses (volatile! 0)]
+    (with-redefs-fn
+      {#'logcert/exp-taylor-uncached (fn [m k p x]
+                                      (vswap! misses inc)
+                                      (uncached m k p x))}
+      (fn []
+        (let [expected (run)]
+          (is (= 4 @misses))
+          (is (not= (expected 0) (expected 1)))
+          (is (not= (expected 2) (expected 3)))
+          (vreset! misses 0)
+          (logcert/with-exp-taylor-cache
+           (fn []
+             (is (= expected (run)))
+             (is (= expected (run)))
+             (is (= 4 @misses))))
+          (is (= expected (run)))
+          (is (= 8 @misses)))))))
+
+(deftest taylor-lookup-is-fresh-per-search-cell-and-absent-from-record-checks
+  (let [values {:E [1 1] :F [3 0] :G [0 2] :beta-prior 1/5}
+        search-cell (fn [] (#'precision/least-record-parameters values [1/5 1/5] :up))
+        exp logcert/exp-taylor
+        uncached @#'logcert/exp-taylor-uncached
+        requests (volatile! [])
+        misses (volatile! [])
+        clear! (fn [] (vreset! requests []) (vreset! misses []))
+        run (fn []
+              (clear!)
+              (let [result (search-cell)]
+                (is (= :clear (:status result)))
+                (is (< 0 (count @misses) (count @requests)))
+                (is (= (vec (distinct @requests)) @misses))
+                [(typed-print (:enclosure result)) @misses]))]
+    (with-redefs-fn
+      {#'logcert/exp-taylor (fn [m k p x]
+                             (vswap! requests conj (typed-print [m k p x]))
+                             (exp m k p x))
+       #'logcert/exp-taylor-uncached (fn [m k p x]
+                                      (vswap! misses conj (typed-print [m k p x]))
+                                      (uncached m k p x))}
+      (fn []
+        (is (= (run) (run)))
+        (clear!)
+        (precision/record-precision-cell values 1/5 1/5
+                                         {:m 12 :k 4 :p 40 :s-post -3 :s-prior 0} :up)
+        (is (pos? (count @requests)))
+        (is (= @requests @misses))))))
+
 (deftest rational-precision-cell-agrees-with-lean-fixture
   (let [values {:E [1 1] :F [3 0] :G [0 2] :beta-prior 1/5}
         params {:m 12 :k 4 :p 40 :s-post -3 :s-prior 0}

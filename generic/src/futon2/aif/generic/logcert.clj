@@ -95,17 +95,7 @@
 (defn- round-up-grid [p value]
   (let [scale (two-power (inc p) p)] (/ (ceil-rational (* value scale)) scale)))
 
-(defn ^{:spec/lean "DarkTower.AIF.expTaylor"} exp-taylor
-  "Exact seven-step expTaylor enclosure. Set y=x/2^k and refuse when
-  |y|>1; sum m Taylor terms; use Real.exp_bound's remainder
-  |y|^m(m+1)/(m!*m) (Exponential.lean:513); clamp the lower endpoint at zero;
-  round outward to 2^-p; then square and outward-round k times. This is the
-  executable bound proved by DarkTower.AIF.expTaylorOk in
-  RationalExpTaylor.lean."
-  [m k p x]
-  {:pre [(int? m) (pos? m) (int? k) (>= k 0) (int? p) (pos? p)
-         (number? x) (exact-rational? x)]
-   :post [(map? %)]}
+(defn- exp-taylor-uncached [m k p x]
   (let [two-k (two-power (inc k) k)
         y (/ x two-k)]
     (if (> (abs y) 1)
@@ -126,6 +116,38 @@
             (recur (dec left)
                    {:lo (round-down-grid p (* (:lo interval) (:lo interval)))
                     :hi (round-up-grid p (* (:hi interval) (:hi interval)))})))))))
+
+(def ^:dynamic ^:private *exp-taylor-cache* nil)
+
+(defn ^:no-doc with-exp-taylor-cache
+  "Compute one synchronous precision-search cell or point witness with a fresh table."
+  [compute]
+  (binding [*exp-taylor-cache* (volatile! {})]
+    (compute)))
+
+(defn- exp-taylor-key [m k p x]
+  (binding [*print-dup* true *print-readably* true *print-level* nil *print-length* nil]
+    (pr-str [m k p x])))
+
+(defn ^{:spec/lean "DarkTower.AIF.expTaylor"} exp-taylor
+  "Exact seven-step expTaylor enclosure. Set y=x/2^k and refuse when
+  |y|>1; sum m Taylor terms; use Real.exp_bound's remainder
+  |y|^m(m+1)/(m!*m) (Exponential.lean:513); clamp the lower endpoint at zero;
+  round outward to 2^-p; then square and outward-round k times. This is the
+  executable bound proved by DarkTower.AIF.expTaylorOk in
+  RationalExpTaylor.lean."
+  [m k p x]
+  {:pre [(int? m) (pos? m) (int? k) (>= k 0) (int? p) (pos? p)
+         (number? x) (exact-rational? x)]
+   :post [(map? %)]}
+  (if-let [cache *exp-taylor-cache*]
+    (let [key (exp-taylor-key m k p x)]
+      (if-some [result (get @cache key)]
+        result
+        (let [result (exp-taylor-uncached m k p x)]
+          (vswap! cache assoc key result)
+          result)))
+    (exp-taylor-uncached m k p x)))
 
 (defn ^{:spec/lean "DarkTower.AIF.LogCert"} log-cert?
   "Transcribe all five LogCert conjuncts (RationalCheck.lean:114-120).

@@ -246,15 +246,17 @@
      :s-prior (first-finite-lower prior-boxes)}))
 
 (defn- least-record-parameters [record-values cell direction]
-  (let [a (first cell) b (second cell) shifts (record-shifts record-values a b)]
-    (loop [j 1]
-      (if (> j 16)
-        {:status :not-clear}
-        (let [params (merge shifts {:m (* 8 j) :p (* 32 j)})
-              result (record-precision-cell record-values a b params direction)]
-          (if (:clear result)
-            {:status :clear :params (assoc params :k (:k result)) :enclosure result}
-            (recur (inc j))))))))
+  (logcert/with-exp-taylor-cache
+   (fn []
+     (let [a (first cell) b (second cell) shifts (record-shifts record-values a b)]
+       (loop [j 1]
+         (if (> j 16)
+           {:status :not-clear}
+           (let [params (merge shifts {:m (* 8 j) :p (* 32 j)})
+                 result (record-precision-cell record-values a b params direction)]
+             (if (:clear result)
+               {:status :clear :params (assoc params :k (:k result)) :enclosure result}
+               (recur (inc j))))))))))
 
 (defn- record-clear-entry [cell result]
   {:pre [(vector? cell) (map? result) (= :clear (:status result))]
