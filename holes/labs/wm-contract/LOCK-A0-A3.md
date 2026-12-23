@@ -61,6 +61,11 @@ passage was superseded the later passage says so, and this summary follows the l
   (from LX-d, `~/storage/c72/LXd-report.md`); manifest room 67 → 90 obligations, 13 → 36 residuals. No Clojure
   producer is complete for any of them (17 partial, 6 none); live 0 of 1. Holder receipt
   `wm-hazel-holder-observation-20261223-123618.edn`: 10/10, conformant. Hazel rooms and crosswalk entries are REG-2.
+- **REG-2 landed (openai-23, futon2 `07e1e9fed` rooms, `2c182dfbe` crosswalk).** Eight lifecycle fixture rooms in
+  `holes/types/wm/` and eight crosswalk-v2 entries, each with `:preserves` and `:reductions`; Hazel analyze/run exit 0
+  (claude-72 ran the click and answer-ledger rooms). `:lifecycle/click-b` wording corrected (futon2, one line): the B
+  statistic is the product of the two smoothed marginals under the unique enacted H=1 policy
+  (`oneStepPairMass`, `enactedPairMass`), not a joint pair statistic. Holder receipt `wm-hazel-holder-observation-20261223-124237.edn`: 10/10, conformant.
   4. mathlib4 push: **already done.** `origin/darktower` is at `934c682279`; the remote-tracking reflog shows a push
      after each commit (396 since 2026-09), consistent with the `futon-clean-worker` service started by the mathlib4
      post-commit hook. The earlier "not pushed; pushing is Joe's call" lines in this note were wrong.
