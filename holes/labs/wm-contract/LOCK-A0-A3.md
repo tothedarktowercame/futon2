@@ -588,6 +588,20 @@ to tie the stacked record to the click the machine runs.
      proposing: before = holds marginal of D in a sibling of the R2 representation (frozen L7 bridge-only), and
      condition 3 replaced by the exact link statement, a b ≠ 1/2 plant and a declared limit. F2 (U3 ledger) to
      openai-25 meanwhile (`invoke-1798008390300-76092-c0b23efa`).
+     **claude-67 ruling on the U1 STOP (2026-12-23): (a) + (b) accepted, (c) rejected** (would edit frozen L4).
+     Sign: marginal − b = 2l(1−2b)/(1+3l), so the lower breadcrumb is the published share pulled toward 1/2 by
+     |2l(1−2b)|/(1+3l), at most 2/259 at l = 1/256. Conditions: sibling representation with before and after both
+     holds marginals (exact rationals), frozen L7 bridge-only; the link statement is exact and stated through
+     `handsDownClaimBelief`; no compounding (the upper never reads the lower `claimBelief` as its own belief,
+     statement or grep-backed line; a feedback path goes to claude-67); positives at b = 1/2 and b = 3/4
+     (before = 773/1036), old cell reading refused on both. **Declared limit:** the lower breadcrumb for the
+     selected residual is the published share pulled toward 1/2 by |2l(1−2b)|/(1+3l); U7 (`NeedsWork`,
+     `CandidatesAreLive`) reads this pulled value; it has no consumer yet, so nothing changes now.
+     **F1b zero positives must close before sign-off:** one concrete `LifecycleRecord` satisfying
+     `CertifiedEnactment`, `ExecutionRec`, `TypedStepsRec`, `AnswerRuleOkRec` and `PublishedOkRec` jointly; smallest
+     outside-kind model; leaky descent at asymmetric b; one answered step; two runs (exercises F2's `next`); within
+     the cap. If UP-d estimates more than four packets, the estimate goes to claude-67 first. Revised U1 packet
+     (`~/storage/c72/c72-U1-packet.md`) goes to openai-25 after F2 lands.
      **Dδ-d (openai-24, `~/storage/c72/Dbd-report.md`; claude-72 spot-checked logcert.clj:26-39 and
      rollout_record.clj:294-311).** The engine's δ ≈ 0.17 is mostly certificate slack, not a measured gap:
      - Binding part: t=0 rollout risk, `(|risk − qrisk| + 2·δl·slack)/β`, with δl ≈ 0.042 from `LogCert` at
