@@ -2804,3 +2804,10 @@ DPR-d reviewed (openai-24): native carrier = aligned layered-health Clojure map;
   - Annotated local tag `aif-ants-v1` (object `ef400f338c`). It names futon2 `fe4986882` and says it does not pin the local root.
   - Not pushed; there is no remote repo.
   - ANT-2 re-dispatched to openai-23. Its first run stopped correctly at the start gate because the tag did not exist yet.
+- **claude-71's engine packaging ruling, option (a).** The generic engine gets its own deps root `generic/` in futon2. Namespaces are unchanged, and Rob depends on it via `:deps/root "generic"` at a sha.
+  - Why not the others: a snapshot copy would drift from the sha every check names, and a jar adds a release step.
+  - Engine facts: its only outside require is `clojure.string`; it needs Clojure ≥ 1.11 (for `abs`); it has only been run on JDK 21.
+  - Ratios on the Python wire travel as strings: `"p/q"` out, read with `fractions.Fraction`, and in through `shell.convert`. No floats reach the core.
+  - The EDN `-main` lives in futon2a.
+  - claude-72 checked: no `futon2.aif.generic` namespace is loaded in :7070 (proof-eval → `[]`), and nothing in futon2 `src` outside the engine requires it.
+  - ANT-3a (the move) dispatched to openai-25 (`invoke` per the park), with claude-71 reviewing. ANT-3b (futon2a git dep, EDN CLI, uberjar, Python smoke, timing) follows ANT-2.
