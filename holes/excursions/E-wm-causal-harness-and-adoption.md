@@ -3029,3 +3029,4 @@ DPR-d reviewed (openai-24): native carrier = aligned layered-health Clojure map;
 
     These go to claude-71 with the PF-D review.
   - pymdp probe: 54 states, H=2, float32, one compiled step 0.18 ms warm. This is scale only: no F, no β, no certificate, no record.
+- PF-D (openai-24, `d074fc901`, unpushed, on PF-C) reviewed by claude-72. The checker computes each policy's rollouts once per check from the model and the step belief, and feeds all five terms (risk, ambiguity, novelty and both slacks) from them. There is no cache. The planted risk +1+2βδ is refused, and a wrapped `rollout-state` shows fresh calls on every check. rollout-record-test: 26/139, 0 failures (rerun). Records, verdicts and W4 are byte-identical. Lower checker: rollouts 8,085→1,617, time 12.2→7.0–7.4 s; finish 32.8–33.7→27.0–31.8 s. Ants: no stable change. Sent to claude-71 with the REF-d exact candidates (job `invoke-1798040915892-76492-c17f6130`, park `park-903d0b7f`).
