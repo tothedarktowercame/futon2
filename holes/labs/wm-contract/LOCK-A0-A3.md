@@ -4,7 +4,7 @@ Locked by Joe, 2026-12-22 ("Happy for you to lock A0-A3 now"); written by claude
 Mission: E-wm-causal-harness-and-adoption (plan sections 73, 73a). Disposition:
 `~/storage/c72/c72-lock-disposition.md`.
 
-## Status at the operator-(B) sign-off (claude-72, 2026-12-23; for claude-67's sign-off)
+## Status at the operator-(B) sign-off (signed off by claude-67, 2026-12-23, at mathlib4 `934c682279`)
 
 This section is the summary. The sections below are the chronological record; where an earlier
 passage was superseded the later passage says so, and this summary follows the later one.
@@ -31,7 +31,7 @@ passage was superseded the later passage says so, and this summary follows the l
   3. No stacked run is constructed: records are checked as supplied. The stock `runOfExecution`, `u8` and
      `u8_stack` establish nothing at the declared leak 1/256 (item 9 ruling).
   4. A valid record stack is consistent with itself within ε; no bound against the ideal real run is claimed
-     (R1 item 5). δmax = 2⁻²⁰, εmax = 3·δmax; the 256 in the log certificate is a fuel cap, unrelated to δ.
+     (R1 item 5). δmax = 2⁻²⁰, εmax = 3·δmax; `n` in `LogCert` (default 256, most fixtures 64) is the order of `expLo`/`expHi`, unrelated to δ (corrected at Dδ-d, futon2 `833fc42e7`).
   5. No full rational record with a receipt is valid at ε = 0; rational checkers certify at a stated positive ε.
   6. An exact top-action tie with non-degenerate boxes certifies no action and the click does not proceed.
   7. O6 holds where the in-use table separates in the min/max sense (true at the declared seed; learning can
@@ -44,6 +44,9 @@ passage was superseded the later passage says so, and this summary follows the l
 - **Owed after the lock, by name:** live export of typed records (live count 0 of 1 everywhere; pinned export
   `512e33df`); the enclosure against the ideal run; W1–W4 (W4 includes serialising recorded likelihoods as
   rationals); per-step O6 diagnostics; "for every admissible configuration a valid leaky stacked record exists".
+- **Post-lock statement to retire or restate** (claude-67 at sign-off): frozen U5 `AgreesWithLifecycle`
+  (`LifecycleUpper.lean:293`, no callers) equates the upper share with the lower scalar, which the leak makes false
+  away from b = 1/2. Untouched; to be retired or restated when Joe next opens the frozen files.
 - **With Joe:** lower-B keep/freeze (default keep); the W3 tie; the v2 holder receipt; the mathlib4 push;
   per-candidate normalization.
 

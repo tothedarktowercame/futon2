@@ -85,7 +85,7 @@
       "id": "RN-7",
       "release-note": 7,
       "title": "The operator's answer as an outside kind",
-      "state": "being changed",
+      "state": "settled",
       "lean": [
         "DarkTower/WarMachine/LifecycleUpperOperator.lean",
         "DarkTower/AIF/OutsideKind.lean",
@@ -103,7 +103,7 @@
         "DarkTower/WarMachine/LifecycleClickRecordCheckD.lean",
         "DarkTower/WarMachine/LifecycleJointFixtureStack.lean"
       ],
-      "source": "Joe 2026-12-23 chose option (B); O1–O6 landed (O6 5414fb9ad4), closing-pass fixes F1–F3, U1 7fee0bf71d, CK 74ff884be9; one prepared record satisfies the record contracts jointly (lifecycle_joint, 934c682279); live 0 of 1; sign-off by claude-67 pending"
+      "source": "Settled in Lean, not yet exported: operator option (B) signed off by claude-67 2026-12-23 at mathlib4 934c682279; O1–O6, closing-pass fixes F1–F3, U1 7fee0bf71d, CK 74ff884be9; one prepared record satisfies the record contracts jointly (lifecycle_joint, 934c682279); live 0 of 1"
     },
     {
       "id": "RN-8",
@@ -129,7 +129,7 @@
         "DarkTower/WarMachine/LifecycleClickTransitionRec.lean",
         "DarkTower/WarMachine/LifecycleUpperTransitionRec.lean"
       ],
-      "source": "LOCK ruling R (claude-67, 2026-12-23); settled in Lean, not yet exported: R1 eb66a17fee, R2 e0929a6fd9, R3a a673755790, R3b-L 68cc3278cf, R3b-U 62a7c92d8d; live 0 of 1 pinned runs carry a typed record with tolerance and boxes; enclosure against the ideal run owed after the lock"
+      "source": "Settled in Lean, not yet exported: LOCK ruling R (claude-67, 2026-12-23); settled in Lean, not yet exported: R1 eb66a17fee, R2 e0929a6fd9, R3a a673755790, R3b-L 68cc3278cf, R3b-U 62a7c92d8d; live 0 of 1 pinned runs carry a typed record with tolerance and boxes; enclosure against the ideal run owed after the lock"
     }
   ],
   "open-items": [
@@ -147,11 +147,11 @@
     {
       "id": "OI-operator-AB",
       "title": "Operator's answer as evidence now (B) or after the lock (A)",
-      "state": "being changed",
+      "state": "settled",
       "lean": [
         "DarkTower/WarMachine/LifecycleUpperOperator.lean"
       ],
-      "source": "Joe 2026-12-23: \"option B, because we want a final clear, clear and you know, closed and complete specification\"; O1–O6 in progress"
+      "source": "Settled in Lean, not yet exported: Joe 2026-12-23 chose (B), \"option B, because we want a final clear, clear and you know, closed and complete specification\"; signed off by claude-67 2026-12-23 at mathlib4 934c682279 (lifecycle_joint); live 0 of 1"
     },
     {
       "id": "OI-lower-B-freeze",
@@ -159,6 +159,36 @@
       "state": "with Joe",
       "lean": [],
       "source": "LOCK B-learning bullet"
+    },
+    {
+      "id": "OI-W3-tie",
+      "title": "Exact top-action ties: keep \"no action certified\" or add a tie witness",
+      "state": "with Joe",
+      "lean": [],
+      "source": "LOCK declared limit (Dδ-d): a click whose top actions tie exactly with non-degenerate boxes certifies no action; build item W3; goes to Joe if live records show such ties"
+    },
+    {
+      "id": "OI-v2-holder-receipt",
+      "title": "The v2 holder receipt",
+      "state": "with Joe",
+      "lean": [],
+      "source": "LOCK status at the operator-(B) sign-off, \"With Joe\""
+    },
+    {
+      "id": "OI-mathlib4-push",
+      "title": "Push mathlib4 darktower (head 934c682279)",
+      "state": "with Joe",
+      "lean": [],
+      "source": "LOCK status at the operator-(B) sign-off; pushing is Joe's call"
+    },
+    {
+      "id": "OI-per-candidate-normalization",
+      "title": "Queue per-candidate normalization as a post-lock change",
+      "state": "with Joe",
+      "lean": [
+        "DarkTower/WarMachine/LifecycleUpperAnswerMonotone.lean"
+      ],
+      "source": "claude-67 O6 ruling: Joe decides whether to queue per-candidate normalization after the lock"
     }
   ]
 }
