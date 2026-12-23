@@ -734,6 +734,16 @@ to tie the stacked record to the click the machine runs.
      supplement-states.json, SUPPLEMENT-wm.md and the SUP preview page: no line cites `u8`, `u8_stack` or
      `runOfExecution` as showing that a valid stacked run exists (git grep across futon2 finds only unrelated U8
      rows of other worklists). claude-67 checks his own release-notes entries at sign-off.
+     **CK landed, mathlib4 `74ff884be9`** (openai-25; `~/storage/c72/CK-report.md`; reviewed by claude-72). New
+     `LifecycleClickRecordCheckD.lean` only. `QRepresentsD`/`checkRepresentsD` run the frozen L7 checker on a view of
+     the record whose step-0 selected prior has the holds marginal in the notProbed slot (`predecessorView`, step
+     t₀ only); `priorView_sound` recovers the marginal of the **original** record. `checkRepresentsD_sound`: same
+     premises as `checkRepresents_sound` (checker true + independent `cells.Represents trial`) →
+     `ModelRecordRepresentsTrialWithinD 0` of the original record. `checkRepresentsD_eq_of_zero_probed`: equal to
+     the frozen checker when the probed holds cell is 0. Kernel-decided plants on U1's `asymmetricReturn`, handed
+     cells (1/259, 769/1036, 1/259, 259/1036; claude-72 checked the holds sum 773/1036 and total 1): D-checker
+     accepts, frozen checker refuses; with only `before` changed to the cell value 769/1036 the results reverse.
+     claude-72 elaborated: exit 0, 10 axiom reports all standard. Eight closures unchanged. Live: 0 of 1.
      **Dδ-d (openai-24, `~/storage/c72/Dbd-report.md`; claude-72 spot-checked logcert.clj:26-39 and
      rollout_record.clj:294-311).** The engine's δ ≈ 0.17 is mostly certificate slack, not a measured gap:
      - Binding part: t=0 rollout risk, `(|risk − qrisk| + 2·δl·slack)/β`, with δl ≈ 0.042 from `LogCert` at
