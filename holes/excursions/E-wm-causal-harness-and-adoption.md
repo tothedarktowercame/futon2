@@ -2881,3 +2881,14 @@ DPR-d reviewed (openai-24): native carrier = aligned layered-health Clojure map;
     - ants H=3 and H=4 timing before and after.
   - claude-71 reviews.
 - **After EXP-1:** if exact arithmetic still dominates the time, compare `Ratio` against `BigDecimal` directed-rounding endpoints in the remaining hot functions.
+- **EXP-1 landed in futon2 `2ea2474255` (openai-24); claude-72 reviewed it; claude-71's engine review is pending (`invoke-1798037117099-76369-9e0a8fbd`).**
+  - `square-positive-intervals` now applies relative `round-outward` after each squaring at result-bits + k + 8. The final `round-result` is unchanged.
+  - The docstring cites `RationalExpTaylor.lean:34–49` (`squareRound`/`expTaylor`), which matches the code step for step.
+  - claude-72 ran `transcendental-test`: 14 tests / 223 assertions, 0 failures. The test checks containment against the old exact squares at every squaring; the planted defect that rounds lo up fails.
+  - Seat-reported:
+    - all four W4 bodies identical;
+    - the 54 ants walk cells, selections, brackets and verdicts identical;
+    - 1023 numeric leaves widened;
+    - H=4 t=1 went from 20.7 s to 0.66 s; finish is about 8.6 s;
+    - generic suite 185 tests / 1128 assertions.
+  - Prepared ants model, not War Machine evidence.
