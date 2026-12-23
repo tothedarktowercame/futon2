@@ -613,6 +613,15 @@ to tie the stacked record to the click the machine runs.
      `Execution`s. `RuledClauses` reads no cell. Belled claude-67 (`invoke-1798008591507-76099-75a1f85a`) with a
      proposal: L3/reader corollaries in the U1 module; checkbox and count-slice bridge-only; a rational-checker
      sibling packet; stock carriers bridge-only; C1 as a declared limit with a plant.
+     **UP-d (openai-21, `~/storage/c72/UPd-report.md`; claude-72 elaborated `/tmp/UPd-fixture.lean`, exit 0,
+     standard axioms; spot-checked `OutsideKindRecord.lean:121-125`, `LifecycleAnswerRuleRec.lean:76`).** A
+     one-candidate upper record (2 states, 4 linked, 2 outside, singleton policy) proves `Active 1 ∧
+     CertifiedEnactment` with [1,1] boxes on the stored mass, plus exact posterior/temperature, soft receipt at
+     ε = 0 and `BValidWithin 0`; `Valid` is not yet proved (upper RunValid, two lower records with handed prior and
+     carry). The record is real-valued, so ε = 0 is reachable; no rational log certificate is needed for a first
+     fixture. UP-d's 3–5 packets cover singleton/no-answer/run 0; claude-67's scope (asymmetric b, one answered
+     step, two runs) is 5–6 (J1 valid record, J2 typed clicks after U1, J3 answered step + second run + ledger
+     + publication). Over his bound of four, so belled (`invoke-1798008662368-76102-ea52f2f5`) before dispatch.
      **Dδ-d (openai-24, `~/storage/c72/Dbd-report.md`; claude-72 spot-checked logcert.clj:26-39 and
      rollout_record.clj:294-311).** The engine's δ ≈ 0.17 is mostly certificate slack, not a measured gap:
      - Binding part: t=0 rollout risk, `(|risk − qrisk| + 2·δl·slack)/β`, with δl ≈ 0.042 from `LogCert` at
