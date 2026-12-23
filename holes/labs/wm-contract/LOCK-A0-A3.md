@@ -763,6 +763,17 @@ to tie the stacked record to the click the machine runs.
      61/99 from 1/2 (claude-72 recomputed 3/4·7/11 + 1/4·5/9). Run-1 typed clicks, `.next` history, run-1
      publication and the final two-run theorem are not yet claimed. claude-72 elaborated: exit 0, 65 axiom reports
      all standard. Closures unchanged. Live: 0 of 1. J3b(+c) dispatched; packets 3 of 6, estimate 5.
+     **J3b+c landed, mathlib4 `934c682279`** (openai-21; `~/storage/c72/J3-report.md`; reviewed by claude-72).
+     `LifecycleJointFixtureStack.lean` only. Run-1 typed clicks on its own distinct `lowerRecord1 0/1`; before claims
+     2405930625822881/3228622560441292 (≈ 0.7452, run 1's own descended linked marginal, not 773/1036), after 1/2 from
+     each click's own posterior. `retained1.incoming := retained0.final` ([⟨0,1,r⟩]); final ledger
+     [⟨1,1,r⟩, ⟨1,0,r⟩, ⟨0,1,r⟩] with no receipts; `run1_history := .next retained0 run0_history retained_consecutive`.
+     Final theorem `lifecycle_joint`: `ValidStackWithin 0 [upper0, upper1]`, `DeclaredTol epsilonMax 0`,
+     `CertifiedEnactment` for both runs, `TypedStepsRec` for both runs, `ExecutionRec` on run 0, `AnswerRuleOkRec` at
+     runs 0 and 1, `PublishedOkRec` at runs 0 and 1, and the `.next` history. Declared wording: **one prepared record
+     satisfies the record contracts jointly; live count 0 of 1** (singleton upper, one policy, ε = 0; not general
+     existence, which is owed after the lock). claude-72 elaborated: exit 0, 132 axiom reports all standard. Closures
+     unchanged. Joint record closed in 4 of 6 packets (J1, J2, J3a, J3b+c).
      **Dδ-d (openai-24, `~/storage/c72/Dbd-report.md`; claude-72 spot-checked logcert.clj:26-39 and
      rollout_record.clj:294-311).** The engine's δ ≈ 0.17 is mostly certificate slack, not a measured gap:
      - Binding part: t=0 rollout risk, `(|risk − qrisk| + 2·δl·slack)/β`, with δl ≈ 0.042 from `LogCert` at
