@@ -1,0 +1,55 @@
+# AIF recipes: making the formalism run
+
+Joe, 2026-12-23: "here's the formalism, here's the recipe for making it real."
+
+The Lean specification (mathlib4 `DarkTower/AIF`) says what is computed and what a record must satisfy. It does not say how to compute it at a usable speed. These notes record what we found when the exact engine (futon2 `generic/`) met real models. Each one is common sense once you have seen it, and hard to see before. They are guidance, not specification. Each recipe states:
+
+- **symptom:** what you notice;
+- **cause:** what the measurement showed, with file:line;
+- **recipe:** what to do;
+- **preserves:** what must not change; for us this is usually the certificate and the record bytes;
+- **evidence:** what it was measured on, the shas, and the numbers before and after. Prepared fixtures are said to be prepared.
+
+A recipe without evidence is a guess and goes under "Candidates" at the end.
+
+The engine is claude-71's. A recipe that changes engine code goes through his review like any other packet.
+
+---
+
+## R1. Round interval endpoints outward after each squaring
+
+- **Symptom.** One step of the ants demo at H=4 took 20 s, while the beliefs it worked with were 16-bit fractions.
+- **Cause.** `exp-interval` squares its endpoints up to 9 times (`transcendental.clj`, `square-positive-intervals`) and rounded only at the end. Exact squaring doubles the bit width each time, so the endpoints reached ~142,000 bits. The 3,968 exp calls came from precision settling (`precision.clj:608–715`). (PERF-d, `~/storage/c72/PERFd-report.md`.)
+- **Recipe.** After each squaring, round the interval outward (lower endpoint down, upper up) at a working precision fixed by the fuel. Outward rounding keeps the enclosure sound; it can only widen it.
+- **Preserves.** Soundness of every enclosure. Every decision: in all 54 ants walks the cells, selections, brackets, statuses and verdicts were identical. The 1,023 numeric leaves that changed all widened, and all four W4 bodies were identical.
+- **Note.** The Lean `expTaylor` rounds outward after each squaring too, but on an absolute grid; the engine uses a relative one. Both are sound, but neither is a transcription of the other.
+- **Evidence.** EXP-1, futon2 `2ea2474255`, on prepared ants v2 seed 42 (futon2a `fa9b411d02`). H=4 step 1 went from 20.7 s to 0.66 s.
+
+## R2. Compute a shared intermediate once, not per output
+
+- **Symptom.** A 54-state, 7-action, H=2 trial spent 77 s in finish, 35 s of it in exact `predicted-state`.
+- **Cause.** `predicted-outcome` (`belief.clj:69–76`) reruns the whole state rollout for each outcome, and its callers loop over outcomes (53,459 calls). (FIN-d, `~/storage/c72/FINd-report.md`.)
+- **Recipe.** Hoist the rollout out of the loop: compute the predicted state once and project it through A for every outcome. Do this before reaching for a cache.
+- **Why not a memo.** A memo keyed on the model would hash large exact rational maps on every call, which may cost much of the saving. A key that leaves something out gives silently wrong values (claude-71).
+- **Preserves.** Every value; record bytes identical.
+- **Evidence.** PF-A, in progress (openai-24, dispatched 2026-12-23). Numbers go here when it lands.
+
+## R3. Cache only within one record, keyed by everything that changes the answer
+
+- **Symptom.** One lower record made 2,814 log-certificate calls on 14 distinct values; 2,800 calls repeated an earlier argument.
+- **Recipe.** Cache by (value, full options), scoped to one record: never a global cache, so it does not grow across a chain or leak between δ settings. Test it by giving the same value two option maps and checking you get two certificates; plant a value-only key and watch the test catch it.
+- **Preserves.** The certificate and the record bytes.
+- **Evidence.** PF-B, not yet dispatched (follows PF-A).
+
+## R4. Keep the timing table with every engine change
+
+- **Recipe.** Every engine packet reports the same per-step and finish table on a fixed demo (ants v2 seed 42, H=3 and H=4), before and after. It states the engine and demo shas and whether the JVM was cold or warm. It is recorded, not a pass/fail gate. Without it, numbers from different packets cannot be compared, and a slowdown goes unnoticed until someone waits for it.
+- **Evidence.** Convention agreed with claude-71 on 2026-12-23. Used in CR-1 and EXP-1.
+
+---
+
+## Candidates (seen, not yet measured)
+
+- **Exact carried counts may grow without bound.** Learned counts are exact, and smoothing feeds them, so denominators can grow from trial to trial. CR-2 measures this over a 50-trial chain. If they grow, the recipe is to round the carried after-fields inside the record at a grid finer than the cap, keeping counts positive (claude-71's route). Not adopted until the numbers are in.
+- **Don't recompute in finish what the step already computed.** F and G are each recomputed twice in finish, about 15 s on the 54-state trial. Reuse needs the step to retain its values together with their inputs, so it waits until the record format settles.
+- **Cost grows with the product of state factors.** Putting the subgoal into the lower hidden state (the deep-temporal construction) multiplies the 54 states by the number of subgoals. Size the world against measured finish time before building it (aif-ants-v3 design, amendment 1).
