@@ -130,20 +130,27 @@ same diagnostic is not raised again without new evidence.
 - No threshold for the ceiling is proposed here; it would be a declared value for Joe.
 - Model expansion has no evidence rule here.
 
-## Questions for Joe
+## Joe's answers (2026-12-23)
 
-1. May DiagramProver file proposals itself, or does a person or agent always write the proposal
-   from the diagnostics? (Suggested: agents write it, citing records; DiagramProver only produces
-   records.)
-2. Should the first slice be a floor diagnostic? Suggested: the A4 "source in publication"
-   membership check that DP-d found already flagged on retained runs, with its element pinned to
-   `RunsAgainstLiveField`. Or should it wait for the lifecycle export?
-3. Should the diagnostic record schema be stated in Lean, alongside the lifecycle record contracts,
-   or only as an EDN schema with a Clojure validator?
+1. **DiagramProver does not file.** It "just feeds machine-external repair or improvement workflow".
+   Proposals are written outside the machine, citing DiagramProver's records.
+2. **Existing records are a baseline, not the first slice.** Relating DiagramProver to the records
+   we already have is "mildly interesting" because it would show how a specification change (to
+   the three layers) changes behaviour. DiagramProver goes into its inductive mode when it first
+   runs with the new-series War Machine; the old records are the "before".
+3. **The record schema starts in whatever DiagramProver natively speaks**, not in Lean "until
+   there's a reason to". An option Joe finds interesting: state the schema in **Hazel**, used in
+   the opposite direction to the current Lean → Clojure alignment, so that each record becomes a
+   typed construction, with holes where evidence is missing and a causal analysis between them.
+   That would be useful when updating the Lean specification and iterating.
 
-## Suggested packets (after Joe's answers)
+## Suggested packets (revised after Joe's answers)
 
-1. The diagnostic record schema and validator, with planted bad records refused.
-2. The first floor diagnostic over retained runs (offline), producing records.
-3. Wiring a DiagramProver reader into the served click: a JVM change, so it goes through master
-   reload only, with clicks left to Joe.
+1. Read-only discovery: what DiagramProver's records natively are today (format, fields, where
+   written) and whether a Hazel room can type one such record, with its missing evidence as holes,
+   on the pinned engine. Output: one worked example and the field mapping to section 1's table.
+2. The diagnostic record in DiagramProver's own format, with a validator that refuses a record
+   missing an element pin, a comparator or a class (planted bad records refused).
+3. The Hazel typing of records (records → typed constructions), if packet 1 shows it works.
+4. Wiring a DiagramProver reader into the served click: a JVM change, master reload only, clicks
+   left to Joe. Waits on the new-series War Machine.
