@@ -418,7 +418,7 @@
    :owner :wm-build :reopen-when "Row-specific producer and validator evidence is available."
    :supersedes nil}
   {:residual/id :R-LX/click-b :obligation/ref :lifecycle/click-b :class :build-gap
-   :not-preserved "Learn lower B from the normalized horizon-one joint pair statistic for the enacted action; other rows forget only; verify actual action/receipts and retain before, pair mass and after."
+   :not-preserved "Learn lower B from the horizon-one enacted-action statistic, the product of the two smoothed marginals under the unique policy that uses the enacted action (not a joint two-state smoother, not policy-averaged marginals); other rows forget only; verify actual action/receipts and retain before, pair mass and after."
    :runtime-consequence "Current output does not establish this lifecycle obligation."
    :guard "Keep out of accepted/discharged coverage until row-specific evidence exists."
    :evidence-needed "A producer, independent validator, positive and refusal controls, and a pinned receipt."
