@@ -88,9 +88,22 @@
       "state": "being changed",
       "lean": [
         "DarkTower/WarMachine/LifecycleUpperOperator.lean",
-        "DarkTower/AIF/OutsideKind.lean"
+        "DarkTower/AIF/OutsideKind.lean",
+        "DarkTower/AIF/OutsideKindOptional.lean",
+        "DarkTower/AIF/OutsideKindEnactedB.lean",
+        "DarkTower/AIF/OutsideKindRecord.lean",
+        "DarkTower/AIF/OutsideKindRecordOfRun.lean",
+        "DarkTower/AIF/OutsideKindRecordTol.lean",
+        "DarkTower/WarMachine/LifecycleUpperOutside.lean",
+        "DarkTower/WarMachine/LifecycleAnswerRule.lean",
+        "DarkTower/WarMachine/LifecycleAnswerRuleRec.lean",
+        "DarkTower/WarMachine/LifecycleUpperPublished.lean",
+        "DarkTower/WarMachine/LifecycleUpperAnswerMonotone.lean",
+        "DarkTower/WarMachine/LifecycleClickModelD.lean",
+        "DarkTower/WarMachine/LifecycleClickRecordCheckD.lean",
+        "DarkTower/WarMachine/LifecycleJointFixtureStack.lean"
       ],
-      "source": "Joe 2026-12-23 chose option (B): O1–O6 of LifecycleUpperOperator.lean written before the lock (via claude-67); O1 dispatched"
+      "source": "Joe 2026-12-23 chose option (B); O1–O6 landed (O6 5414fb9ad4), closing-pass fixes F1–F3, U1 7fee0bf71d, CK 74ff884be9; one prepared record satisfies the record contracts jointly (lifecycle_joint, 934c682279); live 0 of 1; sign-off by claude-67 pending"
     },
     {
       "id": "RN-8",
