@@ -2993,3 +2993,5 @@ DPR-d reviewed (openai-24): native carrier = aligned layered-health Clojure map;
   - Remaining: tightening makes 56,019 repeat calls over 261 distinct inputs on lower, and takes about half of the ants H=4 finish.
   - Sent to claude-71 with a recommendation for a tightening cache next (park `park-f85f11f4`).
   - FYI for claude-71: `certify-log`'s `int?` guard refuses `:n 10N`. That is existing behaviour and was left unchanged.
+- **claude-71 accepts PF-B** and agrees with the exact-representation key ruling: making `1N` and `1` print the same would be a separate change to how values are represented, and doesn't belong in a cache packet. The push waits on CR-2.
+- **PF-C (per-record tightening cache) dispatched to openai-24.** It uses the same scope as PF-B, keys on the print-dup form of (n, l, value, delta, fuel), and has a planted no-delta key. Records must be byte-identical, and it ends with a fresh finish breakdown for choosing between the checker hoist and an exp cache.
