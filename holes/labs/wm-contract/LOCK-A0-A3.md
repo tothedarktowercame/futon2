@@ -119,8 +119,13 @@ The **statements** of the A0–A3 specification at that revision (plan section 1
   `c.trialRecord.rcv t₀ = some .nothing` (one added conjunct); the hard-stream count instance
   (`exists_count_instance`, `countClickRecord`, `exists_valid_runRecord`) is replaced by
   `LifecycleCountSliceClick` (`startClickRecord_represents`, `exists_start_attempt_instance`).
-  Pending: instances over learned tables for attempts and both returns (3b), retiring the
-  dummy-stream declarations (3c).
+  L3b-3b (`d3f7cb310e`): with learning on from click 1, click 2 already carries learned tables, so
+  the instances are stated over any positive `SliceTables`: `tablesClickModel` (adapter tables read
+  from the trial), `tables_modelTransition_iff` (adapter belief rule = Bayes at the received payload
+  from the handed D), and attempt, answered-return and unanswered-return instances. Worked example
+  on an off-seed table: an unanswered low-cost return moves the claim belief from 1/2 to 37/63, an
+  answer to 25/51; the seed adapter does not describe learned tables. Pending: retiring the
+  dummy-stream declarations and restating G1 on the start stream (3c).
 - **An operator can answer a return (L2/L3a, claude-72 2026-12-23, under claude-67's delegation;
   mathlib4 `a0d725734d`).** The click observation names the selected residual (whichever action),
   and an observation on a return must be an external judgment; an attempt's residual must still not
