@@ -1,7 +1,7 @@
 {:schema/id :wm/hazel-lean-crosswalk-v2
- :snapshot/id "2026-12-22-ac259b864e-cb12644c38-836e243aaf"
+ :snapshot/id "2026-12-23-934c682279-cb12644c38-836e243aaf"
  :lean {:repo "/home/joe/code/mathlib4"
-        :revision "ac259b864e5f8e473bd2ee04fcf15a4a1263ce63"}
+        :revision "934c6822794404e08aad04f1901595f67e1cf626"}
  :hazel-engine {:repo "/home/joe/hazel"
                 :revision "cb12644c389fce22569473e1c34a1191f58febe2"}
  :hazel-rooms {:repo "/home/joe/code/futon2"
