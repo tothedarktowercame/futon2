@@ -96,7 +96,13 @@ to tie the stacked record to the click the machine runs.
   action's slice, click and upper continuations re-pointed for B only, enacted action a record
   field; A, C, D, E learning unchanged; +1–2 packets. Alternative (P): reword MD-B-LEARNED to the
   posterior-weighted learner (no packets). Put to Joe 2026-12-23, (E) recommended; **Joe chose (E) 2026-12-23** ("I will go with
-  claude-67's recommended fix"); discovery BL-Ed
+  claude-67's recommended fix"). **BL-1E landed** (mathlib4 `72036ca223`,
+  new `LifecycleClickTransitions.lean`, openai-24, reviewed by claude-72): H=1 enacted statistic
+  (`oneStepPairMass`, zero off the run's action), `afterE` replaces only B, `TransitionSidecar`
+  (`LearnedTransitions` + enacted field) with `ValidFor` tying pairMass, before/after, rates and
+  the enacted action; `output_action_eq_enacted` derives the tie from BoundaryValid +
+  ModelRecordRepresentsTrial; plants (i) unenacted credit, (ii) wrong action, (iii) after count
+  refused by the tie; `u8_record_of_click_runE`. Live: 0. Discovery BL-Ed
   (openai-24) in flight. Keep (default) or freeze lower B later: put to Joe. The manifest's
   `:model/learned-transition-b :discharged` is overstated for the lifecycle until BL-1/BL-2 land.
 - **Paths not taken, to revisit if warranted (Joe, 2026-12-23):** (i) the upper preference
