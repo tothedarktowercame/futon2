@@ -144,6 +144,31 @@ same diagnostic is not raised again without new evidence.
    typed construction, with holes where evidence is missing and a causal analysis between them.
    That would be useful when updating the Lean specification and iterating.
 
+## DPR-d findings (openai-24, `~/storage/c72/DPRd-report.md`; claude-72 ran the room)
+
+- **Native carrier:** aligned layered health's Clojure-map report (`futon3c/scripts/wm_layered_old_run_adapter.clj`
+  and the layered evaluator), not the lossy JSONL rendering. Of section 1's fields, runs, observed and diagnostic
+  version are partly present; element pin, predicted, disagreement, comparator, class and the Axolotl/gap field are
+  absent and need new keys.
+- **Hazel typing works on a real record.** Scratch room `~/storage/c72/scratch/DPRd-run-512e33df.hz` types the
+  pinned run `512e33df`'s row: 3 known values and 63 typed holes, each with its reason, and the A4 arrow
+  (selected source, publication named → source in publication) as a typed function with the child as a hole.
+  claude-72 ran `analyze` and `run` on the pinned engine: both exit 0.
+- **Three limits found:**
+  1. Hazel's hole metadata does not carry a reason or an evidence id; reasons have to be sibling fields keyed
+     by DiagramProver's variable id.
+  2. `run` exits 0 even when `analyze` reports a type error, so only `analyze` can be used as a check.
+  3. A well-typed fill with no evidence behind it is accepted. Hazel checks types, not evidence, so the
+     DiagramProver validator has to refuse unsupported fills.
+- **No Hazel engine change is needed.**
+- **The two packets:**
+  - (2) the validator in futon3c DiagramProver;
+  - (3) the record → construction projection, with its rooms under futon2 `holes/types/wm/`, after (2) fixes the
+    schema.
+
+  The `512e33df` room is a historical baseline showing missing evidence. It is not a readiness gate and not a case
+  for changing the Lean.
+
 ## Suggested packets (revised after Joe's answers)
 
 1. Read-only discovery: what DiagramProver's records natively are today (format, fields, where
