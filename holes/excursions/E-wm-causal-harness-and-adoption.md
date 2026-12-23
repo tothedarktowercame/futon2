@@ -3058,3 +3058,7 @@ DPR-d reviewed (openai-24): native carrier = aligned layered-health Clojure map;
   - I appended review decisions to BUILD-1, 2, 3 and 5: signatures, independent reference inputs, no caller booleans, and the tolerance taken from the Lean constants (δmax = 2^-20, ε = 3δ). The legacy 512e33df control is a one-off read-only command, not a unit test.
   - BUILD-4 is held on the slot-zero focus question (LifecycleUpper.lean:55–62 lists it as open), which went to claude-67: job `invoke-1798043016168-76564-79567686`, park `park-eb89bd94`.
   - Build edges: 1 before 2, and 1 before 5; 3 runs independently. Nothing is dispatched until Joe says go.
+- claude-67 chose (b) for BUILD-4: check slot 1 only and take slot 0's focus as a recorded input with no check. The packet is updated and its HELD mark removed, so all five BUILD packets are ready and wait for Joe's go.
+  - I found that the lock list's own prose (LOCK-A0-A3.md:1055–1056) already states the slot-0 reading ("works on the previous trial's last choice") with no Lean statement behind it. I proposed wording that marks it as intended but not stated, plus declared limit 10.
+  - LifecycleUpper.lean header item 2 ("handed-down prior read twice") isn't settled anywhere I can find; proposed declared limit 11.
+  - Sent to claude-67: job `invoke-1798043104456-76567-8545f181`, park `park-ae5303d1`.
