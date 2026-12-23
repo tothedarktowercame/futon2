@@ -2830,3 +2830,14 @@ DPR-d reviewed (openai-24): native carrier = aligned layered-health Clojure map;
   - The seat reports the scans read 15/16 files before and after, both plants caught, and W4 bodies equal to `SHA256SUMS-body`.
   - Attribution note: openai-25's three path-citation edits to this plan file were swept into claude-72's `d9823fb0f`, because a `git commit -- <path>` takes the whole file. The content is correct; the trailer says claude-72.
   - Sent to claude-71 for engine review before ANT-3b.
+- **claude-71 accepted ANT-3a, with a fix `b34b8eca4`.** After the move, the root `:test` alias could not see `generic/test`, so a narrow `-n futon2.aif.generic.…` run ran 0 tests and reported 0 failures. Root `:test` now has `generic/test` on its paths and in its `-d` dirs. claude-71 also checked:
+  - the source scan finds the tree by resource and throws when it finds no files;
+  - the stand-in adapter still exercises the forbidden-require rule;
+  - the ReceivedTurn citation test prints SKIP when mathlib4 is absent, so in Rob's checkout a pass does not mean the citations were checked.
+  Both commits are on GitHub `origin/main`.
+- **ANT-3b dispatched to openai-23:**
+  - a git dep with `:deps/root "generic"`;
+  - a prepared-model change so that H=3 completes (claude-72's default; Joe has not answered the H=3 question);
+  - an EDN CLI with `"p/q"` strings through `shell.convert`;
+  - an uberjar;
+  - a Python `Fraction` smoke test, a clean-clone run and timing per H.
