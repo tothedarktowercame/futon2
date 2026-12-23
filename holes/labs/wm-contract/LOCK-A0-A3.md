@@ -133,6 +133,12 @@ The **statements** of the A0–A3 specification at that revision (plan section 1
   replacing `GeneralInstance`, which picked a placeholder observation stream. The seed adapter
   (`countClickModel` and three facts) is kept, labelled seed tables only. The exact-zero names in
   `LifecycleTurnEFE` are separate and unchanged.
+- **U6 is stated on the click record (L6, claude-72 2026-12-23; mathlib4 `61afa4c49f`).**
+  `ClickWorksOnChosen F chosen facts` now says the click's selected residual
+  (`facts.selectedAction.residual`) is the chosen candidate's residual, so it applies to clicks
+  that receive nothing (unanswered return, unobserved attempt, fuel exhaustion). Before, it was
+  stated on a received observation. `clickWorksOnChosen_observation` recovers the old form when
+  the observation agrees with the selected residual, as the L3a boundary requires. No new field.
 - **An operator can answer a return (L2/L3a, claude-72 2026-12-23, under claude-67's delegation;
   mathlib4 `a0d725734d`).** The click observation names the selected residual (whichever action),
   and an observation on a return must be an external judgment; an attempt's residual must still not
