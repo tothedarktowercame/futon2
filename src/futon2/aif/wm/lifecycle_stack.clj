@@ -8,6 +8,17 @@
   rational arithmetic; `futon2.aif.kinds.stack/project` coerces to double and
   is deliberately not used.
 
+  TRUSTED INPUT BOUNDARY (claude-72 ruling, review round 1 item 4): the gate
+  takes the ALREADY-PROJECTED truth masses of each active slot's linked row,
+  bound by that row's pin.  The projection from the raw candidate/outcome
+  indexing is supplied by the caller — a later composition step, not this
+  gate — and this gate does NOT validate raw candidate/outcome indexing.
+  Identity attachment is by pin only: each active slot's row pin is checked
+  against an independently supplied expected pin, and the enacted action's
+  pin against an independently supplied expected enacted pin.  The output
+  schema :wm/lower-handoff-v1 is the version of the OUTPUT only; the input
+  :schema/id is checked against the expected request schema.
+
   Lean authority (mathlib4 darktower 934c6822794404e08aad04f1901595f67e1cf626):
   - LifecycleUpper.lean:159-164 `toLowerState`: weight 1 at
     (outcome truth, notProbed), leak at each of the other three slice states,
@@ -29,26 +40,46 @@
   Review ruling (claude-67, 2026-12-23, option (b)): the slot-0 focus is a
   recorded input.  No acceptance or refusal is attached to it, and no
   'slot 0 works on the previous trial's last choice' check is encoded:
-  LifecycleUpper.lean:55-62 lists that provenance as open."
+  LifecycleUpper.lean:55-62 lists that provenance as open.  The slot-0 ROW
+  PIN is a separate obligation and is checked."
   (:require [futon2.aif.action-identity :as identity]
             [futon2.aif.load-identity :as load-identity]))
 
 (load-identity/register! *ns* *file*)
 
-(def schema :wm/lower-handoff-v1)
+(def schema
+  "Version of this gate's OUTPUT only."
+  :wm/lower-handoff-v1)
+
+(def request-schema :wm/lower-handoff-request-v1)
+
+(def declared-leak
+  "The declared leak of the base lock (LOCK-A0-A3.md); the public gate
+  accepts exactly this value as an exact integer/ratio."
+  1/256)
 
 (def state-order
-  "Slice-state index map: [holds/probed, holds/not-probed, fails/probed,
-  fails/not-probed], matching the Finset.univ enumeration in linkRowsSum."
+  "The packet's DECLARED state encoding:
+  [holds/probed, holds/not-probed, fails/probed, fails/not-probed].
+  This is the declared interface encoding, not derived from the unordered
+  Finset.univ literal at LifecycleUpper.lean:229-231 (upperLink:370-377
+  goes through stateEquiv)."
   [:holds-probed :holds-not-probed :fails-probed :fails-not-probed])
 
 (defn- refusal [reason & [detail]]
   (merge {:status :refused :reason reason} detail))
 
+(defn- exact-number?
+  "Exact rational domain only: integers and ratios.  BigDecimal and doubles
+  are excluded (review round 1, item 3)."
+  [x]
+  (or (integer? x) (ratio? x)))
+
 (defn- link-row
   "The toLowerState row for one outcome truth at exact rational LEAK:
   weight 1 at (truth, not-probed), LEAK at each other state, all over
-  1+3*LEAK.  State order is STATE-ORDER."
+  1+3*LEAK.  State order is STATE-ORDER.  Private helper; the public gate
+  fixes LEAK at DECLARED-LEAK."
   [leak truth]
   (let [den (+ 1 (* 3 leak))
         target (case truth
@@ -61,7 +92,7 @@
 
 (defn- descend
   "Exact linked descent: sum over outcomes of mass * toLowerState row.
-  MASSES maps :holds/:fails to a rational mass and must sum to exactly 1."
+  MASSES maps :holds/:fails to an exact mass and must sum to exactly 1."
   [leak masses]
   (reduce (fn [acc [truth mass]]
             (mapv + acc (mapv (fn [cell] (* mass cell)) (link-row leak truth))))
@@ -69,15 +100,16 @@
           masses))
 
 (defn- valid-row?
-  "A complete indexed linked row: masses over :holds/:fails only, each a
-  nonnegative rational, summing to exactly 1, carrying a string pin."
+  "A complete indexed linked row: exact (integer/ratio) masses over
+  :holds/:fails only, each nonnegative, summing to exactly 1, carrying a
+  string pin."
   [row]
   (and (map? row)
        (string? (:pin row))
        (map? (:masses row))
        (every? #{:holds :fails} (keys (:masses row)))
        (seq (:masses row))
-       (every? (fn [m] (and (rational? m) (not (neg? m)))) (vals (:masses row)))
+       (every? (fn [m] (and (exact-number? m) (not (neg? m)))) (vals (:masses row)))
        (= 1 (reduce + 0 (vals (:masses row))))))
 
 (defn- residual-for [candidates focus]
@@ -89,43 +121,60 @@
   its retained upper linked rows.
 
   REQUEST keys:
-  :stop               upper stop (nat-int); active slots are exactly 0..stop
-  :leak               the declared leak count (positive rational, e.g. 1/256)
-  :candidates         [{:index i :residual \"r\"}] candidate numbering pins
-  :enacted            {:slot 1 :candidate c :pin ...} the retained upper
-                      action; required when slot 1 is active
-  :slots              [{:slot t :focus f :row {:pin p :masses m}}] the bound
-                      slots; :focus is the recorded focus (slot 0: taken as a
-                      recorded input per the claude-67 ruling; slot 1: must
-                      equal the retained enacted candidate)
-  :expected-row-pins  {t pin} the independently expected row pin per slot
-  :retained-lower-d   {t [d0 d1 d2 d3]} optional retained lower D per slot;
-                      when supplied, the derived exact D must equal it cell
-                      by cell (a normalized marginal without the positive
-                      probe cells does not)
+  :schema/id             must be :wm/lower-handoff-request-v1
+  :stop                  0 or 1 (Fin 2 horizon); active slots are 0..stop
+  :leak                  must equal the declared leak 1/256 exactly
+  :candidates            [{:index i :residual \"r\"}] candidate numbering pins
+  :enacted               {:slot 1 :candidate c :pin p} the retained upper
+                         action; required when slot 1 is active, forbidden
+                         at stop zero
+  :expected-enacted-pin  independently supplied expected pin of :enacted
+  :slots                 [{:slot t :focus f :row {:pin p :masses m}}] the
+                         bound slots; :focus is the recorded focus (slot 0:
+                         taken as a recorded input per the claude-67 ruling;
+                         slot 1: must equal the retained enacted candidate)
+  :expected-row-pins     {t pin} independently supplied expected row pin for
+                         EVERY active slot
+  :retained-lower-d      {t [d0 d1 d2 d3]} optional retained lower D per
+                         slot; when supplied, the derived exact D must equal
+                         it cell by cell (a normalized marginal without the
+                         positive probe cells does not)
 
   Returns {:status :derived :handoffs {t {:d [...] :focus f :residual r
   :row-pin p}}} with exact rational cells, or {:status :refused :reason ...}.
   No upper publication claim is attached: :publishes-upper? is false."
   [request]
   (let [{:keys [stop leak candidates enacted slots expected-row-pins
-                retained-lower-d]} request
+                retained-lower-d expected-enacted-pin]} request
         by-slot (into {} (map (fn [s] [(:slot s) s])) slots)
-        active (range (inc stop))]
+        active (when (nat-int? stop) (range (inc stop)))
+        candidate-indices (set (map :index candidates))]
     (cond
-      (not (nat-int? stop))
-      (refusal :malformed-request {:field :stop})
+      (not= request-schema (:schema/id request))
+      (refusal :unexpected-schema {:schema/id (:schema/id request)})
 
-      (not (and (rational? leak) (pos? leak)))
-      (refusal :malformed-request {:field :leak})
+      (not (and (nat-int? stop) (<= stop 1)))
+      (refusal :unsupported-stop {:stop stop :supported #{0 1}})
+
+      (not (and (exact-number? leak) (= declared-leak leak)))
+      (refusal :undeclared-leak {:leak leak :declared declared-leak})
 
       (not= (count slots) (count by-slot))
       (refusal :malformed-request {:field :slots :detail :duplicate-slot})
+
+      (some (fn [t] (not (and (nat-int? t) (<= t 1)))) (keys by-slot))
+      (refusal :slot-out-of-domain
+               {:slots (vec (remove (fn [t] (and (nat-int? t) (<= 0 t 1)))
+                                    (keys by-slot)))})
 
       (some (fn [t] (> t stop)) (keys by-slot))
       (refusal :surplus-poststop-slot
                {:slots (vec (filter (fn [t] (> t stop)) (keys by-slot)))
                 :stop stop})
+
+      (and (zero? stop) (some? enacted))
+      (refusal :enacted-at-stop-zero
+               {:detail "assemble_b_stop_zero: no enacted action at stop zero"})
 
       (some (fn [t] (not (contains? by-slot t))) active)
       (refusal :missing-active-slot
@@ -136,6 +185,18 @@
       (refusal :malformed-row
                {:slots (vec (remove (fn [t] (valid-row? (get-in by-slot [t :row])))
                                     active))})
+
+      ;; Fail closed on any index outside the declared candidate map; never
+      ;; derive with a nil residual (review round 1, item 4).
+      (or (some (fn [t] (not (contains? candidate-indices
+                                        (:focus (get by-slot t)))))
+                active)
+          (and (some? enacted)
+               (not (contains? candidate-indices (:candidate enacted)))))
+      (refusal :unknown-candidate
+               {:slot-focuses (into {} (map (fn [t] [t (:focus (get by-slot t))])
+                                            active))
+                :enacted-candidate (:candidate enacted)})
 
       ;; TypedStepsRec.chosen binds slot 1 only: the slot-1 focus must be the
       ;; retained upper action.  Slot 0's focus is a recorded input and is
@@ -149,13 +210,32 @@
                 :recorded-focus (:focus (get by-slot 1))
                 :retained-candidate (:candidate enacted)})
 
-      (some (fn [[t pin]] (not= pin (get-in by-slot [t :row :pin])))
-            expected-row-pins)
+      ;; Pin authority must cover EVERY active slot independently (M07).
+      (some (fn [t] (not (string? (get expected-row-pins t)))) active)
+      (refusal :missing-row-pin-authority
+               {:missing (vec (remove (fn [t] (string? (get expected-row-pins t)))
+                                      active))})
+
+      (some (fn [t] (not= (get expected-row-pins t)
+                          (get-in by-slot [t :row :pin])))
+            active)
       (refusal :stale-row-pin
                {:mismatches
-                (into {} (remove (fn [[t pin]]
-                                   (= pin (get-in by-slot [t :row :pin])))
-                                 expected-row-pins))})
+                (into {}
+                      (comp (remove (fn [t]
+                                      (= (get expected-row-pins t)
+                                         (get-in by-slot [t :row :pin]))))
+                            (map (fn [t] [t {:expected (get expected-row-pins t)
+                                             :actual (get-in by-slot [t :row :pin])}])))
+                      active)})
+
+      ;; The enacted pin is checked against an independently supplied
+      ;; expectation; it is never ignored.
+      (and (contains? by-slot 1)
+           (not= expected-enacted-pin (:pin enacted)))
+      (refusal :stale-enacted-pin
+               {:expected expected-enacted-pin
+                :actual (:pin enacted)})
 
       :else
       (let [derived (into {}
