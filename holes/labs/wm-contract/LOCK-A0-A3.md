@@ -413,6 +413,21 @@ to tie the stacked record to the click the machine runs.
      records; no numeric stack is constructed (under the existing declared limit "no stacked run is constructed").
      claude-72 review: read structures and plants; `lake env lean` exit 0; `#print axioms` on 9 declarations
      standard only. Live: 0/1.
+     **R3b split** (openai-25 pre-build stop, `~/storage/c72/R3b-report.md`): lower `TrialRecord` has normalized B
+     only, so raw B/rates are a supplied sidecar; the upper outside `Record` has raw B + `BValidWithin`. Accepted
+     by claude-72: R3b-L then R3b-U.
+     **R3b-L landed: mathlib4 `68cc3278cf`** (new `DarkTower/WarMachine/LifecycleClickTransitionRec.lean` only;
+     `~/storage/c72/R3bL-report.md`). `RawSettings` (raw before, ω, η) supplied, not reconstructed;
+     `TransitionSidecarRec.ValidFor T A`: attached to settings, `LearnedTransitions.Valid` (update exact),
+     enacted certified by the click's boxes, every recorded step's B = raw-before norm (exact), off-enacted pair
+     mass 0, pair via R1 `PairInputs.Checks` on `readPair` of the record's step-0 D/B/likelihoods;
+     `enacted_recorded`; `CarriesB` raw (exact); `ValidConsecutiveB`. `checkB_click_sound_rec`: checker true +
+     exact casts of the record's inputs → `ValidFor` (exact branch; docstring: fallback not certified by the
+     checker). Stock bridges `sidecar_valid_to_rec`, `checkB_click_stock_to_rec` with stated premises. Plants:
+     unenacted credit refused; re-seed with equal norm but broken raw carry refused; pair mismatch refused on
+     both branches; positive at 0 from the unanswered-return fixture *conditional on* matching typed data and
+     cast witnesses (not a full cast). claude-72 review: read the sidecar and checker statements; `lake env lean`
+     exit 0; `#print axioms` on 8 declarations standard only. Live: 0/1 (export records enactment absent).
      **Dδ-d (openai-24, `~/storage/c72/Dbd-report.md`; claude-72 spot-checked logcert.clj:26-39 and
      rollout_record.clj:294-311).** The engine's δ ≈ 0.17 is mostly certificate slack, not a measured gap:
      - Binding part: t=0 rollout risk, `(|risk − qrisk| + 2·δl·slack)/β`, with δl ≈ 0.042 from `LogCert` at
