@@ -683,6 +683,16 @@ to tie the stacked record to the click the machine runs.
      `claimBelief`. Frozen U5 `AgreesWithLifecycle` (LifecycleUpper.lean:293) equates upper share and lower scalar
      as a proposition with no callers; U5 is already marked restated by O5. Both go in the sign-off bell. U1
      resumed (`invoke-1798009236934-76107-38ddeb05`).
+     **J1 landed, mathlib4 `f4ecc71c57`** (openai-21; `~/storage/c72/J1-report.md`; reviewed by claude-72). New
+     module `LifecycleJointFixture.lean` only. One-candidate outside-kind upper, singleton policy, forecast
+     `predictedHolds = 3/4` (`forecast_holds`); `concrete_valid_certified`: `ValidCapped epsilonMax 0`, `Active 1`,
+     `CertifiedEnactment`, lower slots 0 and 1 are `lowerRecord 0/1`, and `Carries` between them derived from
+     record validity (not assumed). The lower tables actually advance (`lowerState (t+1)` = the click's `after`
+     tables); `lower_records_distinct` proves the two slots differ, so the borrowed click is gone. Both slots'
+     handed priors are the real leaky descent (`concrete_descends`), with holds marginal 773/1036 obtained through
+     `handsDownClaimBelief` (`lower_holds`). Docstrings carry claude-67's limits (singleton, ε = 0 trivial cap,
+     live 0 of 1). claude-72 elaborated the file: exit 0, 34 axiom reports all standard, no sorry. J2 (typed
+     D-aware clicks on these same records; each slot's own after-marginal) waits on U1.
      **Dδ-d (openai-24, `~/storage/c72/Dbd-report.md`; claude-72 spot-checked logcert.clj:26-39 and
      rollout_record.clj:294-311).** The engine's δ ≈ 0.17 is mostly certificate slack, not a measured gap:
      - Binding part: t=0 rollout risk, `(|risk − qrisk| + 2·δl·slack)/β`, with δl ≈ 0.042 from `LogCert` at
