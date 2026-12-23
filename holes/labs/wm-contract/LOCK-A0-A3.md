@@ -100,7 +100,12 @@ The **statements** of the A0–A3 specification at that revision (plan section 1
   run, `u8_record_of_run` gives a valid `StackRecords` over any recorded lower level, and
   `u8_record_of_slice_run` specialises it to the hard-stream count-slice base, which is not the
   click the machine runs (docstring relabelled, mathlib4 `36d63d8e0f`); the receipt-aware click
-  level is L5c (pending). Upper D and E are parameters (positive D counts, one positive E weight);
+  level is given by L5c (mathlib4 `5097a3dd88`, `LifecycleClickLevel.lean`): `clickLevel` (run =
+  `ClickRun`, nothing received at step 0 then the real cell, for any descended `HandedDown`),
+  `clickRecorded : LevelRecorded`, `clickKept` (positive habit kept), and
+  `u8_record_of_click_run`, U8 at that level. `record_ofStartTurn` shows its record is exactly
+  `startRunRecord` at the handed scalar prior; a pseudo-observation at step 0 does not record the
+  run. Upper D and E are parameters (positive D counts, one positive E weight);
   the lower D is the link's descent. **Declared limit: no stacked run is constructed.** U8 says a
   supplied run has a valid record; it does not prove a run exists. The generic theory does not
   prove existence of a deep run either, so this is the same scope, not an oversight.
