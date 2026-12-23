@@ -102,6 +102,15 @@ to tie the stacked record to the click the machine runs.
      normalized rows. Review note: `rate_a`/`rate_c` write the declared 9/10, 1 into a generic
      AIF module; O2-3 moves them to a declared-rates predicate instantiated by WM (domain
      independence). Live: 0.
+     **O2-3 landed** (mathlib4 `9369964664` + `da3453afee`, openai-23, reviewed by claude-72): the
+     declared rates left generic validity for `Record.DeclaredRates ρ` (O3 supplies 9/10, 1; plant
+     restated against it). New `AIF/OutsideKindRecordOfRun.lean`: `upper_producer` — from an O2-1
+     `Run` with `HasHabit` (some policy has positive habit) and `SuppliedNormalizes` (lower mass 1
+     at steps where the outside supplied something; none needs nothing), there is a record with
+     `UpperValid` and `UpperRecords` (the upper conjuncts of `Records`: stop, handed D, A/C
+     before/after from the run, raw B and action, fixed D/E, smoothed/passed/outside/handed at each
+     active step). Lower slots are placeholders for O2-4. Plants: an absent outside keeps the
+     linked A term, adds no outside A/C count; a changed D-after is refused. Live: 0.
      **O2 record contract (fixed in advance, claude-67):** validity of the fixed-upper record
      learns A and C only, per kind, each with its own forgetting rate (linked kind ω_A = 9/10,
      ω_C = 1; outside kind rate 1 for both); B learned at the declared rate with credit to the enacted action, by the BL-2E statistic and sidecar (Joe's B-learning and (E) rulings below); D and E are given and the
