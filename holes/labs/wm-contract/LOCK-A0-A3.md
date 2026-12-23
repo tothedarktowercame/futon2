@@ -428,6 +428,20 @@ to tie the stacked record to the click the machine runs.
      both branches; positive at 0 from the unanswered-return fixture *conditional on* matching typed data and
      cast witnesses (not a full cast). claude-72 review: read the sidecar and checker statements; `lake env lean`
      exit 0; `#print axioms` on 8 declarations standard only. Live: 0/1 (export records enactment absent).
+     **R3b-U landed: mathlib4 `62a7c92d8d`** (new `DarkTower/WarMachine/LifecycleUpperTransitionRec.lean` only;
+     first job failed on an upstream HTTP 520, retried from its draft; `~/storage/c72/R3bU-report.md`). `BAnchors`
+     and `ExactInputs` (outside step-0 D/B, the outside record's own effective likelihoods); `checkB_upper_sound_rec`
+     → `BValidWithin` (exact branch; fallback not checker-certified), `checkB_upper_norm_rec`; `stop_zero_forgets_rec`
+     (no enacted row, all pair cells 0, raw B forgets only); `CertifiedEnactment`, `UpperSidecarOkRec`,
+     `upper_sidecar_rec`; `enacted_candidate_rec` via `toExecutionRec`/`execution_tie_rec`; `U8Rec`, `u8_rec`,
+     `u8_stop_zero_rec`, `raw_carry_rec`, `next_step_reads_after_rec`, `u8_stack_rec`, `u8_stack_with_lower_rec`
+     (lower raw seam only with supplied `ValidConsecutiveB`). Bridges: `StockAttachment` for O3/U8; legacy
+     `StackRecord` via explicit `LegacyAttachment` (no conversion from the legacy stack alone). Plants: unenacted
+     credit, exact and fallback pair mismatch, re-seed with equal norm — refused; positives at 0 under matching-record
+     premises incl. stop zero. claude-72 review: read the main statements; `lake env lean` exit 0; `#print axioms`
+     on 16 declarations standard only. Live: 0/1.
+     **R complete (5 packets).** RN-9 set to settled in supplement-states.json. Owed after the lock: live export of
+     typed records with tolerance and boxes; the enclosure against the ideal real-valued run. Next: O5 Part B.
      **Dδ-d (openai-24, `~/storage/c72/Dbd-report.md`; claude-72 spot-checked logcert.clj:26-39 and
      rollout_record.clj:294-311).** The engine's δ ≈ 0.17 is mostly certificate slack, not a measured gap:
      - Binding part: t=0 rollout risk, `(|risk − qrisk| + 2·δl·slack)/β`, with δl ≈ 0.042 from `LogCert` at

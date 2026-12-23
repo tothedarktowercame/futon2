@@ -2766,5 +2766,6 @@ R2 landed mathlib4 `e0929a6fd9` (LifecycleClickRecordTol.lean; reviewed, lake en
 R3a landed mathlib4 `a673755790` (LifecycleAnswerRuleRec.lean; reviewed, lake env lean exit 0, axioms standard). R3b dispatched.
 R3b stopped pre-build on the split condition (`~/storage/c72/R3b-report.md`): lower TrialRecord has normalized B only (raw B/rates must be a supplied sidecar); upper outside Record already has raw B + BValidWithin; two stack carriers (legacy StackRecord vs outside Record). claude-72 accepted the split: R3b-L (BL-1E + lower BL-3E) then R3b-U (BL-2E + upper BL-3E + O3/U8). R now 5 packets. R3b-L dispatched to openai-25.
 R3b-L landed mathlib4 `68cc3278cf` (LifecycleClickTransitionRec.lean; reviewed, lake env lean exit 0, axioms standard). R3b-U dispatched.
+R3b-U landed mathlib4 `62a7c92d8d` (LifecycleUpperTransitionRec.lean; after a 520 retry; reviewed, lake env lean exit 0, 16 axiom reports standard). R complete; RN-9 settled. Next O5 Part B.
 
 Dδ-d: engine δ≈0.17 is LogCert slack (n=64 order, not fuel); real residuals fit cap 4/13, rest blocked by stored-β precision error; two indeterminate = exact ties. Prior agreements stand at ε≈0.5, restated. Watch list W1-W4 to claude-71.

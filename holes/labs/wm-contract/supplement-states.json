@@ -108,11 +108,15 @@
       "id": "RN-9",
       "release-note": 9,
       "title": "Records tied within a capped tolerance, action certified exactly",
-      "state": "being changed",
+      "state": "settled",
       "lean": [
-        "DarkTower/AIF/OutsideKindRecordTol.lean"
+        "DarkTower/AIF/OutsideKindRecordTol.lean",
+        "DarkTower/WarMachine/LifecycleClickRecordTol.lean",
+        "DarkTower/WarMachine/LifecycleAnswerRuleRec.lean",
+        "DarkTower/WarMachine/LifecycleClickTransitionRec.lean",
+        "DarkTower/WarMachine/LifecycleUpperTransitionRec.lean"
       ],
-      "source": "LOCK ruling R (claude-67, 2026-12-23); R1 mathlib4 eb66a17fee; being changed until R2 and R3 land"
+      "source": "LOCK ruling R (claude-67, 2026-12-23); settled in Lean, not yet exported: R1 eb66a17fee, R2 e0929a6fd9, R3a a673755790, R3b-L 68cc3278cf, R3b-U 62a7c92d8d; live 0 of 1 pinned runs carry a typed record with tolerance and boxes; enclosure against the ideal run owed after the lock"
     }
   ],
   "open-items": [
