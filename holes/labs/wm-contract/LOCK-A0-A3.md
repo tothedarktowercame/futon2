@@ -69,9 +69,18 @@ The **statements** of the A0–A3 specification at that revision (plan section 1
   1/2; E uniform, fixed by Lean (nothing to declare); β_prior 1, so δβ = 1/4096; threshold
   τ = 4/5, owner the operator; fuel 4,000,000 tokens per mission; CostBucket step-token
   boundaries 100,000 / 300,000 / 1,000,000 (rough, from 122 per-job totals).
-  **Held for Joe:** η_A = η_C = η_E = 0, ω = 1 (no parameter learning; the setting at which
-  the count slice is proved). This does not yet honour Joe's 2026-12-13 ruling that C is
-  learned, so it is not recorded as declared until he answers.
+  **Learning rates (Joe 2026-12-23, ruled with claude-67; replaces the withdrawn "every η = 0"):**
+  η_A = η_C = η_E = 1; ω_A = ω_E = 9/10, ω_C = ω_D = 1 (declared C seeds are never forgotten, only
+  added to). claude-72 confirmed η_A/η_C/η_E = 1, ω_A = ω_E = 9/10, ω_C = 1 against futon2
+  `data/wm-learning/outer-makeup.edn:20–46`; ω_D = 1 is new (no D rate there). Joe: running with no
+  parameter learning would be "known to be deficient relative to our desired specification"; C
+  learning stays in, and the drift of learned from declared preferences is logged (harness
+  diagnostic, not a clause: per record, KL from normalised declared C seeds to normalised cAfter,
+  plus total count added; the trend over records). Lean consequence (WM layer, outside this lock):
+  after one click at η = 1 the learned A is no longer instrument × cost and E no longer uniform, so
+  the count slice instance must be restated for general η, ForgetRates and a general positive slice
+  input; `aCount_notProbed_shared` and the closed-form EFE results then hold for the starting tables
+  only.
 
 ## Later revisions
 
