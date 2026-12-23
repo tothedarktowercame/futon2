@@ -70,54 +70,82 @@
    `row`: {:row-id .. :level (:lower|:upper) :n-actions n :selected i
            :boxes [{:index i :lo .. :hi ..} ..] :boxes-row-id .. :delta ..
            [:epsilon ..] [:enacted ..] [:all-weights-zero true]}
-   Endpoints, delta and epsilon must be exact rationals.
+   :n-actions is the number of actions in the model's action list,
+   projected by the caller from the model, never derived from :boxes
+   (review round 1 ruling). Endpoints, delta and epsilon must be exact
+   rationals; delta = 0 is admitted (the cap is an upper bound;
+   RationalCheckTrial.lean:486-496 uses 0 <= delta). An upper row must
+   carry a non-nil :enacted.
 
    Returns {:status :admitted :action i :validity :not-checked},
    {:status :indeterminate :reason :nondegenerate-tie}, or
-   {:status :refused :reason ..} with reason one of :detached-boxes,
-   :over-cap-delta, :tolerance-mismatch, :invalid-boxes,
-   :action-row-mismatch."
+   {:status :refused :reason ..} with reason one of :malformed-row,
+   :detached-boxes, :missing-enacted, :over-cap-delta,
+   :tolerance-mismatch, :invalid-boxes, :action-row-mismatch."
   [row]
-  (let [{:keys [row-id level selected boxes boxes-row-id delta epsilon
-                n-actions enacted all-weights-zero]} row
-        boxes (vec boxes)
-        indexed (map :index boxes)
-        boxes-by-index (into {} (map (juxt :index identity)) boxes)
-        expected (set (range (or n-actions 0)))]
+  (try
+    (let [{:keys [row-id level selected boxes boxes-row-id delta
+                n-actions enacted all-weights-zero]} row]
     (cond
-      ;; Attachment: boxes must name this row and cover every action index
-      ;; of this row. Dominance alone never suffices.
-      (not= boxes-row-id row-id)
+      ;; Shape first, typed: no arithmetic on unvalidated input, no
+      ;; exceptions escape the gate.
+      (or (not (map? row))
+          (not (contains? #{:lower :upper} level))
+          (not (pos-int? n-actions))
+          (not (vector? boxes))
+          (some (fn [b]
+                  (or (not (map? b))
+                      (not (exact-rational? (:lo b)))
+                      (not (exact-rational? (:hi b)))
+                      (not (integer? (:index b)))
+                      (neg? (:index b))))
+                boxes)
+          (not (exact-rational? delta))
+          (neg? delta))
+      (refused :malformed-row)
+
+      ;; Attachment: both identities must be present and equal (nil = nil
+      ;; is not attachment), and boxes must cover every action index of
+      ;; this row exactly once. Dominance alone never suffices.
+      (or (nil? row-id) (nil? boxes-row-id) (not= boxes-row-id row-id))
       (refused :detached-boxes)
 
-      (or (not (pos-int? (or n-actions 0)))
-          (not= (count boxes) (count boxes-by-index))
-          (not= expected (set indexed)))
+      (let [indexed (map :index boxes)
+            boxes-by-index (into {} (map (juxt :index identity)) boxes)]
+        (or (not= (count boxes) (count boxes-by-index))
+            (not= (set (range n-actions)) (set indexed))))
       (refused :detached-boxes)
+
+      ;; Upper row: the enacted choice must be present to compare
+      ;; (LifecycleClickRecordTol.lean:367 upperEnacted : some u;
+      ;; LifecycleAnswerRuleRec.lean:41-43 chosen : enacted = some u).
+      (and (= level :upper) (not (some? enacted)))
+      (refused :missing-enacted)
 
       ;; Tolerance: over_cap_refused — delta above deltaMax is refused even
-      ;; when every row predicate still holds.
-      (or (not (exact-rational? delta)) (not (pos? delta)) (> delta delta-max))
+      ;; when every row predicate still holds. delta = 0 is under the cap.
+      (> delta delta-max)
       (refused :over-cap-delta)
 
-      (and (some? epsilon)
-           (or (not (exact-rational? epsilon))
-               (not= epsilon (* 3 delta))))
+      ;; An epsilon the row carries must be exactly 3*delta; key presence,
+      ;; not non-nilness, is the claim.
+      (and (contains? row :epsilon)
+           (let [epsilon (:epsilon row)]
+             (or (not (exact-rational? epsilon))
+                 (not= epsilon (* 3 delta)))))
       (refused :tolerance-mismatch)
 
-      ;; Ordered endpoints, exact rationals; ActionBoxes.zero_boxes — a
-      ;; zero-weights claim forces zero boxes.
-      (or (some (fn [{:keys [lo hi]}]
-                  (or (not (exact-rational? lo)) (not (exact-rational? hi))
-                      (> lo hi)))
-                boxes)
+      ;; Ordered endpoints; ActionBoxes.zero_boxes — a zero-weights claim
+      ;; forces zero boxes.
+      (or (some (fn [{:keys [lo hi]}] (> lo hi)) boxes)
           (and (= true all-weights-zero)
                (some (fn [{:keys [lo hi]}] (not (and (zero? lo) (zero? hi))))
                      boxes)))
       (refused :invalid-boxes)
 
       :else
-      (let [winner (if (= true all-weights-zero)
+      (let [boxes-by-index (into {} (map (juxt :index identity)) boxes)
+            winner (if (= true all-weights-zero)
                      ;; Certified.zero: the first index, by index order.
                      0
                      (certify boxes-by-index))]
@@ -134,4 +162,7 @@
           (refused :action-row-mismatch)
 
           :else
-          {:status :admitted :action winner :validity :not-checked})))))
+          {:status :admitted :action winner :validity :not-checked}))))
+    (catch Throwable _
+      ;; No exceptions escape the gate; anything unanticipated is malformed.
+      (refused :malformed-row))))
