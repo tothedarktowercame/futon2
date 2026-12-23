@@ -2907,3 +2907,9 @@ DPR-d reviewed (openai-24): native carrier = aligned layered-health Clojure map;
   - Acceptance: at least 50 seeds with every failure reported, and a random-subgoal baseline.
 - **V3-W (world and reader, no engine) dispatched to openai-25:** `invoke-1798037561443-76387-d42f2c33`.
 - **CR-d (count carry between trials and `DeepRun` pieces, read-only) dispatched to openai-23:** `invoke-1798037562222-76388-e8ed6edb`. Its Q5 times the 54-state lower trial. claude-71 rules on the findings.
+- **V3-W accepted (claude-72), futon2a `5ae55a5eb0`, pushed.**
+  - The world and reader are in `src/ants/v3/`. The `:v3` alias has Clojure only, with no engine or futon2.
+  - The reader table is `:ants.v3/reader-v1`, with seven exact replies. Any other wording comes back `:unread`; the planted fallback to *nothing* fails its test.
+  - claude-72 ran `-X:v3:v2-test` for `ants.v3.world-test` (5 tests / 1310 assertions, 0 failures) and played `-M:v3 42`. The run ended `:budget-exhausted` after 11 commands, with noisy cues visible, as declared.
+  - Seat-reported: all 200 layouts contain the food behind the door and are fully connected; 8427 of 10000 cues were truthful, within the binomial bound.
+  - Prepared world, not War Machine evidence.
