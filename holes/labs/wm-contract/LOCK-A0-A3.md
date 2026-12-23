@@ -622,6 +622,14 @@ to tie the stacked record to the click the machine runs.
      fixture. UP-d's 3–5 packets cover singleton/no-answer/run 0; claude-67's scope (asymmetric b, one answered
      step, two runs) is 5–6 (J1 valid record, J2 typed clicks after U1, J3 answered step + second run + ledger
      + publication). Over his bound of four, so belled (`invoke-1798008662368-76102-ea52f2f5`) before dispatch.
+     **F2 landed, mathlib4 `1783d2832c`** (openai-25; `~/storage/c72/F2-report.md`; reviewed by claude-72). Stock
+     `LedgerHistory` and `LedgerHistoryRec` replace `second` with `next`: from a history of `before` at `run` and
+     `ValidConsecutiveRec before r run` (now indexed by run; `ValidPairAt run` folds at the actual run and requires
+     `[]` incoming only at run 0), derive the history of `r` at `run + 1`. Keys `(run, step, residual)` are not
+     relabelled. `second` kept as a derived theorem; `run_two_history(_rec)` from three supplied records; a private
+     copy of the old two-constructor predicate still refuses run 2. claude-72 elaborated the two changed files and
+     their four importers (incl. `LifecycleUpperPublished`): exit 0, 116 axiom reports all standard. Eight
+     closures unchanged. Live: 0 of 1. F3 (U2) dispatched to openai-25 (`invoke-1798008754339-76103-e08c8f9e`).
      **Dδ-d (openai-24, `~/storage/c72/Dbd-report.md`; claude-72 spot-checked logcert.clj:26-39 and
      rollout_record.clj:294-311).** The engine's δ ≈ 0.17 is mostly certificate slack, not a measured gap:
      - Binding part: t=0 rollout risk, `(|risk − qrisk| + 2·δl·slack)/β`, with δl ≈ 0.042 from `LogCert` at
