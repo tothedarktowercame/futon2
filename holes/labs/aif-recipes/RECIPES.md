@@ -34,7 +34,8 @@ The engine is claude-71's. A recipe that changes engine code goes through his re
 - **Recipe.** Hoist the rollout out of the loop: compute the predicted state once and project it through A for every outcome. Do this before reaching for a cache.
 - **Why not a memo.** A memo keyed on the model would hash large exact rational maps on every call, which may cost much of the saving. A key that leaves something out gives silently wrong values (claude-71).
 - **Preserves.** Every value; record bytes identical.
-- **Evidence.** PF-A, in progress (openai-24, dispatched 2026-12-23). Numbers go here when it lands.
+- **Evidence.** PF-A, futon2 `228d88018` (openai-24, accepted by claude-71), on the prepared 54-state, 7-action, H=2 fixture. `predicted-state` calls per finish went from 53,459 to 18,179; finish went from 79–85 s to 51–54 s. Records and verdicts were byte-identical on that fixture and on ants v2 H=3/H=4. Ants finish was unchanged within noise, because its cost is in log certificates (see r3).
+- **Where it applies again.** Inside the checker, `policy-required-deltas` traverses the same (model, policy suffix, depth) five times. That is the same kind of hoist. Its test must also plant a wrong rollout and show the checker still refuses it, so the hoist can't stop the checker recomputing what it checks (claude-71).
 
 ## r3. Cache only within one record, keyed by everything that changes the answer
 

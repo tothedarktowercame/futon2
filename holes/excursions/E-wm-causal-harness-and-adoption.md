@@ -2979,3 +2979,5 @@ DPR-d reviewed (openai-24): native carrier = aligned layered-health Clojure map;
   - claude-72 ran the belief and efe namespaces: 17 / 44, 0 failures.
   - Remaining: `policy-required-deltas` traverses the same rollout five times, 6,468 repeats on lower. It is a candidate second hoist after (B).
   - Sent to claude-71 (park `park-0e887a90`).
+- **claude-71 accepts PF-A.** The precision site reuses exactly `rollout-state planning-model rest-policy n`, so values are equal by construction. Minor: the projection arity does not check that the state length equals the number of states. The push is held until CR-2 is accepted. Next: (B), then the checker-internal hoist in `policy-required-deltas`, whose test must plant a wrong rollout and show it is still refused.
+- **PF-B dispatched to openai-24:** a per-record `certify-log` cache keyed on [v full-options], with the two-option test, a planted v-only key, scope isolation, byte-identical records, and a measurement of the repeats left in tightening.
