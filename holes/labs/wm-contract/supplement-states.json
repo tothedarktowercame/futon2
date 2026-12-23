@@ -172,7 +172,7 @@
       "title": "The v2 holder receipt",
       "state": "settled",
       "lean": [],
-      "source": "Joe 2026-12-23 (\"agree on all\"): fresh crosswalk-v2 holder receipt committed under receipts/ (10/10 pass, conformant; Lean authority manifest pin ac259b864e, observed head 934c682279)"
+      "source": "Joe 2026-12-23: crosswalk-v2 holder receipt committed under receipts/; manifest and crosswalk repinned to the lock head 934c682279 (futon2 742fe4318); receipt 20261223-121957: Lean authority 934c682279, 10/10 pass, conformant"
     },
     {
       "id": "OI-mathlib4-push",

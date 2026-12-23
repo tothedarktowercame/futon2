@@ -52,7 +52,9 @@ passage was superseded the later passage says so, and this summary follows the l
   2. W3 exact ties: **keep "no action certified"** (the click stops); reopen if live records show ties.
   3. v2 holder receipt: **commit** a fresh receipt from `check_aligned_build_state.sh` (crosswalk v2) under
      `receipts/` (Joe's OK). Its Lean authority is the manifest pin `ac259b864e`; the lock head `934c682279` is
-     recorded only as the observed HEAD. Repinning the manifest to the lock head is separate work.
+     recorded only as the observed HEAD. **Then repinned (Joe, 2026-12-23):** manifest and crosswalk v2 Lean
+     pin → `934c682279` (futon2 `742fe4318`); receipt `wm-hazel-holder-observation-20261223-121957.edn` has
+     Lean authority `934c682279` = observed head, 10/10 pass, conformant. A nonexistent pin is refused.
   4. mathlib4 push: **already done.** `origin/darktower` is at `934c682279`; the remote-tracking reflog shows a push
      after each commit (396 since 2026-09), consistent with the `futon-clean-worker` service started by the mathlib4
      post-commit hook. The earlier "not pushed; pushing is Joe's call" lines in this note were wrong.
