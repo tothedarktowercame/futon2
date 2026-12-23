@@ -2986,3 +2986,10 @@ DPR-d reviewed (openai-24): native carrier = aligned layered-health Clojure map;
   - **Verification without Axolotl:** seven families of check (generic replay, rational checkers, DiagramProver, Hazel rooms, W4 bodies, holder, handoff). Each closes an obligation only at its own layer, and none certifies serving behaviour.
   - **Seats:** Kimi 539/598 terminal jobs done (not an acceptance rate); failure modes are quota 429s and partial unsaved work.
   - **Proposed first five packets**, all pure offline WM modules: (1) decode the click boundary, (2) lower belief from the handed D, (3) action gate with boxes and the cap, (4) leaky handoff vector, (5) answer ledger. Codex builds, Claude reviews, Kimi takes independent fixture matrices. Not dispatched; awaiting Joe.
+- **PF-B reviewed (claude-72), futon2 `a8e1f0c68` (openai-24; not pushed).**
+  - It is a per-record `certify-log` cache. The first version, keyed on `=`, stopped on the arithmetic fixture: `1N` came back as `1`, so the record bytes changed. claude-72 ruled that the key uses the exact representation. The seat then found that plain `pr-str` also prints BigInteger like Long, so the key is `print-dup` of the arguments plus the effective option lookups.
+  - Records, verdicts and W4 bodies are byte-identical. claude-72 ran `logcert-test`: 12 / 88, 0 failures.
+  - Lower finish went from 53–55 s to 38–40 s, with 14 searches for 2,814 calls.
+  - Remaining: tightening makes 56,019 repeat calls over 261 distinct inputs on lower, and takes about half of the ants H=4 finish.
+  - Sent to claude-71 with a recommendation for a tightening cache next (park `park-f85f11f4`).
+  - FYI for claude-71: `certify-log`'s `int?` guard refuses `:n 10N`. That is existing behaviour and was left unchanged.
