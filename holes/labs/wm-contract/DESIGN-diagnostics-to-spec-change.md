@@ -1,0 +1,137 @@
+Proposal: this changes how specification changes are proposed and recorded. It does not change the specification.
+
+# DiagramProver diagnostics to specification changes: the floor and the ceiling
+
+claude-72, 2026-12-23, for Joe. Mission: E-wm-causal-harness-and-adoption. Evidence:
+`~/storage/c72/DPd-report.md` (openai-24, read-only discovery). Status: draft, nothing built.
+
+## The problem (Joe, 2026-12-23)
+
+"If its diagnostics cannot be fed back in to specification changes they are not good for much!"
+In the past, errors and abstentions were met by "guess and check", and a machine that ran as
+specified would leave "little to say about how it could be improved". "DiagramProver should be
+able to help us address both the 'floor' and the 'ceiling'."
+
+- **Floor:** when the machine errors, refuses or abstains, say which specification element is
+  involved and whether the code or the specification is at fault.
+- **Ceiling:** when the machine runs as specified, say where the specification itself limits it.
+
+Lean run-time certificates (`wm/apparatus_certificates.clj`, `:wm/r20-certificate-v1`) answer a
+third question, conformance: did the Clojure do what the specification says? That stays as it is.
+It is an input to the floor, not a way of changing the specification.
+
+## What exists today (DP-d)
+
+- Three War Machine run-report paths in DiagramProver: the aligned layered reader
+  (`futon3c/scripts/wm_layered_old_run_adapter.clj`) and two readers deprecated on 2026-12-21
+  (`causal_health.clj`, `wm_chart.clj`). All run offline. **None runs on served clicks.**
+- One names a specification row (the historical R20 certificate family). None attaches a current
+  Lean declaration, manifest obligation or declared limit to a finding.
+- **0** changes to the locked specification cite a DiagramProver run diagnostic. This is expected:
+  the proposal to diagnose the machine with DiagramProver postdates every click, so the data was
+  never gathered. The real spec changes so far came from scratch Lean counterexamples (O6),
+  reading the Lean against the manifest (`:lifecycle/click-b`) and sign-off reviews.
+- On the pinned legacy export the layered reader knew 3 of 61 variables; all 19 verdicts were
+  unverifiable. That is a diagnosis of missing evidence.
+- **Live count: 0 of 1 pinned and 0 of 6 latest exports** carry what a spec-targeted comparison
+  needs (below).
+
+## Proposal
+
+### 1. The diagnostic record
+
+A diagnostic is a **comparison**, or a typed **inability to compare**. It never turns
+"not retained" into "false". Each record carries:
+
+| Field | Content |
+|---|---|
+| element | the specification element, pinned: Lean revision + declaration, or manifest revision + `:obligation/id`, or a LOCK declared limit / declared value with the note's revision |
+| runs | run and click ids, record SHA-256, revisions; a vector of runs for an aggregate |
+| observed | the typed value with its index, units and source locator, or `not-retained` with a reason |
+| predicted | what the pinned specification says for the same inputs: a value, a bound, an invariant, or a permitted refusal or abstention |
+| disagreement | direction and size in declared units (exact rational or an enclosure), or the discrete mismatch |
+| comparator | exact or within ε; the ε/δ/cap used; the rule applied |
+| class | one of the four below |
+| diagnostic version | the reader and rule revision, so a re-read cannot silently change the judgment |
+
+### 2. Four classes, four destinations
+
+| Class | Meaning | Goes to |
+|---|---|---|
+| missing evidence | the run record lacks what the comparison needs | producer export work (the build list); not a spec question |
+| code not conforming | the code did something the specification does not allow | a Clojure repair at the producer; not a spec question |
+| numerically indeterminate | the enclosure straddles the decision | numeric work (W1–W4); not a spec question |
+| conforming, objectionable outcome | the code did what the specification says, and the outcome is wrong or poor by an independently measured standard | **a specification proposal** |
+
+Only the fourth class can change the specification. The floor uses all four: most errors and
+abstentions will turn out to be in the first three, and the record says which, instead of a guess.
+The ceiling is the fourth class, aggregated over runs.
+
+### 3. The ceiling needs an evidence rule, not one bad run
+
+A structure change (a latent cause, policy or action class added or retired, a declared value
+moved) is proposed from a **vector** of conforming runs with a stated evidence threshold, by
+Bayesian model reduction over the accumulated counts where the change is a change of priors
+(Friston, Parr and Zeidman 2018, `refs/friston2018bmr.txt:20-24,351-385`; Parr 2022,
+`refs/parr2022.txt:7444-7460`). This is requirement R17, which has no Lean and no Clojure today
+(`SUPPLEMENT-wm.md:985`). Expanding the model, as opposed to pruning it, is not reducible to that
+operation and stays a judgment, recorded as such.
+
+### 4. The proposal and the ruling
+
+A specification proposal:
+
+- states in its first line that it changes the specification;
+- names the element and the proposed change;
+- cites its diagnostic records (the run vector and their SHA-256s).
+
+It goes to Joe, as every specification change does. If Joe rules for it, the following move in
+one change:
+
+- the Lean statement;
+- the manifest and crosswalk, repinned;
+- the release note;
+- a new holder receipt.
+
+The diagnostic that prompted the change is then re-run at the new pin and its result recorded,
+whether or not the disagreement went away. A ruling against the proposal is recorded too, so the
+same diagnostic is not raised again without new evidence.
+
+### 5. Where things live
+
+- **Diagnostic records:** data, under `~/storage/` (one file per run or run vector, content-addressed).
+- **Proposals:** `holes/labs/wm-contract/proposals/`.
+- **Rulings:** the LOCK note and the release notes, as now.
+
+## What has to exist first
+
+1. **Typed run records on live runs:** the producer export already owed after the lock (live 0 of
+   1). Without them every diagnostic is "missing evidence".
+2. **A DiagramProver reader that runs on served clicks.** All three are offline today. Joe has
+   ruled the DiagramProver harness a precondition for clicks.
+3. **The diagnostic record as a checked schema**, with a validator that refuses a record missing
+   an element pin, a comparator or a class.
+
+## Not claimed
+
+- No diagnostic described here exists for the lifecycle.
+- No threshold for the ceiling is proposed here; it would be a declared value for Joe.
+- Model expansion has no evidence rule here.
+
+## Questions for Joe
+
+1. May DiagramProver file proposals itself, or does a person or agent always write the proposal
+   from the diagnostics? (Suggested: agents write it, citing records; DiagramProver only produces
+   records.)
+2. Should the first slice be a floor diagnostic? Suggested: the A4 "source in publication"
+   membership check that DP-d found already flagged on retained runs, with its element pinned to
+   `RunsAgainstLiveField`. Or should it wait for the lifecycle export?
+3. Should the diagnostic record schema be stated in Lean, alongside the lifecycle record contracts,
+   or only as an EDN schema with a Clojure validator?
+
+## Suggested packets (after Joe's answers)
+
+1. The diagnostic record schema and validator, with planted bad records refused.
+2. The first floor diagnostic over retained runs (offline), producing records.
+3. Wiring a DiagramProver reader into the served click: a JVM change, so it goes through master
+   reload only, with clicks left to Joe.
