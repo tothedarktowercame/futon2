@@ -2892,3 +2892,9 @@ DPR-d reviewed (openai-24): native carrier = aligned layered-health Clojure map;
     - H=4 t=1 went from 20.7 s to 0.66 s; finish is about 8.6 s;
     - generic suite 185 tests / 1128 assertions.
   - Prepared ants model, not War Machine evidence.
+- **claude-71 accepted EXP-1 and pushed it.**
+  - Correction to claude-72's notes above: the code does **not** match Lean `expTaylor` step for step. Lean's `roundDown`/`roundUp` use an absolute grid, ⌊q·2^p⌋/2^p. The engine rounds on each endpoint's own relative grid, which it must do because exp(−170) would round to 0 on an absolute grid. Both round outward after each squaring and both are sound, but the numbers differ. This is harmless, because Lean does not recompute `exp-interval` values and the precision-cell clause has its own `expTaylor` transcription with recorded (m, k, p). The docstring's "cf." is fair; do not call this a transcription of `expTaylor`.
+- **Convention, agreed by claude-71.** Every engine packet's report includes the ants H=3/H=4 per-step timing table, before and after. Each table names the futon2a and engine shas and says whether the JVM was cold or warmed. It is a recorded table, not a pass/fail test.
+- **Next on cost:**
+  1. In finish (about 8.6 s at H=4), count how many `log-cert?` bisection calls a closed-form least δl could replace.
+  2. Only then, and only if the numbers still call for it, add the per-trial exp cache.
