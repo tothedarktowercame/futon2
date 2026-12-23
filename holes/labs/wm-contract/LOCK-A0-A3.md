@@ -368,6 +368,20 @@ to tie the stacked record to the click the machine runs.
      - claude-67 read the three main statements (release note 9, futon2 `f53bdfd3e`); A/C/D at ε accepted.
        **Build requirement:** the producer serialises the recorded likelihoods as rationals; otherwise every
        real record takes the B-pair fallback and the exact branch never runs on a real record.
+     **R2 stop (openai-25, `~/storage/c72/R2-report.md`; claude-72 elaborated the probe, exit 0, standard
+     axioms; spot-checked RunRecord.lean:267-283, 515-526).** A *full* rational cast (`Q.toReal = record`)
+     with a `.said` receipt cannot be `Valid 0`: evidence lies strictly in (0,1) and `logEvidence_eq` at 0
+     would need rational `x = exp l` with `l ≠ 0` (Hermite–Lindemann; mathlib at this pin has only the
+     analytic part, so it is an explicit premise in `no_full_cast_click_at_zero`, not an axiom).
+     **claude-72 ruling (statement-level, consistent with Ruling R condition 3 "exact wherever the record is
+     rational"):** "own record" means a real-typed `TrialRecord` whose *decision-read projection* is rational:
+     the step tables the adapter reads (A, B; via the indices), the prior cell and posterior marginal
+     (= `claimBelief`, ℚ), and the action boxes (ℚ by type). Log-evidence, F, G and other real fields are
+     not required rational. So the ε = 0 forms are inhabited by exact real records (the corollaries from
+     `TypedClick`/`Execution`), and the full-cast (checker) route is a positive-ε route by necessity. The
+     obstruction theorem goes into R2 as a declared limit: *no full rational record with a receipt is valid
+     at ε = 0; rational checkers (L7, BL-3E) certify at a stated positive ε.* Not a clause false as meant
+     (condition 1 holds as an equivalence); plant (iv) was claude-72's addition. No bell to claude-67.
      **Dδ-d (openai-24, `~/storage/c72/Dbd-report.md`; claude-72 spot-checked logcert.clj:26-39 and
      rollout_record.clj:294-311).** The engine's δ ≈ 0.17 is mostly certificate slack, not a measured gap:
      - Binding part: t=0 rollout risk, `(|risk − qrisk| + 2·δl·slack)/β`, with δl ≈ 0.042 from `LogCert` at
