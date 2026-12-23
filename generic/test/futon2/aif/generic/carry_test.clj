@@ -247,3 +247,161 @@
     (is (= (:stop-test input) (get-in explicit [:adapter :stop-test])))
     (is (contains? (:adapter disabled) :stop-test))
     (is (nil? (get-in disabled [:adapter :stop-test])))))
+
+(def ^:private grid-exponent 3)
+
+(defn- rounded-settings [p] {:carry {:mode :rounded :grid-exponent p}})
+
+(defn- check-rounded [p entries]
+  ;; Keep the red commit executable before the new public checker exists.
+  (if-let [checker (ns-resolve 'futon2.aif.generic.carry 'check-chain-rounded)]
+    (checker p entries)
+    {:status :checker-not-implemented}))
+
+(defn- rounded-input [finished p]
+  (carried-input finished (rounded-settings p)))
+
+(def ^:private rounded-finished
+  (delay (vec (take 3 (iterate #(run-chain-fixture (rounded-input % grid-exponent))
+                               (first @chain-finished))))))
+
+(defn- rounded-entries [] (mapv carry/chain-entry @rounded-finished))
+
+(deftest declared-carry-mode-is-validated
+  (is (= (carry/successor-input @finished (next-settings))
+         (carry/successor-input @finished (assoc (next-settings) :carry {:mode :exact}))))
+  (doseq [carry-mode [nil :rounded {} {:mode :other} {:mode :rounded}
+                      {:mode :rounded :grid-exponent -1} {:mode :rounded :grid-exponent 3N}
+                      {:mode :rounded :grid-exponent 3/2} {:mode :rounded :grid-exponent 3.0}
+                      {:mode :exact :grid-exponent 3}]]
+    (is (= {:status :refused :reason :invalid-settings :field :carry}
+           (carry/successor-input @finished (assoc (next-settings) :carry carry-mode)))
+        (pr-str carry-mode)))
+  (doseq [p [nil -1 3N 3/2 3.0]]
+    (is (= (refusal-at nil :settings :grid-exponent) (check-rounded p [])) (pr-str p))))
+
+(deftest rounded-chain-is-valid-but-not-exact
+  (let [first-trial (first @chain-finished)
+        original (:record first-trial)
+        result (carry/successor-input first-trial
+                                      (-> (next-settings)
+                                          (assoc :stop-test (get-in first-trial [:state :stop-test]))
+                                          (merge (rounded-settings grid-exponent))))
+        {successor :input} result]
+    (is (= :ok (:status result)))
+    (is (= 171/20 (get-in original [:wholeCounts :aAfter 0 0])))
+    (is (= [[69/8 1] [1 65/8]] (get-in successor [:counts :a])))
+    (is (= [11/4 7/8] (get-in successor [:counts :c])))
+    (is (= [7/4 7/8] (get-in successor [:counts :d])))
+    (is (= [7/8 3/4 3/4 3/4] (get-in successor [:counts :e])))
+    (is (= (:rates input) (:rates successor)))
+    (is (= {:statistic :estimate-uncertainty :bound 1} (:stop-test successor)))
+    (when successor
+      (let [entries (rounded-entries)]
+        (is (= {:status :ok :seams 2} (check-rounded grid-exponent entries)))
+        (is (= {:status :ok :seams 0} (check-rounded grid-exponent (subvec entries 0 1))))
+        (is (= (refusal-at 0 :qcarries :a) (carry/check-chain entries)) "exact seam 0")))))
+
+(deftest rounded-checker-distinguishes-seam-plants
+  (is (= (refusal-at 0 :qcarries :a) (check-rounded grid-exponent (chain-entries)))
+      "seam 0: exact successor has an off-grid predecessor after count")
+  (let [first-trial (first @chain-finished)
+        settings (assoc (next-settings) :stop-test (get-in first-trial [:state :stop-test]))]
+    (when (= :ok (:status (carry/successor-input first-trial (merge settings (rounded-settings grid-exponent)))))
+      (let [entries (rounded-entries)
+            a00 [:wholeCounts :aBefore 0 0]]
+        (is (= (refusal-at 1 :qcarries :a)
+               (check-rounded grid-exponent (update-in entries (into [2 :record] a00) + 1/32)))
+            "seam 1: move one before entry off-grid")
+        (is (= (refusal-at 0 :qcarries :d)
+               (check-rounded grid-exponent (assoc-in entries [1 :record :dBefore 0] 0)))
+            "seam 0: replace a positive d with zero")
+        (is (= (refusal-at 0 :qcarries :a) (check-rounded (dec grid-exponent) entries)) "seam 0: p-1")
+        (is (= (refusal-at 0 :qcarries :a) (check-rounded (inc grid-exponent) entries)) "seam 0: p+1")
+        (is (= (refusal-at 0 :qcarries :a)
+               (check-rounded grid-exponent (assoc-in entries (into [1 :record] a00) 17/2)))
+            "seam 0: nearest rounds 171/20 to 17/2 rather than 69/8")
+        (doseq [part [:etaA :etaC :etaE :omegaA :omegaC :omegaD :omegaE :testBound]]
+          (is (= (refusal-at 1 :qcarries part)
+                 (check-rounded grid-exponent (update-in entries [2 :record part] + 1/8)))
+              (str "seam 1: exact " part)))
+        (is (= (assoc (refusal-at 0 :record :run) :record-index 1)
+               (check-rounded grid-exponent (-> entries
+                                                (assoc-in [1 :record :verdict] {:run :valid})
+                                                (assoc-in [1 :record :delta] -1))))
+            "seam 0: rerun local run validity, ignoring stored verdict")
+        (is (= (assoc (refusal-at 0 :record :QCountsValid) :record-index 1)
+               (check-rounded grid-exponent (update-in entries [1 :record :dAfter 0] + 100)))
+            "seam 0: rerun local count validity")))))
+
+(defn- print-dup-form [x] (binding [*print-dup* true] (pr-str x)))
+
+(deftest grid-keeps-zero-and-canonical-count-representations
+  (let [source (run-chain-fixture (-> input (assoc-in [:stop-test :bound] 1)
+                                      (assoc-in [:counts :e] [0 10000000000000000000N
+                                                              10000000000000000000N 10000000000000000000N])
+                                      (assoc-in [:rates :eta-e] 0)
+                                      (assoc-in [:rates :omega-e] 1)))
+        state (:state source)
+        settings (merge (next-settings) (rounded-settings grid-exponent)
+                        {:rates (:rates-source state) :stop-test (:stop-test state)
+                         :handed-D [3/5 2/5]})
+        {successor :input status :status} (carry/successor-input source settings)]
+    (is (= :ok status))
+    (is (= [3/5 2/5] (:handed-D successor)))
+    (is (zero? (get-in source [:record :eAfter 0])))
+    (is (= (print-dup-form [69/8 1 10000000000000000000N])
+           (print-dup-form [(get-in successor [:counts :a 0 0])
+                            (get-in successor [:counts :a 0 1])
+                            (get-in successor [:counts :e 1])])))
+    (is (= 0 (get-in successor [:counts :e 0])))
+    (when successor
+      (let [next (run-chain-fixture successor)
+            entries (mapv carry/chain-entry [source next])]
+        (is (= (print-dup-form (get-in successor [:counts :e]))
+               (print-dup-form (get-in next [:record :eBefore]))))
+        (is (= [3/5 2/5] (get-in next [:record :dHanded])))
+        (is (= {:status :ok :seams 1} (check-rounded grid-exponent entries)))
+        (is (= (refusal-at 0 :qcarries :e)
+               (check-rounded grid-exponent (assoc-in entries [1 :record :eBefore 0] 1/8)))
+            "seam 0: a zero habit must not acquire support")))))
+
+(deftest grid-exponent-zero-is-an-integer-grid
+  (let [first-trial (first @chain-finished)
+        {successor :input} (carry/successor-input
+                            first-trial (merge (next-settings) (rounded-settings 0)
+                                               {:stop-test (get-in first-trial [:state :stop-test])}))]
+    (is (= [[9 1] [1 9]] (get-in successor [:counts :a])))
+    (when successor
+      (is (= {:status :ok :seams 1}
+             (check-rounded 0 (mapv carry/chain-entry [first-trial (run-chain-fixture successor)])))))))
+
+(deftest rounded-seam-is-exact-when-all-after-counts-are-on-grid
+  ;; `QTrialRecord.roundUp_of_grid` and `QCarriesRounded.e_zero`,
+  ;; DarkTower/AIF/RationalCarryRounded.lean, mathlib4 darktower b4d475130f.
+  (let [p 3
+        predecessor (run-chain-fixture
+                     (-> input
+                         (assoc-in [:stop-test :bound] 1)
+                         (assoc-in [:counts :a] [[3 1] [1 3]])
+                         (assoc-in [:counts :e] [0 2 1 1])
+                         (assoc :rates {:eta-a 1/2 :eta-c 1/2 :eta-e 0
+                                        :omega-a 1/2 :omega-c 1/2 :omega-d 1/2 :omega-e 1/2})))
+        after (:record predecessor)
+        successor-input (rounded-input predecessor p)
+        input-counts (mapv (:counts successor-input) [:a :c :d :e])
+        successor (run-chain-fixture successor-input)
+        before (:record successor)
+        entries (mapv carry/chain-entry [predecessor successor])
+        after-counts [(get-in after [:wholeCounts :aAfter]) (get-in after [:wholeCounts :cAfter])
+                      (:dAfter after) (:eAfter after)]
+        before-counts [(get-in before [:wholeCounts :aBefore]) (get-in before [:wholeCounts :cBefore])
+                       (:dBefore before) (:eBefore before)]]
+    ;; A and D include noninteger dyadics; this is not just an integer passthrough.
+    (is (= [[[15/8 1/2] [5/8 3/2]] [2 1/2] [5/4 3/4] [0 1 1/2 1/2]] after-counts))
+    (is (every? #(integer? (* (bit-shift-left 1 p) %)) (flatten after-counts)))
+    (is (= after-counts input-counts before-counts))
+    (is (= (print-dup-form after-counts) (print-dup-form input-counts) (print-dup-form before-counts)))
+    (is (= [0 0] [(first (:eAfter after)) (first (:eBefore before))]))
+    (is (= {:status :ok :seams 1} (carry/check-chain-rounded p entries)))
+    (is (= {:status :ok :seams 1} (carry/check-chain entries)))))

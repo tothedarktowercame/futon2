@@ -1,6 +1,7 @@
 (ns futon2.aif.generic.carry
-  "Build counted successor inputs and independently check exact carry chains."
-  (:require [futon2.aif.generic.run-record :as run-record]))
+  "Build counted successor inputs and independently check exact or rounded seams."
+  (:require [futon2.aif.generic.run-record :as run-record])
+  (:import (java.math BigInteger)))
 
 (def ^:private rate-fields
   [[:eta-a :etaA] [:eta-c :etaC] [:eta-e :etaE]
@@ -10,13 +11,56 @@
   [:states :observations :actions :horizon :policy-order :epoch])
 
 (def ^:private setting-fields
-  (into (set layout-fields) [:rates :stop-test :handed-D]))
+  (into (set layout-fields) [:rates :stop-test :handed-D :carry]))
 
 (defn- refuse [reason field]
   {:status :refused :reason reason :field field})
 
 (defn- same-exact? [expected actual]
   (and (or (integer? actual) (ratio? actual)) (= expected actual)))
+
+(defn- grid-exponent? [p]
+  (and (int? p) (not (neg? p))))
+
+(defn- grid-scale ^BigInteger [p]
+  (.shiftLeft BigInteger/ONE (int p)))
+
+(defn- grid-scale-representable? [p]
+  ;; BigInteger's maximum supported bit length is Integer/MAX_VALUE.
+  (< p Integer/MAX_VALUE))
+
+(defn- map-count-table [f table]
+  (if (vector? table) (mapv #(map-count-table f %) table) (f table)))
+
+(defn- producer-round-up [^BigInteger scale q]
+  ;; Integer inputs already lie on the grid; preserve their representation.
+  (if (integer? q)
+    q
+    (let [^BigInteger n (numerator q)
+          ^BigInteger d (denominator q)
+          ^objects parts (.divideAndRemainder (.multiply n scale) d)
+          ^BigInteger quotient (aget parts 0)
+          ^BigInteger remainder (aget parts 1)
+          ceiling (if (pos? (.signum remainder)) (.add quotient BigInteger/ONE) quotient)
+          rounded (/ ceiling scale)]
+      ;; Newly integral outputs use Long when it fits, otherwise BigInt.
+      (if (and (integer? rounded) (<= Long/MIN_VALUE rounded Long/MAX_VALUE))
+        (long rounded)
+        rounded))))
+
+(defn- rounded-counts [p counts]
+  (let [scale (grid-scale p)]
+    (update-vals counts #(map-count-table (partial producer-round-up scale) %))))
+
+(defn- carry-setting-error [carry]
+  (let [p (:grid-exponent carry)]
+    (cond
+      (= {:mode :exact} carry) nil
+      (not (and (map? carry) (= :rounded (:mode carry))
+                (= #{:mode :grid-exponent} (set (keys carry))) (grid-exponent? p)))
+      (refuse :invalid-settings :carry)
+      (not (grid-scale-representable? p))
+      (refuse :grid-exponent-unrepresentable :carry))))
 
 (defn successor-input
   "Given the actual in-process trial/finish result and explicit next settings,
@@ -46,6 +90,13 @@
   of a level record, recorded as QTrialRecord.dHanded); it replaces only the
   step prior D, while the carried d counts remain dBefore, so QCarries is
   unaffected. Without it the successor derives D from raw d.
+  Absent :carry or {:mode :exact} keeps QCarries. With :carry set to
+  {:mode :rounded :grid-exponent p}, round the raw a/c/d/e counts up to the
+  2^-p grid, not the rates, bound or handed D. p must be a natural int?
+  whose grid scale is representable by BigInteger. Each count changes by
+  [0, 2^-p) upward; this is not exact learning across a chain and makes no
+  cumulative drift claim. See DarkTower/AIF/RationalCarryRounded.lean,
+  mathlib4 darktower b4d475130f51156c03d9f631db84caf628e19bec.
   trial/begin delegates count-to-model conversion to model-from-counts.
   This constructs the candidate input; it does not check a successor record."
   [{:keys [record verdict state]} settings]
@@ -53,6 +104,7 @@
         whole (:wholeCounts record)
         counts {:a (:aAfter whole) :c (:cAfter whole)
                 :d (:dAfter record) :e (:eAfter record)}
+        carry (get settings :carry {:mode :exact})
         rates (:rates settings)
         stop-test (:stop-test settings)
         bound (if (nil? stop-test) -1 (:bound stop-test))]
@@ -78,6 +130,7 @@
                 [:counts :A :C :D :E])
           (some #(when-not (contains? setting-fields %) (refuse :unsupported-setting %))
                 (keys settings))
+          (carry-setting-error carry)
           (some #(when-not (and (contains? settings %) (= (get model %) (get settings %)))
                    (refuse :layout-mismatch %))
                 layout-fields)
@@ -96,7 +149,9 @@
            :input (merge (select-keys model (conj layout-fields :B :novelty :beta-prior
                                                 :preference-extension))
                          (select-keys state [:delta-beta :record-options :stop-test])
-                         {:counts counts
+                         {:counts (if (= :rounded (:mode carry))
+                                    (rounded-counts (:grid-exponent carry) counts)
+                                    counts)
                           :epoch (:epoch settings)
                           :rates (into {} (map (fn [[setting field]] [setting (get record field)]))
                                        rate-fields)
@@ -170,7 +225,7 @@
    [:d [:dAfter] [:dBefore]]
    [:e [:eAfter] [:eBefore]]])
 
-(defn- numeric-seam-error [left right]
+(defn- numeric-seam-error [expected-table left right]
   (or (some (fn [[[part x] [_ y]]] (when (not= x y) (chain-error :size part)))
             (map vector (dimensions left) (dimensions right)))
       (when-not (every? #(and (map? %) (not= :missing (:status %)))
@@ -179,7 +234,7 @@
       (some (fn [[part after before]]
               (let [x (get-in left after) y (get-in right before)]
                 (when-not (and (vector? x) (vector? y)
-                               (count-table? x) (count-table? y) (= x y))
+                               (count-table? x) (count-table? y) (= (expected-table x) y))
                   (chain-error :qcarries part))))
             count-paths)
       (some (fn [field]
@@ -211,6 +266,39 @@
         (some #(when (not= (get a %) (get b %)) (chain-error :adapter %))
               (conj adapter-layout :stop-test)))))
 
+(defn- check-chain*
+  [expected-table entries]
+  (if-not (and (vector? entries) (seq entries))
+    (assoc (chain-error :record :chain) :seam nil)
+    (let [entry (first entries)
+          ;; Ignore any verdict, even if somebody put it inside the record.
+          record (fn [entry] (let [r (:record entry)] (if (map? r) (dissoc r :verdict) r)))
+          left (record entry)
+          left-shape (record-shape-error left)
+          left-error (or left-shape (check-locally left))]
+      (if (= 1 (count entries))
+        (if-let [error (or left-error (snapshot-error entry))]
+          (assoc error :seam nil :record-index 0)
+          {:status :ok :seams 0})
+        (loop [i 0 left left]
+          (let [a (nth entries i) b (nth entries (inc i))
+                right (record b)
+                right-shape (record-shape-error right)
+                right-error (or right-shape (check-locally right))
+                error (or (when (and (zero? i) left-shape) (assoc left-shape :record-index i))
+                          (when right-shape (assoc right-shape :record-index (inc i)))
+                          (numeric-seam-error expected-table left right)
+                          (fixed-b-error left right)
+                          (when (and (zero? i) left-error) (assoc left-error :record-index i))
+                          (when right-error (assoc right-error :record-index (inc i)))
+                          (when-let [e (and (zero? i) (snapshot-error a))] (assoc e :record-index i))
+                          (when-let [e (snapshot-error b)] (assoc e :record-index (inc i)))
+                          (adapter-seam-error a b))]
+            (cond
+              error (assoc error :seam i)
+              (= (+ i 2) (count entries)) {:status :ok :seams (inc i)}
+              :else (recur (inc i) right))))))))
+
 (defn check-chain
   "Check a nonempty vector of {:record r :adapter a} entries (see chain-entry).
   Success is {:status :ok :seams n}; a singleton checks a record, not a seam.
@@ -233,33 +321,35 @@
   as the adapter snapshot; compiled policy order is also checked against the
   recorded policies. Snapshots cannot satisfy a numeric or size obligation."
   [entries]
-  (if-not (and (vector? entries) (seq entries))
-    (assoc (chain-error :record :chain) :seam nil)
-    (let [entry (first entries)
-          ;; Ignore any verdict, even if somebody put it inside the record.
-          record (fn [entry] (let [r (:record entry)] (if (map? r) (dissoc r :verdict) r)))
-          left (record entry)
-          left-shape (record-shape-error left)
-          left-error (or left-shape (check-locally left))]
-      (if (= 1 (count entries))
-        (if-let [error (or left-error (snapshot-error entry))]
-          (assoc error :seam nil :record-index 0)
-          {:status :ok :seams 0})
-        (loop [i 0 left left]
-          (let [a (nth entries i) b (nth entries (inc i))
-                right (record b)
-                right-shape (record-shape-error right)
-                right-error (or right-shape (check-locally right))
-                error (or (when (and (zero? i) left-shape) (assoc left-shape :record-index i))
-                          (when right-shape (assoc right-shape :record-index (inc i)))
-                          (numeric-seam-error left right)
-                          (fixed-b-error left right)
-                          (when (and (zero? i) left-error) (assoc left-error :record-index i))
-                          (when right-error (assoc right-error :record-index (inc i)))
-                          (when-let [e (and (zero? i) (snapshot-error a))] (assoc e :record-index i))
-                          (when-let [e (snapshot-error b)] (assoc e :record-index (inc i)))
-                          (adapter-seam-error a b))]
-            (cond
-              error (assoc error :seam i)
-              (= (+ i 2) (count entries)) {:status :ok :seams (inc i)}
-              :else (recur (inc i) right))))))))
+  (check-chain* identity entries))
+
+(defn- checker-round-up [scale q]
+  ;; Independent from the producer's numerator/denominator implementation:
+  ;; take the ceiling of the scaled exact rational, then unscale.
+  (let [scaled (* q scale)
+        ceiling (if (ratio? scaled) (let [n (numerator scaled) d (denominator scaled) truncated (quot n d)]
+                    (if (pos? n) (inc truncated) truncated))
+                  scaled)]
+    (/ ceiling scale)))
+
+(defn check-chain-rounded
+  "Like check-chain, independently recheck each trial on its own inputs and
+  report the first broken seam. The three eta, four omega and testBound
+  fields stay exact; each successor raw A/C/D/E count must be its predecessor's
+  after count rounded up to the declared 2^-p grid. Per entry, the change is
+  upward in [0, 2^-p); this is not exact learning across the chain and gives
+  no bound on accumulated drift. The stacked carry stays exact.
+
+  DarkTower/AIF/RationalCarryRounded.lean (QTrialRecord.QCarriesRounded),
+  mathlib4 darktower b4d475130f51156c03d9f631db84caf628e19bec."
+  [p entries]
+  (cond
+    (not (grid-exponent? p))
+    (assoc (chain-error :settings :grid-exponent) :seam nil)
+
+    (not (grid-scale-representable? p))
+    (assoc (chain-error :settings :grid-exponent) :seam nil :reason :unrepresentable)
+
+    :else
+    (let [scale (delay (grid-scale p))]
+      (check-chain* #(map-count-table (partial checker-round-up @scale) %) entries))))
