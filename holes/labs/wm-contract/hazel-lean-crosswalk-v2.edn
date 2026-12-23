@@ -1,11 +1,11 @@
 {:schema/id :wm/hazel-lean-crosswalk-v2
- :snapshot/id "2026-12-23-934c682279-cb12644c38-836e243aaf"
+ :snapshot/id "2026-12-23-934c682279-cb12644c38-07e1e9fedc"
  :lean {:repo "/home/joe/code/mathlib4"
         :revision "934c6822794404e08aad04f1901595f67e1cf626"}
  :hazel-engine {:repo "/home/joe/hazel"
                 :revision "cb12644c389fce22569473e1c34a1191f58febe2"}
  :hazel-rooms {:repo "/home/joe/code/futon2"
-               :revision "836e243aafcc8600e3b47486b9648fcc2b73e9e6"
+               :revision "07e1e9fedc52986df712da00a268cdd85b72bb30"
                :root "holes/types/wm"}
  :entries
  [{:id :carrier
@@ -81,4 +81,101 @@
    :preserves "a tie with remaining construction budget requests a structurally grounded refinement or a separately budgeted observation; blind reconnect is rejected, refinement consumes only construction budget, and exhaustion is distinct from no legal refinement"
    :reductions ["this is a War Machine adapter contract, not a new AIF policy posterior"
                 "the Hazel room exercises the retained tie's rejected blind reconnect and one observation replay; it does not search pattern space"
-                "the refinement heuristic and evidence provenance remain runtime obligations"]}]}
+                "the refinement heuristic and evidence provenance remain runtime obligations"]}
+
+  ;; Signed lifecycle fixture projections. Live-export evidence is manifest-only.
+  {:id :lifecycle-click
+   :hazel {:path "wm-lifecycle-click-v1.hz"
+           :sha256 "bfcb993006b6b5e37704f13034305f786d7cd24e7bfde7d364b2581012fcae85"}
+   :lean [{:path "DarkTower/WarMachine/LifecycleClickModelD.lean"
+           :declarations ["ModelClaimBeliefTransitionD" "ModelAdapterConsistentD"]}
+          {:path "DarkTower/WarMachine/LifecycleClickLevel.lean"
+           :declarations ["ClickRun" "ClickRun.record_rcv_zero" "ClickRun.record_rcv_one"]}
+          {:path "DarkTower/WarMachine/LifecycleTurn.lean"
+           :declarations ["BoundaryValid" "OperatorReturnValid"]}
+          {:path "DarkTower/WarMachine/LifecycleClickModel.lean"
+           :declarations ["RuledClauses"]}]
+   :preserves "A finite handed-prior and attempt/return/exhaustion case table including distinct author/judge and fuel refusal."
+   :reductions ["Illustrates data shape and small marginal calculations, not provenance validation or an operating click; keep real guard/dispatch proof in manifest."
+                "The Bayes example uses a supplied identity transition and rational receipt likelihoods, not the full lifecycle trial."]}
+  {:id :lifecycle-raw-learning
+   :hazel {:path "wm-lifecycle-raw-learning-v1.hz"
+           :sha256 "f6446b8a7297d2aef7498e392bfc3b02b297ce84a5648d893e27b331177ea18c"}
+   :lean [{:path "DarkTower/WarMachine/LifecycleCountSlice.lean"
+           :declarations ["concentrations"]}
+          {:path "DarkTower/WarMachine/LifecycleClickTransitions.lean"
+           :declarations ["oneStepPairMass" "afterE_b_off_action"]}
+          {:path "DarkTower/AIF/OutsideKindEnactedB.lean"
+           :declarations ["enactedPairMass" "next_b_stop_zero" "next_raw_carry"]}
+          {:path "DarkTower/AIF/OutsideKindRecord.lean"
+           :declarations ["UpperValid" "DeclaredRates"]}]
+   :preserves "The normalized product of the two smoothed marginals under the enacted horizon-one policy, enacted-only B credit, forget-only off action and at stop zero, and finite fixed-D/E and absence controls."
+   :reductions ["Uses rational fixture cells and supplied receipt/kernel values, not a sound numeric producer or general stock-run construction."
+                "Not the joint two-state smoother, a product of policy-averaged marginals, or an observed transition count."]}
+  {:id :lifecycle-upper-stack
+   :hazel {:path "wm-lifecycle-upper-stack-v1.hz"
+           :sha256 "7d68b6fccf51292ed5ca6148860ec12588c5eecba275788a6ecc9e6bdccb9069"}
+   :lean [{:path "DarkTower/WarMachine/LifecycleUpper.lean"
+           :declarations ["CountsPositive" "WorkIsLocal" "toLowerState" "handsDownClaimBelief" "upperLink"]}
+          {:path "DarkTower/WarMachine/LifecycleUpperOutside.lean"
+           :declarations ["declaredRates"]}
+          {:path "DarkTower/WarMachine/LifecycleAnswerRuleRec.lean"
+           :declarations ["TypedStepsRec.handed_descent"]}
+          {:path "DarkTower/WarMachine/LifecycleProperties.lean"
+           :declarations ["splitResidual_preserves_belief"]}]
+   :preserves "Two numbered candidates, positive normalized leaky rows, a separate lower ascent projection, and the active-slot predecessor/next-focus schedule."
+   :reductions ["Tiny finite joint fixture, not an equivalence of factorized and joint inference, and does not construct any leaky stock run."]}
+  {:id :lifecycle-answer-ledger
+   :hazel {:path "wm-lifecycle-answer-ledger-v1.hz"
+           :sha256 "0d5f5d39592168d81f92528330d1a6f2ee696e2b03dcc9f04ddb821628999d83"}
+   :lean [{:path "DarkTower/AIF/OutsideKindOptional.lean"
+           :declarations ["outsideOptional_summands_none" "outsideOptional_linked_summands_eq_direct"]}
+          {:path "DarkTower/WarMachine/LifecycleAnswerRule.lean"
+           :declarations ["RequestKey" "AnswerReceipt" "advance" "StepAnswerOk" "NoSameResidualReading"]}
+          {:path "DarkTower/WarMachine/LifecycleAnswerRuleRec.lean"
+           :declarations ["AnswerRuleOkRec" "LedgerOriginRec"]}]
+   :preserves "Optional upper answer linked to earlier issuance; refusal of forged, reused and same-residual receipt, plus other-residual control."
+   :reductions ["One finite checked ledger fixture; no concurrency, persistence or source authenticity claim."
+                "Singleton pending ledger and illustrative numbering only; the room does not check arbitrary ledger histories."]}
+  {:id :lifecycle-numeric-bounds
+   :hazel {:path "wm-lifecycle-numeric-bounds-v1.hz"
+           :sha256 "9c3cd4d0ecb34fbd8ea80a90b4d87e6947945c30c62d9c32845c3491685f06f5"}
+   :lean [{:path "DarkTower/AIF/OutsideKindRecordTol.lean"
+           :declarations ["deltaMax" "epsilonMax" "ValidCapped" "ActionBoxes" "Certified"]}
+          {:path "DarkTower/WarMachine/LifecycleClickRecordTol.lean"
+           :declarations ["CertifiedClick" "EnclosesStepZero" "EnclosesUpperChoice"]}]
+   :preserves "Rational cap and stored-mass enclosure, with gap, indeterminate tie and forged-box cases."
+   :reductions ["No rational log certification, ideal-run error bound, or production precision witness implied."]}
+  {:id :lifecycle-typed-record
+   :hazel {:path "wm-lifecycle-typed-record-v1.hz"
+           :sha256 "6f3bccd45174cbefcb014e39fd0361d47a52d910ff73904385078871bbaa0452"}
+   :lean [{:path "DarkTower/WarMachine/LifecycleClickRecordTol.lean"
+           :declarations ["TypedClickRec" "ExecutionRec" "ModelCorrespondenceRec"]}
+          {:path "DarkTower/WarMachine/LifecycleClickRecordCheckD.lean"
+           :declarations ["checkRepresentsD" "checkRepresentsD_sound"]}
+          {:path "DarkTower/WarMachine/LifecycleAnswerRuleRec.lean"
+           :declarations ["TypedStepsRec"]}]
+   :preserves "Same lower slot/record and numbered choice, D-aware before and after and independently retained A/B labels."
+   :reductions ["Finite record projection; not a proof of all Lean premises or a substitute for producer and validator evidence."]}
+  {:id :lifecycle-publication
+   :hazel {:path "wm-lifecycle-publication-v1.hz"
+           :sha256 "786a1dec6d6683cf6819fe9b777b4625ebe70329a67dfa192a37ba918453333e"}
+   :lean [{:path "DarkTower/WarMachine/LifecycleUpperPublished.lean"
+           :declarations ["filtered" "PublicationReads" "PublishedOkRec"]}]
+   :preserves "Read active retained upper filtered mass, with changed lower-after and later-smoothing controls."
+   :reductions ["Finite supplied causal upstream data; no live publisher, rational-cast claim or outside-truth guarantee."]}
+  {:id :lifecycle-joint-carry
+   :hazel {:path "wm-lifecycle-joint-carry-v1.hz"
+           :sha256 "ba49c208e4565af738e25225c44b659e4537698769e6a01586a2119e4bd8209c"}
+   :lean [{:path "DarkTower/AIF/OutsideKindRecordTol.lean"
+           :declarations ["ValidStackWithin"]}
+          {:path "DarkTower/WarMachine/LifecycleClickTransitionRec.lean"
+           :declarations ["ValidConsecutiveB"]}
+          {:path "DarkTower/WarMachine/LifecycleUpperTransitionRec.lean"
+           :declarations ["u8_stack_with_lower_rec"]}
+          {:path "DarkTower/WarMachine/LifecycleAnswerRuleRec.lean"
+           :declarations ["LedgerHistoryRec.second"]}
+          {:path "DarkTower/WarMachine/LifecycleJointFixtureStack.lean"
+           :declarations ["lifecycle_joint"]}]
+   :preserves "Two slots/trials share raw counts, ledger history and their own publication source, with reset and skipped-history refusals."
+   :reductions ["A projection of supplied fixtures, not an executable reproduction of the entire \u03b5=0 real witness, not a live/rational acceptance proof."]}]}
