@@ -904,7 +904,44 @@ def crosswalk_table(crosswalk, data):
             f'<tbody>{"".join(rows)}</tbody></table>')
 
 
+def axolotl_coverage(mission):
+    # The mission publishes the dated WM census; core and whole-futon2 counts
+    # are different populations, not substitutes for an absent wm-kinds count.
+    heading = mission.line(r'^## Goal and order \(Joe, \d{4}-\d{2}-\d{2}\)$')
+    census = re.search(r'`futon2/src/futon2/aif/kinds`,\s+(\d+/\d+) at `([0-9a-f]{7,40})`', mission.text)
+    if heading and census:
+        date = re.search(r'\d{4}-\d{2}-\d{2}', mission.lines[heading-1])[0]
+        line = mission.text.count('\n', 0, census.start(1)) + 1
+        return (f'{mission.link(line, "dated wm-kinds census")}: {census[1]} definitions checked '
+                f'({date}, Axolotl <code>{census[2]}</code>), not War Machine-wide contract coverage.')
+    return gap('no dated War Machine coverage figure with a commit', mission.link(heading, 'Axolotl mission'))
+
+
+def handoff_audit_status(index, registry):
+    # Use the production scanner and registry reader, not a second definition of a site.
+    index_ref = index.link(index.line(r'^\(defn audit'), 'handoff index')
+    registry_ref = registry.link(registry.line(r'^\s*:sites\b'), 'registry')
+    refs = f'{index_ref} and {registry_ref}'
+    code = "(require '[futon2.aif.handoff-site-index :as h] '[cheshire.core :as j]) " \
+           "(print (j/generate-string (h/audit \".\")))"
+    if not (index.missing or registry.missing):
+        result = subprocess.run(['bb', '-cp', 'src:resources', '-e', code], cwd=sup.ROOT,
+                                text=True, capture_output=True)
+        if result.returncode == 0:
+            audit = json.loads(result.stdout)
+            rows, declarations = audit['site-count'], audit['source-declared-count']
+            counts = (f'{rows} {registry_ref} {"row" if rows == 1 else "rows"} and '
+                      f'{declarations} source-declared internal {"site" if declarations == 1 else "sites"}')
+            if audit['status'] == 'verified':
+                return f'The {index_ref} audit passed: {counts}.'
+            return f'The {index_ref} audit counted {counts}. {gap("handoff audit did not verify the index", index_ref)}'
+    return gap('handoff audit or its inputs unavailable', refs)
+
+
 def closing_the_loop(lock, manifest_source, manifest, revision, lean_sha):
+    def repo_file(path):
+        return Source(Path(sup.ROOT) / path, revision, optional=True)
+
     def contract_file(name):
         return Source(CONTRACT / name, revision, optional=True)
 
@@ -978,7 +1015,16 @@ def closing_the_loop(lock, manifest_source, manifest, revision, lean_sha):
     learn_ref = cite(mirrors, r'^\| Learn \|', 'build note')
     routing_ref = cite(plan, r'\*\*Learning loop, by kind of frontier', 'proposed routing')
     discovery_ref = cite(plan, r'DP-d read-only discovery', 'discovery commissioned')
-    floor_ref = cite(plan, r'^Joe on DP-d .*floor', 'Joe’s floor and ceiling distinction')
+    diagnostics_design = contract_file('DESIGN-diagnostics-to-spec-change.md')
+    floor_ref = cite(diagnostics_design, r'^- \*\*Floor:', 'floor in the diagnostic design')
+    draft_ref = cite(diagnostics_design, r'^## Proposal$', 'draft diagnostic-to-specification process')
+    axolotl = repo_file('holes/M-axolotl.md')
+    axolotl_ref = cite(axolotl, r'^## What Axolotl is$', 'what Axolotl checks')
+    alignment_ref = cite(diagnostics_design, r'^\*\*Aligned is not the same as correct', 'why this matters for the floor')
+    handoff_audit = contract_file('HANDOFF-REPRESENTATION-AUDIT-2026-10-17.md')
+    handoff_ref = cite(handoff_audit, r'^## Results$', 'handoff representation audit')
+    handoffs = handoff_audit_status(repo_file('src/futon2/aif/handoff_site_index.clj'),
+                                    repo_file('resources/wm/handoff-sites.edn'))
     precondition_ref = cite(plan, r'^### 79\. The DiagramProver harness', 'click precondition')
     gaps_ref = cite(plan, r'^\*\*Before clicks resume', 'owed work')
     parts = [
@@ -999,6 +1045,14 @@ def closing_the_loop(lock, manifest_source, manifest, revision, lean_sha):
         '<p><strong>Hazel status.</strong> Built: typed accounting, crosswalk and holder checks. '
         'Owed: discharge the registered residuals with runtime evidence; a passing receipt does not certify a live producer. '
         f'{crosswalk_ref} {owed_ref}. Live: {live_status}.</p>',
+        '<h3>Axolotl and handoff checks: does the Clojure do what it says?</h3>',
+        f'<p>The {crosswalk.link(1, "Hazel crosswalk")} and {manifest_source.link(1, "manifest")} record alignment with Lean; '
+        'aligned code can still misbehave because of an implementation error. '
+        'Axolotl is being developed to prove that a Clojure definition agrees with its checked twin '
+        'under Axolotl’s evaluator and satisfies its own <code>:pre</code>/<code>:post</code> conditions. '
+        f'Handoffs already have a dedicated check. {handoffs} That distinction matters when tracing a failure: '
+        f'an implementation error should not be blamed on the specification. {axolotl_ref} {handoff_ref} {alignment_ref}</p>',
+        f'<p><strong>Axolotl status.</strong> Developing. {axolotl_coverage(axolotl)}</p>',
         '<h3>DiagramProver: updating the specification from observations</h3>',
         f'<p><strong>Action construction today.</strong> {action_text}</p>',
         '<p><strong>Diagnostics today.</strong> The layered evaluator and old-run adapter can report what was retained and where a check '
@@ -1008,10 +1062,11 @@ def closing_the_loop(lock, manifest_source, manifest, revision, lean_sha):
         'The plan proposes routing missing-fact findings to repair work and discussing machine findings with Joe. It also commissions '
         'discovery of whether any specification change cites such diagnostics. These are proposals and inquiry, not an exercised '
         f'update path. {mission_ref} {learn_ref} {routing_ref} {discovery_ref}</p>',
-        '<p>Joe distinguishes the <strong>floor</strong> (trace an error or abstention to the relevant specification element) '
+        '<p>Joe distinguishes the <strong>floor</strong> (trace an error or abstention to the relevant specification element '
+        'and tell whether the fault is in the code or the specification) '
         'from the <strong>ceiling</strong> (find where the specification limits the machine even when a run conforms). '
         f'Both need diagnostics over run records that are not yet available. {floor_ref}</p>',
-        f'<p>{gap("no documented, exercised path from run observations to a checked specification change", discovery_ref)}</p>',
+        f'<p>{gap("the path from run observations to a checked specification change is still a draft; nothing built or exercised", draft_ref)}</p>',
         '<p><strong>DiagramProver status.</strong> Built: structural construction receipts and a layered diagnostic over retained data. '
         'Owed: the aligned record on the live click path, a usable per-click diagnostic and the launch condition. '
         'Joe made the harness a precondition for resuming clicks. '
