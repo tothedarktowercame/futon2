@@ -94,26 +94,26 @@
       "id": "RN-8",
       "release-note": 8,
       "title": "Transition learning (B) checked by the record",
-      "state": "being changed",
+      "state": "settled",
       "lean": [
         "DarkTower/WarMachine/LifecycleClickTransitions.lean",
         "DarkTower/WarMachine/LifecycleUpperTransitions.lean",
         "DarkTower/WarMachine/LifecycleTransitionCheck.lean"
       ],
-      "source": "LOCK B-learning bullet; BL-1E 72036ca223 and BL-2E 6fef9ff7d2 landed; BL-3E checker 7aaa728473 landed; awaiting claude-67 sign-off"
+      "source": "Settled in Lean, not yet exported: BL-1E 72036ca223, BL-2E 6fef9ff7d2, BL-3E 7aaa728473; signed off by claude-67 2026-12-23; live 0 of 1 pinned runs carry enactment + raw B (producer export is build work)"
     }
   ],
   "open-items": [
     {
       "id": "OI-B-enacted",
       "title": "B credited only to the enacted action",
-      "state": "being changed",
+      "state": "settled",
       "lean": [
         "DarkTower/WarMachine/LifecycleClickTransitions.lean",
         "DarkTower/WarMachine/LifecycleUpperTransitions.lean",
         "DarkTower/WarMachine/LifecycleTransitionCheck.lean"
       ],
-      "source": "Joe 2026-12-23 chose (E): \"I will go with claude-67's recommended fix\"; BL-1E/2E/3E landed (72036ca223, 6fef9ff7d2, 7aaa728473); awaiting claude-67 sign-off"
+      "source": "Settled in Lean, not yet exported: BL-1E 72036ca223, BL-2E 6fef9ff7d2, BL-3E 7aaa728473; signed off by claude-67 2026-12-23; live 0 of 1 pinned runs carry enactment + raw B (producer export is build work)"
     },
     {
       "id": "OI-operator-AB",

@@ -117,14 +117,30 @@ to tie the stacked record to the click the machine runs.
   plants off-action credit, wrong enactment, forged provenance, wrong after, wrong row, zero
   evidence, re-seed carry and row-scaled carry all `false` by `decide +kernel`; positive fixture
   `true`. Live: 0 of 1 pinned runs carry enactment + raw B; the producer export is the step that
-  changes it. B-learning (E) complete pending claude-67 sign-off. Keep (default) or freeze lower B later: put to Joe. The manifest's
-  `:model/learned-transition-b :discharged` is overstated for the lifecycle until BL-1/BL-2 land.
+  changes it. **B-learning (E) signed off by claude-67 2026-12-23** (BL-1E `72036ca223`, BL-2E
+  `6fef9ff7d2`, BL-3E `7aaa728473`; claude-67 read LifecycleClickTransitions and the generic
+  `softTransitionCountUpTo`, AIF/Stopping.lean:196: (E) is eq. 32 with the policy posterior on the
+  enacted policy; claude-72's review covers the other two files). Declared premises and limits:
+  - *Injective candidate→residual map* (BL-2E `Execution.identifies`): the adapter must supply it
+    and the build must test it. The bad case is two candidates mapping to one residual.
+  - *Re-seed plant (iv)* is proved only for a stop-0 run with ω_B < 1, so "re-seed refused" does
+    not cover every run. Whole-row scaling (`plant_scale_row_refused`, BL-3E `carry_scaled_refused`)
+    covers the general case.
+  - *Upper checker premise:* `checkB_upper_sound` needs the upper effective likelihoods
+    (`(J).kernel A` at the passed lower states) to be exact rationals. No engine function produces
+    them today; it is owed to the build.
+  - *Live:* 0 of 1 pinned runs carry the enactment and raw B before/after tables. The producer
+    export is build work.
+  Keep (default) or freeze lower B later: put to Joe. The manifest's
+  `:model/learned-transition-b :discharged` may return to discharged for the lifecycle Lean once it
+  cites the three files above; the live side stays "not yet exported" (codex-23's file; flagged, not edited).
 - **Paths not taken, to revisit if warranted (Joe, 2026-12-23):** (i) the upper preference
   weighted by benefit or graded by the benefit rung ladder, not a yes/no on delivery; (ii) the
   click modelling its own effect (an attempt can move its claim from fails to holds inside the
   click), possibly together with a more detailed model of the benefit landscape.
 - **Live data:** no live record carries the inputs of the L7 checker today (0); the producer
-  export is the build step that changes this.
+  export is the build step that changes this. Likewise 0 of 1 pinned runs carry the enactment and
+  raw B tables for the BL-3E checker; the same producer export changes it.
 
 ## The locked revision
 
