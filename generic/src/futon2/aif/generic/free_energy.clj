@@ -57,19 +57,17 @@
                      (zero? (* (get lik index) (get prior index))))))
           false (vec (range (count q)))))
 
-(defn- free-energy-term [fuel q joint]
+(defn- free-energy-term [logs fuel q joint]
   {:pre [(int? fuel) (>= fuel 0) (number? q) (number? joint)
          (exact-rational? q) (exact-rational? joint)
-         (>= q 0) (>= joint 0)]
-   :post [(map? %)]}
-  (cond
-    (zero? q) {:lo 0 :hi 0}
-    :else
-    (transcendental/scale-interval
-     q (transcendental/add-interval
-        (transcendental/ln-interval fuel q)
-        (transcendental/negate-interval
-         (transcendental/ln-interval fuel joint))))))
+         (>= q 0) (>= joint 0)]}
+  (if (zero? q)
+    [{:lo 0 :hi 0} logs]
+    (let [[log-q q-logs] (transcendental/ln-interval-once logs fuel q)
+          [log-joint next-logs] (transcendental/ln-interval-once q-logs fuel joint)]
+      [(transcendental/scale-interval
+        q (transcendental/add-interval log-q (transcendental/negate-interval log-joint)))
+       next-logs])))
 
 (defn ^{:spec/lean "DarkTower.WarMachine.PolicyVariationalFreeEnergy.variationalFreeEnergy"}
   variational-free-energy
@@ -86,13 +84,13 @@
   (if (zero-joint-on-support? lik prior q)
     (top-result fuel)
     (let [indices (vec (range (count q)))
-          interval (reduce
-                    (fn [total index]
-                      (transcendental/add-interval
-                       total (free-energy-term fuel (get q index)
-                                                (* (get lik index)
-                                                   (get prior index)))))
-                    {:lo 0 :hi 0} indices)]
+          [interval _] (reduce
+                        (fn [[total logs] index]
+                          (let [[term next-logs]
+                                (free-energy-term logs fuel (get q index)
+                                                  (* (get lik index) (get prior index)))]
+                            [(transcendental/add-interval total term) next-logs]))
+                        [{:lo 0 :hi 0} {}] indices)]
       (bounded-result fuel interval))))
 
 (defn- likelihood [model observation-index]

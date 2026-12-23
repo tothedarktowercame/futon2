@@ -356,22 +356,42 @@
    :post [(map? %) (<= (:lo %) (:hi %))]}
   {:lo (- (:hi interval)) :hi (- (:lo interval))})
 
+(defn ^:no-doc ln-interval-once
+  "Return [interval logs], threading an exact-input table owned by one sum."
+  [logs fuel x]
+  (let [key (binding [*print-dup* true *print-readably* true
+                      *print-level* nil *print-length* nil]
+              (pr-str [fuel x]))]
+    (if-some [interval (get logs key)]
+      [interval logs]
+      (let [interval (ln-interval fuel x)]
+        [interval (assoc logs key interval)]))))
+
+(defn- neg-mul-log-term [logs fuel p]
+  {:pre [(int? fuel) (>= fuel 0) (exact-rational? p) (>= p 0) (<= p 1)]}
+  (if (zero? p)
+    [(round-result fuel {:lo 0 :hi 0 :method :atanh-series :fuel fuel :input p
+                         :error-bound 0 :convergence :exact}) logs]
+    (let [[logged next-logs] (if (nil? logs)
+                               [(ln-interval fuel p) nil]
+                               (ln-interval-once logs fuel p))
+          result (negate-interval (scale-interval p logged))]
+      [(round-result
+        fuel (merge logged result {:input p :error-bound (* p (:error-bound logged))}))
+       next-logs])))
+
 (defn ^{:spec/lean "Real.negMulLog"} neg-mul-log
   "Bound -p ln p, with the Lean convention 0 ln 0 = 0."
   [fuel p]
-  {:pre [(int? fuel) (>= fuel 0) (exact-rational? p) (>= p 0) (<= p 1)]
-   :post [(map? %)]}
-  (if (zero? p)
-    (round-result fuel {:lo 0 :hi 0 :method :atanh-series :fuel fuel :input p
-                        :error-bound 0 :convergence :exact})
-    (let [logged (ln-interval fuel p)
-          result (negate-interval (scale-interval p logged))]
-      (round-result
-       fuel (merge logged result {:input p :error-bound (* p (:error-bound logged))})))))
+  {:post [(map? %)]}
+  (first (neg-mul-log-term nil fuel p)))
 
 (defn- sum-entropy [fuel probabilities]
-  (reduce (fn [total p] (add-interval total (neg-mul-log fuel p)))
-          {:lo 0 :hi 0} probabilities))
+  (first
+   (reduce (fn [[total logs] p]
+             (let [[term next-logs] (neg-mul-log-term logs fuel p)]
+               [(add-interval total term) next-logs]))
+           [{:lo 0 :hi 0} {}] probabilities)))
 
 (defn ^{:spec/lean "DarkTower.AIF.Stopping.entropy"} entropy
   "Bound entropy of a Fin n-indexed exact rational distribution."

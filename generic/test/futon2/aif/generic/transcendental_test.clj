@@ -76,6 +76,53 @@
           result (t/exp-of-interval 20 logged)]
       (is (<= (:lo result) x (:hi result)) (str x)))))
 
+(defn- uncached-neg-mul-log [fuel p]
+  (if (zero? p)
+    (#'t/round-result fuel {:lo 0 :hi 0 :method :atanh-series :fuel fuel :input p
+                            :error-bound 0 :convergence :exact})
+    (let [logged (t/ln-interval fuel p)
+          result (t/negate-interval (t/scale-interval p logged))]
+      (#'t/round-result
+       fuel (merge logged result {:input p :error-bound (* p (:error-bound logged))})))))
+
+(defn- uncached-entropy [fuel probabilities]
+  (let [result (reduce (fn [total p] (t/add-interval total (uncached-neg-mul-log fuel p)))
+                       {:lo 0 :hi 0} probabilities)
+        error (/ (- (:hi result) (:lo result)) 2)]
+    (#'t/round-result
+     fuel (merge result {:method :atanh-series :fuel fuel :input probabilities
+                         :error-bound error
+                         :convergence (if (zero? error) :exact :bounded)}))))
+
+(deftest entropy-logs-each-distinct-nonzero-input-once
+  (let [ln-interval t/ln-interval]
+    (doseq [fuel [0 8 20]
+            [probabilities inputs] [[[1/8 1/8 1/4 0 1/4 1/4] [1/8 1/4]]
+                                    [[1 0] [1]] [[0 1N] [1N]]]]
+      (let [expected (uncached-entropy fuel probabilities)
+            calls (volatile! [])]
+        (with-redefs [t/ln-interval (fn [f x]
+                                      (vswap! calls conj [f (class x) x])
+                                      (ln-interval f x))]
+          (dotimes [_ 2]
+            (vreset! calls [])
+            (is (= (pr-str expected) (pr-str (t/entropy fuel probabilities))))
+            (is (= (mapv (fn [x] [fuel (class x) x]) inputs) @calls))))))
+    (doseq [fuel [0 8 20] p [0 0N 1 1N 1/8]]
+      (is (= (pr-str (uncached-neg-mul-log fuel p)) (pr-str (t/neg-mul-log fuel p)))))))
+
+(deftest exact-log-table-distinguishes-fuel
+  ;; Fuel is fixed in either production sum; exercise the shared lookup directly
+  ;; with the same x at different fuels to detect a key that drops fuel.
+  (let [x 1/3
+        [coarse logs] (t/ln-interval-once {} 0 x)
+        [fine next-logs] (t/ln-interval-once logs 20 x)
+        [coarse-again final-logs] (t/ln-interval-once next-logs 0 x)]
+    (is (= (pr-str (t/ln-interval 0 x)) (pr-str coarse)))
+    (is (= (pr-str (t/ln-interval 20 x)) (pr-str fine)))
+    (is (= (pr-str coarse) (pr-str coarse-again)))
+    (is (= 2 (count final-logs)))))
+
 (deftest entropy-and-kl-bound-the-lean-terms
   (testing "point entropy is exact"
     (is (= [0 0] ((juxt :lo :hi) (t/entropy 10 [1 0])))))

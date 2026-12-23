@@ -39,6 +39,45 @@
     (is (contains-with-margin?
          result (vfe-double [9/10 1/5] [3/4 1/4] [27/29 2/29])))))
 
+(defn- uncached-variational-free-energy [fuel lik prior q]
+  (let [joints (mapv * lik prior)]
+    (if (some (fn [[q-s joint]] (and (pos? q-s) (zero? joint))) (map vector q joints))
+      {:top true :method :atanh-series-range-reduced :fuel fuel}
+      (let [{:keys [lo hi]}
+            (reduce (fn [total [q-s joint]]
+                      (transcendental/add-interval
+                       total (if (zero? q-s)
+                               {:lo 0 :hi 0}
+                               (transcendental/scale-interval
+                                q-s (transcendental/add-interval
+                                     (transcendental/ln-interval fuel q-s)
+                                     (transcendental/negate-interval
+                                      (transcendental/ln-interval fuel joint)))))))
+                    {:lo 0 :hi 0} (map vector q joints))
+            error-bound (/ (- hi lo) 2)]
+        {:top false :lo lo :hi hi :error-bound error-bound
+         :method :atanh-series-range-reduced :fuel fuel
+         :convergence (if (zero? error-bound) :exact :bounded)}))))
+
+(deftest variational-free-energy-shares-only-exact-inputs-within-one-sum
+  (let [ln-interval transcendental/ln-interval]
+    (doseq [fuel [0 8 20]
+            [lik prior q expected-xs]
+            [[[1 1 1 0] [1/4 1/4 1/2 0] [1/4 1/4 1/2 0] [1/4 1/2]]
+             ;; The finite-vector API accepts exact rationals without requiring normalization.
+             [[1 1 1 1] [1 1 1 1] [1 1N 1 1N] [1 1N]]
+             [[1 0] [1/2 1/2] [1/2 1/2] []]]]
+      (let [expected (uncached-variational-free-energy fuel lik prior q)
+            calls (volatile! [])]
+        (with-redefs [transcendental/ln-interval (fn [f x]
+                                                 (vswap! calls conj [f (class x) x])
+                                                 (ln-interval f x))]
+          ;; A second invocation must do its own work, even for the same inputs.
+          (dotimes [_ 2]
+            (vreset! calls [])
+            (is (= (pr-str expected) (pr-str (free-energy/variational-free-energy fuel lik prior q))))
+            (is (= (mapv (fn [x] [fuel (class x) x]) expected-xs) @calls))))))))
+
 (deftest positive-posterior-on-zero-joint-is-top
   (is (= true (:top (free-energy/variational-free-energy
                      20 [1 0] [1/2 1/2] [1/2 1/2]))))
