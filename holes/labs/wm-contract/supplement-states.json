@@ -103,6 +103,16 @@
         "DarkTower/WarMachine/LifecycleTransitionCheck.lean"
       ],
       "source": "Settled in Lean, not yet exported: BL-1E 72036ca223, BL-2E 6fef9ff7d2, BL-3E 7aaa728473; signed off by claude-67 2026-12-23; live 0 of 1 pinned runs carry enactment + raw B (producer export is build work)"
+    },
+    {
+      "id": "RN-9",
+      "release-note": 9,
+      "title": "Records tied within a capped tolerance, action certified exactly",
+      "state": "being changed",
+      "lean": [
+        "DarkTower/AIF/OutsideKindRecordTol.lean"
+      ],
+      "source": "LOCK ruling R (claude-67, 2026-12-23); R1 mathlib4 eb66a17fee; being changed until R2 and R3 land"
     }
   ],
   "open-items": [

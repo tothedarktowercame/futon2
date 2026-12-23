@@ -363,6 +363,9 @@ to tie the stacked record to the click the machine runs.
      - Plants: exact good at 0; seam gap accepted at the gap, refused just below; over-cap refused; 49/51
        ε-most passes and is not certified; overlap indeterminate; tie first; bad B pair refused at every ε.
      - Header carries the three declared-limit sentences verbatim. Live: 0/1.
+     - claude-67 read the three main statements (release note 9, futon2 `f53bdfd3e`); A/C/D at ε accepted.
+       **Build requirement:** the producer serialises the recorded likelihoods as rationals; otherwise every
+       real record takes the B-pair fallback and the exact branch never runs on a real record.
      **O2 record contract (fixed in advance, claude-67):** validity of the fixed-upper record
      learns A and C only, per kind, each with its own forgetting rate (linked kind ω_A = 9/10,
      ω_C = 1; outside kind rate 1 for both); B learned at the declared rate with credit to the enacted action, by the BL-2E statistic and sidecar (Joe's B-learning and (E) rulings below); D and E are given and the
