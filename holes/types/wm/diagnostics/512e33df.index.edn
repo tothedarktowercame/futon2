@@ -1,0 +1,14 @@
+{"a4-source-in-publication"
+ {:hole "evidence_a4_2d_source_2d_in_2d_publication",
+  :record-sha256
+  "b8d26d7299a5c15868ed59500e2376632782ed29f288dc5778228c295eb1d2f9",
+  :parents [],
+  :omitted-parents ["a4-publication-named" "a4-selected-source"]},
+ "a5-click-conforms"
+ {:hole
+  "arrow_a5_2d_click_2d_conforms/evidence_a5_2d_click_2d_conforms",
+  :record-sha256
+  "51f86122e926ef14b50225a6d0e41c7b4fb92a13fea143a7790493e37f2c7678",
+  :parents ["a4-source-in-publication"],
+  :omitted-parents
+  ["a0-record-valid-lean" "a5-breadcrumb" "a5-outcome-valid"]}}

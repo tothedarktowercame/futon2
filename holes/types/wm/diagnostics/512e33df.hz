@@ -1,0 +1,12 @@
+# Historical missing-evidence baseline; not a readiness gate or a reason to change Lean. #
+# Generated from source diagnostics. Arrow bodies expose recorded evidence, not causal estimates. #
+type ObservedValue = + BooleanValue(Bool) + IntegerValue(String) + RationalValue(String, String) + KeywordValue(String) + StringValue(String) + EdnValue(String) in
+type Value_a4_2d_source_2d_in_2d_publication = + At_a4_2d_source_2d_in_2d_publication(ObservedValue) in
+let evidence_a4_2d_source_2d_in_2d_publication : Value_a4_2d_source_2d_in_2d_publication = ¿ in
+let node_a4_2d_source_2d_in_2d_publication = (id="a4-source-in-publication", record_sha="b8d26d7299a5c15868ed59500e2376632782ed29f288dc5778228c295eb1d2f9", status="not-retained", reason=":old-publication-form-no-live-field-verdict", parents=[], omitted_parents=["a4-publication-named", "a4-selected-source"], evidence=evidence_a4_2d_source_2d_in_2d_publication) in
+type Value_a5_2d_click_2d_conforms = + At_a5_2d_click_2d_conforms(ObservedValue) in
+let arrow_a5_2d_click_2d_conforms : Value_a4_2d_source_2d_in_2d_publication -> Value_a5_2d_click_2d_conforms =
+  fun parent_0 ->
+    let evidence_a5_2d_click_2d_conforms : Value_a5_2d_click_2d_conforms = ¿ in evidence_a5_2d_click_2d_conforms in
+let node_a5_2d_click_2d_conforms = (id="a5-click-conforms", record_sha="51f86122e926ef14b50225a6d0e41c7b4fb92a13fea143a7790493e37f2c7678", status="not-retained", reason=":aligned-lifecycle-verdict-absent", parents=["a4-source-in-publication"], omitted_parents=["a0-record-valid-lean", "a5-breadcrumb", "a5-outcome-valid"], evidence=arrow_a5_2d_click_2d_conforms(node_a4_2d_source_2d_in_2d_publication.evidence)) in
+(node_a4_2d_source_2d_in_2d_publication=node_a4_2d_source_2d_in_2d_publication, node_a5_2d_click_2d_conforms=node_a5_2d_click_2d_conforms)
