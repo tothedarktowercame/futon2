@@ -81,6 +81,14 @@
   (let [bytes (wire packet)]
     (expect-refusal reason bytes (assoc expected :source-sha256 (sha256 bytes)))))
 
+(defn- expect-rehashed-problem [reason problem packet]
+  (let [bytes (wire packet)
+        digest (sha256 bytes)]
+    (is (= {:status :refused :reason reason
+            :detail {:problem problem :source-sha256 digest}}
+           (decode bytes (assoc attempt-expected :source-sha256 digest)))
+        (str "Expected held boundary problem " problem))))
+
 (deftest prepared-reserved-return-and-observed-attempt
   (testing "independent exact byte pins"
     (is (= (:source-sha256 return-expected) (sha256 (wire return-packet))))
@@ -172,6 +180,32 @@
 (deftest refuses-unknown-schema
   (expect-rehashed-refusal :unknown-schema (assoc attempt-packet :schema :wm.lifecycle/held-click-v2)
                            attempt-expected))
+
+(deftest refuses-observed-attempt-with-wrong-fuel-debit
+  (expect-rehashed-problem :absent-lifecycle-evidence :observed-attempt
+                           (assoc-in attempt-packet [:after :fuel] 38)))
+
+(deftest refuses-illegal-phase-move
+  (expect-rehashed-problem :absent-lifecycle-evidence :boundary-identities-or-state
+                           (-> attempt-packet
+                               (assoc-in [:before :phase] :identify)
+                               (assoc-in [:after :phase] :verify))))
+
+(deftest refuses-noninformative-instrument
+  (doseq [reliability [1/2 1/4]]
+    (testing (str "reliability " reliability)
+      (expect-rehashed-problem :absent-lifecycle-evidence :observed-attempt
+                               (assoc-in attempt-packet [:received :instrument :reliability]
+                                         reliability)))))
+
+(deftest refuses-foreign-before-reading
+  (expect-rehashed-problem :foreign-source :reading-or-run-binding
+                           (assoc-in attempt-packet [:before :reading :id] "prepared/foreign-reading")))
+
+(deftest refuses-receipt-after-one-step-stop
+  (let [extra (assoc (get-in attempt-packet [:trial :receipts 1]) :step 2)]
+    (expect-rehashed-problem :foreign-slot :retained-receipts
+                             (update-in attempt-packet [:trial :receipts] conj extra))))
 
 (deftest refuses-inconsistent-lifecycle-evidence
   (testing "prepared malformed v1 forms only; the actual legacy export is an offline control"
