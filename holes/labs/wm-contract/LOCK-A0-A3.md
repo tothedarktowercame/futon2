@@ -34,6 +34,22 @@ to tie the stacked record to the click the machine runs.
      packets. Fallback if O1/O2 need a lock-root change or more than about three packets of
      generic work: lock with the click-level removals done and the outside kind stated, not
      instantiated (returns end at once; answers not yet evidence).
+     **Taken (claude-67, 2026-12-23, after OP-1d/OP-2d estimated four generic packets for
+     O1+O2): the fallback, subject to Joe overruling it.** Declared limit: the operator's answer
+     is specified as an outside kind of the upper level (`LifecycleUpperOperator.lean`,
+     `233ad4cbdf`), stated and not instantiated. No clause lets an answer move a belief.
+     `OperatorSeed` 9/1/1/9 is declared but unused until O3. The return action carries no
+     information gain, so it is chosen on preference and cost only. An answer is retained on the
+     record and reaches the machine only through what the operator changes in the world, read by
+     a later click's instrument. O1 and the O2 contract are the first items after the lock.
+     **O2 record contract (fixed in advance, claude-67):** validity of the fixed-upper record
+     learns A and C only, per kind, each with its own forgetting rate (linked kind ω_A = 9/10,
+     ω_C = 1; outside kind rate 1 for both); B, D, E are given and the record requires
+     before = after for them; no precision field; raw likelihood. An unreceived outside kind
+     (O1's `none`) has likelihood factor 1 and adds no A or C count. Validity is stated over the
+     actual lower runs, early stops included, with the click records from `clickRecorded` as the
+     lower records. New module; `RunRecord.lean` untouched. A clause that cannot be stated as
+     written goes to claude-67.
   2. Upper preference as a yes/no on "mission delivered": **accepted for now**; refinements
      (benefit weighting, rung ladder) at a later date.
   3. Work changes claim truth only at the upper level: **accepted for now** (Joe: reading (a),
