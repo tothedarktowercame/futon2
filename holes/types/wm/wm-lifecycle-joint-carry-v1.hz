@@ -1,0 +1,24 @@
+# A supplied pair of adjacent trials. Raw B cells use fixed units, not
+  normalized row equality. Ledger identities include issuing run and slot. #
+let issued = (0, 1, "r1") in
+let replace = (1, 1, "r0") in
+let first = (0, (45, 13), (36, 12), Some(issued), (2, 3, 1, 4), (5, 3, 10)) in
+let second = (1, (45, 13), (36, 12), Some(issued), Some(issued), Some(replace),
+              (4, 1, 2, 3), (5, 6, 10)) in
+let published = fun (hh, hf, fh, ff) -> (hh + hf, hh + fh, hh + hf + fh + ff) in
+let check = fun ((run0, upper0, lower0, outgoing, filtered0, pub0),
+                 (run1, upper1, lower1, incoming, answered, next, filtered1, pub1)) ->
+  (run1 == run0 + 1 && upper1 == upper0 && lower1 == lower0,
+   incoming == outgoing && incoming != None && answered == incoming && next != incoming,
+   published(filtered0) == pub0 && published(filtered1) == pub1)
+in
+let carries = check((first, second)) in
+let reset = (1, (90, 26), (36, 12), Some(issued), Some(issued), Some(replace), (4, 1, 2, 3), (5, 6, 10)) in
+let lower_reset = (1, (45, 13), (72, 24), Some(issued), Some(issued), Some(replace), (4, 1, 2, 3), (5, 6, 10)) in
+let skipped_history = (1, (45, 13), (36, 12), None, None, Some(replace), (4, 1, 2, 3), (5, 6, 10)) in
+let copied_publication = (1, (45, 13), (36, 12), Some(issued), Some(issued), Some(replace), (4, 1, 2, 3), (5, 3, 10)) in
+(carries,
+ (check((first, reset)) == (false, true, true),
+  check((first, lower_reset)) == (false, true, true),
+  check((first, skipped_history)) == (true, false, true),
+  check((first, copied_publication)) == (true, true, false)))

@@ -1,0 +1,44 @@
+# Singleton pending ledger. A key fixes issuing run, step, residual.
+  Consume pending on entry; issue afterwards. No authenticity claim. #
+let key = (0, 1, "r0") in
+let advance = fun (pending, receipt, issued, reading, active) ->
+  if !active then None
+  else case receipt
+  | None => if issued == None then Some(pending) else Some(issued)
+  | Some((r, s, residual)) =>
+      if pending == Some((r, s, residual)) && reading != Some(residual)
+      then Some(issued) else None
+  end
+in
+let issued = advance((None, None, Some(key), None, true)) in
+let valid = case issued
+  | Some(pending) => advance((pending, Some(key), None, Some("r1"), true))
+  | None => None
+  end
+in
+let reused = case valid
+  | Some(pending) => advance((pending, Some(key), None, None, true))
+  | None => None
+  end
+in
+let forged = advance((Some(key), Some((1, 0, "r0")), None, None, true)) in
+let same = advance((Some(key), Some(key), None, Some("r0"), true)) in
+let self_answer = advance((None, Some(key), Some(key), None, true)) in
+let post_stop = advance((Some(key), Some(key), None, None, false)) in
+# Illustrative numbered one-hot and 9/1/1/9 answer likelihood seed.
+  Absent outside is multiplicative identity and contributes no increment. #
+let outside = fun receipt -> case receipt
+  | None => None
+  | Some((_, _, id)) => if id == "r0" then Some((1, 0)) else Some((0, 1))
+  end
+in
+let joined = fun (linked, receipt, holds) -> case outside(receipt)
+  | None => (linked, 1, 0)
+  | Some((a0, _)) => (linked * (if (a0 == 1) == holds then 9 else 1), 10, 1)
+  end
+in
+(issued, valid, outside(None), outside(Some(key)), joined((3, None, true)), joined((3, Some(key), true)),
+ (issued == Some(Some(key)) && valid == Some(None),
+  forged == None, reused == None, same == None, self_answer == None, post_stop == None,
+  outside(None) == None && joined((3, None, true)) == (3, 1, 0),
+  joined((3, Some(key), false)) == (3, 10, 1)))

@@ -1,0 +1,29 @@
+# Exact integer numerators: tolerance in units 2^-20; action masses and
+  endpoints in tenths. Bounds are against the stored vector, not an ideal run. #
+let capped = fun (delta, epsilon) ->
+  0 <= delta && delta <= 1 && epsilon == 3 * delta && epsilon <= 3
+in
+let enclose = fun (lo, hi, mass) -> lo <= mass && mass <= hi in
+let choose = fun (lo0, hi0, lo1, hi1, zero) ->
+  if zero then
+    if (lo0, hi0, lo1, hi1) == (0, 0, 0, 0) then Some(0) else None
+  else if hi1 <= lo0 && hi0 <= lo1 then
+    if lo0 == hi0 && hi0 == lo1 && lo1 == hi1 then Some(0) else None
+  else if hi1 <= lo0 then Some(0)
+  else if hi0 <= lo1 then Some(1)
+  else None
+in
+let check = fun (lo0, hi0, lo1, hi1, m0, m1, zero, stored) ->
+  enclose((lo0, hi0, m0)) && enclose((lo1, hi1, m1)) &&
+  choose((lo0, hi0, lo1, hi1, zero)) == Some(stored)
+in
+let gap = check((2, 4, 6, 8, 3, 7, false, 1)) in
+let overlap = check((3, 6, 4, 8, 4, 6, false, 1)) in
+let forged = check((0, 2, 6, 8, 3, 7, false, 1)) in
+let wrong_action = check((2, 4, 6, 8, 3, 7, false, 0)) in
+let tie = check((5, 5, 5, 5, 5, 5, false, 0)) in
+let tie_wrong_index = check((5, 5, 5, 5, 5, 5, false, 1)) in
+let zero = check((0, 0, 0, 0, 0, 0, true, 0)) in
+(1048576, choose((3, 6, 4, 8, false)),
+ (capped((1, 3)), !capped((2, 6)), !capped((1, 4)), !capped((1, 2)),
+  gap, !overlap, !forged, !wrong_action, tie, !tie_wrong_index, zero))

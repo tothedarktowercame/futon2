@@ -1,0 +1,25 @@
+# Finite projection only. Check identity of retained evidence, rather than
+  constructing Lean records or rational log certificates. #
+let roster = fun i -> if i == 0 then "r0" else "r1" in
+let handed = (257, 2, 257, 2) in
+let holds = fun (a, b, c, d) -> (a + b, a + b + c + d) in
+let before = holds(handed) in
+let after = holds((771, 6, 257, 2)) in
+let lower = ("click-1", "r1", "work", "A-1", "B-1", handed, before, after) in
+let check = fun (stop, slot, choice, candidate, enacted, row) ->
+  let (id, named, action, a, b, d, prior, posterior) = row in
+  stop == 1 && slot == 1 && (choice == 0 || choice == 1) && candidate == roster(choice) &&
+  id == "click-1" && named == candidate && action == enacted &&
+  a == "A-1" && b == "B-1" && d == handed && prior == holds(d) &&
+  posterior == holds((771, 6, 257, 2)) && row == lower
+in
+let alternate = ("other-click", "r1", "work", "A-1", "B-1", handed, before, after) in
+let wrong_b = ("click-1", "r1", "work", "A-1", "B-0", handed, before, after) in
+let lost_leak = ("click-1", "r1", "work", "A-1", "B-1", (259, 0, 259, 0), before, after) in
+let cell_only = ("click-1", "r1", "work", "A-1", "B-1", handed, (257, 518), after) in
+(before, after,
+ (check((1, 1, 1, "r1", "work", lower)),
+  !check((0, 1, 1, "r1", "work", lower)), !check((1, 0, 1, "r1", "work", lower)),
+  !check((1, 1, 0, "r1", "work", lower)), !check((1, 1, 1, "r1", "return", lower)),
+  !check((1, 1, 1, "r1", "work", alternate)), !check((1, 1, 1, "r1", "work", wrong_b)),
+  !check((1, 1, 1, "r1", "work", lost_leak)), !check((1, 1, 1, "r1", "work", cell_only))))

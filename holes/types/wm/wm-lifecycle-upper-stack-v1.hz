@@ -1,0 +1,32 @@
+# Two candidates in the same mission. Focus is separate from joint truth. #
+let residual = fun i -> if i == 0 then "r0" else "r1" in
+let observation = fun (focus, h0, h1) -> (focus, (if focus == 0 then h0 else h1), h0 && h1) in
+let preference = fun delivered -> if delivered then 4 else 1 in
+let work = fun (selected, h0, h1) ->
+  if selected == 0 then (0, true, h1) else (1, h0, true)
+in
+let slot_focus = fun (stop, slot, previous, selected) ->
+  if slot == 0 then Some(previous)
+  else if slot == 1 && stop == 1 then Some(selected) else None
+in
+# Uniform denominator 259: normalization of weights 1 and 1/256. #
+let descent = fun holds -> if holds then (256, 1, 1, 1) else (1, 1, 256, 1) in
+let positive_row = fun (a, b, c, d) -> a > 0 && b > 0 && c > 0 && d > 0 && a + b + c + d == 259 in
+let ascent = fun (a, b, c, d) -> (a + b, a + b + c + d) in
+let roster_ok = fun (trial_epoch, record_epoch, numbered, named) ->
+  trial_epoch == record_epoch && (numbered == 0 || numbered == 1) && residual(numbered) == named
+in
+let hold_row = descent(true) in
+let fail_row = descent(false) in
+# A retained estimate after a lower click is not the descended prior. #
+let incoming = (256, 1, 1, 1) in
+let estimate = (300, 1, 1, 1) in
+(hold_row, fail_row, ascent(incoming), ascent(estimate),
+ (residual(0) != residual(1) && roster_ok((0, 0, 1, "r1")),
+  !roster_ok((0, 1, 1, "r1")) && !roster_ok((0, 0, 1, "r0")),
+  observation(work((1, false, false))) == (1, true, false),
+  preference(false) < preference(true),
+  slot_focus((1, 0, 0, 1)) == Some(0) && slot_focus((1, 1, 0, 1)) == Some(1),
+  slot_focus((0, 1, 0, 1)) == None,
+  positive_row(hold_row) && positive_row(fail_row) && !positive_row((259, 0, 0, 0)),
+  incoming == hold_row && incoming != fail_row && ascent(estimate) == (301, 303)))

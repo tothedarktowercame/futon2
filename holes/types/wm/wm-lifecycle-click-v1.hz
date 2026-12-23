@@ -1,0 +1,32 @@
+# Synthetic one-click projection. D cells: holds/not-probed, holds/probed,
+  fails/not-probed, fails/probed. All four numerators share a denominator. #
+let update = fun (hn, hp, fnp, fp) ->
+  # Supplied identity transition and observation likelihoods 3/4 vs 1/4. #
+  let h = 3 * (hn + hp) in
+  let f = fnp + fp in
+  ((hn + hp, hn + hp + fnp + fp), (h, h + f))
+in
+let (before, after) = update((257, 2, 257, 2)) in
+let before_cell_only = (257, 518) in
+let click = fun (phase, fuel, action, author, judge) ->
+  if phase != "verify" then "phase-return"
+  else if fuel <= 0 then "fuel-return"
+  else if action == "return" then "request"
+  else if action == "attempt" && author != judge then "observed"
+  else "refused"
+in
+let stream = fun outcome ->
+  if outcome == "observed" then Some(("nothing", "said-observed", 1))
+  else if outcome == "request" then Some(("nothing", "said-none", 1))
+  else None
+in
+let attempt = stream(click(("verify", 1, "attempt", "author", "judge"))) in
+let request = stream(click(("verify", 1, "return", "", ""))) in
+let exhausted = stream(click(("verify", 0, "attempt", "author", "judge"))) in
+let same_judge = stream(click(("verify", 1, "attempt", "author", "author"))) in
+let other_phase = stream(click(("count", 1, "attempt", "author", "judge"))) in
+(before, after,
+ (before == (259, 518) && after == (777, 1036), before != before_cell_only,
+  attempt == Some(("nothing", "said-observed", 1)),
+  request == Some(("nothing", "said-none", 1)),
+  exhausted == None, same_judge == None, other_phase == None))
