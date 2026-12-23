@@ -407,6 +407,13 @@ to tie the stacked record to the click the machine runs.
        would be a declared rule outside the model); not blocking, Joe's call. Ownership: W1 Lean soundness to
        claude-67/codex-64, engine transcription claude-71 after (option: certify residual expressions directly
        rather than tighten LogCert); W2 and W4 claude-71 writes/reviews, openai-26 builds; nothing before the lock.
+     - **claude-67 ack (2026-12-23; release note 9 updated, futon2 `a411fb673`):** cap stays 2⁻²⁰; W2 is the item
+       to watch (9/13 records fail on a stored-β error up to ≈0.035 that a tighter log bound does not fix); the
+       seat's restatement of earlier claims accepted (they were made at ε ≈ 0.5). No statement change for ties.
+       **Declared limit:** a click whose top actions tie exactly with non-degenerate boxes certifies no action
+       (`Certified … none`) and does not proceed; this is a defined outcome, not a contradiction. (Equal
+       degenerate leaders keep the engine's first-index rule, as in R1.) W3 stays build work only; if live
+       records ever show such ties, the count goes to Joe as a statement question.
      **O2 record contract (fixed in advance, claude-67):** validity of the fixed-upper record
      learns A and C only, per kind, each with its own forgetting rate (linked kind ω_A = 9/10,
      ω_C = 1; outside kind rate 1 for both); B learned at the declared rate with credit to the enacted action, by the BL-2E statistic and sidecar (Joe's B-learning and (E) rulings below); D and E are given and the
