@@ -329,15 +329,24 @@
   (get-in logs path))
 
 (defn- log-errors [logs]
-  (vec
-   (keep (fn [certificate]
-           (let [path (:path certificate)
-                 stored (stored-log logs path)
-                 check (logcert/log-cert? (:n logs) (:delta-l logs)
-                                          stored (:value certificate))]
-             (when (not (:valid check))
-               {:part :LogCert :path path :conjuncts (:conjuncts check)})))
-         (:certificates logs))))
+  (let [n (:n logs)
+        delta-l (:delta-l logs)]
+    (second
+     (reduce (fn [[checked errors] certificate]
+               (let [path (:path certificate)
+                     stored (stored-log logs path)
+                     value (:value certificate)
+                     key (binding [*print-dup* true *print-readably* true *print-meta* true
+                                   *print-level* nil *print-length* nil *print-namespace-maps* false]
+                           (pr-str [n delta-l stored value]))
+                     entry (find checked key)
+                     check (if entry (val entry) (logcert/log-cert? n delta-l stored value))]
+                 ;; Share the verdict inside this invocation, not the error's path.
+                 [(if entry checked (assoc checked key check))
+                  (if (:valid check)
+                    errors
+                    (conj errors {:part :LogCert :path path :conjuncts (:conjuncts check)}))]))
+             [{} []] (:certificates logs)))))
 
 (defn- w-observation-by-state? [model step-input]
   (and (vector? (:W step-input))

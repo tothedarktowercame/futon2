@@ -625,3 +625,54 @@
     (is (some #(and (= :ambiguity (:part %)) (= 0 (:policy %)) (> (:required %) delta))
               (:errors bad)))
     (is (every? #{:LogCert :ambiguity} (map :part (:errors bad))))))
+
+(defn- old-log-errors [logs]
+  (vec
+   (keep (fn [{:keys [path value]}]
+           (let [check (logcert/log-cert? (:n logs) (:delta-l logs) (get-in logs path) value)]
+             (when-not (:valid check)
+               {:part :LogCert :path path :conjuncts (:conjuncts check)})))
+         (:certificates logs))))
+
+(def ^:private shared-logcert-logs
+  {:n 64 :delta-l 1/8 :logA [[0 0 0]]
+   :certificates (mapv (fn [o] {:path [:logA 0 o] :value 1}) [2 0 1])})
+
+(deftest shared-logcert-tuple-only-fails-at-the-planted-path
+  (let [path [:logA 0 0]
+        corrupt (assoc-in shared-logcert-logs path 2)
+        result (#'rollout/log-errors corrupt)]
+    (is (empty? (#'rollout/log-errors shared-logcert-logs)))
+    (is (= [path] (mapv :path result)))
+    (is (= (pr-str (old-log-errors corrupt)) (pr-str result)))))
+
+(deftest failing-shared-logcert-tuple-emits-every-path-in-certificate-order
+  (let [corrupt (update shared-logcert-logs :certificates
+                        #(mapv (fn [entry] (assoc entry :value 0)) %))
+        expected (old-log-errors corrupt)
+        original logcert/log-cert?
+        calls (volatile! 0)]
+    (with-redefs [logcert/log-cert? (fn [n delta stored value]
+                                     (vswap! calls inc)
+                                     (original n delta stored value))]
+      (let [result (#'rollout/log-errors corrupt)]
+        (is (= (mapv :path (:certificates corrupt)) (mapv :path result)))
+        (is (= (pr-str expected) (pr-str result)))
+        (is (= 1 @calls))))))
+
+(deftest logcert-lookup-distinguishes-exact-representations-and-is-call-local
+  (let [logs (assoc shared-logcert-logs :certificates
+                    [{:path [:logA 0 2] :value 1}
+                     {:path [:logA 0 0] :value 1N}
+                     {:path [:logA 0 1] :value 1}])
+        expected (old-log-errors logs)
+        original logcert/log-cert?
+        calls (volatile! [])]
+    (with-redefs [logcert/log-cert? (fn [n delta stored value]
+                                     (vswap! calls conj (pr-str [n delta stored value]))
+                                     (original n delta stored value))]
+      (is (= expected (#'rollout/log-errors logs)))
+      (is (= ["[64 1/8 0 1]" "[64 1/8 0 1N]"] @calls))
+      (vreset! calls [])
+      (is (= expected (#'rollout/log-errors logs)))
+      (is (= ["[64 1/8 0 1]" "[64 1/8 0 1N]"] @calls)))))
