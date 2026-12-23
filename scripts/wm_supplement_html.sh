@@ -24,6 +24,13 @@ pre{background:#f6f6f6;border:1px solid #ddd;padding:.6rem;overflow-x:auto;font-
 code{font-size:.9em}
 strong.badge-exists{background:#fcf3cf;border:1px solid #9a7d0a;border-radius:.3rem;padding:0 .3rem;white-space:nowrap}
 strong.badge-evaluated{background:#dff0d8;border:1px solid #3c763d;border-radius:.3rem;padding:0 .3rem;white-space:nowrap}
+#changes-since-pin code{overflow-wrap:anywhere}
+.change-state{border:1px solid #777;border-radius:.3rem;padding:0 .3rem;overflow-wrap:anywhere}
+.change-settled{background:#dff0d8}
+.change-stated{background:#e8f1fb}
+.change-changing{background:#fcf3cf}
+.change-with-joe{background:#f7f1ff}
+.change-problem{background:#fde8e8}
 nav#TOC{font-size:.9rem;columns:2}
 </style>
 CSSEOF
@@ -32,7 +39,7 @@ pandoc "$SRC" -s --toc --toc-depth=2 -H "$CSS" \
   --metadata lang=en -t html -o "$OUT.tmp"
 sed -i -e 's|<strong>\[Artifact Exists\]</strong>|<strong class="badge-exists">Artifact Exists</strong>|g' \
        -e 's|<strong>\[Artifact Evaluated\]</strong>|<strong class="badge-evaluated">Artifact Evaluated</strong>|g' "$OUT.tmp"
-python3 "$ROOT/scripts/wm_supplement_page.py" "$OUT.tmp"
+python3 "$ROOT/scripts/wm_supplement_page.py" "$OUT.tmp" "$LEAN_REPO" "$LEAN_SHA"
 python3 - "$OUT.tmp" "$LEAN_SHA" "$SNAPSHOT_DATE" <<'PY'
 import html, pathlib, sys
 p = pathlib.Path(sys.argv[1])

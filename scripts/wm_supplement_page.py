@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Round out the supplement's HTML page: a dependency graph at the top, and each pattern as a margin note.
 
-Run by wm_supplement_html.sh on the page pandoc wrote. Two additions, both computed:
+Run by wm_supplement_html.sh on the page pandoc wrote. The row annotations include:
   1. Beside each section R1..R20, the row's short pattern from futon3/library/cascade-live/
      twenty-by-three.md (four lines), its War Machine instance, a hand-written note of where the
      short and long forms differ, and, folded, the long form: the fields of its file in futon3/library/aif (the one whose @holds-at names the row), or
@@ -12,9 +12,14 @@ Run by wm_supplement_html.sh on the page pandoc wrote. Two additions, both compu
      table below is written by hand: it is one reading of what needs what, each edge with its reason,
      printed under the graph so that it can be corrected.
 
-usage: wm_supplement_page.py page.html
+The release notes and their state ledger are read at build time; listed Lean paths are
+checked at the same commit the shell script stamps on the page.
+
+usage: wm_supplement_page.py page.html lean-repo lean-sha
+Scratch input overrides: WM_SUPPLEMENT_NOTES, WM_SUPPLEMENT_STATES.
 """
 import html, json, os, re, subprocess, sys
+from pathlib import Path
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import wm_map  # noqa: E402
@@ -547,8 +552,86 @@ def first_build_block(anchors):
         'separately and name every reduction or residual; aggregate green is not enough.</p></section>')
 
 
+STATE_CLASSES = {
+    "settled": "settled",
+    "stated, not built": "stated",
+    "being changed": "changing",
+    "with Joe": "with-joe",
+}
+
+
+def change_status(item, lean_repo, lean_sha):
+    """Return the badge and file list, taking missing files over a declared state."""
+    files = []
+    missing = False
+    for path in item.get("lean", []):
+        result = subprocess.run(
+            ["git", "-C", lean_repo, "cat-file", "-e", f"{lean_sha}:{path}"],
+            capture_output=True,
+        )
+        warning = ""
+        if result.returncode:
+            missing = True
+            warning = f' — <strong>Lean file missing at {html.escape(lean_sha)}</strong>'
+        files.append(f'<li><code>{html.escape(path)}</code>{warning}</li>')
+    state = item.get("state")
+    if state is None:
+        label, kind = "state missing", "problem"
+    elif state not in STATE_CLASSES:
+        label, kind = f"invalid state: {state}", "problem"
+    elif missing:
+        label, kind = f"Lean file missing at {lean_sha}", "problem"
+    else:
+        label, kind = state, STATE_CLASSES[state]
+    badge = f'<strong class="change-state change-{kind}">{html.escape(label)}</strong>'
+    return badge, '<ul>' + ''.join(files) + '</ul>' if files else 'None listed'
+
+
+def changes_since_pin(lean_repo, lean_sha):
+    contract = Path(sup.ROOT) / 'holes/labs/wm-contract'
+    notes = Path(os.environ.get('WM_SUPPLEMENT_NOTES', contract / 'RELEASE-NOTES-wm-spec.md'))
+    states = Path(os.environ.get('WM_SUPPLEMENT_STATES', contract / 'supplement-states.json'))
+    ledger = json.loads(states.read_text())
+    by_number = {item['release-note']: item for item in ledger['entries']}
+    sections = re.split(r'^## (.+)\n', notes.read_text(), flags=re.M)
+    blocks = [
+        '<section id="changes-since-pin"><h2>Changes since pin 96d6e91d78</h2>',
+        '<p>The release notes describe the changes as recorded when written. The badges and state sources '
+        'below come from the supplement state ledger. Listed Lean paths are checked at the stamped commit; '
+        'their presence does not verify the claims in the notes.</p>',
+    ]
+    for title, body in zip(sections[1::2], sections[2::2]):
+        match = re.match(r'(\d+)\. ', title)
+        if not match:
+            # The closing section is commentary, not a numbered release-note entry.
+            blocks.append(markdown_fragment(f'### {title}\n{body}'))
+            continue
+        number = int(match[1])
+        item = by_number.get(number, {})
+        badge, files = change_status(item, lean_repo, lean_sha)
+        source = item.get('source')
+        provenance = f'<p>State source: {html.escape(source)}</p>' if source else ''
+        blocks.extend([
+            f'<article id="release-note-{number}"><h3>{html.escape(title)}</h3>',
+            f'<p>{badge}</p>{markdown_fragment(body)}<p>Lean files:</p>{files}{provenance}</article>',
+        ])
+    blocks.append('<h3 id="open-items">Open items</h3><table><thead><tr><th>Item</th><th>State</th>'
+                  '<th>Lean files</th><th>State source</th></tr></thead><tbody>')
+    for item in ledger['open-items']:
+        badge, files = change_status(item, lean_repo, lean_sha)
+        blocks.append(f'<tr><td>{html.escape(item["title"])}</td><td>{badge}</td><td>{files}</td>'
+                      f'<td>{html.escape(item.get("source", ""))}</td></tr>')
+    blocks.append('</tbody></table></section>')
+    return '\n'.join(blocks)
+
+
+def markdown_fragment(text):
+    return subprocess.run(['pandoc', '-f', 'markdown', '-t', 'html'],
+                          input=text, text=True, check=True, capture_output=True).stdout
+
+
 def main():
-    page = sys.argv[1]
+    page, lean_repo, lean_sha = sys.argv[1:]
     GRAPH_DIR[0] = os.path.dirname(os.path.abspath(page))
     text = strip_earlier(open(page).read())
     chk = json.load(open(sup.CHECK)); rows = chk["rows"]; fx = outline.flexiargs()
@@ -593,8 +676,12 @@ def main():
         'The Clojure action trial remains red until it constructs and records this roster, its AIF inputs, '
         'the selected unit, and the exact enacted member set.</p></section>')
     build = first_build_block(anchors)
-    text = (text[:m1.end()] + "\n" + cascade + "\n" + action_grain + "\n" + build + "\n" +
+    changes = changes_since_pin(lean_repo, lean_sha)
+    text = (text[:m1.end()] + "\n" + changes + "\n" + cascade + "\n" + action_grain + "\n" + build + "\n" +
             text[m2.start():m2.end()] + LEGEND + text[m2.end():])
+    text = re.sub(r'(<h2 id="status-by-row">.*?</h2>)',
+                  r'\1<p>The R1–R20 rows were written against pin <code>96d6e91d78</code> '
+                  r'and have not been re-read against the current Lean.</p>', text, count=1, flags=re.S)
     frame_css = ('<style>#lean-pattern-cascade{position:relative;left:calc(-4vw + 1rem);'
                  'width:calc(100vw - 2rem);max-width:none}'
                  '.cascade-frame{display:block;width:100%;height:max(52rem, calc(100dvh - 2rem));'
