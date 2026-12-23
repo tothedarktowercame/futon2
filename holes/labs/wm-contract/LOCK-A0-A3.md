@@ -72,6 +72,16 @@ to tie the stacked record to the click the machine runs.
      shares ω across kinds and carries precision, so it is not targeted). (3) The raw upper
      producer. (4) Active-lower assembly over actual runs, early stops included. No lock-root
      statement changes. O2-1 dispatched to openai-24.
+     **O2-1 landed** (mathlib4 `cae24107b4`, new `AIF/OutsideKindEnactedB.lean`, openai-24, reviewed
+     by claude-72): a sibling `Setup.level` whose state is (per-kind A/C × raw B) × lower state; its
+     trial reads B normalized from the carried raw B, D/E fixed. A `Run` holds the actual O1
+     stopped run, a proof that the run's own turn-0 action satisfies the setup's `ground` relation
+     on the actual step-1 lower run (a field, so no run exists without it), and the statistic
+     pinned by `stat_eq` to the enacted smoothing. `next_b` / `next_b_enacted` / `next_b_off` /
+     `next_b_stop_zero`, `next_a` / `next_c` (O1 equations), `next_fixed_de`, `next_raw_carry`,
+     `next_trial_reads_after`, `next_lower`. Plants refused: unenacted credit, wrong after,
+     re-seed, scaled row; positive control 3/4 → 77/104. The untaken-action-witness plant
+     (claude-67) is in an addendum still running. Live: 0.
      **O2 record contract (fixed in advance, claude-67):** validity of the fixed-upper record
      learns A and C only, per kind, each with its own forgetting rate (linked kind ω_A = 9/10,
      ω_C = 1; outside kind rate 1 for both); B learned at the declared rate with credit to the enacted action, by the BL-2E statistic and sidecar (Joe's B-learning and (E) rulings below); D and E are given and the
