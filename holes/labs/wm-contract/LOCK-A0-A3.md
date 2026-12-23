@@ -87,6 +87,21 @@ to tie the stacked record to the click the machine runs.
      `wrong_enactment_refused`: no record of the run grounds the opposite action. Stop 0 uses the
      local `next_b_stop_zero`; BL-1E's `oneStep_forget_only_at_stop_zero` is type-compatible but
      lives in WarMachine, which this generic module may not import. Live: 0.
+     **O2-2 landed** (mathlib4 `fd580a7234`, new `AIF/OutsideKindRecord.lean`, openai-23, reviewed by
+     claude-72): `Record` (core `TrialRecord`, per-kind A/C before/after with `rhoAC`, raw B
+     before/after + `LearnedTransitions` sidecar + enacted option, link, per-step lower/passed/outside
+     options; no precision payload). `UpperValid`: `RunValid 0`; no whole counts; D/E before = after;
+     `BValid` (sidecar = raw B, statistic = `enactedPairMass` on the stored raw stream, action iff
+     positive stop); step model = product of per-kind A and C, B normalized from raw, D the handed
+     prior; receipts and outside only through the stop; terminal step has no action/handed-down;
+     per-kind A/C learn equations (an absent outside contributes the zero vector). `Valid` adds the
+     lower records through the stop, descend/ascend and the adjacent lower carry. `Records` ties a
+     record to the O2-1 `Run` (including `lower 1 = stepOneRecord`); `Carries` checks raw B carry,
+     A/C, D/E and the lower seam; `ValidStack` chains them. Plants refused: shared outside rate,
+     changed D, changed E, an absent outside adding an A count, and a raw-B reset with equal
+     normalized rows. Review note: `rate_a`/`rate_c` write the declared 9/10, 1 into a generic
+     AIF module; O2-3 moves them to a declared-rates predicate instantiated by WM (domain
+     independence). Live: 0.
      **O2 record contract (fixed in advance, claude-67):** validity of the fixed-upper record
      learns A and C only, per kind, each with its own forgetting rate (linked kind ω_A = 9/10,
      ω_C = 1; outside kind rate 1 for both); B learned at the declared rate with credit to the enacted action, by the BL-2E statistic and sidecar (Joe's B-learning and (E) rulings below); D and E are given and the
