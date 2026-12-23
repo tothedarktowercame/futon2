@@ -337,23 +337,6 @@
            :falsifiers {:test-vars [provenance-fitting-and-topology-falsifiers retrieval-fit-and-efficacy-never-collapse]}
            :receipt {:commit "71aaf55c3"}}}
 
-  {:witness/id :candidate/admitted-prose-hole-targets
-   :obligation/refs [:roster/admitted-prose-hole-targets]
-   :phase 3 :standing :accepted
-   :preserves "index- and proposal-pinned reviewed admission of exactly one concrete residual per pilot mission"
-   :does-not-preserve "bulk admission, operator-only wants, preparation work, stale proposals, or automatic completion"
-   :ports {:producer {:vars [futon2.aif.prose-hole-admission/admission-record
-                             futon2.aif.prose-hole-admission/append-admission!]}
-           :validator {:test-ns futon2.aif.prose-hole-admission-test}
-           :positive {:receipt "data/wm-prose-hole-admissions/pilot-receipt-2026-12-20.edn"
-                      :independent-review "data/wm-prose-hole-admissions/pilot-independent-review-receipt.edn"}
-           :falsifiers {:test-vars [identify-backfill-is-held-not-selected
-                                    identify-preparation-and-advanceability-are-distinct
-                                    ledger-is-immutable-idempotent-and-independently-reviewed
-                                    known-proposal-without-admission-is-excluded-before-scoring
-                                    multiple-admitted-holes-refuse-generic-mission-selection]}
-           :replay {:var futon2.aif.prose-hole-admission/read-admission-ledger}}}
-
   {:witness/id :accepted/stack-coupling
    :obligation/refs [:kinds/linked-and-outside :stack/lower-record-pins
                      :stack/linked-vector :stack/outside-vectors
@@ -477,4 +460,24 @@
            :falsifiers {:test-var authority-or-value-drift-is-caught}
            :receipt {:commit "aad5241a8" :lean "491b50e352"}}
    :missing [:runtime-rationalization :temper-and-log-certificates
-             :generated-lean-input :kernel-check-receipt :stack-certificate]}]}
+             :generated-lean-input :kernel-check-receipt :stack-certificate]}]
+ :retired
+ [{:retired/entry
+  {:witness/id :candidate/admitted-prose-hole-targets
+   :obligation/refs [:roster/admitted-prose-hole-targets]
+   :phase 3 :standing :accepted
+   :preserves "index- and proposal-pinned reviewed admission of exactly one concrete residual per pilot mission"
+   :does-not-preserve "bulk admission, operator-only wants, preparation work, stale proposals, or automatic completion"
+   :ports {:producer {:vars [futon2.aif.prose-hole-admission/admission-record
+                             futon2.aif.prose-hole-admission/append-admission!]}
+           :validator {:test-ns futon2.aif.prose-hole-admission-test}
+           :positive {:receipt "data/wm-prose-hole-admissions/pilot-receipt-2026-12-20.edn"
+                      :independent-review "data/wm-prose-hole-admissions/pilot-independent-review-receipt.edn"}
+           :falsifiers {:test-vars [identify-backfill-is-held-not-selected
+                                    identify-preparation-and-advanceability-are-distinct
+                                    ledger-is-immutable-idempotent-and-independently-reviewed
+                                    known-proposal-without-admission-is-excluded-before-scoring
+                                    multiple-admitted-holes-refuse-generic-mission-selection]}
+           :replay {:var futon2.aif.prose-hole-admission/read-admission-ledger}}}
+   :retired/by "Joe 2026-12-23"
+   :retired/reason "precomputed prose-hole admission belongs to the pre-breadcrumb wants model; residuals are read live (LifecycleTurn MissionReading/Breadcrumb); witness claim stale since eaee30bc3"}]}

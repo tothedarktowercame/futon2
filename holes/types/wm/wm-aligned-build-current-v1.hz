@@ -1,10 +1,10 @@
 let schema_valid = true in
 let expected_family_count = 7 in
 let represented_family_count = 7 in
-let obligation_count = 63 in
+let obligation_count = 67 in
 let discharged_count = 54 in
 let reduced_count = 0 in
-let residual_count = 9 in
+let residual_count = 13 in
 let blocked_count = 0 in
 let runtime_witnessed_count = 2 in
 let runtime_missing_count = 1 in
