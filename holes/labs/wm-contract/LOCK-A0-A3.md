@@ -108,8 +108,16 @@ to tie the stacked record to the click the machine runs.
   step-1 lower click (BoundaryValid, representation, `ClickWorksOnChosen`) under the declared premise
   that the candidate→residual map is injective; `CarriesB` (next before = enacted after) with
   `next_trial_reads_after`; plants (i)–(iii) and (iv) re-seed (stop-0 case, ω_B < 1) and whole-row
-  scaling (normalized B unchanged) refused. Live: 0. Discovery BL-Ed
-  (openai-24) in flight. Keep (default) or freeze lower B later: put to Joe. The manifest's
+  scaling (normalized B unchanged) refused. Live: 0. **BL-3E landed** (mathlib4 `7aaa728473`, new
+  `LifecycleTransitionCheck.lean`): rational `checkB` recomputes the enacted pair by exact
+  forward/backward smoothing from prior, B and two effective likelihoods (the pair is not taken from
+  the record), checks after = ω·before + η·pair, normalized rows and enactment equality; `checkCarryB`
+  checks next before = after. Soundness to the BL-1E and BL-2E sidecars under cast premises on the
+  inputs and settings (the upper one also needs the effective likelihoods to be exact rationals);
+  plants off-action credit, wrong enactment, forged provenance, wrong after, wrong row, zero
+  evidence, re-seed carry and row-scaled carry all `false` by `decide +kernel`; positive fixture
+  `true`. Live: 0 of 1 pinned runs carry enactment + raw B; the producer export is the step that
+  changes it. B-learning (E) complete pending claude-67 sign-off. Keep (default) or freeze lower B later: put to Joe. The manifest's
   `:model/learned-transition-b :discharged` is overstated for the lifecycle until BL-1/BL-2 land.
 - **Paths not taken, to revisit if warranted (Joe, 2026-12-23):** (i) the upper preference
   weighted by benefit or graded by the benefit rung ladder, not a yes/no on delivery; (ii) the

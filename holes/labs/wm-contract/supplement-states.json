@@ -1,43 +1,135 @@
 {
   "schema": "wm/supplement-states-v1",
   "kept-by": "claude-72",
-  "source-of-truth": ["holes/labs/wm-contract/LOCK-A0-A3.md", "holes/excursions/E-wm-causal-harness-and-adoption.md"],
-  "states": ["settled", "stated, not built", "being changed", "with Joe"],
+  "source-of-truth": [
+    "holes/labs/wm-contract/LOCK-A0-A3.md",
+    "holes/excursions/E-wm-causal-harness-and-adoption.md"
+  ],
+  "states": [
+    "settled",
+    "stated, not built",
+    "being changed",
+    "with Joe"
+  ],
   "updated": "2026-12-23",
   "entries": [
-    {"id": "RN-1", "release-note": 1, "title": "What a click decides: a belief about a claim", "state": "settled",
-     "lean": ["DarkTower/WarMachine/LifecycleTurn.lean", "DarkTower/WarMachine/LifecycleTurnModel.lean", "DarkTower/WarMachine/LifecycleCheckboxSpecialCase.lean"],
-     "source": "LOCK-A0-A3.md, Specification lock L1-L8 (signed off by claude-67, 2026-12-23)"},
-    {"id": "RN-2", "release-note": 2, "title": "Two actions: attempt, or return to the operator", "state": "settled",
-     "lean": ["DarkTower/WarMachine/LifecycleTurn.lean", "DarkTower/WarMachine/LifecycleClickReader.lean"],
-     "source": "LOCK; OP-R1 mathlib4 0a66f0f145 (return receives nothing and ends)"},
-    {"id": "RN-3", "release-note": 3, "title": "Tables from counts with full support", "state": "settled",
-     "lean": ["DarkTower/WarMachine/LifecycleCountSlice.lean", "DarkTower/WarMachine/LifecycleCountSliceGeneral.lean"],
-     "source": "LOCK L1-L8"},
-    {"id": "RN-4", "release-note": 4, "title": "Learning on from the first click", "state": "settled",
-     "lean": ["DarkTower/WarMachine/LifecycleCountSliceInstance.lean"],
-     "source": "Joe 2026-12-23 declared values; LOCK"},
-    {"id": "RN-5", "release-note": 5, "title": "Nothing is received at step 0", "state": "settled",
-     "lean": ["DarkTower/AIF/SoftTrialRecordNothing.lean", "DarkTower/WarMachine/LifecycleCountSliceStart.lean"],
-     "source": "LOCK L3b"},
-    {"id": "RN-6", "release-note": 6, "title": "An upper level chooses what to work on", "state": "settled",
-     "lean": ["DarkTower/WarMachine/LifecycleUpper.lean", "DarkTower/WarMachine/LifecycleClickLevel.lean"],
-     "source": "LOCK L4-L6, L5c; Joe 2026-12-23 preference = benefits delivered by missions (yes/no, for now)"},
-    {"id": "RN-7", "release-note": 7, "title": "The operator's answer as an outside kind", "state": "with Joe",
-     "lean": ["DarkTower/WarMachine/LifecycleUpperOperator.lean", "DarkTower/AIF/OutsideKind.lean"],
-     "source": "LOCK #1: fallback (A) taken by claude-67, stated not instantiated; Joe may overrule (answers not yet evidence)"},
-    {"id": "RN-8", "release-note": 8, "title": "Transition learning (B) checked by the record", "state": "being changed",
-     "lean": ["DarkTower/WarMachine/LifecycleClickTransitions.lean", "DarkTower/WarMachine/LifecycleUpperTransitions.lean"],
-     "source": "LOCK B-learning bullet; BL-1E 72036ca223 and BL-2E 6fef9ff7d2 landed; BL-3E (rational checker) in progress"}
+    {
+      "id": "RN-1",
+      "release-note": 1,
+      "title": "What a click decides: a belief about a claim",
+      "state": "settled",
+      "lean": [
+        "DarkTower/WarMachine/LifecycleTurn.lean",
+        "DarkTower/WarMachine/LifecycleTurnModel.lean",
+        "DarkTower/WarMachine/LifecycleCheckboxSpecialCase.lean"
+      ],
+      "source": "LOCK-A0-A3.md, Specification lock L1-L8 (signed off by claude-67, 2026-12-23)"
+    },
+    {
+      "id": "RN-2",
+      "release-note": 2,
+      "title": "Two actions: attempt, or return to the operator",
+      "state": "settled",
+      "lean": [
+        "DarkTower/WarMachine/LifecycleTurn.lean",
+        "DarkTower/WarMachine/LifecycleClickReader.lean"
+      ],
+      "source": "LOCK; OP-R1 mathlib4 0a66f0f145 (return receives nothing and ends)"
+    },
+    {
+      "id": "RN-3",
+      "release-note": 3,
+      "title": "Tables from counts with full support",
+      "state": "settled",
+      "lean": [
+        "DarkTower/WarMachine/LifecycleCountSlice.lean",
+        "DarkTower/WarMachine/LifecycleCountSliceGeneral.lean"
+      ],
+      "source": "LOCK L1-L8"
+    },
+    {
+      "id": "RN-4",
+      "release-note": 4,
+      "title": "Learning on from the first click",
+      "state": "settled",
+      "lean": [
+        "DarkTower/WarMachine/LifecycleCountSliceInstance.lean"
+      ],
+      "source": "Joe 2026-12-23 declared values; LOCK"
+    },
+    {
+      "id": "RN-5",
+      "release-note": 5,
+      "title": "Nothing is received at step 0",
+      "state": "settled",
+      "lean": [
+        "DarkTower/AIF/SoftTrialRecordNothing.lean",
+        "DarkTower/WarMachine/LifecycleCountSliceStart.lean"
+      ],
+      "source": "LOCK L3b"
+    },
+    {
+      "id": "RN-6",
+      "release-note": 6,
+      "title": "An upper level chooses what to work on",
+      "state": "settled",
+      "lean": [
+        "DarkTower/WarMachine/LifecycleUpper.lean",
+        "DarkTower/WarMachine/LifecycleClickLevel.lean"
+      ],
+      "source": "LOCK L4-L6, L5c; Joe 2026-12-23 preference = benefits delivered by missions (yes/no, for now)"
+    },
+    {
+      "id": "RN-7",
+      "release-note": 7,
+      "title": "The operator's answer as an outside kind",
+      "state": "with Joe",
+      "lean": [
+        "DarkTower/WarMachine/LifecycleUpperOperator.lean",
+        "DarkTower/AIF/OutsideKind.lean"
+      ],
+      "source": "LOCK #1: fallback (A) taken by claude-67, stated not instantiated; Joe may overrule (answers not yet evidence)"
+    },
+    {
+      "id": "RN-8",
+      "release-note": 8,
+      "title": "Transition learning (B) checked by the record",
+      "state": "being changed",
+      "lean": [
+        "DarkTower/WarMachine/LifecycleClickTransitions.lean",
+        "DarkTower/WarMachine/LifecycleUpperTransitions.lean",
+        "DarkTower/WarMachine/LifecycleTransitionCheck.lean"
+      ],
+      "source": "LOCK B-learning bullet; BL-1E 72036ca223 and BL-2E 6fef9ff7d2 landed; BL-3E checker 7aaa728473 landed; awaiting claude-67 sign-off"
+    }
   ],
   "open-items": [
-    {"id": "OI-B-enacted", "title": "B credited only to the enacted action", "state": "being changed",
-     "lean": ["DarkTower/WarMachine/LifecycleClickTransitions.lean", "DarkTower/WarMachine/LifecycleUpperTransitions.lean"],
-     "source": "Joe 2026-12-23 chose (E): \"I will go with claude-67's recommended fix\"; checker BL-3E pending"},
-    {"id": "OI-operator-AB", "title": "Operator's answer as evidence now (B) or after the lock (A)", "state": "with Joe",
-     "lean": ["DarkTower/WarMachine/LifecycleUpperOperator.lean"],
-     "source": "LOCK #1; told to Joe 2026-12-23, (A) recommended"},
-    {"id": "OI-lower-B-freeze", "title": "Keep (default) or later freeze the click's learned B", "state": "with Joe",
-     "lean": [], "source": "LOCK B-learning bullet"}
+    {
+      "id": "OI-B-enacted",
+      "title": "B credited only to the enacted action",
+      "state": "being changed",
+      "lean": [
+        "DarkTower/WarMachine/LifecycleClickTransitions.lean",
+        "DarkTower/WarMachine/LifecycleUpperTransitions.lean",
+        "DarkTower/WarMachine/LifecycleTransitionCheck.lean"
+      ],
+      "source": "Joe 2026-12-23 chose (E): \"I will go with claude-67's recommended fix\"; BL-1E/2E/3E landed (72036ca223, 6fef9ff7d2, 7aaa728473); awaiting claude-67 sign-off"
+    },
+    {
+      "id": "OI-operator-AB",
+      "title": "Operator's answer as evidence now (B) or after the lock (A)",
+      "state": "with Joe",
+      "lean": [
+        "DarkTower/WarMachine/LifecycleUpperOperator.lean"
+      ],
+      "source": "LOCK #1; told to Joe 2026-12-23, (A) recommended"
+    },
+    {
+      "id": "OI-lower-B-freeze",
+      "title": "Keep (default) or later freeze the click's learned B",
+      "state": "with Joe",
+      "lean": [],
+      "source": "LOCK B-learning bullet"
+    }
   ]
 }
