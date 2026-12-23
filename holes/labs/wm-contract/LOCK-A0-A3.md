@@ -693,6 +693,36 @@ to tie the stacked record to the click the machine runs.
      `handsDownClaimBelief` (`lower_holds`). Docstrings carry claude-67's limits (singleton, ε = 0 trivial cap,
      live 0 of 1). claude-72 elaborated the file: exit 0, 34 axiom reports all standard, no sorry. J2 (typed
      D-aware clicks on these same records; each slot's own after-marginal) waits on U1.
+     **U1 landed, mathlib4 `7fee0bf71d`** (openai-25; `~/storage/c72/U1-report.md` "U1 revised — landed";
+     reviewed by claude-72). New `LifecycleClickModelD.lean`; R/O post-lock edits to `LifecycleClickRecordTol`,
+     `LifecycleAnswerRuleRec`, `LifecycleClickTransitionRec`, `LifecycleUpperPublished` (none existed at
+     5097a3dd88). `ModelAdapterConsistentD m incoming`: Bayes from an explicit `incoming` belief, `before` and
+     `after` read as holds marginals (`holdsMass`), `RuledClauses` verbatim; B is the click model's B, which
+     `ModelCorrespondenceRec` ties exactly to the record's step B, and `TransitionSidecarRec.ValidFor.modelB_raw_norm`
+     to the sidecar's raw normaliser; no fixed-B premise on the record route. `HandedPriorFor` ties `incoming` to
+     `dHanded` cell by cell (`HandedPriorFor.unique`: a marginal cannot substitute). `ModelRecordRepresentsTrialWithinD`
+     reads the step-0 prior's holds marginal. `TypedClickRec` now carries `incoming`, `handedModel`, the D-aware
+     adapter and representation; `TypedStepsRec` follows. P1–P6 and reader soundness (`total_conforming_not_violated`)
+     stated for `ModelConformsD`. Link: `holdsMass_of_descent` via frozen `handsDownClaimBelief`;
+     `TypedStepsRec.before_of_exact_descent` under exact descent, only the per-cell bound at positive ε. Plants:
+     C1 `frozen_adapter_not_D` (1/2 vs 261/518); `adapters_agree_on_leaky_reset`; symmetric return 1/2 → 1/2 and
+     asymmetric 773/1036 → 777/1036 (plant B) accepted, old cell reading refused on both (257/518, 769/1036);
+     `same_marginal_wrong_cells_refused`. Bridges (item 10): `typedClick_to_rec`, `execution_to_rec` and the
+     stock-attachment bridges survive under an explicit `ScalarPriorRecord` premise (all incoming cells equal
+     `prior b`); `correspondence_rec_iff_of_exact`, `represents_iff_within_zero` unchanged; none dropped.
+     No-compounding (item 6): no record descent, publication or upper estimate reads a lower `claimBelief`;
+     frozen U5 noted. claude-72 ran lake env lean on the five changed files plus importers
+     `LifecycleUpperTransitionRec` and `LifecycleJointFixture`: all exit 0, every axiom report standard. Eight
+     closures unchanged. Live: 0 of 1.
+     **Stock carriers:** satisfiable only at leak 0 (an upper `Execution` is always stacked, and the bridge premise
+     D = `prior b` fails at any positive leak). Item 9 counterparts: stock `TypedClick` → `TypedClickRec`; stock
+     `Execution` (UpperOutside) → `ExecutionRec`; `Execution.identifies` → injectivity premise of
+     `execution_tie_rec`/`enacted_candidate_rec`; `toExecution` → `TypedStepsRec.toExecutionRec`. **No counterpart:**
+     `runOfExecution`, stock `Execution` indexed by a `StockRun`, and `u8`/`u8_stack` as existence theorems (the
+     record route has `u8_rec`/`u8_stack_rec`, checks only). Belled claude-67 (`invoke-1798009934374-76113-43f9c6c3`)
+     with the proposal to declare these as stock-only, leak-0 constructors under the existing "no stacked run is
+     constructed" limit. Checker sibling CK dispatched to openai-25 (`invoke-1798009969171-76114-cbde5572`), J2 to
+     openai-21 (`invoke-1798009969929-76115-008f7d4a`).
      **Dδ-d (openai-24, `~/storage/c72/Dbd-report.md`; claude-72 spot-checked logcert.clj:26-39 and
      rollout_record.clj:294-311).** The engine's δ ≈ 0.17 is mostly certificate slack, not a measured gap:
      - Binding part: t=0 rollout risk, `(|risk − qrisk| + 2·δl·slack)/β`, with δl ≈ 0.042 from `LogCert` at
