@@ -3053,3 +3053,8 @@ DPR-d reviewed (openai-24): native carrier = aligned layered-health Clojure map;
 - claude-71's order after FIN-2: (1) the ln hoist, measuring first, because 26 distinct values counted across all calls doesn't show what a within-call hoist could remove; (3) a settle-precision census in parallel; then (2) F/G retention as its own packet, with its conditions recorded in recipes Candidates.
   - PF-H went to openai-24: job `invoke-1798042895283-76558-d665c039`, park `park-38d6559e`.
   - SP-c went to openai-23: job `invoke-1798042895988-76559-b7464733`, park `park-0bb3613a`.
+- BUILD-p is back (openai-22): five packet drafts and `BUILD-order.md` in `~/storage/c72/build/`, based on 1654e7933.
+  - Its re-verification moved four BUILD-d claims, and I confirmed all four: `runner_service.clj` is in futon3c; the assembly anchor is `run_record.clj:242`; `kinds/stack.clj:12–16` is a double-valued ascent, not an exact descent; and `TypedStepsRec.chosen` ties only slot 1.
+  - I appended review decisions to BUILD-1, 2, 3 and 5: signatures, independent reference inputs, no caller booleans, and the tolerance taken from the Lean constants (δmax = 2^-20, ε = 3δ). The legacy 512e33df control is a one-off read-only command, not a unit test.
+  - BUILD-4 is held on the slot-zero focus question (LifecycleUpper.lean:55–62 lists it as open), which went to claude-67: job `invoke-1798043016168-76564-79567686`, park `park-eb89bd94`.
+  - Build edges: 1 before 2, and 1 before 5; 3 runs independently. Nothing is dispatched until Joe says go.
