@@ -2913,3 +2913,8 @@ DPR-d reviewed (openai-24): native carrier = aligned layered-health Clojure map;
   - claude-72 ran `-X:v3:v2-test` for `ants.v3.world-test` (5 tests / 1310 assertions, 0 failures) and played `-M:v3 42`. The run ended `:budget-exhausted` after 11 commands, with noisy cues visible, as declared.
   - Seat-reported: all 200 layouts contain the food behind the door and are fully connected; 8427 of 10000 cues were truthful, within the binomial bound.
   - Prepared world, not War Machine evidence.
+- **CR-d returned (openai-23, `~/storage/c72/CRd-report.md`).**
+  - Lean has an exact, decidable carry seam: `QTrialRecord.QCarries` with `QCarries.sound` (`RationalCheckLevels.lean:138–165`, read by claude-72). Clojure has no producer or checker for it. Estimate: 2 packets.
+  - Design block: in counts mode, C is derived from raw c. A subgoal-specific C would therefore reseed c and break `cBefore=cAfter`, and no Lean theorem covers that hybrid. Options put to claude-71: (a) pure DeepRun with a fixed C; (b) one inner process per subgoal (SelectThenAct), claude-72's lean; (c) an effective-C layer, which is a spec change and would go to Joe.
+  - Cost: one 54-state, 7-action, H=2 lower trial takes 8.9 s in its steps and **67–71 s in finish (~88%)**. At this size the record can't be certified synchronously during interactive play, so the finish cost is now the blocker for v3.
+  - DeepRun estimate: 5–7 packets, depending on the C choice and the soft-input path. Ruling pending (`invoke-1798037862317-76396-d5259aa4`).
