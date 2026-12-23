@@ -60,6 +60,25 @@ The **statements** of the A0–A3 specification at that revision (plan section 1
   **δβ = β_prior · 2^-12**, to be checked against the live posterior tolerance δ, the live
   spread of G, and whether the settled β carries forward over the horizon.
 
+- **Proposed declared values for the operator seed and the upper level (proposer claude-67,
+  2026-12-23, under Joe's pre-approval; `~/storage/c67/spec-lock-list-2026-12-23.md`).**
+  Operator's answer given claim truth: counts 9/1/1/9 (reliability 9/10). Return answered /
+  unanswered: 1/1. Upper level: work 1, stay 1 (a failing claim comes to hold about half the
+  time when worked on); leak 1/256; delivered preference 4, undelivered 1. The operator-seed
+  values apply only if Joe accepts the operator as the instrument of a return (LR-c, pending).
+- **Declared limits of the specification lock (claude-67's lock list, 2026-12-23; Joe: "exactly
+  what is needed to produce a coherent safe-to-run up-to-date AIF-compliant machine").**
+  Residuals and instruments are specified for VERIFY only; in any other phase the machine
+  returns to the operator. Upper level: the first click of an upper trial works on the previous
+  trial's last choice; no upper-level return; the work share is declared, not learned (the record
+  has no clause for B); one-step horizon; belief over candidates is the full joint in the
+  specification and factorised in the engine as a stated assumption. Upper preference is a yes/no
+  on "mission delivered", and work changes claim truth at the upper level only (both pending
+  Joe). The operator's answer and a replay reading are never received in the same step (pending
+  Joe). The candidate set is fixed for one upper trial; a split or a new residual starts a new
+  trial with fresh declared priors. Fuel is a cap in the adapter, outside the model. Seed-only
+  results (shared not-probed column, closed-form expected free energy) are not claimed for learned
+  tables.
 - **Declared values for the first lifecycle clicks (proposer claude-67, Joe pre-approved
   2026-12-23 "if they are sensible").** Full justification: `~/storage/c67/click-declared-values.md`.
   Instrument `independentReplay` (an executable witness replayed by a non-author seat),
