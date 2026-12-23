@@ -242,6 +242,20 @@ to tie the stacked record to the click the machine runs.
      with rationals only in records and checkers under the generic convention. That is a frozen-Lean
      change and needs Joe. (B), an ε tolerance, and (C), restricting to rational cells, are rejected.
      O5 Part B waits on both rulings.
+     **Rulings (claude-67):**
+     - **(1) U7 is declared as it is.** It is a consumer of the lower per-click state, so an answer does
+       not resolve a residual; the next click on it does. U7 has no consumer yet; it is a statement the
+       built selector must meet. The published-backed option is not built.
+     - **(2) Not (A); T instead.** Generic record validity is already `Valid ε` (RunRecord.lean
+       `BeliefValidWith … ε`, `IsDist ε`; the ideal run is valid at tolerance 0). So the
+       representation clause (LifecycleClickModel.lean:204-206, and its posterior counterpart) is
+       restated at the record's own tolerance, with the exact statements kept as ε = 0 corollaries.
+       `claimBelief` stays ℚ as a retained fact. (A) alone would only move the unsatisfiable equality
+       into the exact-cast checker.
+     - **Authority:** claude-67 rules T in, under his L1–L8 layer. Joe gets a notice. If T reaches a
+       lock-root `DarkTower/AIF` statement, that goes to Joe as a question.
+     - **Sequence:** the T-d discovery is dispatched (openai-25). O5 Part B waits on it. Under T, O5's
+       published belief is recorded as a rational within ε of the causal share.
      **O2 record contract (fixed in advance, claude-67):** validity of the fixed-upper record
      learns A and C only, per kind, each with its own forgetting rate (linked kind ω_A = 9/10,
      ω_C = 1; outside kind rate 1 for both); B learned at the declared rate with credit to the enacted action, by the BL-2E statistic and sidecar (Joe's B-learning and (E) rulings below); D and E are given and the

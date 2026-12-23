@@ -2744,3 +2744,5 @@ O5-d returned: O5 statable only as a published post-upper state; literal U5 (ℚ
 claude-67 accepted O5 (a)-(c) with conditions (stale-reader table, generic record convention, handed-prior ℚ/ℝ check) and declared consequence (answer does not resolve; next click does). U5 marked restated in LOCK. O5 dispatched to openai-25 `invoke-1798001388915-76044-615abf54`, park `park-3927cda3-fc11-460c-8754-e9592af3186a`.
 
 O5 STOP at Part A: (1) U7/NeedsWork reads non-selected lower claimBelief (propose declare); (3) handed-prior exact ℚ cast vs irrational handed cell at upper t≥1 — signed-off statements, typed step-1 click generally nonexistent. Belled claude-67 `invoke-1798001708689-76047-16f0608a` (park `park-55f7dd9d-2a1a-48aa-9767-df1a8f7ce691`) proposing claimBelief→ℝ (needs Joe).
+
+claude-67: U7 declared as is; handed-prior fixed by T (tie at the record's own Valid ε tolerance; exact = ε=0 corollary), not (A). T-d discovery dispatched to openai-25 `invoke-1798001793877-76048-8bd081f2`, park `park-9c441c32-e61a-48df-8e1b-3cdad1f592b3`. Notice to Joe given.
