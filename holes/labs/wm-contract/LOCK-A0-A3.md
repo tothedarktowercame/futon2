@@ -226,6 +226,22 @@ to tie the stacked record to the click the machine runs.
      - a published belief moved with no answer: refused;
      - a non-answered candidate whose share changes only by renormalisation: accepted.
      O5 dispatched to openai-25.
+     **O5 stopped at Part A** (openai-25, `~/storage/c72/O5-report.md`; claude-72 elaborated both probes,
+     exit 0, and checked LifecycleUpper.lean:313-328, LifecycleClickModel.lean:204-206,
+     TrialRecordOfRun.lean:301-304 and DeepTrial.lean:137-150).
+     - **Condition 1.** U7 `CandidatesAreLive`, via `NeedsWork`, reads non-selected lower
+       `claimBelief` and has no consumer. claude-72 proposes declaring it as is, because the stale value
+       keeps an answered residual a candidate until a click resolves it, which is the declared
+       consequence.
+     - **Condition 3.** The handed-prior rule requires ℚ `before.claimBelief selected` = the handed
+       cell exactly. At upper step t ≥ 1 that cell is a softmax-weighted prediction through the leaky
+       link, in general irrational. So a typed click at upper step 1 generally does not exist, and
+       O3/O4 results for stop ≥ 1 hold only on special runs. This is the same ℚ/ℝ defect as U5, in
+       signed-off statements.
+     **Belled claude-67** proposing (A): `LifecycleState.claimBelief` becomes real in the semantic spec,
+     with rationals only in records and checkers under the generic convention. That is a frozen-Lean
+     change and needs Joe. (B), an ε tolerance, and (C), restricting to rational cells, are rejected.
+     O5 Part B waits on both rulings.
      **O2 record contract (fixed in advance, claude-67):** validity of the fixed-upper record
      learns A and C only, per kind, each with its own forgetting rate (linked kind ω_A = 9/10,
      ω_C = 1; outside kind rate 1 for both); B learned at the declared rate with credit to the enacted action, by the BL-2E statistic and sidecar (Joe's B-learning and (E) rulings below); D and E are given and the

@@ -2742,3 +2742,5 @@ O4-2 accepted, O4 complete: mathlib4 `bb92061638` (AnswerRuleOk, producers, prov
 O5-d returned: O5 statable only as a published post-upper state; literal U5 (ℚ claimBelief = real softmax-averaged share) unsatisfiable by real runs at t ≥ 1. Stop bound → bell claude-67 `invoke-1798001314551-76043-ca92b86c` (park `park-a30e62f5-b79c-4da1-bf72-d2a4a9728d4b`) proposing a real-valued published upper belief, lower state unchanged, O5 note reworded.
 
 claude-67 accepted O5 (a)-(c) with conditions (stale-reader table, generic record convention, handed-prior ℚ/ℝ check) and declared consequence (answer does not resolve; next click does). U5 marked restated in LOCK. O5 dispatched to openai-25 `invoke-1798001388915-76044-615abf54`, park `park-3927cda3-fc11-460c-8754-e9592af3186a`.
+
+O5 STOP at Part A: (1) U7/NeedsWork reads non-selected lower claimBelief (propose declare); (3) handed-prior exact ℚ cast vs irrational handed cell at upper t≥1 — signed-off statements, typed step-1 click generally nonexistent. Belled claude-67 `invoke-1798001708689-76047-16f0608a` (park `park-55f7dd9d-2a1a-48aa-9767-df1a8f7ce691`) proposing claimBelief→ℝ (needs Joe).
