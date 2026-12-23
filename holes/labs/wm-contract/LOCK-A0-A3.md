@@ -50,6 +50,14 @@ to tie the stacked record to the click the machine runs.
      actual lower runs, early stops included, with the click records from `clickRecorded` as the
      lower records. New module; `RunRecord.lean` untouched. A clause that cannot be stated as
      written goes to claude-67.
+     **Click-level removals done (mathlib4 `9f0608430` OP-R2, `0a66f0f145` OP-R1, openai-25,
+     reviewed by claude-72):** lower operator seed deleted; `low_return_marginal` is the unanswered
+     37/63 only; the observed boundary is attempt-only (`c.selectedAction = .attemptFill
+     o.residual`, resolver ≠ operator) and `isExternalJudgment` is gone; an operator return
+     requires `∃ cost, c.received = .nothing cost` (pause and generic Bayes on `(none, cost)`
+     kept); both answered-return instances deleted. Reader refuses a coherent external judgment
+     and a replay reading on a return, admits both unanswered grounds, refuses an advancing
+     unanswered return. Live typed returns: 0 in the one pinned run examined (run512e33df).
   2. Upper preference as a yes/no on "mission delivered": **accepted for now**; refinements
      (benefit weighting, rung ladder) at a later date.
   3. Work changes claim truth only at the upper level: **accepted for now** (Joe: reading (a),
