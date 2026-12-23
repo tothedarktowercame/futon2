@@ -412,6 +412,87 @@
     (expect-refusal :unsupported-reference-shape
                     attempt-packet (assoc attempt-reference :B [(assoc attempt-B 0 [2 0 0 0]) return-B]))))
 
+(deftest refuses-inexact-numeric-domain-through-real-decode
+  (testing "mixed BigDecimal/ratio A row reaches BUILD-2 via a successful BUILD-1 decode"
+    (let [a (assoc pinned-A 0 [1/2 0M 1/6 1/6 1/6 0 0 0 0 0 0 0])
+          {:keys [status value]} (decode (assoc-in attempt-packet [:trial :A] [a a]))]
+      (is (= :ok status) "decoder passes the decimal row through unchanged")
+      (is (= :unsupported-claim-shape
+             (:reason (recompute value attempt-reference)))
+          "typed refusal, not ArithmeticException on non-terminating expansion")))
+  (testing "decimal retained decision prior is refused on its own channel"
+    (let [prior [0M 1/3 0 2/3]
+          {:keys [status value]} (decode (assoc-in attempt-packet [:trial :decision-prior] prior))]
+      (is (= :ok status))
+      (is (= :unsupported-claim-shape (:reason (recompute value attempt-reference))))))
+  (testing "decimal retained dHanded is refused on its own channel"
+    (let [prior [0M 1/3 0 2/3]
+          {:keys [status value]} (decode (assoc-in attempt-packet [:trial :d-handed] prior))]
+      (is (= :ok status))
+      (is (= :unsupported-claim-shape (:reason (recompute value attempt-reference))))))
+  (testing "decimal reference D and A rows are refused on the reference channel"
+    (is (= :unsupported-reference-shape
+           (:reason (run-case attempt-packet
+                              (assoc attempt-reference :d-handed [0M 1/3 0 2/3])))))
+    (is (= :unsupported-reference-shape
+           (:reason (run-case attempt-packet
+                              (assoc attempt-reference :A
+                                     (assoc pinned-A 0 [1/2 0M 1/6 1/6 1/6 0 0 0 0 0 0 0])))))))
+  (testing "legal exact integers and ratios still pass the same gate"
+    (let [exact-A (assoc pinned-A 0 [0 0 0 0 1/4 1/4 1/4 1/4 0 0 0 0])
+          result (run-case (-> attempt-packet
+                               (assoc-in [:trial :A] [exact-A exact-A])
+                               (assoc-in [:trial :claims 0 :after] 10/11))
+                           (assoc attempt-reference :A exact-A))]
+      (is (= :ok (:status result)))
+      (is (= [10/11 0 1/11 0] (:posterior result))))))
+
+(deftest discriminating-binding-controls
+  (testing "action vs actual envelope: matching reference/retained index and policy,
+            identical B alternatives, unchanged :attempt-fill envelope"
+    (let [pin-b [attempt-B attempt-B]
+          packet (-> attempt-packet
+                     (assoc-in [:trial :B] [pin-b pin-b])
+                     (assoc-in [:trial :policy] [1 1])
+                     (assoc-in [:trial :action-index] 1))]
+      (expect-refusal :wrong-action packet
+                      (assoc attempt-reference :B pin-b :policy [1 1] :action-index 1))))
+  (testing "policy vs action: mutually matching wrong policy, action 0 unchanged"
+    (expect-refusal :wrong-action
+                    (assoc-in attempt-packet [:trial :policy] [1 1])
+                    (assoc attempt-reference :policy [1 1])))
+  (testing "observation vs checked .said cell: both indices 6, equal likelihood columns"
+    (expect-refusal :wrong-observation
+                    (assoc-in attempt-packet [:trial :observation-index] 6)
+                    (assoc attempt-reference :observation-index 6)))
+  (testing "normalized step-0-only A change"
+    (let [swapped-A (assoc pinned-A 0 (assoc (nth pinned-A 0) 4 1/40 8 9/40))]
+      (expect-refusal :wrong-A
+                      (assoc-in attempt-packet [:trial :A] [swapped-A pinned-A])
+                      attempt-reference)))
+  (testing "normalized step-1-only B change"
+    (let [swapped-B [return-B attempt-B]]
+      (expect-refusal :wrong-B
+                      (assoc-in attempt-packet [:trial :B] [full-B swapped-B])
+                      attempt-reference))))
+
+(deftest real-neighboring-envelope-binds-its-own-slot
+  (let [neighbor (-> attempt-packet
+                     (assoc :slot 6)
+                     (assoc-in [:trial :receipts 0 :slot] 6)
+                     (assoc-in [:trial :receipts 1 :slot] 6))
+        bytes (wire neighbor)
+        base {:click-id (:click-id neighbor) :run-id (:run-id neighbor)
+              :source-sha256 (sha256 bytes)}]
+    (testing "the real adjacent envelope decodes under its own slot"
+      (is (= :ok (:status (record/decode-held-click bytes (assoc base :slot 6))))))
+    (testing "BUILD-1 rejects the old slot binding for those bytes"
+      (is (= :foreign-slot (:reason (record/decode-held-click bytes (assoc base :slot 5))))))
+    (testing "BUILD-2 refuses the neighbor against this reference slot"
+      (is (= :swapped-slot
+             (:reason (recompute (:value (record/decode-held-click bytes (assoc base :slot 6)))
+                                 attempt-reference)))))))
+
 (deftest no-throw-on-hostile-input
   (testing "typed refusals instead of exceptions"
     (doseq [result [(run-case attempt-packet (assoc attempt-reference :state-index [0 4]))
