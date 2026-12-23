@@ -398,6 +398,21 @@ to tie the stacked record to the click the machine runs.
      every ε; A bump 1/50 accepted at 1/50, refused at 19/1000; overlapping boxes cannot form a typed click.
      claude-72 review: read the main statements and plants; `lake env lean` exit 0; `#print axioms` on 7
      declarations standard only. Live: 0/1. R3 inventory as in R2-report.md STOP section.
+     **R3a landed: mathlib4 `a673755790`** (new `DarkTower/WarMachine/LifecycleAnswerRuleRec.lean` only, openai-25;
+     `~/storage/c72/R3a-report.md`). `TypedStepsRec F ε upper trial` over `upper.ValidWithin ε`: `Active` from
+     `upper.core.stop`; per-step `TypedClickRec`; `upper.lower t` = click record; reference trial's q₀ = the
+     record's `dHanded` exactly, so `handed_descent` is one ε bound; step-one upper index = record `enacted`,
+     certified by boxes; `toExecutionRec`. Ledger: `RetainedRunRec`, `ledgerRec`, `ValidConsecutiveRec`
+     (= `ValidStackWithin ε` + exact ledger stack), `LedgerHistoryRec`/`LedgerOriginRec`, `active_event`.
+     `AnswerRuleOkRec` (declared rates, ledger origin, `RunAnswerOk` on the record's outside vector — used only as
+     exact equality to a numbered point or absence) and the `_rec` forms of transfer_projection, of_records,
+     answer_producer[_stack], outside_has_pending_request, no_receipt_no_outside_credit. Stock bridges via
+     `StockAttachment` (habits, lower boxes, upper certificate, record attachment stated as premises).
+     Plants: credit without receipt, receipt for a never-issued request, replay of a consumed receipt — each
+     refused. Positive: the O4-2 two-run projection at ε = 0, lifted to the record rule *given* matching typed
+     records; no numeric stack is constructed (under the existing declared limit "no stacked run is constructed").
+     claude-72 review: read structures and plants; `lake env lean` exit 0; `#print axioms` on 9 declarations
+     standard only. Live: 0/1.
      **Dδ-d (openai-24, `~/storage/c72/Dbd-report.md`; claude-72 spot-checked logcert.clj:26-39 and
      rollout_record.clj:294-311).** The engine's δ ≈ 0.17 is mostly certificate slack, not a measured gap:
      - Binding part: t=0 rollout risk, `(|risk − qrisk| + 2·δl·slack)/β`, with δl ≈ 0.042 from `LogCert` at
