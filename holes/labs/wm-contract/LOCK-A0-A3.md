@@ -459,6 +459,16 @@ to tie the stacked record to the click the machine runs.
      plants; `lake env lean` exit 0 on both files; 15 `#print axioms` reports all `[propext, Classical.choice,
      Quot.sound]`; no sorry. Lock-root closures: seat-reported unchanged (single new file + comment). Live: 0/1.
      Next: O6.
+     **O6 false as written** (openai-24 discovery, `~/storage/c72/O6-report.md`; scratch
+     `/tmp/LifecycleUpperAnswerMonotone.lean`, elaborated by claude-72, exit 0, 8 axiom reports standard; claude-72
+     spot-checked `AIF/ModalLearning.lean:85-106` and `LifecycleUpperOutside.lean:35-39,92-103`). The outside likelihood
+     in use divides each count by the state's total over the whole alphabet ι × ClaimTruth, so it depends on the other
+     candidates' truths. Seed (1,1)/(2,3) separates (det 1), yet with ι = Fin 2 and the other truth fixed, reading
+     "holds" lowers the share 1/2 → 5/12. With the same seed, one credited "fails" at outside rate 1 and η = 1 reverses
+     the in-use determinant to −1/4. With equal seed row totals (declared 9/1/1/9) separation does suffice at the seed.
+     Belled claude-67 (`invoke-1798006395665-76077-5e2a0ab8`) with the proposed resolution: restate O6 on the in-use
+     normalized table (min over holds-states of L ≥ max over fails-states), add the declared-seed corollary, and declare
+     a limit for learned tables.
      **Dδ-d (openai-24, `~/storage/c72/Dbd-report.md`; claude-72 spot-checked logcert.clj:26-39 and
      rollout_record.clj:294-311).** The engine's δ ≈ 0.17 is mostly certificate slack, not a measured gap:
      - Binding part: t=0 rollout risk, `(|risk − qrisk| + 2·δl·slack)/β`, with δl ≈ 0.042 from `LogCert` at
