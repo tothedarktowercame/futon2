@@ -1,5 +1,6 @@
 (ns futon2.aif.generic.rollout-record-test
   (:require [clojure.test :refer [deftest is testing]]
+            [futon2.aif.generic.belief :as belief]
             [futon2.aif.generic.logcert :as logcert]
             [futon2.aif.generic.model :as model]
             [futon2.aif.generic.record-values :as record-values]
@@ -556,3 +557,39 @@
     (is (not= (:posterior emitted) midpoints))
     (is (some #(= :handed_down (:part %))
               (:errors (rollout/check-handed-valid bad 0))))))
+
+(deftest completed-record-check-recomputes-rollouts-and-rejects-planted-risk
+  (let [observations (mapv #(model/received :said %) [0 1 0])
+        state (reduce (fn [s observed] (:state (trial/step 8 s observed)))
+                      (trial/begin (assoc arithmetic-model :record-options {:n 64 :fuel 8}))
+                      observations)
+        {:keys [record verdict]} (trial/finish state)
+        model (:model state)
+        step (assoc (get-in record [:step 0]) :rollout
+                    (assoc (get-in record [:logs 0]) :n (:n record) :delta-l (:delta-l record)))
+        beta (:beta step)
+        delta (:delta record)
+        ;; Larger than twice the original risk budget, so even the most
+        ;; favorable original residual cannot absorb this change.
+        corrupted (update-in step [:risk 0 :value] + 1 (* 2 beta delta))
+        calls (volatile! [])
+        original belief/rollout-state]
+    (is (= :valid (:run verdict)))
+    (with-redefs [belief/rollout-state (fn [mdl policy depth]
+                                        (vswap! calls conj [(:D mdl) policy depth])
+                                        (original mdl policy depth))]
+      (let [expected (vec (for [[prior policy] (map vector (:belief step) (:policy step))
+                                depth [1 2]]
+                            [prior policy depth]))
+            clean (rollout/check-rollout-valid model step beta delta)]
+        (is (:valid clean))
+        (is (= 8 (count expected)))
+        (is (= expected @calls))
+        (vreset! calls [])
+        (let [bad (rollout/check-rollout-valid model corrupted beta delta)]
+          (is (false? (:valid bad)))
+          (is (= [{:part :risk :policy 0
+                   :required (get-in bad [:requirements 0 :risk]) :delta delta}]
+                 (:errors bad)))
+          (is (> (get-in bad [:requirements 0 :risk]) delta))
+          (is (= expected @calls) "A second check independently recomputes from the model"))))))

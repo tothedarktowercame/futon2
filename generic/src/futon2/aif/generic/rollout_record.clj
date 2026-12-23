@@ -142,111 +142,121 @@
                               (range n-policies))
                :certificates certificates})))))))
 
-(defn- rollout-state [model step-input policy-index k]
+(defn- policy-rollouts [model step-input policy-index]
   (let [t (:step step-input)
-        planning-model (assoc model :D (get (:belief step-input) policy-index))
-        rest-policy (subvec (get (:policy step-input) policy-index) t)]
-    (belief/rollout-state planning-model rest-policy k)))
+        remaining (- (:horizon model) t)]
+    (if (pos? remaining)
+      (let [planning-model (assoc model :D (get (:belief step-input) policy-index))
+            rest-policy (subvec (get (:policy step-input) policy-index) t)]
+        (mapv #(belief/rollout-state planning-model rest-policy %) (range 1 (inc remaining))))
+      [])))
+
+(defn- policy-outcomes [model state-rollouts]
+  (mapv #(belief/predicted-outcomes model %) state-rollouts))
+
+(defn- novelty-from-rollouts [model step-input state-rollouts]
+  {:post [(number? %) (exact-rational? %)]}
+  (reduce
+   (fn [total state-mass]
+     (+ total
+        (reduce
+         (fn [state-total state]
+           (+ state-total
+              (* (get state-mass state)
+                 (reduce (fn [outcome-total outcome]
+                           (+ outcome-total
+                              (* (get-in model [:A state outcome])
+                                 (get-in step-input [:W outcome state]))))
+                         0 (range (count (:observations model)))))))
+         0 (range (count (:states model))))))
+   0 state-rollouts))
 
 (defn ^{:spec/lean "DarkTower.AIF.QStepRecord.qnovelty"} qnovelty
   "Exact Q novelty over future Fin(H-step) positions."
   [model step-input policy-index]
-  {:pre [(map? model) (map? step-input) (int? policy-index)
-         (>= policy-index 0)]
-   :post [(number? %) (exact-rational? %)]}
-  (let [remaining (- (:horizon model) (:step step-input))]
-    (reduce
-     (fn [total k]
-       (let [state-mass (rollout-state model step-input policy-index (inc k))]
-         (+ total
-            (reduce
-             (fn [state-total state]
-               (+ state-total
-                  (* (get state-mass state)
-                     (reduce (fn [outcome-total outcome]
-                               (+ outcome-total
-                                  (* (get-in model [:A state outcome])
-                                     (get-in step-input [:W outcome state]))))
-                             0 (range (count (:observations model)))))))
-             0 (range (count (:states model)))))))
-     0 (range remaining))))
+  {:pre [(map? model) (map? step-input) (int? policy-index) (>= policy-index 0)]}
+  (novelty-from-rollouts model step-input (policy-rollouts model step-input policy-index)))
+
+(defn- ambiguity-from-rollouts [model logs state-rollouts]
+  {:post [(number? %) (exact-rational? %)]}
+  (reduce
+   (fn [total state-mass]
+     (+ total
+        (reduce
+         (fn [state-total state]
+           (+ state-total
+              (* (get state-mass state)
+                 (- (reduce (fn [outcome-total outcome]
+                              (+ outcome-total
+                                 (* (get-in model [:A state outcome])
+                                    (get-in logs [:logA state outcome]))))
+                            0 (range (count (:observations model))))))))
+         0 (range (count (:states model))))))
+   0 state-rollouts))
 
 (defn ^{:spec/lean "DarkTower.AIF.QStepRecord.qambiguity"} qambiguity
   "Compute stored-log ambiguity exactly; vector indices are Fin indices and
   ratios are Q embedded in R."
   [model step-input logs policy-index]
   {:pre [(map? model) (map? step-input) (map? logs)
-         (int? policy-index) (>= policy-index 0)]
-   :post [(number? %) (exact-rational? %)]}
-  (let [remaining (- (:horizon model) (:step step-input))]
-    (reduce
-     (fn [total k]
-       (let [state-mass (rollout-state model step-input policy-index (inc k))]
-         (+ total
-            (reduce (fn [state-total state]
-                      (+ state-total
-                         (* (get state-mass state)
-                            (- (reduce (fn [outcome-total outcome]
-                                         (+ outcome-total
-                                            (* (get-in model [:A state outcome])
-                                               (get-in logs [:logA state outcome]))))
-                                       0 (range (count (:observations model))))))))
-                    0 (range (count (:states model)))))))
-     0 (range remaining))))
+         (int? policy-index) (>= policy-index 0)]}
+  (ambiguity-from-rollouts model logs (policy-rollouts model step-input policy-index)))
+
+(defn- ambiguity-slack-from-rollouts [model state-rollouts]
+  {:post [(number? %) (exact-rational? %) (>= % 0)]}
+  (reduce
+   (fn [total state-mass]
+     (+ total
+        (reduce (fn [state-total state]
+                  (+ state-total
+                     (* (abs (get state-mass state))
+                        (reduce (fn [row-total outcome]
+                                  (+ row-total (abs (get-in model [:A state outcome]))))
+                                0 (range (count (:observations model)))))))
+                0 (range (count (:states model))))))
+   0 state-rollouts))
 
 (defn ^{:spec/lean "DarkTower.AIF.QStepRecord.qambiguitySlack"} qambiguity-slack
   "Compute the exact nonnegative coefficient of delta-l in ambiguity."
   [model step-input policy-index]
-  {:pre [(map? model) (map? step-input) (int? policy-index) (>= policy-index 0)]
-   :post [(number? %) (exact-rational? %) (>= % 0)]}
-  (let [remaining (- (:horizon model) (:step step-input))]
-    (reduce
-     (fn [total k]
-       (let [state-mass (rollout-state model step-input policy-index (inc k))]
-         (+ total
-            (reduce (fn [state-total state]
-                      (+ state-total
-                         (* (abs (get state-mass state))
-                            (reduce (fn [row-total outcome]
-                                      (+ row-total (abs (get-in model [:A state outcome]))))
-                                    0 (range (count (:observations model)))))))
-                    0 (range (count (:states model)))))))
-     0 (range remaining))))
+  {:pre [(map? model) (map? step-input) (int? policy-index) (>= policy-index 0)]}
+  (ambiguity-slack-from-rollouts model (policy-rollouts model step-input policy-index)))
+
+(defn- risk-from-outcomes [t logs policy-index outcome-rollouts]
+  {:post [(number? %) (exact-rational? %)]}
+  (reduce-kv
+   (fn [total k outcomes]
+     (let [absolute-step (+ t k 1)]
+       (+ total
+          (reduce (fn [outcome-total outcome]
+                    (+ outcome-total
+                       (* (get outcomes outcome)
+                          (- (get-in logs [:logPred policy-index absolute-step outcome])
+                             (get-in logs [:logC absolute-step outcome])))))
+                  0 (range (count outcomes))))))
+   0 outcome-rollouts))
 
 (defn ^{:spec/lean "DarkTower.AIF.QStepRecord.qrisk"} qrisk
   "Compute stored-log risk at absolute Fin(H+1) preference/logPred indices."
   [model step-input logs policy-index]
   {:pre [(map? model) (map? step-input) (map? logs)
-         (int? policy-index) (>= policy-index 0)]
-   :post [(number? %) (exact-rational? %)]}
-  (let [t (:step step-input)
-        remaining (- (:horizon model) t)]
-    (reduce
-     (fn [total k]
-       (let [absolute-step (+ t k 1)
-             outcomes (future-outcomes model step-input policy-index absolute-step)]
-         (+ total
-            (reduce (fn [outcome-total outcome]
-                      (+ outcome-total
-                         (* (get outcomes outcome)
-                            (- (get-in logs [:logPred policy-index absolute-step outcome])
-                               (get-in logs [:logC absolute-step outcome])))))
-                    0 (range (count outcomes))))))
-     0 (range remaining))))
+         (int? policy-index) (>= policy-index 0)]}
+  (risk-from-outcomes (:step step-input) logs policy-index
+                      (policy-outcomes model (policy-rollouts model step-input policy-index))))
+
+(defn- risk-slack-from-outcomes [outcome-rollouts]
+  {:post [(number? %) (exact-rational? %) (>= % 0)]}
+  (reduce
+   (fn [total outcomes]
+     (+ total (reduce (fn [outcome-total mass] (+ outcome-total (abs mass))) 0 outcomes)))
+   0 outcome-rollouts))
 
 (defn ^{:spec/lean "DarkTower.AIF.QStepRecord.qriskSlack"} qrisk-slack
   "Compute the exact nonnegative coefficient of 2*delta-l in risk."
   [model step-input policy-index]
-  {:pre [(map? model) (map? step-input) (int? policy-index) (>= policy-index 0)]
-   :post [(number? %) (exact-rational? %) (>= % 0)]}
-  (let [t (:step step-input)
-        remaining (- (:horizon model) t)]
-    (reduce
-     (fn [total k]
-       (+ total
-          (reduce (fn [outcome-total mass] (+ outcome-total (abs mass)))
-                  0 (future-outcomes model step-input policy-index (+ t k 1)))))
-     0 (range remaining))))
+  {:pre [(map? model) (map? step-input) (int? policy-index) (>= policy-index 0)]}
+  (risk-slack-from-outcomes
+   (policy-outcomes model (policy-rollouts model step-input policy-index))))
 
 (defn- engine-terms [fuel model step-input policy-index]
   (let [t (:step step-input)
@@ -288,21 +298,26 @@
 (defn- policy-required-deltas [step-input logs terms beta policy-index]
   (if (nil? (get (:belief step-input) policy-index))
     {:risk 0 :ambiguity 0 :novelty 0}
-    (let [delta-l (:delta-l logs)
-          risk-record (get-in terms [policy-index :risk :value])
-          ambiguity-record (get-in terms [policy-index :ambiguity :value])
-          novelty-record (get-in terms [policy-index :novelty :value])
-          risk-computed (qrisk (:model step-input) step-input logs policy-index)
-          ambiguity-computed (qambiguity (:model step-input) step-input logs policy-index)
-          novelty-computed (qnovelty (:model step-input) step-input policy-index)]
-      {:risk (/ (+ (abs (- risk-record risk-computed))
-                   (* 2 delta-l (qrisk-slack (:model step-input) step-input policy-index)))
-                beta)
-       :ambiguity (/ (+ (abs (- ambiguity-record ambiguity-computed))
-                        (* delta-l
-                           (qambiguity-slack (:model step-input) step-input policy-index)))
-                     beta)
-       :novelty (/ (abs (- novelty-record novelty-computed)) beta)})))
+    (do
+      (assert (map? logs))
+      (let [model (:model step-input)
+            ;; Recompute from B and the current belief, never from stored predictions.
+            state-rollouts (policy-rollouts model step-input policy-index)
+            outcome-rollouts (policy-outcomes model state-rollouts)
+            delta-l (:delta-l logs)
+            risk-record (get-in terms [policy-index :risk :value])
+            ambiguity-record (get-in terms [policy-index :ambiguity :value])
+            novelty-record (get-in terms [policy-index :novelty :value])
+            risk-computed (risk-from-outcomes (:step step-input) logs policy-index outcome-rollouts)
+            ambiguity-computed (ambiguity-from-rollouts model logs state-rollouts)
+            novelty-computed (novelty-from-rollouts model step-input state-rollouts)]
+        {:risk (/ (+ (abs (- risk-record risk-computed))
+                     (* 2 delta-l (risk-slack-from-outcomes outcome-rollouts)))
+                  beta)
+         :ambiguity (/ (+ (abs (- ambiguity-record ambiguity-computed))
+                          (* delta-l (ambiguity-slack-from-rollouts model state-rollouts)))
+                       beta)
+         :novelty (/ (abs (- novelty-record novelty-computed)) beta)}))))
 
 (defn- stored-log [logs path]
   (get-in logs path))
