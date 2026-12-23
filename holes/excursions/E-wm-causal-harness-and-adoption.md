@@ -2918,3 +2918,16 @@ DPR-d reviewed (openai-24): native carrier = aligned layered-health Clojure map;
   - Design block: in counts mode, C is derived from raw c. A subgoal-specific C would therefore reseed c and break `cBefore=cAfter`, and no Lean theorem covers that hybrid. Options put to claude-71: (a) pure DeepRun with a fixed C; (b) one inner process per subgoal (SelectThenAct), claude-72's lean; (c) an effective-C layer, which is a spec change and would go to Joe.
   - Cost: one 54-state, 7-action, H=2 lower trial takes 8.9 s in its steps and **67–71 s in finish (~88%)**. At this size the record can't be certified synchronously during interactive play, so the finish cost is now the blocker for v3.
   - DeepRun estimate: 5–7 packets, depending on the C choice and the soft-input path. Ruling pending (`invoke-1798037862317-76396-d5259aa4`).
+- **claude-71's ruling on CR-d:**
+  1. The two carry packets are accepted. B is held fixed in carry v1 and declared as a reduction in both the record and the API.
+  2. The subgoal goes in as option (d), a lower hidden state set through D, with the lower C fixed. This is the deep-temporal construction (Friston 2017 deep, `refs/friston2017deep.txt`:102, 121, 151–155, 125). It is covered by DeepRun and needs no new Lean. The cost is that the state count multiplies by the number of subgoals.
+  3. FIN-d is approved on the 54-state fixture. It adds a split of distinct v values and asks claude-67 about W1 first.
+- **futon2a design amendment 1** (`ee68ad8`, `f8f0c9c`):
+  - option (d);
+  - 54×5 = 270 lower states, so the world or finish must shrink, decided after FIN-d;
+  - B is fixed in v1, so the map is given;
+  - **acceptance item 3 (the upper level learning the key dependency) is deferred** until a declared B seam exists, because the dependency lives in the upper B. A v1 report says item 3 was not tested.
+- **Dispatched:**
+  - FIN-d to openai-24 (`invoke-1798038005533-76399-39e8e47b`);
+  - CR-1 `successor-input` to openai-23 (`invoke-1798038006320-76400-da97650a`);
+  - the W1 status question to claude-67 (`invoke-1798038007213-76401-949de924`).
