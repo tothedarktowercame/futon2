@@ -9,7 +9,7 @@
   [:states :observations :actions :horizon :policy-order :epoch])
 
 (def ^:private setting-fields
-  (into (set layout-fields) [:rates :stop-test]))
+  (into (set layout-fields) [:rates :stop-test :handed-D]))
 
 (defn- refuse [reason field]
   {:status :refused :reason reason :field field})
@@ -40,7 +40,11 @@
   Likewise retaining B (:carry/b :fixed-reduction), :novelty, :beta-prior,
   numeric budgets (:delta-beta, :record-options), and the stopping-rule config
   are adapter rules, not QCarries fields. No caller-supplied :counts or A/C/D/E
-  overrides (including :handed-D); standalone successors derive D from raw d.
+  overrides. A predecessor's handed D is never inherited. An optional
+  settings :handed-D is the upper level's prior for this trial (the D link
+  of a level record, recorded as QTrialRecord.dHanded); it replaces only the
+  step prior D, while the carried d counts remain dBefore, so QCarries is
+  unaffected. Without it the successor derives D from raw d.
   trial/begin delegates count-to-model conversion to model-from-counts.
   This constructs the candidate input; it does not check a successor record."
   [{:keys [record verdict state]} settings]
@@ -70,7 +74,7 @@
 
       :else
       (or (some #(when (contains? settings %) (refuse :count-override %))
-                [:counts :A :C :D :E :handed-D])
+                [:counts :A :C :D :E])
           (some #(when-not (contains? setting-fields %) (refuse :unsupported-setting %))
                 (keys settings))
           (some #(when-not (and (contains? settings %) (= (get model %) (get settings %)))
@@ -95,4 +99,6 @@
                           :epoch (:epoch settings)
                           :rates (into {} (map (fn [[setting field]] [setting (get record field)]))
                                        rate-fields)
-                          :carry/b :fixed-reduction})}))))
+                          :carry/b :fixed-reduction}
+                         (when (contains? settings :handed-D)
+                           {:handed-D (:handed-D settings)}))}))))

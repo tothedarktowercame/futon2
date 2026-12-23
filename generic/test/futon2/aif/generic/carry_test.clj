@@ -53,7 +53,7 @@
          (carry/successor-input @finished (assoc (next-settings) :counts (:counts input))))))
 
 (deftest refuses-model-overrides-even-when-nil
-  (doseq [field [:A :C :D :E :handed-D]]
+  (doseq [field [:A :C :D :E]]
     (is (= {:status :refused :reason :count-override :field field}
            (carry/successor-input @finished (assoc (next-settings) field nil))))))
 
@@ -101,3 +101,20 @@
   (is (= {:status :refused :reason :not-finish-result :field :record}
          (carry/successor-input (update-in @finished [:record :dAfter 0] inc)
                                 (next-settings)))))
+
+(deftest an-upper-level-handed-d-replaces-the-prior-not-the-carried-counts
+  (let [{:keys [record]} @finished
+        handed [1/4 3/4]
+        result (carry/successor-input @finished (assoc (next-settings) :handed-D handed))
+        {next-record :record next-verdict :verdict} (run (:input result))]
+    (is (= :ok (:status result)))
+    (is (nil? (:handed-D (:input (carry/successor-input @finished (next-settings))))))
+    (is (= :valid (:run next-verdict) (get-in next-verdict [:counts :QCountsValid])))
+    (is (= handed (:dHanded next-record)))
+    (is (seq (remove nil? (:step next-record))))
+    (is (every? #(= handed (:D %)) (remove nil? (:step next-record))))
+    (is (= (:dAfter record) (:dBefore next-record)))))
+
+(deftest an-invalid-handed-d-is-refused-by-begin
+  (let [result (carry/successor-input @finished (assoc (next-settings) :handed-D [1/2 1/3]))]
+    (is (= :invalid-handed-d (:reason (trial/begin (:input result)))))))
