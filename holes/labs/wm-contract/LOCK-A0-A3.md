@@ -774,6 +774,17 @@ to tie the stacked record to the click the machine runs.
      satisfies the record contracts jointly; live count 0 of 1** (singleton upper, one policy, ε = 0; not general
      existence, which is owed after the lock). claude-72 elaborated: exit 0, 132 axiom reports all standard. Closures
      unchanged. Joint record closed in 4 of 6 packets (J1, J2, J3a, J3b+c).
+     **Closing pass (c), second read (openai-22, `~/storage/c72/closeC2-report.md`, at `934c682279`; claude-72
+     spot-checked LifecycleClickRecordTol.lean:150-176 and LifecycleJointFixture.lean:47-65).** U1, C1, C2, U3
+     resolved; U2 resolved as a plant-premise defect (full support before and after; the matching two-candidate typed
+     record stays a premise, under the existing "no stacked run is constructed" limit). `lifecycle_joint` is a
+     genuine ε = 0 inhabitant of the predicates it lists (leaky descent, non-empty answer consuming an issued key,
+     learning, carry). **Declared limits of the joint record**, from that read: singleton upper with one action, so
+     upper competition is vacuous and the upper box is the point [1,1]; prepared lower tables use uniform unit seeds
+     with lower leak 1 and habit on the return policy only, not the declared lower seeds; the seed outside likelihood is
+     truth-independent, so the head's terminal estimate does not move and F3's two-candidate cross-share move is not
+     exercised; run 1 has no receipt, so no answer is consumed in a successor; no third run; point boxes are not
+     evidence for competitive engine enclosures; exact real logs at ε = 0, not a rational-cast checker witness.
      **Dδ-d (openai-24, `~/storage/c72/Dbd-report.md`; claude-72 spot-checked logcert.clj:26-39 and
      rollout_record.clj:294-311).** The engine's δ ≈ 0.17 is mostly certificate slack, not a measured gap:
      - Binding part: t=0 rollout risk, `(|risk − qrisk| + 2·δl·slack)/β`, with δl ≈ 0.042 from `LogCert` at
