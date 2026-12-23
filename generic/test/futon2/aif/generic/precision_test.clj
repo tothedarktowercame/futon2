@@ -41,6 +41,56 @@
     (is (= :equal-prior (:convergence result)))
     (is (<= (:lo at-prior) 0 (:hi at-prior)))))
 
+(defn- typed-print [value]
+  (binding [*print-dup* true *print-readably* true *print-level* nil *print-length* nil]
+    (pr-str value)))
+
+(deftest scoped-score-exp-distinguishes-fuel-and-numeric-representation
+  (let [inputs [[0 1/3] [8 1/3] [8 1] [8 1N]]
+        run (fn [] (mapv (fn [[fuel x]] (typed-print (transcendental/exp-interval fuel x))) inputs))
+        uncached @#'transcendental/exp-interval-uncached
+        misses (volatile! 0)]
+    (with-redefs-fn
+      {#'transcendental/exp-interval-uncached (fn [fuel x] (vswap! misses inc) (uncached fuel x))}
+      (fn []
+        (let [expected (run)]
+          (is (= 4 @misses))
+          (is (not= (expected 0) (expected 1)))
+          (is (not= (expected 2) (expected 3)))
+          (vreset! misses 0)
+          (transcendental/with-exp-interval-cache
+           (fn []
+             (is (= expected (run)))
+             (is (= expected (run)))
+             (is (= 4 @misses))))
+          (is (= expected (run)))
+          (is (= 8 @misses)))))))
+
+(deftest score-exp-cache-is-fresh-for-each-real-settle
+  (let [fs (vec (repeat 4 (exact 0)))
+        gs (vec (repeat 4 (exact 2)))
+        settle #(precision/settle-precision 20 base-model fs gs 1 {} 0)
+        exp transcendental/exp-interval
+        uncached @#'transcendental/exp-interval-uncached
+        requests (volatile! [])
+        misses (volatile! [])
+        run (fn []
+              (vreset! requests [])
+              (vreset! misses [])
+              (let [result (settle)]
+                (is (= :equal-prior (:convergence result)))
+                (is (< 0 (count @misses) (count @requests)))
+                (is (= (vec (distinct @requests)) @misses))
+                [(typed-print result) @misses]))]
+    (with-redefs-fn
+      {#'transcendental/exp-interval (fn [fuel x]
+                                     (vswap! requests conj (typed-print [fuel x]))
+                                     (exp fuel x))
+       #'transcendental/exp-interval-uncached (fn [fuel x]
+                                              (vswap! misses conj (typed-print [fuel x]))
+                                              (uncached fuel x))}
+      (fn [] (is (= (run) (run)))))))
+
 (deftest lean-bracket-uses-step-record-live-support
   ;; Live is E>0 and F finite, so policies 0 and 2 give K=2, lower=1/6,
   ;; and upper=1+(3-2)=2. F-top policy 1 and zero-habit policy 3 are absent.

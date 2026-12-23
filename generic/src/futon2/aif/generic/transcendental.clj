@@ -278,18 +278,7 @@
      (round-outward bits {:lo (*' (:lo interval) (:lo interval))
                          :hi (*' (:hi interval) (:hi interval))}))))
 
-(defn ^{:spec/lean "Real.exp"} exp-interval
-  "For exact rational x, choose the least k>=0 with y=x/2^k and |y|<=1/2.
-  With n=FUEL, S_n=sum_{j<n} y^j/j! and Taylor's remainder obeys
-  |R_n| <= |y|^n/n! * exp(|y|) < 2|y|^n/n!, since exp(1/2)<2.
-  Thus exp(y) lies in [S_n-r,S_n+r]. Its lower bound is clamped to 1/2:
-  exp(y)>=exp(-1/2)>1/2, the latter following by inversion from
-  exp(1/2)<2. Squaring is monotone on positive intervals, and relative
-  outward rounding preserves the enclosure at each step (cf. Lean expTaylor:
-  DarkTower/AIF/RationalExpTaylor.lean:34–49). Endpoints are Q embedded in R."
-  [fuel x]
-  {:pre [(int? fuel) (>= fuel 0) (number? x) (exact-rational? x)]
-   :post [(map? %)]}
+(defn- exp-interval-uncached [fuel x]
   (if (zero? x)
     (round-result fuel {:lo 1 :hi 1 :method :taylor-range-reduced :fuel fuel :input x
                         :error-bound 0 :convergence :exact})
@@ -314,6 +303,39 @@
            fuel {:lo (:lo result) :hi (:hi result)
                  :method :taylor-range-reduced :fuel fuel :input x
                  :error-bound error-bound :convergence :bounded}))))))
+
+(def ^:dynamic ^:private *exp-interval-cache* nil)
+
+(defn ^:no-doc with-exp-interval-cache
+  "Run one synchronous precision computation with a fresh exact exp lookup."
+  [settle]
+  (binding [*exp-interval-cache* (volatile! {})]
+    (settle)))
+
+(defn- exp-interval-key [fuel x]
+  (binding [*print-dup* true *print-readably* true *print-level* nil *print-length* nil]
+    (pr-str [fuel x])))
+
+(defn ^{:spec/lean "Real.exp"} exp-interval
+  "For exact rational x, choose the least k>=0 with y=x/2^k and |y|<=1/2.
+  With n=FUEL, S_n=sum_{j<n} y^j/j! and Taylor's remainder obeys
+  |R_n| <= |y|^n/n! * exp(|y|) < 2|y|^n/n!, since exp(1/2)<2.
+  Thus exp(y) lies in [S_n-r,S_n+r]. Its lower bound is clamped to 1/2:
+  exp(y)>=exp(-1/2)>1/2, the latter following by inversion from
+  exp(1/2)<2. Squaring is monotone on positive intervals, and relative
+  outward rounding preserves the enclosure at each step (cf. Lean expTaylor:
+  DarkTower/AIF/RationalExpTaylor.lean:34–49). Endpoints are Q embedded in R."
+  [fuel x]
+  {:pre [(int? fuel) (>= fuel 0) (number? x) (exact-rational? x)]
+   :post [(map? %)]}
+  (if-let [cache *exp-interval-cache*]
+    (let [key (exp-interval-key fuel x)]
+      (if-some [result (get @cache key)]
+        result
+        (let [result (exp-interval-uncached fuel x)]
+          (vswap! cache assoc key result)
+          result)))
+    (exp-interval-uncached fuel x)))
 
 (defn ^{:spec/lean "Real.exp"} exp-of-interval
   "Use monotonicity of Real.exp to enclose exp([lo,hi]) by the lower endpoint

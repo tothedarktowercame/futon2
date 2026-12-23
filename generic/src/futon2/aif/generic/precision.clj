@@ -598,24 +598,7 @@
        :zero-excluded-cells (:zero-excluded-cells result)}
       result)))
 
-(defn ^{:spec/lean "DarkTower.AIF.Trial.PrecisionSettledFromPrior"} settle-precision
-  "Return the first-root cell reached from betaPrior, as specified by
-  PrecisionFirstRoot.lean:170-171. IsFirstRoot.eq_prior (:61-67) selects the
-  prior when its error is exactly zero. Both policy copies use StepRecord.Live
-  (E>0 and F finite), matching StepRecord.precisionErrorAt. Exact F classes use identical rational
-  priors and beliefs; exact G classes use identical future rollout states,
-  outcomes, preferences, and novelty inputs; W ranges over Live. If W has rank
-  at most one, W[k][g]=a_k*b_g and pi_i is proportional to
-  E_i*exp(-F_k-G_g/beta). Both pi.G and pi0.G equal nu.G with nu_g
-  proportional to b_g*exp(-G_g/beta). Thus
-  e(beta)=betaPrior-beta exactly. Otherwise whole-cell enclosures exclude
-  intervening zeros. At t>=T, precisionSettled_final (Turn.lean:638)
-  still gives beta=betaPrior exactly."
-  [fuel model fs gs t context delta-beta]
-  {:pre [(int? fuel) (>= fuel 0) (map? model) (vector? fs) (vector? gs)
-         (= (count fs) (count gs)) (int? t) (>= t 0) (map? context)
-         (number? delta-beta) (exact-rational? delta-beta) (>= delta-beta 0)]
-   :post [(map? %)]}
+(defn- settle-precision* [fuel model fs gs t context delta-beta]
   (let [beta-prior (:beta-prior model)]
     (cond
       (>= t (:horizon model))
@@ -710,3 +693,24 @@
                            :beta-bracket [a b] :width width
                            :delta-beta delta-beta :state-of-walk decorated}))))
                   result)))))))))
+
+(defn ^{:spec/lean "DarkTower.AIF.Trial.PrecisionSettledFromPrior"} settle-precision
+  "Return the first-root cell reached from betaPrior, as specified by
+  PrecisionFirstRoot.lean:170-171. IsFirstRoot.eq_prior (:61-67) selects the
+  prior when its error is exactly zero. Both policy copies use StepRecord.Live
+  (E>0 and F finite), matching StepRecord.precisionErrorAt. Exact F classes use identical rational
+  priors and beliefs; exact G classes use identical future rollout states,
+  outcomes, preferences, and novelty inputs; W ranges over Live. If W has rank
+  at most one, W[k][g]=a_k*b_g and pi_i is proportional to
+  E_i*exp(-F_k-G_g/beta). Both pi.G and pi0.G equal nu.G with nu_g
+  proportional to b_g*exp(-G_g/beta). Thus
+  e(beta)=betaPrior-beta exactly. Otherwise whole-cell enclosures exclude
+  intervening zeros. At t>=T, precisionSettled_final (Turn.lean:638)
+  still gives beta=betaPrior exactly."
+  [fuel model fs gs t context delta-beta]
+  {:pre [(int? fuel) (>= fuel 0) (map? model) (vector? fs) (vector? gs)
+         (= (count fs) (count gs)) (int? t) (>= t 0) (map? context)
+         (number? delta-beta) (exact-rational? delta-beta) (>= delta-beta 0)]
+   :post [(map? %)]}
+  (transcendental/with-exp-interval-cache
+   #(settle-precision* fuel model fs gs t context delta-beta)))
