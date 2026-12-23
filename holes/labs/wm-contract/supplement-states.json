@@ -85,12 +85,12 @@
       "id": "RN-7",
       "release-note": 7,
       "title": "The operator's answer as an outside kind",
-      "state": "with Joe",
+      "state": "being changed",
       "lean": [
         "DarkTower/WarMachine/LifecycleUpperOperator.lean",
         "DarkTower/AIF/OutsideKind.lean"
       ],
-      "source": "LOCK #1: fallback (A) taken by claude-67, stated not instantiated; Joe may overrule (answers not yet evidence)"
+      "source": "Joe 2026-12-23 chose option (B): O1–O6 of LifecycleUpperOperator.lean written before the lock (via claude-67); O1 dispatched"
     },
     {
       "id": "RN-8",
@@ -120,11 +120,11 @@
     {
       "id": "OI-operator-AB",
       "title": "Operator's answer as evidence now (B) or after the lock (A)",
-      "state": "with Joe",
+      "state": "being changed",
       "lean": [
         "DarkTower/WarMachine/LifecycleUpperOperator.lean"
       ],
-      "source": "LOCK #1; told to Joe 2026-12-23, (A) recommended"
+      "source": "Joe 2026-12-23: \"option B, because we want a final clear, clear and you know, closed and complete specification\"; O1–O6 in progress"
     },
     {
       "id": "OI-lower-B-freeze",

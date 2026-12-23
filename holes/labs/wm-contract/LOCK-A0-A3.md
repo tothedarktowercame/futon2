@@ -42,9 +42,21 @@ to tie the stacked record to the click the machine runs.
      information gain, so it is chosen on preference and cost only. An answer is retained on the
      record and reaches the machine only through what the operator changes in the world, read by
      a later click's instrument. O1 and the O2 contract are the first items after the lock.
+     **Overruled by Joe, 2026-12-23: option (B).** Joe: "option B, because we want a final clear,
+     clear and you know, closed and complete specification we don't want to leave a specification
+     with Hanging things that are not done"; and before that, "we don't need to Build Closure
+     before we lock the specification" (the choice concerns Lean only; via claude-67). So the
+     owed items O1–O6 of `LifecycleUpperOperator.lean` are written before the lock, in the order
+     O1 → O2 → O3 → O4 → O5 → O6, and the declared limit above is withdrawn once they land.
+     The outside-kind upper level carries and learns B with credit to the enacted action, by the
+     BL-2E statistic and sidecar (`LifecycleUpperTransitions.lean`), not the generic
+     policy-weighted count. O4's bad cases: an answer for a residual with no outstanding request;
+     an answer received in the same step as a replay reading; an unreceived answer that changes a
+     count; one answer credited at two steps. If O6 fails as stated for the leak-seeded tables,
+     the counterexample goes to claude-67.
      **O2 record contract (fixed in advance, claude-67):** validity of the fixed-upper record
      learns A and C only, per kind, each with its own forgetting rate (linked kind ω_A = 9/10,
-     ω_C = 1; outside kind rate 1 for both); B learned at the declared rate (Joe's B-learning ruling below); D and E are given and the
+     ω_C = 1; outside kind rate 1 for both); B learned at the declared rate with credit to the enacted action, by the BL-2E statistic and sidecar (Joe's B-learning and (E) rulings below); D and E are given and the
      record requires before = after for them; no precision field; raw likelihood. An unreceived outside kind
      (O1's `none`) has likelihood factor 1 and adds no A or C count. Validity is stated over the
      actual lower runs, early stops included, with the click records from `clickRecorded` as the
@@ -200,10 +212,11 @@ The **statements** of the A0–A3 specification at that revision (plan section 1
 
 - **Proposed declared values for the operator seed and the upper level (proposer claude-67,
   2026-12-23, under Joe's pre-approval; `~/storage/c67/spec-lock-list-2026-12-23.md`).**
-  Operator's answer given claim truth: counts 9/1/1/9 (reliability 9/10). Return answered /
-  unanswered: 1/1. Upper level: work 1, stay 1 (a failing claim comes to hold about half the
-  time when worked on); leak 1/256; delivered preference 4, undelivered 1. The operator-seed
-  values apply only if Joe accepts the operator as the instrument of a return (LR-c, pending).
+  Operator's answer given claim truth: counts 9/1/1/9 (reliability 9/10), the seed of the
+  upper level's outside kind (`OperatorSeed`). Upper level: work 1, stay 1 (a failing claim comes to hold about half the
+  time when worked on); leak 1/256; delivered preference 4, undelivered 1. (The answered /
+  unanswered return counts were dropped with the instrument-of-a-return form, which Joe
+  rejected.)
 - **Declared limits of the specification lock (claude-67's lock list, 2026-12-23; Joe: "exactly
   what is needed to produce a coherent safe-to-run up-to-date AIF-compliant machine").**
   Residuals and instruments are specified for VERIFY only; in any other phase the machine
