@@ -88,7 +88,15 @@ to tie the stacked record to the click the machine runs.
   within one click nothing is observed between the two steps, so credit on fails->holds under
   attempt comes from the leak seed and the step-1 cell, not from an observed flip; and Joe's limit
   "work changes truth only at the upper level" describes the seeds, not what the counts may drift
-  to. Keep (default) or freeze lower B later: put to Joe. The manifest's
+  to. **Enacted-action credit (BL-d addendum, BL-1 STOP):** MD-B-LEARNED credits the enacted action,
+  but the eq. 32 learner weights every policy's action by a stop posterior not conditioned on the
+  action taken, so at the click the unselected action gets positive credit for an observation the
+  selected action produced (falsifier (ii) in fact). claude-67 prefers (E), limited to B: a new B
+  learner beside the generic one, crediting pair mass conditioned on the enacted action to that
+  action's slice, click and upper continuations re-pointed for B only, enacted action a record
+  field; A, C, D, E learning unchanged; +1–2 packets. Alternative (P): reword MD-B-LEARNED to the
+  posterior-weighted learner (no packets). Put to Joe 2026-12-23, (E) recommended; discovery BL-Ed
+  (openai-24) in flight. Keep (default) or freeze lower B later: put to Joe. The manifest's
   `:model/learned-transition-b :discharged` is overstated for the lifecycle until BL-1/BL-2 land.
 - **Paths not taken, to revisit if warranted (Joe, 2026-12-23):** (i) the upper preference
   weighted by benefit or graded by the benefit rung ladder, not a yes/no on delivery; (ii) the
