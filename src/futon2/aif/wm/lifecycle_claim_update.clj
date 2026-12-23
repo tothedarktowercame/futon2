@@ -63,8 +63,15 @@
 (defn- refusal [reason detail]
   {:status :refused :reason reason :detail detail})
 
+(defn- exact-number?
+  "Only exact integers and ratios are supported. BigDecimal and floating
+  point leaves are refused, never coerced to exact (a non-terminating
+  expansion would throw) and never silently mixed into Ratio arithmetic."
+  [x]
+  (or (integer? x) (ratio? x)))
+
 (defn- bounded-rational? [x]
-  (and (rational? x) (<= 0 x) (<= x 1)))
+  (and (exact-number? x) (<= 0 x) (<= x 1)))
 
 (defn- stochastic-vector? [v n]
   (and (vector? v) (= n (count v))
