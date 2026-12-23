@@ -80,8 +80,13 @@ to tie the stacked record to the click the machine runs.
      pinned by `stat_eq` to the enacted smoothing. `next_b` / `next_b_enacted` / `next_b_off` /
      `next_b_stop_zero`, `next_a` / `next_c` (O1 equations), `next_fixed_de`, `next_raw_carry`,
      `next_trial_reads_after`, `next_lower`. Plants refused: unenacted credit, wrong after,
-     re-seed, scaled row; positive control 3/4 → 77/104. The untaken-action-witness plant
-     (claude-67) is in an addendum still running. Live: 0.
+     re-seed, scaled row; positive control 3/4 → 77/104. Follow-up `09fecf6726` (claude-67's
+     witness note): `Setup` now carries the lower `LevelRecorded`, and `Run.stepOneRecord` holds a
+     record q with `Records (run 1) q` and `ground (run 1) q (turn 0 action)`; `Run.enacted` is
+     derived from it, so enactment is read off the actual step-1 record. Plant
+     `wrong_enactment_refused`: no record of the run grounds the opposite action. Stop 0 uses the
+     local `next_b_stop_zero`; BL-1E's `oneStep_forget_only_at_stop_zero` is type-compatible but
+     lives in WarMachine, which this generic module may not import. Live: 0.
      **O2 record contract (fixed in advance, claude-67):** validity of the fixed-upper record
      learns A and C only, per kind, each with its own forgetting rate (linked kind ω_A = 9/10,
      ω_C = 1; outside kind rate 1 for both); B learned at the declared rate with credit to the enacted action, by the BL-2E statistic and sidecar (Joe's B-learning and (E) rulings below); D and E are given and the
