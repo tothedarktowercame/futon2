@@ -42,6 +42,45 @@
   {:obligation/id :model/free-energy-decomposition :family :F-model :state :discharged :source ["Turn" "TaskModelContract"] :depends [:model/belief-and-smoothing :model/preferences-c]}
   {:obligation/id :model/posterior-temperature-action :family :F-model :state :discharged :source ["Turn" "PrecisionLearning"] :depends [:model/free-energy-decomposition :model/habit-e]}
 
+  ;; Signed lifecycle — registered gaps, not accepted coverage.
+  {:obligation/id :lifecycle/claim-update :family :F-model :state :residual
+   :source ["DarkTower/WarMachine/LifecycleClickModelD.lean:ModelClaimBeliefTransitionD"
+            "DarkTower/WarMachine/LifecycleClickModelD.lean:ModelAdapterConsistentD"
+            "DarkTower/WarMachine/LifecycleClickModelD.lean:HandedPriorFor"
+            "DarkTower/WarMachine/LifecycleClickModelD.lean:ModelRecordRepresentsTrialWithinD"]
+   :depends [:model/initial-state-d :model/belief-and-smoothing :model/likelihood-a :model/learned-transition-b]
+   :residual/ref :R-LX/claim-update}
+  {:obligation/id :lifecycle/slice-counts :family :F-model :state :residual
+   :source ["DarkTower/WarMachine/LifecycleCountSlice.lean:SliceCounts"
+            "DarkTower/WarMachine/LifecycleCountSlice.lean:aCount"
+            "DarkTower/WarMachine/LifecycleCountSlice.lean:bCount"
+            "DarkTower/WarMachine/LifecycleCountSlice.lean:concentrations"
+            "DarkTower/WarMachine/LifecycleClickLevel.lean:ClickRun.estimate"
+            "DarkTower/WarMachine/LifecycleClickLevel.lean:ClickRun.after"
+            "DarkTower/WarMachine/LifecycleClickTransitions.lean:afterE_other_counts"]
+   :depends [:model/finite-indexing :model/likelihood-a :model/preferences-c :model/initial-state-d :model/habit-e :trial/learn-once-at-close]
+   :residual/ref :R-LX/slice-counts}
+  {:obligation/id :lifecycle/click-b :family :F-model :state :residual
+   :source ["DarkTower/WarMachine/LifecycleClickTransitions.lean:oneStepPairMass"
+            "DarkTower/WarMachine/LifecycleClickTransitions.lean:afterE"
+            "DarkTower/WarMachine/LifecycleClickTransitions.lean:afterE_b"
+            "DarkTower/WarMachine/LifecycleClickTransitions.lean:afterE_b_off_action"
+            "DarkTower/WarMachine/LifecycleClickTransitions.lean:TransitionSidecar.ValidFor"
+            "DarkTower/WarMachine/LifecycleClickTransitionRec.lean:checkB_click_sound_rec"]
+   :depends [:model/learned-transition-b :roster/selected-enacted-identity :trial/learn-once-at-close]
+   :residual/ref :R-LX/click-b}
+  {:obligation/id :lifecycle/upper-model :family :F-model :state :residual
+   :source ["DarkTower/WarMachine/LifecycleUpper.lean:UpperState"
+            "DarkTower/WarMachine/LifecycleUpper.lean:delivered"
+            "DarkTower/WarMachine/LifecycleUpper.lean:UpperCounts"
+            "DarkTower/WarMachine/LifecycleUpper.lean:bCount"
+            "DarkTower/WarMachine/LifecycleUpper.lean:cCount_eq_of_flag"
+            "DarkTower/WarMachine/LifecycleUpper.lean:CountsPositive"
+            "DarkTower/WarMachine/LifecycleUpper.lean:WorkIsLocal"
+            "DarkTower/WarMachine/LifecycleUpperOutside.lean:u1"]
+   :depends [:model/finite-indexing :model/preferences-c :roster/finite-bounded-set]
+   :residual/ref :R-LX/upper-model}
+
   ;; F-kinds — typed observations, masks, counts, and precision.
   {:obligation/id :kinds/finite-inventory :family :F-kinds :state :discharged :source ["RunRecord.KindTables" "joe-2026-12-14-kinds"]}
   {:obligation/id :kinds/joint-completion-station :family :F-kinds :state :discharged :source ["TaskModelContract/MD-JOINT-COMPLETION-STATION"] :depends [:kinds/finite-inventory]}
@@ -53,6 +92,34 @@
   {:obligation/id :kinds/further-outcomes :family :F-kinds :state :residual :source ["residual-extensions"] :residual/ref :R-FIRST-05}
   {:obligation/id :kinds/precision-per-state :family :F-kinds :state :residual :source ["joe-2026-12-14 precision decision"] :residual/ref :R-FIRST-06}
 
+  ;; Signed lifecycle — registered gaps, not accepted coverage.
+  {:obligation/id :lifecycle/optional-outside :family :F-kinds :state :residual
+   :source ["DarkTower/AIF/OutsideKindOptional.lean:Level.withOutsideOptional"
+            "DarkTower/AIF/OutsideKindOptional.lean:outsideJoinOptional"
+            "DarkTower/AIF/OutsideKindOptional.lean:outsideOptional_summands_none"
+            "DarkTower/AIF/OutsideKindOptional.lean:outsideOptional_linked_summands_eq_direct"
+            "DarkTower/WarMachine/LifecycleUpperOperator.lean:operatorCount"
+            "DarkTower/WarMachine/LifecycleUpperOperator.lean:upperKindCounts"]
+   :depends [:kinds/finite-inventory :kinds/masked-vectors :kinds/linked-and-outside :stack/outside-vectors]
+   :residual/ref :R-LX/optional-outside}
+  {:obligation/id :lifecycle/upper-kind-learning :family :F-kinds :state :residual
+   :source ["DarkTower/AIF/OutsideKindRecord.lean:DeclaredRates"
+            "DarkTower/AIF/OutsideKindRecord.lean:UpperValid"
+            "DarkTower/AIF/OutsideKindEnactedB.lean:next_a"
+            "DarkTower/AIF/OutsideKindEnactedB.lean:next_c"
+            "DarkTower/AIF/OutsideKindEnactedB.lean:next_fixed_de"
+            "DarkTower/WarMachine/LifecycleUpperOutside.lean:linkedAForget"
+            "DarkTower/WarMachine/LifecycleUpperOutside.lean:declaredRates"]
+   :depends [:kinds/per-kind-counts :model/initial-state-d :model/habit-e :trial/learn-once-at-close]
+   :residual/ref :R-LX/upper-kind-learning}
+  {:obligation/id :lifecycle/answer-receipt :family :F-kinds :state :residual
+   :source ["DarkTower/WarMachine/LifecycleAnswerRule.lean:AnswerReceipt"
+            "DarkTower/WarMachine/LifecycleAnswerRule.lean:numberedAnswer"
+            "DarkTower/WarMachine/LifecycleAnswerRule.lean:NoSameResidualReading"
+            "DarkTower/WarMachine/LifecycleAnswerRule.lean:StepAnswerOk"]
+   :depends [:kinds/linked-and-outside :stack/outside-vectors :record/no-invented-defaults]
+   :residual/ref :R-LX/answer-receipt}
+
   ;; F-trial — lifecycle, stop, learning, carry, and replay identity.
   {:obligation/id :trial/identity-and-epochs :family :F-trial :state :discharged :source ["task_trial.clj breadcrumb" "TrialLearning"]}
   {:obligation/id :trial/pinned-policy-roster :family :F-trial :state :discharged :source ["task_trial.clj breadcrumb" "CandidateRoster"] :depends [:trial/identity-and-epochs]}
@@ -63,12 +130,70 @@
   {:obligation/id :trial/idempotent-consumption :family :F-trial :state :discharged :source ["outer_state.clj breadcrumb"] :depends [:trial/identity-and-epochs]}
   {:obligation/id :trial/legacy-migration :family :F-trial :state :discharged :source ["aligned-build migration"] :depends [:trial/identity-and-epochs]}
 
+  ;; Signed lifecycle — registered gaps, not accepted coverage.
+  {:obligation/id :lifecycle/click-timeline :family :F-trial :state :residual
+   :source ["DarkTower/WarMachine/LifecycleCountSliceStart.lean:startReceipts"
+            "DarkTower/WarMachine/LifecycleClickLevel.lean:ClickRun"
+            "DarkTower/WarMachine/LifecycleClickLevel.lean:ClickRun.stopped"
+            "DarkTower/WarMachine/LifecycleClickLevel.lean:ClickRun.record_rcv_zero"
+            "DarkTower/WarMachine/LifecycleClickLevel.lean:ClickRun.record_rcv_one"
+            "DarkTower/WarMachine/LifecycleTurn.lean:ClickReceived"
+            "DarkTower/WarMachine/LifecycleTurn.lean:ClickReceived.payload"
+            "DarkTower/WarMachine/LifecycleTurn.lean:OperatorReturnValid"]
+   :depends [:trial/identity-and-epochs :trial/stopping-evidence :record/no-invented-defaults]
+   :residual/ref :R-LX/click-timeline}
+  {:obligation/id :lifecycle/upper-stop :family :F-trial :state :residual
+   :source ["DarkTower/WarMachine/LifecycleUpper.lean:UpperState"
+            "DarkTower/AIF/OutsideKindEnactedB.lean:Setup.level"
+            "DarkTower/AIF/OutsideKindRecordOfRun.lean:assemble"
+            "DarkTower/AIF/OutsideKindRecordOfRun.lean:lower_one"
+            "DarkTower/AIF/OutsideKindRecordOfRun.lean:assemble_b_stop_zero"
+            "DarkTower/WarMachine/LifecycleAnswerRuleRec.lean:TypedStepsRec"]
+   :depends [:trial/stopping-evidence :stack/lower-record-pins :roster/selected-enacted-identity]
+   :residual/ref :R-LX/upper-stop}
+
   ;; F-stack — the coupling itself, not just independently valid sides.
   {:obligation/id :stack/lower-record-pins :family :F-stack :state :discharged :source ["KindsStackRecord" "aligned-build stack schema"]}
   {:obligation/id :stack/linked-vector :family :F-stack :state :discharged :source ["KindsStackInput" "OutsideKind"] :depends [:stack/lower-record-pins :kinds/linked-and-outside]}
   {:obligation/id :stack/outside-vectors :family :F-stack :state :discharged :source ["KindsStackInput"] :depends [:kinds/linked-and-outside]}
   {:obligation/id :stack/descent-and-ascent :family :F-stack :state :discharged :source ["RecLevel.stackKinds" "KindsLevelRecordOfRun"] :depends [:stack/linked-vector :stack/outside-vectors]}
   {:obligation/id :stack/coupling-and-lower-carry :family :F-stack :state :discharged :source ["RationalCheckKindsStack" "RationalCheckKindsLevels"] :depends [:stack/descent-and-ascent :trial/carry-chain]}
+
+  ;; Signed lifecycle — registered gaps, not accepted coverage.
+  {:obligation/id :lifecycle/leaky-link :family :F-stack :state :residual
+   :source ["DarkTower/WarMachine/LifecycleUpper.lean:toLowerState"
+            "DarkTower/WarMachine/LifecycleUpper.lean:linkRowsSum"
+            "DarkTower/WarMachine/LifecycleUpper.lean:toLowerState_pos"
+            "DarkTower/WarMachine/LifecycleUpper.lean:handsDownClaimBelief"
+            "DarkTower/WarMachine/LifecycleUpper.lean:upperLink"
+            "DarkTower/WarMachine/LifecycleAnswerRuleRec.lean:TypedStepsRec.handed_descent"
+            "DarkTower/WarMachine/LifecycleAnswerRuleRec.lean:TypedStepsRec.incoming_matches_trial"
+            "DarkTower/WarMachine/LifecycleAnswerRuleRec.lean:TypedStepsRec.before_of_exact_descent"
+            "DarkTower/AIF/OutsideKindRecord.lean:Valid"]
+   :depends [:stack/descent-and-ascent :stack/linked-vector :model/initial-state-d]
+   :residual/ref :R-LX/leaky-link}
+  {:obligation/id :lifecycle/upper-b :family :F-stack :state :residual
+   :source ["DarkTower/AIF/OutsideKindEnactedB.lean:enactedPairMass"
+            "DarkTower/AIF/OutsideKindEnactedB.lean:next_b_enacted"
+            "DarkTower/AIF/OutsideKindEnactedB.lean:next_b_stop_zero"
+            "DarkTower/AIF/OutsideKindEnactedB.lean:next_raw_carry"
+            "DarkTower/WarMachine/LifecycleUpperOutside.lean:stat_eq_oneStep"
+            "DarkTower/WarMachine/LifecycleUpperOutside.lean:plant_reseed_record_refused"
+            "DarkTower/WarMachine/LifecycleUpperTransitionRec.lean:checkB_upper_sound_rec"
+            "DarkTower/WarMachine/LifecycleUpperTransitionRec.lean:checkB_certified_upper_rec"]
+   :depends [:model/learned-transition-b :trial/carry-chain :roster/selected-enacted-identity :stack/coupling-and-lower-carry]
+   :residual/ref :R-LX/upper-b}
+  {:obligation/id :lifecycle/carry :family :F-stack :state :residual
+   :source ["DarkTower/AIF/OutsideKindRecord.lean:Record.Carries"
+            "DarkTower/WarMachine/LifecycleClickTransitionRec.lean:ValidConsecutiveB"
+            "DarkTower/WarMachine/LifecycleClickTransitionRec.lean:checkCarryB_sound_rec"
+            "DarkTower/AIF/OutsideKindRecordTol.lean:ValidStackWithin"
+            "DarkTower/WarMachine/LifecycleUpperTransitionRec.lean:u8_stack_rec"
+            "DarkTower/WarMachine/LifecycleUpperTransitionRec.lean:u8_stack_with_lower_rec"
+            "DarkTower/WarMachine/LifecycleAnswerRuleRec.lean:ValidConsecutiveRec"
+            "DarkTower/WarMachine/LifecycleAnswerRuleRec.lean:LedgerHistoryRec.second"]
+   :depends [:trial/carry-chain :stack/coupling-and-lower-carry :operation/atomic-trial-close]
+   :residual/ref :R-LX/carry}
 
   ;; F-roster — bounded retrieval, fitting, topology, and enacted identity.
   {:obligation/id :roster/finite-bounded-set :family :F-roster :state :discharged :source ["CandidateRoster" "Construction"]}
@@ -80,6 +205,16 @@
   {:obligation/id :roster/separate-learning-labels :family :F-roster :state :discharged :source ["pattern retrieval strategy"] :depends [:roster/selected-enacted-identity :model/learned-transition-b]}
   {:obligation/id :roster/retrieval-optimality :family :F-roster :state :residual :source ["first-build residual"] :residual/ref :R-FIRST-01}
   {:obligation/id :roster/automatic-pattern-mining :family :F-roster :state :residual :source ["first-build residual"] :residual/ref :R-FIRST-02}
+
+  ;; Signed lifecycle — registered gaps, not accepted coverage.
+  {:obligation/id :lifecycle/candidate-epoch :family :F-roster :state :residual
+   :source ["DarkTower/WarMachine/LifecycleUpper.lean:UpperState"
+            "DarkTower/WarMachine/LifecycleUpper.lean:UpperObservation"
+            "DarkTower/WarMachine/LifecycleClickRecordTol.lean:execution_tie_rec"
+            "DarkTower/WarMachine/LifecycleProperties.lean:splitResidual"
+            "DarkTower/WarMachine/LifecycleProperties.lean:splitResidual_preserves_belief"]
+   :depends [:roster/finite-bounded-set :roster/selected-enacted-identity :trial/identity-and-epochs :trial/pinned-policy-roster]
+   :residual/ref :R-LX/candidate-epoch}
 
   ;; F-record — faithful, compact, executable assurance records.
   {:obligation/id :record/versioned-schemas :family :F-record :state :discharged :source ["RunRecord" "canonical Clojure data"]}
@@ -99,6 +234,57 @@
   {:obligation/id :model/live-field-inner-cascade-makeup :family :F-model :state :residual
    :source ["Joe 2026-12-20 live-field ruling"] :residual/ref :R-FIRST-13}
 
+  ;; Signed lifecycle — registered gaps, not accepted coverage.
+  {:obligation/id :lifecycle/bounded-numerics :family :F-record :state :residual
+   :source ["DarkTower/AIF/OutsideKindRecordTol.lean:deltaMax"
+            "DarkTower/AIF/OutsideKindRecordTol.lean:epsilonMax"
+            "DarkTower/AIF/OutsideKindRecordTol.lean:ValidCapped"
+            "DarkTower/AIF/OutsideKindRecordTol.lean:over_cap_refused"
+            "DarkTower/WarMachine/LifecycleClickRecordTol.lean:declaredTol_zero"
+            "DarkTower/WarMachine/LifecycleClickRecordTol.lean:gap_over_cap"
+            "DarkTower/WarMachine/LifecycleClickRecordTol.lean:no_full_cast_click_at_zero"]
+   :depends [:record/tolerance-and-rounding :record/clause-tree-checker :record/no-invented-defaults]
+   :residual/ref :R-LX/bounded-numerics}
+  {:obligation/id :lifecycle/action-boxes :family :F-record :state :residual
+   :source ["DarkTower/AIF/OutsideKindRecordTol.lean:ActionBoxes"
+            "DarkTower/AIF/OutsideKindRecordTol.lean:Certified"
+            "DarkTower/WarMachine/LifecycleClickRecordTol.lean:EnclosesStepZero"
+            "DarkTower/WarMachine/LifecycleClickRecordTol.lean:CertifiedClick"
+            "DarkTower/WarMachine/LifecycleClickRecordTol.lean:EnclosesUpperChoice"
+            "DarkTower/WarMachine/LifecycleClickRecordTol.lean:EnclosesUpperChoice.selects"]
+   :depends [:model/posterior-temperature-action :record/tolerance-and-rounding :roster/selected-enacted-identity]
+   :residual/ref :R-LX/action-boxes}
+  {:obligation/id :lifecycle/typed-click :family :F-record :state :residual
+   :source ["DarkTower/WarMachine/LifecycleClickRecordTol.lean:ModelCorrespondenceRec"
+            "DarkTower/WarMachine/LifecycleClickRecordTol.lean:RationalDecisionTables"
+            "DarkTower/WarMachine/LifecycleClickRecordTol.lean:TypedClickRec"
+            "DarkTower/WarMachine/LifecycleClickRecordCheckD.lean:checkRepresentsD"
+            "DarkTower/WarMachine/LifecycleClickRecordCheckD.lean:checkRepresentsD_sound"]
+   :depends [:record/versioned-schemas :record/clause-tree-checker :record/lean-fixture-bridge :model/initial-state-d]
+   :residual/ref :R-LX/typed-click}
+  {:obligation/id :lifecycle/typed-steps :family :F-record :state :residual
+   :source ["DarkTower/WarMachine/LifecycleAnswerRuleRec.lean:TypedStepsRec"
+            "DarkTower/WarMachine/LifecycleAnswerRuleRec.lean:TypedStepsRec.capped"
+            "DarkTower/WarMachine/LifecycleAnswerRuleRec.lean:TypedStepsRec.handed_descent"
+            "DarkTower/WarMachine/LifecycleAnswerRuleRec.lean:TypedStepsRec.toExecutionRec"
+            "DarkTower/WarMachine/LifecycleUpperTransitionRec.lean:U8Rec"
+            "DarkTower/WarMachine/LifecycleUpperTransitionRec.lean:u8_rec"]
+   :depends [:stack/lower-record-pins :stack/descent-and-ascent :record/versioned-schemas :record/compact-content-pins]
+   :residual/ref :R-LX/typed-steps}
+  {:obligation/id :lifecycle/execution :family :F-record :state :residual
+   :source ["DarkTower/WarMachine/LifecycleClickRecordTol.lean:ExecutionRec"
+            "DarkTower/WarMachine/LifecycleClickRecordTol.lean:execution_tie_rec"
+            "DarkTower/WarMachine/LifecycleAnswerRuleRec.lean:TypedStepsRec.toExecutionRec"
+            "DarkTower/WarMachine/LifecycleUpperTransitionRec.lean:enacted_candidate_rec"]
+   :depends [:roster/selected-enacted-identity :operation/dispatch-pin-validation :stack/lower-record-pins]
+   :residual/ref :R-LX/execution}
+  {:obligation/id :lifecycle/joint-record :family :F-record :state :residual
+   :source ["DarkTower/WarMachine/LifecycleJointFixtureStack.lean:run1_history"
+            "DarkTower/WarMachine/LifecycleJointFixtureStack.lean:lifecycle_joint"
+            "DarkTower/AIF/OutsideKindRecordTol.lean:ValidStackWithin"]
+   :depends [:record/positive-and-falsifiers :record/lean-fixture-bridge :stack/coupling-and-lower-carry]
+   :residual/ref :R-LX/joint-record}
+
   ;; F-operation — handoff, durability, inspectability, and guarded use.
   {:obligation/id :operation/atomic-trial-close :family :F-operation :state :discharged :source ["outer_state.clj breadcrumb" "handoff checklist"] :depends [:trial/learn-once-at-close]}
   {:obligation/id :operation/dispatch-pin-validation :family :F-operation :state :discharged :source ["selection/enactment pin breadcrumb"] :depends [:roster/selected-enacted-identity]}
@@ -115,7 +301,43 @@
   {:obligation/id :operation/guarded-enactment :family :F-operation :state :discharged :source ["progressive stage 8"] :depends [:operation/advisory-campaign :operation/dispatch-pin-validation]}
   {:obligation/id :operation/agency-adapter :family :F-operation :state :residual :source ["first-build residual"] :residual/ref :R-FIRST-03}
   {:obligation/id :operation/self-heal :family :F-operation :state :residual :source ["residual-extensions"] :residual/ref :R-FIRST-04}
-  {:obligation/id :operation/prospective-claims :family :F-operation :state :residual :source ["first-build residual"] :residual/ref :R-FIRST-08}]
+  {:obligation/id :operation/prospective-claims :family :F-operation :state :residual :source ["first-build residual"] :residual/ref :R-FIRST-08}
+
+  ;; Signed lifecycle — registered gaps, not accepted coverage.
+  {:obligation/id :lifecycle/boundary :family :F-operation :state :residual
+   :source ["DarkTower/WarMachine/LifecycleTurn.lean:OperatorReturnValid"
+            "DarkTower/WarMachine/LifecycleTurn.lean:LocalReturnEFEObligation"
+            "DarkTower/WarMachine/LifecycleTurn.lean:StepCostValid"
+            "DarkTower/WarMachine/LifecycleTurn.lean:BoundaryValid"
+            "DarkTower/WarMachine/LifecycleClickModel.lean:RuledClauses"
+            "DarkTower/WarMachine/LifecycleProperties.lean:modelConforms_fuelBoundsTheRun"
+            "DarkTower/WarMachine/LifecycleProperties.lean:terminalRun_length_le_fuel_add_one"]
+   :depends [:operation/guarded-enactment :operation/dispatch-pin-validation :roster/retrieval-and-gating-provenance]
+   :residual/ref :R-LX/boundary}
+  {:obligation/id :lifecycle/request-ledger :family :F-operation :state :residual
+   :source ["DarkTower/WarMachine/LifecycleAnswerRule.lean:RequestKey"
+            "DarkTower/WarMachine/LifecycleAnswerRule.lean:consume"
+            "DarkTower/WarMachine/LifecycleAnswerRule.lean:issue"
+            "DarkTower/WarMachine/LifecycleAnswerRule.lean:advance"
+            "DarkTower/WarMachine/LifecycleAnswerRule.lean:StepAnswerOk"
+            "DarkTower/WarMachine/LifecycleAnswerRuleRec.lean:LedgerHistoryRec"
+            "DarkTower/WarMachine/LifecycleAnswerRuleRec.lean:LedgerHistoryRec.second"
+            "DarkTower/WarMachine/LifecycleAnswerRuleRec.lean:AnswerRuleOkRec"]
+   :depends [:trial/idempotent-consumption :trial/carry-chain :operation/atomic-trial-close :operation/compare-and-swap]
+   :residual/ref :R-LX/request-ledger}
+  {:obligation/id :lifecycle/publication :family :F-operation :state :residual
+   :source ["DarkTower/WarMachine/LifecycleUpperPublished.lean:filtered"
+            "DarkTower/WarMachine/LifecycleUpperPublished.lean:PublicationReads"
+            "DarkTower/WarMachine/LifecycleUpperPublished.lean:PublishedOkRec"
+            "DarkTower/WarMachine/LifecycleUpperPublished.lean:PublishedOkRec.read"]
+   :depends [:model/belief-and-smoothing :trial/smoothing-trust-boundary :operation/inspectable-output]
+   :residual/ref :R-LX/publication}
+  {:obligation/id :lifecycle/live-export :family :F-operation :state :residual
+   :source ["DarkTower/WarMachine/LifecycleClickReader.lean:total_conforming_not_violated"
+            "DarkTower/WarMachine/LifecycleClickReader.lean:run512e33df"
+            "DarkTower/WarMachine/LifecycleJointFixtureStack.lean:lifecycle_joint"]
+   :depends [:record/versioned-schemas :record/compact-content-pins :operation/reference-large-evidence :operation/inspectable-output]
+   :residual/ref :R-LX/live-export}]
  :residuals
  [{:residual/id :R-FIRST-01 :obligation/ref :roster/retrieval-optimality :class :empirical-unknown
    :not-preserved "retrieval quality is not known to be optimal" :runtime-consequence "scores cannot be described as relevance probabilities"
@@ -180,6 +402,167 @@
    :guard "the click and preview read only current mission/ticket/excursion projections; no hand-authored target list supplies a candidate, interpretation, want, or parameter"
    :evidence-needed "a live-field derivation or learned replacement for each declared constant"
    :owner :wm-build :reopen-when "the values are derived from the live field or learned"
+   :supersedes nil}
+  {:residual/id :R-LX/claim-update :obligation/ref :lifecycle/claim-update :class :build-gap
+   :not-preserved "Use decoded dHanded and exact stored A/B for D-aware Bayes; before/after selected scalar is the holds marginal over both probe states, other residual scalars stay unchanged."
+   :runtime-consequence "Current output does not establish this lifecycle obligation."
+   :guard "Keep out of accepted/discharged coverage until row-specific evidence exists."
+   :evidence-needed "A producer, independent validator, positive and refusal controls, and a pinned receipt."
+   :owner :wm-build :reopen-when "Row-specific producer and validator evidence is available."
+   :supersedes nil}
+  {:residual/id :R-LX/slice-counts :obligation/ref :lifecycle/slice-counts :class :build-gap
+   :not-preserved "Start with positive full-support slice A/B/C/D and live E; normalize in declared index order, forget/learn once from the very first actual click using its receipt and smoothing, keep raw counts."
+   :runtime-consequence "Current output does not establish this lifecycle obligation."
+   :guard "Keep out of accepted/discharged coverage until row-specific evidence exists."
+   :evidence-needed "A producer, independent validator, positive and refusal controls, and a pinned receipt."
+   :owner :wm-build :reopen-when "Row-specific producer and validator evidence is available."
+   :supersedes nil}
+  {:residual/id :R-LX/click-b :obligation/ref :lifecycle/click-b :class :build-gap
+   :not-preserved "Learn lower B from the normalized horizon-one joint pair statistic for the enacted action; other rows forget only; verify actual action/receipts and retain before, pair mass and after."
+   :runtime-consequence "Current output does not establish this lifecycle obligation."
+   :guard "Keep out of accepted/discharged coverage until row-specific evidence exists."
+   :evidence-needed "A producer, independent validator, positive and refusal controls, and a pinned receipt."
+   :owner :wm-build :reopen-when "Row-specific producer and validator evidence is available."
+   :supersedes nil}
+  {:residual/id :R-LX/upper-model :obligation/ref :lifecycle/upper-model :class :build-gap
+   :not-preserved "Use the indexed candidate × joint-truth upper model, positive seed and delivered/not-delivered preferences; work acts locally and upper choices are work candidates, not an upper return."
+   :runtime-consequence "Current output does not establish this lifecycle obligation."
+   :guard "Keep out of accepted/discharged coverage until row-specific evidence exists."
+   :evidence-needed "A producer, independent validator, positive and refusal controls, and a pinned receipt."
+   :owner :wm-build :reopen-when "Row-specific producer and validator evidence is available."
+   :supersedes nil}
+  {:residual/id :R-LX/optional-outside :obligation/ref :lifecycle/optional-outside :class :build-gap
+   :not-preserved "Separate linked and optional outside observations; absent outside has neutral likelihood, zero outside increment, no invented outcome, and leaves the linked reading intact; seed the answer likelihood with the declared 9/1/1/9 table."
+   :runtime-consequence "Current output does not establish this lifecycle obligation."
+   :guard "Keep out of accepted/discharged coverage until row-specific evidence exists."
+   :evidence-needed "A producer, independent validator, positive and refusal controls, and a pinned receipt."
+   :owner :wm-build :reopen-when "Row-specific producer and validator evidence is available."
+   :supersedes nil}
+  {:residual/id :R-LX/upper-kind-learning :obligation/ref :lifecycle/upper-kind-learning :class :build-gap
+   :not-preserved "Use raw upper per-kind A/C; linked forgetting A=9/10 and C=1, outside A=C=1; no likelihood-precision field/learning here, fixed upper D/E, only active receipts add credit."
+   :runtime-consequence "Current output does not establish this lifecycle obligation."
+   :guard "Keep out of accepted/discharged coverage until row-specific evidence exists."
+   :evidence-needed "A producer, independent validator, positive and refusal controls, and a pinned receipt."
+   :owner :wm-build :reopen-when "Row-specific producer and validator evidence is available."
+   :supersedes nil}
+  {:residual/id :R-LX/answer-receipt :obligation/ref :lifecycle/answer-receipt :class :build-gap
+   :not-preserved "Route at most one typed operator answer per active lower slot to the numbered upper outside kind for its pending request; forbid a reading of the same residual in that slot (other residual allowed)."
+   :runtime-consequence "Current output does not establish this lifecycle obligation."
+   :guard "Keep out of accepted/discharged coverage until row-specific evidence exists."
+   :evidence-needed "A producer, independent validator, positive and refusal controls, and a pinned receipt."
+   :owner :wm-build :reopen-when "Row-specific producer and validator evidence is available."
+   :supersedes nil}
+  {:residual/id :R-LX/click-timeline :obligation/ref :lifecycle/click-timeline :class :build-gap
+   :not-preserved "In a nonexhausted VERIFY click, select one attempt or return at lower step 0 with .nothing, then retain one real .said cell at step 1; a lower operator return receives (none,cost), ends, and initiates a request, not a synchronous answer."
+   :runtime-consequence "Current output does not establish this lifecycle obligation."
+   :guard "Keep out of accepted/discharged coverage until row-specific evidence exists."
+   :evidence-needed "A producer, independent validator, positive and refusal controls, and a pinned receipt."
+   :owner :wm-build :reopen-when "Row-specific producer and validator evidence is available."
+   :supersedes nil}
+  {:residual/id :R-LX/upper-stop :obligation/ref :lifecycle/upper-stop :class :build-gap
+   :not-preserved "Keep upper horizon one with active slots 0..stop only: slot 0 works on the preceding focus; a positive stop certifies the action at 0 and actual work at 1; never create observations or lower records after stop."
+   :runtime-consequence "Current output does not establish this lifecycle obligation."
+   :guard "Keep out of accepted/discharged coverage until row-specific evidence exists."
+   :evidence-needed "A producer, independent validator, positive and refusal controls, and a pinned receipt."
+   :owner :wm-build :reopen-when "Row-specific producer and validator evidence is available."
+   :supersedes nil}
+  {:residual/id :R-LX/leaky-link :obligation/ref :lifecycle/leaky-link :class :build-gap
+   :not-preserved "Normalize every upper→lower row with leak 1/256, bind the actual descended D cell-by-cell and the actual active lower estimate on ascent; keep the resulting lower marginal separate from the upper publication."
+   :runtime-consequence "Current output does not establish this lifecycle obligation."
+   :guard "Keep out of accepted/discharged coverage until row-specific evidence exists."
+   :evidence-needed "A producer, independent validator, positive and refusal controls, and a pinned receipt."
+   :owner :wm-build :reopen-when "Row-specific producer and validator evidence is available."
+   :supersedes nil}
+  {:residual/id :R-LX/upper-b :obligation/ref :lifecycle/upper-b :class :build-gap
+   :not-preserved "Seed upper raw B once; use the actual upper enacted work action and the horizon-one pair from the raw soft receipt stream; at stop 0 only forget and at seams never re-seed."
+   :runtime-consequence "Current output does not establish this lifecycle obligation."
+   :guard "Keep out of accepted/discharged coverage until row-specific evidence exists."
+   :evidence-needed "A producer, independent validator, positive and refusal controls, and a pinned receipt."
+   :owner :wm-build :reopen-when "Row-specific producer and validator evidence is available."
+   :supersedes nil}
+  {:residual/id :R-LX/carry :obligation/ref :lifecycle/carry :class :build-gap
+   :not-preserved "Check carried raw upper and lower counts across adjacent clicks/trials, matching fixed fields, link/numbering, and records, rather than comparing normalized B; lower raw B requires explicit sidecars beyond ValidStackWithin; compose with actual request history, not a reset."
+   :runtime-consequence "Current output does not establish this lifecycle obligation."
+   :guard "Keep out of accepted/discharged coverage until row-specific evidence exists."
+   :evidence-needed "A producer, independent validator, positive and refusal controls, and a pinned receipt."
+   :owner :wm-build :reopen-when "Row-specific producer and validator evidence is available."
+   :supersedes nil}
+  {:residual/id :R-LX/candidate-epoch :obligation/ref :lifecycle/candidate-epoch :class :build-gap
+   :not-preserved "Pin the finite candidate→residual roster/numbering through the upper trial; injective identity for the action tie, and a split/new residual opens a new trial with fresh declared priors."
+   :runtime-consequence "Current output does not establish this lifecycle obligation."
+   :guard "Keep out of accepted/discharged coverage until row-specific evidence exists."
+   :evidence-needed "A producer, independent validator, positive and refusal controls, and a pinned receipt."
+   :owner :wm-build :reopen-when "Row-specific producer and validator evidence is available."
+   :supersedes nil}
+  {:residual/id :R-LX/bounded-numerics :obligation/ref :lifecycle/bounded-numerics :class :build-gap
+   :not-preserved "Retain δ and ε with δmax=2^-20, εmax=3δmax, inspect positive-ε rational evidence for a received record, and reject out-of-cap rather than raising tolerance; check record self-consistency only."
+   :runtime-consequence "Current output does not establish this lifecycle obligation."
+   :guard "Keep out of accepted/discharged coverage until row-specific evidence exists."
+   :evidence-needed "A producer, independent validator, positive and refusal controls, and a pinned receipt."
+   :owner :wm-build :reopen-when "Row-specific producer and validator evidence is available."
+   :supersedes nil}
+  {:residual/id :R-LX/action-boxes :obligation/ref :lifecycle/action-boxes :class :build-gap
+   :not-preserved "Bound the actual recorded step-zero action masses (lower and upper), certify the stored action or refuse; nondegenerate unresolved top tie does not proceed, and degenerate equal/zero cases follow index order."
+   :runtime-consequence "Current output does not establish this lifecycle obligation."
+   :guard "Keep out of accepted/discharged coverage until row-specific evidence exists."
+   :evidence-needed "A producer, independent validator, positive and refusal controls, and a pinned receipt."
+   :owner :wm-build :reopen-when "Row-specific producer and validator evidence is available."
+   :supersedes nil}
+  {:residual/id :R-LX/typed-click :obligation/ref :lifecycle/typed-click :class :build-gap
+   :not-preserved "Assemble TypedClickRec: step/index, exact rational A/B representatives of both used rows, handed D and marginal adapter, D-aware correspondence, validity, cap, certified action. Rational representation checker must read the same holds marginal."
+   :runtime-consequence "Current output does not establish this lifecycle obligation."
+   :guard "Keep out of accepted/discharged coverage until row-specific evidence exists."
+   :evidence-needed "A producer, independent validator, positive and refusal controls, and a pinned receipt."
+   :owner :wm-build :reopen-when "Row-specific producer and validator evidence is available."
+   :supersedes nil}
+  {:residual/id :R-LX/typed-steps :obligation/ref :lifecycle/typed-steps :class :build-gap
+   :not-preserved "Assemble TypedStepsRec from exactly the active lower records, matching each stored slot and handed trial; re-use the upper cap, and require the checked upper choice at active 1."
+   :runtime-consequence "Current output does not establish this lifecycle obligation."
+   :guard "Keep out of accepted/discharged coverage until row-specific evidence exists."
+   :evidence-needed "A producer, independent validator, positive and refusal controls, and a pinned receipt."
+   :owner :wm-build :reopen-when "Row-specific producer and validator evidence is available."
+   :supersedes nil}
+  {:residual/id :R-LX/execution :obligation/ref :lifecycle/execution :class :build-gap
+   :not-preserved "Construct ExecutionRec for certified upper step-0 action: slot-1 typed lower record exactly the retained record, with boundary, actual enacted action and uniquely bound residual."
+   :runtime-consequence "Current output does not establish this lifecycle obligation."
+   :guard "Keep out of accepted/discharged coverage until row-specific evidence exists."
+   :evidence-needed "A producer, independent validator, positive and refusal controls, and a pinned receipt."
+   :owner :wm-build :reopen-when "Row-specific producer and validator evidence is available."
+   :supersedes nil}
+  {:residual/id :R-LX/joint-record :obligation/ref :lifecycle/joint-record :class :build-gap
+   :not-preserved "Use one supplied pair to check numeric/typed/enacted/raw-carry/history/publication obligations jointly, not disjoint fixtures for each layer; keep failures separately identified."
+   :runtime-consequence "Current output does not establish this lifecycle obligation."
+   :guard "Keep out of accepted/discharged coverage until row-specific evidence exists."
+   :evidence-needed "A producer, independent validator, positive and refusal controls, and a pinned receipt."
+   :owner :wm-build :reopen-when "Row-specific producer and validator evidence is available."
+   :supersedes nil}
+  {:residual/id :R-LX/boundary :obligation/ref :lifecycle/boundary :class :build-gap
+   :not-preserved "Enforce phase/return, reading freshness, independent judge/provenance, unique residuals, resolver, exact token/fuel checks and terminal shape; exhaustion has facts but no trial/step 1."
+   :runtime-consequence "Current output does not establish this lifecycle obligation."
+   :guard "Keep out of accepted/discharged coverage until row-specific evidence exists."
+   :evidence-needed "A producer, independent validator, positive and refusal controls, and a pinned receipt."
+   :owner :wm-build :reopen-when "Row-specific producer and validator evidence is available."
+   :supersedes nil}
+  {:residual/id :R-LX/request-ledger :obligation/ref :lifecycle/request-ledger :class :build-gap
+   :not-preserved "Issue from a checked return only after applying receipts to the pending-on-entry ledger; identify by issuing (run,step,residual), consume once, replay actual history/carry, and certify AnswerRuleOkRec on those same slots."
+   :runtime-consequence "Current output does not establish this lifecycle obligation."
+   :guard "Keep out of accepted/discharged coverage until row-specific evidence exists."
+   :evidence-needed "A producer, independent validator, positive and refusal controls, and a pinned receipt."
+   :owner :wm-build :reopen-when "Row-specific producer and validator evidence is available."
+   :supersedes nil}
+  {:residual/id :R-LX/publication :obligation/ref :lifecycle/publication :class :build-gap
+   :not-preserved "Retain the causal upper filtered holds share at every active step for each residual with PublishedOkRec; do not overwrite/read the lower after breadcrumb as that share or use later smoothing."
+   :runtime-consequence "Current output does not establish this lifecycle obligation."
+   :guard "Keep out of accepted/discharged coverage until row-specific evidence exists."
+   :evidence-needed "A producer, independent validator, positive and refusal controls, and a pinned receipt."
+   :owner :wm-build :reopen-when "Row-specific producer and validator evidence is available."
+   :supersedes nil}
+  {:residual/id :R-LX/live-export :obligation/ref :lifecycle/live-export :class :build-gap
+   :not-preserved "For a live conformance claim, persist a versioned, readable typed click/stack, link and count/enactment certificates, tolerance/boxes, ledger and causal publication on the exact run; retain explicit absence when unsupported."
+   :runtime-consequence "Current output does not establish this lifecycle obligation."
+   :guard "Keep out of accepted/discharged coverage until row-specific evidence exists."
+   :evidence-needed "A producer, independent validator, positive and refusal controls, and a pinned receipt."
+   :owner :wm-build :reopen-when "Row-specific producer and validator evidence is available."
    :supersedes nil}]
  :runtime-gates
  [{:gate/id :runtime/self-heal-disabled
