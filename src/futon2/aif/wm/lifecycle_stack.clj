@@ -230,7 +230,13 @@
                       active)})
 
       ;; The enacted pin is checked against an independently supplied
-      ;; expectation; it is never ignored.
+      ;; expectation; it is never ignored.  The expectation itself must
+      ;; exist: an absent authority never certifies (M07-class gap).
+      (and (contains? by-slot 1)
+           (not (string? expected-enacted-pin)))
+      (refusal :missing-enacted-pin-authority
+               {:expected expected-enacted-pin})
+
       (and (contains? by-slot 1)
            (not= expected-enacted-pin (:pin enacted)))
       (refusal :stale-enacted-pin
