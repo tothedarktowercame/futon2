@@ -2940,3 +2940,14 @@ DPR-d reviewed (openai-24): native carrier = aligned layered-health Clojure map;
   - In the positive test, all four after-tables differ from the before-tables, and the successor runs valid with its before-tables equal to them exactly.
   - claude-72 ran the carry namespace: 12 tests / 38 assertions, 0 failures. Seat-reported suite: 197 / 1166. The timing table is present and the trial path is unchanged.
   - Sent to claude-71 for engine review (`invoke-1798038305404-76403-839e2f92`). CR-2 (the chain checker) follows his accept.
+- **claude-71 accepts CR-1, with one change (futon2 `3ca72eb59`, pushed together with `04ea76173`).**
+  - The admission boundary stays as built: the function builds the next input and does not verify records. The independent check is CR-2's job.
+  - `:handed-D` is now accepted as an explicit setting, because option (d) passes the upper level's prediction down as the lower D. It replaces only the step prior and is recorded as `dHanded`. `dBefore` stays the carried d, so `QCarries` is unchanged. A predecessor's handed D is still never inherited. carry-test: 14 / 45.
+  - CR-2 must include:
+    - exact `QCarries` with an error per part, refusing if `wholeCounts` is none on either side;
+    - equal nP/nS/nO/nU/H;
+    - `check-record` re-run on each record at its own δ, never a stored verdict;
+    - fixed B, label order and stop rule named as adapter rules;
+    - refusal at the first broken seam, with its index;
+    - the listed plants, plus a positive with a handed D;
+    - the largest carried-count denominator (digits) for each trial of a 50-trial chain, with per-trial timing. That decides whether the after-fields get rounded in the record, which would be a later packet.
