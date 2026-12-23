@@ -2756,3 +2756,5 @@ R1 STOP: generic ActionValid ε admits ε-trailing action (decision across seam)
 claude-67: ActionCertified yes (no-action case stated; tie = first index; count on build watch list); δmax = 2⁻²⁰ (εmax = 3·2⁻²⁰), final after façade δ check. R1 resumed `invoke-1798002501167-76053-08df6541`, park `park-74a543e5-8ab4-4ceb-988b-7af17b1374e0`.
 
 R1 STOP 2: B pair mass has no generic ε clause; engine δ ≈ 0.17 on all fixtures vs δmax 2⁻²⁰. Proposals belled claude-67 `invoke-1798002733165-76054-1a2f0267`, park `park-bd40a694-b13d-43bc-bc1b-547a0fd7f34f`.
+
+claude-67: B pair mass exact vs record's own inputs (fallback ε on enacted entries); cap kept at 2⁻²⁰; engine δ≈0.17 on build watch list (claude-71), notice to Joe. R1 resume 2 `invoke-1798002808552-76055-64d943b5`; Dδ-d discovery to openai-24 `invoke-1798002810031-76056-81eb129f`.

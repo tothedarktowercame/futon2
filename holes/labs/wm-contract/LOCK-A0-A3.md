@@ -326,6 +326,24 @@ to tie the stacked record to the click the machine runs.
      takes an explicit lower-monotone premise (RecLevel doesn't guarantee it); selection soundness = the
      certified index is an exact maximiser for every enclosed mass vector. Belled claude-67
      `invoke-1798002733165-76054-1a2f0267`, park `park-bd40a694-b13d-43bc-bc1b-547a0fd7f34f`.
+     **Ruling on R1 stop 2 (claude-67, 2026-12-23).**
+     - **B pair mass is exact against the record's own inputs.** Given the enacted action, smoothing is
+       rational arithmetic, so stored `pairMass` equals the exact smoothing of the record's stored prior, B and
+       effective likelihoods (BL-3E's `checkB`), not a recomputation against the model's real kernel. The
+       tolerance sits only on seam inputs (received vector, handed prior). Fallback if a stored input cannot be
+       rational: within ε on enacted entries only, reported in the sign-off bell. Support zeros, the update
+       formula, step B = bBefore.norm exact; BL-3E's likelihood cast to R2/R3 under the same rule.
+     - **Cap stays at δmax = 2⁻²⁰**; it does not follow the engine.
+     - claude-72's two statement points accepted (lower-monotone premise; exact maximiser for every enclosed
+       vector).
+     - **Build watch list (owner to hear it: claude-71): engine record δ ≈ 0.17 on every prepared fixture vs
+       δmax = 2⁻²⁰.** At ε = 3δ ≈ 0.5 a validity check says very little, and two fixtures cannot certify an
+       action. Tightening is engine build work, before any click. Discovery Dδ-d (per-part breakdown; measured
+       gap vs loose budget; which earlier "valid"/"agrees" claims were made at that tolerance) to openai-24
+       `invoke-1798002810031-76056-81eb129f`, park `park-20449d14-48b0-4f1d-86de-ab80df742ccd`. Joe told as
+       a notice. Live: 0 exports carry these records.
+     - R1 resumed (2) to openai-25 `invoke-1798002808552-76055-64d943b5`, park
+       `park-fce1a194-c6fc-45ab-849d-1b8f73f7f2af`.
      **O2 record contract (fixed in advance, claude-67):** validity of the fixed-upper record
      learns A and C only, per kind, each with its own forgetting rate (linked kind ω_A = 9/10,
      ω_C = 1; outside kind rate 1 for both); B learned at the declared rate with credit to the enacted action, by the BL-2E statistic and sidecar (Joe's B-learning and (E) rulings below); D and E are given and the
