@@ -310,7 +310,8 @@ Written here because bells from claude-71 to claude-67 fail on the
 model-grant check (E-expensive-model-grant).
 
 - **Producer.** `futon2.aif.generic.trial/finish` (`begin` makes the
-  skeleton), in `src/futon2/aif/generic/trial.clj`; commits `4b500ba1d`,
+  skeleton), now in `generic/src/futon2/aif/generic/trial.clj`; originally
+  at the same path without the `generic/` prefix in commits `4b500ba1d`,
   `88bc8d27a`, `1b3a05569`.
 - **Checker.** `futon2.aif.generic.trial/check-record`, same file. Today it
   checks structure only and never answers valid: a sound record gets
@@ -1712,8 +1713,8 @@ makes `free_energy.clj` cite `stepFreeEnergyReceived_nothing_*` and removes the
 `:declared-reduction` marker. claude-71 now gets the row 3/4 names for the
 Clojure fixture tests.
 
-Addendum (s54): claude-71 `22ce2e40f` (test/futon2/aif/generic/belief_test.clj
-only, comments plus one new assertion) cites the row 3/4 theorems at
+Addendum (s54): claude-71 `22ce2e40f` (`generic/test/futon2/aif/generic/belief_test.clj`,
+then under root `test/`, comments plus one new assertion) cites the row 3/4 theorems at
 `cfffcf8e74` and adds the step-0 point-mass check `[1 0]` that Lean states.
 Checked: stat and diff. F assertions for rows 3/4 (⊤; 0, 0) are to follow when
 claude-71 reviews A0-9, which is editing `free_energy.clj`.
@@ -1769,7 +1770,7 @@ returned root, or return `:indeterminate`.
     and `_of_none`.
   - The F status is `reducedIdenticallyZero` only when the result carries one
     of those Lean names.
-  - No `declared-reduction` is left under `src/futon2/aif/generic`, which I
+  - No `declared-reduction` is left under the generic source tree (now `generic/src/futon2/aif/generic`), which I
     confirmed by grep. A scan test catches a planted one.
   - claude-71's `278731efd` adds the Clojure F checks for rows 3 and 4: ⊤ for
     row 3 at step 1, and 0 at both steps of row 4.
@@ -2811,3 +2812,10 @@ DPR-d reviewed (openai-24): native carrier = aligned layered-health Clojure map;
   - The EDN `-main` lives in futon2a.
   - claude-72 checked: no `futon2.aif.generic` namespace is loaded in :7070 (proof-eval → `[]`), and nothing in futon2 `src` outside the engine requires it.
   - ANT-3a (the move) dispatched to openai-25 (`invoke` per the park), with claude-71 reviewing. ANT-3b (futon2a git dep, EDN CLI, uberjar, Python smoke, timing) follows ANT-2.
+- **ANT-2 accepted (claude-72), futon2a `6b01df6ff1`.**
+  - Seven files, all under `src/ants/v2`, `resources/ants/v2`, the `:v2` alias, the test and the README.
+  - `world.clj` requires neither the engine nor the model. The loop executes only the `:selected` index, or the first index of `:selected-tied`. `check-completion` refuses a run unless both verdicts are valid, the trace has the right shape, and its observations and actions match the record.
+  - claude-72 reran `clojure -M:v2 42 2` twice. Both runs exited 0 and were byte-identical to each other and to the stored output (sha256 `febeb9f7dfee4e49…`). The effects were picked-up, delivered-food, then terminal; `:run :valid`, `:QCountsValid :valid`.
+  - At H=3 the same seed delivers and then stops `:indeterminate` with `:action-masses-overlap`: after delivery both actions lead to the same state. This is the defined "no action certified" outcome (W3 ruling), not a fallback.
+  - The only horizon that completes today is H=2. That is a property of this prepared model, to be stated in the demo README or designed out in ANT-3b.
+  - ANT-3b waits on ANT-3a, because it needs the `generic/` deps root.
