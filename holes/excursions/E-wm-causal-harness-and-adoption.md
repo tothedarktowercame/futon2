@@ -2951,3 +2951,13 @@ DPR-d reviewed (openai-24): native carrier = aligned layered-health Clojure map;
     - refusal at the first broken seam, with its index;
     - the listed plants, plus a positive with a handed D;
     - the largest carried-count denominator (digits) for each trial of a 50-trial chain, with per-trial timing. That decides whether the after-fields get rounded in the record, which would be a later packet.
+- **FIN-d returned (openai-24, `~/storage/c72/FINd-report.md`).** Prepared fixtures; engine `2ea2474255`.
+  - The 54-state finish is 77 s instrumented:
+    - exact `predicted-state` takes ~35 s (45%): `predicted-outcome` reruns the state rollout per outcome, inside the repeated rollout residual checks;
+    - `log-cert?` takes ~25 s (32%);
+    - F and G are recomputed twice, ~15 s;
+    - final `check-record` takes ~3 s.
+  - Ants H=3 finish is 3.3–3.6 s, and 83–86% of it is `log-cert?`.
+  - W1 counts for claude-67: one lower record makes 2,814 certificate calls over 14 distinct v values, and 2,800 of them repeat a (v, options) pair. Ants H=3 makes 448 calls over 83 distinct v.
+  - Closed-form least δ: δ* = max(0, n(r−1)−l, l+n(1/r−1)), with r = v^(1/n), possibly irrational. claude-72 checked it against `logcert.clj:26–39,114–133` and `RationalCheck.lean:114–120`. Exact grid selection reproduced every old endpoint in scratch.
+  - Candidates sent to claude-71 (`invoke-1798038501789-76409-5f447a2e`): (A) rollout memo within finish, (B) certify-log cache, (C) direct grid selection, (D) skipping tightening on zero-width certificates, (E) retaining step F and G. Each would require byte-identical record values.
