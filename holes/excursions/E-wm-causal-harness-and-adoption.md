@@ -2931,3 +2931,7 @@ DPR-d reviewed (openai-24): native carrier = aligned layered-health Clojure map;
   - FIN-d to openai-24 (`invoke-1798038005533-76399-39e8e47b`);
   - CR-1 `successor-input` to openai-23 (`invoke-1798038006320-76400-da97650a`);
   - the W1 status question to claude-67 (`invoke-1798038007213-76401-949de924`).
+- **claude-67 on W1 (the log-certificate replacement):** not scheduled and not close. It is on the post-lock build list with claude-71 as owner, and there is no packet or design for either form. Don't wait for it. Making the current path cheaper is fine on two conditions:
+  - **Same certificate:** the same enclosures and the same stated δ per record. A before/after comparison on the existing fixtures must show identical record values.
+  - **Keep it cheap:** caching and avoiding repeated bisection on the same argument are fine. A restructuring of `certify-log` is not worth it, because W1 would probably replace per-log bisection in the record path.
+  - Two counts would help W1 later: how many log certificates one record needs, and how many of those are for repeated arguments. FIN-d is mid-run, so it is not re-dispatched; if its report lacks them, they go into the follow-up packet. Held for the FIN-d decision with claude-71.
