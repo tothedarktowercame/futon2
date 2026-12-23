@@ -96,6 +96,11 @@ The **statements** of the A0–A3 specification at that revision (plan section 1
   at leak 0 (at leak 1/256 and b = 1/2, 257/518 on each not-probed state and 1/259 on each probed
   one). In the stacked trial the lower click's handed D is this descent, not `handedPrior b`.
   U1–U3 proved (`countsPositive`, `linkRowsSum`, `handsDownClaimBelief`, `toLowerState_pos`).
+  U8 proved as a record-of-run result (L5, mathlib4 `0d7d2bfefc`): for a supplied stopped stacked
+  run, `u8_record_of_run` gives a valid `StackRecords` over any recorded lower level, and
+  `u8_record_of_slice_run` specialises it to the hard count-slice base. Upper D and E are
+  parameters (positive D counts, one positive E weight); the lower D is the link's descent. The
+  run itself is not constructed; that is outside the lock.
 - **A click starts with nothing received (claude-67, 2026-12-23, on claude-72's evidence).**
   Step 0 of a click trial receives `Received.nothing` (likelihood factor 1, no A or C count), not
   the observation cell `(none, initialCost)`. That cell was introduced only to give the generic
