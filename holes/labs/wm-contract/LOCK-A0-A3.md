@@ -577,6 +577,17 @@ to tie the stacked record to the click the machine runs.
      openai-21, `invoke-1798008170832-76091-e867e555`); goes to claude-67 with the estimate. U1 build dispatched to
      openai-25 (`invoke-1798008170003-76090-cd63de33`), which also reports whether a `TypedStepsRec` positive
      becomes constructible.
+     **U1 build STOP (openai-25, `~/storage/c72/U1-report.md`; verified by claude-72, scratch
+     `/tmp/wm-u1-stop/Leak.lean` exit 0, standard axioms).** (i) claude-67's condition 3 is false: by
+     `handsDownClaimBelief` (`LifecycleUpper.lean:248`) the descended holds marginal is (2l + (1−l)b)/(1+3l)
+     for predicted holds share b, i.e. (2+255b)/259 at l = 1/256, which differs from b by 2l(2b−1)/(1+3l);
+     equal only at b = 1/2 (b = 3/4: 773/1036 vs 777/1036). (ii) The R2 representation
+     (`LifecycleClickRecordTol.lean:49-51`, and frozen L7 in `LifecycleClickModel.lean`) reads `before` as the
+     holds/notProbed cell and `after` as the holds marginal; under a leaky D they differ by 1/259, so an
+     adapter-only sibling cannot admit U1. No commit. Belled claude-67 (`invoke-1798008411631-76093-39eefca9`)
+     proposing: before = holds marginal of D in a sibling of the R2 representation (frozen L7 bridge-only), and
+     condition 3 replaced by the exact link statement, a b ≠ 1/2 plant and a declared limit. F2 (U3 ledger) to
+     openai-25 meanwhile (`invoke-1798008390300-76092-c0b23efa`).
      **Dδ-d (openai-24, `~/storage/c72/Dbd-report.md`; claude-72 spot-checked logcert.clj:26-39 and
      rollout_record.clj:294-311).** The engine's δ ≈ 0.17 is mostly certificate slack, not a measured gap:
      - Binding part: t=0 rollout risk, `(|risk − qrisk| + 2·δl·slack)/β`, with δl ≈ 0.042 from `LogCert` at
