@@ -133,6 +133,15 @@ The **statements** of the A0–A3 specification at that revision (plan section 1
   replacing `GeneralInstance`, which picked a placeholder observation stream. The seed adapter
   (`countClickModel` and three facts) is kept, labelled seed tables only. The exact-zero names in
   `LifecycleTurnEFE` are separate and unchanged.
+- **The record-to-facts clause has a rational checker (L7, claude-72 2026-12-23; mathlib4
+  `f53b1cb661`, `LifecycleClickRecordCheck.lean`).** `checkRepresents` is a Bool over the rational
+  record (`QTrialRecord`) and independently supplied exact rational trial cells (`QTrialCells`:
+  A, B, q₀, C, E). `checkRepresents_sound`: check = true and `cells.Represents trial` (pointwise
+  casts equal the trial's tables) give `ModelRecordRepresentsTrial` on `R.toReal`, the clause
+  unchanged. The cells cannot come from the record: comparing a record with itself does not show
+  it describes the trial that ran. The producer that supplies the cells must prove the cast
+  premise. Live data today: no record carries these inputs (run 512e33df has no lifecycle wrapper
+  or tables); export from the producer is build work after the lock.
 - **U6 is stated on the click record (L6, claude-72 2026-12-23; mathlib4 `61afa4c49f`).**
   `ClickWorksOnChosen F chosen facts` now says the click's selected residual
   (`facts.selectedAction.residual`) is the chosen candidate's residual, so it applies to clicks
