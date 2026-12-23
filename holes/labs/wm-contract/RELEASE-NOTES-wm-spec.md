@@ -113,9 +113,29 @@ changed; whether the old form is recovered as a case of the new one.
   rather than through the lower level (`spm_MDP_VB_X.m:550`; generic Lean
   `AIF/OutsideKind.lean`). That a second kind corrects the first is my
   inference, not a quotation.
-- **Change:** stated, not yet instantiated: the answer is an outside kind of
-  the upper level (`LifecycleUpperOperator.lean`). A return click ends at
-  once. Whether answers count as evidence before or after the lock is with Joe.
+- **Change:** the answer is an outside kind of the upper level, written out
+  in Lean before the lock (Joe's option B, 2026-12-23; mathlib4 `934c682279`,
+  not pushed). A return click ends at once. An answer may arrive at any later
+  step, must be for an outstanding request, and moves the published upper
+  belief for that residual; it does not by itself resolve the residual
+  (`LifecycleUpperOperator.lean`, `LifecycleAnswerRuleRec.lean`,
+  `AnswerRuleOkRec`, `PublishedOkRec`). One prepared two-run record satisfies
+  the record contracts jointly (`lifecycle_joint`,
+  `LifecycleJointFixtureStack.lean`); no live record does yet (0 of 1).
+- **Declared limits:** "reading holds does not lower the belief" is claimed
+  only where the table in use separates holds-states from fails-states; that
+  is true at the declared 9/1/1/9 seed and learning can remove it. The answer
+  kind is normalised over all candidates at once, so once the rows' totals
+  differ, an answer about one candidate also shifts the others; normalising
+  per candidate is a possible later change, with Joe.
+- **Found by the independent read (openai-22) and repaired:** the typed lower
+  click could not be satisfied at the declared leak, because the old adapter
+  rebuilt its prior from one number while the upper level hands down a leaky
+  table. The record route now uses adapters that read the handed table
+  (`ModelAdapterConsistentD`, `ModelRecordRepresentsTrialWithinD`). The lower
+  belief is the published share pulled toward 1/2 by at most 2/259. Two
+  checks were not attached to the record (action boxes, tolerance cap) and
+  now are.
 - **Old form recovered:** no.
 
 ## 8. Transition learning (B) is checked by the record, with credit to the enacted action
