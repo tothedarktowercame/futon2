@@ -23,7 +23,17 @@ to tie the stacked record to the click the machine runs.
      shouldn't be blocking, the machine should be able to continue onto something else". The
      answer becomes its own observation channel (a kind) that can arrive at any step, including
      a later click. This changes frozen Lean (return rule and return instances); Joe's ruling
-     authorises that change. Packets to follow.
+     authorises that change. claude-67's restatement (statements only, mathlib4 `233ad4cbdf`,
+     `LifecycleUpperOperator.lean`): the answer is an **outside kind at the upper level**
+     (`AIF/OutsideKind.lean`), because an answer concerns one residual and arrives while the
+     click works on another; the upper state holds every candidate's truth. A return click
+     receives only the unanswered cell and ends. The 9/1/1/9 table is kept as the outside kind's
+     likelihood seed (`OperatorSeed`); the answered/unanswered counts are dropped (no answer =
+     nothing received on that kind). Declared: the outside kind's counts are not forgotten (rate
+     1); upper B, D, E given, not learned; one answer per lower run. Owed O1–O6; estimate 6–10
+     packets. Fallback if O1/O2 need a lock-root change or more than about three packets of
+     generic work: lock with the click-level removals done and the outside kind stated, not
+     instantiated (returns end at once; answers not yet evidence).
   2. Upper preference as a yes/no on "mission delivered": **accepted for now**; refinements
      (benefit weighting, rung ladder) at a later date.
   3. Work changes claim truth only at the upper level: **accepted for now** (Joe: reading (a),
