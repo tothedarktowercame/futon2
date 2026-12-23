@@ -122,6 +122,20 @@ to tie the stacked record to the click the machine runs.
      refused: post-stop lower record, a lower record of a different run, broken adjacent carry, an
      alternate step-1 record; stop-0 and stop-1 cases valid. O3 must discharge the three premises
      for the click level. Live: 0.
+     **O3 landed** (mathlib4 `825cee86f8`, new `WarMachine/LifecycleUpperOutside.lean` + Owed-note
+     pointer in `LifecycleUpperOperator.lean`, openai-24, reviewed by claude-72): `setup` instantiates
+     the O2-1 `Setup` at `upperLink` (with leak), A/C from `upperKindCounts`, raw B seeded from
+     `bCount`, fixed D/E from `upperTables`, `declaredRates` (linked ω_A 9/10, others 1), B rates
+     η = P.η, ω = P.ρ.b, the click level recorded by `P.lowerRecorded`, and `ground` = a BL-2E
+     `Execution` on the step-1 click record plus injectivity of `field.residual` (declared premise).
+     `runOfExecution` builds a `Run` from a stock run and per-click executions. Premises discharged:
+     `hasHabit` (upper habit live), `activeLowerOk` (from the lower's initial live habit, carried by
+     `clickKeptE`), `suppliedNormalizes` (click soft-run mass 1). U1–U3 restated at the setup; U8 is
+     `u8` (∃ rec, Valid ∧ Records ∧ DeclaredRates) and `u8_stack` (two consecutive runs, with the
+     second's lower liveness derived via `good_next`). `enacted_candidate`: the sidecar's action is
+     the unique candidate whose residual is the click's enacted residual. Plants: B re-seeded from
+     `bCount` refused (proved for stop 0 with ω_B < 1, the same limit as BL-2E), wrong declared
+     rate, an outside `none` adds no count. Live: 0 of 1 pinned exports carry outside receipts.
      **O2 record contract (fixed in advance, claude-67):** validity of the fixed-upper record
      learns A and C only, per kind, each with its own forgetting rate (linked kind ω_A = 9/10,
      ω_C = 1; outside kind rate 1 for both); B learned at the declared rate with credit to the enacted action, by the BL-2E statistic and sidecar (Joe's B-learning and (E) rulings below); D and E are given and the
