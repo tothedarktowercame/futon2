@@ -175,19 +175,36 @@
   (binding [*certificate-cache* (volatile! {})]
     (assemble)))
 
+(defn- print-cache-key [& arguments]
+  (try
+    (binding [*print-dup* true *print-readably* true *print-meta* true
+              *print-level* nil *print-length* nil *print-namespace-maps* false]
+      (apply pr-str arguments))
+    (catch IllegalArgumentException _
+      ;; An opaque extra option may have no print-dup method. Certify as usual.
+      nil)))
+
 (defn- certificate-key
   "Print v and all options without truncation, retaining numeric types.
   A different map print order only costs a cache miss. Include the effective
   option lookups too: a sorted map's comparator does not appear in its print."
   [v options]
-  (try
-    (binding [*print-dup* true *print-readably* true *print-meta* true
-              *print-level* nil *print-length* nil *print-namespace-maps* false]
-      (pr-str v options [(:n options) (:fuel options) (:delta-max options)
-                         (get options :l-bits 24)]))
-    (catch IllegalArgumentException _
-      ;; An opaque extra option may have no print-dup method. Certify as usual.
-      nil)))
+  (print-cache-key v options [(:n options) (:fuel options) (:delta-max options)
+                            (get options :l-bits 24)]))
+
+(defn cached-tightening
+  "Return the tightened delta for an initial bracket [0, delta], using the
+  current record's certificate cache if bound. BISECT computes the delta on
+  a miss; callers retain the original certificate fields and request path."
+  [fuel n l value delta bisect]
+  (if-let [printed (when *certificate-cache* (print-cache-key n l value delta fuel))]
+    (let [key [:tightening printed]]
+      (if-let [entry (find @*certificate-cache* key)]
+        (val entry)
+        (let [result (bisect)]
+          (vswap! *certificate-cache* assoc key result)
+          result)))
+    (bisect)))
 
 (defn- certify-log-uncached [v options]
   (let [n (:n options)

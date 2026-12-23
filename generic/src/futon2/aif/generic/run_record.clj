@@ -199,9 +199,11 @@
 (defn- tighten-certificate [n certificate]
   (if (nil? certificate)
     nil
-    (assoc certificate :delta
-           (tighten-delta 20 n (:l certificate) (:value certificate)
-                          0 (:delta certificate)))))
+    (let [{:keys [l value delta]} certificate
+          fuel 20]
+      (assoc certificate :delta
+             (logcert/cached-tightening fuel n l value delta
+                                       #(tighten-delta fuel n l value 0 delta))))))
 
 (defn- tighten-step-certificates [step]
   (let [n (get-in step [:rollout :n])
