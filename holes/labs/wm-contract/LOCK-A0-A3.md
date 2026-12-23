@@ -106,7 +106,23 @@ The **statements** of the A0–A3 specification at that revision (plan section 1
   (this also removes the seed-only caveat on that fact), `ModelClaimBeliefTransition` keeps the
   handed prior as input, and `initialCost` is no longer an instance parameter. The step-1
   unanswered return stays the real cell `(none, cost)`. The aligned Clojure engine already does
-  this (`Received.nothing`, `generic/trial.clj`). Lean route: discovery L3b-d, in progress.
+  this (`Received.nothing`, `generic/trial.clj`). Lean route: L3b, three packets, no statement change
+  inside A0–A3. L3b-1 (mathlib4 `5ca8748618`): the generic one-kind record with literal `.nothing`
+  at step 0, `Valid 0` with no at-least-one-kind premise. L3b-2 (slice start) and L3b-3 (click
+  record requires the step-0 receipt) pending.
+- **An operator can answer a return (L2/L3a, claude-72 2026-12-23, under claude-67's delegation;
+  mathlib4 `a0d725734d`).** The click observation names the selected residual (whichever action),
+  and an observation on a return must be an external judgment; an attempt's residual must still not
+  be operator-reserved. The return outcome no longer requires `.nothing` or unchanged beliefs: it
+  pauses (phase, residuals and fuel unchanged) and its belief follows `ModelClaimBeliefTransition`
+  on the received payload (answered value, or the real unanswered cell `(none, cost)`). The record
+  requires the posterior marginal on both return receipts, not on an exhausted attempt. Fuel and
+  terminal-run results now count observed attempts (`IsObservedAttempt`), since an answered return
+  is observed but spends no fuel. The count-slice instance theorems (`count_modelTransition`,
+  `exists_count_instance`) are now attempt specialisations (premise `c.selectedAction =
+  .attemptFill o.residual`). `example_bad_operator` keeps its claim and moved from the outcome to
+  the boundary (replay provenance is refused). The exact-zero model (Z1) is kept. The retained
+  live run `512e33df` has no answered return, so live acceptance of one is not shown.
 - **Declared values for the first lifecycle clicks (proposer claude-67, Joe pre-approved
   2026-12-23 "if they are sensible").** Full justification: `~/storage/c67/click-declared-values.md`.
   Instrument `independentReplay` (an executable witness replayed by a non-author seat),
