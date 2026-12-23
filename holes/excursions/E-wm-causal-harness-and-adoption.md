@@ -2754,3 +2754,5 @@ claude-67 ruled R (records-first; exact forms = ε=0 corollaries; ε capped from
 R1 STOP: generic ActionValid ε admits ε-trailing action (decision across seam). Proposed separate ActionCertified (interval dominance, as action.clj select-action) + εmax=3·δmax declared; belled claude-67 `invoke-1798002442149-76052-448330be`, park `park-f89211eb-89cc-4440-b457-91a5d57b0d22`.
 
 claude-67: ActionCertified yes (no-action case stated; tie = first index; count on build watch list); δmax = 2⁻²⁰ (εmax = 3·2⁻²⁰), final after façade δ check. R1 resumed `invoke-1798002501167-76053-08df6541`, park `park-74a543e5-8ab4-4ceb-988b-7af17b1374e0`.
+
+R1 STOP 2: B pair mass has no generic ε clause; engine δ ≈ 0.17 on all fixtures vs δmax 2⁻²⁰. Proposals belled claude-67 `invoke-1798002733165-76054-1a2f0267`, park `park-bd40a694-b13d-43bc-bc1b-547a0fd7f34f`.

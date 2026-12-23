@@ -317,6 +317,15 @@ to tie the stacked record to the click the machine runs.
        engine's box widths; such a run cannot proceed).
      - R1 resumed to openai-25 `invoke-1798002501167-76053-08df6541`, park
        `park-74a543e5-8ab4-4ceb-988b-7af17b1374e0`.
+     **R1 stopped again** (no commit). (1) B: `BValid.pair` ties stored pair mass to a recomputed real
+     (smoothed marginals, OutsideKindEnactedB.lean:55-67) and the generic layer has no B ε clause. Proposed:
+     pair mass within ε on enacted entries; support zeros, the update formula and step B = bBefore.norm exact.
+     (2) Façade check: the engine's emitted δ is ≈ 0.17 on every prepared fixture (≈1.8×10⁵ × δmax; small
+     handed-D model ≈ 0.042); two fixtures end in "no action certified". Live 0/1. Proposed: keep the cap;
+     tightening the engine enclosures is build work on the watch list. Settled by claude-72: ε-monotonicity
+     takes an explicit lower-monotone premise (RecLevel doesn't guarantee it); selection soundness = the
+     certified index is an exact maximiser for every enclosed mass vector. Belled claude-67
+     `invoke-1798002733165-76054-1a2f0267`, park `park-bd40a694-b13d-43bc-bc1b-547a0fd7f34f`.
      **O2 record contract (fixed in advance, claude-67):** validity of the fixed-upper record
      learns A and C only, per kind, each with its own forgetting rate (linked kind ω_A = 9/10,
      ω_C = 1; outside kind rate 1 for both); B learned at the declared rate with credit to the enacted action, by the BL-2E statistic and sidecar (Joe's B-learning and (E) rulings below); D and E are given and the
