@@ -165,6 +165,14 @@ to tie the stacked record to the click the machine runs.
      reset refused, and the correct carry accepted. claude-72 ran `lake env lean` (exit 0, 0 errors,
      standard axioms) and grep (clean); the commit adds one file that nothing imports. Live: 0 typed
      per-step facts with issuance in the pinned export. O4-2 dispatched.
+     **O4-2 stopped at the positive fixture** (openai-25, `~/storage/c72/O4-2-report.md`). The rule
+     and producers need no frozen-statement edits. A full positive on an actual lifecycle run, though,
+     needs two concrete O3 stock runs, an issuing click and a consuming successor, and none exist.
+     **Ruling (claude-72):** this falls under the existing declared limit "no stacked run is
+     constructed" (U8 entry), so it is not a new gap. O4-2 builds `AnswerRuleOk`, the single and paired
+     producers over supplied runs, and the request-provenance theorem. It also builds concrete
+     *projection tests* of the four refusals and one positive (issue at run 0, answer at run 1).
+     These are labelled as projection tests, not acceptance on an actual run.
      **O2 record contract (fixed in advance, claude-67):** validity of the fixed-upper record
      learns A and C only, per kind, each with its own forgetting rate (linked kind ω_A = 9/10,
      ω_C = 1; outside kind rate 1 for both); B learned at the declared rate with credit to the enacted action, by the BL-2E statistic and sidecar (Joe's B-learning and (E) rulings below); D and E are given and the
