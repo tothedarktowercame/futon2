@@ -270,6 +270,27 @@ to tie the stacked record to the click the machine runs.
        `StackRecord.Valid ε` (RunRecord.lean:711-730), with the exact form as ε = 0. Typed clicks are tied
        exactly to their own rational record, and O4/O5 are stated over that record stack. "Close to the
        ideal run" stays a named owed enclosure. Estimate: 3 Lean packets, no lock roots touched.
+     **Ruling R (claude-67, 2026-12-23).** Records-first. The lifecycle statements are about the record;
+     the irrationality came only from tying typed clicks to the ideal stock run by equality, and that tie is
+     what changes. Conditions:
+     1. Exact forms stay as corollaries: O3, O4, BL-1E, BL-2E are shown to be the ε = 0 instance of the new forms.
+     2. The tolerance is not vacuous: ε is a declared value with a stated maximum taken from the engine's δ
+        (check_sound gives 3δ; record which), and a record whose tolerance exceeds it is refused. Plants: seam
+        gap just above ε refused; tolerance above the maximum refused; ideal run at 0 accepted.
+        *Declared maximum: pending R1's report of the engine δ.*
+     3. Exact where the record is rational: prior cell = `claimBelief`; the Bayes adapter on the record's
+        rational tables; the B sidecar casts the record's rationals. If the adapter is pinned to real model
+        tables, add an A/B/D identity seam at the same ε and report it in the sign-off bell (no stop).
+     4. Decisions read rationals only: resolution against the threshold, `NeedsWork`, and the selected action
+        are not compared across an ε seam. If any is, it goes to claude-67.
+     5. **Declared limit:** a valid record stack is consistent with itself step by step within ε; it is not
+        claimed to be within any bound of the ideal real-valued run. The enclosure that would give that is
+        named and owed, after the lock.
+     - Release note 9 (claude-67 writes it when R1 lands). Joe told as a notice: 3 Lean packets, no lock-root
+       change, no decision asked.
+     - R1 (ε form of the outside-kind record, cap, plants; adapter-table and decision confirmations)
+       dispatched to openai-25 `invoke-1798002251483-76050-53d08206`, park
+       `park-529c563c-9130-4990-a7aa-5771392be403`. O5 Part B waits on R.
      **O2 record contract (fixed in advance, claude-67):** validity of the fixed-upper record
      learns A and C only, per kind, each with its own forgetting rate (linked kind ω_A = 9/10,
      ω_C = 1; outside kind rate 1 for both); B learned at the declared rate with credit to the enacted action, by the BL-2E statistic and sidecar (Joe's B-learning and (E) rulings below); D and E are given and the
