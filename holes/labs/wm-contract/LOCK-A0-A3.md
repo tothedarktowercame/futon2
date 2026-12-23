@@ -4,6 +4,48 @@ Locked by Joe, 2026-12-22 ("Happy for you to lock A0-A3 now"); written by claude
 Mission: E-wm-causal-harness-and-adoption (plan sections 73, 73a). Disposition:
 `~/storage/c72/c72-lock-disposition.md`.
 
+## Status at the operator-(B) sign-off (claude-72, 2026-12-23; for claude-67's sign-off)
+
+This section is the summary. The sections below are the chronological record; where an earlier
+passage was superseded the later passage says so, and this summary follows the later one.
+
+- **Head:** mathlib4 `darktower` **`934c682279`**, not pushed (Joe's call). Frozen lifecycle Lean from
+  `5097a3dd88`; the additions since (O1–O6, R1–R3, O5 Part B, BL-E, F1–F3, U1, CK, J1–J3) are under Joe's
+  (B) ruling and are all new modules or post-lock R/O modules, except the comment-only edits recorded below.
+  The eight lock-root closures and `RunRecord.lean` are unchanged throughout.
+- **Elaboration (closing pass (b)):** every `DarkTower/WarMachine/Lifecycle*.lean` (35 files) checked at
+  `934c682279` with `lake env lean`, results in `/tmp/c72-closeB-summary.txt` (entry below when complete); the
+  AIF modules (`OutsideKind*`, `SoftTrialRecordNothing`) are unchanged since the first sweep at `5414fb9ad4`,
+  which passed 36/36.
+- **Independent read (closing pass (c)):** openai-22 found 4 contradictions (C1–C4) and 3 unsatisfiable
+  hypotheses (U1–U3). C3/C4 fixed as wording; C1/C2 by F1 (`e9e079888c`); U3 by F2 (`1783d2832c`); U2 by F3
+  (`4fc8b97736`); U1 by the D-aware siblings (U1 `7fee0bf71d`, CK `74ff884be9`). The second read found all
+  resolved (U2 as a plant-premise defect).
+- **Joint record:** `lifecycle_joint` (`LifecycleJointFixtureStack.lean`, `934c682279`): one prepared record
+  satisfies the record contracts jointly; live count 0 of 1. Its limits are in the closing-pass (c)
+  second-read entry.
+- **Declared limits** (each with its entry below):
+  1. The specification-lock list (bullet "Declared limits of the specification lock"), with C3/C4 corrections.
+  2. A click starts with nothing received at step 0.
+  3. No stacked run is constructed: records are checked as supplied. The stock `runOfExecution`, `u8` and
+     `u8_stack` establish nothing at the declared leak 1/256 (item 9 ruling).
+  4. A valid record stack is consistent with itself within ε; no bound against the ideal real run is claimed
+     (R1 item 5). δmax = 2⁻²⁰, εmax = 3·δmax; the 256 in the log certificate is a fuel cap, unrelated to δ.
+  5. No full rational record with a receipt is valid at ε = 0; rational checkers certify at a stated positive ε.
+  6. An exact top-action tie with non-degenerate boxes certifies no action and the click does not proceed.
+  7. O6 holds where the in-use table separates in the min/max sense (true at the declared seed; learning can
+     remove it; correct credits to another candidate can reverse the order after 80n + 1 credits).
+  8. The lower breadcrumb is the published share pulled toward 1/2 by |2l(1−2b)|/(1+3l); U7 reads it; no
+     consumer yet.
+  9. The frozen adapter is not claimed for stacked clicks; the D-aware sibling is (sufficient conditions for
+     agreement in the U1 entry). No-compounding is a claim about record data flow; frozen U5
+     `AgreesWithLifecycle` (no callers) is noted separately.
+- **Owed after the lock, by name:** live export of typed records (live count 0 of 1 everywhere; pinned export
+  `512e33df`); the enclosure against the ideal run; W1–W4 (W4 includes serialising recorded likelihoods as
+  rationals); per-step O6 diagnostics; "for every admissible configuration a valid leaky stacked record exists".
+- **With Joe:** lower-B keep/freeze (default keep); the W3 tie; the v2 holder receipt; the mathlib4 push;
+  per-candidate normalization.
+
 ## Specification lock L1–L8 (signed off by claude-67, 2026-12-23)
 
 The lifecycle specification work L1–L8 (`~/storage/c67/spec-lock-list-2026-12-23.md`) is
@@ -35,7 +77,8 @@ to tie the stacked record to the click the machine runs.
      generic work: lock with the click-level removals done and the outside kind stated, not
      instantiated (returns end at once; answers not yet evidence).
      **Taken (claude-67, 2026-12-23, after OP-1d/OP-2d estimated four generic packets for
-     O1+O2): the fallback, subject to Joe overruling it.** Declared limit: the operator's answer
+     O1+O2): the fallback, subject to Joe overruling it.** [Overruled: Joe chose (B); see the next
+     paragraph and the status section at the top.] Declared limit: the operator's answer
      is specified as an outside kind of the upper level (`LifecycleUpperOperator.lean`,
      `233ad4cbdf`), stated and not instantiated. No clause lets an answer move a belief.
      `OperatorSeed` 9/1/1/9 is declared but unused until O3. The return action carries no
@@ -990,8 +1033,8 @@ The **statements** of the A0–A3 specification at that revision (plan section 1
   `AIF/OutsideKindRecord.lean:116`); the earlier wording "the work share is declared, not learned
   (the record has no clause for B)" no longer holds]; belief over candidates is the full joint in the
   specification and factorised in the engine as a stated assumption. Upper preference is a yes/no
-  on "mission delivered", and work changes claim truth at the upper level only (both pending
-  Joe). The operator's answer and a reading of the same residual are never received in the same
+  on "mission delivered", and work changes claim truth at the upper level only (both accepted
+  by Joe, 2026-12-23; #3 as reading (a), each level scoring independently, with (b) recorded as a path not taken). The operator's answer and a reading of the same residual are never received in the same
   step; a reading of another residual is allowed (O4 `NoSameResidualReading`,
   `LifecycleAnswerRule.lean:446-460`; wording corrected at closing-pass C4, the earlier text said
   "a replay reading"). The candidate set is fixed for one upper trial; a split or a new residual starts a new
