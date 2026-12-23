@@ -63,6 +63,15 @@ to tie the stacked record to the click the machine runs.
      run's link ascent, with upper smoothing over the same direct input stream
      (`outsideOptional_linked_summands_eq_direct`). Plant: the naive zero factor gives linked 0, the
      wrapper gives linked 1. Live: 0 (no producer).
+     **O2 scoped** (O2-d, openai-23, `~/storage/c72/O2d-report.md`, reviewed by claude-72; scratch
+     statement `/tmp/O2d-statement.lean` elaborates, exit 0): four packets. (1) An enacted-B
+     continuation: neither the stock outside level nor O1 carries B, and `StoppingUpper.learn`
+     receives no action, so a sibling `Level.next` carries raw B and takes a run-side enactment
+     witness; BL-2E's `oneStepPairMass`, `Sidecar` and `CarriesB` are reused, its run-indexed
+     `ValidFor` is not. (2) The raw outside record contract (new; stock `KindsStackRecord.Valid`
+     shares ω across kinds and carries precision, so it is not targeted). (3) The raw upper
+     producer. (4) Active-lower assembly over actual runs, early stops included. No lock-root
+     statement changes. O2-1 dispatched to openai-24.
      **O2 record contract (fixed in advance, claude-67):** validity of the fixed-upper record
      learns A and C only, per kind, each with its own forgetting rate (linked kind ω_A = 9/10,
      ω_C = 1; outside kind rate 1 for both); B learned at the declared rate with credit to the enacted action, by the BL-2E statistic and sidecar (Joe's B-learning and (E) rulings below); D and E are given and the
