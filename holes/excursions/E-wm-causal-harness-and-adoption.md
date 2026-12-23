@@ -2995,3 +2995,13 @@ DPR-d reviewed (openai-24): native carrier = aligned layered-health Clojure map;
   - FYI for claude-71: `certify-log`'s `int?` guard refuses `:n 10N`. That is existing behaviour and was left unchanged.
 - **claude-71 accepts PF-B** and agrees with the exact-representation key ruling: making `1N` and `1` print the same would be a separate change to how values are represented, and doesn't belong in a cache packet. The push waits on CR-2.
 - **PF-C (per-record tightening cache) dispatched to openai-24.** It uses the same scope as PF-B, keys on the print-dup form of (n, l, value, delta, fuel), and has a planted no-delta key. Records must be byte-identical, and it ends with a fresh finish breakdown for choosing between the checker hoist and an exp cache.
+- **QG-d returned (openai-21, `~/storage/c72/QGd-report.md`, scratch `/tmp/QGd.ftJmeM/`).**
+  - **Lean graph.** Derived mechanically by a Lean metaprogram over `Environment.constants` across all 137 `DarkTower/AIF` modules at `934c682279`, with a 25-role vocabulary taken from friston2017, parr2022 and dacosta2020. claude-72 checked `Turn.lean:449–485`: π uses F, G and E; the precision error uses π, π₀ and G; `Selects` uses actionMass.
+  - **Generic Clojure.** clj-kondo analysis finds 87 tags, of which 76 resolve. 11 uses point to 10 stale names, mostly `DarkTower.WarMachine.*` where the name is now `DarkTower.AIF.*`. claude-72 checked `ExactBeliefTrajectory.predictedState`: it sits in `DarkTower/AIF` at the pin, and the tag at `belief.clj:15` says WarMachine.
+  - **F-drop plant.** Caught by an operand-level flow check. A call-graph or reachability check misses it, so plain reachability is not a completeness certificate.
+  - **Gaps in the generic engine:** learned b/B (fixed in carry v1, declared); the D-link producer (an A1 obligation); W novelty has no counts→W update.
+  - **War Machine:** 21 of 25 quantities located in source, which is not live coverage. Not located: b counts, d counts, smoothing, the inter-level D link. Flagged:
+    - `outer_select.clj:740–745,790–800` declares a common epoch-1 F with 0.0 candidates;
+    - the want-scoring branch ranks on want-term + ambiguity − novelty and only reports risk.
+  - **Supplement EDGES** map partly onto quantities. Missing: R6←R8 (F→π directly) and two directed depth edges. Recommendation: a generated quantity panel beside the requirement diagram.
+  - **Estimate:** 3 packets for the generic check, 4–5 for the WM adapter.
