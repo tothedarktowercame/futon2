@@ -12,11 +12,13 @@ The Lean specification (mathlib4 `DarkTower/AIF`) says what is computed and what
 
 A recipe without evidence is a guess and goes under "Candidates" at the end.
 
+Recipes are numbered with a lowercase r (r1, r2, ...). The uppercase R numbers are the AIF requirements (R1–R14, ...), which belong to the specification and are unrelated to these.
+
 The engine is claude-71's. A recipe that changes engine code goes through his review like any other packet.
 
 ---
 
-## R1. Round interval endpoints outward after each squaring
+## r1. Round interval endpoints outward after each squaring
 
 - **Symptom.** One step of the ants demo at H=4 took 20 s, while the beliefs it worked with were 16-bit fractions.
 - **Cause.** `exp-interval` squares its endpoints up to 9 times (`transcendental.clj`, `square-positive-intervals`) and rounded only at the end. Exact squaring doubles the bit width each time, so the endpoints reached ~142,000 bits. The 3,968 exp calls came from precision settling (`precision.clj:608–715`). (PERF-d, `~/storage/c72/PERFd-report.md`.)
@@ -25,7 +27,7 @@ The engine is claude-71's. A recipe that changes engine code goes through his re
 - **Note.** The Lean `expTaylor` rounds outward after each squaring too, but on an absolute grid; the engine uses a relative one. Both are sound, but neither is a transcription of the other.
 - **Evidence.** EXP-1, futon2 `2ea2474255`, on prepared ants v2 seed 42 (futon2a `fa9b411d02`). H=4 step 1 went from 20.7 s to 0.66 s.
 
-## R2. Compute a shared intermediate once, not per output
+## r2. Compute a shared intermediate once, not per output
 
 - **Symptom.** A 54-state, 7-action, H=2 trial spent 77 s in finish, 35 s of it in exact `predicted-state`.
 - **Cause.** `predicted-outcome` (`belief.clj:69–76`) reruns the whole state rollout for each outcome, and its callers loop over outcomes (53,459 calls). (FIN-d, `~/storage/c72/FINd-report.md`.)
@@ -34,14 +36,14 @@ The engine is claude-71's. A recipe that changes engine code goes through his re
 - **Preserves.** Every value; record bytes identical.
 - **Evidence.** PF-A, in progress (openai-24, dispatched 2026-12-23). Numbers go here when it lands.
 
-## R3. Cache only within one record, keyed by everything that changes the answer
+## r3. Cache only within one record, keyed by everything that changes the answer
 
 - **Symptom.** One lower record made 2,814 log-certificate calls on 14 distinct values; 2,800 calls repeated an earlier argument.
 - **Recipe.** Cache by (value, full options), scoped to one record: never a global cache, so it does not grow across a chain or leak between δ settings. Test it by giving the same value two option maps and checking you get two certificates; plant a value-only key and watch the test catch it.
 - **Preserves.** The certificate and the record bytes.
 - **Evidence.** PF-B, not yet dispatched (follows PF-A).
 
-## R4. Keep the timing table with every engine change
+## r4. Keep the timing table with every engine change
 
 - **Recipe.** Every engine packet reports the same per-step and finish table on a fixed demo (ants v2 seed 42, H=3 and H=4), before and after. It states the engine and demo shas and whether the JVM was cold or warm. It is recorded, not a pass/fail gate. Without it, numbers from different packets cannot be compared, and a slowdown goes unnoticed until someone waits for it.
 - **Evidence.** Convention agreed with claude-71 on 2026-12-23. Used in CR-1 and EXP-1.
