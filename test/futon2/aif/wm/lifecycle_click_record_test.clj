@@ -221,3 +221,190 @@
     (let [bytes (str (wire attempt-packet) "\n{}")]
       (expect-refusal :absent-lifecycle-evidence bytes
                       (assoc attempt-expected :source-sha256 (sha256 bytes))))))
+
+(defn- rehashed-result [packet expected]
+  (let [bytes (wire packet)]
+    (decode bytes (assoc expected :source-sha256 (sha256 bytes)))))
+
+(defn- check-binding [reason problem result]
+  (is (= [:refused reason problem]
+         [(:status result) (:reason result) (get-in result [:detail :problem])])))
+
+(deftest caller-and-reading-bindings-refuse-at-the-right-boundary
+  (doseq [path [[:source :reading-id] [:source :reading-sha256] [:reading :id]
+                [:reading :sha256] [:before :reading :id] [:before :reading :sha256]
+                [:click-id] [:run-id]]]
+    (testing (str "malformed envelope binding " path)
+      (check-binding :missing-source :reading-or-run-binding
+                     (rehashed-result (assoc-in attempt-packet path "") attempt-expected))))
+  (doseq [k [:click-id :run-id]]
+    (testing (str "malformed vs. foreign caller " k)
+      (check-binding :missing-source :reading-or-run-binding
+                     (rehashed-result attempt-packet (assoc attempt-expected k "")))
+      (check-binding :foreign-source :reading-or-run-binding
+                     (rehashed-result attempt-packet (assoc attempt-expected k "prepared/alien")))))
+  (check-binding :foreign-source :reading-or-run-binding
+                 (rehashed-result (assoc-in attempt-packet [:source :reading-sha256]
+                                            (apply str (repeat 64 \f)))
+                                  attempt-expected))
+  (check-binding :missing-slot :click-slot-binding
+                 (rehashed-result (assoc attempt-packet :slot -1) attempt-expected))
+  (check-binding :missing-slot :click-slot-binding
+                 (rehashed-result attempt-packet (assoc attempt-expected :slot -1))))
+
+(deftest byte-and-envelope-refusals-are-distinct
+  (let [bad-utf8 (str (wire attempt-packet) " ;" (char 0xD800))]
+    (testing "encoder replacement must not turn a non-UTF-8 string into valid source bytes"
+      (check-binding :missing-source :expected-source-bytes
+                     (decode bad-utf8 (assoc attempt-expected :source-sha256 (sha256 bad-utf8))))))
+  (testing "caller shape and digest format precede comparing digests"
+    (doseq [[bytes expected] [[nil attempt-expected]
+                              [(wire attempt-packet) (java.util.HashMap. attempt-expected)]
+                              [(wire attempt-packet) (assoc attempt-expected :source-sha256 "bad")]]]
+      (check-binding :missing-source :expected-source-bytes (decode bytes expected))))
+  (doseq [[bytes problem] [["{" :invalid-edn] ["" :not-one-edn-form]
+                           ["(:legacy)" :no-typed-envelope]
+                           [(wire (dissoc attempt-packet :schema)) :no-typed-envelope]]]
+    (testing (name problem)
+      (check-binding :absent-lifecycle-evidence problem
+                     (decode bytes (assoc attempt-expected :source-sha256 (sha256 bytes)))))))
+
+(deftest initial-and-final-receipt-constraints-are-independent
+  (doseq [[path value reason problem]
+          [[[:trial :receipts] (apply list (get-in attempt-packet [:trial :receipts]))
+            :missing-slot :retained-receipts]
+           [[:trial :receipts 0] nil :missing-slot :retained-receipts]
+           [[:trial :receipts 0 :click-id] "prepared/alien" :foreign-slot :retained-receipts]
+           [[:trial :receipts 1 :step] 2 :foreign-slot :retained-receipts]
+           [[:trial :receipts 0 :tag] :said :step-zero-observation :initial-receipt]
+           [[:trial :receipts 0 :cell] nil :step-zero-observation :initial-receipt]
+           [[:trial :receipts 0 :value] nil :step-zero-observation :initial-receipt]
+           [[:trial :horizon] 2 :absent-lifecycle-evidence :one-step-receipt-contract]
+           [[:trial :stop] 0 :absent-lifecycle-evidence :one-step-receipt-contract]
+           [[:trial :receipts 0 :tag] :unknown :absent-lifecycle-evidence :one-step-receipt-contract]
+           [[:trial :receipts 1 :tag] :nothing :absent-lifecycle-evidence :one-step-receipt-contract]
+           [[:trial :receipts 1 :cell] '(:passing-witness :medium)
+            :absent-lifecycle-evidence :one-step-receipt-contract]]]
+    (testing (str path " = " (pr-str value))
+      (check-binding reason problem (rehashed-result (assoc-in attempt-packet path value) attempt-expected)))))
+
+(deftest observed-attempt-requires-typed-observation-and-measured-fuel
+  (doseq [[path value]
+          [[[:received :tag] :nothing]
+           [[:received :residual-id] "prepared/alien"]
+           [[:received :value] :unrecognized]
+           [[:received :author] ""]
+           [[:received :judge] ""]
+           [[:received :evidence :tag] :author-assertion]
+           [[:received :evidence :receipt] ""]
+           [[:received :instrument :modality] ""]
+           [[:received :instrument :revision] ""]
+           [[:received :instrument :code-hash] "not-a-digest"]
+           [[:received :instrument :reliability] 0.75]
+           [[:received :instrument :reliability] 5/4]
+           [[:outcome :tag] :unrecognized]]]
+    (testing (str path " = " (pr-str value))
+      (let [packet (assoc-in attempt-packet path value)
+            ;; Keep the retained observation consistent when changing its value.
+            packet (assoc-in packet [:trial :receipts 1 :cell] [(get-in packet [:received :value]) :medium])]
+        (check-binding :absent-lifecycle-evidence :observed-attempt (rehashed-result packet attempt-expected)))))
+  (check-binding :absent-lifecycle-evidence :observed-attempt
+                 (rehashed-result (-> attempt-packet (assoc :step-token-cost 0) (assoc-in [:after :fuel] 40))
+                                  attempt-expected)))
+
+(defn- with-action [packet action]
+  (-> packet (assoc :selected-action action :enacted-action action)
+      (assoc-in [:enactment :selected] action) (assoc-in [:enactment :enacted] action)))
+
+(deftest boundary-inventory-identity-and-fuel-are-checked
+  (let [residual (first (get-in attempt-packet [:before :residuals]))]
+    (doseq [[label packet]
+            [["unknown phase cannot stay itself" (-> attempt-packet (assoc-in [:before :phase] :unknown)
+                                                     (assoc-in [:after :phase] :unknown))]
+             ["different enacted action" (assoc-in attempt-packet [:enacted-action :tag] :return-to-operator)]
+             ["blank common revision" (-> attempt-packet (assoc-in [:received :artifact-revision] "")
+                                           (assoc-in [:enactment :artifact-revision] "")
+                                           (assoc-in [:enactment :grounded-commit] ""))]
+             ["duplicate residual" (update-in attempt-packet [:before :residuals] conj residual)]
+             ["malformed residual" (update-in attempt-packet [:before :residuals] conj :not-a-residual)]
+             ["unnamed residual" (update-in attempt-packet [:before :residuals] conj (assoc residual :id ""))]
+             ["invalid resolver" (assoc-in attempt-packet [:before :residuals 0 :resolver] :unknown)]
+             ["nonvector residual inventory" (assoc-in attempt-packet [:after :residuals] (list residual))]
+             ["missing selected residual" (-> attempt-packet (assoc-in [:before :residuals] [])
+                                               (update :received dissoc :residual-id))]
+             ["invalid initial fuel" (assoc-in attempt-packet [:before :fuel] -1)]
+             ["invalid resulting fuel" (-> attempt-packet (assoc :step-token-cost 41) (assoc-in [:after :fuel] -1))]
+             ["invalid token estimate" (assoc return-packet :step-token-cost -1)]
+             ["invalid cost" (-> attempt-packet (assoc-in [:received :cost] :unknown)
+                                  (assoc-in [:trial :receipts 1 :cell 1] :unknown))]
+             ["outcome of a different residual" (assoc-in attempt-packet [:outcome :residual-id] "prepared/alien")]
+             ["malformed received" (-> return-packet (assoc :received :not-a-map)
+                                       (assoc-in [:trial :receipts 1 :cell] [nil nil]))]]]
+      (testing label
+        (check-binding :absent-lifecycle-evidence :boundary-identities-or-state
+                       (rehashed-result packet (if (= (:click-id packet) (:click-id return-packet))
+                                                 return-expected attempt-expected))))))
+  (doseq [[packet expected] [[return-packet return-expected] [attempt-packet attempt-expected]]]
+    (check-binding :absent-lifecycle-evidence :unsupported-lifecycle-action
+                   (rehashed-result (with-action packet (assoc (:selected-action packet) :tag :unrecognized))
+                                    expected))))
+
+(defn- with-return-request [packet request]
+  (-> packet (with-action (assoc (:selected-action packet) :request request))
+      (assoc-in [:outcome :request] request)))
+
+(deftest operator-return-does-not-enact-or-observe-an-artifact
+  (doseq [[path value]
+          [[[:enactment :artifact-revision] "prepared/rev-7"]
+           [[:outcome :tag] :residual-observed]
+           [[:outcome :request :question] "Changed after selecting the action?"]
+           [[:received :tag] :observed]
+           [[:after :phase] :derive]
+           [[:after :residuals] []]]]
+    (testing (str path)
+      (check-binding :absent-lifecycle-evidence :operator-return
+                     (rehashed-result (assoc-in return-packet path value) return-expected)))))
+
+(deftest operator-return-ground-and-citations-are-checked-with-matching-requests
+  (let [request (get-in return-packet [:outcome :request])
+        id (get-in return-packet [:outcome :residual-id])
+        considered [{:residual-id id :action "Run the held replay" :insufficient-reason "No receipt"}]
+        local-packet (reduce #(assoc-in %1 [%2 :residuals 0 :resolver] :local) return-packet [:before :after])
+        local-request (assoc request :ground {:tag :local-steps-insufficient :considered considered})]
+    (testing "a structurally valid local-insufficiency return makes no EFE claim"
+      (is (= :ok (:status (rehashed-result (with-return-request local-packet local-request) return-expected)))))
+    (testing "reserved ground cannot stand in for local insufficiency"
+      (check-binding :absent-lifecycle-evidence :operator-return (rehashed-result local-packet return-expected)))
+    (testing "an untyped request cannot carry a return ground"
+      (check-binding :absent-lifecycle-evidence :operator-return
+                     (rehashed-result (with-return-request return-packet :not-a-request) return-expected)))
+    (doseq [[path value]
+            [[[:answer] nil]
+             [[:question] ""]
+             [[:reading-sha256] (apply str (repeat 64 \f))]
+             [[:cited-spans] '([0 8] [12 25])]
+             [[:cited-spans] []]
+             [[:cited-spans 0] '(0 8)]
+             [[:cited-spans 0] [0 4 8]]
+             [[:cited-spans 0] [-1 8]]
+             [[:cited-spans 0] [8 8]]
+             [[:ground :tag] :unrecognized]]]
+      (testing (str path " = " (pr-str value))
+        (check-binding :absent-lifecycle-evidence :operator-return
+                       (rehashed-result (with-return-request return-packet (assoc-in request path value))
+                                        return-expected))))
+    (doseq [[path value] [[[:ground :considered] (apply list considered)]
+                          [[:ground :considered] []]
+                          [[:ground :considered 0 :residual-id] "prepared/alien"]
+                          [[:ground :considered 0 :action] ""]
+                          [[:ground :considered 0 :insufficient-reason] ""]]]
+      (testing (str path " = " (pr-str value))
+        (check-binding :absent-lifecycle-evidence :operator-return
+                       (rehashed-result (with-return-request local-packet (assoc-in local-request path value))
+                                        return-expected))))
+    (testing "a different reserved residual is not a match"
+      (let [packet (-> return-packet
+                       (assoc-in [:before :residuals 0 :id] "prepared/other")
+                       (assoc-in [:after :residuals 0 :id] "prepared/other"))]
+        (check-binding :absent-lifecycle-evidence :boundary-identities-or-state
+                       (rehashed-result packet return-expected))))))
