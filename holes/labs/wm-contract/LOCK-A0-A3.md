@@ -552,6 +552,22 @@ to tie the stacked record to the click the machine runs.
      bridge-only / false at leaky D; claude-67 rules what to re-prove before sign-off. Added conditions on F1:
      C1 needs at least one positive fixture each for `CertifiedClick` and `CertifiedEnactment`; C2 reports how many
      Lean positive fixtures sit within 3·2⁻²⁰. After the fixes, openai-22 re-reads the changed statements only.
+     **F1 landed, mathlib4 `e9e079888c`** (openai-24; reviewed by claude-72; `~/storage/c72/F1-report.md`).
+     - C1: `CertifiedClick` now conjoins `EnclosesStepZero` (every box edge bounds the record's own step-0
+       `actionMass`); the upper `EnclosesUpperChoice` does the same for upper step 0 and is required in
+       `TypedStepsRec.chosen`, `ExecutionRec`, `StockAttachment.upperCertified` and `CertifiedEnactment`.
+       `TypedClickRec.selects` / `CertifiedEnactment.selects` give exact maximality on the recorded masses via
+       `certified_max`. Plant `arbitrary_box_click_refused`: the reader's point boxes certify the index alone but
+       are refused on the same record.
+     - C2: `cap : DeclaredTol epsilonMax ε` added to `TypedClickRec` and `TypedStepsRec` beside `valid`;
+       `TypedStepsRec.capped` gives `ValidCapped`. Plants `existing_descent_gap_refused`,
+       `typed_steps_gap_refused`, `typed_click_gap_refused` (1/50 numerically valid, over the cap).
+     - Changed explicit signatures: `typedClick_to_rec` (defaulted zero-cap premise), `execution_to_rec` (upper
+       enclosure premise). No frozen file edited; eight closures unchanged. claude-72 elaborated the four
+       changed files and `LifecycleUpperPublished`: exit 0, 0 errors, no sorry. Live: 0 of 1.
+     - Open from claude-67's conditions: the lower positive (`exact_fixture` at ε = 0) passes; no upper
+       `CertifiedEnactment` positive yet and no census at the cap. F1b to openai-24
+       (`invoke-1798007923194-76089-ddeaa576`). U1, then F2/F3, follow serially (same files).
      **Dδ-d (openai-24, `~/storage/c72/Dbd-report.md`; claude-72 spot-checked logcert.clj:26-39 and
      rollout_record.clj:294-311).** The engine's δ ≈ 0.17 is mostly certificate slack, not a measured gap:
      - Binding part: t=0 rollout risk, `(|risk − qrisk| + 2·δl·slack)/β`, with δl ≈ 0.042 from `LogCert` at
