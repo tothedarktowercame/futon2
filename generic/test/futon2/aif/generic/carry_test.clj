@@ -118,3 +118,132 @@
 (deftest an-invalid-handed-d-is-refused-by-begin
   (let [result (carry/successor-input @finished (assoc (next-settings) :handed-D [1/2 1/3]))]
     (is (= :invalid-handed-d (:reason (trial/begin (:input result)))))))
+
+;; Same counted switching model and budgets, with a declared t=0 crossing
+;; to bound the exact-arithmetic cost of the tests. Growth is measured separately
+;; using all three receipts and the CR-1 stopping config.
+(defn- run-chain-fixture [begin-input]
+  (let [step (trial/step 8 (trial/begin begin-input) (first fixture/observations))]
+    (assert (= :stopped-by-test (get-in step [:state :phase])) step)
+    (trial/finish (:state step))))
+
+(defn- carried-input
+  ([finished] (carried-input finished nil))
+  ([finished extra]
+   (let [state (:state finished)
+         settings (merge (select-keys (:model state) [:states :observations :actions :horizon :policy-order :epoch])
+                         {:rates (:rates-source state) :stop-test (:stop-test state)})
+         made (carry/successor-input finished (merge settings extra))]
+     (assert (= :ok (:status made)) made)
+     (:input made))))
+
+(def ^:private chain-finished
+  (delay (vec (take 3 (iterate (comp run-chain-fixture carried-input)
+                               (run-chain-fixture (assoc-in input [:stop-test :bound] 1)))))))
+
+(defn- chain-entries [] (mapv carry/chain-entry @chain-finished))
+
+(defn- extend-first [f]
+  (let [finished (first @chain-finished)]
+    (carry/chain-entry (run-chain-fixture (f (carried-input finished))))))
+
+(defn- refusal-at [seam kind part]
+  {:status :refused :seam seam :kind kind :part part})
+
+(deftest checks-three-actual-trials
+  (is (= {:status :ok :seams 2} (carry/check-chain (chain-entries))))
+  (is (= {:status :ok :seams 0} (carry/check-chain (subvec (chain-entries) 0 1))))
+  (is (= (refusal-at nil :record :chain) (carry/check-chain []))))
+
+(deftest checks-raw-d-carry-with-a-new-handed-prior
+  (let [first-trial (first @chain-finished)
+        handed [3/4 1/4]
+        next-trial (run-chain-fixture (carried-input first-trial {:handed-D handed}))]
+    (is (= handed (get-in next-trial [:record :dHanded])))
+    (is (= (get-in first-trial [:record :dAfter]) (get-in next-trial [:record :dBefore])))
+    (is (= {:status :ok :seams 1} (carry/check-chain (mapv carry/chain-entry [first-trial next-trial]))))))
+
+(deftest changed-count-with-a-valid-adapter-is-refused-on-the-second-seam
+  (let [entries (chain-entries)]
+    (doseq [[part path] [[:a [:wholeCounts :aBefore 0 0]] [:c [:wholeCounts :cBefore 0]]
+                         [:d [:dBefore 0]] [:e [:eBefore 0]]]]
+      (let [planted (update-in entries (into [2 :record] path) inc)]
+        (is (= (get-in entries [2 :adapter]) (get-in planted [2 :adapter])))
+        (is (= (refusal-at 1 :qcarries part) (carry/check-chain planted)))))))
+
+(deftest changed-rates-and-bound-are-exact-seam-errors
+  (let [entries (subvec (chain-entries) 0 2)]
+    (doseq [part [:etaA :etaC :etaE :omegaA :omegaC :omegaD :omegaE :testBound]]
+      (is (= (refusal-at 0 :qcarries part)
+             (carry/check-chain (update-in entries [1 :record part] / 2)))))))
+
+(deftest label-only-permutation-is-invisible-in-records-but-not-adapters
+  (let [entries (subvec (chain-entries) 0 2)
+        relabeled (extend-first #(update % :states (comp vec reverse)))]
+    (is (= (:record (second entries)) (:record relabeled)))
+    (is (= (refusal-at 0 :adapter :states) (carry/check-chain (assoc entries 1 relabeled))))))
+
+(deftest reseeded-successor-is-individually-valid-but-does-not-carry
+  (let [entries (subvec (chain-entries) 0 2)
+        first-trial (first @chain-finished)
+        reseeded (run-chain-fixture (assoc (carried-input first-trial) :counts (:counts input)))]
+    (is (= :valid (get-in reseeded [:verdict :run]) (get-in reseeded [:verdict :counts :QCountsValid])))
+    (is (= (refusal-at 0 :qcarries :a)
+           (carry/check-chain (assoc entries 1 (carry/chain-entry reseeded)))))))
+
+(deftest whole-counts-are-required-on-either-side
+  (let [entries (subvec (chain-entries) 0 2)]
+    (doseq [side [0 1]]
+      (is (= (refusal-at 0 :qcarries :wholeCounts)
+             (carry/check-chain (update-in entries [side :record] dissoc :wholeCounts)))))))
+
+(deftest stored-verdict-is-not-trusted
+  (let [entries (subvec (chain-entries) 0 2)
+        planted (-> entries
+                    (assoc-in [1 :record :verdict] (:verdict (second @chain-finished)))
+                    (assoc-in [1 :record :delta] -1))]
+    (is (= :valid (get-in planted [1 :record :verdict :run])))
+    (is (= (assoc (refusal-at 0 :record :run) :record-index 1)
+           (carry/check-chain planted)))))
+
+(deftest counts-validity-is-rechecked-even-with-an-unbroken-seam
+  (let [entries (subvec (chain-entries) 0 2)]
+    (is (= (assoc (refusal-at 0 :record :QCountsValid) :record-index 1)
+           (carry/check-chain (update-in entries [1 :record :dAfter 0] + 100))))))
+
+(deftest float-leaves-are-not-admitted
+  (let [entries (subvec (chain-entries) 0 2)]
+    (is (= (assoc (refusal-at 0 :record :inexact) :record-index 1)
+           (carry/check-chain (update-in entries [1 :record :eBefore 0] double))))))
+
+(deftest fixed-b-needs-both-the-declaration-and-the-recorded-tables
+  (let [entries (subvec (chain-entries) 0 2)]
+    (is (= (refusal-at 0 :adapter :B)
+           (carry/check-chain (assoc-in entries [1 :adapter :carry/b] nil))))
+    (is (= (refusal-at 0 :adapter :B)
+           (carry/check-chain (assoc-in entries [1 :record :step 0 :B 0 0 0] 0))))))
+
+(deftest adapter-snapshot-fields-are-required
+  (let [entries (subvec (chain-entries) 0 2)]
+    (doseq [[path k part] [[[1] :adapter :adapter] [[0 :adapter] :stop-test :stop-test]]]
+      (is (= (assoc (refusal-at 0 :adapter part) :reason :absent :record-index (first path))
+             (carry/check-chain (update-in entries path dissoc k)))))
+    (is (= (refusal-at 0 :adapter :stop-test)
+           (carry/check-chain (assoc-in entries [1 :adapter :stop-test] nil))))
+    (is (= (assoc (refusal-at 0 :adapter :policy-order) :record-index 1)
+           (carry/check-chain (update-in entries [1 :adapter :policy-order] (comp vec reverse)))))))
+
+(deftest size-is-read-from-the-record-not-the-adapter
+  (let [entries (subvec (chain-entries) 0 2)
+        shorter (extend-first #(-> % (assoc :horizon 1) (update-in [:counts :e] subvec 0 2)))]
+    (is (= (refusal-at 0 :size :nP)
+           (carry/check-chain (assoc-in entries [1 :record] (:record shorter)))))))
+
+(deftest snapshot-distinguishes-disabled-from-explicit-negative-bound
+  (let [explicit (carry/chain-entry @finished)
+        disabled (carry/chain-entry (run (dissoc input :stop-test)))]
+    (is (= (select-keys (:record explicit) [:testStatistic :testBound])
+           (select-keys (:record disabled) [:testStatistic :testBound])))
+    (is (= (:stop-test input) (get-in explicit [:adapter :stop-test])))
+    (is (contains? (:adapter disabled) :stop-test))
+    (is (nil? (get-in disabled [:adapter :stop-test])))))

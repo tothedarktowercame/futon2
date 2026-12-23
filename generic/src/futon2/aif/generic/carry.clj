@@ -1,5 +1,6 @@
 (ns futon2.aif.generic.carry
-  "Build a standalone counted trial input from an in-process finish receipt.")
+  "Build counted successor inputs and independently check exact carry chains."
+  (:require [futon2.aif.generic.run-record :as run-record]))
 
 (def ^:private rate-fields
   [[:eta-a :etaA] [:eta-c :etaC] [:eta-e :etaE]
@@ -102,3 +103,163 @@
                           :carry/b :fixed-reduction}
                          (when (contains? settings :handed-D)
                            {:handed-D (:handed-D settings)}))}))))
+
+(def ^:private adapter-layout [:states :observations :actions :policy-order])
+(def ^:private adapter-fields (conj adapter-layout :carry/b :stop-test))
+
+(defn chain-entry
+  "Snapshot the carry adapter evidence alongside an actual trial/finish's
+  record. No verdict is read. An absent original stop test becomes an explicit
+  nil snapshot, distinct from an explicit estimate-uncertainty rule at -1."
+  [{:keys [record state]}]
+  (if (and (= :stopped (:phase state)) (map? record) (identical? record (:record state)))
+    {:record record
+     :adapter (assoc (select-keys (:model state) adapter-layout)
+                     :carry/b (get-in state [:model :carry/b])
+                     :stop-test (:stop-test state))}
+    {:status :refused :kind :record :part :finish-result}))
+
+(defn- chain-error [kind part]
+  {:status :refused :kind kind :part part})
+
+(defn- exact-number? [x]
+  (or (integer? x) (ratio? x)))
+
+(defn- inexact-data? [data]
+  (boolean (some #(and (number? %) (not (exact-number? %)))
+                 (tree-seq coll? seq data))))
+
+(defn- count-table? [x]
+  (or (exact-number? x)
+      (and (vector? x) (seq x) (every? count-table? x))))
+
+(defn- dimensions [record]
+  (let [steps (:step record)
+        {:keys [policy A B]} (first steps)]
+    (when (and (vector? steps) (vector? policy) (vector? A)
+               (vector? (first A)) (vector? B))
+      [[:nP (count policy)] [:nS (count A)] [:nO (count (first A))]
+       [:nU (count B)] [:H (dec (count steps))]])))
+
+(defn- check-locally [record]
+  ;; These checkers expect record-shaped data. A malformed record is a refusal,
+  ;; not an exception escaping the chain check.
+  (letfn [(check [part verifier]
+            (try
+              (when-not (= :valid (get (verifier record) part))
+                (chain-error :record part))
+              (catch RuntimeException _
+                (assoc (chain-error :record part) :reason :malformed))
+              (catch AssertionError _
+                (assoc (chain-error :record part) :reason :malformed))))]
+    (let [run-error (check :run run-record/check-run-valid)
+          counts-error (check :QCountsValid run-record/check-counts-valid)]
+      (or run-error counts-error))))
+
+(defn- record-shape-error [record]
+  (cond
+    (not (and (map? record) (vector? (:step record)) (dimensions record)))
+    (chain-error :record :shape)
+
+    (inexact-data? record)
+    (chain-error :record :inexact)))
+
+(def ^:private count-paths
+  [[:a [:wholeCounts :aAfter] [:wholeCounts :aBefore]]
+   [:c [:wholeCounts :cAfter] [:wholeCounts :cBefore]]
+   [:d [:dAfter] [:dBefore]]
+   [:e [:eAfter] [:eBefore]]])
+
+(defn- numeric-seam-error [left right]
+  (or (some (fn [[[part x] [_ y]]] (when (not= x y) (chain-error :size part)))
+            (map vector (dimensions left) (dimensions right)))
+      (when-not (every? #(and (map? %) (not= :missing (:status %)))
+                        [(:wholeCounts left) (:wholeCounts right)])
+        (chain-error :qcarries :wholeCounts))
+      (some (fn [[part after before]]
+              (let [x (get-in left after) y (get-in right before)]
+                (when-not (and (vector? x) (vector? y)
+                               (count-table? x) (count-table? y) (= x y))
+                  (chain-error :qcarries part))))
+            count-paths)
+      (some (fn [field]
+              (when-not (same-exact? (get left field) (get right field))
+                (chain-error :qcarries field)))
+            (conj (mapv second rate-fields) :testBound))))
+
+(defn- fixed-b-error [left right]
+  ;; A valid run has one B across its populated steps. Compare all populated
+  ;; entries without requiring the two realized stops to be equal.
+  (let [expected (get-in left [:step 0 :B])]
+    (when-not (every? #(= expected (:B %)) (keep identity (concat (:step left) (:step right))))
+      (chain-error :adapter :B))))
+
+(defn- snapshot-error [{:keys [record adapter]}]
+  (or (when-not (map? adapter)
+        (assoc (chain-error :adapter :adapter) :reason :absent))
+      (some #(when-not (contains? adapter %)
+               (assoc (chain-error :adapter %) :reason :absent))
+            adapter-fields)
+      (when (inexact-data? adapter) (chain-error :adapter :inexact))
+      (some #(when-not (vector? (get adapter %)) (chain-error :adapter %)) adapter-layout)
+      (when (not= (:policy-order adapter) (get-in record [:step 0 :policy]))
+        (chain-error :adapter :policy-order))))
+
+(defn- adapter-seam-error [left right]
+  (let [a (:adapter left) b (:adapter right)]
+    (or (when-not (= :fixed-reduction (:carry/b b)) (chain-error :adapter :B))
+        (some #(when (not= (get a %) (get b %)) (chain-error :adapter %))
+              (conj adapter-layout :stop-test)))))
+
+(defn check-chain
+  "Check a nonempty vector of {:record r :adapter a} entries (see chain-entry).
+  Success is {:status :ok :seams n}; a singleton checks a record, not a seam.
+  Refusals name the first broken zero-based seam, or nil if there is no seam;
+  :record-index identifies any individual record or snapshot failure. Never
+  trust a stored verdict: run both existing checks on each record at its own δ.
+
+  DarkTower/AIF/RationalCheckLevels.lean:138–165, mathlib4 darktower 934c682279
+  (QTrialRecord.QCarries and QCarries.sound): both :wholeCounts must be present;
+  its :aAfter/:cAfter equal next :aBefore/:cBefore; top-level :dAfter/:eAfter
+  equal next :dBefore/:eBefore. The three eta and four omega fields and
+  :testBound compare exactly. :dHanded is not in QCarries. No inexact numbers.
+  Shared Lean indices nP/nS/nO/nU/H come from the first recorded step's policy,
+  A rows, A columns, B actions and the record step vector length minus one.
+
+  Fixed B is an adapter rule, not QCarries: compare the stored B tables and
+  expect the successor's :carry/b declaration. Ordered labels, policy order
+  and the stop config are adapter rules, not QCarries. The record does not
+  contain ordered labels or the full stop config, so those are only as reliable
+  as the adapter snapshot; compiled policy order is also checked against the
+  recorded policies. Snapshots cannot satisfy a numeric or size obligation."
+  [entries]
+  (if-not (and (vector? entries) (seq entries))
+    (assoc (chain-error :record :chain) :seam nil)
+    (let [entry (first entries)
+          ;; Ignore any verdict, even if somebody put it inside the record.
+          record (fn [entry] (let [r (:record entry)] (if (map? r) (dissoc r :verdict) r)))
+          left (record entry)
+          left-shape (record-shape-error left)
+          left-error (or left-shape (check-locally left))]
+      (if (= 1 (count entries))
+        (if-let [error (or left-error (snapshot-error entry))]
+          (assoc error :seam nil :record-index 0)
+          {:status :ok :seams 0})
+        (loop [i 0 left left]
+          (let [a (nth entries i) b (nth entries (inc i))
+                right (record b)
+                right-shape (record-shape-error right)
+                right-error (or right-shape (check-locally right))
+                error (or (when (and (zero? i) left-shape) (assoc left-shape :record-index i))
+                          (when right-shape (assoc right-shape :record-index (inc i)))
+                          (numeric-seam-error left right)
+                          (fixed-b-error left right)
+                          (when (and (zero? i) left-error) (assoc left-error :record-index i))
+                          (when right-error (assoc right-error :record-index (inc i)))
+                          (when-let [e (and (zero? i) (snapshot-error a))] (assoc e :record-index i))
+                          (when-let [e (snapshot-error b)] (assoc e :record-index (inc i)))
+                          (adapter-seam-error a b))]
+            (cond
+              error (assoc error :seam i)
+              (= (+ i 2) (count entries)) {:status :ok :seams (inc i)}
+              :else (recur (inc i) right))))))))
