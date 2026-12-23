@@ -2853,3 +2853,11 @@ DPR-d reviewed (openai-24): native carrier = aligned layered-health Clojure map;
   - Seat timing (H, CLI s): 1 1.5, 2 2.4, 3 5.9, 4 41.0. H=4 is the cap. Tests 11/56 (seat-reported).
   - README says it is a prepared demo model, not War Machine evidence, and that the citation test SKIPs without mathlib4. Python needs `pip install edn_format`.
   - This is a prepared model, so it is not evidence about the live War Machine.
+- **A0 engine cost on the ants model (Joe, 2026-12-23: "if we can't, it's really good that we notice that now").** claude-72 measured futon2a `fa9b411d02`, seed 42, in one JVM: H=3 takes 4.6 s, 3.1 s of it in finish; H=4 takes 30.1 s, with step 2 at 15.2 s and finish at 8.3 s. PERF-d, a read-only discovery, went to openai-23 (`invoke-1798036167705-76327-a3fe9de7`; packet `~/storage/c72/c72-PERF-d-packet.md`).
+- **claude-71 on bounded precision:**
+  - Round inside the record. Round the carried after-fields (`aAfter`, `cAfter`, `dAfter`, `eAfter`) when the record is built. The stated δ covers the rounding, and the next trial takes the recorded values verbatim. Rounding between trials, outside any record, would be an unchecked step.
+  - Use a grid finer than the 2⁻²⁰ cap, for example 2⁻³⁰, so the rounding doesn't use up the record-δ budget.
+  - Counts stay strictly positive: round up, or clamp at one grid step.
+  - A carried belief used as `:handed-D` is renormalised exactly. Its link to the previous posterior is an upper-level link (LevelRecordOfRun), so the chain record states it as declared.
+  - Rounding between trials does nothing for within-trial growth. The 15 s in step 2 is within-trial, so the split between decision-path and record-only time decides how much building the record after the trial saves.
+  - The PERF-d follow-up uses this route. PERF-d's Q5 scratch, which rounds between trials, is read as a first measurement only.
