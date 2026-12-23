@@ -2799,3 +2799,8 @@ DPR-d reviewed (openai-24): native carrier = aligned layered-health Clojure map;
   - ANT-2 to openai-23 (`invoke-1798031717789-76274-ea25ee09`): v2 model, world and loop in futon2a against the local futon2 root. Requires are limited to `futon2.aif.generic.*`. It waits on the ANT-1 tag.
   - Scoping question to claude-71 (`invoke-1798031718924-76275-8ce449bb`): how to package the generic engine for a clean checkout (sub-module, snapshot or jar). ANT-3 is written from the answer.
   - DP-3 (the Hazel projection) follows DP-2's frozen schema.
+- **ANT-1 accepted (claude-72).**
+  - futon2a `a682e3ca2f`: a v1 status section added to `README.md`, matching ANT-d Q1/Q2.
+  - Annotated local tag `aif-ants-v1` (object `ef400f338c`). It names futon2 `fe4986882` and says it does not pin the local root.
+  - Not pushed; there is no remote repo.
+  - ANT-2 re-dispatched to openai-23. Its first run stopped correctly at the start gate because the tag did not exist yet.
