@@ -44,8 +44,8 @@ to tie the stacked record to the click the machine runs.
      a later click's instrument. O1 and the O2 contract are the first items after the lock.
      **O2 record contract (fixed in advance, claude-67):** validity of the fixed-upper record
      learns A and C only, per kind, each with its own forgetting rate (linked kind ω_A = 9/10,
-     ω_C = 1; outside kind rate 1 for both); B, D, E are given and the record requires
-     before = after for them; no precision field; raw likelihood. An unreceived outside kind
+     ω_C = 1; outside kind rate 1 for both); B learned at the declared rate (Joe's B-learning ruling below); D and E are given and the
+     record requires before = after for them; no precision field; raw likelihood. An unreceived outside kind
      (O1's `none`) has likelihood factor 1 and adds no A or C count. Validity is stated over the
      actual lower runs, early stops included, with the click records from `clickRecorded` as the
      lower records. New module; `RunRecord.lean` untouched. A clause that cannot be stated as
@@ -63,6 +63,15 @@ to tie the stacked record to the click the machine runs.
   3. Work changes claim truth only at the upper level: **accepted for now** (Joe: reading (a),
      each layer scores only its own question; the click measures truth, the upper level models
      the effect of work).
+- **B-learning (Joe, 2026-12-23, via claude-67; added to the lock list):** "B-learning along with
+  learning the other tables A C D and E do seem worth having otherwise we are truncating major
+  portions of what I understand AIF to be ... Inference + Learning. So we need both." Scope as read
+  by claude-67: (1) the record checks B-learning wherever the run learns B, in a new module beside
+  the existing record (RunRecord.lean is in lock-root closures); (2) at the upper level the work
+  share (fails -> holds under work) is learned from seed counts, the declared work 1 / stay 1
+  becoming seed counts; (3) the click modelling its own effect is not reopened (the click's
+  transitions are fixed by construction; the machine's model of its own effect is the upper B);
+  (4) benefit-weighted preference untouched. Discovery BL-d (openai-23) in flight.
 - **Paths not taken, to revisit if warranted (Joe, 2026-12-23):** (i) the upper preference
   weighted by benefit or graded by the benefit rung ladder, not a yes/no on delivery; (ii) the
   click modelling its own effect (an attempt can move its claim from fails to holds inside the
