@@ -151,6 +151,35 @@ changed; whether the old form is recovered as a case of the new one.
 - **Old form recovered:** not as rate 0: the learner has one learning rate for
   all tables, and forgetting alone changes the B counts.
 
+## 9. Records are tied to each other within a tolerance; the action is certified exactly
+
+- **Earlier:** the statements added for the upper level, the operator's answer
+  and B-learning tied a click's recorded values to the ideal real-valued run by
+  equality. After the first step of an upper trial the ideal value handed to
+  the click is a softmax-weighted sum, in general irrational, and the record is
+  rational, so no real run could meet the tie (found 2026-12-23,
+  `~/storage/c72/O5-report.md`, `Td-report.md`).
+- **Theory:** no literature point. This is the generic layer's own convention:
+  a record is valid at a tolerance, a stack of records agrees at its seams
+  within that tolerance, and the ideal run is the case of tolerance 0
+  (`AIF/RunRecord.lean`, `Valid`, `StackRecord.Valid`).
+- **Change:** the outside-kind record gets the same form
+  (`AIF/OutsideKindRecordTol.lean`, mathlib4 `eb66a17fee`:
+  `Record.ValidWithin`, `ValidStackWithin`). Three things stay exact: values
+  the record holds as rationals, the B update over them, and the choice of
+  action. The action is certified by rational boxes in which the chosen action
+  dominates (`ActionBoxes.Certified`, `certified_selects`), never by "largest
+  within tolerance". The tolerance is capped (`deltaMax` = 2^-20,
+  `over_cap_refused`), so a record cannot pass by declaring a large one.
+- **Declared limit:** a valid stack is consistent with itself step by step. It
+  is not claimed to be within any bound of the ideal real-valued run; that
+  enclosure is owed.
+- **Old form recovered:** yes, proved, as tolerance 0
+  (`valid_iff_validWithin_zero` and its stack counterpart).
+- **Build finding:** the engine's fixtures currently carry a tolerance near
+  0.17 (seat run at futon2 `e75046749`, not verified by me), far above the cap.
+  Tightening it is engine work before any click.
+
 ## On proving each version adapts the last
 
 Joe's stricter proposal is that a later specification should come with a
