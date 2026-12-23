@@ -519,6 +519,23 @@ to tie the stacked record to the click the machine runs.
      - **Cross-candidate effect:** with the full-alphabet normalization, an answer about c moves other candidates'
        shares even when their truths are independent. No clause claimed otherwise (grep of the O-series).
      **O1–O6 complete.** Next: closing pass (a)–(d).
+     **Closing pass (c): independent read by openai-22** (authored no lock packets; `~/storage/c72/closeC-report.md`;
+     scratch `/tmp/closeC-22.lean`, elaborated by claude-72, exit 0). Every finding was verified at its cited lines by
+     claude-72.
+     - **C1:** `CertifiedClick` and the upper `CertifiedEnactment` check the box certificate at the recorded index but
+       do not bind the boxes to the record's action masses. The enclosure exists only in a private fixture lemma. Fix F1.
+     - **C2:** the typed record contracts use `ValidWithin ε` / `Valid ε`, not the declared cap. Fix F1.
+     - **C3:** the declared-limits line said "B not learned", which BL-E and O2/O3 superseded. Wording fixed here.
+     - **C4:** "never with a replay reading" should read "never with a reading of the same residual". Wording fixed here.
+     - **U1:** the exact typed stacked lower click at the declared seed is unsatisfiable. The frozen adapter rebuilds
+       its prior as `prior b` with no probed mass, while the stacked trial's handed D is the leaky descent. Belled to
+       claude-67 (`invoke-1798007473475-76084-1a878d5f`), proposing a D-aware adapter sibling for the typed-click
+       contracts.
+     - **U2:** O5's positive renormalisation fixture assumes an estimate no exact run can have, since positive B forces
+       full support. Fix F3.
+     - **U3:** `LedgerHistoryRec` has only `first`/`second`, so the O4/O5 record predicates can never hold at run ≥ 2.
+       Fix F2.
+     F1 dispatched to openai-24 (`invoke-1798007496218-76085-ac2c70ec`).
      **Dδ-d (openai-24, `~/storage/c72/Dbd-report.md`; claude-72 spot-checked logcert.clj:26-39 and
      rollout_record.clj:294-311).** The engine's δ ≈ 0.17 is mostly certificate slack, not a measured gap:
      - Binding part: t=0 rollout risk, `(|risk − qrisk| + 2·δl·slack)/β`, with δl ≈ 0.042 from `LogCert` at
@@ -718,12 +735,17 @@ The **statements** of the A0–A3 specification at that revision (plan section 1
   what is needed to produce a coherent safe-to-run up-to-date AIF-compliant machine").**
   Residuals and instruments are specified for VERIFY only; in any other phase the machine
   returns to the operator. Upper level: the first click of an upper trial works on the previous
-  trial's last choice; no upper-level return; the work share is declared, not learned (the record
-  has no clause for B); one-step horizon; belief over candidates is the full joint in the
+  trial's last choice; no upper-level return; one-step horizon; [superseded by B-learning (E) and
+  O2/O3, closing-pass C3: the upper work share is now learned from seed counts, with credit to the
+  enacted action, and the outside record carries `b : BValid` (`AIF/OutsideKindEnactedB.lean:193-197`,
+  `AIF/OutsideKindRecord.lean:116`); the earlier wording "the work share is declared, not learned
+  (the record has no clause for B)" no longer holds]; belief over candidates is the full joint in the
   specification and factorised in the engine as a stated assumption. Upper preference is a yes/no
   on "mission delivered", and work changes claim truth at the upper level only (both pending
-  Joe). The operator's answer and a replay reading are never received in the same step (pending
-  Joe). The candidate set is fixed for one upper trial; a split or a new residual starts a new
+  Joe). The operator's answer and a reading of the same residual are never received in the same
+  step; a reading of another residual is allowed (O4 `NoSameResidualReading`,
+  `LifecycleAnswerRule.lean:446-460`; wording corrected at closing-pass C4, the earlier text said
+  "a replay reading"). The candidate set is fixed for one upper trial; a split or a new residual starts a new
   trial with fresh declared priors. Fuel is a cap in the adapter, outside the model. Seed-only
   results (shared not-probed column, closed-form expected free energy) are not claimed for learned
   tables.
