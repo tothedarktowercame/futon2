@@ -744,6 +744,16 @@ to tie the stacked record to the click the machine runs.
      cells (1/259, 769/1036, 1/259, 259/1036; claude-72 checked the holds sum 773/1036 and total 1): D-checker
      accepts, frozen checker refuses; with only `before` changed to the cell value 769/1036 the results reverse.
      claude-72 elaborated: exit 0, 10 axiom reports all standard. Eight closures unchanged. Live: 0 of 1.
+     **J2 landed, mathlib4 `a6b2e57e4d`** (openai-21; `~/storage/c72/J2-report.md`; reviewed by claude-72). New
+     `LifecycleJointFixtureTyped.lean` only. One U1 `TypedClickRec` per slot of J1's `concrete`, each wrapping its own
+     stored `lowerRecord t` (`typed_for_exact_slot` by rfl; `actual_distinct_slots`), `incoming` tied cell by cell
+     via `HandedPriorFor`; both before claims 773/1036 from `TypedStepsRec.before_of_exact_descent` on the J1 descent
+     rows; each after claim 1/2 from that slot's own posterior (low-cell likelihood 1/12 at slot 0, 5/49 at slot 1
+     after learning: 5/4 of 49/4); point boxes enclose the recorded lower masses; `typedSteps : TypedStepsRec` and
+     `concrete_execution` via `toExecutionRec` bound to J1's certified upper choice. No borrowed click. Lower facts
+     (unanswered low-cost return, issuance, boundary) are prepared, not live. claude-72 elaborated: exit 0, 50 axiom
+     reports all standard; no sorry/axiom/native_decide. Eight closures unchanged. Live: 0 of 1. J3 (answered run 0,
+     actual run-1 successor, ledger `next`, publication, one joint theorem) dispatched to openai-21; packets 2 of 6.
      **Dδ-d (openai-24, `~/storage/c72/Dbd-report.md`; claude-72 spot-checked logcert.clj:26-39 and
      rollout_record.clj:294-311).** The engine's δ ≈ 0.17 is mostly certificate slack, not a measured gap:
      - Binding part: t=0 rollout risk, `(|risk − qrisk| + 2·δl·slack)/β`, with δl ≈ 0.042 from `LogCert` at
