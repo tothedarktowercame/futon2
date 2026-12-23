@@ -17,9 +17,10 @@ checked at the same commit the shell script stamps on the page.
 
 usage: wm_supplement_page.py page.html lean-repo lean-sha
 Scratch input overrides: WM_SUPPLEMENT_NOTES, WM_SUPPLEMENT_STATES,
-WM_SUPPLEMENT_LOCK, WM_SUPPLEMENT_MANIFEST.
+WM_SUPPLEMENT_LOCK, WM_SUPPLEMENT_MANIFEST, WM_SUPPLEMENT_CROSSWALK,
+WM_SUPPLEMENT_RECEIPTS.
 """
-import html, json, os, re, subprocess, sys
+import hashlib, html, json, os, re, subprocess, sys
 from collections import Counter
 from pathlib import Path
 
@@ -484,7 +485,7 @@ def strip_earlier(text):
     Each run put a new plan above the table of contents and under the older ones, so the page held
     74 plans (11 MB) with the oldest at the top, and 74 margin notes beside each section."""
     for pat in (r'<section id="spec">.*?</section>\n?',
-                r'<section id="(?:wm-lifecycle|changes-since-pin|open-items-section)">.*?</section>\n?',
+                r'<section id="(?:wm-lifecycle|changes-since-pin|open-items-section|closing-the-loop)">.*?</section>\n?',
                 r'<style id="wm-supplement-layout">.*?</style>',
                 r'<section id="preclick">.*?</section>', r'<section id="graph">.*?</details></section>',
                 r'<aside class="pattern">.*?</aside>', r'<aside class="clj">.*?</aside>',
@@ -539,25 +540,27 @@ SOURCE_BLOB = 'https://github.com/tothedarktowercame/futon2/blob'
 class Source:
     """Cite line numbers in the exact input when it is committed; scratch inputs stay local."""
 
-    def __init__(self, path, revision, *, optional=False):
+    def __init__(self, path, revision, *, optional=False, repo=sup.ROOT, blob=SOURCE_BLOB):
         self.path = Path(path).resolve()
         try:
-            self.text = self.path.read_text()
+            self.content = self.path.read_bytes()
+            self.text = self.content.decode("utf-8")
         except FileNotFoundError:
             if not optional:
                 raise
             self.missing = True
+            self.content = b''
             self.text = ''
         else:
             self.missing = False
         self.lines = self.text.splitlines()
         self.url = self.path.as_uri()
-        if self.path.is_relative_to(Path(sup.ROOT)):
-            relative = self.path.relative_to(sup.ROOT).as_posix()
-            result = subprocess.run(['git', '-C', sup.ROOT, 'show', f'{revision}:{relative}'],
+        if revision and self.path.is_relative_to(Path(repo)):
+            relative = self.path.relative_to(repo).as_posix()
+            result = subprocess.run(['git', '-C', repo, 'show', f'{revision}:{relative}'],
                                     text=True, capture_output=True)
             if result.returncode == 0 and result.stdout == self.text:
-                self.url = f'{SOURCE_BLOB}/{revision}/{relative}'
+                self.url = f'{blob}/{revision}/{relative}'
 
     def line(self, pattern, start=1):
         return next((n for n, line in enumerate(self.lines[start-1:], start)
@@ -573,7 +576,7 @@ def gap(text, source):
     return f'<span class="source-gap">Gap: {html.escape(text)}. {source}</span>'
 
 
-def read_manifest(source):
+def read_edn(source):
     if source.missing:
         return {}
     # Use the project's existing EDN reader; JSON is only a display projection.
@@ -834,6 +837,192 @@ def changes_since_pin(lean_repo, lean_sha):
     return '\n'.join(blocks), '\n'.join(open_items)
 
 
+RECEIPT_NAME = re.compile(r'^wm-hazel-holder-observation-(\d{8}-\d{6}|\d{4}-\d\d-\d\dT\d{6}Z)\.edn$')
+
+
+def newest_holder_receipt(directory, lock, revision):
+    """Choose the newest named receipt, not the newest one that happens to open."""
+    relative = (CONTRACT / 'receipts').relative_to(sup.ROOT)
+    tracked = subprocess.check_output(
+        ['git', '-C', sup.ROOT, 'ls-tree', '-r', '--name-only', revision, '--', str(relative)], text=True)
+    names = {Path(p).name.removesuffix('.sha256') for p in tracked.splitlines()}
+    names.update(p.name.removesuffix('.sha256') for p in directory.glob('wm-hazel-holder-observation-*'))
+    names.update(re.findall(r'`(wm-hazel-holder-observation-[^`]+\.edn)`', lock.text))
+    candidates = [(re.sub(r'\D', '', m[1]), name) for name in names if (m := RECEIPT_NAME.fullmatch(name))]
+    return Source(directory / max(candidates)[1], revision, optional=True) if candidates else None
+
+
+def holder_receipt_block(receipt, script, crosswalk, manifest_source, lean_sha):
+    producer = script.link(script.line(r'^record_check hazel-lean-crosswalk '), 'holder checks')
+    if receipt is None or receipt.missing:
+        expected = f' ({receipt.path.name})' if receipt else ''
+        return f'<p>{gap("newest holder receipt is missing" + expected, producer)} No older receipt substituted.</p>'
+    try:
+        data = read_edn(receipt)
+    except (subprocess.CalledProcessError, ValueError):
+        return f'<p>{gap("newest holder receipt is unreadable", receipt.link(1))}</p>'
+    if not isinstance(data, dict):
+        return f'<p>{gap("newest holder receipt is not a record", receipt.link(1))}</p>'
+    lean = data.get('authorities', {}).get('lean', {})
+    checks = data.get('checker/results') or []
+    standing, pin, observed = data.get('standing'), lean.get('revision'), lean.get('observed-head')
+    when, scope = data.get('observed-at'), data.get('claim/scope')
+    if (data.get('schema/id') != 'wm/hazel-holder-observation-v1' or
+            not all((standing, pin, observed, when, scope, checks))):
+        return f'<p>{gap("newest holder receipt lacks its standing, provenance or results", receipt.link(1))}</p>'
+    passes = sum(row.get('status') == 'pass' for row in checks)
+    latest = (f'<p>Newest holder receipt, {html.escape(when)} {receipt.link(receipt.line(r":observed-at"))}: '
+              f'<strong>{html.escape(standing)}</strong> {receipt.link(receipt.line(r":standing"))}; '
+              f'{passes}/{len(checks)} checks passed {receipt.link(receipt.line(r":checker/results"))}. '
+              f'Lean pin <code>{html.escape(pin)}</code>; observed Lean HEAD <code>{html.escape(observed)}</code> '
+              f'{receipt.link(receipt.line(r":authorities.*:lean"))}. '
+              f'{html.escape(scope)} {receipt.link(receipt.line(r":claim/scope"))}</p>')
+    inputs = data.get('inputs') or {}
+    for key, source in (('crosswalk', crosswalk), ('manifest', manifest_source)):
+        digest = None if source.missing else hashlib.sha256(source.content).hexdigest()
+        if digest is None or digest != inputs.get(key, {}).get('sha256'):
+            latest += f'<p>{gap(f"receipt does not cover the displayed {key} bytes", receipt.link(receipt.line(r":inputs")))}</p>'
+    if pin != lean_sha or observed != lean_sha:
+        latest += f'<p>{gap("receipt does not pin and observe the page’s stamped Lean revision", receipt.link(receipt.line(r":authorities.*:lean")))}</p>'
+    return latest
+
+
+def crosswalk_table(crosswalk, data):
+    rows = []
+    for entry in data.get('entries') or []:
+        label = entry['id']
+        line = crosswalk.line(r':id\s+:' + re.escape(label) + r'(?=[\s}]|$)')
+        ref = crosswalk.link(line) if line else gap('crosswalk entry source line not found', crosswalk.link(None))
+        preserves = html.escape(entry['preserves']) if entry.get('preserves') else gap('preservation not stated', ref)
+        reductions = entry.get('reductions')
+        limits = ('<ul>' + ''.join(f'<li>{html.escape(x)}</li>' for x in reductions) + '</ul>' if reductions
+                  else 'None listed' if reductions == [] else gap('reductions not stated', ref))
+        rows.append(f'<tr><th><code>{html.escape(label)}</code> {ref}</th><td>{preserves}</td><td>{limits}</td></tr>')
+    if not rows:
+        return f'<p>{gap("no crosswalk entries", crosswalk.link(1))}</p>'
+    return ('<table><thead><tr><th>Crosswalk entry</th><th>Preserves</th><th>Reductions</th></tr></thead>'
+            f'<tbody>{"".join(rows)}</tbody></table>')
+
+
+def closing_the_loop(lock, manifest_source, manifest, revision, lean_sha):
+    def contract_file(name):
+        return Source(CONTRACT / name, revision, optional=True)
+
+    crosswalk = Source(os.environ.get('WM_SUPPLEMENT_CROSSWALK', CONTRACT / 'hazel-lean-crosswalk-v2.edn'),
+                       revision, optional=True)
+    script = contract_file('check_aligned_build_state.sh')
+    mirrors = contract_file('NOTE-build-mirrors-machine.md')
+    design = contract_file('DESIGN-diagramprover-three-layer-integration-2026-12-16.md')
+    limits = contract_file('ASSESSMENT-diagramprover-dpo-for-cascades-2026-12-16.md')
+    plan = Source(Path(sup.ROOT) / 'holes/excursions/E-wm-causal-harness-and-adoption.md', revision)
+    futon3c = Path(sup.ROOT).parent / 'futon3c'
+    rev = subprocess.run(['git', '-C', str(futon3c), 'rev-parse', 'HEAD'], text=True, capture_output=True)
+
+    def dp_file(path):
+        return Source(futon3c / path, rev.stdout.strip() if rev.returncode == 0 else None,
+                      optional=True, repo=futon3c, blob='https://github.com/tothedarktowercame/futon3c/blob')
+
+    def cite(source, pattern, label):
+        line = source.line(pattern)
+        return source.link(line, label) if line else gap(f'source location not found for {label}', source.link(None))
+
+    mission = dp_file('holes/missions/M-diagramprover.md')
+    structural = dp_file('src/futon3c/diagramprover/wm_action_construction.clj')
+    evaluator = dp_file('src/futon3c/diagramprover/causal/layered_health.clj')
+    receipt = newest_holder_receipt(Path(os.environ.get('WM_SUPPLEMENT_RECEIPTS', CONTRACT / 'receipts')), lock, revision)
+    why = ('an appendix that talks about Hazel & DiagramProver, since even though these aren\'t \'lean\', they will help ensure '
+           '(1) that the Clojure build aligns with the Lean (2) that we are able to rigorously update the specification based on '
+           'observational data gathered as the machine runs. So, in effect, together with the Clojure implementation, these '
+           'layers close the loop.')
+    live_line = lock.line(r'live count \d+ of \d+ everywhere')
+    live_count = re.search(r'(\d+ of \d+)', lock.lines[live_line-1]).group(1) if live_line else None
+    live_status = (f'{live_count} pinned exports supply typed records {lock.link(live_line)}' if live_count else
+                   gap('no live typed-record count stated', lock.link(None)))
+    lifecycle = [r for r in obligation_rows(manifest) if r.get('obligation/id', '').startswith('lifecycle/')]
+    family_summary = '; '.join(f'{html.escape(family)}: {html.escape(state_counts(rows))} '
+                               f'({manifest_source.link(obligation_line(manifest_source, rows[0]["obligation/id"]), "source")})'
+                               for family in manifest.get('families', [])
+                               if (rows := [r for r in obligation_rows(manifest) if r.get('family') == family]))
+    plan_request = cite(plan, 'Joe: the outline is good; add an appendix', 'plan’s record of the request')
+    mirror = cite(mirrors, r'^\| Specify \|', 'build/plan/deliver/learn note')
+    design_ref = cite(design, r'^## What DiagramProver contributes', 'construction design')
+    checks_ref = cite(script, r'^record_check aligned-manifest ', 'manifest checks')
+    holder_ref = cite(script, r'^record_check hazel-engine-at-pin ', 'pinned holder checks')
+    crosswalk_ref = cite(script, r'^record_check hazel-lean-crosswalk ', 'crosswalk check')
+    owed_ref = cite(lock, r'Owed after the lock', 'work still owed')
+    manifest_families = cite(manifest_source, r':families\s', 'manifest families')
+    action_layer = next((row for row in manifest.get('model/concrete-three-layer-profile', {}).get('layers', [])
+                         if row.get('layer') == 'action-construction'), {})
+    producer = action_layer.get('structural-producer')
+    consumer = Source(Path(sup.ROOT) / 'src/futon2/aif/wm/action_construction.clj', revision, optional=True)
+    if producer == 'futon3c.diagramprover.wm-action-construction/produce':
+        producer_pin = cite(manifest_source, r':structural-producer\s+' + re.escape(producer), 'manifest producer')
+        action_text = (f'The manifest names <code>{html.escape(producer)}</code> as structural producer. It checks for one legal '
+                       'rewrite per generated action unit and records the match and result digest. The Clojure action trial '
+                       'checks the resulting receipt against its roster, and requires separate score inputs. '
+                       'A structural receipt does not supply the G score, selection proof, enactment or observed effect. '
+                       f'{producer_pin} {cite(structural, "^[(]defn produce", "structural producer")} '
+                       f'{cite(consumer, "map[?] diagram-receipt", "Clojure receipt consumer")} '
+                       f'{cite(limits, "^## What it cannot buy the WM", "DPO assessment")}')
+    else:
+        action_text = gap('no sourced account of the declared structural producer', manifest_families)
+    eval_ref = cite(evaluator, r'^\(defn evaluate', 'layered evaluator')
+    readback = plan.line(r'^- \*\*The harness on that click')
+    figures = (re.search(r'(\d+ of \d+) variables known.*all (\d+) verdicts unverifiable; (\d+) earliest frontiers',
+                         plan.lines[readback-1]) if readback else None)
+    diagnostic_counts = (f'On the pinned legacy export, {figures[1]} variables were known, all {figures[2]} verdicts were '
+                         f'unverifiable, and {figures[3]} earliest frontiers were reported. '
+                         f'{plan.link(readback, "pinned-run read-back")}' if figures else
+                         gap('pinned-run diagnostic counts not stated', plan.link(readback)))
+    mission_ref = cite(mission, r'^DiagramProver works bottom-up', 'DiagramProver mission')
+    learn_ref = cite(mirrors, r'^\| Learn \|', 'build note')
+    routing_ref = cite(plan, r'\*\*Learning loop, by kind of frontier', 'proposed routing')
+    discovery_ref = cite(plan, r'DP-d read-only discovery', 'discovery commissioned')
+    floor_ref = cite(plan, r'^Joe on DP-d .*floor', 'Joe’s floor and ceiling distinction')
+    precondition_ref = cite(plan, r'^### 79\. The DiagramProver harness', 'click precondition')
+    gaps_ref = cite(plan, r'^\*\*Before clicks resume', 'owed work')
+    parts = [
+        '<h3>The loop</h3>',
+        f'<blockquote><p>“{html.escape(why)}”</p><p>Joe, 2026-12-23; {plan_request}</p></blockquote>',
+        '<p><strong>Lean specification → Clojure implementation → live runs → observations → specification update.</strong> '
+        'This is the intended loop, not a claim of current live operation. Hazel relates the specification to the build plan and its evidence; '
+        'DiagramProver checks structural construction and can diagnose recorded observations for people to review. '
+        f'{mirror} {design_ref}</p>',
+        '<h3>Hazel: does the Clojure build align with the Lean?</h3>',
+        '<p>The holder script checks the manifest and witness map, Hazel room freshness and evaluation, the pinned crosswalk, '
+        f'and the three-layer denominator before writing an observation. {checks_ref} {holder_ref}</p>',
+        holder_receipt_block(receipt, script, crosswalk, manifest_source, lean_sha),
+        crosswalk_table(crosswalk, read_edn(crosswalk)),
+        f'<p><strong>Clojure obligation states by family:</strong> {family_summary or gap("no obligation states", manifest_source.link(1))}. '
+        f'Lifecycle subset: {html.escape(state_counts(lifecycle)) if lifecycle else "none listed"}; '
+        f'<a href="#first-build-f">individual obligations and residuals in the build table</a>. {manifest_families}</p>',
+        '<p><strong>Hazel status.</strong> Built: typed accounting, crosswalk and holder checks. '
+        'Owed: discharge the registered residuals with runtime evidence; a passing receipt does not certify a live producer. '
+        f'{crosswalk_ref} {owed_ref}. Live: {live_status}.</p>',
+        '<h3>DiagramProver: updating the specification from observations</h3>',
+        f'<p><strong>Action construction today.</strong> {action_text}</p>',
+        '<p><strong>Diagnostics today.</strong> The layered evaluator and old-run adapter can report what was retained and where a check '
+        f'first lacks evidence. {eval_ref} {diagnostic_counts} That is a diagnostic of missing evidence, not a successful check '
+        'of a live aligned click.</p>',
+        '<p>The mission describes bottom-up inquiry from evidence, and the build note describes people reading diagnostics. '
+        'The plan proposes routing missing-fact findings to repair work and discussing machine findings with Joe. It also commissions '
+        'discovery of whether any specification change cites such diagnostics. These are proposals and inquiry, not an exercised '
+        f'update path. {mission_ref} {learn_ref} {routing_ref} {discovery_ref}</p>',
+        '<p>Joe distinguishes the <strong>floor</strong> (trace an error or abstention to the relevant specification element) '
+        'from the <strong>ceiling</strong> (find where the specification limits the machine even when a run conforms). '
+        f'Both need diagnostics over run records that are not yet available. {floor_ref}</p>',
+        f'<p>{gap("no documented, exercised path from run observations to a checked specification change", discovery_ref)}</p>',
+        '<p><strong>DiagramProver status.</strong> Built: structural construction receipts and a layered diagnostic over retained data. '
+        'Owed: the aligned record on the live click path, a usable per-click diagnostic and the launch condition. '
+        'Joe made the harness a precondition for resuming clicks. '
+        f'{precondition_ref} {gaps_ref}. Live: {live_status}.</p>',
+    ]
+    body = '\n'.join(parts)
+    gaps = body.count('class="source-gap"')
+    return ('<section id="closing-the-loop"><h2>Appendix — Hazel and DiagramProver: closing the loop</h2>'
+            + body + f'<p><strong>Appendix gaps shown: {gaps}.</strong></p></section>')
+
+
 def markdown_fragment(text):
     return subprocess.run(['pandoc', '-f', 'markdown', '-t', 'html'],
                           input=text, text=True, check=True, capture_output=True).stdout
@@ -888,7 +1077,7 @@ def main():
     lock = Source(os.environ.get('WM_SUPPLEMENT_LOCK', CONTRACT / 'LOCK-A0-A3.md'), revision, optional=True)
     manifest_source = Source(os.environ.get('WM_SUPPLEMENT_MANIFEST', CONTRACT / 'aligned-build-manifest-v1.edn'), revision, optional=True)
     notes = Source(os.environ.get('WM_SUPPLEMENT_NOTES', CONTRACT / 'RELEASE-NOTES-wm-spec.md'), revision)
-    manifest = read_manifest(manifest_source)
+    manifest = read_edn(manifest_source)
     overview = layered_adoption(lock, manifest_source, manifest, lean_sha)
     build = first_build_block(anchors, manifest, manifest_source)
     history, open_items = changes_since_pin(lean_repo, lean_sha)
@@ -897,7 +1086,8 @@ def main():
         sys.exit('no Accepted model decisions section to move')
     current = text[m2.end():accepted.start()] + text[accepted.end():]
     current = current.replace('</body>', '\n'.join([lifecycle_block(lock, notes), history, accepted[0],
-                                                      open_items, '</body>']), 1)
+                                                      open_items, closing_the_loop(lock, manifest_source, manifest, revision, lean_sha),
+                                                      '</body>']), 1)
     text = '\n'.join([text[:m1.end()], overview, cascade, action_grain, build,
                       text[m2.start():m2.end()] + LEGEND + current])
     text = re.sub(r'(<h2 id="status-by-row">.*?</h2>)',
