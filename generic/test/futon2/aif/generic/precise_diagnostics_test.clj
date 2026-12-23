@@ -4,7 +4,8 @@
             [futon2.aif.generic.posterior :as posterior]
             [futon2.aif.generic.precise-diagnostics :as diagnostics]
             [futon2.aif.generic.precise-record :as precise-record]
-            [futon2.aif.generic.precise-record-test :as fixtures]))
+            [futon2.aif.generic.precise-record-test :as fixtures]
+            [futon2.aif.generic.test-source :as source]))
 
 (def ^:private records
   (delay (conj @fixtures/fixture-records
@@ -64,10 +65,9 @@
     (is (= original (diagnostics/pi-shift-bound planted)))))
 
 (deftest diagnostic-must-not-feed-generic-source
-  (let [root (io/file "src/futon2/aif/generic")
-        implementation (.getCanonicalFile (io/file root "precise_diagnostics.clj"))]
+  (let [implementation (.getCanonicalFile (io/file (source/source-root) "precise_diagnostics.clj"))]
     (is (.isFile implementation))
-    (is (empty? (for [file (file-seq root)
-                      :when (and (.isFile file) (not= implementation (.getCanonicalFile file))
+    (is (empty? (for [file (source/source-files)
+                      :when (and (not= implementation (.getCanonicalFile file))
                                  (re-find #"(?<![\w-])pi-shift-bound(?![\w-])" (slurp file)))]
                   (str file))))))

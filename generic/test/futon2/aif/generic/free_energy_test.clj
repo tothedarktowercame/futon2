@@ -3,6 +3,7 @@
             [clojure.test :refer [deftest is testing]]
             [futon2.aif.generic.free-energy :as free-energy]
             [futon2.aif.generic.model :as model]
+            [futon2.aif.generic.test-source :as source]
             [futon2.aif.generic.transcendental :as transcendental]))
 
 (def arithmetic-model
@@ -104,8 +105,9 @@
   #"DarkTower\.AIF\.Trial\.([A-Za-z0-9_]*Received[A-Za-z0-9_]*)")
 
 (deftest received-turn-lean-citations-name-declared-definitions
-  ;; mathlib4 checkout: FUTON_MATHLIB4_ROOT, else the sibling of this repo.
-  (let [mathlib-root (or (System/getenv "FUTON_MATHLIB4_ROOT") "../mathlib4")
+  ;; mathlib4 checkout: FUTON_MATHLIB4_ROOT, else beside the futon2 checkout.
+  (let [mathlib-root (or (System/getenv "FUTON_MATHLIB4_ROOT")
+                         (.getCanonicalFile (io/file (source/source-root) "../../../../../../mathlib4")))
         lean-file (io/file mathlib-root "DarkTower/AIF/ReceivedTurn.lean")]
     (if-not (.isFile lean-file)
       (println "SKIP: ReceivedTurn.lean is absent at" (.getPath lean-file)
@@ -114,8 +116,7 @@
             declarations (set (map second
                                    (re-seq #"(?m)^\s*(?:theorem|def|noncomputable\s+def)\s+([A-Za-z0-9_]+)"
                                            lean-source)))
-            generic-sources (filter #(and (.isFile %) (.endsWith (.getName %) ".clj"))
-                                    (file-seq (io/file "src/futon2/aif/generic")))
+            generic-sources (source/source-files)
             cited (set (mapcat (fn [file]
                                  (map second (re-seq received-turn-citation-pattern
                                                      (slurp file))))

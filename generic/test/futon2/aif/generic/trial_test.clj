@@ -4,6 +4,7 @@
             [futon2.aif.generic.belief :as belief]
             [futon2.aif.generic.model :as model]
             [futon2.aif.generic.run-record-test :as run-fixture]
+            [futon2.aif.generic.test-source :as source]
             [futon2.aif.generic.trial :as trial]))
 
 (def small-model
@@ -94,8 +95,7 @@
                                      (assoc-in [:counts :d] [0 1]))))))))
 
 (deftest generic-source-has-no-delta-beta-default
-  (let [source-files (filterv (fn [file] (.endsWith (.getName file) ".clj"))
-                              (file-seq (java.io.File. "src/futon2/aif/generic")))
+  (let [source-files (source/source-files)
         default-pattern #":delta-beta\s+[-0-9]+(?:/[0-9]+)?"]
     (is (not-any? (fn [file] (some? (re-find default-pattern (slurp file))))
                   source-files))))

@@ -1,4 +1,4 @@
-{:paths ["src" "resources" "." "scripts"]
+{:paths ["src" "generic/src" "resources" "." "scripts"]
 :deps {org.clojure/clojure {:mvn/version "1.11.1"}
        org.clojure/core.logic {:mvn/version "1.0.1"}
        metosin/malli {:mvn/version "0.16.3"}

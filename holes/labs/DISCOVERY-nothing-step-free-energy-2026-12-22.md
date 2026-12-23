@@ -69,7 +69,7 @@ that the step's evidence is one but its F term is unstated (`:45-58`). The
 proposed theorem therefore closes exactly that gap. It should retain the
 existing `⊤` case when the policy has no belief: `Trial.stepFreeEnergy` does so
 for observed steps (`DarkTower/AIF/Turn.lean:386-404`), and Clojure checks belief
-absence before returning its declared zero (`src/futon2/aif/generic/free_energy.clj:130-170`).
+absence before returning its declared zero (`generic/src/futon2/aif/generic/free_energy.clj:130-170`).
 
 The Clojure implementation's `:declared-reduction` marker is honest pending the
 Lean theorem (`free_energy.clj:1-12,38-59`). Once Lean states the branch, the

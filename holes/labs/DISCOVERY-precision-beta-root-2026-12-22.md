@@ -192,9 +192,9 @@ What differs is operational semantics. `PrecisionSettled` is any zero.
 `PrecisionExists.exists_root` proves existence by the intermediate value
 theorem and explicitly disclaims uniqueness
 (`PrecisionExists.lean:24-44`). Clojure mirrors that existence bracket and
-bisection (`src/futon2/aif/generic/precision.clj:1-10,87-106,137-200`). Once
+bisection (`generic/src/futon2/aif/generic/precision.clj:1-10,87-106,137-200`). Once
 it has a bracket, the record takes its midpoint floored to a `2^-24` grid
-(`src/futon2/aif/generic/rollout_record.clj:445-469`). Neither operation
+(`generic/src/futon2/aif/generic/rollout_record.clj:445-469`). Neither operation
 models the literature's initialized precision dynamics.
 
 ## 3. Why monotonicity does not prove uniqueness

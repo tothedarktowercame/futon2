@@ -1,8 +1,8 @@
 (ns futon2.aif.generic.model-test
-  (:require [clojure.java.io :as io]
-            [clojure.string :as str]
+  (:require [clojure.string :as str]
             [clojure.test :refer [deftest is testing]]
-            [futon2.aif.generic.model :as model]))
+            [futon2.aif.generic.model :as model]
+            [futon2.aif.generic.test-source :as source]))
 
 (def valid-model
   {:states [:cold :warm]
@@ -120,15 +120,19 @@
 (deftest generic-tree-has-no-upward-requires
   (is (empty? (forbidden-requires 'futon2.aif.generic.model)))
   (testing "the guard catches a constructed namespace violation"
-    (require 'futon2.aif.adapter)
-    (let [temp-sym (symbol (str "futon2.aif.generic.temp-" (gensym)))
+    (let [suffix (gensym)
+          temp-sym (symbol (str "futon2.aif.generic.temp-" suffix))
+          forbidden-sym (symbol (str "futon2.aif.test-adapter-" suffix))
           temp-ns (create-ns temp-sym)]
       (try
+        ;; A test-only stand-in above the generic boundary; no adapter code is needed.
+        (create-ns forbidden-sym)
         (binding [*ns* temp-ns]
-          (alias 'forbidden 'futon2.aif.adapter))
-        (is (= #{'futon2.aif.adapter} (forbidden-requires temp-sym)))
+          (alias 'forbidden forbidden-sym))
+        (is (= #{forbidden-sym} (forbidden-requires temp-sym)))
         (finally
-          (remove-ns temp-sym))))))
+          (remove-ns temp-sym)
+          (remove-ns forbidden-sym))))))
 
 (def forbidden-loader-pattern
   ;; Any use of a loader symbol, called or passed as a value, bare or
@@ -140,9 +144,7 @@
   (mapv second (re-seq forbidden-loader-pattern (slurp file))))
 
 (deftest generic-sources-have-no-hidden-load-edges
-  (let [source-root (io/file "src/futon2/aif/generic")
-        sources (filter #(and (.isFile %) (.endsWith (.getName %) ".clj"))
-                        (file-seq source-root))]
+  (let [sources (source/source-files)]
     (is (seq sources))
     (is (empty? (mapcat dynamic-loader-violations sources))))
   (testing "every forbidden lazy/dynamic loading form is caught"
@@ -174,10 +176,8 @@
                                        java.io.File/separator)))
 
 (deftest generic-core-has-no-floating-point-escape
-  (let [source-root (io/file "src/futon2/aif/generic")
-        sources (filter #(and (.isFile %) (.endsWith (.getName %) ".clj")
-                              (not (shell-source? %)))
-                        (file-seq source-root))]
+  (let [sources (remove shell-source? (source/source-files))]
+    (is (seq sources))
     (is (empty? (mapcat inexact-core-forms sources))))
   (doseq [form ["(double 1)" "Math/log" "(rationalize x)" "0.25"
                 "(float 1)" "(bigdec 1)" "Double/MAX_VALUE" "1e-9" "3M"]]
@@ -193,10 +193,8 @@
   (re-seq shell-require-pattern (slurp file)))
 
 (deftest core-must-not-require-shell
-  (let [source-root (io/file "src/futon2/aif/generic")
-        core-sources (filter #(and (.isFile %) (.endsWith (.getName %) ".clj")
-                                   (not (shell-source? %)))
-                             (file-seq source-root))]
+  (let [core-sources (remove shell-source? (source/source-files))]
+    (is (seq core-sources))
     (is (empty? (mapcat shell-require-violations core-sources))))
   (let [file (java.io.File/createTempFile "generic-core-shell-edge-" ".clj")]
     (try
@@ -211,9 +209,7 @@
     [(.getPath file)]))
 
 (deftest generic-source-has-no-obsolete-declared-reduction-provenance
-  (let [source-root (io/file "src/futon2/aif/generic")
-        sources (filter #(and (.isFile %) (.endsWith (.getName %) ".clj"))
-                        (file-seq source-root))]
+  (let [sources (source/source-files)]
     (is (empty? (mapcat obsolete-provenance-violations sources))))
   (let [file (java.io.File/createTempFile "generic-obsolete-provenance-" ".clj")]
     (try
