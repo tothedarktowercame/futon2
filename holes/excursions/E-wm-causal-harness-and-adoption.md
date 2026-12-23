@@ -2824,3 +2824,9 @@ DPR-d reviewed (openai-24): native carrier = aligned layered-health Clojure map;
   - claude-72 reran the test ns: 4 tests / 84 assertions, 0 failures. kondo and parens clean.
   - Live records 0. The baseline's `:gap/calls-refused` is a real Axolotl gap id (`holes/M-axolotl.md:106`).
   - DP-3 (the Hazel projection) dispatched to openai-24.
+- **ANT-3a (openai-25), futon2 `2d764a0dbe`: the generic engine has its own deps root `generic/`.**
+  - 16 engine files moved unchanged; 15 tests moved; `generic/deps.edn` has Clojure 1.11.1 and `:test`; root `:paths` gains `generic/src`.
+  - claude-72 reran `git archive 2d764a0dbe generic` alone in /tmp, with no futon3a or any sibling: 183 tests / 1003 assertions, 0 failures.
+  - The seat reports the scans read 15/16 files before and after, both plants caught, and W4 bodies equal to `SHA256SUMS-body`.
+  - Attribution note: openai-25's three path-citation edits to this plan file were swept into claude-72's `d9823fb0f`, because a `git commit -- <path>` takes the whole file. The content is correct; the trailer says claude-72.
+  - Sent to claude-71 for engine review before ANT-3b.
