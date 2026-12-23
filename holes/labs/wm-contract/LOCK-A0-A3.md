@@ -102,7 +102,13 @@ to tie the stacked record to the click the machine runs.
   (`LearnedTransitions` + enacted field) with `ValidFor` tying pairMass, before/after, rates and
   the enacted action; `output_action_eq_enacted` derives the tie from BoundaryValid +
   ModelRecordRepresentsTrial; plants (i) unenacted credit, (ii) wrong action, (iii) after count
-  refused by the tie; `u8_record_of_click_runE`. Live: 0. Discovery BL-Ed
+  refused by the tie; `u8_record_of_click_runE`. Live: 0. **BL-2E landed** (mathlib4 `6fef9ff7d2`, new
+  `LifecycleUpperTransitions.lean`): sibling upper `levelE` (stock A/C/D/E, B from the enacted upper
+  action); a `Run` carries an `Execution` per positive stop tying the chosen candidate to the actual
+  step-1 lower click (BoundaryValid, representation, `ClickWorksOnChosen`) under the declared premise
+  that the candidate→residual map is injective; `CarriesB` (next before = enacted after) with
+  `next_trial_reads_after`; plants (i)–(iii) and (iv) re-seed (stop-0 case, ω_B < 1) and whole-row
+  scaling (normalized B unchanged) refused. Live: 0. Discovery BL-Ed
   (openai-24) in flight. Keep (default) or freeze lower B later: put to Joe. The manifest's
   `:model/learned-transition-b :discharged` is overstated for the lifecycle until BL-1/BL-2 land.
 - **Paths not taken, to revisit if warranted (Joe, 2026-12-23):** (i) the upper preference
