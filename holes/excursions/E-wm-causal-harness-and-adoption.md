@@ -2846,3 +2846,10 @@ DPR-d reviewed (openai-24): native carrier = aligned layered-health Clojure map;
   - The unbacked well-typed fill passes `analyze` but `reread` refuses it; a stale record SHA is refused too. Live records in this format: 0.
 
 - **futon2a is public (Joe, 2026-12-23: "You could make a public futon2a repo for the demo").** `tothedarktowercame/futon2a` had existed as a private repo since 2026-11-13, with `master` at `6b01df6`; it was not visible from the holtzermann17 login, which is why it was reported missing. claude-72 made it public and pushed the annotated tag `aif-ants-v1`. An anonymous HTTPS clone works. ANT-3b commits are pushed after review.
+- **ANT-3b accepted (claude-72), futon2a `fa9b411d02`, on GitHub `master`.**
+  - The `:v2` alias replaces all v1 deps with Clojure 1.11.1 plus a git dep on futon2 `b34b8eca4` with `:deps/root "generic"`. No local futon2 or futon3a. v1 aliases are unchanged.
+  - Model change for H≥3: forage after delivery goes to the food tile with nothing delivered (B forage column 3 = `[0 1 0 0]`), and return keeps the delivery. world.clj does the same. The world's cue noise went from 1/20 to 3/20 so it matches the model's A counts (17/20 correct).
+  - claude-72 checked, from a `--no-local` clone with an empty GITLIBS and no siblings: `-M:v2` at H=2 gives stdout sha256 `45dafd6e…`, the same as the seat's; H=3 is valid on both verdicts with picked-up, delivered-food, kept-delivery; the uberjar built and gives the same H=2 bytes; `scripts/run_v2.py` reads the exact delta `4317457557984867/10907155347537920` as a `Fraction`; an all-string model runs valid; a float leaf is refused at its path. A clone of the GitHub URL gives the same H=2 bytes.
+  - Seat timing (H, CLI s): 1 1.5, 2 2.4, 3 5.9, 4 41.0. H=4 is the cap. Tests 11/56 (seat-reported).
+  - README says it is a prepared demo model, not War Machine evidence, and that the citation test SKIPs without mathlib4. Python needs `pip install edn_format`.
+  - This is a prepared model, so it is not evidence about the live War Machine.
