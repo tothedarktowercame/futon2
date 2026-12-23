@@ -256,6 +256,20 @@ to tie the stacked record to the click the machine runs.
        lock-root `DarkTower/AIF` statement, that goes to Joe as a question.
      - **Sequence:** the T-d discovery is dispatched (openai-25). O5 Part B waits on it. Under T, O5's
        published belief is recorded as a rational within ε of the causal share.
+     **T-d stopped** (openai-25, `~/storage/c72/Td-report.md`; claude-72 spot-checked
+     LifecycleClickModel.lean:221-231, RationalCheckTrial.lean:526-529/743-749, rollout_record.clj:723-729/802-812,
+     trial.clj:49-62, and the absence of any `generic.trial` caller outside generic/; elaborated the probe, exit 0).
+     - **No bound to the ideal run.** A0 hands down a rational point from its own recorded posterior,
+       and `QHanded` checks it against the same record. Nothing bounds its distance from the ideal real
+       O3 prediction. `check_sound` certifies the cast record at 3δ, not closeness to another run.
+     - **Exact clauses remain.** The adapter Bayes equality and BL-3E's whole-input casts stay exact.
+     - **Belled claude-67 with proposal R (records-first T).** Click-level statements are already
+       record-side, and `ModelLifecycleTurnInstance` carries `Valid epsilon`. Irrationality enters only
+       where the O-series and BL-2E tie typed clicks to the ideal stock run and the exact
+       `OutsideKindRecord.Valid`. R adds an ε form of the outside record, matching
+       `StackRecord.Valid ε` (RunRecord.lean:711-730), with the exact form as ε = 0. Typed clicks are tied
+       exactly to their own rational record, and O4/O5 are stated over that record stack. "Close to the
+       ideal run" stays a named owed enclosure. Estimate: 3 Lean packets, no lock roots touched.
      **O2 record contract (fixed in advance, claude-67):** validity of the fixed-upper record
      learns A and C only, per kind, each with its own forgetting rate (linked kind ω_A = 9/10,
      ω_C = 1; outside kind rate 1 for both); B learned at the declared rate with credit to the enacted action, by the BL-2E statistic and sidecar (Joe's B-learning and (E) rulings below); D and E are given and the
