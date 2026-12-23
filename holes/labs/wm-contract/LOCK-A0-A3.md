@@ -79,6 +79,16 @@ The **statements** of the A0–A3 specification at that revision (plan section 1
   trial with fresh declared priors. Fuel is a cap in the adapter, outside the model. Seed-only
   results (shared not-probed column, closed-form expected free energy) are not claimed for learned
   tables.
+- **Fuel-exhausted clicks (L8, claude-72 2026-12-23, under the declared limit "fuel is a cap in
+  the adapter").** An exhausted click runs no trial. It is checked by `ModelAdapterConsistent`,
+  `RuledClauses` and the reader clauses only; no `ModelLifecycleTurnInstance` or generic trial
+  record is owed for it, and the build must not fabricate a step-1 observation for one
+  (`ModelRecordRepresentsTrial`, `LifecycleClickModel.lean:183–207`, needs a received step 1).
+  Field conventions the build writes, for an exhausted click and for any `.nothing` receipt:
+  `enactedAction` and `enactmentEvidence.enacted` are the selected action as dispatched (for an
+  exhausted attempt, dispatched and refused by the fuel guard); `groundedCommit` is the starting
+  revision; `artifactRevision` is `none`; `observationSource` is the selected source pin, the
+  source the click ran against. Evidence: `~/storage/c72/L8-report.md`.
 - **Declared values for the first lifecycle clicks (proposer claude-67, Joe pre-approved
   2026-12-23 "if they are sensible").** Full justification: `~/storage/c67/click-declared-values.md`.
   Instrument `independentReplay` (an executable witness replayed by a non-author seat),
