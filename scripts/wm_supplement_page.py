@@ -16,9 +16,11 @@ The release notes and their state ledger are read at build time; listed Lean pat
 checked at the same commit the shell script stamps on the page.
 
 usage: wm_supplement_page.py page.html lean-repo lean-sha
-Scratch input overrides: WM_SUPPLEMENT_NOTES, WM_SUPPLEMENT_STATES.
+Scratch input overrides: WM_SUPPLEMENT_NOTES, WM_SUPPLEMENT_STATES,
+WM_SUPPLEMENT_LOCK, WM_SUPPLEMENT_MANIFEST.
 """
 import html, json, os, re, subprocess, sys
+from collections import Counter
 from pathlib import Path
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -482,6 +484,8 @@ def strip_earlier(text):
     Each run put a new plan above the table of contents and under the older ones, so the page held
     74 plans (11 MB) with the oldest at the top, and 74 margin notes beside each section."""
     for pat in (r'<section id="spec">.*?</section>\n?',
+                r'<section id="(?:wm-lifecycle|changes-since-pin|open-items-section)">.*?</section>\n?',
+                r'<style id="wm-supplement-layout">.*?</style>',
                 r'<section id="preclick">.*?</section>', r'<section id="graph">.*?</details></section>',
                 r'<aside class="pattern">.*?</aside>', r'<aside class="clj">.*?</aside>',
                 r'<div class="spec2">.*?</div>', r'<p class="legend2">.*?</p>'):
@@ -489,67 +493,255 @@ def strip_earlier(text):
     return text.replace(CSS, "").replace(GREEN_CSS, "")
 
 
-# The fixed denominator for the first aligned Clojure build.  The family
-# partition is from aligned-clojure-build-codex23.md design v3 (storage
-# e9de10e0); this page records the implementation evidence available now.
-# A family turns green only with a runtime producer, validator and falsifier.
-FIRST_BUILD_FAMILIES = [
-    ("F-model", "reuse", "The model and its choices",
-     "A, learned B, C, D, E, belief, decomposed G, F, posterior, action mass and temperature",
-     ("R1", "R3", "R4", "R5", "R6", "R8", "R14", "R19"),
-     "Task-level Clojure computes several quantities, but not yet as one current contract."),
-    ("F-kinds", "specified", "What each run observes",
-     "typed kinds; point, spread and absent vectors; per-kind precision; joint completion and stop station",
-     ("R2", "R7"),
-     "Lean and record checks are frozen; today's task observation remains a flat ending class."),
-    ("F-trial", "reuse", "What persists through time",
-     "stopping, smoothing, learned transitions, trial lifecycle, carry and idempotent consumption",
-     ("R12", "R13", "R17"),
-     "Trials and receipts exist, but their learned-B, stop and smoothing evidence is not yet aligned."),
-    ("F-stack", "blocked", "How levels are coupled",
-     "descent, ascent, linked versus outside kinds, lower carry and the checked join between levels",
-     ("R15",),
-     "Blocked for live use until the lower level produces a pinned stopped state estimate."),
-    ("F-roster", "reuse", "Which patterns may become actions",
-     "finite roster, corpus pin, retrieval and gating receipts, fitted slots and selected/enacted identity",
-     ("R6",),
-     "Retrieval and fitting machinery exists across futon3 and the donkey agent; the canonical receipt is not built."),
-    ("F-record", "reuse", "How a result proves what happened",
-     "faithful records, schemas, rational checks, tolerances, digests and no invented defaults",
-     ("R9", "R18", "R20"),
-     "Run records and checks exist; the complete producer-to-certified-record path is not yet witnessed."),
-    ("F-operation", "reuse", "How the machine runs safely",
-     "atomic handoff, inspectable incidents, bounded copies, bytes and latency, migration and the Agency adapter boundary",
-     ("R10", "R11", "R16"),
-     "Hard-won handoff practices are reusable; the aligned runtime and its measurements are not yet built."),
-]
+# Editorial names, scope descriptions and R-row cross-references only. The
+# manifest owns which families exist and all obligation states.
+FIRST_BUILD_LABELS = {
+    'F-model': ('The model and its choices',
+        'A, learned B, C, D, E, belief, decomposed G, F, posterior, action mass and temperature',
+        ('R1', 'R3', 'R4', 'R5', 'R6', 'R8', 'R14', 'R19')),
+    'F-kinds': ('What each run observes',
+        'typed kinds; point, spread and absent vectors; per-kind precision; joint completion and stop station',
+        ('R2', 'R7')),
+    'F-trial': ('What persists through time',
+        'stopping, smoothing, learned transitions, trial lifecycle, carry and idempotent consumption',
+        ('R12', 'R13', 'R17')),
+    'F-stack': ('How levels are coupled',
+        'descent, ascent, linked versus outside kinds, lower carry and the checked join between levels',
+        ('R15',)),
+    'F-roster': ('Which patterns may become actions',
+        'finite roster, corpus pin, retrieval and gating receipts, fitted slots and selected/enacted identity',
+        ('R6',)),
+    'F-record': ('How a result proves what happened',
+        'faithful records, schemas, rational checks, tolerances, digests and no invented defaults',
+        ('R9', 'R18', 'R20')),
+    'F-operation': ('How the machine runs safely',
+        'atomic handoff, inspectable incidents, bounded copies, bytes and latency, migration and the Agency adapter boundary',
+        ('R10', 'R11', 'R16')),
+}
 
 
-def first_build_block(anchors):
-    state = {
-        "discharged": ("Discharged", "producer, validator and falsifier witnessed"),
-        "specified": ("Contract ready", "Lean and design are frozen; Clojure is not built"),
-        "reuse": ("Reuse to audit", "older Clojure exists; agreement with the current contract is unproved"),
-        "blocked": ("Blocked", "a required producer or safe-use prerequisite is absent"),
-    }
-    def refs(ids):
-        return ", ".join(f'<a href="#{html.escape(anchors[i])}">{html.escape(i)}</a>' for i in ids)
-    rows = "".join(
-        f'<tr class="f-{st}"><th><code>{html.escape(fid)}</code><br>{html.escape(title)}</th>'
-        f'<td><b>{state[st][0]}</b><br><span class="why">{state[st][1]}</span></td>'
-        f'<td>{html.escape(scope)}</td><td>{refs(ids)}</td><td>{html.escape(evidence)}</td></tr>'
-        for fid, st, title, scope, ids, evidence in FIRST_BUILD_FAMILIES)
-    legend = " ".join(f'<span class="f-key f-{k}">{v[0]}</span>' for k, v in state.items())
+# Keep the earlier build commentary separate from current manifest states.
+FIRST_BUILD_EARLIER_NOTES = {
+    'F-model': 'Task-level Clojure computes several quantities, but not yet as one current contract.',
+    'F-kinds': "Lean and record checks are frozen; today's task observation remains a flat ending class.",
+    'F-trial': 'Trials and receipts exist, but their learned-B, stop and smoothing evidence is not yet aligned.',
+    'F-stack': 'Blocked for live use until the lower level produces a pinned stopped state estimate.',
+    'F-roster': 'Retrieval and fitting machinery exists across futon3 and the donkey agent; the canonical receipt is not built.',
+    'F-record': 'Run records and checks exist; the complete producer-to-certified-record path is not yet witnessed.',
+    'F-operation': 'Hard-won handoff practices are reusable; the aligned runtime and its measurements are not yet built.',
+}
+
+
+CONTRACT = Path(sup.ROOT) / 'holes/labs/wm-contract'
+SOURCE_BLOB = 'https://github.com/tothedarktowercame/futon2/blob'
+
+
+class Source:
+    """Cite line numbers in the exact input when it is committed; scratch inputs stay local."""
+
+    def __init__(self, path, revision, *, optional=False):
+        self.path = Path(path).resolve()
+        try:
+            self.text = self.path.read_text()
+        except FileNotFoundError:
+            if not optional:
+                raise
+            self.missing = True
+            self.text = ''
+        else:
+            self.missing = False
+        self.lines = self.text.splitlines()
+        self.url = self.path.as_uri()
+        if self.path.is_relative_to(Path(sup.ROOT)):
+            relative = self.path.relative_to(sup.ROOT).as_posix()
+            result = subprocess.run(['git', '-C', sup.ROOT, 'show', f'{revision}:{relative}'],
+                                    text=True, capture_output=True)
+            if result.returncode == 0 and result.stdout == self.text:
+                self.url = f'{SOURCE_BLOB}/{revision}/{relative}'
+
+    def line(self, pattern, start=1):
+        return next((n for n, line in enumerate(self.lines[start-1:], start)
+                     if re.search(pattern, line)), None)
+
+    def link(self, line, label=None):
+        href = self.url + (f'#L{line}' if line else '')
+        label = label or self.path.name + (f':{line}' if line else '')
+        return f'<a href="{html.escape(href, quote=True)}">{html.escape(label)}</a>'
+
+
+def gap(text, source):
+    return f'<span class="source-gap">Gap: {html.escape(text)}. {source}</span>'
+
+
+def read_manifest(source):
+    if source.missing:
+        return {}
+    # Use the project's existing EDN reader; JSON is only a display projection.
+    code = "(require '[clojure.edn :as edn] '[cheshire.core :as j]) " \
+           "(print (j/generate-string (edn/read-string (slurp *in*))))"
+    return json.loads(subprocess.run(['bb', '-e', code], input=source.text, text=True,
+                                     capture_output=True, check=True).stdout)
+
+
+def obligation_rows(manifest):
+    return manifest.get('obligations') or []
+
+
+def obligation_line(source, obligation):
+    return source.line(r':obligation/id\s+:' + re.escape(obligation) + r'(?=[\s}])')
+
+
+def state_counts(rows):
+    counts = Counter(r.get('state') or 'state not stated' for r in rows)
+    return ', '.join(f'{n} {name}' for name, n in sorted(counts.items()))
+
+
+def first_build_block(anchors, manifest, source):
+    families = manifest.get('families') or []
+    rows = []
+    for family in families:
+        fid = html.escape(family)
+        title, scope, ids = FIRST_BUILD_LABELS.get(family, (family, 'Scope not stated on this page.', ()))
+        records = [r for r in obligation_rows(manifest) if r.get('family') == family]
+        states = {r.get('state') for r in records}
+        css = ('discharged' if states == {'discharged'} else 'blocked' if 'missing' in states
+               else 'reuse' if records else 'specified')
+        counts = html.escape(state_counts(records)) if records else gap('no obligations listed', source.link(None))
+        refs = ', '.join(f'<a href="#{html.escape(anchors[i])}">{html.escape(i)}</a>' for i in ids)
+        # Keep every obligation inspectable, notably residuals with no current producer.
+        evidence = ''.join(f'<li>{source.link(obligation_line(source, r["obligation/id"]), r["obligation/id"])} '
+                           f'— {html.escape(r.get("state") or "state not stated")}</li>' for r in records)
+        earlier = FIRST_BUILD_EARLIER_NOTES.get(family)
+        note = (f'<details><summary>Earlier build note (not current state)</summary><p>{html.escape(earlier)}</p></details>'
+                if earlier else '')
+        rows.append(f'<tr class="f-{css}"><th><code>{fid}</code><br>{html.escape(title)}</th>'
+                    f'<td>{counts}</td><td>{html.escape(scope)}</td><td>{refs}</td>'
+                    f'<td><details><summary>Manifest obligations ({len(records)})</summary>'
+                    f'<ul>{evidence}</ul></details>{note}</td></tr>')
+    manifest_ref = source.link(source.line(r':families\s'), 'aligned-build manifest')
+    header = 'The first Clojure build, in seven parts' if len(families) == 7 else 'The first Clojure build'
     return (
-        '<section id="first-build-f"><h2>The first Clojure build, in seven parts</h2>'
+        f'<section id="first-build-f"><h2>{header}</h2>'
         '<p><b>The first build is ready only when every required part is accounted for; strong results in one part '
         'cannot hide an unbuilt part elsewhere.</b> These colours report Clojure build evidence, not Lean completeness. '
-        'Today no family is discharged: implementation has not started.</p>'
-        f'<p class="f-legend">{legend}</p>'
+        f'States and residuals come from the {manifest_ref}; they are not a live greenlight.</p>'
         '<table><tr><th>part</th><th>build state</th><th>what it preserves</th><th>page rows</th><th>evidence now</th></tr>'
-        f'{rows}</table><p>The denominator and residual rules are defined in '
-        '<code>aligned-clojure-build-codex23.md</code>, design v3. A later certificate must report each family '
-        'separately and name every reduction or residual; aggregate green is not enough.</p></section>')
+        f'{"".join(rows)}</table>'
+        + ('' if families else f'<p>{gap("no family list", manifest_ref)}</p>') +
+        '<p>The denominator and residual rules are defined in <code>aligned-clojure-build-codex23.md</code>, '
+        'design v3. A later certificate must report each family separately and name every reduction or residual; '
+        'aggregate green is not enough.</p></section>')
+
+
+def layered_adoption(lock, manifest_source, manifest, lean_sha):
+    table_start = lock.line(r'^## What is locked$')
+    table_end = lock.line(r'^## ', table_start + 1) if table_start else None
+    contracts = {}
+    if table_start:
+        for n in range(table_start, (table_end or len(lock.lines)+1)):
+            cells = lock.lines[n-1].strip('|').split('|')
+            if len(cells) == 3 and re.match(r'^A[0-3]\b', cells[0].strip()):
+                contracts[cells[0].strip().split()[0]] = (n, *(c.strip() for c in cells[:2]))
+    signoff = lock.line(r'^## Status .*at mathlib4 `[a-f0-9]+`')
+    locked = lock.line(r'^mathlib4, branch .*revision')
+    live = lock.line(r'live count \d+ of \d+ everywhere')
+    count = re.search(r'(\d+ of \d+)', lock.lines[live-1]).group(1) if live else None
+    at_stamp = signoff and any(lean_sha.startswith(x) for x in re.findall(r'`([a-f0-9]+)`', lock.lines[signoff-1]))
+    lean = (f'Locked statements {lock.link(locked)}; sign-off at stamped Lean {lock.link(signoff)}'
+            if at_stamp and locked else gap('no lock/sign-off matched to the stamped Lean revision', lock.link(signoff or locked)))
+    manifest_ref = manifest_source.link(manifest_source.line(r':families\s'), 'manifest families')
+    profile_line = manifest_source.line(r'^\s*:model/concrete-three-layer-profile(?:\s|$)')
+    profile_ref = manifest_source.link(profile_line, 'three-layer profile source')
+    measured = (f'{count} pinned exports (typed records, shared count) {lock.link(live)}' if count else
+                gap('no live export count stated', lock.link(signoff)))
+    families = manifest.get('families') or []
+    family_rows = [r for r in obligation_rows(manifest) if r.get('family') in families]
+    family_status = (f'{html.escape(state_counts(family_rows))}, aggregate for the WM first build '
+                     f'({manifest_ref}; <a href="#first-build-f">by family</a>)' if family_rows else
+                     gap('no family obligation states', manifest_ref))
+    blocks = ['<section id="layered-adoption"><h2>Layered adoption</h2>']
+    if all(key in contracts for key in ('A0', 'A1', 'A2', 'A3')):
+        refs = [lock.link(contracts[key][0], key) for key in ('A0', 'A1', 'A2', 'A3')]
+        blocks.append(f'<p>The specification starts with one active-inference trial ({refs[0]}). '
+                      f'Nesting ({refs[1]}) and construction ({refs[2]}) are optional additions. '
+                      f'The War Machine profile ({refs[3]}) is the application, not the core trial.</p>')
+    blocks.extend(['<h3>Core specification and adoption levels</h3>',
+                   '<table><tr><th>Adoption level</th><th>Contract</th><th>Lean</th><th>Clojure</th><th>Live evidence</th></tr>'])
+    for key in ('A0', 'A1', 'A2', 'A3'):
+        if key not in contracts:
+            blocks.append(f'<tr><th>{key}</th><td colspan="4">{gap("lock table row not stated", lock.link(table_start))}</td></tr>')
+            continue
+        n, label, contract = contracts[key]
+        clj = family_status if key == 'A3' else gap('no build status keyed to this adoption level', manifest_ref)
+        live_status = measured if key == 'A3' else gap('no separate live count for this adoption level', lock.link(live))
+        blocks.append(f'<tr><th>{html.escape(label)} {lock.link(n)}</th><td>{html.escape(contract)}</td>'
+                      f'<td>{lean}</td><td>{clj}</td><td>{live_status}</td></tr>')
+    blocks.extend(['</table>', '<h3>The War Machine’s three layers</h3>'])
+    profile = manifest.get('model/concrete-three-layer-profile') or {}
+    order = profile.get('order') or []
+    if not order:
+        return ''.join(blocks) + f'<p>{gap("three-layer profile or order not stated", profile_ref)}</p></section>'
+    order_ref = manifest_source.link(manifest_source.line(r'^\s*:order\s', (profile_line or 0)+1), 'layer order')
+    blocks.append(f'<p>{" → ".join(map(html.escape, order))} ({order_ref}).</p>')
+    if standing := profile.get('standing'):
+        blocks.append('<p>Manifest standing for the whole profile: <code>' + html.escape(standing) + '</code> '
+                      + manifest_source.link(manifest_source.line(r'^\s*:standing\s', (profile_line or 0)+1)) + '.</p>')
+    else:
+        blocks.append(f'<p>{gap("no profile-wide standing", profile_ref)}</p>')
+    layers = {layer.get('layer'): layer for layer in profile.get('layers') or []}
+    blocks.append('<table><tr><th>Layer</th><th>Policy object</th><th>Producer</th><th>Lean</th><th>Clojure</th><th>Live evidence</th></tr>')
+    for name in order:
+        layer = layers.get(name, {})
+        at = manifest_source.line(r':layer\s+:' + re.escape(name) + r'(?=[\s}])', (profile_line or 0)+1)
+        ref = manifest_source.link(at or profile_line)
+        obj = layer.get('policy-object')
+        producers = []
+        for key in ('producer', 'structural-producer', 'trial-producer', 'effect-gate'):
+            if value := layer.get(key):
+                line = manifest_source.line(r'^\s*:' + key + r'\s+' + re.escape(value) + r'(?=[\s}]|$)', at or 1)
+                producers.append(f'{key}: <code>{html.escape(value)}</code> {manifest_source.link(line or at)}')
+        policy = f'<code>{html.escape(obj)}</code> {ref}' if obj else gap('policy object not stated', ref)
+        producer = '<br>'.join(producers) if producers else gap('producer not stated', ref)
+        layer_rows = [r for r in family_rows if r.get('layer') == name]
+        clj = (html.escape(state_counts(layer_rows)) + ' ' + manifest_ref if layer_rows else
+               gap('no obligation states assigned to this layer', manifest_ref))
+        a3_ref = lock.link(contracts['A3'][0]) if 'A3' in contracts else lock.link(table_start)
+        layer_lean = f'A3 profile lock only {a3_ref}; ' if at_stamp and 'A3' in contracts else ''
+        blocks.append(f'<tr><th>{html.escape(name)} {ref}</th><td>{policy}</td><td>{producer}</td>'
+                      f'<td>{layer_lean}{gap("no separate Lean status", ref)}</td><td>{clj}</td>'
+                      f'<td>{gap("no separate live count for this layer", lock.link(live))}</td></tr>')
+    return ''.join(blocks) + '</table></section>'
+
+
+def lifecycle_block(lock, notes):
+    # The sources place these in the lifecycle's lower/upper model or check a
+    # seam, but do not identify those roles with the three WM producer layers.
+    items = [
+        ('The click as a belief about a claim',
+         'A residual’s claim is hidden state; a reading updates the belief through the instrument likelihood.', 1),
+        ('Attempt versus operator return',
+         'An attempt probes for a reading. A return is not a probe and ends without waiting for an answer.', 2),
+        ('Upper selection and leak',
+         'The lifecycle upper level selects a residual. Its predicted claim share descends with leak to the lower prior, '
+         'whose holds marginal is pulled toward one half.', 6),
+        ('The operator’s answer as an outside kind',
+         'A later answer to an outstanding request updates the published upper belief; it does not itself resolve the residual.', 7),
+        ('Records within tolerance',
+         'Supplied records agree at their seams within the declared tolerance; action certification is exact. '
+         'This is not an enclosure against an ideal run.', 9),
+    ]
+    blocks = ['<section id="wm-lifecycle"><h2>WM implementation details: the lifecycle</h2>',
+              f'<h3>Layer not stated ({len(items)})</h3>',
+              '<p>The notes name lifecycle upper and lower roles, but do not assign these details to a named layer of '
+              'the three-layer War Machine profile.</p><ul>']
+    for title, text, rn in items:
+        n = notes.line(rf'^## {rn}\. ')
+        body = (html.escape(text) + ' ' + notes.link(n)) if n else gap('lifecycle source not stated', notes.link(None))
+        if rn == 6:
+            leak = lock.line(r'The lower breadcrumb is the published share pulled toward')
+            body += ' ' + lock.link(leak, 'descent limit')
+        blocks.append(f'<li><strong>{html.escape(title)}.</strong> {body}</li>')
+    return ''.join(blocks) + '</ul></section>'
 
 
 STATE_CLASSES = {
@@ -631,14 +823,15 @@ def changes_since_pin(lean_repo, lean_sha):
             f'<article id="release-note-{number}"><h3>{html.escape(title)}</h3>',
             f'<p>{badge}</p>{markdown_fragment(body)}<p>Lean files:</p>{files}{provenance}</article>',
         ])
-    blocks.append('<h3 id="open-items">Open items</h3><table><thead><tr><th>Item</th><th>State</th>'
-                  '<th>Lean files</th><th>State source</th></tr></thead><tbody>')
+    blocks.append('</section>')
+    open_items = ['<section id="open-items-section"><h2 id="open-items">Open items</h2><table><thead><tr><th>Item</th><th>State</th>'
+                  '<th>Lean files</th><th>State source</th></tr></thead><tbody>']
     for item in ledger['open-items']:
         badge, files = change_status(item, lean_repo, lean_sha)
-        blocks.append(f'<tr><td>{html.escape(item["title"])}</td><td>{badge}</td><td>{files}</td>'
+        open_items.append(f'<tr><td>{html.escape(item["title"])}</td><td>{badge}</td><td>{files}</td>'
                       f'<td>{html.escape(item.get("source", ""))}</td></tr>')
-    blocks.append('</tbody></table></section>')
-    return '\n'.join(blocks)
+    open_items.append('</tbody></table></section>')
+    return '\n'.join(blocks), '\n'.join(open_items)
 
 
 def markdown_fragment(text):
@@ -691,14 +884,26 @@ def main():
         '<code>WarMachine.ActiveInferenceProfile.actionEnacts</code>. This closes defproject shortfall O7. '
         'The Clojure action trial remains red until it constructs and records this roster, its AIF inputs, '
         'the selected unit, and the exact enacted member set.</p></section>')
-    build = first_build_block(anchors)
-    changes = changes_since_pin(lean_repo, lean_sha)
-    text = (text[:m1.end()] + "\n" + changes + "\n" + cascade + "\n" + action_grain + "\n" + build + "\n" +
-            text[m2.start():m2.end()] + LEGEND + text[m2.end():])
+    revision = subprocess.check_output(['git', '-C', sup.ROOT, 'rev-parse', 'HEAD'], text=True).strip()
+    lock = Source(os.environ.get('WM_SUPPLEMENT_LOCK', CONTRACT / 'LOCK-A0-A3.md'), revision, optional=True)
+    manifest_source = Source(os.environ.get('WM_SUPPLEMENT_MANIFEST', CONTRACT / 'aligned-build-manifest-v1.edn'), revision, optional=True)
+    notes = Source(os.environ.get('WM_SUPPLEMENT_NOTES', CONTRACT / 'RELEASE-NOTES-wm-spec.md'), revision)
+    manifest = read_manifest(manifest_source)
+    overview = layered_adoption(lock, manifest_source, manifest, lean_sha)
+    build = first_build_block(anchors, manifest, manifest_source)
+    history, open_items = changes_since_pin(lean_repo, lean_sha)
+    accepted = re.search(r'<h2[^>]*\bid="accepted-model-decisions"[^>]*>.*?(?=<h2\b|</body>)', text, re.S)
+    if not accepted:
+        sys.exit('no Accepted model decisions section to move')
+    current = text[m2.end():accepted.start()] + text[accepted.end():]
+    current = current.replace('</body>', '\n'.join([lifecycle_block(lock, notes), history, accepted[0],
+                                                      open_items, '</body>']), 1)
+    text = '\n'.join([text[:m1.end()], overview, cascade, action_grain, build,
+                      text[m2.start():m2.end()] + LEGEND + current])
     text = re.sub(r'(<h2 id="status-by-row">.*?</h2>)',
                   r'\1<p>The R1–R20 rows were written against pin <code>96d6e91d78</code> '
                   r'and have not been re-read against the current Lean.</p>', text, count=1, flags=re.S)
-    frame_css = ('<style>#lean-pattern-cascade{position:relative;left:calc(-4vw + 1rem);'
+    frame_css = ('<style id="wm-supplement-layout">#lean-pattern-cascade{position:relative;left:calc(-4vw + 1rem);'
                  'width:calc(100vw - 2rem);max-width:none}'
                  '.cascade-frame{display:block;width:100%;height:max(52rem, calc(100dvh - 2rem));'
                  'border:1px solid #bbb;background:#fff}'
@@ -723,7 +928,7 @@ def main():
             'code{font-size:.9em}blockquote{border-left:3px solid #bbb;margin-left:0;padding-left:1rem;color:#333}</style></head><body>'
             '<p><a href="wm-lean-supplement.html">The War Machine in Lean, against R1 to R20</a></p>' + frag + '</body></html>')
     print(f"patterns beside {n} of {len(rows)} sections; specification blocks in {b2}; green Clojure blocks beside {g}; "
-          f"{dropped[0]} pattern lines left out for names; cut everything before Summary")
+          f"{dropped[0]} pattern lines left out for names; rendered layered adoption first and history last")
 
 
 if __name__ == "__main__":

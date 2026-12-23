@@ -9,6 +9,7 @@ LEAN_REPO="${WM_LEAN_REPO:-/home/joe/code/mathlib4}"
 LEAN_SHA="$(git -C "$LEAN_REPO" rev-parse HEAD)"
 SNAPSHOT_DATE="${WM_SUPPLEMENT_DATE:-$(date -u +%F)}"
 SNAPSHOT="${OUT%.html}-v${SNAPSHOT_DATE}-${LEAN_SHA:0:10}.html"
+mkdir -p "$(dirname "$OUT")"
 CSS="$(mktemp)"
 cat > "$CSS" <<'CSSEOF'
 <style>
@@ -16,6 +17,8 @@ body{max-width:60rem;margin:2rem auto;padding:0 1rem;font-family:Georgia,serif;l
 .wm-application-boundary{border:3px solid #6b3fa0;border-left-width:1rem;background:#f7f1ff;padding:1rem 1.25rem;margin:1.25rem 0 2rem}
 .wm-application-boundary>p:first-child{font-size:1.12rem}
 h1,h2,h3{font-family:Helvetica,Arial,sans-serif}
+.source-gap{color:#7d2525}
+#layered-adoption td code{overflow-wrap:anywhere}
 h2{border-top:1px solid #ccc;padding-top:1rem;margin-top:2.5rem}
 table{border-collapse:collapse;margin:1rem 0;font-size:.92rem}
 th,td{border:1px solid #bbb;padding:.3rem .6rem;text-align:left;vertical-align:top}
