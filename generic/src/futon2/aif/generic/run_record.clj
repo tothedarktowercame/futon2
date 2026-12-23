@@ -237,15 +237,7 @@
 (defn- truncate [values stop horizon]
   (mapv (fn [t] (if (<= t stop) (get values t) nil)) (range (inc horizon))))
 
-(defn ^{:spec/lean "DarkTower.AIF.QTrialRecord.QRunValid"} assemble-run
-  "Assemble QTrialRecord's run fields from real engine steps. N is stated,
-  delta-l and delta are derived. For a count-sourced model, after-counts are
-  the exact QLearn formulas over every index 0..H; absent stored values and a
-  Received.nothing both supply the zero outcome vector. With no stop test,
-  testBound is -1: estimate uncertainty is nonnegative, so this fixed disabled
-  bound truthfully claims no early crossing and is not fitted to the run."
-  [state]
-  {:pre [(map? state)] :post [(map? %)]}
+(defn- assemble-run-fields [state]
   (let [model (:model state)
         horizon (:horizon model)
         observations (:observations state)
@@ -333,6 +325,17 @@
                     (assoc-in [:wholeCounts :aAfter] (:aAfter after))
                     (assoc-in [:wholeCounts :cAfter] (:cAfter after))
                     (assoc :dAfter (:dAfter after) :eAfter (:eAfter after)))))))))))
+
+(defn ^{:spec/lean "DarkTower.AIF.QTrialRecord.QRunValid"} assemble-run
+  "Assemble QTrialRecord's run fields from real engine steps. N is stated,
+  delta-l and delta are derived. For a count-sourced model, after-counts are
+  the exact QLearn formulas over every index 0..H; absent stored values and a
+  Received.nothing both supply the zero outcome vector. With no stop test,
+  testBound is -1: estimate uncertainty is nonnegative, so this fixed disabled
+  bound truthfully claims no early crossing and is not fitted to the run."
+  [state]
+  {:pre [(map? state)] :post [(map? %)]}
+  (logcert/with-certificate-cache #(assemble-run-fields state)))
 
 (defn- max-row-residual [actual expected]
   (reduce (fn [largest row-index]

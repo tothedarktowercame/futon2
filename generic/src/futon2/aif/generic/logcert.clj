@@ -167,15 +167,29 @@
         (bisect-delta (dec fuel) n l v lower midpoint)
         (bisect-delta (dec fuel) n l v midpoint upper)))))
 
-(defn ^{:spec/lean "DarkTower.AIF.LogCert"} certify-log
-  "For positive exact v, choose l from the certified ln interval, floored to
-  the grid 2^-l-bits (option :l-bits, default 24), and find a
-  dyadic bracket for the least delta making LogCert true at caller-supplied n.
-  The search returns its failing lower endpoint as tightness evidence. For
-  v=0 return :zero because Lean guards zero arguments outside LogCert."
+(def ^:dynamic ^:private *certificate-cache* nil)
+
+(defn with-certificate-cache
+  "Call ASSEMBLE synchronously with a fresh cache for a single record."
+  [assemble]
+  (binding [*certificate-cache* (volatile! {})]
+    (assemble)))
+
+(defn- certificate-key
+  "Print v and all options without truncation, retaining numeric types.
+  A different map print order only costs a cache miss. Include the effective
+  option lookups too: a sorted map's comparator does not appear in its print."
   [v options]
-  {:pre [(number? v) (exact-rational? v) (>= v 0) (map? options)]
-   :post [(map? %)]}
+  (try
+    (binding [*print-dup* true *print-readably* true *print-meta* true
+              *print-level* nil *print-length* nil *print-namespace-maps* false]
+      (pr-str v options [(:n options) (:fuel options) (:delta-max options)
+                         (get options :l-bits 24)]))
+    (catch IllegalArgumentException _
+      ;; An opaque extra option may have no print-dup method. Certify as usual.
+      nil)))
+
+(defn- certify-log-uncached [v options]
   (let [n (:n options)
         delta-max (:delta-max options)
         fuel (:fuel options)
@@ -221,3 +235,22 @@
                :lower-failing (:lower-failing result)
                :check (:check result)
                :ln-interval interval})))))))
+
+(defn ^{:spec/lean "DarkTower.AIF.LogCert"} certify-log
+  "For positive exact v, choose l from the certified ln interval, floored to
+  the grid 2^-l-bits (option :l-bits, default 24), and find a
+  dyadic bracket for the least delta making LogCert true at caller-supplied n.
+  The search returns its failing lower endpoint as tightness evidence. For
+  v=0 return :zero because Lean guards zero arguments outside LogCert. Within
+  assembly, reuse results keyed by the exact printed inputs; map print order
+  can cause a miss, never a different result."
+  [v options]
+  {:pre [(number? v) (exact-rational? v) (>= v 0) (map? options)]
+   :post [(map? %)]}
+  (if-let [key (when *certificate-cache* (certificate-key v options))]
+    (if-let [entry (find @*certificate-cache* key)]
+      (val entry)
+      (let [result (certify-log-uncached v options)]
+        (vswap! *certificate-cache* assoc key result)
+        result))
+    (certify-log-uncached v options)))
