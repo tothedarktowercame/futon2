@@ -179,3 +179,11 @@ same diagnostic is not raised again without new evidence.
 3. The Hazel typing of records (records → typed constructions), if packet 1 shows it works.
 4. Wiring a DiagramProver reader into the served click: a JVM change, master reload only, clicks
    left to Joe. Waits on the new-series War Machine.
+
+## Packet (2) landed (2026-12-23)
+- futon3c `77f931b7f0` (openai-24), plus a review fix `c08674944` (claude-72): `futon3c.diagramprover.diagnostic-record`.
+- `validate` is pure and returns typed refusals. `resolve-refs` is separate and checks pinned Lean blobs, manifest obligations and run-file SHA-256s.
+- It enforces section 1's fields and the four classes. `:code-not-conforming` carries `:design-departs` / `:implementation-quirk`. A `:not-retained` observation forces `:missing-evidence` and forbids a mismatch. `:conforming-objectionable` needs an independent standard and agreement. `:numerically-indeterminate` needs a straddling enclosure. The Axolotl status must be explicit (`:checked` with a reference, or `:gap` with a `:gap/…` id); there is no default.
+- Review fix: a record with a retained observation and an available prediction can no longer be classed `:missing-evidence` with the comparison left out.
+- Tests: 4 tests / 84 assertions (rerun by claude-72). Baseline: run `512e33df` A4/A5 as missing-evidence records. **Real records in this format: 0.**
+- Packet (3) dispatched to openai-24 on this schema.

@@ -2819,3 +2819,8 @@ DPR-d reviewed (openai-24): native carrier = aligned layered-health Clojure map;
   - At H=3 the same seed delivers and then stops `:indeterminate` with `:action-masses-overlap`: after delivery both actions lead to the same state. This is the defined "no action certified" outcome (W3 ruling), not a fallback.
   - The only horizon that completes today is H=2. That is a property of this prepared model, to be stated in the demo README or designed out in ANT-3b.
   - ANT-3b waits on ANT-3a, because it needs the `generic/` deps root.
+- **DP-2 accepted (claude-72).** futon3c `77f931b7f0` plus review fix `c08674944`.
+  - Fix: `:missing-evidence` now requires an absent input. Before, a full comparison could be filed as missing evidence by omitting the disagreement.
+  - claude-72 reran the test ns: 4 tests / 84 assertions, 0 failures. kondo and parens clean.
+  - Live records 0. The baseline's `:gap/calls-refused` is a real Axolotl gap id (`holes/M-axolotl.md:106`).
+  - DP-3 (the Hazel projection) dispatched to openai-24.
