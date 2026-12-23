@@ -63,6 +63,18 @@ A diagnostic is a **comparison**, or a typed **inability to compare**. It never 
 | numerically indeterminate | the enclosure straddles the decision | numeric work (W1–W4); not a spec question |
 | conforming, objectionable outcome | the code did what the specification says, and the outcome is wrong or poor by an independently measured standard | **a specification proposal** |
 
+**Aligned is not the same as correct (Joe, 2026-12-23).** Clojure can be aligned with the
+specification (Hazel crosswalk, manifest obligations) and still behave aberrantly through an
+implementation quirk. The class "code not conforming" therefore has two sources the record should
+tell apart: a design that departs from the specification, and code that does not do what it says.
+For handoffs the second is already checked: the handoff site index
+(`src/futon2/aif/handoff_site_index.clj`, registry `resources/wm/handoff-sites.edn`) finds every
+declared internal handoff and its registry row. For the rest, Axolotl (`holes/M-axolotl.md`, still
+developing) is to prove that a Clojure definition equals its checked twin and meets its own
+`:pre`/`:post`. A diagnostic record should therefore also say whether the producing function is
+Axolotl-checked, or give its gap id, so that a floor diagnosis does not blame the specification
+for a quirk in unchecked code.
+
 Only the fourth class can change the specification. The floor uses all four: most errors and
 abstentions will turn out to be in the first three, and the record says which, instead of a guess.
 The ceiling is the fourth class, aggregated over runs.
