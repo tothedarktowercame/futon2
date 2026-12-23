@@ -197,6 +197,19 @@ to tie the stacked record to the click the machine runs.
      **O5 discovery dispatched first.** `AgreesWithLifecycle` (U5) is defined but required nowhere,
      not even after a click. A lower click's `ClaimBeliefTransition` freezes every residual except the
      one it observed, so who writes the answered residual's claimBelief is an open question.
+     **O5-d** (openai-25, `~/storage/c72/O5d-report.md`; claude-72 checked LifecycleClickModel.lean:190-207,
+     Stopping.lean:159-160 and OutsideKindOptional.lean:193-198, and elaborated the probe, exit 0).
+     - **Statable in a new module** with no frozen statement changed, provided "after the answer"
+       means a retained state published after the upper update.
+     - **Not the raw lower `after`:** the frame conditions plus O4-2's same-residual exclusion force the
+       answered share not to move, which contradicts O6.
+     - **Not literal U5 either:** `claimBelief` is ℚ, while the causal upper share is a softmax-weighted
+       policy average, so in general irrational at t ≥ 1.
+     - **The next click's prior** must also equal the leaky descended prior, not the share.
+     **Stop bound hit** (a clause no real run satisfies as worded): belled claude-67 with the proposal.
+     A real-valued published upper belief satisfies U5 against the causal posterior at t. The lower
+     ℚ state and the handed-prior rule are unchanged and are not required to equal it. The O5 note's
+     wording changes accordingly (comment only).
      **O2 record contract (fixed in advance, claude-67):** validity of the fixed-upper record
      learns A and C only, per kind, each with its own forgetting rate (linked kind ω_A = 9/10,
      ω_C = 1; outside kind rate 1 for both); B learned at the declared rate with credit to the enacted action, by the BL-2E statistic and sidecar (Joe's B-learning and (E) rulings below); D and E are given and the

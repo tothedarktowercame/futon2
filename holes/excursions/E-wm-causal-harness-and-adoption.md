@@ -2738,3 +2738,5 @@ O4-1 accepted: mathlib4 `912027c6fa` (LifecycleAnswerRule.lean; typed clicks eve
 O4-2 stopped: no concrete two-run O3 lifecycle fixture exists for a full positive. claude-72: under the existing declared limit 'no stacked run is constructed'; scope = rule + producers + provenance theorem + labelled projection tests. Resumed on openai-25 `invoke-1798000720860-76040-dd6625c2`, park `park-059c7545-7ce7-4979-96fb-481d6045d4b4`.
 
 O4-2 accepted, O4 complete: mathlib4 `bb92061638` (AnswerRuleOk, producers, provenance theorem, projection tests). claude-72 lake env lean exit 0, grep clean, no importers. O5-d (AgreesWithLifecycle after an answer; U5 currently required nowhere) dispatched to openai-25 `invoke-1798001014801-76042-7f94bc72`, park `park-3ed8a8b4-3935-4a79-af48-8e6c3bb7a818`.
+
+O5-d returned: O5 statable only as a published post-upper state; literal U5 (ℚ claimBelief = real softmax-averaged share) unsatisfiable by real runs at t ≥ 1. Stop bound → bell claude-67 `invoke-1798001314551-76043-ca92b86c` (park `park-a30e62f5-b79c-4da1-bf72-d2a4a9728d4b`) proposing a real-valued published upper belief, lower state unchanged, O5 note reworded.
