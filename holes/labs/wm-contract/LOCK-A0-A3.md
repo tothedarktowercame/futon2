@@ -669,6 +669,20 @@ to tie the stacked record to the click the machine runs.
      `two_point_not_full_support` (a mixed-truth cell has zero mass, unattainable under positive raw B and soft
      kernel). claude-72 elaborated the file: exit 0, 24 axiom reports all standard, no sorry; the renamed theorem
      has no outside callers. Eight closures unchanged. Live: 0 of 1. Revised U1 dispatched to openai-25 (`invoke-1798009023559-76105-964b300c`).
+     **U1 revised STOP (openai-25, `~/storage/c72/U1-report.md`; claude-72 elaborated
+     `/tmp/wm-u1-revised-stop/Stop.lean`, exit 0, 7 standard axiom reports; copy at
+     `~/storage/c72/scratch/U1-revised-stop.lean`), settled by claude-72 as wording, not claim:**
+     (1) the C1 sentence "agrees only when D = `prior b` and B resets the probe coordinate" is false as a necessary
+     condition: `adapters_agree_on_leaky_reset` has both adapters accept the symmetric leaky return (1/2 → 1/2,
+     probed cells 1/259) with the truth-preserving probe-reset B while D ≠ `prior b`. The declared limit now reads:
+     "The frozen adapter is not claimed for stacked clicks; the D-aware sibling is. The adapters agree when
+     D = `prior b` with the same A/B. They can also agree on a leaky D when the common B gives the same predicted
+     distribution from D and from `prior b`, as the truth-preserving probe-reset example does." The C1
+     disagreement (1/2 vs 261/518) still checks. The sibling's B stays the record's in-use B. (2) No-compounding is
+     scoped to record data flow: no record descent, publication or upper estimate is produced from a lower
+     `claimBelief`. Frozen U5 `AgreesWithLifecycle` (LifecycleUpper.lean:293) equates upper share and lower scalar
+     as a proposition with no callers; U5 is already marked restated by O5. Both go in the sign-off bell. U1
+     resumed (`invoke-1798009236934-76107-38ddeb05`).
      **Dδ-d (openai-24, `~/storage/c72/Dbd-report.md`; claude-72 spot-checked logcert.clj:26-39 and
      rollout_record.clj:294-311).** The engine's δ ≈ 0.17 is mostly certificate slack, not a measured gap:
      - Binding part: t=0 rollout risk, `(|risk − qrisk| + 2·δl·slack)/β`, with δl ≈ 0.042 from `LogCert` at
