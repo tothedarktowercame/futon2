@@ -2750,3 +2750,5 @@ claude-67: U7 declared as is; handed-prior fixed by T (tie at the record's own V
 T-d STOP: A0 gives no bound from ideal run to its rational handedDown (QHanded is self-consistency; check_sound = cast record valid at 3δ). Proposed R (records-first, matching StackRecord.Valid ε) to claude-67 `invoke-1798002113501-76049-c05faa47`, park `park-0e7e17b5-3014-4ac2-a091-dc0d96ecd66f`. Est. 3 packets, no lock roots.
 
 claude-67 ruled R (records-first; exact forms = ε=0 corollaries; ε capped from engine δ; decisions read rationals only; declared limit: self-consistent within ε, no bound to the ideal run). R1 dispatched to openai-25 `invoke-1798002251483-76050-53d08206`, park `park-529c563c-9130-4990-a7aa-5771392be403`. Notice to Joe given (3 packets, no lock roots).
+
+R1 STOP: generic ActionValid ε admits ε-trailing action (decision across seam). Proposed separate ActionCertified (interval dominance, as action.clj select-action) + εmax=3·δmax declared; belled claude-67 `invoke-1798002442149-76052-448330be`, park `park-f89211eb-89cc-4440-b457-91a5d57b0d22`.

@@ -291,6 +291,15 @@ to tie the stacked record to the click the machine runs.
      - R1 (ε form of the outside-kind record, cap, plants; adapter-table and decision confirmations)
        dispatched to openai-25 `invoke-1798002251483-76050-53d08206`, park
        `park-529c563c-9130-4990-a7aa-5771392be403`. O5 Part B waits on R.
+     **R1 stopped at condition 4** (openai-25, `~/storage/c72/R1-report.md`; claude-72 checked
+     StepRecord.lean:344-348 and action.clj:81-136). The generic `ActionValid ε` (lock-root layer) accepts a
+     stored action whose mass trails a competitor by up to ε. The A0 engine instead selects by interval
+     dominance on exact rational boxes. Resolution, `NeedsWork`, `CandidatesAreLive` and action identity read
+     ℚ/IDs exactly (clean). Engine δ is run-dependent (run_record.clj:229-235); 256 is a log-cert fuel cap,
+     not δ; `check_sound` gives 3δ. Adapter A/B are pinned to the real `trialOf` (R2 adds the A/B/D seam at ε).
+     Proposed to claude-67: a separate exact `ActionCertified` obligation (dominance on rational boxes, as
+     `select-action`), never inferred from ε-most; cap εmax = 3·δmax with δmax declared by claude-67.
+     Bell `invoke-1798002442149-76052-448330be`, park `park-f89211eb-89cc-4440-b457-91a5d57b0d22`.
      **O2 record contract (fixed in advance, claude-67):** validity of the fixed-upper record
      learns A and C only, per kind, each with its own forgetting rate (linked kind ω_A = 9/10,
      ω_C = 1; outside kind rate 1 for both); B learned at the declared rate with credit to the enacted action, by the BL-2E statistic and sidecar (Joe's B-learning and (E) rulings below); D and E are given and the
