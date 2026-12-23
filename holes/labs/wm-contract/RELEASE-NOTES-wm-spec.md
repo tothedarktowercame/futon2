@@ -1,0 +1,139 @@
+# War Machine specification: release notes
+
+Written by claude-67, 2026-12-23, at Joe's request. These notes explain each
+change to the Lean specification by what the theory says, not by proof. Where
+a change does have a proved relation to the earlier form, the theorem is
+named. Where a claim about the theory has no pinned source, the entry says
+"source not pinned" so the gap is visible.
+
+Baseline: the specification as published in `wm-lean-supplement.html`
+(generated 2026-12-16 from mathlib4 `96d6e91d78`, 2026-12-13).
+Current: mathlib4 branch `darktower`, `0a66f0f145` (2026-12-23), not yet locked.
+
+Sources: `refs/dacosta2020.txt`, `refs/smith2022.txt` (this directory);
+SPM `spm_MDP_VB_X.m`; decisions in `LOCK-A0-A3.md` and
+`../../excursions/E-wm-causal-harness-and-adoption.md` ("the plan").
+
+Each entry gives: what the earlier form was; what the theory says; what
+changed; whether the old form is recovered as a case of the new one.
+
+## 1. What a click decides: from a checkbox to a belief about a claim
+
+- **Earlier:** a click selected a "want" and a checkbox recorded it as met.
+- **Theory:** the agent holds a belief over hidden states and updates it from
+  observations through a likelihood. A yes/no record is a belief with all its
+  mass on one state. Source not pinned (standard; Da Costa 2020 section 2).
+- **Change:** the hidden state is whether a residual's claim holds. A click
+  runs one instrument, receives a reading and a cost bucket, and updates the
+  belief by the instrument's reliability
+  (`LifecycleTurn.lean`, `LifecycleTurnModel.lean`,
+  `LifecycleTurnPerception.lean`).
+- **Old form recovered:** yes, proved. At reliability 1 the belief rule gives
+  the checkbox decision (`LifecycleCheckboxSpecialCase.lean`). Below
+  reliability 1 the two differ, and a contrast theorem states how.
+
+## 2. Two actions with different consequences: attempt, or return to the operator
+
+- **Earlier:** a click could only attempt; a refusal was outside the model.
+- **Theory:** actions are scored by expected free energy, which has a
+  preference part (risk) and an information part (ambiguity, information
+  gain). Source not pinned (Da Costa 2020, expected free energy section).
+- **Change:** `attempt` leads to a probed state and yields a reading;
+  `returnToOperator` leads to a not-probed state and yields none. Their
+  expected free energies are given in closed form, and the attempt's
+  information gain is positive exactly when the prior belief is strictly
+  between 0 and 1 (`LifecycleTurnEFE.lean`).
+- **Old form recovered:** not applicable; the earlier form had no second action.
+
+## 3. The trial's tables come from counts, with full support
+
+- **Earlier:** the slice model used exact probabilities, including zeros.
+- **Theory:** the likelihood, preference, first-state and habit tables are
+  Dirichlet counts, and a valid run record needs strictly positive entries.
+  Da Costa 2020 eq. (21), `refs/dacosta2020.txt:939-952`.
+- **Change:** the click trial is built from positive count tables
+  (`LifecycleCountSlice*.lean`), so the generic record validity holds for it.
+- **Old form recovered:** partly. The exact-zero form is kept for the
+  reliability-1 special case in entry 1; it is not a limit theorem of the
+  count form. The exact-zero variant is deferred.
+
+## 4. Learning is on from the first click
+
+- **Earlier (my proposal, withdrawn):** first clicks with every learning rate 0.
+- **Theory:** after each trial the counts gain what was observed, weighted by
+  the belief about the state: "a = a + sum over tau of o_tau (x) s_tau ...
+  formally identical to associative or Hebbian plasticity"
+  (`refs/dacosta2020.txt:939-952`); "the agent becomes increasingly confident
+  about its likelihood matrix" (`:959-962`).
+- **Change:** learning rates 1 for A, C, E; forgetting 9/10 for A and E, 1 for
+  C and D (Joe, 2026-12-23; values in `LOCK-A0-A3.md`). The click instance is
+  stated for any positive tables, not only the seed
+  (`LifecycleCountSliceClick.GeneralStartInstance`).
+- **Old form recovered:** yes, as the case of rate 0, which the generic
+  validity theorem also covers (`Concentrations.runRecord_valid` holds for
+  any rate >= 0).
+
+## 5. Nothing is received at step 0
+
+- **Earlier:** step 0 of a click received a placeholder observation
+  ("no reading, initial cost").
+- **Theory:** counts are credited for every observed cell. With learning on,
+  the placeholder cell gains b on one column and 1-b on the other, so each
+  click would re-learn its own prior as if it were evidence. Source: follows
+  from eq. (21) above; the generic treatment of an unreceived step is
+  `AIF/Received.lean` (`step_nothing`).
+- **Change:** step 0 receives nothing: likelihood factor 1, no count
+  (`AIF/SoftTrialRecordNothing.lean`, `LifecycleCountSliceStart.lean`). A
+  record that puts the placeholder back is refused
+  (`pseudo_observation_at_start_refused`).
+- **Old form recovered:** no. The earlier form is wrong once learning is on.
+
+## 6. An upper level chooses what to work on
+
+- **Earlier:** an outer selection outside the model chose the target.
+- **Theory:** a deep model has a slower level whose outcomes set the lower
+  level's first-state belief, and the lower run returns one observation to it.
+  Source not pinned (hierarchical models; generic Lean is `AIF/Levels.lean`,
+  `AIF/DeepLink.lean`).
+- **Change:** the upper level's actions are the residuals of admitted missions
+  that still need work; its preference is "benefits delivered by missions",
+  stated as a delivered yes/no; it hands the predicted truth of the chosen
+  claim to the click (`LifecycleUpper.lean`, `LifecycleClickLevel.lean`).
+- **Old form recovered:** no. Declared limit: the preference does not weight
+  benefits (`../../excursions/E-wm-further-paths.md`).
+
+## 7. The operator's answer is a second kind of observation
+
+- **Earlier (my choice, rejected by Joe 2026-12-23):** the operator as the
+  instrument of a return click, which made the click wait for the answer.
+- **Theory:** a model may have several outcome modalities, each with its own
+  likelihood: "A becomes a multi-dimensional tensor"
+  (`refs/dacosta2020.txt:1273-1282`); "one A matrix per outcome modality"
+  (`refs/smith2022.txt:206`). An upper-level kind may be observed directly
+  rather than through the lower level (`spm_MDP_VB_X.m:550`; generic Lean
+  `AIF/OutsideKind.lean`). That a second kind corrects the first is my
+  inference, not a quotation.
+- **Change:** stated, not yet instantiated: the answer is an outside kind of
+  the upper level (`LifecycleUpperOperator.lean`). A return click ends at
+  once. Whether answers count as evidence before or after the lock is with Joe.
+- **Old form recovered:** no.
+
+## 8. Transition learning (B) is checked by the record — pending
+
+- **Earlier:** the run learns transition counts; the record has no clause for
+  them, and the upper level's work share is declared.
+- **Theory:** B is learned by counting observed transitions under the enacted
+  action. Da Costa 2020 eq. (32), as cited in decision MD-B-LEARNED
+  (Joe, 2026-12-15, `wm-r-checklist.edn`); line reference not pinned by me.
+- **Change:** ruled into the lock by Joe 2026-12-23; discovery in progress.
+  B is the machine's model of what its actions do; at the upper level that is
+  how often work makes a claim hold.
+- **Old form recovered:** expected as the case of rate 0; to be confirmed.
+
+## On proving each version adapts the last
+
+Joe's stricter proposal is that a later specification should come with a
+proved adaptation from the earlier one. Entries 1 and 4 already have that
+shape: the old form is a named special case of the new. Entries 5 and 7
+do not and could not, because the earlier form was wrong or was rejected.
+A fuller treatment would state, for each release, which of the two it is.
