@@ -142,3 +142,94 @@
       (testing "claiming the second tied index is a mismatch"
         (is (= {:status :refused :reason :action-row-mismatch}
                (admit (assoc row :selected 1))))))))
+
+;; ---- Review round 1 (claude-72 rulings, 2026-12-23) ----
+
+(deftest absent-identity-test
+  (testing "absent :row-id is refused as detached"
+    (is (= {:status :refused :reason :detached-boxes}
+           (admit (dissoc (lower-row) :row-id)))))
+  (testing "absent :boxes-row-id is refused as detached"
+    (is (= {:status :refused :reason :detached-boxes}
+           (admit (dissoc (lower-row) :boxes-row-id)))))
+  (testing "both identities absent is refused as detached (nil = nil is not attachment)"
+    (is (= {:status :refused :reason :detached-boxes}
+           (admit (dissoc (lower-row) :row-id :boxes-row-id))))))
+
+(deftest missing-enacted-test
+  (testing "upper row with :enacted key absent"
+    (is (= {:status :refused :reason :missing-enacted}
+           (admit (dissoc (upper-row) :enacted)))))
+  (testing "upper row with :enacted nil"
+    (is (= {:status :refused :reason :missing-enacted}
+           (admit (assoc (upper-row) :enacted nil)))))
+  (testing "lower rows do not require :enacted"
+    (is (= {:status :admitted :action 0 :validity :not-checked}
+           (admit (dissoc (lower-row) :enacted))))))
+
+(deftest epsilon-presence-test
+  (testing "epsilon key present with nil is a tolerance mismatch"
+    (is (= {:status :refused :reason :tolerance-mismatch}
+           (admit (assoc (lower-row) :epsilon nil)))))
+  (testing "epsilon absent is admitted (control)"
+    (is (= {:status :admitted :action 0 :validity :not-checked}
+           (admit (dissoc (lower-row) :epsilon))))))
+
+(deftest malformed-row-test
+  (testing ":n-actions missing"
+    (is (= {:status :refused :reason :malformed-row}
+           (admit (dissoc (lower-row) :n-actions)))))
+  (testing ":n-actions not a positive integer"
+    (is (= {:status :refused :reason :malformed-row}
+           (admit (assoc (lower-row) :n-actions 0)))))
+  (testing ":level outside #{:lower :upper}"
+    (is (= {:status :refused :reason :malformed-row}
+           (admit (assoc (lower-row) :level :unknown)))))
+  (testing ":boxes not a vector"
+    (is (= {:status :refused :reason :malformed-row}
+           (admit (assoc (lower-row) :boxes 7)))))
+  (testing "box with non-rational endpoint"
+    (is (= {:status :refused :reason :malformed-row}
+           (admit (assoc-in (lower-row) [:boxes 0 :hi] 0.75)))))
+  (testing "box with negative index"
+    (is (= {:status :refused :reason :malformed-row}
+           (admit (assoc-in (lower-row) [:boxes 0 :index] -1)))))
+  (testing "non-rational delta"
+    (is (= {:status :refused :reason :malformed-row}
+           (admit (assoc (lower-row) :delta 1.0e-6)))))
+  (testing "negative delta"
+    (is (= {:status :refused :reason :malformed-row}
+           (admit (assoc (lower-row) :delta (- d21) :epsilon (* -3 d21)))))))
+
+(deftest zero-delta-test
+  (testing "delta = 0 is admitted with epsilon = 0 (cap is an upper bound; RationalCheckTrial.lean:486-496 uses 0 <= delta)"
+    (is (= {:status :admitted :action 0 :validity :not-checked}
+           (admit (assoc (lower-row)
+                         :delta 0 :epsilon 0
+                         :boxes [{:index 0 :lo 3/4 :hi 3/4}
+                                 {:index 1 :lo 1/4 :hi 1/4}])))))
+  (testing "delta = 0 is admitted with epsilon absent"
+    (is (= {:status :admitted :action 0 :validity :not-checked}
+           (admit (assoc (dissoc (lower-row) :epsilon)
+                         :delta 0
+                         :boxes [{:index 0 :lo 3/4 :hi 3/4}
+                                 {:index 1 :lo 1/4 :hi 1/4}]))))))
+
+(deftest duplicate-box-index-test
+  (testing "a duplicated box index with otherwise complete boxes is detached"
+    (is (= {:status :refused :reason :detached-boxes}
+           (admit (assoc (lower-row)
+                         :boxes [(box 0 3/4 d21)
+                                 (box 0 1/4 d21)]))))))
+
+(deftest reversed-order-point-tie-test
+  (testing "point tie with boxes serialized in reverse order certifies the lowest action index"
+    (let [row (assoc (lower-row)
+                     :selected 0
+                     :boxes [{:index 1 :lo 1/2 :hi 1/2}
+                             {:index 0 :lo 1/2 :hi 1/2}])]
+      (is (= {:status :admitted :action 0 :validity :not-checked}
+             (admit row)))
+      (testing "claiming the other tied index is refused"
+        (is (= {:status :refused :reason :action-row-mismatch}
+               (admit (assoc row :selected 1))))))))
