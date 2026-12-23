@@ -95,7 +95,8 @@ to tie the stacked record to the click the machine runs.
   learner beside the generic one, crediting pair mass conditioned on the enacted action to that
   action's slice, click and upper continuations re-pointed for B only, enacted action a record
   field; A, C, D, E learning unchanged; +1–2 packets. Alternative (P): reword MD-B-LEARNED to the
-  posterior-weighted learner (no packets). Put to Joe 2026-12-23, (E) recommended; discovery BL-Ed
+  posterior-weighted learner (no packets). Put to Joe 2026-12-23, (E) recommended; **Joe chose (E) 2026-12-23** ("I will go with
+  claude-67's recommended fix"); discovery BL-Ed
   (openai-24) in flight. Keep (default) or freeze lower B later: put to Joe. The manifest's
   `:model/learned-transition-b :discharged` is overstated for the lifecycle until BL-1/BL-2 land.
 - **Paths not taken, to revisit if warranted (Joe, 2026-12-23):** (i) the upper preference
