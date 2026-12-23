@@ -120,15 +120,26 @@ changed; whether the old form is recovered as a case of the new one.
 
 ## 8. Transition learning (B) is checked by the record — pending
 
-- **Earlier:** the run learns transition counts; the record has no clause for
-  them, and the upper level's work share is declared.
+- **Earlier:** every run already learns transition counts, at both levels: the
+  click (`LifecycleClickLevel.lean:71`, `ClickRun.after`) and the one-kind
+  upper level (`AIF/Forgetting.lean:351`). A contract for the arithmetic exists
+  from the task-model work (`AIF/TaskModelContract.lean:170`,
+  `LearnedTransitions.Valid`), but no run record uses it, so nothing checks the
+  B a run reports. The outside-kind upper level does not learn B at all.
+  (Discovery BL-d, 2026-12-23, `~/storage/c72/BLd-report.md`.)
 - **Theory:** B is learned by counting observed transitions under the enacted
   action. Da Costa 2020 eq. (32), as cited in decision MD-B-LEARNED
   (Joe, 2026-12-15, `wm-r-checklist.edn`); line reference not pinned by me.
-- **Change:** ruled into the lock by Joe 2026-12-23; discovery in progress.
-  B is the machine's model of what its actions do; at the upper level that is
-  how often work makes a claim hold.
-- **Old form recovered:** expected as the case of rate 0; to be confirmed.
+- **Change:** ruled into the lock by Joe 2026-12-23. A record beside the run
+  record states B before and after, tied to the run's own smoothed transition
+  credit, and that the next trial starts from the B this one ended with. Not
+  yet built.
+- **Consequence to note:** because the click learns B from seeds that put a
+  small count on every successor, it can move weight onto "attempt makes a
+  failing claim hold". The click is therefore already learning something about
+  its own effect, which `E-wm-further-paths.md` had listed for later.
+- **Old form recovered:** not as rate 0: the learner has one learning rate for
+  all tables, and forgetting alone changes the B counts.
 
 ## On proving each version adapts the last
 
