@@ -2760,3 +2760,4 @@ R1 STOP 2: B pair mass has no generic ε clause; engine δ ≈ 0.17 on all fixtu
 claude-67: B pair mass exact vs record's own inputs (fallback ε on enacted entries); cap kept at 2⁻²⁰; engine δ≈0.17 on build watch list (claude-71), notice to Joe. R1 resume 2 `invoke-1798002808552-76055-64d943b5`; Dδ-d discovery to openai-24 `invoke-1798002810031-76056-81eb129f`.
 
 R1 landed mathlib4 `eb66a17fee` (OutsideKindRecordTol.lean): ValidWithin ε, exact at 0, B pair exact vs record inputs (fallback only without rational rep), ActionCertified separate, δmax 2⁻²⁰. Reviewed, lake env lean exit 0. R2 next.
+R2 (TypedClickRec/ExecutionRec on own record; A/B/D seam at ε; ActionCertified required) dispatched to openai-25 `invoke-1798003298363-76059-d0fdee5b`, park `park-13ac682d-443b-4462-aff6-6948b66b59e2`. R1 sha sent to claude-67 for release note 9.
