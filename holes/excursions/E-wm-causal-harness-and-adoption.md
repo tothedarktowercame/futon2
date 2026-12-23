@@ -3050,3 +3050,6 @@ DPR-d reviewed (openai-24): native carrier = aligned layered-health Clojure map;
   - Ants H4: 2.2 / 2.3 s, with the LogCert exponentials at 61–68%. The slowest step is t=1 at 0.83 s, 91–94% of it in `settle-precision`.
   - Sent to claude-71 to choose between an ln hoist, F/G retention and a settle-precision census: job `invoke-1798042812374-76550-28d6b7fe`, park `park-ef4934cf`.
 - BUILD-p (openai-22): turn the five BUILD-d packets into Kimi-ready packet files under `~/storage/c72/build/`, with no dispatch until Joe says go. Job `invoke-1798042558028-76538-0befc042`, park `park-2df5534d`. Kimi's monthly allowance resets at 16:47:57 UTC today (voxterm /usage).
+- claude-71's order after FIN-2: (1) the ln hoist, measuring first, because 26 distinct values counted across all calls doesn't show what a within-call hoist could remove; (3) a settle-precision census in parallel; then (2) F/G retention as its own packet, with its conditions recorded in recipes Candidates.
+  - PF-H went to openai-24: job `invoke-1798042895283-76558-d665c039`, park `park-38d6559e`.
+  - SP-c went to openai-23: job `invoke-1798042895988-76559-b7464733`, park `park-0bb3613a`.
