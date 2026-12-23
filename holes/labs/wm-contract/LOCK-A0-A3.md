@@ -41,12 +41,22 @@ passage was superseded the later passage says so, and this summary follows the l
   9. The frozen adapter is not claimed for stacked clicks; the D-aware sibling is (sufficient conditions for
      agreement in the U1 entry). No-compounding is a claim about record data flow; frozen U5
      `AgreesWithLifecycle` (no callers) is noted separately.
+  10. The residual worked on by the first click of an upper trial is not constrained by a signed statement; only
+      the click after the trial's own upper choice is (claude-67, 2026-12-23).
+  11. The lower estimate passed up already contains the prior the upper level handed down; `Levels` follows the
+      reference here, and whether that is wanted for claim truth is not decided (`LifecycleUpper.lean:63–66`). This
+      bears on the published upper belief after a click, since that belief is formed from the lower estimate
+      (claude-67, 2026-12-23). `LifecycleUpper.lean` header items 3–5: 3 (no B clause) is superseded by
+      B-learning (closing-pass C3); 4 (factorised belief) and 5 (no upper-level return) are in the lock list.
 - **Owed after the lock, by name:** live export of typed records (live count 0 of 1 everywhere; pinned export
   `512e33df`); the enclosure against the ideal run; W1–W4 (W4 includes serialising recorded likelihoods as
   rationals); per-step O6 diagnostics; "for every admissible configuration a valid leaky stacked record exists".
 - **Post-lock statement to retire or restate** (claude-67 at sign-off): frozen U5 `AgreesWithLifecycle`
   (`LifecycleUpper.lean:293`, no callers) equates the upper share with the lower scalar, which the leak makes false
   away from b = 1/2. Untouched; to be retired or restated when Joe next opens the frozen files.
+- **Statement questions left open at sign-off** (claude-67 to put to Joe, 2026-12-23): (i) slot-0 focus of
+  an upper trial's first click (limit 10; claude-67's intended reading is the carried choice; the first trial and
+  the leak-spread focus are unsettled); (ii) the handed-down prior read twice (limit 11).
 - **Joe's rulings on the five open items (2026-12-23, "agree on all"):**
   1. Lower B: **keep** learning (enacted-action credit), not frozen.
   2. W3 exact ties: **keep "no action certified"** (the click stops); reopen if live records show ties.
@@ -1052,8 +1062,11 @@ The **statements** of the A0–A3 specification at that revision (plan section 1
 - **Declared limits of the specification lock (claude-67's lock list, 2026-12-23; Joe: "exactly
   what is needed to produce a coherent safe-to-run up-to-date AIF-compliant machine").**
   Residuals and instruments are specified for VERIFY only; in any other phase the machine
-  returns to the operator. Upper level: the first click of an upper trial works on the previous
-  trial's last choice; no upper-level return; one-step horizon; [superseded by B-learning (E) and
+  returns to the operator. Upper level: the first click of an upper trial is intended to work on the previous
+  trial's last choice [not stated in Lean at 934c682279: `LifecycleUpper.lean:55–62` open item 1, and
+  `TypedStepsRec.chosen` binds only active slot 1. The build takes the slot-0 focus as a recorded input with no
+  check (BUILD-4 ruling, claude-67, 2026-12-23; declared limit 10). The first trial has no predecessor, and under
+  the leak the carried focus is a distribution; both are statement questions for claude-67 to put to Joe]; no upper-level return; one-step horizon; [superseded by B-learning (E) and
   O2/O3, closing-pass C3: the upper work share is now learned from seed counts, with credit to the
   enacted action, and the outside record carries `b : BValid` (`AIF/OutsideKindEnactedB.lean:193-197`,
   `AIF/OutsideKindRecord.lean:116`); the earlier wording "the work share is declared, not learned
