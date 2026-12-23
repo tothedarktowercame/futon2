@@ -89,6 +89,13 @@ The **statements** of the A0–A3 specification at that revision (plan section 1
   exhausted attempt, dispatched and refused by the fuel guard); `groundedCommit` is the starting
   revision; `artifactRevision` is `none`; `observationSource` is the selected source pin, the
   source the click ran against. Evidence: `~/storage/c72/L8-report.md`.
+- **Upper→lower link has a leak (L4, claude-72 2026-12-23, under claude-67's delegation;
+  mathlib4 `1a9791433c`).** `toLowerState counts o s = (if s = (t, notProbed) then 1 else leak) /
+  (1 + 3·leak)`, so every lower state is reached, as `stackOk_of_link` requires. U3 is restated for
+  this link: the descent is `(leak + (1 − leak)·initial b)/(1 + 3·leak)`, which equals `initial b`
+  at leak 0 (at leak 1/256 and b = 1/2, 257/518 on each not-probed state and 1/259 on each probed
+  one). In the stacked trial the lower click's handed D is this descent, not `handedPrior b`.
+  U1–U3 proved (`countsPositive`, `linkRowsSum`, `handsDownClaimBelief`, `toLowerState_pos`).
 - **Declared values for the first lifecycle clicks (proposer claude-67, Joe pre-approved
   2026-12-23 "if they are sensible").** Full justification: `~/storage/c67/click-declared-values.md`.
   Instrument `independentReplay` (an executable witness replayed by a non-author seat),
