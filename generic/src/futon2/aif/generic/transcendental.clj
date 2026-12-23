@@ -263,8 +263,8 @@
     (exp-taylor-data (dec fuel) y (/ (* term y) (inc j))
                      (+ total term) (inc j))))
 
-(defn- square-positive-intervals [fuel interval]
-  {:pre [(int? fuel) (>= fuel 0) (map? interval)
+(defn- square-positive-intervals [fuel bits interval]
+  {:pre [(int? fuel) (>= fuel 0) (int? bits) (>= bits 2) (map? interval)
          (exact-rational? (:lo interval)) (exact-rational? (:hi interval))
          (pos? (:lo interval)) (<= (:lo interval) (:hi interval))]
    :post [(map? %) (pos? (:lo %)) (<= (:lo %) (:hi %))]
@@ -274,8 +274,9 @@
     (square-positive-intervals
      ;; *' promotes: an integer endpoint (2 at fuel 0) squared k times
      ;; overflows a long, and plain * throws rather than growing.
-     (dec fuel) {:lo (*' (:lo interval) (:lo interval))
-                 :hi (*' (:hi interval) (:hi interval))})))
+     (dec fuel) bits
+     (round-outward bits {:lo (*' (:lo interval) (:lo interval))
+                         :hi (*' (:hi interval) (:hi interval))}))))
 
 (defn ^{:spec/lean "Real.exp"} exp-interval
   "For exact rational x, choose the least k>=0 with y=x/2^k and |y|<=1/2.
@@ -283,8 +284,9 @@
   |R_n| <= |y|^n/n! * exp(|y|) < 2|y|^n/n!, since exp(1/2)<2.
   Thus exp(y) lies in [S_n-r,S_n+r]. Its lower bound is clamped to 1/2:
   exp(y)>=exp(-1/2)>1/2, the latter following by inversion from
-  exp(1/2)<2. Squaring this positive interval k times is monotone and
-  encloses exp(x). Vector-free rational endpoints are Q embedded in R."
+  exp(1/2)<2. Squaring is monotone on positive intervals, and relative
+  outward rounding preserves the enclosure at each step (cf. Lean expTaylor:
+  DarkTower/AIF/RationalExpTaylor.lean:34–49). Endpoints are Q embedded in R."
   [fuel x]
   {:pre [(int? fuel) (>= fuel 0) (number? x) (exact-rational? x)]
    :post [(map? %)]}
@@ -305,7 +307,8 @@
               radius (* 2 (absolute (:next data)))
               reduced-interval {:lo (max 1/2 (- (:sum data) radius))
                                 :hi (+ (:sum data) radius)}
-              result (square-positive-intervals k reduced-interval)
+              bits (+ (rounding-bits fuel) k 8)
+              result (square-positive-intervals k bits reduced-interval)
               error-bound (/ (- (:hi result) (:lo result)) 2)]
           (round-result
            fuel {:lo (:lo result) :hi (:hi result)

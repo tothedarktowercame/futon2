@@ -99,3 +99,78 @@
     (let [interval (t/exp-interval fuel x)]
       (is (pos? (:lo interval)) (str fuel " " x))
       (is (contains-reference? interval (Math/exp (double x))) (str fuel " " x)))))
+
+(defn- old-reduced-box
+  ;; Independent exact reference: the pre-rounding Taylor enclosure, with the
+  ;; least k and the proven 2*|next term| remainder. No engine helpers here.
+  [fuel x]
+  (let [[k y] (loop [k 0 y x]
+                (if (<= (abs y) 1/2) [k y] (recur (inc k) (/ y 2))))
+        terms (reductions (fn [term j] (/ (* term y) j)) 1 (range 1 (inc fuel)))
+        sum (reduce + (take fuel terms))
+        radius (* 2 (abs (last terms)))]
+    [k {:lo (max 1/2 (- sum radius)) :hi (+ sum radius)}]))
+
+(defn- exact-power [x n]
+  (let [a (if (ratio? x) (numerator x) x)
+        b (if (ratio? x) (denominator x) 1)]
+    (/ (.pow (biginteger a) n) (.pow (biginteger b) n))))
+
+(defn- old-exact-squares [box count]
+  (let [exponent (bit-shift-left 1 count)]
+    {:lo (exact-power (:lo box) exponent)
+     :hi (exact-power (:hi box) exponent)}))
+
+(defn- encloses? [outer inner]
+  (and (pos? (:lo outer))
+       (<= (:lo outer) (:lo inner) (:hi inner) (:hi outer))))
+
+(defn- observed-squarings [fuel x rounder]
+  (let [trace (volatile! [])
+        result (with-redefs [t/round-outward
+                             (fn [bits box]
+                               (let [out (rounder bits box)]
+                                 (vswap! trace conj [bits out])
+                                 out))]
+                 (t/exp-interval fuel x))]
+    ;; The last call is the unchanged final result rounding.
+    {:steps (pop @trace) :result result}))
+
+(deftest relative-squaring-encloses-the-unrounded-exact-reference
+  (doseq [[fuel x] [[8 -170] [8 -50] [8 170] [20 -20] [20 10]]]
+    (testing (str "fuel=" fuel " x=" x)
+      (let [[k reduced] (old-reduced-box fuel x)
+            {:keys [steps result]} (observed-squarings fuel x t/round-outward)]
+        (is (= k (count steps)))
+        (doseq [[i [bits rounded]] (map-indexed vector steps)]
+          (is (= (+ (max 8 (* 4 fuel)) k 8) bits))
+          (let [n (inc i)
+                actual (#'t/square-positive-intervals n bits reduced)]
+            (is (= rounded actual) (str "returned interval after squaring " n))
+            (is (encloses? actual (old-exact-squares reduced n))
+                (str "after squaring " n))))
+        (is (encloses? result (old-exact-squares reduced k))))))
+  (doseq [x [1/1000 3/2 100]]
+    (testing (str "exp(ln " x ")")
+      (let [fuel 20
+            logged (t/ln-interval fuel x)
+            [lo-k lo-box] (old-reduced-box fuel (:lo logged))
+            [hi-k hi-box] (old-reduced-box fuel (:hi logged))
+            old {:lo (:lo (old-exact-squares lo-box lo-k))
+                 :hi (:hi (old-exact-squares hi-box hi-k))}]
+        (is (encloses? (t/exp-of-interval fuel logged) old))))))
+
+(deftest containment-detects-a-lower-endpoint-rounded-up
+  (let [fuel 8 x -170
+        [_ reduced] (old-reduced-box fuel x)
+        first-exact (old-exact-squares reduced 1)
+        normal t/round-outward
+        planted (fn [bits box]
+                  (let [out (normal bits box)]
+                    (if (> bits (* 4 fuel))
+                      (assoc out :lo (:hi (normal bits {:lo (:lo box) :hi (:lo box)})))
+                      out)))
+        {:keys [steps]} (observed-squarings fuel x planted)
+        wrong (second (first steps))]
+    (is (< (:lo first-exact) (:lo wrong)))
+    (is (not (encloses? wrong first-exact)))))
