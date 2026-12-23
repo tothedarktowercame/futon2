@@ -55,6 +55,12 @@ passage was superseded the later passage says so, and this summary follows the l
      recorded only as the observed HEAD. **Then repinned (Joe, 2026-12-23):** manifest and crosswalk v2 Lean
      pin → `934c682279` (futon2 `742fe4318`); receipt `wm-hazel-holder-observation-20261223-121957.edn` has
      Lean authority `934c682279` = observed head, 10/10 pass, conformant. A nonexistent pin is refused.
+- **Lifecycle obligations registered (REG-1, openai-23, futon2 `fe5cbbb7d`; Joe 2026-12-23, OpenAI seat because
+  Codex is out; manifest is codex-23's file).** 23 `:lifecycle/…` obligations in the existing seven families
+  (model 4, kinds 3, trial 2, stack 3, roster 1, record 6, operation 4), all `:residual`, sources at `934c682279`
+  (from LX-d, `~/storage/c72/LXd-report.md`); manifest room 67 → 90 obligations, 13 → 36 residuals. No Clojure
+  producer is complete for any of them (17 partial, 6 none); live 0 of 1. Holder receipt
+  `wm-hazel-holder-observation-20261223-123618.edn`: 10/10, conformant. Hazel rooms and crosswalk entries are REG-2.
   4. mathlib4 push: **already done.** `origin/darktower` is at `934c682279`; the remote-tracking reflog shows a push
      after each commit (396 since 2026-09), consistent with the `futon-clean-worker` service started by the mathlib4
      post-commit hook. The earlier "not pushed; pushing is Joe's call" lines in this note were wrong.
