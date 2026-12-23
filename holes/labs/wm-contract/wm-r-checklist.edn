@@ -38,7 +38,105 @@
    :trace
    ["wm-defproject.clj DQ8 criterion r31 C2"
     "outcome-kinds-taken-up.md"
-    "storage/c15/dispatch-2026-12-15/lean-completeness-audit-codex23.md"]}],
+    "storage/c15/dispatch-2026-12-15/lean-completeness-audit-codex23.md"]}
+  {:id :MD-LIFECYCLE-A0-A3-LOCK,
+   :status :accepted,
+   :date "2026-12-22",
+   :decided-by "Joe",
+   :title "Lock the A0–A3 specification statements",
+   :decision "Happy for you to lock A0-A3 now",
+   :trace ["holes/labs/wm-contract/LOCK-A0-A3.md:3,121–139 (The locked revision; What is locked; What a later revision must preserve)"]}
+  {:id :MD-LIFECYCLE-PRECISION-TOLERANCE,
+   :status :accepted,
+   :date "2026-12-22",
+   :decided-by "Joe",
+   :title "Declare live δβ = β_prior · 2^-12",
+   :decision "The waiting for Joe items don't look contentious, I greenlight your defaults here.",
+   :trace ["holes/excursions/E-wm-causal-harness-and-adoption.md:2522–2526 (s78, Joe greenlights the defaults)"
+           "holes/labs/wm-contract/LOCK-A0-A3.md:166–175 (δβ for live runs)"]}
+  {:id :MD-LIFECYCLE-DECLARED-CLICK-VALUES,
+   :status :accepted,
+   :date "2026-12-23",
+   :decided-by "Joe",
+   :title "Pre-approve sensible, theory-compatible declared click values",
+   :decision "Yes please ask claude-67 to propose theory-compatible values ... if they are sensible then I pre-approve them.",
+   :trace ["holes/excursions/E-wm-causal-harness-and-adoption.md:2595–2597 (s79, declared click values; Joe turn emacs-40db5ee019051d9de67174666936a253)"
+           "holes/labs/wm-contract/LOCK-A0-A3.md:286–294 (Declared values for the first lifecycle clicks)"]}
+  {:id :MD-LIFECYCLE-E1-UPPER-SPEC,
+   :status :accepted,
+   :date "2026-12-23",
+   :decided-by "Joe",
+   :title "e1 option A: wait for the upper-level specification rather than retain the old outer choice",
+   :decision "The same goes for the other questions you are asking me, I approve the defaults where you suggested them.",
+   :trace ["holes/excursions/E-wm-causal-harness-and-adoption.md:2585,2595 (s79, e1 options and approval; Joe turn emacs-40db5ee019051d9de67174666936a253)"]}
+  {:id :MD-LIFECYCLE-PROSE-HOLE-WITNESS-RETIRED,
+   :status :accepted,
+   :date "2026-12-23",
+   :decided-by "Joe",
+   :title "Retire the precomputed prose-hole admission obligation and witness",
+   :decision "OK let's retire it",
+   :trace ["holes/excursions/E-wm-causal-harness-and-adoption.md:2599 (s79, prose-hole witness retirement)"]}
+  {:id :MD-LIFECYCLE-UPPER-PREFERENCE,
+   :status :accepted,
+   :date "2026-12-23",
+   :decided-by "Joe",
+   :title "Upper-level preference is for benefits delivered by missions",
+   :decision "Your phrase \"benefits delivered by missions\" seems like a very good summary of what's wanted.",
+   :trace ["holes/excursions/E-wm-causal-harness-and-adoption.md:2601 (s79, upper-level preference; Joe turn emacs-84bb2cc815659b28f43bd0c2786cce5e)"]}
+  {:id :MD-LIFECYCLE-LEARNING-FROM-FIRST-CLICK,
+   :status :accepted,
+   :date "2026-12-23",
+   :decided-by "Joe",
+   :title "Learn from the first click: η_A = η_C = η_E = 1; ω_A = ω_E = 9/10; ω_C = ω_D = 1",
+   :decision "Regarding the first clicks, why would we want to run the machine in a way that is known to be deficient relative to our desired specification?",
+   :trace ["holes/labs/wm-contract/LOCK-A0-A3.md:295–307 (Learning rates; Joe turn emacs-edcb0637090b35a0d84616ae49471569)"
+           "holes/excursions/E-wm-causal-harness-and-adoption.md:2607 (s79, learning on from the first click and ruled rates)"]}
+  {:id :MD-LIFECYCLE-SLICE-UPGRADE,
+   :status :accepted,
+   :date "2026-12-23",
+   :decided-by "Joe",
+   :title "Approve the slice upgrade for a second observation kind; the return design was revised by choice #1",
+   :decision "Fine please get the upgrade you mentioned built, it sounds like we basically already knew the answer here about what needs to be built.",
+   :trace ["holes/excursions/E-wm-causal-harness-and-adoption.md:2607–2615 (s79, LR-a/b/c; proposal emacs-227326b8e7f4398788c6054b67ca3aac; Joe turn emacs-89b47cb2712d5fe0ec7250037614ec4a)"
+           "holes/labs/wm-contract/LOCK-A0-A3.md:21–29 (later ruling, choice #1)"]}
+  {:id :MD-LIFECYCLE-NONBLOCKING-OPERATOR,
+   :status :accepted,
+   :date "2026-12-23",
+   :decided-by "Joe",
+   :title "Choice #1: the operator's answer is not the instrument of a return",
+   :decision "For #1, \"The alternative\" makes sense insofar as my judgement shouldn't be blocking, the machine should be able to continue onto something else.",
+   :trace ["holes/labs/wm-contract/LOCK-A0-A3.md:21–29 (Joe's answers, choice #1; Joe turn emacs-d1159ac19794a644e86567a048c1180e)"]}
+  {:id :MD-LIFECYCLE-DELIVERED-YES-NO,
+   :status :accepted,
+   :date "2026-12-23",
+   :decided-by "Joe",
+   :title "Choice #2: use delivered yes/no as the upper preference for now",
+   :decision "For #2, sure we can have it this way for now.  Further refinements could come at some other date.",
+   :trace ["holes/labs/wm-contract/LOCK-A0-A3.md:61–62 (Joe's answers, choice #2; Joe turn emacs-d1159ac19794a644e86567a048c1180e)"]}
+  {:id :MD-LIFECYCLE-LAYER-SCORING,
+   :status :accepted,
+   :date "2026-12-23",
+   :decided-by "Joe",
+   :title "Choice #3, reading (a) for now: each layer scores its own question",
+   :decision "For #3 I was thinking (a) for now but I think (b) is also a valid design to consider later, possibly in concert with the more detailed model of the benefit landscape.  However, let's go with (a) for now.",
+   :trace ["holes/excursions/E-wm-causal-harness-and-adoption.md:2679–2681 (s79, choices and confirmation of reading (a); Joe turn emacs-9e50d5941c256dc9d0891d494686ad47)"
+           "holes/labs/wm-contract/LOCK-A0-A3.md:63–65,114–116 (choice #3 and paths not taken)"]}
+  {:id :MD-LIFECYCLE-B-LEARNING-IN-LOCK,
+   :status :accepted,
+   :date "2026-12-23",
+   :decided-by "Joe",
+   :title "Include B-learning in the lifecycle lock alongside A, C, D and E learning",
+   :decision "Got it; OK, so \"B-learning\"  along with learning the other tables A C D and E do seem worth having otherwise we are truncating major portions of what I understand AIF to be; you summarised it well as Inference + Learning.  So we need both.",
+   :trace ["holes/labs/wm-contract/LOCK-A0-A3.md:66–74 (B-learning; Joe turn emacs-1d9c3c7dbd2801d7bde984f897b76fa3)"
+           "holes/excursions/E-wm-causal-harness-and-adoption.md:2697 (s79, B-learning in the lock list)"]}
+  {:id :MD-LIFECYCLE-ENACTED-B-CREDIT,
+   :status :accepted,
+   :date "2026-12-23",
+   :decided-by "Joe",
+   :title "Choose (E): condition B transition credit on the enacted action",
+   :decision "Yes I will go with claude-67's recommended fix",
+   :trace ["holes/excursions/E-wm-causal-harness-and-adoption.md:2707–2709 (s79, option E and Joe's approval; Joe turn emacs-8a106b87082e9568ebbad283fd22fe1a)"
+           "holes/labs/wm-contract/LOCK-A0-A3.md:91–99 (Enacted-action credit; original task decision MD-B-LEARNED)"]}],
  :rows
  [{:id :wm-r/R1,
    :catalogue
