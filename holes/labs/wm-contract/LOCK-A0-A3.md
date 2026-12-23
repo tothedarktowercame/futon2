@@ -60,6 +60,19 @@ The **statements** of the A0–A3 specification at that revision (plan section 1
   **δβ = β_prior · 2^-12**, to be checked against the live posterior tolerance δ, the live
   spread of G, and whether the settled β carries forward over the horizon.
 
+- **Declared values for the first lifecycle clicks (proposer claude-67, Joe pre-approved
+  2026-12-23 "if they are sensible").** Full justification: `~/storage/c67/click-declared-values.md`.
+  Instrument `independentReplay` (an executable witness replayed by a non-author seat),
+  reliability counts 3/1/1/3 (reliability 3/4); attemptCost 4,4,1,1 and returnCost 5,1,1,1
+  (low, medium, high, overBudget); leak 1/256 (A and B); C = value × cost with value counts
+  4,2,2 (passingWitness, recordedMismatch, none) and cost counts 8,4,2,1; new-residual D prior
+  1/2; E uniform, fixed by Lean (nothing to declare); β_prior 1, so δβ = 1/4096; threshold
+  τ = 4/5, owner the operator; fuel 4,000,000 tokens per mission; CostBucket step-token
+  boundaries 100,000 / 300,000 / 1,000,000 (rough, from 122 per-job totals).
+  **Held for Joe:** η_A = η_C = η_E = 0, ω = 1 (no parameter learning; the setting at which
+  the count slice is proved). This does not yet honour Joe's 2026-12-13 ruling that C is
+  learned, so it is not recorded as declared until he answers.
+
 ## Later revisions
 
 A revision after `234ba443b4` may differ from it only by statement-preserving moves (claude-67's
