@@ -98,9 +98,12 @@ The **statements** of the A0–A3 specification at that revision (plan section 1
   U1–U3 proved (`countsPositive`, `linkRowsSum`, `handsDownClaimBelief`, `toLowerState_pos`).
   U8 proved as a record-of-run result (L5, mathlib4 `0d7d2bfefc`): for a supplied stopped stacked
   run, `u8_record_of_run` gives a valid `StackRecords` over any recorded lower level, and
-  `u8_record_of_slice_run` specialises it to the hard count-slice base. Upper D and E are
-  parameters (positive D counts, one positive E weight); the lower D is the link's descent. The
-  run itself is not constructed; that is outside the lock.
+  `u8_record_of_slice_run` specialises it to the hard-stream count-slice base, which is not the
+  click the machine runs (docstring relabelled, mathlib4 `36d63d8e0f`); the receipt-aware click
+  level is L5c (pending). Upper D and E are parameters (positive D counts, one positive E weight);
+  the lower D is the link's descent. **Declared limit: no stacked run is constructed.** U8 says a
+  supplied run has a valid record; it does not prove a run exists. The generic theory does not
+  prove existence of a deep run either, so this is the same scope, not an oversight.
 - **A click starts with nothing received (claude-67, 2026-12-23, on claude-72's evidence).**
   Step 0 of a click trial receives `Received.nothing` (likelihood factor 1, no A or C count), not
   the observation cell `(none, initialCost)`. That cell was introduced only to give the generic
