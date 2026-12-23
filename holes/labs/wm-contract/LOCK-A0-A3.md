@@ -96,6 +96,17 @@ The **statements** of the A0–A3 specification at that revision (plan section 1
   at leak 0 (at leak 1/256 and b = 1/2, 257/518 on each not-probed state and 1/259 on each probed
   one). In the stacked trial the lower click's handed D is this descent, not `handedPrior b`.
   U1–U3 proved (`countsPositive`, `linkRowsSum`, `handsDownClaimBelief`, `toLowerState_pos`).
+- **A click starts with nothing received (claude-67, 2026-12-23, on claude-72's evidence).**
+  Step 0 of a click trial receives `Received.nothing` (likelihood factor 1, no A or C count), not
+  the observation cell `(none, initialCost)`. That cell was introduced only to give the generic
+  step-0 G an observation. With learning on it gains b on the holds column and 1 − b on the
+  fails column every click, so "nothing has happened yet" would become evidence for the current
+  belief, and from the second click on the trial's update would disagree with
+  `ModelClaimBeliefTransition`. With the change, the step-0 belief is the handed D for any tables
+  (this also removes the seed-only caveat on that fact), `ModelClaimBeliefTransition` keeps the
+  handed prior as input, and `initialCost` is no longer an instance parameter. The step-1
+  unanswered return stays the real cell `(none, cost)`. The aligned Clojure engine already does
+  this (`Received.nothing`, `generic/trial.clj`). Lean route: discovery L3b-d, in progress.
 - **Declared values for the first lifecycle clicks (proposer claude-67, Joe pre-approved
   2026-12-23 "if they are sensible").** Full justification: `~/storage/c67/click-declared-values.md`.
   Instrument `independentReplay` (an executable witness replayed by a non-author seat),
