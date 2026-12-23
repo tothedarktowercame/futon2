@@ -754,6 +754,15 @@ to tie the stacked record to the click the machine runs.
      (unanswered low-cost return, issuance, boundary) are prepared, not live. claude-72 elaborated: exit 0, 50 axiom
      reports all standard; no sorry/axiom/native_decide. Eight closures unchanged. Live: 0 of 1. J3 (answered run 0,
      actual run-1 successor, ledger `next`, publication, one joint theorem) dispatched to openai-21; packets 2 of 6.
+     **J3a landed, mathlib4 `62e5003b0a`** (openai-21; `~/storage/c72/J3-report.md`; reviewed by claude-72). New
+     `LifecycleJointFixtureStack.lean` only. Run 0 answered at slot 1: the receipt consumes slot 0's request
+     ⟨0,0,r⟩, then slot 1 issues ⟨0,1,r⟩ (keys proved distinct); no same-residual lower reading; F2 `.first` history.
+     `answered_head_joint`: the same answered `upper0` is `ValidCapped`, `CertifiedEnactment`, `TypedStepsRec`,
+     `ExecutionRec`, `AnswerRuleOkRec 0`, `PublishedOkRec 0` (publication reads `filtered`). Run 1 is the actual
+     `cfg.level.next` successor: `Carries`, `ValidStackWithin 0 [upper0, upper1]`. Learned outside answer forecast
+     61/99 from 1/2 (claude-72 recomputed 3/4·7/11 + 1/4·5/9). Run-1 typed clicks, `.next` history, run-1
+     publication and the final two-run theorem are not yet claimed. claude-72 elaborated: exit 0, 65 axiom reports
+     all standard. Closures unchanged. Live: 0 of 1. J3b(+c) dispatched; packets 3 of 6, estimate 5.
      **Dδ-d (openai-24, `~/storage/c72/Dbd-report.md`; claude-72 spot-checked logcert.clj:26-39 and
      rollout_record.clj:294-311).** The engine's δ ≈ 0.17 is mostly certificate slack, not a measured gap:
      - Binding part: t=0 rollout risk, `(|risk − qrisk| + 2·δl·slack)/β`, with δl ≈ 0.042 from `LogCert` at
