@@ -659,6 +659,16 @@ to tie the stacked record to the click the machine runs.
      Stops to claude-67: a predicate unsatisfiable even by this record, or more than six packets in total.
      Wording when it lands: "one prepared record satisfies the record contracts jointly; live count 0 of 1".
      J1 dispatched to openai-21 (`invoke-1798008960534-76104-45eddc64`).
+     **F3 landed, mathlib4 `4fc8b97736`** (openai-25; `~/storage/c72/F3-report.md`; reviewed by claude-72).
+     Closing-pass U2 fixed, Plants of `LifecycleUpperPublished.lean` only. New full-support fixture: correlated
+     prior (3/16 on agreeing truths, 1/16 on disagreeing, all eight cells positive, sum 1), step one = the old
+     `answerFactor` (reads only candidate 0) renormalised by evidence 1/2; candidate 1's share moves 1/2 → 5/8
+     (claude-72 recomputed: 20/64 ÷ 1/2). `unanswered_candidate_renormalisation_accepted` now states this,
+     conditional on a supplied matching typed record and checked ledger (no run constructed). The old two-point
+     theorem is kept as `unanswered_candidate_renormalisation_two_point_projection`, with
+     `two_point_not_full_support` (a mixed-truth cell has zero mass, unattainable under positive raw B and soft
+     kernel). claude-72 elaborated the file: exit 0, 24 axiom reports all standard, no sorry; the renamed theorem
+     has no outside callers. Eight closures unchanged. Live: 0 of 1. Revised U1 dispatched to openai-25 (`invoke-1798009023559-76105-964b300c`).
      **Dδ-d (openai-24, `~/storage/c72/Dbd-report.md`; claude-72 spot-checked logcert.clj:26-39 and
      rollout_record.clj:294-311).** The engine's δ ≈ 0.17 is mostly certificate slack, not a measured gap:
      - Binding part: t=0 rollout risk, `(|risk − qrisk| + 2·δl·slack)/β`, with δl ≈ 0.042 from `LogCert` at
