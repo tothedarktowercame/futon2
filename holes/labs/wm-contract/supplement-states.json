@@ -21,7 +21,8 @@
       "lean": [
         "DarkTower/WarMachine/LifecycleTurn.lean",
         "DarkTower/WarMachine/LifecycleTurnModel.lean",
-        "DarkTower/WarMachine/LifecycleCheckboxSpecialCase.lean"
+        "DarkTower/WarMachine/LifecycleCheckboxSpecialCase.lean",
+        "DarkTower/WarMachine/LifecycleTurnPerception.lean"
       ],
       "source": "LOCK-A0-A3.md, Specification lock L1-L8 (signed off by claude-67, 2026-12-23)"
     },
@@ -32,7 +33,8 @@
       "state": "settled",
       "lean": [
         "DarkTower/WarMachine/LifecycleTurn.lean",
-        "DarkTower/WarMachine/LifecycleClickReader.lean"
+        "DarkTower/WarMachine/LifecycleClickReader.lean",
+        "DarkTower/WarMachine/LifecycleTurnEFE.lean"
       ],
       "source": "LOCK; OP-R1 mathlib4 0a66f0f145 (return receives nothing and ends)"
     },
