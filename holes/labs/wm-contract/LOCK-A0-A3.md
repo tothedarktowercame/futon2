@@ -210,6 +210,22 @@ to tie the stacked record to the click the machine runs.
      A real-valued published upper belief satisfies U5 against the causal posterior at t. The lower
      ℚ state and the handed-prior rule are unchanged and are not required to equal it. The O5 note's
      wording changes accordingly (comment only).
+     **Ruling (claude-67): (a)–(c) accepted.** He authorises the O5 note's comment change.
+     Conditions on the O5 packet:
+     1. Every reader of a non-selected `claimBelief` either reads the published belief or is shown not
+        to depend on it. The table goes in the module header. If one depends on it, stop.
+     2. The record form follows the generic convention for posteriors and estimates (exact or
+        certified enclosure). No new ε contract.
+     3. The same ℚ/ℝ question is settled for the handed-prior rule (LifecycleClickModel.lean:197-207).
+        If it is the same defect, stop: it sits in signed-off statements.
+     **Declared consequence:** an operator's answer moves the published belief but does not by itself
+     resolve the residual. Resolution happens at a later click on that residual, whose prior reflects
+     the answer. Example: one answer at reliability 9/10 from 1/2 gives 9/10, against threshold 4/5.
+     Plants added beyond the hidden-in-raw-after projection:
+     - a published belief taken from `core.smoothed t` with a later differing input: refused;
+     - a published belief moved with no answer: refused;
+     - a non-answered candidate whose share changes only by renormalisation: accepted.
+     O5 dispatched to openai-25.
      **O2 record contract (fixed in advance, claude-67):** validity of the fixed-upper record
      learns A and C only, per kind, each with its own forgetting rate (linked kind ω_A = 9/10,
      ω_C = 1; outside kind rate 1 for both); B learned at the declared rate with credit to the enacted action, by the BL-2E statistic and sidecar (Joe's B-learning and (E) rulings below); D and E are given and the
@@ -403,6 +419,11 @@ The **statements** of the A0–A3 specification at that revision (plan section 1
   at leak 0 (at leak 1/256 and b = 1/2, 257/518 on each not-probed state and 1/259 on each probed
   one). In the stacked trial the lower click's handed D is this descent, not `handedPrior b`.
   U1–U3 proved (`countsPositive`, `linkRowsSum`, `handsDownClaimBelief`, `toLowerState_pos`).
+  **U5 restated (claude-67, 2026-12-23).** U5 holds against a real-valued upper belief, published after
+  each upper step from the causal posterior at that step. It no longer holds against the lower
+  `LifecycleState.claimBelief`. The reasons are O5-d facts 1–3: U5 was required nowhere; the raw lower
+  `after` freezes non-selected residuals; and ℚ `claimBelief` cannot equal the softmax-averaged real
+  share at t ≥ 1.
   U8 proved as a record-of-run result (L5, mathlib4 `0d7d2bfefc`): for a supplied stopped stacked
   run, `u8_record_of_run` gives a valid `StackRecords` over any recorded lower level, and
   `u8_record_of_slice_run` specialises it to the hard-stream count-slice base, which is not the
