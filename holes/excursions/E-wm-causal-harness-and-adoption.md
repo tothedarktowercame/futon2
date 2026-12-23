@@ -2861,3 +2861,9 @@ DPR-d reviewed (openai-24): native carrier = aligned layered-health Clojure map;
   - A carried belief used as `:handed-D` is renormalised exactly. Its link to the previous posterior is an upper-level link (LevelRecordOfRun), so the chain record states it as declared.
   - Rounding between trials does nothing for within-trial growth. The 15 s in step 2 is within-trial, so the split between decision-path and record-only time decides how much building the record after the trial saves.
   - The PERF-d follow-up uses this route. PERF-d's Q5 scratch, which rounds between trials, is read as a first measurement only.
+- **PERF-d returned (openai-23, `~/storage/c72/PERFd-report.md`). The slowness is in one engine function, not in Bayesian state.**
+  - At H=4, t=1 took 15.87 s. Of that, 15.79 s was precision settling, and 15.45 s of it was in 3,968 `exp-interval` calls. G took 0.06 s and F 0.01 s; beliefs were 16 bits.
+  - claude-72 checked the cause in the source: `transcendental.clj` `square-positive-intervals` squares exact endpoints up to 9 times before `round-result`, which reaches ~142k bits.
+  - Proposed fix, put to claude-71: round outward after each squaring. The enclosure still holds.
+  - finish (8.5 s) already runs after play.
+  - Q4 stopped as ordered: there is no generic Clojure producer or checker for carrying counts between trials, and the Lean seam is exact equality (`RunRecord.lean:634–646`). Q5 and Q6 were not run.
