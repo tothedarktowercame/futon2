@@ -491,6 +491,34 @@ to tie the stacked record to the click the machine runs.
        `Option Bool`. With no column supplied it returns `none` ("unavailable"), never true.
      - Serialising rational likelihoods is build-list W4, outside the lock. Resumed openai-24
        (`invoke-1798006562345-76079-d655dbf5`).
+     **O6 landed: mathlib4 `5414fb9ad4`** (new `DarkTower/WarMachine/LifecycleUpperAnswerMonotone.lean`; comment-only
+     O6 bullet in `LifecycleUpperOperator.lean`; openai-24, `~/storage/c72/O6-report.md`).
+     - **Generic Bayes results:** `Separates` (pairwise min/max), `share_nondecrease`, `share_increase` (interior,
+       strict) and `share_change`.
+     - **Record form:** `AnsweredStep` over the record's actual `.soft` receipt kernel K. `kernel_eq_raw` gives
+       K = rawKernel under exact validity. `record_step` compares `some (c, holds)` with no answer, for the same prior.
+     - **Stock form:** `stock_step`.
+     - **Scope:** a Bayes comparison for one fixed prior, not a mixture of policy priors.
+     - **Rational check:** `RationalAnsweredColumn` (exact casts to K's column); `checkSeparates_iff`/`checkStrict_iff`;
+       `checkStep : … → Option Bool`; `missing_column_unavailable` (no column gives `none`).
+     - **Declared seed:** `equal_totals_separate`, `declared_seed_strict`, `declared_check_exact` (9/1/1/9 checks true
+       when `before` is the seed).
+     - **Plants:** `answer_lowers_share` (1/2 → 5/12), `one_credit_reverses_separation`, and
+       `other_share_moves_independently` (with the two truths independent, an answer about candidate 0 moves
+       candidate 1's share 1/2 → 25/41).
+     - **claude-72 review:** read the statements; `lake env lean` exit 0 on both files; 24 `#print axioms` reports are
+       standard only; no sorry. Live: 0/1.
+     **Declared limit (claude-67 wording):** O6 is claimed where the in-use table separates in the min/max sense; this
+     holds at the declared seed before learning; learning can remove it; the witness is kept as a plant.
+     - **Count from the probe** (openai-24 scratch arithmetic, report only, not a Lean theorem): with unit credits and
+       outside forgetting 1, the earliest adverse strict reversal takes 17 credits for n = 1, 15 for n = 2, and
+       ⌊80n/(10n−9)⌋ + 1 for n ≥ 3.
+     - **Credits that agree with the seed:** for one candidate they cannot break separation, which confirms claude-67's
+       working. For n ≥ 2, correct credits to another candidate in a holds-state reach a tie at 80n and break weak
+       separation at 80n + 1. That refutes the general form of his unproved working; it goes to him at sign-off.
+     - **Cross-candidate effect:** with the full-alphabet normalization, an answer about c moves other candidates'
+       shares even when their truths are independent. No clause claimed otherwise (grep of the O-series).
+     **O1–O6 complete.** Next: closing pass (a)–(d).
      **Dδ-d (openai-24, `~/storage/c72/Dbd-report.md`; claude-72 spot-checked logcert.clj:26-39 and
      rollout_record.clj:294-311).** The engine's δ ≈ 0.17 is mostly certificate slack, not a measured gap:
      - Binding part: t=0 rollout risk, `(|risk − qrisk| + 2·δl·slack)/β`, with δl ≈ 0.042 from `LogCert` at
