@@ -442,6 +442,23 @@ to tie the stacked record to the click the machine runs.
      on 16 declarations standard only. Live: 0/1.
      **R complete (5 packets).** RN-9 set to settled in supplement-states.json. Owed after the lock: live export of
      typed records with tolerance and boxes; the enclosure against the ideal real-valued run. Next: O5 Part B.
+     **O5 Part B landed: mathlib4 `99faa3aa8f`** (new `DarkTower/WarMachine/LifecycleUpperPublished.lean`; comment-only
+     edit of the O5 bullet in `LifecycleUpperOperator.lean`; openai-25, `~/storage/c72/O5-report.md`). U5 restated:
+     `PublishedRec` carries `published : Fin 2 → ResidualId → ℝ` beside a `RetainedRunRec`; `PublicationReads` requires,
+     at every active step t, `published t (F.residual c) = holdsShare q c` exactly, with q the record's step-t
+     filtered `stateEstimate` (`filtered`; a missing step does not default to 0); `PublishedOkRec` conjoins
+     `AnswerRuleOkRec`. Stop bridge: `filtered_at_stop_within` (existing RunValid ε check) and `filtered_at_stop_zero`;
+     no new tolerance on publication. Producers `published_producer_rec`, `published_producer_stack_rec` (supplied
+     records; no run constructed). Stock corollary `published_stock_to_rec` takes `attachedFiltered` (earlier-step
+     filtered = `postInput`) as an explicit premise: `Record.Records` ties only the smoothed entries to the stock run,
+     so the positive-ε ideal-run relation stays owed; at the stop it is derived (`postInput_terminal_filtered_stock`).
+     U7 declared as is in the header, with the A.1 reader census. Plants: correct value hidden only in lower `after`
+     refused; raw lower `after` of a bystander answered residual refused; later smoothed share published at step 0
+     refused; shift without a receipt refused (and `outside t = none`); unanswered candidate 0→ 1/2→3/4 under
+     renormalisation accepted, conditional on a supplied matching record. claude-72 review: read the statements and
+     plants; `lake env lean` exit 0 on both files; 15 `#print axioms` reports all `[propext, Classical.choice,
+     Quot.sound]`; no sorry. Lock-root closures: seat-reported unchanged (single new file + comment). Live: 0/1.
+     Next: O6.
      **Dδ-d (openai-24, `~/storage/c72/Dbd-report.md`; claude-72 spot-checked logcert.clj:26-39 and
      rollout_record.clj:294-311).** The engine's δ ≈ 0.17 is mostly certificate slack, not a measured gap:
      - Binding part: t=0 rollout risk, `(|risk − qrisk| + 2·δl·slack)/β`, with δl ≈ 0.042 from `LogCert` at
