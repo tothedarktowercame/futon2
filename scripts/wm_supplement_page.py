@@ -587,7 +587,22 @@ def change_status(item, lean_repo, lean_sha):
     return badge, '<ul>' + ''.join(files) + '</ul>' if files else 'None listed'
 
 
+RELEASE_NOTES_PIN = '96d6e91d78'
+
+
+def lean_commit_date(lean_repo, revision):
+    result = subprocess.run(
+        ['git', '-C', lean_repo, 'log', '-1', '--format=%cs', revision, '--'],
+        capture_output=True, text=True,
+    )
+    return result.stdout.strip() if result.returncode == 0 else ''
+
+
 def changes_since_pin(lean_repo, lean_sha):
+    start = lean_commit_date(lean_repo, RELEASE_NOTES_PIN)
+    end = lean_commit_date(lean_repo, lean_sha) or 'an unknown end date'
+    coverage = (f'These notes cover changes from {start} to {end}' if start else
+                f'These notes cover changes through {end} (the start date is unknown)')
     contract = Path(sup.ROOT) / 'holes/labs/wm-contract'
     notes = Path(os.environ.get('WM_SUPPLEMENT_NOTES', contract / 'RELEASE-NOTES-wm-spec.md'))
     states = Path(os.environ.get('WM_SUPPLEMENT_STATES', contract / 'supplement-states.json'))
@@ -595,7 +610,8 @@ def changes_since_pin(lean_repo, lean_sha):
     by_number = {item['release-note']: item for item in ledger['entries']}
     sections = re.split(r'^## (.+)\n', notes.read_text(), flags=re.M)
     blocks = [
-        '<section id="changes-since-pin"><h2>Changes since pin 96d6e91d78</h2>',
+        f'<section id="changes-since-pin"><h2>Changes since pin {RELEASE_NOTES_PIN}</h2>',
+        f'<p>{html.escape(coverage)}; earlier history is not summarised here.</p>',
         '<p>The release notes describe the changes as recorded when written. The badges and state sources '
         'below come from the supplement state ledger. Listed Lean paths are checked at the stamped commit; '
         'their presence does not verify the claims in the notes.</p>',
