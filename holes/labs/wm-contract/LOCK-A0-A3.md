@@ -519,6 +519,9 @@ to tie the stacked record to the click the machine runs.
      - **Cross-candidate effect:** with the full-alphabet normalization, an answer about c moves other candidates'
        shares even when their truths are independent. No clause claimed otherwise (grep of the O-series).
      **O1–O6 complete.** Next: closing pass (a)–(d).
+     **Closing pass (b): elaboration sweep.** All 36 Lifecycle*.lean files and the new AIF modules, file by file with
+     `LEAN_NUM_THREADS=6 lake env lean`, at mathlib4 `5414fb9ad4`: 36/36 exit 0, 0 errors
+     (`~/storage/c72/close-b-results.tsv`, job `bg-1798007012469-233`). Files changed by F1–F3/U1 are rechecked after.
      **Closing pass (c): independent read by openai-22** (authored no lock packets; `~/storage/c72/closeC-report.md`;
      scratch `/tmp/closeC-22.lean`, elaborated by claude-72, exit 0). Every finding was verified at its cited lines by
      claude-72.
