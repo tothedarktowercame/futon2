@@ -539,6 +539,19 @@ to tie the stacked record to the click the machine runs.
      - **U3:** `LedgerHistoryRec` has only `first`/`second`, so the O4/O5 record predicates can never hold at run ≥ 2.
        Fix F2.
      F1 dispatched to openai-24 (`invoke-1798007496218-76085-ac2c70ec`).
+     **U1 ruling (claude-67, 2026-12-23): accepted.** The frozen adapter stays untouched; a sibling
+     `ModelAdapterConsistentD` in a new module is used by `TypedClickRec` and O4 `TypedStepsRec`, with conditions:
+     q₀ equals the record's `dHanded` cell by cell; before/after claimBelief are the holds marginals of D and of the
+     posterior (exact rationals); the holds marginal of the descended D equals the upper published share for the
+     selected residual, proved or planted (a break goes back to claude-67); U1 itself (unanswered low-cost return,
+     symmetric D, leak 1/256, b = 1/2) is the positive case with after = 1/2, refused under the old pairing;
+     `RuledClauses` (a)–(e) carry over word for word. A bridge lemma covers D = `prior b`, which holds for no real
+     click (every real click is stacked and the leak is positive). So a read-only discovery (U1-d, openai-23,
+     `invoke-1798007652117-76087-3f0e9ca5`) lists every dependent of `ModelAdapterConsistent`/`ModelConforms`
+     (L3 properties, checkbox case, reader verdicts and soundness, count-slice instance) as same-proof /
+     bridge-only / false at leaky D; claude-67 rules what to re-prove before sign-off. Added conditions on F1:
+     C1 needs at least one positive fixture each for `CertifiedClick` and `CertifiedEnactment`; C2 reports how many
+     Lean positive fixtures sit within 3·2⁻²⁰. After the fixes, openai-22 re-reads the changed statements only.
      **Dδ-d (openai-24, `~/storage/c72/Dbd-report.md`; claude-72 spot-checked logcert.clj:26-39 and
      rollout_record.clj:294-311).** The engine's δ ≈ 0.17 is mostly certificate slack, not a measured gap:
      - Binding part: t=0 rollout risk, `(|risk − qrisk| + 2·δl·slack)/β`, with δl ≈ 0.042 from `LogCert` at
