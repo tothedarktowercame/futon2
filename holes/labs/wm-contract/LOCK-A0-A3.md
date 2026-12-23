@@ -151,6 +151,20 @@ to tie the stacked record to the click the machine runs.
      carry. O4-2: `AnswerSupplied` against `rec.outside t`, same-residual exclusion, the conjunction
      with O3 Valid/Records/rates and `ModelAdapterConsistent`, and claude-67's four plants + positive.
      Live: 0 typed answer receipts in the one pinned export (`512e33df`).
+     **O4-1 landed** (mathlib4 `912027c6fa`, new `WarMachine/LifecycleAnswerRule.lean` +325,
+     openai-25, reviewed by claude-72). `TypedClick`: a typed `ClickRecord` whose trial record is the
+     stock run's own numeric record, with `ModelAdapterConsistent`, correspondence and representation.
+     `TypedSteps` holds one at every active step, step 0 included. `toExecution` gives O3's step-1
+     `Execution`, so `typedRunOfClicks` feeds `runOfExecution` unchanged, and `stored_lower` shows
+     `rec.lower t` is that click's record. Ledger: `RequestKey` (run index, step, residual);
+     `consume` removes exactly the named key; `issue` adds a request only from a typed `.operatorReturn`
+     with `OutcomeObligations`; `advance` credits against the pending list before the step's own
+     issuance; `ValidStack` starts at `[]` and each run's incoming ledger is its predecessor's final.
+     `ValidConsecutive` adds the `u8_stack` `next` seam. Theorems: `issued_after_return`,
+     `consume_absent`/`advance_absent`, `advance_idle`. Plants: manufactured final ledger refused, mid-stack
+     reset refused, and the correct carry accepted. claude-72 ran `lake env lean` (exit 0, 0 errors,
+     standard axioms) and grep (clean); the commit adds one file that nothing imports. Live: 0 typed
+     per-step facts with issuance in the pinned export. O4-2 dispatched.
      **O2 record contract (fixed in advance, claude-67):** validity of the fixed-upper record
      learns A and C only, per kind, each with its own forgetting rate (linked kind ω_A = 9/10,
      ω_C = 1; outside kind rate 1 for both); B learned at the declared rate with credit to the enacted action, by the BL-2E statistic and sidecar (Joe's B-learning and (E) rulings below); D and E are given and the
