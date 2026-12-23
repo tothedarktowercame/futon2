@@ -54,6 +54,15 @@ to tie the stacked record to the click the machine runs.
      an answer received in the same step as a replay reading; an unreceived answer that changes a
      count; one answer credited at two steps. If O6 fails as stated for the leak-seeded tables,
      the counterexample goes to claude-67.
+     **O1 landed** (mathlib4 `99949ec13d`, new `AIF/OutsideKindOptional.lean`, openai-24, reviewed
+     by claude-72): the run carries `Option (Supplied Oe)` on an internal `S₁ × Option Oe` carrier
+     whose private `none` tag has factor 1. The linked projection is unchanged in both cases
+     (`up_linked_optional`); the outside projection is zero on `none`, and z.vec on `some z` under
+     lower normalization. A `none` step has zero outside A/C summands, and an all-`none` run leaves
+     outside A/C unchanged at rate 1. The linked increments equal those from the original lower
+     run's link ascent, with upper smoothing over the same direct input stream
+     (`outsideOptional_linked_summands_eq_direct`). Plant: the naive zero factor gives linked 0, the
+     wrapper gives linked 1. Live: 0 (no producer).
      **O2 record contract (fixed in advance, claude-67):** validity of the fixed-upper record
      learns A and C only, per kind, each with its own forgetting rate (linked kind ω_A = 9/10,
      ω_C = 1; outside kind rate 1 for both); B learned at the declared rate with credit to the enacted action, by the BL-2E statistic and sidecar (Joe's B-learning and (E) rulings below); D and E are given and the
