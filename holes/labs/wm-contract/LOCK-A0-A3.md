@@ -26,8 +26,13 @@ to tie the stacked record to the click the machine runs.
      authorises that change. Packets to follow.
   2. Upper preference as a yes/no on "mission delivered": **accepted for now**; refinements
      (benefit weighting, rung ladder) at a later date.
-  3. Work changes claim truth only at the upper level: Joe, "each layer to do its scoring
-     independently, in the first instance"; reading being confirmed with Joe.
+  3. Work changes claim truth only at the upper level: **accepted for now** (Joe: reading (a),
+     each layer scores only its own question; the click measures truth, the upper level models
+     the effect of work).
+- **Paths not taken, to revisit if warranted (Joe, 2026-12-23):** (i) the upper preference
+  weighted by benefit or graded by the benefit rung ladder, not a yes/no on delivery; (ii) the
+  click modelling its own effect (an attempt can move its claim from fails to holds inside the
+  click), possibly together with a more detailed model of the benefit landscape.
 - **Live data:** no live record carries the inputs of the L7 checker today (0); the producer
   export is the build step that changes this.
 
