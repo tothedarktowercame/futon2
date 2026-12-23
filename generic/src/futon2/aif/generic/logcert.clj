@@ -6,22 +6,57 @@
   logarithm comes from generic.transcendental; this namespace independently
   checks Lean's rational exponential enclosure rather than treating that
   interval as a LogCert."
-  (:require [futon2.aif.generic.transcendental :as transcendental]))
+  (:require [futon2.aif.generic.transcendental :as transcendental])
+  (:import (clojure.lang Ratio)
+           (java.math BigInteger)))
 
 (defn- exact-rational? [value]
   (or (integer? value) (ratio? value)))
 
+(defn- integer-power ^BigInteger [^BigInteger base exponent]
+  ;; The fuel contract allows long exponents. Only 0 and ±1 can have
+  ;; representable powers beyond BigInteger.pow's int exponent range.
+  (if (and (> exponent Integer/MAX_VALUE) (<= (.bitLength (.abs base)) 1))
+    (if (and (neg? (.signum base)) (even? exponent)) BigInteger/ONE base)
+    (.pow base (int exponent))))
+
 (defn- exact-power
   [fuel base exponent]
+  ;; Keep the caller's original fuel budget check even though .pow no longer
+  ;; consumes it recursively.
   {:pre [(int? fuel) (>= fuel 0) (exact-rational? base)
          (int? exponent) (>= exponent 0) (>= fuel exponent)]
-   :post [(exact-rational? %)]
-   :decreases fuel}
+   :post [(exact-rational? %)]}
   (cond
-    (= exponent 0) 1
-    (even? exponent) (let [half (exact-power (dec fuel) base (quot exponent 2))]
-                       (*' half half))
-    :else (*' base (exact-power (dec fuel) base (dec exponent)))))
+    (zero? exponent) 1
+    (ratio? base)
+    ;; exp-lo and exp-hi supply reduced bases with positive denominators.
+    ;; Coprime components remain coprime under a positive power.
+    (Ratio. (integer-power (numerator base) exponent)
+            (integer-power (denominator base) exponent))
+    :else
+    (let [^BigInteger powered (integer-power (biginteger base) exponent)]
+      ;; *' preserves the BigInt representation of a wide base, even if its
+      ;; result fits a Long. For narrow bases it promotes only on overflow.
+      (if (and (int? base) (<= (.bitLength powered) 63))
+        (.longValue powered)
+        (bigint powered)))))
+
+(defn- reciprocal [value]
+  (if (ratio? value)
+    (let [^BigInteger n (numerator value)
+          ^BigInteger d (denominator value)]
+      (cond
+        (= BigInteger/ONE n) (bigint d)
+        (= BigInteger/ONE (.negate n)) (bigint (.negate d))
+        (neg? (.signum n)) (Ratio. (.negate d) (.negate n))
+        :else (Ratio. d n)))
+    (let [^BigInteger n (biginteger value)]
+      (cond
+        (zero? (.signum n)) (throw (ArithmeticException. "Divide by zero"))
+        (= BigInteger/ONE (.abs n)) (if (int? value) value (bigint n))
+        (neg? (.signum n)) (Ratio. (.negate BigInteger/ONE) (.negate n))
+        :else (Ratio. BigInteger/ONE n)))))
 
 (defn ^{:spec/lean "DarkTower.AIF.expLo"} exp-lo
   "Return Lean expLo n x = (1+x/n)^n exactly (RationalCheck.lean:68-69)."
@@ -36,7 +71,7 @@
   [n x]
   {:pre [(int? n) (pos? n) (number? x) (exact-rational? x) (< x n)]
    :post [(number? %) (exact-rational? %)]}
-  (/ 1 (exact-power (inc n) (- 1 (/ x n)) n)))
+  (reciprocal (exact-power (inc n) (- 1 (/ x n)) n)))
 
 (defn- floor-grid-rational [value]
   {:pre [(number? value) (exact-rational? value)] :post [(integer? %)]}

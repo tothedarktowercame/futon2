@@ -29,6 +29,82 @@
 (defn- printed [x]
   (binding [*print-dup* true] (pr-str x)))
 
+;; Pre-PF-L bodies from a8f13e2e0be2da2682d33ee0808e0a1d00365ac3.
+;; Only the oracle names and test namespace visibility differ.
+(defn- oracle-exact-power
+  [fuel base exponent]
+  {:pre [(int? fuel) (>= fuel 0) (exact-rational? base)
+         (int? exponent) (>= exponent 0) (>= fuel exponent)]
+   :post [(exact-rational? %)]
+   :decreases fuel}
+  (cond
+    (= exponent 0) 1
+    (even? exponent) (let [half (oracle-exact-power (dec fuel) base (quot exponent 2))]
+                       (*' half half))
+    :else (*' base (oracle-exact-power (dec fuel) base (dec exponent)))))
+
+(defn- ^{:spec/lean "DarkTower.AIF.expLo"} oracle-exp-lo
+  "Return Lean expLo n x = (1+x/n)^n exactly (RationalCheck.lean:68-69)."
+  [n x]
+  {:pre [(int? n) (pos? n) (number? x) (exact-rational? x)]
+   :post [(number? %) (exact-rational? %)]}
+  (oracle-exact-power (inc n) (+ 1 (/ x n)) n))
+
+(defn- ^{:spec/lean "DarkTower.AIF.expHi"} oracle-exp-hi
+  "Return Lean expHi n x = 1/(1-x/n)^n exactly; x<n is the theorem's
+  positivity range (RationalCheck.lean:71-72)."
+  [n x]
+  {:pre [(int? n) (pos? n) (number? x) (exact-rational? x) (< x n)]
+   :post [(number? %) (exact-rational? %)]}
+  (/ 1 (oracle-exact-power (inc n) (- 1 (/ x n)) n)))
+
+(def ^:private power-exponents [1 2 63 64 65])
+
+(deftest exact-power-matches-normalizing-oracle
+  (doseq [n power-exponents
+          base [0 0N 1 1N -1 -1N 2 -2 2N -2N (biginteger -2)
+                (byte -2) (short 2) (int -2) Long/MIN_VALUE Long/MAX_VALUE
+                1/2 -1/2 2/3 -7/3 7/576460752303423488
+                -5/576460752303423489]]
+    (let [expected (oracle-exact-power n base n)
+          actual (#'logcert/exact-power n base n)
+          label (pr-str [n (printed base)])]
+      (is (= expected actual) label)
+      (is (= (printed expected) (printed actual)) label)))
+  (doseq [n [0 2147483648 2147483649]
+          base [0 0N 1 1N -1 -1N]]
+    (let [expected (oracle-exact-power n base n)
+          actual (#'logcert/exact-power n base n)]
+      (is (= expected actual))
+      (is (= (printed expected) (printed actual)))))
+  (is (thrown? AssertionError (#'logcert/exact-power 1 2 2))))
+
+(deftest exponential-bounds-match-normalizing-oracles
+  (doseq [n power-exponents
+          ;; Include the exact lower edge and a 60-bit rational just below
+          ;; the strict upper edge; also force both integral reciprocals.
+          x [(- n) (- n 1/576460752303423488) 0 0N
+             (* -2 n) (/ n 2) (/ n 3) 1/576460752303423489]
+          [oracle actual] [[oracle-exp-lo logcert/exp-lo]
+                           [oracle-exp-hi logcert/exp-hi]]]
+    (let [expected (oracle n x)
+          result (actual n x)
+          label (pr-str [n (printed x)])]
+      (is (= expected result) label)
+      (is (= (printed expected) (printed result)) label)))
+  (is (thrown? AssertionError (logcert/exp-hi 1 1))))
+
+(deftest reciprocal-matches-division-and-keeps-denominator-positive
+  ;; exp-hi's range uses only positive inputs to reciprocal. Directly check
+  ;; negative inputs to exercise the helper's sign placement as well.
+  (doseq [value [1 1N -1 -1N 2 2N -2 -2N 1/2 -1/2 7/3 -7/3]]
+    (let [expected (/ 1 value)
+          actual (#'logcert/reciprocal value)]
+      (is (= expected actual))
+      (is (= (printed expected) (printed actual)))
+      (when (ratio? actual)
+        (is (pos? (denominator actual)))))))
+
 (defn- checked-power [f fuel base exponent]
   (try
     [:value (f fuel base exponent)]
