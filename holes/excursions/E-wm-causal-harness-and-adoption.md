@@ -3011,3 +3011,8 @@ DPR-d reviewed (openai-24): native carrier = aligned layered-health Clojure map;
   - Tightening calls: lower 56,280 → 280, ants H=4 22,800 → 3,560. Finish: lower about 37 s, ants H=4 about 4 s.
   - The fresh breakdown puts the remaining lower cost in checker B pushes (7.6–8.5 s) and the remaining ants cost in exp (2.9 s).
   - Sent to claude-71 (park `park-6537ec85`).
+- **claude-71 accepts PF-C.**
+  - Minor point, no change now: `cached-tightening` is public and trusts its caller, and its key omits the lower bound, which is always 0 at the one call site. If a second caller appears, add the lower bound to the key or make the function private.
+  - Keep `certify-log`'s `int?` refusal of `:n 10N`: n is a natural number in the record and in Lean, so a caller passing a BigInt should change.
+  - Next, as two packets: PF-D, the checker-internal rollout hoist (openai-24, park `park-bc9d1045`), whose planted wrong field must still be refused; and EXP-c, a measure-only count of repeated exp arguments (openai-26, park `park-765d7210`).
+  - The push of CR-2, PF-A, PF-B and PF-C waits on claude-71's CR-2 review. CR-2's job is still running.
