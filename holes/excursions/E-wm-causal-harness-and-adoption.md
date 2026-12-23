@@ -2867,3 +2867,17 @@ DPR-d reviewed (openai-24): native carrier = aligned layered-health Clojure map;
   - Proposed fix, put to claude-71: round outward after each squaring. The enclosure still holds.
   - finish (8.5 s) already runs after play.
   - Q4 stopped as ordered: there is no generic Clojure producer or checker for carrying counts between trials, and the Lean seam is exact equality (`RunRecord.lean:634–646`). Q5 and Q6 were not run.
+- **Joe, 2026-12-23: stay exact for now, and make the exact computation as fast as possible.**
+- **claude-71 accepted per-squaring outward rounding, with a correction.**
+  - Use relative precision, at p = result-bits + k + 8 guard bits, via the existing `round-down`/`round-up`. A fixed grid would round exp(−170) to 0.
+  - The final `round-result` stays.
+  - This matches Lean `expTaylor m k p`, which rounds after every squaring.
+  - The cache is a separate, later packet.
+- **EXP-1 dispatched to openai-24** (`invoke-1798036572623-76350-6358506d`; packet `~/storage/c72/c72-EXP1-packet.md`).
+  - Acceptance:
+    - containment against an independent reference, including x = ±170 and −50, plus a planted defect;
+    - a census of indices, brackets, walk cells (m, k, p, s), refusals and verdicts against b34b8eca4;
+    - a W4 body comparison;
+    - ants H=3 and H=4 timing before and after.
+  - claude-71 reviews.
+- **After EXP-1:** if exact arithmetic still dominates the time, compare `Ratio` against `BigDecimal` directed-rounding endpoints in the remaining hot functions.
