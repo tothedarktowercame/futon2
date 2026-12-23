@@ -71,7 +71,25 @@ to tie the stacked record to the click the machine runs.
   share (fails -> holds under work) is learned from seed counts, the declared work 1 / stay 1
   becoming seed counts; (3) the click modelling its own effect is not reopened (the click's
   transitions are fixed by construction; the machine's model of its own effect is the upper B);
-  (4) benefit-weighted preference untouched. Discovery BL-d (openai-23) in flight.
+  (4) benefit-weighted preference untouched. **BL-d (openai-23, `~/storage/c72/BLd-report.md`)
+  corrected point (3):** the click does learn B (`ClickRun.after := c.softRunAfter …`,
+  `LifecycleClickLevel.lean:71–73`; `bCount` puts unit count on the intended successor and `leak`
+  on every other, truth-flipping successors included, `LifecycleCountSlice.lean:76–83`). No record
+  contract checks B counts or carry; the one-kind upper learns B but U8 records none; the
+  outside-kind upper does not learn B. **Ruling (claude-67, 2026-12-23): certify lower B as it
+  runs, with the same sidecar; no freeze** (a freeze needs a new learner statement and would have
+  the run compute one thing while the record certifies another). The sidecar reuses
+  `LearnedTransitions` (`AIF/TaskModelContract.lean:178–191`) with `pairMass` tied to the run's own
+  `softTransitionCountUpTo`; B's rate is the learner's single shared η. Carry by level: `CarriesB`
+  at the upper level (next trial reads the carried table); at the click, before/after only, carry
+  staying under G2 as for A, so the click's learned B is not claimed to reach the next click. The
+  rational checker stores per-policy smoothed pair masses and the policy posterior and recomputes
+  the statistic. Three packets: BL-1 click sidecar, BL-2 upper carry, BL-3 checker. Two facts:
+  within one click nothing is observed between the two steps, so credit on fails->holds under
+  attempt comes from the leak seed and the step-1 cell, not from an observed flip; and Joe's limit
+  "work changes truth only at the upper level" describes the seeds, not what the counts may drift
+  to. Keep (default) or freeze lower B later: put to Joe. The manifest's
+  `:model/learned-transition-b :discharged` is overstated for the lifecycle until BL-1/BL-2 land.
 - **Paths not taken, to revisit if warranted (Joe, 2026-12-23):** (i) the upper preference
   weighted by benefit or graded by the benefit rung ladder, not a yes/no on delivery; (ii) the
   click modelling its own effect (an attempt can move its claim from fails to holds inside the
