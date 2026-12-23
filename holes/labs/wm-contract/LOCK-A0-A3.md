@@ -602,6 +602,17 @@ to tie the stacked record to the click the machine runs.
      outside-kind model; leaky descent at asymmetric b; one answered step; two runs (exercises F2's `next`); within
      the cap. If UP-d estimates more than four packets, the estimate goes to claude-67 first. Revised U1 packet
      (`~/storage/c72/c72-U1-packet.md`) goes to openai-25 after F2 lands.
+     **U1-d census (openai-23, `~/storage/c72/U1d-report.md`; claude-72 elaborated `/tmp/U1d.lean` and
+     `/tmp/U1d-reader.lean`, exit 0, standard axioms; spot-checked P1/P6).** Dependents of
+     `ModelAdapterConsistent`/`ModelConforms`: 209 same proof, 43 bridge-only, 11 false at a leaky D. L3 P1–P6 and
+     reader verdicts/soundness: same proof (re-elaborated against a D-aware sibling). Checkbox special case: same
+     (scalar calculations, no adapter claim). Count-slice instance: 15 bridge-only (seed-specific). False:
+     (C1) frozen transition/adapter accept facts that D-aware Bayes refuses when B reads incoming probe mass
+     (261/518 vs 1/2), not for the lifecycle's reset B; (C2) the cell-vs-marginal representers, incl. the
+     rational checker `QRepresents`/`checkRepresents`, `TypedClickRec`, stock `TypedClick` and both stock
+     `Execution`s. `RuledClauses` reads no cell. Belled claude-67 (`invoke-1798008591507-76099-75a1f85a`) with a
+     proposal: L3/reader corollaries in the U1 module; checkbox and count-slice bridge-only; a rational-checker
+     sibling packet; stock carriers bridge-only; C1 as a declared limit with a plant.
      **Dδ-d (openai-24, `~/storage/c72/Dbd-report.md`; claude-72 spot-checked logcert.clj:26-39 and
      rollout_record.clj:294-311).** The engine's δ ≈ 0.17 is mostly certificate slack, not a measured gap:
      - Binding part: t=0 rollout risk, `(|risk − qrisk| + 2·δl·slack)/β`, with δl ≈ 0.042 from `LogCert` at
