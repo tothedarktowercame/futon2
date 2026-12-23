@@ -118,7 +118,7 @@ changed; whether the old form is recovered as a case of the new one.
   once. Whether answers count as evidence before or after the lock is with Joe.
 - **Old form recovered:** no.
 
-## 8. Transition learning (B) is checked by the record — pending
+## 8. Transition learning (B) is checked by the record, with credit to the enacted action
 
 - **Earlier:** every run already learns transition counts, at both levels: the
   click (`LifecycleClickLevel.lean:71`, `ClickRun.after`) and the one-kind
@@ -130,10 +130,20 @@ changed; whether the old form is recovered as a case of the new one.
 - **Theory:** B is learned by counting observed transitions under the enacted
   action. Da Costa 2020 eq. (32), as cited in decision MD-B-LEARNED
   (Joe, 2026-12-15, `wm-r-checklist.edn`); line reference not pinned by me.
-- **Change:** ruled into the lock by Joe 2026-12-23. A record beside the run
-  record states B before and after, tied to the run's own smoothed transition
-  credit, and that the next trial starts from the B this one ended with. Not
-  yet built.
+- **Change:** ruled into the lock by Joe 2026-12-23. Two parts.
+  (a) Credit goes only to the action that was enacted (Joe 2026-12-23, keeping
+  the wording of MD-B-LEARNED). The generic learner follows eq. (32) literally
+  and weights every policy by its posterior at the stop; our posterior is not
+  conditioned on the action taken, so an unenacted action received credit. The
+  new statistic is eq. (32) with all posterior weight on the enacted policy
+  (`LifecycleClickTransitions.lean`, `oneStepPairMass`, mathlib4 `72036ca223`).
+  Only B changes; A, C, D and E learn as before.
+  (b) A record beside the run record states B before and after, tied to that
+  statistic, the enacted action and the run's rates, and at the upper level
+  that the next trial starts from the B this one ended with
+  (`LifecycleUpperTransitions.lean`, `6fef9ff7d2`); a rational checker
+  recomputes the statistic itself (`LifecycleTransitionCheck.lean`,
+  `7aaa728473`). No live run exports the needed fields yet.
 - **Consequence to note:** because the click learns B from seeds that put a
   small count on every successor, it can move weight onto "attempt makes a
   failing claim hold". The click is therefore already learning something about
