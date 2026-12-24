@@ -6,6 +6,8 @@ Scope: one runnable aligned WM path, not the whole excursion and not a forecast 
 
 Authority: excursion plan §79; click-path swap design and addendum (P2/P3/P5/P6/P7 and Option A), `holes/labs/wm-contract/LOCK-A0-A3.md`, `BUILD-order.md`, EC-d/P4 source and authority inventories and the reviewed BUILD packets. P0/P1 are already-landed generic prerequisites (`470c61737`, `078327b5d`), not additional WM backlog rows. W1/W2 or any current equivalent numeric/precision obligations belong within the relevant adapter/runner acceptance below; do not count a fixture refusal as resolution or waive them to earn a numerator.
 
+**Standing merge authority (Joe, 2026-12-24; relay `invoke-1798073789412-77153-f1cdd9f6`):** openai-22 may merge WM build packets to futon2 `main` after a closed independent first review and a distinct second sign-off at the exact pin, without per-packet permission. Integrate only allowlisted files, run targeted checks on the merge tip, and update the ledger and checkpoint. This does not authorize any live change; state rollback before proposing one. The online run and all clicks remain Joe's.
+
 | ID | Acceptance edge | Status and minimum evidence |
 |---|---|---|
 | B01 | BUILD-1: held-click boundary | **Merged** `233135fdc`, accepted `4564f61b8`; byte/site authority plus typed read/refusal. |
