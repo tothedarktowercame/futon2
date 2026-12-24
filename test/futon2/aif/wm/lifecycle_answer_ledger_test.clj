@@ -513,3 +513,23 @@
     (expect-refusal :missing-authority
                     (assoc-in (fixture-arg) [:history-authority 0 :sites 0 :click-id] "")
                     {:run 0 :slot nil} :sites)))
+
+(deftest refuses-blank-identity
+  (testing "duplicated whitespace click IDs are malformed, not a replay"
+    (doseq [blank [" " "\t"]]
+      (let [arg (-> (fixture-arg)
+                    (assoc-in [:history-authority 0 :sites 0 :click-id] blank)
+                    (assoc-in [:history-authority 0 :sites 1 :click-id] blank))]
+        (expect-refusal :missing-authority arg {:run 0 :slot nil} :sites))))
+  (testing "duplicated whitespace run IDs with agreeing site IDs are malformed"
+    (doseq [blank [" " "\t"]]
+      (let [arg (-> (fixture-arg)
+                    (assoc-in [:runs 0 :run-id] blank)
+                    (assoc-in [:history-authority 0 :run-id] blank)
+                    (assoc-in [:history-authority 0 :sites 0 :run-id] blank)
+                    (assoc-in [:history-authority 0 :sites 1 :run-id] blank)
+                    (assoc-in [:runs 1 :run-id] blank)
+                    (assoc-in [:history-authority 1 :run-id] blank)
+                    (assoc-in [:history-authority 1 :sites 0 :run-id] blank)
+                    (assoc-in [:history-authority 1 :sites 1 :run-id] blank))]
+        (expect-refusal :missing-authority arg {:run 0 :slot nil} :run-id)))))
