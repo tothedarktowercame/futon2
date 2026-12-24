@@ -188,7 +188,7 @@
                                   :candidates candidates :numbering numbering
                                   :sites (:sites (get manifest 0))})
                :runs (assoc runs 1 fresh)}]
-      (expect-refusal :replayed-history-site arg {:run 1 :slot nil})))
+      (expect-refusal :replayed-history-site arg {:run 1 :slot 0})))
   (testing "consume-then-mint complete-run reuse with true inherited pending"
     (let [{:keys [manifest runs]} (build-history)
           replay (assoc (nth runs 1) :run-index 2 :run-id "build5r3/run-2x"
@@ -198,7 +198,7 @@
                                   :candidates candidates :numbering numbering
                                   :sites (:sites (get manifest 1))})
                :runs (assoc runs 2 replay)}]
-      (expect-refusal :replayed-history-site arg {:run 2 :slot nil})))
+      (expect-refusal :replayed-history-site arg {:run 2 :slot 0})))
   (testing "a duplicate manifest row verbatim"
     (let [arg (assoc-in (fixture-arg) [:history-authority 1]
                         (get (:history-authority (fixture-arg)) 0))]
@@ -434,3 +434,44 @@
                   (assoc-in [:runs 1 :slots 0 :operator-receipt :key] [0 0])
                   (assoc-in [:runs 1 :slots 0 :answer :key] [0 0]))]
       (expect-refusal :malformed-answer arg {:run 1 :slot 0} :answer))))
+
+(deftest refuses-malformed-authority-preflight
+  (testing "empty run identity lands at its row with :run-id"
+    (expect-refusal :missing-authority
+                    (assoc-in (fixture-arg) [:history-authority 1 :run-id] "")
+                    {:run 1 :slot nil} :run-id))
+  (testing "scalar :sites plus a later duplicate click lands at the malformed row"
+    (let [arg (-> (fixture-arg)
+                  (assoc-in [:history-authority 0 :sites] 7)
+                  (assoc-in [:history-authority 2 :sites 0]
+                            (get-in (fixture-arg) [:history-authority 1 :sites 0])))]
+      (expect-refusal :missing-authority arg {:run 0 :slot nil} :sites)))
+  (testing "a numeric-key sorted top envelope refuses before destructuring"
+    (is (= {:status :refused :reason :missing-runs :run nil :slot nil}
+           (select-keys (fold-answer-ledger (sorted-map 0 :x))
+                        [:status :reason :run :slot]))))
+  (testing "a keyword-keyed sorted manifest row is an ordinary data map"
+    (let [row (get (:history-authority (fixture-arg)) 1)
+          sorted-row (into (sorted-map) row)
+          arg (assoc-in (fixture-arg) [:history-authority 1] sorted-row)]
+      (is (= :ok (:status (fold-answer-ledger arg))))))
+  (testing "a numeric-key sorted manifest row is malformed, not an exception"
+    (expect-refusal :missing-authority
+                    (assoc-in (fixture-arg) [:history-authority 1] (sorted-map 0 :x))
+                    {:run 1 :slot nil} :manifest-row))
+  (testing "a numeric-key sorted nested site is malformed, not an exception"
+    (expect-refusal :missing-authority
+                    (assoc-in (fixture-arg) [:history-authority 1 :sites 0]
+                              (sorted-map 0 :x))
+                    {:run 1 :slot nil} :sites))
+  (testing "a keyword-keyed sorted nested site is an ordinary data map"
+    (let [site (get-in (fixture-arg) [:history-authority 1 :sites 0])
+          arg (assoc-in (fixture-arg) [:history-authority 1 :sites 0]
+                        (into (sorted-map) site))]
+      (is (= :ok (:status (fold-answer-ledger arg)))))))
+
+(deftest refuses-same-row-replayed-site
+  (testing "duplicate click identity within one manifest row lands at run/slot"
+    (let [arg (assoc-in (fixture-arg) [:history-authority 0 :sites 1]
+                        (get-in (fixture-arg) [:history-authority 0 :sites 0]))]
+      (expect-refusal :replayed-history-site arg {:run 0 :slot 1}))))
