@@ -12,7 +12,7 @@ Authority: excursion plan §79; click-path swap design and addendum (P2/P3/P5/P6
 | B02 | BUILD-2: exact claim-belief projection | **Merged** `9a34b91b5`, accepted `2d28dd113`; Joe authorized this exact merge, both independent reviews closed, merged-tip targeted 79 tests / 380 assertions green. Offline projection only; independent reference provenance remains owed downstream. |
 | B03 | BUILD-3: capped row admission | **Merged** `95913473e`, accepted `a32d2f73e`; checks prepared rows, does not produce capped live numerics. |
 | B04 | BUILD-4: lower handoff | **Merged** `690954ce7`, accepted `36d2a0eb1`; prepared exact handoff projection, not a live producer. |
-| B05 | BUILD-5: typed operator-answer ledger | **Re-review** at revised `18f82f27c`, after independent CHANGES on `e704f1d44`; first-review closure and separate final sign-off pending. |
+| B05 | BUILD-5: typed operator-answer ledger | **Remediation (r3)** after CHANGES on `18f82f27c`: independently indexed retained history and semantic reply numbering. First-review closure and separate final sign-off pending. |
 | A06 | P2: lower model input | **Draft** (`WM-P2-next-draft.md`); exact counted lower slice, indexed A/B/C/D/E, separately bound handed D, declared numeric controls; missing authority refuses. |
 | A07 | P3: action, receipt, and cost encoding | **Open**; real observation/none/cost and enacted-action binding with finite index order, no invented receipts. |
 | A08 | Lower driver and independent record check (P6) | **Open**; actual generic begin/step/finish and independent checker, retained exact inputs/results and fail-closed controls. Targeted implementation gates remain; no required offline real-input suite or duplicate dry-run milestone. |
