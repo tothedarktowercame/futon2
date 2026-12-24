@@ -36,7 +36,7 @@
    :preference (zipmap observations [5 1 9 2 7 12 6 3 10 8 4 11])
    ;; Raw D counts differ from the handed prior on purpose.
    :d (zipmap states [5 1 2 8])
-   :e {[[:attempt]] 3 [[:return-to-operator]] 1}})
+   :e {[:attempt] 3 [:return-to-operator] 1}})
 
 (def ^:private rates
   {:eta-a 1/2 :eta-c 1/3 :eta-e 1/4
