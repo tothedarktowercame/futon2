@@ -12,7 +12,7 @@ Authority: excursion plan §79; click-path swap design and addendum (P2/P3/P5/P6
 | B02 | BUILD-2: exact claim-belief projection | **Accepted, not merged** `2d28dd113`; two independent reviews, offline only. Joe's applicable merge authorization pending; independent reference provenance still owed downstream. |
 | B03 | BUILD-3: capped row admission | **Merged** `95913473e`, accepted `a32d2f73e`; checks prepared rows, does not produce capped live numerics. |
 | B04 | BUILD-4: lower handoff | **Merged** `690954ce7`, accepted `36d2a0eb1`; prepared exact handoff projection, not a live producer. |
-| B05 | BUILD-5: typed operator-answer ledger | **Remediation** after independent CHANGES on `e704f1d44`; both reviews required. |
+| B05 | BUILD-5: typed operator-answer ledger | **Re-review** at revised `18f82f27c`, after independent CHANGES on `e704f1d44`; first-review closure and separate final sign-off pending. |
 | A06 | P2: lower model input | **Draft** (`WM-P2-next-draft.md`); exact counted lower slice, indexed A/B/C/D/E, separately bound handed D, declared numeric controls; missing authority refuses. |
 | A07 | P3: action, receipt, and cost encoding | **Open**; real observation/none/cost and enacted-action binding with finite index order, no invented receipts. |
 | A08 | Prepared driver and replay (P6) | **Open**; first a standalone lower A0 run through actual generic begin/step/finish and independent checker, retained exact inputs/results and fail-closed controls; then any composition needed for full driver in conjunction with A09. |
