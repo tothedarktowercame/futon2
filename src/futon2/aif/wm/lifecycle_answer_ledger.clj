@@ -1,23 +1,32 @@
 (ns futon2.aif.wm.lifecycle-answer-ledger
   "Offline fold of retained active-slot events into the request answer ledger.
 
-  Round 2. Every active slot carries held UTF-8 bytes plus caller-authoritative
-  site bindings {:click-id :run-id :slot :source-sha256}; the fold itself runs
-  the accepted BUILD-1 decode-held-click against those independent expectations
-  and uses the decoded value only at that run/site. Raw maps, nil, or scalars
-  are not decoder authority. A run supplies a finite candidate→residual binding
-  and an explicit numbering of legal candidate/truth outcomes; the answering
-  site carries a separate typed :operator-receipt (request key, candidate,
-  index) and :answer projection (same key, exact point), checked against that
-  independent authority — never against a cell declared at issuance. A return
-  issues a request key only; it does not predict a future reply or mint credit.
-  Consume happens before issuance in the same slot; a key consumed anywhere in
-  checked history — including an earlier slot of the same run — is a
-  :duplicate-answer. No operator transport, upper learning, numeric carry, or
-  live-field certification."
+  Round 3. One argument {:history-authority manifest :runs runs}. The manifest
+  is a separately obtained, caller-trusted, immutable history manifest keyed by
+  contiguous numeric history indices; each entry pins the run identity, the
+  finite candidate->residual binding, the complete injective outcomeNumbering
+  [candidate,:holds/:fails] -> exact integer slot (image precisely 0..2m-1),
+  and the per-slot expected click/run/slot/SHA — separately from the runs'
+  actual slot bytes. No trusted numbering, site, or identity data is sourced
+  from the runs. Reused run identity or replayed retained click/site across
+  history indices is refused before any fold. Each active slot's held UTF-8
+  bytes are decoded with the accepted BUILD-1 decode-held-click against the
+  manifest's independent expected tuple, at that history index and site only.
+  The canonical exact point encoding is the authority's nonneg integer slot.
+  The answering site carries a typed :operator-receipt {:key :candidate :truth}
+  and a separate :answer projection {:key :point}; the expected point is
+  derived from the independent table and compared with the projection. A
+  return issues a request key only. Consume happens before issuance in the
+  same slot; a key consumed anywhere in checked history — including an earlier
+  slot of the same run — is a :duplicate-answer. This checks what the receipt
+  says, not whether the operator's claim about the world is correct. No
+  operator transport, upper learning, numeric carry, or live-field
+  certification."
   (:require [futon2.aif.wm.lifecycle-click-record :as click]))
 
 (def ^:private presence-fields [:answer :operator-receipt :credit :receipt :point])
+(def ^:private run-authority-fields [:candidates :numbering])
+(def ^:private truths #{:holds :fails})
 
 (defn- refuse
   ([reason run slot] (refuse reason run slot nil))
@@ -40,44 +49,129 @@
 
 (defn- presence-shape
   "The keyword of the first present-but-malformed evidence field, else nil.
-  Presence is `contains?`, never truthiness."
+  Presence is `contains?`, never truthiness. The exact point is the
+  authority's nonneg integer slot."
   [slot-event]
   (some (fn [f]
           (when (contains? slot-event f)
             (let [v (get slot-event f)]
               (case f
                 :answer (when-not (and (kw-map? v)
-                                       (valid-key? (:key v)) (vector? (:point v))) f)
+                                       (valid-key? (:key v))
+                                       (integer? (:point v))
+                                       (not (neg? (:point v)))) f)
                 :operator-receipt (when-not (and (kw-map? v)
                                                  (valid-key? (:key v))
                                                  (string? (:candidate v))
-                                                 (integer? (:index v))) f)
+                                                 (truths (:truth v))) f)
                 :credit (when-not (number? v) f)
                 :receipt (when-not (map? v) f)
-                :point (when-not (vector? v) f)))))
+                :point (when-not (and (integer? v) (not (neg? v))) f)))))
         presence-fields))
 
+;; --- Manifest authority validation ---
+
+(defn- candidate-map? [m]
+  (and (map? m) (seq m)
+       (every? (fn [[k v]] (and (string? k) (string? v))) m)))
+
+(defn- numbering-map?
+  "Complete injective outcomeNumbering: keys exactly candidates x {:holds,
+  :fails}, image precisely 0..2m-1. Set/range comparisons only — no
+  iteration-order guessing."
+  [m candidates]
+  (and (map? m)
+       (let [cs (set (keys candidates))
+             want-keys (set (for [c cs t truths] [c t]))
+             vals-set (set (vals m))
+             n (* 2 (count cs))]
+         (and (= want-keys (set (keys m)))
+              (= n (count m))
+              (= vals-set (set (range n)))
+              (every? (fn [[k v]]
+                        (and (vector? k) (= 2 (count k)) (integer? v)))
+                      m)))))
+
+(defn- expected-site? [e run-id slot]
+  (and (kw-map? e)
+       (string? (:click-id e))
+       (= run-id (:run-id e))
+       (= slot (:slot e))
+       (digest? (:source-sha256 e))))
+
+(defn- validate-authority
+  "Check the manifest's shape, contiguity, identity uniqueness and site
+  uniqueness. Returns nil or a refusal."
+  [manifest n]
+  (cond
+    (not (map? manifest))
+    (refuse :missing-authority nil nil :history-indices)
+
+    (not= (set (keys manifest)) (set (range n)))
+    (refuse :missing-authority nil nil :history-indices)
+
+    :else
+    (let [entries (map #(get manifest %) (range n))]
+      (cond
+        (not (every? (fn [e] (and (map? e) (string? (:run-id e)) (seq (:run-id e))
+                                  (candidate-map? (:candidates e))
+                                  (numbering-map? (:numbering e) (:candidates e))))
+                     entries))
+        (let [idx (first (keep-indexed
+                          (fn [i e]
+                            (when-not (and (map? e) (string? (:run-id e))
+                                           (candidate-map? (:candidates e))
+                                           (numbering-map? (:numbering e)
+                                                           (:candidates e)))
+                              i))
+                          entries))]
+          (refuse :missing-authority idx nil
+                  (if (and (map? (nth entries idx))
+                           (candidate-map? (:candidates (nth entries idx))))
+                    :numbering
+                    :candidates)))
+
+        (not= (count entries) (count (into #{} (map :run-id) entries)))
+        (refuse :reused-run-identity
+                (first (keep-indexed
+                        (fn [i _e]
+                          (when (< (count (into #{} (map :run-id) (take (inc i) entries)))
+                                   (inc i))
+                            i))
+                        entries))
+                nil)
+
+        :else
+        (let [click-ids (mapcat (fn [e]
+                                  (when (vector? (:sites e))
+                                    (map :click-id (:sites e))))
+                                entries)]
+          (if (and (every? some? click-ids)
+                   (= (count click-ids) (count (into #{} click-ids))))
+            nil
+            ;; Find the first index introducing a duplicate click identity.
+            (refuse :replayed-history-site
+                    (loop [i 0 seen #{}]
+                      (when (< i n)
+                        (let [ids (map :click-id (:sites (nth entries i)))]
+                          (if (some #(contains? seen %) ids)
+                            i
+                            (recur (inc i) (into seen ids))))))
+                    nil)))))))
+
 (defn- decode-site
-  "Checked ingestion: decode the held bytes against the independently expected
-  site binding, at this run/site only."
-  [run-index run-id slot slot-event]
-  (let [{:keys [bytes expected]} slot-event]
-    (cond
-      (not (string? bytes))
-      (refuse :missing-site-evidence run-index slot :bytes-not-held-utf8)
+  "Checked ingestion: decode the held bytes against the manifest's independent
+  expected tuple, at this history index and site only."
+  [run-index slot bytes expected]
+  (cond
+    (not (string? bytes))
+    (refuse :missing-site-evidence run-index slot :bytes-not-held-utf8)
 
-      (not (and (kw-map? expected)
-                (string? (:click-id expected))
-                (= run-id (:run-id expected))
-                (= slot (:slot expected))
-                (digest? (:source-sha256 expected))))
-      (refuse :missing-site-evidence run-index slot :expected-site-binding)
-
-      :else
-      (let [r (click/decode-held-click bytes expected)]
-        (if (= :ok (:status r))
-          {:value (:value r)}
-          (refuse :foreign-site-evidence run-index slot (:reason r)))))))
+    :else
+    (let [r (click/decode-held-click bytes expected)]
+      (if (= :ok (:status r))
+        {:value (:value r)}
+        (refuse :foreign-site-evidence run-index slot (:reason r))))))
 
 (defn- issued-residual
   "Residual id of the operator request issued by a decoded return, if any."
@@ -119,18 +213,13 @@
       (refuse :wrong-candidate run-index slot)
 
       :else
-      (let [numbered (get numbering [(:candidate receipt) (:index receipt)] ::none)]
-        (cond
-          (= ::none numbered)
-          (refuse :wrong-outside-point run-index slot :unnumbered-outcome)
-
-          (not= numbered (:point answer))
-          (refuse :wrong-outside-point run-index slot :point-mismatch)
-
-          :else
+      (let [numbered (get numbering [(:candidate receipt) (:truth receipt)] ::none)]
+        (if (= numbered (:point answer))
           (-> state
               (update :pending disj k)
-              (update :consumed conj k)))))))
+              (update :consumed conj k))
+          (refuse :wrong-outside-point run-index slot
+                  (if (= ::none numbered) :unnumbered-outcome :point-mismatch)))))))
 
 (defn- fold-slot
   "Fold one slot event at its retained site. Returns updated state or refusal."
@@ -142,6 +231,9 @@
         (not (integer? slot))
         (refuse :malformed-slot run-index nil :slot-not-integer)
 
+        (contains? slot-event :expected)
+        (refuse :forged-run-authority run-index slot :expected)
+
         (> slot stop)
         (if-let [bad (presence-shape slot-event)]
           (refuse :malformed-answer run-index slot bad)
@@ -150,7 +242,8 @@
             (refuse :surplus-slot run-index slot)))
 
         :else
-        (let [site (decode-site run-index (:run-id ctx) slot slot-event)]
+        (let [site (decode-site run-index slot (:bytes slot-event)
+                                (nth (:sites ctx) slot))]
           (if (:status site)
             site
             (let [dec-val (:value site)
@@ -185,103 +278,100 @@
                           (update :issued conj own-key))
                       step)))))))))))
 
-(defn- candidate-map? [m]
-  (and (map? m) (every? (fn [[k v]] (and (string? k) (string? v))) m)))
-
-(defn- numbering-map? [m]
-  (and (map? m)
-       (every? (fn [[k v]]
-                 (and (vector? k) (= 2 (count k))
-                      (string? (nth k 0)) (integer? (nth k 1))
-                      (vector? v)))
-               m)))
-
 (defn fold-answer-ledger
   "Fold retained active-slot events into the answer ledger.
 
-  runs is a vector of {:run-index n :run-id id :stop s        ; s in {0,1}
-                       :candidates {candidate -> residual-id}
-                       :numbering {[candidate index] -> exact point}
-                       :incoming-pending #{keys}
-                       :slots [{:slot k :bytes utf8
-                                :expected {:click-id .. :run-id id :slot k
-                                           :source-sha256 ..}
-                                :operator-receipt {:key [n k resid] :candidate c
-                                                   :index i}   ; optional
-                                :answer {:key [n k resid] :point cell} ; optional
-                                :credit / :receipt / :point   ; absence evidence
-                               } ..]}
-  with exactly the active prefix of slots 0..stop. Returns
-  {:status :ok :ledger [{:pending #{..} :consumed #{..}} per run]} or
+  {:history-authority {i {:run-id id
+                          :candidates {candidate -> residual-id}
+                          :numbering {[candidate truth] -> exact integer slot}
+                          :sites [{:click-id .. :run-id id :slot k
+                                   :source-sha256 ..} ..]}}
+   :runs [{:run-index i :run-id id :stop s (s in {0,1})
+           :incoming-pending #{keys}
+           :slots [{:slot k :bytes utf8
+                    :operator-receipt {:key [i k resid] :candidate c :truth t}
+                    :answer {:key .. :point exact-integer}
+                    :credit / :receipt / :point   ; absence evidence
+                   } ..]} ..]}
+  Returns {:status :ok :ledger [{:pending #{..} :consumed #{..}} per run]} or
   {:status :refused :reason .. :run .. :slot ..}."
-  [runs]
-  (if-not (and (vector? runs) (seq runs))
+  [{:keys [history-authority runs] :as arg}]
+  (if-not (and (kw-map? arg) (vector? runs) (seq runs))
     (refuse :missing-runs nil nil)
-    (loop [idx 0
-           prev-final nil
-           issued #{}
-           consumed #{}
-           ledger []]
-      (if (= idx (count runs))
-        {:status :ok :ledger ledger}
-        (let [run (nth runs idx)]
-          (if-not (kw-map? run)
-            (refuse :malformed-run nil nil)
-            (let [{:keys [run-index run-id stop slots incoming-pending
-                          candidates numbering]} run]
-              (cond
-                (not (and (integer? run-index) (= idx run-index)))
-                (refuse :wrong-run-numbering run-index nil)
+    (or (validate-authority history-authority (count runs))
+        (loop [idx 0
+               prev-final nil
+               issued #{}
+               consumed #{}
+               ledger []]
+          (if (= idx (count runs))
+            {:status :ok :ledger ledger}
+            (let [run (nth runs idx)]
+              (if-not (kw-map? run)
+                (refuse :malformed-run nil nil)
+                (let [{:keys [run-index run-id stop slots incoming-pending]} run
+                      entry (get history-authority idx)]
+                  (cond
+                    (some #(contains? run %) run-authority-fields)
+                    (refuse :forged-run-authority run-index nil
+                            (some #(when (contains? run %) %)
+                                  run-authority-fields))
 
-                (not (and (string? run-id) (seq run-id)))
-                (refuse :missing-run-shape run-index nil :run-id)
+                    (not (and (integer? run-index) (= idx run-index)))
+                    (refuse :wrong-run-numbering run-index nil)
 
-                (not (#{0 1} stop))
-                (refuse :bad-stop run-index nil)
+                    (not= run-id (:run-id entry))
+                    (refuse :foreign-history-run run-index nil)
 
-                (not (set? incoming-pending))
-                (refuse :missing-run-shape run-index nil :incoming-pending)
+                    (not (#{0 1} stop))
+                    (refuse :bad-stop run-index nil)
 
-                (not (vector? slots))
-                (refuse :missing-run-shape run-index nil :slots)
+                    (not (set? incoming-pending))
+                    (refuse :missing-run-shape run-index nil :incoming-pending)
 
-                (< (count slots) (inc stop))
-                (refuse :missing-active-slot run-index (count slots))
+                    (not (vector? slots))
+                    (refuse :missing-run-shape run-index nil :slots)
 
-                (not (candidate-map? candidates))
-                (refuse :missing-run-shape run-index nil :candidates)
+                    (< (count slots) (inc stop))
+                    (refuse :missing-active-slot run-index (count slots))
 
-                (not (numbering-map? numbering))
-                (refuse :missing-run-shape run-index nil :numbering)
+                    (not (and (vector? (:sites entry))
+                              (= (inc stop) (count (:sites entry)))
+                              (every? true?
+                                      (map (fn [e k] (expected-site? e run-id k))
+                                           (:sites entry) (range)))))
+                    (refuse :missing-authority run-index nil :sites)
 
-                (not= incoming-pending (or prev-final #{}))
-                (refuse :cleared-on-seam run-index nil)
+                    (not= incoming-pending (or prev-final #{}))
+                    (refuse :cleared-on-seam run-index nil)
 
-                :else
-                (let [ctx {:run-index run-index :run-id run-id :stop stop
-                           :candidates candidates :numbering numbering}
-                      result (loop [sidx 0
-                                    state {:pending incoming-pending
-                                           :consumed consumed
-                                           :issued issued}]
-                               (if (= sidx (count slots))
-                                 state
-                                 (let [slot-event (nth slots sidx)]
-                                   (if (and (kw-map? slot-event)
-                                            (integer? (:slot slot-event))
-                                            (<= (:slot slot-event) stop)
-                                            (not= sidx (:slot slot-event)))
-                                     (refuse :wrong-slot-numbering run-index
-                                             (:slot slot-event))
-                                     (let [out (fold-slot ctx state slot-event)]
-                                       (if (:status out)
-                                         out
-                                         (recur (inc sidx) out)))))))]
-                  (if (:status result)
-                    result
-                    (recur (inc idx)
-                           (:pending result)
-                           (:issued result)
-                           (:consumed result)
-                           (conj ledger {:pending (:pending result)
-                                         :consumed (:consumed result)}))))))))))))
+                    :else
+                    (let [ctx {:run-index run-index :run-id run-id :stop stop
+                               :candidates (:candidates entry)
+                               :numbering (:numbering entry)
+                               :sites (:sites entry)}
+                          result (loop [sidx 0
+                                        state {:pending incoming-pending
+                                               :consumed consumed
+                                               :issued issued}]
+                                   (if (= sidx (count slots))
+                                     state
+                                     (let [slot-event (nth slots sidx)]
+                                       (if (and (kw-map? slot-event)
+                                                (integer? (:slot slot-event))
+                                                (<= (:slot slot-event) stop)
+                                                (not= sidx (:slot slot-event)))
+                                         (refuse :wrong-slot-numbering run-index
+                                                 (:slot slot-event))
+                                         (let [out (fold-slot ctx state slot-event)]
+                                           (if (:status out)
+                                             out
+                                             (recur (inc sidx) out)))))))]
+                      (if (:status result)
+                        result
+                        (recur (inc idx)
+                               (:pending result)
+                               (:issued result)
+                               (:consumed result)
+                               (conj ledger {:pending (:pending result)
+                                             :consumed (:consumed result)})))))))))))))

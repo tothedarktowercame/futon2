@@ -409,7 +409,8 @@
   (testing "hostile comparator maps refuse instead of throwing"
     (is (= {:status :refused :reason :malformed-run :run nil :slot nil}
            (select-keys (fold-answer-ledger
-                         (assoc (fixture-arg) :runs [(sorted-map 0 :x)]))
+                         (assoc (fixture-arg) :runs
+                                (assoc (:runs (fixture-arg)) 0 (sorted-map 0 :x))))
                         [:status :reason :run :slot])))
     (is (= {:status :refused :reason :malformed-slot :run 0 :slot nil :detail :slot-entry-not-map}
            (select-keys (fold-answer-ledger (assoc-in (fixture-arg) [:runs 0 :slots 0]
@@ -432,4 +433,4 @@
     (let [arg (-> (fixture-arg)
                   (assoc-in [:runs 1 :slots 0 :operator-receipt :key] [0 0])
                   (assoc-in [:runs 1 :slots 0 :answer :key] [0 0]))]
-      (expect-refusal :malformed-answer arg {:run 1 :slot 0} :operator-receipt))))
+      (expect-refusal :malformed-answer arg {:run 1 :slot 0} :answer))))
