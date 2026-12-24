@@ -118,7 +118,8 @@
   :authority is the separately supplied caller-authoritative expected value for
   the prepared site: {:order {:states [4] :observations [12] :actions [2]}
                       :handed-prior b}.
-  :declaration carries {:counts {:instrument {:holds {v c} :fails {v c}}
+  :declaration must supply vector supports and carries
+    {:counts {:instrument {:holds {v c} :fails {v c}}
                                  :attempt-cost {bucket c} :return-cost {bucket c}
                                  :leak c :preference {obs c} :d {state c}
                                  :e {policy c}}
@@ -149,6 +150,10 @@
                               (for [v observation-values c cost-buckets] [v c]))
                   (bijection? auth-actions slice-actions)))
         (refuse :invalid-order {:field :authority-order :value (:order authority)})
+
+        ;; Sequential equality does not establish the stock vector shape.
+        (not (every? vector? [states observations actions]))
+        (refuse :invalid-order {:field :declaration-order :value (:order declaration)})
 
         (not (= (:order authority) (:order declaration)))
         (refuse :declaration-mismatch {:field :order
