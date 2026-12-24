@@ -40,6 +40,33 @@ also sampled against the real Clojure function on the JVM.
    equations admitted; `instance?` is a 13-class TypeTag table gated by a
    338-cell JVM differential test. The core track is paused at core-7 (below).
 
+### WM reachability and decision (2026-12-24)
+
+Freeze the 88 `(ns,name)` identities in Axolotl's
+`census/wm-kinds-690954ce7-8699a3c.tsv`. At integrated Axolotl
+`4253f43a44ebd16da84f554314c04e5243638c51` and Futon2 source
+`690954ce76564e983d567ebfa635fb6181705a6d`, **9/88 are checked** and **79 are
+refused**; the whole Futon2 `src` baseline is **706/6,795 checked**. Keep all
+88 visible. Report missing baseline keys separately; additions and retirements
+require an explicit roster revision.
+
+| Refused rows | Planning classification |
+|---:|---|
+| 49 | Expected within the existing design direction: 24 pure value/control/collection rows and 25 conditional on faithful JVM numerical semantics, not yet a deployed capability. |
+| 30 | Need a new semantic boundary for end-to-end checking: 24 direct/transitive digest interop, 4 filesystem/EDN (including locked mutable state and atomic replacement), 1 JVM printing/UTF-8 array, and 1 host clock/caller thunk. One digest user also needs the array boundary. |
+
+See every row and reason in Axolotl commit `70ef17ebc1f6ca330a45ed7591bf8c8f468c873a`,
+`notes/queue-ledger.md` and `notes/wm-kind-reachability.tsv`. **58/88 (9 + 49) is
+a conditional planning ceiling for this design direction, not a delivered
+count or a new stop target.** Joe's decision: commission the missing semantics
+for unconditional 88/88, or explicitly revise the acceptance contract. A proof
+conditional on an assumed external contract is useful, but report it separately
+from a proved implementation. Meanwhile work the reachable tranche without
+silently retiring the blocked identities. Closure is on independently reviewed
+`master`: prove every declared `:pre`/`:post` (report missing declarations
+separately), test changed lowerings against the real JVM, and admit no new
+whole-source defects or checked→refused regressions on the same Futon2 source.
+
 ## What AnTT checks, and what it does not
 
 AnTT checks every proof it is given. It does NOT check these, which a Claude
@@ -98,18 +125,60 @@ packet rules; discovery and implementation are never one item.
 | `defect` | an accepted-then-failed census row: Step 1 reproduces it as a single-file fixture; its `step2` child fixes it by rule or exact refusal | as `step1` |
 | `core` | the next item in `notes/core-survey.md` order | as `step1` |
 
-**Seeding from live data.** Items are generated from the latest census, not
-from a prepared list. After each integration, the seeder reads the new
-wm-kinds census in `master-ro/census/`:
-1. every new `:defect` row becomes a `defect` item, ranked first;
-2. each first gap, ranked by refused rows, becomes one `step1` item unless an
-   open item already covers it; for `:gap/calls-refused`, the item is the
-   callee's own first gap;
-3. when no WM gap moves a wm-kinds row: `core` items in survey order, then
-   the status note's Backlog.
-An `integrate` item is added when three `step2` fixes are done, or when none
-is ready and at least one is done. Only one `integrate` item runs at a time,
-and no `step2` item starts while it runs.
+**Seeding from live data — revised for row closure (2026-12-24).** The old
+seeder ranked first gaps by refused-row frequency (following the first named
+callee for `:gap/calls-refused`). This was useful for discovery, not coverage
+ranking. Three audited candidates moved diagnostics on 4, 28 and 142 rows
+respectively and checked zero new rows. A change gets coverage credit only
+when a definition passes the checker and its proof gates, not when it gets
+farther before refusal.
+
+1. Keep new `:defect` rows first. Use the latest integrated WM census paired
+   with the whole-source census at identical checker and Futon2 pins. The WM
+   roster defines the coverage count; whole-source rows can be dependencies
+   and are the regression/defect guard.
+2. **First new discovery packet: census closure evidence.** Today's `gap` is
+   the observed refusal; `gaps` unions it with a static scan. It is neither a
+   complete blocker list nor an ordered chain. The checker stops on refusal;
+   failures in later typing, lowering, proof, or callees may be invisible.
+   The seeder's first-callee walk also drops other dependencies. Do not
+   infer zero remaining blockers by subtracting tags. Extend the census (or
+   emit a sidecar from the same pinned run) to separate observed blockers,
+   static hints and unexamined remainder; retain all known refused-callee
+   edges, marking missing dependencies and cycles explicitly. Use focused
+   single-row probes to check whether another blocker appears after a
+   candidate change. Acceptance for this packet is truthful evidence, not a
+   checked gain: fixtures must cover sequential blockers, multiple callees,
+   missing/cyclic dependencies, and same statuses on the original roster.
+3. For reachable WM rows, build the remaining blocker and dependency set as
+   far as the evidence supports. Rank proposed rules by the number of
+   **distinct identities predicted to go from refused to checked**, not by
+   the number mentioning a changed gap. Prefer a dependency root when it
+   yields more predicted closures (or breaks a tie by unblocking named
+   callers). A checked callee removes only that dependency: a caller with
+   another blocker or unexamined remainder is not a confirmed closure.
+   Follow all known relevant edges and re-rank after each integrated batch;
+   do not double-count a caller reached from multiple roots. Use first-gap
+   frequency only to choose what to investigate, never as projected gain.
+4. Before dispatch, record source/checker pins, proposed rule, predicted
+   checked identities and count (including explicit zero), what supports
+   that forecast, and any unknown or semantic-boundary identities. A zero
+   forecast needs a reason: for example, a named prerequisite for specific
+   downstream rows, a soundness repair, or diagnostic instrumentation.
+   Afterward report actual checked gains by identity at the same source pin,
+   misses and newly exposed blockers, diagnostic moves, omissions, defects,
+   and regressions separately. Use the mismatch to revise the next forecast.
+5. Diagnostic-only work is allowed as labelled discovery/tooling, never as a
+   coverage `fix` or credit toward 88. Until independently reviewed seeder
+   changes are installed, apply this forecast policy when choosing new work
+   or rescoping an existing plan; the already dispatched rework can finish
+   under its reviewed gate. If only semantic-boundary rows remain, bring the
+   scope decision to Joe, rather than interpreting no moves as WM completion
+   or automatically switching to the separate `core` track.
+
+Only current mechanically accepted fixes with an exact independent review
+are eligible for an integration batch. Only one `integrate` item runs at a
+time, and no `step2` item starts while it runs.
 
 **Item 0 (once, first): integrate sa-merge into master.** It is the
 first `integrate` item. In master-ro at `sa-merge`: run the gates of
@@ -178,34 +247,38 @@ the acceptance. ppq reruns the mechanical gates on the branch: gate 1
 (`bb check --antt` on the item's examples: 0 open, 0 failed, 0
 extra-axioms), gate 5 (no futon2 names as literals in added rule lines),
 gate 6 (EXPECTED set comparison: additions only), gate 8 (`bb lint` 0/0,
-`git diff --check`), and that the diff adds at least one test. A failure
-returns the item with the gate's output as the next attempt's error. Gates 2,
-3 and 7 (exact tests, plant, probes) need judgement; ppq requires their
-evidence in `gates.md`, and every fifth `fix` (ppq's `REVIEW_EVERY`) gets a
-review item for a different Kimi seat: is the plant the bug the rule is for,
-do the tests pin the refusal message exactly, do the probes cite live futon2
-definitions. A refused review sends the fix back as a new attempt.
+`git diff --check`), and that the diff adds at least one test. The WM spec
+also compares same-source whole-tree censuses and runs targeted JVM
+differentials for changed lowerings. A failure returns the item's gate
+output as the next attempt's error. Before promotion, **every** coverage fix
+needs a reviewer whose recorded seat differs from the author's, on the exact
+commit and current attempt's mechanical receipt. Review the plant, exact
+refusal tests and live probes in `gates.md`, and compare forecast with actual
+closure. A refused review blocks that fix and routes its findings to rework.
 
 ## Integration (the `integrate` item; one at a time)
 
 In `~/worktrees/axolotl/master-ro` on `sa-merge`:
 
-1. Merge each finished item branch (`git merge --no-edit <item>`). On conflict
-   in `src/axolotl/antt/*`, resolve by keeping both rules; rerun that item's
-   gates 1-2.
+1. Merge only exact candidate commits from the validated integration batch
+   (`git merge --no-edit <commit_sha>`), not the current tips of seat branches.
+   On conflict in `src/axolotl/antt/*`, resolve by keeping both rules; rerun
+   that item's gates 1-2.
 2. `bb examples`: 0 differences; EXPECTED set comparison against the previous
    sa-merge: additions only.
-3. Census, about 40 s each:
-   `nice -n 19 timeout 590 bb gaps --label futon2-all /home/joe/code/futon2/src`
-   and `... --label wm-kinds /home/joe/code/futon2/src/futon2/aif/kinds`.
-   Compare with the previous census TSV in `census/`:
-   - no row checked → refused;
-   - no new `:defect` row (`awk -F'\t' '$6 ~ /^:defect/'`). A new defect blocks
-     the master update: make it the next item (Step 1: reproduce it as a
-     single-file fixture; Step 2: fix by rule or exact refusal).
-4. Commit the two census TSVs with the counts in the message, then update
-   master as in Item 0.
-5. The seeder runs on the new census (above).
+3. In clean owned detached checker worktrees at pre-batch master and the
+   candidate commit, run both censuses against the same clean detached
+   Futon2 source pin:
+   `nice -n 19 timeout 590 bb gaps --label futon2-all "$futon2_pin_tree/src"`
+   and `... --label wm-kinds "$futon2_pin_tree/src/futon2/aif/kinds"`.
+   Compare the results by identity: no checked→refused rows, no new `:defect`
+   and no silently omitted WM identities. Report actual gains and diagnostic
+   movement separately. A new defect blocks the master update and goes to
+   discovery first (reproduce as a single-file fixture).
+4. Commit the candidate's two census TSVs with counts. With both refs still
+   at the audited pins, fast-forward master to the exact receipt commit.
+5. Use the resulting census for the next explicit seed (or the reviewed
+   automatic seeder if enabled).
 6. Append to `notes/status-2026-12-22.md` (or a new dated status note): counts,
    items merged, defects open.
 
