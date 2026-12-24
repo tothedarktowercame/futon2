@@ -157,14 +157,21 @@
                                (zipmap states [5 0 2 8]))))))))
 
 (deftest refuses-broken-order-bijection
-  (doseq [[label mutate] [["eleven observations"
-                           #(assoc-in % [:declaration :order :observations]
-                                      (vec (drop 1 observations)))]
-                          ["duplicate state"
-                           #(assoc-in % [:declaration :order :states]
-                                      (assoc states 3 (first states)))]
-                          ["off-domain action"
-                           #(assoc-in % [:declaration :order :actions] [:attempt :halt])]]]
+  ;; Mutate declaration and authority identically, so the bijection check —
+  ;; not the agreement check — is what fires.
+  (doseq [[label mutate]
+          [["eleven observations"
+            #(-> %
+                 (assoc-in [:declaration :order :observations] (vec (drop 1 observations)))
+                 (assoc-in [:authority :order :observations] (vec (drop 1 observations))))]
+           ["duplicate state"
+            #(-> %
+                 (assoc-in [:declaration :order :states] (assoc states 3 (first states)))
+                 (assoc-in [:authority :order :states] (assoc states 3 (first states))))]
+           ["off-domain action"
+            #(-> %
+                 (assoc-in [:declaration :order :actions] [:attempt :halt])
+                 (assoc-in [:authority :order :actions] [:attempt :halt]))]]]
     (testing label
       (is (= :invalid-order (:reason (lower-model-input (mutate (fixture-arg)))))))))
 

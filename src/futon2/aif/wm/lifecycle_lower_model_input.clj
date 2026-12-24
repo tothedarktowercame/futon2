@@ -1,26 +1,27 @@
 (ns futon2.aif.wm.lifecycle-lower-model-input
-  "A06 / WM-P2: exact count-sourced lower model input for the H=1 lifecycle slice.
+  "A06 / WM-P2 round 2: exact counted lower model input at the stock boundary.
 
-  Pure and offline. From explicitly supplied lifecycle count declarations and a
-  separately supplied, caller-authoritative handed claim prior b, build the
-  exact generic model input for the 4-state (ClaimTruth × Probe) × 12
-  joint-observation (Option ObservationValue × CostBucket) × 2-action slice,
-  or a typed refusal. Mirrors DarkTower/WarMachine/LifecycleCountSlice.lean
-  (aCount, bCount, handedPrior) at pin 934c6822794404e08aad04f1901595f67e1cf626
-  against the generic contract of futon2.aif.generic.model.
+  Pure and offline. From {:declaration .. :authority ..} — a separately
+  supplied caller-authoritative expected value (expected ordered supports and
+  handed b for the prepared site) and a declaration that must agree with it —
+  build the exact stock generic counted input for the H=1, 4-state
+  (ClaimTruth × Probe) × 12 joint-observation (Option ObservationValue ×
+  CostBucket) × 2-action lifecycle slice, or a typed refusal. Mirrors
+  DarkTower/WarMachine/LifecycleCountSlice.lean at pin
+  934c6822794404e08aad04f1901595f67e1cf626 against
+  futon2.aif.generic.model/model-from-counts and futon2.aif.generic.trial/begin
+  at the base Clojure pin.
 
-  A rows are per-state normalizations of instrument×attempt-cost on probed
-  truth states, leak on idealised-impossible cells, and the shared return-cost
-  row on both not-probed truth states. B is the fixed intended-successor table
-  with leak on every wrong successor, normalized exactly — never learned. C is
-  the normalized preference row at steps 0..H. The handed D places mass b on
-  (holds,not-probed) and 1-b on (fails,not-probed) with zero on probed states;
-  distinct raw D counts are retained for learning. E aligns declared one-action
-  policy counts to the canonical policy order of the declared action order.
-  beta-prior is exact positive; delta-beta is exactly beta-prior/4096. Supports
-  come only from the caller's declared order; each must be a complete bijection
-  onto its finite domain — no inferred collation or iteration order. Exact
-  integers and ratios only; no fallback, default, or rounding.")
+  The emitted map carries top-level stock :counts {:a :c :d :e} (raw, exact,
+  integer-promoted so stock normalisers neither overflow nor round) and
+  :rates; the fixed intended-successor B with leak is supplied normalized
+  (never a learning field); handed D from b on not-probed truth states is
+  separate from retained raw D counts; novelty is the exact count-derived
+  W[o,s] = (1/a[o,s] − 1/sum_o a[·,s])/2 in observation×state orientation
+  (TrialLearning.lean:191–209), never the zero default. Exact integers and
+  ratios only; malformed containers refuse typed at every lookup boundary; no
+  fallback, default, or rounding. No declaration authentication, live
+  authority, trial step/finish, or generic API change.")
 
 (def ^:private truths [:holds :fails])
 (def ^:private probes [:probed :not-probed])
@@ -34,12 +35,24 @@
 (defn- refuse [reason detail]
   {:status :refused :reason reason :detail detail})
 
+(defn- kw-map?
+  "An ordinary data map with keyword keys; checked before any keyword lookup
+  so hostile comparators cannot throw inside destructuring."
+  [x]
+  (and (map? x) (every? keyword? (keys x))))
+
 (defn- exact-number? [x]
   ;; Integers and ratios only — matches the generic exact core.
   (or (integer? x) (ratio? x)))
 
 (defn- positive-exact? [x]
   (and (exact-number? x) (pos? x)))
+
+(defn- promote
+  "Promote integers to BigInt so exact products and sums at the stock
+  boundary neither throw nor round. Ratios pass through unchanged."
+  [x]
+  (if (integer? x) (bigint x) x))
 
 (defn- bijection?
   "The declared order is exactly the finite domain: right size, no
@@ -49,9 +62,18 @@
        (= (count domain) (count declared))
        (= (set domain) (set declared))))
 
+(defn- keyed-table?
+  "A map with no keys outside the expected domain values; checked before any
+  value lookup so sorted/hostile maps refuse instead of throwing. Absence is
+  diagnosed separately by first-bad-count."
+  [table domain]
+  (and (map? table)
+       (let [domain-set (set domain)]
+         (every? #(contains? domain-set %) (keys table)))))
+
 (defn- first-bad-count
-  "First [key value] in entries of TABLE at KEYS that is absent or not a
-  positive exact count, else nil. Absence is never defaulted."
+  "First entry of KEYS that is absent or not a positive exact count in TABLE
+  (already shape-checked), else nil. Absence is never defaulted."
   [table keys]
   (first (keep (fn [k]
                  (let [v (get table k ::absent)]
@@ -60,13 +82,14 @@
                keys)))
 
 (defn- a-count
-  "Raw likelihood count for OBSERVATION at STATE per LifecycleCountSlice.aCount."
+  "Raw likelihood count for OBSERVATION at STATE per LifecycleCountSlice.aCount.
+  Auto-promoting arithmetic keeps the exact integer domain total."
   [counts [value cost] [truth probe]]
   (let [{:keys [instrument attempt-cost return-cost leak]} counts]
     (case probe
       :probed (if (nil? value)
                 leak
-                (* (get-in instrument [truth value]) (get attempt-cost cost)))
+                (*' (get-in instrument [truth value]) (get attempt-cost cost)))
       :not-probed (if (nil? value)
                     (get return-cost cost)
                     leak))))
@@ -80,113 +103,153 @@
     (if (= next intended) 1 leak)))
 
 (defn- normalise [xs]
-  (let [total (reduce + 0 xs)]
+  (let [total (reduce +' 0 xs)]
     (mapv (fn [x] (/ x total)) xs)))
 
+(defn- novelty-cell
+  "Exact count-derived novelty W[o,s] = (1/a[o,s] − 1/sum_o a[·,s])/2."
+  [a column-sum]
+  (/ (- (/ 1 a) (/ 1 column-sum)) 2))
+
 (defn lower-model-input
-  "Build the exact generic model input from DECLARATIONS, or a typed refusal.
+  "Build the exact stock counted model input from {:declaration .. :authority ..},
+  or a typed refusal.
 
-  DECLARATIONS:
-  {:counts {:instrument {:holds {:passing-witness c :recorded-mismatch c}
-                         :fails  {:passing-witness c :recorded-mismatch c}}
-            :attempt-cost {:low c :medium c :high c :over-budget c}
-            :return-cost {:low c :medium c :high c :over-budget c}
-            :leak c
-            :preference {observation -> c}     ; all 12
-            :d {state -> c}                    ; raw learning counts, all 4
-            :e {policy -> c}}                  ; both one-action policies
-   :handed-prior b                             ; exact, 0 <= b <= 1
-   :rates {:eta-a .. :eta-c .. :eta-e ..
-           :omega-a .. :omega-c .. :omega-d .. :omega-e ..}
-   :beta-prior exact-positive
-   :order {:states [4] :observations [12] :actions [2]}}
-  All counts positive exact; no key may be absent."
-  [declarations]
-  (let [{:keys [counts handed-prior rates beta-prior order]} declarations
-        {:keys [states observations actions]} order]
-    (cond
-      (not (and (map? declarations) (map? counts) (map? order)))
-      (refuse :missing-input {:value declarations})
+  :authority is the separately supplied caller-authoritative expected value for
+  the prepared site: {:order {:states [4] :observations [12] :actions [2]}
+                      :handed-prior b}.
+  :declaration carries {:counts {:instrument {:holds {v c} :fails {v c}}
+                                 :attempt-cost {bucket c} :return-cost {bucket c}
+                                 :leak c :preference {obs c} :d {state c}
+                                 :e {policy c}}
+                        :handed-prior b :rates {..7 keys..} :beta-prior exact-positive
+                        :order ..}. The declaration's order and handed prior must
+  equal the authority's exactly; neither is derived from the other."
+  [arg]
+  (cond
+    (not (and (kw-map? arg)
+              (kw-map? (:declaration arg))
+              (kw-map? (:authority arg))))
+    (refuse :malformed-input {:field :envelope})
 
-      (not (bijection? states (for [t truths p probes] [t p])))
-      (refuse :invalid-order {:field :states :value states})
+    (not (and (kw-map? (:order (:authority arg)))
+              (kw-map? (:order (:declaration arg)))))
+    (refuse :malformed-input {:field :order})
 
-      (not (bijection? observations (for [v observation-values c cost-buckets] [v c])))
-      (refuse :invalid-order {:field :observations :value observations})
+    :else
+    (let [declaration (:declaration arg)
+          authority (:authority arg)
+          {auth-states :states auth-observations :observations
+           auth-actions :actions} (:order authority)
+          {:keys [states observations actions]} (:order declaration)
+          {:keys [counts handed-prior rates beta-prior]} declaration]
+      (cond
+        (not (and (bijection? auth-states (for [t truths p probes] [t p]))
+                  (bijection? auth-observations
+                              (for [v observation-values c cost-buckets] [v c]))
+                  (bijection? auth-actions slice-actions)))
+        (refuse :invalid-order {:field :authority-order :value (:order authority)})
 
-      (not (bijection? actions slice-actions))
-      (refuse :invalid-order {:field :actions :value actions})
+        (not (= (:order authority) (:order declaration)))
+        (refuse :declaration-mismatch {:field :order
+                                       :authority (:order authority)
+                                       :declaration (:order declaration)})
 
-      (not (and (exact-number? handed-prior)
-                (not (neg? handed-prior))
-                (<= handed-prior 1)))
-      (refuse :invalid-handed-prior {:value handed-prior})
+        (not (and (exact-number? (:handed-prior authority))
+                  (not (neg? (:handed-prior authority)))
+                  (<= (:handed-prior authority) 1)
+                  (exact-number? handed-prior)
+                  (not (neg? handed-prior))
+                  (<= handed-prior 1)))
+        (refuse :invalid-handed-prior {:value handed-prior})
 
-      (not (and (map? rates)
-                (every? #(contains? rates %) rate-keys)
-                (every? (fn [k] (and (exact-number? (get rates k))
-                                     (not (neg? (get rates k)))))
-                        [:eta-a :eta-c :eta-e])
-                (every? (fn [k] (and (exact-number? (get rates k))
-                                     (pos? (get rates k))
-                                     (<= (get rates k) 1)))
-                        [:omega-a :omega-c :omega-d :omega-e])))
-      (refuse :invalid-rates {:value rates})
+        (not= (:handed-prior authority) handed-prior)
+        (refuse :declaration-mismatch {:field :handed-prior
+                                       :authority (:handed-prior authority)
+                                       :declaration handed-prior})
 
-      (not (positive-exact? beta-prior))
-      (refuse :invalid-beta-prior {:value beta-prior})
+        (not (kw-map? counts))
+        (refuse :malformed-input {:field :counts})
 
-      :else
-      (let [count-table (fn [table keys] (first-bad-count table keys))
-            bad (or (first (keep (fn [[t v]]
-                                   (let [x (get-in (:instrument counts) [t v])]
-                                     (when-not (positive-exact? x)
-                                       {:key [t v] :value x})))
-                                 (for [t truths v [:passing-witness :recorded-mismatch]] [t v])))
-                    (count-table (:attempt-cost counts) cost-buckets)
-                    (count-table (:return-cost counts) cost-buckets)
-                    (first-bad-count {:leak (:leak counts)} [:leak])
-                    (count-table (:preference counts) observations)
-                    (count-table (:d counts) states)
-                    (count-table (:e counts) (mapv vector actions)))]
-        (if bad
-          (refuse :unsigned-count bad)
-          (let [a-raw (mapv (fn [state]
-                              (mapv (fn [obs] (a-count counts obs state))
-                                    observations))
-                            states)
-                b-raw (mapv (fn [action]
-                              (mapv (fn [state]
-                                      (mapv (fn [next]
-                                              (b-count (:leak counts) action state next))
-                                            states))
-                                    states))
-                            actions)
-                c-row (normalise (mapv (:preference counts) observations))
-                handed (mapv (fn [[truth probe]]
-                               (case [truth probe]
-                                 [:holds :not-probed] handed-prior
-                                 [:fails :not-probed] (- 1 handed-prior)
-                                 0))
-                             states)]
-            {:status :ok
-             :input {:states states
-                     :observations observations
-                     :actions actions
-                     :horizon 1
-                     :A (mapv normalise a-raw)
-                     :B (mapv (fn [table] (mapv normalise table)) b-raw)
-                     :C [c-row c-row]
-                     :D handed
-                     :handed-D handed
-                     :E {:policies (mapv vector (range (count actions)))
-                         :weights (mapv (:e counts) (mapv vector actions))}
-                     :beta-prior beta-prior
-                     :delta-beta (/ beta-prior 4096)
-                     :preference-extension :repeat-last
-                     :counts-source {:a a-raw
-                                     :b b-raw
-                                     :c (mapv (:preference counts) observations)
-                                     :d (mapv (:d counts) states)
-                                     :e (mapv (:e counts) (mapv vector actions))}
-                     :rates rates}}))))))
+        (not (and (kw-map? (:instrument counts))
+                  (kw-map? (:holds (:instrument counts)))
+                  (kw-map? (:fails (:instrument counts)))))
+        (refuse :malformed-input {:field :instrument})
+
+        (not (and (keyed-table? (:attempt-cost counts) cost-buckets)
+                  (keyed-table? (:return-cost counts) cost-buckets)
+                  (keyed-table? (:preference counts) observations)
+                  (keyed-table? (:d counts) states)
+                  (keyed-table? (:e counts) (mapv vector actions))))
+        (refuse :malformed-input {:field :count-tables})
+
+        (not (and (kw-map? rates)
+                  (every? #(contains? rates %) rate-keys)
+                  (every? (fn [k] (and (exact-number? (get rates k))
+                                       (not (neg? (get rates k)))))
+                          [:eta-a :eta-c :eta-e])
+                  (every? (fn [k] (and (exact-number? (get rates k))
+                                       (pos? (get rates k))
+                                       (<= (get rates k) 1)))
+                          [:omega-a :omega-c :omega-d :omega-e])))
+        (refuse :invalid-rates {:value rates})
+
+        (not (positive-exact? beta-prior))
+        (refuse :invalid-beta-prior {:value beta-prior})
+
+        :else
+        (let [bad (or (first (keep (fn [[t v]]
+                                     (let [x (get-in counts [:instrument t v])]
+                                       (when-not (positive-exact? x)
+                                         {:key [t v] :value x})))
+                                   (for [t truths v [:passing-witness :recorded-mismatch]]
+                                     [t v])))
+                      (first-bad-count (:attempt-cost counts) cost-buckets)
+                      (first-bad-count (:return-cost counts) cost-buckets)
+                      (first-bad-count {:leak (:leak counts)} [:leak])
+                      (first-bad-count (:preference counts) observations)
+                      (first-bad-count (:d counts) states)
+                      (first-bad-count (:e counts) (mapv vector actions)))]
+          (if bad
+            (refuse :unsigned-count bad)
+            (let [a-raw (mapv (fn [state]
+                                (mapv (fn [obs] (promote (a-count counts obs state)))
+                                      observations))
+                              states)
+                  b-raw (mapv (fn [action]
+                                (mapv (fn [state]
+                                        (mapv (fn [next]
+                                                (b-count (:leak counts) action state next))
+                                              states))
+                                      states))
+                              actions)
+                  column-sums (mapv (fn [s] (reduce +' 0 (nth a-raw s)))
+                                    (range (count states)))
+                  c-raw (mapv (comp promote (:preference counts)) observations)
+                  d-raw (mapv (comp promote (:d counts)) states)
+                  e-raw (mapv (comp promote (:e counts)) (mapv vector actions))
+                  handed (mapv (fn [[truth probe]]
+                                 (case [truth probe]
+                                   [:holds :not-probed] handed-prior
+                                   [:fails :not-probed] (- 1 handed-prior)
+                                   0))
+                               states)
+                  novelty (mapv (fn [o]
+                                  (mapv (fn [s]
+                                          (novelty-cell (get-in a-raw [s o])
+                                                        (nth column-sums s)))
+                                        (range (count states))))
+                                (range (count observations)))]
+              {:status :ok
+               :input {:states states
+                       :observations observations
+                       :actions actions
+                       :horizon 1
+                       :B (mapv (fn [table] (mapv normalise table)) b-raw)
+                       :beta-prior beta-prior
+                       :delta-beta (/ beta-prior 4096)
+                       :handed-D handed
+                       :novelty novelty
+                       :preference-extension :repeat-last
+                       :counts {:a a-raw :c c-raw :d d-raw :e e-raw}
+                       :rates rates}})))))))
