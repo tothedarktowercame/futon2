@@ -1,111 +1,67 @@
 (ns futon2.aif.wm.lifecycle-enacted-action
-  "WM-P3b: validate a selected generic step-0 action index against the
-  actually selected/enacted lifecycle action of independently bound exact
-  held bytes.
-
-  `decoded` is the :value of the unchanged BUILD-1
-  futon2.aif.wm.lifecycle-click-record/decode-held-click over independently
-  bound exact bytes; `reference` is caller-authoritative:
-
-    {:action-order [:attempt :return-to-operator]   ; either order
-     :action-index u                                ; exact integer 0 or 1
-     :site {:click-id .. :run-id .. :slot ..}}
-
-  :action-order is checked as a bijection over exactly the two supported
-  slice actions; neither a production order nor the held action is inferred
-  from the supplied index. The lifecycle tag expected for slice action u
-  follows DarkTower/WarMachine/LifecycleClickModel.lean selectedSliceAction:
-  .attemptFill -> .attempt, .returnToOperator -> .returnToOperator
-  (design swap b). The decoder already enforces that selected, enacted and
-  enactment actions are the same boundary action; this gate rechecks that
-  compatibility on the decoded value and binds the independent site.
-
-  Typed refusals only; no numeric coercion, default action, action finding,
-  observation mapping, metering, dispatch, I/O or live-field claim."
-  (:require [clojure.string :as str]))
-
-(def ^:private supported-slice-actions #{:attempt :return-to-operator})
+  "Offline checked binding of the offered step-0 action index to the action
+  selected and enacted by one exact BUILD-1 held click."
+  (:require [futon2.aif.wm.lifecycle-click-record :as click]))
 
 (def ^:private slice-action-tag
-  "selectedSliceAction, read from the lifecycle side."
+  "The lifecycle tags corresponding to the two selected slice actions."
   {:attempt :attempt-fill
    :return-to-operator :return-to-operator})
 
 (defn- refusal [reason detail]
   {:status :refused :reason reason :detail detail})
 
-(defn- named? [x] (and (string? x) (not (str/blank? x))))
+(defn- binding-map [value]
+  ;; Check before lookup, and do not look up keywords through the supplied
+  ;; comparator (even a sorted map whose current keys are all keywords).
+  (when (and (map? value) (every? keyword? (keys value)))
+    (into {} value)))
 
-(defn- action-order?
-  "A bijection over exactly the two supported slice actions, either order."
-  [order]
+(defn- action-order? [order]
   (and (vector? order)
        (= 2 (count order))
-       (every? supported-slice-actions order)
-       (= 2 (count (distinct order)))))
+       (= (set (keys slice-action-tag)) (set order))))
 
-(defn- site-shape? [site]
-  (and (map? site)
-       (named? (:click-id site))
-       (named? (:run-id site))
-       (nat-int? (:slot site))))
-
-(defn- envelope-actions
-  "The lifecycle tags carried by the decoded boundary, or nil when the
-  decoded value is not a compatible held boundary."
-  [decoded]
-  (when (map? decoded)
-    (let [selected (:selected-action decoded)
-          enacted (:enacted-action decoded)
-          enactment (:enactment decoded)]
-      (when (and (map? selected) (map? enacted) (map? enactment))
-        [(get selected :tag) (get enacted :tag)
-         (get (:selected enactment) :tag) (get (:enacted enactment) :tag)]))))
-
-(defn validate-selected-action
-  "Validate that reference :action-index names, under the declared
-  bijection :action-order, exactly the lifecycle action the held bytes
-  selected and enacted. Returns {:status :ok :action-index :action-tag
-  :site} or {:status :refused :reason .. :detail ..}."
-  [decoded reference]
-  (let [{:keys [action-order action-index site]} reference]
+(defn- check-action [decoded offered expected-order]
+  (if-let [{:keys [action-order action-index]} (binding-map offered)]
     (cond
+      (not (action-order? expected-order))
+      (refusal :unsupported-expected-action-order {:action-order expected-order})
+
       (not (action-order? action-order))
       (refusal :unsupported-action-order {:action-order action-order})
 
-      (not (and (integer? action-index)
-                (<= 0 action-index)
-                (< action-index (count action-order))))
+      (not= expected-order action-order)
+      (refusal :foreign-action-order {:expected expected-order :offered action-order})
+
+      (not (and (integer? action-index) (<= 0 action-index) (< action-index (count expected-order))))
       (refusal :missing-action-index {:action-index action-index})
 
-      (not (site-shape? site))
-      (refusal :missing-site {:site site})
-
-      (not (and (map? decoded)
-                (= site (select-keys decoded [:click-id :run-id :slot]))))
-      (refusal :foreign-site
-             {:expected site
-              :actual (when (map? decoded)
-                        (select-keys decoded [:click-id :run-id :slot]))})
-
       :else
-      (let [tags (envelope-actions decoded)
-            expected-tag (slice-action-tag (nth action-order action-index))]
-        (cond
-          (not (and tags (apply = tags)
-                    (contains? (set (vals slice-action-tag)) (first tags))))
-          (refusal :incompatible-enacted-evidence
-                   {:selected-enacted-enactment tags})
+      (let [expected-tag (slice-action-tag (nth expected-order (int action-index)))
+            ;; BUILD-1 has already checked equality of the full selected,
+            ;; enacted and enactment actions, not merely their tags.
+            actual-tag (get-in decoded [:enacted-action :tag])]
+        (if (= expected-tag actual-tag)
+          {:status :ok :action-index action-index :action-tag actual-tag
+           :site (select-keys decoded [:click-id :run-id :slot])}
+          (refusal :wrong-action-index {:action-index action-index :action-order expected-order
+                                        :expected-tag expected-tag :actual-tag actual-tag}))))
+    (refusal :malformed-action-offer {:problem :expected-keyword-map})))
 
-          (not= expected-tag (first tags))
-          (refusal :wrong-action-index
-                   {:action-index action-index
-                    :action-order action-order
-                    :expected-tag expected-tag
-                    :actual-tag (first tags)})
-
-          :else
-          {:status :ok
-           :action-index action-index
-           :action-tag expected-tag
-           :site site})))))
+(defn validate-selected-action
+  "`bytes` is the exact held UTF-8 string accepted by BUILD-1, not a decoded
+  map. `offered` carries {:action-index :action-order} from step 0. The caller
+  independently supplies `expected` {:click-id :run-id :slot :source-sha256
+  :action-order}; no order, site or digest is taken from the offer. Both
+  orders must be bijections and equal before the index is resolved. Returns
+  BUILD-1 refusals unchanged. On success returns :status, :action-index,
+  :action-tag and the checked :site. Does not acquire or authenticate a live
+  authority, map observations, or enact anything."
+  [bytes offered expected]
+  (if-let [binding (binding-map expected)]
+    (let [decoded (click/decode-held-click bytes (select-keys binding [:click-id :run-id :slot :source-sha256]))]
+      (if (= :ok (:status decoded))
+        (check-action (:value decoded) offered (:action-order binding))
+        decoded))
+    (refusal :malformed-expected-binding {:problem :expected-keyword-map})))
