@@ -95,6 +95,7 @@
 (defn- expected-site? [e run-id slot]
   (and (kw-map? e)
        (string? (:click-id e))
+       (seq (:click-id e))
        (= run-id (:run-id e))
        (= slot (:slot e))
        (digest? (:source-sha256 e))))
@@ -109,7 +110,12 @@
     (not (candidate-map? (:candidates e))) :candidates
     (not (numbering-map? (:numbering e) (:candidates e))) :numbering
     (not (vector? (:sites e))) :sites
-    (not (every? kw-map? (:sites e))) :sites
+    ;; Intrinsic expected-tuple validation (same validator as the run loop,
+    ;; identical domain) completes here, before any uniqueness scan: a
+    ;; nonempty click identity, agreement with the row's run identity and the
+    ;; site's own position, and a digest-shaped SHA.
+    (not (every? (fn [[k s]] (expected-site? s (:run-id e) k))
+                 (map-indexed vector (:sites e)))) :sites
     :else nil))
 
 (defn- reused-run-id-refusal

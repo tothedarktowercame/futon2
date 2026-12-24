@@ -175,28 +175,46 @@
 (deftest refuses-reused-run-identity
   (let [arg (-> (fixture-arg)
                 (assoc-in [:runs 1 :run-id] (nth run-ids 0))
-                (assoc-in [:history-authority 1 :run-id] (nth run-ids 0)))]
+                (assoc-in [:history-authority 1 :run-id] (nth run-ids 0))
+                (assoc-in [:history-authority 1 :sites 0 :run-id] (nth run-ids 0))
+                (assoc-in [:history-authority 1 :sites 1 :run-id] (nth run-ids 0)))]
     (expect-refusal :reused-run-identity arg {:run 1 :slot nil})))
 
 (deftest refuses-replayed-history-site
   (testing "mint-only complete-run reuse with true inherited pending"
     (let [{:keys [manifest runs]} (build-history)
-          fresh (assoc (nth runs 0) :run-index 1 :run-id "build5r3/run-1x"
-                       :incoming-pending #{k0 k1})
+          run-id "build5r3/run-1x"
+          s0 (site-pair (return-packet (click-id 0 0) run-id 0 resid-a)
+                        (click-id 0 0) run-id 0)
+          s1 (site-pair (return-packet (click-id 0 1) run-id 1 resid-a)
+                        (click-id 0 1) run-id 1)
+          ;; Intrinsically valid tuples under a fresh run identity, reusing
+          ;; only run 0's retained click identities.
+          fresh {:run-index 1 :run-id run-id :stop 1 :incoming-pending #{k0 k1}
+                 :slots [{:slot 0 :bytes (:bytes s0)}
+                         {:slot 1 :bytes (:bytes s1)}]}
           arg {:history-authority
-               (assoc manifest 1 {:run-id "build5r3/run-1x"
+               (assoc manifest 1 {:run-id run-id
                                   :candidates candidates :numbering numbering
-                                  :sites (:sites (get manifest 0))})
+                                  :sites [(:expected s0) (:expected s1)]})
                :runs (assoc runs 1 fresh)}]
       (expect-refusal :replayed-history-site arg {:run 1 :slot 0})))
   (testing "consume-then-mint complete-run reuse with true inherited pending"
     (let [{:keys [manifest runs]} (build-history)
-          replay (assoc (nth runs 1) :run-index 2 :run-id "build5r3/run-2x"
-                        :incoming-pending #{k1 k2})
+          run-id "build5r3/run-2x"
+          s0 (site-pair (attempt-packet (click-id 1 0) run-id 0 resid-b :residual-observed)
+                        (click-id 1 0) run-id 0)
+          s1 (site-pair (local-return-packet (click-id 1 1) run-id 1 resid-b)
+                        (click-id 1 1) run-id 1)
+          replay {:run-index 2 :run-id run-id :stop 1 :incoming-pending #{k1 k2}
+                  :slots [{:slot 0 :bytes (:bytes s0)
+                           :operator-receipt {:key k0 :candidate "A" :truth :holds}
+                           :answer {:key k0 :point 0}}
+                          {:slot 1 :bytes (:bytes s1)}]}
           arg {:history-authority
-               (assoc manifest 2 {:run-id "build5r3/run-2x"
+               (assoc manifest 2 {:run-id run-id
                                   :candidates candidates :numbering numbering
-                                  :sites (:sites (get manifest 1))})
+                                  :sites [(:expected s0) (:expected s1)]})
                :runs (assoc runs 2 replay)}]
       (expect-refusal :replayed-history-site arg {:run 2 :slot 0})))
   (testing "a duplicate manifest row verbatim"
@@ -472,8 +490,8 @@
 
 (deftest refuses-same-row-replayed-site
   (testing "duplicate click identity within one manifest row lands at run/slot"
-    (let [arg (assoc-in (fixture-arg) [:history-authority 0 :sites 1]
-                        (get-in (fixture-arg) [:history-authority 0 :sites 0]))]
+    (let [arg (assoc-in (fixture-arg) [:history-authority 0 :sites 1 :click-id]
+                        (get-in (fixture-arg) [:history-authority 0 :sites 0 :click-id]))]
       (expect-refusal :replayed-history-site arg {:run 0 :slot 1}))))
 
 (deftest refuses-malformed-site-tuple-before-replay
