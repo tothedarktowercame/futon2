@@ -98,12 +98,15 @@
         (is (= :ok (:status result)))
         (is (= [[0] [1]] (:policy-order result)))
         (is (= rates (:rates-source result)))
+        (is (= [0 3/4 0 1/4] (:D result)))
+        (is (= (:novelty input) (:novelty result)))
         (is (= [5 1 2 8] (get-in result [:counts-source :d])))))
     (testing "the unchanged emitted map begins a pure trial with explicit delta-beta"
       (let [result (begin input)]
         (is (= :ok (:status result)))
         (is (= [[0] [1]] (get-in result [:model :policy-order])))
         (is (= [[0 3/4 0 1/4] [0 3/4 0 1/4]] (:beliefs result)))
+        (is (= (:novelty input) (get-in result [:model :novelty])))
         (is (= rates (:rates-source result)))
         (is (= 1/4096 (:delta-beta result)))
         (is (= [5 1 2 8] (get-in result [:counts-source :d])))))))
@@ -128,12 +131,13 @@
           {:keys [status input]} (lower-model-input arg)]
       (is (= :ok status))
       (is (= alt-obs (:observations input)))
-      (let [base (:input (lower-model-input (fixture-arg)))]
+      (let [base (model-from-counts (:input (lower-model-input (fixture-arg))))
+            alt (model-from-counts input)]
+        (is (= :ok (:status alt)))
         (doseq [obs observations]
           (is (= (get-in base [:A 0 (obs-index obs)])
-                 (get-in input [:A 0 (.indexOf alt-obs obs)]))
-              (str "cell " obs " follows the alternate declared order"))))
-      (is (= :ok (:status (model-from-counts input)))))))
+                 (get-in alt [:A 0 (.indexOf alt-obs obs)]))
+              (str "cell " obs " follows the alternate declared order")))))))
 
 (deftest refuses-unsigned-or-inexact-counts
   (testing "a double is inexact, never rounded"
@@ -174,6 +178,16 @@
                  (assoc-in [:authority :order :actions] [:attempt :halt]))]]]
     (testing label
       (is (= :invalid-order (:reason (lower-model-input (mutate (fixture-arg)))))))))
+
+(deftest refuses-equal-valued-non-vector-declared-supports
+  ;; Lists compare equal to vectors with the same elements, but stock supports
+  ;; must be vectors. Change only the offered shape; keep authority fixed.
+  (doseq [field [:states :observations :actions]]
+    (let [arg (update-in (fixture-arg) [:declaration :order field] #(apply list %))]
+      (testing (str "equal-valued list for " field)
+        (is (= {:status :refused :reason :invalid-order
+                :detail {:field :declaration-order :value (get-in arg [:declaration :order])}}
+               (lower-model-input arg)))))))
 
 (deftest refuses-bad-handed-prior-rates-and-beta
   (doseq [[label bad] [["above one" 5/4] ["negative" -1/2] ["inexact" 0.75]]]
