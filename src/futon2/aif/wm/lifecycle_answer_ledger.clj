@@ -99,9 +99,52 @@
        (= slot (:slot e))
        (digest? (:source-sha256 e))))
 
+(defn- row-shape-error
+  "Detail keyword of the first shape problem in manifest row e, else nil.
+  Checked before any keyword lookup on untrusted data."
+  [e]
+  (cond
+    (not (kw-map? e)) :manifest-row
+    (not (and (string? (:run-id e)) (seq (:run-id e)))) :run-id
+    (not (candidate-map? (:candidates e))) :candidates
+    (not (numbering-map? (:numbering e) (:candidates e))) :numbering
+    (not (vector? (:sites e))) :sites
+    (not (every? kw-map? (:sites e))) :sites
+    :else nil))
+
+(defn- reused-run-id-refusal
+  "First index introducing a duplicate run identity, over validated rows."
+  [rows]
+  (loop [i 0 seen #{}]
+    (when (< i (count rows))
+      (let [rid (:run-id (nth rows i))]
+        (if (contains? seen rid)
+          (refuse :reused-run-identity i nil)
+          (recur (inc i) (conj seen rid)))))))
+
+(defn- replayed-site-refusal
+  "First run/slot introducing a duplicate click identity across the whole
+  manifest — including duplicates within a single row — over validated rows."
+  [rows]
+  (loop [i 0 seen #{}]
+    (when (< i (count rows))
+      (let [sites (:sites (nth rows i))
+            step (loop [k 0 seen seen]
+                   (if (= k (count sites))
+                     seen
+                     (let [cid (:click-id (nth sites k))]
+                       (if (contains? seen cid)
+                         (refuse :replayed-history-site i k)
+                         (recur (inc k) (conj seen cid))))))]
+        (if (:status step)
+          step
+          (recur (inc i) step))))))
+
 (defn- validate-authority
-  "Check the manifest's shape, contiguity, identity uniqueness and site
-  uniqueness. Returns nil or a refusal."
+  "Preflight the manifest: one pass finishing domain/shape checking per row
+  (with the offending row's index and detail) before any uniqueness scan, so
+  malformed rows never reach a keyword lookup or sequence walk. Returns nil
+  or a refusal."
   [manifest n]
   (cond
     (not (map? manifest))
@@ -111,53 +154,14 @@
     (refuse :missing-authority nil nil :history-indices)
 
     :else
-    (let [entries (map #(get manifest %) (range n))]
-      (cond
-        (not (every? (fn [e] (and (map? e) (string? (:run-id e)) (seq (:run-id e))
-                                  (candidate-map? (:candidates e))
-                                  (numbering-map? (:numbering e) (:candidates e))))
-                     entries))
-        (let [idx (first (keep-indexed
-                          (fn [i e]
-                            (when-not (and (map? e) (string? (:run-id e))
-                                           (candidate-map? (:candidates e))
-                                           (numbering-map? (:numbering e)
-                                                           (:candidates e)))
-                              i))
-                          entries))]
-          (refuse :missing-authority idx nil
-                  (if (and (map? (nth entries idx))
-                           (candidate-map? (:candidates (nth entries idx))))
-                    :numbering
-                    :candidates)))
-
-        (not= (count entries) (count (into #{} (map :run-id) entries)))
-        (refuse :reused-run-identity
-                (first (keep-indexed
-                        (fn [i _e]
-                          (when (< (count (into #{} (map :run-id) (take (inc i) entries)))
-                                   (inc i))
-                            i))
-                        entries))
-                nil)
-
-        :else
-        (let [click-ids (mapcat (fn [e]
-                                  (when (vector? (:sites e))
-                                    (map :click-id (:sites e))))
-                                entries)]
-          (if (and (every? some? click-ids)
-                   (= (count click-ids) (count (into #{} click-ids))))
-            nil
-            ;; Find the first index introducing a duplicate click identity.
-            (refuse :replayed-history-site
-                    (loop [i 0 seen #{}]
-                      (when (< i n)
-                        (let [ids (map :click-id (:sites (nth entries i)))]
-                          (if (some #(contains? seen %) ids)
-                            i
-                            (recur (inc i) (into seen ids))))))
-                    nil)))))))
+    (let [rows (mapv #(get manifest %) (range n))]
+      (if-let [bad (first (keep-indexed
+                           (fn [i e]
+                             (when-let [d (row-shape-error e)] [i d]))
+                           rows))]
+        (refuse :missing-authority (first bad) nil (second bad))
+        (or (reused-run-id-refusal rows)
+            (replayed-site-refusal rows))))))
 
 (defn- decode-site
   "Checked ingestion: decode the held bytes against the manifest's independent
@@ -295,10 +299,12 @@
                    } ..]} ..]}
   Returns {:status :ok :ledger [{:pending #{..} :consumed #{..}} per run]} or
   {:status :refused :reason .. :run .. :slot ..}."
-  [{:keys [history-authority runs] :as arg}]
-  (if-not (and (kw-map? arg) (vector? runs) (seq runs))
+  [arg]
+  (if-not (and (kw-map? arg) (vector? (:runs arg)) (seq (:runs arg)))
     (refuse :missing-runs nil nil)
-    (or (validate-authority history-authority (count runs))
+    (let [runs (:runs arg)
+          history-authority (:history-authority arg)]
+      (or (validate-authority history-authority (count runs))
         (loop [idx 0
                prev-final nil
                issued #{}
@@ -374,4 +380,4 @@
                                (:issued result)
                                (:consumed result)
                                (conj ledger {:pending (:pending result)
-                                             :consumed (:consumed result)})))))))))))))
+                                             :consumed (:consumed result)}))))))))))))))
