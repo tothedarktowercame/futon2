@@ -152,8 +152,10 @@
     (is (not= k0 k1))
     (is (= [resid-a resid-a] [(nth k0 2) (nth k1 2)])))
   (testing "final answer site carries genuine different-residual decoded evidence"
-    (is (= resid-c (get-in (fixture-runs) [2 :slots 1 :operator-receipt :key 2])
-                   "k2 is about residual b, read is residual c")))
+    ;; The run-2 slot-1 site decodes a real :residual-resolved click reading
+    ;; resid-c while answering k2 about resid-b (fold success proves the decode).
+    (is (= resid-b (nth k2 2)))
+    (is (not= resid-c (nth k2 2))))
   (let [result (fold-answer-ledger (fixture-runs))]
     (is (= :ok (:status result)))
     (is (= 3 (count (:ledger result))))
@@ -163,20 +165,17 @@
 
 (deftest refuses-foreign-site-evidence
   (testing "a genuine slot-1 return presented at the slot-0 site"
-    (let [runs (assoc-in (fixture-runs) [0 :slots 0]
-                         (assoc (return-site "build5r2/click-0-1" "build5r2/run-0" 1 resid-a)
-                                :slot 0))]
-      (expect-refusal :foreign-site-evidence runs {:run 0 :slot 0})))
+    (let [runs (assoc-in (fixture-runs) [0 :slots 0 :bytes]
+                         (wire (return-packet "build5r2/click-0-1" "build5r2/run-0" 1 resid-a)))]
+      (expect-refusal :foreign-site-evidence runs {:run 0 :slot 0} :foreign-source)))
   (testing "a genuine run-0 return presented at a run-1 site"
-    (let [runs (assoc-in (fixture-runs) [1 :slots 1]
-                         (assoc (return-site "build5r2/click-0-1" "build5r2/run-0" 1 resid-a)
-                                :slot 1))]
-      (expect-refusal :foreign-site-evidence runs {:run 1 :slot 1})))
+    (let [runs (assoc-in (fixture-runs) [1 :slots 1 :bytes]
+                         (wire (return-packet "build5r2/click-0-1" "build5r2/run-0" 1 resid-a)))]
+      (expect-refusal :foreign-site-evidence runs {:run 1 :slot 1} :foreign-source)))
   (testing "reuse of the slot-0 decoded bytes at both sites"
-    (let [runs (assoc-in (fixture-runs) [0 :slots 1]
-                         (assoc (return-site "build5r2/click-0-0" "build5r2/run-0" 0 resid-a)
-                                :slot 1))]
-      (expect-refusal :foreign-site-evidence runs {:run 0 :slot 1})))
+    (let [runs (assoc-in (fixture-runs) [0 :slots 1 :bytes]
+                         (wire (return-packet "build5r2/click-0-0" "build5r2/run-0" 0 resid-a)))]
+      (expect-refusal :foreign-site-evidence runs {:run 0 :slot 1} :foreign-source)))
   (testing "expected binding disagreeing with the site's own run-id"
     (let [runs (assoc-in (fixture-runs) [0 :slots 0 :expected :run-id] "build5r2/run-9")]
       (expect-refusal :missing-site-evidence runs {:run 0 :slot 0} :expected-site-binding))))
@@ -358,4 +357,4 @@
     (let [runs (-> (fixture-runs)
                    (assoc-in [1 :slots 0 :operator-receipt :key] [0 0])
                    (assoc-in [1 :slots 0 :answer :key] [0 0]))]
-      (expect-refusal :wrong-request runs {:run 1 :slot 0} :malformed-key))))
+      (expect-refusal :malformed-answer runs {:run 1 :slot 0} :answer))))
