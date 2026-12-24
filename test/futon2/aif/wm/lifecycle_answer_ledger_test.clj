@@ -475,3 +475,23 @@
     (let [arg (assoc-in (fixture-arg) [:history-authority 0 :sites 1]
                         (get-in (fixture-arg) [:history-authority 0 :sites 0]))]
       (expect-refusal :replayed-history-site arg {:run 0 :slot 1}))))
+
+(deftest refuses-malformed-site-tuple-before-replay
+  (testing "both click identities absent is malformed at the first row, not a replay of nil"
+    (let [arg (-> (fixture-arg)
+                  (update-in [:history-authority 0 :sites 0] dissoc :click-id)
+                  (update-in [:history-authority 0 :sites 1] dissoc :click-id))]
+      (expect-refusal :missing-authority arg {:run 0 :slot nil} :sites)))
+  (testing "an earlier malformed digest plus a later real duplicate diagnoses the tuple"
+    (let [arg (-> (fixture-arg)
+                  (assoc-in [:history-authority 0 :sites 0 :source-sha256] "not-a-digest")
+                  (assoc-in [:history-authority 1 :sites 0]
+                            (get-in (fixture-arg) [:history-authority 0 :sites 1])))]
+      (expect-refusal :missing-authority arg {:run 0 :slot nil} :sites)))
+  (testing "a wrong site position is malformed at its own row"
+    (let [arg (assoc-in (fixture-arg) [:history-authority 1 :sites 0 :slot] 1)]
+      (expect-refusal :missing-authority arg {:run 1 :slot nil} :sites)))
+  (testing "an empty click identity is malformed"
+    (expect-refusal :missing-authority
+                    (assoc-in (fixture-arg) [:history-authority 0 :sites 0 :click-id] "")
+                    {:run 0 :slot nil} :sites)))
