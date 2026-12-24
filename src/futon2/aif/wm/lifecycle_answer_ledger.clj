@@ -22,7 +22,8 @@
   says, not whether the operator's claim about the world is correct. No
   operator transport, upper learning, numeric carry, or live-field
   certification."
-  (:require [futon2.aif.wm.lifecycle-click-record :as click]))
+  (:require [clojure.string :as str]
+            [futon2.aif.wm.lifecycle-click-record :as click]))
 
 (def ^:private presence-fields [:answer :operator-receipt :credit :receipt :point])
 (def ^:private run-authority-fields [:candidates :numbering])
@@ -42,6 +43,12 @@
 
 (defn- digest? [x]
   (and (string? x) (boolean (re-matches #"[0-9a-f]{64}" x))))
+
+(defn- named?
+  "Exactly the accepted BUILD-1 identifier rule: a nonblank string. No
+  trimming or normalization."
+  [x]
+  (and (string? x) (not (str/blank? x))))
 
 (defn- valid-key? [k]
   (and (vector? k) (= 3 (count k))
@@ -94,8 +101,7 @@
 
 (defn- expected-site? [e run-id slot]
   (and (kw-map? e)
-       (string? (:click-id e))
-       (seq (:click-id e))
+       (named? (:click-id e))
        (= run-id (:run-id e))
        (= slot (:slot e))
        (digest? (:source-sha256 e))))
@@ -106,7 +112,7 @@
   [e]
   (cond
     (not (kw-map? e)) :manifest-row
-    (not (and (string? (:run-id e)) (seq (:run-id e)))) :run-id
+    (not (named? (:run-id e))) :run-id
     (not (candidate-map? (:candidates e))) :candidates
     (not (numbering-map? (:numbering e) (:candidates e))) :numbering
     (not (vector? (:sites e))) :sites
