@@ -5,10 +5,12 @@
   pins, residuals, and the store root."
   (:require [clojure.edn :as edn]
             [clojure.java.io :as io]
+            [clojure.set :as set]
             [clojure.string :as str])
   (:import [java.io PushbackReader StringReader]
            [java.nio.charset StandardCharsets]
-           [java.nio.file FileAlreadyExistsException Files StandardOpenOption]
+           [java.nio.file FileAlreadyExistsException Files LinkOption Path StandardOpenOption]
+           [java.nio.file.attribute PosixFilePermission]
            [java.security MessageDigest]
            [java.util HexFormat]))
 
@@ -18,6 +20,15 @@
 (def ^:private pin-keys
   [:target-id :excerpt-digest :source-file-digest :analysis-digest])
 (def ^:private digest-pattern #"[0-9a-f]{64}")
+(def ^:private nofollow (into-array LinkOption [LinkOption/NOFOLLOW_LINKS]))
+(def ^:private non-owner-permissions
+  #{PosixFilePermission/GROUP_READ PosixFilePermission/GROUP_WRITE
+    PosixFilePermission/GROUP_EXECUTE PosixFilePermission/OTHERS_READ
+    PosixFilePermission/OTHERS_WRITE PosixFilePermission/OTHERS_EXECUTE})
+
+(def ^:dynamic *before-publish*
+  "Locally bindable fault seam after temporary close and before publication."
+  (fn [_temporary _final] nil))
 
 (defn- digest? [x]
   (and (string? x) (boolean (re-matches digest-pattern x))))
@@ -82,25 +93,93 @@
        (= #{:schema :content-sha256} (set (keys value)))
        (digest? (:content-sha256 value))))
 
-(defn- object-file [root content-sha256]
-  (io/file root "objects" (str content-sha256 ".edn")))
-
 (defn- stored-bytes [value]
   (.getBytes (str (pr-str value) "\n") StandardCharsets/UTF_8))
 
-(defn- write-new! [file value]
-  (.mkdirs (.getParentFile file))
-  (try
-    (Files/write (.toPath file) (stored-bytes value)
-                 (into-array StandardOpenOption
-                             [StandardOpenOption/CREATE_NEW StandardOpenOption/WRITE]))
-    :created
-    (catch FileAlreadyExistsException _ :existing)))
+(defn- symlink-component? [^Path path]
+  (some #(Files/isSymbolicLink ^Path %)
+        (rest (reductions (fn [^Path parent component]
+                            (.resolve parent ^Path component))
+                          (.getRoot path) (iterator-seq (.iterator path))))))
 
-(defn- read-object [file]
-  (when (.isFile file)
-    (try (edn/read-string (slurp file))
-         (catch RuntimeException _ nil))))
+(defn- trusted-private-root [root]
+  (try
+    (let [path (cond
+                 (instance? Path root) root
+                 (instance? java.io.File root) (.toPath ^java.io.File root)
+                 (and (string? root) (not (str/blank? root))) (.toPath (io/file root))
+                 :else nil)
+          path (some-> path .normalize)]
+      (when (and path (.isAbsolute path)
+                 (Files/isDirectory path nofollow)
+                 (not (symlink-component? path))
+                 (= (System/getProperty "user.name") (.getName (Files/getOwner path nofollow)))
+                 (empty? (set/intersection
+                          non-owner-permissions
+                          (set (Files/getPosixFilePermissions path nofollow)))))
+        path))
+    (catch Exception _ nil)))
+
+(defn- object-location [^Path root create? content-sha256]
+  (let [objects (.resolve root "objects")]
+    (try
+      (when (and create? (not (Files/exists objects nofollow)))
+        (Files/createDirectory objects (make-array java.nio.file.attribute.FileAttribute 0)))
+      (cond
+        (not (Files/exists objects nofollow)) {:status :absent}
+        (or (Files/isSymbolicLink objects) (not (Files/isDirectory objects nofollow)))
+        {:status :refused :kind :redirected-object-location}
+        :else
+        (let [root-real (.toRealPath root nofollow)
+              objects-real (.toRealPath objects nofollow)
+              final (.normalize (.resolve objects (str content-sha256 ".edn")))]
+          (if (and (.startsWith objects-real root-real)
+                   (= objects (.getParent final))
+                   (not (and (Files/exists final nofollow) (Files/isSymbolicLink final))))
+            {:status :ok :objects objects :final final}
+            {:status :refused :kind :redirected-object-location})))
+      (catch Exception _ {:status :refused :kind :private-root-unusable}))))
+
+(defn- write-new! [^Path objects ^Path final value]
+  (let [temporary (try
+                    (Files/createTempFile objects ".reading-snapshot-" ".tmp"
+                                          (make-array java.nio.file.attribute.FileAttribute 0))
+                    (catch Exception _ nil))]
+    (if-not temporary
+      {:status :refused :kind :incomplete-publication}
+      (try
+        ;; Files/write returns only after its channel is closed, so TEMPORARY
+        ;; names complete bytes before the publication primitive runs.
+        (Files/write temporary (stored-bytes value)
+                     (into-array StandardOpenOption
+                                 [StandardOpenOption/TRUNCATE_EXISTING StandardOpenOption/WRITE]))
+        (*before-publish* temporary final)
+        (try
+          ;; createLink atomically installs a new directory entry for the
+          ;; complete inode and explicitly fails if FINAL already exists.
+          (Files/createLink final temporary)
+          (if (Files/isSameFile temporary final)
+            {:status :ok :disposition :created}
+            (do (Files/deleteIfExists final)
+                {:status :refused :kind :atomic-no-replace-unsupported}))
+          (catch FileAlreadyExistsException _ {:status :ok :disposition :existing})
+          (catch UnsupportedOperationException _
+            {:status :refused :kind :atomic-no-replace-unsupported})
+          (catch java.io.IOException _
+            {:status :refused :kind :atomic-no-replace-unsupported}))
+        (catch Exception _ {:status :refused :kind :incomplete-publication})
+        (finally
+          ;; Only the unique sibling minted by this invocation is removed.
+          (Files/deleteIfExists temporary))))))
+
+(defn- read-object [^Path file]
+  (cond
+    (not (Files/exists file nofollow)) {:presence :absent}
+    (or (Files/isSymbolicLink file) (not (Files/isRegularFile file nofollow)))
+    {:presence :corrupt}
+    :else
+    (try {:presence :present :value (edn/read-string (slurp (.toFile file)))}
+         (catch RuntimeException _ {:presence :corrupt}))))
 
 (defn retain!
   "Retain exact validated publication bytes and explicit residual bindings in
@@ -108,8 +187,12 @@
   a deterministic content pointer. Existing content is compared, never
   replaced."
   [root publication-bytes expected residuals]
-  (let [publication (when (string? publication-bytes) (read-one publication-bytes))]
+  (let [private-root (trusted-private-root root)
+        publication (when (string? publication-bytes) (read-one publication-bytes))]
     (cond
+      (nil? private-root)
+      {:status :refused :kind :invalid-private-root}
+
       (not (valid-publication? publication))
       {:status :refused :kind :invalid-reading-publication}
 
@@ -131,49 +214,65 @@
                     :reading-pins expected
                     :residuals residuals
                     :publication-bytes publication-bytes}
-            file (object-file root content-sha256)
-            disposition (write-new! file object)
-            retained (read-object file)]
-        (if (= object retained)
-          {:status :retained :disposition disposition
-           :content-sha256 content-sha256 :pointer p}
-          {:status :refused :kind :content-address-collision
-           :content-sha256 content-sha256 :pointer p})))))
+            location (object-location private-root true content-sha256)]
+        (if (not= :ok (:status location))
+          location
+          (let [publication-result (write-new! (:objects location) (:final location) object)
+                retained (read-object (:final location))]
+            (cond
+              (not= :ok (:status publication-result)) publication-result
+              (= object (:value retained))
+              {:status :retained :disposition (:disposition publication-result)
+               :content-sha256 content-sha256 :pointer p}
+              :else
+              {:status :refused :kind :content-address-collision
+               :content-sha256 content-sha256 :pointer p})))))))
 
 (defn read-back
   "Resolve POINTER only inside supplied ROOT and verify exact retained bytes.
   Missing content is :absent. A retained object whose independent expected
   pins no longer agree is :stale. An empty :residuals vector remains current."
   [root p expected]
-  (cond
-    (not (valid-pointer? p))
-    {:status :refused :kind :invalid-snapshot-pointer}
+  (let [private-root (trusted-private-root root)]
+    (cond
+      (nil? private-root)
+      {:status :refused :kind :invalid-private-root}
 
-    (not (valid-expected? expected))
-    {:status :refused :kind :invalid-expected-reading-pins}
+      (not (valid-pointer? p))
+      {:status :refused :kind :invalid-snapshot-pointer}
 
-    :else
-    (let [content-sha256 (:content-sha256 p)
-          object (read-object (object-file root content-sha256))]
-      (cond
-        (nil? object)
-        {:status :absent :kind :snapshot-not-found :pointer p}
+      (not (valid-expected? expected))
+      {:status :refused :kind :invalid-expected-reading-pins}
 
-        (not (and (= object-schema (:schema object))
-                  (= content-sha256 (:content-sha256 object))
-                  (= content-sha256 (some-> (:publication-bytes object) sha256))
-                  (valid-residuals? (:residuals object))
-                  (valid-publication? (some-> (:publication-bytes object) read-one))
-                  (= (:reading-pins object)
-                     (publication-pins (read-one (:publication-bytes object))))))
-        {:status :refused :kind :corrupt-snapshot :pointer p}
+      :else
+      (let [content-sha256 (:content-sha256 p)
+            location (object-location private-root false content-sha256)
+            read-result (when (= :ok (:status location)) (read-object (:final location)))
+            object (:value read-result)]
+        (cond
+          (= :refused (:status location)) location
 
-        (not= expected (:reading-pins object))
-        {:status :stale :kind :expected-reading-pins-disagree
-         :pointer p :expected expected :found (:reading-pins object)}
+          (or (= :absent (:status location)) (= :absent (:presence read-result)))
+          {:status :absent :kind :snapshot-not-found :pointer p}
 
-        :else
-        {:status :current :pointer p :content-sha256 content-sha256
-         :reading-pins (:reading-pins object)
-         :residuals (:residuals object)
-         :publication-bytes (:publication-bytes object)}))))
+          (= :corrupt (:presence read-result))
+          {:status :refused :kind :corrupt-snapshot :pointer p}
+
+          (not (and (= object-schema (:schema object))
+                    (= content-sha256 (:content-sha256 object))
+                    (= content-sha256 (some-> (:publication-bytes object) sha256))
+                    (valid-residuals? (:residuals object))
+                    (valid-publication? (some-> (:publication-bytes object) read-one))
+                    (= (:reading-pins object)
+                       (publication-pins (read-one (:publication-bytes object))))))
+          {:status :refused :kind :corrupt-snapshot :pointer p}
+
+          (not= expected (:reading-pins object))
+          {:status :stale :kind :expected-reading-pins-disagree
+           :pointer p :expected expected :found (:reading-pins object)}
+
+          :else
+          {:status :current :pointer p :content-sha256 content-sha256
+           :reading-pins (:reading-pins object)
+           :residuals (:residuals object)
+           :publication-bytes (:publication-bytes object)})))))
