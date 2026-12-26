@@ -1,6 +1,5 @@
 (ns futon2.aif.wm.lifecycle-reading-snapshot-test
-  (:require [clojure.edn :as edn]
-            [clojure.java.io :as io]
+  (:require [clojure.java.io :as io]
             [clojure.test :refer [deftest is testing]])
   (:import [java.nio.charset StandardCharsets]
            [java.security MessageDigest]
@@ -57,7 +56,9 @@
       (is (= :retained (:status p1)))
       (is (= (sha256 first-bytes) (:content-sha256 p1)))
       (is (= (:pointer p1) (:pointer p1-again)))
-      (is (= :existing (:disposition p1-again))))
+      (is (= :existing (:disposition p1-again)))
+      (is (= [:refused :content-address-collision]
+             ((juxt :status :kind) (retain! root first-bytes expected [])))))
     (testing "a successive publication has another pointer and cannot alter the first"
       (is (= :retained (:status p2)))
       (is (not= (:pointer p1) (:pointer p2)))
