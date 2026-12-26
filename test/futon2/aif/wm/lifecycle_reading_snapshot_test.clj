@@ -10,6 +10,10 @@
     (requiring-resolve (symbol "futon2.aif.wm.lifecycle-reading-snapshot" (name sym)))
     (fn [& _] {:status :snapshot-not-implemented})))
 
+(defn- api-var [sym]
+  (when (io/resource "futon2/aif/wm/lifecycle_reading_snapshot.clj")
+    (requiring-resolve (symbol "futon2.aif.wm.lifecycle-reading-snapshot" (name sym)))))
+
 (defn- temp-root []
   (.toFile (java.nio.file.Files/createTempDirectory
             "lifecycle-reading-snapshot"
@@ -111,3 +115,59 @@
       (spit object-file "different bytes")
       (is (= [:refused :content-address-collision]
              ((juxt :status :kind) (retain! root publication-bytes expected [])))))))
+
+(deftest private-root-contract-refuses-before-redirected-or-invalid-access
+  (let [retain! (api 'retain!) read-back (api 'read-back)
+        publication-bytes (publication-bytes (publication d3 "prepared/t1"))
+        owner (temp-root)
+        outside (io/file owner "outside")
+        linked-root (io/file owner "linked-root")
+        pointer {:schema :wm.lifecycle/reading-snapshot-pointer-v1
+                 :content-sha256 (sha256 publication-bytes)}]
+    (.mkdir outside)
+    (java.nio.file.Files/createSymbolicLink
+     (.toPath linked-root) (.toPath outside)
+     (make-array java.nio.file.attribute.FileAttribute 0))
+    (doseq [root [nil "" "relative/private-root" linked-root]]
+      (testing (str "invalid root " root)
+        (is (= [:refused :invalid-private-root]
+               ((juxt :status :kind) (retain! root publication-bytes expected []))))
+        (is (= [:refused :invalid-private-root]
+               ((juxt :status :kind) (read-back root pointer expected))))))
+    (testing "an objects symlink is rejected before following it"
+      (let [root (temp-root)
+            target (io/file owner "redirect-target")]
+        (.mkdir target)
+        (java.nio.file.Files/createSymbolicLink
+         (.toPath (io/file root "objects")) (.toPath target)
+         (make-array java.nio.file.attribute.FileAttribute 0))
+        (is (= [:refused :redirected-object-location]
+               ((juxt :status :kind) (retain! root publication-bytes expected []))))
+        (is (empty? (seq (.listFiles target))))))))
+
+(deftest prepublication-failure-leaves-no-final-or-temporary-object-and-retry-succeeds
+  (let [root (temp-root)
+        publication-bytes (publication-bytes (publication d3 "prepared/t1"))
+        retain! (api 'retain!)
+        hook-var (api-var '*before-publish*)
+        failed (if hook-var
+                 (with-bindings {hook-var (fn [_temporary _final]
+                                            (throw (ex-info "controlled prepublication stop" {})))}
+                   (retain! root publication-bytes expected []))
+                 {:status :snapshot-not-implemented})]
+    (is (= [:refused :incomplete-publication] ((juxt :status :kind) failed)))
+    (is (empty? (seq (.listFiles (io/file root "objects")))))
+    (is (= [:retained :created]
+           ((juxt :status :disposition) (retain! root publication-bytes expected []))))
+    (is (= 1 (count (.listFiles (io/file root "objects")))))))
+
+(deftest malformed-present-object-is-corrupt-not-absent
+  (let [root (temp-root) read-back (api 'read-back)
+        content-sha256 (apply str (repeat 64 "e"))
+        pointer {:schema :wm.lifecycle/reading-snapshot-pointer-v1
+                 :content-sha256 content-sha256}
+        object-file (io/file root "objects" (str content-sha256 ".edn"))]
+    (.mkdirs (.getParentFile object-file))
+    (spit object-file "{:schema")
+    (is (= [:refused :corrupt-snapshot]
+           ((juxt :status :kind) (read-back root pointer expected))))))
