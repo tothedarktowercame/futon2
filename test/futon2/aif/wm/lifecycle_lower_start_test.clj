@@ -100,3 +100,35 @@
            ((juxt :status :reason) decision)))
     (is (= (get-in trace [:result :state :record :step 0 :engine-action]) decision))
     (is (not (contains? decision :action)))))
+
+(deftest ordinary-sorted-receipt-is-forwarded-unchanged
+  (let [receipt (sorted-map :kind :nothing)
+        trace (start prepared receipt 20)]
+    (is (= :selected (:status trace)))
+    (is (identical? receipt (:receipt trace)))
+    (is (identical? receipt (get-in trace [:result :received])))
+    (is (identical? receipt (get-in trace [:result :state :record :rcv 0])))))
+
+(deftest local-receipt-read-failure-is-a-preflight-refusal
+  (let [receipt {:kind :nothing}
+        ordinary-keys keys
+        calls (atom [])
+        read-failure (ex-info "simulated local receipt read failure" {})
+        result (with-redefs [clojure.core/keys (fn [x]
+                                                 (if (identical? receipt x)
+                                                   (throw read-failure)
+                                                   (ordinary-keys x)))
+                             p2/lower-model-input (fn [_] (swap! calls conj :p2))
+                             trial/begin (fn [_] (swap! calls conj :begin))
+                             trial/step (fn [_ _ _] (swap! calls conj :step))]
+                 (try (start prepared receipt 20)
+                      (catch clojure.lang.ExceptionInfo ex ex)))]
+    (is (= {:status :refused :stage :step-0-input :reason :invalid-step-0-receipt}
+           result))
+    (is (empty? @calls))))
+
+(deftest downstream-exception-is-not-a-preflight-refusal
+  (let [failure (ex-info "simulated downstream failure" {})]
+    (with-redefs [trial/step (fn [_ _ _] (throw failure))]
+      (is (identical? failure (try (start prepared {:kind :nothing} 20)
+                                   (catch clojure.lang.ExceptionInfo ex ex)))))))
