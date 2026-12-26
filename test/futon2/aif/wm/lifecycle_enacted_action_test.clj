@@ -84,6 +84,18 @@
 (def ^:private standard-order [:attempt :return-to-operator])
 (def ^:private swapped-order [:return-to-operator :attempt])
 
+;; Literal held bytes from the failing boundary case.  Neither the receipt nor
+;; its expected digest/site is derived through production code.
+(def ^:private malformed-held-bytes
+  "{:schema :wm.lifecycle/held-click-v1, :click-id \"prepared/click-return\", :run-id \"prepared/run-return\", :slot 4, :source {:reading-id \"prepared/reading-verify\", :reading-sha256 \"1111111111111111111111111111111111111111111111111111111111111111\"}, :reading {:id \"prepared/reading-verify\", :sha256 \"1111111111111111111111111111111111111111111111111111111111111111\"}, :before {:phase :verify, :reading {:id \"prepared/reading-verify\", :sha256 \"1111111111111111111111111111111111111111111111111111111111111111\"}, :residuals [{:id \"prepared/reserved\", :resolver :operator}], :fuel 40}, :after {:phase :verify, :reading {:id \"prepared/reading-verify\", :sha256 \"1111111111111111111111111111111111111111111111111111111111111111\"}, :residuals [{:id \"prepared/reserved\", :resolver :operator}], :fuel 40}, :selected-action {:tag :return-to-operator, :residual-id \"prepared/reserved\", :request {:question \"Does the held witness cover the reserved claim?\", :reading-sha256 \"1111111111111111111111111111111111111111111111111111111111111111\", :cited-spans [[0 8] [12 25]], :ground (:tag :operator-reserved :stray)}}, :enacted-action {:tag :return-to-operator, :residual-id \"prepared/reserved\", :request {:question \"Does the held witness cover the reserved claim?\", :reading-sha256 \"1111111111111111111111111111111111111111111111111111111111111111\", :cited-spans [[0 8] [12 25]], :ground (:tag :operator-reserved :stray)}}, :enactment {:selected {:tag :return-to-operator, :residual-id \"prepared/reserved\", :request {:question \"Does the held witness cover the reserved claim?\", :reading-sha256 \"1111111111111111111111111111111111111111111111111111111111111111\", :cited-spans [[0 8] [12 25]], :ground (:tag :operator-reserved :stray)}}, :enacted {:tag :return-to-operator, :residual-id \"prepared/reserved\", :request {:question \"Does the held witness cover the reserved claim?\", :reading-sha256 \"1111111111111111111111111111111111111111111111111111111111111111\", :cited-spans [[0 8] [12 25]], :ground (:tag :operator-reserved :stray)}}, :grounded-commit \"prepared/rev-7\", :artifact-revision nil}, :received {:tag :nothing, :cost :low}, :outcome {:tag :operator-return, :residual-id \"prepared/reserved\", :request {:question \"Does the held witness cover the reserved claim?\", :reading-sha256 \"1111111111111111111111111111111111111111111111111111111111111111\", :cited-spans [[0 8] [12 25]], :ground (:tag :operator-reserved :stray)}}, :step-token-cost 2, :trial {:horizon 1, :stop 1, :receipts [{:click-id \"prepared/click-return\", :run-id \"prepared/run-return\", :slot 4, :step 0, :tag :nothing} {:click-id \"prepared/click-return\", :run-id \"prepared/run-return\", :slot 4, :step 1, :tag :said, :cell [nil :low]}]}}")
+
+(def ^:private malformed-held-reference
+  {:click-id "prepared/click-return"
+   :run-id "prepared/run-return"
+   :slot 4
+   :source-sha256 "c996e4547c7e690076f56f1a159df7eb931f30c53a9ef189459fe0676e5a385f"
+   :action-order standard-order})
+
 ;; Prepared pins are independent inputs, never computed from the offer by validate.
 (def ^:private attempt-reference
   {:click-id "prepared/click-attempt" :run-id "prepared/run-attempt" :slot 5
@@ -186,6 +198,16 @@
               result (record/decode-held-click bad-bytes expected)]
           (is (= reason (:reason result)))
           (is (= result (validate bad-bytes (offer standard-order 0) expected))))))))
+
+(deftest malformed-held-ground-is-a-typed-reader-refusal
+  (is (= "c996e4547c7e690076f56f1a159df7eb931f30c53a9ef189459fe0676e5a385f"
+         (sha256 malformed-held-bytes)))
+  (is (= {:click-id "prepared/click-return" :run-id "prepared/run-return" :slot 4}
+         (site malformed-held-reference)))
+  (is (= {:status :refused
+          :reason :malformed-held-click
+          :detail {:problem :decoder-exception}}
+         (validate malformed-held-bytes (offer standard-order 1) malformed-held-reference))))
 
 (deftest exact-integer-indices-and-slots-and-nonblank-id-domain
   (let [bytes (wire attempt-packet)]
