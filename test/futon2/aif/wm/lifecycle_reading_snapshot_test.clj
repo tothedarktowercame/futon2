@@ -122,13 +122,20 @@
         owner (temp-root)
         outside (io/file owner "outside")
         linked-root (io/file owner "linked-root")
+        untrusted-root (temp-root)
         pointer {:schema :wm.lifecycle/reading-snapshot-pointer-v1
                  :content-sha256 (sha256 publication-bytes)}]
     (.mkdir outside)
     (java.nio.file.Files/createSymbolicLink
      (.toPath linked-root) (.toPath outside)
      (make-array java.nio.file.attribute.FileAttribute 0))
-    (doseq [root [nil "" "relative/private-root" linked-root]]
+    (java.nio.file.Files/setPosixFilePermissions
+     (.toPath untrusted-root)
+     #{java.nio.file.attribute.PosixFilePermission/OWNER_READ
+       java.nio.file.attribute.PosixFilePermission/OWNER_WRITE
+       java.nio.file.attribute.PosixFilePermission/OWNER_EXECUTE
+       java.nio.file.attribute.PosixFilePermission/GROUP_WRITE})
+    (doseq [root [nil "" "relative/private-root" linked-root untrusted-root]]
       (testing (str "invalid root " root)
         (is (= [:refused :invalid-private-root]
                ((juxt :status :kind) (retain! root publication-bytes expected []))))
@@ -143,6 +150,8 @@
          (make-array java.nio.file.attribute.FileAttribute 0))
         (is (= [:refused :redirected-object-location]
                ((juxt :status :kind) (retain! root publication-bytes expected []))))
+        (is (= [:refused :redirected-object-location]
+               ((juxt :status :kind) (read-back root pointer expected))))
         (is (empty? (seq (.listFiles target))))))))
 
 (deftest prepublication-failure-leaves-no-final-or-temporary-object-and-retry-succeeds
