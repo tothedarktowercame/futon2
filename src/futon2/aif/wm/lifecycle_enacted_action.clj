@@ -60,7 +60,11 @@
   authority, map observations, or enact anything."
   [bytes offered expected]
   (if-let [binding (binding-map expected)]
-    (let [decoded (click/decode-held-click bytes (select-keys binding [:click-id :run-id :slot :source-sha256]))]
+    (let [decoded (try
+                    (click/decode-held-click
+                     bytes (select-keys binding [:click-id :run-id :slot :source-sha256]))
+                    (catch IllegalArgumentException _
+                      (refusal :malformed-held-click {:problem :decoder-exception})))]
       (if (= :ok (:status decoded))
         (check-action (:value decoded) offered (:action-order binding))
         decoded))
