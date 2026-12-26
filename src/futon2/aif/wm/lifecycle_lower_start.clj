@@ -5,8 +5,11 @@
 
 (defn- step-zero-receipt? [receipt]
   (and (map? receipt)
-       (= #{:kind} (set (keys receipt)))
-       (= :nothing (:kind receipt))))
+       (try
+         (and (= #{:kind} (set (keys receipt)))
+              (= :nothing (:kind receipt)))
+         (catch Exception _
+           false))))
 
 (defn lower-start
   "Drive stock begin and precisely the first step on a prepared P2 binding
