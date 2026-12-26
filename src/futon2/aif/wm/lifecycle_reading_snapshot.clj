@@ -222,8 +222,11 @@
             (cond
               (not= :ok (:status publication-result)) publication-result
               (= object (:value retained))
-              {:status :retained :disposition (:disposition publication-result)
-               :content-sha256 content-sha256 :pointer p}
+              (if (= :created (:disposition publication-result))
+                {:status :retained :disposition :created
+                 :content-sha256 content-sha256 :pointer p}
+                {:status :refused :kind :duplicate-publication
+                 :content-sha256 content-sha256 :pointer p})
               :else
               {:status :refused :kind :content-address-collision
                :content-sha256 content-sha256 :pointer p})))))))
