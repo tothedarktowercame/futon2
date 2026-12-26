@@ -59,8 +59,9 @@
     (testing "exact publication bytes determine a stable pointer"
       (is (= :retained (:status p1)))
       (is (= (sha256 first-bytes) (:content-sha256 p1)))
-      (is (= (:pointer p1) (:pointer p1-again)))
-      (is (= :existing (:disposition p1-again)))
+      (is (= [:refused :duplicate-publication]
+             ((juxt :status :kind) p1-again)))
+      (is (= first-bytes (:publication-bytes (read-back root (:pointer p1) expected))))
       (is (= [:refused :content-address-collision]
              ((juxt :status :kind) (retain! root first-bytes expected [])))))
     (testing "a successive publication has another pointer and cannot alter the first"
@@ -158,12 +159,21 @@
   (let [root (temp-root)
         publication-bytes (publication-bytes (publication d3 "prepared/t1"))
         retain! (api 'retain!)
+        read-back (api 'read-back)
+        pointer {:schema :wm.lifecycle/reading-snapshot-pointer-v1
+                 :content-sha256 (sha256 publication-bytes)}
+        interrupted-observation (atom nil)
         hook-var (api-var '*before-publish*)
         failed (if hook-var
-                 (with-bindings {hook-var (fn [_temporary _final]
+                 (with-bindings {hook-var (fn [temporary _final]
+                                            (is (.isFile (.toFile temporary)))
+                                            (reset! interrupted-observation
+                                                    (read-back root pointer expected))
                                             (throw (ex-info "controlled prepublication stop" {})))}
                    (retain! root publication-bytes expected []))
                  {:status :snapshot-not-implemented})]
+    (is (= [:absent :snapshot-not-found]
+           ((juxt :status :kind) @interrupted-observation)))
     (is (= [:refused :incomplete-publication] ((juxt :status :kind) failed)))
     (is (empty? (seq (.listFiles (io/file root "objects")))))
     (is (= [:retained :created]
