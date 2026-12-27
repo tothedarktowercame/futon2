@@ -23,10 +23,18 @@
 (defn- bounded-result [fuel interval]
   {:pre [(int? fuel) (>= fuel 0) (map? interval)]
    :post [(map? %)]}
-  (let [error-bound (/ (- (:hi interval) (:lo interval)) 2)]
-    {:top false :lo (:lo interval) :hi (:hi interval)
-     :error-bound error-bound :method :atanh-series-range-reduced :fuel fuel
-     :convergence (if (zero? error-bound) :exact :bounded)}))
+  (let [lo (:lo interval)
+        hi (:hi interval)]
+    (if (number? lo)
+      (if (number? hi)
+        (let [error-bound (/ (- hi lo) 2)]
+          {:top false :lo lo :hi hi
+           :error-bound error-bound :method :atanh-series-range-reduced :fuel fuel
+           :convergence (if (zero? error-bound) :exact :bounded)})
+        (throw (ex-info "Interval endpoints must be numeric"
+                        {:reason :invalid-interval :value interval})))
+      (throw (ex-info "Interval endpoints must be numeric"
+                      {:reason :invalid-interval :value interval})))))
 
 (defn- top-result [fuel]
   {:pre [(int? fuel) (>= fuel 0)]
@@ -99,7 +107,8 @@
   (mapv (fn [row] (get row observation-index)) (:A model)))
 
 (defn- policy-action [policy t]
-  {:pre [(vector? policy) (int? t) (>= t 0) (pos? (count policy))]
+  {:pre [(vector? policy) (every? int? policy)
+         (int? t) (>= t 0) (pos? (count policy))]
    :post [(int? %)]}
   (get policy (min t (dec (count policy)))))
 

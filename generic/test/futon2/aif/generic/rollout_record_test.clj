@@ -7,6 +7,39 @@
             [futon2.aif.generic.rollout-record :as rollout]
             [futon2.aif.generic.trial :as trial]))
 
+(defn- ex-reason [thunk]
+  (try (thunk) nil
+       (catch clojure.lang.ExceptionInfo error (:reason (ex-data error)))
+       (catch Throwable _ :wrong-exception)))
+
+(deftest midpoint-guards-nonnumeric-endpoints
+  (let [midpoint (var-get (ns-resolve 'futon2.aif.generic.rollout-record 'midpoint))]
+    (is (= 2 (midpoint {:lo 1 :hi 3})))
+    (is (= :invalid-interval
+           (ex-reason #(midpoint {:lo "1" :hi 3}))))))
+
+(deftest w-orientation-guard-preserves-typed-refusal
+  (let [w-observation-by-state?
+        (var-get (ns-resolve 'futon2.aif.generic.rollout-record
+                             'w-observation-by-state?))
+        valid-model {:observations [:o0] :states [:s0]}
+        valid-input {:W [[0]]}
+        malformed-model {:observations '(:o0) :states [:s0]}
+        malformed-result
+        (try (rollout/check-rollout-valid malformed-model {:W [[0]]} 1 0)
+             (catch Throwable _ :threw))]
+    (is (true? (w-observation-by-state? valid-model valid-input)))
+    (is (= {:valid false
+            :errors [{:part :qnovelty/W-index-order :expected [1 1]}]}
+           malformed-result))))
+
+(deftest qscore-guards-nonnumeric-fields
+  (let [qscore (var-get (ns-resolve 'futon2.aif.generic.rollout-record 'qscore))
+        valid {:logE [3] :G [2] :beta 2}]
+    (is (= 1 (qscore valid 0 1)))
+    (is (= :invalid-qscore-input
+           (ex-reason #(qscore (assoc valid :beta "2") 0 1))))))
+
 (def arithmetic-model
   {:states [:s0 :s1] :observations [:o0 :o1] :actions [:u0 :u1]
    :A [[9/10 1/10] [1/5 4/5]]

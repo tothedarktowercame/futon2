@@ -18,7 +18,14 @@
   (or (integer? value) (ratio? value)))
 
 (defn- midpoint [interval]
-  (/ (+ (:lo interval) (:hi interval)) 2))
+  (let [lo (:lo interval) hi (:hi interval)]
+    (if (number? lo)
+      (if (number? hi)
+        (/ (+ lo hi) 2)
+        (throw (ex-info "Interval endpoints must be numeric"
+                        {:reason :invalid-interval :value interval})))
+      (throw (ex-info "Interval endpoints must be numeric"
+                      {:reason :invalid-interval :value interval})))))
 
 (defn- certify-request [n fuel request]
   (let [result (logcert/certify-log (:value request)
@@ -349,11 +356,18 @@
              [{} []] (:certificates logs)))))
 
 (defn- w-observation-by-state? [model step-input]
-  (and (vector? (:W step-input))
-       (= (count (:observations model)) (count (:W step-input)))
-       (every? (fn [row]
-                 (and (vector? row) (= (count (:states model)) (count row))))
-               (:W step-input))))
+  (let [observations (:observations model)
+        states (:states model)
+        w (:W step-input)]
+    (if (vector? observations)
+      (if (vector? states)
+        (and (vector? w)
+             (= (count observations) (count w))
+             (every? (fn [row]
+                       (and (vector? row) (= (count states) (count row))))
+                     w))
+        false)
+      false)))
 
 (defn ^{:spec/lean "DarkTower.AIF.QStepRecord.QRolloutValid"} check-rollout-valid
   "Check stored log certificates and all three QRolloutValid inequalities at
@@ -524,9 +538,43 @@
           0 certificates))
 
 (defn- qscore [step-input policy-index f]
-  (- (get (:logE step-input) policy-index)
-     f
-     (/ (get (:G step-input) policy-index) (:beta step-input))))
+  (let [log-e (:logE step-input)
+        g (:G step-input)
+        beta (:beta step-input)]
+    (if (vector? log-e)
+      (if (vector? g)
+        (if (int? policy-index)
+          (if (number? f)
+            (let [log-e-value (get log-e policy-index)
+                  g-value (get g policy-index)]
+              (if (number? log-e-value)
+                (if (number? g-value)
+                  (if (number? beta)
+                    (- log-e-value f (/ g-value beta))
+                    (throw (ex-info "Q-score inputs must be numeric"
+                                    {:reason :invalid-qscore-input
+                                     :step-input step-input
+                                     :policy-index policy-index :f f})))
+                  (throw (ex-info "Q-score inputs must be numeric"
+                                  {:reason :invalid-qscore-input
+                                   :step-input step-input
+                                   :policy-index policy-index :f f})))
+                (throw (ex-info "Q-score inputs must be numeric"
+                                {:reason :invalid-qscore-input
+                                 :step-input step-input
+                                 :policy-index policy-index :f f}))))
+            (throw (ex-info "Q-score inputs must be numeric"
+                            {:reason :invalid-qscore-input
+                             :step-input step-input :policy-index policy-index :f f})))
+          (throw (ex-info "Q-score inputs must be numeric"
+                          {:reason :invalid-qscore-input
+                           :step-input step-input :policy-index policy-index :f f})))
+        (throw (ex-info "Q-score inputs must be numeric"
+                        {:reason :invalid-qscore-input
+                         :step-input step-input :policy-index policy-index :f f})))
+      (throw (ex-info "Q-score inputs must be numeric"
+                      {:reason :invalid-qscore-input
+                       :step-input step-input :policy-index policy-index :f f})))))
 
 (defn- pairwise-score-residual [step-input logs f-values require-f?]
   (let [eligible (filterv (fn [policy-index]

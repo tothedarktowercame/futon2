@@ -2,6 +2,41 @@
   (:require [clojure.test :refer [deftest is testing]]
             [futon2.aif.generic.transcendental :as t]))
 
+(defn- ex-reason [thunk]
+  (try (thunk) nil
+       (catch clojure.lang.ExceptionInfo error (:reason (ex-data error)))
+       (catch Throwable _ :wrong-exception)))
+
+(def ^:private add-interval*
+  (var-get (ns-resolve 'futon2.aif.generic.transcendental 'add-interval)))
+(def ^:private scale-interval*
+  (var-get (ns-resolve 'futon2.aif.generic.transcendental 'scale-interval)))
+(def ^:private negate-interval*
+  (var-get (ns-resolve 'futon2.aif.generic.transcendental 'negate-interval)))
+(def ^:private interval-compare*
+  (var-get (ns-resolve 'futon2.aif.generic.transcendental 'interval-compare)))
+
+(deftest add-interval-guards-nonnumeric-endpoints
+  (is (= {:lo 4 :hi 6} (add-interval* {:lo 1 :hi 2} {:lo 3 :hi 4})))
+  (is (= :invalid-interval
+         (ex-reason #(add-interval* {:lo "1" :hi 2} {:lo 3 :hi 4})))))
+
+(deftest scale-interval-guards-nonnumeric-endpoints
+  (is (= {:lo 2 :hi 4} (scale-interval* 2 {:lo 1 :hi 2})))
+  (is (= :invalid-interval
+         (ex-reason #(scale-interval* 2 {:lo 1 :hi "2"})))))
+
+(deftest negate-interval-guards-nonnumeric-endpoints
+  (is (= {:lo -2 :hi -1} (negate-interval* {:lo 1 :hi 2})))
+  (is (= :invalid-interval
+         (ex-reason #(negate-interval* {:lo 1 :hi "2"})))))
+
+(deftest interval-compare-guards-nonnumeric-endpoints
+  (is (= :lt (interval-compare* {:lo 0 :hi 1} {:lo 2 :hi 3})))
+  (is (= :invalid-interval
+         (ex-reason #(interval-compare* {:lo 0 :hi "1"}
+                                       {:lo 2 :hi 3})))))
+
 (defn- contains-reference? [interval reference]
   ;; The double oracle is itself only good to an ulp, and certified intervals
   ;; can be narrower than double spacing, so allow 4 ulps either side.
