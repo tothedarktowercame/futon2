@@ -81,6 +81,10 @@
   (let [bytes (wire packet)]
     (expect-refusal reason bytes (assoc expected :source-sha256 (sha256 bytes)))))
 
+(defn- rehashed-result [packet expected]
+  (let [bytes (wire packet)]
+    (decode bytes (assoc expected :source-sha256 (sha256 bytes)))))
+
 (defn- expect-rehashed-problem [reason problem packet]
   (let [bytes (wire packet)
         digest (sha256 bytes)]
@@ -170,20 +174,42 @@
    (reduce #(assoc-in %1 [%2 :residuals 0 :resolver] :operator) attempt-packet [:before :after])
    attempt-expected))
 
-(deftest refuses-exhausted-without-inventing-a-trial
-  (expect-rehashed-refusal
-   :exhausted-no-trial
-   (-> return-packet (dissoc :trial) (assoc :outcome {:tag :fuel-exhausted})
-       (assoc-in [:before :fuel] 1) (assoc-in [:after :fuel] 1))
-   return-expected))
+(deftest token-exhaustion-is-not-a-lifecycle-outcome
+  (let [result (rehashed-result
+                (assoc return-packet :outcome {:tag :fuel-exhausted-on-tokens})
+                return-expected)]
+    (is (= [:refused :absent-lifecycle-evidence :boundary-identities-or-state]
+           [(:status result) (:reason result) (get-in result [:detail :problem])]))
+    (is (not= :exhausted-no-trial (:reason result))
+        "removed token exhaustion has no dedicated lifecycle refusal")))
+
+(deftest historical-token-exhaustion-is-not-a-lifecycle-outcome
+  (let [result (rehashed-result
+                (assoc return-packet :outcome {:tag :fuel-exhausted})
+                return-expected)]
+    (is (= [:refused :absent-lifecycle-evidence :boundary-identities-or-state]
+           [(:status result) (:reason result) (get-in result [:detail :problem])]))
+    (is (not= :exhausted-no-trial (:reason result))
+        "the historical tag must not recover its removed token refusal")))
 
 (deftest refuses-unknown-schema
   (expect-rehashed-refusal :unknown-schema (assoc attempt-packet :schema :wm.lifecycle/held-click-v2)
                            attempt-expected))
 
-(deftest refuses-observed-attempt-with-wrong-fuel-debit
-  (expect-rehashed-problem :absent-lifecycle-evidence :observed-attempt
-                           (assoc-in attempt-packet [:after :fuel] 38)))
+(deftest token-balance-is-not-a-lifecycle-condition
+  (testing "an otherwise valid observation does not debit a token balance"
+    (is (= :ok (:status (rehashed-result (assoc-in attempt-packet [:after :fuel] 38)
+                                         attempt-expected)))))
+  (testing "the removed balance may be absent from both states"
+    (doseq [[packet expected] [[attempt-packet attempt-expected]
+                               [return-packet return-expected]]]
+      (is (= :ok (:status (rehashed-result (-> packet
+                                               (update :before dissoc :fuel)
+                                               (update :after dissoc :fuel))
+                                            expected))))))
+  (testing "an operator return does not preserve a retired token balance"
+    (is (= :ok (:status (rehashed-result (assoc-in return-packet [:after :fuel] 39)
+                                         return-expected))))))
 
 (deftest refuses-illegal-phase-move
   (expect-rehashed-problem :absent-lifecycle-evidence :boundary-identities-or-state
@@ -212,7 +238,6 @@
     (doseq [packet [(assoc-in attempt-packet [:received :judge] "prepared/author")
                     (assoc-in attempt-packet [:enactment :artifact-revision] "prepared/foreign-revision")
                     (assoc-in return-packet [:outcome :answer] {:value :passing-witness})
-                    (assoc-in return-packet [:after :fuel] 39)
                     (assoc-in attempt-packet [:trial :receipts 1 :cell] [:recorded-mismatch :medium])]]
       (expect-rehashed-refusal :absent-lifecycle-evidence packet
                                (if (= (:click-id packet) (:click-id return-expected))
@@ -221,10 +246,6 @@
     (let [bytes (str (wire attempt-packet) "\n{}")]
       (expect-refusal :absent-lifecycle-evidence bytes
                       (assoc attempt-expected :source-sha256 (sha256 bytes))))))
-
-(defn- rehashed-result [packet expected]
-  (let [bytes (wire packet)]
-    (decode bytes (assoc expected :source-sha256 (sha256 bytes)))))
 
 (defn- check-binding [reason problem result]
   (is (= [:refused reason problem]
@@ -288,7 +309,7 @@
     (testing (str path " = " (pr-str value))
       (check-binding reason problem (rehashed-result (assoc-in attempt-packet path value) attempt-expected)))))
 
-(deftest observed-attempt-requires-typed-observation-and-measured-fuel
+(deftest observed-attempt-requires-typed-observation-and-positive-measured-cost
   (doseq [[path value]
           [[[:received :tag] :nothing]
            [[:received :residual-id] "prepared/alien"]
@@ -316,7 +337,7 @@
   (-> packet (assoc :selected-action action :enacted-action action)
       (assoc-in [:enactment :selected] action) (assoc-in [:enactment :enacted] action)))
 
-(deftest boundary-inventory-identity-and-fuel-are-checked
+(deftest boundary-inventory-identity-and-measured-cost-are-checked
   (let [residual (first (get-in attempt-packet [:before :residuals]))]
     (doseq [[label packet]
             [["unknown phase cannot stay itself" (-> attempt-packet (assoc-in [:before :phase] :unknown)
@@ -332,8 +353,6 @@
              ["nonvector residual inventory" (assoc-in attempt-packet [:after :residuals] (list residual))]
              ["missing selected residual" (-> attempt-packet (assoc-in [:before :residuals] [])
                                                (update :received dissoc :residual-id))]
-             ["invalid initial fuel" (assoc-in attempt-packet [:before :fuel] -1)]
-             ["invalid resulting fuel" (-> attempt-packet (assoc :step-token-cost 41) (assoc-in [:after :fuel] -1))]
              ["invalid token estimate" (assoc return-packet :step-token-cost -1)]
              ["invalid cost" (-> attempt-packet (assoc-in [:received :cost] :unknown)
                                   (assoc-in [:trial :receipts 1 :cell 1] :unknown))]

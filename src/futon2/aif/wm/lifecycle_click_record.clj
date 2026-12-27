@@ -115,7 +115,7 @@
                         considered))
            false))))
 
-(defn- observed? [{:keys [received enactment before after step-token-cost]} residual]
+(defn- observed? [{:keys [received enactment step-token-cost]} residual]
   (let [{:keys [author judge evidence artifact-revision instrument]} received]
     (and (= :observed (:tag received)) (= (:id residual) (:residual-id received))
          (observation-values (:value received))
@@ -125,7 +125,7 @@
          (rational? (:reliability instrument)) (< 1/2 (:reliability instrument))
          (<= (:reliability instrument) 1)
          (= artifact-revision (:artifact-revision enactment) (:grounded-commit enactment))
-         (pos? step-token-cost) (= (:fuel after) (- (:fuel before) step-token-cost)))))
+         (pos? step-token-cost))))
 
 (defn- boundary-error [{:keys [reading before after selected-action enacted-action enactment
                                received outcome step-token-cost] :as click} sha]
@@ -139,7 +139,7 @@
                 (= selected-action enacted-action (:selected enactment) (:enacted enactment))
                 (named? (:grounded-commit enactment)) (named? id)
                 (residuals? (:residuals before)) (residuals? (:residuals after)) residual
-                (natural? (:fuel before)) (natural? (:fuel after)) (natural? step-token-cost)
+                (natural? step-token-cost)
                 (costs (:cost received)) (= id (:residual-id outcome))))
       (absent :boundary-identities-or-state sha)
 
@@ -157,8 +157,8 @@
                      (= received {:tag :nothing :cost (:cost received)})
                      (not-any? #(contains? % :answer) [click outcome selected-action])
                      (nil? (:artifact-revision enactment))
-                     (= (select-keys before [:phase :residuals :fuel])
-                        (select-keys after [:phase :residuals :fuel])))
+                     (= (select-keys before [:phase :residuals])
+                        (select-keys after [:phase :residuals])))
         (absent :operator-return sha))
 
       :else (absent :unsupported-lifecycle-action sha))))
@@ -184,9 +184,6 @@
             (not= schema (:schema form)) (refusal :unknown-schema :envelope-version sha)
             :else
             (or (bound-source-error form expected sha)
-                (when (= :fuel-exhausted (get-in form [:outcome :tag]))
-                  ;; An exhaustion tag cannot yield a trial, even with cost metadata.
-                  (refusal :exhausted-no-trial :fuel-exhausted sha))
                 (trial-error form sha)
                 (boundary-error form sha)
                 {:status :ok :schema schema
