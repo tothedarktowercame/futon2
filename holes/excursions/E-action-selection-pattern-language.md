@@ -311,3 +311,45 @@ down twice, as the action level's starting state and, through a `HabitLink`,
 as its policy prior. Statements-only packet P-DEEP-1 (codex-64), new file
 `DarkTower/WarMachine/ActiveInferenceProfileDeep.lean`; the construction
 level's own moves are left abstract (C11 open).
+
+### Joe on the topology of the layers (2026-12-27, dictated; his words)
+
+"is it certain what's handed over? I had always thought it would be certain,
+however, I also had the idea that the handover might include a degree of
+flexibility so that what's handed over might change later … In a more
+thought-through model, what could happen is the plan does stay open and
+another model would be that we can kind of bounce back and forth between
+these layers. So we do some planning, we do some action, then we go back to
+planning again and so forth … the topology of the active inference layers,
+whether they go from one to the next or go in a loop or go back and forth
+isn't entirely settled or known to me, or how they go back and forth, whether
+the theory has anything to say about that."
+
+What the sources and the Lean say (claude-67; passages read in
+`refs/dacosta2020.txt:1289-1301` and the headers and fields of
+`AIF/DeepLink.lean`, `AIF/DeepTrial.lean`):
+- The deep temporal form is back-and-forth by construction. At every upper
+  step, the first included, the upper level predicts its outcome, the lower
+  level runs a whole trial started from that prediction, the lower level's
+  estimate is passed up, and the upper level updates and takes its next turn
+  (`DeepRun`: `predicted`, `run : ∀ t : Fin (T₂ + 1)`, `ascended`, `yields`).
+  Da Costa: "At the end of each trial at the lower level, the slower hand
+  ticks once, which corresponds to a time-step at the higher level, and the
+  process unfolds again."
+- What goes down is the upper level's predicted outcome, a distribution. A
+  certain hand-over is the special case of a point prediction.
+- Only adjacent levels exchange anything: priors down (starting state; policy
+  prior; in Hesp 2021 also precision), estimates up. No level reads past its
+  neighbour.
+- Not found in what I have read: the lower level deciding for itself to
+  return early, or a varying number of lower steps per upper step. Our
+  `AIF/Stopping.lean` (a lower run ends on a condition) is where that would
+  sit; it is ours, not from these sources.
+
+Reading for the War Machine (mine): "plan stays open" and "bounce back and
+forth" are the same model, the construction level having more than one step,
+each followed by an action trial whose result comes back before the next
+construction move. "Certain hand-over, then act" is that model with one
+construction step. `cascade-construction/run-it-on-a-real-case` and
+`CascadeBuild.Readers.ran` already make "the result of running what was
+built" an observation of the construction level.
